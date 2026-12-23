@@ -143,6 +143,7 @@ function toDetail(value: unknown): GmBugReportDetail | null {
   const common = toCommon(value);
   if (!common) return null;
   const { description, serverVersion, statusChangedAt, position, viewport, userAgent } = value;
+  const { performance } = value;
   if (!isText(description, units(BUG_REPORT_LIMITS.descriptionMaxLength))) return null;
   if (!isText(serverVersion, 64)) return null;
   if (statusChangedAt !== null && !isTime(statusChangedAt)) return null;
@@ -171,6 +172,10 @@ function toDetail(value: unknown): GmBugReportDetail | null {
     viewport: view,
     userAgent,
     errors,
+    // M4.16: text of „Monitor výkonu“; a broken one never hides the report.
+    ...(isText(performance, BUG_REPORT_LIMITS.performanceMaxLength * 2) && performance !== ''
+      ? { performance }
+      : {}),
   };
 }
 

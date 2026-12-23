@@ -1029,6 +1029,18 @@
   list-style: none;
 }
 
+.admin__measurement {
+  margin: 0;
+  padding: 0.4em 0.5em;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 25%);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.82em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .admin__errors li {
   padding: 0.3em 0.5em;
   border-radius: 4px;

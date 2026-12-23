@@ -5,11 +5,12 @@
  * so a second commit of the same reward fails with `already_claimed`). Never writes an inventory
  * directly.
  */
+import { eventRewardFor, type EventRewardWho } from '@ronnage/shared';
 import { createRng, type EntityId, type SimContext } from '../../core';
 import type { CommitFailure, InventoryMutation } from '../inventory';
 import { inventoryOf, isInventoryBusy, planGrant, requestMutation } from '../inventory';
-import { findPlayerEntity } from '../presence';
-import { grantXp } from '../progression';
+import { findPlayerEntity, Player } from '../presence';
+import { grantXp, Level } from '../progression';
 import {
   eligibilityThreshold,
   eventsStateOf,
@@ -30,10 +31,20 @@ import {
   type EventRewardPlan,
 } from './types';
 
+/** M4.16: level and class that decide the reward of a player entity. */
+export function rewardWhoOf(ctx: SimContext, entity: EntityId): EventRewardWho {
+  return {
+    level: ctx.world.get(entity, Level)?.level ?? 1,
+    classId: ctx.world.get(entity, Player)?.classId ?? '',
+  };
+}
+
 /**
- * The rewards of a successful run (§6.1.5): every character with floored points ≥ max(1, total ×
- * min_share), characterId ascending, the same XP/SP/currency each and one item roll from the run's
- * reward stream (`rng.chance` drawn for every eligible character, even without items). The stream
+ * The rewards of a successful run (§6.1.5): every character with floored points ≥
+ * `eligibilityThreshold`, characterId ascending. M4.16: XP, SP, gold and the items to draw follow the
+ * character (`eventRewardFor`): its level now, or the one of its last points when it is away. One item
+ * roll each from the run's reward stream (`rng.chance` drawn for every eligible character, even
+ * without items). The stream
  * is keyed by the host when it injects `keyedSeeds` (the server), else seeded from the sim seed.
  */
 export function planRewards(ctx: SimContext, run: Run): EventRewardPlan[] {
@@ -41,21 +52,30 @@ export function planRewards(ctx: SimContext, run: Run): EventRewardPlan[] {
   const total = totalPoints(run);
   const threshold = eligibilityThreshold(run, total);
   const rng = createRng(eventStreamSeed(ctx, EVENT_REWARD_SEED_STREAM, run.runId, REWARD_SALT));
-  const weights = reward.items.map((item) => item.weight);
+  const rules = {
+    xpToNext: ctx.content.balance.progression.xp_to_next,
+    items: ctx.content.items,
+  };
   const plans: EventRewardPlan[] = [];
   const characters = [...run.points.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   for (const characterId of characters) {
     const points = flooredPoints(run.points.get(characterId) ?? 0);
     if (points <= 0 || points < threshold) continue;
     const hit = rng.chance(reward.item_chance);
-    const picked = hit && reward.items.length > 0 ? reward.items[rng.weightedIndex(weights)] : null;
+    const entity = findPlayerEntity(ctx.world, characterId);
+    const who = entity === undefined ? run.who.get(characterId) : rewardWhoOf(ctx, entity);
+    const pays = eventRewardFor(reward, who ?? { level: 1, classId: '' }, rules);
+    const picked =
+      hit && pays.items.length > 0
+        ? pays.items[rng.weightedIndex(pays.items.map((item) => item.weight))]
+        : null;
     plans.push({
       runId: run.runId,
       eventId: run.eventId,
       characterId,
-      xp: reward.xp,
-      sp: reward.sp,
-      currency: reward.currency,
+      xp: pays.xp,
+      sp: pays.sp,
+      currency: pays.currency,
       items: picked ? [{ itemId: picked.item, qty: picked.qty }] : [],
     });
   }

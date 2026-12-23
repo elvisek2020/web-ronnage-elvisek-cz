@@ -16,7 +16,7 @@ const state = () => new SkillClientState(TEST_SKILL_CATALOG, 'class.warden');
 describe('SkillClientState', () => {
   it('starts with the default bar and takes the server bar', () => {
     const skills = state();
-    expect(skills.hotbar[2]).toEqual({ type: 'skill', id: 'skill.heavy_blow' });
+    expect(skills.hotbar[1]).toEqual({ type: 'skill', id: 'skill.heavy_blow' });
     expect(skills.hotbarFromServer).toBe(false);
     skills.setHotbar([{ type: 'action', id: 'sit' }, null]);
     // M4.9: padded to the ten slots of the content.
@@ -28,8 +28,10 @@ describe('SkillClientState', () => {
   it('reverts optimistic changes to the last confirmed bar', () => {
     const skills = state();
     skills.setHotbar([null, null, null, null, { type: 'action', id: 'attack' }]);
-    skills.hotbar = [null, null, null, null, null];
-    skills.revertHotbar();
+    skills.changeHotbar([{ slot: 4, entry: null }]);
+    expect(skills.hotbar[4]).toBeNull();
+    expect(skills.flushHotbar(0, () => true)).not.toBeNull();
+    skills.hotbarRejected(4);
     expect(skills.hotbar[4]).toEqual({ type: 'action', id: 'attack' });
   });
 

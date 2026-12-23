@@ -323,6 +323,8 @@ export interface GmBugReportDetail extends Omit<GmBugReportSummary, 'preview'> {
   viewport: { width: number; height: number } | null;
   /** Truncated `User-Agent` header (≤ 512 characters). */
   userAgent: string | null;
+  /** M4.16 (additive): the measurement of the performance monitor, when it was on. */
+  performance?: string;
   /** Captured client errors, newest last (≤ 20). */
   errors: GmClientErrorEntry[];
 }

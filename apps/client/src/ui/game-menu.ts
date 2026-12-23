@@ -13,7 +13,12 @@ import type { GameAudio } from '../audio/types';
 import type { Translate } from '../i18n/translator';
 import type { SettingsStore } from '../settings/settings-store';
 import { createAboutPanel } from './about-panel';
+import type { ClientSystem } from '../desktop/client-system';
+import { createDesktopLine } from './desktop-app/desktop-entry';
+import type { DesktopOffer } from './desktop-app/desktop-model';
+import type { AccountSettings } from '../account-settings/contracts';
 import { el, type Screen } from './dom';
+import type { Fullscreen, InstallHint } from './fullscreen';
 import { icon, type IconName } from './icons';
 import { bindMenuKeys, type OverlayHandle, type OverlayHost, type OverlayVariant } from './overlay';
 import { createSettingsPanel } from './settings/settings-panel';
@@ -33,8 +38,15 @@ export interface ShellPanelContext {
   settings: SettingsStore;
   /** M4.15: state of the sound in the Zvuk tab. */
   audio: GameAudio;
+  /** M4.16: full screen and the hint about an own window (Grafika); absent = not shown. */
+  fullscreen?: Fullscreen;
+  installHint?: InstallHint | null;
+  /** M4.16: whether the settings follow the account now (footer). */
+  accountSettings?: Pick<AccountSettings, 'state' | 'onState'>;
   /** Client build version for the about panel. */
   version: string;
+  /** ADR 0054: the desktop app in the about panel; `open` shows its own panel. */
+  desktop?: { client: ClientSystem; offer: DesktopOffer | null; open: () => void };
 }
 
 const PANEL_TITLES: Record<ShellPanel, string> = {
@@ -60,13 +72,30 @@ export function openShellPanel(
         store: context.settings,
         audio: context.audio,
         close,
+        ...(context.fullscreen ? { fullscreen: context.fullscreen } : {}),
+        installHint: context.installHint ?? null,
+        ...(context.accountSettings ? { accountSettings: context.accountSettings } : {}),
         ...(options.tab ? { initialTab: options.tab } : {}),
       });
       // The overlay dialog already draws the card (W2's host modifier).
       panel.element.classList.add('settings--embedded');
       break;
     case 'about':
-      panel = createAboutPanel({ t, version: context.version, close });
+      panel = createAboutPanel({
+        t,
+        version: context.version,
+        desktopLine:
+          context.desktop &&
+          createDesktopLine({
+            ...context.desktop,
+            t,
+            open: () => {
+              close(); // the focus goes back to „O hře“, the next panel returns it there
+              context.desktop?.open();
+            },
+          }),
+        close,
+      });
       break;
   }
   handle = context.overlays.open({

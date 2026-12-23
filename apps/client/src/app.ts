@@ -51,11 +51,13 @@ import {
   type HotbarEntry,
   type HotbarMessage,
   type HotbarRejectedMessage,
+  type SkillApproachMessage,
   type SkillRejectedMessage,
   type SkillsMessage,
   type DiedMessage,
   type LevelUpMessage,
   type MetaResponse,
+  type PutAccountSettingsRequest,
   type NpcRejectedMessage,
   type RunStateMessage,
   type SitRejectedMessage,
@@ -66,7 +68,7 @@ import {
   type ZoneInfo,
 } from '@ronnage/protocol';
 import type { CollisionGrid } from '@ronnage/shared';
-import { isApiError, type ApiClient } from './api';
+import { ApiError, isApiError, type ApiClient } from './api';
 import { createNullGameAudio, type GameAudio } from './audio';
 import type { ErrorBuffer } from './diagnostics/error-buffer';
 import type { MessageParams, Translate } from './i18n/translator'; // M4.11: MessageParams
@@ -74,6 +76,7 @@ import type { ClickedEntity } from './input/click-intent';
 import type { EscapeKeyContext } from './input/escape-key';
 import { MAX_MOVES_PER_SECOND } from './input/pointer';
 import { HOTBAR_KEY_ACTIONS, primaryKeyText, type KeyBindings } from './input/keymap';
+import { keysNoticeLines } from './input/keys-notice'; // M4.16
 import { AttackIntentSender } from './input/attack-intent';
 import { RunIntentSender } from './input/run-intent';
 import { SteerController, type SteerSend } from './input/steer-controller';
@@ -104,7 +107,8 @@ import { skillKnown } from './ui/action-bar';
 import type { SkillHudSource } from './ui/combat-hud';
 import type { HudMenuItemId } from './ui/hud-menu'; // M4.11
 import { collectHudOccluders } from './ui/hud-occluders'; // M4.11 polish
-import { applyHotbarSets, dropMessages, type HotbarDragPayload } from './ui/hotbar-drag';
+import type { DragPayload } from './ui/drag';
+import { attackLeft, dropMessages, hotbarPayload } from './ui/hotbar-drag';
 import { createSkillBook, type SkillBook } from './ui/skill-book';
 // M4.14: stats, live figure and bag in one window (C, I).
 import {
@@ -129,7 +133,7 @@ import {
   type NavSource,
   type NavStorage,
 } from './ui/nav';
-import { PING_INTERVAL_MS, PingMeter } from './ui/ping-meter';
+import { browserName, createPerfMonitor, type PerfMonitor } from './ui/perf-monitor';
 import {
   SIT_STAND_FIRST_KEY,
   SitPressGate,
@@ -150,9 +154,16 @@ import {
   type TutorialStorage,
 } from './ui/tutorial';
 import { mobConBand, resolveTargetOf } from './ui/target-model';
-import { nearbyCount, nextMoveSeq } from './util/intents';
+import { DecidingSeq, isOlderSeq, nearbyCount, nextMoveSeq } from './util/intents';
+import { TabCycle } from './util/tab-target';
 import { LeaveGate } from './util/leave-gate';
 import { readResetLink, type ResetLink } from './util/reset-link';
+// ADR 0054: the desktop app on the title screen and in „O hře“.
+import type { ClientSystem } from './desktop/client-system';
+import { isDesktopPage, loadDesktopRelease, type DesktopRelease } from './desktop/release';
+import { createDesktopEntry, type DesktopEntry } from './ui/desktop-app/desktop-entry';
+import { desktopNoteKey, desktopOffer } from './ui/desktop-app/desktop-model';
+import { openDesktopPanel } from './ui/desktop-app/desktop-panel';
 import { readVerifyLink, type VerifyLink, type VerifyLinkLocation } from './util/verify-link';
 import {
   createAuthScreen,
@@ -178,7 +189,13 @@ import {
 import { openBugReportDialog } from './ui/bug-report-dialog';
 // M4.7: chat panel, Deník, moderation UI and its own settings (`ronnage.chat.v1`).
 import { bakedChatFilter, bakedContextMuteMinutes } from './chat/chat-filter';
-import { browserChatStorage, createChatSettingsStore } from './chat/chat-settings';
+import {
+  browserChatStorage,
+  createChatSettingsStore,
+  type ChatSettingsStore,
+} from './chat/chat-settings';
+import type { AccountSettings, AccountSettingsApi } from './account-settings/contracts'; // M4.16
+import type { Fullscreen, InstallHint } from './ui/fullscreen'; // M4.16
 import { createChatUi, type ChatUi } from './ui/chat';
 // M5: inventory, equipment and ground loot.
 import { InventoryController } from './inventory/inventory-controller';
@@ -254,8 +271,18 @@ export interface AppDeps {
   location?: VerifyLinkLocation;
   /** `window.history`: removes the verify token from the address bar. */
   history?: Pick<History, 'replaceState'>;
+  /** ADR 0054: decides whether to offer the desktop app; absent = never. */
+  desktopClient?: ClientSystem;
   /** M4.4: client settings (settings panel on the title screen and in the Esc menu). */
   settings?: SettingsStore;
+  /** M4.16 (ADR 0056): settings that follow the player; the app adds the calls with the token. */
+  accountSettings?: (api: AccountSettingsApi) => AccountSettings;
+  /** M4.7: chat settings (`ronnage.chat.v1`); absent = its own store. */
+  chatSettings?: ChatSettingsStore;
+  /** M4.16: full screen of the page (Nastavení → Grafika). */
+  fullscreen?: Fullscreen;
+  /** M4.16: how this browser puts the game into its own window (`installHint`). */
+  installHint?: InstallHint | null;
   /** M4.4: music and sounds (silent when absent, e.g. in tests). */
   audio?: GameAudio;
   /** M4.5: `bakedWorldGuide()` (areas, town, difficulty bands); null/absent = none. */
@@ -318,8 +345,8 @@ interface ActiveWorld {
   /** M4.5: own level from `progress` (null before the first one). */
   level: number | null;
   /** M4.5: ping indicator samples and the timer that takes them. */
-  ping: PingMeter;
-  pingTimer: ReturnType<typeof setInterval> | null;
+  /** M4.16: „Monitor výkonu“ (measures only while the switch is on). */
+  monitor: PerfMonitor;
   /** P1: `welcome.zone.id` of the current connection (bug report context). */
   zoneId: string | null;
   /** M4.6: first-steps guide panel of this world visit (null when it could not be created). */
@@ -415,10 +442,16 @@ const VEIL_GUARD_MS = 800;
  * anyway (M4.2 §7.2: the list must follow the server-side leave; a hung socket must not block).
  */
 const LEAVE_WAIT_MS = 2000;
+/** M4.16: longest wait for the settings of the account before a world is built from the local copy (ms). */
+const ACCOUNT_SETTINGS_WAIT_MS = 1500;
 /** M7: a local cooldown this close to its end does not block a `skill_use` (ms). */
 const SKILL_READY_SLACK_MS = 150;
 /** M7: client side of the `skill_use` rate limit (server: 5/s). */
 const SKILL_SENDS_PER_SECOND = 4;
+/** M4.16: this much (m) over the range of a skill the character surely walks first. */
+const SKILL_WALK_SLACK_M = 1.5;
+/** M4.16: people this near (m) count as „around“ in „Monitor výkonu“ (about the area of interest). */
+const PEOPLE_NEARBY_M = 48;
 /** M7: a cast bar from the state stays full this long after its end before it hides (ms). */
 const CAST_BAR_GRACE_MS = 300;
 
@@ -440,6 +473,8 @@ export class App {
   private readonly leaveGate = new LeaveGate(LEAVE_WAIT_MS);
   /** `seq` of the newest movement intent (click or stop); answers to older ones are ignored. */
   private moveSeq = 0;
+  /** M4.16: which intent decides after a `skill_use` that may not walk. */
+  private readonly deciding = new DecidingSeq();
   /** Verify link opened with the page; handled once after meta + restore (M4.1). */
   private pendingVerify: VerifyLink | null = null;
   /** P1: reset link opened with the page; handled once after meta (like `pendingVerify`). */
@@ -473,11 +508,21 @@ export class App {
   private readonly standFirstGate = new StandFirstHintGate();
   /** M4.8 review fix: `attack` sends below the server limit, latest clicked target wins. */
   private readonly attackIntent = new AttackIntentSender();
+  /** M4.16: the round of Tab presses. */
+  private readonly tabCycle = new TabCycle();
+  /** M4.16: changes of the bar waiting for the server's budget or answer. */
+  private hotbarTimer: ReturnType<typeof setTimeout> | null = null;
   private attackTimer: ReturnType<typeof setTimeout> | null = null;
   /** M4.7: chat settings (own key, kept across world visits). */
-  private readonly chatSettings = createChatSettingsStore({ storage: browserChatStorage() });
+  private readonly chatSettings: ChatSettingsStore;
+  /** M4.16 (ADR 0056). */
+  private readonly accountSettings: AccountSettings | null;
   /** P1.2: latest `GET /api/meta .maintenance` and when it arrived (title screen, lobby). */
   private maintenance: MaintenanceSnapshot | null = null;
+  /** ADR 0054: the last known offer of the desktop app; `desktopWanted` = opened as `/#download`. */
+  private readonly desktopClient: ClientSystem;
+  private desktopRelease: DesktopRelease | null = null;
+  private desktopWanted = false;
   /** M5: item catalog baked into the build (null in tests / older bundles). */
   private readonly itemCatalog = bakedItemCatalog();
   /** M6: people in the 3D world: picking, plates, the talk prompt. */
@@ -493,8 +538,29 @@ export class App {
       api: deps.api,
       onExpired: (i18nKey) => this.onSessionExpired({ i18nKey }),
     });
+    this.chatSettings =
+      deps.chatSettings ?? createChatSettingsStore({ storage: browserChatStorage() });
+    this.accountSettings =
+      deps.accountSettings?.({
+        load: async (accountId) => {
+          const answer = await this.session.withAccessToken((token) => {
+            this.requireAccount(accountId);
+            return deps.api.accountSettings(token);
+          });
+          return answer.sections;
+        },
+        save: async (accountId, sections) => {
+          const body = { sections: [...sections] } as PutAccountSettingsRequest;
+          const answer = await this.session.withAccessToken((token) => {
+            this.requireAccount(accountId);
+            return deps.api.putAccountSettings(token, body);
+          });
+          return answer.sections;
+        },
+      }) ?? null;
     this.audio = deps.audio ?? createNullGameAudio();
     this.settings = deps.settings ?? createSettingsStore({ storage: null });
+    this.desktopClient = deps.desktopClient ?? { kind: 'other' };
     this.npcWorld = attachNpcWorld({
       world: deps.world,
       enabled: () => this.inWorld && this.aliveWorld() !== null,
@@ -538,15 +604,16 @@ export class App {
       }
       if (
         next.controls.bindings !== before.controls.bindings ||
-        next.controls.clickAttack !== before.controls.clickAttack
+        next.controls.clickAttack !== before.controls.clickAttack ||
+        next.controls.alwaysRun !== before.controls.alwaysRun
       ) {
-        // The guide's step texts name keys and (attack step) the left-click mode.
+        // The guide's step texts name keys, the left-click mode and the way of running.
         active.tutorial?.refreshKeys();
       }
       // M4.14: the figure of the character window follows the quality preset.
       if (next.graphics.quality !== before.graphics.quality) active.characterWindow.resetFigure();
-      if (next.interface.showPing !== before.interface.showPing) {
-        active.hud.setPingVisible(next.interface.showPing);
+      if (next.interface.monitor !== before.interface.monitor) {
+        active.monitor.setOn(next.interface.monitor);
       }
       // M4.11: the top-left status box can be switched off (Nastavení → Rozhraní).
       if (next.interface.showStatus !== before.interface.showStatus) {
@@ -568,12 +635,18 @@ export class App {
       this.pendingReset = resetLink;
       this.deps.history?.replaceState(null, '', '/');
     }
+    if (this.deps.location && isDesktopPage(this.deps.location)) {
+      this.desktopWanted = true;
+      // Where the app is not for, the address stays: the note there says to open it on a computer.
+      if (this.desktopClient.kind !== 'other') this.deps.history?.replaceState(null, '', '/');
+    }
     const nav = this.navigate('boot');
     this.showMessage(LOADING);
     const [meta, restored] = await Promise.allSettled([
       this.deps.api.meta(),
       this.session.restore(),
     ]);
+    this.accountSignedIn();
     if (nav !== this.nav) return;
 
     if (meta.status === 'rejected') {
@@ -608,8 +681,32 @@ export class App {
     this.showTitle(restored.status === 'rejected' ? errorOf(restored.reason) : null);
   }
 
+  /**
+   * M4.16: the cookie is shared by all tabs, so a renewed token may be of the account another tab signed
+   * in with. Settings of `accountId` must not go there.
+   */
+  private requireAccount(accountId: string): void {
+    if (this.session.account?.id !== accountId) {
+      throw new ApiError(403, 'forbidden', 'error.unauthorized');
+    }
+  }
+
+  /** M4.16: the settings of the signed-in account are loaded, or read again for its characters. */
+  private accountSignedIn(characterIds: readonly string[] | null = null): void {
+    const { account } = this.session;
+    if (account) void this.accountSettings?.signedIn(account.id, characterIds);
+  }
+
+  /** Every deliberate end of the session: what the account does not know yet goes out first. */
+  private async signOut(): Promise<void> {
+    this.accountSettings?.flush();
+    this.accountSettings?.signedOut();
+    await this.session.logout();
+  }
+
   /** `pagehide`: leave with consent so the server frees the seat at once. */
   pageHidden(): void {
+    this.accountSettings?.flush();
     const active = this.active;
     if (!active?.connection.active) return;
     active.resumeOnShow = true;
@@ -654,6 +751,7 @@ export class App {
   /** M4.5 `document.visibilitychange`: the nav HUD pauses while the tab is hidden. */
   visibilityChanged(hidden: boolean): void {
     this.pageVisible = !hidden;
+    if (hidden) this.accountSettings?.flush(); // M4.16: the tab may never come back
     this.syncNavActive();
   }
 
@@ -701,6 +799,11 @@ export class App {
    */
   escape(context: Partial<EscapeKeyContext> = {}): boolean {
     const active = this.screen === 'world' ? this.active : null;
+    // M4.16: a running drag ends first, nothing else happens.
+    if (active?.hud.drag.current) {
+      active.hud.drag.cancel();
+      return true;
+    }
     const action = escapeAction({
       screen: this.screen,
       overlayOpen: this.deps.hud.overlays.depth > (this.menu ? 1 : 0),
@@ -725,7 +828,7 @@ export class App {
         return true;
       case 'close_question':
       case 'close_sale_list':
-      case 'back_to_talk':
+      case 'close_shop':
       case 'close_dialogue':
         active?.npc.escape();
         return true;
@@ -800,6 +903,7 @@ export class App {
         position: self ? { x: self.x, z: self.z } : null,
       },
       errors: () => errors?.entries() ?? [],
+      performance: active.monitor.text(), // M4.16: the measurement of the moment it was opened
       submit: (body) =>
         this.session.withAccessToken((token) => this.deps.api.submitBugReport(token, body)),
     });
@@ -836,11 +940,16 @@ export class App {
     this.setTarget(active, null);
   }
 
-  /** Tab: the next nearest alive visible mob. */
+  /** Tab: who attacks me, else the best creature in the picture (M4.16, `util/tab-target.ts`). */
   tabTarget(): void {
     const active = this.aliveWorld();
-    const next = active ? this.deps.world?.nextTabTarget(active.targetId) : null;
-    if (next !== null && next !== undefined) this.selectTarget(next);
+    if (!active) return;
+    const root = active.hud.element.closest('.hud') ?? active.hud.element;
+    const seen = this.deps.world?.tabView(collectHudOccluders(root));
+    if (!seen) return;
+    const { candidates, view } = seen;
+    const next = this.tabCycle.next(candidates, view, active.targetId, performance.now());
+    if (next !== null) this.selectTarget(next);
   }
 
   /**
@@ -1045,7 +1154,7 @@ export class App {
   }
 
   /**
-   * `G`: an own drop nearby → pickup (the server walks there first), an object of a quest in reach
+   * `F`, Space: an own drop nearby → pickup (the server walks there first), an object of a quest in reach
    * (M6.1), else talk to a person (M6), else walk to an object of a quest whose label shows.
    */
   pickupOrTalk(): void {
@@ -1166,13 +1275,9 @@ export class App {
       notice('error.skill_casting');
       return;
     }
-    // A little slack: the server's own timer may already have run out.
-    const cooldown = skills.cooldownOf(skillId, now) ?? skills.gcdAt(now);
-    if (cooldown && cooldown.remainingMs > SKILL_READY_SLACK_MS) {
-      notice('error.skill_cooldown');
-      return;
-    }
     let targetId: number | undefined;
+    // M4.16: out of range the character walks there first; the global cooldown counts on arrival.
+    let walks = false;
     if (entry.target === 'enemy') {
       const target = active.targetId === null ? undefined : active.mobs.get(active.targetId);
       if (active.targetId === null) {
@@ -1188,19 +1293,58 @@ export class App {
         return;
       }
       targetId = target.id;
+      // On the way already: another press changes nothing.
+      const { approach } = skills;
+      if (
+        approach?.skillId === skillId &&
+        approach.targetId === targetId &&
+        approach.seq === this.moveSeq
+      )
+        return;
+      const self = active.players.get(active.selfId);
+      walks =
+        self !== undefined &&
+        Math.hypot(target.x - self.x, target.z - self.z) > entry.rangeM + SKILL_WALK_SLACK_M;
     } else if (entry.target === 'ally') {
       const id = active.targetId;
       if (id !== null && active.players.has(id) && active.players.get(id)?.dead !== true) {
         targetId = id;
       }
     }
+    // A little slack: the server's own timer may already have run out.
+    const cooldown = skills.cooldownOf(skillId, now) ?? (walks ? null : skills.gcdAt(now));
+    if (cooldown && cooldown.remainingMs > SKILL_READY_SLACK_MS) {
+      notice('error.skill_cooldown');
+      return;
+    }
     if (now - active.lastSkillUseMs < 1000 / SKILL_SENDS_PER_SECOND) return;
     if (entry.castTimeS > 0) this.takeOverFromKeys(active);
-    const sent = active.connection.send(
-      'skill_use',
-      targetId === undefined ? { skillId } : { skillId, targetId },
-    );
-    if (sent) active.lastSkillUseMs = now;
+    if (entry.target !== 'enemy' || targetId === undefined) {
+      const payload = targetId === undefined ? { skillId } : { skillId, targetId };
+      if (active.connection.send('skill_use', payload)) active.lastSkillUseMs = now;
+      return;
+    }
+    const seq = nextMoveSeq(this.moveSeq);
+    if (!active.connection.send('skill_use', { skillId, targetId, seq })) return;
+    active.lastSkillUseMs = now;
+    this.deciding.skill(this.moveSeq);
+    this.moveSeq = seq;
+  }
+
+  /**
+   * M4.16 `skill_approach`: the server walks the character into the range of a skill (its `path` comes
+   * next), or that is over. An answer from before a newer intent of the player is ignored.
+   */
+  private skillApproachChanged(active: ActiveWorld, { approach }: SkillApproachMessage): void {
+    if (approach && isOlderSeq(approach.seq, this.moveSeq)) return;
+    active.skills.approach = approach;
+    if (!approach) return;
+    this.deciding.walks(approach.seq);
+    this.attackIntent.superseded();
+    active.route.other();
+    this.otherIntent(active);
+    this.steer.suppressUntilKeysChange();
+    this.deps.world?.expectPath(approach.seq);
   }
 
   /** `K`: opens or closes the skill book (also while dead: it is only information). */
@@ -1394,6 +1538,7 @@ export class App {
         logout: () => void this.logout(),
         openPanel: (panel: ShellPanel) => openShellPanel(panel, this.shellContext(), 'side'),
         maintenanceNote: this.maintenanceNote(nav, 'title__maintenance'),
+        desktopEntry: this.desktopEntry(nav),
       }),
     );
   }
@@ -1415,6 +1560,40 @@ export class App {
     return note.element;
   }
 
+  /**
+   * ADR 0054: the desktop app on the title screen, from the last known latest.json at once, then
+   * refreshed like the note above. `/#download` opens its panel as soon as the offer is known, or
+   * says once why there is none.
+   */
+  private desktopEntry(nav: number): DesktopEntry | null {
+    const client = this.desktopClient;
+    if (client.kind === 'other' && !this.desktopWanted) return null;
+    const entry = createDesktopEntry(this.deps.t, () => this.openDesktopPanel());
+    if (client.kind === 'other') {
+      this.desktopWanted = false;
+      entry.setNote(desktopNoteKey(null, client));
+      return entry;
+    }
+    entry.set(desktopOffer(this.desktopRelease, client));
+    void loadDesktopRelease().then((release) => {
+      this.desktopRelease = release;
+      const wanted = this.desktopWanted;
+      this.desktopWanted = false;
+      if (nav !== this.nav) return;
+      entry.set(desktopOffer(release, client));
+      if (!wanted) return;
+      entry.setNote(desktopNoteKey(release, client));
+      if (this.deps.hud.overlays.depth === 0) this.openDesktopPanel();
+    });
+    return entry;
+  }
+
+  private openDesktopPanel(): void {
+    const offer = desktopOffer(this.desktopRelease, this.desktopClient);
+    if (offer?.kind !== 'download') return;
+    openDesktopPanel({ ...offer, t: this.deps.t, overlays: this.deps.hud.overlays });
+  }
+
   private shellContext(): ShellPanelContext {
     return {
       t: this.deps.t,
@@ -1422,6 +1601,14 @@ export class App {
       settings: this.settings,
       audio: this.audio,
       version: __APP_VERSION__,
+      desktop: {
+        client: this.desktopClient,
+        offer: desktopOffer(this.desktopRelease, this.desktopClient),
+        open: () => this.openDesktopPanel(),
+      },
+      ...(this.accountSettings ? { accountSettings: this.accountSettings } : {}),
+      ...(this.deps.fullscreen ? { fullscreen: this.deps.fullscreen } : {}),
+      installHint: this.deps.installHint ?? null,
     };
   }
 
@@ -1513,7 +1700,7 @@ export class App {
           // The server revoked every refresh session of the account; if this tab was logged in
           // (as that account or another one), start from a clean login.
           if (this.session.isAuthenticated) {
-            await this.session.logout();
+            await this.signOut();
             if (nav !== this.nav) return;
           }
           this.sessionLost = null;
@@ -1552,6 +1739,7 @@ export class App {
 
   /** After login, registration or a restored session: verify screen or the character list. */
   private showAccount(initialCooldownS = 0): void {
+    this.accountSignedIn();
     if (this.needsVerification()) this.showVerify(null, initialCooldownS);
     else void this.showCharacters();
   }
@@ -1705,6 +1893,7 @@ export class App {
     }
     if (nav !== this.nav) return;
     this.retryAttempt = 0;
+    this.accountSignedIn(list.characters.map(({ id }) => id)); // M4.16
 
     this.deps.hud.show(
       createCharactersScreen({
@@ -1755,7 +1944,7 @@ export class App {
             });
           }
         },
-        enter: (character) => this.enterWorld(character),
+        enter: (character) => void this.enterWhenSettled(character),
         backToTitle: () => this.showTitle(),
         previewPixelRatioCap: qualityProfile(this.settings.get().graphics.quality).pixelRatioCap,
         previewModels: qualityProfile(this.settings.get().graphics.quality).models,
@@ -1763,6 +1952,13 @@ export class App {
       }),
     );
     this.prefetchForEntry(list.characters[0]?.zoneId); // M4.15
+  }
+
+  /** M4.16: guide, pinned quests, pins and fog are read when the world is built, so they come first. */
+  private async enterWhenSettled(character: CharacterSummary): Promise<void> {
+    const { nav } = this;
+    await this.accountSettings?.settled(ACCOUNT_SETTINGS_WAIT_MS);
+    if (nav === this.nav) this.enterWorld(character);
   }
 
   private enterWorld(character: CharacterSummary): void {
@@ -1791,7 +1987,7 @@ export class App {
     const skillBook = createSkillBook({
       t,
       addToBar: (entry) => this.addToBar(entry),
-      dropOnBar: (slot, payload) => this.dropOnHotbar(slot, payload),
+      drag: worldHud.drag,
       close: () => this.toggleSkillBook(),
     });
     worldHud.mountSkillBook(skillBook.element);
@@ -1827,7 +2023,6 @@ export class App {
       known: null,
       level: character.level,
     });
-    worldHud.setPingVisible(settings.interface.showPing);
     worldHud.setStatusBoxVisible(settings.interface.showStatus); // M4.11
     worldHud.hudMenu.setKeys(settings.controls.bindings); // M4.11
     // M4.6: steering starts from scratch in every world visit; dev latency badge; the guide.
@@ -1835,6 +2030,7 @@ export class App {
     const lagMs = this.deps.simulatedLagMs ?? 0;
     worldHud.setLagBadge(lagMs > 0 ? lagMs : null);
     const tutorial = this.createTutorial(worldHud);
+    const monitor = this.createMonitor(worldHud, () => own()); // M4.16
 
     let unwatch: (() => void) | null = null;
     const visible = new Set<number>();
@@ -2004,6 +2200,7 @@ export class App {
         entryOf: (itemId) => hotbarEntryOfItem(this.itemCatalog, itemId),
         add: (entry) => this.addToBar(entry),
       },
+      drag: worldHud.drag, // M4.16
       cooldown: () => itemCooldown.at(performance.now()),
       createFigure: (container, onContext) => {
         const quality = qualityProfile(this.settings.get().graphics.quality);
@@ -2105,6 +2302,7 @@ export class App {
         const active = own();
         if (!active) return;
         if (view !== 'none') {
+          active.tutorial?.talked(); // M4.16
           active.characterWindow.close();
           active.skillBook.hide();
           active.quests.close(); // M6.1
@@ -2115,6 +2313,13 @@ export class App {
         active.chat.setCovered(view !== 'none');
       },
       keysEnabled: () => this.inWorld && own() !== null,
+      confirms: (code) => this.settings.get().controls.bindings.pickup.includes(code), // M4.16
+      confirmKey: () => {
+        const { bindings } = this.settings.get().controls;
+        return bindings.pickup.some((code) => code !== null)
+          ? primaryKeyText(bindings, 'pickup', t)
+          : null;
+      },
       extension: quests.extension, // M6.1
       needed: quests.needed,
     });
@@ -2237,7 +2442,7 @@ export class App {
           return;
         }
         // Answers to superseded clicks are dropped; the newest intent decides.
-        if (message.seq !== this.moveSeq) return;
+        if (!this.deciding.decides(message.seq, this.moveSeq)) return;
         const partial = message.partial === true;
         world?.followPath(
           message.points,
@@ -2250,7 +2455,7 @@ export class App {
         if (partial && own()) worldHud.showNotice('ui.world.partial_path');
       },
       onMoveRejected: (message) => {
-        if (message.seq !== this.moveSeq) return;
+        if (!this.deciding.decides(message.seq, this.moveSeq)) return;
         world?.rejectMove(message.seq);
         // M4.9: refused because the character sits: the hint with the sit key (gated).
         const active = own();
@@ -2348,6 +2553,11 @@ export class App {
       onSkillRejected: (message) => {
         const active = own();
         if (active) this.skillRejected(active, message);
+      },
+      onServerPerf: (message) => own()?.monitor.serverPerf(message), // M4.16
+      onSkillApproach: (message) => {
+        const active = own();
+        if (active) this.skillApproachChanged(active, message); // M4.16
       },
       onCast: (message) => {
         const active = own();
@@ -2475,7 +2685,7 @@ export class App {
           active.players.clear();
           active.mobs.clear();
           this.setTarget(active, null);
-          active.ping.reset();
+          active.monitor.roomChanged();
           // M4.6: a new room knows nothing of our steering (or of the run lockout).
           active.steerSeq = null;
           active.runState = null;
@@ -2499,6 +2709,7 @@ export class App {
         world?.setCameraFollow(null);
         // M5: the new room sends the full inventory after `self` and its own drops.
         characterWindow.close(); // M4.14
+        worldHud.drag.cancel(); // M4.16
         npcWindows.controller.reset(); // M6 (a maintenance drain sends no `npc_closed`)
         quests.roomChanged(); // M6.1
         questCast.reset();
@@ -2514,7 +2725,6 @@ export class App {
         this.sitGate.reset();
         this.standFirstGate.reset();
         this.clearAttackTimer();
-        worldHud.setPing(null, null);
         // A new room (rejoin, takeover, reconnect after a restart) re-sends `auto_attack` only when
         // an attack is running, so start from "not attacking".
         worldHud.combat.setAutoAttacking(false);
@@ -2582,8 +2792,7 @@ export class App {
       levelUpNoticeAt: null,
       nav: navHud,
       level: null,
-      ping: new PingMeter(),
-      pingTimer: null,
+      monitor,
       zoneId: null,
       tutorial,
       runState: null,
@@ -2627,7 +2836,7 @@ export class App {
     };
     worldHud.combat.setSkillSource(this.skillHudSource(this.active));
     this.refreshSkillBook(this.active);
-    this.startPing(this.active);
+    monitor.setOn(this.settings.get().interface.monitor); // M4.16
     void this.openWorld(navToken, this.active); // M4.15: loads first, then connects
   }
 
@@ -2747,6 +2956,7 @@ export class App {
     this.syncNavActive();
     active.tutorial?.start(active.character.id, active.level ?? active.character.level);
     this.showStopMovedNotice(active.hud);
+    this.showKeysNotice(active);
     if (this.deps.world) {
       active.stopPrefetch = prefetchQuietly(qualityProfile(this.settings.get().graphics.quality));
     }
@@ -2814,6 +3024,9 @@ export class App {
       this.syncLabelOccluders(this.active);
       this.questFrame(this.active); // M6.1
       this.syncTravelVeil(this.active); // M4.15
+      // M4.16: a window opened over the HUD (M, F10): letting go over it must not take anything off the bar.
+      const { drag } = this.active.hud;
+      if (drag.current && this.deps.hud.overlays.depth > 0) drag.cancel();
     }
   }
 
@@ -3023,6 +3236,7 @@ export class App {
         storage: this.deps.tutorialStorage ?? null,
         bindings: () => this.settings.get().controls.bindings,
         clickAttack: () => this.settings.get().controls.clickAttack,
+        alwaysRun: () => this.settings.get().controls.alwaysRun,
         onDismissed: () => hud.showNotice('ui.tutorial.dismissed_notice'),
         // M4.14: the character window may stay open while the earlier steps are done.
         panelOpen: (panel) => panel === 'character' && this.active?.characterWindow.isOpen === true,
@@ -3071,6 +3285,26 @@ export class App {
     hud.showNotice('ui.steer.stop_moved', {
       key: primaryKeyText(this.settings.get().controls.bindings, 'stop', t),
     });
+  }
+
+  /** M4.16: the default keys changed: one quiet notice, the details in the chat (ADR 0055). */
+  private showKeysNotice(active: ActiveWorld): void {
+    const settings = this.settings.get();
+    const { controls } = settings;
+    if (controls.keysNotice.length === 0) return;
+    active.hud.showNotice('ui.keys.notice');
+    const attack = active.skills.hotbar.findIndex(
+      (entry) => entry?.type === 'action' && entry.id === 'attack',
+    );
+    for (const { i18nKey, params } of keysNoticeLines(
+      controls.keysNotice,
+      controls.bindings,
+      attack < 0 ? null : attack,
+      this.deps.t,
+    )) {
+      active.chat.controller.notice(i18nKey, params);
+    }
+    this.settings.set({ ...settings, controls: { ...controls, keysNotice: [] } });
   }
 
   /** M4.5: the effective run state (ADR 0016). */
@@ -3205,8 +3439,18 @@ export class App {
         cooldowns: withItemCooldown(skills.cooldownsAt(nowMs), active.itemCooldown.at(nowMs)),
         gcd: skills.gcdAt(nowMs),
         casting: skills.castAt(nowMs)?.skillId ?? null,
+        approaching: skills.approach?.skillId ?? null, // M4.16
       }),
-      ownCast: (nowMs) => skills.castBarAt(nowMs) ?? active.questCast.viewAt(nowMs), // M6.1
+      ownCast: (nowMs) => {
+        const cast = skills.castBarAt(nowMs);
+        const { approach } = skills;
+        // M4.16: „jdeš na dosah“ where the cast bar will be (an interrupted cast is old news then).
+        if (approach && (cast === null || cast.interrupted)) {
+          const { skillId } = approach;
+          return { skillId, fraction: 1, remainingMs: 0, interrupted: false, walking: true };
+        }
+        return cast ?? active.questCast.viewAt(nowMs); // M6.1
+      },
       selfEffects: (nowMs) => effectRowModel(skills.effectsOf(active.selfId, nowMs), nowMs),
       targetEffects: (nowMs) =>
         active.targetId === active.selfId
@@ -3237,23 +3481,43 @@ export class App {
   }
 
   /**
-   * Sends `hotbar_set` for each change and shows the result at once (optimistic); the server's
-   * `hotbar` confirms it, a `hotbar_rejected` restores the last confirmed bar.
+   * Shows a change of the bar at once and sends its `hotbar_set`s as fast as the server takes them
+   * (M4.16, `skills/hotbar-outbox.ts`); `hotbar` confirms each, `hotbar_rejected` takes one back.
    */
   private setHotbarSlots(sets: readonly { slot: number; entry: HotbarEntry | null }[]): void {
     const active = this.screen === 'world' ? this.active : null;
     if (!active || !active.connection.connected) return;
-    const sent = sets.filter((set) => active.connection.send('hotbar_set', set));
-    if (sent.length === 0) return;
-    active.skills.hotbar = applyHotbarSets(active.skills.hotbar, sent);
+    if (sets.length === 0) return;
+    const before = active.skills.hotbar;
+    active.skills.changeHotbar(sets);
+    this.flushHotbar(active);
+    const { bindings } = this.settings.get().controls;
+    const attackKey = bindings.attack.some((code) => code !== null);
+    if (!attackKey && attackLeft(before, active.skills.hotbar)) {
+      const book = bindings.skill_book.some((code) => code !== null);
+      active.hud.showNotice('ui.bar_drag.attack_gone', {
+        key: book ? primaryKeyText(bindings, 'skill_book', this.deps.t) : 'none',
+      });
+    }
+  }
+
+  private flushHotbar(active: ActiveWorld): void {
+    if (this.hotbarTimer) clearTimeout(this.hotbarTimer);
+    this.hotbarTimer = null;
+    if (this.active !== active) return;
+    const wait = active.skills.flushHotbar(performance.now(), (set) =>
+      active.connection.send('hotbar_set', set),
+    );
     this.hotbarShown(active);
+    if (wait !== null) this.hotbarTimer = setTimeout(() => this.flushHotbar(active), wait);
   }
 
   /** A skill book row or another slot dropped onto slot `slot`. */
-  private dropOnHotbar(slot: number, payload: HotbarDragPayload): void {
+  private dropOnHotbar(slot: number, payload: DragPayload): void {
     const active = this.screen === 'world' ? this.active : null;
-    if (!active) return;
-    this.setHotbarSlots(dropMessages(active.skills.hotbar, slot, payload));
+    const change = hotbarPayload(payload);
+    if (!active || !change) return;
+    this.setHotbarSlots(dropMessages(active.skills.hotbar, slot, change));
   }
 
   /** "Na lištu" in the skill book: the first empty slot, or a notice when the bar is full. */
@@ -3290,7 +3554,9 @@ export class App {
   }
 
   private skillRejected(active: ActiveWorld, message: SkillRejectedMessage): void {
-    active.hud.showNotice(message.i18nKey);
+    // M4.16: seated and out of reach: the hint with the sit key.
+    if (message.i18nKey === SIT_STAND_FIRST_KEY) this.showStandFirst(active);
+    else active.hud.showNotice(message.i18nKey);
   }
 
   private castStarted(active: ActiveWorld, message: CastMessage): void {
@@ -3333,7 +3599,7 @@ export class App {
   }
 
   private hotbarRejected(active: ActiveWorld, message: HotbarRejectedMessage): void {
-    active.skills.revertHotbar();
+    active.skills.hotbarRejected(message.slot);
     this.hotbarShown(active);
     active.hud.showNotice(message.i18nKey);
   }
@@ -3382,7 +3648,7 @@ export class App {
 
   /** M6: talking was refused; seated and too far = the hint with the sit key. */
   private npcRejected(active: ActiveWorld, message: NpcRejectedMessage): void {
-    if (message.seq === this.moveSeq) {
+    if (message.seq !== undefined && this.deciding.decides(message.seq, this.moveSeq)) {
       this.deps.world?.rejectMove(message.seq);
       // The server walks nowhere: the walk before the click goes on, and so does its marker.
       const goal = active.route.destination;
@@ -3397,16 +3663,50 @@ export class App {
     active.hud.showNotice(message.i18nKey);
   }
 
-  /** M4.5: ping every PING_INTERVAL_MS while joined (only while the indicator is shown). */
-  private startPing(active: ActiveWorld): void {
-    active.pingTimer = setInterval(() => {
-      if (this.active !== active || !this.settings.get().interface.showPing) return;
-      active.connection.ping((ms) => {
-        if (this.active !== active) return;
-        active.ping.add(ms);
-        active.hud.setPing(active.ping.median, active.ping.band);
-      });
-    }, PING_INTERVAL_MS);
+  /** M4.16: „Monitor výkonu“ of this world visit (ui/perf-monitor). */
+  private createMonitor(hud: WorldHud, own: () => ActiveWorld | null): PerfMonitor {
+    const { t, world } = this.deps;
+    const self = (active: ActiveWorld | null) =>
+      active?.selfId == null ? undefined : active.players.get(active.selfId);
+    const monitor = createPerfMonitor({
+      t,
+      view: world,
+      quality: () => this.settings.get().graphics.quality,
+      ping: (answer) => own()?.connection.ping(answer),
+      around: () => {
+        const active = own();
+        const at = self(active);
+        if (!active || !at) return null;
+        const people = npcsOfZone(bakedNpcGuide(), active.zoneId ?? '').filter(
+          (person) => Math.hypot(person.x - at.x, person.z - at.z) <= PEOPLE_NEARBY_M,
+        );
+        return {
+          players: nearbyCount(new Set(active.players.keys()), active.selfId),
+          mobs: active.mobs.size,
+          people: people.length,
+        };
+      },
+      staff: () => this.staff,
+      place: () => {
+        const active = own();
+        const at = self(active);
+        return {
+          at: new Date().toLocaleString(document.documentElement.lang || undefined),
+          version: __APP_VERSION__,
+          zone: active?.zoneId ?? null,
+          position: at ? { x: at.x, z: at.z } : null,
+          browser: browserName(navigator.userAgent, t),
+          viewport: {
+            width: window.innerWidth,
+            height: window.innerHeight,
+            pixelRatio: window.devicePixelRatio,
+          },
+        };
+      },
+      notice: (i18nKey) => hud.showNotice(i18nKey),
+    });
+    hud.mountMonitor(monitor.element);
+    return monitor;
   }
 
   /** M4.5: own level changed (progress, self): nameplate colours and the target frame. */
@@ -3540,6 +3840,7 @@ export class App {
       active.quests.close(); // M6.1
       this.closeMapOnDeath(active);
       active.characterWindow.setDead(true); // M4.14
+      active.hud.drag.cancel(); // M4.16
       active.hud.combat.showDeath(active.killedBy);
     } else if (!self.dead && active.dead) {
       active.dead = false;
@@ -3565,11 +3866,13 @@ export class App {
     active.npc.controller.reset(); // M6
     active.quests.close(); // M6.1
     active.characterWindow.setDead(true); // M4.14
+    active.hud.drag.cancel(); // M4.16
     active.killedBy = killer;
     // Death ends the auto-attack; a pending attack must not go out after respawn.
     this.clearAttackTimer();
     // M7: and a running cast (the server sends `cast_end died` too).
     active.skills.cast = null;
+    active.skills.approach = null;
     active.rootRestart = 'none';
     active.route.cancel(); // M4.15
     this.closeMapOnDeath(active);
@@ -3738,13 +4041,14 @@ export class App {
   private async logoutTo(notice: FormError | null): Promise<void> {
     const nav = this.navigate(notice ? 'auth' : 'title');
     this.showMessage(LOADING);
-    await this.session.logout();
+    await this.signOut();
     if (nav !== this.nav) return;
     if (notice) this.showAuth(notice);
     else this.showTitle();
   }
 
   private onSessionExpired(notice: FormError): void {
+    this.accountSettings?.signedOut(); // M4.16: the local copy keeps what is not sent yet
     // An open game connection keeps working (the token is only checked on join); the player
     // returns to the login when leaving the world.
     if (this.screen === 'world') this.sessionLost = notice;
@@ -3837,12 +4141,16 @@ export class App {
     active.travel.destroy(); // M6.2
     this.deps.world?.setLootClick(null);
     this.deps.world?.clearLoot();
-    if (active.pingTimer) clearInterval(active.pingTimer);
+    active.monitor.destroy(); // M4.16
     this.clearRunTimer();
     this.runIntent.reset();
     this.clearAttackTimer();
+    this.tabCycle.reset(); // M4.16
+    if (this.hotbarTimer) clearTimeout(this.hotbarTimer);
+    this.hotbarTimer = null;
     this.deps.world?.clearPlayers();
     this.leaveGate.track(active.connection.stop());
+    this.accountSettings?.flush(); // M4.16: after the fog was saved
   }
 }
 

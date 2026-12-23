@@ -1,11 +1,82 @@
 import type { EntityId, SimContext, SystemDef } from '../../core';
-import { startAutoAttack } from '../combat';
+import { planApproach, startAutoAttack } from '../combat';
+import { MovePath, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { Dead, Health, Mana } from '../vitals';
-import { cancelCast } from './api';
-import { Casting } from './components';
+import { cancelCast, useSkill } from './api';
+import { endApproach, isApproachable, refuseApproach } from './approach';
+import { Casting, SkillApproach, SkillCooldowns } from './components';
 import { distanceXZ, executeSkill } from './execute';
+import { SKILLS_ERRORS, SKILLS_MODULE_ID, type SkillsError } from './types';
+
+/** One tick of a walk into the range of a skill (M4.16). */
+function walkIntoRange(ctx: SimContext, entity: EntityId): void {
+  const { world, clock, content } = ctx;
+  const walk = world.get(entity, SkillApproach);
+  if (!walk) return; // dropped earlier in this run
+  const { skillId, target, seq } = walk;
+  const skill = Object.hasOwn(content.skills, skillId) ? content.skills[skillId] : undefined;
+  if (!skill || world.has(entity, Dead) || !isApproachable(world, entity, target)) {
+    endApproach(ctx, entity, 'cancelled');
+    return;
+  }
+  const position = world.require(entity, Position);
+  const targetPosition = world.require(target, Position);
+  const d = distanceXZ(position, targetPosition);
+  if (d <= skill.range_m + content.balance.skills.range_tolerance_m) {
+    if (world.has(entity, MovePath)) stopMoving(ctx, entity, 'halted');
+    stopSteering(ctx, entity, 'superseded');
+    const heading = Math.atan2(targetPosition.x - position.x, targetPosition.z - position.z);
+    if (d > 0 && heading !== position.heading) {
+      world.add(entity, Position, { x: position.x, z: position.z, heading });
+    }
+    // Arrived while the global cooldown runs: wait here for its end.
+    if ((world.get(entity, SkillCooldowns)?.gcdUntilMs ?? 0) > clock.nowMs) return;
+    // Ends the walk itself when accepted; a refusal (no mana) comes from here.
+    const used = useSkill(ctx, entity, skillId, { targetId: target, seq });
+    if (used.ok) return;
+    refuseApproach(ctx, entity, used.reason as SkillsError);
+    return;
+  }
+  const rules = content.balance.combat;
+  if (d > rules.max_target_distance_m || clock.nowMs >= walk.untilMs) {
+    refuseApproach(ctx, entity, SKILLS_ERRORS.out_of_range);
+    return;
+  }
+  const step = planApproach(ctx, entity, target, walk, {
+    by: SKILLS_MODULE_ID,
+    seq,
+    standOffM: Math.max(0, skill.range_m - rules.approach_margin_m),
+  });
+  if (step.kind === 'lost') {
+    refuseApproach(ctx, entity, SKILLS_ERRORS.out_of_range);
+  } else if (step.kind === 'planned') {
+    const current = world.get(entity, SkillApproach);
+    if (!current) return;
+    world.add(entity, SkillApproach, {
+      ...current,
+      repathAtMs: step.repathAtMs,
+      goal: step.goal,
+    });
+  }
+}
+
+/**
+ * `skills.approach` (update, order 12 = after `combat.update` (10), before `skills.cast` (15)): for
+ * every `SkillApproach` ascending: in reach halt, face the target, wait for the global cooldown and use
+ * the skill; else walk on like the auto-attack (`planApproach` of `combat`, path by `skills`). No way,
+ * farther than `combat.max_target_distance_m` or longer than `skills.approach_max_s` → `refused`
+ * (`out_of_range`), and the auto-attack the walk stopped goes on.
+ */
+export const approachSystem: SystemDef = {
+  id: 'skills.approach',
+  phase: 'update',
+  order: 12,
+  run(ctx) {
+    for (const entity of ctx.world.query(SkillApproach)) walkIntoRange(ctx, entity);
+  },
+};
 
 /** Completes (or interrupts) the cast of one entity whose time is up. */
 function completeCast(ctx: SimContext, entity: EntityId): void {

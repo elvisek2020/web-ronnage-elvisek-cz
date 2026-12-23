@@ -28,7 +28,6 @@ import {
   frame,
   h,
   keyCap,
-  lineIcon,
   niche,
   num,
   pennant,
@@ -37,7 +36,6 @@ import {
   setVars,
   stepFocus,
   tabStrip,
-  textButton,
   type KeyUse,
 } from '../ledger';
 import { createBagColumn } from './bag-column';
@@ -64,7 +62,6 @@ export interface ShopWindowOptions {
   confirmPriceShare: number;
   /** A trade was committed (sound, gesture). */
   committed: (stamp: Stamp) => void;
-  back: () => void;
   close: () => void;
 }
 
@@ -120,14 +117,6 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     h('span', 'shop-purse__label', {}, t('ui.shop.purse')),
     h('span', 'rl-money', {}, purse, coin()),
   );
-  const back = textButton(
-    'iron',
-    options.back,
-    lineIcon('back'),
-    h('span', '', {}, t('ui.shop.back_to_talk')),
-  );
-  back.classList.add('shop-back');
-  back.title = t('ui.shop.back_to_talk');
   const strip = tabStrip<ShopTab>(
     role,
     [
@@ -178,7 +167,6 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
       {},
       h('div', 'shop-head__who', {}, h('h2', 'rl-title', {}, name), pennant(person, t)),
       quip,
-      back,
       purseBox,
       closeButton(t('ui.shop.close'), options.close),
     ),
@@ -373,7 +361,8 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
 
   const setAlt = (on: boolean) => root.classList.toggle('is-alt', on);
   const onKeyUp = (event: KeyboardEvent) => {
-    if (event.key === 'Alt') setAlt(false);
+    // M4.16: macOS sends no keyup for a key released while Cmd is held.
+    if (event.key === 'Alt' || event.key === 'Meta') setAlt(false);
   };
   const onBlur = () => setAlt(false);
   window.addEventListener('keyup', onKeyUp);

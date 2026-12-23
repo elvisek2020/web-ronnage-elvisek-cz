@@ -162,6 +162,8 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
   bus.on('movement.stop_requested', ({ entity }) => cancel(entity));
   bus.on('movement.steer_intent', ({ entity }) => cancel(entity));
   bus.on('combat.auto_attack_started', ({ entity }) => cancel(entity));
+  // M4.16: walking into the range of a skill is a new own walk, also before its first path.
+  bus.on('skills.approach_started', ({ entity }) => cancel(entity));
   bus.on('vitals.died', ({ entity }) => cancel(entity));
   // M4.8 × M5: sitting down halts the walk with a plain `movement.stopped`; the player asked to
   // sit, so the approach ends silently instead of failing as `out_of_range` on the next tick.

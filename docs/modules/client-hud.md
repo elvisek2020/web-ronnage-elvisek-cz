@@ -74,8 +74,8 @@ slotem 1 nevypadala jako klávesa; tooltip a přístupné jméno říkají úrov
 (`levelMedallionTooltip`: `ui.hud_level.tooltip` „Úroveň 3 · zkušenosti 120 / 400“, na stropu
 `ui.hud_level.tooltip_max`; `setLevel(level, {xp, xpToNext})` z `progress`). **Jmenovky pod HUD**
 zmizí okamžitě (bez přechodu, `.labels > .label--under-hud`), zpět se vrací plynule, takže
-jmenovka pohybujícího se moba nikdy nebliká přes kompas ani rámeček cíle. **Ping** vlevo dole má
-místo tečky tři čárky signálu (tečka stavu připojení je jen ve stavovém panelu). **Minimapa:**
+jmenovka pohybujícího se moba nikdy nebliká přes kompas ani rámeček cíle. (Ping vlevo dole
+z téhož kola nahradil v M4.16 monitor výkonu.) **Minimapa:**
 podstavec se jménem oblasti a tlačítky je zasunutý 22 px pod prstenec a má jeho bronzový lem,
 roh tak působí jako jeden kus. Celek lišty zůstává posunutý doprava od středu tam, kde by jinak
 zasáhl do sloupce chatu (vědomé rozhodnutí; menší sloty kvůli symetrii by zhoršily ovládání);
@@ -98,7 +98,8 @@ ukazatelů**, nikdy přes pruh many. Chat je zhruba dvakrát vyšší a na širo
 | Tlačítka oken (M4.11)  | `ui/hud-menu.ts` – `createHudMenu`, `HUD_MENU_ITEMS`, `HUD_MENU_KEY_ACTIONS`, `HUD_MENU_ICONS`, čisté `hudMenuTooltip`, `hudMenuLabelKey`, `ariaKeyShortcut`, `bagFillText`                                                                                                                  |
 | Horní rozložení        | `ui/screens/world-hud.ts` – sloupec `.hud__topleft` (nabídka + stavový panel), `setStatusBoxVisible`, `hudMenu`; styly `ui/styles/hud-layout.css` (M4.11, importují ho `world-hud.ts` a `hud-menu.ts`)                                                                                       |
 | Lišta akcí             | `ui/action-bar.ts` – `createActionBar`, čisté `actionBarModel`, `initialActionBarState(styl, sloty)`, `attackStyleOf`, `boundKeyText`, `ACTION_BAR_SLOTS` (10); M7 `slotTooltipText`, `skillKnown`, `fallbackEntries`                                                                        |
-| Přetahování            | `ui/hotbar-drag.ts` (M7) – HTML5 drag and drop + náhrada pro dotyk/pero, čisté `decodeDragPayload`, `dropMessages`, `applyHotbarSets`                                                                                                                                                        |
+| Přetahování (M4.16)    | `ui/drag/` – `createDragLayer` (jediné přetahování v HUD, jen pointer events, `drag.css`), čisté `ui/hotbar-drag.ts` (`hotbarPayload`, `dropMessages`, `applyHotbarSets`, `awayFrom`), `skills/hotbar-outbox.ts` (fronta `hotbar_set`)                                                       |
+| Monitor výkonu (M4.16) | `ui/perf-monitor/` – `monitor.ts` (panel, časovače), `recorder.ts` (snímky a odezva), čisté `perf-text.ts`, `browser-name.ts`; `RenderView.setFrameMeter`, `renderStats`                                                                                                                     |
 | Lišty sesílání, účinky | `ui/skill-hud.ts` (M7) – `createCastBar('own' \| 'target')`, `createEffectRow('self' \| 'target')`                                                                                                                                                                                           |
 | Ikony                  | `ui/icons.ts` – vlastní SVG `sword`, `staff`, `sit`, M7 `lock` a `SKILL_ICON_PATHS`, M4.9 runy `rune_life` a `rune_mind`, M4.11 `bag`, `person`, `book`, `map`, `compass` a `iconPaths`                                                                                                      |
 | Styly                  | `ui/styles/gauges.css` (M4.9, nahradil `orbs.css`) a M7 `ui/styles/skills.css` (oba importuje `combat-hud.ts`), zbytek rámečku cíle v `ui/hud.css`                                                                                                                                           |
@@ -267,11 +268,13 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 - Počet slotů = `balance.skills.hotbar_slots` z katalogu dovedností (M4.9: **10**, meze
   `HOTBAR_SLOT_BOUNDS` 2–10; bez katalogu `FALLBACK_HOTBAR_SLOTS` 10). Obsah slotů je
   `ActionBarState.entries` (`hotbar` ze serveru; než dorazí, výchozí lišta třídy z katalogu
-  `defaultHotbar`: útok, sednout, dovednosti povolání v pořadí knihy, zbytek prázdný). Druhy slotů:
+  `defaultHotbar`: útok, dovednosti povolání v pořadí knihy, zbytek prázdný; „Sednout“ na slotu 2 mají
+  jen postavy založené před M4.16). Druhy slotů:
   `attack`, `sit`, `skill`, `empty` (neznámá dovednost = prázdný).
 - Klávesy `hotbar_1`…`hotbar_10` (výchozí 1–9 a 0, nastavení v6) aktivují sloty, nápověda v rohu
-  je jejich klávesa (u útoku a sednutí při nepřiřazené klávese slotu dál `F` / `V`; M4.9 ji
-  ukazuje tlumeně i prázdný slot, takže deset pozic čte jako 1–9, 0). `F` a `V` fungují dál.
+  je jejich klávesa (u útoku a sednutí při nepřiřazené klávese slotu klávesa akce `attack` / `sit`; M4.9 ji
+  ukazuje tlumeně i prázdný slot, takže deset pozic čte jako 1–9, 0). Od M4.16 útok vlastní výchozí
+  klávesu nemá: tooltip proto jmenuje klávesu slotu, na kterém leží.
 - Slot dovednosti: ikona dovednosti, tooltip (`slot_skill_hint {key, name}`, úroveň, čísla, popis,
   účinky, pak stav), vypnutý (`aria-disabled`) před naučením (zámek, `slot_locked`), po smrti,
   při sesílání jiné dovednosti a u dovednosti na nepřítele bez živého moba v cíli
@@ -280,12 +283,19 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   připravených slotů dovedností, nedostatek many modrý nádech (`slot_no_mana`), sesílaná dovednost
   fialově zvýrazněná. Všechno platí pro všech 10 slotů. Obnovení slot nevypíná, rozhoduje server.
 - Pravé tlačítko na slotu ho vyprázdní (`hotbar_set {slot, entry: null}`), přetažení položky
-  knihy dovedností na slot ho nastaví, přetažení slotu na slot je prohodí (dvě `hotbar_set`). Změna
-  se ukáže hned (optimisticky), `hotbar` ji potvrdí, `hotbar_rejected` vrátí poslední potvrzenou
-  lištu a ukáže důvod. Uložená vlastní lišta z doby pěti slotů se nedoplňuje: sloty 6–10 začnou
+  knihy dovedností na slot ho nastaví, přetažení slotu na slot je prohodí (dvě `hotbar_set`), od M4.16
+  tažení víc než 24 px mimo lištu slot vyprázdní (viz Přetahování). Změna
+  se ukáže hned (optimisticky), `hotbar` ji potvrdí, `hotbar_rejected` vrátí jen tu odmítnutou
+  a ukáže důvod. Server bere čtyři `hotbar_set` za sekundu a zbytek zahodí, proto je `HotbarOutbox`
+  posílá sám pomaleji (nárazově 4, pak 3/s) a zbytek počká: dvě rychlá prohození jdou hned, třetí se
+  neztratí. Lišta na obrazovce = poslední potvrzená + všechny změny bez odpovědi, takže první odpověď
+  prohození nikdy neukáže jeho půlku. Změna bez odpovědi do 4 s se vzdá. Uložená vlastní lišta z doby pěti slotů se nedoplňuje: sloty 6–10 začnou
   prázdné (rozhodnutí M4.9.md §12).
 - Prázdný slot: čárkovaný rámeček, tooltip `ui.skills.slot_empty_hint {key}` (klávesa knihy
   dovedností); bez katalogu (starší bundle) `ui.action_bar.empty_hint`.
+- **Cesta na dosah (M4.16):** slot dovednosti, za kterou postava jde (`skill_approach`), má otáčející se
+  čárkovaný rámeček (`action-slot--approach`, s omezeným pohybem stojí), řádek tooltipu
+  a `aria-description` `ui.skill_approach.walking` ([client-skills.md](client-skills.md)).
 - Časové části (obnovení, GCD, sesílání, účinky) čte `CombatHud` ze `SkillHudSource`: lišty
   sesílání každý snímek, lištu a řady účinků desetkrát za sekundu (jen když něco běží); tooltip se
   přepočítává jen při změně.
@@ -339,11 +349,60 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   asi sedm ikon vedle lišty sesílání, další řady rostou nahoru), v rámečku cíle pod pruhem života lišta sesílání cíle a řada jeho
   účinků (`effects-target`). U hráče v cíli ukazuje rámeček i cíl cíle (`PlayerState.targetId`).
 
+## Přetahování (M4.16)
+
+Do M4.15 přetahování mezi sloty nefungovalo myší v žádném prohlížeči: slot na `mousedown` volá
+`preventDefault()` (klik mu nesmí nechat fokus) a tím se HTML5 tažení nikdy nezačne. `ui/drag/` proto
+používá jen pointer events, stejně pro myš, prst i pero, a v HUD žádné HTML5 tažení nezůstalo. Nativní tažení
+by navíc spolklo puštění kláves chůze a „pustit mimo“ by nešlo odlišit od `Esc`.
+
+- Jedna vrstva na návštěvu světa (`WorldHud.drag`) pro lištu, knihu dovedností i okno Postava. Stisk levým
+  tlačítkem zdroj připraví, po 6 px začne tažení: kopie obrázku jde za ukazatelem, zdroj zesvětlá a místo,
+  kam věc jde pustit, se rozsvítí. Kratší pohyb zůstává klikem, klik po tažení se zahodí.
+- Cíl je nejvnitřnější registrované místo pod ukazatelem, které věc přijme. Jinde rozhoduje zdroj:
+  slot lišty se víc než 24 px od ní (`REMOVE_DISTANCE_PX`) vyprázdní a u obrázku je předem napsáno
+  „Odebrat z lišty“; v mezeře nebo těsně vedle se nestane nic.
+- Bez změny ho ukončí `Esc` (`App.escape` se vrstvy ptá první, okna zůstanou otevřená), pravé tlačítko, ztráta
+  ukazatele nebo okna prohlížeče, zavření okna, ze kterého se táhne, otevření okna přes HUD (`M`, `F10`), smrt a nová místnost.
+- Z knihy nebo batohu na plný slot: co v něm bylo, jde na první prázdný (když žádný není, zmizí). Co už na liště
+  je, se přesune, nikdy tam není dvakrát (`dropMessages`).
+- Útok nemá vlastní klávesu. Když z lišty zmizí poslední a akce `attack` žádnou nemá, hláška řekne, že ho vrátí
+  kniha dovedností (`attackLeft`, `ui.bar_drag.attack_gone`).
+- Posluchače visí na `window` jen po dobu stisku. Chůze při tažení běží dál a puštění klávesy ji zastaví.
+
+## Monitor výkonu (M4.16)
+
+Jeden přepínač „Monitor výkonu“ (Nastavení → Grafika, `interface.monitor`) místo ukazatele FPS a odezvy.
+Zapnutý ukáže celý panel (`.perf`) vlevo dole mezi pilulkou běhu a chatem, bez dalších úrovní:
+
+| Řádek | Obsah                                                                                                             |
+| ----- | ----------------------------------------------------------------------------------------------------------------- |
+| 1     | FPS za poslední sekundu, nejhorší 1 % (průměr nejpomalejšího 1 % z 600 snímků), čas snímku a z toho podíl skriptu |
+| 2     | odezva (medián 5) a kolísání (průměrný rozdíl sousedních, 10 vzorků), velikost obrazu a kvalita                   |
+| 3     | volání vykreslení, trojúhelníky, textury (celý snímek se všemi průchody)                                          |
+| 4     | hráči, tvorové a lidé v okolí, „Zkopírovat měření“                                                                |
+| 5     | jen `gm` a `admin`: tick serveru (`server_perf` každé 2 s; hráči ho server neposílá)                              |
+
+- **Barva** patří jen číslu, které je problém: nejhorší 1 % pod 20 FPS, odezva přes 150 ms, tick od 80 % svého
+  času (`PerfLine.bad`). Druhé sloupce prvních dvou řádků začínají na stejném místě.
+- **Podíl skriptu** = čas uvnitř našeho snímku kreslicí smyčky ku času mezi snímky. Vytížení procesoru
+  a grafiky prohlížeč neprozradí, proto tu není. Neznámá hodnota je „–“, mezera přes 1 s (skrytá záložka)
+  není pomalý snímek a měření začne znovu.
+- **Místo:** šířka chatu (vedle okna Postava končí se stejným okrajem), výška `--perf-h`
+  (`styles/hud-layout.css`, 0 = vypnuto) zvedá levý sloupec a ubírá chatu, takže se nic nepřekrývá. Písmo
+  má aspoň 11 skutečných px i při měřítku 0,8. Pod rozhovorem a obchodem zbývají dva řádky, aby se vešel
+  řádek pro psaní do chatu; „Zkopírovat měření“ je tam jako ikona na konci druhého. V úzkém panelu zmizí vedlejší čísla, kopie má vždy všechno.
+- **Cena:** vypnutý neběží vůbec (žádný háček snímku, časovač ani ping). Zapnutý zapíše za snímek dvě čísla
+  do pevných polí, texty se mění jednou za sekundu a jen tam, kde se liší (`contain: strict`).
+- **Kopie a hlášení:** `perfText` = panel, verze, čas, zóna a pozice, prohlížeč a okno, nejvýš 1200 znaků, nikdy
+  jméno ani e-mail. Totéž (z chvíle otevření dialogu) jde se zapnutým monitorem do „Nahlásit chybu“
+  jako `context.performance`; dialog to říká a správci to uvidí v detailu hlášení i v `reports show`.
+
 ## Rozmístění (`ui/styles/gauges.css`)
 
 - Dole uprostřed, `bottom: 40px` (M4.9; dřív 64 px nad řádkem nápovědy ovládání, který zmizel),
-  nad lištou zkušeností a štítkem verze. Pilulka běhu a odezva (`.hud__meta`,
-  `styles/controls.css`) sjely na `bottom: 22px` a levý sloupec `.hud__left` (průvodce a chat)
+  nad lištou zkušeností a štítkem verze. Pilulka běhu (`.hud__meta`,
+  `styles/controls.css`) sjela na `bottom: 22px` a levý sloupec `.hud__left` (průvodce a chat)
   končí 50 px nad spodkem místo 66 px.
 - Rozměry jsou sdílené tokeny na `.screen--world`, aby je viděl i levý sloupec a seznam chatu:
   `--hud-width = 100vw / --ui-scale` (místní šířka zvětšeného `.hud`; `vw` uvnitř zoomu se
@@ -404,7 +463,8 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 `gaugeDigits`. M4.11 `ui/hud-menu.test.ts`: pořadí tlačítek, výchozí klávesy C a I, K, M, ikony,
 tooltip s klávesou i bez ní, `ariaKeyShortcut`. M7: `ui/action-bar.test.ts` (rozložení podle
 `hotbar` s 10 sloty a klávesami 1–9, 0, zámek, vypnutí bez cíle, sesílání, odpočet a GCD, nádech
-many, tooltip), `ui/hotbar-drag.test.ts`, `ui/icons.test.ts` (každé `SKILL_ICONS` id má kresbu,
+many, tooltip), `ui/hotbar-drag.test.ts`, M4.16 `ui/drag/drag-layer.test.ts`, `skills/hotbar-outbox.test.ts`,
+`ui/perf-monitor/perf-monitor.test.ts`, `ui/icons.test.ts` (každé `SKILL_ICONS` id má kresbu,
 M4.11 ikony oken mají čistá data cest). `ui/combat-hud.test.ts`: `actionBarModel` (10 slotů,
 vypnutí, tooltipy včetně důvodu u cíle, na který zaútočit nejde, zvýraznění), `attackStyleOf`,
 `boundKeyText`, `barPercent`. `ui/hud-scale-css.test.ts` staticky hlídá sdílené tokeny celku
@@ -427,9 +487,8 @@ a stejnou kontrolu v prohlížeči při osmi velikostech okna (600 × 900 až 25
 
 ## Omezení
 
-- Lišta má 10 slotů na jedné stránce (stránky lišty později), přetahování na dotykových
-  zařízeních jen přes náhradní ovládání ukazatelem. M4.10: předměty na liště jen použitelné
-  (lektvary, tonika), tažení z batohu jen myší (jinak „Na lištu“).
+- Lišta má 10 slotů na jedné stránce (stránky lišty později). M4.10: předměty na liště jen použitelné
+  (lektvary, tonika).
 - Velmi úzké okno nebo velké měřítko: celek je složený pod zvednutým chatem, chat má pak méně
   řádků (panel aspoň 118 px) a průvodce se posouvá uvnitř; skrytý chat (`H`,
   [client-chat.md](client-chat.md)) místo uvolní. Zvednutí počítá s jednou řadou ikon účinků;
@@ -448,7 +507,7 @@ HUD leží nad vrstvou jmenovek (CSS2D, `#viewport .labels`) a je částečně p
 okraje rámečku cíle), takže jmenovka pod ním byla nečitelná a rušila i HUD („Mech 13 m rouk“).
 `ui/hud-occluders.ts` (`collectHudOccluders`, `HUD_OCCLUDER_SELECTOR`, čisté `rectsOverlap`) čte
 obdélníky pevných kusů HUD (panely, kompas a od M4.13 i vzdálenosti pod ním, kruh a podstavec minimapy, chat, průvodce, ukazatele,
-lišta a tlačítka oken, sesílání, lišta XP, chůze a ping, verze, pruhy událostí a údržby, okno postavy, panel cestovního kamene;
+lišta a tlačítka oken, sesílání, lišta XP, chůze, monitor výkonu, verze, pruhy událostí a údržby, okno postavy, panel cestovního kamene;
 skrytý stavový panel ne) v pixelech klienta. `App.syncLabelOccluders` je čte ve snímku světa nejvýš
 každých 200 ms a předá `WorldView.setLabelOccluders`; `NameplateDeclutter.setOccluders` pak každé
 jmenovce, popisku kořisti a bublině, jejíž vykreslený (posunutý) obdélník některý překrývá, dá třídu

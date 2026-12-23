@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { defaultBindings, findConflicts, KEY_ACTIONS, FIXED_CONTROLS } from '../../input/keymap';
+import {
+  defaultBindings,
+  findConflicts,
+  keySet,
+  KEY_ACTIONS,
+  FIXED_CONTROLS,
+} from '../../input/keymap';
 import {
   ClientSettingsSchema,
   DEFAULT_SETTINGS,
@@ -10,10 +16,12 @@ import {
   INTERFACE_TOGGLES,
   captureKey,
   keybindModel,
-  resetBindings,
   resolveConflict,
   startCapture,
   withAlwaysRun,
+  withKeySet,
+  activeKeySet,
+  hasOwnKeys,
   withBindings,
   withInterfaceToggle,
   withUiScale,
@@ -39,14 +47,34 @@ describe('controls and interface updates (M4.5)', () => {
     expect(withUiScale(BASE, Number.NaN).interface.uiScale).toBe(1);
   });
 
-  it('reset restores the default keys only', () => {
+  it('M4.16: a set restores all its keys and its way of running, nothing else', () => {
     const changed = withAlwaysRun(
       withBindings(BASE, { ...defaultBindings(), map: ['KeyN', null] }),
-      true,
+      false,
     );
-    const reset = resetBindings(changed);
-    expect(reset.controls.bindings).toEqual(defaultBindings());
-    expect(reset.controls.alwaysRun).toBe(true);
+    expect(withKeySet(changed, 'default')).toEqual(BASE);
+    const classic = withKeySet(changed, 'classic');
+    expect(classic.controls.alwaysRun).toBe(false);
+    expect(classic.controls.bindings).toEqual({
+      ...defaultBindings(),
+      run_hold: ['ShiftLeft', 'ShiftRight'],
+      attack: ['KeyF', null],
+      pickup: ['KeyG', null],
+      inventory: ['KeyI', null],
+    });
+    expect(findConflicts(classic.controls.bindings)).toEqual([]);
+  });
+
+  it('knows which set is on and when taking one would lose own keys', () => {
+    const keys = defaultBindings();
+    expect([activeKeySet(keys), hasOwnKeys(keys)]).toEqual(['default', false]);
+    const classic = keySet('classic').bindings;
+    expect([activeKeySet(classic), hasOwnKeys(classic)]).toEqual(['classic', false]);
+    // A mix of both sets loses nothing, it is only neither of them.
+    const mixed = { ...keys, run_hold: classic.run_hold };
+    expect([activeKeySet(mixed), hasOwnKeys(mixed)]).toEqual(['own', false]);
+    const own = { ...keys, map: ['KeyN', null] as [string, null] };
+    expect([activeKeySet(own), hasOwnKeys(own)]).toEqual(['own', true]);
   });
 });
 
@@ -66,9 +94,9 @@ describe('keybindModel', () => {
       FIXED_CONTROLS.map((control) => control.id).sort(),
     );
     const movement = model[0];
-    expect(movement?.actions.find((row) => row.action === 'run_hold')?.slots).toEqual([
-      'ShiftLeft',
-      'ShiftRight',
+    expect(movement?.actions.find((row) => row.action === 'run_toggle')?.slots).toEqual([
+      'KeyR',
+      null,
     ]);
   });
 });
@@ -128,21 +156,21 @@ describe('capture state machine', () => {
   });
 
   it('swapping into an empty slot leaves the other slot empty', () => {
-    const conflict = captureKey(startCapture({ action: 'map', slot: 1 }), 'KeyF', bindings).state;
+    const conflict = captureKey(startCapture({ action: 'map', slot: 1 }), 'KeyV', bindings).state;
     const swapped = resolveConflict(conflict, 'swap', bindings);
-    expect(swapped.bindings?.map).toEqual(['KeyM', 'KeyF']);
-    expect(swapped.bindings?.attack).toEqual([null, null]);
+    expect(swapped.bindings?.map).toEqual(['KeyM', 'KeyV']);
+    expect(swapped.bindings?.sit).toEqual([null, null]);
   });
 
   it('conflicts with the other slot of the same action', () => {
     const conflict = captureKey(
-      startCapture({ action: 'run_hold', slot: 0 }),
-      'ShiftRight',
+      startCapture({ action: 'pickup', slot: 0 }),
+      'Space',
       bindings,
     ).state;
-    expect(conflict).toMatchObject({ kind: 'conflict', other: { action: 'run_hold', slot: 1 } });
+    expect(conflict).toMatchObject({ kind: 'conflict', other: { action: 'pickup', slot: 1 } });
     const swapped = resolveConflict(conflict, 'swap', bindings);
-    expect(swapped.bindings?.run_hold).toEqual(['ShiftRight', 'ShiftLeft']);
+    expect(swapped.bindings?.pickup).toEqual(['Space', 'KeyF']);
   });
 
   it('cancel and Esc leave a conflict without changes; other keys are ignored', () => {

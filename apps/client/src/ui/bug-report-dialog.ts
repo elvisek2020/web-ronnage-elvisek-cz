@@ -39,6 +39,8 @@ export interface BugReportDialogOptions {
   context: BugReportWorldContext;
   /** Recent client errors, read when the report is sent. */
   errors: () => readonly ClientErrorEntry[];
+  /** M4.16: text of „Monitor výkonu“, null while it is off. */
+  performance?: string | null;
   /** CSS pixel size of the window, read when the report is sent. */
   viewport?: () => { width: number; height: number } | null;
   /** `POST /api/bug-report` (through `session.withAccessToken`); rejects with an `ApiError`. */
@@ -135,6 +137,9 @@ export function openBugReportDialog(options: BugReportDialogOptions): OverlayHan
       category,
     ),
     el('p', { className: 'panel__note', text: t('ui.bug_report.privacy') }),
+    options.performance
+      ? el('p', { className: 'panel__note', text: t('ui.monitor.attached') })
+      : null,
     error,
     el('div', { className: 'shell-panel__actions bug-report__actions' }, cancel, submit),
   );
@@ -186,6 +191,7 @@ export function openBugReportDialog(options: BugReportDialogOptions): OverlayHan
       ...options.context,
       viewport: (options.viewport ?? browserViewport)(),
       errors: options.errors(),
+      performance: options.performance ?? null,
     });
     setSending(true);
     options.submit(request).then(

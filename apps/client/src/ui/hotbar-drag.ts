@@ -1,11 +1,10 @@
 /**
- * M7 (docs/milestones/M7.md §9.4): drag and drop onto the action bar. Sources are skill book rows
- * (an entry: a skill or a built-in action) and the bar's own slots (moving swaps two slots);
- * targets are the bar slots (`data-slot`, 1-based). HTML5 drag and drop for the mouse, plus a
- * pointer fallback for touch and pen (HTML5 drag events do not fire there): press, move, release
- * over a slot. The payload parsing is pure and tested in node.
+ * What a drag does to the action bar (M7, docs/milestones/M7.md §9.4; M4.16: the pointer part is
+ * `ui/drag`). Sources are skill book rows and bag items (an entry) and the bar's own slots (moving swaps
+ * two slots); the answer is a list of `hotbar_set` messages. Pure, tested in node.
  */
-import { HotbarEntrySchema, type HotbarEntry } from '@ronnage/protocol';
+import type { HotbarEntry } from '@ronnage/protocol';
+import { REMOVE_DISTANCE_PX, type DragPayload } from './drag/contracts';
 
 /** What is being dragged. */
 export type HotbarDragPayload =
@@ -13,45 +12,27 @@ export type HotbarDragPayload =
   /** A bar slot (0-based) moved onto another one: the two swap. */
   | { kind: 'slot'; from: number };
 
-/** MIME type of the payload in `DataTransfer` (custom, so other drags are ignored). */
-export const HOTBAR_DRAG_TYPE = 'application/x-ronnage-hotbar';
-
-/** The payload as stored in `DataTransfer`. */
-export function encodeDragPayload(payload: HotbarDragPayload): string {
-  return JSON.stringify(payload);
+/** What a drag (`ui/drag`) means for the bar, null = nothing (a sword from the bag). */
+export function hotbarPayload(payload: DragPayload): HotbarDragPayload | null {
+  if (payload.fromSlot !== undefined) return { kind: 'slot', from: payload.fromSlot };
+  return payload.entry && { kind: 'entry', entry: payload.entry };
 }
 
-/** A valid payload or null (anything else dropped on the bar is ignored). */
-export function decodeDragPayload(
-  raw: string | null | undefined,
-  slotCount: number,
-): HotbarDragPayload | null {
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 256) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof value !== 'object' || value === null) return null;
-  const record = value as Record<string, unknown>;
-  if (record.kind === 'slot') {
-    const from = record.from;
-    return Number.isInteger(from) && (from as number) >= 0 && (from as number) < slotCount
-      ? { kind: 'slot', from: from as number }
-      : null;
-  }
-  if (record.kind === 'entry') {
-    const parsed = HotbarEntrySchema.safeParse(record.entry);
-    return parsed.success ? { kind: 'entry', entry: parsed.data } : null;
-  }
-  return null;
+/** The pointer is well outside of the bar: letting go there takes the thing off it. */
+export function awayFrom(
+  bar: { left: number; top: number; right: number; bottom: number },
+  at: { x: number; y: number },
+): boolean {
+  const dx = Math.max(bar.left - at.x, 0, at.x - bar.right);
+  const dy = Math.max(bar.top - at.y, 0, at.y - bar.bottom);
+  return Math.hypot(dx, dy) > REMOVE_DISTANCE_PX;
 }
 
 /**
- * The `hotbar_set` messages of a drop (in send order): an entry onto a slot sets it; a slot onto
- * another swaps both (the source gets what the target held, maybe null); a slot onto itself and
- * an entry equal to what the slot holds send nothing.
+ * The `hotbar_set` messages of a drop (in send order): a slot onto another swaps both (the source gets
+ * what the target held, maybe null). An entry from the book or the bag that is on the bar already moves
+ * from there, a new one sets the slot and what was there goes to the first empty one, when there is any.
+ * A slot onto itself and an entry equal to what the slot holds send nothing.
  */
 export function dropMessages(
   bar: readonly (HotbarEntry | null)[],
@@ -60,10 +41,17 @@ export function dropMessages(
 ): { slot: number; entry: HotbarEntry | null }[] {
   if (target < 0 || target >= bar.length) return [];
   const current = bar[target] ?? null;
+  let from: number;
   if (payload.kind === 'entry') {
-    return sameEntry(current, payload.entry) ? [] : [{ slot: target, entry: payload.entry }];
-  }
-  const from = payload.from;
+    const { entry } = payload;
+    if (sameEntry(current, entry)) return [];
+    from = bar.findIndex((held) => sameEntry(held, entry));
+    if (from < 0) {
+      const free = current === null ? -1 : bar.indexOf(null);
+      const placed = { slot: target, entry };
+      return free < 0 ? [placed] : [placed, { slot: free, entry: current }];
+    }
+  } else from = payload.from;
   if (from === target || from < 0 || from >= bar.length) return [];
   const moved = bar[from] ?? null;
   if (sameEntry(moved, current)) return [];
@@ -71,6 +59,16 @@ export function dropMessages(
     { slot: target, entry: moved },
     { slot: from, entry: current },
   ];
+}
+
+/** The change took the last attack off the bar. */
+export function attackLeft(
+  before: readonly (HotbarEntry | null)[],
+  after: readonly (HotbarEntry | null)[],
+): boolean {
+  const has = (bar: readonly (HotbarEntry | null)[]) =>
+    bar.some((entry) => entry?.type === 'action' && entry.id === 'attack');
+  return has(before) && !has(after);
 }
 
 export function sameEntry(a: HotbarEntry | null, b: HotbarEntry | null): boolean {
@@ -86,89 +84,4 @@ export function applyHotbarSets(
   const next = [...bar];
   for (const set of sets) if (set.slot >= 0 && set.slot < next.length) next[set.slot] = set.entry;
   return next;
-}
-
-/** Element of a bar slot under a client point (pointer fallback), or null. */
-function slotAt(x: number, y: number): HTMLElement | null {
-  const hit = document.elementFromPoint(x, y);
-  return hit instanceof Element ? (hit.closest<HTMLElement>('[data-hotbar-slot]') ?? null) : null;
-}
-
-/** Pointer moves farther than this (px) before a touch press counts as a drag. */
-const POINTER_DRAG_PX = 8;
-
-/**
- * Makes `source` draggable onto the bar: HTML5 for the mouse, the pointer fallback for touch/pen.
- * `payload()` is read when the drag starts (null = nothing to drag). `onPointerDrop(slot0,
- * payload)` performs a fallback drop (HTML5 drops are handled by the slot's own listener).
- */
-export function makeHotbarDraggable(
-  source: HTMLElement,
-  payload: () => HotbarDragPayload | null,
-  onPointerDrop: (slot: number, payload: HotbarDragPayload) => void,
-): void {
-  source.draggable = true;
-  source.addEventListener('dragstart', (event) => {
-    const value = payload();
-    if (!value || !event.dataTransfer) {
-      event.preventDefault();
-      return;
-    }
-    event.dataTransfer.setData(HOTBAR_DRAG_TYPE, encodeDragPayload(value));
-    event.dataTransfer.effectAllowed = value.kind === 'slot' ? 'move' : 'copy';
-    source.classList.add('hotbar-drag--source');
-  });
-  source.addEventListener('dragend', () => source.classList.remove('hotbar-drag--source'));
-  source.addEventListener('pointerdown', (down) => {
-    if (down.pointerType === 'mouse' || !down.isPrimary) return;
-    const value = payload();
-    if (!value) return;
-    let dragging = false;
-    const move = (event: PointerEvent) => {
-      if (
-        !dragging &&
-        Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) > POINTER_DRAG_PX
-      ) {
-        dragging = true;
-        source.classList.add('hotbar-drag--source');
-      }
-    };
-    const up = (event: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      source.classList.remove('hotbar-drag--source');
-      if (!dragging || event.type === 'pointercancel') return;
-      const slot = slotAt(event.clientX, event.clientY);
-      const index = slot ? Number(slot.dataset.hotbarSlot) - 1 : Number.NaN;
-      if (Number.isInteger(index) && index >= 0) onPointerDrop(index, value);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-  });
-}
-
-/** Makes a bar slot accept HTML5 drops (`slot0` 0-based). */
-export function acceptHotbarDrops(
-  target: HTMLElement,
-  slot0: number,
-  slotCount: () => number,
-  onDrop: (slot: number, payload: HotbarDragPayload) => void,
-): void {
-  const accepts = (event: DragEvent) =>
-    event.dataTransfer?.types.includes(HOTBAR_DRAG_TYPE) === true;
-  target.addEventListener('dragover', (event) => {
-    if (!accepts(event)) return;
-    event.preventDefault();
-    target.classList.add('action-slot--drop');
-  });
-  target.addEventListener('dragleave', () => target.classList.remove('action-slot--drop'));
-  target.addEventListener('drop', (event) => {
-    target.classList.remove('action-slot--drop');
-    if (!accepts(event)) return;
-    event.preventDefault();
-    const value = decodeDragPayload(event.dataTransfer?.getData(HOTBAR_DRAG_TYPE), slotCount());
-    if (value) onDrop(slot0, value);
-  });
 }

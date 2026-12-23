@@ -48,12 +48,14 @@ export function stepKeyParams(
 
 /**
  * M4.8: ICU params every step text and title gets from the settings (`TUTORIAL_SETTING_PARAMS`):
- * `click_attack` = `controls.clickAttack`, so the attack step matches the left-click mode.
+ * `click_attack` = `controls.clickAttack`, so the attack step matches the left-click mode; M4.16:
+ * `always_run` = `controls.alwaysRun`, so the run step says what R really does.
  */
 export function stepSettingParams(
   clickAttack: ClickAttackMode,
+  alwaysRun: boolean,
 ): Record<TutorialSettingParam, string> {
-  return { click_attack: clickAttack };
+  return { click_attack: clickAttack, always_run: alwaysRun ? 'yes' : 'no' };
 }
 
 /** Texts of the panel for a view; null when the panel is hidden. */
@@ -64,6 +66,7 @@ export function tutorialPanelContent(
   t: Translate,
   bindings: KeyBindings,
   clickAttack: ClickAttackMode = 'instant',
+  alwaysRun = true,
 ): TutorialPanelContent | null {
   if (!tutorial || view.kind === 'hidden') return null;
   const title = t('ui.tutorial.title');
@@ -86,7 +89,7 @@ export function tutorialPanelContent(
     title,
     heading: t(step.title_key),
     text: t(step.text_key, {
-      ...stepSettingParams(clickAttack),
+      ...stepSettingParams(clickAttack, alwaysRun),
       ...stepKeyParams(step.keys, bindings, t),
     }),
     progress: t('ui.tutorial.progress', number),

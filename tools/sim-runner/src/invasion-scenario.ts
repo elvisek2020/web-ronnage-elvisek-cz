@@ -19,7 +19,7 @@
  * and the leaver is back; `evaluateInvasion` then checks the acceptance: outcome `success`, the
  * rewarded characters == the eligible contributors (leaver included), nobody twice, the idle
  * character nothing, exactly one `event_reward` ledger group per rewarded character with the
- * reward's currency. Deterministic: decisions read only the sim state (no randomness of its own).
+ * gold of its level (M4.16). Deterministic: decisions read only the sim state (no randomness of its own).
  */
 import type { ContentBundle, Invasion } from '@ronnage/content-schema';
 import {
@@ -57,6 +57,7 @@ import {
 import { autoCommitInventory, type AutoCommitInventory } from '@ronnage/sim/testing';
 import { createInventoryInvariants } from './invariants';
 import { isWalkablePoint, ScenarioError, scenarioGrid, type ScenarioGrid } from './nav';
+import { eventRewardFor } from '@ronnage/shared';
 import {
   populateTracker,
   scenarioInvariants,
@@ -230,12 +231,16 @@ export function createInvasionScenario(
     leaverBack: false,
     problems: [],
   };
+  const rules = { xpToNext: content.balance.progression.xp_to_next, items: content.items };
   let startResult: string | undefined;
   let ended = false;
   let successTick: number | null = null;
   /** Eligible characters by `contributionsOf` at the success tick. */
   let eligibleAtSuccess: string[] = [];
-  let planned: string[] = [];
+  const planned = new Set<string>();
+  /** M4.16: gold each character must get: by its level when the raid was won. */
+  const expected = new Map<string, number>();
+  const levels = new Map(bots.map((bot) => [bot.characterId, bot.level]));
   const delivered: Array<{ characterId: string; currency: number; inventoryFailed: boolean }> = [];
   const forfeited: string[] = [];
   let wave2 = false;
@@ -377,11 +382,24 @@ export function createInvasionScenario(
             }
             break;
           case 'events.rewards_planned':
-            planned = event.payload.rewards.map((r) => r.characterId);
+            for (const { characterId } of event.payload.rewards) {
+              planned.add(characterId);
+              const bot = bots.find((b) => b.characterId === characterId);
+              if (!bot) continue;
+              const who = { level: levels.get(characterId) ?? 1, classId: bot.classId };
+              expected.set(characterId, eventRewardFor(invasion.reward, who, rules).currency);
+            }
             stats.held = event.payload.rewards.filter(
               (r) => findPlayerEntity(sim.world, r.characterId) === undefined,
             ).length;
             break;
+          case 'progression.leveled_up': {
+            const bot = bots.find(
+              (b) => findPlayerEntity(sim.world, b.characterId) === event.payload.entity,
+            );
+            if (bot) levels.set(bot.characterId, event.payload.level);
+            break;
+          }
           case 'events.reward_delivered':
             delivered.push({
               characterId: event.payload.characterId,
@@ -418,13 +436,13 @@ export function createInvasionScenario(
         startResult,
         outcome: stats.outcome,
         eligibleAtSuccess,
-        planned,
+        planned: [...planned],
         delivered,
         forfeited,
         idle: bots.filter((b) => b.role === 'idle').map((b) => b.characterId),
         leaver: stats.leaverLeft ? (leaverBot?.characterId ?? null) : null,
         ledgerOf: (characterId) => service?.ledgerOf(characterId) ?? [],
-        currency: invasion.reward.currency,
+        currencyOf: (characterId) => expected.get(characterId) ?? 0,
       });
       if (withLeaver && !stats.leaverLeft) {
         stats.problems.push('the leaver never left during the invasion');
@@ -451,7 +469,8 @@ export interface InvasionEvaluationInput {
   ledgerOf: (
     characterId: string,
   ) => ReadonlyArray<{ reason: string; mutationId: number; op: string; currencyDelta: number }>;
-  currency: number;
+  /** The gold this character must get (M4.16: by its level). */
+  currencyOf: (characterId: string) => number;
 }
 
 /** Acceptance checks of the invasion scenario (docs/milestones/M5.1.md §6.6); empty = ok. */
@@ -491,7 +510,7 @@ export function evaluateInvasion(input: InvasionEvaluationInput): string[] {
     const currency = rows
       .filter((row) => row.op === 'currency')
       .reduce((sum, row) => sum + row.currencyDelta, 0);
-    const expected = reward.inventoryFailed ? 0 : input.currency;
+    const expected = reward.inventoryFailed ? 0 : input.currencyOf(reward.characterId);
     if (groups.size !== (reward.inventoryFailed ? 0 : 1)) {
       problems.push(`${reward.characterId}: ${groups.size} event_reward ledger groups`);
     }

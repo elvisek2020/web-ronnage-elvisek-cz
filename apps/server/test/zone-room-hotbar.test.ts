@@ -127,8 +127,8 @@ describe('ZoneRoom hotbar (M7)', () => {
       });
       expect(hotbars.rows.get(character.id)).toEqual([
         { slot: 0, type: 'skill', ref: SKILL.late },
-        { slot: 1, type: 'action', ref: 'sit' },
-        { slot: 2, type: 'skill', ref: SKILL.strike },
+        { slot: 1, type: 'skill', ref: SKILL.strike },
+        { slot: 2, type: 'skill', ref: SKILL.guard },
         { slot: 3, type: 'empty', ref: '' },
         { slot: 4, type: 'action', ref: 'attack' },
       ]);
@@ -181,7 +181,7 @@ describe('ZoneRoom hotbar (M7)', () => {
     async () => {
       const player = await joinCharacter(addCharacter(OTHER_CLASS_ID));
       await expect(player.log.next<HotbarMessage>('hotbar')).resolves.toEqual({
-        slots: [DEFAULT_BAR[0], DEFAULT_BAR[1], { type: 'skill', id: SKILL.spark }, null, null],
+        slots: [DEFAULT_BAR[0], { type: 'skill', id: SKILL.spark }, null, null, null],
       });
       await player.room.leave();
     },

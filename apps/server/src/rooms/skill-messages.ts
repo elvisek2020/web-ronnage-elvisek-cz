@@ -1,6 +1,7 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   CAST_INTERRUPT_REASONS,
+  SIT_STAND_FIRST_I18N_KEY,
   SKILL_REJECT_REASONS,
   type CastEndMessage,
   type CastInterruptReason,
@@ -9,6 +10,7 @@ import {
   type CooldownsMessage,
   type EffectsMessage,
   type EffectView,
+  type SkillApproachMessage,
   type SkillRejectedMessage,
   type SkillRejectReason,
   type SkillsMessage,
@@ -19,12 +21,13 @@ import {
   type CooldownSnapshot,
   SKILLS_ERRORS,
   type SimEvents,
+  type SkillApproachState,
 } from '@ronnage/sim';
 
 /**
  * M7 (ADR 0031, docs/milestones/M7.md §3.2, §8.2): translation between the sim's `skills` /
  * `effects` state and events and the owner-only protocol messages `skills`, `cooldowns`,
- * `skill_rejected`, `cast`, `cast_end`, `effects`, plus the skill entries of `combat_events` and
+ * `skill_rejected`, `cast`, `cast_end`, `skill_approach` (M4.16), `effects`, plus the skill entries of `combat_events` and
  * the cooldowns a leaving character carries to its next spawn. Pure; `ZoneRoom` keeps the last sent state per binding
  * (`SkillSent`) and decides who receives what after every step.
  */
@@ -50,11 +53,13 @@ export function skillRejectedMessage(
   simReason: string,
   seq?: number,
 ): SkillRejectedMessage {
-  const reason = skillRejectReasonOf(simReason);
+  // M4.16: seated and out of range = the refusal of the auto-attack: stand up first.
+  const held = simReason === SKILLS_ERRORS.held;
+  const reason = held ? 'out_of_range' : skillRejectReasonOf(simReason);
   const message: SkillRejectedMessage = {
     skillId,
     reason,
-    i18nKey: SKILL_REJECT_REASONS[reason].i18nKey,
+    i18nKey: held ? SIT_STAND_FIRST_I18N_KEY : SKILL_REJECT_REASONS[reason].i18nKey,
   };
   if (seq !== undefined) message.seq = seq;
   return message;
@@ -146,6 +151,13 @@ export function resumedCastMessageOf(cast: CastState, nowMs: number): CastMessag
   };
   if (cast.seq > 0) message.seq = cast.seq;
   return message;
+}
+
+/** `skill_approach` of a walk into range (null = it is over). */
+export function skillApproachMessageOf(walk: SkillApproachState | null): SkillApproachMessage {
+  if (!walk) return { approach: null };
+  const { skillId, target, seq } = walk;
+  return { approach: { skillId, targetId: target, seq } };
 }
 
 function isInterruptReason(reason: unknown): reason is CastInterruptReason {

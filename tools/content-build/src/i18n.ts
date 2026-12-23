@@ -30,6 +30,7 @@ import {
 import { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
 import { CHARACTER_LOBBY_I18N_KEYS } from './character-lobby-i18n-keys';
 import { CHAT_I18N_KEYS } from './chat-i18n-keys';
+import { DESKTOP_I18N_KEYS } from './desktop-i18n-keys';
 import { EVENTS_I18N_KEYS } from './events-i18n-keys';
 import { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
 import { LOBBY_HUD_I18N_KEYS } from './lobby-hud-i18n-keys';
@@ -41,6 +42,7 @@ import { WORLD_I18N_KEYS } from './world-i18n-keys';
 import { NAV_I18N_KEYS } from './nav-i18n-keys';
 import { NPC_I18N_KEYS } from './npc-i18n-keys';
 import { OPS_I18N_KEYS } from './ops-i18n-keys';
+import { OWNER_I18N_KEYS } from './owner-i18n-keys';
 import { PLAY_COMFORT_I18N_KEYS } from './play-comfort-i18n-keys';
 import { COMFORT_TWO_I18N_KEYS } from './comfort-two-i18n-keys';
 import { QUESTS_I18N_KEYS } from './quests-i18n-keys';
@@ -191,6 +193,10 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...QUESTS_I18N_KEYS,
     // M4.15 (comfort-two-i18n-keys.ts).
     ...COMFORT_TWO_I18N_KEYS,
+    // ADR 0054 (desktop-i18n-keys.ts).
+    ...DESKTOP_I18N_KEYS,
+    // M4.16 (owner-i18n-keys.ts).
+    ...OWNER_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

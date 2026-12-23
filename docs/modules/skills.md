@@ -10,6 +10,7 @@ Aktivní dovednosti hráčů a mobů řízené daty: ověření použití (doved
 sesílání s časem a přerušením a provedení účinků dovednosti (poškození a léčení přímo, časové
 účinky přes modul `effects`, provokace přes `ai`). Neřeší hodnosti dovedností ani utrácení SP,
 plošné dovednosti, omráčení, přímou viditelnost ani ukládání cooldownů (odchod je smaže).
+Od M4.16 hráč s dovedností na nepřítele mimo dosah nejdřív dojde na dosah (níže „Dojití na dosah“).
 Lištu akcí (hotbar) drží server (ADR 0032), simulace o ní neví.
 
 ## Závislosti
@@ -39,6 +40,7 @@ Lištu akcí (hotbar) drží server (ADR 0032), simulace o ní neví.
 | `isSkillReady(world, entity, skillId, nowMs)`       | `true`, když neběží cooldown dovednosti ani globální cooldown.                                                                                             |
 | `castingOf(world, entity)`                          | Běžící sesílání `{skillId, target, startedMs, endsMs, seq}` nebo `null`.                                                                                   |
 | `useSkill(ctx, caster, skillId, {targetId?, seq?})` | Použití dovednosti (kontroly níže); volá ho příkaz `skills.use` (hráči) a `ai` (moby).                                                                     |
+| `skillApproachOf(world, entity)`                    | M4.16: běžící dojití na dosah `{skillId, target, seq}` nebo `null`.                                                                                        |
 | `cancelCast(ctx, entity, reason)`                   | Přeruší sesílání (`skills.cast_ended {interrupted, reason}`); `false`, když entita nesesílá. Mana se nezaplatí, cooldown dovednosti nezačne, GCD doběhne.  |
 | `restoreCooldowns(ctx, entity, snapshot)`           | Oprava z revize (security-1): znovu spustí přenesené cooldowny a GCD (`CooldownSnapshot`, relativní časy) od `clock.nowMs`; delší běžící cooldown zůstane. |
 | `SKILLS_COMMANDS`, `SKILLS_ERRORS`                  | Typy příkazů `skills.use` a `skills.restore_cooldowns` a kódy `reason` (v pořadí kontrol).                                                                 |
@@ -52,6 +54,9 @@ Interní (neexportuje se): `execute.ts` (`executeSkill`, provedení účinků).
 | ------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `skills.cooldowns`             | `gcdUntilMs`, `gcdTotalMs`, `bySkill: {readyAtMs, totalMs}`       | Globální cooldown a cooldowny dovedností entity. Prošlé záznamy mohou zůstat (čtenáři porovnávají s `clock.nowMs`). Neukládá se.                                                                                      |
 | `skills.casting`               | `skillId`, `target`, `startedMs`, `endsMs`, `seq`, `resumeAttack` | Přítomná, dokud entita sesílá dovednost s `cast_time_s > 0`. `resumeAttack` = cíl auto-útoku, který sesílání zastavilo (po dokončení se obnoví, je-li dál platný), jinak `null`; `combat.target_cleared` ho vynuluje. |
+
+`skills.approach` (M4.16, `SkillApproach`: `skillId`, `target`, `seq`, `untilMs`, `repathAtMs`, `goal`,
+`resumeAttack`) má hráč, dokud jde na dosah dovednosti. Neukládá se.
 
 ## Příkazy
 
@@ -74,12 +79,37 @@ Příkaz nejdřív ověří payload (`z.strictObject`, `targetId` celé ≥ 0, `
    jinak nenalezen → `not_found`; jiná frakce nebo ne-hráč → `invalid_target`; `Dead` →
    `target_dead`;
 7. cíl ≠ sesilatel a vzdálenost v XZ > `range_m + balance.skills.range_tolerance_m` →
-   `out_of_range`. **Postava k cíli sama nedojde** (ADR 0031 §10).
+   `out_of_range` (moby, dovednosti `ally`, obsah bez `approach_max_s`); hráč s dovedností `enemy`
+   z příkazu `skills.use` místo toho dojde na dosah (ADR 0031, dodatek M4.16).
 
 Přijaté použití: sesilatel se natočí k cíli, začne globální cooldown (`gcd_s`), pak buď okamžité
 provedení (`cast_time_s` 0), nebo začátek sesílání: zapamatuje se cíl auto-útoku, **nejdřív**
 `stopAutoAttack(…, 'command')`, `stopMoving(…, 'halted')`, `stopSteering(…, 'superseded')`,
 **potom** `Casting` a `skills.cast_started` (tato zastavení tedy sesílání nepřeruší).
+
+## Dojití na dosah (M4.16, `approach.ts`)
+
+`skills.use` volá `useSkill(…, {approach: true})`. Když je cíl mimo dosah a obsah má
+`balance.skills.approach_max_s`, platí jen kontroly 1–5, cíl a **vlastní** přebíjení dovednosti (jít
+zbytečně nemá smysl); globální přebíjení a mana se ověří až na místě. Pak:
+
+- sedící postava (`isMoveHeld`) → `held` a sedí dál, cíl dál než `balance.combat.max_target_distance_m`
+  (40 m) → `out_of_range`, obojí hned a beze změny;
+- jinak skončí vlastní řízení a auto-útok (zapamatuje se v `resumeAttack`), vznikne `SkillApproach`
+  a `skills.approach_started`. Příkaz odpoví `ok`.
+- Stejná dovednost na stejný cíl znovu = totéž dojití s novým `seq` a novým časem (i když postava už jen
+  čeká na globální přebíjení); odmítnuté použití jiné dovednosti nic nemění, přijaté dojití ukončí.
+
+Systém `skills.approach` plánuje cestu stejnou funkcí jako auto-útok (`planApproach` modulu
+[combat](combat.md): předstih u jdoucího cíle, odstup `range_m − approach_margin_m`, nový pokus na místo cíle,
+`busy` a znehybnění počkají), cesta má `by: 'skills'` a `seq` použití. Na dosahu postava zastaví, otočí se,
+počká na konec globálního přebíjení a použije dovednost se všemi kontrolami. `skills.approach_ended {end}`:
+
+| `end`       | Kdy                                                                                                                                                                                                                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `used`      | dovednost přijata (okamžitá i začátek sesílání); přerušený auto-útok pak pokračuje, a to na cíl dovednosti, u kterého postava stojí (sesílání ho převezme)                                                                                                                                                                  |
+| `cancelled` | tiše: jiná vlastní cesta, řízení, `stop`, útok, výběr jiného cíle nebo zrušení výběru (Esc, převzetí, combat-logout linger), jiná přijatá dovednost, sednutí, cestovní kámen, předmět úkolu, rozhovor, teleport, smrt vlastní i cíle, zmizení cíle                                                                          |
+| `refused`   | s `error`: `out_of_range` (cesta neexistuje nebo je delší než `max_chase_path_m`, cíl utekl za 40 m, uplynulo `approach_max_s` 15 s), nebo odmítnutí na místě (hlavně `no_mana`). Přerušený auto-útok na původní cíl po každém odmítnutí pokračuje (`refuseApproach`). Server z něj pošle `skill_rejected` se `seq` použití |
 
 ## Provedení dovednosti (`execute.ts`)
 
@@ -104,15 +134,17 @@ Kredit za zabití jde stejně jako u auto-útoku přes `applyDamage` se zdrojem 
 
 ## Události
 
-| Událost (`SimEvents`) | Payload                                        | Kdo ji emituje                       | Kdo poslouchá (známé moduly)                                                    |
-| --------------------- | ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
-| `skills.cast_started` | `{entity, skillId, target, castMs, seq}`       | `useSkill` (sesílání)                | `rest` (vstání), `loot` (tiché zrušení cesty k dropu), server (`cast`, metriky) |
-| `skills.cast_ended`   | `{entity, skillId, result, reason?}`           | `skills.cast`, `cancelCast`          | server (`cast_end`, metriky)                                                    |
-| `skills.used`         | `{entity, skillId, target, seq}`               | provedení (před účinky)              | `rest` (vstání), server (`cooldowns`), sim-runner                               |
-| `skills.hit`          | `{src, dst, skillId, dmg, crit, miss, killed}` | účinek `damage` (před `applyDamage`) | `rest`, `locomotion`, server (`combat_events`)                                  |
-| `skills.healed`       | `{src, dst, skillId, amount}`                  | účinek `heal` (po `applyHeal`)       | server (`combat_events` s `heal`)                                               |
-| `skills.taunted`      | `{src, mob, skillId}`                          | účinek `taunt`                       | `ai`                                                                            |
-| `skills.learned`      | `{entity, skillIds, level}`                    | `progression.leveled_up`             | server (zprávy `skills`, Deník)                                                 |
+| Událost (`SimEvents`)     | Payload                                        | Kdo ji emituje                       | Kdo poslouchá (známé moduly)                                                                    |
+| ------------------------- | ---------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `skills.cast_started`     | `{entity, skillId, target, castMs, seq}`       | `useSkill` (sesílání)                | `rest` (vstání), `loot` (tiché zrušení cesty k dropu), server (`cast`, metriky)                 |
+| `skills.cast_ended`       | `{entity, skillId, result, reason?}`           | `skills.cast`, `cancelCast`          | server (`cast_end`, metriky)                                                                    |
+| `skills.approach_started` | `{entity, skillId, target, seq}`               | `useSkill` (dojití, i s novým `seq`) | `loot`, `npc`, `travel`, `quests` (konec jejich cesty nebo sesílání), server (`skill_approach`) |
+| `skills.approach_ended`   | `{entity, skillId, target, seq, end, error?}`  | konec dojití                         | server (`skill_approach null`, pozdní `skill_rejected`, metrika)                                |
+| `skills.used`             | `{entity, skillId, target, seq}`               | provedení (před účinky)              | `rest` (vstání), server (`cooldowns`), sim-runner                                               |
+| `skills.hit`              | `{src, dst, skillId, dmg, crit, miss, killed}` | účinek `damage` (před `applyDamage`) | `rest`, `locomotion`, server (`combat_events`)                                                  |
+| `skills.healed`           | `{src, dst, skillId, amount}`                  | účinek `heal` (po `applyHeal`)       | server (`combat_events` s `heal`)                                                               |
+| `skills.taunted`          | `{src, mob, skillId}`                          | účinek `taunt`                       | `ai`                                                                                            |
+| `skills.learned`          | `{entity, skillIds, level}`                    | `progression.leveled_up`             | server (zprávy `skills`, Deník)                                                                 |
 
 ## Systémy
 
@@ -120,7 +152,9 @@ Kredit za zabití jde stejně jako u auto-útoku přes `applyDamage` se zdrojem 
 | ------------- | -------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `skills.cast` | `update` | 15     | Dokončí každé sesílání s `endsMs <= now` (vzestupně podle id): cíl zmizel, zemřel nebo je v jiné zóně → `target_lost`; mimo dosah → `out_of_range`; hráč bez many → `no_mana`; jinak `skills.cast_ended {completed}`, provedení a obnovení zastaveného auto-útoku. |
 
-Mezi `combat.update` (10) a `effects.update` (20).
+`skills.approach` (M4.16) běží v téže fázi s pořadím 12: vede dojití na dosah (výše).
+
+Obojí mezi `combat.update` (10) a `effects.update` (20).
 
 ## Přerušení sesílání (`subscribe`)
 
@@ -140,7 +174,8 @@ sesílání přeruší s `moved` (řeší `rest`). Znehybnění (`root`) sesíl�
   `skills` tříd a mobů, `ai.pack_call` a `ai.flee` mobů (ty čte `ai`).
 - `balance.skills`: `gcd_s`, `range_tolerance_m`, `miss_chance`, `magic_crit_chance`,
   `heal_variance`, `max_effects_per_entity` (čte `effects`), `mob_use_chance` (čte `ai`),
-  `interrupt_on_damage`, `hotbar_slots` (čte server, meze `HOTBAR_SLOT_BOUNDS` 2–5). Sekundy obsahu se převádějí na celé ms
+  `interrupt_on_damage`, `approach_max_s` (M4.16, nepovinné: bez něj se mimo dosah hned odmítá),
+  `hotbar_slots` (čte server, meze `HOTBAR_SLOT_BOUNDS` 2–10). Sekundy obsahu se převádějí na celé ms
   (`Math.round(s × 1000)`).
 - Texty `skill.<id>.name|desc` a chybové klíče `error.skill_*` v `content/i18n/cs.yaml`.
 
@@ -154,5 +189,6 @@ usednutí, smrt sesilatele, smrt a zmizení cíle, mimo dosah a bez many při do
 nepřeruší (a s `interrupt_on_damage` přeruší), obnovení auto-útoku (a žádné po zrušení výběru),
 `skills.restore_cooldowns`, léčení bez cíle na sebe,
 vstání ze sedu, zámek běhu, `skills.learned`, mobí `useSkill`. Pomocníci `createTestSkill`
-a `testEffect` v `@ronnage/sim/testing`. Invarianty scénáře `skills` sim-runneru (`mp_non_negative`,
-`cooldown_respected`, `effects_capped`, `cast_not_moving`) jsou v `tools/sim-runner`.
+a `testEffect` v `@ronnage/sim/testing`. `approach.test.ts` (M4.16): dojití obou druhů dovedností, stojící,
+jdoucí i řízený cíl, čekání na globální přebíjení, `seq`, auto-útok, každé zrušení a každé odmítnutí. Invarianty scénáře `skills` sim-runneru (`mp_non_negative`,
+`cooldown_respected`, `effects_capped`, `cast_not_moving`, `skill_approach_valid`) jsou v `tools/sim-runner`.

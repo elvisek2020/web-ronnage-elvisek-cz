@@ -35,12 +35,15 @@ import {
   BINDING_SLOTS,
   CONTROL_SECTION_IDS,
   FIXED_CONTROLS,
+  KEY_ACTION_IDS,
   KEY_ACTIONS,
-  defaultBindings,
+  KEY_SETS,
+  keySet,
   isBindableCode,
   type ControlSectionId,
   type KeyActionId,
   type KeyBindings,
+  type KeySetId,
   type KeySlots,
 } from '../../input/keymap';
 import { needsReload } from '../../settings/quality';
@@ -74,8 +77,9 @@ export function withQuality(settings: ClientSettings, quality: QualityPreset): C
   return { ...settings, graphics: { ...settings.graphics, quality } };
 }
 
-export function withShowFps(settings: ClientSettings, showFps: boolean): ClientSettings {
-  return { ...settings, graphics: { ...settings.graphics, showFps } };
+/** M4.16: „Monitor výkonu“ (Grafika → Zobrazení). */
+export function withMonitor(settings: ClientSettings, monitor: boolean): ClientSettings {
+  return { ...settings, interface: { ...settings.interface, monitor } };
 }
 
 export function withSensitivity(settings: ClientSettings, sensitivity: number): ClientSettings {
@@ -142,7 +146,7 @@ export interface SettingsPanelModel {
   quality: QualityOptionModel[];
   /** The canvas antialiasing differs from page load (`needsReload`): show `reload_note`. */
   reloadNote: boolean;
-  showFps: boolean;
+  monitor: boolean;
   sensitivity: number;
   sensitivityValueKey: 'ui.settings.camera_sensitivity_value';
   sensitivityValueParams: MessageParams;
@@ -177,7 +181,7 @@ export function settingsPanelModel(
       checked: current.graphics.quality === preset,
     })),
     reloadNote: needsReload(loaded.graphics.quality, current.graphics.quality),
-    showFps: current.graphics.showFps,
+    monitor: current.interface.monitor,
     sensitivity: current.camera.sensitivity,
     sensitivityValueKey: 'ui.settings.camera_sensitivity_value',
     sensitivityValueParams: { value: current.camera.sensitivity },
@@ -214,8 +218,7 @@ export function withBindings(settings: ClientSettings, bindings: KeyBindings): C
 }
 
 /** One of the boolean `interface` toggles (M4.11: `showStatus`, the top-left status box). */
-export type InterfaceToggle =
-  'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate' | 'showPing';
+export type InterfaceToggle = 'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate';
 
 export function withInterfaceToggle(
   settings: ClientSettings,
@@ -251,7 +254,6 @@ export const INTERFACE_TOGGLES: ReadonlyArray<{
   { toggle: 'showCompass', labelKey: 'ui.interface.show_compass' },
   { toggle: 'showMinimap', labelKey: 'ui.interface.show_minimap' },
   { toggle: 'minimapRotate', labelKey: 'ui.interface.minimap_rotate' },
-  { toggle: 'showPing', labelKey: 'ui.interface.show_ping' },
 ];
 
 /** A binding slot: action and slot index (0 = primary, 1 = secondary). */
@@ -424,7 +426,33 @@ export function resolveConflict(
   return { state: IDLE, bindings: swapped };
 }
 
-/** "Výchozí klávesy". */
-export function resetBindings(settings: ClientSettings): ClientSettings {
-  return withBindings(settings, defaultBindings());
+const sameKeys = (a: Readonly<KeySlots>, b: Readonly<KeySlots>) => a[0] === b[0] && a[1] === b[1];
+
+/** M4.16: the set the keys are exactly those of (whatever the way of running), else `own`. */
+export function activeKeySet(bindings: KeyBindings): KeySetId | 'own' {
+  const is = (id: KeySetId) => {
+    const set = keySet(id).bindings;
+    return KEY_ACTION_IDS.every((action) => sameKeys(bindings[action], set[action]));
+  };
+  return KEY_SETS.find(is) ?? 'own';
+}
+
+/** M4.16: some keys are in neither set, the player chose them: taking a set would lose them. */
+export function hasOwnKeys(bindings: KeyBindings): boolean {
+  const sets = KEY_SETS.map((id) => keySet(id).bindings);
+  return KEY_ACTION_IDS.some((action) =>
+    sets.every((set) => !sameKeys(bindings[action], set[action])),
+  );
+}
+
+/**
+ * M4.16: „Výchozí klávesy“ and „Původní klávesy“: all keys and the way of running of that set. Who picks a
+ * set knows about the change, so the notice about it is not needed any more.
+ */
+export function withKeySet(settings: ClientSettings, id: KeySetId): ClientSettings {
+  const { bindings, alwaysRun } = keySet(id);
+  return {
+    ...settings,
+    controls: { ...settings.controls, bindings, alwaysRun, keysNotice: [] },
+  };
 }

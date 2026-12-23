@@ -1,3 +1,4 @@
+export { isKeyboardWidget, trackKeyboardFocus } from './keyboard-focus';
 export { bindWheelZoom, wheelSteps, type Zoomable } from './zoom';
 export {
   MAX_MOVES_PER_SECOND,

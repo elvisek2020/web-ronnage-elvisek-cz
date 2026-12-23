@@ -38,7 +38,7 @@ export function testTutorial(): Tutorial {
         id: 'attack',
         title_key: 'ui.tutorial.step.attack.title',
         text_key: 'ui.tutorial.step.attack.text',
-        keys: { attack: 'attack' },
+        keys: { attack: 'hotbar_1' },
         trigger: { type: 'auto_attack' },
       },
       {

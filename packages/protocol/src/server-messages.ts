@@ -13,6 +13,7 @@ import type { InventoryServerMessages } from './inventory';
 import type { ServerNoticeMessage } from './maintenance';
 import type { NpcServerMessages } from './npc';
 import type { QuestServerMessages } from './quests';
+import type { ServerPerfServerMessages } from './server-perf';
 import type { SitRejectedMessage, SitStateMessage } from './rest';
 import type { TravelServerMessages } from './travel';
 import type {
@@ -24,6 +25,7 @@ import type {
   HotbarRejectedMessage,
   SkillRejectedMessage,
   SkillsMessage,
+  SkillApproachMessage,
 } from './skills';
 import type { SteerAckMessage } from './steer';
 import type { PathRoute, RouteServerMessages } from './route';
@@ -366,6 +368,7 @@ export interface SelfMessage {
  * M4.12 (protocol v10, additive): `gm_player`, `gm_bug_reports`, `gm_bug_report` come from
  * ./admin-tools.ts (`AdminToolsServerMessages`).
  * M4.15 (protocol v10, additive): `super_state` (./super-mode.ts) and `route_ended` (./route.ts).
+ * M4.16 (protocol v11, additive): `skill_approach` (./skills.ts), `server_perf` (./server-perf.ts).
  * M6 (protocol v11): `npc_*` and `shop_*` come from ./npc.ts (`NpcServerMessages`).
  */
 export interface ServerMessages
@@ -377,7 +380,8 @@ export interface ServerMessages
     SuperModeServerMessages,
     RouteServerMessages,
     NpcServerMessages,
-    QuestServerMessages {
+    QuestServerMessages,
+    ServerPerfServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;
@@ -415,6 +419,8 @@ export interface ServerMessages
   cast: CastMessage;
   cast_end: CastEndMessage;
   effects: EffectsMessage;
+  /** M4.16 (additive). */
+  skill_approach: SkillApproachMessage;
   hotbar: HotbarMessage;
   hotbar_rejected: HotbarRejectedMessage;
   // --- P1.2 announced maintenance (maintenance.ts); keep at the END (parallel milestones append) ---

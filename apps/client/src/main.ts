@@ -19,11 +19,21 @@ import.meta.glob('./ui/styles/fonts.css', { eager: true });
 import './ui/styles/ops.css';
 // M4.6: first-steps guide panel (W4's sheet).
 import './ui/styles/tutorial.css';
+import { createAccountSettings } from './account-settings/account-settings';
+import { createSyncedStorage } from './account-settings/synced-storage';
 import { ApiClient } from './api';
 import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';
+import { createChatSettingsStore } from './chat/chat-settings';
+import { clientSystem } from './desktop/client-system';
 import { LOCALE, t } from './i18n';
-import { bindWheelZoom, bindWorldInput, isTypingTarget } from './input';
+import {
+  bindWheelZoom,
+  bindWorldInput,
+  isKeyboardWidget,
+  isTypingTarget,
+  trackKeyboardFocus,
+} from './input';
 import { bindEscapeKey } from './input/escape-key';
 import { bindAdminKeys } from './input/admin-keys';
 import { bindInventoryKeys } from './input/inventory-keys';
@@ -37,7 +47,8 @@ import {
   scaleYawDirection,
 } from './settings';
 import { createHud } from './ui';
-import { createFpsMeter } from './ui/fps-meter';
+import { createFullscreen, installHint } from './ui/fullscreen';
+import { bakedTutorial } from './ui/tutorial';
 import { bakedWorldGuide } from './world-guide';
 
 function requireElement(id: string): HTMLElement {
@@ -59,8 +70,11 @@ document.documentElement.lang = LOCALE;
 document.title = t('app.title');
 
 // M4.4: settings first (the renderer is created with the stored quality), then audio.
-const storage = browserStorage();
+// M4.16 (ADR 0056): the stores write through `synced`, so what belongs to the account is noticed.
+const synced = createSyncedStorage(browserStorage());
+const { storage } = synced;
 const settings = createSettingsStore({ storage });
+const chatSettings = createChatSettingsStore({ storage });
 
 /** M4.5: HUD scale (`.hud { zoom: var(--ui-scale) }` in hud.css; CSSOM, not an inline attribute). */
 function applyUiScale(scale: number): void {
@@ -78,9 +92,6 @@ audio.setVolumes(settings.get().audio);
 const viewport = requireElement('viewport');
 const hudRoot = requireElement('hud');
 const hud = createHud(hudRoot, t, __APP_VERSION__, { uiSound: (sound) => audio.ui(sound) });
-const fpsMeter = createFpsMeter(t);
-hudRoot.append(fpsMeter.element);
-fpsMeter.setVisible(settings.get().graphics.showFps);
 
 let world: WorldView | null = null;
 try {
@@ -94,10 +105,10 @@ try {
 settings.subscribe((next) => {
   audio.setVolumes(next.audio);
   world?.applyQuality(qualityProfile(next.graphics.quality));
-  fpsMeter.setVisible(next.graphics.showFps);
   applyUiScale(next.interface.uiScale);
 });
 
+const system = clientSystem(navigator); // ADR 0054
 const app = new App({
   t,
   hud,
@@ -106,7 +117,31 @@ const app = new App({
   endpoint: colyseusEndpoint(window.location.origin),
   location: window.location,
   history: window.history,
+  desktopClient: system,
   settings,
+  chatSettings,
+  accountSettings: (api) =>
+    createAccountSettings({
+      synced,
+      settings,
+      chat: chatSettings,
+      tutorialVersion: bakedTutorial()?.version ?? null,
+      api,
+      events: window,
+    }),
+  fullscreen: createFullscreen({
+    document,
+    window,
+    keyboard: (navigator as Navigator & { keyboard?: { lock?(codes: string[]): Promise<void> } })
+      .keyboard,
+    shell: system.kind === 'shell',
+    mac: /Macintosh/.test(navigator.userAgent),
+  }),
+  installHint: installHint(
+    system,
+    navigator.userAgent,
+    window.matchMedia('(display-mode: standalone)').matches,
+  ),
   audio,
   worldGuide: bakedWorldGuide(),
   navStorage: storage,
@@ -165,8 +200,9 @@ if (world) {
 }
 // M4.4: the one Esc handler (capture phase, before the world input): overlays, game menu, panels.
 bindEscapeKey((context) => app.escape(context));
-// M5: `G` picks up the nearest drop or talks to a person (M6), `I` is the bag part of the character window (M4.14); own
-// listener (clicks on drops go through `bindWorldInput`: left click `pickup`, right click `interact`).
+// M5: `pickup` (F, Space) picks up the nearest drop or talks to a person (M6), `inventory` (I, B) is the bag part of
+// the character window (M4.14); own listener (clicks on drops go through `bindWorldInput`: left click `pickup`, right click `interact`).
+trackKeyboardFocus(window); // M4.16: which control keeps Space for itself
 bindInventoryKeys(window, {
   bindings: () => settings.get().controls.bindings,
   state: () => ({ inWorld: app.inWorld }),
@@ -174,6 +210,7 @@ bindInventoryKeys(window, {
   pickup: () => app.pickupOrTalk(),
   toggleQuests: () => app.toggleQuests(), // M6.1: `J`
   isTyping: isTypingTarget,
+  isWidget: isKeyboardWidget,
 });
 // M4.10: `F10` admin menu „Správa hry“ (staff only; own listener, also closes the open panel).
 bindAdminKeys(window, {

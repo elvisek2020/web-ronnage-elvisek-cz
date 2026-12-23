@@ -1,6 +1,6 @@
 /**
  * Settings panel (M4.4 §4.5): sliders 0–100 + mute for master/music/sfx/ui/ambient, graphics
- * quality (low/medium/high) with the reload note for antialias, show FPS, camera sensitivity and
+ * quality (low/medium/high) with the reload note for antialias, „Monitor výkonu“ (M4.16), camera sensitivity and
  * invert, "Obnovit výchozí". M4.5: "Ovládání" (always run, key rebinding) and "Rozhraní" (UI scale,
  * compass, minimap, ping) from `controls-section.ts`. Every change goes straight to the store
  * (applies at once); the panel re-renders from `store.subscribe`, so two panels or the title
@@ -21,15 +21,20 @@
  * M4.15 (docs/milestones/M4.15.md §4): 1.7 × bigger; a tab is one or two columns of cards
  * (`settings-layout.ts`), the quality presets are cards with a description, Zvuk shows the state of
  * the sound with the shared sound button, Kamera and Rozhraní list their keys read-only.
+ * M4.16 (docs/milestones/M4.16.md §8, §9): „Celá obrazovka“ and how to install the game in Grafika; the footer
+ * says whether the settings follow the account.
  */
+import type { AccountSettings } from '../../account-settings/contracts';
 import type { GameAudio } from '../../audio/types';
 import type { Translate } from '../../i18n/translator';
 import type { AudioChannel, ClientSettings, QualityPreset } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
 import { button, el, type Screen } from '../dom';
+import type { Fullscreen, InstallHint } from '../fullscreen';
 import { icon, type IconName } from '../icons';
 import { createSoundButton } from '../sound-button';
 import { createControlsSection, createInterfaceSection } from './controls-section';
+import { createFullscreenRow } from './fullscreen-row';
 import { createKeyOverview, settingsCard, settingsColumns, scrollEdges } from './settings-layout';
 import {
   SETTINGS_TABS,
@@ -49,10 +54,10 @@ import {
   settingsPanelModel,
   withAutoFollow,
   withInvert,
+  withMonitor,
   withMuted,
   withQuality,
   withSensitivity,
-  withShowFps,
   withVolume,
   type RangeSpec,
 } from './settings-model';
@@ -70,6 +75,12 @@ export interface SettingsPanelOptions {
    * HUD-wide delegated click sound (§3.8) already covers them.
    */
   onInteract?: () => void;
+  /** M4.16: „Celá obrazovka“ (Grafika); absent = no switch. */
+  fullscreen?: Fullscreen;
+  /** M4.16: the card „Hra ve vlastním okně“ for this browser; null = none. */
+  installHint?: InstallHint | null;
+  /** M4.16: whether the settings follow the account now (footer). */
+  accountSettings?: Pick<AccountSettings, 'state' | 'onState'>;
   /** M4.11: the tab shown first (overrides the tab remembered for the page session). */
   initialTab?: SettingsTabId;
 }
@@ -243,12 +254,16 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     text: t('ui.settings.reload_note'),
     attrs: { role: 'status' },
   });
-  const showFpsHintId = `${id}-show-fps-hint`;
-  const showFps = checkbox('settings__toggle', t('ui.settings.show_fps'));
-  showFps.input.setAttribute('aria-describedby', showFpsHintId);
-  showFps.input.addEventListener('change', () =>
-    update((s) => withShowFps(s, showFps.input.checked)),
+  const monitorHintId = `${id}-monitor-hint`;
+  const monitor = checkbox('settings__toggle', t('ui.monitor.setting'));
+  monitor.input.setAttribute('data-testid', 'setting-monitor');
+  monitor.input.setAttribute('aria-describedby', monitorHintId);
+  monitor.input.addEventListener('change', () =>
+    update((s) => withMonitor(s, monitor.input.checked)),
   );
+  const fullscreenRow = options.fullscreen
+    ? createFullscreenRow(t, options.fullscreen, `${id}-fullscreen`)
+    : null;
   const graphicsSection = el(
     'fieldset',
     { className: 'settings__section' },
@@ -267,11 +282,22 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
         reloadNote,
       ]),
       settingsCard(t('ui.settings_panel.display'), [
-        showFps.element,
+        ...(fullscreenRow?.nodes ?? []),
+        // How to give the game a window of its own, right where the player looks for more room.
+        ...(options.installHint
+          ? [
+              el('p', {
+                className: 'settings__hint settings__hint--toggle',
+                text: t(`ui.fullscreen.install_${options.installHint}`),
+                attrs: { 'data-testid': 'install-hint' },
+              }),
+            ]
+          : []),
+        monitor.element,
         el('p', {
           className: 'settings__hint settings__hint--toggle',
-          text: t('ui.settings_panel.show_fps_hint'),
-          attrs: { id: showFpsHintId },
+          text: t('ui.monitor.setting_hint'),
+          attrs: { id: monitorHintId },
         }),
       ]),
     ),
@@ -479,6 +505,21 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     }
   });
 
+  // M4.16: where these settings live: in the account, or (signed out, unreachable) here for now.
+  const storedNote = el('p', { className: 'settings__stored', attrs: { role: 'status' } });
+  const renderStoredNote = () => {
+    const state = options.accountSettings?.state ?? 'off';
+    storedNote.textContent = t(
+      state === 'off'
+        ? 'ui.settings.stored_note'
+        : state === 'offline'
+          ? 'ui.account_settings.offline'
+          : 'ui.account_settings.note',
+    );
+  };
+  renderStoredNote();
+  const offState = options.accountSettings?.onState(renderStoredNote);
+
   // --- layout ---------------------------------------------------------------------------------
   const titleId = `${id}-title`;
   const element = el(
@@ -493,7 +534,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     el(
       'div',
       { className: 'settings__footer' },
-      el('p', { className: 'settings__stored', text: t('ui.settings.stored_note') }),
+      storedNote,
       el(
         'div',
         { className: 'settings__actions' },
@@ -548,7 +589,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       if (radio) radio.checked = option.checked;
     }
     reloadNote.hidden = !model.reloadNote;
-    showFps.input.checked = model.showFps;
+    monitor.input.checked = model.monitor;
     const sensitivityText = t(model.sensitivityValueKey, model.sensitivityValueParams);
     setRangeValue(sensitivity, model.sensitivity);
     sensitivity.setAttribute('aria-valuetext', sensitivityText);
@@ -567,6 +608,8 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     element,
     destroy() {
       unsubscribe();
+      offState?.();
+      fullscreenRow?.destroy();
       sound.destroy();
       resize?.disconnect();
       edges?.disconnect();

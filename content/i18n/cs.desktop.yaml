@@ -1,0 +1,31 @@
+# Desktop app for macOS and Windows (ADR 0054, docs/modules/desktop.md): the button and the panel on the title
+# screen, the line in "O hře", the notice of a newer version inside the app and the note for those who open
+# /download/ elsewhere. The loader merges this file with cs.yaml. Required keys: tools/content-build/src/desktop-i18n-keys.ts. The first start in full
+# is in docs/modules/desktop.md; names of buttons are those of macOS and Windows.
+ui.desktop:
+  button: Stáhnout aplikaci
+  title: Stáhnout aplikaci
+  package:
+    mac_arm64: Mac s čipem Apple
+    mac_x64: Mac s procesorem Intel
+    win_x64: Windows 10 a 11
+  package_hint:
+    mac_arm64: M1 a novější
+    mac_x64: starší Macy
+    win_x64: 64bitový systém
+  size: '{size, number} MB'
+  download: Stáhnout
+  download_label: 'Stáhnout: {name}'
+  version: 'Verze {version}'
+  # Shown only after a click on a download button.
+  first_start:
+    mac: 'Když Mac aplikaci napoprvé nepustí: Nastavení systému → Soukromí a zabezpečení → Přesto otevřít.'
+    win: 'Když se Windows napoprvé zeptá: Další informace → Přesto spustit.'
+  close: Zavřít
+  about: 'Hra má i aplikaci pro Mac a Windows.'
+  about_version: 'Verze aplikace {version}'
+  update: 'Je nová verze aplikace {version}'
+  update_hint: Otevře stránku ke stažení v prohlížeči.
+  # Only for those who open the address /download/ and there is no panel to show them.
+  other_system: Aplikace RonnAge je jen pro Mac a Windows 10 a 11. Otevři stejnou adresu na takovém počítači.
+  unavailable: Aplikace teď ke stažení není. Hrát můžeš dál v prohlížeči.

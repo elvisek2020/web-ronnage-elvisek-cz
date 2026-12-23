@@ -67,7 +67,7 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
                    quest_turn_in_bounded, quest_paid_once).
                    Every scenario populates the zone with its mobs (spawn.populate) and checks the
                    skill invariants (mp_non_negative, cooldown_respected, effects_capped,
-                   cast_not_moving).
+                   cast_not_moving, skill_approach_valid).
   --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers}, world ${WORLD_DEFAULTS.walkers}, shop ${SHOP_DEFAULTS.walkers}, quests ${QUEST_DEFAULTS.walkers})
   --max-desync-m <m>
                    scenario steer: fail when the desync p95 is >= m metres (default ${STEER_DEFAULTS.maxDesyncM})

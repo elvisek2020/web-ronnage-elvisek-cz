@@ -32,6 +32,12 @@
  * The same v6 also carries M4.10 (docs/milestones/M4.10.md §8.6): `migrateM410ToV6` (its own step,
  * after M4.9's) gives `controls.autoLoot` its default (on) when the record has none and `admin_menu`
  * F10 only when no other stored action uses it. No notice.
+ *
+ * Settings v7 (M4.16, docs/milestones/M4.16.md §2.2): `migrateBindingsToV7` moves the four changed
+ * defaults of an older record that the player never touched, `alwaysRun` still off (the old default)
+ * turns on, and `controls.keysNotice` asks the app for one quiet notice. `interface.monitor` starts on
+ * only for those who had switched the FPS counter on: the response was shown by default, so it says
+ * nothing about what the player wants.
  */
 import {
   CAMERA_SENSITIVITY_MAX,
@@ -61,12 +67,18 @@ import {
 import {
   isBindableCode,
   KEY_ACTION_IDS,
+  KEYS_NOTICE_CHANGES,
   keyActionDef,
   M410_KEY_ACTIONS,
+  MOVED_KEY_ACTIONS,
+  PRE_M416_DEFAULTS,
   V5_KEY_ACTIONS,
   V6_KEY_ACTIONS,
   type KeyActionId,
+  type KeyBindings,
   type KeySlots,
+  type KeysNoticeChange,
+  type MovedKeyAction,
 } from '../input/keymap';
 
 /** The subset of `Storage` the store uses (tests pass a Map-backed fake). */
@@ -97,9 +109,16 @@ export interface SettingsStore {
   readonly loaded: ClientSettings;
   /**
    * Replaces the settings (validated with `ClientSettingsSchema`; invalid input throws and keeps
-   * the old value), persists them and notifies subscribers when something changed.
+   * the old value), persists them and notifies subscribers when something changed. M4.16: only what
+   * differs from `get()` is a change; the rest comes from the stored record, so a page that has not
+   * heard about another tab yet does not put its old values back.
    */
   set(next: ClientSettings): void;
+  /**
+   * M4.16: reads the stored record again (another tab wrote it) and notifies subscribers when
+   * something changed; never writes. A missing, broken or newer record changes nothing.
+   */
+  reread(): void;
   /** Back to `DEFAULT_SETTINGS` (persisted, subscribers notified). */
   reset(): void;
   /** Called after every change (not immediately on subscribe). Returns an unsubscribe function. */
@@ -112,6 +131,8 @@ export interface SettingsStore {
 export interface SettingsMigration {
   /** `stop` was on its v2 default S and now is on X. */
   stopMoved: boolean;
+  /** M4.16: the record was older than v7 (it is stored again at once, so the move happens once). */
+  toV7: boolean;
 }
 
 // --- parsing / salvage --------------------------------------------------------------------------
@@ -176,7 +197,6 @@ function salvageGraphics(value: unknown): GraphicsSettings {
   const source = isRecord(value) ? value : {};
   return {
     quality: isQualityPreset(source.quality) ? source.quality : fallback.quality,
-    showFps: salvageBoolean(source.showFps, fallback.showFps),
   };
 }
 
@@ -219,7 +239,9 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
     const pair = stored[id];
     const first = Array.isArray(pair) && pair.length === 2 ? salvageSlot(pair[0]) : undefined;
     const second = Array.isArray(pair) && pair.length === 2 ? salvageSlot(pair[1]) : undefined;
-    const defaults = fallback.bindings[id];
+    // M4.16: a record from before v7 lived with the old defaults; `migrateBindingsToV7` moves them.
+    const defaults =
+      fromVersion < 7 ? (preV7Defaults(id) ?? fallback.bindings[id]) : fallback.bindings[id];
     bindings[id] =
       first === undefined || second === undefined ? [defaults[0], defaults[1]] : [first, second];
   }
@@ -260,19 +282,57 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
   if (migrateV6.length > 0) migrateBindingsToV6(bindings, stored);
   // M4.10 (settings v6): always last, so every older action keeps its keys.
   const m410 = migrateM410ToV6(bindings, stored, source);
+  let alwaysRun = salvageBoolean(source.alwaysRun, fallback.alwaysRun);
+  let keysNotice: KeysNoticeChange[] = KEYS_NOTICE_CHANGES.filter(
+    (change) => Array.isArray(source.keysNotice) && source.keysNotice.includes(change),
+  );
+  // M4.16 (settings v7): after every older step.
+  if (fromVersion < 7) {
+    const v7 = migrateBindingsToV7(bindings, source.alwaysRun === true);
+    keysNotice = v7.alwaysRunBefore ? v7.moved : [...v7.moved, 'always_run'];
+    alwaysRun = true;
+  }
   return {
     controls: {
       bindings,
-      alwaysRun: salvageBoolean(source.alwaysRun, fallback.alwaysRun),
+      alwaysRun,
       // M4.8 (settings v4): absent in older records -> default (instant).
       clickAttack:
         source.clickAttack === 'instant' || source.clickAttack === 'second_click'
           ? source.clickAttack
           : fallback.clickAttack,
       autoLoot: m410.autoLoot,
+      keysNotice,
     },
     stopMoved,
   };
+}
+
+/**
+ * M4.16 (ADR 0056): key bindings that came from the account over `current`: every valid entry is taken; an
+ * action the record does not know (written before it existed) gets its default keys that are free. A
+ * record without a single valid entry changes nothing.
+ */
+export function bindingsFrom(value: unknown, current: KeyBindings): KeyBindings {
+  if (!isRecord(value)) return current;
+  const bindings = {} as Record<KeyActionId, KeySlots>;
+  const known: Record<string, true> = {};
+  for (const id of KEY_ACTION_IDS) {
+    const pair = Object.hasOwn(value, id) ? value[id] : null;
+    const slots = Array.isArray(pair) && pair.length === 2 ? pair.map(salvageSlot) : [];
+    const [first, second] = slots;
+    const valid = first !== undefined && second !== undefined;
+    bindings[id] = valid ? [first, second] : [null, null];
+    if (valid) known[id] = true;
+  }
+  if (Object.keys(known).length === 0) return current;
+  for (const id of KEY_ACTION_IDS) {
+    if (known[id]) continue;
+    bindings[id] = keyActionDef(id).defaults.map((code) =>
+      KEY_ACTION_IDS.some((other) => bindings[other].includes(code)) ? null : code,
+    ) as KeySlots;
+  }
+  return bindings;
 }
 
 interface SalvagedControls {
@@ -424,6 +484,46 @@ export function migrateM410ToV6(
   };
 }
 
+/** The default an action had before settings v7, null = the same as today. */
+function preV7Defaults(id: KeyActionId): KeySlots | null {
+  return Object.hasOwn(PRE_M416_DEFAULTS, id) ? [...PRE_M416_DEFAULTS[id as MovedKeyAction]] : null;
+}
+
+const sameSlots = (a: Readonly<KeySlots>, b: Readonly<KeySlots>): boolean =>
+  a[0] === b[0] && a[1] === b[1];
+
+/**
+ * M4.16 settings v6 → v7 key migration (docs/milestones/M4.16.md §2.2), in place: each of
+ * `MOVED_KEY_ACTIONS` still exactly on its old default moves to the new one; everything the player
+ * changed himself stays. A new key that another action uses is skipped (never a conflict); when the
+ * new primary key is taken the old one stays primary. Shift stays on `run_hold` for a player who had
+ * switched „Vždy běžet“ on himself (`alwaysRunChosen`): for him it already is the key to walk.
+ */
+export function migrateBindingsToV7(
+  bindings: Record<KeyActionId, KeySlots>,
+  alwaysRunChosen: boolean,
+): { moved: MovedKeyAction[]; alwaysRunBefore: boolean } {
+  const untouched = MOVED_KEY_ACTIONS.filter(
+    (id) =>
+      sameSlots(bindings[id], PRE_M416_DEFAULTS[id]) && !(id === 'run_hold' && alwaysRunChosen),
+  );
+  // Give up the old keys first: F goes from the attack to talking.
+  for (const id of untouched) bindings[id] = [null, null];
+  const free = (code: string | null): code is string =>
+    code !== null && !KEY_ACTION_IDS.some((id) => bindings[id].includes(code));
+  for (const id of untouched) {
+    const [primary, secondary] = keyActionDef(id).defaults;
+    const old = PRE_M416_DEFAULTS[id][0];
+    if (primary === null) continue;
+    if (free(primary)) bindings[id] = [primary, free(secondary) ? secondary : null];
+    else bindings[id] = [free(old) ? old : null, free(secondary) ? secondary : null];
+  }
+  return {
+    moved: untouched.filter((id) => !sameSlots(bindings[id], PRE_M416_DEFAULTS[id])),
+    alwaysRunBefore: alwaysRunChosen,
+  };
+}
+
 /** A new action's default keys, each only when no other action uses that key (no conflict). */
 function assignNewActionDefaults(
   bindings: Record<KeyActionId, KeySlots>,
@@ -431,7 +531,8 @@ function assignNewActionDefaults(
   action: KeyActionId,
 ): boolean {
   if (Object.hasOwn(stored, action)) return false;
-  const def = keyActionDef(action).defaults;
+  // M4.16: records without the action are older than v7: its old default first, v7 moves it.
+  const def = preV7Defaults(action) ?? keyActionDef(action).defaults;
   const slots: KeySlots = [null, null];
   let assigned = false;
   def.forEach((code, index) => {
@@ -448,7 +549,7 @@ function assignNewActionDefaults(
   return assigned;
 }
 
-function salvageInterface(value: unknown): InterfaceSettings {
+function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
   const fallback = DEFAULT_SETTINGS.interface;
   const source = isRecord(value) ? value : {};
   const zoom = source.minimapZoom;
@@ -464,7 +565,8 @@ function salvageInterface(value: unknown): InterfaceSettings {
       zoom < MINIMAP_ZOOM_RADII_M.length
         ? zoom
         : fallback.minimapZoom,
-    showPing: salvageBoolean(source.showPing, fallback.showPing),
+    // M4.16 (settings v7): the FPS counter of older records was off by default, so on = wanted.
+    monitor: salvageBoolean(source.monitor, showFps === true),
     // M4.11: added inside v6; missing = default (shown).
     showStatus: salvageBoolean(source.showStatus, fallback.showStatus),
   };
@@ -490,7 +592,7 @@ export function loadStoredSettings(raw: string | null): {
   settings: ClientSettings;
   migration: SettingsMigration;
 } {
-  const fresh = () => ({ settings: defaults(), migration: { stopMoved: false } });
+  const fresh = () => ({ settings: defaults(), migration: { stopMoved: false, toV7: false } });
   if (raw === null) return fresh();
   let data: unknown;
   try {
@@ -514,10 +616,16 @@ export function loadStoredSettings(raw: string | null): {
     graphics: salvageGraphics(data.graphics),
     camera: salvageCamera(data.camera),
     controls: controls.controls,
-    interface: salvageInterface(data.interface),
+    interface: salvageInterface(
+      data.interface,
+      isRecord(data.graphics) ? data.graphics.showFps : undefined,
+    ),
   });
   return salvaged.success
-    ? { settings: salvaged.data, migration: { stopMoved: controls.stopMoved } }
+    ? {
+        settings: salvaged.data,
+        migration: { stopMoved: controls.stopMoved, toV7: fromVersion < 7 },
+      }
     : fresh();
 }
 
@@ -543,6 +651,31 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   return keys.every((key) => Object.hasOwn(right, key) && deepEqual(left[key], right[key]));
 }
 
+/** `base` with the fields of its sections that differ between `from` and `to`. */
+function withChanges(base: ClientSettings, from: ClientSettings, to: ClientSettings): unknown {
+  const merged: Record<string, unknown> = { ...base };
+  for (const name of Object.keys(to) as (keyof ClientSettings)[]) {
+    if (name === 'version') continue;
+    const [before, after] = [from[name], to[name]] as unknown as Record<string, unknown>[];
+    const section = { ...base[name] } as Record<string, unknown>;
+    for (const [field, value] of Object.entries(after ?? {})) {
+      if (!deepEqual(before?.[field], value)) section[field] = value;
+    }
+    merged[name] = section;
+  }
+  return merged;
+}
+
+/** A record of this version; anything else is nothing to follow or to build on. */
+function currentRecord(raw: string | null): ClientSettings | null {
+  try {
+    const data: unknown = JSON.parse(raw ?? 'null');
+    return isRecord(data) && data.version === SETTINGS_VERSION ? parseStoredSettings(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 function defaultLog(message: string, _kind: StorageFailureKind, error: unknown): void {
   // eslint-disable-next-line no-console -- one debug line per failure kind (spec §4.2)
   console.debug(message, error);
@@ -559,41 +692,50 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     log(`[settings] storage ${kind} failed; settings are kept in memory`, kind, error);
   };
 
-  let raw: string | null = null;
-  try {
-    raw = storage?.getItem(key) ?? null;
-  } catch (error) {
-    fail('read', error);
-  }
+  const read = (): string | null => {
+    try {
+      return storage?.getItem(key) ?? null;
+    } catch (error) {
+      fail('read', error);
+      return null;
+    }
+  };
+  /** The stored text this page read or wrote last: another one was written by another tab. */
+  let seen = read();
+  const write = (settings: ClientSettings): void => {
+    if (!storage) return;
+    const text = JSON.stringify(settings);
+    try {
+      storage.setItem(key, text);
+      seen = text;
+    } catch (error) {
+      fail('write', error);
+    }
+  };
 
-  const initial = loadStoredSettings(raw);
+  const initial = loadStoredSettings(seen);
   let current = deepFreeze(initial.settings);
   const loaded = current;
   const migration = Object.freeze({ ...initial.migration });
   // M4.6: store the migrated bindings at once, so the "stop moved to X" notice shows only once.
-  if (migration.stopMoved && storage) {
-    try {
-      storage.setItem(key, JSON.stringify(current));
-    } catch (error) {
-      fail('write', error);
-    }
-  }
+  // M4.16: and so that a key set back by hand is never moved again.
+  if (migration.stopMoved || migration.toV7) write(current);
   const listeners = new Set<(settings: ClientSettings) => void>();
+  const notify = () => {
+    // Iterate over a copy: unsubscribing during the notification is safe.
+    for (const listener of [...listeners]) listener(current);
+  };
 
   const set = (next: ClientSettings) => {
     // Zod returns a fresh object, so the caller's input is never frozen or kept.
     const parsed = ClientSettingsSchema.parse(next);
     if (deepEqual(parsed, current)) return;
-    current = deepFreeze(parsed);
-    if (storage) {
-      try {
-        storage.setItem(key, JSON.stringify(current));
-      } catch (error) {
-        fail('write', error);
-      }
-    }
-    // Iterate over a copy: unsubscribing during the notification is safe.
-    for (const listener of [...listeners]) listener(current);
+    const stored = read();
+    const other = stored === seen ? null : currentRecord(stored);
+    const merged = other && ClientSettingsSchema.safeParse(withChanges(other, current, parsed));
+    current = deepFreeze(merged?.success ? merged.data : parsed);
+    write(current);
+    notify();
   };
 
   return {
@@ -601,6 +743,16 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     migration,
     get: () => current,
     set,
+    reread() {
+      const stored = read();
+      if (stored === seen) return;
+      const other = currentRecord(stored);
+      if (!other) return;
+      seen = stored;
+      if (deepEqual(other, current)) return;
+      current = deepFreeze(other);
+      notify();
+    },
     reset: () => set(DEFAULT_SETTINGS),
     subscribe(listener) {
       listeners.add(listener);

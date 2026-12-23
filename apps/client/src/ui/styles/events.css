@@ -241,15 +241,19 @@
 }
 
 .event-reward__details {
-  display: -webkit-box;
-  overflow: hidden;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   color: #b7e07a;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+}
+
+/* Experience and money, below them the items; an icon always stays with its text. */
+.event-reward__line {
+  display: block;
+}
+
+.event-reward__piece {
+  white-space: nowrap;
 }
 
 /* M4.15: icons of money and items inside the text line; the negative margins keep its height. */

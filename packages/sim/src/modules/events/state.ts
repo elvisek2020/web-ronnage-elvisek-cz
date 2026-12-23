@@ -1,4 +1,5 @@
 import type { Invasion } from '@ronnage/content-schema';
+import type { EventRewardWho } from '@ronnage/shared';
 import type { EntityId, Rng, World } from '../../core';
 import type { EventOutcome, EventPhase, EventRewardPlan, XpBoostSource } from './types';
 
@@ -35,8 +36,17 @@ export interface Run {
   waveRemaining: number[];
   /** Waves whose mobs are all dead. */
   wavesCleared: number;
-  /** Raw contribution points by characterId (damage + heal_weight × healing). */
+  /** Raw contribution points by characterId (damage, heal_weight × healing, M4.16: first hits, support). */
   points: Map<string, number>;
+  /**
+   * M4.16: level and class of every character with points, as of its last points: the reward of
+   * somebody who is away when the run succeeds.
+   */
+  who: Map<string, EventRewardWho>;
+  /** M4.16: `<mob>:<characterId>` that got `first_hit_points`. */
+  firstHits: Set<string>;
+  /** M4.16: `<wave>:<helper>:<patient>` that got `support_points`. */
+  support: Set<string>;
   /**
    * HP each character lost to event mobs of this run and has not had healed back yet: heals earn
    * points only up to this (healing HP lost to ordinary mobs is no contribution, M5.1 §6.1.3).
@@ -157,7 +167,8 @@ export function totalPoints(run: Run): number {
   return total;
 }
 
-/** Points a character needs for a reward: max(1, total × min_share). */
+/** Points a character needs for a reward: max(1, total × min_share), at most `threshold_cap` (M4.16). */
 export function eligibilityThreshold(run: Run, total: number): number {
-  return Math.max(1, total * run.invasion.reward.min_share);
+  const { min_share: share, threshold_cap: cap = Number.POSITIVE_INFINITY } = run.invasion.reward;
+  return Math.min(cap, Math.max(1, total * share));
 }

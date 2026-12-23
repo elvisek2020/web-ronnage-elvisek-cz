@@ -57,29 +57,24 @@ describe('isSkillBot', () => {
 });
 
 describe('SkillController', () => {
-  function inReach() {
+  function ready() {
     const controller = new SkillController(CATALOG);
     controller.onSkills(['skill.guard', 'skill.bolt']);
-    controller.onSwing(7);
     return controller;
   }
 
-  it('uses nothing before it knows a damage skill, has a target and swung at it', () => {
+  it('uses nothing before it knows a damage skill and has a target', () => {
     const controller = new SkillController(CATALOG);
     expect(controller.tick(0, 7)).toBeNull();
     controller.onSkills(['skill.bolt']);
     expect(controller.skill).toBe('skill.bolt');
-    expect(controller.tick(0, 7)).toBeNull(); // no swing yet
-    controller.onSwing(9);
-    expect(controller.tick(0, 7)).toBeNull(); // swung at another target
-    controller.onSwing(7);
     expect(controller.tick(0, null)).toBeNull();
     expect(controller.tick(0, 7)).toEqual({ skillId: 'skill.bolt', targetId: 7 });
     expect(controller.counters.uses).toBe(1);
   });
 
   it('waits for the answer, then respects the GCD and the skill cooldown', () => {
-    const controller = inReach();
+    const controller = ready();
     expect(controller.tick(1000, 7)).not.toBeNull();
     expect(controller.tick(1100, 7)).toBeNull(); // pending
     controller.onCooldowns(1200, {
@@ -93,14 +88,14 @@ describe('SkillController', () => {
   });
 
   it('gives an unanswered use up after the timeout', () => {
-    const controller = inReach();
+    const controller = ready();
     controller.tick(0, 7);
     expect(controller.tick(SKILL_TIMING.answerTimeoutMs - 1, 7)).toBeNull();
     expect(controller.tick(SKILL_TIMING.answerTimeoutMs, 7)).not.toBeNull();
   });
 
   it('backs off after a refusal and counts it', () => {
-    const controller = inReach();
+    const controller = ready();
     controller.tick(0, 7);
     controller.onRejected(100, 'out_of_range');
     expect(controller.counters.rejected).toEqual({ out_of_range: 1 });
@@ -109,7 +104,7 @@ describe('SkillController', () => {
   });
 
   it('holds the bot while a use awaits its answer or the own cast runs', () => {
-    const controller = inReach();
+    const controller = ready();
     expect(controller.holding(0)).toBe(false);
     controller.tick(0, 7);
     expect(controller.holding(10)).toBe(true); // pending
@@ -123,8 +118,23 @@ describe('SkillController', () => {
     expect(controller.holding(2100)).toBe(false); // the cast ended: free to walk again
   });
 
+  it('leaves the character alone while the server walks it into range (M4.16)', () => {
+    const controller = ready();
+    controller.tick(0, 7);
+    controller.onApproach(100, { approach: { skillId: 'skill.bolt', targetId: 7, seq: 0 } });
+    expect(controller.approaching(5000)).toBe(true);
+    expect(controller.holding(5000)).toBe(true);
+    expect(controller.tick(5000, 7)).toBeNull();
+    controller.onApproach(5100, { approach: null });
+    expect(controller.holding(5100)).toBe(false);
+    expect(controller.counters.approaches).toBe(1);
+    // A lost end does not block the bot for ever.
+    controller.onApproach(6000, { approach: { skillId: 'skill.bolt', targetId: 7, seq: 0 } });
+    expect(controller.approaching(6000 + SKILL_TIMING.approachTimeoutMs)).toBe(false);
+  });
+
   it('does not use while casting and counts cast results, hits and misses', () => {
-    const controller = inReach();
+    const controller = ready();
     controller.tick(0, 7);
     controller.onCast(50, 1500);
     controller.onCooldowns(60, { ...NO_COOLDOWNS, gcdMs: 1000, gcdTotalMs: 1000 });
@@ -188,6 +198,7 @@ describe('skill counters in the summary', () => {
     expect(summary.skills).toEqual({
       bots: 2,
       uses: 4,
+      approaches: 0,
       hits: 3,
       misses: 1,
       rejected: { target_dead: 3 },

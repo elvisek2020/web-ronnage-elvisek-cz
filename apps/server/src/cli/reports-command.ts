@@ -309,6 +309,10 @@ export function formatReport(record: BugReportRecord): string {
   const lines = fields.map(([label, value]) => `${label.padEnd(width)}  ${value}`);
   lines.push('', 'description:');
   for (const line of terminalSafe(record.description, true).split('\n')) lines.push(`  ${line}`);
+  if (record.performance !== null) {
+    lines.push('', 'performance:');
+    for (const line of terminalSafe(record.performance, true).split('\n')) lines.push(`  ${line}`);
+  }
   lines.push('', `client errors (${record.clientErrors.length}):`);
   if (record.clientErrors.length === 0) lines.push('  -');
   for (const entry of record.clientErrors) {

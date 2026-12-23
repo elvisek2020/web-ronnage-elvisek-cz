@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="dark" />
+    <title>RonnAge</title>
+    <link rel="stylesheet" href="shell.css" />
+  </head>
+  <body>
+    <div class="art" aria-hidden="true"></div>
+    <main class="card">
+      <img class="logo" src="assets/logo-wordmark.svg" alt="RonnAge" />
+      <h1 id="title" role="status"></h1>
+      <p id="text"></p>
+      <p id="auto" role="status" hidden></p>
+      <a id="retry" class="button" href="ronnage-shell://app/retry" hidden></a>
+      <p id="code" class="small"></p>
+    </main>
+    <p id="menu" class="small menu" hidden></p>
+    <script type="module" src="shell.js"></script>
+  </body>
+</html>

@@ -72,7 +72,7 @@ Kroky jdou po sobě, cíle uvnitř kroku v libovolném pořadí. Po přijetí, p
 se počítají ihned, takže se může zavřít i několik kroků najednou. Zabití ani použití se do dalšího kroku
 nepřenášejí.
 
-Zabití v super režimu (M4.15) se počítá do úkolů, do zakázek ne.
+Zabití v super režimu (M4.15) se počítá do úkolů i do zakázek (do 23. 12. 2026 jen do úkolů).
 
 **Sesílání u předmětu** (`use_s`) nejdřív zastaví cestu, řízení a auto-útok a tiše zruší přibližování ke kořisti
 nebo k osobě. Přeruší ho pohyb a stop (`moved`), útok, dovednost a cestování (`action`), zásah i minutý

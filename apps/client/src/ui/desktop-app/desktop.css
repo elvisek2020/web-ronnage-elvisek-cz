@@ -1,0 +1,123 @@
+/* The desktop app offer (ADR 0054): the quiet entry under the title menu, the panel, the line in „O hře“. */
+
+/* The menu is centred by its height. The entry gives its own height back, so nothing moves when
+   latest.json arrives later than the screen, except when a note or an error stands below it. */
+.title__desktop {
+  height: 2.2em;
+}
+
+/* 2.2em + the gap of .title__menu */
+.title__main:not(:has(> .title__menu ~ :not([hidden]))) .title__desktop {
+  margin-bottom: -2.75em;
+}
+
+.desktop-link {
+  display: inline-flex;
+  gap: 1.1em; /* icon and text stand under those of the menu */
+  align-items: center;
+  padding: 0.35em 0.6em 0.35em 1.55em;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--hud-muted);
+  font: inherit;
+  text-decoration: none;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
+  cursor: pointer;
+}
+
+.desktop-link:hover {
+  color: var(--shell-gold);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.desktop-link:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  color: var(--shell-gold);
+}
+
+.desktop-link__icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* --- window ----------------------------------------------------------------------------------- */
+
+/* As narrow as the rows need, not the common width of a dialog. */
+.overlay__dialog:has(> .desktop-app) {
+  width: min(31em, 100%);
+}
+
+.desktop-app__title:focus {
+  outline: none;
+}
+
+.desktop-app__packages {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.desktop-app__package {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75em 0;
+}
+
+.desktop-app__package + .desktop-app__package {
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}
+
+.desktop-app__name {
+  display: flex;
+  flex-direction: column;
+}
+
+.desktop-app__hint {
+  font-size: 0.9em;
+  color: var(--hud-muted);
+}
+
+.desktop-app__package .button {
+  flex: none;
+  text-decoration: none;
+}
+
+.desktop-app__first-start {
+  margin: 0.5em 0 0;
+  line-height: 1.5;
+}
+
+.desktop-app__first-start:empty {
+  display: none;
+}
+
+.desktop-app__actions {
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* --- „O hře“ ---------------------------------------------------------------------------------- */
+
+.about__desktop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4em;
+  align-items: center;
+  justify-content: center;
+  margin: 0.4em 0 0;
+  font-size: 0.9em;
+  color: var(--hud-muted);
+}
+
+.about__desktop .desktop-link {
+  gap: 0.4em;
+  padding-inline: 0.3em;
+  color: var(--shell-gold);
+}

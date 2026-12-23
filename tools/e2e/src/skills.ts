@@ -3,15 +3,16 @@
  * ADR 0031, ADR 0032): skills, cooldowns, effects and the server-side action bar.
  *
  * 1. A fresh verified warden joins: `skills.known` contains heavy_blow and iron_skin, `hotbar` is
- *    the default bar [attack, sit, the five warden skills in book order, three empty slots] (M4.9:
- *    10 slots, keys 1–9, 0).
+ *    the default bar [attack, the five warden skills in book order, four empty slots] (M4.9: 10 slots,
+ *    keys 1–9, 0; M4.16: without „sit“).
  * 2. `skill_use iron_skin` -> own `effects` with the buff, `cooldowns` has iron_skin; an immediate
  *    second use -> `skill_rejected {cooldown}` (with the request's `seq`).
  * 3. The buff leaves the own `effects` within `duration_s` + 1.5 s.
- * 4. In the beginner meadow it attacks a passive mob (moss beetles first: longears take fright); once the
- *    auto-attack swings (warden reach 1.8 m < 2.5 m skill range) `skill_use heavy_blow` -> a
- *    `combat_events` entry with `skill: 'skill.heavy_blow'` and `src` = self (a miss is retried
- *    after the cooldown, at most 3 tries); an immediate repeat -> `skill_rejected {cooldown}`.
+ * 4. In the beginner meadow `skill_use heavy_blow` at a passive mob at least `farM` away (moss beetles
+ *    first: longears take fright). M4.16: the server walks the character there: `skill_approach` with
+ *    the request's `seq`, then the `path` with it, on arrival a `combat_events` entry with
+ *    `skill: 'skill.heavy_blow'` and `src` = self (a miss is retried after the cooldown, at most 3
+ *    tries) and `skill_approach null`; an immediate repeat -> `skill_rejected {cooldown}`.
  * 5. `hotbar_set` slot 4 -> attack, slot 3 -> null, M4.9 the last slot 9 -> sit: each answered by
  *    the whole `hotbar`; a rune mage skill -> `hotbar_rejected {not_class_skill}`; slot 10 (beyond
  *    the 10-slot bar) -> `hotbar_rejected {slot_out_of_range}`.
@@ -37,9 +38,9 @@ import { TIMEOUTS, e2ePassword, type E2ePlayer } from './config';
 import { E2eHttp, expectOk } from './http';
 import type { E2eOptions } from './m1';
 import { join, ownPosition, prepareActor, type Joined } from './m2';
-import { describeMobs, describeOwn, ownDead, startAttack, walkRoute } from './m3';
+import { describeMobs, describeOwn, ownDead, walkRoute } from './m3';
 import { fightMob } from './m4';
-import { formatPoint, type Point } from './movement';
+import { distance, formatPoint, type Point } from './movement';
 import { PLAY_CONTENT, PLAY_ROUTES, pickBeginnerMob } from './play';
 import type { ZoneClient } from './zone';
 
@@ -75,8 +76,10 @@ export const SKILLS_LIMITS = {
   expirySlack: 1_500,
   /** A living beginner mob shows up in view. */
   findMob: 20_000,
-  /** The first own swing after `attack` (approach included). */
-  firstSwing: 20_000,
+  /** M4.16: the first blow starts at least this far from the target (m, far out of the skill range). */
+  farM: 6,
+  /** A walk into range (`balance.skills.approach_max_s` 15) with its blow. */
+  approach: 18_000,
   /** Heavy blow tries when it misses (each waits for the cooldown). */
   maxTries: 3,
   /** Re-sends after `out_of_range` / a GCD refusal before a try counts as failed. */
@@ -102,14 +105,13 @@ export function freshSkillsPlayer(random: (n: number) => number = randomInt): E2
   };
 }
 
-/** The default bar of a class (ADR 0032 §2): attack, sit, the first `slots − 2` skills, nulls. Pure. */
+/** The default bar of a class (ADR 0032 §2): attack, the first `slots − 1` skills, nulls. Pure. */
 export function defaultBarOf(
   classSkills: readonly string[],
   slots: number = SKILLS_CONTENT.hotbarSlots,
 ): (HotbarEntry | null)[] {
   const entries: (HotbarEntry | null)[] = [
     { type: 'action', id: 'attack' },
-    { type: 'action', id: 'sit' },
     ...classSkills.map((id): HotbarEntry => ({ type: 'skill', id })),
   ];
   const bar = entries.slice(0, slots);
@@ -285,23 +287,17 @@ async function checkDamageSkill(joined: Joined, log: (line: string) => void): Pr
     SKILLS_LIMITS.findMob,
     () => {
       const own = ownPosition(joined);
-      return own ? pickSkillTarget(zone.mobs(), own, killed) : undefined;
+      if (!own) return undefined;
+      const far = zone.mobs().filter((other) => distance(own, other) >= SKILLS_LIMITS.farM);
+      return pickSkillTarget(far, own, killed);
     },
     () => describeMobs(zone),
   );
-  log(`  attacking ${mob.templateId} #${mob.id} at ${formatPoint(mob)}`);
-  const eventsBefore = zone.combatEvents.length;
-  await startAttack(joined, mob.id);
-  await waitFor(
-    `${zone.label}: the first own swing at #${mob.id}`,
-    SKILLS_LIMITS.firstSwing,
-    () =>
-      zone.combatEvents
-        .slice(eventsBefore)
-        .find((e) => e.src === self && e.dst === mob.id && e.skill === undefined),
-    () => describeOwn(joined),
+  const from = ownPosition(joined);
+  log(
+    `  ${id} at ${mob.templateId} #${mob.id} at ${formatPoint(mob)}, ${from ? distance(from, mob).toFixed(1) : '?'} m away`,
   );
-
+  const approachesBefore = zone.skillApproaches.length;
   let hit: CombatEventMessage | undefined;
   for (let attempt = 1; attempt <= SKILLS_LIMITS.maxTries && !hit; attempt++) {
     let resends = 0;
@@ -314,7 +310,7 @@ async function checkDamageSkill(joined: Joined, log: (line: string) => void): Pr
       const sent = zone.skillUse(id, mob.id);
       const answer = await waitFor(
         `${zone.label}: ${id} hit or skill_rejected (seq ${sent})`,
-        TIMEOUTS.message,
+        SKILLS_LIMITS.approach,
         () => {
           const entry = skillHitOf(zone.combatEvents.slice(from), self, id, mob.id);
           if (entry) return { entry };
@@ -339,6 +335,19 @@ async function checkDamageSkill(joined: Joined, log: (line: string) => void): Pr
   }
   if (!hit) throw new E2eError(`${zone.label}: ${id} missed ${SKILLS_LIMITS.maxTries} times`);
   log(`  ${id} hit #${mob.id} for ${hit.dmg}${hit.crit ? ' (crit)' : ''}`);
+  const [walk, ...later] = zone.skillApproaches.slice(approachesBefore);
+  const path = walk ? zone.paths[walk.paths] : undefined;
+  check(
+    walk?.message.approach?.skillId === id &&
+      walk.message.approach.targetId === mob.id &&
+      path?.seq === walk.message.approach.seq,
+    `${zone.label}: ${id} from afar: skill_approach ${JSON.stringify(walk)}, next path seq ${path?.seq}`,
+  );
+  check(
+    later.at(-1)?.message.approach === null,
+    `${zone.label}: the walk into range never ended: ${JSON.stringify(later)}`,
+  );
+  log('  the walk into range was announced before its path and ended with the blow');
 
   const rejectedFrom = zone.skillRejections.length;
   const repeat = zone.skillUse(id, mob.id);

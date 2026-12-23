@@ -27,6 +27,7 @@ import { createMaintenanceMonitor } from './maintenance';
 import { createMetrics, createMetricsServer } from './metrics';
 import {
   createAccountRepository,
+  createAccountSettingsRepository,
   createBugReportRepository,
   createCharacterRepository,
   createDatabase,
@@ -206,6 +207,8 @@ async function main(config: Config, log: Logger): Promise<void> {
       passwordResets,
       composePasswordResetEmail: (input) => buildPasswordResetEmail(input, translate),
       bugReports,
+      moderation,
+      accountSettings: createAccountSettingsRepository(database.db), // M4.16
       characters,
       tokens,
       content,

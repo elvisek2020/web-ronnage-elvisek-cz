@@ -51,6 +51,10 @@ export interface NpcWindowsOptions {
   viewChanged: (view: NpcView) => void;
   /** The keys belong to the window (nothing modal lies above it). */
   keysEnabled: () => boolean;
+  /** M4.16: this key is bound to `pickup` (F, Space): it answers in the talk, does nothing in the shop. */
+  confirms: (code: string) => boolean;
+  /** M4.16: name of that key, null = none is bound. */
+  confirmKey: () => string | null;
   /** M6.1: quests in the dialogue and needed things in the shop. */
   extension?: DialogueExtension;
   needed?: NeededItems;
@@ -67,7 +71,7 @@ export interface NpcWindowsLayer {
   readonly shopLayer: ShopLayer | null;
   /** The focus is in the open window (its count field is no chat). */
   readonly hasFocus: boolean;
-  /** `Esc`: a step back inside, from the shop to the talk, out of the talk. */
+  /** `Esc`: a step back inside, then out of the shop or the talk. */
   escape(): void;
   /** Key `I`: the focus moves into the bag of the open shop; false = no shop. */
   focusBag(): boolean;
@@ -153,6 +157,8 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
             choose: (optionId) => controller.choose(optionId),
             close: () => controller.close(),
             mayFocus,
+            confirms: options.confirms,
+            confirmKey: options.confirmKey,
           });
           dialogue = { npcId: message.npcId, window };
         }
@@ -181,7 +187,6 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
               options.sounds.coins();
               world.layer.gesture(message.npcId, 'yes');
             },
-            back: () => controller.backToTalk(),
             close: () => controller.close(),
           });
           enter(shop.element);
@@ -236,7 +241,18 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
 
   const openWindow = (): { element: HTMLElement; key(event: KeyboardEvent): KeyUse } | null => {
     if (controller.view === 'none' || !options.keysEnabled()) return null;
-    return controller.view === 'shop' ? shop : (dialogue?.window ?? null);
+    if (controller.view !== 'shop') return dialogue?.window ?? null;
+    const desk = shop;
+    return (
+      desk && {
+        element: desk.element,
+        // M4.16: nobody buys by accident, and nobody talks to somebody else behind the shop.
+        key(event) {
+          const use = desk.key(event);
+          return use === 'pass' && options.confirms(event.code) ? 'used' : use;
+        },
+      }
+    );
   };
   const unbindKeys = bindWindowKeys(options.keyTarget ?? window, { current: openWindow });
 
@@ -255,7 +271,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
     },
     escape() {
       if (shop) {
-        if (!shop.escape()) controller.backToTalk();
+        if (!shop.escape()) controller.close(); // M4.16: the shop and the talk with it
       } else if (dialogue && !dialogue.window.escape()) controller.close();
     },
     focusBag() {

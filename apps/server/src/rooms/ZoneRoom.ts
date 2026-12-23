@@ -76,6 +76,8 @@ import {
   runStateOf,
   type SimEvents,
   SKILLS_COMMANDS, // M7
+  SKILLS_ERRORS,
+  skillApproachOf, // M4.16
   type Simulation,
   SPAWN_COMMANDS,
   type SpawnPayload,
@@ -169,6 +171,7 @@ import {
   resumedCastMessageOf,
   type SkillSent,
   skillHealEventOf,
+  skillApproachMessageOf,
   skillHitEventOf,
   skillLabelOf,
   skillRejectedMessage,
@@ -188,6 +191,7 @@ import { QuestXpMarks } from './quest-xp-marks'; // M6.1
 import { loadJoinQuests, ZoneQuests } from './zone-quests'; // M6.1
 import { loadJoinDiscoveries, ZoneWorld } from './zone-world'; // M6.2
 import { INVENTORY_DRAIN_TIMEOUT_MS, loadJoinInventory, ZoneInventory } from './zone-inventory';
+import { ZonePerf } from './zone-perf'; // M4.16
 import { ZoneSuper } from './zone-super'; // M4.15
 import { ZoneMaintenance } from './zone-maintenance';
 import {
@@ -859,6 +863,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private quests!: ZoneQuests;
   /** M4.15: staff test mode adapter (zone-super.ts). */
   private superMode!: ZoneSuper;
+  /** M4.16: step times for the staff's performance monitor. */
+  private perf!: ZonePerf;
   /** M4.15: timing hook of the sim; also the search time per tick. */
   private profiler!: ZoneProfiler;
   /**
@@ -963,6 +969,12 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       },
     );
     this.superMode.subscribe();
+    // M4.16: the server part of the staff's performance monitor.
+    this.perf = new ZonePerf(
+      tickMs,
+      { members: () => this.socialMembers(), players: () => this.state.players.size },
+      performance.now(),
+    );
     // M4.10 (docs/milestones/M4.10.md §7.4): the admin menu's `who` and maintenance commands.
     const admin = new ZoneAdmin(
       {
@@ -1406,6 +1418,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       });
       this.resendDied(binding);
       this.resendCast(binding); // M7
+      this.resendSkillApproach(binding); // M4.16
     }
     this.deps.metrics.reconnects.inc();
     this.log.info(
@@ -2469,7 +2482,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.sendSteerAcks(report.tick); // M4.6
     this.sendCombatEvents(report.tick);
     this.state.tick = report.tick;
-    metrics.tickDuration.observe({ zone: zoneId }, performance.now() - started);
+    const ended = performance.now();
+    metrics.tickDuration.observe({ zone: zoneId }, ended - started);
+    this.perf.stepped(ended - started, mobsAlive, ended); // M4.16
     metrics.comfort.searchTickDuration.observe({ zone: zoneId }, this.profiler.takeSearchMs());
     metrics.entitiesPerZone.set({ zone: zoneId }, this.sim.world.entityCount);
     metrics.aoiCells.set({ zone: zoneId }, aoiStats(this.sim.world).occupiedCells);
@@ -2778,6 +2793,31 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         this.currentBindingOf(event.entity)?.client.send('cast_end', castEndMessageOf(event));
       }),
     );
+    // M4.16: sent at once, so it reaches the owner before the `path` planned later in the same step.
+    bus.on('skills.approach_started', (event) =>
+      this.guard('skills.approach_started', () => {
+        this.currentBindingOf(event.entity)?.client.send(
+          'skill_approach',
+          skillApproachMessageOf(event),
+        );
+      }),
+    );
+    bus.on('skills.approach_ended', (event) =>
+      this.guard('skills.approach_ended', () => {
+        metrics.comfort.skillApproaches.inc({ end: event.end });
+        const client = this.currentBindingOf(event.entity)?.client;
+        client?.send('skill_approach', skillApproachMessageOf(null));
+        if (event.end !== 'refused') return;
+        // The command itself was accepted when the walk started; this is its late refusal.
+        const { skillId, error = '', seq } = event;
+        const message = skillRejectedMessage(skillId, error, seq > 0 ? seq : undefined);
+        metrics.skillUses.inc({
+          skill: skillLabelOf(skillId, this.deps.content),
+          result: message.reason,
+        });
+        client?.send('skill_rejected', message);
+      }),
+    );
     bus.on('skills.used', (event) =>
       this.guard('skills.used', () => {
         if (this.sim.world.has(event.entity, Mob)) {
@@ -2851,9 +2891,17 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     if (cast) binding.client.send('cast', resumedCastMessageOf(cast, this.sim.clock.nowMs));
   }
 
+  /** M4.16: reconnection during a walk into the range of a skill: the client shows it again. */
+  private resendSkillApproach(binding: Binding): void {
+    if (binding.entity === null) return;
+    const walk = skillApproachOf(this.sim.world, binding.entity);
+    if (walk) binding.client.send('skill_approach', skillApproachMessageOf(walk));
+  }
+
   /**
    * `skills.use` commands of the last tick -> metric `ronnage_skill_uses_total{skill, result}`;
-   * refused ones answer `skill_rejected` (with the request's `seq`) to the current client.
+   * refused ones answer `skill_rejected` (with the request's `seq`) to the current client. M4.16:
+   * `ok` also covers a walk into range (its refusal comes from `skills.approach_ended`).
    */
   private handleSkillOutcomes(report: TickReport): void {
     const { metrics, content } = this.deps;
@@ -2874,6 +2922,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       const skillId = typeof payload.skillId === 'string' ? payload.skillId : '';
       const message = skillRejectedMessage(skillId, result.reason, payload.seq);
       metrics.skillUses.inc({ skill, result: message.reason });
+      if (result.reason === SKILLS_ERRORS.held) metrics.standFirstRefusals.inc({ intent: 'skill' });
       this.currentBindingOf(command.actor)?.client.send('skill_rejected', message);
     }
   }

@@ -33,19 +33,38 @@ invasions:
     contribution:
       # Points per HP healed on players fighting the invasion (damage to event mobs = 1 per HP).
       heal_weight: 1
+      # M4.16: the first hit on each mob and the first help to each fighting player per wave count extra,
+      # so beginners and healers have their part beside characters who fell every mob with one blow.
+      first_hit_points: 6
+      support_points: 8
     reward:
-      # Rewarded: points >= max(1, all points x min_share).
+      # Rewarded: points >= max(1, all points x min_share), never more than threshold_cap needed.
       min_share: 0.02
+      threshold_cap: 20
       # Somebody eligible but away at the end keeps the reward this long (s) for the next join.
       hold_s: 600
+      # M4.16: by the level of the character: a little less XP than one daily contract (4.5 % of a level),
+      # gold around 5 % of what the level earns by hunting (tools/sim-runner event-economy.test.ts) and
+      # always draughts of the right strength. Levels 1-20.
+      by_level:
+        xp_share: 0.04
+        min_xp: 30
+        sp_per_xp: 0.08
+        gold:
+          [10, 12, 15, 20, 27, 36, 48, 60, 75, 95, 120, 145, 170, 195, 230, 280, 345, 400, 440, 440]
+      # Not used while by_level is set (required by the schema): the fixed reward of M5.1.
       xp: 300
       sp: 30
       currency: 120
-      item_chance: 0.4
+      item_chance: 1
       items:
-        - { item: item.healing_draught, weight: 4, qty: 2 }
-        - { item: item.mana_tonic, weight: 3, qty: 2 }
-        - { item: item.wolfhide_hood, weight: 1, qty: 1 }
+        - { item: item.healing_draught, weight: 4, qty: 2, levels: { max: 7 } }
+        - { item: item.mana_tonic, weight: 3, qty: 2, levels: { max: 7 } }
+        - { item: item.wolfhide_hood, weight: 1, qty: 1, levels: { min: 3, max: 7 } }
+        - { item: item.strong_healing_draught, weight: 4, qty: 2, levels: { min: 8, max: 13 } }
+        - { item: item.strong_mana_tonic, weight: 3, qty: 2, levels: { min: 8, max: 13 } }
+        - { item: item.grand_healing_draught, weight: 4, qty: 2, levels: { min: 14 } }
+        - { item: item.grand_mana_tonic, weight: 3, qty: 2, levels: { min: 14 } }
 
   # "Cvičný poplach u brány": a short drill for GMs, the E2E scenario `events` and smoke tests on a
   # live server (never scheduled). Two whelps right outside the gate, rewards are symbolic.

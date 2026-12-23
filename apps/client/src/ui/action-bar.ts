@@ -8,7 +8,8 @@
  * `appearance.attack_anim`) and `sit`, a class skill, or nothing. Keys `hotbar_1`…`hotbar_10`
  * (1–9, 0 since M4.9; 1–5 in M7) activate the slots; `F` and `V` keep working. A skill slot shows its icon, a cooldown
  * sweep (GCD shading on every skill slot), a no-mana tint and a lock badge before the level;
- * right click clears a slot, skill book rows and other slots can be dropped onto it.
+ * right click clears a slot, skill book rows and other slots can be dropped onto it, and a slot dragged
+ * well outside the bar is cleared (M4.16, `ui/drag`).
  * Key hints come from the key registry (`primaryKeyText`), so rebinding shows the new key.
  * The view models are pure and tested in node; the DOM part only renders them.
  * M4.10 (ADR 0036): a slot may hold a usable item (`{type: 'item', id}`); its view comes from
@@ -29,7 +30,8 @@ import {
   type ItemBarContext,
   type ItemSlotView,
 } from './hotbar-item-slot';
-import { acceptHotbarDrops, makeHotbarDraggable, type HotbarDragPayload } from './hotbar-drag';
+import type { DragLayer, DragPayload } from './drag';
+import { awayFrom, hotbarPayload } from './hotbar-drag';
 import { icon, type IconName } from './icons';
 import { restButtonModel } from './rest-model';
 
@@ -100,6 +102,8 @@ export interface ActionSlotModel {
   noMana: boolean;
   /** M7: the skill is not learned yet (level badge). */
   locked: boolean;
+  /** M4.16: the character walks into range for this skill (turning frame). */
+  approaching?: boolean;
   /** M4.10: the item of an item slot (icon, count, first stack), absent otherwise. */
   item?: ItemSlotView;
 }
@@ -133,6 +137,8 @@ export interface ActionBarState {
   mp: number | null;
   /** Skill id of the own running cast, null when none. */
   casting: string | null;
+  /** M4.16: skill the character walks into range for, absent or null = none. */
+  approaching?: string | null;
   /** Running cooldowns at the render moment (skill id → timer) and the global cooldown. */
   cooldowns: Readonly<Record<string, Timer>>;
   gcd: Timer | null;
@@ -140,12 +146,9 @@ export interface ActionBarState {
   items?: ItemBarContext | null;
 }
 
-/** The bar without skills: attack, sit and empty slots. */
+/** The bar without skills: attack and empty slots. */
 export function fallbackEntries(slots = ACTION_BAR_SLOTS): (HotbarEntry | null)[] {
-  const entries: (HotbarEntry | null)[] = [
-    { type: 'action', id: 'attack' },
-    { type: 'action', id: 'sit' },
-  ];
+  const entries: (HotbarEntry | null)[] = [{ type: 'action', id: 'attack' }];
   while (entries.length < slots) entries.push(null);
   return entries;
 }
@@ -183,10 +186,12 @@ function attackSlot(state: ActionBarState, index: number): ActionSlotModel {
   const tooltip: TooltipLine[] = [];
   if (state.dead) tooltip.push({ key: 'ui.action_bar.disabled_dead' });
   else if (state.autoAttacking) tooltip.push({ key: 'ui.action_bar.attack_active' });
+  // M4.16: the attack has no key of its own by default: the key of the slot it sits on.
+  const attackKey = state.slotKeys[index - 1] ?? state.attackKey;
   tooltip.push(
-    state.attackKey === null
+    attackKey === null
       ? { key: 'ui.action_bar.attack_hint_unbound' }
-      : { key: 'ui.action_bar.attack_hint', params: { key: state.attackKey } },
+      : { key: 'ui.action_bar.attack_hint', params: { key: attackKey } },
   );
   // Why the slot is disabled (own death is already the first line).
   if (!state.dead && !state.hasTarget) tooltip.push({ key: 'ui.action_bar.attack_no_target' });
@@ -274,6 +279,7 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
   const noTarget = entry.target === 'enemy' && !state.attackable;
   const castingOther = state.casting !== null && state.casting !== skillId;
   const castingThis = state.casting === skillId;
+  const approaching = state.approaching === skillId && !state.dead;
   const cooldown = state.cooldowns[skillId] ?? null;
   const gcd = state.gcd;
   let sweep: SlotSweep | null = null;
@@ -295,6 +301,7 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
       keyParams: { name: entry.nameKey },
     });
   } else if (!state.dead) {
+    if (approaching) tooltip.push({ key: 'ui.skill_approach.walking' });
     if (castingOther) tooltip.push({ key: 'error.skill_casting' });
     if (noTarget) {
       tooltip.push({
@@ -321,6 +328,7 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
     tooltip,
     disabled: locked || state.dead || castingOther || noTarget,
     active: castingThis && !state.dead,
+    approaching,
     pressed: null,
     sweep,
     noMana,
@@ -408,6 +416,7 @@ export function slotTooltipText(
     );
   }
   lines.push(...model.tooltip.map(translate));
+  if (model.kind !== 'empty') lines.push(t('ui.bar_drag.slot_hint')); // M4.16
   return lines.join('\n');
 }
 
@@ -418,7 +427,9 @@ export interface ActionBarOptions {
   /** M7: right click on a slot (0-based): clear it. */
   clear?: (slot: number) => void;
   /** M7: something was dropped onto slot `slot` (0-based). */
-  drop?: (slot: number, payload: HotbarDragPayload) => void;
+  drop?: (slot: number, payload: DragPayload) => void;
+  /** M4.16: dragging of this world visit (absent = none). */
+  drag?: DragLayer;
   /** Number of slots (default `ACTION_BAR_SLOTS`). */
   slots?: number;
 }
@@ -484,7 +495,14 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
   });
   const views: SlotView[] = [];
   let catalog: SkillCatalog | null = null;
-  const onDrop = (slot: number, payload: HotbarDragPayload) => options.drop?.(slot, payload);
+  const { drag } = options;
+  const entryOf = (model: ActionSlotModel | null | undefined): HotbarEntry | null => {
+    if (!model || model.kind === 'empty') return null;
+    if (model.item) return { type: 'item', id: model.item.itemId };
+    if (model.skillId !== null) return { type: 'skill', id: model.skillId };
+    return { type: 'action', id: model.kind === 'sit' ? 'sit' : 'attack' };
+  };
+  const away = (at: { x: number; y: number }) => awayFrom(element.getBoundingClientRect(), at);
   for (let i = 0; i < count; i += 1) {
     const slot = el('button', {
       className: 'action-slot action-slot--empty',
@@ -518,12 +536,25 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
       event.preventDefault();
       if (views[i]?.model?.kind !== 'empty') options.clear?.(i);
     });
-    makeHotbarDraggable(
-      slot,
-      () => (views[i]?.model?.kind === 'empty' ? null : { kind: 'slot', from: i }),
-      onDrop,
-    );
-    acceptHotbarDrops(slot, i, () => count, onDrop);
+    drag?.source(slot, {
+      payload: () => {
+        const entry = entryOf(views[i]?.model);
+        return entry && { entry, fromSlot: i };
+      },
+      picture: () => {
+        const model = views[i]?.model;
+        return el('div', {}, model ? slotArt(model) : null);
+      },
+      outside: (_, at) => (away(at) ? 'remove' : 'nothing'),
+      droppedOutside: (_, at) => {
+        if (away(at)) options.clear?.(i);
+      },
+    });
+    drag?.target(slot, {
+      accepts: (payload) => hotbarPayload(payload) !== null && payload.fromSlot !== i,
+      over: (on) => slot.classList.toggle('action-slot--drop', on),
+      drop: (payload) => options.drop?.(i, payload),
+    });
     element.append(slot);
     views.push({
       element: slot,
@@ -567,10 +598,12 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         view.key.hidden = model.keyHint === null;
         setAttr(slot, 'aria-disabled', model.disabled ? 'true' : 'false');
         setAttr(slot, 'aria-pressed', model.pressed === null ? null : String(model.pressed));
-        slot.draggable = model.kind !== 'empty';
         slot.classList.toggle('action-slot--disabled', model.disabled);
         slot.classList.toggle('action-slot--active', model.active);
         slot.classList.toggle('action-slot--no-mana', model.noMana);
+        const approaching = model.approaching === true; // M4.16
+        slot.classList.toggle('action-slot--approach', approaching);
+        setAttr(slot, 'aria-description', approaching ? t('ui.skill_approach.walking') : null);
         slot.classList.toggle('action-slot--locked', model.locked);
         view.lock.hidden = !model.locked;
         const sweep = model.sweep;

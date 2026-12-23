@@ -7,7 +7,14 @@ import type {
 } from '../characters/types';
 import type { Db } from './db';
 import { isUniqueViolation, isUuid } from './pg-errors';
-import { account, character, characterHotbar, characterQuestDone, type Character } from './schema';
+import {
+  account,
+  accountSetting,
+  character,
+  characterHotbar,
+  characterQuestDone,
+  type Character,
+} from './schema';
 
 /** M4.11 (migration 0013): the name key is unique among live characters only. */
 const NAME_UNIQUE_INDEX = 'character_name_key_live_uq';
@@ -225,8 +232,10 @@ export function createCharacterRepository(db: Db): CharacterRepository {
           .where(eq(character.id, characterId))
           .returning();
         if (!deleted) throw new Error('character soft delete updated no row');
-        // The bar has no history value; items, ledger, loot claims, audit and reports stay.
+        // The bar and the settings (M4.16) have no history value; items, ledger, loot claims, audit and
+        // reports stay.
         await tx.delete(characterHotbar).where(eq(characterHotbar.characterId, characterId));
+        await tx.delete(accountSetting).where(eq(accountSetting.characterId, characterId));
         return { ok: true, character: toCharacterRecord(deleted) } as const;
       });
     },

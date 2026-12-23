@@ -49,6 +49,7 @@ import {
   type QuestRejectedMessage,
   type QuestUpdateMessage,
   type ServerMessageType,
+  type SkillApproachMessage,
   type SkillRejectedMessage,
   type SkillsMessage,
   type SteerAckMessage,
@@ -223,6 +224,8 @@ export const BOT_SERVER_MESSAGES = {
   quest_completed: 'handled',
   quest_rejected: 'handled',
   quest_use_state: 'ignored',
+  skill_approach: 'handled', // M4.16
+  server_perf: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -492,9 +495,12 @@ export class Bot {
           this.combat?.onKill();
           this.looter.onKill(Date.now());
         }
-        // M7: a swing means the target is in reach; hits of the chosen skill are counted.
-        if (event.skill === undefined) this.skills?.onSwing(event.dst);
-        else if (event.skill === this.skills?.skill && event.heal !== true) {
+        // M7: hits of the chosen skill are counted.
+        if (
+          event.skill !== undefined &&
+          event.skill === this.skills?.skill &&
+          event.heal !== true
+        ) {
           this.skills.onHit(event.miss);
         }
       }
@@ -552,6 +558,9 @@ export class Bot {
     room.onMessage('skills', (message: SkillsMessage) => this.skills?.onSkills(message.known));
     room.onMessage('cooldowns', (message: CooldownsMessage) =>
       this.skills?.onCooldowns(Date.now(), message),
+    );
+    room.onMessage('skill_approach', (message: SkillApproachMessage) =>
+      this.skills?.onApproach(Date.now(), message),
     );
     room.onMessage('skill_rejected', (message: SkillRejectedMessage) =>
       this.skills?.onRejected(Date.now(), message.reason),
@@ -646,6 +655,8 @@ export class Bot {
       if (send) room.send(send.type, send.payload);
       if (this.quester.busy) return;
     }
+    // M4.16: the server walks the character to use a skill; anything of our own would end it.
+    if (own?.dead !== true && this.skills?.approaching(now) === true) return;
     if (this.combat) {
       const action = this.combat.tick(
         now,

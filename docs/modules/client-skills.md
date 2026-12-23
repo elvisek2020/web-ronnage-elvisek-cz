@@ -13,7 +13,7 @@
 
 ## Účel
 
-Klient jen ukazuje a posílá záměry: `skill_use {skillId, targetId?}` z lišty a `hotbar_set
+Klient jen ukazuje a posílá záměry: `skill_use {skillId, targetId?, seq?}` z lišty a `hotbar_set
 {slot, entry}` z knihy dovedností a lišty. Výsledky (poškození, uzdravení, účinky, obnovení,
 sesílání, uložená lišta) přicházejí ze serveru. Klient nic nepředpovídá kromě odpočtu časů,
 které server posílá relativně (`remainingMs`).
@@ -25,10 +25,10 @@ které server posílá relativně (`remainingMs`).
 | Katalog                | `skills/catalog.ts` – `bakedSkillCatalog()` (Vite define `__SKILL_CATALOG__` = `skillCatalogOf(bundle)`), `defaultHotbar`, `classSkillIds`, `skillOf`, `knownAtLevel`, `TEST_SKILL_CATALOG` |
 | Stav návštěvy světa    | `skills/skill-state.ts` – `SkillClientState` (známé dovednosti, lišta, obnovení, GCD, vlastní sesílání, účinky), `effectRowModel`, `remainingLabel`, `timerFraction`, `predictedSpeedMps`   |
 | Texty dovedností       | `skills/skill-text.ts` – řádky tooltipu a knihy (`skillTooltipLines`, `skillStatsLines`, `effectLines`, `modifierValueText`)                                                                |
-| Assist                 | `skills/assist.ts` – `nearestAttacker` (`T`), `assistTarget` (`/assist`)                                                                                                                    |
+| Assist, výběr cíle     | `skills/assist.ts` – `nearestAttacker` (`T`), `assistTarget` (`/assist`); M4.16 `util/tab-target.ts` – `tabOrder`, `TabCycle`, `inPicture` (`Tab`)                                          |
 | Zprávy                 | `net/skill-messages.ts` – kontroly tvaru 8 nových S→C zpráv; `net/connection.ts` (`onSkills` … `onHotbarRejected`); `net/combat-messages.ts` (`heal`, `periodic`)                           |
 | Kniha dovedností       | `ui/skill-book.ts` (panel), `ui/skill-book-model.ts` (čistý model, `firstEmptySlot`, M4.9 `skillCardText`, `slotsText`)                                                                     |
-| Lišta, přetahování     | `ui/action-bar.ts`, `ui/hotbar-drag.ts` (viz [client-hud.md](client-hud.md))                                                                                                                |
+| Lišta, přetahování     | `ui/action-bar.ts`, `ui/drag/`, `ui/hotbar-drag.ts`, `skills/hotbar-outbox.ts` (viz [client-hud.md](client-hud.md))                                                                         |
 | Lišty sesílání, účinky | `ui/skill-hud.ts`, napojení v `ui/combat-hud.ts` (`SkillHudSource`)                                                                                                                         |
 | Efekty ve 3D           | `render/skill-fx.ts` – `SkillEffects` (záře sesílání, záblesk zásahu, kruh znehybnění), `WorldView.setCasting/showSkillImpact/setRooted`                                                    |
 | Plovoucí čísla         | `render/combat-fx.ts` (`floatingTextFor`: zelené `+N` u uzdravení, menší čísla tiků), styly v `ui/hud.css`                                                                                  |
@@ -52,7 +52,7 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
   dovedností třídy a tři sloty zůstanou prázdné). Ukazuje se, než po spawnu, převzetí nebo
   obnovení spojení dorazí `hotbar`. Bez katalogu (starší bundle) má lišta
   `FALLBACK_HOTBAR_SLOTS` (10) slotů.
-- Aktivace slotu (klávesa 1–9 a 0 nebo klik, `App.useHotbarSlot`): útok → stejný záměr jako `F`,
+- Aktivace slotu (klávesa 1–9 a 0 nebo klik, `App.useHotbarSlot`): útok → záměr `attack`,
   sednout → jako `V`, dovednost → `App.useSkill`.
 - `useSkill` odmítne lokálně (stejnými texty jako server) nenaučenou dovednost
   (`error.skill_level`), běžící sesílání (`error.skill_casting`), běžící obnovení nebo GCD
@@ -96,6 +96,26 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 - Tlačítko „Na lištu“ dá položku do prvního prázdného z 10 slotů (bez myši), plná lišta →
   `ui.skills.bar_full`; přetáhnout jde na kterýkoli slot.
 - Nenaučené dovednosti jdou na lištu taky (server to dovolí), na liště mají zámek.
+
+## Dovednost mimo dosah (M4.16)
+
+Dovednost na nepřítele mimo dosah postavu k cíli dovede a pak ji použije, stejně jako auto-útok. Rozhoduje
+server ([skills.md](skills.md), dodatek ADR 0031); klient jen ukazuje.
+
+- `skill_use` na nepřítele nese vždy `seq` ze společného čítače pohybu. V dosahu ale nikoho nehýbe, proto do
+  `skill_approach` rozhoduje o cestách dál předchozí záměr (`DecidingSeq` v `util/intents.ts`): odpověď na klik
+  do země těsně před dovedností se neztratí.
+- `skill_approach {approach}` s nejnovějším `seq` (`App.skillApproachChanged`): postava půjde po `path` s tímto
+  `seq`, čekající útok a cesta k postavě nebo věci končí a držené klávesy pohybu odpočívají, dokud je hráč
+  nezmění. Starší `seq` se ignoruje. Než přijde `null`, sesílání, smrt nebo nová
+  místnost, je ikona slotu ztlumená pod dvěma světlými oblouky, které obíhají po tmavém rámečku (čárkovaný
+  rámeček znamená prázdný slot), a na místě lišty sesílání stojí „Drtivý úder: jdeš na dosah“ s ikonou
+  (`CastBarView.walking`), která plynule přejde do sesílání. Další stisk téže dovednosti na týž cíl cestou nic neposílá.
+- Místní odmítnutí zůstávají (nenaučená, bez cíle, mrtvý cíl, sesílání, vlastní obnovení dovednosti). Jen
+  globální obnovení se u cíle zjevně mimo dosah (o víc než `SKILL_WALK_SLACK_M` 1,5 m) nehlídá: počítá se až
+  na místě, stejně jako mana.
+- Cestu zruší vlastní pohyb, stop, `Esc`, jiný cíl a jiná dovednost, a to potichu. Když dojít nejde, přijde
+  `skill_rejected`; vsedě nápověda „Nejdřív vstaň“ s klávesou sednutí.
 
 ## Lišty sesílání
 
@@ -153,6 +173,12 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 
 - `T` (`target_attacker`): nejbližší živý mob v AOI, jehož `targetId` je vlastní postava; nikdo →
   `ui.skills.target_attacker_none`.
+- **`Tab` (M4.16)** vybírá z tvorů do 40 m, kteří jsou **v obraze**: střed těla je před kamerou, uvnitř plátna
+  a nezakrývá ho žádný kus HUD (`collectHudOccluders` čtené při stisku). První je ten, kdo na postavu
+  útočí, pak nejbližší s předností směru, kterým se kamera dívá (vzdálenost × (1 + odchylka), z boku
+  tedy platí dvojnásobek). Mimo obraz se vybírá, jen když v obraze nikdo není; útočníka odkudkoli najde `T`.
+  Další stisk do 3 s jde na dalšího podle pořadí v tu chvíli, takže pohyb tvorů nikoho nepřeskočí ani
+  nezopakuje; po pauze začíná zase u nejlepšího. Tvor za kopcem nebo za domem se počítá jako viditelný.
 - `/assist Jméno` (nápověda `ui.skills.assist_help` v `/help`): vezme `targetId` viditelného hráče
   (jméno bez ohledu na velikost písmen) a vybere ho jako cíl (`target`); hráč není poblíž →
   `assist_not_found`, nemá viditelný cíl → `assist_no_target`. Bez jména se ukáže nápověda a text
@@ -200,7 +226,6 @@ a dva sloupce knihy), `chat/slash-commands.test.ts`,
 
 - Žádné ikony účinků nad hlavami jiných hráčů, jen vlastní a cíl.
 - Lišta sesílání cíle začíná, když klient změnu uvidí (zpoždění interpolace ~1 tik).
-- Přetahování na dotyku jen náhradou přes ukazatel (podržet, táhnout, pustit nad slotem).
 - Žádné nové zvuky, jen stávající `hit` / `crit` / `miss`.
 - Od M4.10 jde na lištu dát i použitelný předmět (`{type: 'item', id}`, protokol v10, migrace
   `0011`); viz [client-inventory.md](client-inventory.md) a [client-hud.md](client-hud.md).

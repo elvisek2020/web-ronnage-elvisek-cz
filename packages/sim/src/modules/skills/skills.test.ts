@@ -357,7 +357,7 @@ describe('skills: rejections in check order (M7.md §6.1.2)', () => {
     });
   });
 
-  it('refuses out of range (no walking into range) and accepts at range + tolerance', () => {
+  it('without balance.skills.approach_max_s refuses out of range and accepts at range + tolerance', () => {
     const sim = newSim();
     // 3.1 m away > 2.5 + 0.5.
     const { player, mob } = start(sim, { x: 60, z: 56.9 });

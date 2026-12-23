@@ -43,6 +43,9 @@ const WORDS_MS = 600;
 const WORD_STEP_MS = 40;
 /** `npc_text.<person>.first`: the words of the first meeting (`.again` = every later one). */
 const FIRST_WORDS = /\.first$/;
+/** M4.16: a node must have been on screen this long before F or Space answers (ms): not the same press. */
+const CONFIRM_AFTER_MS = 250;
+const ENTER = { key: 'Enter', code: 'Enter' } as KeyboardEvent;
 /** Up to so many answers grow to fill the plate of a large room. */
 const FEW_ROWS = 4;
 
@@ -56,6 +59,12 @@ export interface DialogueWindowOptions {
   close: () => void;
   /** False while the player writes a text elsewhere (chat): the window leaves the focus there. */
   mayFocus: () => boolean;
+  /** M4.16: this key is bound to „Promluvit / sebrat / použít“: it answers like `Enter`. */
+  confirms: (code: string) => boolean;
+  /** M4.16: name of that key, shown at the end of the focused row; null = none is bound. */
+  confirmKey?: () => string | null;
+  /** `performance.now` (tests: a fake clock). */
+  now?: () => number;
 }
 
 export interface DialogueWindow {
@@ -88,6 +97,7 @@ function spoken(text: string): HTMLElement {
 
 export function createDialogueWindow(options: DialogueWindowOptions): DialogueWindow {
   const { t, person, extension } = options;
+  const now = options.now ?? (() => performance.now());
   const name = bindShort(t(person.nameKey));
   const root = frame('npc-dialogue', t('ui.npc.title', { name }));
   root.dataset.testid = 'npc-dialogue';
@@ -117,10 +127,12 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   let rows: HTMLButtonElement[] = [];
   let digits: HTMLButtonElement[] = [];
   let page: { keys: (event: KeyboardEvent) => boolean } | null = null;
+  let shownAtMs = 0;
 
   const host: DialogueHost = {
     openPage(element, keys) {
       page = { keys };
+      shownAtMs = now();
       rows = [];
       digits = [];
       setKids(body, element);
@@ -138,6 +150,13 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
       if (options.mayFocus()) focusOn(element, false);
     },
   };
+
+  /** Seen on the focused row only (npc-dialogue.css). */
+  function confirmCap(): HTMLElement | null {
+    const label = options.confirmKey?.() ?? null;
+    if (label === null) return null;
+    return h('span', 'rl-choice__confirm', { 'aria-hidden': 'true' }, keyCap(label));
+  }
 
   function rowView(row: TalkRow): HTMLButtonElement {
     const sign =
@@ -158,6 +177,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
       h('span', 'rl-choice__icon', {}, sign),
       h('span', 'rl-choice__label', {}, wordsOf(row.text, t)),
       row.state && h('span', 'rl-choice__note', {}, wordsOf(row.state, t)),
+      confirmCap(),
     );
     button.classList.toggle('is-strong', row.strong);
     button.classList.toggle('is-heard', row.heard);
@@ -203,6 +223,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   function drawGreeting(takeFocus: boolean, say?: string): void {
     if (!shown) return;
     page = null;
+    shownAtMs = now();
     delete root.dataset.page;
     root.dataset.node = shown.node;
     model = '';
@@ -221,6 +242,16 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     const row = rows[(index + rows.length) % rows.length];
     focusOn(row);
     row?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** M4.16: the focused button or row, else the gold button of the page or the first answer. */
+  function confirm(): void {
+    const { activeElement } = document;
+    // A card of a reward is only a choice, as for `Enter`.
+    if (pressesButton(root) && !activeElement?.matches('[role="radio"]')) {
+      (activeElement as HTMLElement).click();
+    } else if (page) page.keys(ENTER);
+    else (digits[0] ?? rows[0])?.click();
   }
 
   const detach = extension.attach?.(person.id, host);
@@ -247,6 +278,10 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
       if (digit !== null) {
         // Never the action bar, also for a number without a row.
         if (!event.repeat) digits[digit - 1]?.click();
+        return 'used';
+      }
+      if (options.confirms(event.code)) {
+        if (!event.repeat && now() - shownAtMs >= CONFIRM_AFTER_MS) confirm();
         return 'used';
       }
       switch (event.key) {

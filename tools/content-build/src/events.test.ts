@@ -11,6 +11,7 @@ import {
   ZoneSchema,
   type Balance,
   type EventsContent,
+  type InvasionReward,
   type Item,
   type Mob,
   type Zone,
@@ -177,6 +178,7 @@ function events(overrides: Record<string, unknown> = {}): EventsContent {
 const BALANCE = {
   movement: { max_target_distance_m: 80 },
   inventory: { max_stack: 99 },
+  xp_curve: { max_level: 3 },
 } as unknown as Balance;
 
 function input(value: EventsContent, invalidIds: string[] = []): EventsCheckInput {
@@ -341,6 +343,37 @@ describe('checkEvents', () => {
       ['invasions.0.reward.items.1.qty', 'qty 100 exceeds balance inventory.max_stack (99)'],
       ['invasions.0.reward.items.2.item', 'unknown items reference "item.ghost"'],
       ['invasions.1.reward.items', 'items must not be empty when item_chance > 0'],
+    ]);
+  });
+
+  it('M4.16: a reward by level has gold for every level and an item to draw on every level', () => {
+    const reward = (gold: number[], items: InvasionReward['items']): InvasionReward => ({
+      min_share: 0.02,
+      hold_s: 60,
+      by_level: { xp_share: 0.04, min_xp: 5, sp_per_xp: 0.1, gold },
+      xp: 0,
+      sp: 0,
+      currency: 0,
+      item_chance: 1,
+      items,
+    });
+    const fur = (levels?: { min?: number; max?: number }) => ({
+      item: 'item.test_fur' as const,
+      weight: 1,
+      qty: 1,
+      ...(levels ? { levels } : {}),
+    });
+    const issues = (value: InvasionReward) =>
+      summary(events({ invasions: [invasion({ reward: value })], schedule: { invasions: [] } }));
+    expect(issues(reward([1, 2, 3], [fur({ max: 1 }), fur({ min: 2 })]))).toEqual([]);
+    expect(issues(reward([1, 2], [fur()]))).toEqual([
+      ['invasions.0.reward.by_level.gold', 'needs 3 numbers (one per level), has 2'],
+    ]);
+    expect(issues(reward([1, 2, 3], [fur({ max: 1 }), fur({ min: 3 })]))).toEqual([
+      ['invasions.0.reward.items', 'no item for level 2'],
+    ]);
+    expect(issues(reward([1, 2, 3], [fur({ min: 3, max: 2 }), fur()]))).toEqual([
+      ['invasions.0.reward.items.0.levels', 'min must not be above max'],
     ]);
   });
 

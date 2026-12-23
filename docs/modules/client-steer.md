@@ -18,17 +18,18 @@ klik naopak zruší klávesy.
 
 ## Ovládání
 
-| Klávesa (výchozí)      | Akce v registru (`input/keymap.ts`) | Co dělá                                                            |
-| ---------------------- | ----------------------------------- | ------------------------------------------------------------------ |
-| `W` / `S`              | `move_forward` / `move_back`        | dopředu ve směru pohledu kamery / dozadu (ke kameře)               |
-| `A` / `D`              | `move_left` / `move_right`          | úkrok doleva / doprava; kombinace dávají úhlopříčky                |
-| `X` (dříve `S`)        | `stop`                              | zastavit (klik i klávesy)                                          |
-| `Shift` / `R`          | `run_hold` / `run_toggle`           | běh platí i pro klávesy (serverový `run_factor` a bojová prodleva) |
-| `Q`/`E` a nově `←`/`→` | `camera_left` / `camera_right`      | otáčení kamery                                                     |
+| Klávesa (výchozí)      | Akce v registru (`input/keymap.ts`) | Co dělá                                                          |
+| ---------------------- | ----------------------------------- | ---------------------------------------------------------------- |
+| `W` / `S`              | `move_forward` / `move_back`        | dopředu ve směru pohledu kamery / dozadu (ke kameře)             |
+| `A` / `D`              | `move_left` / `move_right`          | úkrok doleva / doprava; kombinace dávají úhlopříčky              |
+| `X` (dříve `S`)        | `stop`                              | zastavit (klik i klávesy)                                        |
+| `R`                    | `run_toggle`                        | běh a chůze, platí i pro klávesy (`run_factor`, bojová prodleva) |
+| `Q`/`E` a nově `←`/`→` | `camera_left` / `camera_right`      | otáčení kamery                                                   |
 
 Všechny klávesy jdou přenastavit (nastavení → Ovládání). Protilehlé klávesy se ruší (`W`+`S` =
 stát). Puštění všech kláves postavu zastaví. Klávesy nefungují v textovém poli, s otevřeným
-překryvem, herní nabídkou, mrtvou postavou ani bez spojení.
+překryvem, herní nabídkou, mrtvou postavou ani bez spojení. Od M4.16 postava běží sama a držení běhu
+(`run_hold`) nemá výchozí klávesu ([ADR 0055](../adr/0055-default-keys-running.md)).
 
 ## Soubory
 
@@ -83,7 +84,7 @@ cos yaw) · d`), světový směr jako `PlayerState.heading` (0 = +Z, π/2 = +X).
   `steer {angle: null}` (nový `seq`), pak teprve svůj záměr; server obojí zpracuje ve stejném ticku
   v pořadí. Klávesy se pak ignorují, dokud se sada držených kláves nezmění
   (`suppressUntilKeysChange`), takže držené `W` při kliku nevyhraje nad klikem.
-- Běh: `Shift` nebo „vždy běžet“ za řízení nevyšle `set_run`, ale nový záměr `steer` s `run`;
+- Běh: přepnutí běhu (`R`, případně držená klávesa `run_hold`) za řízení nevyšle `set_run`, ale nový záměr `steer` s `run`;
   server běh nastaví ve stejném ticku jako první krok nového záměru a predikce mění rychlost na
   stejném místě.
 - `steer_ack` s `active: false` pro aktuální záměr: `expired` (heartbeat nedorazil, např. skrytá

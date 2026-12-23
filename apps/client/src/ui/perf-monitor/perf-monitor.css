@@ -1,0 +1,141 @@
+/*
+ * M4.16 (docs/milestones/M4.16.md §7, docs/modules/client-hud.md): the plate of „Monitor výkonu“. It
+ * stands at the bottom left between the run pill and the chat, as wide as the chat; `--perf-h` (its
+ * height and the gap, 0 when off; styles/hud-layout.css) lifts the left column over it. The text keeps
+ * 11 real px when the interface is scaled down. Its size is fixed, so writing into it lays out nothing
+ * else (`contain: strict`), and it lets the mouse through except for the button.
+ */
+
+.perf {
+  position: absolute;
+  bottom: calc(50px + var(--cluster-lift, 0px));
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--chat-w, 400px);
+  height: calc(var(--perf-h) - 6px);
+  padding: 4px 8px;
+  border-radius: var(--hud-radius);
+  background: rgb(16 20 24 / 72%);
+  color: var(--hud-muted);
+  font-size: var(--perf-font);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--perf-row);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+  white-space: nowrap;
+  pointer-events: none;
+  contain: strict;
+  container-type: size;
+}
+
+.perf[hidden] {
+  display: none;
+}
+
+/* Beside an open character window it ends where the chat ends (chat.css). */
+.screen--world:has(.character-window:not([hidden])) .perf {
+  width: min(var(--chat-w, 400px), max(232px, calc(var(--character-window-left, 100vw) - 20px)));
+}
+
+.perf__row {
+  display: flex;
+  flex: none;
+  gap: 0.8em;
+  height: var(--perf-row);
+}
+
+/* The second cells of the first two rows start at the same place. */
+.perf__row:nth-child(-n + 2) > .perf__cell:first-child {
+  min-width: 14.8em;
+}
+
+/* Beside a dialogue or the shop only two rows fit (styles/hud-layout.css `--perf-h`). */
+.screen--world:has(.chat--covered:not([data-open], .chat--collapsed)) .perf__row:nth-child(n + 3) {
+  display: none;
+}
+
+/* There the button is an icon at the end of the second row. */
+.perf__copy.perf__copy--icon {
+  display: none;
+  padding: 0 0.25em;
+}
+
+.screen--world:has(.chat--covered:not([data-open], .chat--collapsed)) .perf__copy--icon {
+  display: grid;
+  place-items: center;
+}
+
+.perf__copy--icon > .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* The server tick: staff only. */
+.perf:not([data-staff='on']) > .perf__row:last-child {
+  display: none;
+}
+
+.perf__cell {
+  display: inline-flex;
+  flex: none;
+  gap: 0.4em;
+}
+
+/* Beside the button: with many creatures around the end is cut, not the button. */
+.perf__cell--around {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.perf__main {
+  color: var(--hud-fg);
+  font-weight: 600;
+}
+
+/* Only the number that is a problem. */
+.perf__bad {
+  color: #ff8a7a;
+  font-weight: 600;
+}
+
+/* „60 FPS“ says what it is. */
+.perf__cell--fps > .perf__label {
+  display: none;
+}
+
+.perf__copy {
+  flex: none;
+  margin-left: auto;
+  padding: 0 0.5em;
+  border: 1px solid var(--hud-line);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 6%);
+  color: var(--hud-fg);
+  font: inherit;
+  line-height: calc(var(--perf-row) - 2px);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.perf__copy:hover,
+.perf__copy:focus-visible {
+  border-color: var(--hud-accent);
+  outline: none;
+}
+
+/* Narrow (beside a window): the main numbers stay; „Zkopírovat měření“ has everything. */
+@container (max-width: 340px) {
+  .perf__cell:not(.perf__cell--fps, .perf__cell--around) > .perf__more,
+  .perf__cell--picture > .perf__label,
+  .perf__cell--around > .perf__label {
+    display: none;
+  }
+}
+
+@container (max-width: 270px) {
+  .perf__row:nth-child(-n + 2) > .perf__cell:first-child {
+    min-width: 0;
+  }
+}

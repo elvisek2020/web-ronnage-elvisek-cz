@@ -20,22 +20,22 @@ kroku se na 6 s ukáže „Hotovo“ a panel zmizí. Křížkem jde průvodce sk
 Schéma `TutorialSchema` (`packages/content-schema/src/tutorial.ts`), v bundlu povinná část
 `tutorial`, do klienta jde přes Vite define `__TUTORIAL__` (`bakedTutorial()`).
 
-| Pole                   | Význam                                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------- |
-| `version`              | zvýšení ukáže průvodce znovu všem (uložený průběh jiné verze se zahodí)                |
-| `auto_start_max_level` | postavy do této úrovně (3) dostanou průvodce samy, jednou                              |
-| `steps[]`              | 1–20 kroků v pořadí: `id`, `title_key`, `text_key`, nepovinné `keys`, `trigger`        |
-| `keys`                 | `{parametr: akce klávesy}`: ICU parametr textu se vyplní aktuální klávesou akce        |
-| `trigger`              | `move {distance_m}`, `run {distance_m}`, `target`, `auto_attack`, `open_panel {panel}` |
+| Pole                   | Význam                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `version`              | zvýšení ukáže průvodce znovu všem (uložený průběh jiné verze se zahodí)                        |
+| `auto_start_max_level` | postavy do této úrovně (3) dostanou průvodce samy, jednou                                      |
+| `steps[]`              | 1–20 kroků v pořadí: `id`, `title_key`, `text_key`, nepovinné `keys`, `trigger`                |
+| `keys`                 | `{parametr: akce klávesy}`: ICU parametr textu se vyplní aktuální klávesou akce                |
+| `trigger`              | `move {distance_m}`, `talk`, `run {distance_m}`, `target`, `auto_attack`, `open_panel {panel}` |
 
-Dodané kroky: pohyb 8 m → běh 10 m → výběr cíle → auto-útok → mapa (`M`) → okno postavy (`C`, od M4.14 ho splní i `I` a tlačítko Postava).
+Dodané kroky: pohyb 8 m → rozhovor (M4.16: `F` osloví, odpoví, sebere i použije) → běh 40 m (od M4.16 postava běží sama, krok jen říká, jak přejít na chůzi, a komu chodí, jak běh zapnout) → výběr cíle → auto-útok → mapa (`M`) → okno postavy (`C`, od M4.14 ho splní i `I` a tlačítko Postava).
 Od M4.8 (beze změny `version`, dokončený průvodce se znovu neukáže) krok výběru cíle říká, že
-hráče vybere levé tlačítko a kohokoli pravé, a krok útoku má `keys: {attack: attack, sit: sit}`:
+hráče vybere levé tlačítko a kohokoli pravé, a krok útoku má `keys: {attack: hotbar_1, sit: sit}` (od M4.16, dřív `attack`):
 útok levým tlačítkem na tvora, klávesa útoku a po boji sezení klávesou `{sit}` (rychlejší
 obnova zdraví). Útok levým kliknutím na nevybraného tvora splní oba kroky za sebou (aplikace
 tvora nejdřív vybere, pak přijde `auto_attack`). Text kroku útoku se řídí nastavením
-`controls.clickAttack`: parametry `TUTORIAL_SETTING_PARAMS` (zatím `click_attack` = `instant` |
-`second_click`) klient doplní z nastavení do každého textu kroku (`stepSettingParams`), text je
+`controls.clickAttack`: parametry `TUTORIAL_SETTING_PARAMS` (`click_attack` = `instant` |
+`second_click` a od M4.16 `always_run` = `yes` | `no` podle „Vždy běžet“) klient doplní z nastavení do každého textu kroku (`stepSettingParams`), text je
 vybere ICU `select` (při `second_click` „vybereš ho, dalším kliknutím … zaútočí“). Změna nastavení
 text hned překreslí (`refreshKeys`). Content-build tyto parametry v textech povoluje, ale v `keys`
 je zakazuje (kolize jmen).
@@ -52,13 +52,15 @@ u `steps.<i>.keys`.
 
 ## Spouštěče
 
-Kroky se plní **přísně v pořadí**: poslouchá jen aktuální krok (první nesplněný), takže otevřená
-mapa během kroku pohybu krok mapy nesplní.
+Kroky se plní **přísně v pořadí**: poslouchá jen aktuální krok (ten za posledním splněným), takže otevřená
+mapa během kroku pohybu krok mapy nesplní. Krok přidaný dodatečně doprostřed se tak nevrátí tomu, kdo je dál
+nebo má průvodce hotového.
 
 | Spouštěč      | Splní ho                                                                           |
 | ------------- | ---------------------------------------------------------------------------------- |
 | `move`        | součet vykresleného pohybu vlastní postavy (klávesy i klik) dosáhne `distance_m`   |
 | `run`         | totéž, ale počítá se jen pohyb, když server hlásí běh (`run_state.run && !locked`) |
+| `talk`        | otevřel se rozhovor s člověkem (M4.16)                                             |
 | `target`      | hráč vybral cíl (klik nebo `Tab`)                                                  |
 | `auto_attack` | server potvrdil auto-útok (`auto_attack.target` není `null`)                       |
 | `open_panel`  | hráč otevřel mapu světa (`map`) nebo okno postavy (`character`)                    |
@@ -72,7 +74,8 @@ od nuly), splněné kroky ano.
 
 ## Úložiště
 
-Záznam na postavu v `localStorage` pod `ronnage.tutorial.v1.<characterId>`:
+Záznam na postavu v `localStorage` pod `ronnage.tutorial.v1.<characterId>`, od M4.16 jde s účtem
+([client-account-settings.md](client-account-settings.md)):
 
 ```json
 { "version": 1, "done": ["move", "run"], "dismissed": false, "restarted": true }
@@ -87,7 +90,7 @@ Záznam na postavu v `localStorage` pod `ronnage.tutorial.v1.<characterId>`:
 
 ## Pravidla zobrazení (`TutorialHud.start`)
 
-1. Uložený záznam stejné verze: nedokončený a neskrytý → panel na prvním nesplněném kroku; jinak
+1. Uložený záznam stejné verze: nedokončený a neskrytý → panel na kroku za posledním splněným; jinak
    nic.
 2. Bez záznamu: postava do `auto_start_max_level` (nebo se značkou „znovu všem“) → panel od kroku 1
    a záznam se uloží hned (pozdější level-up ho neschová); vyšší úroveň → nic a nic se neuloží.

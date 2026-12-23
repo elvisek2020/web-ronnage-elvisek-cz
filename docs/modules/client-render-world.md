@@ -329,8 +329,8 @@ rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
   neobjeví až po ní. Po skoku o víc než 20 m se postavy vybírají hned v prvním snímku. Procedurální postava je jen na `low` a po chybě nebo 15 s čekání, jako u ostatních.
 - **Výběr:** id `-1000 − index`, stejné pořadí zásahů jako tvorové, hráči a kořist (bližší vyhraje). Klik
   přímo na jmenovku platí také (`WorldView.pick`), když pod kurzorem nic jiného není.
-- **Klávesa `G`** (`pickupOrTalk`): vlastní kořist do 6 m (tam, kde je vidět její popisek), jinak nejbližší
-  člověk do `prompt_range_m`, jinak kořist dál. Výzva visí jen tehdy, když by `G` opravdu mluvilo.
+- **Klávesa `F`** (`pickupOrTalk`): vlastní kořist do 6 m (tam, kde je vidět její popisek), jinak nejbližší
+  člověk do `prompt_range_m`, jinak kořist dál. Výzva visí jen tehdy, když by `F` opravdu mluvilo.
 - **Rozpočet, naměřeno v Lipovci** (všech pět lidí s pracovišti, lucernami i stíny, 1600 × 900): střední
   kvalita 34 volání a 87 tis. trojúhelníků, vysoká 37 a 94 tis.; aktualizace vrstvy 0,02 ms na snímek.
 - Prohlížení: režim fotografie `?debug=photo&npc=smith_radim` ([client-photo-mode.md](client-photo-mode.md)).
@@ -347,12 +347,12 @@ seznam úkolů na chvíli zavřený (rychlý návrat), nechá poslední obraz st
 | `quest-objects.ts`          | předměty běžících úkolů: co je vidět, výběr myší, popisek, použití, zmizení                                 |
 | `quest-models.ts`           | vzhled předmětů: jedna geometrie na předmět, jeden materiál pro všechny                                     |
 | `quest-glow.ts`             | záře, stoupající jiskry a kruh na zemi: dvě vykreslovací volání pro všechny předměty dohromady              |
-| `input/quest-use-intent.ts` | klik nebo `G`: na dosah hned, jinak dojít a použít po příchodu (jiný vlastní záměr to zapomene)             |
+| `input/quest-use-intent.ts` | klik nebo `F`: na dosah hned, jinak dojít a použít po příchodu (jiný vlastní záměr to zapomene)             |
 | `ui/styles/quest-marks.css` | značky, kosočtverec hledaného tvora, popisek předmětu; pohyb jen mimo `prefers-reduced-motion` a mimo `low` |
 
 - **Předměty** jsou dekorace z katalogu bez kolize a bez entity serveru: jen nepoužité body současné etapy, do
   60 m, nejvýš 10 najednou. Nejbližší bod do 12 m říká, co s ním (`quest.<id>.obj.*`), na dosah
-  (`rules.use_radius_m`) i s klávesou. Klávesa `G`: vlastní kořist → předmět na dosah → člověk → předmět, jehož popisek
+  (`rules.use_radius_m`) i s klávesou. Klávesa `F`: vlastní kořist → předmět na dosah → člověk → předmět, jehož popisek
   je vidět (`inSight`, 12 m, postava k němu dojde) → ostatní kořist.
 - **Výběr myší** (`preferObjectHit` v `util/targeting.ts`): živý tvor, člověk i vlastní kořist u předmětu mají přednost
   (klik v boji nesmí postavu odvést), mrtvola nikdy, jiný hráč jen když je blíž; předmět vyhraje, když stojí aspoň 5 m před nimi. Vysoká úzká věc má

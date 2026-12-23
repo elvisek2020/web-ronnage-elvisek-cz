@@ -211,6 +211,8 @@ export interface SkillStats {
   mobUses: Record<string, number>;
   /** `skills.cast_started`, completed casts and interrupted casts by reason (players and mobs). */
   casts: { started: number; completed: number; interrupted: Record<string, number> };
+  /** M4.16: walks into the range of a skill: `skills.approach_started`, `skills.approach_ended` by end. */
+  approaches: { started: number; used: number; cancelled: number; refused: number };
   /** `skills.hit` (misses included) and misses, `skills.healed`, `skills.taunted`. */
   hits: number;
   misses: number;

@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -23,7 +23,10 @@
  * expiry, a damage skill on a beginner mob in `combat_events`, hotbar_set / hotbar_rejected, the
  * bar survives a rejoin), `events` (M5.1 town invasion: GM-started drill, two fighters, one reward
  * each also after a rejoin, the XP boost doubles a kill, CLI start/stop; needs the moderation,
- * events and inventory CLIs), `delete` (M4.11 character deletion on two fresh accounts: typed-name
+ * events and inventory CLIs), `raid` (M4.16: the whole town raid won by a GM in the super mode; a
+ * beginner with a few blows and the GM get the rewards of their own levels exactly once, a bystander
+ * nothing; about 3 minutes, same CLIs, in no list), `settings` (M4.16 settings in the account: two
+ * devices, newest change, older format, merged fog, foreign and deleted character, limits), `delete` (M4.11 character deletion on two fresh accounts: typed-name
  * confirmation 400, foreign/unknown/malformed id 404, no token 401, in the zone 409
  * `character_online`, 204, name reuse, the limit counts live characters, join with the deleted id
  * 4005, empty list after deleting all), `admin` (M4.10 admin menu commands: player `who` refused, GM `who`
@@ -40,7 +43,7 @@
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
- * play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world +
+ * play + look + nav + steer + chat + rest + loot + skills + events + settings + delete + admin + world +
  * shop + quest + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
@@ -78,9 +81,11 @@ import { runManifest } from './manifest';
 import { runNav } from './nav';
 import { runPlay } from './play';
 import { runQuest } from './quest-scenario';
+import { runRaid } from './raid-scenario';
 import { runReport } from './report-scenario';
 import { runReset } from './reset-scenario';
 import { runRest } from './rest';
+import { runSettings } from './settings-scenario';
 import { runShell } from './shell';
 import { runShop } from './shop-scenario';
 import { runSkills } from './skills';
@@ -106,6 +111,10 @@ const SCENARIOS = {
   skills: [runSkills],
   /** M5.1: town invasion drill (GM + CLI), rewards, XP boost. */
   events: [runEvents],
+  /** M4.16: the whole raid with its rewards by level; long, so in no list. */
+  raid: [runRaid],
+  /** M4.16: settings that follow the player (GET and PUT /api/settings) on fresh accounts. */
+  settings: [runSettings],
   /** M4.11: character deletion (DELETE /api/characters/:id) on fresh accounts. */
   delete: [runDelete],
   /**
@@ -139,6 +148,7 @@ const SCENARIOS = {
     runLoot,
     runSkills,
     runEvents,
+    runSettings,
     runDelete,
     runAdmin,
     runWorld,
@@ -175,6 +185,7 @@ const SCENARIOS = {
     runLoot,
     runSkills,
     runEvents,
+    runSettings,
     runDelete,
     runAdmin,
     runWorld,
@@ -186,7 +197,7 @@ const SCENARIOS = {
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

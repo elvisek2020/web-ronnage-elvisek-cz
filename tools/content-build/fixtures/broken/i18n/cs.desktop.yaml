@@ -1,0 +1,22 @@
+# ADR 0054: the texts of cs.desktop.yaml that the client needs; none of them is part of the broken cases.
+ui.desktop.button: x
+ui.desktop.title: x
+ui.desktop.package.mac_arm64: x
+ui.desktop.package.mac_x64: x
+ui.desktop.package.win_x64: x
+ui.desktop.package_hint.mac_arm64: x
+ui.desktop.package_hint.mac_x64: x
+ui.desktop.package_hint.win_x64: x
+ui.desktop.size: x
+ui.desktop.download: x
+ui.desktop.download_label: x
+ui.desktop.version: x
+ui.desktop.first_start.mac: x
+ui.desktop.first_start.win: x
+ui.desktop.close: x
+ui.desktop.about: x
+ui.desktop.about_version: x
+ui.desktop.update: x
+ui.desktop.update_hint: x
+ui.desktop.other_system: x
+ui.desktop.unavailable: x

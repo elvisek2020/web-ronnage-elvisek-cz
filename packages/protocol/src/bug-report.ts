@@ -29,6 +29,8 @@ export const BUG_REPORT_LIMITS = {
   clientErrorSourceMaxLength: 200,
   clientVersionMaxLength: 32,
   zoneIdMaxLength: 64,
+  /** M4.16: the measurement of „Monitor výkonu“ as text. */
+  performanceMaxLength: 1200,
   /** The server truncates the `User-Agent` header to this many characters before storing it. */
   userAgentMaxLength: 512,
   /** |x|, |z| of the reported position (metres; the zone is 1024 m, this only rejects junk). */
@@ -89,6 +91,8 @@ export const BugReportContextSchema = z.strictObject({
   /** Last known own position (metres), null outside the world. */
   position: z.strictObject({ x: Coordinate, z: Coordinate }).nullable(),
   viewport: z.strictObject({ width: ViewportPx, height: ViewportPx }).optional(),
+  /** M4.16: text of „Zkopírovat měření“ while the performance monitor is on. */
+  performance: codePoints(1, L.performanceMaxLength).optional(),
   /** Newest last; at most `maxClientErrors`. */
   errors: z.array(ClientErrorEntrySchema).max(L.maxClientErrors),
 });

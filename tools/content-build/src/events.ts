@@ -184,7 +184,28 @@ export function checkEvents(input: EventsCheckInput): ContentIssue[] {
     if (reward.item_chance > 0 && reward.items.length === 0) {
       at(path('reward', 'items'), 'items must not be empty when item_chance > 0');
     }
+    // M4.16: every level has its gold, and with a sure item every level and class has one to draw.
+    const maxLevel = balance?.xp_curve.max_level;
+    if (reward.by_level && maxLevel !== undefined && reward.by_level.gold.length !== maxLevel) {
+      at(
+        path('reward', 'by_level', 'gold'),
+        `needs ${maxLevel} numbers (one per level), has ${reward.by_level.gold.length}`,
+      );
+    }
+    const draws = reward.item_chance > 0 && reward.items.length > 0;
+    for (let level = 1; draws && level <= (maxLevel ?? 0); level++) {
+      const free = reward.items.some(
+        ({ levels }) => (levels?.min ?? 1) <= level && level <= (levels?.max ?? level),
+      );
+      if (free) continue;
+      at(path('reward', 'items'), `no item for level ${level}`);
+      break;
+    }
     reward.items.forEach((entry, r) => {
+      const { levels } = entry;
+      if (levels?.min !== undefined && levels.max !== undefined && levels.min > levels.max) {
+        at(path('reward', 'items', r, 'levels'), 'min must not be above max');
+      }
       const item = items.get(entry.item)?.value;
       if (!item) {
         if (!invalidIds.has(entry.item)) {

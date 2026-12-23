@@ -27,11 +27,13 @@ import {
   MoveHold,
   MovePath,
   MoveSpeed,
+  Player,
   Position,
   REST_HOLD,
   Run,
   runStateOf,
   Sitting,
+  SkillApproach,
   Steer,
   steerStateOf,
   visibleTo,
@@ -876,9 +878,52 @@ function castNotMoving(): Invariant {
   };
 }
 
-/** Fresh instances of the M7 skill invariants (docs/milestones/M7.md §7.4). */
+/**
+ * `skill_approach_valid` (M4.16, ADR 0031 addendum): who walks into the range of a skill is a living
+ * player that neither casts, attacks, steers nor sits, its target lives in the same zone, the walk is
+ * not over time and its planned path is its own.
+ */
+function skillApproachValid(): Invariant {
+  return {
+    id: 'skill_approach_valid',
+    check({ world }, report) {
+      if (!registered(world, SkillApproach)) return null;
+      const offenders: string[] = [];
+      for (const entity of world.query(SkillApproach)) {
+        const { target, untilMs, goal } = world.require(entity, SkillApproach);
+        const bad = (what: string): void => void offenders.push(`#${entity} ${what}`);
+        if (!world.has(entity, Player) || world.has(entity, Dead)) bad('is no living player');
+        if (world.has(entity, Casting)) bad('casts');
+        if (world.has(entity, AutoAttack)) bad('attacks');
+        if (world.has(entity, MoveHold)) bad('is seated');
+        if (steerStateOf(world, entity)?.active === true) bad('steers');
+        if (
+          !world.exists(target) ||
+          world.has(target, Dead) ||
+          world.get(target, InZone)?.zoneId !== world.get(entity, InZone)?.zoneId
+        ) {
+          bad(`has no living target #${target}`);
+        }
+        if (report.nowMs > untilMs) bad(`is ${report.nowMs - untilMs} ms over time`);
+        const by = world.get(entity, MovePath)?.by;
+        if (goal !== null && world.has(entity, MovePath) && by !== 'skills') {
+          bad(`walks a path of ${by ?? 'move_to'}`);
+        }
+      }
+      return offenders.length === 0 ? null : `walk to a skill: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** Fresh instances of the skill invariants (docs/milestones/M7.md §7.4, M4.16.md §3). */
 export function createSkillInvariants(content: ContentBundle): Invariant[] {
-  return [mpNonNegative(), cooldownRespected(content), effectsCapped(content), castNotMoving()];
+  return [
+    mpNonNegative(),
+    cooldownRespected(content),
+    effectsCapped(content),
+    castNotMoving(),
+    skillApproachValid(),
+  ];
 }
 
 /**

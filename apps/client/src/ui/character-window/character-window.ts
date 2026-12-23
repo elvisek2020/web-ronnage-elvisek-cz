@@ -8,7 +8,7 @@
  * - hover / focus of an item: tooltip with comparison, ▲/▼ beside the stats it would change;
  * - double or right click: equip / unequip / use; click: selects (action row under the bag);
  * - drag: bag ↔ bag, bag → anywhere on the figure column (goes to its own place), equipment → bag,
- *   a usable item → action bar (`HOTBAR_DRAG_TYPE`, the bar's own drop handling);
+ *   a usable item → action bar (`ui/drag`, M4.16: pointer events);
  * - an item the class or level rules out is answered here with the server's text, nothing is sent;
  * - dead: the window can be read, dragging and actions are off.
  *
@@ -47,8 +47,9 @@ import {
 } from '../../inventory/tooltip-model';
 import type { CharacterPreviewSubject } from '../../render/character-preview';
 import { timerFraction, type Timer } from '../../skills/skill-state';
+import { itemArt } from '../art-icon';
 import { el } from '../dom';
-import { encodeDragPayload, HOTBAR_DRAG_TYPE } from '../hotbar-drag';
+import type { DragLayer, DragPayload } from '../drag';
 import { icon } from '../icons';
 import { createTooltipHost } from '../inventory/item-tooltip';
 import { createBagView } from './bag-view';
@@ -93,6 +94,8 @@ export interface CharacterWindowOptions {
   confirmDestroy: (entry: InventoryEntry) => void;
   /** Action bar hooks („Na lištu“, dragging onto the bar). */
   hotbar: InventoryHotbarHooks;
+  /** M4.16: dragging of this world visit. */
+  drag: DragLayer;
   /** The running shared use cooldown, null = ready. */
   cooldown: () => Timer | null;
   createFigure: CreateFigure;
@@ -156,13 +159,21 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       pointed = key;
       showPointed();
     },
-    dragStart: (key, event) => startDrag(key, event),
-    dragEnd: () => endDrag(),
-    canDrop: (key) => bagIndexOf(key) !== null && bagDrop(key) !== null,
+    payload: (key) => {
+      const entry = model.at(key);
+      return entry && canAct() ? { entry: barEntryOf(entry), fromBag: key } : null;
+    },
+    picture: (key) => {
+      const entry = model.at(key);
+      const icon = itemOf(entry)?.icon ?? 'junk';
+      return el('div', {}, entry ? itemArt(entry.itemId, icon) : null);
+    },
+    dragStarted: (payload) => startDrag(payload),
+    dragEnded: () => endDrag(),
+    canDrop: (key) => bagDrop(key) !== null,
     drop: (key) => {
       const intent = bagDrop(key);
       const entry = dragged;
-      endDrag();
       if (!intent || !entry || !canAct()) return;
       selected = entry.instanceId;
       if (intent.kind === 'move') net.move(intent.from, intent.to);
@@ -174,19 +185,19 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   const equipment = createEquipmentView({
     t,
     hooks,
+    drag: options.drag,
     createFigure: options.createFigure,
     subject: options.figureSubject,
     drop: () => dropOnFigure(),
     dropped: () => {
-      const entry = dragged;
-      endDrag();
-      if (entry) perform('equip', entry);
+      if (dragged) perform('equip', dragged);
     },
   });
   const bag = createBagView({
     t,
     catalog,
     hooks,
+    drag: options.drag,
     act: (action) => {
       const entry = selectedEntry();
       if (!entry) return;
@@ -306,29 +317,12 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
 
   // --- drag and drop ---------------------------------------------------------------------------------
 
-  function startDrag(key: string, event: DragEvent): boolean {
-    const entry = model.at(key);
-    if (!entry || !canAct() || !event.dataTransfer) return false;
-    dragged = entry;
-    event.dataTransfer.setData('text/plain', key);
-    event.dataTransfer.effectAllowed = 'move';
-    const barEntry = barEntryOf(entry);
-    if (barEntry) {
-      event.dataTransfer.setData(
-        HOTBAR_DRAG_TYPE,
-        encodeDragPayload({ kind: 'entry', entry: barEntry }),
-      );
-      event.dataTransfer.effectAllowed = 'copyMove';
-    }
+  function startDrag({ fromBag }: DragPayload): void {
+    dragged = (fromBag === undefined ? undefined : model.at(fromBag)) ?? null;
     tooltip.hide();
-    // After the browser took the drag image: a change during `dragstart` can cancel the drag.
-    setTimeout(() => {
-      if (dragged !== entry) return;
-      // Only the places a drop reaches are lit: hover and selection frames rest meanwhile.
-      panel.classList.add('character-window--dragging');
-      equipment.showDrop(dropOnFigure());
-    });
-    return true;
+    // Only the places a drop reaches are lit: hover and selection frames rest meanwhile.
+    panel.classList.add('character-window--dragging');
+    equipment.showDrop(dropOnFigure());
   }
 
   function endDrag(): void {
@@ -415,7 +409,6 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
         selected: entry !== undefined && entry.instanceId === selected,
         // What is worn already is never marked.
         reason: item && !view.equip ? unusableReason(item, viewer) : null,
-        draggable: !busy && !dead,
       });
     }
     setRoving(equipment.slots, rovingEquip);
@@ -563,7 +556,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   }
 
   function hide(): void {
-    if (dragged) endDrag();
+    if (dragged) options.drag.cancel();
     const focused = panel.contains(document.activeElement);
     panel.hidden = true;
     pointed = null;

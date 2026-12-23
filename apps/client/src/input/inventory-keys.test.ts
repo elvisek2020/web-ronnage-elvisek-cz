@@ -23,8 +23,8 @@ describe('inventoryKeyAction', () => {
   });
 
   it('picks up only while the world accepts input', () => {
-    expect(inventoryKeyAction(key('KeyG'), ['pickup'], world)).toBe('pickup');
-    expect(inventoryKeyAction(key('KeyG'), ['pickup'], { inWorld: false })).toBeNull();
+    expect(inventoryKeyAction(key('KeyF'), ['pickup'], world)).toBe('pickup');
+    expect(inventoryKeyAction(key('KeyF'), ['pickup'], { inWorld: false })).toBeNull();
   });
 
   it('ignores typing, modifiers and auto-repeat', () => {
@@ -48,6 +48,7 @@ describe('bindInventoryKeys', () => {
     const pickup = vi.fn();
     const toggleQuests = vi.fn();
     const bindings = defaultBindings();
+    let widget = false;
     const unbind = bindInventoryKeys(target, {
       bindings: () => bindings,
       state: () => ({ inWorld: true }),
@@ -55,11 +56,12 @@ describe('bindInventoryKeys', () => {
       pickup,
       toggleQuests,
       isTyping: () => false,
+      isWidget: () => widget,
     });
-    const press = (code: string) => {
+    const press = (code: string, repeat = false) => {
       const event = {
         code,
-        repeat: false,
+        repeat,
         preventDefault: vi.fn(),
         target: null,
       } as unknown as Event;
@@ -67,12 +69,23 @@ describe('bindInventoryKeys', () => {
       return event as unknown as { preventDefault: ReturnType<typeof vi.fn> };
     };
     expect(press('KeyI').preventDefault).toHaveBeenCalled();
-    press('KeyG');
+    press('Space'); // M4.16: F and Space
     press('KeyJ');
     expect(toggleQuests).toHaveBeenCalledTimes(1);
     expect(press('KeyW').preventDefault).not.toHaveBeenCalled();
     expect(toggleInventory).toHaveBeenCalledTimes(1);
     expect(pickup).toHaveBeenCalledTimes(1);
+    // M4.16: a held Space does it once and never scrolls the page.
+    expect(press('Space', true).preventDefault).toHaveBeenCalled();
+    expect(press('KeyF', true).preventDefault).not.toHaveBeenCalled();
+    expect(pickup).toHaveBeenCalledTimes(1);
+    // A control the player walked to with Tab keeps Space, F still belongs to the game.
+    widget = true;
+    expect(press('Space').preventDefault).not.toHaveBeenCalled();
+    expect(press('Space', true).preventDefault).not.toHaveBeenCalled();
+    expect(pickup).toHaveBeenCalledTimes(1);
+    press('KeyF');
+    expect(pickup).toHaveBeenCalledTimes(2);
     unbind();
     expect(listeners.has('keydown')).toBe(false);
   });

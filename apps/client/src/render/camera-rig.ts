@@ -30,7 +30,7 @@ export const DEFAULT_CAMERA_RIG: CameraRigOptions = {
   minPitch: MathUtils.degToRad(10),
   maxPitch: MathUtils.degToRad(90),
   minDistance: 10,
-  maxDistance: 40,
+  maxDistance: 60,
   distance: 22,
   yawPerPixel: MathUtils.degToRad(0.3),
   yawPerSecond: MathUtils.degToRad(90),

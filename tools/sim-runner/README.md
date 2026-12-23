@@ -44,8 +44,11 @@ je chyba) a od M7 dovedností (moby je používají ve všech scénářích):
 `mp_non_negative` (mana v 0..maxMp), `cooldown_respected` (žádné `skills.used` téže dovednosti
 dřív než po `cooldown_s` a žádný začátek dovednosti, tj. `skills.cast_started` nebo použití
 okamžité dovednosti, dřív než `balance.skills.gcd_s` po předchozím začátku), `effects_capped`
-(nejvýš `max_effects_per_entity` efektů) a `cast_not_moving` (sesílající entita nejde po
-`MovePath` a aktivně se neřídí).
+(nejvýš `max_effects_per_entity` efektů), `cast_not_moving` (sesílající entita nejde po
+`MovePath` a aktivně se neřídí) a od M4.16 `skill_approach_valid` (kdo dochází na dosah dovednosti, je
+živý hráč, nesesílá, neútočí, neřídí se ani nesedí, jeho cíl žije ve stejné zóně a cesta nepřekročila
+`balance.skills.approach_max_s`). Bojovníci scénáře `skills` používají útočné dovednosti až od 30 m
+a dojdou si k cíli; odmítnutá dojití v jeho statistice jsou mobové za hradbou města.
 
 Od M4.15 (ADR 0048) hlídá každý scénář i `route_state_valid`: dlouhá cesta patří jen vlastnímu
 `move_to`, její cíl je průchozí, index dalšího uzlu a odhad zbytku dávají smysl a žádná cesta nemá víc

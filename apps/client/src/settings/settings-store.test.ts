@@ -5,6 +5,7 @@ import {
   SETTINGS_STORAGE_KEY,
   type ClientSettings,
   type SettingsStorage,
+  type SettingsStore,
 } from './index';
 import {
   createSettingsStore,
@@ -21,7 +22,18 @@ import {
   parseStoredSettings,
 } from './settings-store';
 import { SETTINGS_VERSION } from './settings-schema';
-import { V6_KEY_ACTIONS, defaultBindings, type KeyActionId, type KeySlots } from '../input/keymap';
+import {
+  V6_KEY_ACTIONS,
+  defaultBindings,
+  findConflicts,
+  keySet,
+  KEYS_NOTICE_CHANGES,
+  type KeyActionId,
+  type KeySlots,
+} from '../input/keymap';
+
+/** M4.16: what the migration to v7 changes for a player with untouched defaults. */
+const ALL_CHANGES = [...KEYS_NOTICE_CHANGES];
 
 class MemoryStorage implements SettingsStorage {
   readonly data = new Map<string, string>();
@@ -39,7 +51,7 @@ function changed(settings: ClientSettings): ClientSettings {
   return {
     ...settings,
     audio: { ...settings.audio, music: { volume: 25, muted: true } },
-    graphics: { quality: 'low', showFps: true },
+    graphics: { quality: 'low' },
     camera: { sensitivity: 1.5, invert: true, autoFollow: false },
   };
 }
@@ -52,7 +64,7 @@ describe('parseStoredSettings', () => {
   });
 
   it('returns defaults for a newer version', () => {
-    const newer = { ...changed(DEFAULT_SETTINGS), version: 7 };
+    const newer = { ...changed(DEFAULT_SETTINGS), version: 8 };
     expect(parseStoredSettings(JSON.stringify(newer))).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -77,7 +89,7 @@ describe('parseStoredSettings', () => {
       camera: { sensitivity: 0.33, invert: 1 },
     });
     expect(parseStoredSettings(raw)).toEqual({
-      version: 6,
+      version: 7,
       audio: {
         master: { volume: 100, muted: true },
         music: { volume: 56, muted: false },
@@ -85,11 +97,12 @@ describe('parseStoredSettings', () => {
         ui: { volume: 60, muted: false },
         ambient: { volume: 50, muted: false },
       },
-      graphics: { quality: 'high', showFps: true },
+      graphics: { quality: 'high' },
       camera: { sensitivity: 0.35, invert: false, autoFollow: true },
       // M4.5: a v1 record gets the defaults of the v2 sections.
-      controls: DEFAULT_SETTINGS.controls,
-      interface: DEFAULT_SETTINGS.interface,
+      controls: { ...DEFAULT_SETTINGS.controls, keysNotice: ALL_CHANGES }, // M4.16: an older record
+      // M4.16: the FPS counter was on, so the monitor is.
+      interface: { ...DEFAULT_SETTINGS.interface, monitor: true },
     } satisfies ClientSettings);
   });
 
@@ -97,7 +110,8 @@ describe('parseStoredSettings', () => {
     const raw = JSON.stringify({ graphics: { quality: 'medium' } });
     expect(parseStoredSettings(raw)).toEqual({
       ...DEFAULT_SETTINGS,
-      graphics: { quality: 'medium', showFps: false },
+      graphics: { quality: 'medium' },
+      controls: { ...DEFAULT_SETTINGS.controls, keysNotice: ALL_CHANGES },
     });
   });
 
@@ -211,8 +225,8 @@ describe('createSettingsStore', () => {
     const listener = vi.fn();
     store.subscribe(listener);
     const bad = [
-      { ...DEFAULT_SETTINGS, version: 7 },
-      { ...DEFAULT_SETTINGS, graphics: { quality: 'ultra', showFps: false } },
+      { ...DEFAULT_SETTINGS, version: 8 },
+      { ...DEFAULT_SETTINGS, graphics: { quality: 'ultra' } },
       {
         ...DEFAULT_SETTINGS,
         audio: { ...DEFAULT_SETTINGS.audio, ui: { volume: 101, muted: false } },
@@ -456,7 +470,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
 
   it('gives sit V and clickAttack the default when V is free', () => {
     const { settings } = loadStoredSettings(record(v3Bindings(), 3));
-    expect(settings.version).toBe(6);
+    expect(settings.version).toBe(7);
     expect(settings.controls.bindings.sit).toEqual(['KeyV', null]);
     expect(settings.controls.bindings).toEqual(defaultBindings());
     expect(settings.controls.clickAttack).toBe('instant');
@@ -484,7 +498,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
   });
 
   it('a newer record gives defaults', () => {
-    expect(parseStoredSettings(record(v3Bindings(), 7))).toEqual(DEFAULT_SETTINGS);
+    expect(parseStoredSettings(record(v3Bindings(), 8))).toEqual(DEFAULT_SETTINGS);
   });
 
   it('a v2 record runs the v3 migration first, then v4', () => {
@@ -521,7 +535,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     const bindings: Record<string, KeySlots> = { ...defaultBindings() };
     delete bindings.quest_journal;
     const free = loadStoredSettings(record({ ...bindings }, 6)).settings;
-    expect(free.version).toBe(6);
+    expect(free.version).toBe(7);
     expect(free.controls.bindings.quest_journal).toEqual(['KeyJ', null]);
     const taken = loadStoredSettings(record({ ...bindings, map: ['KeyJ', null] }, 6)).settings;
     expect(taken.controls.bindings.map).toEqual(['KeyJ', null]);
@@ -556,8 +570,8 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     delete bindings.pickup;
     delete bindings.inventory;
     const { settings } = loadStoredSettings(record(bindings, 4));
-    expect(settings.controls.bindings.pickup).toEqual(['KeyG', null]);
-    expect(settings.controls.bindings.inventory).toEqual(['KeyI', null]);
+    expect(settings.controls.bindings.pickup).toEqual(['KeyF', 'Space']); // M4.16: G, moved by v7
+    expect(settings.controls.bindings.inventory).toEqual(['KeyI', 'KeyB']);
     expect(settings.controls.bindings).toEqual(defaultBindings());
   });
 
@@ -611,7 +625,7 @@ describe('settings v4 → v5 migration (M7)', () => {
 
   it('gives the hotbar keys 1–5, T and K when they are free', () => {
     const { settings } = loadStoredSettings(record(v4Bindings()));
-    expect(settings.version).toBe(6);
+    expect(settings.version).toBe(7);
     expect(settings.controls.bindings).toEqual(defaultBindings());
     expect(settings.controls.bindings.hotbar_1).toEqual(['Digit1', null]);
     expect(settings.controls.bindings.hotbar_5).toEqual(['Digit5', null]);
@@ -633,9 +647,9 @@ describe('settings v4 → v5 migration (M7)', () => {
     expect(migrated.hotbar_2).toEqual(['Digit2', null]);
   });
 
-  it('F (attack) and V (sit) keep their own actions', () => {
+  it('V (sit) keeps its own action', () => {
     const { settings } = loadStoredSettings(record(v4Bindings()));
-    expect(settings.controls.bindings.attack).toEqual(['KeyF', null]);
+    expect(settings.controls.bindings.attack).toEqual([null, null]); // M4.16: F until v7
     expect(settings.controls.bindings.sit).toEqual(['KeyV', null]);
   });
 
@@ -653,9 +667,9 @@ describe('settings v4 → v5 migration (M7)', () => {
     delete bindings.pickup;
     delete bindings.inventory;
     const { settings } = loadStoredSettings(record(bindings));
-    expect(settings.version).toBe(6);
-    expect(settings.controls.bindings.pickup).toEqual(['KeyG', null]);
-    expect(settings.controls.bindings.inventory).toEqual(['KeyI', null]);
+    expect(settings.version).toBe(7);
+    expect(settings.controls.bindings.pickup).toEqual(['KeyF', 'Space']); // M4.16: G, moved by v7
+    expect(settings.controls.bindings.inventory).toEqual(['KeyI', 'KeyB']);
     expect(settings.controls.bindings.hotbar_1).toEqual(['Digit1', null]);
     expect(settings.controls.bindings.skill_book).toEqual(['KeyK', null]);
     expect(settings.controls.bindings).toEqual(defaultBindings());
@@ -668,7 +682,7 @@ describe('settings v4 → v5 migration (M7)', () => {
     expect(migrated.map).toEqual(['KeyG', 'Digit1']);
     expect(migrated.pickup).toEqual([null, null]);
     expect(migrated.hotbar_1).toEqual([null, null]);
-    expect(migrated.inventory).toEqual(['KeyI', null]);
+    expect(migrated.inventory).toEqual(['KeyI', 'KeyB']);
   });
 
   it('keeps a v5 record untouched (an empty slot is a deliberate choice then)', () => {
@@ -699,13 +713,13 @@ describe('settings v5 → v6 migration (M4.9)', () => {
     JSON.stringify({ ...DEFAULT_SETTINGS, version, controls: { bindings, alwaysRun: false } });
 
   it('adds exactly the hotbar slots 6–10', () => {
-    expect(SETTINGS_VERSION).toBe(6);
+    expect(SETTINGS_VERSION).toBe(7);
     expect(V6_KEY_ACTIONS).toEqual(['hotbar_6', 'hotbar_7', 'hotbar_8', 'hotbar_9', 'hotbar_10']);
   });
 
   it('gives slots 6–10 the keys 6–9 and 0 when they are free', () => {
     const { settings } = loadStoredSettings(record(v5Bindings()));
-    expect(settings.version).toBe(6);
+    expect(settings.version).toBe(7);
     expect(settings.controls.bindings).toEqual(defaultBindings());
     expect(settings.controls.bindings.hotbar_6).toEqual(['Digit6', null]);
     expect(settings.controls.bindings.hotbar_9).toEqual(['Digit9', null]);
@@ -752,7 +766,7 @@ describe('settings v5 → v6 migration (M4.9)', () => {
       delete bindings[id];
     }
     const { settings } = loadStoredSettings(record(bindings, 4));
-    expect(settings.version).toBe(6);
+    expect(settings.version).toBe(7);
     expect(settings.controls.bindings).toEqual(defaultBindings());
     // A key taken in the v4 record blocks the v6 slot as well as the v5 ones.
     bindings.camera_left = ['KeyQ', 'Digit9'];
@@ -778,7 +792,7 @@ describe('settings v5 → v6 migration (M4.9)', () => {
 
   it('a record of a newer version gives defaults', () => {
     const changedKeys = { ...defaultBindings(), hotbar_6: ['KeyP', null] as KeySlots };
-    expect(parseStoredSettings(record(changedKeys, 7))).toEqual(DEFAULT_SETTINGS);
+    expect(parseStoredSettings(record(changedKeys, 8))).toEqual(DEFAULT_SETTINGS);
   });
 
   it('migrateBindingsToV6 never overrides a stored entry and reports what it assigned', () => {
@@ -807,7 +821,7 @@ describe('settings v6 (M4.10: autoLoot, admin_menu)', () => {
 
   it('a v5 record gets autoLoot on and admin_menu F10 when F10 is free', () => {
     const { settings } = loadStoredSettings(record(v5Bindings()));
-    expect(settings.version).toBe(6);
+    expect(settings.version).toBe(7);
     expect(settings.controls.autoLoot).toBe(true);
     expect(settings.controls.bindings.admin_menu).toEqual(['F10', null]);
     expect(settings.controls.bindings).toEqual(defaultBindings());
@@ -860,18 +874,18 @@ describe('interface.showStatus inside v6 (M4.11)', () => {
     JSON.stringify({ ...DEFAULT_SETTINGS, interface: iface });
 
   it('defaults to shown and is valid in the schema', () => {
-    expect(SETTINGS_VERSION).toBe(6);
+    expect(SETTINGS_VERSION).toBe(7);
     expect(DEFAULT_SETTINGS.interface.showStatus).toBe(true);
     expect(ClientSettingsSchema.safeParse(DEFAULT_SETTINGS).success).toBe(true);
   });
 
   it('a stored v6 record without the field loads with true and keeps everything else', () => {
     const { showStatus: _omitted, ...withoutField } = DEFAULT_SETTINGS.interface;
-    const iface = { ...withoutField, showPing: false, uiScale: 1.2 };
+    const iface = { ...withoutField, showMinimap: false, uiScale: 1.2 };
     const settings = parseStoredSettings(v6Record(iface));
-    expect(settings.version).toBe(6);
+    expect(settings.version).toBe(7);
     expect(settings.interface.showStatus).toBe(true);
-    expect(settings.interface.showPing).toBe(false);
+    expect(settings.interface.showMinimap).toBe(false);
     expect(settings.interface.uiScale).toBe(1.2);
   });
 
@@ -906,5 +920,147 @@ describe('interface.showStatus inside v6 (M4.11)', () => {
     store.set({ ...store.get(), interface: { ...store.get().interface, showStatus: false } });
     const reloaded = createSettingsStore({ storage });
     expect(reloaded.get().interface.showStatus).toBe(false);
+  });
+});
+
+describe('settings v6 → v7 migration (M4.16)', () => {
+  /** The bindings a v6 record had when the player changed nothing. */
+  const v6Bindings = () => ({
+    ...defaultBindings(),
+    run_hold: ['ShiftLeft', 'ShiftRight'],
+    attack: ['KeyF', null],
+    pickup: ['KeyG', null],
+    inventory: ['KeyI', null],
+  });
+  const load = (
+    bindings: Record<string, unknown>,
+    controls: Record<string, unknown> = {},
+    rest: Record<string, unknown> = {},
+  ) =>
+    loadStoredSettings(
+      JSON.stringify({
+        version: 6,
+        controls: {
+          bindings,
+          alwaysRun: false,
+          clickAttack: 'instant',
+          autoLoot: true,
+          ...controls,
+        },
+        ...rest,
+      }),
+    );
+
+  it('moves untouched defaults, turns running on and asks for one notice', () => {
+    const { settings, migration } = load(v6Bindings());
+    expect(settings.controls.bindings).toEqual(defaultBindings());
+    expect(settings.controls.alwaysRun).toBe(true);
+    expect(settings.controls.keysNotice).toEqual(ALL_CHANGES);
+    expect(migration.toV7).toBe(true);
+  });
+
+  it('a fresh player gets the new keys without a notice', () => {
+    const { settings, migration } = loadStoredSettings(null);
+    expect(settings.controls.bindings).toEqual(defaultBindings());
+    expect(settings.controls.keysNotice).toEqual([]);
+    expect(migration.toV7).toBe(false);
+  });
+
+  it('never overwrites a key the player changed', () => {
+    const own = {
+      ...v6Bindings(),
+      attack: ['KeyF', 'KeyZ'],
+      inventory: ['KeyB', null],
+      run_hold: ['ShiftLeft', null],
+    };
+    const { bindings } = load(own).settings.controls;
+    expect(bindings.attack).toEqual(['KeyF', 'KeyZ']);
+    expect(bindings.inventory).toEqual(['KeyB', null]);
+    expect(bindings.run_hold).toEqual(['ShiftLeft', null]);
+    // F belongs to the attack, so talking keeps G and gets Space.
+    expect(bindings.pickup).toEqual(['KeyG', 'Space']);
+    expect(findConflicts(bindings)).toEqual([]);
+  });
+
+  it('skips new keys another action uses', () => {
+    const own = { ...v6Bindings(), map: ['KeyB', null], stop: ['Space', null] };
+    const { bindings } = load(own).settings.controls;
+    expect(bindings.inventory).toEqual(['KeyI', null]);
+    expect(bindings.pickup).toEqual(['KeyF', null]);
+    expect(findConflicts(bindings)).toEqual([]);
+  });
+
+  it('Shift stays the key to walk for a player who had chosen to run always', () => {
+    const { controls } = load(v6Bindings(), { alwaysRun: true }).settings;
+    expect(controls.bindings.run_hold).toEqual(['ShiftLeft', 'ShiftRight']);
+    expect(controls.alwaysRun).toBe(true);
+    expect(controls.keysNotice).toEqual(['attack', 'pickup', 'inventory']);
+  });
+
+  it('runs once: the old keys set by hand afterwards stay', () => {
+    const storage = new MemoryStorage();
+    storage.data.set(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ version: 6, controls: { bindings: v6Bindings(), alwaysRun: false } }),
+    );
+    const store = createSettingsStore({ storage });
+    expect(JSON.parse(storage.data.get(SETTINGS_STORAGE_KEY) ?? '{}')).toMatchObject({
+      version: 7,
+    });
+    const classic = keySet('classic');
+    store.set({ ...store.get(), controls: { ...store.get().controls, ...classic } });
+    const again = createSettingsStore({ storage }).get().controls;
+    expect(again.bindings).toEqual(classic.bindings);
+    expect(again.alwaysRun).toBe(false);
+  });
+
+  it('the monitor starts on only for those who had switched the FPS counter on', () => {
+    const monitor = (showFps: boolean, showPing: boolean) =>
+      load(v6Bindings(), {}, { graphics: { quality: 'high', showFps }, interface: { showPing } })
+        .settings.interface.monitor;
+    expect(monitor(true, false)).toBe(true);
+    expect(monitor(false, true)).toBe(false); // on by default: says nothing
+    expect(monitor(false, false)).toBe(false);
+  });
+});
+
+describe('two tabs of one browser (M4.16)', () => {
+  function tabs() {
+    const storage = new MemoryStorage();
+    return { storage, a: createSettingsStore({ storage }), b: createSettingsStore({ storage }) };
+  }
+  const zoomed = (store: SettingsStore, uiScale: number) =>
+    store.set({ ...store.get(), interface: { ...store.get().interface, uiScale } });
+
+  it('a tab that does not know about a change yet does not put the old value back', () => {
+    const { a, b } = tabs();
+    a.set({ ...a.get(), controls: { ...a.get().controls, ...keySet('classic') } });
+    a.set({ ...a.get(), interface: { ...a.get().interface, monitor: true } });
+    zoomed(b, 1.2);
+    expect(b.get().controls.bindings).toEqual(keySet('classic').bindings);
+    expect(b.get().interface).toMatchObject({ uiScale: 1.2, monitor: true });
+  });
+
+  it('reread follows the other tab, tells the listeners and writes nothing', () => {
+    const { storage, a, b } = tabs();
+    const seen: number[] = [];
+    b.subscribe((next) => seen.push(next.interface.uiScale));
+    zoomed(a, 1.2);
+    const stored = storage.data.get(SETTINGS_STORAGE_KEY);
+    b.reread();
+    b.reread();
+    expect(seen).toEqual([1.2]);
+    expect(storage.data.get(SETTINGS_STORAGE_KEY)).toBe(stored);
+  });
+
+  it('a record of a newer game, a broken or a removed one changes nothing', () => {
+    const { storage, a } = tabs();
+    zoomed(a, 1.2);
+    for (const raw of ['{"version":99}', '{', null]) {
+      if (raw === null) storage.data.delete(SETTINGS_STORAGE_KEY);
+      else storage.data.set(SETTINGS_STORAGE_KEY, raw);
+      a.reread();
+      expect(a.get().interface.uiScale).toBe(1.2);
+    }
   });
 });

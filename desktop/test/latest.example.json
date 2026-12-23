@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-23",
+  "packages": {
+    "mac-arm64": {
+      "file": "RonnAge-1.0.0-mac-arm64.dmg",
+      "size": 117857947,
+      "sha256": "6a658bfe9752e22df659e33fc61e6b234fd30b245bb2e411cc83de473850f0ce"
+    },
+    "mac-x64": {
+      "file": "RonnAge-1.0.0-mac-x64.dmg",
+      "size": 125196054,
+      "sha256": "85e149bf656997080a9cb4c21089e216cb158c1715373c025821bef9f3d5c21b"
+    },
+    "win-x64": {
+      "file": "RonnAge-1.0.0-win-x64-setup.exe",
+      "size": 102789170,
+      "sha256": "bfaa55996ebbcc7404e31eda489d89ad7b4e79eb92b6b61ec23251be6d5b531c"
+    }
+  }
+}

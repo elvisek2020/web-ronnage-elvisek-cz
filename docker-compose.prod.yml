@@ -17,6 +17,10 @@
 # backup) starts the `backup` service; BACKUP_DIR (optional) puts the dumps into a host directory
 # owned by uid 70 instead of the named volume ronnage_backup_data. See README, "Před nasazením P1".
 #
+# The desktop app under /download/ (ADR 0054) is opt-in too: add `downloads` to COMPOSE_PROFILES and
+# set RONNAGE_DOWNLOADS_TAG to the version of the app (the image has no `latest`). Without them the
+# game runs as before and offers no download. See README, "Před nasazením aplikace ke stažení".
+#
 # The reverse proxy (Nginx Proxy Manager) joins the ronnage_proxy network and points at
 # client:8080 with "Websockets Support" on. Images are private: docker login ghcr.io first.
 
@@ -43,3 +47,9 @@ services:
   client:
     build: !reset null
     image: ghcr.io/elvisek2020/web-ronnage-elvisek-cz-client:${RONNAGE_TAG:-latest}
+
+  # Only with the downloads profile. The default is not a real tag: a forgotten variable fails the pull
+  # with its own name instead of blocking every compose command (`:?` would).
+  downloads:
+    build: !reset null
+    image: ghcr.io/elvisek2020/web-ronnage-elvisek-cz-downloads:${RONNAGE_DOWNLOADS_TAG:-set-RONNAGE_DOWNLOADS_TAG}

@@ -1,11 +1,11 @@
 /**
  * Skill-using bots (docs/milestones/M7.md §12.2, ADR 0031): with `--attack --skills <share>` that
  * share of bots uses its class's first known damage skill on its auto-attack target whenever its
- * own `cooldowns` say ready, once the auto-attack swung at that target (so it is in reach: every
- * class's damage skill reaches at least as far as its auto-attack). Pure state machine like
- * CombatController; the bot sends what `tick` returns.
+ * own `cooldowns` say ready. M4.16: also from afar, the server walks the character into range
+ * (`skill_approach`); the bot leaves it alone meanwhile. Pure state machine like CombatController; the
+ * bot sends what `tick` returns.
  */
-import type { CastEndMessage, CooldownsMessage } from '@ronnage/protocol';
+import type { CastEndMessage, CooldownsMessage, SkillApproachMessage } from '@ronnage/protocol';
 import { isRunningBot } from './run';
 
 /** What the controller needs to know about a skill (from the content bundle). */
@@ -19,11 +19,15 @@ export const SKILL_TIMING = {
   answerTimeoutMs: 2_000,
   /** Pause after a refusal before the next try. */
   retryAfterRejectMs: 1_000,
+  /** A walk into range without its end is given up after this (`skills.approach_max_s` is 15 s). */
+  approachTimeoutMs: 20_000,
 } as const;
 
 export interface SkillCounters {
   /** `skill_use` messages sent. */
   uses: number;
+  /** M4.16: walks into range (`skill_approach`). */
+  approaches: number;
   /** Own `combat_events` entries of the chosen skill (`misses` of those missed). */
   hits: number;
   misses: number;
@@ -35,11 +39,20 @@ export interface SkillCounters {
 }
 
 export function emptySkillCounters(): SkillCounters {
-  return { uses: 0, hits: 0, misses: 0, rejected: {}, castsCompleted: 0, castsInterrupted: 0 };
+  return {
+    uses: 0,
+    approaches: 0,
+    hits: 0,
+    misses: 0,
+    rejected: {},
+    castsCompleted: 0,
+    castsInterrupted: 0,
+  };
 }
 
 export function addSkillCounters(into: SkillCounters, add: SkillCounters): void {
   into.uses += add.uses;
+  into.approaches += add.approaches;
   into.hits += add.hits;
   into.misses += add.misses;
   into.castsCompleted += add.castsCompleted;
@@ -80,8 +93,8 @@ export class SkillController {
   private pendingUntilMs = 0;
   /** The own cast runs until this time (0 = none). */
   private castingUntilMs = 0;
-  /** The auto-attack target the bot already swung at (= in reach), null = none yet. */
-  private inReachOf: number | null = null;
+  /** The server walks the character into range until this time (0 = it does not). */
+  private approachingUntilMs = 0;
 
   constructor(private readonly catalog: Readonly<Record<string, SkillInfo>>) {}
 
@@ -118,17 +131,24 @@ export class SkillController {
     else this.counters.castsInterrupted++;
   }
 
+  /** M4.16 `skill_approach`: the walk started, or it is over in any way. */
+  onApproach(nowMs: number, message: SkillApproachMessage): void {
+    this.pendingUntilMs = 0;
+    this.approachingUntilMs = message.approach ? nowMs + SKILL_TIMING.approachTimeoutMs : 0;
+    if (message.approach) this.counters.approaches++;
+  }
+
+  /** While true the bot sends nothing of its own: every other intent would end the walk. */
+  approaching(nowMs: number): boolean {
+    return nowMs < this.approachingUntilMs;
+  }
+
   /**
-   * True while the own cast runs or a `skill_use` awaits its answer: the bot must not walk, steer
+   * True while the own cast runs, the character walks into range or a `skill_use` awaits its answer: the bot must not walk, steer
    * or walk to loot then (moving interrupts a cast with `moved`, M7.md §6.1.4).
    */
   holding(nowMs: number): boolean {
-    return nowMs < this.castingUntilMs || nowMs < this.pendingUntilMs;
-  }
-
-  /** An own auto-attack swing at `target` (a `combat_events` entry without `skill`). */
-  onSwing(target: number): void {
-    this.inReachOf = target;
+    return nowMs < this.castingUntilMs || nowMs < this.pendingUntilMs || this.approaching(nowMs);
   }
 
   /** An own `combat_events` entry of the chosen skill. */
@@ -139,10 +159,8 @@ export class SkillController {
 
   /** Called by the bot's timer with its current auto-attack target (null = not fighting). */
   tick(nowMs: number, target: number | null): { skillId: string; targetId: number } | null {
-    if (this.skillId === null || target === null || this.inReachOf !== target) return null;
-    if (nowMs < this.castingUntilMs || nowMs < this.pendingUntilMs || nowMs < this.readyAtMs) {
-      return null;
-    }
+    if (this.skillId === null || target === null) return null;
+    if (this.holding(nowMs) || nowMs < this.readyAtMs) return null;
     this.pendingUntilMs = nowMs + SKILL_TIMING.answerTimeoutMs;
     this.counters.uses++;
     return { skillId: this.skillId, targetId: target };

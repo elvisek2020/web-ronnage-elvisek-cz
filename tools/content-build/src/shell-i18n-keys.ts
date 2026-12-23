@@ -77,8 +77,6 @@ export const SHELL_I18N_KEYS = [
   'ui.settings.quality_high',
   'ui.settings.quality_hint',
   'ui.settings.reload_note',
-  'ui.settings.show_fps',
-  'ui.settings.fps',
   'ui.settings.camera_sensitivity',
   'ui.settings.camera_sensitivity_value',
   'ui.settings.camera_invert',

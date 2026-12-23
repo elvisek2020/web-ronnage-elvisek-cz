@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { defaultBindings, type KeyActionId, type KeyBindings, type KeySlots } from './keymap';
+import {
+  defaultBindings,
+  keySet,
+  type KeyActionId,
+  type KeyBindings,
+  type KeySlots,
+} from './keymap';
 import {
   WorldKeys,
   effectiveRun,
@@ -30,7 +36,8 @@ function key(code: string, extra: Partial<WorldKeyEvent> = {}): WorldKeyEvent {
 }
 
 function router(overrides: Partial<Record<KeyActionId, KeySlots>> = {}) {
-  let bindings: KeyBindings = { ...defaultBindings(), ...overrides };
+  // The keys before M4.16 („Původní klávesy“): they have a `run_hold` key to test with.
+  let bindings: KeyBindings = { ...keySet('classic').bindings, ...overrides };
   const keys = new WorldKeys(() => bindings);
   const rebind = (next: Partial<Record<KeyActionId, KeySlots>>) => {
     bindings = { ...bindings, ...next };
@@ -40,12 +47,16 @@ function router(overrides: Partial<Record<KeyActionId, KeySlots>> = {}) {
 
 describe('WorldKeys presses', () => {
   it('maps the default keys to their actions', () => {
-    const { keys } = router();
+    const { keys } = router(defaultBindings());
     const pressOf = (code: string) => keys.keyDown(key(code), WORLD).presses;
     expect(pressOf('KeyX')).toEqual(['stop']);
     // M4.6: S is the `move_back` hold action now (no press).
     expect(pressOf('KeyS')).toEqual([]);
-    expect(pressOf('KeyF')).toEqual(['attack']);
+    // M4.16: F and Space talk, pick up and use; B is the second key of the bag; G is free.
+    expect(pressOf('KeyF')).toEqual(['pickup']);
+    expect(pressOf('Space')).toEqual(['pickup']);
+    expect(pressOf('KeyG')).toEqual([]);
+    expect(pressOf('KeyB')).toEqual(['inventory']);
     expect(pressOf('Tab')).toEqual(['tab_target']);
     expect(pressOf('KeyC')).toEqual(['character']);
     expect(pressOf('KeyM')).toEqual(['map']);
@@ -53,7 +64,6 @@ describe('WorldKeys presses', () => {
     expect(pressOf('Equal')).toEqual(['minimap_zoom_in']);
     expect(pressOf('NumpadSubtract')).toEqual(['minimap_zoom_out']);
     // M5: the presses are performed by input/inventory-keys.ts (own listener).
-    expect(pressOf('KeyG')).toEqual(['pickup']);
     expect(pressOf('KeyI')).toEqual(['inventory']);
     // M6.1: `J` belongs to the window „Úkoly“ (inventory-keys.ts), `U` to nobody.
     expect(pressOf('KeyU')).toEqual([]);
@@ -125,6 +135,20 @@ describe('WorldKeys holds', () => {
     const { keys } = router();
     keys.keyDown(key('ShiftLeft'), WORLD);
     expect(keys.keyDown(key('KeyF'), WORLD).presses).toEqual(['attack']);
+  });
+
+  it('M4.16: releasing Cmd releases every held key (macOS sends no other keyup)', () => {
+    for (const meta of ['MetaLeft', 'MetaRight', 'OSLeft']) {
+      const { keys } = router();
+      // Measured in WebKit: D down, Cmd down, D up (nothing arrives), Cmd up.
+      keys.keyDown(key('KeyD'), WORLD);
+      keys.keyDown(key('ShiftLeft'), WORLD);
+      expect(keys.keyDown(key(meta, { metaKey: true }), WORLD).moveChanged).toBe(false);
+      expect(keys.keyUp(meta)).toEqual({ runHoldChanged: true, moveChanged: true });
+      expect(keys.holding('move_right')).toBe(false);
+      // Still held for real: its auto-repeat brings it back.
+      expect(keys.keyDown(key('KeyD', { repeat: true }), WORLD).moveChanged).toBe(true);
+    }
   });
 
   it('clear() drops every hold (window blur)', () => {

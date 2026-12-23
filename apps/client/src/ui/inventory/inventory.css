@@ -71,10 +71,6 @@
   background: rgb(217 180 90 / 18%);
 }
 
-.inv-slot--dragging {
-  opacity: 0.45;
-}
-
 /* M4.14: the class or the level rules the item out. M4.15: the picture and the rarity stay readable;
    a red corner with a lock and a thin red line inside the frame say it, not colour alone. */
 .inv-slot--unusable .item-icon {

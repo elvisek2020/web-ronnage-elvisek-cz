@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { TutorialStep } from '@ronnage/content-schema';
 import { testTutorial } from './test-fixtures';
 import {
   applyEvent,
@@ -106,12 +107,23 @@ describe('tutorial model', () => {
     expect(play(walk(10), state).completed).toEqual([]);
   });
 
-  it('skips done ids of removed steps and resumes at the first open step', () => {
+  it('skips done ids of removed steps and goes on after the last done one', () => {
     const progress = { version: 1, done: ['gone', 'move', 'target'], dismissed: false };
-    expect(currentStep(tutorial, progress)?.id).toBe('run');
-    expect(stepNumber(tutorial, progress)).toEqual({ step: 2, total: 6 });
-    // The target step was done out of order (older content): the run step comes first.
+    // `run` was added after this player got further: he does not go back to it.
+    expect(currentStep(tutorial, progress)?.id).toBe('attack');
+    expect(stepNumber(tutorial, progress)).toEqual({ step: 4, total: 6 });
     const result = play([...walk(10, true), { type: 'auto_attack' }], initialState(progress));
-    expect(result.completed).toEqual(['run', 'attack']);
+    expect(result.completed).toEqual(['attack']);
+  });
+
+  it('a finished guide stays finished when a step is added to it (M4.16)', () => {
+    const talk = { ...tutorial.steps[0], id: 'talk', trigger: { type: 'talk' } } as TutorialStep;
+    const [move, ...rest] = tutorial.steps as [TutorialStep, ...TutorialStep[]];
+    const longer = { ...tutorial, steps: [move, talk, ...rest] };
+    const done = tutorial.steps.map(({ id }) => id);
+    expect(isActive(longer, { version: 1, done, dismissed: false })).toBe(false);
+    const fresh = initialState({ version: 1, done: ['move'], dismissed: false });
+    expect(currentStep(longer, fresh.progress)?.id).toBe('talk');
+    expect(applyEvent(longer, fresh, { type: 'talk' }).completed).toBe('talk');
   });
 });

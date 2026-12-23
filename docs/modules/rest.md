@@ -122,6 +122,7 @@ nezvedne, protože ho `movement` odmítne dřív, než vznikne událost:
 | `combat.attack` na cíl na dosah                             | `ok`, `combat.auto_attack_started`, úder ve stejném ticku                       | vstane `action`  |
 | `loot.pickup` / `pickup_nearest` mimo `pickup_range_m`      | `held` (`planMove` odmítne přibližovací cestu), žádný `LootApproach`            | sedí dál         |
 | `loot.pickup` / `pickup_nearest` na dosah                   | `ok`, drop se zabere                                                            | sedí dál         |
+| `skills.use` na nepřítele mimo dosah (M4.16)                | `held`, žádné dojití (`skill_rejected out_of_range` s `error.sit_stand_first`)  | sedí dál         |
 | `skills.use` (v dosahu)                                     | `ok`, `skills.cast_started` / `skills.used`                                     | vstane `action`  |
 | `combat.target` (jen výběr), `movement.stop`                | `ok`                                                                            | sedí dál         |
 | `rest.sit {sit: false}`, pak `move_to` ve stejném ticku     | obojí `ok`, cesta se naplánuje                                                  | vstane `command` |

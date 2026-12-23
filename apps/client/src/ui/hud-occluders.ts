@@ -23,7 +23,7 @@ export interface OccluderRect {
  * frame, character window, skill book, notices), the compass and the distances hanging under it
  * (M4.13), the minimap ring and plinth, the chat,
  * the guide card, the vitals row, the action bar and its window buttons, the cast bar, the XP bar,
- * the run / ping row, the version label, the event and maintenance banners and the waystone panel
+ * the run pill, „Monitor výkonu“ (M4.16), the version label, the event and maintenance banners and the waystone panel
  * (M6.2), the dialogue and trade windows (M6), the window „Úkoly“, the tracked quests and the lane of
  * finished ones (M6.1).
  */
@@ -41,6 +41,7 @@ export const HUD_OCCLUDER_SELECTOR = [
   '.cast-bar',
   '.xpbar',
   '.hud__meta',
+  '.perf',
   '.hud__version',
   '.event-banner',
   '.maintenance-banner',

@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  # Branches only: a tag (desktop-v*, desktop.yml) points at a commit that was already checked.
   push:
+    branches: ['**']
   pull_request:
   workflow_call:
 
@@ -67,6 +69,11 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      # desktop/ is outside of the workspace (ADR 0054); its tests need no installed package.
+      - name: Test the desktop shell
+        working-directory: desktop
+        run: npm test
 
       - name: Build
         run: pnpm build

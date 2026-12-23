@@ -145,3 +145,28 @@ duration_s}`, `dot {school, power, scaling, ticks, interval_s}`, `hot {…}`,
   stávajících souborů (nová pole, nové členy unie).
 - Rozsah `move_speed` ≤ 1,5 a `regen` ≥ 1 jsou vědomá omezení; změna znamená upravit předpověď
   klienta a `REGEN_FACTOR_RANGE`.
+
+## Dodatek M4.16 (2026-12-23): na dosah dovednosti si postava dojde
+
+**Mění bod 10** pro dovednosti hráčů na nepřítele: mimo dosah už nejsou odmítnutí, postava k cíli dojde
+a dovednost použije. Připomínka po hraní: odmítnutí „příliš daleko“ nutilo k ručnímu přibližování, zatímco
+auto-útok vedle něj chodí sám.
+
+1. **Rozhoduje server**, modul `skills` (komponenta `SkillApproach`, systém `skills.approach`, pořadí 12).
+   Plánování cesty je vytažené z auto-útoku do `combat/approach.ts` a sdílené, takže obojí dohání cíle stejně
+   a má stejné meze (`max_target_distance_m` 40 m, `max_chase_path_m` 60 m). Navíc platí nejvýš
+   `balance.skills.approach_max_s` 15 s.
+2. **Cestou se nic neplatí ani neblokuje.** Globální přebíjení a mana se ověří na místě: kdo dojde dřív, počká,
+   kdo nemá manu, dostane odmítnutí tam. Vlastní přebíjení dovednosti odmítne hned, jít by nemělo smysl.
+3. **Není to fronta záměrů.** Dojití je jediné a ukončí ho tiše každý jiný vlastní záměr (seznam v
+   [skills](../modules/skills.md)). Odmítnuté použití jiné dovednosti ho nechá být.
+4. **Auto-útok se na dobu cesty zastaví a pak pokračuje**, stejně jako u sesílání (bod 12). Po dovednosti na cíl,
+   ke kterému postava došla (jinak by běžela zpátky k předchozímu), po odmítnutí na ten původní: odmítnutí
+   nesmí hráče nic stát.
+5. `self` a `ally`, moby a sezení se nemění: sedící postava se nezvedne (ADR 0025), moby dovednost mimo dosah
+   nepoužijí.
+6. **Protokol 11 jen přibyl:** `skill_approach {approach | null}` před `path` se stejným `seq`; odmítnutí na cestě
+   přijde jako dosavadní `skill_rejected`. Obsah bez `approach_max_s` se chová jako v M7.
+
+Zamítnuto: přiblížení řízené klientem (posílal by `move_to` a hlídal dosah sám, takže by se rozcházel se
+serverem a obcházel limity) a fronta více dovedností (hráč by ztratil přehled, co postava dělá).

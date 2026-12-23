@@ -93,6 +93,11 @@ export class E2eHttp {
     return this.request('POST', path, options);
   }
 
+  /** M4.16: `PUT` (settings of the account). */
+  put(path: string, options?: RequestOptions): Promise<HttpResult> {
+    return this.request('PUT', path, options);
+  }
+
   /** M4.11: `DELETE` (character deletion). */
   delete(path: string, options?: RequestOptions): Promise<HttpResult> {
     return this.request('DELETE', path, options);

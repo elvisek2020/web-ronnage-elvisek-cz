@@ -9,6 +9,7 @@ import {
   EFFECT_KINDS,
   HOTBAR_REJECT_REASONS,
   HotbarEntrySchema,
+  SIT_STAND_FIRST_I18N_KEY,
   SKILL_PROTOCOL_LIMITS,
   SKILL_REJECT_REASONS,
   SkillRefSchema,
@@ -24,6 +25,7 @@ import {
   type HotbarMessage,
   type HotbarRejectReason,
   type HotbarRejectedMessage,
+  type SkillApproachMessage,
   type SkillRejectReason,
   type SkillRejectedMessage,
   type SkillsMessage,
@@ -80,6 +82,16 @@ export function toCooldowns(value: unknown): CooldownsMessage | null {
   return { gcdMs, gcdTotalMs, entries };
 }
 
+/** M4.16 `skill_approach`: the walk into range, `{approach: null}` = none; null when unusable. */
+export function toSkillApproach(value: unknown): SkillApproachMessage | null {
+  if (!isRecord(value)) return null;
+  if (value.approach === null) return { approach: null };
+  if (!isRecord(value.approach)) return null;
+  const { skillId, targetId, seq } = value.approach;
+  if (!isSkillId(skillId) || !isEntityId(targetId) || !isSeq(seq)) return null;
+  return { approach: { skillId, targetId, seq } };
+}
+
 /** `skill_rejected`: unknown reasons fall back to `invalid`; the key from the protocol table. */
 export function toSkillRejected(value: unknown): SkillRejectedMessage | null {
   if (!isRecord(value)) return null;
@@ -91,7 +103,11 @@ export function toSkillRejected(value: unknown): SkillRejectedMessage | null {
   const message: SkillRejectedMessage = {
     skillId: isSkillId(skillId) ? skillId : '',
     reason: known,
-    i18nKey: SKILL_REJECT_REASONS[known].i18nKey,
+    // M4.16: seated and out of range = "stand up first", the only other text a reason may carry.
+    i18nKey:
+      known === 'out_of_range' && value.i18nKey === SIT_STAND_FIRST_I18N_KEY
+        ? SIT_STAND_FIRST_I18N_KEY
+        : SKILL_REJECT_REASONS[known].i18nKey,
   };
   if (isSeq(seq)) message.seq = seq;
   return message;

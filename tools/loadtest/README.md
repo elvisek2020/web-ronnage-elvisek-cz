@@ -96,12 +96,12 @@ false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůs
 10. Dovednosti (M7): s `--attack --skills <podíl>` (výchozí 0) ten podíl botů (rovnoměrně po
     celých kolech tříd, které se střídají podle indexu, takže stejný podíl z každé třídy) použije první známou dovednost své třídy s poškozením na nepřítele (strážce
     `skill.heavy_blow`, runový mág `skill.spark_rune`) na cíl svého auto-útoku, kdykoli podle
-    vlastních `cooldowns` (globální přebíjení i přebíjení dovednosti) smí. Poprvé až po prvním
-    vlastním úderu na ten cíl (je na dosah: dosah dovedností s poškozením je aspoň dosah
-    auto-útoku), během sesílání ne, nezodpovězené použití vzdá po 2 s a po odmítnutí čeká 1 s.
+    vlastních `cooldowns` (globální přebíjení i přebíjení dovednosti) smí. Od M4.16 i z dálky: server
+    postavu dovede na dosah (`skill_approach`) a bot do konce cesty nic neposílá, protože jakýkoli jiný
+    záměr by ji zrušil. Během sesílání dovednost nepoužije, nezodpovězené použití vzdá po 2 s a po odmítnutí čeká 1 s.
     Během vlastního sesílání (a než přijde odpověď na `skill_use`) bot nechodí, neřídí ani nejde
     pro kořist, takže si sesílání sám nepřeruší (`moved`).
-    Souhrn má řádek `skills:` (použití, zásahy, minutí, dokončená a přerušená sesílání,
+    Souhrn má řádek `skills:` (použití, dojití na dosah, zásahy, minutí, dokončená a přerušená sesílání,
     `skill_rejected` podle důvodu); do verdiktu nevstupuje. Bez `--attack` je `--skills` chyba
     argumentů. Ostatní zprávy M7 (`effects`, `hotbar`, `hotbar_rejected`) boti ignorují.
 11. Rozprostření po světě (M6.2): s `--spread` jsou klikající boti po řadě přiřazeni devíti novým

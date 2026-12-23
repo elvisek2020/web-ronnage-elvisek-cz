@@ -17,7 +17,7 @@ import type { Translate } from '../i18n/translator';
 import { skillOf } from '../skills/catalog';
 import { actionArt, skillArt } from './art-icon';
 import { el } from './dom';
-import { makeHotbarDraggable, type HotbarDragPayload } from './hotbar-drag';
+import type { DragLayer } from './drag';
 import { icon } from './icons';
 import { skillBookModel, skillCardText, slotsText, type SkillBookState } from './skill-book-model';
 
@@ -25,8 +25,8 @@ export interface SkillBookOptions {
   t: Translate;
   /** "Na lištu": put the entry into the first empty slot. */
   addToBar: (entry: HotbarEntry) => void;
-  /** An entry dropped onto a bar slot by the touch/pen fallback (mouse drops go to the bar). */
-  dropOnBar: (slot: number, payload: HotbarDragPayload) => void;
+  /** M4.16: entries are dragged onto the bar (`ui/drag`). */
+  drag: DragLayer;
   /** The close button. */
   close: () => void;
 }
@@ -74,6 +74,8 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
   );
   element.hidden = true;
   let state: SkillBookState | null = null;
+  /** Something of the book is being dragged: closing the book ends that. */
+  let dragging = false;
 
   const addButton = (entry: HotbarEntry, onBar: boolean) => {
     const add = el('button', {
@@ -87,19 +89,25 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
   };
 
   /** The icon tile; it is the drag handle of the entry. */
-  const grip = (iconNode: HTMLElement, entry: HotbarEntry, size: 'chip' | 'card') => {
+  const grip = (art: () => HTMLElement, entry: HotbarEntry, size: 'chip' | 'card') => {
     const tile = el('span', {
       className: `skill-book__icon skill-book__icon--${size}`,
       attrs: { 'aria-hidden': 'true' },
     });
-    tile.append(iconNode);
-    makeHotbarDraggable(tile, () => ({ kind: 'entry', entry }), options.dropOnBar);
+    tile.append(art());
+    options.drag.source(tile, {
+      payload: () => ({ entry }),
+      picture: () => el('div', {}, art()),
+      started: () => (dragging = true),
+      ended: () => (dragging = false),
+    });
     return tile;
   };
 
   const render = () => {
     if (element.hidden || !state) return;
     const model = skillBookModel(state);
+    const { attackStyle } = state;
 
     // Basic actions: one compact row of chips.
     const chips = el('div', { className: 'skill-book__actions', attrs: { role: 'list' } });
@@ -118,7 +126,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
               title: slots ? `${name}\n${slots}` : name,
             },
           },
-          grip(actionArt(action.id, state.attackStyle), entry, 'chip'),
+          grip(() => actionArt(action.id, attackStyle), entry, 'chip'),
           el(
             'div',
             { className: 'skill-book__chip-text' },
@@ -155,7 +163,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
               title: text.tooltip,
             },
           },
-          grip(skillArt(skill.skillId, skill.icon), hotbarEntry, 'card'),
+          grip(() => skillArt(skill.skillId, skill.icon), hotbarEntry, 'card'),
           el('strong', { className: 'skill-book__name', text: t(skill.nameKey) }),
           meta,
           el('p', { className: 'skill-book__desc', text: text.desc }),
@@ -194,11 +202,13 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
     },
     toggle() {
       element.hidden = !element.hidden;
+      if (element.hidden && dragging) options.drag.cancel();
       render();
       return !element.hidden;
     },
     hide() {
       element.hidden = true;
+      if (dragging) options.drag.cancel();
     },
     update(next) {
       state = next;

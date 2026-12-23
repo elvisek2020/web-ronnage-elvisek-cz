@@ -23,6 +23,10 @@
  * fires. A keydown typed into a text field releases every held key, and so does `textFocus()`
  * (called when a text field gains the focus), so a movement key held while Enter opens the chat
  * stops the steering at once (`steer {angle: null}`) instead of walking on until its keyup.
+ *
+ * M4.16: macOS sends no keyup for a key released while Cmd is held (AppKit drops it, measured in Safari),
+ * so the release of Cmd forgets every held key; a key that is really still down comes back with its
+ * auto-repeat.
  */
 import { actionsByCode, keyActionDef, type KeyActionId, type KeyBindings } from './keymap';
 
@@ -35,6 +39,8 @@ export interface WorldKeyEvent {
   metaKey: boolean;
   /** The key was typed into a form field (`isTypingTarget`). */
   typing: boolean;
+  /** M4.16: a control focused by keyboard has the focus (`isKeyboardWidget`): Space presses it. */
+  widget?: boolean;
 }
 
 export interface WorldKeyState {
@@ -78,10 +84,19 @@ const MOVE_ACTIONS: readonly KeyActionId[] = [
   'move_right',
 ];
 
+/** Both names browsers use for Cmd / the Windows key. */
+const META_CODES: ReadonlySet<string> = new Set(['MetaLeft', 'MetaRight', 'OSLeft', 'OSRight']);
+
+/** M4.16: Space presses the control the player walked to with the keyboard; the game leaves it alone. */
+export function belongsToWidget(event: Pick<WorldKeyEvent, 'code' | 'widget'>): boolean {
+  return event.code === 'Space' && event.widget === true;
+}
+
 /** Codes whose default action the world input suppresses when they are bound. */
 function suppressesDefault(code: string, actions: readonly KeyActionId[]): boolean {
   return (
     code === 'Tab' ||
+    code === 'Space' || // M4.16: no page scroll
     code.startsWith('Arrow') ||
     actions.includes('minimap_zoom_in') ||
     actions.includes('minimap_zoom_out')
@@ -105,6 +120,7 @@ export class WorldKeys {
     // M4.7: typing never drives the game; keys still held from the world are released.
     if (event.typing) return { ...NOTHING, ...this.clear() };
     if (event.ctrlKey || event.altKey || event.metaKey) return NOTHING;
+    if (belongsToWidget(event)) return NOTHING;
     const actions = this.actionsOf(event.code);
     if (state.mapOpen) {
       const changes = this.clear();
@@ -128,8 +144,9 @@ export class WorldKeys {
     };
   }
 
-  /** A key was released: which hold states changed. */
+  /** A key was released: which hold states changed. M4.16: Cmd releases everything (see above). */
   keyUp(code: string): HoldChanges {
+    if (META_CODES.has(code)) return this.clear();
     if (!this.held.has(code)) return NO_CHANGES;
     const wasRunning = this.holding('run_hold');
     const moveBefore = this.moveSignature();

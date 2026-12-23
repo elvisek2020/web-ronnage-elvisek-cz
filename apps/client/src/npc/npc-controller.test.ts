@@ -151,23 +151,19 @@ describe('NpcController', () => {
     expect(s.sent.at(-1)?.[0]).toBe('npc_close');
   });
 
-  it('goes back to the kept talk without a message and into the shop again', () => {
+  it('leaves the shop and the conversation together (M4.16)', () => {
     s.talk.onDialogue(dialogue(A));
     s.talk.choose('shop');
     s.talk.onShopOpen(shop(A));
     expect(s.talk.view).toBe('shop');
     s.talk.onShopOpen(shop(A));
     expect(s.take().slice(-2)).toEqual([`shop ${A} true`, `shop ${A} false`]);
-    const before = s.sent.length;
-    s.talk.backToTalk();
-    expect(s.take()).toEqual(['shop>dialogue', `dialogue ${A} first`]);
-    expect(s.sent).toHaveLength(before);
-    // Renewed goods after a refused trade do not bring the shop back.
+    s.talk.close();
+    expect(s.take()).toEqual(['hide', 'talk null', 'shop>none']);
+    expect(s.sent.at(-1)).toEqual(['npc_close', {}]);
+    // Goods still on their way do not bring the shop back.
     s.talk.onShopOpen(shop(A));
-    expect(s.talk.view).toBe('dialogue');
-    s.talk.choose('shop');
-    s.talk.onShopOpen(shop(A));
-    expect(s.take().at(-1)).toBe(`shop ${A} true`);
+    expect(s.talk.view).toBe('none');
   });
 
   it('a new talk with the same person leaves the shop, a reset closes everything silently', () => {

@@ -10,6 +10,7 @@ import type { Translate } from '../../i18n/translator';
 import { equipSlotKey } from '../../inventory/inventory-model';
 import type { CharacterPreview, CharacterPreviewSubject } from '../../render/character-preview';
 import { el } from '../dom';
+import type { DragLayer } from '../drag';
 import { EQUIP_LEFT, EQUIP_RIGHT, type FigureDrop } from './character-window-model';
 import { createSlotView, type SlotHooks, type SlotView } from './slot-view';
 import { CHARACTER_WINDOW_TEST_IDS } from './types';
@@ -26,6 +27,7 @@ export type CreateFigure = (
 export interface EquipmentViewOptions {
   t: Translate;
   hooks: SlotHooks;
+  drag: DragLayer;
   createFigure: CreateFigure;
   /** What the figure looks like now. */
   subject: () => CharacterPreviewSubject | null;
@@ -53,7 +55,9 @@ export function createEquipmentView(options: EquipmentViewOptions): EquipmentVie
   const { t, hooks } = options;
   const slots: SlotView[] = [];
   const column = (names: readonly EquipSlotName[], className: string) => {
-    const views = names.map((name) => createSlotView(equipSlotKey(name), name, hooks));
+    const views = names.map((name) =>
+      createSlotView(equipSlotKey(name), name, hooks, options.drag),
+    );
     slots.push(...views);
     return el('div', { className }, ...views.map((view) => view.element));
   };
@@ -93,23 +97,11 @@ export function createEquipmentView(options: EquipmentViewOptions): EquipmentVie
     right,
   );
 
-  // --- drop target: the whole column (events of the places and the canvas bubble here) ----------
-  element.addEventListener('dragover', (event) => {
-    const drop = options.drop();
-    if (!drop) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    element.classList.add('character-window__figure--over');
-  });
-  element.addEventListener('dragleave', (event) => {
-    if (event.relatedTarget instanceof Node && element.contains(event.relatedTarget)) return;
-    element.classList.remove('character-window__figure--over');
-  });
-  element.addEventListener('drop', (event) => {
-    element.classList.remove('character-window__figure--over');
-    if (!options.drop()) return;
-    event.preventDefault();
-    options.dropped();
+  // --- drop target: the whole column, its places included -----------------------------------------
+  options.drag.target(element, {
+    accepts: () => options.drop() !== null,
+    over: (on) => element.classList.toggle('character-window__figure--over', on),
+    drop: () => options.dropped(),
   });
 
   // --- figure life cycle --------------------------------------------------------------------------

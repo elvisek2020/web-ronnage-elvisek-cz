@@ -23,12 +23,15 @@ import {
 import { createMetrics, type ServerMetrics } from '../src/metrics';
 import {
   createMemoryAccountRepository,
+  createMemoryAccountSettingsRepository,
+  createMemoryAccountSettingsStore,
   createMemoryBugReportRepository,
   createMemoryCharacterRepository,
   createMemoryEmailVerificationRepository,
   createMemoryPasswordResetRepository,
   createMemorySessionRepository,
   type MemoryAccountRepository,
+  type MemoryAccountSettingsRepository,
   type MemoryBugReportRepository,
   type MemoryCharacterRepository,
   type MemoryEmailVerificationRepository,
@@ -215,6 +218,8 @@ export const GENEROUS_RATE_LIMITS: HttpRateLimits = {
   passwordResetConfirmPerIp: GENEROUS,
   bugReportPerAccount: GENEROUS,
   deleteCharacterPerAccount: GENEROUS,
+  settingsReadPerAccount: GENEROUS,
+  settingsWritePerAccount: GENEROUS,
 };
 
 /** M4.1: public origin used in test verification links. */
@@ -287,6 +292,8 @@ export interface ApiHarness {
   /** P1. */
   readonly passwordResets: MemoryPasswordResetRepository;
   readonly bugReports: MemoryBugReportRepository;
+  /** M4.16. */
+  readonly accountSettings: MemoryAccountSettingsRepository;
 }
 
 export function createApiHarness(
@@ -308,7 +315,9 @@ export function createApiHarness(
   const metrics = createMetrics();
   const accounts = createMemoryAccountRepository({ now: clock.now });
   const sessions = createMemorySessionRepository({ now: clock.now });
-  const characters = createMemoryCharacterRepository({ now: clock.now });
+  const settingsStore = createMemoryAccountSettingsStore();
+  const characters = createMemoryCharacterRepository({ now: clock.now, settings: settingsStore });
+  const accountSettings = createMemoryAccountSettingsRepository(characters, settingsStore);
   const emailVerifications = createMemoryEmailVerificationRepository(accounts, { now: clock.now });
   const mailer = createRecordingMailer();
   const passwordResets = createMemoryPasswordResetRepository(
@@ -355,6 +364,7 @@ export function createApiHarness(
     passwordResets,
     composePasswordResetEmail: testPasswordResetComposer,
     bugReports,
+    accountSettings,
   };
   return {
     deps,
@@ -367,6 +377,7 @@ export function createApiHarness(
     mailer,
     passwordResets,
     bugReports,
+    accountSettings,
   };
 }
 

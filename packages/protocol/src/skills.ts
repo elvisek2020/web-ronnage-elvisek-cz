@@ -30,7 +30,8 @@ export const SkillRefSchema = z
 /**
  * C->S `skill_use {skillId, targetId?, seq?}` (M7): use a skill. `targetId` is required for
  * `enemy` skills, optional for `ally` skills (absent = the caster) and ignored for `self` skills.
- * The server never walks the character into range (out of range = `skill_rejected out_of_range`).
+ * M4.16: an `enemy` skill out of range walks the character there first (`skill_approach`, the `path`
+ * carries this `seq`) and starts then; too far or unreachable = `skill_rejected out_of_range`.
  * Answered by `skill_rejected` or, on success, by `cast` (cast time > 0) / the effects themselves
  * (`combat_events`, `effects`, `cooldowns`). Replaced the never-handled legacy `use_skill`
  * (M0 placeholder, removed from the protocol in v9).
@@ -44,7 +45,7 @@ export type SkillUseMessage = z.output<typeof SkillUseSchema>;
 /** Per-client rate limit of `skill_use` (key presses; the GCD is the real bound). */
 export const SKILL_USE_RATE_LIMIT = 5;
 
-/** Built-in hotbar actions (not skills): slot 1 / 2 of the default bar. */
+/** Built-in hotbar actions (not skills); the attack is slot 1 of the default bar. */
 export const HOTBAR_ACTIONS = ['attack', 'sit'] as const;
 export type HotbarAction = (typeof HOTBAR_ACTIONS)[number];
 
@@ -126,7 +127,9 @@ export interface CooldownsMessage {
  * - `not_found`: the target does not exist (any more) or is in another zone
  * - `invalid_target`: wrong kind of target (an ally skill on a mob, an enemy skill on a player)
  * - `target_dead`: the target is dead
- * - `out_of_range`: farther than `range_m + balance.skills.range_tolerance_m`
+ * - `out_of_range`: farther than `range_m + balance.skills.range_tolerance_m`; M4.16: for an `enemy`
+ *   skill only when walking there is not possible (too far, no way, seated: then with `i18nKey` =
+ *   `SIT_STAND_FIRST_I18N_KEY`)
  */
 export const SKILL_REJECT_REASONS = {
   invalid: { i18nKey: 'error.invalid_message' },
@@ -194,6 +197,21 @@ export interface CastEndMessage {
   reason?: CastInterruptReason;
 }
 
+/**
+ * S->C `skill_approach` (owner only; M4.16, additive): the character walks into range of `targetId` to
+ * use `skillId`. Sent before the `path` of the same step; `null` when it is over in any way (the skill
+ * started, a new intent, the target is gone). A refusal on arrival comes as `skill_rejected` with the
+ * same `seq`. A new room starts with none; after `self` the server repeats a running one.
+ */
+export interface SkillApproachMessage {
+  approach: {
+    skillId: string;
+    targetId: number;
+    /** `seq` of the `skill_use` (0 when it had none). */
+    seq: number;
+  } | null;
+}
+
 /** Kinds of active effects shown as icons. */
 export const EFFECT_KINDS = ['buff', 'debuff', 'dot', 'hot'] as const;
 export type EffectKind = (typeof EFFECT_KINDS)[number];
@@ -234,7 +252,7 @@ export interface EffectsMessage {
  * S->C `hotbar {slots}` (owner only, ADR 0032): the character's whole action bar, exactly
  * `balance.skills.hotbar_slots` entries (null = empty slot). Sent after spawn, takeover and
  * reconnection and as the answer to every accepted `hotbar_set`. A character without a stored bar
- * gets the default (attack, sit, the first class skills).
+ * gets the default (attack, the first class skills).
  */
 export interface HotbarMessage {
   slots: (HotbarEntry | null)[];

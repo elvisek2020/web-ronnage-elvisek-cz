@@ -31,6 +31,35 @@ export const EVENTS_CONTENT = {
   gateInside: { x: 90, z: 138 },
 } as const;
 
+/** M4.16 scenario `raid` (content/events.yaml `event.ashen_raid`, `reward.by_level`). */
+export const RAID_CONTENT = {
+  id: 'event.ashen_raid',
+  waves: 3,
+  xpShare: 0.04,
+  minXp: 30,
+  /** Gold by level, level 1 first. */
+  gold: [10, 12, 15, 20, 27, 36, 48, 60, 75, 95, 120, 145, 170, 195, 230, 280, 345, 400, 440, 440],
+} as const;
+export const RAID_LIMITS = {
+  /** announce_s 60 + a poll of slack. */
+  running: 75_000,
+  /** Two or three blows of a beginner on a whelp. */
+  eligible: 90_000,
+  /** The rest of the raid, every mob one blow of the GM. */
+  fight: 240_000,
+} as const;
+
+/** What the raid pays to a character of `level` that needs `xpToNext` for the next one. Pure. */
+export function raidRewardOf(level: number, xpToNext: number): { xp: number; currency: number } {
+  return {
+    xp:
+      xpToNext === 0
+        ? 0
+        : Math.max(RAID_CONTENT.minXp, Math.round(xpToNext * RAID_CONTENT.xpShare)),
+    currency: RAID_CONTENT.gold[level - 1] ?? 0,
+  };
+}
+
 /** Limits (ms unless noted). */
 export const EVENTS_LIMITS = {
   budget: 420_000,

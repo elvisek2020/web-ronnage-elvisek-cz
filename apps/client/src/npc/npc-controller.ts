@@ -8,7 +8,7 @@
  *   refused `npc_interact` leaves an open conversation with somebody else alone.
  * - Closing is immediate and tells the server (`npc_close`); answers still under way for that person
  *   are ignored until `npc_closed` arrives or the player talks again.
- * - „Zpět k rozhovoru“ only shows the kept dialogue; the shop stays open on the server.
+ * - Leaving the shop leaves the conversation (M4.16): there is no way back to the talk.
  * - A node is answered once; without an answer the rows work again after `CHOOSE_RETRY_MS`.
  */
 import type {
@@ -59,7 +59,6 @@ export class NpcController {
   private dialogue: NpcDialogueMessage | null = null;
   /** First text of the conversation: the merchant's line while nothing is picked. */
   private greetingKey: string | null = null;
-  private shopOf: string | null = null;
   /** The last `npc_interact`; `walking` once the server sent its path. */
   private walk: { npcId: string; seq: number; walking: boolean } | null = null;
   /** Closed here, `npc_closed` not seen yet: its late answers do not open the window again. */
@@ -112,13 +111,6 @@ export class NpcController {
     if (option.kind === 'goto') this.heard.add(heardKey(npcId, optionId));
   }
 
-  /** „Zpět k rozhovoru“, `Esc` in the shop. */
-  backToTalk(): void {
-    if (this.view !== 'shop' || !this.dialogue) return;
-    this.setView('dialogue');
-    this.options.windows.showDialogue(this.dialogue);
-  }
-
   /** `Esc`, ×, another window opens. */
   close(): void {
     const { npcId } = this;
@@ -157,7 +149,6 @@ export class NpcController {
     const first = this.view === 'none' || this.dialogue?.npcId !== message.npcId;
     if (this.walk?.npcId === message.npcId) this.setWalk(null);
     this.dialogue = message;
-    this.shopOf = null;
     this.choseAtMs = null;
     if (first) this.greetingKey = message.textKey;
     this.setView('dialogue');
@@ -184,11 +175,7 @@ export class NpcController {
 
   onShopOpen(message: ShopOpenMessage): void {
     if (this.npcId !== message.npcId) return;
-    // Renewed goods of a shop the player has left for the talk do not bring it back.
-    if (this.shopOf === message.shopId && this.view === 'dialogue' && this.choseAtMs === null)
-      return;
     const first = this.view !== 'shop';
-    this.shopOf = message.shopId;
     this.choseAtMs = null;
     this.setView('shop');
     this.options.windows.showShop(message, first);
@@ -203,7 +190,6 @@ export class NpcController {
   private end(): void {
     this.dialogue = null;
     this.greetingKey = null;
-    this.shopOf = null;
     this.choseAtMs = null;
     if (this.view === 'none') return;
     this.options.windows.hide();

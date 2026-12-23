@@ -1011,7 +1011,8 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
           // Without a focused button (a row, or Safari after a click) it does nothing: no chat.
           return pressesButton(root) ? 'native' : 'used';
         case ' ':
-          return pressesButton(root) ? 'native' : 'pass';
+          // M4.16: Space also talks and picks up; on a row or a button of the window it does not.
+          return root.contains(document.activeElement) ? 'native' : 'pass';
         default:
           return 'pass';
       }

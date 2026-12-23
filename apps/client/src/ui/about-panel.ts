@@ -1,7 +1,7 @@
 /**
  * "O hře" panel (M4.4 §3.7, new layout in M4.8.1): title, a two-paragraph story,
  * the authors (one "Role: names" line per role), the asset credits sentence, the centred client
- * version and a centred closing dedication.
+ * version and a centred closing dedication. ADR 0054: the desktop app has a line below the version.
  *
  * The per-pack list and the link to `/CREDITS.md` are gone from the panel; the file itself is still
  * shipped (the OFL fonts require it), it is just not linked from here.
@@ -75,6 +75,8 @@ export interface AboutPanelOptions {
   t: Translate;
   /** Client build version (`__APP_VERSION__`). */
   version: string;
+  /** ADR 0054: line about the desktop app (`createDesktopLine`), below the version. */
+  desktopLine?: HTMLElement | null;
   close: () => void;
 }
 
@@ -103,6 +105,7 @@ export function createAboutPanel(options: AboutPanelOptions): Screen {
     el('h3', { className: 'shell-panel__heading', text: model.creditsTitle }),
     el('p', { className: 'about__text', text: model.creditsIntro }),
     el('p', { className: 'shell-panel__muted about__version', text: model.version }),
+    options.desktopLine,
     el('p', { className: 'about__ps', text: model.ps }),
     el('div', { className: 'shell-panel__actions' }, close),
   );

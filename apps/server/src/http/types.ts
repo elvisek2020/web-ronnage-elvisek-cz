@@ -11,6 +11,7 @@ import type {
   PasswordResetRepository,
   SessionRepository,
 } from '../auth/types';
+import type { AccountSettingsRepository } from '../account-settings';
 import type { BugReportRepository } from '../bug-reports/types';
 import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
@@ -19,6 +20,7 @@ import type { Logger } from '../logger';
 import type { MaintenanceMonitor } from '../maintenance/types';
 import type { Mailer, PasswordResetEmailComposer, VerificationEmailComposer } from '../mail';
 import type { ServerMetrics } from '../metrics';
+import type { ModerationRepository } from '../moderation/types';
 
 /** Fixed-window limit: at most `max` hits per `windowS` seconds per key. */
 export interface RateLimitRule {
@@ -40,10 +42,14 @@ export interface HttpRateLimits {
   readonly passwordResetRequestPerIp: RateLimitRule;
   /** P1: POST /api/auth/password-reset/confirm per client IP key. */
   readonly passwordResetConfirmPerIp: RateLimitRule;
-  /** P1: POST /api/bug-report per account (Bearer). */
+  /** P1: POST /api/bug-report per account (Bearer); gm and admin have no limit. */
   readonly bugReportPerAccount: RateLimitRule;
   /** M4.11: DELETE /api/characters/:id per account (Bearer; wrong names count too). */
   readonly deleteCharacterPerAccount: RateLimitRule;
+  /** M4.16: GET /api/settings per account (Bearer). */
+  readonly settingsReadPerAccount: RateLimitRule;
+  /** M4.16: PUT /api/settings per account (Bearer). */
+  readonly settingsWritePerAccount: RateLimitRule;
 }
 
 /**
@@ -114,6 +120,10 @@ export interface ApiDeps {
   readonly composePasswordResetEmail: PasswordResetEmailComposer;
   /** P1: bug report storage. */
   readonly bugReports: BugReportRepository;
+  /** Staff roles (bug reports without a limit); absent (HTTP-only tests) = nobody is staff. */
+  readonly moderation?: Pick<ModerationRepository, 'staffStatusOf'>;
+  /** M4.16 (ADR 0056): settings that follow the player. */
+  readonly accountSettings: AccountSettingsRepository;
   /**
    * M4.2 §7.2: `GET /api/characters` waits (at most `LEAVE_SAVE_WAIT_MS`) for leave saves of the
    * account. `createGameServer` always sets it to the zone room's barrier (one per process); a

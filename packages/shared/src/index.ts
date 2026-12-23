@@ -11,3 +11,5 @@ export * from './shop';
 export * from './dialogue';
 export * from './speed';
 export * from './quests';
+export * from './fog';
+export * from './event-reward';

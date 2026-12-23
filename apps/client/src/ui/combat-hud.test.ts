@@ -75,16 +75,23 @@ describe('actionBarModel', () => {
     attackKey: 'F',
     sitKey: 'V',
     sitState: standing,
+    // Sitting on slot 2, as a player may put it there (the default until M4.16).
+    entries: [
+      { type: 'action', id: 'attack' },
+      { type: 'action', id: 'sit' },
+      ...Array<null>(8).fill(null),
+    ],
     ...patch,
   });
 
-  it('has ten slots by default (M4.9): attack, sit and eight empty ones', () => {
-    const slots = actionBarModel(state());
+  it('has ten slots by default (M4.9): attack and nine empty ones (M4.16)', () => {
+    const { entries } = initialActionBarState('melee');
+    const slots = actionBarModel(state({ entries }));
     expect(ACTION_BAR_SLOTS).toBe(10);
     expect(slots).toHaveLength(10);
-    expect(slots.map((s) => s.kind)).toEqual(['attack', 'sit', ...Array<string>(8).fill('empty')]);
+    expect(slots.map((s) => s.kind)).toEqual(['attack', ...Array<string>(9).fill('empty')]);
     expect(slots.map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    for (const slot of slots.slice(2)) {
+    for (const slot of slots.slice(1)) {
       expect(slot).toMatchObject({
         labelKey: 'ui.action_bar.slot_empty',
         icon: null,

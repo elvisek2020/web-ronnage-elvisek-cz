@@ -14,9 +14,11 @@ import type {
   EffectView,
   EffectsMessage,
   HotbarEntry,
+  SkillApproachMessage,
 } from '@ronnage/protocol';
 import { composeSpeedMps } from '@ronnage/shared';
 import { defaultHotbar, hotbarSlotsOf } from './catalog';
+import { HotbarOutbox, type HotbarSet } from './hotbar-outbox';
 
 /** A running timer at some moment: what is left and the full length (ms). */
 export interface Timer {
@@ -89,12 +91,12 @@ function timerAt(anchored: Anchored | undefined | null, nowMs: number): Timer | 
 export class SkillClientState {
   /** Ids from the last `skills` (null before the first one in this room). */
   known: string[] | null = null;
-  /** The bar shown now: the server's `hotbar`, or the class default until it arrives. */
-  hotbar: (HotbarEntry | null)[];
   /** True once a `hotbar` arrived in this room. */
   hotbarFromServer = false;
-  /** The last bar confirmed by the server (or the default): restored after `hotbar_rejected`. */
-  private confirmedHotbar: (HotbarEntry | null)[];
+  /** The bar and its changes without an answer (M4.16). */
+  private readonly bar: HotbarOutbox;
+  /** M4.16: the character walks into range for this skill, null = it does not. */
+  approach: SkillApproachMessage['approach'] = null;
   /** The own cast (null = none), and a recently interrupted one for the "Přerušeno" flash. */
   cast: OwnCast | null = null;
   interrupted: { skillId: string; atMs: number } | null = null;
@@ -108,8 +110,12 @@ export class SkillClientState {
     readonly catalog: SkillCatalog | null,
     readonly classId: string | undefined,
   ) {
-    this.hotbar = defaultHotbar(catalog, classId);
-    this.confirmedHotbar = [...this.hotbar];
+    this.bar = new HotbarOutbox(defaultHotbar(catalog, classId));
+  }
+
+  /** The bar shown now: the server's `hotbar` (the class default until it arrives) + own changes. */
+  get hotbar(): readonly (HotbarEntry | null)[] {
+    return this.bar.shown;
   }
 
   get slotCount(): number {
@@ -119,9 +125,9 @@ export class SkillClientState {
   /** A new room (spawn, takeover, reconnection): everything comes again from the server. */
   resetRoom(): void {
     this.known = null;
-    this.hotbar = defaultHotbar(this.catalog, this.classId);
-    this.confirmedHotbar = [...this.hotbar];
+    this.bar.reset(defaultHotbar(this.catalog, this.classId));
     this.hotbarFromServer = false;
+    this.approach = null;
     this.cast = null;
     this.interrupted = null;
     this.moveFactor = 1;
@@ -145,14 +151,23 @@ export class SkillClientState {
     const count = this.slotCount;
     const next: (HotbarEntry | null)[] = [];
     for (let i = 0; i < count; i += 1) next.push(slots[i] ?? null);
-    this.hotbar = next;
-    this.confirmedHotbar = [...next];
+    this.bar.confirm(next);
     this.hotbarFromServer = true;
   }
 
-  /** `hotbar_rejected`: back to the last confirmed bar (drops optimistic changes). */
-  revertHotbar(): void {
-    this.hotbar = [...this.confirmedHotbar];
+  /** `hotbar_rejected`: that change is taken back. */
+  hotbarRejected(slot: number): void {
+    this.bar.reject(slot);
+  }
+
+  /** M4.16: own changes: shown at once, sent by `flushHotbar`. */
+  changeHotbar(sets: readonly HotbarSet[]): void {
+    this.bar.push(sets);
+  }
+
+  /** M4.16: sends what the server's budget allows; ms until the next call, null = nothing left. */
+  flushHotbar(nowMs: number, send: (set: HotbarSet) => boolean): number | null {
+    return this.bar.flush(nowMs, send);
   }
 
   /** `cooldowns`: a full snapshot replaces the previous one. */
@@ -201,6 +216,7 @@ export class SkillClientState {
    * state is dropped here and comes back only when the server still casts.
    */
   resyncOwner(): void {
+    this.approach = null;
     this.cast = null;
     this.interrupted = null;
   }
@@ -216,6 +232,7 @@ export class SkillClientState {
   }
 
   startCast(message: CastMessage, nowMs: number): void {
+    this.approach = null;
     this.cast = {
       skillId: message.skillId,
       targetId: message.targetId,

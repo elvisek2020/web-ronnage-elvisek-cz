@@ -122,6 +122,60 @@
     0 0 10px rgb(182 128 255 / 50%);
 }
 
+/* M4.16: the character walks into range for this skill: a dimmed icon under two bright arcs that chase
+   each other round the slot. The rest of the frame is dark, so it reads on an icon of any colour, and
+   it is no dashed line (that means an empty slot). */
+.action-slot--approach > .action-slot__icon {
+  opacity: 0.6;
+}
+
+.action-slot--approach {
+  box-shadow:
+    0 0 0 1px #120d05,
+    0 0 12px rgb(255 215 94 / 65%);
+}
+
+.action-slot--approach::before {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 4px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--approach-turn, 0deg),
+    #120d05 0 12%,
+    #ffc93c 34%,
+    #fff3c4 49%,
+    #120d05 50% 62%,
+    #ffc93c 84%,
+    #fff3c4 99%,
+    #120d05 100%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+  content: '';
+}
+
+@property --approach-turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .action-slot--approach::before {
+    animation: action-slot-approach 1.6s linear infinite;
+  }
+}
+
+@keyframes action-slot-approach {
+  to {
+    --approach-turn: 360deg;
+  }
+}
+
 /* A drag hovers the slot. */
 .action-slot--drop {
   --slot-ring: inset 0 0 0 2px var(--hud-accent);
@@ -135,10 +189,6 @@
 
 .action-slot--empty.action-slot--drop {
   background: rgb(217 180 90 / 18%);
-}
-
-.hotbar-drag--source {
-  opacity: 0.55;
 }
 
 /* --- cast bars -------------------------------------------------------------------------------- */
@@ -229,6 +279,23 @@
 
 .cast-bar--interrupted .cast-bar__fill {
   background: rgb(224 96 90 / 70%);
+}
+
+/* M4.16: not a cast yet, the character walks into range: no progress, gold like the frame of the slot. */
+.cast-bar--walking {
+  border-color: #ffc93c;
+}
+
+.cast-bar--walking .cast-bar__art {
+  border-color: #ffc93c;
+}
+
+.cast-bar--walking .cast-bar__fill {
+  background: linear-gradient(90deg, #4a3608, #8a6512);
+}
+
+.cast-bar--walking .cast-bar__label {
+  max-width: 100%;
 }
 
 /* The own bar sits centred above the vitals row, over the medallion (M4.11; 44 % of the row so the

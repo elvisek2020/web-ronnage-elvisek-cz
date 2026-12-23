@@ -26,3 +26,20 @@ export interface Casting {
   resumeAttack: EntityId | null;
 }
 export const Casting = defineComponent<Casting>('skills.casting');
+
+/**
+ * M4.16 (ADR 0031 addendum, docs/milestones/M4.16.md §S): present while a player walks into the range of
+ * an `enemy` skill. `repathAtMs` / `goal` plan like `AutoAttack`; `resumeAttack` = the auto-attack the
+ * walk stopped: after a refusal it goes on as it was, after the skill the character attacks `target`
+ * instead (it stands there now); `untilMs` = the walk gives up. Owned by `skills`.
+ */
+export interface SkillApproach {
+  skillId: string;
+  target: EntityId;
+  seq: number;
+  untilMs: number;
+  repathAtMs: number;
+  goal: { x: number; z: number } | null;
+  resumeAttack: EntityId | null;
+}
+export const SkillApproach = defineComponent<SkillApproach>('skills.approach');

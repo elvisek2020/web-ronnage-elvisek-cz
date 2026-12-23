@@ -27,6 +27,7 @@ export function reportInput(
     userAgent: 'TestAgent/1.0',
     viewportWidth: 1280,
     viewportHeight: 720,
+    performance: null,
     clientErrors: [{ atMs: 1, kind: 'error', message: 'boom', source: 'main.js:1:1' }],
     ...overrides,
   };
@@ -101,6 +102,7 @@ export function describeBugReportRepository(
         userAgent: null,
         viewportWidth: null,
         viewportHeight: null,
+        performance: 'snímky 58 FPS\nodezva 21 ms',
         clientErrors: [],
       });
       const record = await repo.insert(input, new Date(Date.UTC(2026, 11, 21)));

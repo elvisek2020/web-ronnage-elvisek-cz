@@ -1427,6 +1427,13 @@ function buildPanel(context: PanelContext): PanelView {
       el('p', { className: 'admin__description', text: report.description }),
       fields,
       techBox,
+      // M4.16: what „Monitor výkonu“ of the player showed.
+      ...(report.performance
+        ? [
+            el('h4', { className: 'admin__subheading', text: t('ui.monitor.title') }),
+            el('pre', { className: 'admin__measurement', text: report.performance }),
+          ]
+        : []),
       el('h4', {
         className: 'admin__subheading',
         text: t('ui.admin.bugs.field_errors_count', { count: report.errors.length }),

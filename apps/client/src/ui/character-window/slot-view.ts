@@ -13,6 +13,7 @@ import { rarityColor } from '../../inventory/loot-model';
 import type { TooltipText } from '../../inventory/tooltip-model';
 import { itemArt } from '../art-icon';
 import { el } from '../dom';
+import type { DragLayer, DragPayload } from '../drag';
 import { icon } from '../icons';
 import { EQUIP_SLOT_ICONS, itemIcon } from '../inventory/item-icons';
 import '../inventory/inventory.css';
@@ -24,12 +25,14 @@ export interface SlotHooks {
   primary(key: string): void;
   /** Pointer or keyboard focus entered (key) or left (null) the place. */
   point(key: string | null): void;
-  /** False = nothing to drag (the drag is cancelled). */
-  dragStart(key: string, event: DragEvent): boolean;
-  dragEnd(): void;
+  /** M4.16 (`ui/drag`): what a drag from this place carries, null = nothing to drag now. */
+  payload(key: string): DragPayload | null;
+  picture(key: string): HTMLElement;
+  dragStarted(payload: DragPayload): void;
+  dragEnded(): void;
   /** Would a drop of the dragged item do something here? */
-  canDrop(key: string): boolean;
-  drop(key: string): void;
+  canDrop(key: string, payload: DragPayload): boolean;
+  drop(key: string, payload: DragPayload): void;
 }
 
 export interface SlotView {
@@ -46,13 +49,13 @@ export interface SlotContent {
   selected: boolean;
   /** Why the item cannot be put on or used, null = fine. */
   reason: TooltipText | null;
-  draggable: boolean;
 }
 
 export function createSlotView(
   key: string,
   equip: EquipSlotName | null,
   hooks: SlotHooks,
+  drag: DragLayer,
 ): SlotView {
   const element = el('button', {
     className: equip ? `inv-slot inv-slot--equip inv-slot--${equip}` : 'inv-slot',
@@ -72,30 +75,20 @@ export function createSlotView(
   element.addEventListener('blur', () => {
     if (!element.matches(':hover')) hooks.point(null);
   });
-  element.addEventListener('dragstart', (event) => {
-    if (!hooks.dragStart(key, event)) event.preventDefault();
-    else element.classList.add('inv-slot--dragging');
+  drag.source(element, {
+    payload: () => hooks.payload(key),
+    picture: () => hooks.picture(key),
+    started: (payload) => hooks.dragStarted(payload),
+    ended: () => hooks.dragEnded(),
   });
-  element.addEventListener('dragend', () => {
-    element.classList.remove('inv-slot--dragging');
-    hooks.dragEnd();
-  });
-  element.addEventListener('dragover', (event) => {
-    if (!hooks.canDrop(key)) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    element.classList.add('inv-slot--target');
-  });
-  element.addEventListener('dragleave', () => {
-    // The equipment place of the dragged item stays lit during the whole drag (equipment-view.ts).
-    if (!equip) element.classList.remove('inv-slot--target');
-  });
-  element.addEventListener('drop', (event) => {
-    if (!hooks.canDrop(key)) return;
-    event.preventDefault();
-    element.classList.remove('inv-slot--target');
-    hooks.drop(key);
-  });
+  // The places of the body are no targets of their own: the whole figure column is (equipment-view.ts).
+  if (!equip) {
+    drag.target(element, {
+      accepts: (payload) => hooks.canDrop(key, payload),
+      over: (on) => element.classList.toggle('inv-slot--target', on),
+      drop: (payload) => hooks.drop(key, payload),
+    });
+  }
   return { key, equip, element };
 }
 
@@ -107,7 +100,6 @@ export function writeSlot(view: SlotView, content: SlotContent): void {
   element.classList.toggle('inv-slot--empty', !entry);
   element.classList.toggle('inv-slot--selected', entry !== undefined && content.selected);
   element.classList.toggle('inv-slot--unusable', entry !== undefined && reason !== null);
-  element.draggable = entry !== undefined && content.draggable;
   if (!entry) {
     delete element.dataset.rarity;
     element.replaceChildren(

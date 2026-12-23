@@ -3,14 +3,15 @@
  */
 import type { Skill } from '@ronnage/content-schema';
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
-import { autoAttackTargetOf, stopAutoAttack } from '../combat';
+import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { Level } from '../progression';
 import { InZone, Position } from '../spatial';
 import { mobTemplateOf } from '../spawn';
 import { CombatStats, Dead, Faction, Health, Mana } from '../vitals';
-import { Casting, SkillCooldowns } from './components';
+import { endApproach, startApproach } from './approach';
+import { Casting, SkillApproach, SkillCooldowns } from './components';
 import { distanceXZ, executeSkill, msOf } from './execute';
 import {
   SKILLS_ERRORS,
@@ -161,11 +162,29 @@ function resolveTarget(
   return targetId;
 }
 
+/** The walk was started for exactly this use. */
+function isWalkFor(walk: SkillApproach, skillId: string, target: EntityId): boolean {
+  return walk.skillId === skillId && walk.target === target;
+}
+
+/**
+ * True when the use has to walk (or goes on walking): the target is out of reach, or a walk for this
+ * very use runs already (in reach it only waits for the GCD, and pressing the key again must not end
+ * it with `cooldown`).
+ */
+function needsApproach(ctx: SimContext, caster: EntityId, skill: Skill, target: EntityId): boolean {
+  const { world, content } = ctx;
+  const walk = world.get(caster, SkillApproach);
+  if (walk && isWalkFor(walk, skill.id, target)) return true;
+  const reach = skill.range_m + content.balance.skills.range_tolerance_m;
+  return distanceXZ(world.require(caster, Position), world.require(target, Position)) > reach;
+}
+
 /**
  * Uses a skill (M7.md §6.1.2): the checks in `SKILLS_ERRORS` order (actor, listed skill, level
  * (players), dead, casting, cooldown/GCD, MP (players), target, range `range_m +
- * balance.skills.range_tolerance_m`; out of range is refused, never walked into), then: face the
- * target, start the GCD, and either execute now (instant; M7.md §6.1.3) or start the cast (stop
+ * balance.skills.range_tolerance_m`; M4.16: with `options.approach` a player walks into the range of
+ * an `enemy` skill, see approach.ts, else out of range is refused), then: face the target, start the GCD, and either execute now (instant; M7.md §6.1.3) or start the cast (stop
  * the auto-attack and remember it for the resume, stop the path and steering, THEN add `Casting`
  * and emit `skills.cast_started`). Used by the `skills.use` command (players) and by `ai` (mobs:
  * no MP, no level rule).
@@ -197,10 +216,21 @@ export function useSkill(
   if (player && (world.get(caster, Level)?.level ?? 1) < skill.level_required) {
     return reject(SKILLS_ERRORS.level_too_low);
   }
-  // 4. dead, 5. casting, 6. cooldown + GCD
+  // 4. dead, 5. casting
   if (world.has(caster, Dead)) return reject(SKILLS_ERRORS.dead);
   if (world.has(caster, Casting)) return reject(SKILLS_ERRORS.casting);
   const now = clock.nowMs;
+  // M4.16: a player far from an enemy walks there first; GCD and MP are checked on arrival.
+  const maxS = content.balance.skills.approach_max_s;
+  if (options.approach === true && player && skill.target === 'enemy' && maxS !== undefined) {
+    const enemy = resolveTarget(world, caster, skill, options.targetId);
+    if (typeof enemy === 'number' && needsApproach(ctx, caster, skill, enemy)) {
+      const readyAtMs = world.get(caster, SkillCooldowns)?.bySkill[skillId]?.readyAtMs ?? 0;
+      if (readyAtMs > now) return reject(SKILLS_ERRORS.cooldown);
+      return startApproach(ctx, caster, skillId, enemy, options.seq ?? 0, maxS);
+    }
+  }
+  // 6. cooldown + GCD
   if (!isSkillReady(world, caster, skillId, now)) return reject(SKILLS_ERRORS.cooldown);
   // 7. MP (players; mobs never pay)
   if (player && (world.get(caster, Mana)?.mp ?? 0) < skill.mp_cost) {
@@ -222,8 +252,18 @@ export function useSkill(
       }
     }
   }
-  // Accepted: the GCD starts now (also for casts).
+  // Accepted: a walk into range ends here (this very skill arrived, or another one replaces it); the
+  // auto-attack it stopped goes on after the skill.
+  const walk = world.get(caster, SkillApproach);
+  let attackAfterWalk = walk?.resumeAttack ?? null;
+  if (walk) {
+    const arrived = isWalkFor(walk, skillId, target);
+    // The character stands at this target now: it goes on hitting it, not the one it came from.
+    if (arrived && attackAfterWalk !== null) attackAfterWalk = target;
+    endApproach(ctx, caster, arrived ? 'used' : 'cancelled');
+  }
   const seq = options.seq ?? 0;
+  // The GCD starts now (also for casts).
   const gcdMs = msOf(content.balance.skills.gcd_s);
   const cooldowns = world.get(caster, SkillCooldowns);
   world.add(caster, SkillCooldowns, {
@@ -234,9 +274,13 @@ export function useSkill(
   const castMs = msOf(skill.cast_time_s);
   if (castMs <= 0) {
     executeSkill(ctx, caster, skill, target, seq);
+    if (attackAfterWalk !== null && world.exists(caster)) {
+      // A failure (target dead, gone) is ignored: the attack simply stays off.
+      startAutoAttack(ctx, caster, attackAfterWalk, { seq: options.seq ?? walk?.seq ?? seq });
+    }
     return { ok: true };
   }
-  const resumeAttack = autoAttackTargetOf(world, caster);
+  const resumeAttack = autoAttackTargetOf(world, caster) ?? attackAfterWalk;
   stopAutoAttack(ctx, caster, 'command');
   stopMoving(ctx, caster, 'halted');
   stopSteering(ctx, caster, 'superseded');

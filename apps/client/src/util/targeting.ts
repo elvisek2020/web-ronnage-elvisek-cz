@@ -1,6 +1,6 @@
 /**
- * Pure targeting helpers (M3 §7): ray picking of entities with generous hit volumes, Tab cycling
- * through the nearest alive mobs and nameplate visibility. No three.js, no DOM.
+ * Pure targeting helpers (M3 §7): ray picking of entities with generous hit volumes and nameplate
+ * visibility (Tab: `tab-target.ts`). No three.js, no DOM.
  */
 
 interface Vec3 {
@@ -108,39 +108,6 @@ export function preferObjectHit(
   if (id === null || other === null || (other === entity && isDeadMob(id))) return object.id;
   const lead = other === entity && isPlayer(id) ? 0 : OBJECT_IN_FRONT_M;
   return object.t + lead <= other.t ? object.id : id;
-}
-
-export interface TabCandidate {
-  id: number;
-  x: number;
-  z: number;
-  dead: boolean;
-}
-
-/** Tab only considers mobs within this distance (m) of the own character. */
-export const TAB_RANGE_M = 40;
-
-/**
- * Next Tab target: alive candidates within `range` sorted by distance to `self` (ties by id). With
- * no current target (or one not in that list) the nearest is chosen; otherwise the next farther
- * one, wrapping around. Null when nothing qualifies.
- */
-export function nextTabTarget(
-  candidates: Iterable<TabCandidate>,
-  self: { x: number; z: number },
-  current: number | null,
-  range = TAB_RANGE_M,
-): number | null {
-  const sorted: Array<{ id: number; d: number }> = [];
-  for (const c of candidates) {
-    if (c.dead) continue;
-    const d = Math.hypot(c.x - self.x, c.z - self.z);
-    if (d <= range) sorted.push({ id: c.id, d });
-  }
-  if (sorted.length === 0) return null;
-  sorted.sort((a, b) => a.d - b.d || a.id - b.id);
-  const index = current === null ? -1 : sorted.findIndex((c) => c.id === current);
-  return (sorted[(index + 1) % sorted.length] as { id: number }).id;
 }
 
 /** Nameplates farther than this from the camera focus are hidden (m). */

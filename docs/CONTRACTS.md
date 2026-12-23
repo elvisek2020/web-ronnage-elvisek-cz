@@ -1323,7 +1323,7 @@ viewport?, errors}`, `BugReportRequestSchema` (strict `{description, category?, 
 | --------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /api/auth/password-reset/request` | –      | `passwordResetRequestPerIp` 10 / 600 s (× scale); per account `PASSWORD_RESET_COOLDOWN_S`, `_MAX_PER_DAY` (silent, not scaled) | always `204` (sent before any work; unknown, malformed or banned address and the per-account limits are silent), `400 invalid_request`, `429`         |
 | `POST /api/auth/password-reset/confirm` | –      | `passwordResetConfirmPerIp` 20 / 600 s (× scale)                                                                               | `204`, `400 reset_token_invalid`, `410 reset_token_expired`, `400 password_too_short {min}` / `password_too_long {max}`, `400 invalid_request`, `429` |
-| `POST /api/bug-report`                  | Bearer | `bugReportPerAccount` 5 / 3600 s (× scale)                                                                                     | `201 {id}`, `400 invalid_request` (schema, malformed or > 32 kB body), `401 unauthorized`, `429`; no e-mail verification gate                         |
+| `POST /api/bug-report`                  | Bearer | `bugReportPerAccount` 5 / 3600 s (× scale); none for `gm` and `admin` (role and ban read from the DB)                          | `201 {id}`, `400 invalid_request` (schema, malformed or > 32 kB body), `401 unauthorized`, `429`; no e-mail verification gate                         |
 
 `GET` on these routes answers `404 not_found`. A successful confirm, in one transaction: marks the
 token used, stores the argon2id hash, sets `email_verified_at` when it was null (the link proves the
@@ -3699,6 +3699,60 @@ Specification: `docs/milestones/M6.1.md` (section „Step 0 result“ first). Ad
   (`questWorld.refOfPickId`). `createQuestsUi` (`ui/quests`) and `attachQuestWorld` (`render/quest-world.ts`) are the two entry points of `app.ts`. `DialogueHost.closePage(say?)`, `DialogueHost.refresh()` and `DialogueExtension.attach?()`
   extend the hooks of M6. Key action `quest_journal` (`KeyJ`, only when free; settings stay v6), storage `ronnage.quests.v1.<characterId>`. `NavHud.showOnMap(point)` and `NavHud.atlasThumbnail()`; a click on a map goes through `mapWalkPoint`
   (`npc/map-walk.ts`): beside a person or anything solid instead of into it. Optional sounds `quest_accept|progress|complete|chapter`.
+
+## Desktop app contracts (ADR 0054; protocol, content format, settings and database unchanged)
+
+- **Packages:** `RonnAge-<x.y.z>-mac-arm64.dmg`, `-mac-x64.dmg`, `-win-x64-setup.exe`; `x.y.z` = `version` of `desktop/package.json`, tag `desktop-v<x.y.z>`. A version is built once and only from a commit in `main` (`release.js unpublished <image>` fails for an existing image and for an unclear answer of the registry).
+- **`latest.json`** (writer `desktop/scripts/release.js`, reader `apps/client/src/desktop/release.ts`, shared example `desktop/test/latest.example.json`): `{version, date: YYYY-MM-DD, packages: {"mac-arm64"|"mac-x64"|"win-x64": {file, size, sha256}}}`, at most 4 kB. New fields may be added; the client ignores them. An invalid file = no offer.
+- **HTTP** (client nginx → service `downloads:8080`, GET and HEAD only): `/download/<package>` (attachment, ranges, immutable; 3 at once per address, 12 in all, 3 MB/s each, else 429), `/download/latest.json` and `/download/SHA256SUMS` (`no-cache`), everything else and everything without the service 404 `no-store`. `/download` and `/download/` → 302 `/#download`.
+- **Client:** `clientSystem({userAgent, maxTouchPoints})` → `shell {version}` (User-Agent `RonnAge/<x.y.z>`, development build `RonnAgeDev/…`) | `browser {system: mac|win}` | `other`; `desktopOffer(release, client)` → `download` | `update` | null; `desktopNoteKey(release, client)` = text for `/#download` where no panel can open (`other` keeps the address, others get `/`). `AppDeps.desktopClient` absent = no offer. Texts `ui.desktop.*` in `content/i18n/cs.desktop.yaml`.
+- **Compose:** service and profile `downloads`, network `ronnage_downloads` (internal, client + downloads), `RONNAGE_DOWNLOADS_TAG` (production), `RONNAGE_DOWNLOADS_FILES` (local build, named build context `files`). Compose interpolates inactive services too, so the variable must never be required with `:?`.
+- **Tests:** `desktop/test/release.test.js` (`npm test` in `desktop/`, also a step of CI), E2E `entrypoint` step 7 (`tools/e2e/src/downloads.ts`; passes with and without the service).
+
+## M4.16 contracts: keys, skills from afar, settings in the account, monitor, rewards by level (protocol v11 and content v13 unchanged, DB migration 0016, settings v7)
+
+Spec [docs/milestones/M4.16.md](milestones/M4.16.md), decisions ADR 0055 (keys), ADR 0056 (account settings),
+addenda of 2026-12-23 to ADR 0031, 0032 and 0033. The client part is in the client module docs.
+
+- **Protocol, additive:** S→C `skill_approach {approach: {skillId, targetId, seq} | null}` (owner; sent before the
+  `path` with the same `seq`, `null` when the walk is over in any way, repeated after `self` of a reconnection;
+  a takeover ends the walk). A refusal on the way is the known `skill_rejected` with that `seq`; seated =
+  `out_of_range` with `SIT_STAND_FIRST_I18N_KEY`. S→C `server_perf {tickMs, tickMaxMs, budgetMs, players, mobs}`
+  every `SERVER_PERF_INTERVAL_MS` (2 s) to connections with the role gm or admin only. Bug report:
+  `context.performance` (≤ 1200 characters, redacted), `gm_bug_report.report.performance?`.
+- **HTTP** (`src/account-settings.ts`, Bearer, no e-mail gate): `GET /api/settings` → `{sections: [{section,
+characterId?, format, ageMs, data}]}`; `PUT /api/settings {sections: 1–16 × {section, characterId?, format, ageMs,
+data}}` → what is stored now for each (a character that is not a living one of the account is left out). Account
+  sections `controls`, `camera`, `view`, `chat`; character sections `tutorial`, `tracking`, `pins`, `fog`; byte
+  limits per section in the two constants, body 24 kB. 400 `invalid_request` also for `\u0000` and lone surrogates
+  (PostgreSQL refuses them in `jsonb`), 429 over 30 per minute per account and method (scaled by
+  `HTTP_RATE_LIMIT_SCALE`). `ageMs` is the age by the device's own clock.
+- **Which change wins** (`account-settings/rules.ts`): higher `format`, then the later change; `fog` = union
+  (`mergeFogData`). A union over the 12 kB of the section is not computed and what is stored stays (three zones of
+  1024 × 1536 m are the first that do not fit: raise the limit before the third big zone). **A client must not
+  resend in a loop when the answer holds less than it sent.**
+- **DB 0016** `account_setting` (one row per account, character or null, section; `NULLS NOT DISTINCT`),
+  `bug_report.performance`, and one backfill: characters without a stored bar get the bar they have seen so far.
+  `softDelete` of a character deletes its settings in the same transaction. Repositories
+  `createAccountSettingsRepository`, `createMemoryAccountSettingsRepository(characters, store)`; the memory
+  character repository takes the same `store`.
+- **Default bar:** attack, then the class skills (server `defaultHotbar`, client, E2E).
+- **Sim:** `combat`: `planApproach` (shared chase planning), event `combat.target_selected`; `skills`: component
+  `SkillApproach`, system `skills.approach` (`update` 12), `skillApproachOf`, `UseSkillOptions.approach`, events
+  `skills.approach_started` / `approach_ended {end: used | cancelled | refused, error?}`, error `held`. `loot`, `npc`,
+  `travel` and `quests` end their own walk or channel on `skills.approach_started`.
+- **Content (optional parts):** `balance.skills.approach_max_s` (absent = refused at once as in M7);
+  `events.invasions[]`: `reward.by_level {xp_share, min_xp, sp_per_xp, gold[max_level]}`, `reward.threshold_cap`,
+  `reward.items[].levels {min?, max?}`, `contribution.first_hit_points`, `contribution.support_points`. Amounts =
+  `eventRewardFor` (`@ronnage/shared`). While a run with `threshold_cap` goes on, `event_progress.eligible` is true
+  only from the cap up.
+- **Metrics:** `ronnage_skill_approaches_total{end}`, `ronnage_account_settings_total{method: get|put, result:
+ok|invalid_request|rate_limited|error}`; `ronnage_http_rate_limited_total{route: account_settings}`,
+  `ronnage_stand_first_refusals_total{intent: skill}`; `ronnage_skill_uses_total{result: ok}` also counts a walk that
+  started, its late refusal counts again under its reason.
+- **Tools:** E2E `settings` (in `game`), `raid` (alone, about 3 minutes), `skills` starts its first blow from afar;
+  invariant `skill_approach_valid`; `loadtest --skills` bots use skills from afar (`approaches` in the summary);
+  `event-economy.test.ts` holds the bands of the rewards.
 
 ## Commands
 

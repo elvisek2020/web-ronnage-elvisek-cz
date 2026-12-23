@@ -2,7 +2,7 @@
  * `skills` (M7, ADR 0031, docs/modules/skills.md): data-driven active skills of players and mobs -
  * validation (class, level, MP, cooldown + GCD, target, range), cast time with interruption,
  * execution of the skill's effects (damage and heals directly, timed effects through `effects`,
- * taunt through `ai`). Players use `skills.use`, mobs `useSkill` from `ai`. Not persisted (the room
+ * taunt through `ai`); M4.16: a player walks into the range of an `enemy` skill first. Players use `skills.use`, mobs `useSkill` from `ai`. Not persisted (the room
  * carries running cooldowns across a leave and rejoin via `skills.restore_cooldowns`).
  */
 import { BalanceSchema, ClassSchema, MobSchema, SkillSchema } from '@ronnage/content-schema';
@@ -10,11 +10,11 @@ import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { restoreCooldownsCommand, useSkillCommand } from './commands';
-import { Casting, SkillCooldowns } from './components';
+import { Casting, SkillApproach, SkillCooldowns } from './components';
 import { subscribeSkills } from './subscriptions';
-import { castSystem } from './systems';
+import { approachSystem, castSystem } from './systems';
 
-export { Casting, SkillCooldowns } from './components';
+export { Casting, SkillApproach, SkillCooldowns } from './components';
 export {
   cancelCast,
   castingOf,
@@ -24,6 +24,7 @@ export {
   restoreCooldowns,
   useSkill,
 } from './api';
+export { skillApproachOf } from './approach';
 export {
   SKILLS_COMMANDS,
   SKILLS_ERRORS,
@@ -32,6 +33,8 @@ export {
   type CastState,
   type CooldownSnapshot,
   type RestoreCooldownsPayload,
+  type SkillApproachEnd,
+  type SkillApproachState,
   type SkillsError,
   type UseSkillOptions,
   type UseSkillPayload,
@@ -59,8 +62,8 @@ export const skillsModule: GameModule = {
       stats: BalanceSchema.shape.stats,
     }),
   },
-  components: [SkillCooldowns, Casting],
+  components: [SkillCooldowns, Casting, SkillApproach],
   commands: [useSkillCommand, restoreCooldownsCommand],
-  systems: [castSystem],
+  systems: [approachSystem, castSystem],
   subscribe: subscribeSkills,
 };

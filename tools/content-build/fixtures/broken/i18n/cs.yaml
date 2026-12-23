@@ -223,8 +223,6 @@ ui.settings.quality_medium: x
 ui.settings.quality_high: x
 ui.settings.quality_hint: x
 ui.settings.reload_note: x
-ui.settings.show_fps: x
-ui.settings.fps: x
 ui.settings.camera_sensitivity: x
 ui.settings.camera_sensitivity_value: x
 ui.settings.camera_invert: x
@@ -323,9 +321,6 @@ ui.target.con.easy: x
 ui.target.con.even: x
 ui.target.con.hard: x
 ui.target.con.deadly: x
-ui.hud.ping: x
-ui.hud.ping_label: x
-ui.hud.ping_unknown: x
 ui.keybind.title: x
 ui.keybind.hint: x
 ui.keybind.press_key: x
@@ -390,7 +385,6 @@ ui.interface.ui_scale_value: x
 ui.interface.show_compass: x
 ui.interface.show_minimap: x
 ui.interface.minimap_rotate: x
-ui.interface.show_ping: x
 # P1 (docs/milestones/P1.md §7)
 error.reset_token_invalid: x
 error.reset_token_expired: x
@@ -1485,7 +1479,6 @@ ui.settings_panel.quality_low_text: x
 ui.settings_panel.quality_medium_text: x
 ui.settings_panel.quality_high_text: x
 ui.settings_panel.display: x
-ui.settings_panel.show_fps_hint: x
 ui.settings_panel.mixer: x
 ui.settings_panel.sound_state: x
 ui.settings_panel.rotation: x

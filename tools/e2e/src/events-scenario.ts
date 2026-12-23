@@ -126,7 +126,7 @@ export const inventoryCli = (args: readonly string[]) =>
 const lastGmAt = new WeakMap<ZoneClient, number>();
 
 /** Sends a GM command (paced) and waits for its `gm_result`. */
-async function gm(zone: ZoneClient, payload: GmCommandPayload): Promise<GmResultMessage> {
+export async function gm(zone: ZoneClient, payload: GmCommandPayload): Promise<GmResultMessage> {
   const wait = (lastGmAt.get(zone) ?? 0) + GM_COMMAND_GAP_MS - Date.now();
   if (wait > 0) await sleep(wait);
   const before = zone.gmResults.length;
@@ -147,7 +147,7 @@ const invasionMobs = (zone: ZoneClient): MobStateView[] =>
   zone.mobs().filter((mob) => mob.eventMob && mob.templateId === EVENTS_CONTENT.whelp);
 
 /** Respawns a dead character and waits until it is alive again. */
-async function reviveIfDead(joined: Joined, log: (line: string) => void): Promise<void> {
+export async function reviveIfDead(joined: Joined, log: (line: string) => void): Promise<void> {
   if (!ownDead(joined)) return;
   log(`  ${joined.zone.label} died, respawning (the whelps march into town anyway)`);
   joined.zone.respawn();

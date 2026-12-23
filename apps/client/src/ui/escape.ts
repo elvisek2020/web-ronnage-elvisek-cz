@@ -7,7 +7,7 @@
  * M7: the skill book (K) closes after the game menu and before the character window
  * (M4.14: stats and bag in one non-modal window, `C` / `I`).
  * M6 (docs/milestones/M6.md §12.2): after the game menu come the trade window (question on the leaf →
- * sale list → back to the talk) and the dialogue. M6.1: then the window „Úkoly“ (its question
+ * sale list → the shop with its conversation, M4.16) and the dialogue. M6.1: then the window „Úkoly“ (its question
  * first), before the skill book.
  */
 import type { ShopLayer } from '../shop/shop-desk';
@@ -48,7 +48,7 @@ export type EscapeAction =
   | 'close_menu'
   | 'close_question'
   | 'close_sale_list'
-  | 'back_to_talk'
+  | 'close_shop'
   | 'close_dialogue'
   | 'close_quest_question'
   | 'close_quests'
@@ -66,7 +66,7 @@ export function escapeAction(state: EscapeState): EscapeAction {
   if (state.menuOpen) return 'close_menu';
   if (state.shopLayer === 'question') return 'close_question';
   if (state.shopLayer === 'sale_list') return 'close_sale_list';
-  if (state.shopLayer === 'window') return 'back_to_talk';
+  if (state.shopLayer === 'window') return 'close_shop';
   if (state.dialogueOpen === true) return 'close_dialogue';
   if (state.questLayer === 'question') return 'close_quest_question';
   if (state.questLayer === 'window') return 'close_quests';

@@ -5,6 +5,7 @@
  */
 import {
   API_ROUTES,
+  AccountSettingsResponseSchema,
   BugReportResponseSchema,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
@@ -17,6 +18,7 @@ import {
   RegisterResponseSchema,
   SessionResponseSchema,
   VerifyEmailResponseSchema,
+  type AccountSettingsResponse,
   type BugReportRequest,
   type BugReportResponse,
   type CharacterListResponse,
@@ -28,6 +30,7 @@ import {
   type MetaResponse,
   type PasswordResetConfirmRequest,
   type PasswordResetRequest,
+  type PutAccountSettingsRequest,
   type RegisterResponse,
   type SessionResponse,
   type VerifyEmailRequest,
@@ -78,12 +81,14 @@ export interface ApiClientOptions {
 }
 
 interface RequestSpec<T> {
-  method: 'GET' | 'POST' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   path: string;
   body?: unknown;
   accessToken?: string;
   /** Cookie-authenticated endpoint: send the anti-CSRF header. */
   csrf?: boolean;
+  /** M4.16: the request survives the end of the page (bodies up to 64 kB). */
+  keepalive?: boolean;
   /** Omitted for endpoints answering 204. */
   schema?: ResponseParser<T>;
 }
@@ -202,6 +207,31 @@ export class ApiClient {
     });
   }
 
+  /** M4.16 (ADR 0056): every settings section stored for the account and its characters. */
+  accountSettings(accessToken: string): Promise<AccountSettingsResponse> {
+    return this.request({
+      method: 'GET',
+      path: API_ROUTES.accountSettings,
+      accessToken,
+      schema: AccountSettingsResponseSchema,
+    });
+  }
+
+  /** M4.16: stores changed sections; the answer is what is stored now for each of them. */
+  putAccountSettings(
+    accessToken: string,
+    body: PutAccountSettingsRequest,
+  ): Promise<AccountSettingsResponse> {
+    return this.request({
+      method: 'PUT',
+      path: API_ROUTES.accountSettings,
+      accessToken,
+      body,
+      keepalive: true,
+      schema: AccountSettingsResponseSchema,
+    });
+  }
+
   meta(): Promise<MetaResponse> {
     return this.request({ method: 'GET', path: API_ROUTES.meta, schema: MetaResponseSchema });
   }
@@ -261,6 +291,7 @@ export class ApiClient {
         body: spec.body === undefined ? undefined : JSON.stringify(spec.body),
         credentials: 'same-origin',
         cache: 'no-store',
+        ...(spec.keepalive ? { keepalive: true } : {}),
       });
     } catch {
       throw new ApiError(0, NETWORK_ERROR_CODE, SERVER_UNAVAILABLE_KEY);

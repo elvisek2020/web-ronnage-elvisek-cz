@@ -764,7 +764,8 @@ body {
 .hud__left {
   position: absolute;
   top: var(--topleft-bottom, 160px);
-  bottom: calc(50px + var(--cluster-lift, 0px));
+  /* M4.16: „Monitor výkonu“ stands under the column (`--perf-h`, 0 when off). */
+  bottom: calc(50px + var(--cluster-lift, 0px) + var(--perf-h, 0px));
   left: 12px;
   display: flex;
   flex-direction: column;

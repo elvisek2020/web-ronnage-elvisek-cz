@@ -1,0 +1,27 @@
+{
+  "name": "ronnage-desktop",
+  "productName": "RonnAge",
+  "version": "1.0.0",
+  "description": "RonnAge",
+  "author": "elvisek.cz",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "ronnage": {
+    "channel": "development"
+  },
+  "scripts": {
+    "start": "install-electron && electron .",
+    "test": "node --test 'test/*.test.js'",
+    "icons": "install-electron && electron scripts/icons.js",
+    "pack:mac": "electron-builder --mac --config config/mac.js --publish never",
+    "pack:win": "electron-builder --win --config config/win.js --publish never",
+    "release:mac": "electron-builder --mac dmg --arm64 --x64 --config config/mac.js --publish never",
+    "release:win": "electron-builder --win nsis --x64 --config config/win.js --publish never",
+    "pack:mac-dev": "electron-builder --mac --config config/mac-dev.js --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -55,6 +55,7 @@ function toRecord(row: BugReport): BugReportRecord {
     userAgent: row.userAgent,
     viewportWidth: row.viewportWidth,
     viewportHeight: row.viewportHeight,
+    performance: row.performance,
     clientErrors: row.clientErrors as ClientErrorEntry[],
     status: row.status,
     createdAt: row.createdAt,
@@ -100,6 +101,7 @@ export function createBugReportRepository(db: Db): BugReportRepository {
           userAgent: input.userAgent,
           viewportWidth: input.viewportWidth,
           viewportHeight: input.viewportHeight,
+          performance: input.performance,
           clientErrors: input.clientErrors.map((entry) => ({ ...entry })),
           createdAt: now,
         })

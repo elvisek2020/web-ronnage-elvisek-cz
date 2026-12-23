@@ -1,0 +1,73 @@
+{
+  "menu": {
+    "about": "O aplikaci RonnAge",
+    "hide": "Skrýt RonnAge",
+    "hideOthers": "Skrýt ostatní",
+    "unhide": "Zobrazit vše",
+    "quit": "Ukončit RonnAge",
+    "game": "Hra",
+    "edit": "Upravit",
+    "undo": "Zpět",
+    "redo": "Znovu",
+    "cut": "Vyjmout",
+    "copy": "Kopírovat",
+    "paste": "Vložit",
+    "selectAll": "Vybrat vše",
+    "view": "Zobrazení",
+    "fullScreen": "Celá obrazovka",
+    "reload": "Načíst hru znovu",
+    "window": "Okno",
+    "minimize": "Minimalizovat",
+    "help": "Nápověda",
+    "copyDiagnostics": "Kopírovat diagnostiku",
+    "openInBrowser": "Otevřít hru v prohlížeči"
+  },
+  "dialog": {
+    "leaveTitle": "Ukončit hru?",
+    "reloadTitle": "Načíst hru znovu?",
+    "inWorld": "Postava je právě ve světě. Pokud bojuje, zůstane tam ještě chvíli bez tebe.",
+    "leave": "Ukončit",
+    "reload": "Načíst znovu",
+    "stay": "Zůstat ve hře",
+    "close": "Zavřít",
+    "copyDiagnostics": "Kopírovat diagnostiku",
+    "copied": "Diagnostika je ve schránce",
+    "copiedDetail": "Vlož ji do hlášení chyby spolu s popisem, co se dělo."
+  },
+  "page": {
+    "retry": "Zkusit znovu",
+    "retrying": "Zkouším…",
+    "retryFailed": "Zatím to nejde, zkusím to za chvíli znovu.",
+    "auto": "Hra se otevře sama, jakmile to půjde.",
+    "windowsMenu": "Celá obrazovka: F11 · Nabídka aplikace: Ctrl+Shift+M nebo pravé tlačítko myši na záhlaví okna",
+    "start": { "title": "Otevírám hru…", "text": "" },
+    "offline": {
+      "title": "Chybí připojení k internetu",
+      "text": "Zkontroluj wifi nebo síťový kabel."
+    },
+    "dns": {
+      "title": "Server hry se nedaří najít",
+      "text": "Zkontroluj připojení k internetu. Pokud jiné stránky fungují, zkus to za chvíli."
+    },
+    "maintenance": {
+      "title": "Hra je na chvíli mimo provoz",
+      "text": "Nejspíš právě probíhá údržba nebo aktualizace."
+    },
+    "server": {
+      "title": "Hra teď neodpovídá",
+      "text": "Chyba je nejspíš na straně serveru nebo po cestě k němu."
+    },
+    "certificate": {
+      "title": "Spojení se serverem není bezpečné",
+      "text": "Certifikát serveru se nepodařilo ověřit, hra se proto neotevřela. Zkontroluj datum a čas v počítači nebo zkus jinou síť."
+    },
+    "crash": {
+      "title": "Hra nečekaně spadla",
+      "text": "Omlouváme se. Postava zůstává uložená na serveru."
+    },
+    "crash_loop": {
+      "title": "Hra padá opakovaně",
+      "text": "Zavři ostatní náročné aplikace a zkus to znovu. Když to nepomůže, zkopíruj v nabídce Nápověda diagnostiku, otevři hru v prohlížeči a pošli ji přes Nahlásit chybu."
+    }
+  }
+}

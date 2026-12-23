@@ -69,3 +69,10 @@ Ve stejném vydání jako M4.9 přidal [ADR 0036](0036-hotbar-items.md) typ polo
 (použitelný předmět): migrace `0011_m4_10_hotbar_items` rozšíří kontrolu
 `character_hotbar_type_ck` o `item` a protokol se zvýšil na v10. Tvrzení „bez migrace a bez
 zvýšení protokolu“ výše platí jen pro samotné rozšíření na 10 pozic.
+
+## Dodatek M4.16 (2026-12-23): výchozí lišta bez sednutí
+
+Výchozí lišta je útok a pak dovednosti třídy v pořadí knihy. Sednutí má klávesu `V` a zabíralo nejlepší místo
+hned vedle útoku. Bod 2 (výchozí lišta se neukládá) zůstává, ale znamenal by, že by se lišta přeházela
+i starým postavám, které ji nikdy neměnily. Migrace `0016_m4_16_account_settings` jim proto jednou uloží lištu,
+kterou dosud viděly; bez sednutí začínají jen postavy založené později.

@@ -48,6 +48,8 @@ export interface ChatSettingsStore {
   get(): ChatSettings;
   /** Validated (invalid input throws and keeps the old value), persisted, subscribers notified. */
   set(next: ChatSettings): void;
+  /** M4.16: reads the stored record again (another tab wrote it), notifies subscribers, never writes. */
+  reread(): void;
   /** Shallow update of some fields. */
   update(patch: Partial<Omit<ChatSettings, 'version'>>): void;
   subscribe(listener: (settings: ChatSettings) => void): () => void;
@@ -101,30 +103,54 @@ export function createChatSettingsStore(options: {
 }): ChatSettingsStore {
   const key = options.key ?? CHAT_SETTINGS_STORAGE_KEY;
   let storage = options.storage;
-  let raw: string | null = null;
-  try {
-    raw = storage?.getItem(key) ?? null;
-  } catch {
-    storage = null;
-  }
-  let current = parseChatSettings(raw);
+  const read = (): string | null => {
+    try {
+      return storage?.getItem(key) ?? null;
+    } catch {
+      storage = null;
+      return null;
+    }
+  };
+  /** The stored text this page read or wrote last: another one was written by another tab. */
+  let seen = read();
+  let current = parseChatSettings(seen);
   const listeners = new Set<(settings: ChatSettings) => void>();
+  const take = (next: ChatSettings) => {
+    const changed = JSON.stringify(next) !== JSON.stringify(current);
+    current = next;
+    if (changed) for (const listener of listeners) listener(current);
+  };
 
   const set = (next: ChatSettings) => {
-    const parsed = Object.freeze(ChatSettingsSchema.parse(next));
-    const changed = JSON.stringify(parsed) !== JSON.stringify(current);
-    current = parsed;
+    let parsed = Object.freeze(ChatSettingsSchema.parse(next));
+    const stored = read();
+    if (stored !== null && stored !== seen) {
+      // Only what differs from `current` is a change; the rest is as the other tab left it.
+      const changes = Object.entries(parsed).filter(
+        ([field, value]) => current[field as keyof ChatSettings] !== value,
+      );
+      const base = { ...parseChatSettings(stored), ...Object.fromEntries(changes) };
+      parsed = Object.freeze(ChatSettingsSchema.parse(base));
+    }
+    const text = JSON.stringify(parsed);
     try {
-      storage?.setItem(key, JSON.stringify(parsed));
+      storage?.setItem(key, text);
+      seen = text;
     } catch {
       // Quota or a disabled storage: the settings stay in memory for this page.
     }
-    if (changed) for (const listener of listeners) listener(current);
+    take(parsed);
   };
 
   return {
     get: () => current,
     set,
+    reread() {
+      const stored = read();
+      if (stored === null || stored === seen) return;
+      seen = stored;
+      take(parseChatSettings(stored));
+    },
     update(patch) {
       set({ ...current, ...patch, version: CHAT_SETTINGS_VERSION });
     },

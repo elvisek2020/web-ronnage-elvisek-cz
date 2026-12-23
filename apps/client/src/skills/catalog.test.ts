@@ -38,11 +38,10 @@ describe('skill catalog helpers', () => {
     expect(classSkillIds(TEST_SKILL_CATALOG, undefined)).toEqual([]);
   });
 
-  it('default bar: attack, sit, the class skills in book order, padded with empty slots', () => {
+  it('default bar: attack, the class skills in book order, padded with empty slots', () => {
     // M4.9: ten slots, so every class skill of the fixture fits (four), the rest is empty.
     expect(defaultHotbar(TEST_SKILL_CATALOG, 'class.warden')).toEqual([
       { type: 'action', id: 'attack' },
-      { type: 'action', id: 'sit' },
       { type: 'skill', id: 'skill.heavy_blow' },
       { type: 'skill', id: 'skill.iron_skin' },
       { type: 'skill', id: 'skill.battle_cry' },
@@ -51,25 +50,25 @@ describe('skill catalog helpers', () => {
       null,
       null,
       null,
+      null,
     ]);
     expect(defaultHotbar(null, 'class.warden')).toEqual([
       { type: 'action', id: 'attack' },
-      { type: 'action', id: 'sit' },
-      ...Array<null>(8).fill(null),
+      ...Array<null>(9).fill(null),
     ]);
     const small = { ...TEST_SKILL_CATALOG, classes: { 'class.x': ['skill.spark_rune'] } };
-    expect(defaultHotbar(small, 'class.x').slice(2)).toEqual([
+    expect(defaultHotbar(small, 'class.x').slice(1)).toEqual([
       { type: 'skill', id: 'skill.spark_rune' },
-      ...Array<null>(7).fill(null),
+      ...Array<null>(8).fill(null),
     ]);
-    // A five-slot content (M7) still cuts the class list after three skills.
+    // A five-slot content (M7) still cuts the class list after four skills.
     const five = { ...TEST_SKILL_CATALOG, hotbarSlots: 5 };
     expect(defaultHotbar(five, 'class.warden')).toEqual([
       { type: 'action', id: 'attack' },
-      { type: 'action', id: 'sit' },
       { type: 'skill', id: 'skill.heavy_blow' },
       { type: 'skill', id: 'skill.iron_skin' },
       { type: 'skill', id: 'skill.battle_cry' },
+      { type: 'skill', id: 'skill.second_wind' },
     ]);
   });
 

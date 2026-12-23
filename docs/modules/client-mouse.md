@@ -35,7 +35,7 @@ kořist, člověk, mrtvý) a výsledek provede.
 | levé i pravé na člověka (M6)            | `interact` → dojít a promluvit    | totéž                                    |
 | pravé bez tažení na hráče nebo tvora    | `interact` (jen výběr)            | totéž                                    |
 | pravé bez tažení na zem, tažení pravým  | nic / otáčení a náklon kamery     | totéž                                    |
-| `F`, tlačítko útoku, `Tab`, `Esc`, WASD | beze změny                        | beze změny                               |
+| `1`, tlačítko útoku, `Tab`, `Esc`, WASD | beze změny                        | beze změny                               |
 
 „Kliknutí“ = stávající pravidlo `isClick` (pohyb ukazatele pod 5 px). Levé tlačítko rozhoduje při
 stisku (netáhne se), pravé při puštění. Útok kliknutím, sebrání kořisti levým i `interact` na
@@ -67,7 +67,7 @@ při plné tašce se kliknout dá: server odpoví `inventory_full` a hláška ř
 **Omezovač útoků** (`input/attack-intent.ts`, `AttackIntentSender`, oprava po revizi M4.8): útok
 levým tlačítkem svádí k rychlému klikání, server ale pustí jen 5 `attack`/s a zbytek tiše zahodí
 (`rate_limited` je nefatální), takže po rychlém přepnutí cíle mohl rámeček cíle ukazovat jiného
-tvora, než do kterého postava sekala. Každý útok (klik, `F`, tlačítko) proto jde přes omezovač:
+tvora, než do kterého postava sekala. Každý útok (klik, `1`, tlačítko) proto jde přes omezovač:
 nejvýš `ATTACK_SENDS_PER_SECOND` (4/s), další kliky čekají v jednom slotu, kde vyhrává poslední
 kliknutý cíl (přepnutí se nikdy neztratí, jen o chvíli zpozdí; odešle se, jen když je ten tvor
 pořád vybraný). Klik na tvora, na kterého už server potvrdil auto-útok (`auto_attack`), nic
@@ -109,7 +109,7 @@ mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectH
   takže klik hned po `V` je platná dvojice vstát → jdi a nesmí se zablokovat). Pak klik na zem ani
   na minimapu nepošle `move_to` a neukáže značku, řízení klávesami je vypnuté
   (`SteerController.update({enabled: false})`: žádný `steer`, žádná predikce, žádné cukání).
-  Útok (klik na tvora, `F`, slot 1) a sebrání kořisti (`G`, klik na kořist i popisek, pravé
+  Útok (klik na tvora, slot 1) a sebrání kořisti (`F`, klik na kořist i popisek, pravé
   tlačítko) klient posílá dál, dosah zná jen server: útok na tvora v dosahu a dovednost postavu
   zvednou jako dřív, sebrání v dosahu ji nechá sedět. Odmítnutí s `i18nKey ===
 'error.sit_stand_first'` (`move_rejected` `immobile`, `combat_rejected` a `loot_rejected`

@@ -93,6 +93,17 @@ describe('buildBugReport', () => {
     expect(BugReportRequestSchema.safeParse(body).success).toBe(true);
   });
 
+  it('takes the measurement of „Monitor výkonu“ along, cut to what the wire allows (M4.16)', () => {
+    const body = buildBugReport(input({ performance: 'Snímky: 60 FPS\nOdezva: 23 ms\u0007\n' }));
+    expect(body.context.performance).toBe('Snímky: 60 FPS\nOdezva: 23 ms');
+    expect(BugReportRequestSchema.safeParse(body).success).toBe(true);
+    const long = buildBugReport(input({ performance: 'x'.repeat(3000) }));
+    expect(BugReportRequestSchema.safeParse(long).success).toBe(true);
+    for (const performance of [null, undefined, ' ']) {
+      expect(buildBugReport(input({ performance })).context).not.toHaveProperty('performance');
+    }
+  });
+
   it('omits the category and viewport and sends nulls outside the world', () => {
     const body = buildBugReport(
       input({ category: null, characterId: null, zoneId: null, position: null, viewport: null }),

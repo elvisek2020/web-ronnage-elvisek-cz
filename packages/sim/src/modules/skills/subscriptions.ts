@@ -1,6 +1,9 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
+import { MovePath } from '../movement';
 import { cancelCast, knownSkillsOf } from './api';
-import { Casting } from './components';
+import { endApproach } from './approach';
+import { Casting, SkillApproach } from './components';
+import { SKILLS_MODULE_ID } from './types';
 
 /**
  * M7.md §6.1.4: interrupts of a running cast and `skills.learned`.
@@ -15,6 +18,11 @@ import { Casting } from './components';
  * - `vitals.damaged` of the caster → `damaged` only with `balance.skills.interrupt_on_damage`;
  * - `progression.leveled_up` → `skills.learned {entity, skillIds, level}` with the skills known
  *   now but not at `previousLevel` (no event when none).
+ *
+ * M4.16: a walk into range (`SkillApproach`) ends silently (`cancelled`) on every other own intent
+ * (another path, steering, stop, an attack, another or no selected target, sitting down, waystone
+ * travel, using a quest object, talking), a teleport, death and when its target dies or is gone.
+ * Another accepted skill ends it in `useSkill`.
  */
 export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   const { world, content } = ctx;
@@ -28,6 +36,15 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
       if (casting && casting.target === target && caster !== target) {
         cancelCast(ctx, caster, 'target_lost');
       }
+    }
+  };
+
+  const dropWalk = ({ entity }: { entity: EntityId }): void => {
+    endApproach(ctx, entity, 'cancelled');
+  };
+  const dropWalksTo = (target: EntityId): void => {
+    for (const walker of world.query(SkillApproach)) {
+      if (world.get(walker, SkillApproach)?.target === target) dropWalk({ entity: walker });
     }
   };
 
@@ -47,8 +64,35 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   bus.on('vitals.died', ({ entity }) => {
     if (world.exists(entity) && world.has(entity, Casting)) cancelCast(ctx, entity, 'died');
     interruptAimedAt(entity);
+    dropWalk({ entity });
+    dropWalksTo(entity);
   });
-  bus.on('entity.destroyed', ({ entity }) => interruptAimedAt(entity));
+  bus.on('entity.destroyed', ({ entity }) => {
+    interruptAimedAt(entity);
+    dropWalksTo(entity);
+  });
+
+  bus.on('movement.started', ({ entity }) => {
+    if (world.exists(entity) && world.get(entity, MovePath)?.by === SKILLS_MODULE_ID) return;
+    dropWalk({ entity });
+  });
+  bus.on('movement.steer_intent', dropWalk);
+  bus.on('movement.stop_requested', dropWalk);
+  bus.on('combat.auto_attack_started', dropWalk);
+  bus.on('combat.target_cleared', dropWalk);
+  bus.on('combat.target_selected', ({ entity, target }) => {
+    if (world.get(entity, SkillApproach)?.target !== target) dropWalk({ entity });
+  });
+  bus.on('rest.sit_changed', ({ entity, sitting }) => {
+    if (sitting) dropWalk({ entity });
+  });
+  bus.on('travel.started', dropWalk);
+  bus.on('quests.use_started', dropWalk);
+  bus.on('npc.dialogue', ({ entity, first }) => {
+    if (first) dropWalk({ entity });
+  });
+  bus.on('movement.teleported', dropWalk);
+  bus.on('gm.teleported', dropWalk);
 
   bus.on('vitals.damaged', ({ entity }) => {
     if (!content.balance.skills.interrupt_on_damage) return;

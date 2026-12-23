@@ -1,0 +1,118 @@
+/* The bundled page in the look of the game's title screen (apps/client/src/ui/styles/shell.css). */
+@font-face {
+  font-family: 'RonnAge Cinzel';
+  src: url('assets/cinzel.woff2') format('woff2');
+  font-weight: 400 900;
+}
+
+@font-face {
+  font-family: 'RonnAge Alegreya';
+  src: url('assets/alegreya-sans-regular.woff2') format('woff2');
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: grid;
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  place-items: center;
+  background: #0d1013;
+  color: #e9e4d8;
+  font:
+    18px/1.5 'RonnAge Alegreya',
+    system-ui,
+    sans-serif;
+  cursor: default;
+  user-select: none;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 50%, rgb(4 7 9 / 62%), rgb(4 7 9 / 82%)),
+    url('assets/title.webp') 70% center / cover;
+}
+
+body[data-reason='start'] .art {
+  display: none;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  width: min(560px, 90vw);
+  padding: 36px 40px 28px;
+  justify-items: center;
+  gap: 12px;
+  border: 1px solid rgb(217 180 90 / 22%);
+  border-radius: 10px;
+  background: rgb(11 16 20 / 82%);
+  text-align: center;
+}
+
+body[data-reason='start'] .card {
+  border-color: transparent;
+  background: none;
+}
+
+.logo {
+  width: 260px;
+  max-width: 70%;
+}
+
+h1 {
+  margin: 12px 0 0;
+  color: #f3dc9a;
+  font:
+    600 24px/1.3 'RonnAge Cinzel',
+    Georgia,
+    serif;
+}
+
+p {
+  margin: 0;
+}
+
+.button {
+  margin-top: 10px;
+  padding: 10px 28px;
+  border-radius: 6px;
+  background: #d9b45a;
+  color: #1c1810;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.button:hover,
+.button:focus-visible {
+  background: #f3dc9a;
+  outline: 2px solid #e9e4d8;
+  outline-offset: 2px;
+}
+
+.button[aria-disabled] {
+  background: #8f8054;
+  outline: none;
+  cursor: default;
+}
+
+.small {
+  min-height: 1.5em;
+  color: #a9a294;
+  font-size: 14px;
+  user-select: text;
+}
+
+.menu {
+  position: absolute;
+  bottom: 16px;
+}

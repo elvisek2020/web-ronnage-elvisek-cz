@@ -18,6 +18,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -353,6 +354,8 @@ export const bugReport = pgTable(
     userAgent: text('user_agent'),
     viewportWidth: integer('viewport_width'),
     viewportHeight: integer('viewport_height'),
+    /** M4.16: text of the performance monitor (redacted), null = it was off. */
+    performance: text('performance'),
     /** `ClientErrorEntry[]` (newest last, redacted). */
     clientErrors: jsonb('client_errors')
       .$type<{ atMs: number; kind: string; message: string; source?: string }[]>()
@@ -607,7 +610,8 @@ export type HotbarEntryType = (typeof HOTBAR_ENTRY_TYPES)[number];
 
 /**
  * M7 (ADR 0032): the action bar of a character, one row per slot (0-based, slot 0 = key 1).
- * A character without rows has the default bar (attack, sit, first class skills); the first
+ * A character without rows has the default bar (attack, then the class skills; M4.16: „sit“ is no longer
+ * in it, migration 0016 stored the old default for the characters of that time); the first
  * `hotbar_set` writes every slot of the bar in one transaction (cleared slots as `empty` with
  * ref ''), so "default" and "cleared" stay distinguishable. `ref` = `attack`/`sit` for actions,
  * the skill id for skills, the item id for items (M4.10). Rows are replaced as a whole bar (delete + insert), never updated in
@@ -714,6 +718,40 @@ export const characterQuestDone = pgTable(
     index('character_quest_done_unpaid_idx')
       .on(table.characterId)
       .where(sql`not ${table.xpApplied}`),
+  ],
+);
+
+/**
+ * M4.16 (ADR 0056, docs/milestones/M4.16.md §A): settings that belong to the player: one row per section
+ * of the account (`character_id` null) or of one character. `data` is the clients' own JSON (never read
+ * by the server, except `fog`, which it merges), `format` its version. The newest `changed_at` wins, a
+ * lower `format` never replaces a higher one. Rows of a character are deleted in the transaction of its
+ * soft delete (the cascade only covers a real delete).
+ */
+export const accountSetting = pgTable(
+  'account_setting',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    characterId: uuid('character_id').references(() => character.id, { onDelete: 'cascade' }),
+    /** `ACCOUNT_SETTINGS_SECTIONS` / `CHARACTER_SETTINGS_SECTIONS` of @ronnage/protocol. */
+    section: text('section').notNull(),
+    format: integer('format').notNull(),
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    /** When the player made the change (server time minus the reported age). */
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('account_setting_section_uq')
+      .on(table.accountId, table.characterId, table.section)
+      .nullsNotDistinct(),
+    index('account_setting_character_idx').on(table.characterId),
+    check('account_setting_section_ck', sql`char_length(${table.section}) between 1 and 32`),
+    check('account_setting_format_ck', sql`${table.format} >= 1`),
+    check('account_setting_data_ck', sql`jsonb_typeof(${table.data}) = 'object'`),
   ],
 );
 
@@ -825,5 +863,6 @@ export type CharacterHotbarRow = typeof characterHotbar.$inferSelect;
 export type CharacterDiscoveryRow = typeof characterDiscovery.$inferSelect;
 export type CharacterQuestRow = typeof characterQuest.$inferSelect;
 export type CharacterQuestDoneRow = typeof characterQuestDone.$inferSelect;
+export type AccountSettingRow = typeof accountSetting.$inferSelect;
 export type EventRun = typeof eventRun.$inferSelect;
 export type EventRequest = typeof eventRequest.$inferSelect;

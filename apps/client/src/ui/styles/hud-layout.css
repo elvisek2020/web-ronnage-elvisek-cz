@@ -197,7 +197,7 @@
     min(
       var(--chat-h-max),
       calc(
-        100vh / var(--ui-scale, 1) - 50px - var(--cluster-lift, 0px) -
+        100vh / var(--ui-scale, 1) - 50px - var(--cluster-lift, 0px) - var(--perf-h, 0px) -
           max(var(--chat-under-target), var(--chat-under-banner))
       )
     )
@@ -487,4 +487,22 @@
   .hud-menu__button:active {
     transform: none;
   }
+}
+
+/* M4.16 „Monitor výkonu“ (ui/perf-monitor): height of its plate with the 6 px gap to the chat. Four rows,
+   five with the server tick of staff; 11 real px of text also at a small interface size. */
+.screen--world:has(> .perf:not([hidden])) {
+  --perf-font: max(11px, calc(11px / var(--ui-scale, 1)));
+  --perf-row: calc(var(--perf-font) * 1.5);
+  --perf-h: calc(4 * var(--perf-row) + 14px);
+}
+
+.screen--world:has(> .perf[data-staff='on']:not([hidden])) {
+  --perf-h: calc(5 * var(--perf-row) + 14px);
+}
+
+/* A dialogue or the shop covers the chat and leaves only its input line under the window: the plate gives
+   up all but its first two rows, so the line still fits between the two. */
+.screen--world:has(.chat--covered:not([data-open], .chat--collapsed)):has(> .perf:not([hidden])) {
+  --perf-h: calc(2 * var(--perf-row) + 14px);
 }

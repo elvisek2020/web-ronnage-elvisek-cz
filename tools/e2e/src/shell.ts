@@ -63,7 +63,7 @@ const BUNDLE_MARKERS = [
 ] as const;
 
 /** Class names of the M4.4 stylesheets (shell.css, settings.css, lobby.css). */
-const CSS_MARKERS = ['menu-item', 'game-menu', 'settings', 'fps-meter', 'character-preview'];
+const CSS_MARKERS = ['menu-item', 'game-menu', 'settings', 'perf__copy', 'character-preview'];
 
 /** Art slots (§12) and the content types that count as "present". */
 const ART_SLOTS = [

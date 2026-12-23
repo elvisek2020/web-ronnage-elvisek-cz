@@ -8,7 +8,7 @@ import { distance, interruptChannel, zoneOf } from './helpers';
  * M6.2 (M6.2.md §6.4–§6.5). Interrupts of a running channel (synchronous, same tick; ignored for
  * entities without `TravelChannel`):
  * - own `movement.started`, `movement.steer_intent`, `movement.stop_requested` → `moved`
- * - own `combat.auto_attack_started`, `skills.cast_started`, `skills.used` → `action`
+ * - own `combat.auto_attack_started`, `skills.approach_started`, `skills.cast_started`, `skills.used` → `action`
  * - `vitals.damaged` on it, or a swing at it (`combat.attack_resolved` with dst = it, also a miss)
  *   → `attacked`; additionally (like `rest`) a skill aimed at it (`skills.hit` with dst = it, also
  *   a miss) and a hostile `debuff` / `dot` applied by another entity → `attacked`
@@ -30,6 +30,7 @@ export function subscribeTravel(bus: EventBus, ctx: SimContext): void {
   bus.on('movement.steer_intent', ({ entity }) => moved(entity));
   bus.on('movement.stop_requested', ({ entity }) => moved(entity));
   bus.on('combat.auto_attack_started', ({ entity }) => action(entity));
+  bus.on('skills.approach_started', ({ entity }) => action(entity));
   bus.on('skills.cast_started', ({ entity }) => action(entity));
   bus.on('skills.used', ({ entity }) => action(entity));
   bus.on('vitals.damaged', ({ entity }) => attacked(entity));

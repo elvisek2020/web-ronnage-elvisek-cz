@@ -12,7 +12,12 @@ import {
 const state = (patch: Partial<ActionBarState> = {}): ActionBarState => ({
   ...initialActionBarState('melee'),
   catalog: TEST_SKILL_CATALOG,
-  entries: defaultHotbar(TEST_SKILL_CATALOG, 'class.warden'),
+  // Sitting on slot 2, as in the bars from before M4.16.
+  entries: [
+    { type: 'action', id: 'attack' } as const,
+    { type: 'action', id: 'sit' } as const,
+    ...defaultHotbar(TEST_SKILL_CATALOG, 'class.warden').slice(1),
+  ].slice(0, 10),
   slotKeys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
   attackKey: 'F',
   sitKey: 'V',
@@ -138,6 +143,22 @@ describe('action bar M7 slots', () => {
     expect(slot(patch, 4).sweep).toBeNull();
   });
 
+  it('marks the skill the character walks into range for (M4.16)', () => {
+    const walking = slot({ approaching: 'skill.heavy_blow' }, 2);
+    expect(walking.approaching).toBe(true);
+    expect(walking.tooltip[0]).toEqual({ key: 'ui.skill_approach.walking' });
+    expect(slot({ approaching: 'skill.heavy_blow' }, 3).approaching).toBe(false);
+    expect(slot({ approaching: 'skill.heavy_blow', dead: true }, 2).approaching).toBe(false);
+    expect(slot({}, 2).approaching).toBe(false);
+  });
+
+  it('names the key of the slot the attack sits on (M4.16)', () => {
+    expect(slot({ attackKey: null }, 0).tooltip).toContainEqual({
+      key: 'ui.action_bar.attack_hint',
+      params: { key: '1' },
+    });
+  });
+
   it('tints a skill without enough mana (unknown MP never tints)', () => {
     expect(slot({ mp: 5 }, 2).noMana).toBe(true);
     expect(slot({ mp: 5 }, 2).tooltip).toContainEqual({ key: 'ui.skills.slot_no_mana' });
@@ -153,7 +174,7 @@ describe('action bar M7 slots', () => {
     expect(lines[0]).toBe('ui.skills.slot_skill_hint(3|skill.heavy_blow.name)');
     expect(lines).toContain('skill.heavy_blow.desc');
     expect(lines).toContain('ui.skills.slot_no_mana');
-    expect(lines.at(-1)).toBe('ui.skills.slot_clear_hint');
+    expect(lines.slice(-2)).toEqual(['ui.skills.slot_clear_hint', 'ui.bar_drag.slot_hint']);
     const locked = slotTooltipText(slot({}, 4), TEST_SKILL_CATALOG, t).split('\n');
     expect(locked).toContain('ui.skills.slot_locked(3|skill.battle_cry.name)');
   });

@@ -25,6 +25,8 @@ export interface NewBugReportInput {
   readonly userAgent: string | null;
   readonly viewportWidth: number | null;
   readonly viewportHeight: number | null;
+  /** M4.16: text of the performance monitor (redacted), null = it was off. */
+  readonly performance: string | null;
   /** Newest last, at most `BUG_REPORT_LIMITS.maxClientErrors`. */
   readonly clientErrors: readonly ClientErrorEntry[];
 }

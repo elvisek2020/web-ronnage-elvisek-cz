@@ -91,26 +91,25 @@ describe('freshSkillsPlayer', () => {
 
 describe('bars', () => {
   const attack = { type: 'action', id: 'attack' } as const;
-  const sit = { type: 'action', id: 'sit' } as const;
 
-  it('builds the default bar (attack, sit, first class skills, padded)', () => {
+  it('builds the default bar (attack, first class skills, padded)', () => {
     expect(defaultBarOf(SKILLS_CONTENT.classSkills)).toEqual([
       attack,
-      sit,
       { type: 'skill', id: 'skill.heavy_blow' },
       { type: 'skill', id: 'skill.iron_skin' },
       { type: 'skill', id: 'skill.battle_cry' },
-      // M4.9: 10 slots = attack, sit, all five class skills, three empty.
+      // 10 slots = attack, all five class skills, four empty.
       { type: 'skill', id: 'skill.hamstring' },
       { type: 'skill', id: 'skill.second_wind' },
+      null,
       null,
       null,
       null,
     ]);
     expect(defaultBarOf(['skill.a'], 4)).toEqual([
       attack,
-      sit,
       { type: 'skill', id: 'skill.a' },
+      null,
       null,
     ]);
   });
@@ -121,12 +120,12 @@ describe('bars', () => {
     expect(sameBar(undefined, bar)).toBe(false);
     expect(sameBar(bar.slice(0, 4), bar)).toBe(false);
     const edited = withSlot(withSlot(bar, 4, attack), 3, null);
-    expect(edited).toEqual([attack, sit, bar[2], null, attack, ...bar.slice(5)]);
+    expect(edited).toEqual([attack, bar[1], bar[2], null, attack, ...bar.slice(5)]);
     expect(sameBar(edited, bar)).toBe(false);
     expect(sameBar([null], [null])).toBe(true);
     expect(sameBar([null], [attack])).toBe(false);
     expect(sameBar([attack], [null])).toBe(false);
-    expect(bar[4]).toEqual({ type: 'skill', id: 'skill.battle_cry' });
+    expect(bar[4]).toEqual({ type: 'skill', id: 'skill.hamstring' });
   });
 });
 

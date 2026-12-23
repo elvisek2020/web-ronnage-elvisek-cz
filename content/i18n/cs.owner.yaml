@@ -1,0 +1,87 @@
+# M4.16 (docs/milestones/M4.16.md): keys, walking to a target, performance monitor, settings in the
+# account, full screen, dragging on the action bar. The loader merges this file with cs.yaml. Required
+# keys: tools/content-build/src/owner-i18n-keys.ts. Informal, gender-neutral.
+ui.keys:
+  # One quiet notice after the update, then these lines in the chat (Systém).
+  notice: Klávesy se změnily. Co je jinak, najdeš v chatu.
+  # From the old key to the new ones, a line only for what changed for this player.
+  changed_talk: 'Mluvit, sebrat, použít: {keys}{old, select, none {} other { (dřív {old})}}.'
+  changed_attack: 'Útok: {key, select, none {} other {{key} nebo }}kliknutí na tvora{old, select, none {} other { (dřív {old})}}.'
+  changed_run: 'Běh je zapnutý pořád{shift, select, idle {, Shift už nic nedělá} other {}}.{key, select, none {} other { Na chůzi a zpátky přepíná {key}.}}'
+  changed_bag: 'Batoh: {old}, nově i {key}.'
+  # Between two keys of one action, with the spaces.
+  or: ' nebo '
+  changed_back: Původní klávesy vrátíš v Nastavení, v části Ovládání.
+  # Buttons under the key table.
+  classic: Původní klávesy
+  sets_hint: 'Výchozí klávesy: postava běží sama, F a mezerník mluví a sbírají. Původní klávesy: běh se drží Shiftem, F útočí, G mluví a sbírá.'
+  # Beside the two buttons: which set is on; {taken} = yes right after the switch.
+  active_set: '{taken, select, yes {Hotovo. } other {}}{set, select, default {Platí výchozí klávesy.} classic {Platí původní klávesy.} other {Máš vlastní klávesy.}}'
+  overwrite_question: Přepíše to i tvoje vlastní klávesy. Pokračovat?
+  overwrite: Přepsat
+  # Under „Vždy běžet“, {key} = the key of run_toggle.
+  always_run_toggle: 'Mezi během a chůzí přepíná klávesa {key}.'
+ui.skill_approach:
+  # Line of the slot's tooltip and its state for screen readers while the character walks into range.
+  walking: Postava jde na dosah cíle.
+  # In place of the cast bar until the character is in range.
+  bar: '{name}: jdeš na dosah'
+ui.monitor:
+  setting: Monitor výkonu
+  setting_hint: Vlevo dole ukáže plynulost obrazu, vykreslování, odezvu serveru a kdo je okolo. Měření se přiloží i k hlášení chyby. Vedle otevřeného okna se zkrátí na hlavní čísla, zkopírované měření má vždycky všechno.
+  title: Monitor výkonu
+  fps: Snímky
+  fps_value: '{fps, number, integer} FPS'
+  worst: 'nejhorší 1 %: {fps, number, integer} FPS'
+  frame: Čas snímku
+  frame_value: '{ms, number, ::.0} ms'
+  # Part of the frame time above it.
+  script: 'z toho skript {share, number, percent}'
+  draw: Vykreslování
+  draw_value: '{calls, number, integer} volání'
+  triangles: '{count, number, integer} tis. trojúhelníků'
+  textures: '{count, number, integer} textur'
+  picture: Obraz
+  picture_value: '{width, number, ::group-off} × {height, number, ::group-off}'
+  ping: Odezva
+  ping_value: '{ms, number, integer} ms'
+  jitter: 'kolísání {ms, number, integer} ms'
+  # Only for gm and admin.
+  tick: Tick serveru
+  tick_value: '{ms, number, ::.0} ms'
+  tick_max: 'nejvíc {ms, number, ::.0} ms z {budget, number, integer} ms'
+  around: Okolí
+  around_value: 'hráči {players, number, integer}, tvorové {mobs, number, integer}, lidé {people, number, integer}'
+  unknown: '–'
+  copy: Zkopírovat měření
+  copied: Měření je ve schránce.
+  copy_failed: Zkopírovat se nepovedlo. Přilož měření k hlášení chyby.
+  # Lines of the copied text only.
+  place: Místo
+  browser: Prohlížeč
+  window: Okno
+  app: 'aplikace {version} (Chromium {chromium})'
+  attached: K hlášení se přiloží i měření z monitoru výkonu.
+ui.account_settings:
+  # Footer of the settings window.
+  note: Ovládání, kamera, zobrazení a chat patří k účtu. Grafika, zvuk, velikost rozhraní a monitor výkonu zůstávají v tomto zařízení.
+  offline: Uložit k účtu se teď nedaří, hra to zkusí znovu.
+ui.fullscreen:
+  setting: Celá obrazovka
+  # What Esc does then: with and without the keyboard lock.
+  hint_locked: Esc dál zavírá okna hry. Celou obrazovku ukončí jeho delší podržení.
+  hint: Celou obrazovku ukončíš klávesou Esc.
+  # The whole window is full screen (key of the system, menu of the app), not the page.
+  hint_window: 'Na celé obrazovce je celé okno prohlížeče. Vrátíš ho klávesou {key}.'
+  hint_window_app: 'Na celé obrazovce je okno aplikace. Vrátíš ho tady nebo klávesou {key}.'
+  unavailable: 'V tomhle prohlížeči to odsud nejde. Zkus {key}.'
+  failed: Prohlížeč celou obrazovku nepovolil.
+  # A line under the switch, in a browser only.
+  install_safari: 'Hra ve vlastním okně: v Safari zvol Soubor → Přidat do Docku.'
+  install_chromium: 'Hra ve vlastním okně: v Chromu a Edgi klikni na ikonu instalace na konci řádku s adresou.'
+ui.bar_drag:
+  # Under the dragged picture when letting go takes the thing off the bar.
+  remove: Odebrat z lišty
+  # The attack has no key of its own by default. {key} = key of the skill book, none = without one.
+  attack_gone: 'Útok už není na liště. Vrátíš ho z knihy dovedností{key, select, none {} other { ({key})}}.'
+  slot_hint: Tažením změníš pořadí, tažením mimo lištu odebereš.

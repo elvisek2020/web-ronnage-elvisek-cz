@@ -23,6 +23,8 @@ export interface CastBarView {
   interrupted: boolean;
   /** M6.1: own words instead of a skill (channel at a quest object). */
   label?: string;
+  /** M4.16: the character still walks into range for this skill; the bar becomes the cast bar then. */
+  walking?: true;
 }
 
 export interface CastBar {
@@ -60,25 +62,31 @@ export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar 
       const entry = skillOf(catalog, view.skillId);
       const name = entry ? t(entry.nameKey) : '';
       const own = view.label ?? '';
-      const key = `${view.skillId}|${view.interrupted}|${own}`;
+      const walking = view.walking === true;
+      const key = `${view.skillId}|${view.interrupted}|${walking}|${own}`;
       if (key !== lastKey) {
         lastKey = key;
         label.textContent = view.interrupted
           ? t('ui.cast.interrupted')
           : own !== ''
             ? own
-            : t(variant === 'own' ? 'ui.cast.casting' : 'ui.cast.target_casting', { name });
+            : walking
+              ? t('ui.skill_approach.bar', { name })
+              : t(variant === 'own' ? 'ui.cast.casting' : 'ui.cast.target_casting', { name });
         element.setAttribute('aria-label', label.textContent);
         element.classList.toggle('cast-bar--interrupted', view.interrupted);
         element.classList.toggle('cast-bar--quest', own !== '');
+        element.classList.toggle('cast-bar--walking', walking);
         art.replaceChildren(...(entry ? [skillArt(view.skillId, entry.icon)] : []));
       }
       element.style.setProperty('--cast', view.fraction.toFixed(3));
-      element.setAttribute('aria-valuenow', String(Math.round(view.fraction * 100)));
+      if (view.walking) element.removeAttribute('aria-valuenow');
+      else element.setAttribute('aria-valuenow', String(Math.round(view.fraction * 100)));
       const seconds = Math.max(view.remainingMs / 1000, 0);
-      const text = view.interrupted
-        ? ''
-        : t('ui.cast.remaining', { seconds: Math.round(seconds * 10) / 10 });
+      const text =
+        view.interrupted || view.walking
+          ? ''
+          : t('ui.cast.remaining', { seconds: Math.round(seconds * 10) / 10 });
       if (time.textContent !== text) time.textContent = text;
     },
   };

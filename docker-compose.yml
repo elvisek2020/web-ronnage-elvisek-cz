@@ -6,6 +6,8 @@
 #   Monitoring:  add --profile observability
 #   Backups:     add --profile backup (or COMPOSE_PROFILES=backup in .env): service `backup`, a
 #                pg_dump -Fc every 6 h with rotation (P1, ADR 0020, ops/backup/README.md)
+#   Desktop app: add --profile downloads: service `downloads`, the packages of the app for macOS and
+#                Windows under /download/ (ADR 0054, docs/modules/desktop.md)
 #
 # Topology: the client container (nginx, :8080) is the only entrypoint. It serves the SPA and
 # proxies /ws/ (Colyseus, websockets, prefix stripped), /api/ (HTTP API, path kept) and /health
@@ -16,6 +18,7 @@
 #   ronnage_proxy  client only (+ the reverse proxy, e.g. NPM, joins it in production)
 #   ronnage_net    client <-> server only (game port 2567)
 #   ronnage_obs    server metrics + Prometheus, Loki, Grafana (the client is not on it)
+#   ronnage_downloads client <-> the opt-in downloads service only (profile `downloads`)
 #   ronnage_db     server <-> postgres only (+ the opt-in backup service, profile `backup`)
 #   ronnage_egress server only, outbound SMTP for the verification e-mails (M4.1, ADR 0011)
 # All but ronnage_egress are internal (no route out). ronnage_egress is the only network with a
@@ -212,6 +215,7 @@ services:
     networks:
       - ronnage_net
       - ronnage_proxy
+      - ronnage_downloads
 
   # --- observability profile ------------------------------------------------------------
 
@@ -348,6 +352,33 @@ services:
     networks:
       - ronnage_db
 
+  # --- downloads profile (ADR 0054) -----------------------------------------------------
+  # Off unless started with --profile downloads or COMPOSE_PROFILES=downloads. Static files of the
+  # desktop app; the client nginx proxies /download/ here and answers 404 while this is not running.
+  # A local build takes the packages from RONNAGE_DOWNLOADS_FILES (they never lie in the repository).
+  downloads:
+    <<: *hardening
+    profiles: [downloads]
+    build:
+      context: ./ops/downloads
+      additional_contexts:
+        files: ${RONNAGE_DOWNLOADS_FILES:-./ops/downloads/files}
+    container_name: 215-ronnage-downloads
+    hostname: downloads
+    user: '101:101'
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    mem_limit: 64m
+    pids_limit: 50
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/healthz']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - ronnage_downloads
+
 volumes:
   postgres_data:
     name: ronnage_postgres_data
@@ -372,6 +403,9 @@ networks:
     internal: true
   ronnage_db:
     name: ronnage_db
+    internal: true
+  ronnage_downloads:
+    name: ronnage_downloads
     internal: true
   # Not internal on purpose: the server's route out to the SMTP relay (M4.1, ADR 0011 §7).
   ronnage_egress:

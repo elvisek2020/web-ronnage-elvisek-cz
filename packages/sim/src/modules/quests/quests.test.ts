@@ -391,7 +391,7 @@ describe('quests: credit for a kill', () => {
     expect(progressOf(world, again, 'quest.test_cull')?.counts).toEqual({ a: 5 });
   });
 
-  it('the staff test mode counts for quests, never for contracts', () => {
+  it('the staff test mode counts for quests and contracts', () => {
     const { world, players, counts } = hunters(1);
     const [a] = players as [EntityId];
     const board = world.sim.content.quests!.boards[0]!;
@@ -400,9 +400,6 @@ describe('quests: credit for a kill', () => {
     world.run(GM_COMMANDS.super, null, { entity: a, speedFactor: 1, health: true, oneHit: false });
     world.kill(a);
     expect(counts()).toEqual([1]);
-    expect(progressOf(world, a, contract.id)?.counts).toEqual({});
-    world.run(GM_COMMANDS.super, null, { entity: a, speedFactor: 1, health: false, oneHit: false });
-    world.kill(a);
     expect(progressOf(world, a, contract.id)?.counts).toEqual({ a: 1 });
   });
 });

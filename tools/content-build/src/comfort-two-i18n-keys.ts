@@ -15,7 +15,6 @@ export const COMFORT_TWO_I18N_KEYS: readonly string[] = [
   'ui.settings_panel.quality_medium_text',
   'ui.settings_panel.quality_high_text',
   'ui.settings_panel.display',
-  'ui.settings_panel.show_fps_hint',
   'ui.settings_panel.mixer',
   'ui.settings_panel.sound_state',
   'ui.settings_panel.rotation',

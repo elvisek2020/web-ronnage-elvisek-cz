@@ -92,6 +92,16 @@ describe('bug report guards', () => {
     expect(toGmBugReports(null)).toBeNull();
   });
 
+  it('gm_bug_report shows a measurement and survives a broken one (M4.16)', () => {
+    const read = (performance: unknown) =>
+      toGmBugReport({ report: { ...detail(1), performance }, counts })?.report;
+    expect(read('Snímky: 60 FPS')?.performance).toBe('Snímky: 60 FPS');
+    for (const broken of [undefined, '', 5, 'x'.repeat(5000)]) {
+      expect(read(broken)).toBeDefined();
+      expect(read(broken)).not.toHaveProperty('performance');
+    }
+  });
+
   it('gm_bug_report keeps a valid detail, drops malformed errors, refuses bad shapes', () => {
     const parsed = toGmBugReport({
       report: {

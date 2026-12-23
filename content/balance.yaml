@@ -276,6 +276,9 @@ skills:
   gcd_s: 1
   # A skill reaches up to range_m + this many metres, checked at use and again when a cast ends.
   range_tolerance_m: 0.5
+  # M4.16: an enemy skill out of range walks the character there (distances as for the auto-attack); the
+  # walk gives up after this many seconds. Without this line out of range is refused at once.
+  approach_max_s: 15
   # Chance that a damage effect misses (auto-attacks: combat.miss_chance).
   miss_chance: 0.03
   # Crit chance of magic damage; physical skills use the attacker's own crit chance.
@@ -288,8 +291,8 @@ skills:
   mob_use_chance: 0.35
   # Taking damage interrupts a cast (false: only own movement, death, a lost target or no mana do).
   interrupt_on_damage: false
-  # Slots of the action bar (hotbar, M4.9: 10, keys 1-9 and 0): 1 attack, 2 sit, then the class
-  # skills in skill book order by default (characters without a saved bar).
+  # Slots of the action bar (hotbar, M4.9: 10, keys 1-9 and 0): 1 attack, then the class skills in
+  # skill book order by default (characters without a saved bar; M4.16: no more "sit" on slot 2).
   hotbar_slots: 10
 
 # M6.2 "Větší svět" (ADR 0040, docs/milestones/M6.2.md §6): waystones (cestovní kameny) and

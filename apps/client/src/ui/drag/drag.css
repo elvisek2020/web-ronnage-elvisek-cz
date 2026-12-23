@@ -1,0 +1,84 @@
+/*
+ * M4.16 (docs/milestones/M4.16.md §5): dragging on the bar, in the skill book and in the bag
+ * (drag-layer.ts). The layer lies in the world screen above the windows (6–7, character-window.css)
+ * and under the death panel (8); nothing of it takes the pointer.
+ */
+
+.drag-source {
+  -webkit-user-select: none;
+  user-select: none;
+  /* A finger on it drags the thing, it does not scroll the window. */
+  touch-action: none;
+}
+
+.drag-source--lifted {
+  opacity: 0.4;
+}
+
+.screen--world > .drag-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.drag-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+.drag-ghost__picture {
+  position: absolute;
+  top: calc(var(--drag-size, 40px) * -0.5);
+  left: calc(var(--drag-size, 40px) * -0.5);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--drag-size, 40px);
+  height: var(--drag-size, 40px);
+  overflow: hidden;
+  border: 1px solid var(--hud-accent, #d9b45a);
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 35%, #423b30 0%, #1c1914 80%);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 65%);
+  color: var(--hud-fg);
+}
+
+.drag-ghost__picture > * {
+  width: 68%;
+  height: 68%;
+}
+
+.drag-ghost__picture > .art-icon--painted {
+  width: 100%;
+  height: 100%;
+}
+
+.drag-ghost__label {
+  position: absolute;
+  top: calc(var(--drag-size, 40px) * 0.5 + 6px);
+  left: 0;
+  padding: 2px 8px;
+  border: 1px solid rgb(226 78 64 / 70%);
+  border-radius: 4px;
+  background: rgb(18 10 8 / 92%);
+  color: #ffd9d2;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.drag-ghost__label[hidden] {
+  display: none;
+}
+
+/* The hand stays closed over everything while something is carried. */
+:root.is-dragging * {
+  cursor: grabbing !important;
+}

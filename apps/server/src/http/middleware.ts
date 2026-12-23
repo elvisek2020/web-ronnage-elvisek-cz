@@ -26,15 +26,20 @@ export function jsonBody(onInvalid: () => void): RequestHandler {
   };
 }
 
-/** Fixed-window limit keyed by `keyOf(req, res)`; a rejection calls `onLimited` and answers 429. */
+/**
+ * Fixed-window limit keyed by `keyOf(req, res)`; a rejection calls `onLimited` and answers 429.
+ * `isExempt` is asked only about a request the limit would refuse; it must not reject.
+ */
 export function rateLimit(
   limiter: RateLimiter,
   keyOf: (req: Request, res: Response) => string,
   onLimited: () => void,
+  isExempt?: (key: string) => Promise<boolean>,
 ): RequestHandler {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const result = limiter.hit(keyOf(req, res));
-    if (result.ok) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const key = keyOf(req, res);
+    const result = limiter.hit(key);
+    if (result.ok || (isExempt && (await isExempt(key)))) {
       next();
       return;
     }

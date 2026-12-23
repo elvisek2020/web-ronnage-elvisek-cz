@@ -39,6 +39,7 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
   bus.on('movement.steer_intent', end('moved'));
   bus.on('movement.stop_requested', end('moved'));
   bus.on('combat.auto_attack_started', end('action'));
+  bus.on('skills.approach_started', end('action'));
   bus.on('skills.cast_started', end('action'));
   bus.on('skills.used', end('action'));
   bus.on('travel.started', end('action'));

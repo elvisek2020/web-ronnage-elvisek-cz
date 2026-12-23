@@ -77,12 +77,22 @@ export function createEventHud(options: EventHudOptions): EventHud {
     const text = eventRewardText(message, options.catalog, t);
     rewardTitle.textContent = text.title;
     rewardName.textContent = text.name;
-    // „+120 XP, 30 zlatých, …“; money and items carry their icon (M4.15).
+    // „+120 XP, 30 zlatých“, below it the items; money and items carry their icon (M4.15). A piece never
+    // breaks (M4.16), so an icon cannot stay alone at the end of a line.
+    const pieces = text.parts.map((part) => {
+      const art = text.icons.find((entry) => entry.text === part);
+      const icon = art ? [itemArt(art.itemId, art.icon, 'event-reward__icon')] : [];
+      const words = el('span', { text: part });
+      const piece = el('span', { className: 'event-reward__piece' }, ...icon, words);
+      return { piece, item: art !== undefined && art.itemId.startsWith('item.') };
+    });
     rewardDetails.replaceChildren(
-      ...text.parts.flatMap((part, index) => {
-        const art = text.icons.find((entry) => entry.text === part);
-        const piece = el('span', { text: index < text.parts.length - 1 ? `${part}, ` : part });
-        return art ? [itemArt(art.itemId, art.icon, 'event-reward__icon'), piece] : [piece];
+      ...[false, true].flatMap((items) => {
+        const line = pieces.filter(({ item }) => item === items).map(({ piece }) => piece);
+        if (line.length === 0) return [];
+        const row = el('span', { className: 'event-reward__line' });
+        line.forEach((piece, index) => row.append(index > 0 ? ', ' : '', piece));
+        return [row];
       }),
     );
     const notes = [text.forfeited, text.xpForfeited].filter((note) => note !== null);

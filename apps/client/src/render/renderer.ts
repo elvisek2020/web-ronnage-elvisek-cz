@@ -56,6 +56,19 @@ export interface RenderView {
    * `COMPILE_MAX_MS`; the frames drawn afterwards compile what is left.
    */
   compile(): Promise<void>;
+  /**
+   * M4.16: called after every frame with its time and the time spent in the frame callback (ms); null
+   * (default) = nothing is measured („Monitor výkonu“).
+   */
+  setFrameMeter(meter: ((nowMs: number, scriptMs: number) => void) | null): void;
+  /** M4.16: the last drawn frame, all its passes together, and the drawing buffer (px). */
+  renderStats(): {
+    drawCalls: number;
+    triangles: number;
+    textures: number;
+    width: number;
+    height: number;
+  };
   /** Turns the dynamic resolution on (default) or off (off = back to full resolution). */
   setDynamicResolution(enabled: boolean): void;
   dispose(): void;
@@ -193,7 +206,7 @@ export function startRenderer(
     renderer.setPixelRatio(pixelRatioOf(current));
     resize();
   };
-  const loop = (timestamp: number) => {
+  const drawFrame = (timestamp: number) => {
     timer.update(timestamp);
     const rawDtS = timer.getDelta();
     const dtS = Math.min(rawDtS, MAX_FRAME_S);
@@ -242,6 +255,13 @@ export function startRenderer(
     post.render(dtS);
     onLabels?.(camera, labelWidth, labelHeight);
     labels.render(scene, camera);
+  };
+  let frameMeter: Parameters<RenderView['setFrameMeter']>[0] = null;
+  const loop = (timestamp: number) => {
+    if (!frameMeter) return drawFrame(timestamp);
+    const startMs = performance.now();
+    drawFrame(timestamp);
+    frameMeter(timestamp, performance.now() - startMs);
   };
   renderer.setAnimationLoop(loop);
   let paused = false;
@@ -309,6 +329,15 @@ export function startRenderer(
       });
       await Promise.race([compiled.then(() => undefined), limit]);
       clearTimeout(timer);
+    },
+    setFrameMeter(meter) {
+      frameMeter = meter;
+    },
+    renderStats() {
+      const { render, memory } = renderer.info;
+      const { width, height } = renderer.domElement;
+      const { calls: drawCalls, triangles } = render;
+      return { drawCalls, triangles, textures: memory.textures, width, height };
     },
     setDynamicResolution(enabled) {
       if (enabled === dynamicEnabled) return;

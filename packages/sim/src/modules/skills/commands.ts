@@ -17,7 +17,8 @@ const UseSkillPayloadSchema = z.strictObject({
 
 /**
  * `skills.use` (M7.md §6.1.2): validate the payload (`invalid_payload`), the actor
- * (`invalid_actor` for null), then `useSkill(ctx, actor, skillId, {targetId, seq})`.
+ * (`invalid_actor` for null), then `useSkill(ctx, actor, skillId, {targetId, seq, approach: true})`:
+ * ok also means "walking into range" (M4.16); a refusal after that is `skills.approach_ended`.
  */
 export const useSkillCommand: CommandHandler<UseSkillPayload> = {
   type: SKILLS_COMMANDS.use,
@@ -27,6 +28,7 @@ export const useSkillCommand: CommandHandler<UseSkillPayload> = {
     if (command.actor === null) return { ok: false, reason: SKILLS_ERRORS.invalid_actor };
     const { skillId, targetId, seq } = parsed.data;
     return useSkill(ctx, command.actor, skillId, {
+      approach: true,
       ...(targetId === undefined ? {} : { targetId }),
       ...(seq === undefined ? {} : { seq }),
     });

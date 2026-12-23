@@ -1,0 +1,247 @@
+# Builds the desktop app (desktop/, docs/modules/desktop.md, ADR 0054) and packs it into the image that
+# the opt-in compose service `downloads` serves under /download/.
+#
+# Only by hand or by a tag desktop-v<version of desktop/package.json>, never by an ordinary push:
+# minutes of macOS cost ten times as much as those of Linux. So the cheap jobs come first, one macOS job
+# makes both packages (arm64 and x64) and it starts only after everything else has passed.
+# Cost of one run about 0.40 USD, see docs/modules/desktop.md, "Vydání".
+name: Build Desktop App
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/elvisek2020/web-ronnage-elvisek-cz-downloads
+  NODE_VERSION: '26'
+
+jobs:
+  check:
+    name: Version and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # The number of a version is used up by its first image, so it belongs to merged code only: `main`
+      # itself or an older commit of it, by hand and by a tag alike.
+      - name: The commit is in main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          if [[ "$status" != identical && "$status" != behind ]]; then
+            echo "::error::$GITHUB_REF_NAME is not merged into main (compare: $status)"
+            exit 1
+          fi
+
+      # The tests need no installed package (no Electron, no screen).
+      - name: Test
+        working-directory: desktop
+        run: npm test
+
+      - name: Version
+        id: version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          version=$(node desktop/scripts/release.js version "$TAG")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Players keep the files of a version for a year (immutable), so a version is published once. An
+      # unclear answer of the registry stops the run too, before anything expensive.
+      - name: The version is new
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node desktop/scripts/release.js unpublished "$IMAGE:$VERSION"
+
+  windows:
+    name: Windows installer
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Package
+        run: npm run release:win
+
+      # The packaged app must open its window: it writes the state file only then.
+      - name: Start the packaged app
+        shell: pwsh
+        run: |
+          $state = Join-Path $env:APPDATA 'RonnAge\window-state.json'
+          $app = Start-Process 'dist\win-unpacked\RonnAge.exe' -PassThru
+          Start-Sleep -Seconds 20
+          if ($app.HasExited) { throw "the app ended with $($app.ExitCode)" }
+          $null = $app.CloseMainWindow()
+          if (-not $app.WaitForExit(15000)) { $app.Kill(); throw 'the app did not close' }
+          if (-not (Test-Path $state)) { throw 'no window was shown' }
+
+      - name: Refuse switches that could lead elsewhere
+        shell: pwsh
+        run: |
+          # Chromium trims white space before a switch, so the quoted form must be refused too.
+          foreach ($argument in '--proxy-server=127.0.0.1:1', '/proxy-server=127.0.0.1:1', '" --proxy-server=127.0.0.1:1"') {
+            $app = Start-Process 'dist\win-unpacked\RonnAge.exe' $argument -PassThru -Wait
+            if ($app.ExitCode -ne 2) { throw "$argument ended with $($app.ExitCode)" }
+          }
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-windows
+          path: desktop/dist/RonnAge-*-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  macos:
+    name: macOS packages (arm64, x64)
+    needs: [check, windows]
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Package
+        run: npm run release:mac
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-macos
+          path: desktop/dist/RonnAge-*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  image:
+    name: Image with the packages
+    needs: [check, windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: ${{ runner.temp }}/files
+          merge-multiple: true
+
+      - name: latest.json and SHA256SUMS
+        run: node desktop/scripts/release.js manifest "$RUNNER_TEMP/files"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The version is still new
+        run: node desktop/scripts/release.js unpublished "$IMAGE:$VERSION"
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ env.VERSION }}
+
+      # Files only, no RUN in the Dockerfile: both platforms without QEMU.
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: ops/downloads
+          build-contexts: |
+            files=${{ runner.temp }}/files
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Summary
+        run: |
+          {
+            echo "Set \`RONNAGE_DOWNLOADS_TAG=$VERSION\` in \`.env\` of the server."
+            echo '```'
+            cat "$RUNNER_TEMP/files/SHA256SUMS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

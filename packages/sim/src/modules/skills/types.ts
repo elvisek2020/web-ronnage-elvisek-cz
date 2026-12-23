@@ -56,14 +56,29 @@ export const SKILLS_ERRORS = {
   invalid_target: 'invalid_target',
   /** The target is dead. */
   target_dead: 'target_dead',
-  /** Farther than `range_m + balance.skills.range_tolerance_m`. */
+  /**
+   * Farther than `range_m + balance.skills.range_tolerance_m`. M4.16: a player's `enemy` skill walks
+   * into range instead (`SkillApproach`); then this means too far, no way or too long.
+   */
   out_of_range: 'out_of_range',
+  /** M4.16: out of range while held in place (seated): stand up first. */
+  held: 'held',
 } as const;
 export type SkillsError = (typeof SKILLS_ERRORS)[keyof typeof SKILLS_ERRORS];
 
 /** Why a cast ended without effect (protocol `CAST_INTERRUPT_REASONS`). */
 export type CastEndReason =
   'moved' | 'target_lost' | 'out_of_range' | 'no_mana' | 'died' | 'damaged';
+
+/** M4.16: how a walk into range ended. `refused` = with `error` (the client gets `skill_rejected`). */
+export type SkillApproachEnd = 'used' | 'cancelled' | 'refused';
+
+/** M4.16: a running walk into range (query `skillApproachOf`). */
+export interface SkillApproachState {
+  skillId: string;
+  target: EntityId;
+  seq: number;
+}
 
 /** A running cast (query `castingOf`). */
 export interface CastState {
@@ -91,4 +106,9 @@ export interface UseSkillOptions {
   targetId?: EntityId;
   /** Movement-intent counter of the client (echoed in `cast` / `skill_rejected`); 0 when absent. */
   seq?: number;
+  /**
+   * M4.16: a player's `enemy` skill out of range walks there first (`SkillApproach`) instead of being
+   * refused (only the command `skills.use`, and only with `balance.skills.approach_max_s`).
+   */
+  approach?: boolean;
 }

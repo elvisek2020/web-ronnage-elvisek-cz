@@ -95,6 +95,8 @@ export function createBugReportService(deps: BugReportServiceDeps): BugReportSer
         userAgent: normalizeUserAgent(userAgent),
         viewportWidth: context.viewport?.width ?? null,
         viewportHeight: context.viewport?.height ?? null,
+        performance:
+          context.performance === undefined ? null : redactDiagnosticText(context.performance),
         clientErrors: context.errors
           .slice(-BUG_REPORT_LIMITS.maxClientErrors)
           .map(redactClientError),

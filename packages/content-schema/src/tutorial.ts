@@ -27,6 +27,9 @@ export const TUTORIAL_KEY_ACTIONS = [
   'character',
   /** M4.8 (docs/milestones/M4.8.md §6.3): sit down / stand up (key registry action `sit`). */
   'sit',
+  /** M4.16: slot 1 of the bar (the attack), talk / pick up / use. */
+  'hotbar_1',
+  'pickup',
 ] as const;
 export type TutorialKeyAction = (typeof TUTORIAL_KEY_ACTIONS)[number];
 
@@ -34,9 +37,10 @@ export type TutorialKeyAction = (typeof TUTORIAL_KEY_ACTIONS)[number];
  * M4.8 (docs/milestones/M4.8.md §6.3): ICU params the client fills from the settings for every
  * step text and title, not from `keys`: `click_attack` = `controls.clickAttack` (`instant` |
  * `second_click`, used in an ICU `select`). A step may use them and need not; `keys` must not
- * reuse their names (content-build `checkTutorial`).
+ * reuse their names (content-build `checkTutorial`). M4.16: `always_run` = `controls.alwaysRun`
+ * (`yes` | `no`): the character runs by itself, or walks until it is told to run.
  */
-export const TUTORIAL_SETTING_PARAMS = ['click_attack'] as const;
+export const TUTORIAL_SETTING_PARAMS = ['click_attack', 'always_run'] as const;
 export type TutorialSettingParam = (typeof TUTORIAL_SETTING_PARAMS)[number];
 
 /** Panels a step can wait for (`open_panel`). */
@@ -47,6 +51,7 @@ export type TutorialPanel = (typeof TUTORIAL_PANELS)[number];
  * What completes a step (evaluated by the client from what it already knows):
  * - `move`: the own character covered `distance_m` (sum of drawn movement; keys or clicks);
  * - `run`: covered `distance_m` while the server reports running (`run_state.run && !locked`);
+ * - `talk`: a dialogue with a person opened (M4.16);
  * - `target`: a target was selected (click or Tab);
  * - `auto_attack`: the server confirmed an auto-attack (`auto_attack.target` not null);
  * - `open_panel`: the zone map or the character panel was opened.
@@ -54,6 +59,7 @@ export type TutorialPanel = (typeof TUTORIAL_PANELS)[number];
 export const TutorialTriggerSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('move'), distance_m: Positive }),
   z.strictObject({ type: z.literal('run'), distance_m: Positive }),
+  z.strictObject({ type: z.literal('talk') }),
   z.strictObject({ type: z.literal('target') }),
   z.strictObject({ type: z.literal('auto_attack') }),
   z.strictObject({ type: z.literal('open_panel'), panel: z.enum(TUTORIAL_PANELS) }),

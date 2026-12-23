@@ -492,7 +492,8 @@ export function formatSummary(summary: RunSummary): string[] {
       : []),
     ...(summary.skills.bots > 0
       ? [
-          `skills: ${summary.skills.bots}/${summary.bots} bots, ${summary.skills.uses} uses, ` +
+          `skills: ${summary.skills.bots}/${summary.bots} bots, ${summary.skills.uses} uses ` +
+            `(${summary.skills.approaches} walks into range), ` +
             `${summary.skills.hits} hits (${summary.skills.misses} missed), casts completed ` +
             `${summary.skills.castsCompleted} / interrupted ${summary.skills.castsInterrupted}, ` +
             `rejected ${counts(summary.skills.rejected)}`,

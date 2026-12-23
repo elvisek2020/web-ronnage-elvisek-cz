@@ -15,7 +15,7 @@
   top: 52px;
 }
 
-/* --- run pill and ping (bottom left, above the XP bar; M4.9: no controls hint under them) ----- */
+/* --- run pill (bottom left, above the XP bar; M4.9: no controls hint under it) ---------------- */
 
 .hud__meta {
   position: absolute;
@@ -28,8 +28,7 @@
   pointer-events: none;
 }
 
-.hud__run,
-.hud__ping {
+.hud__run {
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -40,8 +39,7 @@
   text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
 }
 
-.hud__run[hidden],
-.hud__ping[hidden] {
+.hud__run[hidden] {
   display: none;
 }
 
@@ -77,41 +75,6 @@
   border: 0;
   border-radius: 1px;
   background: var(--hud-wait);
-}
-
-.hud__ping {
-  font-variant-numeric: tabular-nums;
-  color: var(--hud-muted);
-}
-
-/* M4.11 round 3: three signal bars instead of a dot, so the ping does not repeat the status box's
-   "Připojeno" dot; the band still changes the colour (and the bad band the text too). */
-.hud__ping {
-  --ping-color: var(--hud-muted);
-}
-
-.hud__ping::before {
-  content: '';
-  width: 9px;
-  height: 8px;
-  background:
-    linear-gradient(var(--ping-color), var(--ping-color)) 0 100% / 2px 3px no-repeat,
-    linear-gradient(var(--ping-color), var(--ping-color)) 50% 100% / 2px 5px no-repeat,
-    linear-gradient(var(--ping-color), var(--ping-color)) 100% 100% / 2px 8px no-repeat;
-}
-
-.ping--good {
-  --ping-color: var(--hud-ok);
-}
-
-.ping--ok {
-  --ping-color: var(--hud-wait);
-}
-
-.ping--bad {
-  --ping-color: var(--hud-bad);
-
-  color: var(--hud-bad);
 }
 
 /* --- difficulty bands (nameplates and the target frame) -------------------------------------
@@ -324,8 +287,23 @@
 }
 
 .keybind__actions {
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   margin-top: 0.5rem;
+}
+
+/* M4.16: which whole set of keys is on: the line on the left, the pressed button on the right. */
+.keybind__active-set {
+  flex: 1 1 9rem;
+  order: -1;
+  margin: 0;
+}
+
+.button.keybind__set--active {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 18%);
+  color: #f3dc9a;
 }
 
 .settings__toggles {

@@ -21,6 +21,12 @@ export {
   stopAutoAttack,
 } from './api';
 export {
+  planApproach,
+  type ApproachOptions,
+  type ApproachPlan,
+  type ApproachStep,
+} from './approach';
+export {
   COMBAT_COMMANDS,
   COMBAT_ERRORS,
   COMBAT_SECTION,

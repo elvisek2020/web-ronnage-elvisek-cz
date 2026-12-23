@@ -15,10 +15,10 @@ import {
   withBindings,
   withInterfaceToggle,
   withInvert,
+  withMonitor,
   withMuted,
   withQuality,
   withSensitivity,
-  withShowFps,
   withVolume,
 } from './settings-model';
 import { scrollEdges } from './settings-layout';
@@ -37,7 +37,6 @@ describe('status box toggle (M4.11)', () => {
       'showCompass',
       'showMinimap',
       'minimapRotate',
-      'showPing',
     ]);
   });
 
@@ -82,10 +81,10 @@ describe('settings updates', () => {
     expect(withSensitivity(BASE, Number.NaN).camera.sensitivity).toBe(1);
   });
 
-  it('set mute, quality, FPS and invert', () => {
+  it('set mute, quality, monitor and invert', () => {
     expect(withMuted(BASE, 'master', true).audio.master).toEqual({ volume: 80, muted: true });
-    expect(withQuality(BASE, 'low').graphics).toEqual({ quality: 'low', showFps: false });
-    expect(withShowFps(BASE, true).graphics).toEqual({ quality: 'high', showFps: true });
+    expect(withQuality(BASE, 'low').graphics).toEqual({ quality: 'low' });
+    expect(withMonitor(BASE, true).interface).toEqual({ ...BASE.interface, monitor: true });
     expect(withInvert(BASE, true).camera).toEqual({
       sensitivity: 1,
       invert: true,
@@ -96,7 +95,7 @@ describe('settings updates', () => {
   it('always produce settings the schema accepts', () => {
     const all = withInvert(
       withSensitivity(
-        withShowFps(
+        withMonitor(
           withQuality(withMuted(withVolume(BASE, 'sfx', 77.7), 'sfx', true), 'medium'),
           true,
         ),
@@ -222,12 +221,12 @@ describe('settingsPanelModel', () => {
     expect(settingsPanelModel(BASE, loadedLow).reloadNote).toBe(false);
   });
 
-  it('carries the FPS, camera values and their display params', () => {
+  it('carries the monitor, camera values and their display params', () => {
     const model = settingsPanelModel(
-      withInvert(withSensitivity(withShowFps(BASE, true), 1.5), true),
+      withInvert(withSensitivity(withMonitor(BASE, true), 1.5), true),
       BASE,
     );
-    expect(model.showFps).toBe(true);
+    expect(model.monitor).toBe(true);
     expect(model.sensitivity).toBe(1.5);
     expect(model.sensitivityValueParams).toEqual({ value: 1.5 });
     expect(model.invert).toBe(true);

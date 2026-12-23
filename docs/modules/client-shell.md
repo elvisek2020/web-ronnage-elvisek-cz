@@ -34,6 +34,9 @@
 > M4.15 ([docs/milestones/M4.15.md](../milestones/M4.15.md) §3–§4): zvuk v Safari a tlačítko zvuku,
 > návrat ze „Správy hry“ a „Nahlásit chybu“ do herní nabídky, větší okno nastavení. Obrazovka v `.hud__screen` je
 > vlastní kontext vrstvení (`shell.css`), takže nic z ní (ani minimapa) nevyleze nad překryv.
+> M4.16 ([docs/milestones/M4.16.md](../milestones/M4.16.md) §2, §8, §9): nové výchozí klávesy
+> ([ADR 0055](../adr/0055-default-keys-running.md)), nastavení v7, celá obrazovka a nastavení, které jde s hráčem
+> ([client-account-settings.md](client-account-settings.md), [ADR 0056](../adr/0056-account-settings.md)).
 
 ## Účel
 
@@ -58,11 +61,11 @@ a obrazovku nové postavy se vzhledem; vzhled sám je jediná změna protokolu (
 | Kvalita grafiky           | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`)                                           |
 | Zvuk                      | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                                           |
 | Tlačítko zvuku (M4.15)    | `ui/sound-model.ts` (stav a kliknutí, čisté), `ui/sound-button.ts`, `ui/styles/sound-button.css`                                                                                |
-| FPS                       | `ui/fps-meter.ts`                                                                                                                                                               |
+| Monitor výkonu            | `ui/perf-monitor/` (M4.16, místo ukazatele FPS a odezvy; [client-hud](client-hud.md))                                                                                           |
 | Klávesy (M4.5)            | `input/keymap.ts` (registr akcí, výchozí klávesy, `findConflicts`, `actionsByCode`, `keyLabel`), `input/world-keys.ts` (čisté směrování), `input/pointer.ts`                    |
 | Běh (M4.5)                | `input/run-intent.ts` (`RunIntentSender`), `input/world-keys.ts` (`effectiveRun`), `app.ts` (`set_run`, `move_to.run`, `run_state`)                                             |
 | Přenastavení (M4.5)       | `ui/settings/controls-section.ts` (Ovládání, Rozhraní), `ui/settings/settings-model.ts` (stavový automat zachytávání), `input/key-capture.ts`                                   |
-| HUD (M4.5)                | `ui/screens/world-hud.ts` (`mountNav`, běh, odezva, nápověda), `ui/ping-meter.ts`, `ui/target-model.ts`, `ui/combat-hud.ts`, `ui/styles/controls.css`                           |
+| HUD (M4.5)                | `ui/screens/world-hud.ts` (`mountNav`, běh, odezva, nápověda), `ui/target-model.ts`, `ui/combat-hud.ts`, `ui/styles/controls.css`                                               |
 | Bojový HUD (M4.8.1, M4.9) | `ui/combat-hud.ts`, `ui/vital-gauge.ts`, `ui/action-bar.ts`, `ui/styles/gauges.css` – viz [client-hud.md](client-hud.md)                                                        |
 | Styly                     | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css` (+ M4.11 `settings-tabs.css` z `settings-panel.ts`), `lobby.css`                                          |
 | Assety (M4.3)             | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                                         |
@@ -91,6 +94,9 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
 - Po startu (meta + obnovení sezení) se ukáže úvodní obrazovka; nevyřízený ověřovací odkaz
   z M4.1 má přednost. Všechna pravidla M4.1 (brána ověření po přihlášení, 403 a 4007 → obrazovka
   ověření, odpočet „Poslat znovu“) platí beze změny.
+- ADR 0054: na Macu a Windows je pod nabídkou „Stáhnout aplikaci“, v aplikaci „Je nová verze aplikace …“, jen
+  když server má platný `/download/latest.json`; nabídka se kvůli ní neposune. Adresa `/#download`
+  otevře panel, nebo jednou řekne, proč to tady nejde. Podrobnosti v [desktop.md](desktop.md).
 - M4.9: přihlášenému hráči ukazuje úvodní obrazovka „Přihlášený účet: …“ v levém dolním rohu
   (`.title__account`, absolutně ve spodním odsazení sekce pod řádkem nápovědy kláves, takže se
   s ní nikdy nepřekryje; dlouhá adresa končí třemi tečkami, celá je v `title`; pravý roh patří
@@ -402,7 +408,7 @@ bundle, testy) klient vypadá jako v M4.3.
   a tlačítko „Hlavní nabídka“ (do M4.9 „Zpět“) je vypnuté; pokračování požadavku navíc kontroluje navigační token (`nav`),
   takže pozdní odpověď nikdy nepřepne jinou obrazovku. Když akci provede, zastaví událost, takže
   `input/pointer.ts` ji nevidí.
-- Otevřená herní nabídka vypne vstup světa (klik, výběr, `Tab`, `F`, `W`/`A`/`S`/`D`, `X`, `C`,
+- Otevřená herní nabídka vypne vstup světa (klik, výběr, `Tab`, `F`, mezerník, `W`/`A`/`S`/`D`, `X`, `C`,
   otáčení kamery),
   ale hra běží dál (MMO bez pauzy): spojení, stav i překryv smrti se dál aktualizují.
 - M4.5: mapa zóny (`M`) je překryv varianty `fullscreen` bez herní nabídky. Dokud je otevřený
@@ -432,8 +438,9 @@ bundle, testy) klient vypadá jako v M4.3.
   `press`/`hold`, i18n název, výchozí klávesy). Klávesy jsou hodnoty `KeyboardEvent.code`
   (nezávislé na rozložení), nejvýš dvě na akci. Výchozí (od M4.6): `W`/`S` dopředu a dozadu,
   `A`/`D` úkrok doleva a doprava (pohyb vzhledem ke kameře, viz
-  [client-steer](client-steer.md)), `X` zastavit (do M4.6 `S`), `Shift` (oba) běžet podržením,
-  `R` přepnout „vždy běžet“, od M4.8 `V` sednout si / vstát, `F` útok, `Tab` další cíl, `Q`/`E` a `←`/`→` otáčení kamery,
+  [client-steer](client-steer.md)), `X` zastavit (do M4.6 `S`), `R` přepnout běh a chůzi
+  (od M4.16 postava běží sama, `run_hold` nemá výchozí klávesu), od M4.8 `V` sednout si / vstát,
+  od M4.16 `F` a mezerník promluvit / sebrat / použít (útok je na `1`), `I` a `B` batoh, `Tab` další cíl, `Q`/`E` a `←`/`→` otáčení kamery,
   `↑`/`↓` náklon (10–90°, M4.14), `C` okno postavy, `M` mapa, `=`/`Num +` a `-`/`Num −` přiblížení
   a oddálení minimapy. Myš (od M4.8 levé tlačítko na tvora útočí, pravé bez tažení interaguje,
   [client-mouse](client-mouse.md)), `Esc` a od M4.7 otevření chatu (`Enter`) jsou pevné
@@ -445,9 +452,20 @@ bundle, testy) klient vypadá jako v M4.3.
   takže držené `W` při otevření chatu přes `Enter` hned pošle `steer {angle: null}` a během psaní
   nefunguje žádná herní klávesa; s otevřenou mapou (`mapOpen`, M4.14) projde jen akce `map`,
   pod jiným překryvem nic; `press` jednou na stisk (bez autorepeatu), `hold`
-  trvá, dokud je některá jeho klávesa dole (`keyup`, ztráta fokusu okna). `preventDefault` jen
-  u přiřazeného `Tab`, šipek a kláves minimapy. `bindWorldInput(viewport, target, bindings)`
+  trvá, dokud je některá jeho klávesa dole (`keyup`, ztráta fokusu okna, skrytí karty, změna celé
+  obrazovky). M4.16: macOS neposílá puštění klávesy, dokud je držené `Cmd`, proto puštění `Cmd` uvolní
+  všechny držené klávesy (totéž popisky kořisti a ceny na `Alt`). `preventDefault` jen
+  u přiřazeného `Tab`, mezerníku, šipek a kláves minimapy. `bindWorldInput(viewport, target, bindings)`
   čte klávesy z nastavení při každé události, takže přenastavení platí okamžitě.
+- **Mezerník (M4.16)** patří hře i tehdy, když má fokus tlačítko, na které hráč klikl nebo mu ho vrátila
+  zavřená nabídka: nic se nestiskne ani neposune. Tlačítku ho nechá jen, když na ně hráč došel klávesou `Tab`
+  (`input/keyboard-focus.ts`, `WorldKeyEvent.widget`). Držený mezerník akci neopakuje.
+- **Dvě celé sady (M4.16):** `keySet('default' | 'classic')` = klávesy i způsob běhu, tlačítka „Výchozí klávesy“
+  a „Původní klávesy“ nad tabulkou. Po převodu starého záznamu ukáže první vstup do světa jedno oznámení
+  a v chatu řádky od staré klávesy k těm, které platí teď, a jen pro to, co se tomuhle hráči opravdu změnilo
+  (`input/keys-notice.ts`, `App.showKeysNotice`, seznam změn `controls.keysNotice`). Tlačítko platné sady je
+  stisknuté a řádek vedle něj říká, co platí (`activeKeySet`: výchozí, původní, vlastní). Klávesy, které nejsou
+  v žádné sadě, by se ztratily, proto se na ně tlačítko nejdřív zeptá (`hasOwnKeys`).
 - `keyLabel(code)` vrací text (písmena, číslice, interpunkce, F-klávesy) nebo i18n klíč
   `ui.keybind.key.*` (Shift, Ctrl, Alt, mezerník, Enter, Tab, Esc, šipky, numerická klávesnice
   jako `Num {key}`, neznámé jako `{code}`). Tabulka kláves v Nastavení → Ovládání
@@ -457,7 +475,7 @@ bundle, testy) klient vypadá jako v M4.3.
 
 ## Běh (M4.5, ADR 0016)
 
-- Efektivní běh = `controls.alwaysRun` XOR podržená klávesa `run_hold`. Změnu klient pošle jako
+- Efektivní běh = `controls.alwaysRun` (od M4.16 výchozí zapnuto) XOR podržená klávesa `run_hold`. Změnu klient pošle jako
   `set_run {run}` (nejvýš 3× za sekundu, poslední hodnota vyhrává; `RunIntentSender`), znovu po
   každé zprávě `self` (spawn, převzetí, reconnect – server záměr neukládá) a každé `move_to` nese
   `run`. `R` přepne a uloží „vždy běžet“ a ukáže `ui.run.always_on`/`always_off`.
@@ -538,9 +556,8 @@ moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivi
   (▼ ● ▲ ▲▲ přes CSS `::before`) jsou v `ui/styles/controls.css`. Rámeček cíle ukazuje pásmo,
   agresivitu a cíl cíle (`MobState.targetId`: vlastní postava → `ui.target.of_target_self`,
   viditelná entita → jméno, jinak `of_target_unknown`; čistá funkce `resolveTargetOf`).
-- Odezva: každé 2 s Colyseus `room.ping` (protokolový ping, ne zpráva místnosti), zobrazuje se
-  medián posledních 5 vzorků (`PingMeter`, pásma `ping--good` < 100 ms, `ping--ok` < 250 ms,
-  jinak `ping--bad`); skryje ho `interface.showPing`.
+- Odezva: od M4.16 součást monitoru výkonu ([client-hud.md](client-hud.md)); Colyseus `room.ping` (protokolový
+  ping, ne zpráva místnosti) každé 2 s, jen když je zapnutý.
 - Spodní nápověda ovládání (`.hud__hint`, M4.5–M4.8.1) od M4.9 není.
 - Velikost rozhraní: `main.ts` nastaví `--ui-scale` na `document.documentElement` (CSSOM, ne
   inline atribut) a `.hud { zoom: var(--ui-scale, 1) }`; plátno a jmenovky (CSS2D) se nemění.
@@ -566,8 +583,18 @@ smazané, `RenderCatalog.packs` také.
   výchozí). `set()` validuje Zodem, uloží a oznámí odběratelům, `reset()` vrátí výchozí,
   `loaded` je stav při načtení stránky (podle něj se hlásí „projeví se po obnovení stránky“).
 - `main.ts` odebírá změny: hlasitosti → `audio.setVolumes`, kvalita → `world.applyQuality`,
-  FPS → `fps-meter` (vpravo dole nad verzí), kamera → `scaleDragPixels`/`scaleYawDirection`/`scaleTiltPixels` (náklon jen citlivost, bez obrácení)
+  kamera → `scaleDragPixels`/`scaleYawDirection`/`scaleTiltPixels` (náklon jen citlivost, bez obrácení)
   před rigem kamery.
+- **Co jde s hráčem (M4.16):** ovládání, kamera, zobrazení a chat patří k účtu, zbytek zařízení:
+  [client-account-settings.md](client-account-settings.md). `main.ts` proto dává modulům `synced.storage` místo
+  `localStorage`. Patička okna říká, co kam patří, bez přihlášení že jen do prohlížeče, a při výpadku, že
+  se uložení zkouší znovu.
+- **Celá obrazovka (M4.16):** přepínač v Grafice není uložené nastavení, ukazuje skutečnost
+  (`ui/fullscreen.ts`, `ui/settings/fullscreen-row.ts`; pravidla v [desktop.md](desktop.md)). Kde to prohlížeč umí
+  (`navigator.keyboard.lock`), zůstane `Esc` hře, jinak celou obrazovku ukončí; nápověda to říká. Když je na celé
+  obrazovce celé okno (`fills: 'window'`), `Esc` nic neukončí a nápověda jmenuje klávesu systému. Hned pod
+  ním je řádek „Hra ve vlastním okně: …“ s návodem pro Safari nebo Chrome a Edge (`installHint`); jinde,
+  v aplikaci a v nainstalované hře chybí.
 - Kvalita `low|medium|high` (`settings/quality.ts`) mapuje na `RenderQuality` (strop pixel
   ratio, stíny, velikost stínové mapy, mlha, dohled; tabulka v M4.4.md §4.3). Vše se mění za
   běhu. Jen vyhlazování plátna (`usesCanvasAntialias`: `antialias` bez post-processingu) by
@@ -580,10 +607,10 @@ smazané, `RenderCatalog.packs` také.
 context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazovka varianta
   `side`, herní nabídka `center`).
 - **Záložky (M4.11, ADR 0043; obsah M4.15):** sloupec záložek vlevo – Grafika (tři karty kvality
-  s popisem, poznámka o obnovení stránky, FPS), Zvuk (stav zvuku s tlačítkem, pět hlasitostí se
-  ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy, odezva
+  s popisem, poznámka o obnovení stránky, celá obrazovka s návodem k instalaci, monitor výkonu), Zvuk (stav zvuku s tlačítkem, pět hlasitostí se
+  ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy
   | klávesy oken jen ke čtení), Ovládání (Vždy běžet, Automaticky sbírat kořist, Útok levým
-  tlačítkem, Průvodce prvními kroky | tabulka kláves, pevné ovládání, Výchozí klávesy) a Kamera
+  tlačítkem, Průvodce prvními kroky | Výchozí a Původní klávesy, tabulka kláves, pevné ovládání) a Kamera
   (citlivost, obrácení, dotáčení | klávesy kamery jen ke čtení).
   `ui/settings/settings-tabs.ts` je čistý modul: pořadí a popisky (`SETTINGS_TABS`,
   `SETTINGS_TAB_LABEL_KEYS` = dosavadní názvy sekcí, seznam má jméno `ui.settings_tabs.label`),
@@ -620,7 +647,14 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   `data-testid=setting-showStatus`). Výchozí `true`; `salvageInterface` doplní chybějící nebo
   nesmyslnou hodnotu výchozí, takže uložený záznam v6 bez pole se načte se zobrazeným panelem
   a verze se nezvyšuje. HUD ho čte v `App` (viz [client-hud](client-hud.md)).
-- **Nastavení v6 (M4.10, aktuální; sdílené se souběžným M4.9):** stejný klíč `ronnage.settings.v1`,
+- **Nastavení v7 (M4.16, aktuální):** stejný klíč, `version` 7. `migrateBindingsToV7` přesune jen akce, které jsou
+  přesně na staré výchozí klávese (`PRE_M416_DEFAULTS`): `pickup` na `F` a mezerník, `attack` bez klávesy,
+  `inventory` přidá `B`, `run_hold` bez klávesy; klávesu, kterou používá jiná akce, přeskočí. Kdo měl „Vždy běžet“
+  zapnuté sám, tomu `Shift` zůstane. `alwaysRun` se zapne, `controls.keysNotice` si pamatuje, co se změnilo, dokud to hráč nedostane řečeno, a záznam se hned
+  uloží. **Dvě karty (M4.16):** `reread()` převezme zápis jiné karty (událost `storage`) a `set()` zapíše jen to, co
+  se liší od toho, co stránka znala, takže stará karta nevrátí staré hodnoty. `interface.monitor` nahrazuje `graphics.showFps` a `interface.showPing`; zapne se jen tomu, kdo měl FPS
+  (odezva byla výchozí, takže o přání nic neříká).
+- **Nastavení v6 (M4.10, předchozí; sdílené se souběžným M4.9):** stejný klíč `ronnage.settings.v1`,
   `version` 6, nové pole `controls.autoLoot` („Automaticky sbírat kořist“ v sekci Ovládání, výchozí
   zapnuto, nápověda s poloměrem z katalogu předmětů) a akce `admin_menu` (sekce Rozhraní, výchozí
   `F10`, štítek `ui.keybind.action.admin_menu`, na konci `KEY_ACTION_IDS`). Migrace je samostatná
@@ -655,12 +689,11 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   (`ui.keybind.press_key`): další stisk (posluchač v capture fázi, událost se spotřebuje) se
   přiřadí; `Esc` zruší, `Backspace` klávesu odebere, rezervovaná klávesa nebo Ctrl/Alt ukáže
   `ui.keybind.reserved`, klávesa jiné akce nabídne „Prohodit“ / „Zrušit“
-  (`ui.keybind.conflict`). Stisky s Ctrl/Alt/Meta jdou dál prohlížeči. „Výchozí klávesy“ vrátí
-  `defaultBindings()`. Pravidla jsou čistý automat `idle → capturing → conflict → idle`
+  (`ui.keybind.conflict`). Stisky s Ctrl/Alt/Meta jdou dál prohlížeči. „Výchozí klávesy“ a „Původní klávesy“
+  nastaví celou sadu i způsob běhu (`withKeySet`). Pravidla jsou čistý automat `idle → capturing → conflict → idle`
   (`startCapture`, `captureKey`, `resolveConflict`) v `settings-model.ts`.
 - **Rozhraní:** posuvník velikosti rozhraní (projeví se po puštění, protože se zvětšuje i panel)
-  a přepínače stavového panelu (M4.11, s nápovědou), kompasu, minimapy, otáčení minimapy
-  a odezvy. Přepínače jsou v `INTERFACE_TOGGLES` (`settings-model.ts`, volitelné `hintKey`).
+  a přepínače stavového panelu (M4.11, s nápovědou), kompasu, minimapy a otáčení minimapy. Přepínače jsou v `INTERFACE_TOGGLES` (`settings-model.ts`, volitelné `hintKey`).
 
 ## Zvuk
 
@@ -731,6 +764,8 @@ nezvyšuje (změnu zapiš do `docs/CONTRACTS.md`).
    seznamu povinných klíčů milníku (dříve `SHELL_I18N_KEYS` v
    `tools/content-build/src/shell-i18n-keys.ts`).
 4. Projevení změny zapoj v `main.ts` přes `settings.subscribe`.
+5. Rozhodni, jestli pole patří k účtu (`controls`, `camera`, část `interface`). Pak zvyš číslo jeho části v
+   `SECTION_FORMATS` ([client-account-settings.md](client-account-settings.md)).
 
 ## Jak přidat obrazovku nebo panel
 
@@ -751,14 +786,14 @@ nezvyšuje (změnu zapiš do `docs/CONTRACTS.md`).
 Čisté moduly mají testy vedle kódu (`*.test.ts`, projekt `client`): `lobby-model`,
 `character-preview` (otáčení, tažení, pixel ratio, kamera), `character-model` (primitiva,
 barva, uvolnění), `escape`, `screen-presentation`, `controls-model`, `settings-store`, `quality`,
-`camera-input`, `settings-model`, `fps-meter`, `escape-key` a zvuk (`game-audio`,
+`camera-input`, `settings-model`, `escape-key` a zvuk (`game-audio`,
 `music-director`, `sfx`, `town-bounds`). M4.3: `asset-registry` (falešný loader), `anim-state`,
 `animator`, `appearance-render`, `character-figure`, `creature-figure`, `terrain-material`
 (váhy povrchů), `prop-placement`/`prop-layer`, `appearance-model`, `about-panel`, `quality`.
 M4.5: `keymap` (konflikty, mapa kódů, popisky kláves), `world-keys` (stisk/držení, překryv,
 modifikátory, XOR běhu), `run-intent` (slučování `set_run`), `keybind-model` (zachytávání,
 konflikt, prohození, výchozí), `controls-model` (generovaný seznam, klíče existují v `cs.yaml`),
-`target-model` (cíl cíle, pásma), `ping-meter`, `run-pill`, `anim-state` (rychlost klipu běhu),
+`target-model` (cíl cíle, pásma), `run-pill`, `anim-state` (rychlost klipu běhu),
 `escape` (mapa), `escape-key` (zachytávání), `connection` (`run_state`, `retimed`, ping).
 M4.3.1: `lighting` (tónování, směr slunce, přichycení stínu, poloměr PCF), `sky` (barva oblohy,
 kopule), `terrain-material` (plán detailu, počet vzorků ≤ 16, hladké normály), `terrain`
@@ -788,6 +823,9 @@ starší záznam), `controls-model` (texty tabulky kláves, žádné klíče zru
 v `cs.yaml`), `title-screen` (bez položky Ovládání), `lobby-model` (dostupnost mazání, poznámka
 plného účtu). Záložky (klávesnice, paměť, zrušení zachytávání, úzký pás) se ověřily v headless
 Chrome (M4.11.md §14).
+M4.16: `account-settings`, `fullscreen` (skutečný stav, zámek `Esc`, okno aplikace, návod k instalaci),
+`keyboard-focus`, `keys-notice`, `inventory-keys` (držený mezerník, tlačítko z klávesnice), `dialogue-window` (odpověď
+klávesou). Klávesy a rozhovor se ověřily ve hře v Chrome i v systémovém WebKitu.
 M4.15: `game-audio` (aktivace, `Esc`, `interrupted`, životnost posluchačů, obnova bez gesta, výměna
 mrtvého kontextu, opakování stažení), `sound-model`, `sound-button` (stisk, který zvuk odemkne,
 neztlumí), `game-menu` (nabídka zůstává pod dialogy, změna role), `settings-model`
@@ -797,7 +835,7 @@ Vzhled a WebGL se ověřují v prohlížeči podle M4.4.md §14.2 a M4.3.md §13
 
 ## Omezení
 
-- Nastavení (včetně kláves) se nepřenáší mezi zařízeními. Myš a `Esc` přenastavit nejde,
+- Myš a `Esc` přenastavit nejde,
   kombinace s Ctrl/Alt/Meta také ne. Samostatný klip sprintu není (běh = zrychlený klip `run`).
 - Dva WebGL kontexty současně jen v lobby (náhled); svět se mezitím nekreslí.
 - Od M4.11 jde postavu smazat (měkce, bez obnovení pro hráče, ADR 0042); přejmenovat ji nejde.

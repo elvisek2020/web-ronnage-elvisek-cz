@@ -18,6 +18,10 @@ export interface ComfortMetrics {
   readonly superActive: Gauge<'switch'>;
   /** Mobs killed by a character with the one-hit switch on (they give XP and loot as usual). */
   readonly superKills: Counter;
+  /** M4.16: walks into the range of a skill; end: used | cancelled | refused */
+  readonly skillApproaches: Counter<'end'>;
+  /** M4.16: `/api/settings`; method: get | put; result: ok | invalid_request | rate_limited | error */
+  readonly accountSettings: Counter<'method' | 'result'>;
 }
 
 export const SUPER_SWITCH_LABELS = ['speed', 'health', 'one_hit'] as const;
@@ -65,6 +69,18 @@ export function createComfortMetrics(registers: Registry[]): ComfortMetrics {
     superKills: new Counter({
       name: 'ronnage_super_kills_total',
       help: 'Mobs killed by a character in the staff one-hit mode (M4.15)',
+      registers,
+    }),
+    skillApproaches: new Counter({
+      name: 'ronnage_skill_approaches_total',
+      help: 'Ended walks into the range of a skill by end: used, cancelled, refused (M4.16)',
+      labelNames: ['end'],
+      registers,
+    }),
+    accountSettings: new Counter({
+      name: 'ronnage_account_settings_total',
+      help: 'Requests for the settings of an account by method and result (M4.16)',
+      labelNames: ['method', 'result'],
       registers,
     }),
   };

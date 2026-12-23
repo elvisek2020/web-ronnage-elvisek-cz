@@ -274,8 +274,6 @@ ui.settings:
   quality_high: Vysoká
   quality_hint: Změna se projeví hned. Když se obraz trhá, zvol nižší kvalitu.
   reload_note: Vyhlazování hran se změní až po obnovení stránky.
-  show_fps: Zobrazovat FPS
-  fps: '{fps} FPS'
   camera_sensitivity: Citlivost otáčení kamery
   camera_sensitivity_value: '{value, number, ::.00}×'
   camera_invert: Obrátit směr otáčení
@@ -361,8 +359,9 @@ ui.run:
   walking: Chůze
   running: Běh
   locked: V boji jen chůze
-  always_on: 'Vždy běžet: zapnuto'
-  always_off: 'Vždy běžet: vypnuto'
+  # The key that switches between running and walking (R).
+  always_on: Postava teď běží.
+  always_off: Postava teď chodí.
 
 ui.target:
   of_target: 'Cílí na: {name}'
@@ -376,11 +375,6 @@ ui.target:
     even: vyrovnaná
     hard: těžká
     deadly: smrtelně nebezpečná
-
-ui.hud:
-  ping: '{ms, number, integer} ms'
-  ping_label: Odezva serveru
-  ping_unknown: '– ms'
 
 ui.keybind:
   title: Klávesy
@@ -411,15 +405,15 @@ ui.keybind:
     map_pin_keys: Pravé tlačítko na mapě
   action:
     stop: Zastavit
-    run_hold: Běžet (podržet)
-    run_toggle: Přepnout chůzi a běh
+    run_hold: 'Chůze / běh: jen při držení'
+    run_toggle: 'Chůze / běh: přepnout'
     attack: Útok na cíl
     tab_target: Další nejbližší cíl
     camera_left: Otočit kameru doleva
     camera_right: Otočit kameru doprava
     camera_tilt_up: Pohled k obzoru
     camera_tilt_down: Pohled víc shora
-    character: Panel postavy
+    character: Okno Postava
     map: Mapa světa
     minimap_zoom_in: Přiblížit minimapu
     minimap_zoom_out: Oddálit minimapu
@@ -456,7 +450,6 @@ ui.interface:
   show_compass: Zobrazovat kompas
   show_minimap: Zobrazovat minimapu
   minimap_rotate: Minimapa se otáčí s kamerou
-  show_ping: Zobrazovat odezvu serveru
 
 # M4.6: keyboard steering (WASD) and the first-steps guide (docs/milestones/M4.6.md §10). Own dotted
 # blocks right before ui.credits, so the parallel milestone M4.7 (chat) merges cleanly.
@@ -489,9 +482,14 @@ ui.tutorial:
     move:
       title: Pohyb
       text: 'Choď klávesami {forward} {left} {back} {right} nebo klikni levým tlačítkem do terénu.'
+    # M4.16: the key that talks also answers, picks up and uses things.
+    talk:
+      title: Rozhovor
+      text: 'Dojdi k člověku a klávesou {talk} ho oslovíš. Stejnou klávesou odpovídáš, sbíráš kořist a používáš věci ve světě.'
     run:
       title: Běh
-      text: 'Podrž {run} a postava poběží. Klávesou {toggle} zapneš trvalý běh. Po úderu nebo zásahu v boji postava chvíli jen chodí.'
+      # M4.16: {always_run} is the setting controls.alwaysRun (yes | no).
+      text: '{always_run, select, no {Postava teď chodí. Klávesou {toggle} zapneš běh a stejnou klávesou ho zase vypneš.} other {Postava běží sama od sebe. Klávesou {toggle} přepneš na chůzi a stejnou klávesou zpátky.}} Po úderu nebo zásahu v boji postava chvíli jen chodí.'
     target:
       title: Výběr cíle
       text: 'Klávesou {target} vybereš nejbližšího tvora. Hráče vybereš levým tlačítkem, kohokoli pravým. Výběr zrušíš klávesou Esc.'
@@ -886,8 +884,8 @@ error.inventory:
   busy: Předchozí změna se ještě ukládá, zkus to za chvilku.
   failed: Změnu se nepodařilo uložit. Nic se neztratilo.
 
-ui.keybind.action.inventory: Inventář
-ui.keybind.action.pickup: Sebrat / promluvit
+ui.keybind.action.inventory: Batoh
+ui.keybind.action.pickup: Promluvit / sebrat / použít
 ui.keybind.fixed_action.loot_labels: Názvy kořisti
 ui.keybind.fixed_action.loot_labels_keys: Alt (podržet)
 ui.keybind.fixed_action.loot_click: Sebrat kořist
@@ -949,7 +947,7 @@ ui.skills:
   # Skill book panel (key K).
   book_title: Kniha dovedností
   book_empty: Toto povolání zatím nemá žádné dovednosti.
-  book_hint: Přetáhni dovednost na lištu dole. Pravým tlačítkem na liště pozici vyprázdníš.
+  book_hint: Přetáhni dovednost na lištu dole. Tažením mimo lištu nebo pravým tlačítkem ji zase odebereš.
   close: Zavřít
   book_actions: Základní akce
   book_skills: Dovednosti povolání
@@ -1006,7 +1004,7 @@ ui.skills:
   slot_empty_hint: 'Volná pozice. Přetáhni sem dovednost z knihy dovedností ({key}).'
   slot_empty_hint_unbound: Volná pozice. Přetáhni sem dovednost z knihy dovedností.
   slot_cooldown: 'Znovu za {seconds, number} s'
-  slot_clear_hint: Pravým tlačítkem pozici vyprázdníš, tažením ji přesuneš jinam.
+  slot_clear_hint: Pravým tlačítkem pozici vyprázdníš.
   # Notice and Deník line when a level-up unlocks skills.
   learned: 'Nová dovednost: {name}'
   # Chat commands (/help lines and answers).
@@ -1738,7 +1736,6 @@ ui.settings_panel:
   quality_medium_text: Podrobné postavy a stavby, textury, stíny, počasí a noční světla. Dobrá volba pro většinu počítačů.
   quality_high_text: Delší dohled, měkčí stíny, hustší tráva a jemnější obraz. Pro počítače s výkonnou grafikou.
   display: Zobrazení
-  show_fps_hint: Počet snímků za sekundu se ukáže v pravém dolním rohu.
   mixer: Hlasitost
   sound_state: Stav zvuku
   rotation: Otáčení
@@ -1933,7 +1930,7 @@ ui.shop:
   hint_trade: obchod
   hint_dbl: 'Dvojklik: rovnou obchod'
   hint_prices: ceny
-  hint_back: zpět k rozhovoru
+  hint_back: zavřít
   quip:
     better: Tohle ti sedne. To vidím i odsud.
     same: Dobrý kus, ale lepší než ten tvůj nebude.

@@ -12,12 +12,14 @@
  *   the client can read the token from the URL fragment (`#token=…`, never sent to nginx) and
  *   POST it.
  * - P1: the reset link target `/reset-password` serves the SPA the same way (ADR 0018);
- * - M6: `/content-hash.txt` of the client build is served (never cached), see scenario `verify`.
+ * - M6: `/content-hash.txt` of the client build is served (never cached), see scenario `verify`;
+ * - ADR 0054: `/download/` is the desktop app or a plain 404 (`downloads.ts`).
  */
 import { API_ROUTES, RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH } from '@ronnage/protocol';
 import { E2eError, check, describeError } from './assert';
 import { collectBundleFiles } from './bundle-files';
 import { TIMEOUTS } from './config';
+import { checkDownloads } from './downloads';
 import { CONTENT_HASH_PATH, parseContentHash } from './verify';
 
 export interface EntrypointOptions {
@@ -166,4 +168,9 @@ export async function runEntrypoint(options: EntrypointOptions): Promise<void> {
     hashCache.includes('no-cache'),
     `GET ${CONTENT_HASH_PATH}: Cache-Control "${hashCache}", expected no-cache`,
   );
+
+  // 7. Desktop app (ADR 0054) ---------------------------------------------------------------
+  log('7. /download/');
+  const packages = await checkDownloads((path, init) => get(baseUrl, path, init));
+  log(packages > 0 ? `  ${packages} packages` : '  the service `downloads` does not run (404)');
 }

@@ -1,6 +1,6 @@
 /**
  * `POST /api/bug-report` (P1, ADR 0019, docs/milestones/P1.md §4.4): Bearer → per-account rate
- * limit → own JSON parser (32 kB, the router default of 16 kB is too small for a full report) →
+ * limit (players only, staff report without one) → own JSON parser (32 kB, the router default of 16 kB is too small for a full report) →
  * Zod → `BugReportService.submit` → `201 {id}`. No e-mail verification gate: an unverified
  * account may report a problem too (ADR 0019).
  */
@@ -16,6 +16,7 @@ import type { AccessTokenVerifier } from '../auth/types';
 import type { BugReportService } from '../bug-reports';
 import { loggableError, type Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
+import type { ModerationRepository } from '../moderation/types';
 import { authenticatedAccountId, requireBearer } from './bearer';
 import { sendError } from './errors';
 import { guarded, rateLimit } from './middleware';
@@ -27,6 +28,10 @@ export interface BugReportRouteDeps {
   readonly tokens: AccessTokenVerifier;
   /** `HttpRateLimits.bugReportPerAccount`, keyed by account id. */
   readonly limiter: RateLimiter;
+  /** Role and ban read from the DB: `gm` and `admin` have no limit. Absent = everybody has it. */
+  readonly staff?: Pick<ModerationRepository, 'staffStatusOf'>;
+  /** Wall clock in epoch ms. */
+  readonly now: () => number;
   readonly metrics: ServerMetrics;
   readonly logger: Logger;
 }
@@ -56,6 +61,17 @@ export function mountBugReportRoutes(router: Router, deps: BugReportRouteDeps): 
   const logger = deps.logger.child({ component: 'bug-report-routes' });
   const counted = (result: string) => metrics.bugReports.inc({ result });
 
+  /** A failed read keeps the limit: the exemption is a comfort, never a reason for a 500. */
+  const isStaff = async (accountId: string): Promise<boolean> => {
+    try {
+      const status = await deps.staff?.staffStatusOf(accountId, new Date(deps.now()));
+      return !!status && status.role !== 'player' && status.bannedUntil === null;
+    } catch (error) {
+      logger.warn({ err: loggableError(error), accountId }, 'staff role not read');
+      return false;
+    }
+  };
+
   router.post(
     API_ROUTES.bugReport.slice(API_PATH_PREFIX.length),
     requireBearer(deps.tokens),
@@ -66,6 +82,7 @@ export function mountBugReportRoutes(router: Router, deps: BugReportRouteDeps): 
         metrics.httpRateLimited.inc({ route: 'bug_report' });
         counted('rate_limited');
       },
+      isStaff,
     ),
     reportJsonBody(() => counted('invalid_request')),
     guarded(

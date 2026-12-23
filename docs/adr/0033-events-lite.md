@@ -101,3 +101,17 @@ v9 ještě nevyšel (smí se rozšířit, ne zvýšit), formát obsahu 10 se nez
   jejich základ (fáze, příspěvek, odměny přes ledger).
 - Mezery: čekající odměna nepřežije restart; při desítkách hráčů může pevný práh `min_share`
   vyřadit i poctivé hráče (práh je v obsahu, při potížích se sníží); invaze nepoškozuje město.
+
+## Dodatek M4.16 (2026-12-23): odměna podle úrovně
+
+**Mění bod 7** (stejná odměna pro všechny). 300 XP a 120 zlatých bylo 57 % úrovně 2 a 0,5 % úrovně 15, takže
+začátečník jednou invazí přeskočil půl úrovně a vysoké postavy neměly proč přijít.
+
+1. **Nepovinné `reward.by_level`:** XP jako podíl úrovně (4 %, nejméně 30), SP poměrem, peníze tabulkou po úrovních
+   (asi 5 % výdělku úrovně) a předměty s rozsahem `levels`. Měřítkem je denní zakázka (4,5 %): invaze má lákat,
+   ne nahrazovat úkoly. Bez `by_level` platí pevné částky (cvičný poplach).
+2. Podíl z odměny podle příspěvku dál zamítáme, důvody bodu 7 platí. Odměna je stejná pro všechny **téže úrovně**.
+3. **Kdo má nárok:** celý nájezd má 1420 HP, 2 % jsou 29 bodů. Silná postava porazí vlče jednou ranou a zdraví
+   neztrácí, takže začátečníci a léčitelé odcházeli s prázdnou. Proto body za první zásah do každého útočníka,
+   za pomoc bojujícímu (jednou za vlnu a příjemce) a strop prahu 20 bodů. Přihlížející nemá nic dál.
+4. Tvar patří odměně, ne invazi: další druhy událostí ho převezmou beze změny.

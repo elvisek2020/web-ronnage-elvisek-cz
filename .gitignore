@@ -29,6 +29,8 @@ coverage/
 
 # Generated content bundle
 content/dist/
+# Packages of the desktop app for a local build of ops/downloads
+/ops/downloads/files/
 # Raw asset archives (ADR 0014). No trailing slash, so a symlinked worktree copy is ignored too.
 /assets/pilot
 /assets/vendor

@@ -1,0 +1,162 @@
+/**
+ * Walking into the reach of a target: shared by the auto-attack (`combat.update`) and, since M4.16
+ * (ADR 0031 addendum), by a player's skill out of range (`skills.approach`).
+ */
+import type { EntityId, SimContext } from '../../core';
+import { MOVEMENT_ERRORS, MovePath, planMove, steerVelocityOf } from '../movement';
+import { Position } from '../spatial';
+import { distanceXZ } from './api';
+
+/** `planMove` failure that means "try again later" (path-search budgets, ADR 0008). */
+const BUSY = 'busy';
+/**
+ * M4.6: `planMove` failures of a lead goal in front of a steering target (into a wall, off the
+ * zone, behind water) after which the chase retries once with the standing-target goal.
+ */
+const LEAD_RETRY_REASONS: ReadonlySet<string> = new Set([
+  MOVEMENT_ERRORS.blocked,
+  MOVEMENT_ERRORS.out_of_bounds,
+  MOVEMENT_ERRORS.unreachable,
+]);
+
+/** `planMove` failures that keep the chase and try the approach again later. */
+const KEEP_REASONS: ReadonlySet<string> = new Set([BUSY, MOVEMENT_ERRORS.immobile]);
+
+/** M4.13: `planMove` failures that prove there is no (short enough) way to the target. */
+const UNREACHABLE_REASONS: ReadonlySet<string> = new Set([
+  MOVEMENT_ERRORS.unreachable,
+  MOVEMENT_ERRORS.detour,
+  MOVEMENT_ERRORS.blocked,
+]);
+
+/** What a chase remembers between two plans (fields of `AutoAttack` and `SkillApproach`). */
+export interface ApproachPlan {
+  /** Earliest `clock.nowMs` of the next plan. */
+  repathAtMs: number;
+  /** Goal of the running path; null = none planned (yet, or the last try has to be repeated). */
+  goal: { x: number; z: number } | null;
+}
+
+export interface ApproachOptions {
+  /** `MovePath.by` of the paths. */
+  by: string;
+  seq: number;
+  /** How far from a standing target the walk ends (m). */
+  standOffM: number;
+}
+
+/**
+ * - `keep`: the running path is still good (or it is too early to try again);
+ * - `planned`: remember this plan (`goal` null = no path now, the search has no credit or the walker
+ *   is rooted: try again at `repathAtMs`);
+ * - `lost`: no way; `unreachable` = proven, not just too far or out of the zone.
+ */
+export type ApproachStep =
+  { kind: 'keep' } | ({ kind: 'planned' } & ApproachPlan) | { kind: 'lost'; unreachable: boolean };
+
+/**
+ * The point `lead` metres along the polyline from `from` through `waypoints` (the last waypoint
+ * when the polyline is shorter): where a walking target will be after `lead` metres.
+ */
+function leadPoint(
+  from: { x: number; z: number },
+  waypoints: readonly { x: number; z: number }[],
+  lead: number,
+): { x: number; z: number } {
+  let x = from.x;
+  let z = from.z;
+  let left = lead;
+  for (const w of waypoints) {
+    const dx = w.x - x;
+    const dz = w.z - z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d >= left) {
+      return d > 0 ? { x: x + (dx / d) * left, z: z + (dz / d) * left } : { x, z };
+    }
+    x = w.x;
+    z = w.z;
+    left -= d;
+  }
+  return { x, z };
+}
+
+/**
+ * One tick of the walk of `walker` to `target`, called only while the target is out of reach (both
+ * have a Position). No own path running (first plan, arrived, halted) -> plan now, unless the last
+ * try has to wait (goal null + repathAtMs ahead). A running one is re-planned at most every
+ * `repath_interval_ms` and only when the target moved more than `repath_min_shift_m` from its goal.
+ */
+export function planApproach(
+  ctx: SimContext,
+  walker: EntityId,
+  target: EntityId,
+  plan: ApproachPlan,
+  options: ApproachOptions,
+): ApproachStep {
+  const { world, clock, content } = ctx;
+  const rules = content.balance.combat;
+  const now = clock.nowMs;
+  const position = world.require(walker, Position);
+  const targetPosition = world.require(target, Position);
+  if (world.get(walker, MovePath)?.by === options.by) {
+    if (now < plan.repathAtMs) return { kind: 'keep' };
+    if (plan.goal !== null && distanceXZ(plan.goal, targetPosition) <= rules.repath_min_shift_m) {
+      return { kind: 'keep' };
+    }
+  } else if (plan.goal === null && now < plan.repathAtMs) {
+    return { kind: 'keep' };
+  }
+  // M4.5 (ADR 0016): a walking target is chased at the point of its own path where it will be
+  // one repath interval from now (no stand-off offset). Aiming at its stale position, short of it,
+  // made the attacker arrive behind a target that walks straight away, waste the arrival tick and
+  // stay out of reach whatever its speed; the caller's reach check halts the chase in time anyway.
+  const targetPath = world.get(target, MovePath);
+  // M4.6 (ADR 0022): a steering target has no path; it is led by its steering velocity over the
+  // same repath interval. A lead goal that cannot be planned (wall, zone edge, other region) falls
+  // back to the standing-target goal once.
+  const steer = targetPath ? null : steerVelocityOf(world, target);
+  const d = distanceXZ(position, targetPosition);
+  const standingGoal =
+    d > 0
+      ? {
+          x: targetPosition.x + ((position.x - targetPosition.x) / d) * options.standOffM,
+          z: targetPosition.z + ((position.z - targetPosition.z) / d) * options.standOffM,
+        }
+      : { x: targetPosition.x, z: targetPosition.z };
+  let goal: { x: number; z: number };
+  if (targetPath) {
+    goal = leadPoint(
+      targetPosition,
+      targetPath.waypoints,
+      (targetPath.speed * rules.repath_interval_ms) / 1000,
+    );
+  } else if (steer) {
+    const leadS = rules.repath_interval_ms / 1000;
+    goal = { x: targetPosition.x + steer.vx * leadS, z: targetPosition.z + steer.vz * leadS };
+  } else {
+    goal = standingGoal;
+  }
+  const chase = { seq: options.seq, by: options.by, maxPathLengthM: rules.max_chase_path_m };
+  let result = planMove(ctx, walker, goal, chase);
+  if (steer && !result.ok && LEAD_RETRY_REASONS.has(result.reason)) {
+    goal = standingGoal;
+    result = planMove(ctx, walker, goal, chase);
+  }
+  // M4.13 (M4.13.md §2.5): the stand-off point (or the lead point of a walking target, e.g. a scared
+  // mob) may lie in a wall or behind a detour although the target itself can be reached: the approach
+  // retries once with the target's own position before it is given up.
+  if (!result.ok && !KEEP_REASONS.has(result.reason)) {
+    const searched = result.reason === MOVEMENT_ERRORS.detour;
+    goal = { x: targetPosition.x, z: targetPosition.z };
+    result = planMove(ctx, walker, goal, chase);
+    // The first search already spent the credit: `busy` would repeat both searches for ever.
+    if (searched && !result.ok && result.reason === BUSY) {
+      result = { ok: false, reason: MOVEMENT_ERRORS.detour };
+    }
+  }
+  const repathAtMs = now + rules.repath_interval_ms;
+  if (result.ok) return { kind: 'planned', repathAtMs, goal };
+  // M7: a rooted walker (`Immobile` by `effects`) keeps its intent and retries like `busy`.
+  if (KEEP_REASONS.has(result.reason)) return { kind: 'planned', repathAtMs, goal: null };
+  return { kind: 'lost', unreachable: UNREACHABLE_REASONS.has(result.reason) };
+}

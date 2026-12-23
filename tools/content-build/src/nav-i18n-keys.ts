@@ -54,9 +54,6 @@ export const NAV_I18N_KEYS = [
   'ui.target.con.even',
   'ui.target.con.hard',
   'ui.target.con.deadly',
-  'ui.hud.ping',
-  'ui.hud.ping_label',
-  'ui.hud.ping_unknown',
   'ui.keybind.title',
   'ui.keybind.hint',
   'ui.keybind.press_key',
@@ -121,5 +118,4 @@ export const NAV_I18N_KEYS = [
   'ui.interface.show_compass',
   'ui.interface.show_minimap',
   'ui.interface.minimap_rotate',
-  'ui.interface.show_ping',
 ] as const;

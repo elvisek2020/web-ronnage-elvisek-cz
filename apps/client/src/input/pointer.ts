@@ -4,8 +4,8 @@
  * `second_click` = only a click on the already selected mob attacks); left click on a player or a
  * dead mob -> select only; left click on a ground drop (M5 §10.6) -> pickup; right click (no drag)
  * on an entity -> `interact` (picks up a ground drop, talks to a person, otherwise selects); left click
- * on a person (M6) -> `interact` too; `F` or the attack button -> auto-attack
- * the target; Tab -> next nearest mob; `X` -> stop (M4.6, was `S`); `V` (`sit`) -> sit down or
+ * on a person (M6) -> `interact` too; a bound `attack` key or the attack slot ->
+ * auto-attack the target; Tab -> next nearest mob; `X` -> stop (M4.6, was `S`); `V` (`sit`) -> sit down or
  * stand up; right-drag or Q/E (←/→) -> orbit the camera (360°). The click rules are the pure
  * `click-intent.ts`; the app classifies the picked entity (`classify`).
  * M4.6: W/A/S/D (`move_*` hold actions) steer relative to the camera: the app polls `moveAxes()`
@@ -32,6 +32,7 @@ import {
   type ClickIntent,
   type ClickedEntity,
 } from './click-intent';
+import { isKeyboardWidget } from './keyboard-focus';
 import { hotbarSlotOfAction, type KeyActionId, type KeyBindings } from './keymap';
 import { NO_MOVE_AXES, hasMove, moveAxesOf, type MoveAxes } from './steer-keys';
 import { WorldKeys, pitchDirection, yawDirection, type HoldChanges } from './world-keys';
@@ -530,6 +531,7 @@ export function bindWorldInput(
         altKey: event.altKey,
         metaKey: event.metaKey,
         typing: isTypingTarget(event.target),
+        widget: isKeyboardWidget(event.target),
       },
       { enabled: target.enabled(), mapOpen: target.mapOpen() },
     );
@@ -539,6 +541,10 @@ export function bindWorldInput(
   };
   const onKeyUp = (event: KeyboardEvent) => holdsChanged(keys.keyUp(event.code));
   const onBlur = () => holdsChanged(keys.clear());
+  // M4.16: releases can get lost while the tab is hidden or the window changes to full screen.
+  const onHidden = () => {
+    if (document.hidden) onBlur();
+  };
   // M4.7: Enter opens the chat input while WASD is held: release the keys (steer {angle: null}).
   const onFocusIn = (event: FocusEvent) => {
     if (isTypingTarget(event.target)) holdsChanged(keys.textFocus());
@@ -556,6 +562,10 @@ export function bindWorldInput(
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   window.addEventListener('focusin', onFocusIn);
+  if (typeof document !== 'undefined') {
+    document.addEventListener?.('visibilitychange', onHidden);
+    document.addEventListener?.('fullscreenchange', onBlur);
+  }
 
   return {
     yawDirection: () => (active() ? yawDirection((id) => keys.holding(id)) : 0),
@@ -581,6 +591,9 @@ export function bindWorldInput(
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focusin', onFocusIn);
+      if (typeof document === 'undefined') return;
+      document.removeEventListener?.('visibilitychange', onHidden);
+      document.removeEventListener?.('fullscreenchange', onBlur);
     },
   };
 }

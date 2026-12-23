@@ -113,6 +113,14 @@
   color: var(--rl-fg-2);
   font-size: var(--fs-s);
 }
+/* M4.16: the key that talks also answers: on the focused row, which it would press. */
+.rl-choice__confirm {
+  display: none;
+  flex: none;
+}
+.rl-choice:focus:not([aria-disabled='true']) .rl-choice__confirm {
+  display: block;
+}
 .rl-choice.is-strong {
   border-color: var(--rl-line-2);
   background: linear-gradient(90deg, rgb(230 190 100 / 17%), rgb(230 190 100 / 5%));

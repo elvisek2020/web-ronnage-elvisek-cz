@@ -51,6 +51,7 @@ describe('tutorial panel content', () => {
     const bindings = defaultBindings();
     bindings.move_forward = ['KeyZ', 'KeyW'];
     bindings.run_toggle = [null, null];
+    bindings.run_hold = ['ShiftLeft', null];
     expect(
       tutorialPanelContent(tutorial, { kind: 'step', stepIndex: 0 }, null, t, bindings)?.text,
     ).toBe('Choď klávesami Z A S D.');
@@ -63,8 +64,8 @@ describe('tutorial panel content', () => {
 
   it('M4.8: the attack step names the attack and the sit key (rebindable)', () => {
     const bindings = defaultBindings();
-    expect(stepKeyParams({ attack: 'attack', sit: 'sit' }, bindings, t)).toEqual({
-      attack: 'F',
+    expect(stepKeyParams({ attack: 'hotbar_1', sit: 'sit' }, bindings, t)).toEqual({
+      attack: '1',
       sit: 'V',
     });
     bindings.sit = ['KeyB', null];
@@ -75,15 +76,35 @@ describe('tutorial panel content', () => {
     const view = { kind: 'step', stepIndex: 3 } as const;
     const bindings = defaultBindings();
     expect(tutorialPanelContent(tutorial, view, null, t, bindings)?.text).toBe(
-      'Klikni na tvora, nebo F.',
+      'Klikni na tvora, nebo 1.',
     );
     expect(tutorialPanelContent(tutorial, view, null, t, bindings, 'instant')?.text).toBe(
-      'Klikni na tvora, nebo F.',
+      'Klikni na tvora, nebo 1.',
     );
     expect(tutorialPanelContent(tutorial, view, null, t, bindings, 'second_click')?.text).toBe(
-      'Vyber tvora a klikni znovu, nebo F.',
+      'Vyber tvora a klikni znovu, nebo 1.',
     );
-    expect(stepSettingParams('second_click')).toEqual({ click_attack: 'second_click' });
+    expect(stepSettingParams('second_click', true)).toEqual({
+      click_attack: 'second_click',
+      always_run: 'yes',
+    });
+  });
+
+  it('M4.16: the run step says what the key really does', () => {
+    const view = { kind: 'step', stepIndex: 1 } as const;
+    const step = 'ui.tutorial.step.run.text';
+    const said = createTranslator('cs', {
+      'ui.tutorial.title': 'x',
+      'ui.tutorial.progress': 'x',
+      'ui.tutorial.dismiss': 'x',
+      'ui.tutorial.step.run.title': 'Běh',
+      [step]: '{always_run, select, no {Teď chodí, {toggle} = běh} other {Běží, {toggle} = chůze}}',
+    });
+    const text = (alwaysRun: boolean) =>
+      tutorialPanelContent(tutorial, view, null, said, defaultBindings(), 'instant', alwaysRun)
+        ?.text;
+    expect(text(true)).toBe('Běží, R = chůze');
+    expect(text(false)).toBe('Teď chodí, R = běh');
   });
 
   it('done message and hidden view', () => {

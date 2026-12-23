@@ -86,15 +86,18 @@ export interface EventRunView {
 /** Own contribution in the current run (`contributionOf`). */
 export interface ContributionView {
   characterId: string;
-  /** Damage to event mobs + heal_weight × healing on fighting players (floored integer). */
+  /** Damage to event mobs, healing and (M4.16) first hits and support of fighting players (floored). */
   points: number;
   /** points / all points of the run (0 when nobody has points). */
   share: number;
-  /** points ≥ max(1, total × reward.min_share). */
+  /**
+   * points ≥ min(reward.threshold_cap, max(1, total × reward.min_share)); while the run goes on with a
+   * cap only from the cap up (safe whatever the others do).
+   */
   eligible: boolean;
 }
 
-/** One planned reward (computed once, at success). */
+/** One planned reward (computed once, at success; M4.16: by the level of the character). */
 export interface EventRewardPlan {
   runId: number;
   eventId: string;

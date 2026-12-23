@@ -355,7 +355,9 @@ export class LootFigures {
       if ((event as KeyboardEvent).code === 'AltLeft' && !typing) event.preventDefault();
     };
     const onUp = (event: Event) => {
-      if (isAlt(event)) this.altHeld = false;
+      // M4.16: macOS sends no keyup for a key released while Cmd is held.
+      const meta = (event as KeyboardEvent).key === 'Meta';
+      if (meta || isAlt(event)) this.altHeld = false;
     };
     const onBlur = () => {
       this.altHeld = false;

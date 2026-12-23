@@ -27,3 +27,6 @@ export * from './route';
 export * from './npc';
 // M6.1 (docs/milestones/M6.1.md §8): quests and daily contracts.
 export * from './quests';
+// M4.16 (docs/milestones/M4.16.md): settings of the account, server load for staff.
+export * from './account-settings';
+export * from './server-perf';

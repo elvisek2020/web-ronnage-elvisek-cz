@@ -27,7 +27,8 @@ import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
 import { safeColor } from '../util/color';
-import { nameplateVisible, type PickCandidate, type TabCandidate } from '../util/targeting';
+import type { TabCandidate } from '../util/tab-target';
+import { nameplateVisible, type PickCandidate } from '../util/targeting';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CreatureFigure } from './figures/creature-figure';
@@ -298,8 +299,21 @@ export class MobFigures {
     }
   }
 
-  *tabCandidates(): Iterable<TabCandidate> {
-    for (const [id, f] of this.figures) yield { id, x: f.x, z: f.z, dead: f.last.dead };
+  /** M4.16: for Tab; `inView` = the middle of a body is in the picture and under no HUD window. */
+  *tabCandidates(
+    selfId: number | null,
+    inView: (x: number, y: number, z: number) => boolean,
+  ): Iterable<TabCandidate> {
+    for (const [id, f] of this.figures) {
+      yield {
+        id,
+        x: f.x,
+        z: f.z,
+        dead: f.last.dead,
+        attacksMe: selfId !== null && f.last.targetId === selfId,
+        visible: inView(f.x, f.y + (f.creature.height * f.scale) / 2, f.z),
+      };
+    }
   }
 
   /** Appends the shown nameplates to `out` (declutter); hidden ones (distance) are left out. */

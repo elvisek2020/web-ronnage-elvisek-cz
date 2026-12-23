@@ -15,7 +15,8 @@ import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
-import { nextTabTarget, pickEntity, pickHit, preferObjectHit } from '../util/targeting';
+import { inPicture, type CoverRect, type TabCandidate, type TabView } from '../util/tab-target';
+import { pickEntity, pickHit, preferObjectHit } from '../util/targeting';
 import { npcIndexOfPickId } from '../npc/contracts';
 import { questObjectOfPickId, type QuestObjectRef } from '../quests/contracts';
 import { bakedNpcGuide, npcsOfZone } from '../npc/npc-guide';
@@ -228,6 +229,17 @@ export class WorldView {
 
   get camera(): Camera {
     return this.view.camera;
+  }
+
+  // --- M4.16 „Monitor výkonu“ (ui/perf-monitor) ------------------------------------------------
+
+  setFrameMeter(meter: Parameters<RenderView['setFrameMeter']>[0]): void {
+    this.view.setFrameMeter(meter);
+  }
+
+  /** Of the last drawn frame, all its passes together. */
+  renderStats(): ReturnType<RenderView['renderStats']> {
+    return this.view.renderStats();
   }
 
   /** Class tints from `GET /api/meta` (set before figures appear). */
@@ -567,10 +579,24 @@ export class WorldView {
     this.personHover.show(person !== null || object !== null);
   }
 
-  /** Next Tab target among the alive visible mobs around the own character. */
-  nextTabTarget(current: number | null): number | null {
+  /**
+   * M4.16: what Tab chooses from (`util/tab-target.ts`), seen through the camera of the last frame;
+   * `covers` = the HUD rectangles now. Null without the own character.
+   */
+  tabView(covers: readonly CoverRect[]): { candidates: TabCandidate[]; view: TabView } | null {
     if (!this.players.selfPosition(this.selfPosition)) return null;
-    return nextTabTarget(this.mobs.tabCandidates(), this.selfPosition, current);
+    const { camera } = this.view;
+    const { clientWidth, clientHeight } = this.container;
+    const at = new Vector3();
+    const inView = (x: number, y: number, z: number) =>
+      inPicture(at.set(x, y, z).project(camera), clientWidth, clientHeight, covers);
+    const candidates = [...this.mobs.tabCandidates(this.selfId, inView)];
+    camera.getWorldDirection(at).setY(0);
+    // Straight down (90°): the top of the picture is „forward“.
+    if (at.lengthSq() < 1e-6) at.set(0, 1, 0).transformDirection(camera.matrixWorld).setY(0);
+    at.normalize();
+    const { x, z } = this.selfPosition;
+    return { candidates, view: { self: { x, z }, forward: { x: at.x, z: at.z } } };
   }
 
   /**

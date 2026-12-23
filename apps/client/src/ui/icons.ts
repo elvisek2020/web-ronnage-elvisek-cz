@@ -39,9 +39,12 @@ const ICONS = {
     'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z',
     'M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z',
   ],
+  // The desktop app (ADR 0054): an arrow into a tray.
+  download: ['M12 4v11M7.5 10.5L12 15l4.5-4.5', 'M4.5 15.5V20h15v-4.5'],
   back: ['M19.5 12h-15M10 6.5L4.5 12l5.5 5.5'],
   menu: ['M4.5 7h15M4.5 12h15M4.5 17h15'],
   close: ['M6 6l12 12M18 6L6 18'],
+  copy: ['M9 8.5h10.5v11H9z', 'M15 8.5v-4H4.5v11H9'],
   // Action bar (M4.8.1): the attack slot (sword for melee classes, staff for casters) and the
   // sit / stand slot. Own drawings, same 24×24 grid and stroke as the menu icons.
   blade: [

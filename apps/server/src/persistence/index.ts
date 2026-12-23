@@ -68,4 +68,12 @@ export {
   type MemoryRepositoryOptions,
   type MemorySessionRepository,
 } from './memory';
+// M4.16 (ADR 0056): settings that belong to the account.
+export { createAccountSettingsRepository } from './account-settings';
+export {
+  createMemoryAccountSettingsRepository,
+  createMemoryAccountSettingsStore,
+  type MemoryAccountSettingsRepository,
+  type MemoryAccountSettingsStore,
+} from './memory-account-settings';
 export * as schema from './schema';

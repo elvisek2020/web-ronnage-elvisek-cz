@@ -40,14 +40,14 @@ export function isClassSkill(classId: string, skillId: string, content: HotbarCo
 }
 
 /**
- * The default bar (ADR 0032 §2): slot 0 attack, slot 1 sit, then the first `slots − 2` skills of
- * the class's `skills` list (also those not learned yet), padded with null.
+ * The default bar (ADR 0032 §2, M4.16): slot 0 attack, then the first `slots − 1` skills of the
+ * class's `skills` list (also those not learned yet), padded with null. Sitting has its key; the
+ * characters from before M4.16 without rows got their old default stored by migration 0016.
  */
 export function defaultHotbar(classId: string, content: HotbarContent): Hotbar {
   const slots = hotbarSlotCount(content);
   const entries: (HotbarEntry | null)[] = [
     { type: 'action', id: 'attack' },
-    { type: 'action', id: 'sit' },
     ...classSkillsOf(classId, content).map((id): HotbarEntry => ({ type: 'skill', id })),
   ];
   const bar: Hotbar = entries.slice(0, slots);

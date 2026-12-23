@@ -24,6 +24,11 @@ declare module '../../core/events' {
      */
     'combat.target_cleared': { entity: EntityId };
     /**
+     * M4.16: the actor selected `target` with `combat.target` (also the one it already had). `skills`
+     * ends a walk into the range of another target on it.
+     */
+    'combat.target_selected': { entity: EntityId; target: EntityId };
+    /**
      * One swing was resolved (emitted BEFORE `applyDamage`, so `vitals.damaged` / `vitals.died`
      * follow it). `killed` = this hit takes the target to 0 HP.
      */

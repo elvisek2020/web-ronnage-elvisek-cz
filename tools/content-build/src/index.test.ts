@@ -358,19 +358,19 @@ describe('checkContent edge cases', () => {
     const tutorial = await readFile(join(REAL_CONTENT, 'tutorial.yaml'), 'utf8');
     // `{toggle}` of the run text is no longer listed; a `{map}` key nobody uses is added.
     const edited = tutorial
-      .replace('keys: { run: run_hold, toggle: run_toggle }', 'keys: { run: run_hold }')
+      .replace('keys: { toggle: run_toggle }', 'keys: {}')
       .replace('keys: { character: character }', 'keys: { character: character, map: map }');
     const issues = await issuesOf(await contentWith('tutorial.yaml', edited));
     expect(issues.map(({ file, path, message }) => ({ file, path, message }))).toEqual([
       {
         file: 'tutorial.yaml',
-        path: 'steps.1.keys',
+        path: 'steps.2.keys',
         message:
           'ui.tutorial.step.run.text in i18n/cs.yaml uses {toggle}, which step "run" does not list in keys',
       },
       {
         file: 'tutorial.yaml',
-        path: 'steps.5.keys',
+        path: 'steps.6.keys',
         message:
           'keys {map} of step "character" are not used by ui.tutorial.step.character.text in i18n/cs.yaml',
       },

@@ -111,7 +111,7 @@ describe('evaluateInvasion', () => {
               currencyDelta: 120,
             },
           ],
-    currency: 120,
+    currencyOf: () => 120,
   };
 
   it('accepts a clean run', () => {

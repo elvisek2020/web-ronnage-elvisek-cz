@@ -7,8 +7,9 @@ Události lite (M5.1, [ADR 0033](../adr/0033-events-lite.md),
 
 Invaze: vlny zvláštních mobů se objeví v kruhu u brány, pochodují na tržiště a cestou bojují
 s hráči. Fáze `announced` → `running` → `success` | `failure` → `ended`. Příspěvek hráče =
-účinné poškození útočníkům + `heal_weight` × léčení HP, která hráči ztratili s útočníky; každý oprávněný přispěvatel
-dostane při úspěchu stejnou odměnu (XP, SP, peníze, případně předmět) **přesně jednou**. Dál modul
+účinné poškození útočníkům + `heal_weight` × léčení HP, která hráči ztratili s útočníky, od M4.16 i první
+zásahy a pomoc bojujícím; každý oprávněný přispěvatel dostane při úspěchu odměnu podle **své úrovně** (XP, SP,
+peníze, předmět) **přesně jednou**. Dál modul
 drží účinný násobek zkušeností (o rozvrhu i ručním nastavení rozhoduje server, simulace jen
 používá číslo). Modul nezná kalendář (žádný `Date`): časy jsou `clock.nowMs`, náhoda jen
 z vlastních generátorů běhu (`eventStreamSeed`: se serverovými klíčovanými semínky
@@ -102,15 +103,25 @@ Po `ai.think` (10) a před `locomotion.unlock`. Pořadí kroku: (1) `announced` 
   ztracené s útočníky se tak započítá nejvýš jednou a léčení zranění od běžných mobů nebo
   z prostředí nic nepřináší – jeden zásah od útočníka už neotevře body za léčení kdekoli v zóně
   (oprava z revize M5.1, security-1).
+- M4.16 `contribution.first_hit_points` (nepovinné, u nájezdu 6): navíc za první účinný zásah postavy do
+  každého útočníka. Silné postavy porazí vlče jednou ranou a začátečník by se jinak k podílu nedostal.
+- M4.16 `contribution.support_points` (nepovinné, 8): navíc za první dovednost `ally` na **jiného** hráče,
+  který už body má, jednou za pomocníka, příjemce a vlnu (`skills.used`). Léčitel silné skupiny, která
+  neztrácí zdraví, tak taky přispívá.
 - Body se počítají jen ve fázi `running`; po odchodu hráče zůstávají (podle `characterId`).
 - `contributionOf` / `contributionsOf`: body zaokrouhlené dolů, podíl = body / součet všech,
-  `eligible` = body ≥ max(1, součet × `reward.min_share`).
+  `eligible` = body ≥ min(`reward.threshold_cap`, max(1, součet × `reward.min_share`)). `threshold_cap`
+  (M4.16, u nájezdu 20) = víc bodů nikdo nepotřebuje. Dokud běh s tímto stropem trvá, je `eligible` až od
+  něj, tedy jisté: samotný podíl by „máš nárok“ řekl po první ráně a pak ho vzal zpět.
 
 ## Odměny a doručení přesně jednou
 
-Plán při úspěchu: oprávnění (zaokrouhlené body ≥ max(1, součet × `min_share`)) vzestupně podle
-`characterId`; každý dostane `reward.xp`, `sp`, `currency` a jeden hod na předmět z vlastního
-generátoru (`REWARD_SALT`; `chance` se losuje pro každého oprávněného, i když seznam předmětů je
+Plán při úspěchu: oprávnění (práh výše) vzestupně podle `characterId`. Částky počítá čistá funkce
+`eventRewardFor` (`@ronnage/shared`): s `reward.by_level` (M4.16) XP = `max(min_xp, xp_share × XP do další
+úrovně)`, na stropu úrovně 0, SP = `sp_per_xp ×` to samé, peníze = `gold[úroveň]`; bez něj pevné `reward.xp`, `sp`,
+`currency`. Rozhoduje úroveň a třída přítomné postavy, u nepřítomné ty z jejích posledních bodů (`Run.who`).
+K tomu jeden hod na předmět ze seznamu, který postava smí dostat (`items[].levels`, úroveň a třída předmětu),
+z vlastního generátoru (`REWARD_SALT`; `chance` se losuje pro každého oprávněného, i když seznam předmětů je
 prázdný, aby proudy zůstaly stabilní). Generátor hodů i generátor míst objevení vln
 (`SPAWN_SALT`) seje `eventStreamSeed`: když hostitel vloží `SimContext.keyedSeeds` (server:
 HMAC-SHA256 s tajným klíčem roomu, stejně jako kořist v `loot`), semínko je
@@ -162,7 +173,7 @@ zabití je běžné (i zvýšené násobkem).
 
 - `content/events.yaml` (schéma `packages/content-schema/src/events.ts`): invaze (`zone`, `area`
   typu `town`, `target`, `spawn {center, radius}`, `announce_s`, `duration_s`, `wave_gap_s`,
-  `wave_interval_s`, `result_s`, `max_alive`, `waves`, `contribution.heal_weight`, `reward`),
+  `wave_interval_s`, `result_s`, `max_alive`, `waves`, `contribution`, `reward`; tvar odměny je společný i pro pozdější druhy událostí),
   `xp_boost {max_factor, manual_max_hours, windows}` a `schedule` (čte jen server).
 - Kontroly content-buildu: `tools/content-build/src/events.ts` (M5.1 §5.3; navíc dosažitelnost cíle
   ze středu kruhu a vzdálenost nejvýš `balance.movement.max_target_distance_m`, jinak by pochod
@@ -181,6 +192,13 @@ smrtí), 3 strážci úrovně 2 vyhrají (2–4 smrti), 3 strážci + mág úrov
 strážci úrovně 4 vyhrají (1 smrt), výchozí družina scénáře (4 strážci 3, 2 mágové 5) bez smrti
 za asi 115 s včetně 60 s ohlášení.
 
+**Odměny podle úrovně (M4.16):** dřív dostal každý 300 XP a 120 zlatých, tedy 57 % úrovně 2 a 0,5 % úrovně 15.
+Teď 4 % úrovně (denní zakázka 4,5 %), nejméně 30 XP, peníze asi 5 % výdělku úrovně a vždy dva lektvary
+správné síly (na úrovních 3–7 místo nich někdy kapuce). Pásma hlídá
+`tools/sim-runner/src/event-economy.test.ts`: XP 3,5–4,5 % a peníze 3–7 % od úrovně 3, předmět nejvýš 20 %
+výdělku od úrovně 8, dva nájezdy týdně pod třemi zakázkami jednoho dne, a hraje i skupinu deseti strážců
+úrovně 15 se dvěma začátečníky (dva zásahy) a léčitelem: odměnu dostanou všichni, přihlížející ne.
+
 **Super režim (M4.15):** zásahy mobů události do postavy s nekonečným zdravím (`isEndless`) nezakládají
 léčitelné HP, protože o žádné nepřišla. Poškození a zabití jednou ranou se do příspěvku počítají dál.
 
@@ -193,6 +211,7 @@ léčitelné HP, protože o žádné nepřišla. Poškození a zabití jednou ra
   (i během ohlášení a výsledku), determinismus míst a hodů, příspěvek, práh, doručení (busy, plný
   batoh, `already_claimed`, 3× `db_error`, úschova a návrat, vypršení úschovy, odchod s odměnou
   ve frontě), násobek zkušeností.
+- `reward-level.test.ts` (M4.16): odměny podle úrovně a pro nepřítomného, první zásahy, pomoc, strop prahu.
 - `spawn.test.ts`, `ai.test.ts`, `progression.test.ts`, `packages/shared/src/formulas.test.ts`.
 - `tools/sim-runner`: scénář `invasion` a invarianty `event_mobs_bounded`, `event_rewards_once`
   (README sim-runneru).

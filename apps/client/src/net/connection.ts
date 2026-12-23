@@ -15,6 +15,8 @@ import {
   type EffectsMessage,
   type HotbarMessage,
   type HotbarRejectedMessage,
+  type ServerPerfMessage,
+  type SkillApproachMessage,
   type SkillRejectedMessage,
   type SkillsMessage,
   type ClientMessage,
@@ -102,9 +104,11 @@ import {
   toEffects,
   toHotbar,
   toHotbarRejected,
+  toSkillApproach,
   toSkillRejected,
   toSkills,
 } from './skill-messages';
+import { toServerPerf } from './perf-messages';
 import { toSteerAck } from './steer-messages';
 import { toSuperState } from './super-messages';
 
@@ -231,6 +235,10 @@ export interface ConnectionOptions {
   onCooldowns?: (message: CooldownsMessage) => void;
   /** M7: a `skill_use` of this client was refused. */
   onSkillRejected?: (message: SkillRejectedMessage) => void;
+  /** M4.16: the character walks into range for a skill, or that walk is over (`approach: null`). */
+  onSkillApproach?: (message: SkillApproachMessage) => void;
+  /** M4.16: load of the server (staff only). */
+  onServerPerf?: (message: ServerPerfMessage) => void;
   /** M7: an own cast started / ended. */
   onCast?: (message: CastMessage) => void;
   onCastEnd?: (message: CastEndMessage) => void;
@@ -656,6 +664,8 @@ export class ZoneConnection {
     relay('skills', toSkills, this.options.onSkills);
     relay('cooldowns', toCooldowns, this.options.onCooldowns);
     relay('skill_rejected', toSkillRejected, this.options.onSkillRejected);
+    relay('skill_approach', toSkillApproach, this.options.onSkillApproach); // M4.16
+    relay('server_perf', toServerPerf, this.options.onServerPerf);
     relay('cast', toCast, this.options.onCast);
     relay('cast_end', toCastEnd, this.options.onCastEnd);
     relay('effects', toEffects, this.options.onEffects);

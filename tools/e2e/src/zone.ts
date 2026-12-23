@@ -52,6 +52,7 @@ import {
   type RunStateMessage,
   type SitRejectedMessage,
   type SitStateMessage,
+  type SkillApproachMessage,
   type SkillRejectedMessage,
   type SkillsMessage,
   type StatsMessage,
@@ -211,6 +212,8 @@ export class ZoneClient {
   cooldowns: CooldownsMessage | undefined;
   /** M7: `skill_rejected` answers to this client's `skill_use`. */
   readonly skillRejections: SkillRejectedMessage[] = [];
+  /** M4.16: own `skill_approach` in arrival order (null = over), with the `path`s so far. */
+  readonly skillApproaches: { message: SkillApproachMessage; paths: number }[] = [];
   /** M7: own `cast` / `cast_end` in arrival order. */
   readonly casts: CastMessage[] = [];
   readonly castEnds: CastEndMessage[] = [];
@@ -222,6 +225,8 @@ export class ZoneClient {
   readonly hotbarRejections: HotbarRejectedMessage[] = [];
   /** M5.1: every `event_state` (invasion and XP boost), in arrival order. */
   readonly eventStates: EventStateMessage[] = [];
+  /** M4.16: own `progress` when an event was won (its reward is by this level, the XP comes later). */
+  progressAtSuccess: ProgressMessage | undefined;
   /** M5.1: own `event_progress` messages. */
   readonly eventProgress: EventProgressMessage[] = [];
   /** M5.1: own `event_reward` messages. */
@@ -414,6 +419,11 @@ export class ZoneClient {
     room.onMessage('skill_rejected', (message: SkillRejectedMessage) => {
       this.skillRejections.push(message);
     });
+    room.onMessage('skill_approach', (message: SkillApproachMessage) => {
+      this.skillApproaches.push({ message, paths: this.paths.length });
+    });
+    // M4.16: staff only (how the server keeps up); no scenario needs it.
+    room.onMessage('server_perf', () => undefined);
     room.onMessage('cast', (message: CastMessage) => {
       this.casts.push(message);
     });
@@ -432,6 +442,7 @@ export class ZoneClient {
     });
     room.onMessage('event_state', (message: EventStateMessage) => {
       this.eventStates.push(message);
+      if (message.phase === 'success') this.progressAtSuccess = this.progress;
     });
     room.onMessage('event_progress', (message: EventProgressMessage) => {
       this.eventProgress.push(message);

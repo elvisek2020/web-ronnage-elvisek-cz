@@ -283,6 +283,12 @@ export const SkillRulesSchema = z.strictObject({
   gcd_s: NonNegative.max(3),
   /** Extra reach on top of `range_m` at use and at cast completion (m). */
   range_tolerance_m: NonNegative.max(2),
+  /**
+   * M4.16 (ADR 0031 addendum): longest walk (s) of a player into the range of an `enemy` skill before it
+   * gives up. Optional: absent = no walking, out of range is refused as in M7. The distances are those
+   * of the auto-attack (`combat.max_target_distance_m`, `max_chase_path_m`).
+   */
+  approach_max_s: z.number().min(1).max(60).optional(),
   /** Chance that a damage effect misses (0..1). */
   miss_chance: z.number().min(0).max(1),
   /** Crit chance of magic damage (physical skills use the attacker's `critChance`). */

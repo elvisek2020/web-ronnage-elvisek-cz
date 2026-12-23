@@ -1,7 +1,7 @@
 # Okno postavy, inventář, výbava a kořist v klientovi (`apps/client`, M5, M4.10, M4.14)
 
 > Nejde o herní modul simulace (`packages/sim`), ale o část klienta: okno postavy (`C`, `I`),
-> tooltipy s porovnáním, potvrzení zničení, kořist na zemi s popisky, sbírání (`G`, klik na
+> tooltipy s porovnáním, potvrzení zničení, kořist na zemi s popisky, sbírání (`F`, klik na
 > popisek), oznámení „Získáno: …“, řádky v Deníku, zbraň v ruce postavy a hvězdička vzácných tvorů.
 > Specifikace: [docs/milestones/M5.md](../milestones/M5.md) §3, §5.4, §8–§10, rozhodnutí:
 > [ADR 0027](../adr/0027-inventory-ledger.md) (inventář a ledger) a
@@ -85,7 +85,7 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   vlastní (nebo už volná) kořist barvou vzácnosti (`Vlčí kožešina ×3`, `37 zlaťáků`), cizí
   chráněná kořist šedě s „(cizí)“. Výchozí: popisky jen vlastní kořisti do 40 m; **podržený Alt**
   ukáže všechny (i cizí). Klik na popisek (levým i pravým) = sebrat (postava případně dojde).
-- **`G`** sebere nejbližší kořist, kterou smí sebrat (server vybere, případně dojde).
+- **`F`** nebo mezerník (do M4.16 `G`) sebere nejbližší kořist, kterou smí sebrat (server vybere, případně dojde).
 - **Oznámení** „Získáno: 2× Ušákova srst“ / „Získáno: 12 zlaťáků“ (nejvýš 3 nad sebou, 3 s) a stejné
   řádky v záložce Deník; použití a zničení zapíše „Použito / Zničeno: …“. Při sebrání zazní
   existující zvuk rozhraní (`GameAudio.ui('click')`), žádný nový soubor.
@@ -119,7 +119,7 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   klávesu (`ADDITIVE_ACTIONS`, jen když ji nepoužívá jiná akce) a pak akcím M7
   (`migrateBindingsToV5`, `docs/modules/client-skills.md`). Stisky zpracovává `input/inventory-keys.ts` vlastním
   posluchačem (ne `pointer.ts`): nic při psaní, s Ctrl/Alt/Meta ani při autorepeat; `I`
-  i `G` platí jen ve světě (`state().inWorld`), co udělá otevřené okno, řeší `App`.
+  i `F` platí jen ve světě (`state().inWorld`), co udělá otevřené okno, řeší `App`.
 - **Popisky.** `lootLabelVisible`: s Altem vše, jinak jen „moje“ (nechráněný drop, nebo chráněný s `ownerId` = vlastní entita; chráněný s `ownerId` 0 patří postavě, která v zóně není)
   do `NAMEPLATE_MAX_DISTANCE_M`. Popisky jdou do sdíleného rozmísťování jmenovek
   (`NameplateDeclutter`), takže se nepřekrývají. Alt se sleduje na `window` (`keydown`/`keyup`
@@ -159,7 +159,8 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
 - **Tažení:** cílem nasazení je celý střední sloupec (`figureDrop`), během tažení je na postavě „Pusť
   a předmět se nasadí“ nebo důvod, proč to nejde. Nejjasnější je cílové místo: `character-window--dragging`
   během tažení ztlumí ostatní místa výbavy a zhasne rámečky najetí a výběru. Okno není překryv, takže lišta
-  přijme předmět přímo (`HOTBAR_DRAG_TYPE`).
+  přijme předmět přímo. Od M4.16 jde o pointer events společné vrstvy `ui/drag`
+  ([client-hud.md](client-hud.md) „Přetahování“), funguje tedy i prstem.
 - **Výběr** drží `instanceId`, takže předmět zůstane vybraný i po nasazení a sundání.
 - **Mrtvá postava** okno otevře a čte, akce a tažení jsou vypnuté (`ui.character_window.dead`),
   panel smrti zůstává nad oknem.
@@ -221,7 +222,7 @@ Klik myší na kořist ve světě jde stejnou cestou jako klik na tvora (`input/
    z pravého kliknutí udělá `interact` na ten drop, z tažení pravým otáčení kamery a kontextové
    menu prohlížeče potlačí.
 
-`G`, klik na popisek a Alt + klik na popisek fungují beze změny. Případy `pickup` a `inventory`
+`F`, klik na popisek a Alt + klik na popisek fungují beze změny. Případy `pickup` a `inventory`
 zůstávají ve vlastním posluchači `input/inventory-keys.ts` (přesun do `pointer.ts` je volitelný).
 
 ## M4.10: automatické sbírání kořisti
@@ -241,11 +242,11 @@ true}` (`toLootRejected` příznak zachová). Klient z něj udělá jen **tichý
   `ui.auto_loot.bag_full {item}` (název dropu z `LootModel`, u peněz částka, u stohu `název ×počet`;
   neznámý drop → obecné `error.loot.inventory_full`), bez oznámení v HUD a bez zvuku, a navíc ho
   deduplikuje podle `lootId` (zapomene ho při zmizení dropu a v nové místnosti). Ruční odmítnutí
-  (`G`, klik) dál ukazuje oznámení. Od opravy z revize posílá server s `auto` i `failed` (DB
+  (`F`, klik) dál ukazuje oznámení. Od opravy z revize posílá server s `auto` i `failed` (DB
   automatický claim odmítla, automat ho už nezkusí) a `claimed`; klient je ukáže stejně tiše jako
   řádek Deníku s textem `i18nKey`, jednou na drop. Příkaz inventáře nebo ruční sebrání během
   ukládání automatického claimu server neodmítne `busy`, ale odloží (klient nic neopakuje).
-- Ruční sbírání (`G`, levý klik, pravý klik, klik na popisek) funguje beze změny.
+- Ruční sbírání (`F`, levý klik, pravý klik, klik na popisek) funguje beze změny.
 
 ## M4.10: kořist na zemi
 
@@ -328,5 +329,4 @@ v prohlížeči.
 - Dělení stohů, vyhazování na zem a obchod nejsou (M5 §1 Cut, M6).
 - M4.10: na lištu jdou jen použitelné předměty (vybavení ne). Přebíjení předmětů po obnovení
   spojení klient nezná, dokud předmět znovu nepoužije nebo nedostane odmítnutí `cooldown`.
-- M4.10: tažení předmětů je jen pro myš (HTML5); na dotykových zařízeních slouží
-  „Na lištu“. Automatické sbírání nemá filtr vzácnosti a nikdy nechodí (sbírá do 3,5 m).
+- Automatické sbírání nemá filtr vzácnosti a nikdy nechodí (sbírá do 3,5 m).

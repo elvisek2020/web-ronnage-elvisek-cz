@@ -7,13 +7,12 @@
  * (`Mana.mp >= mp_cost`) and applicable - self/ally skills on itself (a skill with a taunt only
  * when the target mob is within the taunt radius, a skill that only heals only when the fighter is
  * hurt), enemy skills on its auto-attack target (or the nearest living mob) within
- * `range_m + range_tolerance_m`. While a
- * fighter casts, its combat decision (attack / approach) waits, so the scenario does not interrupt
- * its own casts. Pure and deterministic (tick-based time, no PRNG draws of its own beyond the
+ * `approachFromM`: M4.16, out of range the character walks there itself. While a fighter casts or
+ * walks to use a skill, its decisions wait, so the scenario does not interrupt its own skills. Pure and deterministic (tick-based time, no PRNG draws of its own beyond the
  * combat scenario's).
  *
  * The M7 skill invariants (`mp_non_negative`, `cooldown_respected`, `effects_capped`,
- * `cast_not_moving`) run in every scenario (src/invariants.ts).
+ * `cast_not_moving`, M4.16 `skill_approach_valid`) run in every scenario (src/invariants.ts).
  */
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
@@ -28,6 +27,7 @@ import {
   Mana,
   Mob,
   Position,
+  skillApproachOf,
   SKILLS_COMMANDS,
   type EntityId,
   type Simulation,
@@ -48,6 +48,8 @@ export const SKILLS_DEFAULTS = {
   decisionIntervalMs: 300,
   /** Sequence numbers of skill uses start here (separate from the combat scenario's). */
   firstSeq: 2_000_000,
+  /** Farthest target (m) of an enemy skill (`combat.max_target_distance_m` is 40). */
+  approachFromM: 30,
 } as const;
 
 const bump = (record: Record<string, number>, key: string): void => {
@@ -71,6 +73,11 @@ interface SkillFighter {
   seq: number;
 }
 
+/** Casting, or on the way into the range of a skill. */
+function isUsingSkill(world: Simulation['world'], entity: EntityId): boolean {
+  return castingOf(world, entity) !== null || skillApproachOf(world, entity) !== null;
+}
+
 /**
  * The skill a fighter uses now and its payload, or null: the first known skill (class order) that
  * is ready, affordable and applicable to the fighter's target (see the file comment).
@@ -82,11 +89,10 @@ export function pickSkill(
   seq: number,
 ): UseSkillPayload | null {
   const { world, content, clock } = sim;
-  if (world.has(entity, Dead) || castingOf(world, entity) !== null) return null;
+  if (world.has(entity, Dead) || isUsingSkill(world, entity)) return null;
   const own = world.get(entity, Position);
   if (!own) return null;
   const mp = world.get(entity, Mana)?.mp ?? 0;
-  const tolerance = content.balance.skills.range_tolerance_m;
   let target: { entity: EntityId; distance: number } | null = null;
   const attacked = autoAttackTargetOf(world, entity);
   if (
@@ -117,7 +123,7 @@ export function pickSkill(
       return { skillId, seq };
     }
     if (target === null || !world.has(target.entity, Mob)) continue;
-    if (target.distance > skill.range_m + tolerance) continue;
+    if (target.distance > SKILLS_DEFAULTS.approachFromM) continue;
     return { skillId, targetId: target.entity, seq };
   }
   return null;
@@ -143,7 +149,7 @@ export function createSkillsScenario(options: WalkersOptions): Scenario {
   }
   const combat = createCombatScenario(options, {
     fighterClass: classOf,
-    holdDecision: (sim, entity) => castingOf(sim.world, entity) !== null,
+    holdDecision: (sim, entity) => isUsingSkill(sim.world, entity),
   });
 
   const fighterEntities = new Set<EntityId>();
@@ -155,6 +161,7 @@ export function createSkillsScenario(options: WalkersOptions): Scenario {
     uses: {},
     mobUses: {},
     casts: { started: 0, completed: 0, interrupted: {} },
+    approaches: { started: 0, used: 0, cancelled: 0, refused: 0 },
     hits: 0,
     misses: 0,
     heals: 0,
@@ -213,6 +220,12 @@ export function createSkillsScenario(options: WalkersOptions): Scenario {
           case 'skills.cast_ended':
             if (event.payload.result === 'completed') stats.casts.completed++;
             else bump(stats.casts.interrupted, event.payload.reason ?? 'unknown');
+            break;
+          case 'skills.approach_started':
+            stats.approaches.started++;
+            break;
+          case 'skills.approach_ended':
+            stats.approaches[event.payload.end]++;
             break;
           case 'skills.hit':
             stats.hits++;
@@ -285,7 +298,9 @@ export function formatSkillStats(stats: SkillStats): string {
     `classes (${part(stats.classes)}): uses ${stats.issued} (accepted ${stats.accepted}` +
     `${paren(stats.rejected)}); executed ${totalUses}${paren(stats.uses)}, by mobs ${totalMobUses}` +
     `${paren(stats.mobUses)}; casts ${stats.casts.started} (completed ${stats.casts.completed}, ` +
-    `interrupted ${interrupted}${paren(stats.casts.interrupted)}); hits ${stats.hits} ` +
+    `interrupted ${interrupted}${paren(stats.casts.interrupted)}); walks ` +
+    `${stats.approaches.started} (used ${stats.approaches.used}, cancelled ` +
+    `${stats.approaches.cancelled}, refused ${stats.approaches.refused}); hits ${stats.hits} ` +
     `(misses ${stats.misses}), heals ${stats.heals}, taunts ${stats.taunts}; effects applied ` +
     `${stats.effects.applied} (refreshed ${stats.effects.refreshed}), ticks ${stats.effects.ticks}, ` +
     `removed ${Object.values(stats.effects.removed).reduce((a, b) => a + b, 0)}` +

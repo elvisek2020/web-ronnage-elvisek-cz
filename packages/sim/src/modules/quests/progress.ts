@@ -2,11 +2,10 @@
  * Progress of the running quests (docs/milestones/M6.1.md §6 "Objective sources"): counting, stages and
  * the credit for a kill. No random numbers; everything is written into `QuestLog` at once.
  */
-import { isContractId, type QuestObjective, type Zone } from '@ronnage/content-schema';
+import type { QuestObjective, Zone } from '@ronnage/content-schema';
 import { objectiveState, type QuestProgress, type QuestTask } from '@ronnage/shared';
 import type { EntityId, SimContext, SimEvents } from '../../core';
 import { hasDiscoveredWaystone } from '../discovery';
-import { superModeOf } from '../gm';
 import { npcSessionOf } from '../npc';
 import { findPlayerEntity, Player } from '../presence';
 import { InZone, Position } from '../spatial';
@@ -163,12 +162,9 @@ export function settlePlaces(ctx: SimContext, entity: EntityId): void {
   }
 }
 
-/** One kill for every running quest it fits; the staff test mode counts for quests only. */
+/** One kill for every running quest and contract it fits (in the staff test mode as well). */
 function countKill(ctx: SimContext, entity: EntityId, templateId: string): void {
-  const mode = superModeOf(ctx.world, entity);
-  const staffMode = mode.speedFactor !== 1 || mode.health || mode.oneHit;
   for (const questId of runningIds(ctx, entity)) {
-    if (staffMode && isContractId(questId)) continue;
     const running = runningQuest(ctx, entity, questId);
     if (!running) continue;
     let counted = false;

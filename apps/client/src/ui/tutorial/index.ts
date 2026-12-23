@@ -34,6 +34,8 @@ export function bakedTutorial(): Tutorial | null {
 export interface TutorialEvents {
   /** The own drawn figure moved `distanceM` since the last call; `running` = server says running. */
   moved(distanceM: number, running: boolean): void;
+  /** M4.16: a dialogue with a person opened. */
+  talked(): void;
   /** A target was selected (click or Tab). */
   targetSelected(): void;
   /** The server confirmed an auto-attack. */
@@ -56,7 +58,7 @@ export interface TutorialHud extends TutorialEvents {
   stop(): void;
   /** Starts over from step 1 for the current character and shows the panel (settings button). */
   restart(): void;
-  /** Key bindings or the click-attack mode changed: re-render the step text (M4.8). */
+  /** Key bindings, the click-attack mode or the way of running changed: re-render the step text (M4.8). */
   refreshKeys(): void;
   dispose(): void;
 }
@@ -70,6 +72,8 @@ export interface TutorialHudOptions {
   bindings: () => KeyBindings;
   /** M4.8: current `controls.clickAttack` (attack step text); default `instant`. */
   clickAttack?: () => ClickAttackMode;
+  /** M4.16: current `controls.alwaysRun` (run step text); default true. */
+  alwaysRun?: () => boolean;
   /** M4.14: is this panel open now? An `open_panel` step that starts with it open is done at once. */
   panelOpen?: (panel: TutorialPanel) => boolean;
   /** The player hid the guide (the app shows `ui.tutorial.dismissed_notice`). */
@@ -97,6 +101,7 @@ export function createTutorialHud(options: TutorialHudOptions): TutorialHud {
         t,
         bindings(),
         options.clickAttack?.() ?? 'instant',
+        options.alwaysRun?.() ?? true,
       ),
     );
   const session: TutorialSession = new TutorialSession({
@@ -127,6 +132,7 @@ export function createTutorialHud(options: TutorialHudOptions): TutorialHud {
       panel.element.remove();
     },
     moved: (distanceM, running) => session.event({ type: 'moved', distanceM, running }),
+    talked: () => session.event({ type: 'talk' }),
     targetSelected: () => session.event({ type: 'target' }),
     autoAttackStarted: () => session.event({ type: 'auto_attack' }),
     panelOpened: (which) => session.event({ type: 'open_panel', panel: which }),

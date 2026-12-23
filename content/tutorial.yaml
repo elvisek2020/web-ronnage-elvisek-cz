@@ -13,11 +13,19 @@ steps:
     text_key: ui.tutorial.step.move.text
     keys: { forward: move_forward, left: move_left, back: move_back, right: move_right }
     trigger: { type: move, distance_m: 8 }
+  # M4.16: added later: a character that has a later step done does not see it (tutorial-model.ts).
+  - id: talk
+    title_key: ui.tutorial.step.talk.title
+    text_key: ui.tutorial.step.talk.text
+    keys: { talk: pickup }
+    trigger: { type: talk }
   - id: run
     title_key: ui.tutorial.step.run.title
     text_key: ui.tutorial.step.run.text
-    keys: { run: run_hold, toggle: run_toggle }
-    trigger: { type: run, distance_m: 10 }
+    # M4.16: running is the normal state, so this step only has to stay long enough to be read. Who walks by
+    # default (`{always_run}`, a setting) reads how to start running instead.
+    keys: { toggle: run_toggle }
+    trigger: { type: run, distance_m: 40 }
   - id: target
     title_key: ui.tutorial.step.target.title
     text_key: ui.tutorial.step.target.text
@@ -26,7 +34,8 @@ steps:
   - id: attack
     title_key: ui.tutorial.step.attack.title
     text_key: ui.tutorial.step.attack.text
-    keys: { attack: attack, sit: sit }
+    # M4.16: the attack has no key of its own any more; it sits on slot 1 of the bar.
+    keys: { attack: hotbar_1, sit: sit }
     trigger: { type: auto_attack }
   - id: map
     title_key: ui.tutorial.step.map.title

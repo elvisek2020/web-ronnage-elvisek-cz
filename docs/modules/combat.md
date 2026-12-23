@@ -122,7 +122,8 @@ Pro každého útočníka (komponenty se čtou znovu, předchozí úder mohl aut
 2. `reach = attackRange + R.range_tolerance_m` (`reachOf`, od M4.9 sdílený se `startAutoAttack`); `d ≤ reach` → běžící cesta se zastaví
    (`stopMoving('halted')`), heading se natočí k cíli (`atan2(dx, dz)`, jen při `d > 0`, nový
    objekt `Position`), a je-li `now ≥ SwingTimer.readyAtMs` (chybí = připraveno) → **úder**.
-3. Mimo dosah → přiblížení. Neběží-li cesta `combat` (první plán, po příchodu, po zastavení) →
+3. Mimo dosah → přiblížení (`approach.ts`, `planApproach`; od M4.16 ji sdílí `skills` pro dojití na dosah
+   dovednosti, chování auto-útoku se nezměnilo). Neběží-li cesta `combat` (první plán, po příchodu, po zastavení) →
    plánuje se hned, kromě čekání po `busy` (`goal = null` a `now < repathAtMs`). Běžící cesta
    `combat` se přeplánuje nejdřív v `repathAtMs` a jen když se cíl vzdálil od `goal` o víc než
    `R.repath_min_shift_m`. `goal`: stojí-li cíl (nemá `MovePath`), pozice cíle posunutá
@@ -149,12 +150,13 @@ Celý běh je v `profiled(ctx, COMBAT_SECTION, …)` (měření je volitelné a 
 
 ## Události
 
-| Událost (`SimEvents`)        | Payload                                 | Kdo ji emituje                | Kdo poslouchá                                                                      |
-| ---------------------------- | --------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
-| `combat.auto_attack_started` | `{ entity, target }`                    | `startAutoAttack`             | server (`auto_attack` vlastníkovi), `rest` (vstání `action`, M4.8)                 |
-| `combat.auto_attack_stopped` | `{ entity, target, reason }`            | `stopAutoAttack`              | server (`auto_attack {target: null, reason}`), `ai` (při dalším myšlení)           |
-| `combat.attack_resolved`     | `{ src, dst, dmg, crit, miss, killed }` | systém `combat.update`        | server (dávka `combat_events`, metriky), `locomotion`, `rest` (vstání `dst`, M4.8) |
-| `combat.target_cleared`      | `{ entity }`                            | příkaz `combat.target {null}` | `skills` (zahodí obnovení auto-útoku po sesílání, M7 oprava z revize)              |
+| Událost (`SimEvents`)        | Payload                                 | Kdo ji emituje                         | Kdo poslouchá                                                                      |
+| ---------------------------- | --------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `combat.auto_attack_started` | `{ entity, target }`                    | `startAutoAttack`                      | server (`auto_attack` vlastníkovi), `rest` (vstání `action`, M4.8)                 |
+| `combat.auto_attack_stopped` | `{ entity, target, reason }`            | `stopAutoAttack`                       | server (`auto_attack {target: null, reason}`), `ai` (při dalším myšlení)           |
+| `combat.attack_resolved`     | `{ src, dst, dmg, crit, miss, killed }` | systém `combat.update`                 | server (dávka `combat_events`, metriky), `locomotion`, `rest` (vstání `dst`, M4.8) |
+| `combat.target_selected`     | `{ entity, target }`                    | přijatý příkaz `combat.target` (M4.16) | `skills` (jiný cíl ukončí dojití na dosah dovednosti)                              |
+| `combat.target_cleared`      | `{ entity }`                            | příkaz `combat.target {null}`          | `skills` (zahodí obnovení auto-útoku po sesílání, M7 oprava z revize)              |
 
 Sezení (M4.8, modul [rest](rest.md)): `combat` o sezení neví. Modul `rest` poslouchá
 `combat.auto_attack_started` (sedící útočník vstane s důvodem `action`) a `combat.attack_resolved`

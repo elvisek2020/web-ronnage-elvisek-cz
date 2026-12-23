@@ -11,6 +11,7 @@ import {
 } from '@ronnage/protocol';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAccessTokenService } from '../src/auth/tokens';
+import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
 import {
   type ApiHarness,
   counterValue,
@@ -25,6 +26,8 @@ import {
 
 const RATE_LIMIT = { max: 3, windowS: 3600 };
 
+const moderation = createMemoryModerationRepository();
+
 let harness: ApiHarness;
 let api: RunningApi;
 
@@ -34,7 +37,7 @@ beforeAll(async () => {
     // The gate is on for the rest of the API: bug reports must still work unverified.
     emailVerification: { required: true },
   });
-  api = await startApiServer(harness.deps);
+  api = await startApiServer({ ...harness.deps, moderation });
 });
 afterAll(async () => {
   await api.close();
@@ -212,6 +215,37 @@ describe('POST /api/bug-report', () => {
     );
     const other = await account();
     expect((await post({ bearer: other.bearer, body: validBody() })).status).toBe(201);
+  });
+
+  it('gm and admin have no limit; a banned admin and a failed role read keep it', async () => {
+    const overLimit = async (bearer: string) => {
+      const statuses: number[] = [];
+      for (let i = 0; i < RATE_LIMIT.max + 2; i++) {
+        statuses.push((await post({ bearer, body: validBody() })).status);
+      }
+      return statuses.slice(RATE_LIMIT.max);
+    };
+    for (const role of ['gm', 'admin'] as const) {
+      const staff = await account();
+      moderation.setRole(staff.accountId, role);
+      expect(await overLimit(staff.bearer), role).toEqual([201, 201]);
+      // The role counts now, not at the first report.
+      moderation.setRole(staff.accountId, 'player');
+      expect((await post({ bearer: staff.bearer, body: validBody() })).status).toBe(429);
+    }
+    const banned = await account();
+    moderation.setRole(banned.accountId, 'admin');
+    moderation.setBannedUntil(banned.accountId, new Date(harness.clock.now() + 60_000));
+    expect(await overLimit(banned.bearer)).toEqual([429, 429]);
+
+    const unread = await account();
+    moderation.setRole(unread.accountId, 'admin');
+    const read = vi.spyOn(moderation, 'staffStatusOf').mockRejectedValue(new Error('db down'));
+    try {
+      expect(await overLimit(unread.bearer)).toEqual([429, 429]);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it('500 server_error when storing fails (metric error)', async () => {

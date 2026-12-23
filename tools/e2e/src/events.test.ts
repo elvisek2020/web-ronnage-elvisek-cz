@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { EventStateMessage } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,6 +16,8 @@ import {
   invasionPhase,
   inventoryCommand,
   latestState,
+  RAID_CONTENT,
+  raidRewardOf,
   rewardProblems,
 } from './events';
 
@@ -40,6 +43,25 @@ function boost(phase: EventStateMessage['phase'], xpFactor?: number): EventState
     ...(xpFactor ? { xpFactor } : {}),
   };
 }
+
+describe('raid (M4.16)', () => {
+  it('the constants are those of content/events.yaml', () => {
+    const yaml = readFileSync(new URL('../../../content/events.yaml', import.meta.url), 'utf8');
+    const raid = yaml.slice(yaml.indexOf(RAID_CONTENT.id), yaml.indexOf(EVENTS_CONTENT.drill));
+    const number = (key: string) => Number(new RegExp(`${key}: ([0-9.]+)`).exec(raid)?.[1]);
+    expect(number('xp_share')).toBe(RAID_CONTENT.xpShare);
+    expect(number('min_xp')).toBe(RAID_CONTENT.minXp);
+    expect(/gold:\s*\[([^\]]+)\]/.exec(raid)?.[1]?.split(',').map(Number)).toEqual(
+      RAID_CONTENT.gold,
+    );
+  });
+
+  it('raidRewardOf: a share of the level, never under the minimum, no XP at the cap', () => {
+    expect(raidRewardOf(1, 100)).toEqual({ xp: 30, currency: 10 });
+    expect(raidRewardOf(10, 25_119)).toEqual({ xp: 1005, currency: 95 });
+    expect(raidRewardOf(20, 0)).toEqual({ xp: 0, currency: 440 });
+  });
+});
 
 describe('CLI commands from env', () => {
   it('default to the server package scripts and split overrides', () => {

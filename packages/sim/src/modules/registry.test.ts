@@ -92,6 +92,8 @@ describe('GAME_MODULES', () => {
       ['movement.steer', 'update', 1],
       ['movement.route', 'update', 2],
       ['combat.update', 'update', 10],
+      // M4.16 (ADR 0031 addendum): the walk into the range of a skill.
+      ['skills.approach', 'update', 12],
       ['skills.cast', 'update', 15],
       // M4.10 review fix: a player intent deferred behind an automatic claim runs first.
       ['inventory.resume_deferred', 'update', 19],

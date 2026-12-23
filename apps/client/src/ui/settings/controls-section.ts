@@ -2,7 +2,7 @@
  * M4.5 settings sections (docs/milestones/M4.5.md §7.7): "Ovládání" (always run, the key table
  * generated from the registry with two slots per action, capture mode, reserved-key and conflict
  * messages with Prohodit/Zrušit, default keys, read-only fixed controls) and "Rozhraní" (UI scale,
- * compass, minimap, minimap rotation, ping). M4.8: "Útok levým tlačítkem" (radio group,
+ * compass, minimap, minimap rotation). M4.8: "Útok levým tlačítkem" (radio group,
  * `controls.clickAttack`); the attack-click fixed row text follows it. M4.10: „Automaticky sbírat
  * kořist“ (`controls.autoLoot`) with the radius from the baked item catalog. M4.11: both are tabs
  * of the settings panel (ADR 0043); the separate "Ovládání" panel is gone, "Rozhraní" starts with
@@ -17,7 +17,14 @@
 import type { Translate } from '../../i18n/translator';
 import { bakedItemCatalog } from '../../inventory/item-catalog';
 import { beginKeyCapture } from '../../input/key-capture';
-import { keyActionDef, keyText, primaryKeyText, type KeyBindings } from '../../input/keymap';
+import {
+  KEY_SETS,
+  keyActionDef,
+  keyText,
+  primaryKeyText,
+  type KeyBindings,
+  type KeySetId,
+} from '../../input/keymap';
 import type { ClientSettings } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
 import { isFixedKey } from '../controls-model';
@@ -29,10 +36,11 @@ import {
   INTERFACE_TOGGLES,
   SLOT_LABEL_KEYS,
   UI_SCALE_RANGE,
+  activeKeySet,
   captureKey,
+  hasOwnKeys,
   keybindModel,
   parseRangeValue,
-  resetBindings,
   resolveConflict,
   startCapture,
   withAlwaysRun,
@@ -40,6 +48,7 @@ import {
   withBindings,
   withClickAttack,
   withInterfaceToggle,
+  withKeySet,
   withUiScale,
   type CaptureResult,
   type CaptureState,
@@ -176,6 +185,81 @@ export function createControlsSection(
   conflict.hidden = true;
 
   const bindings = (): KeyBindings => store.get().controls.bindings;
+
+  // --- M4.16: the two whole sets of keys ---
+  /** The set that waits for „Přepsat“, null = nothing is asked. */
+  let asked: KeySetId | null = null;
+  /** The set just taken: the line under the buttons says so. */
+  let taken: KeySetId | null = null;
+  const takeSet = (id: KeySetId) => {
+    asked = null;
+    taken = id;
+    update((s) => withKeySet(s, id));
+    renderSets();
+    setButtons[id].focus();
+  };
+  const chooseSet = (id: KeySetId) => {
+    setState(IDLE);
+    if (!hasOwnKeys(bindings())) {
+      takeSet(id);
+      return;
+    }
+    asked = id;
+    taken = null;
+    renderSets();
+    keepKeys.focus();
+  };
+  const setButton = (id: KeySetId, label: string) => {
+    const element = button(t(label), () => chooseSet(id), 'button button--small button--ghost');
+    element.setAttribute('data-testid', `keys-${id}`);
+    return element;
+  };
+  const setButtons: Record<KeySetId, HTMLButtonElement> = {
+    default: setButton('default', 'ui.keybind.reset'),
+    classic: setButton('classic', 'ui.keys.classic'),
+  };
+  const activeSet = el('p', {
+    className: 'settings__hint keybind__active-set',
+    attrs: { role: 'status' },
+  });
+  const keepKeys = button(
+    t('ui.keybind.conflict_cancel'),
+    () => {
+      const id = asked;
+      asked = null;
+      renderSets();
+      if (id) setButtons[id].focus();
+    },
+    'button button--small',
+  );
+  const askSet = el(
+    'div',
+    { className: 'keybind__conflict', attrs: { role: 'alert' } },
+    el('p', { className: 'keybind__conflict-text', text: t('ui.keys.overwrite_question') }),
+    el(
+      'div',
+      { className: 'keybind__conflict-actions' },
+      button(
+        t('ui.keys.overwrite'),
+        () => {
+          if (asked) takeSet(asked);
+        },
+        'button button--small button--primary',
+      ),
+      keepKeys,
+    ),
+  );
+  const renderSets = () => {
+    const active = activeKeySet(bindings());
+    if (active !== taken) taken = null;
+    for (const id of KEY_SETS) {
+      setButtons[id].setAttribute('aria-pressed', String(active === id));
+      setButtons[id].classList.toggle('keybind__set--active', active === id);
+    }
+    const text = t('ui.keys.active_set', { set: active, taken: taken ? 'yes' : 'no' });
+    if (activeSet.textContent !== text) activeSet.textContent = text;
+    askSet.hidden = asked === null;
+  };
 
   const consume = (event: KeyboardEvent) => {
     event.preventDefault();
@@ -322,9 +406,11 @@ export function createControlsSection(
   // Names the key bound to `run_hold` (rebindable), refreshed on every render.
   const alwaysRunHint = el('p', { className: 'settings__hint settings__hint--toggle' });
   const renderAlwaysRunHint = () => {
-    alwaysRunHint.textContent = t('ui.interface.always_run_hint', {
-      key: primaryKeyText(bindings(), 'run_hold', t),
-    });
+    // M4.16: without a key to hold (the default) the hint names the switch.
+    const held = bindings().run_hold.some((code) => code !== null);
+    alwaysRunHint.textContent = held
+      ? t('ui.interface.always_run_hint', { key: primaryKeyText(bindings(), 'run_hold', t) })
+      : t('ui.keys.always_run_toggle', { key: primaryKeyText(bindings(), 'run_toggle', t) });
   };
   renderAlwaysRunHint();
 
@@ -349,21 +435,19 @@ export function createControlsSection(
       [
         settingsCard(t('ui.keybind.title'), [
           el('p', { className: 'settings__hint', text: t('ui.keybind.hint') }),
-          message,
-          conflict,
-          ...sections,
+          // M4.16: above the long table, so the way back to the old keys is in view.
           el(
             'div',
             { className: 'keybind__actions' },
-            button(
-              t('ui.keybind.reset'),
-              () => {
-                setState(IDLE);
-                update(resetBindings);
-              },
-              'button button--small button--ghost',
-            ),
+            setButtons.default,
+            setButtons.classic,
+            activeSet,
           ),
+          askSet,
+          el('p', { className: 'settings__hint', text: t('ui.keys.sets_hint') }),
+          message,
+          conflict,
+          ...sections,
         ]),
       ],
       'wide-side',
@@ -389,11 +473,15 @@ export function createControlsSection(
       }
       renderAlwaysRunHint();
       renderCapture();
+      renderSets();
     },
     placeGuide(guide) {
       guideSlot.replaceChildren(guide);
     },
     cancelCapture() {
+      asked = null;
+      taken = null;
+      renderSets();
       if (state.kind === 'idle') return;
       stopCapture();
       renderCapture();

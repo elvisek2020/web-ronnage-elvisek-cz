@@ -178,7 +178,7 @@ export interface ServerMetrics {
   readonly standUps: Counter<'reason'>;
   /**
    * M4.9 (docs/milestones/M4.9.md §6.4): movement intents refused because the character sits
-   * ("stand up first"); intent: move | steer | attack | pickup
+   * ("stand up first"); intent: move | steer | attack | pickup | skill (M4.16)
    */
   readonly standFirstRefusals: Counter<'intent'>;
 
@@ -609,7 +609,7 @@ export function createMetrics(): ServerMetrics {
     }),
     standFirstRefusals: new Counter({
       name: 'ronnage_stand_first_refusals_total',
-      help: 'Movement intents refused while seated by intent (move, steer, attack, pickup) (M4.9)',
+      help: 'Movement intents refused while seated by intent (move, steer, attack, pickup, skill) (M4.9)',
       labelNames: ['intent'],
       registers,
     }),

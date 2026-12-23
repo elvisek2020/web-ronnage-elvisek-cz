@@ -8,7 +8,7 @@ import { NPC_MODULE_ID } from './types';
  * M6.md §9.1. What ends a conversation (`npc.closed`, synchronous):
  * - a hit on the character, also a miss, or a hostile effect → `attacked` (a killing hit → `died`),
  *   unless the character cannot be hurt (staff test mode of M4.15);
- * - an own auto-attack, an own skill on an enemy, waystone travel → `action`; death → `died`.
+ * - an own auto-attack, an own skill on an enemy (also the walk to it), waystone travel → `action`; death → `died`.
  *   Equipping, a potion, sitting, a skill on itself and chatting keep it; walking away ends it
  *   through `npc.leash`.
  *
@@ -46,6 +46,10 @@ export function subscribeNpc(bus: EventBus, ctx: SimContext): void {
     skillAction(entity, skillId);
   });
   bus.on('combat.auto_attack_started', ({ entity }) => {
+    drop(entity);
+    action(entity);
+  });
+  bus.on('skills.approach_started', ({ entity }) => {
     drop(entity);
     action(entity);
   });

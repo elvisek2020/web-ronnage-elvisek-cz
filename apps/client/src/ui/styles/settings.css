@@ -219,31 +219,6 @@
   }
 }
 
-/* --- FPS meter --------------------------------------------------------------------------------
-   Bottom-left, above the world controls hint and the XP bar; never takes pointer events. */
-
-/*
- * Bottom right, just above the version label: the bottom left carries the world controls hint
- * (two lines at 1280 px) and the title hint bar is centred (browser check, M4.4 §15).
- */
-.fps-meter {
-  position: absolute;
-  right: 12px;
-  bottom: 36px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: rgb(0 0 0 / 55%);
-  color: var(--hud-fg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
-.fps-meter:empty {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .settings__row {
     transition: none;

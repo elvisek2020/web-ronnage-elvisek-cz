@@ -17,6 +17,7 @@ import { rarityColor } from '../../inventory/loot-model';
 import { actionsOf, type ItemAction, type TooltipText } from '../../inventory/tooltip-model';
 import { itemArt } from '../art-icon';
 import { button, el } from '../dom';
+import type { DragLayer } from '../drag';
 import { createSlotView, type SlotHooks, type SlotView } from './slot-view';
 import { CHARACTER_WINDOW_TEST_IDS } from './types';
 
@@ -35,6 +36,7 @@ export interface BagViewOptions {
   t: Translate;
   catalog: ItemCatalog | null;
   hooks: SlotHooks;
+  drag: DragLayer;
   /** An action button of the selected item was pressed. */
   act: (action: ItemAction | 'to_bar') => void;
 }
@@ -134,7 +136,7 @@ export function createBagView(options: BagViewOptions): BagView {
     slots,
     resize(bagSlots) {
       for (let index = slots.length; index < bagSlots; index += 1) {
-        const view = createSlotView(bagSlotKey(index), null, options.hooks);
+        const view = createSlotView(bagSlotKey(index), null, options.hooks, options.drag);
         slots.push(view);
         grid.append(view.element);
       }

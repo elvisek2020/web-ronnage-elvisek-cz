@@ -27,6 +27,7 @@ import {
   nearestWalkable,
   Position,
   PRESENCE_COMMANDS,
+  SkillApproach,
   SKILLS_COMMANDS,
   SPAWN_COMMANDS,
   type AttackPayload,
@@ -215,7 +216,7 @@ interface HuntResult {
   scares: number;
   /** Longest time from the start of a scare until the mob was dead or back in its reach (s). */
   scareS: number;
-  /** Ticks after the first hit without the player's auto-attack (a cast pauses it on purpose). */
+  /** Ticks after the first hit without the player's auto-attack (a cast or a walk to a skill pauses it on purpose). */
   attackLost: number;
 }
 
@@ -298,7 +299,9 @@ function hunt(options: HuntOptions): HuntResult {
       break;
     }
     if (hitAtMs < now && Number.isFinite(hitAtMs) && ordered) {
-      if (!world.has(player, AutoAttack) && !world.has(player, Casting)) result.attackLost += 1;
+      // M4.16: walking into the range of a skill pauses it like a cast, both give it back.
+      const paused = world.has(player, Casting) || world.has(player, SkillApproach);
+      if (!world.has(player, AutoAttack) && !paused) result.attackLost += 1;
     }
   }
   const own = world.require(player, Health);

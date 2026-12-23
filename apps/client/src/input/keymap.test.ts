@@ -13,6 +13,7 @@ import {
   keyActionDef,
   keyLabel,
   keyText,
+  keySet,
   primaryKeyText,
   V5_KEY_ACTIONS,
   type KeyActionId,
@@ -31,14 +32,20 @@ describe('registry', () => {
     expect(KEY_ACTIONS.map((def) => def.id)).toEqual([...KEY_ACTION_IDS]);
   });
 
-  it('defaults keep the pre-M4.5 keys (stop moved to X in M4.6) and have no conflicts', () => {
+  it('defaults: movement, camera and windows as ever, no conflicts, the reserved letters free', () => {
     const defaults = defaultBindings();
     expect(defaults.move_forward).toEqual(['KeyW', null]);
     expect(defaults.move_back).toEqual(['KeyS', null]);
     expect(defaults.move_left).toEqual(['KeyA', null]);
     expect(defaults.move_right).toEqual(['KeyD', null]);
     expect(defaults.stop).toEqual(['KeyX', null]);
-    expect(defaults.attack).toEqual(['KeyF', null]);
+    // M4.16: no key of its own for the attack, none to hold for running.
+    expect(defaults.attack).toEqual([null, null]);
+    expect(defaults.run_hold).toEqual([null, null]);
+    const used = actionsByCode(defaults);
+    for (const letter of ['KeyG', 'KeyO', 'KeyP', 'KeyU', 'KeyN', 'ShiftLeft', 'ShiftRight']) {
+      expect(used.has(letter), letter).toBe(false);
+    }
     expect(defaults.tab_target).toEqual(['Tab', null]);
     expect(defaults.character).toEqual(['KeyC', null]);
     expect(defaults.camera_left).toEqual(['KeyQ', 'ArrowLeft']);
@@ -123,8 +130,7 @@ describe('M7 keys', () => {
     });
     expect(hotbarSlotOfAction('attack')).toBeNull();
     expect(V5_KEY_ACTIONS).toHaveLength(7);
-    // F and V keep their own actions; no default conflicts.
-    expect(defaults.attack).toEqual(['KeyF', null]);
+    // V keeps its own action; no default conflicts.
     expect(defaults.sit).toEqual(['KeyV', null]);
     expect(findConflicts(defaults)).toEqual([]);
   });
@@ -154,13 +160,13 @@ describe('actionsByCode', () => {
   it('maps every bound code to its actions', () => {
     const map = actionsByCode(defaultBindings());
     expect(map.get('KeyM')).toEqual(['map']);
-    expect(map.get('ShiftLeft')).toEqual(['run_hold']);
-    expect(map.get('ShiftRight')).toEqual(['run_hold']);
+    expect(map.get('KeyF')).toEqual(['pickup']);
+    expect(map.get('Space')).toEqual(['pickup']);
     expect(map.get('NumpadAdd')).toEqual(['minimap_zoom_in']);
     expect(map.get('KeyW')).toEqual(['move_forward']);
     expect(map.get('KeyX')).toEqual(['stop']);
     // M5: pick up the nearest drop / open the inventory.
-    expect(map.get('KeyG')).toEqual(['pickup']);
+    expect(map.has('KeyG')).toBe(false); // M4.16
     expect(map.get('KeyI')).toEqual(['inventory']);
     // M6.1: the window „Úkoly“.
     expect(map.get('KeyJ')).toEqual(['quest_journal']);
@@ -229,25 +235,28 @@ describe('keyText / primaryKeyText', () => {
   });
 
   it('uses the first bound slot, else the unbound text', () => {
-    expect(primaryKeyText(defaultBindings(), 'run_hold', t)).toBe('ui.keybind.key.shift_left');
+    expect(primaryKeyText(keySet('classic').bindings, 'run_hold', t)).toBe(
+      'ui.keybind.key.shift_left',
+    );
+    expect(primaryKeyText(defaultBindings(), 'run_hold', t)).toBe('ui.keybind.unbound');
     expect(primaryKeyText(bindings({ map: [null, 'KeyN'] }), 'map', t)).toBe('N');
     expect(primaryKeyText(bindings({ map: [null, null] }), 'map', t)).toBe('ui.keybind.unbound');
   });
 });
 
 describe('M5 key actions', () => {
-  it('adds pickup (G, combat) and inventory (I, interface) without conflicts', () => {
+  it('adds pickup (F, Space) and inventory (I, B) without conflicts', () => {
     expect(keyActionDef('pickup')).toMatchObject({
       section: 'combat',
       kind: 'press',
       labelKey: 'ui.keybind.action.pickup',
-      defaults: ['KeyG', null],
+      defaults: ['KeyF', 'Space'],
     });
     expect(keyActionDef('inventory')).toMatchObject({
       section: 'interface',
       kind: 'press',
       labelKey: 'ui.keybind.action.inventory',
-      defaults: ['KeyI', null],
+      defaults: ['KeyI', 'KeyB'],
     });
     expect(findConflicts(defaultBindings())).toEqual([]);
   });

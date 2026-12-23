@@ -153,8 +153,8 @@ export function skillContent(): ContentBundle {
 /** The default bar of the test class. */
 export const DEFAULT_BAR = [
   { type: 'action', id: 'attack' },
-  { type: 'action', id: 'sit' },
   { type: 'skill', id: SKILL.strike },
   { type: 'skill', id: SKILL.guard },
   { type: 'skill', id: SKILL.bolt },
+  { type: 'skill', id: SKILL.slow },
 ] as const;

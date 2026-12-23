@@ -25,6 +25,7 @@ import { createBugReportService } from '../bug-reports';
 import { createAuthService } from '../auth/service';
 import { createCharacterService } from '../characters/service';
 import { loggableError } from '../logger';
+import { mountAccountSettingsRoutes } from './account-settings-routes';
 import { createVerificationSender, mountAuthRoutes } from './auth-routes';
 import { mountBugReportRoutes } from './bug-report-routes';
 import { mountCharacterRoutes } from './character-routes';
@@ -240,6 +241,18 @@ export function createApiRouter(deps: ApiDeps): Router {
     service: bugReports,
     tokens: deps.tokens,
     limiter: createRateLimiter(limits.bugReportPerAccount, now),
+    ...(deps.moderation ? { staff: deps.moderation } : {}),
+    now,
+    metrics,
+    logger,
+  });
+
+  mountAccountSettingsRoutes(router, {
+    repository: deps.accountSettings,
+    tokens: deps.tokens,
+    readLimiter: createRateLimiter(limits.settingsReadPerAccount, now),
+    writeLimiter: createRateLimiter(limits.settingsWritePerAccount, now),
+    now,
     metrics,
     logger,
   });

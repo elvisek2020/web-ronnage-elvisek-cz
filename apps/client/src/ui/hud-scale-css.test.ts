@@ -106,9 +106,11 @@ describe('HUD sizes under the UI scale', () => {
     expect(cluster).not.toMatch(/\b5 \* var\(--slot-size\)/);
     // The left column and the chat list rise by the same lift while stacked.
     expect(rule(css('./hud.css'), '.hud__left')).toContain(
-      'bottom: calc(50px + var(--cluster-lift, 0px));',
+      'bottom: calc(50px + var(--cluster-lift, 0px) + var(--perf-h, 0px));',
     );
-    expect(flat(css('./styles/hud-layout.css'))).toContain('- 50px - var(--cluster-lift, 0px)');
+    expect(flat(css('./styles/hud-layout.css'))).toContain(
+      '- 50px - var(--cluster-lift, 0px) - var(--perf-h, 0px)',
+    );
   });
 
   it('runs the vitals row over the bar and the window buttons (M4.13)', () => {

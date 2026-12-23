@@ -72,6 +72,8 @@ export interface BugReportInput {
   viewport: { width: number; height: number } | null;
   /** Ring buffer entries (`diagnostics/error-buffer.ts`), newest last. */
   errors: readonly ClientErrorEntry[];
+  /** M4.16: the measurement of „Monitor výkonu“, null or absent = off. */
+  performance?: string | null;
 }
 
 function coordinate(value: number): number | null {
@@ -113,6 +115,11 @@ export function buildBugReport(input: BugReportInput): BugReportRequest {
     },
   };
   if (input.category !== null) request.category = input.category;
+  const performance = truncateCodePoints(
+    sanitizeDiagnosticText(input.performance ?? '').trim(),
+    L.performanceMaxLength,
+  );
+  if (performance !== '') request.context.performance = performance;
   if (input.viewport) {
     request.context.viewport = {
       width: viewportPx(input.viewport.width),

@@ -153,7 +153,7 @@ const combatEvents = (reports: readonly TickReport[]) =>
   eventLog(reports).filter((e) => e.type.startsWith('combat.auto_attack'));
 
 describe('combat.target', () => {
-  it('selects a target without events; clearing emits only combat.target_cleared', () => {
+  it('selecting emits combat.target_selected, clearing only combat.target_cleared', () => {
     const sim = newSim();
     const p = spawnPlayer(sim, 50, 50);
     const mob = placeMob(sim, 55, 50);
@@ -165,7 +165,9 @@ describe('combat.target', () => {
     const second = sim.step();
     expect(second.commands[0]?.result).toEqual({ ok: true });
     expect(sim.world.has(p, Target)).toBe(false);
-    expect(eventLog([first]).filter((e) => e.type !== 'entity.created')).toEqual([]);
+    expect(eventLog([first]).filter((e) => e.type !== 'entity.created')).toEqual([
+      { type: 'combat.target_selected', payload: { entity: p, target: mob } },
+    ]);
     // M7 review fix: `skills` drops the auto-attack resume of a running cast on it.
     expect(eventLog([second])).toEqual([{ type: 'combat.target_cleared', payload: { entity: p } }]);
   });

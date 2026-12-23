@@ -51,6 +51,13 @@
  * label `ui.keybind.action.admin_menu`) toggles the admin menu „Správa hry“ for staff only. Own
  * window listener (`input/admin-keys.ts`), so it also closes the panel while it is the open
  * overlay. Settings v6 migrates it onto F10 only when no other action uses F10.
+ *
+ * M4.16 (docs/milestones/M4.16.md §K, ADR 0055): new defaults. Running is the normal state
+ * (`controls.alwaysRun`), `run_toggle` (R) switches to walking, so `run_hold` has no default key (Shift
+ * becomes the modifier of a second bar row later). `pickup` (talk / pick up / use / continue a talk)
+ * is F and Space, `attack` has no key of its own (slot 1 of the bar or a click), `inventory` has B as
+ * its second key. G, O, P, U and N stay free. The set before it is `CLASSIC_KEYS` („Původní klávesy“);
+ * settings v7 moves untouched old defaults (`migrateBindingsToV7`).
  */
 
 /** Sections of the controls list (`ui.controls.section_<id>`), in display order. */
@@ -140,12 +147,12 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('move_left', 'movement', 'hold', ['KeyA', null], 'ui.steer.action.move_left'),
   action('move_right', 'movement', 'hold', ['KeyD', null], 'ui.steer.action.move_right'),
   action('stop', 'movement', 'press', ['KeyX', null]),
-  action('run_hold', 'movement', 'hold', ['ShiftLeft', 'ShiftRight']),
+  action('run_hold', 'movement', 'hold', [null, null]),
   action('run_toggle', 'movement', 'press', ['KeyR', null]),
   action('sit', 'movement', 'press', ['KeyV', null], 'ui.rest.action_sit'),
-  action('attack', 'combat', 'press', ['KeyF', null]),
+  action('attack', 'combat', 'press', [null, null]),
   action('tab_target', 'combat', 'press', ['Tab', null]),
-  action('pickup', 'combat', 'press', ['KeyG', null]),
+  action('pickup', 'combat', 'press', ['KeyF', 'Space']),
   // M7: action bar slots 1–5, "target my attacker" (T).
   action('hotbar_1', 'combat', 'press', ['Digit1', null], 'ui.skills.action_hotbar_1'),
   action('hotbar_2', 'combat', 'press', ['Digit2', null], 'ui.skills.action_hotbar_2'),
@@ -164,7 +171,7 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('camera_tilt_up', 'camera', 'hold', ['ArrowUp', null]),
   action('camera_tilt_down', 'camera', 'hold', ['ArrowDown', null]),
   action('character', 'interface', 'press', ['KeyC', null]),
-  action('inventory', 'interface', 'press', ['KeyI', null]),
+  action('inventory', 'interface', 'press', ['KeyI', 'KeyB']),
   action('map', 'interface', 'press', ['KeyM', null]),
   action('minimap_zoom_in', 'interface', 'press', ['Equal', 'NumpadAdd']),
   action('minimap_zoom_out', 'interface', 'press', ['Minus', 'NumpadSubtract']),
@@ -220,6 +227,24 @@ export const V6_KEY_ACTIONS: readonly KeyActionId[] = [
  * (migrated only onto free keys by `migrateM410ToV6`; M4.9 adds its own v6 actions).
  */
 export const M410_KEY_ACTIONS: readonly KeyActionId[] = ['admin_menu'];
+
+/** M4.16: the defaults that changed, as they were before (`CLASSIC_KEYS`, settings v7 migration). */
+export const PRE_M416_DEFAULTS = {
+  run_hold: ['ShiftLeft', 'ShiftRight'],
+  attack: ['KeyF', null],
+  pickup: ['KeyG', null],
+  inventory: ['KeyI', null],
+} as const satisfies Partial<Record<KeyActionId, KeySlots>>;
+export type MovedKeyAction = keyof typeof PRE_M416_DEFAULTS;
+export const MOVED_KEY_ACTIONS = Object.keys(PRE_M416_DEFAULTS) as readonly MovedKeyAction[];
+
+/** M4.16: what the migration to settings v7 may have changed for a player (`controls.keysNotice`). */
+export const KEYS_NOTICE_CHANGES = [
+  ...(Object.keys(PRE_M416_DEFAULTS) as MovedKeyAction[]),
+  /** Running was off and is on now. */
+  'always_run',
+] as const;
+export type KeysNoticeChange = (typeof KEYS_NOTICE_CHANGES)[number];
 
 /** M7: slot index (0-based) of a hotbar key action, null for other actions. */
 export function hotbarSlotOfAction(action: KeyActionId): number | null {
@@ -308,6 +333,28 @@ export function defaultBindings(): Record<KeyActionId, KeySlots> {
   const result = {} as Record<KeyActionId, KeySlots>;
   for (const def of KEY_ACTIONS) result[def.id] = [def.defaults[0], def.defaults[1]];
   return result;
+}
+
+/** M4.16: a whole set of keys together with the way of running that belongs to it. */
+export interface KeySet {
+  bindings: Record<KeyActionId, KeySlots>;
+  alwaysRun: boolean;
+}
+export const KEY_SETS = ['default', 'classic'] as const;
+export type KeySetId = (typeof KEY_SETS)[number];
+
+/**
+ * „Výchozí klávesy“ (`default`) and „Původní klávesy“ (`classic`: the keys before M4.16, Shift runs).
+ * A fresh object every call.
+ */
+export function keySet(id: KeySetId): KeySet {
+  const bindings = defaultBindings();
+  if (id === 'default') return { bindings, alwaysRun: true };
+  for (const action of MOVED_KEY_ACTIONS) {
+    const [first, second] = PRE_M416_DEFAULTS[action];
+    bindings[action] = [first, second];
+  }
+  return { bindings, alwaysRun: false };
 }
 
 /** A code bound to more than one action slot. */

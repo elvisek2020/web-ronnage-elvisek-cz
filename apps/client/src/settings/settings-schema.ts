@@ -37,13 +37,24 @@
  * for a free F10; `SETTINGS_VERSION` stays 6.
  * M4.11 (docs/milestones/M4.11.md §5) adds `interface.showStatus` (default true) without a bump:
  * the salvage in `settings-store.ts` fills a missing field with its default.
+ *
+ * v7 (M4.16, docs/milestones/M4.16.md §2): new default keys and running by default (untouched old
+ * defaults move, `controls.keysNotice` asks for one quiet notice), `interface.monitor` replaces
+ * `graphics.showFps` and `interface.showPing`. `audio`, `graphics`, `interface.uiScale` and
+ * `interface.monitor` stay on this device; the rest follows the account (`account-settings/`, ADR 0056).
  */
 import { z } from 'zod';
-import { defaultBindings, isBindableCode, KEY_ACTION_IDS, type KeyActionId } from '../input/keymap';
+import {
+  defaultBindings,
+  isBindableCode,
+  KEY_ACTION_IDS,
+  KEYS_NOTICE_CHANGES,
+  type KeyActionId,
+} from '../input/keymap';
 
 /** localStorage key; the `v1` suffix and the `version` field both guard future migrations. */
 export const SETTINGS_STORAGE_KEY = 'ronnage.settings.v1';
-export const SETTINGS_VERSION = 6;
+export const SETTINGS_VERSION = 7;
 
 /** Mixer channels: master on top, the other four are buses below it. */
 export const AUDIO_CHANNELS = ['master', 'music', 'sfx', 'ui', 'ambient'] as const;
@@ -80,8 +91,6 @@ export type AudioSettings = z.output<typeof AudioSettingsSchema>;
 
 export const GraphicsSettingsSchema = z.strictObject({
   quality: z.enum(QUALITY_PRESETS),
-  /** Small FPS counter in a corner. */
-  showFps: z.boolean(),
 });
 export type GraphicsSettings = z.output<typeof GraphicsSettingsSchema>;
 
@@ -127,6 +136,11 @@ export const ControlsSettingsSchema = z.strictObject({
    * `balance.loot.auto_pickup_radius_m`); sent as `set_auto_loot {on}` after every `self`.
    */
   autoLoot: z.boolean(),
+  /**
+   * M4.16 (settings v7): what the migration changed for this player and he has not been told yet; the
+   * first world visit shows the notice and clears it (`App.showKeysNotice`).
+   */
+  keysNotice: z.array(z.enum(KEYS_NOTICE_CHANGES)).max(KEYS_NOTICE_CHANGES.length),
 });
 export type ControlsSettings = z.output<typeof ControlsSettingsSchema>;
 
@@ -155,7 +169,8 @@ export const InterfaceSettingsSchema = z.strictObject({
     .int()
     .min(0)
     .max(MINIMAP_ZOOM_RADII_M.length - 1),
-  showPing: z.boolean(),
+  /** M4.16: „Monitor výkonu“ at the bottom left (`ui/perf-monitor/`); per device. */
+  monitor: z.boolean(),
   /**
    * M4.11 (docs/milestones/M4.11.md §5): the top-left status box of the world HUD (connection,
    * character, zone, players). Default on. Added inside v6: the field-by-field salvage gives a
@@ -187,13 +202,14 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     ui: { volume: 60, muted: false },
     ambient: { volume: 50, muted: false },
   },
-  graphics: { quality: 'high', showFps: false },
+  graphics: { quality: 'high' },
   camera: { sensitivity: 1, invert: false, autoFollow: true },
   controls: {
     bindings: defaultBindings(),
-    alwaysRun: false,
+    alwaysRun: true,
     clickAttack: 'instant',
     autoLoot: true,
+    keysNotice: [],
   },
   interface: {
     uiScale: 1,
@@ -201,7 +217,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     showMinimap: true,
     minimapRotate: true,
     minimapZoom: 1,
-    showPing: true,
+    monitor: false,
     showStatus: true,
   },
 };

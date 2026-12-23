@@ -38,6 +38,8 @@ export const API_ROUTES = {
   passwordResetConfirm: '/api/auth/password-reset/confirm',
   /** P1 (ADR 0019): in-game bug report (Bearer). */
   bugReport: '/api/bug-report',
+  /** M4.16 (ADR 0056): `GET` and `PUT` of the settings that belong to the account (Bearer). */
+  accountSettings: '/api/settings',
 } as const;
 
 // --- e-mail verification (M4.1, ADR 0011) ---------------------------------------------------

@@ -19,6 +19,7 @@ export const MAX_SAMPLE_DISTANCE_M = 3;
 /** What the game reports to the guide (see `TutorialEvents` in index.ts). */
 export type TutorialEvent =
   | { type: 'moved'; distanceM: number; running: boolean }
+  | { type: 'talk' }
   | { type: 'target' }
   | { type: 'auto_attack' }
   | { type: 'open_panel'; panel: TutorialPanel };
@@ -61,10 +62,15 @@ export function initialState(progress: TutorialProgress): TutorialState {
   return { progress, distanceM: 0 };
 }
 
-/** Index of the current step (first step not done), or -1 when every step is done. */
+/**
+ * Index of the current step, or -1 when the guide is over. Steps are done strictly in order, so it is the
+ * one after the last done: an open step before a done one was added to the guide later (M4.16) and the
+ * player, who has got further, does not go back to it.
+ */
 export function currentStepIndex(tutorial: Tutorial, progress: TutorialProgress): number {
   const done = new Set(progress.done);
-  return tutorial.steps.findIndex((step) => !done.has(step.id));
+  const next = tutorial.steps.findLastIndex((step) => done.has(step.id)) + 1;
+  return next < tutorial.steps.length ? next : -1;
 }
 
 export function currentStep(tutorial: Tutorial, progress: TutorialProgress): TutorialStep | null {
@@ -95,6 +101,8 @@ function distanceFor(step: TutorialStep, event: TutorialEvent): number {
 /** Whether `event` completes the (non-distance) `step` outright. */
 function completesOutright(step: TutorialStep, event: TutorialEvent): boolean {
   switch (step.trigger.type) {
+    case 'talk':
+      return event.type === 'talk';
     case 'target':
       return event.type === 'target';
     case 'auto_attack':

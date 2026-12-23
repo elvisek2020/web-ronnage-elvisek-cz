@@ -20,7 +20,7 @@ Hlášení ale nesmí sbírat osobní údaje nad nezbytnou míru a nesmí jít z
 2. **Endpoint `POST /api/bug-report`** s access tokenem (Bearer), tělo validované Zodem
    (`BugReportRequestSchema` v `@ronnage/protocol`, striktní), vlastní limit těla 32 kB (výchozích
    16 kB routeru nestačí na 20 chyb v češtině), limit `bugReportPerAccount` 5 za hodinu na účet
-   (součást `HttpRateLimits`). Odpověď `201 {id}`, klient ukáže prvních 8 znaků jako číslo hlášení.
+   (součást `HttpRateLimits`; dodatek 23. 12. 2026: role `gm` a `admin` limit nemají, čte se z DB, zabanovaný účet ho má). Odpověď `201 {id}`, klient ukáže prvních 8 znaků jako číslo hlášení.
    Ověření e-mailu se nekontroluje: do hry se bez něj stejně nedostane a hlášení z pozdějších
    obrazovek nesmí spadnout na gate.
 3. **Co se ukládá** (tabulka `bug_report`): id účtu (jediný osobní údaj), id postavy (jen když

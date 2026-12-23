@@ -53,18 +53,15 @@ export function classSkillIds(catalog: SkillCatalog | null, classId: string | un
 
 /**
  * The default bar of a class (ADR 0032, the same rule as the server's `defaultHotbar`): slot 1
- * attack, slot 2 sit, then the first class skills; the rest empty. Shown until `hotbar` arrives.
+ * attack, then the first class skills (M4.16: no sitting any more); the rest empty. Shown until `hotbar` arrives.
  */
 export function defaultHotbar(
   catalog: SkillCatalog | null,
   classId: string | undefined,
 ): (HotbarEntry | null)[] {
   const slots = hotbarSlotsOf(catalog);
-  const bar: (HotbarEntry | null)[] = [
-    { type: 'action', id: 'attack' },
-    { type: 'action', id: 'sit' },
-  ];
-  for (const id of classSkillIds(catalog, classId).slice(0, slots - 2)) {
+  const bar: (HotbarEntry | null)[] = [{ type: 'action', id: 'attack' }];
+  for (const id of classSkillIds(catalog, classId).slice(0, slots - 1)) {
     bar.push({ type: 'skill', id });
   }
   while (bar.length < slots) bar.push(null);

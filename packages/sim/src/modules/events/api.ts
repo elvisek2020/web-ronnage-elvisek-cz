@@ -25,13 +25,19 @@ export function eventRunOf(world: World): EventRunView | null {
   };
 }
 
+/**
+ * M4.16: while a run with `threshold_cap` goes on, `eligible` means the cap is reached, i.e. the part is
+ * safe. The share alone would say yes after the first blow and take it back as the others fight on.
+ */
 function viewOf(run: Run, characterId: string, total: number): ContributionView {
   const points = flooredPoints(run.points.get(characterId) ?? 0);
+  const cap = run.phase === 'running' ? run.invasion.reward.threshold_cap : undefined;
+  const needed = cap ?? eligibilityThreshold(run, total);
   return {
     characterId,
     points,
     share: total > 0 ? points / total : 0,
-    eligible: points > 0 && points >= eligibilityThreshold(run, total),
+    eligible: points > 0 && points >= needed,
   };
 }
 

@@ -3,11 +3,10 @@ import type { ConnectionStatus } from '../../net/connection';
 import { renderCatalog } from '../../render/assets/catalog';
 import { attackStyleOf } from '../action-bar';
 import { createCombatHud, type CombatHud } from '../combat-hud';
-import type { HotbarDragPayload } from '../hotbar-drag';
+import { createDragLayer, type DragLayer, type DragPayload } from '../drag';
 import { button, el, type Screen } from '../dom';
 import type { HudMenu, HudMenuItemId } from '../hud-menu';
 import { icon } from '../icons';
-import type { PingBand } from '../ping-meter';
 import { createProgressHud, type ProgressHud } from '../progress-hud';
 // M4.11: top-left column (menu button + status box), its layout tokens and the window buttons.
 import '../styles/hud-layout.css';
@@ -33,7 +32,7 @@ export interface WorldHudOptions {
   /** M7: right click on a bar slot: clear it. */
   clearSlot?: (slot: number) => void;
   /** M7: a skill book row or another slot was dropped onto a bar slot. */
-  dropOnSlot?: (slot: number, payload: HotbarDragPayload) => void;
+  dropOnSlot?: (slot: number, payload: DragPayload) => void;
   /** M7: number of bar slots (`balance.skills.hotbar_slots`). */
   slots?: number;
   /** M4.11: a window button next to the action bar was clicked (character, skills, …). */
@@ -63,6 +62,8 @@ export interface WorldHud extends Screen {
    * buttons), target frame and death overlay (M3).
    */
   readonly combat: CombatHud;
+  /** M4.16: dragging for the bar, the skill book and the character window (one per world visit). */
+  readonly drag: DragLayer;
   /** XP bar (M4). */
   readonly progress: ProgressHud;
   /** M4.11: the window buttons right of the action bar (part of the bottom cluster). */
@@ -79,10 +80,8 @@ export interface WorldHud extends Screen {
   mountNav(element: HTMLElement): void;
   /** M4.5: run pill from `run_state`; null hides it (before the first message). */
   setRunState(state: { run: boolean; locked: boolean } | null): void;
-  /** M4.5: ping indicator (median in ms, null = no sample yet). */
-  setPing(ms: number | null, band: PingBand | null): void;
-  /** M4.5: `settings.interface.showPing`. */
-  setPingVisible(visible: boolean): void;
+  /** M4.16: „Monitor výkonu“ at the bottom left, between the run pill and the chat. */
+  mountMonitor(element: HTMLElement): void;
   /**
    * M4.6: places the first-steps guide panel. Its slot sits in the left column (`.hud__left`)
    * above the M4.7 chat slot: the column runs from below the top-left column (M4.11
@@ -179,22 +178,17 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     playersOnline,
     playersNearby,
   );
-  // M4.5: run pill and ping (bottom left). M4.9: the controls hint line under them is gone (the
+  // M4.5: run pill (bottom left; the response went to „Monitor výkonu“ in M4.16). M4.9: the controls hint line under them is gone (the
   // controls overview stays in Nastavení → Ovládání).
   const runPill = el('span', {
     className: 'hud__run',
     attrs: { 'aria-live': 'off' },
   });
   runPill.hidden = true;
-  const ping = el('span', {
-    className: 'hud__ping',
-    text: t('ui.hud.ping_unknown'),
-    attrs: { title: t('ui.hud.ping_label'), 'aria-label': t('ui.hud.ping_label') },
-  });
   // M4.6 dev-only badge of the simulated latency (`?lag=<ms>`).
   const lagBadge = el('span', { className: 'hud__lag' });
   lagBadge.hidden = true;
-  const meta = el('div', { className: 'hud__meta' }, runPill, ping, lagBadge);
+  const meta = el('div', { className: 'hud__meta' }, runPill, lagBadge);
   const navSlot = el('div', { className: 'hud__nav' });
   const tutorialSlot = el('div', { className: 'hud__tutorial' });
   // M4.7: chat panel slot (ui/chat/chat-panel.ts).
@@ -282,6 +276,11 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     noticeActions.replaceChildren();
   };
 
+  const element = el('section', {
+    className: 'screen screen--world',
+    attrs: { 'data-status-box': 'on' },
+  });
+  const drag = createDragLayer({ t, host: element });
   const combat = createCombatHud({
     t,
     attack: options.attack,
@@ -291,6 +290,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     ...(options.activateSlot ? { activateSlot: options.activateSlot } : {}),
     ...(options.clearSlot ? { clearSlot: options.clearSlot } : {}),
     ...(options.dropOnSlot ? { dropOnSlot: options.dropOnSlot } : {}),
+    drag,
     ...(options.slots ? { slots: options.slots } : {}),
     ...(options.openWindow ? { openWindow: options.openWindow } : {}),
   });
@@ -313,9 +313,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     }, MOVE_NOTICE_MS);
   };
 
-  const element = el(
-    'section',
-    { className: 'screen screen--world', attrs: { 'data-status-box': 'on' } },
+  element.append(
     topLeft,
     notice,
     toast,
@@ -361,6 +359,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
       playersNearby.textContent = t('ui.world.players_nearby', { count: Math.max(0, count) });
     },
     combat,
+    drag,
     progress,
     hudMenu: combat.hudMenu,
     setStatusBoxVisible(visible) {
@@ -377,6 +376,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     destroy() {
       clearToastTimer();
+      drag.destroy();
     },
     mountNav(navElement) {
       navSlot.replaceChildren(navElement);
@@ -419,15 +419,8 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
       runPill.dataset.state = pill;
       runPill.textContent = t(`ui.run.${pill}`);
     },
-    setPing(ms, band) {
-      ping.textContent = ms === null ? t('ui.hud.ping_unknown') : t('ui.hud.ping', { ms });
-      ping.classList.toggle('ping--good', band === 'good');
-      ping.classList.toggle('ping--ok', band === 'ok');
-      ping.classList.toggle('ping--bad', band === 'bad');
-      ping.setAttribute('aria-label', `${t('ui.hud.ping_label')}: ${ping.textContent}`);
-    },
-    setPingVisible(visible) {
-      ping.hidden = !visible;
+    mountMonitor(monitor) {
+      meta.after(monitor);
     },
     mountTutorial(tutorialElement) {
       tutorialSlot.replaceChildren(tutorialElement);

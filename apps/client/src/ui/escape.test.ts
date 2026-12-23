@@ -102,7 +102,7 @@ describe('escapeAction with the admin menu (M4.10)', () => {
 });
 
 describe('escapeAction with the conversation (M6)', () => {
-  it('question → sale list → back to the talk → leave the talk → the other windows', () => {
+  it('question → sale list → leave the shop → leave the talk → the other windows', () => {
     const open = { ...WORLD, skillBookOpen: true, characterOpen: true, hasTarget: true };
     const shop = { ...open, dialogueOpen: false };
     expect(escapeAction({ ...shop, menuOpen: true, shopLayer: 'question' })).toBe('close_menu');
@@ -111,7 +111,7 @@ describe('escapeAction with the conversation (M6)', () => {
     );
     expect(escapeAction({ ...shop, shopLayer: 'question' })).toBe('close_question');
     expect(escapeAction({ ...shop, shopLayer: 'sale_list' })).toBe('close_sale_list');
-    expect(escapeAction({ ...shop, shopLayer: 'window' })).toBe('back_to_talk');
+    expect(escapeAction({ ...shop, shopLayer: 'window' })).toBe('close_shop');
     expect(escapeAction({ ...open, shopLayer: null, dialogueOpen: true })).toBe('close_dialogue');
     expect(escapeAction({ ...open, shopLayer: null })).toBe('close_skill_book');
   });

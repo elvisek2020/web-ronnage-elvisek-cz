@@ -10,7 +10,7 @@
 
 ## Účel
 
-Klik (levý i pravý) na postavu nebo `G` v její blízkosti pošle `npc_interact`; server k ní postavu
+Klik (levý i pravý) na postavu nebo `F` či mezerník (akce `pickup`) v její blízkosti pošle `npc_interact`; server k ní postavu
 dovede a pošle uzel rozhovoru. Klient jen ukazuje, co server poslal: **žádný optimistický stav**. Peníze,
 batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_delta`.
 
@@ -43,7 +43,7 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
   postavy, kterou jmenuje.
 - Zavření je okamžité (`npc_close`); odpovědi, které byly ještě na cestě, se do `npc_closed` ignorují.
 - Uzel se zodpoví jednou; bez odpovědi jdou řádky znovu po 1,5 s.
-- „Zpět k rozhovoru“ nic neposílá, ukáže schovaný uzel.
+- Obchod se zavírá i s rozhovorem (M4.16): `Esc` i × pošlou `npc_close`, cesta zpět do rozhovoru není.
 - Oba rozhovory zavře `self`, vlastní smrt, nová místnost i odchod (`reset`; drain údržby `npc_closed`
   neposílá). Jen po `attacked` přijde oznámení „Rozhovor přerušil útok.“
 - Dokud je otevřený rozhovor, obraz světa se posune tak, aby **oba**, kdo mluví, stáli nohama nad oknem
@@ -101,17 +101,22 @@ limit dovolí (mezera 350 ms mezi obchody a společný kbelík s batohem).
 | pravé tlačítko       | –                     | v batohu prodá, na zboží jen vybere                         |
 | `1`–`9`              | řádek                 | nechává liště akcí                                          |
 | `Enter`              | zaměřený řádek        | zlaté tlačítko, na jiném tlačítku to tlačítko               |
+| `F`, mezerník        | jako `Enter`          | `F` nic, mezerník jen tlačítko s fokusem                    |
 | `↑` `↓`              | mezi řádky            | výběr                                                       |
 | `←` `→`              | –                     | zboží ↔ batoh, v batohu po věcech; na záložce další záložka |
 | `+` `−`              | –                     | počet (na české klávesnici horní řada číslic zůstává liště) |
 | `Alt`                | –                     | výkupní ceny                                                |
 | `Tab`, `Home`, `End` | pohyb                 | pohyb                                                       |
 | `I`                  | konec, batoh          | fokus do batohu                                             |
-| `Esc`                | stránka úkolu → konec | otázka → soupis → zpět k rozhovoru                          |
+| `Esc`                | stránka úkolu → konec | otázka → soupis → zavře obchod i rozhovor                   |
 
 Dokud obchod čeká na odpověď, šipky výběrem ani fokusem nehnou: `Enter` potom patří řádku, který svítí.
 Druhá půlka dvojkliku na tlačítko listu se zahodí, když mu první dala jiný význam (otázka, „Nasadit“,
 „Koupit a nasadit“); opakovaný nákup téhož dál funguje.
+
+**`F` a mezerník v rozhovoru (M4.16):** řádek s fokusem ukazuje vpravo klávesu akce `pickup` (`confirmKey`). Klávesy této akce (`confirms`) stisknou tlačítko nebo řádek s fokusem, jinak
+zlaté tlačítko stránky úkolu nebo první odpověď. Nikdy z držené klávesy a nejdřív 250 ms po tom, co se uzel nebo
+stránka ukázaly, takže stisk, který rozhovor otevřel, zároveň neodpoví. V obchodě `F` nedělá nic.
 
 Rozhovor, obchod, okno Postava a kniha dovedností se navzájem vylučují; WASD a klik do světa fungují pořád.
 Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro stránky úkolů (`DialogueHost.focus`).

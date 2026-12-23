@@ -6,6 +6,7 @@
  * M4.15: the sound toggle is the shared `ui/sound-button.ts` (muted / waiting for a click / on).
  * M4.9 (docs/milestones/M4.9.md §5.7): "Přihlášený účet: …" sits in the bottom-left corner, below
  * the hint bar's row (shell.css `.title__account`).
+ * ADR 0054: „Stáhnout aplikaci“ under the menu (ui/desktop-app/desktop-entry.ts), only with an offer.
  */
 import type { GameAudio } from '../../audio/types';
 import type { Translate } from '../../i18n/translator';
@@ -16,6 +17,7 @@ import {
   type SettingsStore,
 } from '../../settings';
 import { createLogo } from '../backdrop';
+import type { DesktopEntry } from '../desktop-app/desktop-entry';
 import { el, showError, type Screen } from '../dom';
 import type { FormError } from '../forms';
 import type { ShellPanel } from '../game-menu';
@@ -83,6 +85,8 @@ export interface TitleScreenOptions {
   openPanel: (panel: ShellPanel) => void;
   /** P1.2: the app's maintenance note (ui/maintenance-note.ts), placed under the menu. */
   maintenanceNote?: HTMLElement | null;
+  /** ADR 0054: the quiet entry of the desktop app, last in the menu, and its note under it. */
+  desktopEntry?: DesktopEntry | null;
 }
 
 export function createTitleScreen(options: TitleScreenOptions): Screen {
@@ -105,8 +109,12 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
     'nav',
     { className: 'title__menu', attrs: { 'aria-label': t('ui.title.menu_label') } },
     ...buttons,
+    options.desktopEntry?.element,
   );
-  const unbindKeys = bindMenuKeys(menu, () => buttons);
+  const unbindKeys = bindMenuKeys(menu, () => {
+    const desktop = options.desktopEntry?.control();
+    return desktop ? [...buttons, desktop] : buttons;
+  });
 
   const account = titleAccountLine(options.signedIn, options.email);
   const accountText = account ? t(account.key, account.params) : '';
@@ -190,7 +198,14 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
     'section',
     { className: 'screen screen--shell title' },
     el('header', { className: 'title__brand' }, createLogo(t, 'large')),
-    el('div', { className: 'title__main' }, menu, options.maintenanceNote ?? null, notice),
+    el(
+      'div',
+      { className: 'title__main' },
+      menu,
+      options.maintenanceNote ?? null,
+      notice,
+      options.desktopEntry?.note ?? null,
+    ),
     el('div', { className: 'title__toggles' }, sound.element, quality, toggleNote),
     hints,
     signedInLine,

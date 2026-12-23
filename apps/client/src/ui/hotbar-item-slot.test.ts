@@ -14,7 +14,7 @@ import {
   slotTooltipText,
   type ActionBarState,
 } from './action-bar';
-import { decodeDragPayload, dropMessages, encodeDragPayload } from './hotbar-drag';
+import { dropMessages } from './hotbar-drag';
 import {
   firstStackOf,
   hotbarEntryOfItem,
@@ -160,25 +160,17 @@ describe('action bar with item entries (any slot count)', () => {
       'ui.hotbar_item.tooltip_use{"item":"item.test_draught.name"}',
       'ui.hotbar_item.count_title{"count":8}',
       'ui.skills.slot_clear_hint',
+      'ui.bar_drag.slot_hint',
     ]);
   });
 });
 
-describe('drag payload with an item entry', () => {
-  it('round-trips and becomes one hotbar_set', () => {
+describe('a dragged item', () => {
+  it('becomes one hotbar_set', () => {
     const payload = { kind: 'entry', entry: { type: 'item', id: DRAUGHT } } as const;
-    const decoded = decodeDragPayload(encodeDragPayload(payload), 10);
-    expect(decoded).toEqual(payload);
     const bar: (HotbarEntry | null)[] = [null, null, null];
     expect(dropMessages(bar, 1, payload)).toEqual([
       { slot: 1, entry: { type: 'item', id: DRAUGHT } },
     ]);
-    // The currency id is never an item entry.
-    expect(
-      decodeDragPayload(
-        encodeDragPayload({ kind: 'entry', entry: { type: 'item', id: 'currency.gold' } as never }),
-        10,
-      ),
-    ).toBeNull();
   });
 });

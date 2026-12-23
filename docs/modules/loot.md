@@ -174,7 +174,7 @@ claimu → `claimed` s `auto`. Paměť zmizí s `loot.removed` dropu a `entity.d
 
 Dva hráči u téhož nechráněného dropu v jednom ticku: zabere ho hráč s menším id, druhý ho
 přeskočí (drop už má `claimMutationId`). Automatické sbírání nikdy nechodí: drop dál než 3,5 m
-(např. pod mobem zabitým kouzlem na 10 m) musí hráč sebrat ručně (klik, `G`).
+(např. pod mobem zabitým kouzlem na 10 m) musí hráč sebrat ručně (klik, `F`).
 
 ## Události
 
@@ -269,7 +269,7 @@ auto_pickup_radius_m ≤ nearest_radius_m` a `expiry_warning_s < despawn_s`.
   a po zničení hráče), claim nechá běžet auto-útok a postavou nehne, sedící postava zůstane
   sedět, determinismus; `loot.expiring` přesně jednou v `despawn − expiry_warning_s`, zmizení
   v 15 s, zabraný drop dostane upozornění a čeká na commit; `loot.picked_up.auto`.
-- sim-runner: scénář `loot` (bojovníci nechávají automatické sbírání zapnuté a `G` neposílají,
+- sim-runner: scénář `loot` (bojovníci nechávají automatické sbírání zapnuté a `F` neposílají,
   každý třetí bojovník (index 0, 3, 6, …) ho vypne `loot.set_auto {on: false}` a sbírá ručně;
   souhrn `autoPickups` / `manualPickups`, oba musí být > 0, jinak `sim:run -- --scenario loot`
   skončí s kódem 1) a invarianty `loot_committed_once`, `no_stale_claim`, od M4.10

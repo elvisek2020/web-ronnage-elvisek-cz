@@ -1,5 +1,5 @@
 import type { EntityId } from '../../core';
-import type { CastEndReason } from './types';
+import type { CastEndReason, SkillApproachEnd, SkillsError } from './types';
 
 declare module '../../core/events' {
   interface SimEvents {
@@ -17,6 +17,25 @@ declare module '../../core/events' {
       skillId: string;
       result: 'completed' | 'interrupted';
       reason?: CastEndReason;
+    };
+    /**
+     * M4.16: a player walks into range to use a skill (also when another walk was replaced by it).
+     * Emitted before the first path is planned.
+     */
+    'skills.approach_started': {
+      entity: EntityId;
+      skillId: string;
+      target: EntityId;
+      seq: number;
+    };
+    /** M4.16: that walk is over. `error` only with `refused`. */
+    'skills.approach_ended': {
+      entity: EntityId;
+      skillId: string;
+      target: EntityId;
+      seq: number;
+      end: SkillApproachEnd;
+      error?: SkillsError;
     };
     /**
      * A skill executed (instant at use, cast skills at completion): MP spent, cooldown started;

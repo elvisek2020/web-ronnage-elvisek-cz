@@ -43,15 +43,15 @@ describe('wrapAngle', () => {
 });
 
 describe('CameraRig', () => {
-  it('clamps zoom to 10-40 m', () => {
+  it('clamps zoom to 10-60 m', () => {
     const rig = new CameraRig();
     rig.zoom(100);
-    expect(rig.currentDistance).toBe(40);
+    expect(rig.currentDistance).toBe(60);
     rig.zoom(-100);
     expect(rig.currentDistance).toBe(10);
     rig.zoom(Number.NaN);
     expect(rig.currentDistance).toBe(10);
-    expect(DEFAULT_CAMERA_RIG.maxDistance).toBe(40);
+    expect(DEFAULT_CAMERA_RIG.maxDistance).toBe(60);
   });
 
   it('keeps the camera at the current distance and 45° above the target', () => {

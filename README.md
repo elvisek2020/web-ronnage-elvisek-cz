@@ -8,12 +8,17 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261223.1230** (23. 12. 2026, protokol v11, obsah formátu 13, migrace
-`0015_m6_1_quests`). Přináší **M6.1 – úkoly**: příběh v šesti kapitolách, 40 vedlejších úkolů, denní zakázky
-a okno Úkoly (viz [Úkoly](#úkoly-m61); postup v části [Zálohy a obnova](#zálohy-a-obnova-p1), „Před
-nasazením M6.1“).
+**Stav:** aktuální vydání je **20261223.1845** (23. 12. 2026, protokol v11, obsah formátu 13, migrace
+`0016_m4_16_account_settings`). Přináší **M4.16 – připomínky z hraní** (nové výchozí klávesy a běh, nastavení v účtu,
+dovednost na dálku, přetahování na liště, „Monitor výkonu“, celá obrazovka, odměny invaze podle úrovně; viz
+[níže](#připomínky-z-hraní-m416)) a připravené místo pro stahování aplikace pro macOS a Windows
+([ADR 0054](docs/adr/0054-desktop-shell.md); balíčky a tlačítko se zapnou samostatně).
 
-Předchozí vydání **20261223.0830** (23. 12. 2026, protokol v11, obsah formátu 13, migrace `0014_m6_shop`)
+Předchozí vydání **20261223.1230** (23. 12. 2026, protokol v11, obsah formátu 13, migrace `0015_m6_1_quests`)
+přineslo **M6.1 – úkoly**: příběh v šesti kapitolách, 40 vedlejších úkolů, denní zakázky a okno Úkoly
+(viz [Úkoly](#úkoly-m61)).
+
+Vydání **20261223.0830** (23. 12. 2026, protokol v11, obsah formátu 13, migrace `0014_m6_shop`)
 přineslo **M6 – lidé, rozhovory a obchod**: dvacet lidí v osadách a u cestovních kamenů, osmnáct obchodů
 a řemeslnou výbavu pro oba druhy postav (viz [Lidé a obchod](#lidé-a-obchod-m6)).
 
@@ -67,7 +72,7 @@ akceptace v [docs/milestones/M4.2.md](docs/milestones/M4.2.md) (§15), rozhodnut
 
 Hotový **M4.4** (jen klient, protokol ani databáze se nemění) přidává úvodní obrazovku
 s ilustrací a logem, lobby s živým 3D náhledem postavy, herní nabídku na `Esc`, nastavení
-(hlasitost, kvalita grafiky, kamera, FPS), které si prohlížeč pamatuje, a hudbu se zvuky přes
+(hlasitost, kvalita grafiky, kamera), které si prohlížeč pamatuje (od M4.16 z části i účet), a hudbu se zvuky přes
 Web Audio. Ilustrace, logo, ikony a CC0 hudba se zvuky jsou v `apps/client/public/` (autoři zvuků
 jsou od M4.3 v `/CREDITS.md` a `content/assets.yaml`); když některý soubor chybí, hra ukáže CSS pozadí
 a textové logo a hraje potichu (viz [Úvodní obrazovka, nastavení a zvuk](#úvodní-obrazovka-nastavení-a-zvuk-m44)).
@@ -80,7 +85,7 @@ minimapu vpravo nahoře (kliknutím do ní postava dojde na místo), mapu zóny 
 špendlíkem a prozkoumanými místy, nápis s názvem oblasti a doporučenou úrovní při vstupu
 (Městečko Lipovec, Medová louka, Kotlina, Skalnatý svah…), barvu jmenovek mobů podle rozdílu
 úrovní, značku útočných mobů a cíl cíle v rámečku cíle, přemapování kláves v nastavení,
-ukazatel odezvy serveru a velikost rozhraní. Server o běhu rozhoduje sám (protokol v6, obsah
+ukazatel odezvy serveru (od M4.16 součást „Monitoru výkonu“) a velikost rozhraní. Server o běhu rozhoduje sám (protokol v6, obsah
 formátu 7, databáze beze změny). Specifikace a výsledky akceptace v
 [docs/milestones/M4.5.md](docs/milestones/M4.5.md) (§15), rozhodnutí v [ADR 0016](docs/adr/0016-running.md).
 
@@ -198,7 +203,7 @@ protokol v9, obsah formátu 10, migrace `0007_m5_inventory`) přidává **kořis
 na zemi předměty a zlaťáky (svítící váček s popiskem v barvě vzácnosti, `Alt` ukáže všechny
 popisky). Prvních 30 s patří kořist tomu, kdo mobovi způsobil nejvíc poškození, pak komukoli;
 nesebraná zmizí po 2 minutách (od M4.10 ochrana 10 s, životnost 15 s a automatické sbírání do
-3,5 m, viz níže). `G` sebere nejbližší kořist (postava k ní dojde), stejně tak
+3,5 m, viz níže). `F` (do M4.16 `G`) sebere nejbližší kořist (postava k ní dojde), stejně tak
 levé i pravé tlačítko na váček nebo jeho popisek (cizí chráněná kořist se kliknout nedá, klik
 projde na zem za ní). **Inventář** na `I` (od M4.14 část okna Postava) má panel výbavy (zbraň, druhá ruka, hlava,
 hruď, nohy, ruce, chodidla) a batoh se 40 místy; předměty jde přetahovat, pravým tlačítkem nasadit nebo
@@ -258,7 +263,7 @@ Hotový **M4.10** (pohodlí s kořistí, předměty na liště a správcovské m
 hotovo, vydáno 22. 12. 2026 ve verzi 20261222.1937) **sbírá kořist automaticky**: postava sama sebere každou kořist, kterou
 smí vzít (vlastní chráněnou nebo nechráněnou), do 3,5 m od sebe, stejnou databázovou transakcí
 a účetní knihou jako ruční sebrání (nikam nechodí, nezvedá se ze sezení, nepřeruší boj). Vypnout
-jde v Nastavení → Ovládání („Automaticky sbírat kořist“); `G`, klik i pravé tlačítko fungují dál.
+jde v Nastavení → Ovládání („Automaticky sbírat kořist“); `F`, klik i pravé tlačítko fungují dál.
 Plný batoh: kořist zůstane ležet a v Deníku je jednou tichý řádek. **Kořist žije jen 15 s**
 (dřív 2 minuty) a prvních **10 s** (dřív 30 s) patří tomu, kdo mobovi ubral nejvíc; posledních 5 s
 bliká a slábne. **Je víc vidět**: světelný sloup v barvě vzácnosti (na kvalitě nízké vypnutý),
@@ -442,7 +447,7 @@ s účetní knihou a projde právě jednou. Přibylo 63 předmětů, hlavně ře
 a 18.
 
 Každý z lidí má vlastní oblečení, pracoviště, lucernu a malovaný portrét, za příchozím se otočí a na
-minimapě i v atlasu ho ukazuje znak role. Rozhovor otevře levé i pravé tlačítko nebo `G` (vlastní kořist
+minimapě i v atlasu ho ukazuje znak role. Rozhovor otevře levé i pravé tlačítko nebo `F` (vlastní kořist
 poblíž má přednost), postava si k němu dojde a `Enter` pokračuje rovnou do obchodu. Obchod má vedle sebe
 zboží, kupní list s porovnáním proti nošené výbavě a batoh; umí „Koupit a nasadit“, prodat haraburdí
 najednou a prodané vzít zpět. Panel cestovního kamene se po dobu rozhovoru schová. Ovládání oken:
@@ -463,20 +468,42 @@ server spadne.
 
 - **Kde začít:** nad hlavou člověka, který tě potřebuje, visí lipový list. Zlatý je příběh, světlý vedlejší
   úkol, tyrkysový květ zakázka dne, list v paprscích znamená „tady odevzdáš“. Stejné značky má minimapa i atlas.
-- **Rozhovor** (`G`, levé i pravé tlačítko) ukáže úkoly mezi řádky, nabídku s odměnou a tlačítko „Přijmout
+- **Rozhovor** (`F`, levé i pravé tlačítko) ukáže úkoly mezi řádky, nabídku s odměnou a tlačítko „Přijmout
   úkol“. Při odevzdání si u některých úkolů vybereš jednu věc; hra ti rovnou řekne, o kolik je lepší než to,
   co máš na sobě. Plný batoh odměnu odmítne, počká na tebe.
 - **Kam jít:** pod minimapou visí až čtyři sledované úkoly se šipkou a vzdáleností, první z nich ukazuje
   i kompas a okraj minimapy. Klik na úkol ho dá na první místo a otevře ho v okně, pravé tlačítko ho přestane sledovat.
 - **Okno Úkoly** (`J`): větvička kapitol, záložky Příběh, Vedlejší, Zakázky a Splněné, mapka s cílem
   a „Ukázat na mapě“; v atlase pak stačí kliknout na cíl a postava tam dojde. Úkol jde i zahodit.
-- **Předměty ve světě** (byliny, runy, lucerny, zvon…) se při úkolu rozzáří; použiješ je `G` nebo kliknutím,
+- **Předměty ve světě** (byliny, runy, lucerny, zvon…) se při úkolu rozzáří; použiješ je `F` nebo kliknutím,
   trvá to dvě vteřiny a pohyb nebo zásah to přeruší.
 - **Zakázky** se mění každý den ve 4:00, přijmout jich jde nejvýš pět denně.
 
 Protokol zůstává v11, obsah formátu 13, databáze má migraci `0015_m6_1_quests`. Specifikace
 v [docs/milestones/M6.1.md](docs/milestones/M6.1.md), rozhodnutí v [ADR 0051](docs/adr/0051-quests.md), klient
 v [client-quests.md](docs/modules/client-quests.md), příběh a jak přidat úkol v [bibli světa](docs/world/greenhollow-world.md).
+
+### Připomínky z hraní (M4.16)
+
+Vydáno 23. 12. 2026 ve verzi 20261223.1845 (protokol v11 a obsah formátu 13 beze změny, migrace
+`0016_m4_16_account_settings`):
+
+- **Klávesy:** postava běží sama, `R` přepíná na chůzi. `F` nebo mezerník promluví, sebere, použije předmět úkolu
+  a pokračuje v rozhovoru, útočí se klávesou `1` nebo kliknutím, batoh otevře i `B`. Změněné klávesy zůstanou, jak
+  si je hráč nastavil, a chat jednou řekne, co je kde místo dřívější klávesy; „Původní klávesy“ v Nastavení →
+  Ovládání vrátí starou sadu. Na Macu postava neběží dál, když
+  se klávesa pustí při drženém `Cmd` ([ADR 0055](docs/adr/0055-default-keys-running.md)).
+- **Nastavení v účtu:** ovládání, kamera, zobrazení, chat, průvodce, špendlíky a prozkoumaná mapa jdou za hráčem do
+  jiného prohlížeče i do aplikace; grafika, zvuk, velikost rozhraní a monitor zůstávají v zařízení
+  ([ADR 0056](docs/adr/0056-account-settings.md)).
+- **Boj:** dovednost na vzdáleného tvora postavu dovede na dosah a použije se. `Tab` vybere nejdřív toho, kdo na tebe
+  útočí, pak nejbližšího tvora v obraze.
+- **Lišta akcí:** dovednosti a předměty jde přetahovat mezi pozicemi, z knihy, z batohu i ven z lišty, také v Safari.
+- **Nastavení → Grafika:** „Celá obrazovka“ a „Monitor výkonu“ (snímky, vykreslování, odezva, kdo je okolo, správci
+  i tik serveru; „Zkopírovat měření“ a příloha k hlášení chyby).
+- **Obchod:** `Esc` i křížek zavřou obchod i rozhovor. **Popelavý nájezd** odměňuje podle úrovně postavy.
+
+Specifikace v [docs/milestones/M4.16.md](docs/milestones/M4.16.md).
 
 ### Ovládání
 
@@ -488,15 +515,14 @@ v [client-quests.md](docs/modules/client-quests.md), příběh a jak přidat úk
 | levé tlačítko na hráče                     | výběr cíle (rámeček cíle s úrovní, životy, obtížností a cílem cíle); na hráče se neútočí                                                                                                                  |
 | levé tlačítko na kořist či její popisek    | sebrat, postava k ní dojde (M5); cizí chráněná kořist se kliknout nedá, klik projde na zem za ní                                                                                                          |
 | pravé tlačítko na postavu, tvora či kořist | interakce: kořist na zemi (i její popisek) sebere, postava k ní dojde (M5); s postavou NPC začne rozhovor (M6, stejně jako levé); hráče či tvora jen vybere bez útoku (M4.8)                              |
-| `Tab`                                      | další nejbližší viditelný živý mob                                                                                                                                                                        |
+| `Tab`                                      | vybrat tvora (M4.16): nejdřív toho, kdo útočí na mě, pak nejbližšího v obraze před kamerou; další stisk jde na dalšího, po chvíli začne znovu                                                             |
 | `T`                                        | vybrat nejbližšího tvora, který útočí na mou postavu (M7)                                                                                                                                                 |
 | `/assist Jméno`                            | vybrat cíl jiného hráče v okolí (M7)                                                                                                                                                                      |
-| `F`                                        | auto-útok na vybraný cíl (postava dojde na dosah), ve výchozí liště také slot 1 (meč nebo hůl)                                                                                                            |
-| `V`, `/sednout`, `/vstat`                  | sednout si / vstát (M4.8): mimo boj trojnásobná regenerace životů a many, také slot 2 lišty; vsedě nejde chodit, nejdřív vstaň (M4.9); útok na dosah i zásah postavu zvednou                              |
-| `1`–`9`, `0`, lišta akcí dole uprostřed    | 10 pozic lišty mezi runovými ukazateli životů a many (M4.9, nastavitelná od M7): výchozí 1 útok, 2 sednout si / vstát, pak dovednosti třídy; lišta se ukládá na serveru                                   |
+| `F`, mezerník                              | promluvit s člověkem, sebrat nejbližší kořist (do 12 m, postava k ní dojde), použít předmět úkolu; v rozhovoru odpovědět jako `Enter` (M4.16, dřív `G`)                                                   |
+| `V`, `/sednout`, `/vstat`                  | sednout si / vstát (M4.8): mimo boj trojnásobná regenerace životů a many; vsedě nejde chodit, nejdřív vstaň (M4.9); útok na dosah i zásah postavu zvednou                                                 |
+| `1`–`9`, `0`, lišta akcí dole uprostřed    | 10 pozic lišty mezi runovými ukazateli životů a many (M4.9, nastavitelná od M7): výchozí 1 útok, pak dovednosti třídy (M4.16; starší postavy mají na 2 dál sezení); ukládá se na serveru                  |
 | přetažení z knihy na lištu                 | dá dovednost na pozici lišty (M7); pravé tlačítko na pozici ji vyprázdní                                                                                                                                  |
-| `Shift` (podržet)                          | běh 9 m/s (o 80 % rychleji, od M4.8.1; v boji a 4 s po posledním úderu jen chůze), i s WASD                                                                                                               |
-| `R`                                        | přepnout „vždy běžet“ (pak `Shift` naopak zpomalí na chůzi)                                                                                                                                               |
+| `R`                                        | přepnout běh a chůzi; postava od M4.16 běží sama (9 m/s, v boji a 4 s po posledním úderu jen chůze), i s WASD                                                                                             |
 | `M`                                        | atlas světa (M6.2): tažení posouvá, kolečko a `+`/`−` přibližují, `Home` najde postavu; levé tlačítko tam pošle postavu, pravé položí nebo odebere špendlík (M4.15); `M` nebo `Esc` ho zase zavře (M4.14) |
 | u probuzeného cestovního kamene            | panel „Cestovní kámen“ vpravo pod minimapou: klik na cíl (nebo na kámen v atlasu) spustí 4 s cestu; pohyb, útok nebo zásah ji přeruší (M6.2)                                                              |
 | `+` / `−`                                  | přiblížení a oddálení minimapy                                                                                                                                                                            |
@@ -505,8 +531,7 @@ v [client-quests.md](docs/modules/client-quests.md), příběh a jak přidat úk
 | `C`                                        | okno Postava (M4.14): vlastnosti, živá postava mezi místy výbavy a batoh; stejná klávesa ho zavře, svět běží dál                                                                                          |
 | `K`                                        | kniha dovedností třídy: úroveň, mana, přebíjení, sesílání, dosah a popis; zamčené dovednosti jsou ztlumené (M7)                                                                                           |
 | `J`                                        | okno Úkoly (M6.1): příběh, vedlejší úkoly, zakázky dne a splněné; stejná klávesa ho zavře                                                                                                                 |
-| `I`                                        | totéž okno, část Batoh: předmět na postavu přetáhni, dvojklik nebo pravé tlačítko ho nasadí, sundá nebo použije, nápověda s porovnáním (M5, M4.14)                                                        |
-| `G`                                        | sebrat nejbližší kořist (do 12 m, postava k ní dojde; M5), jinak použít předmět úkolu (M6.1) nebo oslovit člověka vedle (M6)                                                                              |
+| `I`, `B`                                   | totéž okno, část Batoh: předmět na postavu přetáhni, dvojklik nebo pravé tlačítko ho nasadí, sundá nebo použije, nápověda s porovnáním (M5, M4.14)                                                        |
 | `Alt` (podržet)                            | popisky veškeré kořisti kolem (M5); kliknutí na popisek kořist sebere                                                                                                                                     |
 | `X`                                        | zastavení (do M4.6 na `S`; uložené výchozí klávesy se samy převedou)                                                                                                                                      |
 | `Enter`                                    | psaní do chatu (`Enter` odešle, `Esc` zavře; při psaní herní klávesy mlčí)                                                                                                                                |
@@ -521,7 +546,10 @@ v [client-quests.md](docs/modules/client-quests.md), příběh a jak přidat úk
 | `F10`                                      | jen správce (M4.10, M4.12): okno „Správa hry“ (hráči online s GM akcemi a banem, hledání hráče, hlášení chyb, oznámení, události, údržba pro admina), také v herní nabídce na `Esc`                       |
 | tlačítka oken vpravo od lišty akcí         | Postava (s batohem), Dovednosti, Úkoly a Mapa jedním kliknutím (M4.11, od M6.1 čtyři); číslo u Úkolů = kolik jich jde odevzdat; popisek ukazuje klávesy (`C`, `I`, `K`, `J`, `M`)                         |
 
-Klávesy jde změnit v Nastavení → Ovládání (od M4.5, od M4.11 záložka okna Nastavení). Tam je od M4.6 i tlačítko „Spustit průvodce
+Klávesy jde změnit v Nastavení → Ovládání (od M4.5, od M4.11 záložka okna Nastavení); „Původní klávesy“ tam vrátí sadu
+z doby před M4.16 (běh na `Shift`, útok `F`, sbírání `G`). Ovládání, kamera, zobrazení, chat, průvodce, špendlíky
+a prozkoumaná mapa patří od M4.16 k účtu, takže je hráč najde i v jiném prohlížeči a v aplikaci; grafika, zvuk,
+velikost rozhraní a monitor výkonu zůstávají v zařízení. Tam je od M4.6 i tlačítko „Spustit průvodce
 znovu“: panel **První kroky** se sám ukáže postavám do úrovně 3
 a po každém splněném kroku přejde na další (pohyb, běh, výběr cíle, útok, mapa, okno Postava);
 křížkem ho jde skrýt.
@@ -624,7 +652,7 @@ kořist je 10 s chráněná, pak `expiring` a do 15 s + 2 s zmizí)
 a `skills` (M7: nový strážce zná Drtivý úder a Železnou kůži a má výchozí lištu,
 buff je v `effects` a přebíjí se, druhé použití odmítne `cooldown`, buff vyprší, Drtivý úder zasáhne
 moba na Medové louce v `combat_events`, `hotbar_set` změní lištu, cizí dovednost odmítne
-`not_class_skill` a lišta přežije nový vstup jiným spojením)
+`not_class_skill` a lišta přežije nový vstup jiným spojením; od M4.16 začíná první úder z dálky, postava k tvorovi dojde)
 a `events` (M5.1: strážce s rolí GM z CLI a runový mág u východní brány, `/gm event xp 1`,
 `/gm event start gate_drill` → oznámení, vlna 1/1 a dva útočníci s `eventMob`, první vlče dá
 vrahovi 20 XP, po `/gm event xp 2` druhé 40 XP, oba dostanou právě jednu odměnu 50 XP a 20 peněz
@@ -648,7 +676,9 @@ a `shop` (M6: nová postava dojde k bylinkářce Vesně, bez peněz nekoupí, po
 a prodá, zpětný odkup dvojklikem projde jen jednou, odchod rozhovor ukončí a účetní kniha má
 u obchodů id obchodníka; potřebuje CLI moderace a inventáře)
 a `quest` (M6.1: nová postava odehraje první čtyři úkoly příběhu, dvojí odevzdání zaplatí jen jednou, odchod
-uprostřed nic neztratí, plný batoh odměnu odmítne, zakázky dne a shoda s CLI `quests`; asi 2–3 minuty).
+uprostřed nic neztratí, plný batoh odměnu odmítne, zakázky dne a shoda s CLI `quests`; asi 2–3 minuty)
+a `settings` (M4.16: nastavení dvou zařízení jednoho účtu, novější změna vyhrává, mlha se sjednotí, smazaná postava).
+Mimo `game` je `raid` (M4.16: celý Popelavý nájezd a odměny podle úrovně, asi 3 minuty).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
 vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
@@ -843,6 +873,13 @@ všechny nepovinné:
 | `TELEMETRY_HEAT_FLUSH_INTERVAL_S` | `300`   | jak často se teplotní mapa zapíše do tabulky `telemetry_heat` (10–3600 s; zapíše se i při vypnutí)                        |
 | `TELEMETRY_RETENTION_DAYS`        | `90`    | po kolika dnech úklid smaže řádky teplotní mapy (7–3650)                                                                  |
 
+Aplikace pro macOS a Windows ke stažení ([ADR 0054](docs/adr/0054-desktop-shell.md)), nepovinné, čte je jen compose:
+
+| Proměnná                  | Výchozí                 | Význam                                                                                                                                   |
+| ------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `RONNAGE_DOWNLOADS_TAG`   | –                       | verze aplikace v produkci (tag image `…-downloads`, třeba `1.0.0`; `latest` není); platí jen s profilem `downloads` v `COMPOSE_PROFILES` |
+| `RONNAGE_DOWNLOADS_FILES` | `./ops/downloads/files` | složka s balíčky pro lokální build image `downloads`                                                                                     |
+
 Lokální compose posílá poštu vždy do vývojového mail sinku (`docker-compose.override.yml`
 nastaví `SMTP_HOST=mailsink` a `PUBLIC_BASE_URL=http://127.0.0.1:8080`, hodnoty z `.env` se tam
 neuplatní). `pnpm dev` míří na sink na `127.0.0.1:2525` a odkazy staví na Vite
@@ -911,7 +948,9 @@ tools/
   loadtest/          bot runner (pnpm loadtest): boti přes HTTP API a @colyseus/sdk
   mail-sink/         vývojový SMTP sink pro ověřovací e-maily (jen dev compose a pnpm dev)
   eslint-config/     sdílená ESLint konfigurace
-ops/                 Prometheus, Loki a Grafana (profil observability), backup/ = skripty záloh (profil backup)
+desktop/             aplikace pro macOS a Windows (Electron, mimo workspace, ADR 0054)
+ops/                 Prometheus, Loki a Grafana (profil observability), backup/ = skripty záloh (profil backup),
+                     downloads/ = image s balíčky aplikace (profil downloads)
 docs/                ADR, dokumentace modulů, kontrakty balíčků
 ```
 
@@ -930,22 +969,26 @@ z klientského kontejneru dostupný není. Server posílá ověřovací e-maily 
 `ronnage_egress`, jedinou síť s cestou ven. Volitelná služba `backup` (profil `backup`, P1) je
 jen v síti `ronnage_db` a ukládá zálohy do volume `ronnage_backup_data` nebo do `BACKUP_DIR`.
 
-| Služba       | Image                                               | Port (interní)       | Síť                                                          |
-| ------------ | --------------------------------------------------- | -------------------- | ------------------------------------------------------------ |
-| `client`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-client` | 8080                 | `ronnage_proxy`, `ronnage_net`                               |
-| `server`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-server` | 2567, 9464 (metriky) | `ronnage_net`, `ronnage_obs`, `ronnage_db`, `ronnage_egress` |
-| `postgres`   | `postgres:19-alpine`                                | 5432                 | `ronnage_db`                                                 |
-| `prometheus` | `prom/prometheus` (profil `observability`)          | 9090                 | `ronnage_obs`                                                |
-| `loki`       | `grafana/loki` (profil `observability`)             | 3100                 | `ronnage_obs`                                                |
-| `grafana`    | `grafana/grafana` (profil `observability`)          | 3000                 | `ronnage_obs`                                                |
-| `backup`     | `postgres:19-alpine` (profil `backup`)              | –                    | `ronnage_db`                                                 |
-| `mailsink`   | `node:26-alpine` (jen dev override)                 | 2525 (SMTP), 8025    | `ronnage_dev_mail`                                           |
+| Služba       | Image                                                                       | Port (interní)       | Síť                                                          |
+| ------------ | --------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------ |
+| `client`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-client`                         | 8080                 | `ronnage_proxy`, `ronnage_net`, `ronnage_downloads`          |
+| `downloads`  | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-downloads` (profil `downloads`) | 8080                 | `ronnage_downloads`                                          |
+| `server`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-server`                         | 2567, 9464 (metriky) | `ronnage_net`, `ronnage_obs`, `ronnage_db`, `ronnage_egress` |
+| `postgres`   | `postgres:19-alpine`                                                        | 5432                 | `ronnage_db`                                                 |
+| `prometheus` | `prom/prometheus` (profil `observability`)                                  | 9090                 | `ronnage_obs`                                                |
+| `loki`       | `grafana/loki` (profil `observability`)                                     | 3100                 | `ronnage_obs`                                                |
+| `grafana`    | `grafana/grafana` (profil `observability`)                                  | 3000                 | `ronnage_obs`                                                |
+| `backup`     | `postgres:19-alpine` (profil `backup`)                                      | –                    | `ronnage_db`                                                 |
+| `mailsink`   | `node:26-alpine` (jen dev override)                                         | 2525 (SMTP), 8025    | `ronnage_dev_mail`                                           |
 
 Všechny sítě kromě `ronnage_egress` jsou `internal: true`. `ronnage_egress` (M4.1,
 [ADR 0011](docs/adr/0011-email-verification.md) §7) má cestu ven kvůli SMTP a je na ní jen server
 (konvence: aplikace, která musí ven, dostane vlastní síť `<slug>_egress`); klient, databáze ani
 observabilita na ní nejsou. Kontejnery běží jako non-root s `read_only`, `cap_drop: [ALL]`,
 `no-new-privileges` a limity paměti a procesů.
+
+Volitelná služba `downloads` (profil `downloads`, [ADR 0054](docs/adr/0054-desktop-shell.md)) má balíčky
+aplikace pro macOS a Windows. Ven ji pouští jen nginx klienta na `/download/`, bez ní je tam 404.
 
 ### Vývoj (lokální build)
 
@@ -1130,6 +1173,58 @@ verze 6):
 - Po nasazení sleduj řádek „Úkoly (M6.1)“ v Grafaně: `ronnage_main_quest_total` je trychtýř příběhu,
   `ronnage_quest_store_errors_total` má být nula a `ronnage_quest_xp_repaid_total` roste jen po pádu nebo rychlém návratu.
 
+**Před nasazením M4.16** (klávesy, nastavení v účtu, dojití na dosah dovednosti; protokol v11 a obsah formátu 13
+beze změny):
+
+- **Migrace `0016_m4_16_account_settings`** přidá tabulku `account_setting` a sloupec `bug_report.performance`
+  a jednou uloží dosavadní výchozí lištu postavám, které vlastní nemají (jeden `INSERT … SELECT`, na počtu
+  postav závisí nejvýš vteřiny). Starší server s ní běží dál a tabulku nečte.
+- **Návrat ke staršímu image** nic nerozbije: nastavení zůstanou i v prohlížečích. Klient staršího vydání ale
+  nastavení verze 7 v prohlížeči nečte a použije výchozí.
+- Nové proměnné prostředí nejsou. `/api/settings` jde stejnou cestou jako ostatní API (nginx pouští 32 kB,
+  server 24 kB).
+- Po nasazení sleduj `ronnage_account_settings_total{result="error"}` (má být nula).
+
+**Před nasazením aplikace ke stažení** (macOS a Windows, [ADR 0054](docs/adr/0054-desktop-shell.md); bez migrace,
+protokol i formát obsahu beze změny). Bez kroků 1 a 3 se nestane nic: hra běží jako dřív a tlačítko se neukáže.
+
+1. **Image s balíčky** postav na GitHubu: Actions → **Build Desktop App** → Run workflow na `main` (asi 15 minut,
+   asi 0,40 USD; jinou větev než `main` odmítne). Vznikne `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-downloads:<verze aplikace>`; verzi
+   ukáže souhrn běhu. Je soukromý jako ostatní, stačí stávající přihlášení stroje do GHCR.
+2. **Vydání hry s touto změnou** musí běžet (nginx klienta s `/download/`). Na serveru nejdřív aktualizuj
+   `docker-compose.yml` a `docker-compose.prod.yml` (`git pull`, a kde není klon repozitáře, nahraj oba ručně a porovnej
+   SHA-256): klient dostane novou síť `ronnage_downloads` a jeho kontejner se vytvoří znovu, což
+   odpojí hráče na pár sekund. Udělej to proto spolu s vydáním hry v ohlášené údržbě.
+3. V `.env` přidej profil a verzi:
+
+   ```bash
+   COMPOSE_PROFILES=backup,downloads      # co tam už je, nech; oddělovač je čárka
+   RONNAGE_DOWNLOADS_TAG=1.0.0
+   ```
+
+4. `docker compose pull && sh ops/deploy/check-images.sh && docker compose up -d` (když už vydání hry běží, stačí
+   `docker compose pull downloads && docker compose up -d downloads`). Image zabere asi 350 MB.
+5. **Kontrola:**
+
+   ```bash
+   docker compose ps downloads                                             # healthy
+   curl -s https://ronnage.elvisek.cz/download/latest.json                 # verze a tři balíčky
+   curl -sI https://ronnage.elvisek.cz/download/RonnAge-1.0.0-mac-arm64.dmg  # 200, attachment, immutable
+   ```
+
+   Na úvodní obrazovce je pod nabídkou „Stáhnout aplikaci“. Hráčům pošli `https://ronnage.elvisek.cz/download/`
+   (na telefonu a Linuxu tam uvidí jen řádek, že aplikace je pro Mac a Windows).
+   Jednou soubor opravdu stáhni přes veřejnou adresu a porovnej součet s `/download/SHA256SUMS`.
+
+- **Další verze aplikace:** nový běh workflow, změna `RONNAGE_DOWNLOADS_TAG`, `docker compose pull downloads && docker
+compose up -d downloads`. Hry se to nedotkne, jen se přeruší právě běžící stahování.
+- **Návrat ke starší verzi aplikace:** starší číslo v `RONNAGE_DOWNLOADS_TAG` a stejný příkaz.
+- **Vypnutí:** `docker compose --profile downloads rm -sf downloads` a `downloads` pryč z `COMPOSE_PROFILES`. Tlačítko
+  zmizí při dalším zobrazení úvodní obrazovky.
+- **Návrat ke staršímu vydání hry** nic zvláštního nechce; starší klient o `/download/` neví a tlačítko nemá.
+- Když `docker compose pull` hledá tag `set-RONNAGE_DOWNLOADS_TAG`, chybí v `.env` verze.
+- Stahování má limity (`apps/client/nginx/nginx.conf`): 3 najednou z adresy, 12 celkem, 3 MB/s každé.
+
 **Před nasazením M4.13 + M4.14 + M4.15** (jedno společné vydání: boje se zvěří, víc tvorů a širší
 rozhraní; okno Postava, dvě obrazovky lobby, náklon kamery 10–90° a mapa na `M`; zvuk v Safari,
 načítací obrazovka, dlouhé cesty, super režim a malované ikony; protokol v10, obsah formátu 12,
@@ -1288,7 +1383,7 @@ přidá tabulku s cizím klíčem na `account` a řádek migrace (simulace nově
 
 Hráč pošle hlášení z herní nabídky (`Esc` → „Nahlásit chybu“). Ukládá se účet, postava (jen
 vlastní), popis, kategorie, verze klienta i serveru, zóna, pozice, velikost okna, User-Agent
-a posledních až 20 chyb z konzole klienta (e-maily a tokeny se v textech nahradí `[email]`
+a posledních až 20 chyb z konzole klienta, od M4.16 i měření z „Monitoru výkonu“, když je zapnutý (e-maily a tokeny se v textech nahradí `[email]`
 a `[token]`); IP adresa ani e-mail ne ([ADR 0019](docs/adr/0019-bug-reports.md)). Po
 `BUG_REPORT_RETENTION_DAYS` (90 dní) je smaže úklid serveru. Od M4.12 je správce (`gm` i `admin`)
 čte a třídí přímo ve hře: okno „Správa hry“ (`F10`) → záložka **Hlášení chyb** (filtr stavu
@@ -1617,6 +1712,9 @@ v profilu observability připravený jako datasource Grafany, sběr logů do ně
 
 ## Úvodní obrazovka, nastavení a zvuk (M4.4)
 
+Když server nabízí aplikaci pro macOS a Windows, je na těchto počítačích pod nabídkou nenápadné „Stáhnout
+aplikaci“ a řádek v „O hře“ ([desktop.md](docs/modules/desktop.md)); aplikace tam místo toho hlásí svou novější verzi.
+
 Po načtení stránky se ukáže úvodní obrazovka: ilustrace přes celou plochu, logo, svislá nabídka
 vlevo (Hrát nebo Pokračovat, Nastavení, O hře, Odhlásit se; do M4.10 i Ovládání, od M4.11 je to
 záložka Nastavení), kulatá přepínací tlačítka
@@ -1634,9 +1732,9 @@ a Odhlásit se (do M4.10 i Ovládání); hra mezitím běží dál, jen klik do 
 nereagují.
 
 Nastavení (hlasitost hlavní, hudby, efektů, rozhraní a okolí se ztlumením, kvalita grafiky
-nízká/střední/vysoká, zobrazení FPS, citlivost a obrácení kamery; od M4.11 v záložkách Grafika,
+nízká/střední/vysoká, od M4.16 celá obrazovka a monitor výkonu, citlivost a obrácení kamery; od M4.11 v záložkách Grafika,
 Zvuk, Rozhraní, Ovládání a Kamera) se ukládá do `localStorage`
-pod klíčem `ronnage.settings.v1` a projeví se hned. Jen vyhlazování hran (součást kvality) se
+pod klíčem `ronnage.settings.v1` a projeví se hned; od M4.16 jde ovládání, kamera a zobrazení přihlášeného hráče i do účtu. Jen vyhlazování hran (součást kvality) se
 změní až po obnovení stránky; nastavení na to upozorní. Poškozená uložená data hru nerozbijí,
 platné hodnoty zůstanou a zbytek dostane výchozí hodnoty. Zvuk začne hrát až po prvním kliknutí
 nebo stisku klávesy (pravidla prohlížečů pro automatické přehrávání).
@@ -1772,6 +1870,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M4.13  | ★ připomínky z hraní: zraněný mob se hned neuzdraví a boj jde dokončit, 565 mobů místo 325 (mírumilovná zvěř kolem Lipovce), ukazatele životů a many přes celou spodní lištu, dvojnásobný chat, širší panel cestovního kamene se jmenovkou nad kamenem, kategorie při předávání předmětu ([spec](docs/milestones/M4.13.md)) | mág úrovně 4 uloví srnku v 50 z 50 běhů, u každé strany městečka je aspoň 5 mobů                                   | vydáno 23. 12. 2026 ve verzi 20261223.0505                                                                                                                 |
 | M4.14  | ★ jedno okno Postava (vlastnosti, živá postava s výbavou, batoh; nasazení přetažením na postavu), dvě přehledné obrazovky lobby, náklon kamery 10–90°, `M` mapu i zavře, bez „Zapomenout prozkoumaná místa“ ([spec](docs/milestones/M4.14.md))                                                                              | předmět přetažený na postavu si vezme, `C`/`I`/`M` okno otevřou i zavřou, kamera 10° i 90°                         | vydáno 23. 12. 2026 ve verzi 20261223.0505                                                                                                                 |
 | M4.15  | ★ připomínky z hraní v Safari: zvuk v Safari s tlačítkem v HUD, načítací obrazovka až do hotového obrazu, chůze kamkoli v zóně (i z minimapy a atlasu), super režim pro GM a admina, návrat do herní nabídky, větší Nastavení, malované ikony předmětů a dovedností ([spec](docs/milestones/M4.15.md))                      | klik 1 km daleko dojde bez zastávky, zvuk ve WebKitu hraje po přerušení, žádný snímek načítání s náhradní grafikou | vydáno 23. 12. 2026 ve verzi 20261223.0505                                                                                                                 |
+| M4.16  | ★ připomínky z hraní: nové výchozí klávesy a běh, nastavení v účtu, dovednost dojde na dosah, `Tab` podle obrazu, přetahování na liště i v Safari, „Monitor výkonu“, celá obrazovka, odměny invaze podle úrovně ([spec](docs/milestones/M4.16.md))                                                                          | dovednost z dálky dojde a zasáhne (E2E `skills`), nastavení z jednoho prohlížeče platí v druhém (E2E `settings`)   | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1845                                                                                                         |
 | M7     | skilly a třídy (F2), lišta rychlých akcí, buffy, assist, dovednosti mobů; před M6                                                                                                                                                                                                                                           | nová třída jen přes YAML, lišta přežije přihlášení jinde                                                           | hotovo                                                                                                                                                     |
 | M4.9   | dávka UI a lobby: nejdřív vstát, runové ukazatele, lišta 10, kniha dovedností, 3 postavy                                                                                                                                                                                                                                    | vsedě pohyb odmítnut, lobby se 3 postavami, lišta 1–9 a 0                                                          | hotovo (vydáno 22. 12. 2026)                                                                                                                               |
 | M4.11  | ★ HUD v2 (vodorovné životy a mana, tlačítka oken, nabídka vlevo, minimapa v rohu), vypínatelný stavový panel, záložky nastavení, mazání postav                                                                                                                                                                              | smazání postavy v lobby (E2E `delete`), jméno i místo zase volné                                                   | hotovo (vydáno 22. 12. 2026)                                                                                                                               |
@@ -1872,11 +1971,11 @@ Podrobně v [docs/milestones/M4.2.md](docs/milestones/M4.2.md) §14 a v
 
 ## Známá omezení (M4.4)
 
-- Nastavení se ukládá jen v prohlížeči, mezi zařízeními se nepřenáší a nejde přenastavit klávesy.
+- Grafika, zvuk a velikost rozhraní se ukládají jen v prohlížeči (ostatní jde od M4.16 s účtem).
 - Vyhlazování hran (kvalita grafiky) se změní až po obnovení stránky.
 - Bez souborů ilustrací, loga a zvuků hra ukáže CSS pozadí a textové logo a hraje potichu.
 - Panel nastavení neumí kvalitu náhledu v otevřeném lobby změnit za běhu (projeví se při
-  dalším otevření lobby); měřič FPS je vpravo dole nad verzí.
+  dalším otevření lobby).
 - Náhled postavy potřebuje WebGL, bez něj lobby ukáže jen text (modely postav od M4.3).
 - Město pro výběr hudby je obdélník kolem hradeb a bran z mapy (bez nich kruh kolem spawnu).
 
@@ -1941,14 +2040,12 @@ Podrobně v [docs/milestones/M4.3.1.md](docs/milestones/M4.3.1.md) §11 a v
 
 - Běh nemá vlastní animaci sprintu: postava při běhu hraje klip běhu rychleji (samostatný klip
   by potřeboval pipeline assetů).
-- Prozkoumaná místa mapy a špendlík se ukládají jen v tomto prohlížeči (localStorage, na postavu
-  a zónu); v jiném prohlížeči je mapa znovu zakrytá.
 - Minimapa a mapa ukazují jen hráče a moby v okolí postavy (AOI 3 × 3 buňky po 32 m), takže
   okraj minimapy při oddálení na 72 m může být prázdnější než 3D pohled.
 - Kompas ukazuje u cíle jen značku a vzdálenost, ne jméno; když se značky špendlíku a cíle
   překryjí na okraji kompasu, vzdálenost se ukáže jen u důležitější z nich.
 - Útočný mob rychlejší než 5 m/s teď dožene jdoucího hráče (oprava pronásledování v M4.5);
-  hráč mimo boj mu na `Shift` uteče.
+  běžící hráč mimo boj mu uteče.
 
 Podrobně v [docs/milestones/M4.5.md](docs/milestones/M4.5.md) §15 a v [ADR 0016](docs/adr/0016-running.md).
 
@@ -1966,8 +2063,7 @@ Podrobně v [docs/milestones/M4.5.md](docs/milestones/M4.5.md) §15 a v [ADR 001
   ne přes předpověď.
 - Přepínač simulované odezvy `?lag=<ms>` existuje jen ve vývojovém serveru Vite a zpožďuje zprávy,
   ne záplaty stavu.
-- Průběh průvodce prvními kroky se ukládá jen v tomto prohlížeči (localStorage, na postavu);
-  v jiném prohlížeči se postavě do úrovně 3 ukáže znovu. Uražená vzdálenost rozpracovaného kroku
+- Průběh průvodce prvními kroky jde od M4.16 s účtem. Uražená vzdálenost rozpracovaného kroku
   pohybu nebo běhu se po obnovení stránky počítá od nuly.
 
 Podrobně v [docs/milestones/M4.6.md](docs/milestones/M4.6.md) §15 a v
@@ -1995,8 +2091,8 @@ Podrobně v [docs/milestones/M4.7.md](docs/milestones/M4.7.md) a v ADR
   dodané animační sady klip sezení na zemi nemají; přechod do sedu je krátké prolnutí, ne animace
   usedání. Na svahu se nohy mohou mírně zanořit do terénu, ruce a zbraň zůstávají v pozici stání.
 - Pravé tlačítko (interakce) na hráči či tvorovi jen vybere cíl, na kořisti ji sebere (od M5)
-  a s NPC začne rozhovor (od M6). Kdo byl zvyklý útočit pravým tlačítkem, má `F`, tlačítko
-  „Útok“ nebo levé tlačítko.
+  a s NPC začne rozhovor (od M6). Kdo byl zvyklý útočit pravým tlačítkem, má klávesu `1`
+  nebo levé tlačítko.
 - Sezení se neukládá: po přihlášení postava vždy stojí (převzetí postavy a obnovení spojení ho
   zachovají). V boji (8 s od posledního úderu) si sednout nejde, protože by regenerace stejně
   neběžela.
@@ -2026,8 +2122,8 @@ Podrobně v [docs/milestones/M5.md](docs/milestones/M5.md) a v ADR
   ji smaže (a po `hold_s` propadne). Kdo odejde během transakce odměny, dostane peníze a předmět
   hned a XP při dalším vstupu do `hold_s`; vrátí-li se později (nebo po restartu), XP propadne
   a upozornění to řekne (nikdy neukáže XP, které hráč nedostal).
-- Odměna je pro všechny oprávněné stejná (ne podle podílu). Pevný práh `min_share` (2 %) může při
-  desítkách hráčů vyřadit i poctivé hráče; práh je v obsahu.
+- Odměna nezávisí na podílu, od M4.16 jen na úrovni a povolání postavy. Práh `min_share` (2 %) má v nájezdu strop
+  20 bodů, aby desítky silných hráčů nevyřadily začátečníky a léčitele; cvičný poplach platí všem stejně.
 - Invaze nepoškozuje město ani NPC a běží jen v zóně serveru. Běžící invaze restart nepřežije
   (`aborted`), zmeškaný plánovaný start se nedohání.
 - Časy v rozvrhu jsou pražské; klient ukazuje odpočty, ne místní čas začátku.
@@ -2042,8 +2138,7 @@ Podrobně v [docs/milestones/M5.1.md](docs/milestones/M5.1.md) a v
 
 - Dovednosti nemají úrovně (ranky) a SP se zatím za nic neutrácí; trenéři dovedností nejsou.
   Plošné poškození, omráčení a umlčení nejsou, zásah sesílání nepřeruší a viditelnost cíle
-  (překážky) se nekontroluje. Dovednost mimo dosah server odmítne (`out_of_range`), postava
-  k cíli sama nedojde.
+  (překážky) se nekontroluje. Dovednost na tvora, ke kterému vede cesta delší než 60 m (třeba za hradbou), se odmítne.
 - Efekty se neukládají: po odhlášení a novém přihlášení jsou pryč (převzetí postavy a obnovení
   spojení je zachovají). Běžící přebíjení odhlášení přežije (server si ho pamatuje do dalšího
   vstupu), restart serveru ho ale smaže. Lišta má jednu řadu s 10 pozicemi (od M4.9; 12 + 12

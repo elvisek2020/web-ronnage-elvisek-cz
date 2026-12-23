@@ -61,21 +61,27 @@ const skill = (id: string) => ({ type: 'skill' as const, id });
 const item = (id: string) => ({ type: 'item' as const, id });
 
 describe('defaultHotbar', () => {
-  it('is attack, sit, then the first existing class skills (ADR 0032 §2)', () => {
+  it('is attack, then the first existing class skills (ADR 0032 §2)', () => {
     expect(defaultHotbar(WARDEN, content())).toEqual([
       ATTACK,
-      SIT,
       skill('skill.strike'),
       skill('skill.guard'),
       skill('skill.shout'),
+      skill('skill.mend'),
     ]);
     expect(hotbarSlotCount(content())).toBe(5);
   });
 
   it('pads with empty slots and follows hotbar_slots', () => {
-    expect(defaultHotbar(MAGE, content())).toEqual([ATTACK, SIT, skill('skill.spark'), null, null]);
-    expect(defaultHotbar(MAGE, content(2))).toEqual([ATTACK, SIT]);
-    expect(defaultHotbar('class.unknown', content(4))).toEqual([ATTACK, SIT, null, null]);
+    expect(defaultHotbar(MAGE, content())).toEqual([
+      ATTACK,
+      skill('skill.spark'),
+      null,
+      null,
+      null,
+    ]);
+    expect(defaultHotbar(MAGE, content(2))).toEqual([ATTACK, skill('skill.spark')]);
+    expect(defaultHotbar('class.unknown', content(4))).toEqual([ATTACK, null, null, null]);
     expect(defaultHotbar(WARDEN, content(8))).toHaveLength(8);
   });
 });
@@ -83,11 +89,10 @@ describe('defaultHotbar', () => {
 describe('M4.9: ten slots (balance.skills.hotbar_slots 10, keys 1–9, 0)', () => {
   const ten = () => content(10);
 
-  it('the default bar is attack, sit, the class skills in book order, then empty slots', () => {
+  it('the default bar is attack, the class skills in book order, then empty slots', () => {
     expect(hotbarSlotCount(ten())).toBe(10);
     expect(defaultHotbar(WARDEN, ten())).toEqual([
       ATTACK,
-      SIT,
       skill('skill.strike'),
       skill('skill.guard'),
       skill('skill.shout'),
@@ -96,12 +101,12 @@ describe('M4.9: ten slots (balance.skills.hotbar_slots 10, keys 1–9, 0)', () =
       null,
       null,
       null,
+      null,
     ]);
     expect(defaultHotbar(MAGE, ten())).toEqual([
       ATTACK,
-      SIT,
       skill('skill.spark'),
-      ...Array.from({ length: 7 }, () => null),
+      ...Array.from({ length: 8 }, () => null),
     ]);
   });
 
@@ -230,7 +235,7 @@ describe('applyHotbarSet', () => {
 
   it('puts an action or a class skill into a slot and clears with null', () => {
     const set = applyHotbarSet(bar, { slot: 4, entry: ATTACK }, WARDEN, content());
-    expect(set).toEqual({ ok: true, slots: [ATTACK, SIT, bar[2], bar[3], ATTACK] });
+    expect(set).toEqual({ ok: true, slots: [ATTACK, bar[1], bar[2], bar[3], ATTACK] });
     const cleared = applyHotbarSet(bar, { slot: 0, entry: null }, WARDEN, content());
     expect(cleared.ok && cleared.slots[0]).toBeNull();
     // A not yet learned skill of the class is allowed (shown locked by the client).
@@ -273,7 +278,7 @@ describe('M4.10 items on the bar (ADR 0036)', () => {
     );
     expect(set).toEqual({
       ok: true,
-      slots: [ATTACK, SIT, bar[2], item('item.test_draught'), bar[4]],
+      slots: [ATTACK, bar[1], bar[2], item('item.test_draught'), bar[4]],
     });
     const twice = set.ok
       ? applyHotbarSet(set.slots, { slot: 4, entry: item('item.test_draught') }, WARDEN, content())

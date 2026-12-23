@@ -14,6 +14,7 @@ import {
   Mana,
   MovePath,
   Position,
+  SkillApproach,
   Steer,
   type ActiveEffect,
   type EmittedEvent,
@@ -79,13 +80,14 @@ const castStarted = (entity: EntityId, skillId: string): EmittedEvent => ({
 });
 
 describe('createSkillInvariants', () => {
-  it('returns the four M7 invariants as fresh instances, part of every scenario', () => {
+  it('returns the skill invariants as fresh instances, part of every scenario', () => {
     const a = createSkillInvariants(real);
     expect(a.map((i) => i.id)).toEqual([
       'mp_non_negative',
       'cooldown_respected',
       'effects_capped',
       'cast_not_moving',
+      'skill_approach_valid',
     ]);
     expect(createSkillInvariants(real)[1]).not.toBe(a[1]);
     const ids = scenarioInvariants(testContent()).map((i) => i.id);
@@ -235,6 +237,24 @@ describe('cast_not_moving', () => {
     );
   });
 
+  it('skill_approach_valid flags a walker without a living target, over time or attacking', () => {
+    const { sim, invariant } = setup();
+    const walker = place(sim);
+    sim.world.add(walker, SkillApproach, {
+      skillId: 'skill.heavy_blow',
+      target: 999,
+      seq: 1,
+      untilMs: 50,
+      repathAtMs: 0,
+      goal: null,
+      resumeAttack: null,
+    });
+    expect(invariant('skill_approach_valid').check(sim, report(1))).toBe(
+      `walk to a skill: #${walker} is no living player; #${walker} has no living target #999; ` +
+        `#${walker} is 50 ms over time`,
+    );
+  });
+
   it('is skipped when the skills/effects modules are not registered', () => {
     const sim = createTestSimulation({
       modules: GAME_MODULES.filter(
@@ -262,6 +282,7 @@ describe('skills scenario helpers', () => {
     uses: {},
     mobUses: {},
     casts: { started: 0, completed: 0, interrupted: {} },
+    approaches: { started: 0, used: 0, cancelled: 0, refused: 0 },
     hits: 0,
     misses: 0,
     heals: 0,
@@ -302,6 +323,7 @@ describe('skills scenario helpers', () => {
         uses: { 'skill.z': 1, 'skill.a': 3 },
         mobUses: { 'skill.web': 1 },
         casts: { started: 2, completed: 1, interrupted: { target_lost: 1 } },
+        approaches: { started: 4, used: 2, cancelled: 1, refused: 1 },
         hits: 3,
         misses: 1,
         effects: { applied: 2, refreshed: 1, ticks: 4, removed: { expired: 2 } },
@@ -311,7 +333,7 @@ describe('skills scenario helpers', () => {
     expect(line).toBe(
       'classes (class.a 2, class.b 1): uses 5 (accepted 4 (out_of_range 1)); executed 4 ' +
         '(skill.a 3, skill.z 1), by mobs 1 (skill.web 1); casts 2 (completed 1, interrupted 1 ' +
-        '(target_lost 1)); hits 3 (misses 1), heals 0, taunts 0; effects applied 2 (refreshed 1), ' +
+        '(target_lost 1)); walks 4 (used 2, cancelled 1, refused 1); hits 3 (misses 1), heals 0, taunts 0; effects applied 2 (refreshed 1), ' +
         'ticks 4, removed 2 (expired 2); learned 1',
     );
   });
@@ -345,6 +367,8 @@ describe('skills scenario on the real content', () => {
     expect(skills.uses['skill.heavy_blow']).toBeGreaterThan(0);
     expect(skills.uses['skill.spark_rune']).toBeGreaterThan(0);
     expect(skills.casts.completed).toBeGreaterThan(0);
+    // M4.16: skills are used from afar too, the character walks into range.
+    expect(skills.approaches.used).toBeGreaterThan(0);
     expect(skills.hits).toBeGreaterThan(0);
     expect(skills.effects.applied).toBeGreaterThan(0);
     // The scenario never interrupts its own casts by moving or attacking.

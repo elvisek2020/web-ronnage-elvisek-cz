@@ -13,6 +13,10 @@ import type {
   SessionRepository,
 } from '../auth/types';
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
+import {
+  forgetCharacterSettings,
+  type MemoryAccountSettingsStore,
+} from './memory-account-settings';
 import { markMemoryQuestXp, type MemoryQuestStore } from './memory-quests';
 
 export interface MemoryRepositoryOptions {
@@ -193,6 +197,8 @@ export function createMemoryCharacterRepository(
   options: MemoryRepositoryOptions & {
     /** M6.1: the store shared with the memory quest and inventory repositories. */
     quests?: MemoryQuestStore;
+    /** M4.16: the store of the memory account settings: a soft delete drops the character's rows. */
+    settings?: MemoryAccountSettingsStore;
   } = {},
 ): MemoryCharacterRepository {
   const now = options.now ?? Date.now;
@@ -303,6 +309,7 @@ export function createMemoryCharacterRepository(
       if (decision !== 'ok') return Promise.resolve({ ok: false, reason: decision } as const);
       const record: CharacterRecord = { ...stored.record, version: stored.record.version + 1 };
       byId.set(characterId, { ...stored, record, deletedAt: new Date(now()) });
+      if (options.settings) forgetCharacterSettings(options.settings, accountId, characterId);
       // No hotbar rows here: the memory hotbar store is separate (stale rows are harmless).
       return Promise.resolve({ ok: true, character: record } as const);
     },

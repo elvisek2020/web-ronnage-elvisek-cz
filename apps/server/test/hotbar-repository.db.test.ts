@@ -5,8 +5,9 @@
  * ADR 0036). Needs a disposable PostgreSQL:
  * `DATABASE_URL=postgres://... pnpm --filter @ronnage/server test`.
  */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccountRepository } from '../src/auth/types';
 import type { HotbarRepository, HotbarSlots } from '../src/characters/hotbars';
@@ -199,5 +200,43 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
         { characterId, slot: 3, type: 'empty' },
       ]),
     ).rejects.toThrow();
+  });
+
+  it('M4.16: migration 0016 stores the old default bar of characters without rows, once', async () => {
+    const file = readFileSync(`${migrationsDir}/0016_m4_16_account_settings.sql`, 'utf8');
+    const backfill = file.split('--> statement-breakpoint').at(-1) ?? '';
+    expect(backfill).toContain('INSERT INTO "character_hotbar"');
+    const untouched = await newCharacter();
+    const own = await newCharacter();
+    await repo.save(own, [null, { type: 'action', id: 'attack' }]);
+    const before = await repo.load(own);
+    const rollback = new Error('rollback');
+    // Rolled back: other suites share this database and expect characters without rows.
+    await expect(
+      database.db.transaction(async (tx) => {
+        const barOf = (id: string) =>
+          tx
+            .select()
+            .from(schema.characterHotbar)
+            .where(eq(schema.characterHotbar.characterId, id))
+            .orderBy(schema.characterHotbar.slot);
+        for (let run = 0; run < 2; run++) await tx.execute(sql.raw(backfill));
+        expect((await barOf(untouched)).map(({ type, ref }) => `${type}:${ref}`)).toEqual([
+          'action:attack',
+          'action:sit',
+          'skill:skill.heavy_blow',
+          'skill:skill.iron_skin',
+          'skill:skill.battle_cry',
+          'skill:skill.hamstring',
+          'skill:skill.second_wind',
+          'empty:',
+          'empty:',
+          'empty:',
+        ]);
+        expect(await barOf(own)).toHaveLength(before.length);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(await repo.load(untouched)).toEqual([]);
   });
 });

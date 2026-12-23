@@ -32,7 +32,7 @@ import {
   type AttackStyle,
 } from './action-bar';
 import { button, el } from './dom';
-import type { HotbarDragPayload } from './hotbar-drag';
+import type { DragLayer, DragPayload } from './drag';
 import { createHudMenu, type HudMenu, type HudMenuItemId } from './hud-menu';
 import { createCastBar, createEffectRow, type CastBarView } from './skill-hud';
 import type { EffectIconModel, Timer } from '../skills/skill-state';
@@ -75,7 +75,9 @@ export interface CombatHudOptions {
   /** M7: right click on a slot (clear it). */
   clearSlot?: (slot: number) => void;
   /** M7: something dropped onto a slot (skill book row or another slot). */
-  dropOnSlot?: (slot: number, payload: HotbarDragPayload) => void;
+  dropOnSlot?: (slot: number, payload: DragPayload) => void;
+  /** M4.16: dragging of this world visit (`ui/drag`). */
+  drag?: DragLayer;
   /** M7: number of bar slots (`balance.skills.hotbar_slots`; default `ACTION_BAR_SLOTS`, 10). */
   slots?: number;
   /** M4.11: a window button next to the bar was clicked (absent = the buttons do nothing). */
@@ -97,6 +99,8 @@ export interface SkillHudSource {
     cooldowns: Readonly<Record<string, Timer>>;
     gcd: Timer | null;
     casting: string | null;
+    /** M4.16: skill the character walks into range for. */
+    approaching?: string | null;
   };
   ownCast(nowMs: number): CastBarView | null;
   selfEffects(nowMs: number): EffectIconModel[];
@@ -197,6 +201,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     activate,
     ...(options.clearSlot ? { clear: options.clearSlot } : {}),
     ...(options.dropOnSlot ? { drop: options.dropOnSlot } : {}),
+    ...(options.drag ? { drag: options.drag } : {}),
     ...(options.slots ? { slots: options.slots } : {}),
   });
   // M7: own cast bar (above the vitals), own effects (above the HP bar), target cast + effects.
@@ -314,6 +319,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
         const active =
           timers.gcd !== null ||
           timers.casting !== null ||
+          (timers.approaching ?? null) !== null ||
           Object.keys(timers.cooldowns).length > 0;
         // Re-render while timers run and once more when they stopped (clears the sweep).
         if (active || wasActive) render();
@@ -417,6 +423,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
         slots.cooldowns = {};
         slots.gcd = null;
         slots.casting = null;
+        slots.approaching = null;
         ownCast.set(null, slots.catalog);
         targetCast.set(null, slots.catalog);
         selfEffects.set([], slots.catalog);

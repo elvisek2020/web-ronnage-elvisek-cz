@@ -17,6 +17,9 @@ export const DEFAULT_HTTP_RATE_LIMITS: HttpRateLimits = Object.freeze({
   bugReportPerAccount: { max: 5, windowS: 3600 },
   // M4.11 (docs/milestones/M4.11.md §7.1): DELETE /api/characters/:id, every request counts.
   deleteCharacterPerAccount: { max: 10, windowS: 600 },
+  // M4.16 (docs/milestones/M4.16.md §9): GET and PUT /api/settings.
+  settingsReadPerAccount: { max: 30, windowS: 60 },
+  settingsWritePerAccount: { max: 30, windowS: 60 },
 });
 
 /**
