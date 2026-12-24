@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { listWidth, trackerPlace, type Box, type TrackerRoom } from './tracker-place';
+import {
+  keptScroll,
+  listWidth,
+  trackerPlace,
+  wholeRows,
+  type Box,
+  type TrackerRoom,
+} from './tracker-place';
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({
   left,
@@ -52,6 +59,27 @@ describe('place of the tracked quests (M4.18)', () => {
     expect(trackerPlace(room({ windows: [all] }))).toEqual({ place: 'foot' });
     expect(trackerPlace(room({ windows: [box(0, 0, 1280, 602)] }))).toEqual({ place: 'dock' });
     expect(trackerPlace(room({ windows: [all], dock: null }))).toEqual({ place: 'foot' });
+  });
+
+  it('folds the last rows first and never the first one', () => {
+    const whole = [80, 60, 60, 60, 60, 60, 60];
+    const folded = [28, 28, 28, 28, 28, 28, 28];
+    expect(wholeRows(440, whole, folded)).toBe(7);
+    expect(wholeRows(439, whole, folded)).toBe(6);
+    // 1280 × 720: seven quests, the first one with its goals.
+    expect(wholeRows(282, whole, folded)).toBe(2);
+    expect(wholeRows(250, whole, folded)).toBe(1);
+    // Too low for that as well: it stays so, the list scrolls.
+    expect(wholeRows(100, whole, folded)).toBe(1);
+    expect(wholeRows(40, [80], [28])).toBe(1);
+    expect(wholeRows(40, [], [])).toBe(0);
+  });
+
+  it('goes back to the top when another quest is the first one, else stays where it was scrolled', () => {
+    expect(keptScroll('quest.a', 'quest.a', 115)).toBe(115);
+    // A click on the last row makes it the first one.
+    expect(keptScroll('quest.a', 'quest.g', 115)).toBe(0);
+    expect(keptScroll(null, 'quest.a', 0)).toBe(0);
   });
 
   it('is as wide as the minimap beside the character window', () => {

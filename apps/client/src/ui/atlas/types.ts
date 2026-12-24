@@ -59,8 +59,6 @@ export interface MapRights {
   readonly walk: boolean;
   /** Jump to any waystone, also an undiscovered one: gm and admin. */
   readonly jump: boolean;
-  /** M4.18: the location code beside the pointer: staff who switched it on in „Správa hry“. */
-  readonly coordinates: boolean;
   /** ADR 0062: all players and bots of the zone (`setCharacters`) and their legend: gm and admin. */
   readonly characters: boolean;
 }
@@ -69,7 +67,6 @@ export interface MapRights {
 export const NO_MAP_RIGHTS: MapRights = {
   walk: false,
   jump: false,
-  coordinates: false,
   characters: false,
 };
 

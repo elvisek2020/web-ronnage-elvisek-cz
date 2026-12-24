@@ -11,9 +11,11 @@
  * or comes after the mark (refused).
  */
 
-/** What the gate asks the zone (`ZoneRoom.isCharacterPresent`). */
+/** What the gate asks the zone (`ZoneRoom`). */
 export interface CharacterPresenceSource {
   isCharacterPresent(characterId: string): boolean;
+  /** Epoch ms at which the connection that plays the character came in; null = not in the zone. */
+  enteredAtMs(characterId: string): number | null;
 }
 
 export class CharacterDeletionGate {
@@ -36,6 +38,11 @@ export class CharacterDeletionGate {
   /** Whether the zone currently holds the character (binding or despawn in flight). */
   isPresent(characterId: string): boolean {
     return this.source?.()?.isCharacterPresent(characterId) ?? false;
+  }
+
+  /** When the character in the zone was entered (its first save may be up to an autosave away). */
+  enteredAtMs(characterId: string): number | null {
+    return this.source?.()?.enteredAtMs(characterId) ?? null;
   }
 
   /**

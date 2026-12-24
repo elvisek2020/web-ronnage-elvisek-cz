@@ -654,7 +654,7 @@ ui.quests:
   completed: Úkol splněn
   chapter_done: Kapitola dokončena
   choice_hint: výběr
-  track_full: Sledovat jde nejvýš čtyři úkoly.
+  track_full: Sledovat jde nejvýš sedm úkolů.
   dir:
     north: na sever
     north_east: na severovýchod

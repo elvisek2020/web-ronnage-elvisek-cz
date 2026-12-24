@@ -31,7 +31,7 @@ ui.skill_approach:
   bar: '{name}: jdeš na dosah'
 ui.monitor:
   setting: Monitor výkonu
-  setting_hint: Vlevo dole ukáže plynulost obrazu, vykreslování, odezvu serveru a kdo je okolo. Měření se přiloží i k hlášení chyby. Vedle otevřeného okna se zkrátí na hlavní čísla, zkopírované měření má vždycky všechno.
+  setting_hint: Vlevo dole ukáže plynulost obrazu, vykreslování, odezvu serveru a kdo je okolo. Měření se přiloží i ke zpětné vazbě. Vedle otevřeného okna se zkrátí na hlavní čísla, zkopírované měření má vždycky všechno.
   title: Monitor výkonu
   fps: Snímky
   fps_value: '{fps, number, integer} FPS'
@@ -58,16 +58,16 @@ ui.monitor:
   unknown: '–'
   copy: Zkopírovat měření
   copied: Měření je ve schránce.
-  copy_failed: Zkopírovat se nepovedlo. Přilož měření k hlášení chyby.
+  copy_failed: Zkopírovat se nepovedlo. Pošli měření přes Zpětnou vazbu.
   # Lines of the copied text only.
   place: Místo
   browser: Prohlížeč
   window: Okno
   app: 'aplikace {version} (Chromium {chromium})'
-  attached: K hlášení se přiloží i měření z monitoru výkonu.
+  attached: Ke zprávě se přiloží i měření z monitoru výkonu.
 ui.account_settings:
   # Footer of the settings window.
-  note: Ovládání, kamera, zobrazení a chat patří k účtu. Grafika, zvuk, velikost rozhraní a monitor výkonu zůstávají v tomto zařízení.
+  note: Nastavení patří k účtu a platí na všech zařízeních. V tomto zařízení zůstává jen kvalita grafiky a celá obrazovka.
   offline: Uložit k účtu se teď nedaří, hra to zkusí znovu.
 ui.fullscreen:
   setting: Celá obrazovka

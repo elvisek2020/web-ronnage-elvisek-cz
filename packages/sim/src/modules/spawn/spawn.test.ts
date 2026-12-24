@@ -3,7 +3,7 @@
  * with a mob area, when the zone is populated and mobs die, then these mobs, events and timers
  * follow". Deaths are simulated by emitting `vitals.died` directly (spawn does not need combat).
  */
-import type { MapArea, Zone, ZoneMap } from '@ronnage/content-schema';
+import type { MapArea, Zone, ZoneMap, ZoneSpawn } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import {
   createRng,
@@ -27,6 +27,8 @@ import { presenceModule } from '../presence';
 import { InZone, isWalkable, navGridFor, Position, spatialModule } from '../spatial';
 import { CombatClock, CombatStats, Faction, Health, vitalsModule } from '../vitals';
 import {
+  callRare,
+  LOOSE_SLOT,
   Mob,
   mobCount,
   mobTemplateOf,
@@ -371,13 +373,21 @@ describe('rare spawns (M5)', () => {
     respawnS: 7,
   });
 
-  function rareSim(chance: number | null, seed = 42) {
+  /** A corner of its own away from the den. */
+  const LAIR = { center: { x: 9.5, z: 9.5 }, radius: 1 };
+
+  function rareSim(
+    chance: number | null,
+    seed = 42,
+    lair?: typeof LAIR,
+    neighbours: ZoneSpawn[] = [],
+  ) {
     const map = withAreas(createTestMap('map.test_den', MAP_ROWS), [DEN]);
     const spawn =
       chance === null
         ? { mob: WOLF.id, count: 4, area: 'den' }
-        : { mob: WOLF.id, count: 4, area: 'den', rare: { mob: ELDER.id, chance } };
-    const zone = mapZone([spawn], map);
+        : { mob: WOLF.id, count: 4, area: 'den', rare: { mob: ELDER.id, chance, lair } };
+    const zone = mapZone([spawn, ...neighbours], map);
     const base = createTestContent();
     return createTestSimulation({
       modules: MODULES,
@@ -386,7 +396,10 @@ describe('rare spawns (M5)', () => {
         maps: { [map.id]: map },
         zones: { [zone.id]: zone },
         mobs: { [WOLF.id]: WOLF, [ELDER.id]: ELDER },
-        balance: { ...base.balance, spawn: { corpse_s: 1, spawn_attempts: 20 } },
+        balance: {
+          ...base.balance,
+          spawn: { corpse_s: 1, spawn_attempts: 20, rare_arrival_s: 2 },
+        },
       }),
     });
   }
@@ -411,6 +424,68 @@ describe('rare spawns (M5)', () => {
     const never = rareSim(0);
     populated(never);
     expect(templates(never)).toEqual([WOLF.id, WOLF.id, WOLF.id, WOLF.id]);
+  });
+
+  it('a rare mob with a lair lives there, one at a time, and its ground keeps every ordinary mob', () => {
+    const sim = rareSim(1, 42, LAIR);
+    populated(sim);
+    const inLair = () =>
+      sim.world.query(Mob).filter((entity) => {
+        const { homeX, homeZ } = sim.world.require(entity, Mob);
+        return Math.hypot(homeX - LAIR.center.x, homeZ - LAIR.center.z) <= LAIR.radius;
+      });
+    expect(templates(sim)).toEqual([ELDER.id, WOLF.id, WOLF.id, WOLF.id, WOLF.id]);
+    expect(inLair()).toEqual([sim.world.query(Mob)[0]]);
+    // The wolves come back to the den, however often they fall.
+    for (let round = 0; round < 3; round++) {
+      for (const entity of sim.world.query(Mob).slice(1)) kill(sim, entity, null);
+      runTicks(sim, 40);
+      expect(templates(sim).filter((id) => id === ELDER.id)).toHaveLength(1);
+      expect(templates(sim).filter((id) => id === WOLF.id)).toHaveLength(4);
+      expect(inLair()).toHaveLength(1);
+    }
+    // The elder itself has no slot: its corpse goes and the next one comes only with a wolf.
+    kill(sim, inLair()[0]!, null);
+    runTicks(sim, 100);
+    expect(templates(sim)).toEqual([WOLF.id, WOLF.id, WOLF.id, WOLF.id]);
+    kill(sim, sim.world.query(Mob)[0]!, null);
+    runTicks(sim, 40);
+    expect(templates(sim).filter((id) => id === ELDER.id)).toHaveLength(1);
+    expect(templates(sim).filter((id) => id === WOLF.id)).toHaveLength(4);
+  });
+
+  it('no second rare mob comes by chance into the lair while a called one is on its way', () => {
+    const sim = rareSim(1, 42, LAIR);
+    populated(sim);
+    const [elder, first, second] = sim.world.query(Mob) as [EntityId, EntityId, EntityId];
+    kill(sim, elder, null);
+    // `second` respawns by itself before the called one comes in the slot of `first`.
+    kill(sim, second, null);
+    runTicks(sim, 25);
+    kill(sim, first, null);
+    expect(callRare(contextOf(sim), first, ELDER.id, [0])).toBe(true);
+    let most = 0;
+    for (let i = 0; i < 80; i++) {
+      sim.step();
+      most = Math.max(most, templates(sim).filter((id) => id === ELDER.id).length);
+    }
+    expect(most).toBe(1);
+    expect(templates(sim).filter((id) => id === WOLF.id)).toHaveLength(4);
+  });
+
+  it('a neighbour calls the rare mob into its lair too, and comes back in its own time', () => {
+    const sim = rareSim(0, 42, LAIR, [{ mob: WOLF.id, count: 1, area: 'den' }]);
+    populated(sim);
+    const neighbour = sim.world.query(Mob).at(-1)!;
+    kill(sim, neighbour, null);
+    expect(callRare(contextOf(sim), neighbour, ELDER.id, [0, 1])).toBe(true);
+    runTicks(sim, 25);
+    expect(templates(sim)).toEqual([WOLF.id, WOLF.id, WOLF.id, WOLF.id, ELDER.id]);
+    const { homeX, homeZ, slot } = sim.world.require(sim.world.query(Mob).at(-1)!, Mob);
+    expect(Math.hypot(homeX - LAIR.center.x, homeZ - LAIR.center.z)).toBeLessThanOrEqual(1);
+    expect(slot).toBe(LOOSE_SLOT);
+    runTicks(sim, 30);
+    expect(templates(sim).filter((id) => id === WOLF.id)).toHaveLength(5);
   });
 
   it('rolls once per (re)spawn of a slot with rare: deterministic per seed', () => {

@@ -145,6 +145,17 @@ describe('parseStoredSettings', () => {
     expect(parse(Number.NaN)).toBe(1);
   });
 
+  it('loads a record with the location switch of M4.18, which is gone', () => {
+    const stored = structuredClone(DEFAULT_SETTINGS);
+    stored.audio.master.volume = 35;
+    stored.interface.uiScale = 1.2;
+    const raw = JSON.stringify({
+      ...stored,
+      interface: { ...stored.interface, showLocation: true },
+    });
+    expect(parseStoredSettings(raw)).toEqual(stored);
+  });
+
   it('never throws on hostile input', () => {
     for (const raw of ['{"audio":{"master":[]}}', '{"__proto__":{"x":1}}', '{"version":"2"}']) {
       expect(() => parseStoredSettings(raw)).not.toThrow();

@@ -96,6 +96,7 @@ function fakeTarget(scene: Scene) {
     toggleSit: vi.fn<() => void>(),
     toggleMap: vi.fn<() => void>(),
     rotateByPixels: vi.fn<(dx: number) => void>(),
+    tiltByPixels: vi.fn<(dy: number) => void>(),
   };
   const target: WorldInputTarget = {
     camera: () => camera,
@@ -103,7 +104,7 @@ function fakeTarget(scene: Scene) {
     moveTo: calls.moveTo,
     stop: () => {},
     rotateByPixels: calls.rotateByPixels,
-    tiltByPixels: () => {},
+    tiltByPixels: calls.tiltByPixels,
     pick: () => scene.picked,
     classify: (id) => scene.entities.get(id) ?? null,
     targetId: () => scene.target,
@@ -206,6 +207,62 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
     expect(calls.moveTo).toHaveBeenCalledTimes(1);
     expect(calls.attack).not.toHaveBeenCalled();
     expect(calls.select).not.toHaveBeenCalled();
+  });
+
+  describe('fingers (iPad)', () => {
+    const finger = (type: string, pointerId: number, x: number, y: number) =>
+      viewport.emit(type, {
+        type,
+        pointerType: 'touch',
+        button: type === 'pointermove' ? -1 : 0,
+        pointerId,
+        clientX: x,
+        clientY: y,
+        target: canvas,
+      });
+
+    it('a tap clicks when the finger is lifted', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 400, 300);
+      expect(calls.moveTo).not.toHaveBeenCalled();
+      finger('pointerup', 5, 402, 300);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+      scene.picked = MOB.id;
+      finger('pointerdown', 6, 400, 300);
+      finger('pointerup', 6, 400, 300);
+      expect(calls.attack).toHaveBeenCalledWith(MOB.id);
+    });
+
+    it('one dragged finger does nothing', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 400, 300);
+      finger('pointermove', 5, 440, 300);
+      finger('pointerup', 5, 440, 300);
+      expect(calls.rotateByPixels).not.toHaveBeenCalled();
+      expect(calls.moveTo).not.toHaveBeenCalled();
+    });
+
+    it('two dragged fingers turn and tilt the camera and the character stays', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 300, 300);
+      finger('pointerdown', 6, 400, 300);
+      expect(input?.cameraRotating()).toBe(true);
+      finger('pointermove', 5, 320, 290);
+      finger('pointermove', 6, 420, 290);
+      expect(calls.rotateByPixels.mock.calls).toEqual([[10], [10]]);
+      expect(calls.tiltByPixels.mock.calls).toEqual([[-5], [-5]]);
+      finger('pointerup', 5, 320, 290);
+      finger('pointerup', 6, 420, 290);
+      expect(input?.cameraRotating()).toBe(false);
+      expect(calls.moveTo).not.toHaveBeenCalled();
+    });
+
+    it('a touch the browser takes away does not click', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 400, 300);
+      finger('pointercancel', 5, 400, 300);
+      expect(calls.moveTo).not.toHaveBeenCalled();
+    });
   });
 
   it('left click on a living mob attacks it at once (instant)', () => {

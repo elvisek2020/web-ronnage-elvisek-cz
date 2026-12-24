@@ -17,6 +17,9 @@ export const SHELL_I18N_KEYS = [
   // M4.11: ui.title.controls went with the title menu's "Ovládání" item.
   'ui.title.about',
   'ui.title.logout',
+  'ui.title.logout_title',
+  'ui.title.logout_text',
+  'ui.title.logout_cancel',
   // M4.9: 'ui.title.back' (the login window's "Zpět") gave way to ui.lobby.back_to_title.
   'ui.title.quality_toggle',
   'ui.title.hints_label',
@@ -59,7 +62,6 @@ export const SHELL_I18N_KEYS = [
   'ui.menu.settings',
   // M4.11: ui.menu.controls went with the game menu's "Ovládání" item.
   'ui.menu.leave',
-  'ui.menu.logout',
   'ui.settings.title',
   'ui.settings.section_audio',
   'ui.settings.section_graphics',

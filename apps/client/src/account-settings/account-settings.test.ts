@@ -2,16 +2,41 @@ import type { StoredSettingsSection } from '@ronnage/protocol';
 import { mergeFogData } from '@ronnage/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api';
+import { createGameAudio } from '../audio/game-audio';
+import {
+  allFilesOf,
+  FakeAudioContext,
+  fakeFiles,
+  testManifest,
+} from '../audio/testing/fake-audio-context';
 import { createChatSettingsStore } from '../chat/chat-settings';
 import { trackingKey } from '../quests/quest-tracking';
-import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '../settings/settings-schema';
+import {
+  AUDIO_CHANNELS,
+  DEFAULT_SETTINGS,
+  SETTINGS_STORAGE_KEY,
+  type ClientSettings,
+} from '../settings/settings-schema';
 import { createSettingsStore } from '../settings/settings-store';
 import { createFog, encodeFog, revealAround, type FogGrid } from '../ui/nav/fog';
 import { fogStorageKey } from '../ui/nav/nav-storage';
-import { withAutoLoot, withInvert, withUiScale, withVolume } from '../ui/settings/settings-model';
+import {
+  withAutoLoot,
+  withInvert,
+  withMonitor,
+  withMuted,
+  withUiScale,
+  withVolume,
+} from '../ui/settings/settings-model';
 import { tutorialStorageKey } from '../ui/tutorial/tutorial-storage';
 import { createAccountSettings } from './account-settings';
-import { SYNC_STORAGE_KEY, type AccountSettings, type AccountSettingsApi } from './contracts';
+import {
+  SECTION_FORMATS,
+  SYNC_STORAGE_KEY,
+  type AccountSettings,
+  type AccountSettingsApi,
+} from './contracts';
+import { fitsLimit, sectionCodec } from './sections';
 import { createSyncedStorage } from './synced-storage';
 
 const ANNA = '00000000-0000-4000-8000-00000000000a';
@@ -37,7 +62,7 @@ class FakeServer {
   saves: Item[][] = [];
   online = true;
   stallMs = 0;
-  refuse: string | null = null;
+  refuse: readonly string[] = [];
   /** The fog it holds instead of the union (over the limit). */
   keepsFog: Record<string, unknown> | null = null;
 
@@ -75,7 +100,7 @@ class FakeServer {
       },
       save: async (expected, items) => {
         const id = await check(expected);
-        if (items.some(({ section }) => section === this.refuse)) {
+        if (items.some(({ section }) => this.refuse.includes(section))) {
           throw new ApiError(400, 'invalid_request', 'x');
         }
         this.saves.push(structuredClone([...items]));
@@ -169,6 +194,7 @@ function browser(server: FakeServer, raw: FakeStorage | null = new FakeStorage()
       now: () => Date.now() + skewMs,
     });
     return {
+      raw,
       storage: synced.storage,
       settings,
       chat,
@@ -215,13 +241,13 @@ describe('settings that follow the player', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('a change on one device is there on the other, the device ones stay', async () => {
+  it('a change on one device is there on the other, the quality stays', async () => {
     const [mac, shell] = [browser(server).open(), browser(server).open()];
     await mac.signIn(ANNA);
     expect(server.saves).toEqual([]); // untouched defaults are nothing to store
     mac.invert(true);
     mac.chat.update({ fontSize: 'large' });
-    mac.settings.set(withVolume(withUiScale(mac.settings.get(), 1.2), 'music', 5));
+    mac.settings.set({ ...mac.settings.get(), graphics: { quality: 'low' } });
     expect(mac.sync.state).toBe('saving');
     await later(2000);
     expect(mac.sync.state).toBe('synced');
@@ -235,16 +261,19 @@ describe('settings that follow the player', () => {
     await shell.signIn(ANNA);
     expect(shell.settings.get().camera.invert).toBe(true);
     expect(shell.chat.get().fontSize).toBe('large');
-    expect(shell.settings.get().interface.uiScale).toBe(1);
-    expect(shell.settings.get().audio).toEqual(DEFAULT_SETTINGS.audio);
+    expect(shell.settings.get().graphics).toEqual(DEFAULT_SETTINGS.graphics);
     expect(server.saves).toHaveLength(1); // taking over sends nothing back
   });
 
-  it('volume, quality and interface size send nothing', async () => {
+  it('the quality and the bots on the map of the staff send nothing', async () => {
     const mac = browser(server).open();
     await mac.signIn(ANNA);
-    mac.settings.set(withVolume(mac.settings.get(), 'music', 5));
-    mac.settings.set(withUiScale(mac.settings.get(), 1.2));
+    const { interface: shown, ...rest } = mac.settings.get();
+    mac.settings.set({
+      ...rest,
+      graphics: { quality: 'medium' },
+      interface: { ...shown, showMapBots: false },
+    });
     await later(60_000);
     expect(server.saves).toEqual([]);
   });
@@ -555,7 +584,7 @@ describe('settings that follow the player', () => {
   it('one refused section does not hold back the others', async () => {
     const mac = browser(server).open();
     await mac.signIn(ANNA);
-    server.refuse = 'chat';
+    server.refuse = ['chat'];
     mac.chat.update({ bubbles: false });
     mac.invert(true);
     await later(120_000);
@@ -579,6 +608,314 @@ describe('settings that follow the player', () => {
     await mac.signIn(ANNA);
     expect(mac.settings.get().controls).toMatchObject({ autoLoot: false, keysNotice: [] });
     expect(server.saves).toEqual([]);
+  });
+
+  describe('volumes, interface size and the performance monitor', () => {
+    const loud = (settings: ClientSettings) =>
+      withMuted(withVolume(settings, 'music', 5), 'ambient', true);
+    /** The record of a browser that has played with the release before these were in the account. */
+    function played(owner: string, change: (settings: ClientSettings) => ClientSettings) {
+      const raw = new FakeStorage();
+      raw.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(change(DEFAULT_SETTINGS)));
+      const known = { changedAt: null, dirty: false };
+      const sections = { controls: known, camera: known, view: known, chat: known };
+      raw.setItem(SYNC_STORAGE_KEY, JSON.stringify({ v: 1, owner, sections, parked: {} }));
+      return raw;
+    }
+
+    it('follow the player to the other device', async () => {
+      const [mac, shell] = [browser(server).open(), browser(server).open()];
+      await mac.signIn(ANNA);
+      mac.settings.set(withMonitor(withUiScale(loud(mac.settings.get()), 1.2), true));
+      await later(2000);
+      expect(server.saves.map((items) => items.map(({ section }) => section).sort())).toEqual([
+        ['audio', 'display'],
+      ]);
+      expect(server.rows(ANNA).get('display')?.data).toEqual({ uiScale: 1.2, monitor: true });
+      await shell.signIn(ANNA);
+      expect(shell.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(shell.settings.get().interface).toEqual({
+        ...DEFAULT_SETTINGS.interface,
+        uiScale: 1.2,
+        monitor: true,
+      });
+      // Switched back on the second one: also the defaults are a choice.
+      shell.settings.set({ ...shell.settings.get(), audio: DEFAULT_SETTINGS.audio });
+      await later(2000);
+      await mac.signIn(ANNA);
+      expect(mac.settings.get().audio).toEqual(DEFAULT_SETTINGS.audio);
+      expect(mac.settings.get().interface.uiScale).toBe(1.2);
+    });
+
+    it('a device of the release before keeps its values and gives them to the account', async () => {
+      const at = Date.now() - DAY;
+      // What that release stored: no section with the volumes, a view without the size.
+      const {
+        uiScale: _size,
+        monitor: _monitor,
+        showMapBots: _bots,
+        ...view
+      } = DEFAULT_SETTINGS.interface;
+      server.rows(ANNA).set('view', { format: 1, at, data: { ...view, showCompass: false } });
+      const mac = browser(
+        server,
+        played(ANNA, (settings) => withUiScale(loud(settings), 1.3)),
+      ).open();
+      await mac.signIn(ANNA);
+      await later(2000);
+      expect(mac.settings.get().interface).toMatchObject({ showCompass: false, uiScale: 1.3 });
+      expect(mac.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(server.rows(ANNA).get('audio')?.data).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(server.rows(ANNA).get('display')?.data).toMatchObject({ uiScale: 1.3 });
+
+      // The second one has values from before too: now the account wins.
+      const shell = browser(
+        server,
+        played(ANNA, (settings) => withVolume(settings, 'music', 90)),
+      ).open();
+      await shell.signIn(ANNA);
+      await later(5000);
+      expect(shell.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(server.saves).toHaveLength(1);
+    });
+
+    it('a field the account does not know, or a broken one, keeps the value of this device', async () => {
+      const at = Date.now();
+      server.rows(ANNA).set('audio', {
+        format: 1,
+        at,
+        data: { master: { volume: 30 }, music: { volume: 'x', muted: true }, sfx: 7 },
+      });
+      server.rows(ANNA).set('display', { format: 1, at, data: { uiScale: 9, monitor: true } });
+      const mac = browser(
+        server,
+        played(ANNA, (settings) => withUiScale(loud(settings), 1.2)),
+      ).open();
+      await mac.signIn(ANNA);
+      const { audio } = loud(DEFAULT_SETTINGS);
+      expect(mac.settings.get().audio).toEqual({
+        ...audio,
+        master: { volume: 30, muted: false },
+        music: { volume: 5, muted: true },
+      });
+      expect(mac.settings.get().interface).toMatchObject({ uiScale: 1.2, monitor: true });
+    });
+
+    it('a server of the release before refuses them, everything else is stored', async () => {
+      server.refuse = ['audio', 'display'];
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      mac.settings.set(withInvert(withUiScale(loud(mac.settings.get()), 1.2), true));
+      await later(60_000);
+      expect(server.saves.flat().map(({ section }) => section)).toEqual(['camera']);
+      expect(mac.sync.state).toBe('synced');
+      expect(mac.settings.get().interface.uiScale).toBe(1.2);
+      server.refuse = [];
+      const next = browser(server, mac.raw).open(); // the page of the new release
+      await next.signIn(ANNA);
+      await later(10);
+      expect([...server.rows(ANNA).keys()].sort()).toEqual(['audio', 'camera', 'display']);
+    });
+
+    it('an open page of the release before stores its own sections and damages nothing', async () => {
+      const [mac, shell] = [browser(server), browser(server).open()];
+      const page = mac.open();
+      await page.signIn(ANNA);
+      page.settings.set(loud(page.settings.get()));
+      await later(2000);
+      // The old page beside it writes a volume: it has no idea that this belongs to the account.
+      const record = {
+        ...page.settings.get(),
+        camera: { ...DEFAULT_SETTINGS.camera, invert: true },
+      };
+      mac.raw?.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(withVolume(record, 'sfx', 10)));
+      const old = server.api(
+        () => ANNA,
+        () => false,
+      );
+      await old.save(ANNA, [
+        { section: 'camera', format: 1, ageMs: 0, data: { ...record.camera } },
+      ]);
+      expect(server.rows(ANNA).get('audio')?.data).toEqual(loud(DEFAULT_SETTINGS).audio);
+      // The next change on the new page takes the whole record along.
+      page.settings.set(withVolume(page.settings.get(), 'ui', 20));
+      await later(2000);
+      await shell.signIn(ANNA);
+      expect(shell.settings.get().audio).toMatchObject({
+        music: { volume: 5 },
+        sfx: { volume: 10 },
+        ui: { volume: 20 },
+      });
+      expect(shell.settings.get().camera.invert).toBe(true);
+    });
+
+    it('two players in one browser: each has his own, nobody starts with the ones of the other', async () => {
+      const page = browser(server).open();
+      await page.signIn(ANNA);
+      page.settings.set(withUiScale(loud(page.settings.get()), 1.2));
+      page.signOut();
+      await later(10);
+      await page.signIn(BOB, []);
+      expect(page.settings.get().audio).toEqual(DEFAULT_SETTINGS.audio);
+      expect(page.settings.get().interface.uiScale).toBe(1);
+      page.settings.set(withVolume(page.settings.get(), 'music', 70));
+      page.signOut();
+      await later(10);
+      server.online = false;
+      await page.signIn(ANNA);
+      expect(page.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(page.settings.get().interface.uiScale).toBe(1.2);
+      expect(server.rows(BOB).get('audio')?.data).toMatchObject({ music: { volume: 70 } });
+      expect(server.rows(BOB).has('display')).toBe(false);
+    });
+
+    it('two players of the release before shared them: neither loses them', async () => {
+      const page = browser(server, played(ANNA, loud)).open();
+      await page.signIn(BOB, []); // the first visit with this release is his
+      expect(page.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      page.settings.set(withVolume(page.settings.get(), 'music', 70));
+      page.signOut();
+      await later(10);
+      await page.signIn(ANNA);
+      await later(2000);
+      expect(page.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(server.rows(ANNA).get('audio')?.data).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(server.rows(BOB).get('audio')?.data).toMatchObject({ music: { volume: 70 } });
+    });
+
+    it('a slider that is dragged: a few requests, the last one holds where it stopped', async () => {
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      const drag = async (ms: number) => {
+        for (let at = 0; at < ms; at += 50) {
+          mac.settings.set(withVolume(mac.settings.get(), 'master', (at / 50) % 100));
+          await later(50);
+        }
+      };
+      await drag(1500);
+      await later(2000);
+      expect(server.saves).toHaveLength(1);
+      expect(server.rows(ANNA).get('audio')?.data).toMatchObject({ master: { volume: 29 } });
+
+      server.saves = [];
+      await drag(60_000); // a whole minute without letting go
+      expect(server.saves.length).toBeGreaterThanOrEqual(5);
+      expect(server.saves.length).toBeLessThanOrEqual(6);
+      await later(2000);
+      expect(server.rows(ANNA).get('audio')?.data).toMatchObject({ master: { volume: 99 } });
+      expect(mac.sync.state).toBe('synced');
+    });
+
+    it('a slider that is dragged over a slow connection does not send again and again', async () => {
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      server.stallMs = 100; // every answer finds the slider somewhere else
+      for (let step = 0; step < 1200; step++) {
+        mac.settings.set(withVolume(mac.settings.get(), 'master', step % 100));
+        await later(50);
+      }
+      expect(server.saves.length).toBeGreaterThanOrEqual(5);
+      expect(server.saves.length).toBeLessThanOrEqual(6);
+      await later(3000);
+      expect(server.rows(ANNA).get('audio')?.data).toMatchObject({ master: { volume: 99 } });
+      expect(mac.sync.state).toBe('synced');
+    });
+
+    it('a change made while the first try after an outage is on its way goes out too', async () => {
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      server.online = false;
+      mac.settings.set(withVolume(mac.settings.get(), 'master', 40));
+      await later(2000);
+      expect(mac.sync.state).toBe('offline');
+      server.online = true;
+      server.stallMs = 800;
+      await later(5100); // the next try
+      mac.settings.set(withVolume(mac.settings.get(), 'master', 10));
+      await later(5000);
+      expect(server.rows(ANNA).get('audio')?.data).toMatchObject({ master: { volume: 10 } });
+      expect(server.saves).toHaveLength(2);
+      expect(mac.sync.state).toBe('synced');
+    });
+
+    it('an answer never moves the slider back under the hand', async () => {
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      server.stallMs = 800;
+      mac.settings.set(withVolume(mac.settings.get(), 'master', 40));
+      await later(2100); // the request is on its way
+      mac.settings.set(withVolume(mac.settings.get(), 'master', 10));
+      await later(1000);
+      expect(mac.settings.get().audio.master.volume).toBe(10);
+      await later(5000);
+      expect(server.rows(ANNA).get('audio')?.data).toMatchObject({ master: { volume: 10 } });
+    });
+
+    it('walking does not hold a volume back', async () => {
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      mac.storage.setItem(fogStorageKey(HERO, ZONE), walked(100, 100));
+      mac.settings.set(loud(mac.settings.get()));
+      await later(2000);
+      expect(server.saves.flat().map(({ section }) => section)).toContain('audio');
+    });
+
+    it('the sound follows the account at once and starts nothing before the first gesture', async () => {
+      server.rows(ANNA).set('audio', {
+        format: 1,
+        at: Date.now(),
+        data: { ...DEFAULT_SETTINGS.audio, music: { volume: 50, muted: false } },
+      });
+      const mac = browser(server).open();
+      const manifest = testManifest();
+      const context = new FakeAudioContext();
+      const createContext = vi.fn(() => context);
+      const gestures = new EventTarget();
+      const audio = createGameAudio({
+        manifest,
+        baseUrl: '/',
+        createContext,
+        fetchFile: fakeFiles(allFilesOf(manifest)).fetchFile,
+        gestureTarget: gestures,
+        userActive: () => true,
+        visible: () => true,
+        guide: null,
+      });
+      audio.setVolumes(mac.settings.get().audio);
+      mac.settings.subscribe((next) => audio.setVolumes(next.audio)); // `main.ts`
+      audio.setScreen('title');
+      await mac.signIn(ANNA);
+      expect(mac.settings.get().audio.music.volume).toBe(50);
+      expect(createContext).not.toHaveBeenCalled();
+      expect(audio.state).toBe('locked');
+
+      gestures.dispatchEvent(new Event('pointerdown'));
+      await later(0);
+      const master = context.gains.find((gain) => gain.connections.includes(context.destination));
+      const music = context.gains.find((gain) => master && gain.connections.includes(master));
+      expect(music?.gain.value).toBe(0.25);
+      // Running: a change that comes from another device is heard without a click.
+      const row = server.rows(ANNA).get('audio');
+      if (row) row.data = { ...row.data, music: { volume: 0, muted: false } };
+      await mac.signIn(ANNA);
+      expect(music?.gain.last('setTargetAtTime')?.[0]).toBe(0);
+      audio.dispose();
+    });
+
+    it('the longest values fit the limits', async () => {
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      let full = withMonitor(withUiScale(mac.settings.get(), 1.35), false);
+      for (const channel of AUDIO_CHANNELS) {
+        full = withMuted(withVolume(full, channel, 100), channel, false);
+      }
+      mac.settings.set(full);
+      const stores = { ...mac, tutorialVersion: 1 };
+      for (const section of Object.keys(SECTION_FORMATS) as (keyof typeof SECTION_FORMATS)[]) {
+        const data = sectionCodec(stores, section)?.read();
+        if (data) expect(fitsLimit(section, JSON.stringify(data).length * 1.5), section).toBe(true);
+      }
+    });
   });
 
   describe('two tabs of one browser', () => {
@@ -605,6 +942,7 @@ describe('settings that follow the player', () => {
           fontSize: 'large',
         });
         expect(second.settings.get().controls.autoLoot).toBe(false);
+        expect(server.rows(ANNA).get('audio')?.data).toMatchObject({ music: { volume: 5 } });
         const { volume } = first.settings.get().audio.music;
         expect(volume).toBe(told ? 5 : DEFAULT_SETTINGS.audio.music.volume);
       });

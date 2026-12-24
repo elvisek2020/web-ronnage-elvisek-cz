@@ -14,10 +14,7 @@ import { respawnSystem } from './systems';
 export { Mob } from './components';
 export {
   callRare,
-  isRareComing,
   isStrongMob,
-  livingMobOf,
-  LOOSE_SLOT,
   mobCount,
   mobTemplateOf,
   removeMob,
@@ -25,6 +22,8 @@ export {
   spawnMobAt,
   type SpawnMobAtOptions,
 } from './api';
+export { livingMobOf } from './slots';
+export { isRareComing, LOOSE_SLOT } from './state';
 export { SPAWN_COMMANDS, SPAWN_ERRORS, type PopulatePayload, type SpawnError } from './types';
 
 export const spawnModule: GameModule = {

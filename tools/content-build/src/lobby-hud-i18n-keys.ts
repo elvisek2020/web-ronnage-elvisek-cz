@@ -12,6 +12,7 @@ export const LOBBY_HUD_I18N_KEYS: readonly string[] = [
   'ui.hud_menu.tooltip',
   'ui.status_box.setting',
   'ui.status_box.setting_hint',
+  'ui.status_box.level',
   'ui.status_box.menu_status',
   'ui.settings_tabs.label',
   'ui.character_delete.action',

@@ -1,7 +1,7 @@
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { isMoveHeld, MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
-import { CombatStats, Dead, effectiveCombatStats, Faction, Health } from '../vitals';
+import { CombatStats, Dead, effectiveCombatStats, Faction, Health, isAlive } from '../vitals';
 import { AutoAttack, SwingTimer, Target } from './components';
 import { COMBAT_ERRORS, type AutoAttackStopReason } from './types';
 
@@ -180,6 +180,18 @@ export function isAutoAttacked(world: World, entity: EntityId): boolean {
     if (world.get(attacker, AutoAttack)?.target === entity) return true;
   }
   return false;
+}
+
+/**
+ * @internal Fight source of `vitals` (`registerFightSource`): something alive attacks `entity` (also while it only comes
+ * closer), or `entity` attacks something alive.
+ */
+export function isAttackOn(world: World, entity: EntityId): boolean {
+  return world.query(AutoAttack).some((attacker) => {
+    const target = world.get(attacker, AutoAttack)?.target;
+    if (attacker === entity) return target !== undefined && isAlive(world, target);
+    return target === entity && isAlive(world, attacker);
+  });
 }
 
 /**

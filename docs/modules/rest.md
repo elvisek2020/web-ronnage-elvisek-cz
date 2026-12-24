@@ -72,7 +72,7 @@ ani smrt (`Immobile` od `vitals`) se se sezením navzájem neruší.
    platnému hráči nikdy neodmítá, ani mrtvému).
 4. `sit: true` a postava má `Dead` → `dead`.
 5. `sit: true` a `isInCombat` (úder daný či schytaný, i minutí, před méně než
-   `balance.regen.out_of_combat_s`, 8 s) → `in_combat`. Díky tomu ×3 opravdu platí od okamžiku
+   `balance.regen.out_of_combat_s`, 8 s; po zabití posledního soupeře 1,5 s, `vitals.md` „Konec boje“) → `in_combat`. Díky tomu ×3 opravdu platí od okamžiku
    usednutí (v boji se neregeneruje vůbec).
 6. `sit: true` a postava už sedí → `ok` bez události (`sinceMs` se nemění).
 7. Jinak v tomto pořadí: (M7) běžící sesílání se přeruší (`cancelCast(…, 'moved')`),

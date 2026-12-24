@@ -37,7 +37,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 ## Kdo panel vidí
 
 - Role přichází se zprávou `chat_status` (po `self` a při změně, moderační poll). Panel, položka
-  „Správa hry“ v herní nabídce (nad „Nahlásit chybu“) i klávesa `F10` fungují jen pro `gm`
+  „Správa hry“ v herní nabídce (nad „Zpětná vazba“) i klávesa `F10` fungují jen pro `gm`
   a `admin`. Stisk `F10` hráče se tiše ignoruje.
 - Sesazení (nový `chat_status` s rolí `player`) panel hned zavře a zahodí čekající příkazy.
 - Karta **Údržba** je jen pro `admin`; `gm` v ní vidí větu `ui.admin.maintenance_admin_only`
@@ -61,7 +61,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   nezavřou); šipky ←/→ přepínají karty, Home/End skočí na první/poslední (kolo 4,
   `tabAfterKey`). Karta a její panel jsou provázané (`aria-controls`, `aria-labelledby`). Fokus po otevření nekreslí rámeček (`data-quiet-focus`),
   dokud správce nestiskne klávesu nebo neklikne; rámeček klávesnice je čárkovaný uvnitř karty,
-  takže se neplete s aktivní kartou. Karty: **Hráči · Super režim (M4.15) · Hlášení chyb (odznak) ·
+  takže se neplete s aktivní kartou. Karty: **Hráči · Super režim (M4.15) · Zpětná vazba (odznak) ·
   Oznámení · Události · Boti (M4.19) · Údržba**. `open(karta)` otevře okno rovnou na kartě (fokus dostane její záložka). Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
   smazány).
 - Jeden vlastní systém tlačítek `.admin-btn` (výchozí sekundární, `--primary` = hlavní odeslání
@@ -229,7 +229,9 @@ pohyb (násobek z `AdminCatalog.superSpeedFactor`), nekonečné zdraví a mana, 
 - Totéž v chatu: `/gm super …` ([client-chat.md](client-chat.md)). Rychlost vstupuje do predikce
   ([client-steer.md](client-steer.md)).
 
-### Hlášení chyb (M4.12 §7.4)
+### Zpětná vazba (M4.12 §7.4)
+
+Do verze 20261224.1400 „Hlášení chyb“. Hráči tudy posílají chyby i nápady; příkazy, trasa, tabulka a CLI `reports` si názvy nechaly.
 
 - Kolo 3: v řádku seznamu „bez zachycených chyb“ / „2 zachycené chyby“ (`ui.admin.bugs.captured_errors`)
   místo „0 chyb“; vyřešená hlášení jsou v „Všechna“ jen ztlumená (bez přeškrtnutí). Po „Označit

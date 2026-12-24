@@ -29,6 +29,15 @@ describe('quest-hud.css (M6.1)', () => {
     expect(css).not.toContain('is-covered');
   });
 
+  it('scrolls what does not fit after the last rows folded, nothing is cut away', () => {
+    expect(css).toContain('.qt.is-short .qt__goals { display: none; }');
+    expect(css).toMatch(/\.quest-tracker__list \{[^}]*overflow-x: hidden;/u);
+    expect(css).not.toMatch(/\.quest-tracker__list \{[^}]*overflow: hidden;/u);
+    const tracker = readFileSync(new URL('./tracker.ts', import.meta.url), 'utf8');
+    expect(tracker).toContain("'quest-tracker__list rl-scroll'");
+    expect(tracker).not.toContain('row.element.hidden = ');
+  });
+
   it('leaves the line its place at a waystone in the column of 1280 × 720', () => {
     const travel = readFileSync(new URL('../travel/travel.css', import.meta.url), 'utf8');
     expect(travel.replace(/\s+/gu, ' ')).toContain(

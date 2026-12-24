@@ -255,8 +255,8 @@ milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
 - Přepnutí běhu za chůze cestu přečasuje: `path` s `retimed: true`, stejné `seq`, body od aktuální
   pozice, žádné nové A\*, auto-útok neruší. Cesty s explicitní rychlostí (`fixedSpeed`) se
   nepřečasují.
-- Každý úder (i minutí) a zásah, rozdaný i schytaný, zamkne běh na `run_combat_lockout_s` (4 s),
-  respawn zámek zruší. Modul `locomotion` mění jen násobič rychlosti (`setSpeedFactor` se `source`);
+- Každý úder (i minutí) a zásah, rozdaný i schytaný, zamkne běh na `run_combat_lockout_s` (4 s, po konci boje
+  jen 1,5 s, viz Boj a moby), respawn zámek zruší. Modul `locomotion` mění jen násobič rychlosti (`setSpeedFactor` se `source`);
   rychlost = základ × Π(`effects`, `gm`, `locomotion`) v rozsahu 0,1–6, na obou stranách přesně výraz
   `composeSpeedMps` (`@ronnage/shared`).
 
@@ -282,7 +282,7 @@ milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
 - C→S `sit {sit}` (2/s) → `rest.sit`. S→C `sit_state {sitting, regenFactor, reason?}` (`reason`
   `command|action|attacked|died` jen při změně) a `sit_rejected {reason, i18nKey}` (`invalid`, `dead`,
   `in_combat`; vstát jde vždy). Sednout nejde mrtvé postavě ani v boji (`isInCombat`, okno
-  `balance.regen.out_of_combat_s` 8 s); sednutí zastaví auto-útok, cestu i řízení a tiše zruší
+  `balance.regen.out_of_combat_s` 8 s, po konci boje 1,5 s); sednutí zastaví auto-útok, cestu i řízení a tiše zruší
   přibližování ke kořisti. Neukládá se (vstup = stojí).
 - Regenerace HP i MP vsedě × `balance.regen.sit_factor` (3) přes `vitals.setRegenFactor` se `source`
   `rest`; regenerace = Π(`effects`, `rest`) v rozsahu 1–10.
@@ -312,7 +312,11 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
 - Mrtvý hráč (`dead`, hp 0) se nehne (`immobile`), dokud nepošle `respawn` → plné HP/MP na bodu
   oživení (viz Svět a cestování). HP/MP se ukládají při odchodu a autosave; kdo odejde mrtvý, vrátí
   se živý na spawnu. **Moby se nikdy neukládají.**
-- Odchod v boji (do `out_of_combat_s` po zásahu) spustí combat-logout linger: postava ve světě
+- **Konec boje hráče** rozhoduje jediné místo, `vitals/fight.ts` (`isInCombat`, `isFightOver`): 8 s od posledního úderu, ale jen
+  `balance.regen.fight_over_s` (1,5 s, i zámek běhu), když proti postavě nic živého nebojuje. Boj drží útok nebo sesílání z kterékoli
+  strany, jed a **zraněný živý tvor**, se kterým si v těch 8 s vyměnila ránu (i leknutý nebo cestou domů). Nový důvod přidá
+  modul přes `registerFightSource`. Mobům platí vždy 8 s, klient vlastní čas nemá.
+- Odchod v boji (dokud platí `isInCombat`) spustí combat-logout linger: postava ve světě
   setrvá, room ji uloží hned na jeho začátku.
 - `ZoneRoom.onCreate` zařadí systémový příkaz `spawn.populate {zoneId}` (actor null); respawn
   (`respawn_s` z obsahu, mrtvola `balance.spawn.corpse_s`) a AI pak řeší sim. Nečinní mobové daleko
@@ -321,7 +325,9 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   a debuffy `applyModifiers` (`vitals.effectiveCombatStats`). `CombatStats.critChance` mají jen hráči
   (moby berou `balance.combat.crit_chance`). Vzorec poškození `resolveAttack`.
 - Mob: `rank normal|rare`, `ai.pack_call`, `ai.flee`, `ai.leash_reset`, `skills`; vzácný mob přes
-  `rare {mob, chance, after?}` u spawnu zóny (`after` = nejpozději po tolika zabitích lovce, viz Úkoly).
+  `rare {mob, chance, after?, lair?}` u spawnu zóny (`after` = nejpozději po tolika zabitích lovce, viz Úkoly; `lair` = vlastní kout,
+  kde žije mimo sloty, takže lovišti nikoho nebere, náhodou nejvýš jeden). **Silný tvor v úžlabině musí žít mimo dosah lovců slabších**
+  (`valley-lairs.test.ts` v `tools/sim-runner`).
 - **Obyčejný mob se nikdy nevyléčí naráz**, jen regenerací (`balance.regen.mob_hp_pct_per_s`, po
   `out_of_combat_s` bez zásahu). Živý boj sleduje až do `leash_range × balance.ai.chase.max_leash_factor`,
   pak jde domů zraněný a zásah do `leash_range` ho vrátí do boje. `ai.flee` je leknutí: nejvýš jednou za
@@ -529,7 +535,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 - Zásluha za zabití: aspoň 10 % poškození nebo poslední rána, do 60 m (`loot.kill_shares`). V super režimu platí
   pro úkoly i zakázky. XP úkolu je pevné (bez násobku událostí). Modul nepoužívá náhodu.
 - **Hon na vzácného moba** (ADR 0071, `quests/hunt.ts`): lovci s běžícím cílem se počítají zabití obyčejných mobů na území vzácného
-  (`QuestEntry.hunt`, uložené s úkolem jako `h`), po `rare.after` přijde na místo posledního
+  (`QuestEntry.hunt`, uložené s úkolem jako `h`), po `rare.after` přijde na místo posledního, s `lair` do svého kouta
   (na půdě s vlastním silným mobem jen na jeho místo, `callRare`). Počet zůstává plný, dokud přivolaný nepadne: se zásluhou pak od nuly, přivolávající
   bez zásluhy od poloviny. `QuestEntry.coming` = je na cestě. S→C `rare_sighting {mobId, entity, at | null}`
   všem lovcům v zóně. Text úkolu počet neříká, ukazuje ho sledovaný úkol. Úkol na vzácného moba bez `after` content-build odmítne.
@@ -540,7 +546,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 - **Klient** (`quests/`, `ui/quests/`, `render/quest-*.ts`): jediný stav je `QuestLogStore`, katalog chodí ve vlastním
   chunku `virtual:ronnage-quests` (`vite-quests.ts`), rozhraní mezi okny a světem jsou v `quests/contracts.ts`.
   Zavřený deník (`available: false`) nic neznamená: sledované úkoly ani okna se kvůli němu nemažou.
-- Sledované úkoly (nejvýš 4) a sbalení: `ronnage.quests.v1.<id postavy>`. Pořadí (`trackedOrder`): úkol,
+- Sledované úkoly (nejvýš 7, v nízkém sloupci se poslední složí na řádek, pak se seznam posouvá) a sbalení: `ronnage.quests.v1.<id postavy>`. Pořadí (`trackedOrder`): úkol,
   na který hráč klikl, k odevzdání, příběh, ostatní; mapy a kompas ukazují na první, u kterého postava nestojí (`QuestStore.leads`). Značka jednoho cíle je všude stejná
   (`runningMark` v `@ronnage/shared`), kruh s paprsky má jen skutečné odevzdání.
   **Sledované úkoly nikdy nezmizí**: `trackerPlace` (`ui/quests/tracker-place.ts`) volí jedno ze čtyř míst, nové okno přes pravý sloupec patří
@@ -785,9 +791,9 @@ remainingMs?, reason?}` všem v zóně a novému joinu po `welcome`. Hráč vid�
 
 Před změnou čti: ADR 0056, `docs/modules/client-account-settings.md`; milník M4.16 (§9).
 
-- Hráče následují části účtu `controls`, `camera`, `view`, `chat` a části postavy `tutorial`, `tracking`, `fog` (`pins`
-  server jen přijímá od starších klientů).
-  V zařízení zůstává kvalita grafiky, celá obrazovka, velikost rozhraní, hlasitosti a monitor výkonu.
+- Hráče následují části účtu `controls`, `camera`, `view`, `chat`, `audio` (hlasitosti s vypínači), `display` (velikost rozhraní,
+  monitor výkonu) a části postavy `tutorial`, `tracking`, `fog` (`pins` server jen přijímá od starších klientů).
+  V zařízení zůstává kvalita grafiky, celá obrazovka a `interface.showMapBots`. Chybějící pole nechá místní hodnotu.
 - `GET|PUT /api/settings` (Bearer, bez brány ověření e-mailu, 30/min na účet a metodu, tělo ≤ 24 kB, limit každé části
   v `ACCOUNT_SETTINGS_SECTIONS` a `CHARACTER_SETTINGS_SECTIONS`), tabulka `account_setting`. Klient posílá **stáří** změny,
   ne čas. Vyhrává vyšší `format`, pak novější změna, mlha se sjednotí (nejvýš 12 kB). **`data` se nikdy nelogují.**
@@ -860,7 +866,7 @@ M4.11.
 - Seznam postav i mazání čekají na dokončení ukládání při odchodu (`CharacterSaveBarrier`, nejvýš
   `LEAVE_SAVE_WAIT_MS` 2 s), klient před načtením na odchod z roomu (`LeaveGate`, 2 s).
 
-**Hlášení chyb:** `POST /api/bug-report` (Bearer, bez brány ověření e-mailu, 5/h na účet, gm a admin bez limitu, tělo ≤ 32 kB,
+**Hlášení chyb** (pro hráče „Zpětná vazba“, i nápady; id, trasy a CLI si název nechaly)**:** `POST /api/bug-report` (Bearer, bez brány ověření e-mailu, 5/h na účet, gm a admin bez limitu, tělo ≤ 32 kB,
 `BugReportRequestSchema`) → `201 {id}`. Server texty prožene `redactDiagnosticText` (e-maily, tokeny,
 řídicí znaky), i text zapnutého monitoru výkonu (`context.performance`), cizí `characterId` zahodí, **IP ani e-mail neukládá**. Tabulka `bug_report`, úklid po
 `BUG_REPORT_RETENTION_DAYS` (90).
@@ -911,11 +917,14 @@ M4.13, M4.14.
   nízkém náklonu ji kopce a pod 25° i budovy (`render/world/camera-walls.ts`) zvednou nebo přitáhnou, domy a hradby Kotvína se místo toho rozplynou (`render/town/building-fade.ts`, i na `low`) a stromy v celém světě
   ustoupí celé před postavou, jejím cílem i útočníkem (`render/world/see-through.ts`, zůstane pařez);
   `currentPitch` hráče se tím nemění.
-- Lobby má dvě obrazovky kolem jednoho náhledu postavy (`ui/lobby/select-view.ts`, `create-view.ts`).
+- Lobby má dvě obrazovky kolem jednoho náhledu postavy (`ui/lobby/select-view.ts`, `create-view.ts`). Otevře se s naposledy hranou postavou
+  (`lastPlayedAt` ze serveru, `initialSelection`).
+- Odhlásit se jde jen z úvodní obrazovky a obrazovky neověřeného e-mailu, vždy s otázkou (`ui/logout-dialog.ts`); herní nabídka má jen „Opustit svět“.
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
   (`ShellPanel` = `settings|about`, `openShellPanel(kind, context, variant, {tab?})`), samostatný panel
-  Ovládání není. Nastavení, „Správa hry“ i „Nahlásit chybu“ se z herní nabídky otevírají **nad ní**
+  Ovládání není. Nastavení, „Správa hry“ i „Zpětná vazba“ se z herní nabídky otevírají **nad ní**
   a zavřením se do ní vrátí. Zvuk rozhraní jde jedním delegovaným posluchačem, `data-ui-sound="off"` ho vypne.
+- Jméno a úroveň vlastní postavy stojí na jednom řádku stavového panelu („Miki · úroveň 3“, `.hud__identity`, úroveň z `progress`).
 - HUD: `.hud__screen` je vlastní kontext vrstvení, nic z obrazovky nesmí vylézt nad překryv nabídek;
   rozložení drží CSS tokeny (`--topleft-bottom`, `--cluster-*`, `--chat-air`, `--skills-top`,
   `--maintenance-banner-h`), změnu šířky nebo výšky prvku ověř podle `client-hud.md`. Řada životů a many má
@@ -931,8 +940,6 @@ M4.13, M4.14.
   se jím přesouvají ke kamenům (`admin/map-rights.ts`, podruhé `App.moveFromMap`). Pravý nedělá nic, špendlík není. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
   cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten. Klik do mapy na
   člověka, kámen nebo ruinu pošle postavu **vedle** (`npc/map-walk.ts`), server by střed odmítl.
-- „Zobrazit polohu“ (`interface.showLocation`, jen gm a admin, jen v zařízení): kód `x-z` v celých metrech (`util/location-code.ts`)
-  u chatu a u myši v atlasu, kliknutí ho zkopíruje.
 - „Monitor výkonu“ (`interface.monitor`, `ui/perf-monitor/`) je jediný přepínač výkonu a odezvy: vypnutý nic neměří.
   Tik serveru (`server_perf`, každé 2 s) dostává jen spojení s rolí gm nebo admin, nikdy hráč. „Celá obrazovka“ se
   neukládá, přepínač ukazuje skutečnost (`ui/fullscreen.ts`, pravidla v `docs/modules/desktop.md`).
@@ -999,7 +1006,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
   `areas`, `waystones`, `respawn_points`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
-  1 490 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 486, z toho 438 na pobřeží, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  1 490 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 488 i se dvěma doupaty, z toho 438 na pobřeží, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
   40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,

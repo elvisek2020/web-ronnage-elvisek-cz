@@ -367,6 +367,11 @@ export const RareSpawnSchema = z.strictObject({
    * quest asks for the mob.
    */
   after: PositiveInt.optional(),
+  /**
+   * The rare mob lives here instead of among the ordinary ones: a corner beyond its aggro range, so that they can be hunted
+   * without waking it. It takes no place of theirs, and at most one comes by chance. Absent = in the area of the spawn.
+   */
+  lair: z.strictObject({ center: Vec2, radius: NonNegative }).optional(),
 });
 export type RareSpawn = z.output<typeof RareSpawnSchema>;
 
@@ -749,6 +754,11 @@ export const CombatRulesSchema = z.strictObject({
 export const RegenRulesSchema = z.strictObject({
   /** No hit dealt or received for this long = out of combat (s). */
   out_of_combat_s: NonNegative,
+  /**
+   * Players only: the fight (with it `movement.run_combat_lockout_s`) is over this long after the last hit already, when
+   * nothing alive fights on (`isFightOver` of the sim module `vitals`). Absent = always the full times.
+   */
+  fight_over_s: NonNegative.optional(),
   /** Share of max HP / MP regained per second out of combat. */
   player_hp_pct_per_s: z.number().min(0).max(1),
   player_mp_pct_per_s: z.number().min(0).max(1),

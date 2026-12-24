@@ -33,9 +33,11 @@ simulace).
 | `Health`, `Mana`, `Dead`, `CombatStats`, `Faction`, `CombatClock`, `FactionId`      | Komponenty (viz níže); `spawn` je zapisuje mobům při vytvoření entity.                   |
 | `applyDamage(ctx, target, amount, source)`                                          | Sníží HP, vrací `{ hp, died }`. Viz níže.                                                |
 | `healFull(ctx, entity)`                                                             | Živé entitě nastaví HP (a MP) na maximum, bez události (AI při leashi silných mobů).     |
-| `markInCombat(ctx, entity)`                                                         | `CombatClock.lastMs = now` (jen entity s `Health`); volá ho `combat` i při minutí.       |
+| `markInCombat(ctx, entity, foe?)`                                                   | `CombatClock.lastMs = now` (jen entity s `Health`), hráč si pamatuje i soupeře `foe`.    |
 | `isAlive(world, entity)`                                                            | Existuje, má `Health` a nemá `Dead`.                                                     |
-| `isInCombat({world, clock, content}, entity)`                                       | Zásah (daný či přijatý) před méně než `regen.out_of_combat_s`; server: odchod z boje.    |
+| `isInCombat({world, clock, content}, entity)`                                       | Zásah před méně než `regen.out_of_combat_s` a boj neskončil dřív (viz „Konec boje“).     |
+| `isFightOver({world, clock, content}, entity)`                                      | Boj hráče skončil dřív (`regen.fight_over_s`). Zámek běhu v `locomotion`.                |
+| `registerFightSource(world, source)`, `FightSource`                                 | Důvod, proč boj trvá, od vyššího modulu (`combat`, `skills`, `effects`).                 |
 | `hpPercent(hp, maxHp)`                                                              | Procenta HP pro stav: `ceil(hp / maxHp · 100)`, živý 1..100, mrtvý 0 (server, `hpPct`).  |
 | `applyStats(ctx, entity, stats, refill)`, `StatsUpdate`                             | M4: zapíše nová max. HP/MP a `CombatStats` (volá `progression` při level-upu). Viz níže. |
 | `GearBonus`, `GearBonusComponent`                                                   | M5: součet bonusů nasazené výstroje (komponenta `vitals.gear_bonus`).                    |
@@ -146,9 +148,9 @@ Pořadí událostí jedné smrtelné rány: (`combat.attack_resolved`) → `vita
 
 ## Systémy
 
-| Systém         | Fáze          | Pořadí | Co dělá                                                                                               |
-| -------------- | ------------- | ------ | ----------------------------------------------------------------------------------------------------- |
-| `vitals.regen` | `post_update` | −10    | Regenerace živých entit mimo boj (`now − CombatClock.lastMs ≥ out_of_combat_s · 1000`), bez událostí. |
+| Systém         | Fáze          | Pořadí | Co dělá                                                         |
+| -------------- | ------------- | ------ | --------------------------------------------------------------- |
+| `vitals.regen` | `post_update` | −10    | Regenerace živých entit mimo boj (`!isInCombat`), bez událostí. |
 
 Regenerace: pro entity s `Health` a `CombatClock` vzestupně, mrtvé se přeskočí. Sazba HP =
 `mob_hp_pct_per_s` pro `Faction monster`, jinak `player_hp_pct_per_s`; MP (jen ne-monstra
@@ -159,12 +161,31 @@ zlomek nuluje; když nic nechybí, `RegenCarry` se odebere. S násobičem 1 je v
 stejný jako před M4.8 (násobení jedničkou je přesné), takže dřívější deterministické běhy se
 nemění. Moby `RegenFactor` nedostávají (nikdy nesedí), systém by ho ale respektoval i u nich.
 
+## Konec boje (`fight.ts`)
+
+Jediné místo, které rozhoduje, kdy boj skončil. Ptá se ho regenerace, sednutí, rozhovor, úkoly, cestování, bojové setrvání
+po odchodu (`isInCombat`) i zámek běhu (`isFightOver`). Klient žádný vlastní čas nemá, řídí se `run_state` a odpověďmi serveru.
+
+- Bez dalšího trvá boj `regen.out_of_combat_s` (8 s) po posledním úderu a zámek běhu `movement.run_combat_lockout_s` (4 s).
+- **Hráči** oboje skončí už `regen.fight_over_s` (1,5 s) po posledním úderu, když proti němu nic živého nebojuje. Pole je
+  nepovinné, bez něj platí vždy plné časy. Pro moby platí vždy plný čas, jejich regenerace se nemění.
+- Boj naopak trvá dál, dokud platí aspoň jedno:
+  - něco živého na postavu útočí nebo k ní teprve jde, nebo ona útočí na něco živého (`combat`, i přivolaná smečka);
+  - nepřítel na ni sesílá, nebo ona sesílá či jde s dovedností na živého nepřítele (`skills`; léčení přítele boj není);
+  - působí na ni jed (`effects`), i když jeho původce už nežije;
+  - tvor, se kterým si v posledních 8 s vyměnila ránu (`vitals.foes`), žije a je **zraněný**, ať dělá cokoli.
+- Poslední bod je pojistka proti vodění: leknutý tvor se vrátí a obyčejný zraněný tvor cestou domů se sám začne léčit až za
+  8 s, takže vedle něj neodpočívá ani hráč. Silný mob se při vzdání vyléčí naplno a nezraněný jen odejde: tam boj končí hned.
+- Žhavá země boj není (viz M4.18), jen dál pozastaví regeneraci.
+
+Testy: `vitals/fight.test.ts` se skutečnými moduly.
+
 ## Data a balanc
 
 - `content/classes/*.yaml`: `attributes`, `base_hp`, `base_mp`, `hp_per_level`, `mp_per_level`,
   blok `combat { patk, pdef, matk, mdef, atk_speed, attack_range }` a `growth` (vzorec
   `derivePlayerStats` v `packages/shared/src/formulas.ts`, faktory v `balance.stats`).
-- `content/balance.yaml`, sekce `regen`: `out_of_combat_s`, `player_hp_pct_per_s`,
+- `content/balance.yaml`, sekce `regen`: `out_of_combat_s`, nepovinné `fight_over_s`, `player_hp_pct_per_s`,
   `player_mp_pct_per_s`, `mob_hp_pct_per_s` (od M4.13 0,05, dřív 0,1: pro obyčejné moby je to jediný
   způsob léčení, okamžité vyléčení mají jen silní, [ADR 0046](../adr/0046-wounded-mobs.md)); od M4.8 `sit_factor` (3, čte ho modul `rest`).
 - Hráčské texty (`error.not_dead`, `ui.death.*`) mapuje server a klient.

@@ -135,15 +135,16 @@ export const DELETE_DIALOG_HINT_KEYS: Readonly<Record<DeleteDialogHint, string |
 
 /** What the lobby remembers between screens (page lifetime only, nothing is stored). */
 export interface LobbySelectionHint {
-  /** Last selected character (coming back from the world selects it again). */
+  /** The character the player chose or entered last on this page. */
   id?: string | null;
   /** Name of a character just created (it gets selected once it is in the list). */
   createdName?: string | null;
 }
 
 /**
- * Index of the initially selected character: a just created one (by name, case-insensitive),
- * else the last selected one (by id), else the first; -1 when the list is empty.
+ * Index of the initially selected character: a just created one (by name, case-insensitive), else
+ * the one chosen on this page (by id), else the one played last on any device
+ * (`CharacterSummary.lastPlayedAt`), else the first; -1 when the list is empty.
  */
 export function initialSelection(
   characters: readonly CharacterSummary[],
@@ -159,7 +160,13 @@ export function initialSelection(
     const index = characters.findIndex((c) => c.id === hint.id);
     if (index >= 0) return index;
   }
-  return 0;
+  const playedAt = ({ lastPlayedAt }: CharacterSummary) =>
+    lastPlayedAt === undefined ? 0 : Date.parse(lastPlayedAt);
+  return characters.reduce(
+    (best, character, index) =>
+      playedAt(character) > playedAt(characters[best] ?? character) ? index : best,
+    0,
+  );
 }
 
 /** Moves a selection by `delta` with wrap-around; -1 for an empty list. */

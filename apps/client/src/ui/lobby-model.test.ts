@@ -130,6 +130,20 @@ describe('initialSelection', () => {
     expect(initialSelection(CHARACTERS, { id, createdName: 'Nikdo' })).toBe(2);
     expect(initialSelection(CHARACTERS, { id: 'gone' })).toBe(0);
   });
+
+  it('opens with the character played last, on a fresh page and after a deletion', () => {
+    const played = CHARACTERS.map((character, index) => ({
+      ...character,
+      lastPlayedAt: ['2026-12-20T10:00:00.000Z', '2026-12-24T09:30:00.000Z', undefined][index],
+    }));
+    expect(initialSelection(played)).toBe(1);
+    expect(initialSelection(played, { id: played[2]?.id })).toBe(2);
+    expect(initialSelection(played, { id: 'gone' })).toBe(1);
+    // The one played last is gone: the one before it; nothing played: the first.
+    expect(initialSelection(played.filter((_, index) => index !== 1))).toBe(0);
+    expect(initialSelection(played.slice(2))).toBe(0);
+    expect(initialSelection([...played].reverse())).toBe(1);
+  });
 });
 
 describe('list keyboard', () => {

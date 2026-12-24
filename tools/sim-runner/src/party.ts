@@ -96,6 +96,7 @@ export function placesOf(content: ContentBundle, zoneId: string, mobId: string):
   return zone.spawns
     .filter((spawn) => spawn.mob === mobId || spawn.rare?.mob === mobId)
     .map((spawn) => {
+      if (spawn.rare?.mob === mobId && spawn.rare.lair) return spawn.rare.lair.center;
       if ('center' in spawn) return { x: spawn.center.x, z: spawn.center.z };
       const area = map.areas.find(({ name }) => name === spawn.area)!;
       return { x: area.x + area.width / 2, z: area.z + area.depth / 2 };

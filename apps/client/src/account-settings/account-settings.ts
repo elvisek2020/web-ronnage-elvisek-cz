@@ -34,6 +34,7 @@ import {
   ACCOUNT_RECORDS,
   ACCOUNT_SECTIONS,
   CHARACTER_SECTIONS,
+  LATE_SECTIONS,
   accountSectionIn,
   changedSections,
   defaultData,
@@ -55,12 +56,14 @@ import {
 } from './sync-model';
 import type { SyncedStorage } from './synced-storage';
 
-/** A change waits this long for the next one (ms). */
+/** A change waits this long for the next one (ms), so a slider that is dragged sends where it stopped. */
 const SEND_AFTER_MS = 2_000;
+/** Changes that keep coming go out after this long at the latest: far below the limit of the server. */
+const SEND_LATEST_MS = 10_000;
 /** Walking uncovers the map all the time. */
 const SEND_FOG_AFTER_MS = 30_000;
 const RETRY_MS = [5_000, 15_000, 60_000, 300_000] as const;
-/** Most requests in a row; what is left (it keeps changing) waits for the timer. */
+/** Most requests in a row; what is left waits for the timer. */
 const MAX_REQUESTS = 40;
 /** Room for the names around the data of a request. */
 const BODY_SPARE_BYTES = 2 * 1024;
@@ -109,7 +112,8 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
   const revisions = new Map<SectionKey, number>();
   /** Revision the server refused or did not take whole: the section waits for another change. */
   const refused = new Map<SectionKey, number>();
-  let timer: { handle: ReturnType<typeof setTimeout>; atMs: number } | null = null;
+  /** `since`: the first of the changes it waits with; the next change moves such a timer. */
+  let timer: { handle: ReturnType<typeof setTimeout>; atMs: number; since?: number } | null = null;
   let failures = 0;
   let state: SyncState = 'off';
   const listeners = new Set<(state: SyncState) => void>();
@@ -145,15 +149,23 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
     timer = null;
   }
 
-  function schedule(inMs: number): void {
+  function schedule(inMs: number, since?: number): void {
     const atMs = performance.now() + inMs;
-    if (timer && timer.atMs <= atMs) return;
+    const moves = since !== undefined && timer?.since !== undefined;
+    if (timer && !moves && timer.atMs <= atMs) return;
     clearTimer();
     const handle = setTimeout(() => {
       timer = null;
       void sync();
     }, inMs);
-    timer = { handle, atMs };
+    timer = { handle, atMs, ...(since === undefined ? {} : { since }) };
+  }
+
+  /** After the last of the changes that follow each other closely. */
+  function scheduleChange(): void {
+    const nowMs = performance.now();
+    const since = timer?.since ?? nowMs;
+    schedule(Math.max(0, Math.min(SEND_AFTER_MS, since + SEND_LATEST_MS - nowMs)), since);
   }
 
   // --- other tabs -----------------------------------------------------------------------------------
@@ -229,7 +241,8 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
     writeMeta(meta);
     if (!signed || !waits || failures > 0) return;
     setState('saving');
-    schedule(changed.every((name) => name.startsWith('fog:')) ? SEND_FOG_AFTER_MS : SEND_AFTER_MS);
+    if (changed.every((name) => name.startsWith('fog:'))) schedule(SEND_FOG_AFTER_MS);
+    else scheduleChange();
   });
 
   /** A fog is only ever put together, so it does not have to be compared first. */
@@ -255,7 +268,9 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
     if (meta.owner === null) return;
     const sections: SyncMeta['parked'][string]['sections'] = {};
     for (const key of ACCOUNT_SECTIONS) {
-      const known = meta.sections[key];
+      // Never compared and from the time it belonged to the device: he finds it again as it is.
+      const late = LATE_SECTIONS.has(key) ? { changedAt: null, dirty: false } : undefined;
+      const known = meta.sections[key] ?? late;
       const data = readData(key);
       if (known && data) sections[key] = { ...known, data };
     }
@@ -272,12 +287,13 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
       const records = new Map<SectionKey, SectionData>();
       for (const key of ACCOUNT_SECTIONS) {
         const parked = own[key];
+        const nobodys = LATE_SECTIONS.has(key) && !meta.sections[key];
         delete meta.sections[key];
         if (parked) {
           const { data, ...rest } = parked;
           meta.sections[key] = rest;
           records.set(key, data);
-        } else if (before !== null) records.set(key, defaultData(key));
+        } else if (before !== null && !nobodys) records.set(key, defaultData(key));
       }
       // The new owner first: a tab of the one before must not follow the records that come now.
       writeMeta(meta);
@@ -406,15 +422,18 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
 
   async function sendAll(): Promise<void> {
     let single = false;
+    // Once per section: what changes under a request (a slider in the hand) waits for the timer again.
+    const stored = new Set<SectionKey>();
     for (let requests = 0; requests < MAX_REQUESTS; requests++) {
-      const batch = batchOf(waiting(), single);
+      const items = waiting().filter(({ key }) => !stored.has(key));
+      const batch = batchOf(items, single);
       const accountId = signed?.accountId;
       if (batch.length === 0 || accountId === undefined) break;
       const sent = new Map(batch.map(({ key }) => [key, revisions.get(key) ?? 0]));
       let answer: StoredSettingsSection[];
       try {
-        const items = batch.map(({ key: _key, changedAt: _at, ...item }) => item);
-        answer = await api.save(accountId, items);
+        const changes = batch.map(({ key: _key, changedAt: _at, ...item }) => item);
+        answer = await api.save(accountId, changes);
       } catch (error) {
         if (!isRefused(error)) throw error;
         // One of them is wrong: find it, the others must not wait for it.
@@ -422,6 +441,7 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
         single = true;
         continue;
       }
+      for (const { key } of batch) stored.add(key);
       // Also after signing out: it is stored, so it does not have to go out again.
       if (readMeta().owner !== accountId) return;
       confirm(batch, sent, answer);
@@ -466,7 +486,9 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
       try {
         await sendAll();
         failures = 0;
-        if (signed && !alone && timer === null) setState('synced');
+        if (!signed || alone || timer !== null) return;
+        if (waiting().length > 0) scheduleChange();
+        else setState('synced');
       } catch {
         failed();
       }

@@ -22,7 +22,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 | `net/quest-messages.ts`        | kontrola tvaru pěti zpráv, stropy `QUEST_LIMITS`, texty odmítnutí jen z tabulky protokolu                       |
 | `quests/contracts.ts`          | zmrazená rozhraní mezi okny a světem (`QuestStore`, `QuestWorld`, `AtlasThumbnail`)                             |
 | `quests/quest-store.ts`        | `QuestLogStore`: deník + katalog + batoh + úroveň → pohledy; přepočet jen při změně                             |
-| `quests/quest-tracking.ts`     | sledované úkoly (nejvýš 4) a sbalení, `ronnage.quests.v1.<id postavy>`                                          |
+| `quests/quest-tracking.ts`     | sledované úkoly (nejvýš 7) a sbalení, `ronnage.quests.v1.<id postavy>`                                          |
 | `quests/quest-target.ts`       | kam úkol pokračuje, vzdálenost k okraji oblasti, směr (čisté)                                                   |
 | `quests/quest-text.ts`         | `QuestWords`: názvy úkolů, cílů, lidí a míst                                                                    |
 | `quests/quest-net.ts`          | jeden požadavek naráz, konec podle odpovědi, 8 s bez odpovědi, rozpočet batohu u odevzdání                      |
@@ -59,7 +59,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
   má tracker, seznam, malá mapa, minimapa, kompas, atlas i člověk, se kterým se má mluvit (`npcMark`).
 - `steps(id)` = cíle a odevzdání jako poslední čárkovaný krok, když úkol bere někdo jiný než zadavatel. Cíl typu `kill`
   bez vlastního textu je „Poraz: …“.
-- Nový prohlížeč začne sledovat první čtyři běžící úkoly; kdo si seznam vyprázdní, má ho prázdný.
+- Nový prohlížeč začne sledovat prvních sedm běžících úkolů; kdo si seznam vyprázdní, má ho prázdný.
 
 ## Rozhovor
 
@@ -120,7 +120,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
   (`QuestEntry.coming` od serveru; plný počet bez něj říká „Je blízko, jen lov dál“), a jakmile přijde `rare_sighting`, „Už je tady, jdi za značkou!“.
 - **Aspoň jeden řádek je vidět vždy (M4.18).** O místě rozhoduje čistá funkce `trackerPlace` (`ui/quests/tracker-place.ts`, test) desetkrát za
   sekundu z obdélníků sloupce, panelu kamene a otevřených oken, výsledek je v `data-place`:
-  1. `list` – celý seznam, dokud na něj má sloupec místo; nad oknem, které do sloupce zasahuje, kratší („+2 další“);
+  1. `list` – celý seznam, dokud na něj má sloupec místo; nad oknem, které do sloupce zasahuje, kratší (řádky se složí, viz níže);
   2. `line` – jen hlavička s prvním úkolem (značka, co dál, šipka, metry): pod panelem kamene (široká jako on) nebo vedle rozhovoru, obchodu
      a okna Úkoly (184 px, bez klávesy); pokyn, který se nevejde, nahradí jméno místa nebo člověka;
   3. `dock` – když okno nebo panel zabere i to místo (obchod v 1024 × 600, vysoký panel kamene), stejný řádek stojí nad vstupem chatu a je
@@ -135,7 +135,10 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
   a jakmile tvor přijde, zlatě „Už je tady, jdi za značkou!“. Oznámení (hláška, Deník, zvuk objevu) přijde jednou na entitu tvora, i při víc lovech najednou
   (`App.rareSighted`); místa drží `QuestLogStore.applySighting`, nový deník je zahodí a server je pošle znovu. Mapy: [client-nav.md](client-nav.md).
 - Řádek = značka, jméno, šipka podle kamery, vzdálenost k okraji oblasti („jsi na místě“ uvnitř), cíle
-  současného kroku. Co se nevejde, se nekreslí a počítá („+2 další“).
+  současného kroku. Do sloupce se vejde až sedm úkolů (`MAX_TRACKED`): když je nízký, poslední řádky se složí do jednoho řádku (jméno,
+  šipka, metry; `wholeRows`, test), první má cíle vždy, a teprve potom se seznam posouvá kolečkem. Nic se nevynechá ani nepočítá.
+  Posunutí zůstane, dokud je první týž úkol; s jiným prvním (klik, k odevzdání) se seznam vrátí nahoru (`keptScroll`, test).
+  V 1280 × 720 se celých sedm vejde bez posouvání.
 - Levý klik = tento úkol první (míří na něj mapy) a otevře se v okně; pravý klik = nesledovat; hlavička
   sbalí. Vedle okna postavy a knihy dovedností má seznam 184 px (`listWidth`).
 - Klik myší nechá fokus, kde byl (jako ostatní tlačítka HUD), takže `Enter` dál otevírá chat; otevřené okno fokus dostane,

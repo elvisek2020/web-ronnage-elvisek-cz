@@ -456,17 +456,19 @@ describe('ZoneRoom combat logout (M3 fix, ADR 0009)', () => {
   }
 
   it('keeps a character that left in combat in the world until it is out of combat', async () => {
-    // The mob fights back while alive: kill it so the fight really ends.
+    // The mob fights back while alive: kill it so the fight ends after `fight_over_s` (3 s here).
     const fighter = await fighting(true);
     const observer = await joinAt(WEAK_MOB_AT.x + 8, WEAK_MOB_AT.z + 2);
     await eventually(() => expect(playerOf(observer.room, fighter.self)).toBeDefined());
     const savesBefore = harness.characters.savesOf(fighter.characterId).length;
 
+    const leftAt = Date.now();
     await fighter.room.leave();
     await sleep(1500);
     expect(playerOf(observer.room, fighter.self)).toBeDefined();
-    // out_of_combat_s = 8 after the last hit, then the normal leave (and its save).
+    // The normal leave (and its save), long before out_of_combat_s = 8.
     await eventually(() => expect(playerOf(observer.room, fighter.self)).toBeUndefined(), 12_000);
+    expect(Date.now() - leftAt).toBeLessThan(6_000);
     await eventually(() =>
       expect(harness.characters.savesOf(fighter.characterId).length).toBeGreaterThan(savesBefore),
     );

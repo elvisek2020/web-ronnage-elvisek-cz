@@ -64,7 +64,8 @@ při běhu, jinak 1. Změna za chůze přečasuje rozběhnutou cestu (bez novéh
 **Zámek** (`lockRun`): jen entity s `Run`; `lockout = run_combat_lockout_s × 1000`; je-li 0,
 nic. Jinak `lockedUntilMs = max(lockedUntilMs, now + lockout)` a `apply` (při začátku zámku
 násobič klesne na 1 a jde událost s `locked: true`; další údery prodlevu jen prodlužují, bez
-události).
+události). `locomotion.unlock` zámek zruší dřív, když boj postavy skončil (`isFightOver` z `vitals`,
+`regen.fight_over_s` 1,5 s): po zabití posledního soupeře se hned zase běží.
 
 ## Odběry (`subscribe`)
 

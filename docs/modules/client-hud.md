@@ -37,7 +37,7 @@ ovládání („Levé tlačítko: chůze…“) zmizel úplně, přehled kláves
 pruh many, zrcadlově (oba se vyprazdňují k medailonu). Lištu na pravém konci pokračuje rám se
 čtyřmi **tlačítky oken** velikosti slotu (Inventář zvýrazněný a s naplněním batohu, Postava,
 Dovednosti, Mapa; v rohu odznak klávesy jako u slotů). Tlačítko „Herní nabídka“ se přesunulo
-**vlevo nahoru** nad stavový panel (Připojeno, jméno, oblast, hráči), minimapa je **v pravém horním
+**vlevo nahoru** nad stavový panel (Připojeno, jméno a úroveň, oblast, hráči), minimapa je **v pravém horním
 rohu** (8 px od okrajů, jméno oblasti a tlačítka na bronzovém podstavci pod kruhem) a stavový panel
 jde **vypnout** v Nastavení → Rozhraní (`interface.showStatus`). Jmenovky a popisky ve světě pod
 kusem HUD zmizí (M4.13, viz níže).
@@ -229,6 +229,10 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   bronzový podstavec `.nav-minimap__plinth` (zasunutý 22 px pod kruh; prvek vytváří
   `ui/nav/minimap-view.ts`, vzhled `styles/nav.css`) s názvem oblasti a tlačítky
   přiblížení a otáčení.
+- Druhý řádek stavového panelu (`.hud__identity`) je jméno a hned za ním úroveň vlastní postavy: „Miki · úroveň 3“
+  (`ui.status_box.level`). Úroveň píše `ProgressHud.setProgress` (`ui/progress-hud.ts`) z každé zprávy `progress`, do první zprávy je
+  skrytá a stojí tam jen jméno. Dlouhé jméno se zkrátí třemi tečkami, úroveň nikdy; řádek je nejvýš tak široký, aby panel nedosáhl na kompas
+  ani na pruh invaze a údržby pod ním (440 px uprostřed).
 - Token `--topleft-bottom` na `.screen--world` (`styles/hud-layout.css`) = spodní okraj sloupce +
   vzduch: 184 px (12 + 34 + 6 + panel s pěti řádky 115 + 16, zaokrouhleno; druhé kolo přidalo
   4 px, aby pod panelem zůstalo aspoň 8 px i s vyšším systémovým písmem) a 58 px
@@ -400,15 +404,14 @@ by navíc spolklo puštění kláves chůze a „pustit mimo“ by nešlo odliš
   kniha dovedností (`attackLeft`, `ui.bar_drag.attack_gone`).
 - Posluchače visí na `window` jen po dobu stisku. Chůze při tažení běží dál a puštění klávesy ji zastaví.
 
-## Žhavá země a poloha (M4.18)
+## Žhavá země (M4.18)
 
 - **Žhavá země (`ui/hazard-hud.ts`, `ui/styles/hazard.css`):** dokud platí `hazard_state`, stojí první v řadě vlastních účinků hranatý štítek
   s plamenem (tooltip `ui.hazard.hint`, procenta z `__WORLD_GUIDE__.hazards`) a okraj obrazovky slabě žhne; každé popálení ho na 250 ms
   rozsvítí. S omezeným pohybem okraj jen klidně svítí. Čtečka dostane jednu větu na dotek. Štítek vkládá zvenku `update()` v každém snímku,
   protože řada účinků se při změně staví znovu. Nová místnost a smrt stav smažou, server ho po `self` pošle znovu.
-- **Poloha (`ui/location-pill.ts`):** gm a admin s přepínačem „Zobrazit polohu“ (Správa hry → Super režim, `interface.showLocation`, jen
-  v tomto zařízení) mají vpravo od ukazatele běhu dvě celá čísla v metrech, `412-188` (x-z). Mění se nejvýš 5× za sekundu, klik je zkopíruje.
-  Ztráta role i vypnutí ji hned skryjí, hráč ji nevidí ani se zapnutým nastavením. Totéž u myši v atlasu: [client-world-map.md](client-world-map.md).
+- „Zobrazit polohu“ (kód místa u chatu a v atlasu, M4.18) už není: pozici postavy nese každá zpráva ze „Zpětné vazby“. Uložené
+  `interface.showLocation` starších verzí se při načtení zahodí, ostatní nastavení zůstanou.
 
 ## Monitor výkonu (M4.16)
 
@@ -436,7 +439,7 @@ Zapnutý ukáže celý panel (`.perf`) vlevo dole mezi pilulkou běhu a chatem, 
 - **Cena:** vypnutý neběží vůbec (žádný háček snímku, časovač ani ping). Zapnutý zapíše za snímek dvě čísla
   do pevných polí, texty se mění jednou za sekundu a jen tam, kde se liší (`contain: strict`).
 - **Kopie a hlášení:** `perfText` = panel, verze, čas, zóna a pozice, prohlížeč a okno, nejvýš 1200 znaků, nikdy
-  jméno ani e-mail. Totéž (z chvíle otevření dialogu) jde se zapnutým monitorem do „Nahlásit chybu“
+  jméno ani e-mail. Totéž (z chvíle otevření dialogu) jde se zapnutým monitorem do „Zpětné vazby“
   jako `context.performance`; dialog to říká a správci to uvidí v detailu hlášení i v `reports show`.
 
 ## Znak pocestného (M4.19)

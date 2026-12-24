@@ -28,7 +28,7 @@ function input(name: string, accountId = ACCOUNT): NewCharacterInput {
 }
 
 function presence(present: Set<string>) {
-  return () => ({ isCharacterPresent: (id: string) => present.has(id) });
+  return () => ({ isCharacterPresent: (id: string) => present.has(id), enteredAtMs: () => null });
 }
 
 describe('CharacterDeletionGate', () => {

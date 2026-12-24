@@ -12,7 +12,7 @@
  *   the sanction history (source „GM Jméno“ / „konzole (CLI)“) and actions;
  * - Super režim (M4.15, `super-tab.ts`): the three switches of the own character's test mode
  *   (`super_mode`); they show the server's `super_state`, handed over by the app (`setSuper`);
- * - Hlášení chyb: the bug report inbox (`bug_reports_list` → `gm_bug_reports`, `bug_report_show` /
+ * - Zpětná vazba: the inbox of bug reports and ideas (`bug_reports_list` → `gm_bug_reports`, `bug_report_show` /
  *   `bug_report_mark` → `gm_bug_report`), list/detail split, filters with counts, „Zobrazeno N z M“
  *   + „Načíst starší“, ↑/↓ between reports; the detail shows the description first, then the
  *   context (zone and area by name), the technical details folded; the new count is the tab badge;
@@ -171,7 +171,7 @@ import {
   withUnit,
 } from './admin-dom';
 import { createBotsTab } from './bots-tab';
-import { createSuperTab, type SuperTabOptions } from './super-tab';
+import { createSuperTab } from './super-tab';
 
 /** The part of a Colyseus room the panel listens to (`gm_who`, `gm_result`, M4.12 data). */
 export interface AdminRoom {
@@ -200,8 +200,6 @@ export interface AdminMenuOptions {
    * baked `__WORLD_GUIDE__` (null under Vitest).
    */
   guide?: WorldGuide | null;
-  /** M4.18: the switch „Zobrazit polohu“ (`interface.showLocation`), in the tab of the super mode. */
-  location?: SuperTabOptions['location'];
   /** M4.19: real players in the zone, the own character included (null = not known). */
   players?: () => number | null;
   /**
@@ -2004,7 +2002,6 @@ function buildPanel(context: PanelContext): PanelView {
     t,
     speedFactor: options.catalog?.superSpeedFactor ?? null,
     command,
-    ...(options.location ? { location: options.location } : {}),
   });
   const renderSuper = () => superTab.render(context.superState(), context.superBusy());
 

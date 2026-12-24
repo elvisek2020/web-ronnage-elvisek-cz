@@ -28,6 +28,8 @@ export interface CharacterRecord {
   readonly appearance: Readonly<Record<string, string>>;
   readonly version: number;
   readonly createdAt: Date;
+  /** Last save of the zone (autosave or leave); null = never saved by it. */
+  readonly lastPlayedAt: Date | null;
 }
 
 export interface NewCharacterInput {

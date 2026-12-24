@@ -32,7 +32,7 @@
     "close": "Zavřít",
     "copyDiagnostics": "Kopírovat diagnostiku",
     "copied": "Diagnostika je ve schránce",
-    "copiedDetail": "Vlož ji do hlášení chyby spolu s popisem, co se dělo."
+    "copiedDetail": "Vlož ji ve hře do Zpětné vazby spolu s popisem, co se dělo."
   },
   "page": {
     "retry": "Zkusit znovu",
@@ -67,7 +67,7 @@
     },
     "crash_loop": {
       "title": "Hra padá opakovaně",
-      "text": "Zavři ostatní náročné aplikace a zkus to znovu. Když to nepomůže, zkopíruj v nabídce Nápověda diagnostiku, otevři hru v prohlížeči a pošli ji přes Nahlásit chybu."
+      "text": "Zavři ostatní náročné aplikace a zkus to znovu. Když to nepomůže, zkopíruj v nabídce Nápověda diagnostiku, otevři hru v prohlížeči a pošli ji přes Zpětnou vazbu."
     }
   }
 }

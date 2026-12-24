@@ -14,6 +14,7 @@ import {
   Dead,
   Endless,
   Faction,
+  Foes,
   GearBonus,
   Health,
   Mana,
@@ -53,9 +54,7 @@ export {
   hpPercent,
   isAlive,
   isEndless,
-  isInCombat,
   lethalHit,
-  markInCombat,
   REGEN_FACTOR_RANGE,
   regenFactorOf,
   restoreVitals,
@@ -71,6 +70,13 @@ export {
   type RestoreResult,
   type StatsUpdate,
 } from './api';
+export {
+  isFightOver,
+  isInCombat,
+  markInCombat,
+  registerFightSource,
+  type FightSource,
+} from './fight';
 export { VITALS_COMMANDS, VITALS_ERRORS, type RespawnPayload, type VitalsError } from './types';
 
 export const vitalsModule: GameModule = {
@@ -97,6 +103,7 @@ export const vitalsModule: GameModule = {
     CombatClock,
     RegenCarry,
     RegenFactor,
+    Foes,
     RegenPause,
     GearBonus,
     RegenSources,

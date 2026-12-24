@@ -576,7 +576,12 @@ export const COMBAT_ZONE: ContentBundle['zones'][string] = {
 /** Content of the combat zone: both test mobs, TEST_CLASS, a short corpse time. */
 export function combatContent(): ContentBundle {
   const content = zoneContent(COMBAT_ZONE, {
-    balance: { ...TEST_BALANCE, spawn: { ...TEST_BALANCE.spawn, corpse_s: 1 } },
+    balance: {
+      ...TEST_BALANCE,
+      spawn: { ...TEST_BALANCE.spawn, corpse_s: 1 },
+      // Twice the real value: a leave right after a kill still lingers for sure.
+      regen: { ...TEST_BALANCE.regen, fight_over_s: 3 },
+    },
   });
   return { ...content, mobs: { [WEAK_MOB.id]: WEAK_MOB, [STRONG_MOB.id]: STRONG_MOB } };
 }

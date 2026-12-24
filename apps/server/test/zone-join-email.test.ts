@@ -36,6 +36,7 @@ function character(): CharacterRecord {
     appearance: {},
     version: 1,
     createdAt: new Date(0),
+    lastPlayedAt: null,
   };
 }
 

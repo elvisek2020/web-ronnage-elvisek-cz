@@ -1,5 +1,8 @@
 import type { EntityId, World } from '../../core';
 
+/** M5.1: `Mob.slot` of a mob outside the spawn slots (`spawnMobAt`, a rare mob in its lair): never respawned. */
+export const LOOSE_SLOT = -1;
+
 /** Where a slot's mobs appear: a map `mob_area` rectangle or a zone circle (M3.md §5.5). */
 export type SpawnArea =
   | { kind: 'rect'; x: number; z: number; width: number; depth: number }
@@ -22,9 +25,9 @@ export interface Slot {
   mobId: string;
   /**
    * M5 (M5.md §4.5): named rare template that replaces `mobId` with probability `chance` on each
-   * (re)spawn of the slot (`ZoneSpawn.rare`); null = never.
+   * (re)spawn of the slot (`ZoneSpawn.rare`); null = never. With a `lair` it lives there, outside the slot.
    */
-  rare: { mobId: string; chance: number } | null;
+  rare: { mobId: string; chance: number; lair: SpawnArea | null } | null;
   /** M4.18: template the next mob of the slot has for sure (`callRare`), absent = the usual choice. */
   nextMobId?: string;
   /** Template of the slot's current (or last spawned) mob; null before its first spawn. */
@@ -43,7 +46,7 @@ export interface SpawnState {
   zones: Set<string>;
   slots: Slot[];
   /**
-   * M5.1: corpses of slot-less mobs (`spawnMobAt`, `Mob.slot` -1), oldest first; `spawn.respawn`
+   * M5.1: corpses of slot-less mobs (`LOOSE_SLOT`), oldest first; `spawn.respawn`
    * removes them after `balance.spawn.corpse_s` like slot corpses (no respawn).
    */
   looseCorpses: Corpse[];
@@ -59,4 +62,11 @@ export function spawnStateOf(world: World): SpawnState {
     states.set(world, state);
   }
   return state;
+}
+
+/** M4.18: a called mob of this template is on its way (`callRare`), it does not live yet. */
+export function isRareComing(world: World, zoneId: string, templateId: string): boolean {
+  return spawnStateOf(world).slots.some(
+    (slot) => slot.nextMobId === templateId && slot.zoneId === zoneId,
+  );
 }

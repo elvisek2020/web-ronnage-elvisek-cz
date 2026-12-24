@@ -231,7 +231,7 @@ export const AGGRESSIVE_CIRCLE_STONE_CLEARANCE_M = 25;
 /** Aggressive circles stay this far from the starting town (the one with the zone spawn point). */
 export const AGGRESSIVE_CIRCLE_START_TOWN_CLEARANCE_M = 80;
 /**
- * M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns, tick budget §3.5). M4.18 raised it to 1 200, M6.4 to
+ * M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns and one per lair, tick budget §3.5). M4.18 raised it to 1 200, M6.4 to
  * 1 490 for Slaniska and Vraní útesy: idle mobs far from players sleep, so a tick costs the same (measured with
  * `sim:run --scenario world` and 300 walkers, docs/milestones/M6.4.md §8.3).
  */
@@ -340,7 +340,7 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
         }
       });
     });
-    const mobTotal = zone.spawns.reduce((sum, spawn) => sum + spawn.count, 0);
+    const mobTotal = zone.spawns.reduce((sum, s) => sum + s.count + (s.rare?.lair ? 1 : 0), 0);
     if (mobTotal > MAX_ZONE_MOBS) {
       at(['spawns'], `the zone spawns ${mobTotal} mobs (max ${MAX_ZONE_MOBS})`);
     }
@@ -501,6 +501,33 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
   return issues;
 }
 
+interface SpawnCircle {
+  mob: string;
+  center: { x: number; z: number };
+  radius: number;
+  path: PropertyKey[];
+  name: string;
+}
+
+/** Every circle of the zone where creatures appear: the circle spawns and the lairs of the rare mobs (`RareSpawn.lair`). */
+const spawnCirclesOf = (zone: Zone): SpawnCircle[] =>
+  zone.spawns.flatMap((spawn, i) => {
+    const circle = (
+      kind: string,
+      mob: string,
+      { center, radius }: Pick<SpawnCircle, 'center' | 'radius'>,
+      path: PropertyKey[],
+    ): SpawnCircle => ({
+      ...{ mob, center, radius, path },
+      name: `${kind} of "${mob}" at (${center.x}, ${center.z})`,
+    });
+    const { rare } = spawn;
+    return [
+      ...('area' in spawn ? [] : [circle('circle spawn', spawn.mob, spawn, ['spawns', i])]),
+      ...(rare?.lair ? [circle('lair', rare.mob, rare.lair, ['spawns', i, 'rare', 'lair'])] : []),
+    ];
+  });
+
 /**
  * M4.13 §3.2: a circle spawn is reachable, mostly walkable and far enough from towns, waystones and
  * respawn points. Unknown mobs are reported by the reference check and count as passive here.
@@ -525,24 +552,25 @@ function checkCircleSpawns(
       z: p.point.z,
     })),
   ];
-  zone.spawns.forEach((spawn, i) => {
-    if ('area' in spawn) return;
-    const { center, radius } = spawn;
+  for (const { mob, center, radius, path, name } of spawnCirclesOf(zone)) {
     const centre = cellIndexAt(nav, center.x, center.z);
-    if (centre < 0 || nav.blocked[centre] !== 0) return;
-    const name = `circle spawn of "${spawn.mob}" at (${center.x}, ${center.z})`;
+    if (centre < 0 || nav.blocked[centre] !== 0) {
+      // The centre of a circle spawn is reported by checkZoneAgainstMap.
+      if (path.includes('lair')) at([...path, 'center'], `${name} is not walkable in ${map.id}`);
+      continue;
+    }
     if (reached[centre] !== 1) {
-      at(['spawns', i, 'center'], `${name} is not reachable from the spawn point in ${map.id}`);
-      return;
+      at([...path, 'center'], `${name} is not reachable from the spawn point in ${map.id}`);
+      continue;
     }
     const share = reachableShare(nav, reached, center, radius);
     if (share < CIRCLE_SPAWN_MIN_WALKABLE_SHARE) {
       at(
-        ['spawns', i, 'radius'],
+        [...path, 'radius'],
         `${name} is only ${Math.floor(share * 100)} % walkable in ${map.id} (min ${CIRCLE_SPAWN_MIN_WALKABLE_SHARE * 100} %)`,
       );
     }
-    const aggressive = mobs.get(spawn.mob)?.value.ai.type === 'aggressive';
+    const aggressive = mobs.get(mob)?.value.ai.type === 'aggressive';
     const kind = aggressive ? 'aggressive' : 'passive';
     for (const town of towns) {
       const min = !aggressive
@@ -553,7 +581,7 @@ function checkCircleSpawns(
       const gap = distanceToRect(town.rect, center.x, center.z) - radius;
       if (gap < min) {
         at(
-          ['spawns', i, 'center'],
+          [...path, 'center'],
           `${name} (${kind}) ends ${gap.toFixed(1)} m from town "${town.id}" (min ${min} m)`,
         );
       }
@@ -563,12 +591,12 @@ function checkCircleSpawns(
       const gap = Math.hypot(stone.x - center.x, stone.z - center.z) - radius;
       if (gap < min) {
         at(
-          ['spawns', i, 'center'],
+          [...path, 'center'],
           `${name} (${kind}) ends ${gap.toFixed(1)} m from ${stone.label} (min ${min} m)`,
         );
       }
     }
-  });
+  }
 }
 
 const isRoadGround = (kind: string | undefined) =>
@@ -581,9 +609,8 @@ function checkCircleRoads(
   mobs: WorldCheckInput['mobs'],
   at: (path: PropertyKey[], message: string) => void,
 ): void {
-  zone.spawns.forEach((spawn, i) => {
-    if ('area' in spawn || mobs.get(spawn.mob)?.value.ai.type !== 'aggressive') return;
-    const { center, radius } = spawn;
+  for (const { mob, center, radius, path, name } of spawnCirclesOf(zone)) {
+    if (mobs.get(mob)?.value.ai.type !== 'aggressive') continue;
     const reach = radius + AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M;
     let nearest = Infinity;
     let where = '';
@@ -599,11 +626,11 @@ function checkCircleRoads(
     }
     if (nearest < reach) {
       at(
-        ['spawns', i, 'center'],
-        `circle spawn of "${spawn.mob}" at (${center.x}, ${center.z}) (aggressive) ends ${Math.max(0, nearest - radius).toFixed(1)} m from a road (${where}, min ${AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M} m)`,
+        [...path, 'center'],
+        `${name} (aggressive) ends ${Math.max(0, nearest - radius).toFixed(1)} m from a road (${where}, min ${AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M} m)`,
       );
     }
-  });
+  }
 }
 
 /** Share of the nav cells of a circle (cell centres, outside the map = blocked) that are reached. */

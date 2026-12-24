@@ -44,6 +44,8 @@ body {
 
 #viewport canvas {
   display: block;
+  /* Fingers on the world belong to the game (`input/touch-gestures.ts`), not to page scroll or zoom. */
+  touch-action: none;
 }
 
 /* CSS2DRenderer layer (nameplates) on top of the canvas (the container is positioned). */
@@ -417,8 +419,31 @@ body {
   align-items: center;
 }
 
+/* Name and level in one line: a long name is cut, the level never. The line is at most as wide as the
+   room left of the invasion and maintenance banners (events.css, maintenance.css: 440 px wide, never less
+   than 220 px beside them; the compass is narrower) without the column's 12 px, the box's 20 px of
+   padding and 8 px of air. */
+.hud__identity {
+  display: flex;
+  gap: 0.35em;
+  align-items: baseline;
+  max-width: max(164px, calc((var(--hud-width, 100vw) - 440px) / 2 - 40px));
+  white-space: nowrap;
+}
+
 .hud__character {
   font-size: 15px;
+}
+
+.hud__identity > .hud__character {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud__level {
+  flex: none;
+  font-size: 13px;
 }
 
 .hud__zone,

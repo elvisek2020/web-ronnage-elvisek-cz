@@ -1,5 +1,5 @@
 /**
- * M4.12 (docs/milestones/M4.12.md §7.4, ADR 0045, ADR 0019): the bug report inbox „Hlášení chyb“
+ * M4.12 (docs/milestones/M4.12.md §7.4, ADR 0045, ADR 0019): the bug report inbox „Zpětná vazba“
  * of the admin menu. Pure (no DOM): the shape checks of `gm_bug_reports` / `gm_bug_report`
  * (defensive, unknown shapes dropped, arrays capped at the protocol limits), the inbox state and its
  * reducer (page 1 replaces, next pages append without duplicates, a `gm_bug_report` updates the row

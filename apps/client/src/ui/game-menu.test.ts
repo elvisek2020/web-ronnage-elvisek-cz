@@ -43,7 +43,6 @@ function setup(staff: boolean) {
     audio: createNullGameAudio(),
     version: '1',
     leave: vi.fn(),
-    logout: vi.fn(),
     staff,
     ...actions,
   });
@@ -56,7 +55,7 @@ function setup(staff: boolean) {
 describe('openGameMenu (M4.15)', () => {
   beforeEach(installFakeDocument);
 
-  it('keeps the menu open under „Správa hry“ and „Nahlásit chybu“', () => {
+  it('keeps the menu open under „Správa hry“ and „Zpětná vazba“', () => {
     const { item, actions, closed } = setup(true);
     item('ui.admin.menu_item').click();
     item('ui.bug_report.menu_item').click();
@@ -85,6 +84,17 @@ describe('openGameMenu (M4.15)', () => {
     const labels = findAll(root, byClass('menu-item')).map((node) => node.textContent);
     expect(labels).toContain('ui.menu.resume');
     expect(labels.filter((label) => label?.includes('fame'))).toEqual([]);
+  });
+
+  it('leaves the world, but does not sign out: that is on the title screen', () => {
+    const { root } = setup(true);
+    expect(findAll(root, byClass('menu-item')).map((node) => node.textContent)).toEqual([
+      'ui.menu.resume',
+      'ui.menu.settings',
+      'ui.admin.menu_item',
+      'ui.bug_report.menu_item',
+      'ui.menu.leave',
+    ]);
   });
 
   it('is only the title and the items, no lines of help under them', () => {

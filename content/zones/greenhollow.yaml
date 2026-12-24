@@ -14,7 +14,9 @@ spawn_point: { x: 60, z: 140 }
 # Forest hollow = hollow_meadow + hollow_edge, rocky slope = rocky_slope. M4.2: honey_meadow is the
 # beginner area north of the town (passive level-1 mobs, docs/milestones/M4.2.md §4); the wolf
 # pack of the hollow is smaller (6 -> 4). M5: `rare` = a named rare mob replaces a slot's mob with the
-# given chance each time the slot (re)spawns (docs/milestones/M5.md §5.2).
+# given chance each time the slot (re)spawns (docs/milestones/M5.md §5.2). `lair` = the strong ones of the valley live in
+# corners of their own (Kotlina in the north-east, the stoneshell in the south-west of Skalnatý svah), out of reach of
+# whoever hunts the ordinary ones (tools/sim-runner/src/valley-lairs.test.ts).
 spawns:
   - { mob: mob.field_longear, count: 7, area: honey_meadow }
   - {
@@ -23,21 +25,25 @@ spawns:
       area: honey_meadow,
       rare: { mob: mob.mossback_matriarch, chance: 0.06, after: 16 },
     }
-  - {
-      mob: mob.grey_wolf,
-      count: 4,
-      area: hollow_meadow,
-      rare: { mob: mob.greyfang_elder, chance: 0.05, after: 20 },
-    }
+  - mob: mob.grey_wolf
+    count: 4
+    area: hollow_meadow
+    rare:
+      mob: mob.greyfang_elder
+      chance: 0.05
+      after: 20
+      lair: { center: { x: 242, z: 16 }, radius: 4 }
   - { mob: mob.thornback_boar, count: 3, area: hollow_meadow }
-  - {
-      mob: mob.forest_weaver,
-      count: 4,
-      area: hollow_edge,
-      rare: { mob: mob.silkmother, chance: 0.05, after: 20 },
-    }
+  - mob: mob.forest_weaver
+    count: 4
+    area: hollow_edge
+    rare:
+      mob: mob.silkmother
+      chance: 0.05
+      after: 20
+      lair: { center: { x: 202, z: 8 }, radius: 4 }
   - { mob: mob.rock_beetle, count: 5, area: rocky_slope }
-  - { mob: mob.ancient_stoneshell, count: 1, area: rocky_slope }
+  - { mob: mob.ancient_stoneshell, count: 1, center: { x: 146, z: 239 }, radius: 2 }
   # M6.2 (docs/milestones/M6.2.md §8, bible §9.2): ~296 mobs in 38 mob areas `<region>_<k>` of the
   # map (tools/map-gen world-layout WORLD_MOB_AREAS), the counts per region follow the bible.
   # Jelení paseky (5–8), 30 mobs.

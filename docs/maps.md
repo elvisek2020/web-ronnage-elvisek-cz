@@ -252,8 +252,8 @@ okraj olšin (`SCATTER_DENSE`, kmen od kmene asi 5,5 m, dvě mýtiny pro snovač
   spawnu a aspoň 60 % kruhu tvoří dosažitelné průchozí buňky (část mimo mapu se počítá jako
   neprůchozí). Okraj kruhu mírumilovných mobů je aspoň 4 m od osady a 10 m od cestovního kamene
   a bodu oživení, u agresivních aspoň 25 m od obojího a 80 m od městečka se spawnem zóny. Součet
-  `count` všech spawnů zóny je nejvýš 1 490 (M6.4; M4.18 1 200, M6.3 760). Okraj kruhu agresivních mobů je aspoň 18 m
-  od každé cesty (pravidlo 9);
+  `count` všech spawnů zóny (a jeden za každé doupě) je nejvýš 1 490 (M6.4; M4.18 1 200, M6.3 760). Okraj kruhu agresivních mobů je aspoň 18 m
+  od každé cesty (pravidlo 9). Stejná pravidla platí pro doupě vzácného moba (`rare.lair`, `docs/modules/spawn.md`);
 - (M6.2) mimo zónu smí stát jen `waterfall`; výškové pole má rozměr mapy (vzorky na rozích buněk).
 
 ## Rozvržení M4.2

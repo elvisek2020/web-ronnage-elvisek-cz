@@ -34,3 +34,12 @@ ale nikdy nepomohlo, protože bez zabíjení se nic neoživuje, a ani dlouhý lo
 - **Počítadlo místa** společné všem: poslední rána rozhodne, čí je mob, a cizí farmení by lov uspíšilo i zablokovalo.
 - **Vyšší šance:** průměr by klesl, ale nejhorší lov by zůstal bez konce.
 - **Vlastní mob pro každého lovce:** dva lovci vedle sebe by viděli dva „jediné“ jeleny.
+
+## Dodatek (24. 12. 2026): doupata
+
+Majitel hry narazil v Kotlině na Pramatku (úroveň 5) uprostřed snovaček úrovně 2. Spawn proto smí mít nepovinné `rare.lair`: vzácný
+mob se objeví ve vlastním koutě mimo dosah lovců obyčejných tvorů, náhodou jen tehdy, když tam žádný nežije. Bod 5 platí dál pro
+moby bez doupěte, přivolaný mob s doupětem přijde do něj a `rare_sighting` ho ukáže. V úžlabině ho mají Šedotesák a Pramatka
+([`spawn`](../modules/spawn.md) „Doupata“). V doupěti nežije na místě obyčejného tvora: louka by zůstala o čtvrtinu prázdnější, dokud by
+ho někdo nenašel. Zamítnuto: samostatný spawn silného moba s dlouhým oživením, protože by
+z náhodného setkání i z lovu udělal pravidelnou zastávku pro kořist.

@@ -43,6 +43,12 @@ kořist nebo člověka zahodí klik na zem čekající v omezovači (jinak by po
 `interact` na tvora nebo hráče ho nechá (jen výběr, chůze pokračuje). Útok převezme řízení od kláves
 jako každý útok.
 
+**Prsty** (iPad a jiné dotykové obrazovky, `input/touch-gestures.ts`): ťuknutí = levé kliknutí, rozhoduje se až při
+zvednutí prstu (do 24 px pohybu). Tažení dvěma prsty otáčí a naklání kameru, tažení jedním nedělá nic a přiblížení
+gesto zatím nemá (rozhodnutí uživatele). Zvednutí dvou prstů nikdy neklikne. Platí jen pro `pointerType` `touch`,
+trackpad a pero se chovají jako myš. Plátno má `touch-action: none`, jinak by gesto vzal prohlížeč. Zbytek ovládání
+prstem čeká na vlastní milník.
+
 **Popisky kořisti** (M5 × M4.8) leží ve vrstvě popisků nad plátnem, takže jejich cílem není plátno.
 Levý stisk si popisek nechá (jeho `click` kořist sebere), pravý stisk nechá probublat: popisek nese
 `data-loot-id` (`LOOT_LABEL_ID_ATTRIBUTE` v `util/targeting.ts`) a `pointer.ts` (`lootLabelIdOf`)

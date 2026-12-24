@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261224_1900:
+    title: Tvoje připomínky z hraní
+    l1: Boj končí dřív. Jakmile padne poslední soupeř, za vteřinu a půl jde znovu běžet, sednout si i cestovat.
+    l2: Pramatka snovaček, Šedotesák a Prastarý kamenokrunýř mají v Zelené úžlabině vlastní kout, dál od slabších tvorů.
+    l3: Sledovat jde až sedm úkolů najednou. Co se nevejde, se sbalí na jeden řádek.
+    l4: Výběr postavy začíná u té, se kterou se hrálo naposledy.
+    l5: Hlasitosti, velikost rozhraní a monitor výkonu se ukládají k účtu a platí na všech zařízeních.
+    l6: Stavový panel ukazuje i úroveň postavy.
+    l7: Nahlásit chybu se jmenuje Zpětná vazba. Hodí se i na nápady.
+    l8: Na iPadu otáčí a naklání kameru tažení dvěma prsty, ťuknutí jde a útočí jako dřív.
   v20261224_1400:
     title: Totemy síně slávy
     l1: V každé osadě stojí vyřezávaný totem se třemi vavřínovými věnci. Přečteš si u něj jména nejlepších postav.

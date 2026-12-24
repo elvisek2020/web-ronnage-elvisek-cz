@@ -235,6 +235,27 @@ describe.skipIf(!url)('character deletion on PostgreSQL', () => {
     });
   });
 
+  it('last played: null for a new row, the time of the save after the zone saved it', async () => {
+    const accountId = await newAccount();
+    const { character: record } = await create(accountId);
+    expect(record.lastPlayedAt).toBeNull();
+    expect((await characters.listByAccount(accountId))[0]?.lastPlayedAt).toBeNull();
+    const saved = await characters.saveState({
+      characterId: record.id,
+      expectedVersion: record.version,
+      zoneId: record.zoneId,
+      x: 1,
+      z: 2,
+      heading: 0,
+      hp: 10,
+      mp: 5,
+      leftWorld: false,
+    });
+    expect(saved.ok).toBe(true);
+    const [after] = await characters.listByAccount(accountId);
+    expect(after?.lastPlayedAt?.getTime()).toBeGreaterThan(record.createdAt.getTime());
+  });
+
   it('not_found for foreign, unknown, malformed and deleted ids; refusals keep the row', async () => {
     const accountId = await newAccount();
     const other = await newAccount();

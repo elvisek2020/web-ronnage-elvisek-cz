@@ -2,10 +2,11 @@ import { regenPerTick } from '@ronnage/shared';
 import type { SystemDef } from '../../core';
 import { regenFactorOf } from './api';
 import { CombatClock, Dead, Faction, Health, Mana, RegenCarry, RegenPause } from './components';
+import { isInCombat } from './fight';
 
 /**
- * `vitals.regen` (post_update, order -10): alive entities out of combat for
- * `balance.regen.out_of_combat_s` regain `regenPerTick(max, *_pct_per_s, tickMs, factor)` HP (and
+ * `vitals.regen` (post_update, order -10): alive entities out of combat (`isInCombat`: `balance.regen.out_of_combat_s`,
+ * for players sooner once the fight is over) regain `regenPerTick(max, *_pct_per_s, tickMs, factor)` HP (and
  * MP for players), accumulated in RegenCarry and applied in whole points (M3.md §5.3). M4.8: the
  * factor is the entity's `RegenFactor` (1 when absent; `rest` sets `sit_factor` while seated).
  * No events.
@@ -14,13 +15,13 @@ export const regenSystem: SystemDef = {
   id: 'vitals.regen',
   phase: 'post_update',
   order: -10,
-  run({ world, clock, content, tickMs }) {
+  run(ctx) {
+    const { world, clock, content, tickMs } = ctx;
     const rules = content.balance.regen;
-    const quietMs = rules.out_of_combat_s * 1000;
     const now = clock.nowMs;
     for (const entity of world.query(Health, CombatClock)) {
       if (world.has(entity, Dead)) continue;
-      if (now - world.require(entity, CombatClock).lastMs < quietMs) continue;
+      if (isInCombat(ctx, entity)) continue;
       const pause = world.get(entity, RegenPause);
       if (pause && now < pause.untilMs) continue;
       if (pause) world.remove(entity, RegenPause);

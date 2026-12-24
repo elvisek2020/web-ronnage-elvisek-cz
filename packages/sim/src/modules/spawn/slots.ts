@@ -1,10 +1,10 @@
-import type { Mob as MobTemplate, Zone } from '@ronnage/content-schema';
-import type { EntityId, SimContext } from '../../core';
+import type { Mob as MobTemplate, RareSpawn, Zone } from '@ronnage/content-schema';
+import type { EntityId, SimContext, SimEvents, World } from '../../core';
 import { GroundProof, MoveSpeed } from '../movement';
 import { InZone, isWalkable, navGridFor, nearestWalkable, Position, type Point2 } from '../spatial';
-import { CombatClock, CombatStats, Faction, Health } from '../vitals';
+import { CombatClock, CombatStats, Faction, Health, isAlive } from '../vitals';
 import { Mob } from './components';
-import type { Slot, SpawnArea } from './state';
+import { isRareComing, LOOSE_SLOT, spawnStateOf, type Slot, type SpawnArea } from './state';
 
 /**
  * A slot whose area has no walkable spot right now tries again after this long (M3.md §5.5). Not a
@@ -43,6 +43,11 @@ export function resolveArea(ctx: SimContext, zone: Zone, index: number): SpawnAr
   return { kind: 'circle', x: spawn.center.x, z: spawn.center.z, radius: spawn.radius };
 }
 
+/** The corner of its own a rare mob lives in (`RareSpawn.lair`), null = the area of the spawn. */
+export function lairOf({ lair }: RareSpawn): SpawnArea | null {
+  return lair ? { kind: 'circle', x: lair.center.x, z: lair.center.z, radius: lair.radius } : null;
+}
+
 function randomPoint(ctx: SimContext, area: SpawnArea): Point2 {
   if (area.kind === 'rect') {
     const x = ctx.rng.float(area.x, area.x + area.width);
@@ -55,10 +60,9 @@ function randomPoint(ctx: SimContext, area: SpawnArea): Point2 {
 }
 
 /** Random walkable point of the area: `spawn_attempts` tries, then the nearest walkable cell. */
-function findSpawnPoint(ctx: SimContext, slot: Slot): Point2 | null {
-  const grid = navGridFor(ctx.content, slot.zoneId);
+function findSpawnPoint(ctx: SimContext, zoneId: string, area: SpawnArea): Point2 | null {
+  const grid = navGridFor(ctx.content, zoneId);
   const attempts = ctx.content.balance.spawn.spawn_attempts;
-  const { area } = slot;
   for (let i = 0; i < attempts; i++) {
     const p = randomPoint(ctx, area);
     if (isWalkable(grid, p.x, p.z)) return p;
@@ -75,15 +79,42 @@ function findSpawnPoint(ctx: SimContext, slot: Slot): Point2 | null {
 }
 
 /**
+ * M4.18 (docs/milestones/M4.18.md §4): the living mob of a template in a zone, null when there is none (smallest entity id
+ * first). Slow (every mob): for events, not for ticks.
+ */
+export function livingMobOf(world: World, zoneId: string, templateId: string): EntityId | null {
+  for (const entity of world.query(Mob, InZone)) {
+    if (world.get(entity, Mob)?.templateId !== templateId || !isAlive(world, entity)) continue;
+    if (world.get(entity, InZone)?.zoneId === zoneId) return entity;
+  }
+  return null;
+}
+
+/**
  * M5 (M5.md §4.5): the template of the slot's next mob. A slot with `rare` draws ONE number from
  * the shared stream per spawn attempt (`rng.chance`) and picks the rare template on a hit; slots
- * without `rare` draw nothing, so content without rare spawns keeps its random streams.
+ * without `rare` draw nothing, so content without rare spawns keeps its random streams. A rare mob with a lair does not
+ * come by chance while one lives or was called: out of sight they would pile up there.
  */
 function pickTemplateId(ctx: SimContext, slot: Slot): string {
   // The draw happens either way: a called rare mob (M4.18) never shifts the random stream.
-  const usual =
-    slot.rare !== null && ctx.rng.chance(slot.rare.chance) ? slot.rare.mobId : slot.mobId;
-  return slot.nextMobId ?? usual;
+  const { rare } = slot;
+  const drawn = rare !== null && ctx.rng.chance(rare.chance);
+  if (slot.nextMobId !== undefined) return slot.nextMobId;
+  if (!drawn) return slot.mobId;
+  const { world } = ctx;
+  const isTaken =
+    rare.lair !== null &&
+    (isRareComing(world, slot.zoneId, rare.mobId) ||
+      livingMobOf(world, slot.zoneId, rare.mobId) !== null);
+  return isTaken ? slot.mobId : rare.mobId;
+}
+
+/** The lair of a rare mob; a hunter may call it into a slot of a neighbour that does not bring it itself (`callRare`). */
+function lairIn(world: World, zoneId: string, templateId: string): SpawnArea | null {
+  const { slots } = spawnStateOf(world);
+  const own = slots.find((slot) => slot.zoneId === zoneId && slot.rare?.mobId === templateId);
+  return own?.rare?.lair ?? null;
 }
 
 /**
@@ -123,36 +154,62 @@ export function createMobEntity(
   return entity;
 }
 
+/** One mob at a random spot of the area; the caller emits the result once its own bookkeeping is done. Null = no spot. */
+function spawnIn(
+  ctx: SimContext,
+  templateId: string,
+  zoneId: string,
+  slot: number,
+  area: SpawnArea,
+): SimEvents['spawn.mob_spawned'] | null {
+  const { mobs } = ctx.content;
+  const template = Object.hasOwn(mobs, templateId) ? mobs[templateId] : undefined;
+  if (!template) throw new Error(`spawn: unknown mob "${templateId}"`);
+  const point = findSpawnPoint(ctx, zoneId, area);
+  if (!point) return null;
+  const heading = ctx.rng.float(0, TWO_PI);
+  const entity = createMobEntity(ctx, template, zoneId, slot, point, heading);
+  return { entity, templateId: template.id, slot, x: point.x, z: point.z, heading };
+}
+
 /**
  * Spawns the slot's next mob now (M3.md §5.5): Mob, Position, InZone, Health, CombatStats,
  * Faction, CombatClock and MoveSpeed, then `spawn.mob_spawned`. Without a walkable spot the slot
  * retries after SPAWN_RETRY_MS. Returns whether a mob was created. M5: the template is the slot's
- * base mob or, by chance, its named rare mob (`pickTemplateId`).
+ * base mob or, by chance, its named rare mob (`pickTemplateId`). A rare mob with a lair goes there without the slot, or
+ * its ground would miss an ordinary mob for as long as nobody finds it: the slot brings its base mob as well, at once, or
+ * after a call (`callRare` hurried the slot) when that one's own time has passed.
  */
 export function spawnSlot(ctx: SimContext, slot: Slot): boolean {
-  const { content, clock } = ctx;
-  const templateId = pickTemplateId(ctx, slot);
-  const template = Object.hasOwn(content.mobs, templateId) ? content.mobs[templateId] : undefined;
-  if (!template) throw new Error(`spawn: unknown mob "${templateId}"`);
+  const { world, content, clock, bus } = ctx;
+  const { zoneId } = slot;
+  let templateId = pickTemplateId(ctx, slot);
+  const lair = templateId === slot.mobId ? null : lairIn(world, zoneId, templateId);
+  if (lair) {
+    const guest = spawnIn(ctx, templateId, zoneId, LOOSE_SLOT, lair);
+    if (!guest) {
+      slot.respawnAtMs = clock.nowMs + SPAWN_RETRY_MS;
+      return false;
+    }
+    const isCalled = slot.nextMobId !== undefined;
+    delete slot.nextMobId;
+    if (isCalled) {
+      slot.respawnAtMs = clock.nowMs + (content.mobs[slot.mobId]?.respawn_s ?? 0) * 1000;
+    }
+    bus.emit('spawn.mob_spawned', guest);
+    if (isCalled) return true;
+    templateId = slot.mobId;
+  }
 
-  const point = findSpawnPoint(ctx, slot);
-  if (!point) {
+  const spawned = spawnIn(ctx, templateId, zoneId, slot.index, slot.area);
+  if (!spawned) {
     slot.respawnAtMs = clock.nowMs + SPAWN_RETRY_MS;
     return false;
   }
-  const heading = ctx.rng.float(0, TWO_PI);
-  const entity = createMobEntity(ctx, template, slot.zoneId, slot.index, point, heading);
-  slot.entity = entity;
+  slot.entity = spawned.entity;
   delete slot.nextMobId;
-  slot.templateId = template.id;
+  slot.templateId = spawned.templateId;
   slot.respawnAtMs = null;
-  ctx.bus.emit('spawn.mob_spawned', {
-    entity,
-    templateId: template.id,
-    slot: slot.index,
-    x: point.x,
-    z: point.z,
-    heading,
-  });
+  bus.emit('spawn.mob_spawned', spawned);
   return true;
 }

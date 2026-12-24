@@ -5,6 +5,8 @@
 - **Navazuje na:** ADR [0001](0001-stack.md), [0004](0004-naming-and-legal.md),
   [0007](0007-map-movement-aoi.md), [0011](0011-email-verification.md)
 - **Specifikace:** [docs/milestones/M4.4.md](../milestones/M4.4.md)
+- **Změněno:** co z nastavení jde za hráčem, určuje od M4.16 ADR [0056](0056-account-settings.md); jen v zařízení zůstává
+  hlavně kvalita grafiky
 
 ## Kontext
 

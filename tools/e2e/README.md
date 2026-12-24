@@ -230,7 +230,7 @@ dům H1 se středem (36, 111), místo za východní bránou (104, 136) leží v 
 
 Strážce E (účet `e2e-e`) projde akceptaci M3 na mapě „Zelená úžlabina“. Pevné body:
 spawn (60, 140), brána (96, 136), rozcestí (150, 136), louka `hollow_meadow` kolem (190, 62),
-skalnatý svah `rocky_slope` kolem (195, 210). Celý scénář má limit 4 minuty (1,5× s opakováním).
+skalnatý svah (168, 228) na dohled minibosse, který žije v jeho jihozápadním rohu. Celý scénář má limit 4 minuty (1,5× s opakováním).
 
 1. Přihlášení (případně registrace), postava, vstup. Přijde `vitals` a `stats` se stejným
    `maxHp` (od M4 závisí na atributech a úrovni, E opakovanými běhy roste) a plné životy. Když předchozí běh skončil uprostřed, postavu nejdřív oživí, nechá doregenerovat
@@ -242,8 +242,7 @@ skalnatý svah `rocky_slope` kolem (195, 210). Celý scénář má limit 4 minut
    (`src` = vlk, `dst` = postava). Když postava padne dřív, pošle `respawn` a krok 2–3 jednou
    zopakuje.
 4. Vlk má ve stavu `dead: true`, jeho záznam do `corpse_s + 2` s (6 s) od zabití zmizí a do
-   `respawn_s + 10` s (25 s) se na louce objeví nový vlk s vyšším id (od M5 to může být i vzácný Šedotesák `mob.greyfang_elder`,
-   který slot vlka s šancí 5 % nahradí).
+   `respawn_s + 10` s (25 s) se na louce objeví nový vlk s vyšším id (vzácný Šedotesák žije ve svém koutě a vlkovi místo nebere).
 5. Chůze na skalnatý svah, `attack` na minibosse `mob.ancient_stoneshell`, do 60 s přijde `died`
    s `killerNameKey` minibosse (zabil-li postavu cestou někdo jiný, oživí se a krok zopakuje).
    Vlastní `PlayerState.dead` je `true`, `vitals.hp` 0 a `move_to` dostane `move_rejected`
@@ -394,7 +393,7 @@ z `content/assets.yaml` na `/game/…glb?v=<sha8>` odpoví 200 s `content-type: 
 Rychlost chůze a běhu bere scénář ze serverového `welcome` (`runSpeedsOf` v `src/run-speed.ts`:
 `playerSpeedMps`, `runFactor`, běh = jejich součin, od M4.8.1 5 × 1,8 = 9 m/s; scénář selže, když
 `welcome` chybí nebo je běh vypnutý). Ostatní čísla z obsahu (konstanty `NAV_CONTENT`
-v `src/nav.ts`): bojová prodleva 4 s, poloměr minimapy na druhém stupni přiblížení 60 m.
+v `src/nav.ts`): konec boje 1,5 s po zabití (`fight_over_s`), poloměr minimapy na druhém stupni přiblížení 60 m.
 
 1. Nový ověřený runový mág vstoupí na spawn (60, 140) a do 2 s po `self` dostane
    `run_state {run: false, locked: false}`; rychlosti z `welcome` se zalogují.
@@ -405,7 +404,7 @@ v `src/nav.ts`): bojová prodleva 4 s, poloměr minimapy na druhém stupni přib
 5. Během na Medovou louku, boj s pasivním mobem: po prvním vlastním úderu `run_state.locked`,
    `targetId` moba je vlastní entita, dokud se brání (jinak další boj, nejvýš 4), žádný
    začátečnický mob nemá `aggressive`; hned po zabití `move_to {run: true}` dá rychlost chůze.
-6. Nejpozději 4 s + 1,5 s po posledním úderu server sám pošle `run_state {locked: false}`
+6. Nejpozději 1,5 s + 1,5 s po smrtelné ráně server sám pošle `run_state {locked: false}`
    a `move_to {run: true}` dá zase rychlost běhu.
 7. „Klik do minimapy“: ze středu louky (83, 76) `move_to (40,6; 33,6)` 60 m na severozápad →
    `path` (ne `too_far`). „Klik do mapy“ (M4.15): `move_to` na kámen Hláska (830, 762) → `path`

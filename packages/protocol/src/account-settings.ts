@@ -20,6 +20,10 @@ export const ACCOUNT_SETTINGS_SECTIONS = {
   view: 512,
   /** Font size, bubbles, filter, sticky channel, collapsed panel. */
   chat: 512,
+  /** Volume and mute of the five channels. A section of its own: clients without it go on as before. */
+  audio: 512,
+  /** Interface size and the performance monitor. */
+  display: 256,
 } as const;
 export type AccountSettingsSection = keyof typeof ACCOUNT_SETTINGS_SECTIONS;
 

@@ -11,7 +11,7 @@
  * 5. In the beginner meadow it attacks a passive mob: the first own swing locks running
  *    (`run_state.locked`), the mob's `targetId` is the own entity while it fights back, every
  *    beginner mob has `aggressive: false`; right after the kill `move_to {run: true}` still walks.
- * 6. `run_combat_lockout_s` + 1.5 s after the last swing the server pushes `locked: false` and
+ * 6. `regen.fight_over_s` + 1.5 s after the killing swing the server pushes `locked: false` and
  *    `move_to {run: true}` runs again.
  * 7. `move_to` to a point 60 m away diagonally (a far click on the ground or, in super mode, into the atlas)
  *    gets a path, not `too_far`.
@@ -47,8 +47,8 @@ import type { ZoneClient } from './zone';
  * speed and the run factor are not here: they come from the server's `welcome` (`runSpeedsOf`).
  */
 export const NAV_CONTENT = {
-  /** balance.movement.run_combat_lockout_s */
-  lockoutS: 4,
+  /** balance.regen.fight_over_s: the only mob in the fight is dead, so the run lock ends this early. */
+  fightOverS: 1.5,
   /** Radius of minimap zoom step 2 (`MINIMAP_ZOOM_RADII_M[2]` in the client settings). */
   minimapRadiusM: 60,
   /** Speeds are compared with this tolerance (m/s). */
@@ -84,7 +84,7 @@ export const NAV_LIMITS = {
   firstRunState: 2_000,
   /** Walking time before the mid-path walk/run switch. */
   switchAfter: 600,
-  /** Unlock: lockout plus this slack after the last own swing. */
+  /** Unlock: `fightOverS` plus this slack after the last own swing. */
   unlockSlack: 1_500,
   /** One fight (as in `play`). */
   fight: 60_000,
@@ -261,7 +261,7 @@ async function fightLocked(
   log: (line: string) => void,
 ): Promise<void> {
   const { zone } = joined;
-  const lockoutMs = NAV_CONTENT.lockoutS * 1000;
+  const fightOverMs = NAV_CONTENT.fightOverS * 1000;
   for (let fight = 1; fight <= NAV_LIMITS.maxFights; fight++) {
     check(!ownDead(joined), `${zone.label} died in the beginner meadow (${describeOwn(joined)})`);
     const killed = new Set(zone.combatEvents.filter((e) => e.killed).map((e) => e.dst));
@@ -322,7 +322,7 @@ async function fightLocked(
     const lastSwingAt = zone.lastOwnCombatAt ?? Date.now();
     const own = ownPosition(joined);
     check(own, `${zone.label}: own player missing`);
-    if (Date.now() - lastSwingAt < lockoutMs - 1000 && zone.runState?.locked === true) {
+    if (Date.now() - lastSwingAt < fightOverMs - 1000 && zone.runState?.locked === true) {
       const aside = { x: own.x + 2, z: own.z };
       await expectMoveSpeed(joined, aside, true, speeds.walkMps, 'locked by combat');
       log(`  move_to {run: true} while locked: ${speeds.walkMps} m/s`);
@@ -330,8 +330,8 @@ async function fightLocked(
       log('  (lockout nearly over after the kill: locked move_to check skipped)');
     }
 
-    // Unlock pushed by the server after the lockout.
-    const unlockBy = lastSwingAt + lockoutMs + NAV_LIMITS.unlockSlack;
+    // Unlock pushed by the server once the fight is over.
+    const unlockBy = lastSwingAt + fightOverMs + NAV_LIMITS.unlockSlack;
     await expectRunState(zone, true, false, Math.max(500, unlockBy - Date.now()));
     log(
       `  run_state {locked: false} ${((Date.now() - lastSwingAt) / 1000).toFixed(1)} s after the last swing`,

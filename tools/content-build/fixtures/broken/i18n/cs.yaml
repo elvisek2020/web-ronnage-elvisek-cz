@@ -165,6 +165,9 @@ ui.title.settings: x
 ui.title.controls: x
 ui.title.about: x
 ui.title.logout: x
+ui.title.logout_title: x
+ui.title.logout_text: x
+ui.title.logout_cancel: x
 ui.title.quality_toggle: x
 ui.title.hints_label: x
 ui.title.hint_navigate_keys: x
@@ -205,7 +208,6 @@ ui.menu.resume: x
 ui.menu.settings: x
 ui.menu.controls: x
 ui.menu.leave: x
-ui.menu.logout: x
 ui.settings.title: x
 ui.settings.section_audio: x
 ui.settings.section_graphics: x
@@ -1043,6 +1045,7 @@ ui.hud_menu.map: x
 ui.hud_menu.tooltip: x
 ui.status_box.setting: x
 ui.status_box.setting_hint: x
+ui.status_box.level: x
 ui.status_box.menu_status: x
 ui.settings_tabs.label: x
 ui.character_delete.action: x
@@ -1543,10 +1546,6 @@ ui.draught.mana: 'x'
 ui.draught.hint: 'x'
 ui.draught.none: 'x'
 ui.draught.book: 'x'
-ui.location.setting: 'x'
-ui.location.setting_hint: 'x'
-ui.location.title: 'x'
-ui.location.copied: 'x'
 ui.sale.open: 'x'
 ui.sale.title: 'x'
 ui.sale.nothing: 'x'

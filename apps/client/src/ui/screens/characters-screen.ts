@@ -49,7 +49,7 @@ export interface CharactersScreenOptions {
   notice?: FormError | null;
   /**
    * M4.4: "Hlavní nabídka" – back to the title screen. M4.9: the only footer button ("Odhlásit se"
-   * is gone from the lobby; logout stays in the title menu and the game menu).
+   * is gone from the lobby; signing out is on the title screen).
    */
   backToTitle?: () => void;
   /** M4.4: pixel ratio cap of the 3D preview (`qualityProfile(settings).pixelRatioCap`). */
@@ -61,8 +61,9 @@ export interface CharactersScreenOptions {
 }
 
 /**
- * Selection memory for the page lifetime (nothing is persisted): coming back from the world
- * selects the same character again, a just created character is selected once it is listed.
+ * Selection memory for the page lifetime (nothing is persisted): what the player chose here stays
+ * chosen, a just created character is selected once it is listed. A fresh page starts with the
+ * character played last (`initialSelection`).
  */
 const selectionHint: LobbySelectionHint = { id: null, createdName: null };
 
@@ -93,7 +94,6 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
 
   const initial = initialSelection(characters, selectionHint);
   selectionHint.createdName = null;
-  if (initial >= 0) selectionHint.id = characters[initial]?.id ?? null;
 
   // --- stage: the figure ---------------------------------------------------------------------
   const previewBox = el('div', { className: 'lobby__preview' });

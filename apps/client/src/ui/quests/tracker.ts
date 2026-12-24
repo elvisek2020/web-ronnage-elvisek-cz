@@ -1,7 +1,8 @@
 /**
  * M6.1 (docs/milestones/M6-UI.md §11): the tracked quests under the minimap: mark, name, arrow turned by
- * the camera and distance, goals of the current stage. Rows are kept and updated; what does not fit is
- * counted, never cut. Without a tracked quest one row says how the story goes on.
+ * the camera and distance, goals of the current stage. Rows are kept and updated. When the column is too
+ * low for all of them, the last ones fold to one line (name, arrow, distance), and only then the list
+ * scrolls: every tracked quest stays in it. Without a tracked quest one row says how the story goes on.
  *
  * Folded, beside the panel of a waystone and beside a window, the header itself is one line of the first quest: its
  * mark, what to do and how far that is. M4.18: it never goes away (`tracker-place.ts`): without room under the
@@ -17,10 +18,12 @@ import { bindShort, h, keyCap, lineIcon, questMark, setKids, setText, setVars } 
 import { goalRow, type GoalRow } from './parts';
 import type { SelfPose } from './quest-map';
 import {
+  keptScroll,
   LINE_PX,
   listWidth,
   NARROW_PX,
   trackerPlace,
+  wholeRows,
   type Box,
   type TrackerPlace,
 } from './tracker-place';
@@ -41,7 +44,7 @@ export interface QuestTracker {
   setKey(text: string | null): void;
   /** Arrows and distances, at most ten times a second. */
   tick(): void;
-  /** Rows that fit into the column. */
+  /** Which rows keep their goals in the height of the column. */
   fit(): void;
   /** M4.18: looks for its place in the world screen: list, one line, or one line at the chat. */
   place(host: HTMLElement): void;
@@ -74,9 +77,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
     count,
     key,
   );
-  const more = h('li', 'qt__more');
-  more.hidden = true;
-  const list = h('ul', 'quest-tracker__list');
+  const list = h('ul', 'quest-tracker__list rl-scroll');
   const element = h(
     'aside',
     'quest-tracker',
@@ -102,6 +103,8 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
   let rows: RowView[] = [];
   let drawn = '';
   let where: TrackerPlace['place'] = 'list';
+  /** First quest of the list when it was laid out last. */
+  let topQuest: string | null = null;
 
   // In the next frame: a layout inside the notification makes Safari report a loop as an error.
   const observer =
@@ -250,7 +253,6 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
       setKids(
         list,
         rows.map((row) => row.element),
-        more,
       );
     }
     for (const row of rows) row.update();
@@ -266,19 +268,26 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
   function fit(): void {
     briefText = null;
     if (list.hidden || where !== 'list' || element.offsetParent === null) return;
-    for (const row of rows) row.element.hidden = false;
-    more.hidden = true;
-    // First all heights, then the changes: one layout however many rows go.
+    // Only here: a hidden list cannot scroll, so a change behind a window waits until it is shown.
+    const first = rows[0]?.questId ?? null;
+    const scrollTop = keptScroll(topQuest, first, list.scrollTop);
+    topQuest = first;
+    const foldFrom = (from: number) => {
+      rows.forEach(({ element: row, questId }, index) => {
+        row.classList.toggle('is-short', index >= from);
+        // A long name is cut there.
+        row.title = index >= from ? words.name(questId) : '';
+      });
+    };
+    const heights = () => rows.map((row) => row.element.offsetHeight);
+    foldFrom(rows.length);
+    // Two layouts however many rows fold: all of them whole, all of them short.
     const { clientHeight } = list;
     if (list.scrollHeight <= clientHeight + 1) return;
-    const top = rows[0]?.element.offsetTop ?? 0;
-    const ends = rows.map((row) => row.element.offsetTop + row.element.offsetHeight - top);
-    more.hidden = false;
-    const room = clientHeight - more.offsetHeight - LIST_PADDING;
-    const shown = Math.max(1, ends.findLastIndex((end) => end <= room) + 1);
-    rows.forEach((row, index) => (row.element.hidden = index >= shown));
-    more.hidden = shown >= rows.length;
-    setText(more, t('ui.quests.more', { count: rows.length - shown }));
+    const whole = heights();
+    foldFrom(1);
+    foldFrom(wholeRows(clientHeight - LIST_PADDING, whole, heights()));
+    list.scrollTop = scrollTop;
   }
 
   function tick(): void {
@@ -288,9 +297,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
     const bearing = options.cameraBearing();
     tickBrief(self, bearing);
     if (list.hidden || where !== 'list') return;
-    for (const row of rows) {
-      if (!row.element.hidden) showWay(row, row.target(self), self, bearing);
-    }
+    for (const row of rows) showWay(row, row.target(self), self, bearing);
   }
 
   function showWay(

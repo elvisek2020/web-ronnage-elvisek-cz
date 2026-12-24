@@ -31,8 +31,8 @@ export const M3_POINTS = {
   /** Centre of the `hollow_meadow` mob area (wolves, boars). */
   meadow: { x: 190, z: 62 },
   slopePath: { x: 165, z: 180 },
-  /** Inside the `rocky_slope` mob area (beetles, the mini-boss). */
-  slope: { x: 195, z: 210 },
+  /** Rocky slope within sight of the mini-boss, which lives in its south-west corner (146, 239). */
+  slope: { x: 168, z: 228 },
 } as const satisfies Record<string, Point>;
 
 /** Routes as waypoint lists (each leg stays below `max_target_distance_m`). */
@@ -55,8 +55,6 @@ export const M3_ROUTES = {
  */
 export const M3_CONTENT = {
   wolf: 'mob.grey_wolf',
-  /** M5: the wolf slot may respawn as its rare named variant (`rare` in the zone, chance 0.05). */
-  wolfRare: 'mob.greyfang_elder',
   boss: 'mob.ancient_stoneshell',
   bossNameKey: 'mob.ancient_stoneshell.name',
   wolfRespawnS: 15,
@@ -495,17 +493,10 @@ export async function runM3(options: E2eOptions): Promise<void> {
     );
     log(`  corpse removed after ${((Date.now() - killedAt) / 1000).toFixed(1)} s`);
     const respawned = await waitFor(
-      `E: a new ${M3_CONTENT.wolf} or ${M3_CONTENT.wolfRare} (id > ${knownMaxId}) in view within ${M3_TIMEOUTS.respawn} ms of the kill`,
+      `E: a new ${M3_CONTENT.wolf} (id > ${knownMaxId}) in view within ${M3_TIMEOUTS.respawn} ms of the kill`,
       Math.max(0, killedAt + M3_TIMEOUTS.respawn - Date.now()),
       () =>
-        e.zone
-          .mobs()
-          .find(
-            (m) =>
-              (m.templateId === M3_CONTENT.wolf || m.templateId === M3_CONTENT.wolfRare) &&
-              m.id > knownMaxId &&
-              !m.dead,
-          ),
+        e.zone.mobs().find((m) => m.templateId === M3_CONTENT.wolf && m.id > knownMaxId && !m.dead),
       () => describeMobs(e.zone),
     );
     log(

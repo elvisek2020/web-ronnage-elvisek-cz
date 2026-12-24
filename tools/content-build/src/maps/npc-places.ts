@@ -166,10 +166,16 @@ function nearestThreat(
     } else {
       edge = Math.max(0, distance(spawn.center, point) - spawn.radius);
     }
-    for (const id of [spawn.mob, spawn.rare?.mob]) {
-      const ai = id === undefined ? undefined : mobs.get(id)?.value.ai;
-      if (id === undefined || ai?.type !== 'aggressive') continue;
-      const gap = edge - ai.aggro_range;
+    const { rare } = spawn;
+    const homes: [string, number][] = [[spawn.mob, edge]];
+    if (rare?.lair) {
+      const { center, radius } = rare.lair;
+      homes.push([rare.mob, Math.max(0, distance(center, point) - radius)]);
+    } else if (rare) homes.push([rare.mob, edge]);
+    for (const [id, home] of homes) {
+      const ai = mobs.get(id)?.value.ai;
+      if (ai?.type !== 'aggressive') continue;
+      const gap = home - ai.aggro_range;
       if (!nearest || gap < nearest.gap) nearest = { mob: id, gap };
     }
   }

@@ -463,6 +463,22 @@ describe('checkWorldRules: circle spawns (M4.13 §3.2)', () => {
     ]);
   });
 
+  it('holds the lair of a rare mob to the same rules', () => {
+    const lair = (x: number, z: number) => [
+      {
+        ...calm(8, 2),
+        rare: { mob: 'mob.fierce', chance: 0.1, lair: { center: { x, z }, radius: 1 } },
+      },
+    ];
+    expect(worldIssues(spawnsZone(lair(15, 15)), compile(worldMap()))).toEqual([
+      'spawns.0.rare.lair.center: lair of "mob.fierce" at (15, 15) (aggressive) ends 16.0 m from town "camp" (min 80 m)',
+    ]);
+    const outside = worldIssues(spawnsZone(lair(500, 500)), compile(worldMap()));
+    expect(outside).toEqual([
+      'spawns.0.rare.lair.center: lair of "mob.fierce" at (500, 500) is not walkable in map.test',
+    ]);
+  });
+
   it('measures the distance to waystones and respawn points', () => {
     const at = { x: 12, z: 8 };
     const near = (mob: string) =>
@@ -508,6 +524,12 @@ describe('checkWorldRules: circle spawns (M4.13 §3.2)', () => {
     expect(worldIssues(spawnsZone([calm(12, 12, 1, MAX_ZONE_MOBS), calm(12, 8)]), map)).toEqual([
       `spawns: the zone spawns ${MAX_ZONE_MOBS + 1} mobs (max ${MAX_ZONE_MOBS})`,
     ]);
+    // A rare mob in its lair comes on top of the slots.
+    const lair = { center: { x: 12, z: 12 }, radius: 1 };
+    const rare = { mob: 'mob.calm', chance: 0.1, lair };
+    expect(worldIssues(spawnsZone([{ ...calm(12, 12, 1, MAX_ZONE_MOBS), rare }]), map)).toContain(
+      `spawns: the zone spawns ${MAX_ZONE_MOBS + 1} mobs (max ${MAX_ZONE_MOBS})`,
+    );
   });
 });
 

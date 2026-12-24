@@ -312,7 +312,8 @@ export interface RunStateMessage {
   run: boolean;
   /**
    * Running is suppressed by the combat lockout (`balance.movement.run_combat_lockout_s` after
-   * the character's last swing or hit, dealt or taken). The character walks while true.
+   * the character's last swing or hit, dealt or taken; `balance.regen.fight_over_s` once nothing
+   * alive fights on). The character walks while true.
    */
   locked: boolean;
 }

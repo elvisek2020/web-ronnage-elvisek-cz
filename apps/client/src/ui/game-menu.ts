@@ -6,7 +6,7 @@
  * M4.11 (docs/milestones/M4.11.md §6.4, ADR 0043): the separate "Ovládání" panel and its menu item
  * are gone; the key bindings and control options are the settings tab Ovládání
  * (`openShellPanel('settings', …, { tab: 'controls' })` opens it directly).
- * M4.15 (docs/milestones/M4.15.md §4): „Správa hry“ and „Nahlásit chybu“ open above the menu too,
+ * M4.15 (docs/milestones/M4.15.md §4): „Správa hry“ and „Zpětná vazba“ open above the menu too,
  * so closing them returns to it; the „Správa hry“ item follows the role while the menu is open.
  */
 import type { GameAudio } from '../audio/types';
@@ -123,13 +123,11 @@ function adminItem(label: string, onClick: () => void): HTMLButtonElement {
 }
 
 export interface GameMenuOptions extends ShellPanelContext {
-  /** "Opustit svět": back to the character list. */
+  /** "Opustit svět": back to the character list; from there to the title screen, which signs out. */
   leave: () => void;
-  /** "Odhlásit se". */
-  logout: () => void;
-  /** P1: "Nahlásit chybu" (opens the bug report dialog above the menu). */
+  /** P1: „Zpětná vazba“ (opens the report dialog above the menu). */
   reportBug: () => void;
-  /** M4.10: „Správa hry“ above „Nahlásit chybu“ (opens the admin panel above the menu). */
+  /** M4.10: „Správa hry“ above „Zpětná vazba“ (opens the admin panel above the menu). */
   admin: () => void;
   /** `chat_status.role` is gm/admin: the „Správa hry“ item is shown. */
   staff: boolean;
@@ -161,7 +159,6 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
     admin,
     menuItem(t('ui.bug_report.menu_item'), 'info', options.reportBug),
     menuItem(t('ui.menu.leave'), 'door', options.leave),
-    menuItem(t('ui.menu.logout'), 'logout', options.logout),
   ];
   const list = el(
     'nav',

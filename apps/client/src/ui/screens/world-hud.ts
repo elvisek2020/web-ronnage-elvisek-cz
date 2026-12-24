@@ -14,7 +14,7 @@ import '../styles/hud-layout.css';
 export interface WorldHudOptions {
   t: Translate;
   characterName: string;
-  /** M4.4: "Herní nabídka" button (the menu offers leaving the world and logging out). */
+  /** M4.4: "Herní nabídka" button (the menu offers leaving the world). */
   openMenu: () => void;
   /** Attack button (M3): auto-attack the current target. */
   attack: () => void;
@@ -64,7 +64,7 @@ export interface WorldHud extends Screen {
   readonly combat: CombatHud;
   /** M4.16: dragging for the bar, the skill book and the character window (one per world visit). */
   readonly drag: DragLayer;
-  /** XP bar (M4). */
+  /** XP bar (M4) and the level beside the name in the status box. */
   readonly progress: ProgressHud;
   /** M4.11: the window buttons right of the action bar (part of the bottom cluster). */
   readonly hudMenu: HudMenu;
@@ -80,8 +80,6 @@ export interface WorldHud extends Screen {
   mountNav(element: HTMLElement): void;
   /** M4.5: run pill from `run_state`; null hides it (before the first message). */
   setRunState(state: { run: boolean; locked: boolean } | null): void;
-  /** M4.18: the location code of staff, right of the run pill. */
-  mountLocation(element: HTMLElement): void;
   /** M4.16: „Monitor výkonu“ at the bottom left, between the run pill and the chat. */
   mountMonitor(element: HTMLElement): void;
   /**
@@ -156,8 +154,8 @@ const STATUS_KEYS: Record<ConnectionStatus['kind'], string> = {
 };
 
 /**
- * In-world overlay: connection status, character and zone, players online and nearby, the game
- * menu button and short movement notices (M4.9: no controls hint line). M4.11: the menu button and
+ * In-world overlay: connection status, character (name and level) and zone, players online and
+ * nearby, the game menu button and short movement notices (M4.9: no controls hint line). M4.11: the menu button and
  * the status box share one top-left column (`.hud__topleft`); the box can be hidden.
  */
 export function createWorldHud(options: WorldHudOptions): WorldHud {
@@ -173,11 +171,17 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   const zoneName = el('span', { className: 'hud__zone' });
   const playersOnline = el('span', { className: 'hud__players' });
   const playersNearby = el('span', { className: 'hud__players hud__players--nearby' });
+  const progress = createProgressHud(t);
   const info = el(
     'div',
     { className: 'hud__panel hud__info' },
     status,
-    el('strong', { className: 'hud__character', text: options.characterName }),
+    el(
+      'div',
+      { className: 'hud__identity' },
+      el('strong', { className: 'hud__character', text: options.characterName }),
+      progress.level,
+    ),
     zoneName,
     playersOnline,
     playersNearby,
@@ -302,7 +306,6 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   const skillBookSlot = el('div', { className: 'hud__skills-slot' });
   // M4.14: the character window layer (it positions itself, ui/character-window).
   const characterSlot = el('div', { className: 'hud__character' });
-  const progress = createProgressHud(t);
   // M6.1: waystone panel and tracked quests; finished quests.
   const rightColumn = el('div', { className: 'hud__right' });
   const momentsSlot = el('div', { className: 'hud__moments' });
@@ -422,9 +425,6 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
       const pill = runPillState(state);
       runPill.dataset.state = pill;
       runPill.textContent = t(`ui.run.${pill}`);
-    },
-    mountLocation(pill) {
-      runPill.after(pill);
     },
     mountMonitor(monitor) {
       meta.after(monitor);

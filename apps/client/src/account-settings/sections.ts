@@ -1,7 +1,7 @@
 /**
  * M4.16 (ADR 0056 §1, docs/milestones/M4.16.md §9): the sections of the account as they lie in the records
- * of the game's stores. Reading always goes through the storage; writing `controls`, `camera`, `view` and
- * `chat` goes through their stores, so the game follows at once. The parts of a character are read when a
+ * of the game's stores. Reading always goes through the storage; writing the sections of the account goes
+ * through their stores, so the game follows at once. The parts of a character are read when a
  * world is built.
  *
  * A new field or a new key action inside a section needs a higher number in `SECTION_FORMATS`: an older
@@ -27,6 +27,8 @@ import {
 } from '../chat/chat-settings';
 import { parseTracking, trackingKey } from '../quests/quest-tracking';
 import {
+  AUDIO_CHANNELS,
+  AudioChannelSettingsSchema,
   CameraSettingsSchema,
   ControlsSettingsSchema,
   InterfaceSettingsSchema,
@@ -60,7 +62,7 @@ export const CHARACTER_SECTIONS = Object.keys(CHARACTER_SETTINGS_SECTIONS).filte
   (name): name is CharacterSection => name !== 'pins',
 );
 
-/** The fields of `interface` that follow the player; the interface size and the monitor stay here. */
+/** The fields of `interface` in `view` and in `display`; the rest of it stays on the device. */
 const VIEW_FIELDS = [
   'showStatus',
   'showCompass',
@@ -68,6 +70,17 @@ const VIEW_FIELDS = [
   'minimapRotate',
   'minimapZoom',
 ] as const;
+const DISPLAY_FIELDS = ['uiScale', 'monitor'] as const;
+
+/** Sections of the account kept in the record of the settings. */
+const SETTINGS_SECTIONS = ['controls', 'camera', 'view', 'audio', 'display'] as const;
+type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+/**
+ * Sections that stayed on the device before the account took them. A browser from that time holds their
+ * values without `SectionMeta`: they are nobody's yet, so the next player to sign in keeps them.
+ */
+export const LATE_SECTIONS: ReadonlySet<string> = new Set<SettingsSection>(['audio', 'display']);
 
 export interface SectionStores {
   storage: Storage;
@@ -126,11 +139,10 @@ export function sameData(section: string, a: unknown, b: unknown): boolean {
   return deepEqual({ ...a, keysNotice: null }, { ...b, keysNotice: null });
 }
 
-const viewOf = (settings: ClientSettings): SectionData =>
-  Object.fromEntries(VIEW_FIELDS.map((field) => [field, settings.interface[field]]));
-
-function settingsSection(name: 'controls' | 'camera' | 'view', settings: ClientSettings) {
-  return name === 'view' ? viewOf(settings) : ({ ...settings[name] } as SectionData);
+function settingsSection(name: SettingsSection, settings: ClientSettings): SectionData {
+  if (name !== 'view' && name !== 'display') return { ...settings[name] };
+  const fields = name === 'view' ? VIEW_FIELDS : DISPLAY_FIELDS;
+  return Object.fromEntries(fields.map((field) => [field, settings.interface[field]]));
 }
 
 function chatData(raw: string | null): SectionData {
@@ -176,7 +188,7 @@ export function fitsLimit(section: SyncedSectionName, bytes: number): boolean {
   );
 }
 
-/** Sections that a write to `key` changes: a volume or the quality changes none. */
+/** Sections that a write to `key` changes: the graphics quality changes none. */
 export function changedSections(
   key: string,
   before: string | null,
@@ -185,7 +197,7 @@ export function changedSections(
   if (before === after) return [];
   if (key === SETTINGS_STORAGE_KEY) {
     const [old, next] = [parseStoredSettings(before), parseStoredSettings(after)];
-    return (['controls', 'camera', 'view'] as const).filter(
+    return SETTINGS_SECTIONS.filter(
       (name) => !sameData(name, settingsSection(name, old), settingsSection(name, next)),
     );
   }
@@ -223,10 +235,7 @@ function overlay<T extends object>(
   return next as unknown as T;
 }
 
-const settingsCodec = (
-  stores: SectionStores,
-  name: 'controls' | 'camera' | 'view',
-): SectionCodec => ({
+const settingsCodec = (stores: SectionStores, name: SettingsSection): SectionCodec => ({
   read: () =>
     settingsSection(name, parseStoredSettings(stores.storage.getItem(SETTINGS_STORAGE_KEY))),
   write(data) {
@@ -235,9 +244,19 @@ const settingsCodec = (
       const { shape } = CameraSettingsSchema;
       const camera = overlay(shape, Object.keys(shape), data, current.camera);
       stores.settings.set({ ...current, camera });
-    } else if (name === 'view') {
-      const next = overlay(InterfaceSettingsSchema.shape, VIEW_FIELDS, data, current.interface);
+    } else if (name === 'view' || name === 'display') {
+      const fields = name === 'view' ? VIEW_FIELDS : DISPLAY_FIELDS;
+      const next = overlay(InterfaceSettingsSchema.shape, fields, data, current.interface);
       stores.settings.set({ ...current, interface: next });
+    } else if (name === 'audio') {
+      const { shape } = AudioChannelSettingsSchema;
+      const audio = { ...current.audio };
+      for (const channel of AUDIO_CHANNELS) {
+        const stored = data[channel];
+        if (!isRecord(stored)) continue;
+        audio[channel] = overlay(shape, Object.keys(shape), stored, audio[channel]);
+      }
+      stores.settings.set({ ...current, audio });
     } else {
       const fields = ['alwaysRun', 'clickAttack', 'autoLoot'];
       const controls = overlay(ControlsSettingsSchema.shape, fields, data, current.controls);

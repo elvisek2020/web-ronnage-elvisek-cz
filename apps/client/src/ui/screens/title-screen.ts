@@ -82,6 +82,7 @@ export interface TitleScreenOptions {
   audio: GameAudio;
   /** Hrát / Pokračovat. */
   play: () => void;
+  /** Asks first (`ui/logout-dialog.ts`). */
   logout: () => void;
   openPanel: (panel: ShellPanel) => void;
   /** P1.2: the app's maintenance note (ui/maintenance-note.ts), placed under the menu. */

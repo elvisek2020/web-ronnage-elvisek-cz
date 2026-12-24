@@ -95,7 +95,7 @@ let content: ContentBundle;
 let zone: Zone;
 let grid: ScenarioGrid;
 let sims: Simulation[];
-/** Homes of the living mobs, one list per seed. */
+/** Homes of the living mobs of the spawn slots (a rare mob in its lair has none), one list per seed. */
 let homes: Home[][];
 
 function populate(seed: number): Simulation {
@@ -117,9 +117,9 @@ beforeAll(async () => {
   grid = scenarioGrid(content, ZONE_ID);
   sims = SEEDS.map(populate);
   homes = sims.map((sim) =>
-    sim.world.query(Mob).map((entity) => {
+    sim.world.query(Mob).flatMap((entity) => {
       const mob = sim.world.require(entity, Mob);
-      return { mob: mob.templateId, x: mob.homeX, z: mob.homeZ };
+      return mob.slot < 0 ? [] : [{ mob: mob.templateId, x: mob.homeX, z: mob.homeZ }];
     }),
   );
 }, 120_000);

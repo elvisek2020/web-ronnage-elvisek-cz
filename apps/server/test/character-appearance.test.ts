@@ -137,6 +137,7 @@ describe('character service appearance (M4.3 §6.2)', () => {
       appearance,
       version: 1,
       createdAt: new Date(0),
+      lastPlayedAt: null,
     });
     expect(toCharacterSummary(record({}), rules).appearance).toEqual(RICH_DEFAULTS['class.warden']);
     expect(

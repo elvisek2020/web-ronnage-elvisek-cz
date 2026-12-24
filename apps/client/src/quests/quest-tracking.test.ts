@@ -1,5 +1,13 @@
+import { PROTOCOL_LIMITS } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
-import { parseTracking, QuestTracking, trackedOrder, trackingKey } from './quest-tracking';
+import { fitsLimit } from '../account-settings/sections';
+import {
+  MAX_TRACKED,
+  parseTracking,
+  QuestTracking,
+  trackedOrder,
+  trackingKey,
+} from './quest-tracking';
 
 const memory = (value: string | null = null) => {
   const store = { value };
@@ -15,8 +23,10 @@ describe('tracked quests in the browser (M6.1)', () => {
     for (const broken of [null, '', '{', '[]', '{"v":2,"tracked":[]}', '{"v":1,"tracked":7}']) {
       expect(parseTracking(broken)).toBeNull();
     }
-    expect(parseTracking('{"v":1,"tracked":["a",1,"a","b","c","d","e"],"folded":1}')).toEqual({
-      tracked: ['a', 'b', 'c', 'd'],
+    expect(
+      parseTracking('{"v":1,"tracked":["a",1,"a","b","c","d","e","f","g","h"],"folded":1}'),
+    ).toEqual({
+      tracked: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
       folded: false,
       picked: null,
     });
@@ -26,12 +36,27 @@ describe('tracked quests in the browser (M6.1)', () => {
   it('starts a new browser with the running quests, an emptied list stays empty', () => {
     const storage = memory();
     const tracking = new QuestTracking(storage, trackingKey('x'));
-    tracking.sync(['a', 'b', 'c', 'd', 'e']);
-    expect(tracking.tracked).toEqual(['a', 'b', 'c', 'd']);
-    for (const id of ['a', 'b', 'c', 'd']) tracking.remove(id);
+    const running = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    tracking.sync(running);
+    expect(tracking.tracked).toEqual(running.slice(0, MAX_TRACKED));
+    for (const id of running) tracking.remove(id);
     const later = new QuestTracking(storage, trackingKey('x'));
     later.sync(['a', 'b']);
     expect(later.tracked).toEqual([]);
+  });
+
+  it('a full tracker fits into its section of the account, also with the longest ids', () => {
+    const storage = memory();
+    const tracking = new QuestTracking(storage, 'k');
+    const ids = Array.from({ length: MAX_TRACKED }, (_, index) =>
+      `quest.${index}`.padEnd(PROTOCOL_LIMITS.maxContentRefLength, 'x'),
+    );
+    for (const id of ids) expect(tracking.add(id)).toBe(true);
+    expect(tracking.add('quest.more')).toBe(false);
+    tracking.pick(ids[0] ?? null);
+    const record = storage.store.value ?? '';
+    expect(parseTracking(record)).toEqual({ tracked: ids, folded: false, picked: ids[0] });
+    expect(fitsLimit('tracking', new TextEncoder().encode(record).length)).toBe(true);
   });
 
   it('shows the picked one, what is ready, the story and the rest', () => {

@@ -20,6 +20,7 @@
  * M4.5: the keys come from the key binding registry (`keymap.ts`, settings `controls.bindings`)
  * through the pure router in `world-keys.ts`; new actions: run (hold/toggle), zone map, minimap
  * zoom.
+ * Fingers (`pointerType` `touch`): tap = left click, two fingers = camera (`touch-gestures.ts`).
  * The pure parts (ray/plane math, throttle, key routing) are exported for tests.
  */
 import { Raycaster, Vector2, type Camera, type Ray } from 'three';
@@ -35,6 +36,7 @@ import {
 import { isKeyboardWidget } from './keyboard-focus';
 import { hotbarSlotOfAction, type KeyActionId, type KeyBindings } from './keymap';
 import { NO_MOVE_AXES, hasMove, moveAxesOf, type MoveAxes } from './steer-keys';
+import { TouchGestures } from './touch-gestures';
 import { WorldKeys, pitchDirection, yawDirection, type HoldChanges } from './world-keys';
 
 export interface GroundHit {
@@ -303,6 +305,8 @@ export function bindWorldInput(
     lootId: number | null;
   } | null = null;
 
+  const touch = new TouchGestures();
+
   const canvasOf = (eventTarget: EventTarget | null): HTMLCanvasElement | null => {
     if (eventTarget instanceof HTMLCanvasElement) {
       return viewport.contains(eventTarget) ? eventTarget : null;
@@ -376,8 +380,22 @@ export function bindWorldInput(
     }
   };
 
+  /** A left click, or the tap of a finger. */
+  const leftClick = (event: PointerEvent, canvas: HTMLCanvasElement) => {
+    const entity = entityAt(event, canvas);
+    // The ground ray is only needed when no entity was hit.
+    const ground = entity === null ? groundHit(event, canvas) : null;
+    dispatch(leftClickIntent(entity, ground, target.targetId(), target.clickAttackMode()));
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     const canvas = canvasOf(event.target);
+    if (event.pointerType === 'touch') {
+      if (!canvas || !target.enabled()) return;
+      touch.down(event.pointerId, event.clientX, event.clientY);
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
     if (!canvas) {
       // M5 × M4.8: a right press on a drop label (the label stops left presses itself).
       const lootId = event.button === 2 ? lootLabelIdOf(event.target, viewport) : null;
@@ -396,10 +414,7 @@ export function bindWorldInput(
     }
     if (!target.enabled()) return;
     if (event.button === 0) {
-      const entity = entityAt(event, canvas);
-      // The ground ray is only needed when no entity was hit.
-      const ground = entity === null ? groundHit(event, canvas) : null;
-      dispatch(leftClickIntent(entity, ground, target.targetId(), target.clickAttackMode()));
+      leftClick(event, canvas);
     } else if (event.button === 2) {
       drag = {
         pointerId: event.pointerId,
@@ -412,6 +427,13 @@ export function bindWorldInput(
     }
   };
   const onPointerMove = (event: PointerEvent) => {
+    if (touch.has(event.pointerId)) {
+      const move = touch.move(event.pointerId, event.clientX, event.clientY);
+      if (!move || !target.enabled()) return;
+      if (move.dx !== 0) target.rotateByPixels(move.dx);
+      if (move.dy !== 0) target.tiltByPixels(move.dy);
+      return;
+    }
     if (!drag || event.pointerId !== drag.pointerId) return;
     const dx = event.clientX - drag.lastX;
     const dy = event.clientY - drag.lastY;
@@ -423,6 +445,12 @@ export function bindWorldInput(
     if (dy !== 0) target.tiltByPixels(dy);
   };
   const onPointerUp = (event: PointerEvent) => {
+    if (touch.has(event.pointerId)) {
+      const tap = touch.up(event.pointerId, event.type !== 'pointerup');
+      const canvas = tap && target.enabled() ? canvasOf(event.target) : null;
+      if (canvas) leftClick(event, canvas);
+      return;
+    }
     if (!drag || event.pointerId !== drag.pointerId) return;
     const click = event.type === 'pointerup' && isClick(drag.travel);
     const { lootId } = drag;
@@ -575,10 +603,12 @@ export function bindWorldInput(
     cameraRotating: () =>
       active() &&
       ((drag !== null && drag.travel > 0) ||
+        touch.turning ||
         keys.holding('camera_left') ||
         keys.holding('camera_right')),
     dispose() {
       if (timer) clearTimeout(timer);
+      touch.clear();
       viewport.removeEventListener('pointerdown', onPointerDown);
       viewport.removeEventListener('pointermove', onPointerMove);
       viewport.removeEventListener('pointerup', onPointerUp);

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CommandHandler } from '../../core';
-import { resolveArea, spawnSlot } from './slots';
+import { lairOf, resolveArea, spawnSlot } from './slots';
 import { spawnStateOf, type Slot } from './state';
 import { SPAWN_COMMANDS, SPAWN_ERRORS, type PopulatePayload } from './types';
 
@@ -34,13 +34,16 @@ export const populateCommand: CommandHandler<PopulatePayload> = {
         );
       }
       const area = resolveArea(ctx, zone, spawnIndex);
+      const rare = spawn.rare
+        ? { mobId: spawn.rare.mob, chance: spawn.rare.chance, lair: lairOf(spawn.rare) }
+        : null;
       for (let i = 0; i < spawn.count; i++) {
         created.push({
           index: state.slots.length + created.length,
           zoneId,
           spawnIndex,
           mobId: spawn.mob,
-          rare: spawn.rare ? { mobId: spawn.rare.mob, chance: spawn.rare.chance } : null,
+          rare,
           templateId: null,
           area,
           entity: null,

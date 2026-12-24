@@ -94,6 +94,7 @@ export class FakeCharacters implements CharacterRepository {
       appearance: {},
       version: 1,
       createdAt: new Date(0),
+      lastPlayedAt: null,
       ...overrides,
     };
     this.records.set(record.id, record);

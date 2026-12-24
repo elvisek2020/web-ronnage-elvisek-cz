@@ -1,5 +1,5 @@
 /**
- * "Nahlásit chybu" dialog (P1, ADR 0019, docs/milestones/P1.md §8), opened from the Esc game menu
+ * „Zpětná vazba“ dialog (P1, faults as well as ideas, ADR 0019, docs/milestones/P1.md §8), opened from the Esc game menu
  * as a centred overlay (focus trap, Esc closes). The player writes what happened and may pick a
  * category; the technical context (version, zone, position, window size, recent client errors)
  * is attached as the privacy note says. The logic lives in `bug-report-model.ts`.

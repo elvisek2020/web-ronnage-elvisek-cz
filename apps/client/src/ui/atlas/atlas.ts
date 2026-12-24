@@ -29,7 +29,6 @@ import { occludeWorld } from '../../render/world-occlusion';
 import { totemsOf, type FameTotem } from '../../fame/totems';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import { distanceText, metresTo } from '../../quests/quest-target';
-import { locationCode } from '../../util/location-code';
 import { button, el } from '../dom';
 import { questMark, scrollFade } from '../ledger';
 import { drawMapText, drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
@@ -611,8 +610,6 @@ function drawClosedPeaks(
   }
   ctx.restore();
 }
-
-const some = (node: HTMLElement | null): HTMLElement[] => (node ? [node] : []);
 
 /** Middle of a hint. */
 const middleOf = (hint: QuestHint): { x: number; z: number } =>
@@ -2215,14 +2212,6 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ),
     );
 
-  /** M4.18: the location code of staff, last in every bubble, and alone over empty ground. */
-  const codeLine = (sx: number, sy: number): HTMLElement | null => {
-    if (!rights.coordinates || !open) return null;
-    const at = screenToWorld(view, vp, sx, sy);
-    if (at.x < 0 || at.z < 0 || at.x > zoneWidth || at.z > zoneDepth) return null;
-    return el('span', { className: 'world-atlas__tooltip-code', text: locationCode(at) });
-  };
-
   const placeTooltip = (sx: number, sy: number) => {
     tooltip.hidden = false;
     // Beside the pointer; at the right and the lower edge on its other side, never cut by the frame.
@@ -2257,22 +2246,19 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (!mark) {
       viewport.classList.remove('world-atlas__viewport--stone');
       if (person || totem) {
-        const line = person ? personLine(person) : totemLine();
-        tooltip.replaceChildren(line, ...some(codeLine(sx, sy)));
+        tooltip.replaceChildren(person ? personLine(person) : totemLine());
         placeTooltip(sx, sy);
         return;
       }
       const names = open && at ? questsAt(sx, sy) : [];
       const here = open && at ? characters.at(sx, sy) : [];
-      const code = at ? codeLine(sx, sy) : null;
-      const nothing = names.length + here.length === 0 && code === null;
+      const nothing = names.length + here.length === 0;
       tooltip.hidden = nothing;
       hoverAny = !nothing;
       if (nothing) return;
       tooltip.replaceChildren(
         ...characters.lines(here),
         ...names.map((name) => el('b', { text: name })),
-        ...some(code),
       );
       placeTooltip(sx, sy);
       return;
@@ -2305,11 +2291,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       mark.state === 'unknown'
         ? []
         : peopleAt(people, mark.stone).filter(({ x, z }) => revealedAt(x, z));
-    tooltip.replaceChildren(
-      el('span', { text }),
-      ...around.map(personLine),
-      ...some(hoverStone === null ? null : codeLine(sx, sy)),
-    );
+    tooltip.replaceChildren(el('span', { text }), ...around.map(personLine));
     placeTooltip(sx, sy);
   };
 
@@ -2562,9 +2544,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       atlas.refreshFog();
     },
     setRights(next) {
-      const { walk, jump, coordinates } = rights;
+      const { walk, jump } = rights;
       characters.setShown(next.characters);
-      const isSame = next.walk === walk && next.jump === jump && next.coordinates === coordinates;
+      const isSame = next.walk === walk && next.jump === jump;
       rights = next;
       if (isSame) return;
       viewport.classList.toggle('world-atlas__viewport--walk', next.walk);

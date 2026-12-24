@@ -1,10 +1,10 @@
 /**
  * M6.1 (docs/milestones/M6.1.md §9.1, D9): which quests the tracker shows, kept per character in the
- * browser (`ronnage.quests.v1.<characterId>`). At most four, in the order they came; `picked` is the one
+ * browser (`ronnage.quests.v1.<characterId>`). At most `MAX_TRACKED`, in the order they came; `picked` is the one
  * the player clicked. What is shown first (and what the maps point at) decides `trackedOrder`. Broken
  * data counts as nothing stored; without a storage it lives in memory.
  */
-export const MAX_TRACKED = 4;
+export const MAX_TRACKED = 7;
 const VERSION = 1;
 export const trackingKey = (characterId: string): string => `ronnage.quests.v1.${characterId}`;
 
@@ -87,7 +87,7 @@ export class QuestTracking {
     return this.state.tracked.includes(questId);
   }
 
-  /** Adds at the end; false = four are tracked already. */
+  /** Adds at the end; false = the tracker is full. */
   add(questId: string): boolean {
     if (this.has(questId)) return true;
     if (this.full) return false;

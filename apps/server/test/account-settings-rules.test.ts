@@ -59,6 +59,17 @@ describe('winnerOf (ADR 0056)', () => {
     expect(isStorableSection({ section: 'fog', data: merged.data })).toBe(true);
   });
 
+  it('takes the volumes and the display of a client, nothing far larger', () => {
+    const channels = ['master', 'music', 'sfx', 'ui', 'ambient'];
+    const data = Object.fromEntries(channels.map((id) => [id, { volume: 100, muted: false }]));
+    expect(isStorableSection({ section: 'audio', data })).toBe(true);
+    const display = { uiScale: 1.35, monitor: false };
+    expect(isStorableSection({ section: 'display', data: display })).toBe(true);
+    for (const section of ['audio', 'display'] as const) {
+      expect(isStorableSection({ section, data: { x: 'x'.repeat(512) } }), section).toBe(false);
+    }
+  });
+
   it('the age of a change becomes server time', () => {
     expect(changedAtOf({ ageMs: 1500 }, 10_000)).toEqual(at(8500));
   });

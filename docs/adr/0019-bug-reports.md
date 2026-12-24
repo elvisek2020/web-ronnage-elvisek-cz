@@ -13,7 +13,7 @@ Hlášení ale nesmí sbírat osobní údaje nad nezbytnou míru a nesmí jít z
 
 ## Rozhodnutí
 
-1. **Vstup:** položka „Nahlásit chybu“ v herní nabídce (Esc) otevře malý dialog: popis (10–2000
+1. **Vstup:** položka „Nahlásit chybu“ (po verzi 20261224.1400 „Zpětná vazba“, zve i k nápadům) v herní nabídce (Esc) otevře malý dialog: popis (10–2000
    znaků), volitelná kategorie (`gameplay`, `graphics`, `controls`, `connection`, `performance`,
    `text`, `other`) a věta o tom, co se odešle. Jen ve hře (v nabídce Esc); obrazovky mimo svět
    hlášení nemají.

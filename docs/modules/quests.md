@@ -83,7 +83,7 @@ a nepřátelský efekt (`attacked`), smrt (`died`), sednutí (`sat`), přesun sp
 
 Kód `hunt.ts`. Lov = otevřený cíl `kill`, který splní jen vzácný mob se známou půdou (`rareHuntOf` v `@ronnage/content-schema`).
 Každé započtené zabití obyčejného tvora na té půdě (`rareGroundsOf`: všechny spawny stejné oblasti) zvedne `QuestProgress.hunt[cíl]`.
-Po `after` kusech zavolá `callRare`. Dokud vzácný mob žije nebo je na cestě (`isRareComing`), nic se nepřidává a **počet zůstává plný**, takže
+Po `after` kusech zavolá `callRare` (mob s `rare.lair` přijde do svého kouta, `spawn.md` „Doupata“). Dokud vzácný mob žije nebo je na cestě (`isRareComing`), nic se nepřidává a **počet zůstává plný**, takže
 restart mezi zavoláním a zabitím stojí jen jeden další kus. Teprve jeho smrt počet mění (`endHunts`): kdo má zásluhu a lov mu ještě neskončil,
 začíná od nuly; kdo ho zavolal a zásluhu nemá, zůstane na polovině (jinak by mu kamarád bral jednoho za druhým), i když byl zrovna pryč
 (`huntDebts`, jen v paměti); ostatním lovcům se nezmění nic. Když `callRare` odmítne (na půdě žije jiný silný tvor), zkusí to další kus.

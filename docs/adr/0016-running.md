@@ -79,3 +79,6 @@ znamenala nový ukazatel, regeneraci a balanc. Pohyb je autoritativní na server
   (bojová prodleva). Klient zvedl strop zrychlení klipu běhu na 1,8× (`RUN_CLIP_SCALE_MAX`),
   `run_clip_speed_mps` zůstává 5. E2E `nav`/`steer` a boti berou rychlosti z `welcome`, testovací
   balance serveru a simulace drží 1,4 záměrně.
+- _Dodatek (24. 12. 2026):_ bojová prodleva 4 s platí, jen dokud proti postavě něco živého bojuje. Po smrti posledního soupeře
+  končí stejně jako boj sám 1,5 s po poslední ráně (`balance.regen.fight_over_s`, jediné pravidlo ve `vitals/fight.ts`,
+  `docs/modules/vitals.md` „Konec boje“). Zraněný živý tvor drží plné časy, takže vodění výhodu nedává.

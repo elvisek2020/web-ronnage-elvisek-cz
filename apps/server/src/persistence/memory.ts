@@ -264,6 +264,7 @@ export function createMemoryCharacterRepository(
         appearance: { ...input.appearance },
         version: 1,
         createdAt: new Date(now()),
+        lastPlayedAt: null,
       };
       byId.set(record.id, { record, nameKey: input.nameKey, lastSeenAt: null, deletedAt: null });
       return Promise.resolve({
@@ -295,6 +296,7 @@ export function createMemoryCharacterRepository(
           xp: update.xp ?? stored.record.xp,
           sp: update.sp ?? stored.record.sp,
           version,
+          lastPlayedAt: new Date(now()),
         },
       });
       if (options.quests) {

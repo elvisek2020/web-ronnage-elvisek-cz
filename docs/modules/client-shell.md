@@ -32,7 +32,7 @@
 > jen `var(--shell-serif)` bez vlastní zálohy. `index.html` soubor přednačítá. Cinzel má jen verzálky
 > a kapitálky a je asi o pětinu širší, takže u nového nadpisu ověř šířku s nejdelším textem.
 > M4.15 ([docs/milestones/M4.15.md](../milestones/M4.15.md) §3–§4): zvuk v Safari a tlačítko zvuku,
-> návrat ze „Správy hry“ a „Nahlásit chybu“ do herní nabídky, větší okno nastavení. Obrazovka v `.hud__screen` je
+> návrat ze „Správy hry“ a „Zpětné vazby“ do herní nabídky, větší okno nastavení. Obrazovka v `.hud__screen` je
 > vlastní kontext vrstvení (`shell.css`), takže nic z ní (ani minimapa) nevyleze nad překryv.
 > M4.16 ([docs/milestones/M4.16.md](../milestones/M4.16.md) §2, §8, §9): nové výchozí klávesy
 > ([ADR 0055](../adr/0055-default-keys-running.md)), nastavení v7, celá obrazovka a nastavení, které jde s hráčem
@@ -86,11 +86,13 @@ start ─▶ úvodní obrazovka ─Hrát (odhlášen)─▶ přihlášení/regis
              │  ▲                               │ Esc / Hlavní nabídka ─▶ úvodní obrazovka
              │  └──────────── Hlavní nabídka ─────┐
              └─Pokračovat (přihlášen)─▶ ověření | lobby ─Vstoupit do světa─▶ svět
-úvodní obrazovka (přihlášen) ─Odhlásit se─▶ úvodní obrazovka (odhlášen)
+úvodní obrazovka (přihlášen) ─Odhlásit se, potvrdit─▶ úvodní obrazovka (odhlášen)
 odkaz /verify-email#token (M4.1) ─▶ výsledek ověření ─▶ lobby | přihlášení
-svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodní obrazovka
+svět ─Herní nabídka: Opustit svět─▶ lobby
 ```
 
+- **Odhlášení** je jen na úvodní obrazovce (a na obrazovce neověřeného e-mailu) a vždy se zeptá: `ui/logout-dialog.ts`, fokus začíná na
+  „Zrušit“, `Esc` i klik vedle dialog zavřou. Z herní nabídky vede ven „Opustit svět“, z lobby „Hlavní nabídka“.
 - Po startu (meta + obnovení sezení) se ukáže úvodní obrazovka; nevyřízený ověřovací odkaz
   z M4.1 má přednost. Všechna pravidla M4.1 (brána ověření po přihlášení, 403 a 4007 → obrazovka
   ověření, odpočet „Poslat znovu“) platí beze změny.
@@ -135,8 +137,8 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   dokola (fungují i z tlačítka „Vstoupit do světa“), `Home`/`End` na kartě, `Enter` nebo dvojklik
   vstoupí do světa. Pod kartami čárkovaná karta „Nová postava“ s počtem volných míst (mimo listbox),
   pod postavou jméno, povolání a úroveň a jediné zlaté tlačítko „Vstoupit do světa“. Dole vlevo jen
-  „Hlavní nabídka“ (když ji `App` předá), široké jako karty a vysoké jako „Vstoupit do světa“; účet je jen na úvodní obrazovce; M4.9 odebral „Odhlásit se“ (odhlášení zůstává
-  v nabídce úvodní obrazovky a v herní nabídce).
+  „Hlavní nabídka“ (když ji `App` předá), široké jako karty a vysoké jako „Vstoupit do světa“; účet je jen na úvodní obrazovce; M4.9 odebral „Odhlásit se“ (odhlášení je
+  v nabídce úvodní obrazovky).
 - **Nová postava:** tři číslované části, žádný průvodce po krocích: **1 Povolání** vlevo (karty
   stejné výšky), **2 Vzhled** vpravo, **3 Jméno postavy** s jediným zlatým tlačítkem pod postavou.
   Číslo je jen ozdoba (`aria-hidden`), část se čtečce hlásí přes `ui.lobby_create.section`. Pod
@@ -210,8 +212,9 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   Volání jde přes `ApiClient.deleteCharacter` (`DELETE /api/characters/:id` s `{confirmName}`)
   a `CharactersScreenOptions.deleteCharacter`; čisté pomocníky (`canDeleteCharacter`, poznámka
   plného účtu) jsou v `lobby-model.ts`.
-- Po dobu života stránky si lobby pamatuje naposledy vybranou postavu a právě vytvořenou
-  postavu vybere (nic se neukládá).
+- **Která postava je vybraná** (`initialSelection`): právě vytvořená, jinak ta, kterou hráč na této stránce vybral
+  nebo se kterou vstoupil do světa, jinak **naposledy hraná** na kterémkoli zařízení (`CharacterSummary.lastPlayedAt` ze serveru, čas posledního
+  uložení zóny, u postavy, která ve světě ještě je nebo čeká na obnovení spojení, aspoň čas vstupu: stránka obnovená hned po vstupu ji vybere také), jinak první. Smazaná postava v seznamu není, vybere se další podle téhož pravidla. V prohlížeči se nic neukládá.
 - Scéna: `createCharacterPreview({container, label, pixelRatioCap, framing: 'lobby'})` – vlastní
   `WebGLRenderer` s průhledným pozadím, podstavec se zlatým prstencem a září, kamera ve 3/4
   pohledu, pomalé pohupování kolem pohledu zepředu podle povolání (`PREVIEW_POSES`: mág ±25° kolem 17°, strážce
@@ -422,14 +425,14 @@ bundle, testy) klient vypadá jako v M4.3.
   zachytávání (zruší ho) a překryv nastavení zůstane otevřený.
 
 - M4.10: herní nabídka má pro správce (`chat_status.role` gm/admin) položku **„Správa hry“** nad
-  „Nahlásit chybu“ (`GameMenuOptions.admin`, ikona `admin`); hráč ji nevidí. M4.15: položka sleduje
+  „Zpětná vazba“ (`GameMenuOptions.admin`, ikona `admin`); hráč ji nevidí. M4.15: položka sleduje
   roli i v otevřené nabídce (`GameMenu.setStaff`). Otevře panel
   [client-admin.md](client-admin.md); totéž klávesa `F10` (`input/admin-keys.ts`, vlastní posluchač
   na `window`, u hráče se stisk tiše ignoruje, výchozí chování prohlížeče se zruší jen když klávesa
   něco udělala).
 - M4.15: Dialogy mají téměř neprůhledný podklad (`--shell-glass-solid`), ve WebKitu jinak prosvítal HUD.
   Nabídka pod otevřeným oknem je skrytá (`visibility`, shell.css) a s jeho zavřením se vrátí.
-- M4.15: Nastavení, „Správa hry“ i „Nahlásit chybu“ se otevírají **nad** herní nabídkou, která
+- M4.15: Nastavení, „Správa hry“ i „Zpětná vazba“ se otevírají **nad** herní nabídkou, která
   zůstává otevřená pod nimi. Zavření (tlačítko, `Esc`, u správy i `F10`) vrátí hráče do nabídky
   a fokus na položku, ze které okno otevřel (`menuItem` si fokus při kliknutí bere sám, Safari ho
   tlačítku nedá). `F10` přímo ze hry otevře správu bez nabídky a zavře ji do hry. Ztráta role zavře
@@ -590,7 +593,7 @@ smazané, `RenderCatalog.packs` také.
 - `main.ts` odebírá změny: hlasitosti → `audio.setVolumes`, kvalita → `world.applyQuality`,
   kamera → `scaleDragPixels`/`scaleYawDirection`/`scaleTiltPixels` (náklon jen citlivost, bez obrácení)
   před rigem kamery.
-- **Co jde s hráčem (M4.16):** ovládání, kamera, zobrazení a chat patří k účtu, zbytek zařízení:
+- **Co jde s hráčem (M4.16):** všechno kromě kvality grafiky, celé obrazovky a botů na mapě správců patří k účtu:
   [client-account-settings.md](client-account-settings.md). `main.ts` proto dává modulům `synced.storage` místo
   `localStorage`. Patička okna říká, co kam patří, bez přihlášení že jen do prohlížeče, a při výpadku, že
   se uložení zkouší znovu.
@@ -775,7 +778,7 @@ nezvyšuje (změnu zapiš do `docs/CONTRACTS.md`).
    seznamu povinných klíčů milníku (dříve `SHELL_I18N_KEYS` v
    `tools/content-build/src/shell-i18n-keys.ts`).
 4. Projevení změny zapoj v `main.ts` přes `settings.subscribe`.
-5. Rozhodni, jestli pole patří k účtu (`controls`, `camera`, část `interface`). Pak zvyš číslo jeho části v
+5. Rozhodni, jestli pole patří k účtu (`controls`, `camera`, `audio`, skoro celé `interface`). Pak zvyš číslo jeho části v
    `SECTION_FORMATS` ([client-account-settings.md](client-account-settings.md)).
 
 ## Jak přidat obrazovku nebo panel

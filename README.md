@@ -8,12 +8,17 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261224.1400** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261224.1900** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**připomínky z hraní**: boj po zabití posledního soupeře končí za 1,5 s, vzácní silní tvorové údolí mají vlastní kout,
+sledovat jde sedm úkolů, výběr postavy začíná u té naposledy hrané, do účtu se ukládají i hlasitosti, velikost rozhraní a monitor
+výkonu, „Nahlásit chybu“ je **Zpětná vazba** a na iPadu otáčí a naklání kameru tažení dvěma prsty.
+
+Předchozí vydání **20261224.1400** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **totemy síně slávy**: v každé osadě stojí vyřezávaný totem, u kterého se okno Síň slávy otevírá kliknutím nebo klávesou `F`;
 z herní nabídky zmizelo ([ADR 0065](docs/adr/0065-hall-of-fame.md)). Správci vidí na mapě všechny postavy, stavový panel počítá
 i Pocestné a Haraburdí v obchodu zahrnuje všechny suroviny.
 
-Předchozí vydání **20261224.1130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
+Vydání **20261224.1130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **Novinky** na úvodní obrazovce u verze (texty `content/i18n/cs.news.yaml`, každé vydání tam má svůj blok) a jméno
 s povoláním pod sebou v bublině na mapě. Jména v davu už netvoří věž nad hlavami a poslední uložení postavy při odchodu se při výpadku
 databáze zkouší znovu.
@@ -205,7 +210,7 @@ v [docs/milestones/M4.9.md](docs/milestones/M4.9.md), rozhodnutí v dodatku
 
 Hotový **P1** (provoz, běží souběžně s herními milníky) přidává **obnovu hesla e-mailem**
 („Zapomenuté heslo?“ na přihlášení, jednorázový odkaz platný 1 h, nové heslo zneplatní
-přihlášení na ostatních zařízeních), **nahlášení chyby ze hry** (`Esc` → „Nahlásit chybu“, popis, kategorie a technický
+přihlášení na ostatních zařízeních), **zpětná vazba ze hry** (`Esc` → „Zpětná vazba“, chyby i nápady, popis, kategorie a technický
 kontext bez osobních údajů, provozovatel hlášení čte CLI nebo SQL, po 90 dnech se mažou)
 a **zálohy databáze** (volitelná služba `backup`: `pg_dump` každých 6 h s rotací a testem obnovy
 v CI). Viz [Zálohy a obnova](#zálohy-a-obnova-p1) a [Hlášení chyb](#hlášení-chyb-p1).
@@ -348,7 +353,6 @@ Specifikace a výsledky v [docs/milestones/M6.3.md](docs/milestones/M6.3.md), ma
 - **Sledované úkoly nikdy nezmizí:** kde jim okno nebo kámen vezme místo, zbude aspoň jeden řádek.
 - **Atlas** má přehlednou legendu ve třech skupinách a pruh barev úrovní; špendlík už není. Ke Kamennému stolu vede cestička mezi dvěma
   vztyčenými kameny, přes Lipovku a Mlžnou vedou čtyři nové brody.
-- **Pro správce:** „Zobrazit polohu“ ve „Správě hry“ ukáže u chatu a v atlasu kód místa jako `412-188`, kliknutí ho zkopíruje.
 
 - **Drobnosti:** tráva už nemá kruhy, které se posouvaly s kamerou, denní zakázky počítají jen to, co jde opravdu vzít, a výběr postavy
   i úvodní stránka mají srovnaná tlačítka.
@@ -443,7 +447,7 @@ uprostřed, čísla uvnitř, bronzový rám s runami; při málo životech pruh 
 pohybem jen svítí). Vpravo od lišty je blok **tlačítek oken** – Inventář (zvýrazněný), Postava,
 Dovednosti a Mapa; popisek ukazuje přiřazenou klávesu a stisknuté tlačítko odpovídá otevřenému
 oknu. Tlačítko **Herní nabídka** je **vlevo nahoře** se stavovým panelem pod sebou, **minimapa** je
-v pravém horním rohu. **Stavový panel** (Připojeno, jméno postavy, oblast, hráči) jde vypnout
+v pravém horním rohu. **Stavový panel** (Připojeno, jméno a úroveň postavy, oblast, hráči) jde vypnout
 v Nastavení → Rozhraní („Zobrazovat stavový panel“); vypnutý pořád hlásí změny připojení čtečce
 obrazovky a tlačítko nabídky pak ukáže tečku, když hra není připojená. **Nastavení má záložky**
 v levém sloupci (Grafika, Zvuk, Rozhraní, Ovládání, Kamera; šipky, Home a End, poslední záložka
@@ -541,7 +545,7 @@ kliknout kamkoli, kam vede cesta, postava dojde bez zastávek a cíl drží vlaj
 i v atlasu). Atlas se otevře vždy na
 postavě (chůzi kliknutím do map zrušil M4.17). **Super režim** ve „Správě hry“ (a `/gm super`) má tři vypínače pro GM a admina: rychlejší
 pohyb, nekonečné zdraví a manu, moby na jednu ránu; vše se zapisuje do auditu a končí odchodem ze
-světa nebo ztrátou role. „Správa hry“ a „Nahlásit chybu“ se zavírají zpět do herní nabídky, okno
+světa nebo ztrátou role. „Správa hry“ a „Zpětná vazba“ se zavírají zpět do herní nabídky, okno
 **Nastavení** je skoro dvakrát větší a předměty a dovednosti mají **malované ikony** (84 obrázků).
 Specifikace v [docs/milestones/M4.15.md](docs/milestones/M4.15.md), rozhodnutí
 v [ADR 0048](docs/adr/0048-long-walks.md).
@@ -578,7 +582,7 @@ server spadne.
 - **Rozhovor** (`F`, levé i pravé tlačítko) ukáže úkoly mezi řádky, nabídku s odměnou a tlačítko „Přijmout
   úkol“. Při odevzdání si u některých úkolů vybereš jednu věc; hra ti rovnou řekne, o kolik je lepší než to,
   co máš na sobě. Plný batoh odměnu odmítne, počká na tebe.
-- **Kam jít:** pod minimapou visí až čtyři sledované úkoly se šipkou a vzdáleností, první z nich ukazuje
+- **Kam jít:** pod minimapou visí až sedm sledovaných úkolů se šipkou a vzdáleností, první z nich ukazuje
   i kompas a okraj minimapy. Klik na úkol ho dá na první místo a otevře ho v okně, pravé tlačítko ho přestane sledovat.
 - **Okno Úkoly** (`J`): větvička kapitol, záložky Příběh, Vedlejší, Zakázky a Splněné, mapka s cílem
   a „Ukázat na mapě“ (atlas cíl jen ukáže, dojít se musí ve světě). Úkol jde i zahodit.
@@ -601,7 +605,8 @@ Vydáno 23. 12. 2026 ve verzi 20261223.1845 (protokol v11 a obsah formátu 13 be
   Ovládání vrátí starou sadu. Na Macu postava neběží dál, když
   se klávesa pustí při drženém `Cmd` ([ADR 0055](docs/adr/0055-default-keys-running.md)).
 - **Nastavení v účtu:** ovládání, kamera, zobrazení, chat, průvodce a prozkoumaná mapa jdou za hráčem do
-  jiného prohlížeče i do aplikace; grafika, zvuk, velikost rozhraní a monitor zůstávají v zařízení
+  jiného prohlížeče i do aplikace, od 20261224.1900 i hlasitosti, velikost rozhraní a monitor výkonu; v zařízení zůstává
+  kvalita grafiky a celá obrazovka
   ([ADR 0056](docs/adr/0056-account-settings.md)).
 - **Boj:** dovednost na vzdáleného tvora postavu dovede na dosah a použije se. `Tab` vybere nejdřív toho, kdo na tebe
   útočí, pak nejbližšího tvora v obraze.
@@ -656,8 +661,8 @@ Specifikace v [docs/milestones/M4.16.md](docs/milestones/M4.16.md).
 
 Klávesy jde změnit v Nastavení → Ovládání (od M4.5, od M4.11 záložka okna Nastavení); „Původní klávesy“ tam vrátí sadu
 z doby před M4.16 (běh na `Shift`, útok `F`, sbírání `G`). Ovládání, kamera, zobrazení, chat, průvodce
-a prozkoumaná mapa patří od M4.16 k účtu, takže je hráč najde i v jiném prohlížeči a v aplikaci; grafika, zvuk,
-velikost rozhraní a monitor výkonu zůstávají v zařízení. Tam je od M4.6 i tlačítko „Spustit průvodce
+a prozkoumaná mapa patří od M4.16 k účtu (od 20261224.1900 i hlasitosti, velikost rozhraní a monitor výkonu), takže je
+hráč najde i v jiném prohlížeči a v aplikaci; v zařízení zůstává kvalita grafiky a celá obrazovka. V Nastavení je od M4.6 i tlačítko „Spustit průvodce
 znovu“: panel **První kroky** se sám ukáže postavám do úrovně 3
 a po každém splněném kroku přejde na další (pohyb, běh, výběr cíle, útok, mapa, okno Postava);
 křížkem ho jde skrýt.
@@ -1357,6 +1362,13 @@ změny):
 - **Návrat ke staršímu image:** s databází se nic nedělá. Postava uložená v nových krajích vstoupí v Lipovci, nové kameny a předměty
   (`item.brine_crystal`, `item.basalt_shard`) starší server nezná a po novém povýšení zase platí.
 
+**Před nasazením 20261224.1900** (připomínky z hraní; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná):
+
+- Mapa a kolize beze změny, místa tří silných tvorů v Zelené úžlabině ano: server i klient jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`).
+- **Změna pro hráče:** odhlásit se jde jen z úvodní obrazovky a s potvrzením; ze světa vede cesta přes Opustit svět.
+- Aplikace pro Mac a Windows mluví o „Zpětné vazbě“ až s dalším sestavením aplikace.
+- **Návrat ke staršímu image:** nic se nedělá.
+
 **Před nasazením 20261224.1400** (totemy síně slávy; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná):
 
 - Mapa a kolize se změnily (čtyři buňky na totem, jinde nic): server i klient jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`).
@@ -1560,7 +1572,7 @@ přidá tabulku s cizím klíčem na `account` a řádek migrace (simulace nově
 
 ### Hlášení chyb (P1)
 
-Hráč pošle hlášení z herní nabídky (`Esc` → „Nahlásit chybu“). Ukládá se účet, postava (jen
+Hráč pošle hlášení z herní nabídky (`Esc` → „Zpětná vazba“). Ukládá se účet, postava (jen
 vlastní), popis, kategorie, verze klienta i serveru, zóna, pozice, velikost okna, User-Agent
 a posledních až 20 chyb z konzole klienta, od M4.16 i měření z „Monitoru výkonu“, když je zapnutý (e-maily a tokeny se v textech nahradí `[email]`
 a `[token]`); IP adresa ani e-mail ne ([ADR 0019](docs/adr/0019-bug-reports.md)). Po
@@ -1906,8 +1918,8 @@ má účet méně než tři postavy, M4.9; vytvoření jde zrušit zpět na sezn
 bez „Odhlásit se“, odhlásit jde z úvodní nabídky) a od M4.11 Smazat postavu (potvrzení napsaným
 jménem), vpravo se otáčí 3D náhled vybrané postavy
 (tažením myší jde otočit, s `prefers-reduced-motion` stojí). Ve světě `Esc` (nebo tlačítko Herní
-nabídka, od M4.11 vlevo nahoře) otevře nabídku Pokračovat ve hře, Nastavení, Opustit svět
-a Odhlásit se (do M4.10 i Ovládání); hra mezitím běží dál, jen klik do světa a herní klávesy
+nabídka, od M4.11 vlevo nahoře) otevře nabídku Pokračovat ve hře, Nastavení a Opustit svět
+(odhlásit se jde jen z úvodní obrazovky, s potvrzením); hra mezitím běží dál, jen klik do světa a herní klávesy
 nereagují.
 
 Nastavení (hlasitost hlavní, hudby, efektů, rozhraní a okolí se ztlumením, kvalita grafiky
@@ -2154,7 +2166,7 @@ Podrobně v [docs/milestones/M4.2.md](docs/milestones/M4.2.md) §14 a v
 
 ## Známá omezení (M4.4)
 
-- Grafika, zvuk a velikost rozhraní se ukládají jen v prohlížeči (ostatní jde od M4.16 s účtem).
+- Kvalita grafiky a celá obrazovka se ukládají jen v prohlížeči (ostatní jde s účtem).
 - Vyhlazování hran (kvalita grafiky) se změní až po obnovení stránky.
 - Bez souborů ilustrací, loga a zvuků hra ukáže CSS pozadí a textové logo a hraje potichu.
 - Panel nastavení neumí kvalitu náhledu v otevřeném lobby změnit za běhu (projeví se při

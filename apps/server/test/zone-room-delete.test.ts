@@ -88,14 +88,22 @@ describe('ZoneRoom and character deletion (M4.11)', () => {
     expect(gate.tryBeginDelete(character.id)).toBeNull();
     await player.room.leave();
     await eventually(() => expect(gate.isPresent(character.id)).toBe(false));
+    expect(gate.enteredAtMs(character.id)).toBeNull();
   });
 
-  it('a character waiting for a reconnect is present', async () => {
+  it('a character waiting for a reconnect is present, with the time it came in', async () => {
     const character = add(TOWN.x, TOWN.z + 2);
+    const before = Date.now();
     const player = await join(character);
+    const enteredAt = gate.enteredAtMs(character.id);
+    expect(enteredAt).toBeGreaterThanOrEqual(before);
+    expect(enteredAt).toBeLessThanOrEqual(Date.now());
     void player.room.leave(false); // drop without consent: the room waits 30 s
     await sleep(300);
     expect(gate.isPresent(character.id)).toBe(true);
+    // A page reload before the first save: the lobby still learns that it was played last.
+    expect(harness.characters.savesOf(character.id)).toHaveLength(0);
+    expect(gate.enteredAtMs(character.id)).toBe(enteredAt);
     expect(gate.tryBeginDelete(character.id)).toBeNull();
   });
 

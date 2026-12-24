@@ -173,15 +173,16 @@ describe('QuestLogStore (M6.1)', () => {
     expect(store.steps('quest.caps')).toHaveLength(store.goals('quest.caps').length);
   });
 
-  it('refuses a fifth tracked quest', () => {
+  it('refuses a quest over the limit of the tracker', () => {
     const { store } = testStore();
     store.applyLog(logOf());
-    for (const id of ['quest.a', 'quest.b', 'quest.c', 'quest.d']) {
+    const ids = ['quest.a', 'quest.b', 'quest.c', 'quest.d', 'quest.e', 'quest.f', 'quest.g'];
+    for (const id of ids) {
       expect(store.setTracked(id, true)).toBe(true);
     }
-    expect(store.setTracked('quest.e', true)).toBe(false);
+    expect(store.setTracked('quest.h', true)).toBe(false);
     store.trackFirst('quest.c');
-    expect(store.tracked()).toEqual(['quest.c', 'quest.a', 'quest.b', 'quest.d']);
+    expect(store.tracked()).toEqual(['quest.c', ...ids.filter((id) => id !== 'quest.c')]);
   });
 
   it('tells its listeners after every change, and only then', () => {

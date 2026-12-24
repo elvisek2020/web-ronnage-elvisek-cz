@@ -124,8 +124,12 @@
   min-height: 0;
   margin: 0;
   padding: 0 8px 6px 14px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   list-style: none;
+}
+.quest-tracker__list.rl-scroll > .qt {
+  margin-bottom: 0;
 }
 .qt {
   padding: 4px 0 5px;
@@ -235,10 +239,20 @@
   color: var(--rl-gold);
   font-weight: 700;
 }
-.qt__more {
-  padding: 3px 0 2px 26px;
-  border-top: 1px solid rgb(241 214 142 / 16%);
-  color: var(--rl-fg-2);
+/* A column too low for all goals: the last rows are one line each (`wholeRows`). */
+.qt.is-short {
+  padding: 2px 0;
+}
+.qt.is-short .qt__name {
+  min-height: 24px;
+}
+.qt.is-short .qt__name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qt.is-short .qt__goals {
+  display: none;
 }
 /*
  * M4.18 (docs/milestones/M4.18.md §5): the tracker never goes away. One line under the waystone panel (as wide as it)

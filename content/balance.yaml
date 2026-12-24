@@ -150,13 +150,17 @@ combat:
   # Longest approach path; a target that can only be reached by a longer detour is lost.
   max_chase_path_m: 60
   # A player who leaves during a fight stays in the world (attackable) until out of combat
-  # (regen.out_of_combat_s without a hit) or dead, but at most this many seconds.
+  # (regen below) or dead, but at most this many seconds.
   logout_linger_max_s: 30
 
 # HP/MP regeneration out of combat (M3, sim module `vitals`).
 regen:
   # Seconds without dealing or taking a hit before regeneration starts.
   out_of_combat_s: 8
+  # Players only: this long after the last hit the fight is over already, running lock included, when nothing alive fights
+  # on: no creature attacks the character or comes for it, the character attacks none, no poison runs, and every creature
+  # it exchanged blows with in the last out_of_combat_s is dead or unhurt. So nobody rests beside a wounded enemy.
+  fight_over_s: 1.5
   # Share of maximum HP/MP regained per second (0.02 = 2 % per second). M4.13: wounded mobs no longer
   # heal at once when they give up a fight, this slow regeneration is their only way back to full
   # health (5 % per second = 20 s from nearly dead, after out_of_combat_s without a hit).
@@ -165,7 +169,7 @@ regen:
   mob_hp_pct_per_s: 0.05
   # M4.8 (ADR 0025, sim module `rest`): a sitting character regenerates HP and MP this many times
   # faster (3 = 6 % per second instead of 2 %). Sitting is only allowed out of combat
-  # (out_of_combat_s), and any own movement, attack or hit taken stands the character up.
+  # (see above), and any own movement, attack or hit taken stands the character up.
   sit_factor: 3
 
 # M4.18 (ADR 0070, docs/milestones/M4.18.md §2, sim module `hazards`): ground that hurts players, never creatures. The keys of

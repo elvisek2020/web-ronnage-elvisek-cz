@@ -78,7 +78,7 @@ export const PLAY_LIMITS = {
   firstFightMinHpShare: 0.5,
   /** Before a further fight, rest (passive mobs never attack first) when HP is below this share… */
   restBelowHpShare: 0.5,
-  /** …until it is back at this share (balance.regen: 8 s out of combat, then 2 %/s). */
+  /** …until it is back at this share (balance.regen: 2 %/s once the fight is over). */
   restUntilHpShare: 0.9,
   /** One fight. */
   fight: 60_000,
@@ -87,10 +87,10 @@ export const PLAY_LIMITS = {
   /** Crossing the ford from bank to bank must not detour over the bridge (metres). */
   fordMaxPathM: 20,
   /**
-   * balance.regen.out_of_combat_s (8 s) in ms: the in-combat leave right after the level-up kill
+   * balance.regen.fight_over_s (1.5 s) in ms: the in-combat leave right after the level-up kill
    * must happen within it, so it really starts a combat-logout linger.
    */
-  outOfCombat: 8_000,
+  outOfCombat: 1_500,
 } as const;
 
 /** Letters for generated character names (letters only, balance.character.name). */

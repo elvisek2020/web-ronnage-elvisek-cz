@@ -40,8 +40,8 @@
  *
  * v7 (M4.16, docs/milestones/M4.16.md §2): new default keys and running by default (untouched old
  * defaults move, `controls.keysNotice` asks for one quiet notice), `interface.monitor` replaces
- * `graphics.showFps` and `interface.showPing`. `audio`, `graphics`, `interface.uiScale` and
- * `interface.monitor` stay on this device; the rest follows the account (`account-settings/`, ADR 0056).
+ * `graphics.showFps` and `interface.showPing`. `graphics` and `interface.showMapBots` stay on this device;
+ * the rest follows the account (`account-settings/`, ADR 0056).
  */
 import { z } from 'zod';
 import {
@@ -169,13 +169,8 @@ export const InterfaceSettingsSchema = z.strictObject({
     .int()
     .min(0)
     .max(MINIMAP_ZOOM_RADII_M.length - 1),
-  /** M4.16: „Monitor výkonu“ at the bottom left (`ui/perf-monitor/`); per device. */
+  /** M4.16: „Monitor výkonu“ at the bottom left (`ui/perf-monitor/`). */
   monitor: z.boolean(),
-  /**
-   * M4.18 (docs/milestones/M4.18.md §7): the location code by the chat and at the mouse in the atlas; set in „Správa hry“,
-   * shown to staff only; per device.
-   */
-  showLocation: z.boolean(),
   /** Bots of the server on the atlas of staff (switch „Pocestní“ in its legend); per device. */
   showMapBots: z.boolean(),
   /**
@@ -225,7 +220,6 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     minimapRotate: true,
     minimapZoom: 1,
     monitor: false,
-    showLocation: false,
     showMapBots: true,
     showStatus: true,
   },

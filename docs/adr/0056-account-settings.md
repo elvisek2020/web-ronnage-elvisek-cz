@@ -16,7 +16,7 @@ Vlastník hraje v Safari a v aplikaci, tedy ve dvou prohlížečích, a každý 
 
 1. **Jednotkou je část** (`controls`, `camera`, `view`, `chat`; na postavu `tutorial`, `tracking`, `pins`, `fog`).
    K účtu patří, co patří člověku. V zařízení zůstává, co patří jemu: kvalita grafiky, celá obrazovka, velikost
-   rozhraní, hlasitosti a monitor výkonu.
+   rozhraní, hlasitosti a monitor výkonu. (Poslední tři od dodatku níže patří k účtu.)
 2. **Moduly nastavení se nemění.** Dál čtou a píšou `localStorage` a o účtu nevědí. Vedle nich stojí
    vrstva, která slyší jejich zápisy a mluví se serverem. Bez přihlášení a bez spojení je proto všechno jako dřív.
 3. **Vyhrává novější změna části.** Zařízení posílá, **jak je změna stará**, ne kolik je hodin, takže špatně
@@ -52,3 +52,22 @@ Vlastník hraje v Safari a v aplikaci, tedy ve dvou prohlížečích, a každý 
 - Kdo vstoupí do světa dřív, než účet odpověděl, hraje s kopií v zařízení. Co svět zatím zapíše sám (průvodce,
   sledované úkoly, špendlíky), nepřebije změnu odjinud; průvodci se sjednotí.
 - Smazání postavy maže její části na serveru a při příštím seznamu postav i v prohlížeči.
+
+## Dodatek (2026-12-24): i hlasitosti, velikost rozhraní a monitor výkonu
+
+Majitel chce mít na všech zařízeních i zvuk, velikost rozhraní a monitor výkonu. V zařízení zůstává kvalita grafiky,
+celá obrazovka a přepínač botů na mapě správců.
+
+1. **Dvě nové části účtu,** `audio` (pět kanálů, hlasitost a vypínač, 512 B) a `display` (`uiScale`, `monitor`, 256 B),
+   obě ve formátu 1. Ne nová pole ve `view`: vyšší formát by starším klientům celé `view` zmrazil (bod 5), kdežto část,
+   kterou neznají, přeskočí. Databáze jména částí neomezuje, migrace proto není potřeba a `PROTOCOL_VERSION` zůstává.
+2. **Hodnoty z doby, kdy patřily zařízení, se nevynulují.** Prohlížeč je má bez záznamu o porovnání, takže platí bod 4:
+   účet vyhraje, jen když už svoje hodnoty má, jinak si zařízení nechá svoje a pošle je. Do prvního porovnání nepatří
+   žádnému z hráčů jednoho prohlížeče, proto je střídání účtů (bod 6) napoprvé nesmaže.
+3. **Chybějící nebo neplatná položka** nechá hodnotu zařízení, u zvuku po kanálech i uvnitř kanálu.
+4. **Posuvník:** změna účtu odchází 2 s po poslední změně, nejpozději 10 s po první. Dřív se čekalo 2 s od první, takže
+   minuta tažení by narazila na limit 30 požadavků. V jedné dávce odejde každá část nejvýš jednou: na pomalém spojení
+   by jinak každá odpověď našla posuvník jinde a další požadavek by šel hned za ní.
+
+**Důsledky:** velikost rozhraní je na malém i velkém monitoru stejná, kdo ji chce jinou, mění ji na obou. První
+přihlášení na novém zařízení převezme hlasitosti účtu, i když si tam hráč před přihlášením zvuk ztlumil.

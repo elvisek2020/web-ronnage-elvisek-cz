@@ -370,10 +370,10 @@ describe('opening view and clicks (M4.15)', () => {
   });
 
   it('the staff test mode walks to the ground, staff jump to any stone (M4.17)', () => {
-    const superMode = { walk: true, jump: true, coordinates: false, characters: true };
+    const superMode = { walk: true, jump: true, characters: true };
     expect(left(superMode, null)).toEqual({ kind: 'walk', x: 500, z: 600 });
     expect(left(superMode, null, { x: -1, z: 5 })).toBeNull();
-    const staff = { walk: false, jump: true, coordinates: false, characters: true };
+    const staff = { walk: false, jump: true, characters: true };
     expect(left(staff, null)).toBeNull();
     for (const rights of [staff, superMode]) {
       for (const state of [...states, 'travel'] as const) {

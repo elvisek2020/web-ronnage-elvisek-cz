@@ -141,7 +141,7 @@ ui.gm.result:
   bots_load_started: 'Zátěžový test začal: {count, plural, one {# bot} few {# boti} other {# botů}}, {minutes, plural, one {# minuta} few {# minuty} other {# minut}}.'
   bots_stopped: Boti odcházejí.
 # Answer to a player who blocks or reports a bot.
-ui.moderation.result.bot: '{name} je pocestný: postavu řídí hra, nikdo za ní nesedí. Když dělá něco divného, pošli to prosím přes Nahlásit chybu.'
+ui.moderation.result.bot: '{name} je pocestný: postavu řídí hra, nikdo za ní nesedí. Když dělá něco divného, pošli to prosím přes Zpětnou vazbu.'
 ui.monitor.server: Server
 ui.monitor.server_value: 'procesor {cpu, number, integer} %, paměť {memory, number, integer} MB'
 ui.monitor.server_bots: '{count, plural, one {# bot} few {# boti} other {# botů}}'

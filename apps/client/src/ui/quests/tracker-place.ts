@@ -70,6 +70,34 @@ export function trackerPlace(room: TrackerRoom): TrackerPlace {
   return { place: dock && !windows.some(covered) ? 'dock' : 'foot' };
 }
 
+/**
+ * How many rows of the list keep their goals; the ones after them are one line each. The first row always
+ * keeps them; when even that is too high (the rest folded), the list scrolls.
+ */
+export function wholeRows(
+  room: number,
+  whole: readonly number[],
+  folded: readonly number[],
+): number {
+  let count = whole.length;
+  let height = whole.reduce((sum, one) => sum + one, 0);
+  while (count > 1 && height > room) {
+    count--;
+    height += (folded[count] ?? 0) - (whole[count] ?? 0);
+  }
+  return count;
+}
+
+/**
+ * Where the list stands after a new layout: where the player scrolled it, but at the top once another quest
+ * is the first one, because that is the one the compass and the maps point at.
+ */
+export const keptScroll = (
+  before: string | null,
+  first: string | null,
+  scrollTop: number,
+): number => (first === before ? scrollTop : 0);
+
 /** Beside a window the tracker is as wide as the minimap. */
 export const NARROW_PX = 184;
 /** Width of the list by the width of the HUD; `beside` = the character window or the skill book is open. */

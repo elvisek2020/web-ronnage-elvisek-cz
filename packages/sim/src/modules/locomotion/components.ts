@@ -9,7 +9,8 @@ export interface Run {
   intent: boolean;
   /**
    * `clock.nowMs` until which the combat lockout suppresses running; 0 = not locked. Raised to
-   * now + `balance.movement.run_combat_lockout_s` by every swing or hit the entity deals or takes.
+   * now + `balance.movement.run_combat_lockout_s` by every swing or hit the entity deals or takes;
+   * cleared sooner when the fight is over (`isFightOver` of `vitals`).
    */
   lockedUntilMs: number;
   /** intent && not locked, as last applied through `setSpeedFactor` (change detection). */

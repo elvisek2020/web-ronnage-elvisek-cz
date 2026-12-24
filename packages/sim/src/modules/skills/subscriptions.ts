@@ -1,9 +1,29 @@
-import type { EntityId, EventBus, SimContext } from '../../core';
+import type { EntityId, EventBus, SimContext, World } from '../../core';
 import { MovePath } from '../movement';
+import { Faction, isAlive, registerFightSource } from '../vitals';
 import { cancelCast, knownSkillsOf } from './api';
 import { endApproach } from './approach';
 import { Casting, SkillApproach } from './components';
 import { SKILLS_MODULE_ID } from './types';
+
+/**
+ * Fight source of `vitals`: a cast (with the auto-attack it goes back to) or a walk into range that an enemy aims at
+ * `entity`, or `entity` at a living enemy. Heals and buffs for a friend are no fight.
+ */
+function isCastOn(world: World, entity: EntityId): boolean {
+  const hostile = (a: EntityId, b: EntityId): boolean =>
+    isAlive(world, a) &&
+    isAlive(world, b) &&
+    world.get(a, Faction)?.id !== world.get(b, Faction)?.id;
+  const aims = (caster: EntityId): (EntityId | null | undefined)[] => {
+    const casting = world.get(caster, Casting);
+    return [casting?.target, casting?.resumeAttack, world.get(caster, SkillApproach)?.target];
+  };
+  if (aims(entity).some((aim) => aim != null && hostile(entity, aim))) return true;
+  return world
+    .query(Casting)
+    .some((caster) => aims(caster).includes(entity) && hostile(caster, entity));
+}
 
 /**
  * M7.md §6.1.4: interrupts of a running cast and `skills.learned`.
@@ -26,6 +46,7 @@ import { SKILLS_MODULE_ID } from './types';
  */
 export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   const { world, content } = ctx;
+  registerFightSource(world, isCastOn);
 
   const interruptOwn = (entity: EntityId): void => {
     if (world.exists(entity) && world.has(entity, Casting)) cancelCast(ctx, entity, 'moved');

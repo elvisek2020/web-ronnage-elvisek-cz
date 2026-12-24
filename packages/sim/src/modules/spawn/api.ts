@@ -1,13 +1,9 @@
 import type { ContentBundle, Mob as MobTemplate } from '@ronnage/content-schema';
 import type { EntityId, SimContext, World } from '../../core';
-import { InZone, navGridFor, nearestWalkable } from '../spatial';
-import { isAlive } from '../vitals';
+import { navGridFor, nearestWalkable } from '../spatial';
 import { Mob } from './components';
-import { createMobEntity } from './slots';
-import { spawnStateOf } from './state';
-
-/** M5.1: `Mob.slot` of mobs spawned by `spawnMobAt` (no spawn slot, never respawned). */
-export const LOOSE_SLOT = -1;
+import { createMobEntity, livingMobOf } from './slots';
+import { isRareComing, LOOSE_SLOT, spawnStateOf } from './state';
 
 /** Content template of a mob entity, or undefined for non-mobs / unknown templates. */
 export function mobTemplateOf(
@@ -83,30 +79,11 @@ export function removeMob(ctx: SimContext, entity: EntityId): boolean {
 }
 
 /**
- * M4.18 (docs/milestones/M4.18.md §4): the living mob of a template in a zone, null when there is none (smallest entity id
- * first). Slow (every mob): for events, not for ticks.
- */
-export function livingMobOf(world: World, zoneId: string, templateId: string): EntityId | null {
-  for (const entity of world.query(Mob, InZone)) {
-    if (world.get(entity, Mob)?.templateId !== templateId || !isAlive(world, entity)) continue;
-    if (world.get(entity, InZone)?.zoneId === zoneId) return entity;
-  }
-  return null;
-}
-
-/**
  * M4.13 (ADR 0046): a strong mob (`rank: rare` or `ai.leash_reset`): gives up at its leash and heals, and stands alone
  * (`callRare`).
  */
 export function isStrongMob(template: MobTemplate): boolean {
   return template.rank === 'rare' || template.ai.leash_reset === true;
-}
-
-/** M4.18: a called mob of this template is on its way (`callRare`), it does not live yet. */
-export function isRareComing(world: World, zoneId: string, templateId: string): boolean {
-  return spawnStateOf(world).slots.some(
-    (slot) => slot.nextMobId === templateId && slot.zoneId === zoneId,
-  );
 }
 
 /**

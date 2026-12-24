@@ -62,7 +62,8 @@ než cokoli změní.
 0. M5: šablona – slot s `rare` táhne při každém pokusu o (re)spawn jedno číslo ze sdíleného proudu
    (`rng.chance(rare.chance)`) a při zásahu vezme `rare.mobId`, jinak `mobId`. Sloty bez `rare`
    netáhnou nic, takže obsah bez vzácných spawnů má beze změny stejný proud náhody.
-1. Oblast: obdélník `mob_area` z mapy zóny (`area`), nebo kruh `center` + `radius` (zóny bez mapy).
+1. Oblast: obdélník `mob_area` z mapy zóny (`area`), nebo kruh `center` + `radius`. Vzácný mob s `rare.lair` má vlastní kruh
+   (viz „Doupata“).
 2. Až `balance.spawn.spawn_attempts` náhodných bodů přes `ctx.rng` (obdélník: `x = rng.float(x0,
 x0 + width)`, `z = rng.float(z0, z0 + depth)`; kruh: `r = radius·√rng.next()`, `a =
 rng.float(0, 2π)`); bere se první průchozí (`isWalkable`).
@@ -183,3 +184,24 @@ cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
 - `mob.hazard_proof` → komponenta `GroundProof` z `movement`: tvor chodí po té zemi rovně.
 - Greenhollow má 1 198 mobů (dřív 645), limit `MAX_ZONE_MOBS` je 1 200. Nové spawny jsou na konci `zone.spawns`; skupina = víc
   spawnů ve stejném kruhu.
+
+## Doupata (`rare.lair`)
+
+Vzácný mob bez `lair` se objeví v oblasti spawnu, tedy uprostřed obyčejných. U začátečníků to znamenalo Pramatku (úroveň 5) mezi
+snovačkami úrovně 2. Nepovinné `rare.lair { center, radius }` ji dá do vlastního kouta:
+
+- `chance`, `after` i počítání lovu zůstávají, mění se místo, kde se vzácný mob objeví a kde má domov. Platí i pro přivolaného
+  (`callRare`), i když ho přivolá tvor ze sousedního spawnu téže půdy. Lovcům ho ukazuje `rare_sighting` jako dřív, protože posílá
+  skutečnou polohu.
+- **Lovišti nikoho nebere:** v doupěti žije mimo sloty (`LOOSE_SLOT`) a slot přivede zároveň i svého obyčejného tvora. Jinak by louka
+  měla o vlka méně, dokud by Šedotesáka někdo náhodou nenašel. Po přivolání přijde obyčejný tvor až za svůj `respawn_s`, aby lov
+  neuspíšil návrat silného moba. Po smrti se vzácný mob sám neobnovuje, další přijde zase losem nebo přivoláním.
+- Náhodou nepřijde, dokud jeden takový v zóně žije nebo je přivolaný na cestě (`isRareComing`), v koutě by se jinak nepozorovaně
+  hromadili. Los slotu proběhne vždy.
+- Do limitu `MAX_ZONE_MOBS` se doupě počítá jako jeden mob navíc.
+- `content:check` drží doupě ve stejných pravidlech jako kruhové spawny (dosažitelnost, města, kameny, cesty).
+- **V úžlabině** mají doupě Šedotesák (242, 16) a Pramatka (202, 8), oba v severovýchodním koutě Kotliny. Prastarý kamenokrunýř
+  má kruhový spawn (146, 239) v jihozápadním rohu Skalnatého svahu, mimo chrousty. Stará mechovka je mírumilovná a o úroveň vyšší,
+  zůstává na louce.
+- `tools/sim-runner/src/valley-lairs.test.ts` hlídá každou dvojici: silný nebo aspoň o 3 úrovně vyšší agresivní tvor musí mít od
+  domova slabších víc než svůj dosah (`aggro_range`, `pack_call`) a toulání obou (`wander_radius_m`).

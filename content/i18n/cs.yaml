@@ -202,6 +202,9 @@ ui.title:
   settings: Nastavení
   about: O hře
   logout: Odhlásit se
+  logout_title: Odhlásit se?
+  logout_text: Postavy na účtu zůstanou. Příště bude potřeba zadat e-mail a heslo.
+  logout_cancel: Zrušit
   quality_toggle: 'Kvalita grafiky: {quality}'
   hints_label: Ovládání nabídky
   hint_navigate_keys: '↑ ↓'
@@ -255,7 +258,6 @@ ui.menu:
   resume: Pokračovat ve hře
   settings: Nastavení
   leave: Opustit svět
-  logout: Odhlásit se
 
 ui.settings:
   title: Nastavení
@@ -1408,7 +1410,9 @@ ui.hud_menu:
   tooltip: '{label} ({key})'
 ui.status_box:
   setting: Zobrazovat stavový panel
-  setting_hint: Připojení, jméno postavy, oblast a počet hráčů v levém horním rohu.
+  setting_hint: Připojení, jméno a úroveň postavy, oblast a počet hráčů v levém horním rohu.
+  # Stands right after the name of the character.
+  level: '· úroveň {level}'
   menu_status: 'Stav připojení: {status}'
 ui.settings_tabs:
   label: Části nastavení
@@ -1476,7 +1480,7 @@ ui.lobby_create:
 # parallel M4.11 / M6.2 merge cleanly. Gender-neutral wording. Owner of the texts: client writer (W2);
 # the ui.gm.result.* lines are rendered from GM_SUCCESS_KEYS / GM_REJECT_REASONS (params fixed).
 ui.admin.bugs:
-  tab: Hlášení chyb
+  tab: Zpětná vazba
   tab_badge: '{count, plural, one {# nové hlášení} few {# nová hlášení} other {# nových hlášení}}'
   filter_label: Zobrazit
   filter_new: Nová
@@ -1657,7 +1661,7 @@ ui.gm.result.bug_reports_listed: '{count, plural, one {Načteno # hlášení.} f
 ui.gm.result.bug_report_shown: 'Hlášení {ref}.'
 ui.gm.result.bug_report_marked: '{status, select, new {Hlášení {ref} je zase mezi novými.} seen {Hlášení {ref} je označené jako přečtené.} other {Hlášení {ref} je vyřešené.}}'
 ui.gm.result.bug_report_not_found: Hlášení už neexistuje (mohlo se smazat po uplynutí doby uchování).
-ui.gm.result.bug_reports_disabled: Hlášení chyb nejsou na tomto serveru dostupná.
+ui.gm.result.bug_reports_disabled: Zpětná vazba není na tomto serveru dostupná.
 ui.gm.result.announce_history: '{count, plural, one {Načteno # oznámení.} few {Načtena # oznámení.} other {Načteno # oznámení.}}'
 ui.gm.result.maintenance_history: '{count, plural, one {Načten # záznam o údržbě.} few {Načteny # záznamy o údržbě.} other {Načteno # záznamů o údržbě.}}'
 # M4.12 round 3 (docs/milestones/M4.12.md §17): fixed action columns, what keeps a confirm
@@ -2352,14 +2356,15 @@ ui.reset:
 
 ui.bug_report:
   # Entry in the Esc game menu.
-  menu_item: Nahlásit chybu
-  title: Nahlásit chybu
-  intro: Popiš prosím, co se stalo, co se mělo stát a jak se k tomu dá dostat.
-  description: Popis chyby
+  # Faults as well as ideas; keys, route and table keep the name of the first kind.
+  menu_item: Zpětná vazba
+  title: Zpětná vazba
+  intro: Co se rozbilo, co ti vadí, nebo co by šlo udělat líp? U chyby prosím připiš, co se mělo stát a jak se k ní dá dostat.
+  description: Tvoje zpráva
   description_hint: '{min, plural, one {Aspoň # znak} few {Aspoň # znaky} other {Aspoň # znaků}}, nejvýš {max}.'
   counter: '{count} / {max}'
-  too_short: '{min, plural, one {Popis musí mít aspoň # znak.} few {Popis musí mít aspoň # znaky.} other {Popis musí mít aspoň # znaků.}}'
-  too_long: '{max, plural, one {Popis může mít nejvýš # znak.} few {Popis může mít nejvýš # znaky.} other {Popis může mít nejvýš # znaků.}}'
+  too_short: '{min, plural, one {Zpráva musí mít aspoň # znak.} few {Zpráva musí mít aspoň # znaky.} other {Zpráva musí mít aspoň # znaků.}}'
+  too_long: '{max, plural, one {Zpráva může mít nejvýš # znak.} few {Zpráva může mít nejvýš # znaky.} other {Zpráva může mít nejvýš # znaků.}}'
   category_label: Kategorie (nepovinné)
   category_none: Bez kategorie
   category.gameplay: Hratelnost
@@ -2369,9 +2374,9 @@ ui.bug_report:
   category.performance: Výkon
   category.text: Texty a překlady
   category.other: Jiné
-  privacy: Spolu s popisem pošleme verzi hry, zónu, pozici postavy, velikost okna, údaje o prohlížeči (User-Agent) a poslední chyby z konzole. Hlášení se uloží k identifikátoru účtu. Žádné další osobní údaje.
-  submit: Odeslat hlášení
+  privacy: Spolu se zprávou pošleme verzi hry, zónu, pozici postavy, velikost okna, údaje o prohlížeči (User-Agent) a poslední chyby z konzole. Zpráva se uloží k identifikátoru účtu. Žádné další osobní údaje.
+  submit: Odeslat
   cancel: Zrušit
   sending: Odesílám…
-  sent: 'Díky! Hlášení má číslo {ref}.'
+  sent: 'Díky! Zpráva má číslo {ref}.'
   close: Zavřít

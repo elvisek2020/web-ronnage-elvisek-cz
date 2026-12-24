@@ -3,7 +3,6 @@ import type { EntityId, SimContext, World } from '../../core';
 import { setImmobile, stopMoving } from '../movement';
 import { Position } from '../spatial';
 import {
-  CombatClock,
   CombatStats,
   Dead,
   Endless,
@@ -19,6 +18,7 @@ import {
   StatModifiers,
   type GearBonusComponent,
 } from './components';
+import { markInCombat } from './fight';
 
 /** Module id written into `Immobile.by` on death. */
 export const VITALS_MODULE_ID = 'vitals';
@@ -60,9 +60,9 @@ export function applyDamage(
 
   const hp = world.has(target, Endless) ? health.maxHp : Math.max(0, health.hp - points);
   world.add(target, Health, { hp, maxHp: health.maxHp });
-  if (hazard === undefined) markInCombat(ctx, target);
+  if (hazard === undefined) markInCombat(ctx, target, source);
   else pauseRegen(ctx, target);
-  if (source !== null && world.exists(source)) markInCombat(ctx, source);
+  if (source !== null && world.exists(source)) markInCombat(ctx, source, target);
   const by = hazard === undefined ? {} : { hazard };
   bus.emit('vitals.damaged', {
     entity: target,
@@ -106,28 +106,6 @@ export function healFull(ctx: SimContext, entity: EntityId): void {
 function pauseRegen(ctx: SimContext, entity: EntityId): void {
   const pauseMs = (ctx.content.balance.hazards?.regen_pause_s ?? 0) * 1000;
   if (pauseMs > 0) ctx.world.add(entity, RegenPause, { untilMs: ctx.clock.nowMs + pauseMs });
-}
-
-/** Records that the entity just took part in a fight (a miss counts too). */
-export function markInCombat(ctx: SimContext, entity: EntityId): void {
-  const { world } = ctx;
-  if (!world.exists(entity) || !world.has(entity, Health)) return;
-  world.add(entity, CombatClock, { lastMs: ctx.clock.nowMs });
-}
-
-/**
- * True when the entity dealt or took a hit (CombatClock) less than `balance.regen.out_of_combat_s`
- * ago, i.e. it does not regenerate yet. The server uses it for the combat-logout linger.
- */
-export function isInCombat(
-  ctx: Pick<SimContext, 'world' | 'clock' | 'content'>,
-  entity: EntityId,
-): boolean {
-  const { world, clock, content } = ctx;
-  if (!world.exists(entity)) return false;
-  const clockOf = world.get(entity, CombatClock);
-  if (!clockOf) return false;
-  return clock.nowMs - clockOf.lastMs < content.balance.regen.out_of_combat_s * 1000;
 }
 
 /** True when the entity exists, has Health and no Dead. */

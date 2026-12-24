@@ -90,6 +90,7 @@ describe('authenticateZoneJoin moderation profile', () => {
       appearance: {},
       version: 1,
       createdAt: new Date(0),
+      lastPlayedAt: null,
     };
     let gateCalls = 0;
     const deps = testDeps({

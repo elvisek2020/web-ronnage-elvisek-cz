@@ -460,7 +460,8 @@ Phases: commands → `spawn.respawn` (pre_update 0) → `ai.think` (pre_update 1
   `Faction {id: 'player' | 'monster'}`, `CombatClock {lastMs}`. API: `applyDamage(ctx, target,
 amount, source)` → `DamageResult {hp, died}` (the only way to lower HP; at 0: `Dead`,
   `stopMoving`, `Immobile`, `vitals.died`), `healFull`, `markInCombat`, `isAlive(world, e)`,
-  `isInCombat({world, clock, content}, e)` (hit dealt/taken within `regen.out_of_combat_s`),
+  `isInCombat({world, clock, content}, e)` (hit dealt/taken within `regen.out_of_combat_s`; players: only
+  `regen.fight_over_s` when nothing alive fights on, `isFightOver`, `docs/modules/vitals.md` „Konec boje“),
   `hpPercent(hp, maxHp)`. Command `vitals.respawn` (`VITALS_COMMANDS.respawn`; errors
   `invalid_actor`, `invalid_payload`, `not_dead`). Events `vitals.damaged {entity, source, amount,
 hp, maxHp}`, `vitals.died {entity, killer, x, z}`, `vitals.respawned {entity, x, z, heading}`.
@@ -1204,7 +1205,8 @@ open v5 tab gets `4001 error.outdated_client` on join and reloads.
   order 20, before `movement.advance`), event `locomotion.run_changed {entity, run, locked, lockStarted}`, query
   `runStateOf(world, nowMs, entity) → {run, locked, active} | null`. Every swing (hit, crit or
   miss) dealt or taken and every `vitals.damaged` locks running for
-  `balance.movement.run_combat_lockout_s` (0 = never); `vitals.respawned` clears the lock.
+  `balance.movement.run_combat_lockout_s` (0 = never); `vitals.respawned` and the end of the
+  fight (`isFightOver` of `vitals`) clear the lock.
 - The run intent is not persisted: the client re-sends `set_run` after every `self`.
 
 ### Server adapter (`apps/server`)
@@ -1872,7 +1874,8 @@ reloads.
   - `sit_rejected {reason, i18nKey}` for a refused `sit {sit: true}`: `invalid`
     (`error.invalid_message`: no controllable character, sim `invalid_actor`/`invalid_payload`),
     `dead` (`error.sit_dead`), `in_combat` (`error.sit_in_combat`: own swing or hit taken, also a
-    miss, less than `balance.regen.out_of_combat_s` ago, the window that stops regeneration).
+    miss, less than `balance.regen.out_of_combat_s` ago, the window that stops regeneration; once nothing alive
+    fights on only the optional `balance.regen.fight_over_s`, which also ends the run lock).
     Standing up is never refused.
   - M4.9: own movement while seated no longer stands the character up; it is refused with
     `error.sit_stand_first` (see "M4.9 contracts").
@@ -3757,7 +3760,8 @@ addenda of 2026-12-23 to ADR 0031, 0032 and 0033. The client part is in the clie
 - **HTTP** (`src/account-settings.ts`, Bearer, no e-mail gate): `GET /api/settings` → `{sections: [{section,
 characterId?, format, ageMs, data}]}`; `PUT /api/settings {sections: 1–16 × {section, characterId?, format, ageMs,
 data}}` → what is stored now for each (a character that is not a living one of the account is left out). Account
-  sections `controls`, `camera`, `view`, `chat`; character sections `tutorial`, `tracking`, `pins`, `fog`; byte
+  sections `controls`, `camera`, `view`, `chat`, since 2026-12-24 also `audio` (`{<channel>: {volume, muted}}`, 512 B)
+  and `display` (`{uiScale, monitor}`, 256 B), which older clients skip; character sections `tutorial`, `tracking`, `pins`, `fog`; byte
   limits per section in the two constants, body 24 kB. 400 `invalid_request` also for `\u0000` and lone surrogates
   (PostgreSQL refuses them in `jsonb`), 429 over 30 per minute per account and method (scaled by
   `HTTP_RATE_LIMIT_SCALE`). `ageMs` is the age by the device's own clock.
@@ -3875,6 +3879,18 @@ Spec `docs/milestones/M6.4.md`, ADRs 0080 and 0081.
 - **Server:** `rooms/zone-staff-map.ts`; `SocialStaffMap` of `ZoneSocialHost`. A watcher that left, came back over a new connection or lost the role is dropped.
 - **Client:** `admin/staff-map.ts` (`StaffMap`), `MapRights.characters`, `WorldAtlas.setCharacters`, settings `interface.showMapBots` (additive, per device, default on).
 
+## Small release before M4.20 (no migration, protocol, content and settings versions unchanged)
+
+- **HTTP (additive):** `CharacterSummarySchema.lastPlayedAt?` = ISO time of the last save of the zone (`character.updated_at`, absent while it
+  equals `created_at`: never played); `CharacterRecord.lastPlayedAt: Date | null` in both repositories. The lobby opens with the latest one.
+  Entering saves nothing, so a character still in the zone (also one waiting for a reconnection) counts at least from its join:
+  `CharacterPresenceSource.enteredAtMs(id)` (`ZoneRoom`, asked through `CharacterDeletionGate`), used by `CharacterService.list`.
+- **Client:** the status box shows the level beside the name (`ui.status_box.level {level}`, `ProgressHud.level`, hidden until the first
+  `progress`); `MAX_TRACKED` 7 (section `tracking` stays format 1 and fits its 1024 bytes with the longest ids; an older client keeps the first
+  four); `interface.showLocation`, `MapRights.coordinates` and the keys `ui.location.*` are gone, a stored record with the switch loads without it;
+  `GameMenuOptions.logout` is gone (signing out only from the title and verify screens, `openLogoutDialog`); „Nahlásit chybu“ reads „Zpětná vazba“,
+  every key (`ui.bug_report.*`, `ui.admin.bugs.*`), route and table keeps its name.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).
@@ -3925,10 +3941,12 @@ entity, at: {x, z} | null}` (a new `entity` = the announcement; every 5 s after 
 - **Sim:** module `hazards` (system `hazards.burn`, `update` 30; command `hazards.shelter {entity, away}`, events `hazards.burned`,
   `hazards.changed`); `vitals.applyDamage(…, hazard)` = damage without a fight; component `GroundProof` of `movement` (set by `spawn` from
   `mob.hazard_proof`); `callRare`, `isRareComing`, `isStrongMob`, `livingMobOf`; `quests/hunt.ts` (`openHuntsOf`, `isHuntComing`). Path costs in `movement/ground.ts`; steering does not know them.
+  `ZoneSpawn.rare.lair? {center, radius}` (optional, no format change): the rare mob, called or by chance, lives there without a slot
+  (`Mob.slot` -1; its ground keeps `count` ordinary mobs); by chance only while none lives or was called.
 - **Room:** `rooms/zone-hazards.ts`, `rooms/rare-sightings.ts`.
 - **Content (optional):** `balance.hazards {interval_ms, release_ms, regen_pause_s, grace_s, grounds: {<ground>: {hp_pct_per_s, path_cost_m}}}`,
   `balance.spawn.rare_arrival_s`, `mob.hazard_proof`, `item.draught`, `rare.after` of a spawn (required where a `rare_hunt` quest asks for the
   mob, ≤ 20), `sfx.burn` and `rate` in `content/audio.yaml`. `MAX_ZONE_MOBS` 1 200.
-- **Client:** settings `interface.showLocation` (additive, per device, staff only); `giveAttackItsKey` (no version); account section `pins` is accepted by the
+- **Client:** `giveAttackItsKey` (no version); account section `pins` is accepted by the
   server for older clients, but neither read nor sent any more; `ronnage.mappin.v1.*` is deleted at start.
 - **Tools:** E2E scenario `wilds` (cracks and a whole rare hunt, in `game` and `all`), `settings` step 4b, `shop` step 8b.

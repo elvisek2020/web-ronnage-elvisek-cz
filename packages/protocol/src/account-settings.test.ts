@@ -13,7 +13,9 @@ const ok = (sections: unknown[]) => PutAccountSettingsRequestSchema.safeParse({ 
 
 describe('PUT /api/settings', () => {
   it('takes sections of the account and of a character', () => {
-    expect(ok([{ section: 'controls', ...change }])).toBe(true);
+    for (const section of Object.keys(ACCOUNT_SETTINGS_SECTIONS)) {
+      expect(ok([{ section, ...change }]), section).toBe(true);
+    }
     expect(ok([{ section: 'fog', characterId, ...change }])).toBe(true);
   });
 
@@ -25,7 +27,7 @@ describe('PUT /api/settings', () => {
 
   it('refuses unknown sections, extra fields, bad numbers and data that is no object', () => {
     for (const bad of [
-      { section: 'audio', ...change }, // stays on the device
+      { section: 'graphics', ...change }, // stays on the device
       { section: 'controls', ...change, more: 1 },
       { section: 'controls', ...change, format: 0 },
       { section: 'controls', ...change, ageMs: -1 },

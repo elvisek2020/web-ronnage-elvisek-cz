@@ -597,7 +597,7 @@ describe('/api/characters', () => {
     const list = await call('GET', API_ROUTES.characters, { bearer });
     expect(list.status).toBe(200);
     expect(CharacterListResponseSchema.parse(list.body).characters).toEqual([
-      { ...character, level: 3 },
+      { ...character, level: 3, lastPlayedAt: expect.any(String) as string },
     ]);
   });
 

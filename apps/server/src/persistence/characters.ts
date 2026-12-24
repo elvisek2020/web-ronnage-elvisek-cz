@@ -42,6 +42,8 @@ export function toCharacterRecord(row: Character): CharacterRecord {
     appearance: row.appearance,
     version: row.version,
     createdAt: row.createdAt,
+    // A new row has one time in both columns; after that only `writeState` moves `updated_at`.
+    lastPlayedAt: row.updatedAt > row.createdAt ? row.updatedAt : null,
   };
 }
 

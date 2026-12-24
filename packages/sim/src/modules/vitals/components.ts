@@ -67,6 +67,15 @@ export interface CombatClock {
 export const CombatClock = defineComponent<CombatClock>('vitals.combat_clock');
 
 /**
+ * The creatures a player exchanged blows with within `balance.regen.out_of_combat_s`, and when (`markInCombat`). Private:
+ * ./fight.ts asks it whether the fight is over.
+ */
+export interface Foes {
+  list: { entity: EntityId; atMs: number }[];
+}
+export const Foes = defineComponent<Foes>('vitals.foes');
+
+/**
  * M5 (docs/milestones/M5.md §4.2): summed bonuses of the equipped items (`gearBonusOf` of
  * @ronnage/shared). Written by `vitals` on spawn (from `presence.player_entered.inventory`) and by
  * `inventory` through `setGearBonus` when equipment changes; read by every `derivePlayerStats`

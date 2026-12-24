@@ -1,5 +1,5 @@
 /**
- * DOM-free logic of the "Nahlásit chybu" dialog (P1, ADR 0019, docs/milestones/P1.md §8):
+ * DOM-free logic of the „Zpětná vazba“ dialog (P1, ADR 0019, docs/milestones/P1.md §8):
  * description validation and counter (Unicode code points of the trimmed text, like the server),
  * the request body with the technical context, and how a failed send is shown.
  */

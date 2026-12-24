@@ -272,7 +272,7 @@ import { attachQuestWorld } from './render/quest-world';
 import { createAreaBannerView } from './ui/nav/area-banner-view';
 import { questGoals } from './ui/nav/quest-map';
 import { createHazardHud, type HazardHud } from './ui/hazard-hud'; // M4.18
-import { createLocationPill, type LocationPill } from './ui/location-pill'; // M4.18
+import { openLogoutDialog } from './ui/logout-dialog';
 import { createQuestsUi, type QuestsUi } from './ui/quests/quests-ui';
 
 export interface AppDeps {
@@ -358,8 +358,6 @@ interface ActiveWorld {
   killedBy: string | null;
   /** M4.18: whole sentence of the death screen, undefined = the killer's name. */
   deathLine: string | undefined;
-  /** M4.18: location code of staff. */
-  location: LocationPill;
   /** M4.18: ground that hurts: chip and edge of the screen. */
   hazard: HazardHud;
   /** `performance.now()` of the last level-up notice: the kill notice of that tick must not hide it. */
@@ -626,7 +624,6 @@ export class App {
       }
       const active = this.active;
       if (!active) return;
-      if (next.interface.showLocation !== before.interface.showLocation) this.syncMapRights(active); // M4.18
       if (next.controls.bindings !== before.controls.bindings) {
         active.hud.combat.setActionKeys(next.controls.bindings);
         // M7: slot key hints (M4.9: 1–9, 0) and the skill book key of the empty slot hint.
@@ -903,7 +900,6 @@ export class App {
     this.menu = openGameMenu({
       ...this.shellContext(),
       leave: () => this.leaveWorld(),
-      logout: () => void this.logout(),
       // M4.15: both open above the menu, closing them shows it again (like Nastavení).
       reportBug: () => this.openBugReport(),
       // M4.10: „Správa hry“ only for staff.
@@ -922,7 +918,7 @@ export class App {
   }
 
   /**
-   * P1: "Nahlásit chybu" (game menu). The context is taken now: the character, the zone of the
+   * P1: „Zpětná vazba“ (game menu). The context is taken now: the character, the zone of the
    * connection and the last own position (nulls when not known yet).
    */
   private openBugReport(): void {
@@ -1663,7 +1659,7 @@ export class App {
         settings: this.settings,
         audio: this.audio,
         play: () => (signedIn ? this.showAccount() : this.showAuth(this.sessionLost)),
-        logout: () => void this.logout(),
+        logout: () => this.askLogout(),
         openPanel: (panel: ShellPanel) => openShellPanel(panel, this.shellContext(), 'side'),
         maintenanceNote: this.maintenanceNote(nav, 'title__maintenance'),
         desktopEntry: this.desktopEntry(nav),
@@ -1914,7 +1910,7 @@ export class App {
           void this.showCharacters();
           return true;
         },
-        logout: () => void this.logout(),
+        logout: () => this.askLogout(),
       }),
     );
   }
@@ -2158,11 +2154,6 @@ export class App {
     worldHud.setLagBadge(lagMs > 0 ? lagMs : null);
     const tutorial = this.createTutorial(worldHud);
     const monitor = this.createMonitor(worldHud, () => own()); // M4.16
-    const location = createLocationPill({
-      t,
-      copied: (code) => worldHud.showNotice('ui.location.copied', { code }),
-    }); // M4.18
-    worldHud.mountLocation(location.element);
 
     let unwatch: (() => void) | null = null;
     const visible = new Set<number>();
@@ -2531,14 +2522,6 @@ export class App {
       items: this.itemCatalog,
       quickMuteMinutes: bakedContextMuteMinutes(),
       events: events.store,
-      // M4.18: a setting of this device, no command.
-      location: {
-        get: () => this.settings.get().interface.showLocation,
-        set: (showLocation) => {
-          const settings = this.settings.get();
-          this.settings.set({ ...settings, interface: { ...settings.interface, showLocation } });
-        },
-      },
       players: () => zonePlayers, // M4.19
       announce: (i18nKey, params, panelOpen) => {
         chat.controller.notice(i18nKey, params);
@@ -2551,9 +2534,7 @@ export class App {
       // M4.15: the role is gone, so is the test mode (the server ends it in the same step).
       const active = own();
       if (active && !isStaffRole(status.role)) this.superStateChanged(active, SUPER_STATE_OFF);
-      const { showLocation } = this.settings.get().interface; // M4.18
-      const state = active?.superState ?? SUPER_STATE_OFF;
-      navHud.setMapRights(mapRights(status.role, state, showLocation)); // M4.17
+      navHud.setMapRights(mapRights(status.role, active?.superState ?? SUPER_STATE_OFF)); // M4.17
     });
     const updateNearby = () => {
       if (this.active?.connection === connection) {
@@ -3014,7 +2995,6 @@ export class App {
       dead: false,
       killedBy: null,
       deathLine: undefined,
-      location,
       hazard: createHazardHud({
         t,
         host: worldHud.element,
@@ -3257,7 +3237,6 @@ export class App {
       this.syncHudMenu(this.active); // M4.11
       this.syncLabelOccluders(this.active);
       this.questFrame(this.active); // M6.1
-      this.syncLocation(this.active); // M4.18
       this.syncTravelVeil(this.active); // M4.15
       // M4.16: a window opened over the HUD (M, F10): letting go over it must not take anything off the bar.
       const { drag } = this.active.hud;
@@ -3265,23 +3244,10 @@ export class App {
     }
   }
 
-  /** What the maps offer: the role, the test mode and the location switch decide (M4.17, M4.18). */
+  /** What the maps offer: the role and the test mode decide (M4.17). */
   private syncMapRights(active: ActiveWorld): void {
-    const { showLocation } = this.settings.get().interface;
     const { role } = active.chat.controller.status;
-    active.nav.setMapRights(mapRights(role, active.superState, showLocation));
-  }
-
-  private locationAt = Number.NEGATIVE_INFINITY;
-
-  /** M4.18: the location code of staff follows the walk, at most five times a second. */
-  private syncLocation(active: ActiveWorld): void {
-    const now = performance.now();
-    if (now - this.locationAt < 200) return;
-    this.locationAt = now;
-    const shown =
-      this.settings.get().interface.showLocation && isStaffRole(active.chat.controller.status.role);
-    active.location.update(shown ? (this.deps.world?.selfPose() ?? null) : null);
+    active.nav.setMapRights(mapRights(role, active.superState));
   }
 
   /** `performance.now()` of the previous frame for the quests in the world. */
@@ -4301,7 +4267,7 @@ export class App {
         });
         return;
       case 'outdated':
-        // Only a reload helps; the game menu still offers leaving and logging out.
+        // Only a reload helps; the game menu still offers leaving.
         this.dropLoading(active);
         active.hud.showEnded(end.errorKey, {});
         return;
@@ -4330,8 +4296,13 @@ export class App {
     void this.showCharacters();
   }
 
-  private async logout(): Promise<void> {
-    await this.logoutTo(null);
+  /** Signing out by the player always asks first. */
+  private askLogout(): void {
+    openLogoutDialog({
+      t: this.deps.t,
+      overlays: this.deps.hud.overlays,
+      confirm: () => void this.logoutTo(null),
+    });
   }
 
   /** Without a notice back to the title screen (M4.4), with one to the login form. */

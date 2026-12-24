@@ -2,13 +2,13 @@
  * Rare hunts (docs/milestones/M4.18.md §4): the count belongs to the hunter, the wanted mob comes at the latest after
  * `after` ordinary kills on its ground, once, and never while one lives.
  */
-import type { ContentBundle, Quest } from '@ronnage/content-schema';
+import type { ContentBundle, Quest, RareSpawn } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { EntityId } from '../../core';
 import { runTicks, WORLD_TEST_ZONE_ID } from '../../testing';
 import { QUEST_MOBS_AT, questWorld, TEST_KEEPER_ID } from '../../testing/quest-world';
 import { TRADE_MOB } from '../../testing/trade-fixture';
-import { livingMobOf } from '../spawn';
+import { livingMobOf, Mob } from '../spawn';
 import { applyDamage } from '../vitals';
 import { contextOf } from '../../testing';
 import { isHuntComing, questLogOf } from './index';
@@ -26,9 +26,9 @@ const hunt: Quest = {
 };
 
 /** The crowd of the fixture brings the rare mob by chance never, for a hunter after four kills. */
-const change = (content: ContentBundle): ContentBundle => {
+const withRare = (content: ContentBundle, lair?: RareSpawn['lair']): ContentBundle => {
   const zone = content.zones[WORLD_TEST_ZONE_ID]!;
-  const rare = { mob: RARE, chance: 0, after: AFTER } as const;
+  const rare = { mob: RARE, chance: 0, after: AFTER, lair } as const;
   return {
     ...content,
     mobs: {
@@ -41,7 +41,8 @@ const change = (content: ContentBundle): ContentBundle => {
     },
   };
 };
-const setup = () => questWorld({ extra: [hunt], change });
+const setup = (lair?: RareSpawn['lair']) =>
+  questWorld({ extra: [hunt], change: (content) => withRare(content, lair) });
 const rows = (kills?: number) => ({
   active: [
     {
@@ -84,6 +85,18 @@ describe('rare hunts (M4.18)', () => {
     runTicks(w.sim, 100);
     expect(living(w)).not.toBeNull();
     expect(isHuntComing(contextOf(w.sim), hunter, HUNT)).toBe(false);
+    slay(w, hunter);
+    expect(questLogOf(w.sim.world, hunter)?.active.get(HUNT)?.counts.a).toBe(1);
+  });
+
+  it('a called mob with a lair comes there, not where the last one died', () => {
+    const lair = { center: { x: at.x + 20, z: at.z + 12 }, radius: 2 };
+    const w = setup(lair);
+    const hunter = w.join('h', { at, rows: rows(AFTER - 1) });
+    w.kill(hunter);
+    runTicks(w.sim, 100);
+    const { homeX, homeZ } = w.sim.world.require(living(w)!, Mob);
+    expect(Math.hypot(homeX - lair.center.x, homeZ - lair.center.z)).toBeLessThanOrEqual(2);
     slay(w, hunter);
     expect(questLogOf(w.sim.world, hunter)?.active.get(HUNT)?.counts.a).toBe(1);
   });
@@ -144,7 +157,7 @@ describe('rare hunts (M4.18)', () => {
       extra: [
         { ...hunt, stages: [{ objectives: [{ id: 'a', kind: 'kill', mobs: [RARE], count: 2 }] }] },
       ],
-      change,
+      change: (content) => withRare(content),
     });
     const hunter = w.join('h', { at, rows: rows(AFTER - 1) });
     w.kill(hunter);
@@ -163,7 +176,7 @@ describe('a ground with a strong mob of its own (M4.18)', () => {
     questWorld({
       extra: [hunt],
       change: (content) => {
-        const full = change(content);
+        const full = withRare(content);
         const zone = full.zones[WORLD_TEST_ZONE_ID]!;
         const [crowd] = zone.spawns;
         const { rare, ...plain } = crowd!;

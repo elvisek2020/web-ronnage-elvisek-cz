@@ -60,7 +60,7 @@ beforeAll(async () => {
   api = await startApiServer(harness.deps, { characterGate: gate });
   // The room attached itself (`registry.room`, null until the first join); the tests replace the
   // source with a fake presence set.
-  gate.attach(() => ({ isCharacterPresent: (id) => present.has(id) }));
+  gate.attach(() => ({ isCharacterPresent: (id) => present.has(id), enteredAtMs: () => null }));
 });
 afterAll(async () => {
   await api.close();

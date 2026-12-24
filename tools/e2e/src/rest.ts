@@ -15,7 +15,7 @@
  *    with the own character as `src` or `dst`) `sit {sit: true}` -> `sit_rejected {in_combat}`.
  * 5. After the kill (more fights, at most `REST_LIMITS.maxFights` = 4, until the HP deficit is big
  *    enough to measure; a smaller deficit after the last fight shrinks both measurement windows,
- *    `measurementWindows`) it waits `out_of_combat_s` + 1 s, measures the HP regeneration rate
+ *    `measurementWindows`) it waits for the first HP that comes back, measures the HP regeneration rate
  *    standing, sits down and measures it seated: seated ≥ 2.5 × standing (expected 3×).
  *    Still seated in the meadow, an `attack` on a living mob out of reach (but within
  *    `max_target_distance_m`) -> `combat_rejected {out_of_range, error.sit_stand_first}` and the
@@ -88,7 +88,7 @@ export const REST_LIMITS = {
    * 4 beginner kills give at most 4 × 20 XP < 100 (xp_to_next[0]), so no level-up refills the HP.
    */
   maxFights: 4,
-  /** Slack after `out_of_combat_s` (measured from the last own combat event) before measuring. */
+  /** Slack after `out_of_combat_s` (from the last own combat event) for the regeneration to start. */
   outOfCombatSlack: 1_000,
   /** Standing measurement window. */
   standingWindow: 3_000,
@@ -547,9 +547,19 @@ export async function runRest(options: E2eOptions): Promise<void> {
 
     log('5. out of combat: regeneration standing vs seated');
     const lastCombatAt = zone.lastOwnCombatAt ?? Date.now();
-    const measureFrom =
-      lastCombatAt + REST_CONTENT.outOfCombatS * 1000 + REST_LIMITS.outOfCombatSlack;
-    if (measureFrom > Date.now()) await sleep(measureFrom - Date.now());
+    // The fight ends `fight_over_s` after a kill, `out_of_combat_s` when something still fights R: the
+    // first HP that comes back says which. Waiting the long time would heal the deficit meanwhile.
+    await waitFor(
+      'R: the HP come back after the fight',
+      REST_CONTENT.outOfCombatS * 1000 + REST_LIMITS.outOfCombatSlack,
+      () => {
+        const calm = hpSamplesOf(zone.vitalsLog, zone.vitalsTimes).filter(
+          (sample) => sample.atMs >= lastCombatAt,
+        );
+        return calm.length > 1 && calm.at(-1)!.hp > calm[0]!.hp;
+      },
+    );
+    log(`  regeneration started ${Date.now() - lastCombatAt} ms after the last blow`);
     check(zone.sitState?.sitting === false, 'R: seated before the standing window');
     const standingFrom = Date.now();
     await sleep(windows.standing);

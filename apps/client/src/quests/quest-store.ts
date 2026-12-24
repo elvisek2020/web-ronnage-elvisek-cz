@@ -234,7 +234,7 @@ export class QuestLogStore implements QuestStore {
 
   // --- tracking -------------------------------------------------------------------------------------
 
-  /** False = four are tracked already. */
+  /** False = `MAX_TRACKED` are tracked already. */
   setTracked(questId: string, on: boolean): boolean {
     const done = on ? this.tracking.add(questId) : (this.tracking.remove(questId), true);
     if (done) this.changed();

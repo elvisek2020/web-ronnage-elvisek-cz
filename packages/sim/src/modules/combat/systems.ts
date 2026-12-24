@@ -46,8 +46,8 @@ function swing(ctx: SimContext, src: EntityId, dst: EntityId, stats: CombatStats
     killed: outcome.killed,
   });
   if (outcome.miss) {
-    markInCombat(ctx, src);
-    markInCombat(ctx, dst);
+    markInCombat(ctx, src, dst);
+    markInCombat(ctx, dst, src);
   } else {
     applyDamage(ctx, dst, outcome.dmg, src);
   }

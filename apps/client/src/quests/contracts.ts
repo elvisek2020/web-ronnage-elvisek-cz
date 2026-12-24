@@ -85,7 +85,7 @@ export interface QuestStore {
   bagCount(itemId: string): number;
   /** Mark of a person; null = none. The world skips `trivial` ones, the atlas has a switch. */
   markOf(npcId: string): QuestNpcMark | null;
-  /** Tracked quests, at most four, in the order of the tracker. */
+  /** Tracked quests, at most `MAX_TRACKED`, in the order of the tracker. */
   tracked(): readonly string[];
   /**
    * What the tracker lists, in its order: the maps and the compass point at the first one the character

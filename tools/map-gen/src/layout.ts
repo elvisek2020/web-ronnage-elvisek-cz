@@ -120,7 +120,7 @@ export const MOB_AREAS: readonly { name: string; area: Rect }[] = [
 
 /**
  * M4.3 (docs/milestones/M4.3.md §8.1): a ruined watchtower on the rocky slope, west of the
- * `rocky_slope` mob area (the mini-boss roams its centre) and well away from the south path.
+ * `rocky_slope` mob area (the mini-boss lives south of the tower) and well away from the south path.
  * Prop `ruin_tower` 6 x 6 x 7 m; its round footprint (RUIN_TOWER_BLOCK_RADIUS_M) is blocked.
  */
 export const RUIN_TOWER: Point & { width: number; depth: number; height: number } = {

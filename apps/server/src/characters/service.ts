@@ -91,6 +91,7 @@ export function toCharacterSummary(
     level: record.level,
     zoneId: record.zoneId,
     appearance: resolveAppearance(record.appearance, appearanceRules, record.classId),
+    ...(record.lastPlayedAt ? { lastPlayedAt: record.lastPlayedAt.toISOString() } : {}),
   };
 }
 
@@ -111,7 +112,17 @@ export function createCharacterService(deps: {
   return {
     async list(accountId) {
       const records = await characters.listByAccount(accountId);
-      return { characters: records.map(summary), maxCharacters: maxPerAccount };
+      // Entering saves nothing: a character still in the zone counts as played since it came in.
+      const played = (record: CharacterRecord): CharacterRecord => {
+        const enteredAt = gate.enteredAtMs(record.id);
+        return enteredAt === null || enteredAt <= (record.lastPlayedAt?.getTime() ?? 0)
+          ? record
+          : { ...record, lastPlayedAt: new Date(enteredAt) };
+      };
+      return {
+        characters: records.map((record) => summary(played(record))),
+        maxCharacters: maxPerAccount,
+      };
     },
 
     async create(accountId, request): Promise<CreateCharacterOutcome> {

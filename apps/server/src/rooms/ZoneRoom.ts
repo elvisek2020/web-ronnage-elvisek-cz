@@ -1382,6 +1382,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     return this.bindings.has(characterId) || (this.pendingDespawns.get(characterId) ?? 0) > 0;
   }
 
+  /** `CharacterPresenceSource`: join of the connection that plays the character (or did until it dropped). */
+  enteredAtMs(characterId: string): number | null {
+    return this.bindings.get(characterId)?.client.auth?.profileReadAtMs ?? null;
+  }
+
   /**
    * Whether a connected client currently plays the character. A binding whose client dropped and
    * waits for reconnection does not count: an automatic rejoin may claim a character nobody is

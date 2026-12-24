@@ -24,6 +24,8 @@ export const SECTION_FORMATS: Readonly<Record<SyncedSectionName, number>> = {
   camera: 1,
   view: 1,
   chat: 1,
+  audio: 1,
+  display: 1,
   tutorial: 1,
   tracking: 1,
   fog: 1,

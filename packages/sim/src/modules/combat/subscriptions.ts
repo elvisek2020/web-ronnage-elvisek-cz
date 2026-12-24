@@ -1,6 +1,7 @@
 import type { EventBus, SimContext } from '../../core';
 import { MovePath } from '../movement';
-import { COMBAT_MODULE_ID, stopAutoAttack } from './api';
+import { registerFightSource } from '../vitals';
+import { COMBAT_MODULE_ID, isAttackOn, stopAutoAttack } from './api';
 import { AutoAttack, Target } from './components';
 
 /**
@@ -8,10 +9,11 @@ import { AutoAttack, Target } from './components';
  * `movement.stop` or (M4.6) every new keyboard steering intent (`movement.steer_intent`) ends the
  * auto-attack (`command`); deaths end the dead entity's attack
  * (`attacker_died`) and every attack on it (`target_died`); a destroyed target ends attacks on it
- * (`target_lost`) and clears Targets silently.
+ * (`target_lost`) and clears Targets silently. A running attack keeps both sides in the fight (`isFightOver` of `vitals`).
  */
 export function subscribeCombat(bus: EventBus, ctx: SimContext): void {
   const { world } = ctx;
+  registerFightSource(world, isAttackOn);
 
   bus.on('movement.started', ({ entity }) => {
     if (!world.exists(entity) || !world.has(entity, AutoAttack)) return;

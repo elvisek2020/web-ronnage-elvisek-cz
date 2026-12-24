@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { MobStateView } from '@ronnage/protocol';
+import { NAV_CONTENT } from './nav';
+import { PLAY_LIMITS } from './play';
 import {
   FAR_MOB_MARGIN_M,
   REST_CONTENT,
@@ -39,6 +41,8 @@ describe('rest scenario constants', () => {
     expect(regenNumber(yaml, 'sit_factor')).toBe(REST_CONTENT.sitFactor);
     expect(regenNumber(yaml, 'out_of_combat_s')).toBe(REST_CONTENT.outOfCombatS);
     expect(regenNumber(yaml, 'player_hp_pct_per_s')).toBe(REST_CONTENT.hpPctPerS);
+    expect(regenNumber(yaml, 'fight_over_s')).toBe(NAV_CONTENT.fightOverS);
+    expect(regenNumber(yaml, 'fight_over_s') * 1000).toBe(PLAY_LIMITS.outOfCombat);
   });
 
   it('M4.9: match the rune mage reach and the combat target limit', () => {

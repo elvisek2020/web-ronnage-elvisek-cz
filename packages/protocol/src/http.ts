@@ -327,6 +327,11 @@ export const CharacterSummarySchema = z.object({
    * characters created before M4.3), so the lobby preview can draw it.
    */
   appearance: z.record(z.string(), z.string()).default({}),
+  /**
+   * When the zone last saved the character, or let it in when it is still there (ISO 8601); absent = it has
+   * never been played. The lobby opens with the one played last, on every device.
+   */
+  lastPlayedAt: z.iso.datetime().optional(),
 });
 export type CharacterSummary = z.output<typeof CharacterSummarySchema>;
 

@@ -42,7 +42,7 @@ novou aplikaci nepotřebuje. Nová aplikace je potřeba jen kvůli Electronu neb
 `F11` na macOS často zabírá systém („Ukázat plochu“), pak platí `Ctrl+Cmd+F`. Na Windows není lišta
 nabídky vidět schválně: samotný `Alt` by jí předal klávesnici a hra `Alt` používá.
 
-**Pravé tlačítko** v textovém poli (přihlášení, chat, hlášení chyby) nabídne Vyjmout, Kopírovat, Vložit
+**Pravé tlačítko** v textovém poli (přihlášení, chat, zpětná vazba) nabídne Vyjmout, Kopírovat, Vložit
 a Vybrat vše. Jinde patří hře.
 
 **Celá obrazovka a přepínač ve hře (Nastavení → Grafika, od M4.16, `apps/client/src/ui/fullscreen.ts`).** Po `F11`, z nabídky i po startu
@@ -73,7 +73,7 @@ pád, opakované pády. Nové pokusy po 2, 3, 5, 8, 13, 20 a pak 30 s (± 20 %).
 „Zkouším…“ a po neúspěchu to napíše. „Server neodpovídá“ se ukáže i tehdy, když stránka hry přijde, ale
 její program se nenačte (chyba 400 a vyšší) nebo se do 45 s nerozběhne (`ERR_GAME_NOT_STARTED`).
 
-**Hlášení problému:** Nápověda → Kopírovat diagnostiku a vložit do „Nahlásit chybu“ ve hře. Když hra
+**Hlášení problému:** Nápověda → Kopírovat diagnostiku a vložit do „Zpětné vazby“ ve hře. Když hra
 v aplikaci nejde spustit, stejný formulář je ve hře otevřené v prohlížeči.
 
 **Kde jsou data:** macOS `~/Library/Application Support/RonnAge`, Windows `%APPDATA%\RonnAge`. Odinstalace je
@@ -81,9 +81,9 @@ nechává; smazání složky = odhlášení a výchozí nastavení.
 
 ## Vedle Safari
 
-- Aplikace má **vlastní přihlášení**. Po něm s účtem přijde ze Safari (a zpátky) ovládání, kamera, zobrazení, chat,
-  průvodce, sledované úkoly i prozkoumaná mapa ([client-account-settings.md](client-account-settings.md),
-  od M4.16). V každém zařízení zvlášť zůstává grafika, zvuk, velikost rozhraní, celá obrazovka a monitor výkonu.
+- Aplikace má **vlastní přihlášení**. Po něm s účtem přijde ze Safari (a zpátky) ovládání, kamera, zobrazení, zvuk, velikost
+  rozhraní, monitor výkonu, chat, průvodce, sledované úkoly i prozkoumaná mapa ([client-account-settings.md](client-account-settings.md),
+  od M4.16). V každém zařízení zvlášť zůstává kvalita grafiky a celá obrazovka.
 - Stejná postava v obou najednou nejde: novější vstup odpojí starší a ten se sám nevrátí. Dvě různé
   postavy, i jednoho účtu, spolu ve světě být můžou.
 - Verze jádra je v nabídce RonnAge → O aplikaci (Windows: Nápověda).

@@ -111,8 +111,8 @@ function applySkillEffect(
         killed: outcome.killed,
       });
       if (outcome.miss) {
-        markInCombat(ctx, caster);
-        markInCombat(ctx, recipient);
+        markInCombat(ctx, caster, recipient);
+        markInCombat(ctx, recipient, caster);
       } else {
         applyDamage(ctx, recipient, outcome.dmg, caster);
       }
@@ -148,8 +148,8 @@ function applySkillEffect(
         intervalMs: 0,
       });
       if (effect.kind === 'debuff') {
-        markInCombat(ctx, caster);
-        markInCombat(ctx, recipient);
+        markInCombat(ctx, caster, recipient);
+        markInCombat(ctx, recipient, caster);
       }
       return;
     }
@@ -176,8 +176,8 @@ function applySkillEffect(
         intervalMs,
       });
       if (effect.kind === 'dot') {
-        markInCombat(ctx, caster);
-        markInCombat(ctx, recipient);
+        markInCombat(ctx, caster, recipient);
+        markInCombat(ctx, recipient, caster);
       }
       return;
     }

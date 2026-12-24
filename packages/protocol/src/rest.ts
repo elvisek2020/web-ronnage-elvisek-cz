@@ -71,7 +71,8 @@ export interface SitStateMessage {
  * - `invalid`: malformed payload or no controllable character;
  * - `dead`: the own character is dead;
  * - `in_combat`: the character dealt or took a hit (also a miss) less than
- *   `balance.regen.out_of_combat_s` ago (8 s; the same window that stops regeneration).
+ *   `balance.regen.out_of_combat_s` ago (8 s; the same window that stops regeneration), or less than
+ *   `balance.regen.fight_over_s` (1.5 s) when nothing alive fights on.
  */
 export const SIT_REJECT_REASONS = {
   invalid: { i18nKey: 'error.invalid_message' },

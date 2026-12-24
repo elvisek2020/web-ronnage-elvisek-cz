@@ -81,6 +81,7 @@ function spawnCentres(mobId: string): Point2[] {
   const map = content.maps[zone.map as string];
   const own = zone.spawns.filter((s) => s.mob === mobId || s.rare?.mob === mobId);
   return (own.length > 0 ? own : zone.spawns).flatMap((s) => {
+    if (s.rare?.mob === mobId && s.rare.lair) return [s.rare.lair.center];
     if ('center' in s) return [{ x: s.center.x, z: s.center.z }];
     const area = map?.areas.find((a) => a.name === s.area);
     return area ? [{ x: area.x + area.width / 2, z: area.z + area.depth / 2 }] : [];

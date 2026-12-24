@@ -216,7 +216,8 @@ export function goldPerHour(content: EconomyContent, classId: ClassId, level: nu
       expectedHit(content, mob.stats.patk, me.pdef, combat.crit_chance, combat.miss_chance) *
       mob.stats.atk_speed;
     const standing =
-      regen.player_hp_pct_per_s * Math.max(0, BETWEEN_FIGHTS_S - regen.out_of_combat_s);
+      regen.player_hp_pct_per_s *
+      Math.max(0, BETWEEN_FIGHTS_S - (regen.fight_over_s ?? regen.out_of_combat_s));
     const missing = Math.max(0, (fightS * mobDps) / me.maxHp - standing);
     return fightS + BETWEEN_FIGHTS_S + missing / (regen.player_hp_pct_per_s * regen.sit_factor);
   });
