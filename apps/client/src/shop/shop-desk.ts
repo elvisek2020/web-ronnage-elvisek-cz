@@ -501,7 +501,7 @@ export class ShopDesk {
    */
   openSale(): void {
     if (this.busy || this.listing || this.saleOffer.count === 0) return;
-    if (this.basket.size === 0) this.takeKind('materials');
+    if (this.basket.size === 0) this.takeKind('junk');
     this.showList();
   }
 
@@ -700,7 +700,7 @@ export class ShopDesk {
   }
 
   private get freeMaterials(): number {
-    return saleValue(this.ofKind('materials').map((thing) => lineOf(thing, thing.max)));
+    return saleValue(this.ofKind('junk').map((thing) => lineOf(thing, thing.max)));
   }
 
   private salePicks(): SalePick[] {

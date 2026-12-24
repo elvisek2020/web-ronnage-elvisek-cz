@@ -6,6 +6,7 @@
 import type { MarkStyle } from './marks';
 import { drawQuestMark } from './quest-draw';
 import { drawRoleMark } from './role-icons';
+import { drawTotemMark } from './totem-mark';
 import { DEAD_ALPHA, OUTLINE_COLOR, SELF_COLOR, TARGET_RING_COLOR } from './palette';
 
 /** M6.1: width of a quest mark in sizes of a dot (18 px on the minimap). */
@@ -57,6 +58,10 @@ export function drawMark(
   }
   if (style.shape === 'quest') {
     if (style.quest) drawQuestMark(ctx, x, y, style.quest, size * QUEST_MARK_SIZE, style.ring);
+    return;
+  }
+  if (style.shape === 'totem') {
+    drawTotemMark(ctx, x, y, size * 2, style.color, style.ring);
     return;
   }
   if (style.shape === 'rare') {

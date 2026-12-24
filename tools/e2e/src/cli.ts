@@ -27,7 +27,7 @@
  * beginner with a few blows and the GM get the rewards of their own levels exactly once, a bystander
  * nothing; about 3 minutes, same CLIs, in no list), `bots` (M4.19: an admin switches the life and a load
  * test on, the gathered bots are in sight, the report has every step, stop is at once; about 6 minutes, needs
- * the moderation CLI and the compose profile `bots`, in no list), `fame` (M4.19 hall of fame: refusals, order and ranks,
+ * the moderation CLI and the compose profile `bots`, in no list), `fame` (M4.19 hall of fame: refusals, order and ranks, the walk to a totem,
  * a fresh character with the next numbers; about a minute), `settings` (M4.16 settings in the account: two
  * devices, newest change, older format, merged fog, foreign and deleted character, limits), `delete` (M4.11 character deletion on two fresh accounts: typed-name
  * confirmation 400, foreign/unknown/malformed id 404, no token 401, in the zone 409

@@ -453,6 +453,42 @@ describe('NameplateDeclutter', () => {
     expect(declutter.underHud(-1001)).toBe(false);
   });
 
+  it('the plate of a slim post stays beside it: a stated width, not that of a figure (ADR 0065)', () => {
+    const moved = (widthM?: number) => {
+      const declutter = new NameplateDeclutter();
+      const post: NameplateRef = {
+        ...plate(-300, 0),
+        slide: { bodyM: 2, keep: false, ...(widthM === undefined ? {} : { widthM }) },
+      };
+      // A banner over the head of the post: the nearest free place is beside its top.
+      const top = new Vector3(0, 2, 0).project(camera()).y;
+      const bottom = ((1 - top) / 2) * HEIGHT - 2;
+      declutter.setOccluders([{ left: 0, top: 0, right: WIDTH, bottom }]);
+      run(declutter, [post], 90);
+      expect(declutter.underHud(-300)).toBe(false);
+      return Math.abs(Number.parseFloat(post.element.style.translate.split('px')[0] ?? ''));
+    };
+    // Half of the plate, the gap and half of the thing.
+    expect(moved(0.2)).toBeGreaterThan(45);
+    expect(moved(0.2)).toBeLessThan(moved() - 5);
+    // The post leans away in the picture and one side is taken: no place beside it, so the name goes.
+    const declutter = new NameplateDeclutter();
+    const leaning = (widthM?: number): NameplateRef => ({
+      ...plate(-300, 7),
+      slide: { bodyM: 2, keep: false, ...(widthM === undefined ? {} : { widthM }) },
+    });
+    const at = new Vector3(7, 2, 0).project(camera());
+    const [x, y] = [((at.x + 1) / 2) * WIDTH, ((1 - at.y) / 2) * HEIGHT];
+    declutter.setOccluders([
+      { left: x - 45, top: 0, right: WIDTH, bottom: y + 12 },
+      { left: 0, top: y + 40, right: WIDTH, bottom: HEIGHT },
+    ]);
+    run(declutter, [leaning()], 90);
+    expect(declutter.underHud(-300)).toBe(false);
+    run(declutter, [leaning(0.2)], 90);
+    expect(declutter.underHud(-300)).toBe(true);
+  });
+
   it('the prompt stands beside the own character, not on it, and never goes away (M6)', () => {
     const declutter = new NameplateDeclutter();
     const talk: NameplateRef = { ...plate(-1001, 0), slide: { bodyM: 2, keep: true } };

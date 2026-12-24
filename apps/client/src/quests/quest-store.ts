@@ -428,15 +428,6 @@ export class QuestLogStore implements QuestStore {
     return pieces;
   }
 
-  /** M4.18: some quest or contract of the game asks for this item. */
-  isEverAsked(itemId: string): boolean {
-    const { quests = [], boards = [] } = this.catalogValue ?? {};
-    return [
-      ...quests.flatMap(({ stages }) => stages.flatMap((stage) => stage.objectives)),
-      ...boards.flatMap(({ contracts }) => contracts.map(({ objective }) => objective)),
-    ].some((objective) => objective.kind === 'deliver' && objective.item === itemId);
-  }
-
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

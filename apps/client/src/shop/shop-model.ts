@@ -520,7 +520,7 @@ export interface SaleContext extends GoodsContext {
 }
 
 /** Quick picks over the list, in the order on screen. */
-export const SALE_KINDS = ['junk', 'materials', 'worse', 'draughts'] as const;
+export const SALE_KINDS = ['junk', 'worse', 'draughts'] as const;
 export type SaleKind = (typeof SALE_KINDS)[number];
 
 /** Rare and epic things are chosen only by hand and asked about before the sale. */
@@ -555,17 +555,15 @@ export function saleThings(
 
 /** Does a quick pick take this thing? Never rare or epic things. */
 export function isOfKind(
-  { item, quest }: SaleThing,
+  { item }: SaleThing,
   kind: SaleKind,
-  { buyer, worn, needed }: SaleContext,
+  { buyer, worn }: SaleContext,
 ): boolean {
   if (isPrecious(item)) return false;
   switch (kind) {
-    case 'materials':
-      return isJunk(item);
     case 'junk':
-      // Things that exist only to be sold: no quest of the game ever asks for them.
-      return isJunk(item) && quest === null && needed.asked?.(item.id) !== true;
+      // Every material (wish of the owner, 24 December); what a running quest needs is kept back in `max`.
+      return isJunk(item);
     case 'worse': {
       if (item.slot === null) return false;
       if (!isUsableClass(item, buyer)) return true;

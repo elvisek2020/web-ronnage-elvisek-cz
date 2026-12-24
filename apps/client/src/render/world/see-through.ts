@@ -1,6 +1,6 @@
 /**
  * M6.3 (docs/milestones/M6.3.md §17.4, §17.5): nobody loses the own character, the target or an attacker
- * under a tree. Two rules, both only a pattern of discarded pixels (no sorting, no second pass, no state
+ * under a tree. Three rules, all only a pattern of discarded pixels (no sorting, no second pass, no state
  * per tree); houses do the same with `building-fade.ts`:
  *
  * - **a tree goes as a whole**: when its stem or crown reaches into the cone from the camera to one of the
@@ -8,8 +8,10 @@
  *   `SEE_THROUGH_KEEP` of its pixels. The stem is cut off level: a stump with its roots and the rings of the
  *   wood (`tree-stump.ts`) that still says what blocks the way. Its shadow goes with it (M4.17: whole or
  *   not at all, a thinned one lay on the ground like a net);
- * - **everything else** (bushes, reeds, rocks, a far-reaching branch) dissolves pixel by pixel inside the
- *   same cone, softly towards its edge.
+ * - **a boulder goes as a whole too** (`dissolveRock`): the same even screen over all of it, never a hole, because the
+ *   models are hollow shells and a hole showed their inside;
+ * - **a far-reaching branch** of a tree dissolves pixel by pixel inside the same cone, softly towards its edge;
+ * - **what is low** (`SEE_LOW_M`: bushes, reeds, common stones) always stays as it is.
  */
 import {
   MeshDepthMaterial,
@@ -58,10 +60,19 @@ const BOUGHS: ReadonlyArray<readonly [height: number, reach: number]> = [
   [7.5, 2.8],
 ];
 const BOUGH_CONE_M = 1.2;
-/** Largest circle in which a boulder dissolves (m): it goes only where it covers somebody, never as a whole. */
-export const SEE_ROCK_M = 2.6;
-/** The same for a boulder a figure leans on (m past it): its far side, seen from inside, goes too. */
-const ROCK_BEFORE_M: readonly [number, number] = [0, 0.6];
+/** Share of the pixels a boulder keeps when it gives way: it blocks the way, so it has to stay readable. */
+export const SEE_ROCK_KEEP = 0.46;
+/**
+ * Nothing up to one and a half times the height of a figure ever gives way (decision of the owner, 24 December): it hides
+ * too little to lose the way, and a bush or a stone that turned to a net looked broken (m).
+ */
+export const SEE_LOW_M = 2.7;
+/** Height of a shipped stone as a share of its radius. */
+const ROCK_HEIGHT = 1.35;
+/** A figure reaches this far beside the point of its middle, and a boulder starts to give way that much earlier (m). */
+const ROCK_ROOM_M: readonly [number, number] = [0.7, 1.2];
+/** The middle of a boulder that covers a figure lies in front of it, seen from the camera (m past it, whole and gone). */
+const ROCK_BEFORE_M: readonly [number, number] = [-0.3, 0.3];
 /** In front of a point = nearer to the camera than it by this much, whole and beginning (m). */
 const BEFORE_M: readonly [number, number] = [2.5, 1];
 
@@ -195,6 +206,22 @@ export function treeShare(
   return share;
 }
 
+/** How far a boulder of `radiusM` with its middle at `middle` is gone, 0–1 (the shader's formula, for tests). */
+export function rockShare(
+  camera: Vector3,
+  target: Vector3,
+  middle: Vector3,
+  radiusM: number,
+): number {
+  const { t, off, length } = onAxis(camera, target, middle);
+  return (
+    (radiusM * ROCK_HEIGHT > SEE_LOW_M ? 1 : 0) *
+    smooth(0, 1, t) *
+    (1 - smooth(length + ROCK_BEFORE_M[0], length + ROCK_BEFORE_M[1], t)) *
+    (1 - smooth(radiusM + ROCK_ROOM_M[0], radiusM + ROCK_ROOM_M[1], off))
+  );
+}
+
 const f = (value: number) => value.toFixed(3);
 
 const SHARE_PARS = /* glsl */ `
@@ -281,7 +308,8 @@ const CUT_NORMAL = /* glsl */ `#include <normal_fragment_maps>
 if ( SEE_CUT ) normal = normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz );`;
 
 const FRAGMENT = /* glsl */ `#include <clipping_planes_fragment>
-{
+// Only trees: bushes, reeds and stones are low and stay.
+if ( vSeeTree.x >= 0.0 ) {
   float seeShare = 0.0;
   for ( int i = 0; i < ${SEE_POINTS}; i ++ ) {
     if ( wSee[ i ].w <= 0.0 ) continue;
@@ -295,13 +323,11 @@ const FRAGMENT = /* glsl */ `#include <clipping_planes_fragment>
       * ( 1.0 - smoothstep( seeLength - ${f(BEFORE_M[0])}, seeLength - ${f(BEFORE_M[1])}, seeT ) ) );
   }
   float seeKeep = ${f(1 - SEE_THROUGH_KEEP)};
-  if ( vSeeTree.x >= 0.0 ) {
-    // A stem goes above the cut, completely; below it nothing of it does.
-    if ( vSeeTree.w < 0.5 ) seeShare = max( seeShare, vSeeTree.x );
-    else {
-      seeShare = vSeeTree.y > 1.006 ? vSeeTree.x : 0.0;
-      seeKeep = 1.01;
-    }
+  // A stem goes above the cut, completely; below it nothing of it does.
+  if ( vSeeTree.w < 0.5 ) seeShare = max( seeShare, vSeeTree.x );
+  else {
+    seeShare = vSeeTree.y > 1.006 ? vSeeTree.x : 0.0;
+    seeKeep = 1.01;
   }
   // Interleaved gradient noise, as the dissolving houses.
   float seeDither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
@@ -309,26 +335,57 @@ const FRAGMENT = /* glsl */ `#include <clipping_planes_fragment>
 }`;
 
 /**
- * M4.17: a boulder higher than a figure gives way where it covers one: pixel by pixel in a circle of at most
- * `SEE_ROCK_M`, its foot stays. `world` = varying with the world position the vertex shader writes.
+ * A boulder that covers a figure gives way as a whole (see the head of this file). The shipped stones are centred on
+ * their origin with a radius of 1, so `placed` = matrix that places the stone gives its middle and its size.
  */
 export function dissolveRock(
   shader: WebGLProgramParametersWithUniforms,
   see: SharedUniform<unknown>,
-  world: string,
 ): void {
   shader.uniforms.wSee = see;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      /* glsl */ `#include <common>
+uniform vec4 wSee[ ${SEE_POINTS} ];
+flat varying float vRockGone;
+float seeRockShare( mat4 placed ) {
+  float size = length( placed[ 0 ].xyz );
+  float share = 0.0;
+  for ( int i = 0; i < ${SEE_POINTS}; i ++ ) {
+    if ( wSee[ i ].w <= 0.0 ) continue;
+    vec3 seeAxis = wSee[ i ].xyz - cameraPosition;
+    float seeLength = max( length( seeAxis ), 0.001 );
+    seeAxis /= seeLength;
+    vec3 p = placed[ 3 ].xyz - cameraPosition;
+    float t = dot( p, seeAxis );
+    // The circle of a new target opens softly.
+    share = max( share, min( wSee[ i ].w / ${f(SEE_OTHERS_M)}, 1.0 ) * smoothstep( 0.0, 1.0, t )
+      * ( 1.0 - smoothstep( seeLength + ${f(ROCK_BEFORE_M[0])}, seeLength + ${f(ROCK_BEFORE_M[1])}, t ) )
+      * ( 1.0 - smoothstep( size + ${f(ROCK_ROOM_M[0])}, size + ${f(ROCK_ROOM_M[1])}, length( p - seeAxis * t ) ) ) );
+  }
+  return length( placed[ 1 ].xyz ) * ${f(ROCK_HEIGHT)} > ${f(SEE_LOW_M)} ? share : 0.0;
+}`,
+    )
+    .replace(
+      '#include <project_vertex>',
+      /* glsl */ `#include <project_vertex>
+#ifdef USE_INSTANCING
+  vRockGone = seeRockShare( modelMatrix * instanceMatrix );
+#else
+  vRockGone = seeRockShare( modelMatrix );
+#endif`,
+    );
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nuniform vec4 wSee[ ${SEE_POINTS} ];`)
+    .replace('#include <common>', '#include <common>\nflat varying float vRockGone;')
     .replace(
       '#include <clipping_planes_fragment>',
-      FRAGMENT.replaceAll('vSeeWorld', world)
-        .replace('wSee[ i ].w * seeT', `min( wSee[ i ].w, ${f(SEE_ROCK_M)} ) * seeT`)
-        .replace(
-          `smoothstep( seeLength - ${f(BEFORE_M[0])}, seeLength - ${f(BEFORE_M[1])}, seeT )`,
-          `smoothstep( seeLength + ${f(ROCK_BEFORE_M[0])}, seeLength + ${f(ROCK_BEFORE_M[1])}, seeT )`,
-        )
-        .replace(/ {2}if \( vSeeTree\.x[\s\S]*?\n {2}\}\n/, ''),
+      /* glsl */ `#include <clipping_planes_fragment>
+if ( vRockGone > 0.0 ) {
+  // Interleaved gradient noise, as the trees; nobody looks at the inside of the hollow shell.
+  float seeDither = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  if ( ! gl_FrontFacing || seeDither < vRockGone * ${f(1 - SEE_ROCK_KEEP)} ) discard;
+}`,
     );
 }
 

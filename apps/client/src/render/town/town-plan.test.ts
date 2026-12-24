@@ -26,7 +26,11 @@ const prop = (model: PropModel, x: number, z: number): MapProp => ({
 
 describe('M6.3 town contract (step C0)', () => {
   it('assigns every M6.3 prop model to exactly one part', () => {
-    const added = PROP_MODELS.slice(PROP_MODELS.indexOf('town_house'));
+    // What came later is drawn elsewhere (`fame_totem`: `fame-totems.ts`).
+    const added = PROP_MODELS.slice(
+      PROP_MODELS.indexOf('town_house'),
+      PROP_MODELS.indexOf('rubble') + 1,
+    );
     expect([...TOWN_MODELS].sort()).toEqual([...added].sort());
     for (const model of added) {
       expect(TOWN_KIT_MODELS.has(model), model).toBe(!TOWN_SMALL_MODELS.has(model));

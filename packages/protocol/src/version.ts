@@ -95,6 +95,7 @@
  * M4.19 (ADR 0064, ADR 0065) adds the GM commands `bots_*`, S->C `gm_bots` and `gm_bots_reports` (bots.ts),
  * optional fields of `gm_who` and `server_perf`, the social reject reason `bot` and the last field `bot` of
  * the player state (Schema reflection: an older client ignores it): additive.
+ * After it `map_watch` and S->C `gm_map` (staff-map.ts): additive.
  */
 export const PROTOCOL_VERSION = 11;
 

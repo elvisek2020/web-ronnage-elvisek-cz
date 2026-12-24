@@ -37,3 +37,4 @@ export * from './hazards';
 // service is only in `@ronnage/protocol/bots-service`.
 export * from './bots';
 export * from './hall-of-fame';
+export * from './staff-map';

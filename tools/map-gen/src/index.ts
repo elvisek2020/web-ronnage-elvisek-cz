@@ -84,6 +84,7 @@ import {
 } from './layout';
 import { createImage, encodeGrey16Png, encodePng, setPixel, type Rgba } from './png';
 import { fbm, hashInts, stream, valueNoise, type Rand } from './random';
+import { placeTotems } from './totems';
 import { paintWorld, type PropSpec, type WorldPaintResult } from './world';
 import {
   ROAD_HALF_WIDTH_M,
@@ -102,6 +103,7 @@ export * from './pass-roads';
 export type { SouthRoad, SouthSpawnCircle } from './south-types';
 export * from './west-layout';
 export * from './east-layout';
+export { FAME_TOTEMS } from './totems';
 export {
   BORDER_HILLS,
   borderHillAdd,
@@ -142,6 +144,8 @@ export interface GeneratedMap {
   removedValleyProps: number;
   /** Props of the old valley (Lipovec, its bridge and fences) as written. */
   valleyProps: PropSpec[];
+  /** The totems of the hall of fame, the last props of the map (./totems). */
+  totems: PropSpec[];
 }
 
 export const DEFAULT_SEED = 20261221;
@@ -284,6 +288,9 @@ export function generateGreenhollow(
     throw new Error(`map-gen coast checks failed:\n  ${south.problems.slice(0, 40).join('\n  ')}`);
   }
   props.push(...south.props);
+  // Last of all, in both canvases of the old land: no other prop, cell or random number depends on them.
+  const totems = placeTotems([south.canvas, north], PLAYER_SPAWN);
+  props.push(...totems);
 
   const map = buildTiledMap(south.canvas, props, seed);
   // One space per level: the props are most of the text (docs/maps.md, size of the file).
@@ -297,6 +304,7 @@ export function generateGreenhollow(
     south,
     removedValleyProps,
     valleyProps,
+    totems,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
       { path: TERRAIN_IMAGE, contents: terrainTilesetImage() },

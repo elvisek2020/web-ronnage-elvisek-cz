@@ -921,6 +921,30 @@
   height: 11px;
 }
 
+/* ADR 0065: three dots on a post need every pixel of the disc. */
+.world-atlas__swatch--person .totem-icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* The marks of players and bots on the atlas of staff (ui/nav/palette.ts). */
+.world-atlas__swatch--player,
+.world-atlas__swatch--bot {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: #5aa8f0;
+}
+
+.world-atlas__swatch--bot {
+  width: 10px;
+  height: 10px;
+  margin: 0 2px;
+  background: #b9c7b4;
+}
+
+.world-atlas__tooltip-person .world-atlas__swatch {
+  margin-top: 0.15em;
+}
+
 .world-atlas__swatch--landmark {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
   background: #b49a74;

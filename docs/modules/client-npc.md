@@ -115,7 +115,7 @@ Prodat jde cokoli najednou: soupis (`ShopDesk`, mapa instance → kusy) leží n
   haraburdí“). Při otevřeném soupisu každý klik i pravé tlačítko věc přidá nebo vyřadí;
   druhá půlka dvojkliku se zahodí, jinak by věc hned zase vypadla. Řádek kláves dole říká, co klik, `Enter` a `Esc` v soupisu dělají. Ctrl + klik na Macu je pravé tlačítko, proto
   nikdy neprodá hned.
-- **Celé druhy** (`isOfKind`): Haraburdí (suroviny, které žádný úkol hry nechce), Suroviny, Slabší výbava (obyčejná a neobvyklá, horší nebo
+- **Celé druhy** (`isOfKind`): Haraburdí (všechny suroviny; hráč si je pak v soupisu přebere), Slabší výbava (obyčejná a neobvyklá, horší nebo
   stejná jako nošená, i pro jiné povolání; věc v něčem lepší a v něčem horší ne), Lektvary a jídlo; „Nic“ soupis vyprázdní. Výběr
   svítí, když je v soupisu celý druh, a má pomlčku (`aria-pressed="mixed"`), když jen část. Klik doplní, co chybí, a kusy nastavené ručně
   nechá; když nechybí nic, druh vyřadí. Vzácné a epické věci jen ručně, v soupisu mají ◆ a otázka před prodejem je jmenuje.
@@ -163,7 +163,7 @@ Druhá půlka dvojkliku na tlačítko listu se zahodí, když mu první dala jin
 zlaté tlačítko stránky úkolu nebo první odpověď. Nikdy z držené klávesy a nejdřív 250 ms po tom, co se uzel nebo
 stránka ukázaly, takže stisk, který rozhovor otevřel, zároveň neodpoví. V obchodě `F` nedělá nic.
 
-Rozhovor, obchod, okno Postava a kniha dovedností se navzájem vylučují; WASD a klik do světa fungují pořád.
+Rozhovor, obchod, Úkoly, síň slávy ([client-fame.md](client-fame.md)), okno Postava a kniha dovedností se navzájem vylučují; WASD a klik do světa fungují pořád.
 Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro stránky úkolů (`DialogueHost.focus`).
 
 ## Přípojky pro M6.1

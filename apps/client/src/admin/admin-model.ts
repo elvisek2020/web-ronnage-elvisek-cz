@@ -20,6 +20,7 @@ import {
   ADMIN_LIMITS,
   ADMIN_QUIET_GM_COMMANDS,
   BOTS_QUIET_GM_COMMANDS,
+  STAFF_MAP_QUIET_GM_COMMANDS,
   CHAT_LIMITS,
   ChatTextSchema,
   MAINTENANCE_LIMITS,
@@ -374,10 +375,11 @@ export function isQuietCommand(cmd: string): boolean {
   return QUIET_COMMANDS.has(cmd);
 }
 
-/** M4.19 with the read-only commands of the tab „Boti“. */
+/** M4.19 with the read-only commands of the tab „Boti“, and the players on the atlas of staff. */
 const QUIET_COMMANDS: ReadonlySet<string> = new Set([
   ...ADMIN_QUIET_GM_COMMANDS,
   ...BOTS_QUIET_GM_COMMANDS,
+  ...STAFF_MAP_QUIET_GM_COMMANDS,
 ]);
 
 /**

@@ -141,7 +141,8 @@ export type LootState = SchemaType<typeof LootState>;
  * `players` is tagged with `.view()` (AOI, M2.md §6.2): the server-side map holds every player of
  * the zone, but each client only receives the entries its `client.view` (StateView) contains.
  * ZoneRoom mirrors the sim's `aoi.entered` / `aoi.left` into `view.add` / `view.remove`; deleting
- * an entry removes it from every view. `playerCount` counts all players, visible or not.
+ * an entry removes it from every view. `playerCount` counts all players, visible or not, without the bots of the
+ * server; `characterCount` counts them too.
  */
 export const ZoneState = schema(
   {
@@ -154,6 +155,8 @@ export const ZoneState = schema(
     mobs: t.map(MobState).view(),
     /** M5: AOI-filtered like `players`; keyed by `lootKey(entityId)`. */
     loot: t.map(LootState).view(),
+    /** All characters in the zone, bots of the server included („Ve hře je # postav“). */
+    characterCount: t.uint16(),
   },
   'ZoneState',
 );

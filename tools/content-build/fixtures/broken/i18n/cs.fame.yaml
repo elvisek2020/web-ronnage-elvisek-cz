@@ -1,6 +1,10 @@
 # M4.19: the required keys of cs.fame.yaml; none of them is part of the broken cases.
 ui.fame.title: x
-ui.fame.menu_item: x
+ui.fame.totem: x
+ui.fame.prompt: x
+ui.fame.legend: x
+ui.fame.in_combat: x
+ui.fame.interrupted: x
 ui.fame.close: x
 ui.fame.intro: x
 ui.fame.tab_level: x

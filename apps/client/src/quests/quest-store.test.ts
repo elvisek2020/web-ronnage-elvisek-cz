@@ -83,10 +83,6 @@ describe('QuestLogStore (M6.1)', () => {
     expect([store.piecesNeeded('item.test_draught'), store.piecesNeeded('item.test_cap')]).toEqual([
       3, 0,
     ]);
-    expect([store.isEverAsked('item.test_draught'), store.isEverAsked('item.test_cap')]).toEqual([
-      true,
-      false,
-    ]);
   });
 
   it('says once that a quest can be handed in, and points at it', () => {

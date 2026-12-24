@@ -1,7 +1,8 @@
 /**
  * M6.1 (docs/milestones/M6.1.md §9.6): the own figure looks at the quest object it works on. The server
  * does not turn the character there, so only the drawing does: until it walks away or the server turns
- * it to something else (a cast, a blow, a talk). Pure.
+ * it to something else (a cast, a blow, a talk). Work that begins during the last steps waits for the
+ * character to stand (a totem opens its window on arrival). Pure.
  */
 import type { Pose } from './interpolation';
 
@@ -21,6 +22,8 @@ const turnTo = (from: number, to: number): number =>
 export class SelfGaze {
   private at: Ground | null = null;
   private working = false;
+  /** The character was still moving when the work began. */
+  private arriving = false;
   /** Heading of the pose during the work. */
   private own = 0;
   /** Heading drawn on the way to the object. */
@@ -30,15 +33,24 @@ export class SelfGaze {
   work(at: Ground | null): void {
     this.working = at !== null;
     if (at) this.at = at;
+    // Over before the character stood: nothing to look at.
+    else if (this.arriving) this.at = null;
+    this.arriving = at !== null;
   }
 
   clear(): void {
     this.at = null;
     this.working = false;
+    this.arriving = false;
   }
 
   apply(pose: Pose, dtS: number): Pose {
     if (this.working) this.own = pose.heading;
+    if (this.arriving && pose.moving) {
+      this.drawn = pose.heading;
+      return pose;
+    }
+    this.arriving = false;
     const { at } = this;
     if (!at || pose.moving || Math.abs(turnTo(this.own, pose.heading)) > TURNED_AWAY) {
       this.at = null;

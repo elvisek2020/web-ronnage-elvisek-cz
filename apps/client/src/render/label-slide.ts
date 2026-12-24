@@ -42,7 +42,8 @@ const clampBy = (low: number, high: number, from: number, to: number): number =>
 
 /**
  * The shortest move of `plate` (its place above the head) to a free one, null = there is none.
- * `body` = the figure on the screen: never under its own plate. `present` = the move drawn now.
+ * `body` = the figure on the screen: never under its own plate. `present` = the move drawn now, `sideways` =
+ * farthest move to a side (px) for a tall thing that is no figure.
  */
 export function freePlace(
   plate: Rect,
@@ -50,12 +51,14 @@ export function freePlace(
   size: { readonly width: number; readonly height: number },
   taken: readonly Rect[],
   present: Offset | null = null,
+  sideways = Infinity,
 ): Offset | null {
   const inside = ({ x, y }: Offset): Offset => ({
     x: x + clampBy(plate.left + x, plate.right + x, EDGE_PX, size.width - EDGE_PX),
     y: y + clampBy(plate.top + y, plate.bottom + y, EDGE_PX, size.height - EDGE_PX),
   });
   const free = (offset: Offset) => {
+    if (Math.abs(offset.x) > sideways) return false;
     const box = moved(plate, offset);
     return !overlaps(box, body) && !taken.some((rect) => overlaps(box, rect));
   };
@@ -77,6 +80,12 @@ export function freePlace(
     for (const x of beside) {
       add(x, home.y);
       add(x, below, Math.abs(x) <= MAX_SLIDE_PX);
+    }
+    // A tall thing: beside it right under the HUD piece, before its feet, where the player stands.
+    if (sideways < Infinity) {
+      const under = rect.bottom + GAP_PX - plate.top;
+      add(body.right + GAP_PX - plate.left, under, true);
+      add(body.left - GAP_PX - plate.right, under, true);
     }
     add(home.x, rect.top - GAP_PX - plate.bottom);
     add(home.x, rect.bottom + GAP_PX - plate.top);

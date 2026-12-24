@@ -8,6 +8,7 @@ import type { CreateWorldAtlas } from './types';
 
 export { NO_MAP_RIGHTS } from './types';
 export type {
+  AtlasCharacter,
   AtlasDot,
   AtlasQuests,
   CreateWorldAtlas,

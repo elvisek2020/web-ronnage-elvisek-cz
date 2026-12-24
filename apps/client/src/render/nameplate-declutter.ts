@@ -107,9 +107,10 @@ export interface NameplateRef {
   /**
    * M6: the plate moves out from under the HUD and stays inside the screen. `bodyM` = from the
    * anchor of the plate down to the feet (m); `keep` = shown even when the figure is covered (it
-   * carries the key of now): without a free place there it goes to the own character.
+   * carries the key of now): without a free place there it goes to the own character. `widthM` = width of
+   * a thing that is no figure: its plate never goes farther to a side than next to it. Absent = the width of a person.
    */
-  readonly slide?: { readonly bodyM: number; readonly keep: boolean };
+  readonly slide?: { readonly bodyM: number; readonly keep: boolean; readonly widthM?: number };
 }
 
 /**
@@ -355,7 +356,7 @@ export class NameplateDeclutter {
       }
       const entry = this.nextEntry(ref, bubble);
       entry.lift = lift;
-      entry.body = ref.slide ? this.bodyOf(ref, ref.slide.bodyM, camera, width, height, at) : null;
+      entry.body = ref.slide ? this.bodyOf(ref, ref.slide, camera, width, height, at) : null;
       const rect = entry.rect;
       rect.id = ref.id;
       rect.left = left;
@@ -429,8 +430,7 @@ export class NameplateDeclutter {
           right: rect.right,
           bottom: rect.bottom - state.current,
         };
-        const { keep } = ref.slide;
-        const place = this.slideOf(drawn, entry.body, width, height, keep, state.goal, () =>
+        const place = this.slideOf(drawn, entry.body, width, height, ref.slide, state.goal, () =>
           this.otherPlates(i, targets),
         );
         under = place === null;
@@ -533,7 +533,7 @@ export class NameplateDeclutter {
   /** The figure under a plate (label-layer px); `at` = the projected anchor, valid until the call. */
   private bodyOf(
     { object }: NameplateRef,
-    bodyM: number,
+    { bodyM, widthM }: NonNullable<NameplateRef['slide']>,
     camera: Camera,
     width: number,
     height: number,
@@ -546,7 +546,8 @@ export class NameplateDeclutter {
     const foot = project(feet, camera, width, height);
     if (!foot) return null;
     const middle = (x + foot.x) / 2;
-    const half = (Math.abs(foot.y - y) * BODY_ASPECT) / 2;
+    const aspect = widthM === undefined ? BODY_ASPECT : widthM / bodyM;
+    const half = (Math.abs(foot.y - y) * aspect) / 2;
     return {
       left: middle - half,
       right: middle + half,
@@ -561,7 +562,7 @@ export class NameplateDeclutter {
     body: Rect,
     width: number,
     height: number,
-    keep: boolean,
+    { keep, widthM }: NonNullable<NameplateRef['slide']>,
     present: Offset,
     others: () => readonly Rect[],
   ): Offset | null {
@@ -574,13 +575,18 @@ export class NameplateDeclutter {
     if (hidden && !keep) return null;
     const size = { width, height };
     const { occluders, taken } = this;
+    // Beside a slim post, not metres away at whoever stands there.
+    const sideways =
+      widthM === undefined
+        ? undefined
+        : (plate.right - plate.left) / 2 + (body.right - body.left) + OWN_GAP_PX;
     const home =
-      freePlace(plate, body, size, taken, present) ??
-      (taken === occluders ? null : freePlace(plate, body, size, occluders, present));
+      freePlace(plate, body, size, taken, present, sideways) ??
+      (taken === occluders ? null : freePlace(plate, body, size, occluders, present, sideways));
     // Only a plate that has to move also looks for a place clear of its neighbours.
     if (home === null) return keep ? (this.placeAtOwn(plate, size, present, others) ?? HOME) : null;
     if (home.x === 0 && home.y === 0) return home;
-    return freePlace(plate, body, size, [...taken, ...others()], present) ?? home;
+    return freePlace(plate, body, size, [...taken, ...others()], present, sideways) ?? home;
   }
 
   /** M6.1: what the key does now is never read under the HUD: it stands over the own character. */

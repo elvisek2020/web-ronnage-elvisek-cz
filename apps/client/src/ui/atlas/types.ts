@@ -27,6 +27,20 @@ export interface AtlasDot extends MarkStyle {
   z: number;
 }
 
+/** A character of the zone on the atlas of staff (`MapRights.characters`), wherever it stands. */
+export interface AtlasCharacter {
+  readonly id: number;
+  readonly name: string;
+  readonly level: number;
+  readonly x: number;
+  readonly z: number;
+  /** A bot of the server: smaller, without a name. */
+  readonly bot: boolean;
+  readonly dead: boolean;
+  /** The selected target. */
+  readonly ring: boolean;
+}
+
 /** M6.1: what the running and offered quests put on the map (`ui/nav/quest-map.ts`). */
 export interface AtlasQuests {
   /** Marks of people by id; `trivial` ones wait for the switch in the legend. */
@@ -47,10 +61,17 @@ export interface MapRights {
   readonly jump: boolean;
   /** M4.18: the location code beside the pointer: staff who switched it on in „Správa hry“. */
   readonly coordinates: boolean;
+  /** ADR 0062: all players and bots of the zone (`setCharacters`) and their legend: gm and admin. */
+  readonly characters: boolean;
 }
 
 /** An ordinary player: a map is for looking. */
-export const NO_MAP_RIGHTS: MapRights = { walk: false, jump: false, coordinates: false };
+export const NO_MAP_RIGHTS: MapRights = {
+  walk: false,
+  jump: false,
+  coordinates: false,
+  characters: false,
+};
 
 export interface WorldAtlasOptions {
   zoneId: string;
@@ -81,6 +102,8 @@ export interface WorldAtlasOptions {
   onWalk?: (x: number, z: number) => void;
   /** M4.17: left click on a stone or its row in the side list, only with `MapRights.jump`. */
   onJump?: (waystoneId: string) => void;
+  /** Switch „Pocestní“ of the legend (`MapRights.characters`), kept on this device. */
+  botsSwitch?: { get(): boolean; set(on: boolean): void };
   /** Close button (the overlay host closes the overlay); omitted = no button (photo mode). */
   onClose?: () => void;
   /**
@@ -134,6 +157,8 @@ export interface WorldAtlas {
   setRights(rights: MapRights): void;
   /** Mob and player dots of the client's AOI state. */
   setDots(dots: readonly AtlasDot[]): void;
+  /** Everybody in the zone for staff; they are drawn once, so leave them out of `setDots`. */
+  setCharacters(characters: readonly AtlasCharacter[]): void;
   /** M4.15: the end of the running walk (gold flag, dashed line from the own marker). */
   setDestination(point: { x: number; z: number } | null): void;
   /** M4.15: a short message inside the map (it covers the HUD notices). */

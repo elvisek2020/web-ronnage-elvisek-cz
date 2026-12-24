@@ -24,3 +24,14 @@ a cestovní kameny chtějí objevený kámen, klid, sesílání a nabíjení.
 - Běžná cesta kamenem se nemění a správce ji dál zkouší na panelu u kamene.
 - `zoneId` je v příkazu kvůli budoucím zónám; dnes jiná zóna než ta z roomu znamená `travel_unknown`.
 - Přesun nenastaví nabíjení ani nesmaže to běžící.
+
+## Dodatek 24. 12. 2026: všechny postavy na atlasu správce
+
+Přání majitele: hráči by se mohli ukazovat na mapě, správcům určitě. Rozhodnutí:
+
+1. Celou zónu vidí **jen gm a admin**. Hráč nedostane nic nového, ani po síti: mapa všech hráčů by byla nástroj k pronásledování.
+   Společníci budoucí družiny jsou jiná věc a přijdou s ní.
+2. `gm_command map_watch {on}` platí jako každý příkaz správy: role a ban z databáze, audit napřed. Jeden řádek auditu za otevření mapy,
+   zavření ho nemá (nic neukazuje).
+3. Server posílá `gm_map` jen tomu, kdo se dívá, a jen po dobu otevřeného atlasu: jméno, úroveň, celé metry, mrtvý, bot. Nikdy účet ani e-mail.
+4. Značky jsou jen na dívání: klik na ně nic nedělá, ani v super režimu. K postavě se správce přesune ve „Správě hry“.

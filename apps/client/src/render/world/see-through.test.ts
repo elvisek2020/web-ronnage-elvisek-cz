@@ -7,7 +7,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   SEE_OTHERS_M,
-  SEE_ROCK_M,
   SEE_SHADOW,
   SEE_POINTS,
   SEE_THROUGH_LIFT_M,
@@ -16,6 +15,7 @@ import {
   dissolveInFront,
   dissolveRock,
   lookThrough,
+  rockShare,
   seeThroughShare,
   seeVertex,
   treeShadowMaterial,
@@ -125,31 +125,33 @@ describe('what hides the character (M6.3)', () => {
     expect(seeVertex('origin', 'true', 'false', '0.7')).toContain(
       'seeTreeShare( origin, cameraPosition )',
     );
+    // Bushes, reeds and stones (−1 = no tree) are low and never give way.
+    expect(shader.fragmentShader).toContain('if ( vSeeTree.x >= 0.0 ) {');
     // A stem goes above the cut and stays below it; only merged trees sink to it.
     expect(shader.fragmentShader).toContain('vSeeTree.y > 1.006 ? vSeeTree.x : 0.0');
     expect(seeVertex('origin', 'true', 'true', '0.7')).not.toContain('mvPosition.y =');
     expect(seeVertex('origin', 'true', 'true', '0.7', true)).toContain('mvPosition.y =');
   });
 
-  it('opens a boulder only where it covers somebody (M4.17)', () => {
+  it('takes a boulder that covers somebody as a whole, never a hole in its hollow shell', () => {
+    const stone = (x: number, z: number, y = 0.8) => new Vector3(x, y, z);
+    expect(rockShare(camera, target, stone(0, 2.5), 2.4)).toBe(1); // the figure stands behind it
+    expect(rockShare(camera, target, stone(0, -2.8), 2.4)).toBe(0); // … or in front of it
+    expect(rockShare(camera, target, stone(5, 2.5), 2.4)).toBe(0); // beside it, over nobody
+    // Up to one and a half times the height of a figure nothing gives way.
+    expect(rockShare(camera, target, stone(0, 1.5), 1.6)).toBe(0);
     const shader = {
       uniforms: {} as Record<string, unknown>,
-      vertexShader: '',
+      vertexShader: '#include <common>\nvoid main() {\n#include <project_vertex>\n}',
       fragmentShader: '#include <common>\nvoid main() {\n#include <clipping_planes_fragment>\n}',
     } as unknown as WebGLProgramParametersWithUniforms;
     const see = createSeeThrough();
-    dissolveRock(shader, see, 'vRockWorld');
+    dissolveRock(shader, see);
     expect(shader.uniforms.wSee).toBe(see);
-    expect(shader.fragmentShader).toContain(`min( wSee[ i ].w, ${SEE_ROCK_M.toFixed(3)} )`);
-    expect(shader.fragmentShader).toContain('vec3 seePoint = vRockWorld - cameraPosition;');
-    // Also what the figure leans on: a boulder hides it from less than a metre away.
-    expect(shader.fragmentShader).toContain(
-      'smoothstep( seeLength + 0.000, seeLength + 0.600, seeT )',
-    );
-    expect(shader.fragmentShader).not.toContain('vSeeTree');
-    expect(shader.fragmentShader.match(/\{/g)?.length).toBe(
-      shader.fragmentShader.match(/\}/g)?.length,
-    );
+    // One share for the whole stone, and its inside never shows.
+    expect(shader.vertexShader).toContain('flat varying float vRockGone;');
+    expect(shader.fragmentShader).toContain('! gl_FrontFacing');
+    expect(shader.fragmentShader).not.toContain('seeRadius');
   });
 
   it('takes the shadow of a hidden tree away as a whole, seen from the eye of the player and not of the sun', () => {

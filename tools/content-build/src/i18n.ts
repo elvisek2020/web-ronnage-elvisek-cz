@@ -52,6 +52,7 @@ import { QUESTS_I18N_KEYS } from './quests-i18n-keys';
 import { REST_I18N_KEYS } from './rest-i18n-keys';
 import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 import { SKILLS_I18N_KEYS } from './skills-i18n-keys';
+import { STAFF_MAP_I18N_KEYS } from './staff-map-i18n-keys';
 import { STEER_I18N_KEYS } from './steer-i18n-keys';
 import { ATLAS_DIALOGUE_I18N_KEYS } from './atlas-dialogue-i18n-keys'; // M4.17
 // M4.18
@@ -214,6 +215,7 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // M4.19 (bots-i18n-keys.ts, fame-i18n-keys.ts).
     ...BOTS_I18N_KEYS,
     ...FAME_I18N_KEYS,
+    ...STAFF_MAP_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

@@ -85,6 +85,11 @@ export class AttackIntentSender {
     return this.pendingId;
   }
 
+  /** An attack was sent or is running, and no own movement intent came after it. */
+  get attacking(): boolean {
+    return this.lastSentId !== null || this.confirmedId !== null || this.pendingId !== null;
+  }
+
   private clearPending(): void {
     this.pendingId = null;
     this.throttle.clear();

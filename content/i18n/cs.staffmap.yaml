@@ -1,0 +1,10 @@
+# Players on the atlas of staff (ADR 0062): only gm and admin ever see these texts.
+# Required keys: tools/content-build/src/staff-map-i18n-keys.ts; `ui.gm.result.map_*` come from the protocol.
+ui.staff_map:
+  player: Hráč
+  bot: Pocestný
+  show_bots: Pocestní
+  level: úr. {level}
+ui.gm.result:
+  map_watch: Mapa ukazuje všechny postavy ve hře.
+  map_unavailable: Tvoje postava není ve hře, mapa ostatní neukáže.

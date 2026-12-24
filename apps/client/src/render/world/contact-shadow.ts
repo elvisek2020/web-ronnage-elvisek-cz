@@ -56,6 +56,7 @@ const CONTACT_MODELS: ReadonlySet<PropModel> = new Set<PropModel>([
   'clutter',
   'planter',
   'hedge',
+  'fame_totem',
 ]);
 
 /** Contact amounts per ground cell (0–255 = 0–`CONTACT_DARKEN`), row-major. */

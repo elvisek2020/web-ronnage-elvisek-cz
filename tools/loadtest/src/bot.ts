@@ -257,6 +257,7 @@ export const BOT_SERVER_MESSAGES = {
   rare_sighting: 'ignored',
   gm_bots: 'ignored', // M4.19
   gm_bots_reports: 'ignored',
+  gm_map: 'ignored', // atlas of staff
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */

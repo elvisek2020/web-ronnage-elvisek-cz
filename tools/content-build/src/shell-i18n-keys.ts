@@ -60,8 +60,6 @@ export const SHELL_I18N_KEYS = [
   // M4.11: ui.menu.controls went with the game menu's "Ovládání" item.
   'ui.menu.leave',
   'ui.menu.logout',
-  'ui.menu.close_hint',
-  'ui.menu.running_note',
   'ui.settings.title',
   'ui.settings.section_audio',
   'ui.settings.section_graphics',

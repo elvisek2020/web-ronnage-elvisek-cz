@@ -206,8 +206,6 @@ ui.menu.settings: x
 ui.menu.controls: x
 ui.menu.leave: x
 ui.menu.logout: x
-ui.menu.close_hint: x
-ui.menu.running_note: x
 ui.settings.title: x
 ui.settings.section_audio: x
 ui.settings.section_graphics: x
@@ -1554,7 +1552,6 @@ ui.sale.title: 'x'
 ui.sale.nothing: 'x'
 ui.sale.pick: 'x'
 ui.sale.pick_junk: 'x'
-ui.sale.pick_materials: 'x'
 ui.sale.pick_worse: 'x'
 ui.sale.pick_draughts: 'x'
 ui.sale.clear: 'x'

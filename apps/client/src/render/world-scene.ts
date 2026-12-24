@@ -57,6 +57,7 @@ import { createWorldTerrain, type WorldTerrain } from './world/world-terrain';
 import type { SeePoint } from './world/see-through';
 import { createTownLayer } from './town/town-layer';
 import { createTownLife } from './town/town-life';
+import { createFameTotems } from './fame-totems';
 import { createTownFade } from './town/town-material';
 import { isTownProp } from './town/town-models';
 import { planTownSectors } from './town/town-plan';
@@ -591,7 +592,7 @@ export function createWorldScene(
         // the indices (variants, jitter) of the others do not move.
         const ordinary = {
           ...zoneScene,
-          props: zoneScene.props.filter((prop) => !isTownProp(prop)),
+          props: zoneScene.props.filter((prop) => !isTownProp(prop) && prop.model !== 'fame_totem'),
         };
         const props = createPropLayer(ordinary, heightAt, assets, {
           skipModels: VEGETATION_MODELS,
@@ -620,6 +621,8 @@ export function createWorldScene(
         const town = [
           ...townParts,
           createCropRows(heights.ground, heightAt, uniforms),
+          // Not in `townParts`: they stand all over the zone, not behind the border ridge.
+          createFameTotems(zoneScene.props, { heightAt, uniforms }),
           ...(sea
             ? [
                 createMeadowPatches(

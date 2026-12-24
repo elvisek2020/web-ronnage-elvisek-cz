@@ -20,5 +20,6 @@ export function mapRights(
     walk: activeSuperSwitches(superState).length > 0,
     jump: true,
     coordinates: showLocation,
+    characters: true,
   };
 }

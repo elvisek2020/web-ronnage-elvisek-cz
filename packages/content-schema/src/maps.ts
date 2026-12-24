@@ -90,6 +90,8 @@ export type GroundType = z.output<typeof GroundTypeSchema>;
  * `rubble` (`TOWN_PROP_MODELS`): buildings and fortifications are drawn by the client's town layer
  * (`render/town/town-layer.ts`), small pieces by `render/town/small-props.ts`; `salt_pan`,
  * `shipwreck` and the basalt look of `standing_stone` on the coast came with M6.4.
+ * `fame_totem` is the carved post of the hall of fame, one per settlement: the client draws it, puts its name
+ * above it and opens the window there (`render/fame-totems.ts`), so its place lives in the map alone.
  */
 export const PROP_MODELS = [
   'tree_pine',
@@ -158,6 +160,8 @@ export const PROP_MODELS = [
   'shop_sign',
   'shipwreck',
   'rubble',
+  // --- the totem of the hall of fame (ADR 0065) ---
+  'fame_totem',
 ] as const;
 export const PropModelSchema = z.enum(PROP_MODELS);
 export type PropModel = z.output<typeof PropModelSchema>;

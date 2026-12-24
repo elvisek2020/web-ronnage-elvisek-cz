@@ -190,6 +190,21 @@ export interface ZoneSocialHost {
    * M4.17 staff travel (docs/milestones/M4.17.md §M24). Absent = `travel` answers `travel_unavailable`.
    */
   readonly travel?: SocialTravel;
+  /** Players on the atlas of staff (ADR 0062): the room's ZoneStaffMap. Absent = `map_unavailable`. */
+  readonly staffMap?: SocialStaffMap;
+}
+
+/** One wish of `map_watch` and the connection it came from. */
+export interface StaffMapTicket {
+  readonly client: SocialClient;
+}
+
+/** The part of ZoneStaffMap `gm_command map_watch` uses; the role, the audit and `gm_result` stay here. */
+export interface SocialStaffMap {
+  /** A command came in: `off` counts at once, `on` gives the ticket for `start`. */
+  wish(member: SocialMember, on: boolean): StaffMapTicket;
+  /** After the audit row: sends the first `gm_map`; false = the member is not in the world. */
+  start(member: SocialMember, ticket: StaffMapTicket): boolean;
 }
 
 /** Outcome of a `bots_*` command (ZoneBots). */
@@ -636,6 +651,9 @@ export class ZoneSocial {
       this.gmRefuse(run, 'cached');
       return;
     }
+    // Before the first await: closing the atlas wins over an opening that still waits for the DB.
+    const mapTicket =
+      payload.cmd === 'map_watch' ? this.host.staffMap?.wish(gm, payload.on) : undefined;
     let status: StaffStatus | null;
     try {
       status = await repository.staffStatusOf(gm.accountId, new Date(this.deps.now()));
@@ -721,6 +739,12 @@ export class ZoneSocial {
     // M4.19 (docs/milestones/M4.19.md §4): bots of the server, no target.
     if (isBotsGmCommand(payload)) {
       await this.botsCommand(run, payload);
+      return;
+    }
+
+    // ADR 0062: everybody of the zone on the atlas of staff, no target.
+    if (payload.cmd === 'map_watch') {
+      await this.mapWatchCommand(run, payload.on, mapTicket);
       return;
     }
 
@@ -877,6 +901,35 @@ export class ZoneSocial {
     }
     await this.auditFailure(run, null, outcome.reason);
     this.gmFinish(run, outcome.reason, outcome.params);
+  }
+
+  /**
+   * `map_watch {on}` (ADR 0062 addendum): one audit row per opening, written before the first list. Closing
+   * shows nothing, so it has no row. A character that left meanwhile gets `map_unavailable` and a second row.
+   */
+  private async mapWatchCommand(
+    run: GmRun,
+    on: boolean,
+    ticket: StaffMapTicket | undefined,
+  ): Promise<void> {
+    const { staffMap } = this.host;
+    if (!on) {
+      this.gmFinish(run, 'ok');
+      return;
+    }
+    if (!staffMap || ticket === undefined) {
+      if (await this.audit(run, null, 'map_unavailable', false)) {
+        this.gmFinish(run, 'map_unavailable');
+      }
+      return;
+    }
+    if (!(await this.audit(run, null, 'ok', true))) return;
+    if (staffMap.start(run.gm, ticket)) {
+      this.gmFinish(run, 'ok');
+      return;
+    }
+    await this.auditFailure(run, null, 'map_unavailable');
+    this.gmFinish(run, 'map_unavailable');
   }
 
   /**

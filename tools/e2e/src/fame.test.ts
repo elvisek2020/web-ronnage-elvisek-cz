@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import type { HallOfFameResponse, HallOfFameRow } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
-import { fameProblems } from './fame-scenario';
+import { fameProblems, LIPOVEC_TOTEM } from './fame-scenario';
 
 const row = (more: Partial<HallOfFameRow> = {}): HallOfFameRow => ({
   rank: 1,
@@ -32,4 +33,17 @@ describe('boards of the hall of fame', () => {
     expect(fameProblems(fame({ level: [row(), row()] }, 1))).toHaveLength(1);
     expect(fameProblems(fame({ discoveries: [row()] }))).toHaveLength(1);
   });
+});
+
+it('knows where the totem of Lipovec stands', () => {
+  const map = JSON.parse(
+    readFileSync(new URL('../../../content/maps/greenhollow.tmj', import.meta.url), 'utf8'),
+  ) as { layers: { name: string; objects?: { type: string; x: number; y: number }[] }[] };
+  const props = map.layers.find(({ name }) => name === 'props')?.objects ?? [];
+  // 32 px = 1 m (docs/maps.md).
+  const totems = props
+    .filter(({ type }) => type === 'fame_totem')
+    .map(({ x, y }) => ({ x: x / 32, z: y / 32 }));
+  expect(totems).toHaveLength(10);
+  expect(totems).toContainEqual(LIPOVEC_TOTEM);
 });

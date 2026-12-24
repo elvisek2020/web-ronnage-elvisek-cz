@@ -157,6 +157,23 @@ procedurálně. Generátor ji staví jednou na západní okraj Skalnatého svahu
 `tools/map-gen/src/layout.ts`, střed (156, 206)), mimo střed oblasti minibosse i mimo cesty;
 povrch pod ní a 1,5 m kolem je skála a místo musí být volné, jinak generátor skončí chybou.
 
+### Totemy síně slávy
+
+**Totem (`fame_totem`, [ADR 0065](adr/0065-hall-of-fame.md)):** vyřezávaný sloup síně slávy, bod bez rozměrů (kreslí se 3,7 m vysoký), `rotation_deg` = kam se dívá
+jeho čelo. V každé osadě (`areas` druhu `town`) stojí právě jeden. Generátor je staví **úplně nakonec** (`FAME_TOTEMS` v `tools/map-gen/src/totems.ts`), takže se nepohne žádná jiná
+rekvizita, buňka ani náhoda; zavře jen 2 × 2 buňky pod sloupem v obou plátnech starého kraje a skončí chybou, když kolem není 1,8 m volné a dosažitelné země.
+
+| Osada          | Místo      | Osada       | Místo       |
+| -------------- | ---------- | ----------- | ----------- |
+| Lipovec        | (74, 143)  | Olšiny      | (73, 807)   |
+| Rákosná        | (397, 401) | Kotvín      | (513, 1296) |
+| Sedlo          | (798, 418) | Solničky    | (173, 1239) |
+| Tábor u Hlásky | (833, 745) | Podmajáčí   | (790, 1364) |
+| Smolná huť     | (474, 122) | Rákosná jih | (474, 594)  |
+
+Nová osada = nový řádek; odstupy od lidí, kamenů, bodů oživení, úkolů, cest, ukazatelů a lamp hlídá `totems.test.ts`, ten také ověří, že starý kraj je bez těch čtyř
+buněk na totem bajtově stejný jako ve vydání 20261224.0700.
+
 - **Bod**: pozice = střed modelu. Takto se zapisují stromy, kameny, keře, studna, rozpadlá věž a „čárové“ modely
   `wall`, `fence`, `gate` (`width_m` = délka, `depth_m` = tloušťka, svislé úseky `rotation_deg: 90`).
 - **Obdélník** (bez rotace): střed obdélníku = pozice, jeho rozměry dávají `width_m` a `depth_m`
@@ -177,6 +194,7 @@ Rozměry kolizí, které generátor maluje (klient k nim velikost modelů přizp
 | `bush`, `signpost`, `lamp_post`                        | žádná (jen vizuál, tenký sloup)                                                        |
 | zboží a věci Kotvína (M6.3)                            | co kreslí klient od kolen po hlavu, tabulka `SOLID_FOOTPRINTS` (viz „Co vypadá pevně“) |
 | `waystone` (M6.2)                                      | kruh o poloměru 0,6 m; okolí 4 m průchozí (dlažba do 7,5 m)                            |
+| `fame_totem`                                           | 2 × 2 buňky (1 × 1 m), kamenná pata pod kolena přesahuje                               |
 | `tree_giant`                                           | kruh o poloměru 4 m                                                                    |
 | `tree_dead`, `tree_twisted`, `tree_birch`              | kmen 2 × 2 buňky jako ostatní stromy                                                   |
 | `ruin_arch` (měřítko s)                                | dva pilíře, kruh 0,6 m · s ve vzdálenosti ±2,4 m · s od středu                         |
@@ -300,12 +318,12 @@ Specifikace: [M6.2 §3](milestones/M6.2.md), bible [§3–§7](world/greenhollow
 v `tools/map-gen/src/world-layout.ts`. Souřadnice v metrech.
 
 **Úžlabina (x 0–256, z 0–256)** se kreslí původním postupem bajtově stejně (test proti
-`tools/map-gen/src/fixtures/valley-window.json`) až na čtyři výjimky: otevřený okraj v průsmycích
+`tools/map-gen/src/fixtures/valley-window.json`) až na pět výjimek: otevřený okraj v průsmycích
 (V: z 112–152 a 56–72, J: x 96–152, potok tu dál teče jako voda), hliněné prodloužení cest
 k průsmykům (křižovatka (150, 136) → (256, 136), mýtina (190, 60) → (256, 64), od brány po západním
 břehu potoka → (108, 256)), které jen ubírají stromy a kameny (19 kusů), a cestovní kámen na tržišti
 (70, 128) s novými tabulemi u S4 a v průsmycích. Od M6.4 je čtvrtá zavřené zábradlí mostu
-(116–129, 133–139). Jinak se žádná buňka úžlabiny nezablokovala kromě kruhu kamene.
+(116–129, 133–139), od 20261224.1400 pátou totem síně slávy (74, 143). Jinak se žádná buňka úžlabiny nezablokovala kromě kruhu kamene.
 
 | Prvek               | Kde                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -460,7 +478,7 @@ Specifikace: [M6.4](milestones/M6.4.md), rozhodnutí: [ADR 0080](adr/0080-hills-
 
 - **Vrchy** (`hill-shape.ts`): každý má mírný hřbet, na který se dá vyjít, a většina jednu rozbitou skalní stěnu, pokaždé jinam obrácenou. Zavírá se jen stěna
   (pravidlo sklonu 0,4). Z čáry z 1024 je otevřených asi 800 m. Pásmo `HILLS_Z` 886–1164, cesty a Stříbrnice mají kolem sebe klid (`passFactor`, `riverFactor`),
-  Popelný kotel také (`craterFactor`). Výšky držte pod 16 m na 80 m hřbetu, jinak se hřbet zavře. Průsmyky: Olšový průlaz (133, 1024), Kupecká soutěska (500, 1024), Popelný průsmyk (831, 1024).
+  Popelný kotel také (`craterFactor`). Výšky držte pod 16 m na 80 m hřbetu, jinak se hřbet zavře. Průsmyky: Slaná brána (133, 1024), Kupecká soutěska (500, 1024), Popelný průsmyk (831, 1024).
 - **Hranice krajů** (`join-land.ts`): jazyky a ostrůvky v pásmu `JOIN_BAND_Z` 932–1160 podle `JOIN_LINE`, kolem skupin tvorů uhýbá (`HOMES`; novou skupinu u hranice tam zapište). `join.test.ts` hlídá rozpětí aspoň
   120 m, žádný vodorovný úsek přes 40 m a žádných 200 m šířky v pásu 30 m. Kapsa, která přesahuje přes z 1024, se zavírá až nad celou zónou (`south.ts blockPockets`).
 - **Slaniska** (`west-tides.ts`): blátivá koryta přílivu (`TIDEWAYS`) se brodí, dvě ústí u (150, 1476) a (285, 1444) jsou moře. Podle vzdálenosti od koryt se kreslí mokrý písek, solná

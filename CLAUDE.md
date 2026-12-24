@@ -441,7 +441,7 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   na postavu nebo jmenovku a `F` nebo mezerník (akce `pickup`, jen když do 6 m neleží vlastní kořist). Id výběru je `-1000 − index`
   a nikdy nejde na server. Každé místo v `app.ts`, které pošle jiný vlastní záměr, volá i
   `active.npc.controller.otherIntent()`; `self`, nová místnost a smrt `controller.reset()`.
-- Rozhovor, obchod, Úkoly, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
+- Rozhovor, obchod, Úkoly, síň slávy, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
   cestovního kamene je pod nimi skrytý. V rozhovoru platí `1`–`9` a `0` pro řádky (skupiny v pořadí `DIALOGUE_GROUPS`: příběh, vedlejší úkoly, zakázky, obchod, otázky; odevzdání první ve své skupině), v obchodu zůstávají liště; `I`
   v obchodu dá fokus do batohu. `F` a mezerník v rozhovoru a u úkolu stisknou řádek jako `Enter` (ne podržené, ne
   do 250 ms po novém uzlu), v obchodu `F` nedělá nic. `Esc` i `×` v obchodu zavřou obchod i rozhovor. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
@@ -548,7 +548,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 - Věnec za splněný úkol, kapitola a název oblasti sdílí jednu frontu (`moment-queue.ts`), nikdy dva naráz. Novou úroveň
   z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Odměna `quest_reward` nemá řádek „Získáno“.
 - Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `F` (akce `pickup`) bere vlastní kořist → předmět úkolu
-  na dosah → člověka → předmět s viditelným popiskem (12 m) → ostatní kořist. Vlastní jiný záměr hráče volá i `questWorld.cancelIntent()`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
+  na dosah → člověka → totem síně slávy (5 m) nebo předmět s viditelným popiskem (12 m), co je blíž → ostatní kořist. Vlastní jiný záměr hráče volá i `questWorld.cancelIntent()`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
 
 ### Svět a cestování
 
@@ -677,6 +677,8 @@ status}` (→ `gm_bug_report`), `announce_history {}` (→ `gm_announcements`, �
 - `travel {zoneId, waystone}` (M4.17, gm i admin, jen vlastní postava, posílá ho atlas): hned ke kterémukoli kameni, i
   neobjevenému a z boje, bez sesílání a nabíjení, ne po smrti. Účinek je důvěryhodný příkaz simu `travel.jump`; odpovědi
   `travel_unknown|travel_unavailable|travel_dead` (ADR 0062).
+- `map_watch {on}` (gm i admin, posílá ho otevřený atlas, `rooms/zone-staff-map.ts`): S→C `gm_map` se všemi postavami zóny hned a každé 2 s jen
+  tomu, kdo se dívá; audit jen při otevření. **Hráč polohu ostatních mimo AOI nikdy nedostane** (ADR 0062, dodatek).
 - `kick`, `teleport_to`, `summon`, `give` jen online; `mute`, `unmute`, `ban`, `unban`,
   `player_lookup` i postavu mimo hru (živá před naposledy smazanou) a mají nepovinné `account` =
   8 znaků id účtu pro jméno, které po smazané postavě převzal jiný účet.
@@ -710,7 +712,7 @@ Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bo
 - Rozhoduje server (`src/bots`, `rooms/zone-bots.ts`), služba `apps/bots` jen plní plán z vnitřního rozhraní
   (`@ronnage/protocol/bots-service`, `BOTS_SERVICE_TOKEN`, port 9465, nikdy přes nginx). Strop 50 platí při každém vstupu.
 - Oživení (`bot_control`) přežije restart, zátěžový test (`bot_load_run`) má vždy konec a restart ho uzavře.
-- Boti se nepočítají do `playerCount`, CCU, telemetrie, ekonomiky ani síně slávy a v invazi nemají body (`isBot` v simulaci).
+- Stavový panel ukazuje všechny postavy i s boty (`characterCount`, „Ve hře je # postav“, „V okolí“). Boti se nepočítají do `playerCount`, CCU, telemetrie, ekonomiky ani síně slávy a v invazi nemají body (`isBot` v simulaci).
   Nová statistika hráčů je musí vynechat; po transakci se ptej `isBotCharacter` (bot už může být pryč). Chování sdílí se zátěžovým nástrojem jen přes `tools/loadtest/src/kit.ts`.
 - Hlava bota oživení je čistá (`apps/bots/src/life/mind.ts`, čísla `content/bots.yaml` `life`): hráč má vždy přednost, bere jen vlastní
   chráněnou kořist, nikdy nemluví. Každé pravidlo ustupování má test (`mind.test.ts`), nové přidej také.
@@ -718,7 +720,10 @@ Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bo
   sejdou a cíl na ní nemají (`StepOff`, `hurtingGroundOf` v `tools/loadtest/src/hazards.ts`; `pnpm loadtest` se nemění).
 - `roster.seed` v `content/bots.yaml` se po nasazení nemění (jména botů). Zpráva o testu má vždy řádek kroku, který zastavila pojistka.
 - Hráči nesmí překážet: klik na něj platí až po všem ostatním, na mapách je menší a šedozelený, bez nápisu o nové úrovni.
-- Síň slávy: `GET /api/hall-of-fame` (jen s ověřeným e-mailem), jeden dotaz nejvýš za 60 s, nikdy účet ani e-mail.
+- Síň slávy: `GET /api/hall-of-fame` (jen s ověřeným e-mailem), jeden dotaz nejvýš za 60 s, nikdy účet ani e-mail. Okno se otevírá jen u **totemu**
+  (`fame_totem`, rekvizita mapy, právě jeden v každé oblasti `town`: `FAME_TOTEMS` v `tools/map-gen/src/totems.ts`, poslední krok generátoru), v herní nabídce není.
+  Je to věc klienta bez zprávy serveru: dosah, klávesa i zavření platí jako u rozhovoru (`fame/totem-visit.ts`), id výběru `−300 − index` nikdy nejde na server.
+  Totem nikdy nebere klik ani `F` boji, kořisti, lidem a předmětům úkolů. Každé místo v `app.ts`, které zavírá `active.quests.close()`, zavírá i `active.fame.close()`.
 
 ### Události (invaze a násobek XP)
 
@@ -879,11 +884,11 @@ M4.13, M4.14.
   `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`.
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
   tažení → horní překryv → herní nabídku → otázku a soupis v obchodu → obchod i s rozhovorem → rozhovor →
-  otázku „Zahodit úkol?“ → okno Úkoly → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
+  otázku „Zahodit úkol?“ → okno Úkoly → síň slávy → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`, ADR 0055): WASD pohyb, `X` stop, `R` běh nebo chůze, `V` sednout,
-  `F` a mezerník sebrat, použít předmět úkolu nebo promluvit (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
+  `F` a mezerník sebrat, použít předmět úkolu, promluvit nebo číst u totemu (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
   okno Postava, `I` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
   `Enter`, `NumpadEnter`) přiřadit nejdou. `Q`, `B`, `G`, `O`, `P`, `U`, `N` a `Shift` drž volné (klany, druhá řada lišty).
   Dvě celé sady dává `keySet('default' | 'classic')`. Fokus v textovém poli uvolní držené klávesy
@@ -921,7 +926,7 @@ M4.13, M4.14.
   skládání rozložení se počítá z `--chat-w-legacy`. Popisky ve světě pod
   HUD zmizí (`ui/hud-occluders.ts`). Vypnutý stavový panel (`interface.showStatus`) je skrytý jen
   vizuálně, jeho živá oblast pro čtečky zůstává.
-- Minimapa a mapa kreslí tečky jen z AOI. **Podle mapy se nechodí** (ADR 0061, rozhodnutí uživatele): klik do minimapy
+- Minimapa a mapa kreslí tečky jen z AOI (atlas správců navíc všechny postavy, `admin/staff-map.ts`). **Podle mapy se nechodí** (ADR 0061, rozhodnutí uživatele): klik do minimapy
   otevře atlas, levý klik v atlasu jen vybírá a ukazuje jména; chodí jím jen zapnutý super režim a gm s adminem
   se jím přesouvají ke kamenům (`admin/map-rights.ts`, podruhé `App.moveFromMap`). Pravý nedělá nic, špendlík není. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
   cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten. Klik do mapy na

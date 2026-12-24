@@ -288,8 +288,8 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   od kamery k postavě (u ní široký 9,5 m), k vybranému cíli nebo k mobovi, který na postavu útočí (3,5 m, nejvýš čtyři,
   `MobFigures.collectFoes`), a také když stojí do 12–16 m **před** kamerou (strom za
   ní nic neskrývá, zůstane celý i se stínem, který hází do záběru; `BEHIND_M`). Z koruny zůstane 12 % pixelů, kmen se
-  **rovně uřízne**: zbude pařez s kořeny a světlým kotoučem s letokruhy. Keře, rákosí a kameny se
-  rozplynou jen uvnitř kužele. Podíl se počítá ve vertex shaderu z paty rostliny (`wSeeFoot`: střed nejnižších bodů
+  **rovně uřízne**: zbude pařez s kořeny a světlým kotoučem s letokruhy. Keře, rákosí a běžné kameny
+  zůstávají celé (`SEE_LOW_M`). Podíl se počítá ve vertex shaderu z paty rostliny (`wSeeFoot`: střed nejnižších bodů
   modelu, ne jeho počátek), nic se neřadí a nestojí to volání navíc. Kruh cíle se otevírá plynule (`lookThrough`). Co stojí za
   postavou, zůstává. Jen do 46 m od kamery (záběry krajiny se nemění), v celém světě a na každé kvalitě.
   - **Kotouč pařezu** (`tree-stump.ts`): dodaný kmen je dutá slupka kůry, proto dostane každá síť s materiálem `Bark` víčko přes
@@ -338,7 +338,9 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   ležely na trávě tmavé obdélníky. Kmeny (kolize) drží dál tvrdé pravidlo.
 - **Žádné hladké koule:** co nekreslí blízká sada, je v celé zóně impostor stejného vzhledu (dřív jen na pobřeží); pod blízkou sadou se složí.
 - **Kdo je vidět skrz (`see-through.ts`):** strom ustoupí i tehdy, když má kmen vedle postavy nebo těsně za ní a větve jí visí před hlavou
-  (`BOUGHS`, úzký kužel). Balvan zmizí jen v kruhu do 2,6 m tam, kde postavu, cíl nebo útočníka zakrývá (`dissolveRock`).
+  (`BOUGHS`, úzký kužel). Balvan, který postavu, cíl nebo útočníka zakrývá, zprůhlední celý a rovnoměrně (`dissolveRock`, zůstane 46 % bodů); díru
+  mít nesmí, model je dutá skořápka a bylo by vidět dovnitř. **Nic do 1,5násobku výšky postavy (`SEE_LOW_M` 2,7 m)
+  neustupuje nikdy** (rozhodnutí majitele): keře, rákosí a běžné kameny zůstávají celé.
 
 - Výplň „houštin“ je pryč (neprostupný les v mapě už není). Ozdobné stromy svahů a balvany skal platí v celé zóně podle
   pravidel pobřeží: ne na písku a bahně, ne napůl na volné zemi, nic nelepí na stěnu (`LEDGE_NORMAL_Y`). Co se kreslí jako
@@ -411,7 +413,8 @@ rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
 - **Výběr:** id `-1000 − index`, stejné pořadí zásahů jako tvorové, hráči a kořist (bližší vyhraje). Klik
   přímo na jmenovku platí také (`WorldView.pick`), když pod kurzorem nic jiného není.
 - **Klávesa `F`** (`pickupOrTalk`): vlastní kořist do 6 m (tam, kde je vidět její popisek), jinak nejbližší
-  člověk do `prompt_range_m`, jinak kořist dál. Výzva visí jen tehdy, když by `F` opravdu mluvilo.
+  člověk do `prompt_range_m`, jinak kořist dál. Výzva visí jen tehdy, když by `F` opravdu mluvilo. Celé pořadí i s předměty
+  úkolů a totemem síně slávy je níž v „Úkoly ve světě“.
 - **Rozpočet, naměřeno v Lipovci** (všech pět lidí s pracovišti, lucernami i stíny, 1600 × 900): střední
   kvalita 34 volání a 87 tis. trojúhelníků, vysoká 37 a 94 tis.; aktualizace vrstvy 0,02 ms na snímek.
 - Prohlížení: režim fotografie `?debug=photo&npc=smith_radim` ([client-photo-mode.md](client-photo-mode.md)).
@@ -434,10 +437,10 @@ seznam úkolů na chvíli zavřený (rychlý návrat), nechá poslední obraz st
 - **Předměty** jsou dekorace z katalogu bez kolize a bez entity serveru: jen nepoužité body současné etapy, do
   60 m, nejvýš 10 najednou. Nejbližší bod do 12 m říká, co s ním (`quest.<id>.obj.*`), na dosah
   (`rules.use_radius_m`) i s klávesou. Klávesa `F`: vlastní kořist → předmět na dosah → člověk → předmět, jehož popisek
-  je vidět (`inSight`, 12 m, postava k němu dojde) → ostatní kořist.
+  je vidět (`inSight`, 12 m, postava k němu dojde), nebo totem síně slávy do 5 m, je-li blíž ([client-fame.md](client-fame.md)) → ostatní kořist.
 - **Výběr myší** (`preferObjectHit` v `util/targeting.ts`): živý tvor, člověk i vlastní kořist u předmětu mají přednost
   (klik v boji nesmí postavu odvést), mrtvola nikdy, jiný hráč jen když je blíž; předmět vyhraje, když stojí aspoň 5 m před nimi. Vysoká úzká věc má
-  dva malé objemy nad sebou místo jednoho širokého.
+  dva malé objemy nad sebou místo jednoho širokého. Totem síně slávy bere klik až po tom všem (`totemTakesClick`).
 - **Použitý je bod, ne celý předmět** (`used(předmět, bod, čas)`): po posledním potřebném kusu nadbytečné body jen zmizí, bez
   jisker a bez rozsvícení.
 - **Konec kanálu se může ztratit** (výpadek spojení): `QuestWorld.reset()` volá aplikace po každém `self` a v nové místnosti,

@@ -47,7 +47,12 @@ export const SOLID_FOOTPRINTS: Readonly<Record<string, Footprint>> = {
   crane: [-1.5, -2.45, 1.2, 0.5],
 };
 /** Round things: radius at scale 1 (m). */
-export const SOLID_RADII: Readonly<Record<string, number>> = { hay_stack: 1.4, bollard: 0.3 };
+export const SOLID_RADII: Readonly<Record<string, number>> = {
+  hay_stack: 1.4,
+  bollard: 0.3,
+  // 2 × 2 cells: the post with its wreaths, on a foot below the knee (./totems).
+  fame_totem: 0.5,
+};
 
 const keyOf = ({ model, style }: Pick<PropSpec, 'model' | 'style'>) =>
   style ? `${model}:${style}` : model;

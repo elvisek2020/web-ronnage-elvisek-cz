@@ -83,7 +83,7 @@ describe('sale list (M4.18)', () => {
 
   it('a kind of which only a part is in shows a dash', () => {
     const { desk, root } = setup([['pelt', 9]]);
-    const pick = find(root, byAttr('data-kind', 'materials'));
+    const pick = find(root, byAttr('data-kind', 'junk'));
     expect(pick.getAttribute('aria-pressed')).toBe('true');
     desk.setSaleQty(uid(1), 4);
     expect(pick.getAttribute('aria-pressed')).toBe('mixed');

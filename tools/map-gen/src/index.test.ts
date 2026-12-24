@@ -321,7 +321,9 @@ describe('M6.2 §3.1: the old valley window', () => {
         // M6.4: the railings of the bridge.
         const railing =
           x > 116 && x < 129 && (Math.abs(z - 133.25) < 0.1 || Math.abs(z - 138.75) < 0.1);
-        if (b > ob && !railing && Math.hypot(x - lipovec.x, z - lipovec.z) > 0.6) {
+        // ADR 0065: the four cells of the totem of the hall of fame.
+        const totem = Math.abs(x - 74) < 0.5 && Math.abs(z - 143) < 0.5;
+        if (b > ob && !railing && !totem && Math.hypot(x - lipovec.x, z - lipovec.z) > 0.6) {
           bad.push(`newly blocked (${x}, ${z})`);
         }
         if (b < ob && !inOpening(x, z) && !nearExtension(x, z, ROAD_HALF_WIDTH_M + 4.5)) {
@@ -367,13 +369,14 @@ describe('M6.2 §3.1: the old valley window', () => {
     expect(objects[j]).toMatchObject({ type: 'waystone', x: 70 * 32, y: 128 * 32 });
     const boards = VALLEY_SIGNPOSTS.reduce((sum, post) => sum + post.boards.length, 0);
     for (let k = 1; k <= boards; k++) expect(objects[j + k]?.type).toBe('signpost');
-    // Everything after them lies outside the window (or is a backdrop waterfall).
+    // Everything after them lies outside the window (or is a backdrop waterfall, or the totem of Lipovec).
     for (const object of objects.slice(j + boards + 1)) {
       const x = object.x / 32 + object.width / 64;
       const z = object.y / 32 + object.height / 64;
-      expect(x >= 256 || z >= 256 || object.type === 'waterfall', `${object.type} ${x},${z}`).toBe(
-        true,
-      );
+      expect(
+        x >= 256 || z >= 256 || /^(?:waterfall|fame_totem)$/.test(object.type ?? ''),
+        `${object.type} ${x},${z}`,
+      ).toBe(true);
     }
   });
 

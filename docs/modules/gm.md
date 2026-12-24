@@ -231,6 +231,20 @@ postavy popisuje [telemetry](telemetry.md).
 
 Boj, vzdálenost, nabíjení ani objevení nerozhodují. Metrika `ronnage_gm_commands_total{cmd="travel"}`.
 
+## Všechny postavy na atlasu správce
+
+`gm_command map_watch {on}` (gm i admin, [ADR 0062](../adr/0062-staff-travel.md), dodatek) posílá atlas při otevření a zavření; simulace o něm neví.
+`ZoneSocial.mapWatchCommand` a `apps/server/src/rooms/zone-staff-map.ts` (`ZoneStaffMap`):
+
+- role a ban z DB, **jeden řádek auditu za otevření**, teprve pak první `gm_map`. Bez zápisu auditu se nepošle nic. `on: false` řádek nemá
+  a platí hned, takže zavření předběhne i otevření, které ještě čeká na databázi;
+- dál `gm_map` každé 2 s (`STAFF_MAP_INTERVAL_MS`) jen tomu, kdo se dívá; když se nedívá nikdo, nic se nepočítá;
+- před každým odesláním se ověří, že je správce ve hře, na témže spojení a pořád má roli. Kdo ne, vypadne a po obnovení spojení se ptá znovu;
+- obsah je z `state.players`: všichni ve světě kromě příjemce, i kdo dobíhá po boji nebo čeká na obnovení spojení, nejvýš 250 (hráči napřed).
+  Funguje i bez botů serveru.
+
+Test `zone-staff-map.test.ts`, E2E scénář `admin` (krok 2).
+
 ## Testy
 
 Server (M4.17): `zone-room-staff-travel.test.ts` (gm i admin k neobjevenému kameni a hned zpět, hráč a sesazený správce

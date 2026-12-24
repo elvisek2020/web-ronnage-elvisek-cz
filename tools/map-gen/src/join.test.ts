@@ -64,7 +64,7 @@ const REPAIRED: readonly [name: string, x: number, z: number, reach: number][] =
 
 describe('M6.4: the old land', () => {
   it(`north of z ${JOIN_Z0} changes only at the pass roads, the decks and the repaired places`, () => {
-    const { canvas, world, valleyProps } = generated;
+    const { canvas, world, valleyProps, totems } = generated;
     const decks = [...valleyProps, ...world.props].filter(isTurnedDeck);
     const elsewhere: string[] = [];
     for (let index = 0; index < JOIN_Z0 * 2 * COLS; index++) {
@@ -73,6 +73,9 @@ describe('M6.4: the old land', () => {
       if (passDistance(x, z) <= PASS_CUT_M) continue;
       if (REPAIRED.some(([, px, pz, reach]) => Math.hypot(px - x, pz - z) <= reach)) continue;
       if (decks.some((deck) => Math.hypot(deck.x - x, deck.z - z) <= (deck.width ?? 0) / 2 + 12))
+        continue;
+      // ADR 0065: the four cells under a totem of the hall of fame.
+      if (totems.some((totem) => Math.max(Math.abs(totem.x - x), Math.abs(totem.z - z)) < 0.5))
         continue;
       elsewhere.push(`${x},${z}`);
     }

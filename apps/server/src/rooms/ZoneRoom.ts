@@ -191,6 +191,7 @@ import {
 import { zoneInfoOf } from './zone-info';
 import { ZoneAdmin } from './zone-admin'; // M4.10
 import { ZoneBots } from './zone-bots'; // M4.19
+import { ZoneStaffMap } from './zone-staff-map';
 import { ZoneEvents } from './zone-events'; // M5.1
 import { ZoneHazards } from './zone-hazards'; // M4.18
 import { ZoneNpc } from './zone-npc'; // M6
@@ -918,6 +919,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private perf!: ZonePerf;
   /** M4.19: bots of the server (zone-bots.ts). */
   private bots!: ZoneBots;
+  /** Players on the atlas of staff (zone-staff-map.ts). */
+  private staffMap!: ZoneStaffMap;
   /** M4.15: timing hook of the sim; also the search time per tick. */
   private profiler!: ZoneProfiler;
   /**
@@ -960,7 +963,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // Drop rolls from a secret per-room key (the seed above is logged and only 31 bits).
       keyedSeeds: createKeyedSeeds(),
     });
-    this.state = new ZoneState({ zoneId, tick: 0, playerCount: 0 });
+    this.state = new ZoneState({ zoneId, tick: 0, playerCount: 0, characterCount: 0 });
     const pollS = this.deps.moderationPollIntervalS ?? DEFAULT_MODERATION_POLL_INTERVAL_S;
     this.inventory = new ZoneInventory(
       {
@@ -1056,6 +1059,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         isClosed: () => this.shuttingDown || this.maintenanceClosed(),
       },
     );
+    this.staffMap = new ZoneStaffMap(
+      zoneId,
+      {
+        characters: () => this.state.players.values(),
+        isConnected: (member) =>
+          this.isSocialLive(member) &&
+          !this.bindings.get(member.record.id)?.client.userData?.reconnection,
+      },
+      () => performance.now(),
+    );
     // M4.10 (docs/milestones/M4.10.md §7.4): the admin menu's `who` and maintenance commands.
     const admin = new ZoneAdmin(
       {
@@ -1098,6 +1111,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         admin, // M4.10
         superMode: this.superMode, // M4.15
         bots: this.bots, // M4.19
+        staffMap: this.staffMap,
         // M4.17: staff travel; this room runs one zone.
         travel: {
           stoneNameKey: (id, waystone) =>
@@ -1732,6 +1746,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.quests.dispose(); // M6.1
     this.superMode.dispose(); // M4.15
     this.bots.dispose(); // M4.19
+    this.staffMap.dispose();
     // P1.2: final heat map flush (before index.ts closes the DB pool), then stop listening.
     if (this.telemetry) await this.telemetry.dispose();
     this.maintenance.dispose();
@@ -2041,8 +2056,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
   }
 
-  /** `state.playerCount`: characters of real players (M4.19: bots do not count). */
+  /** `state.playerCount`: characters of real players (M4.19: bots do not count); `characterCount`: everybody. */
   private countPlayers(): void {
+    this.state.characterCount = this.state.players.size;
     this.state.playerCount = this.state.players.size - this.botEntities.size;
   }
 
@@ -2673,6 +2689,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     metrics.tickDuration.observe({ zone: zoneId }, ended - started);
     this.perf.stepped(ended - started, mobsAlive, ended); // M4.16
     this.bots.stepped(ended - started, ended); // M4.19
+    this.staffMap.stepped(ended);
     metrics.comfort.searchTickDuration.observe({ zone: zoneId }, this.profiler.takeSearchMs());
     metrics.entitiesPerZone.set({ zone: zoneId }, this.sim.world.entityCount);
     metrics.aoiCells.set({ zone: zoneId }, aoiStats(this.sim.world).occupiedCells);

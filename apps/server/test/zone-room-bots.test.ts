@@ -148,6 +148,8 @@ describe('a bot among players', () => {
     await eventually(() => expect(signOf(entityId)).toBe(true));
     expect(signOf(player.self)).toBe(false);
     expect(stateOf(player.room).playerCount).toBe(1);
+    // What a player reads in the corner counts the bots as well.
+    expect(stateOf(player.room).characterCount).toBe(2);
     expect(await counterValue(metrics.ccu)).toBe(ccu + 1);
     expect(await counterValue(metrics.bots.online)).toBe(1);
 
@@ -163,6 +165,7 @@ describe('a bot among players', () => {
     await eventually(() => expect(playerOf(player.room, entityId)).toBeUndefined());
     expect(await counterValue(metrics.bots.online)).toBe(0);
     expect(stateOf(player.room).playerCount).toBe(1);
+    expect(stateOf(player.room).characterCount).toBe(1);
   });
 
   it('cannot be whispered to, blocked or reported, and never speaks', async () => {

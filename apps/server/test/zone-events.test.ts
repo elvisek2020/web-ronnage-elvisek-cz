@@ -64,7 +64,12 @@ function harness(
 ): Harness {
   const content = options.content ?? eventsTestContent(options.events);
   const sim = createSimulation({ modules: GAME_MODULES, content, seed: 7, tickMs: 100 });
-  const state = new ZoneState({ zoneId: EVENT_ZONE.id, tick: 0, playerCount: 0 });
+  const state = new ZoneState({
+    zoneId: EVENT_ZONE.id,
+    tick: 0,
+    playerCount: 0,
+    characterCount: 0,
+  });
   const repository = options.repository ?? createMemoryEventRepository();
   const metrics = createMetrics();
   const sent: Sent[] = [];

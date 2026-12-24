@@ -7,7 +7,9 @@
  *
  * 1. B `who` → `forbidden` (no `gm_who`, not audited).
  * 2. A `who` → `gm_who` (before `gm_result ok {count}`) lists A (gm), B and C (player) with
- *    entity, class, level, area, no mute, alive; sorted by name.
+ *    entity, class, level, area, no mute, alive; sorted by name. The atlas of staff (ADR 0062): B
+ *    `map_watch` → `forbidden`; A gets `gm_map` with B and C but not itself, again after 2 s, none
+ *    after `on: false`.
  * 3. A `give` B two healing draughts → `ok`, B gets `inventory_delta gm_grant`.
  * 4. A (gm) `maintenance_announce` → `admin_only`, no window, no notice.
  * 5. (M4.12) B sends a bug report over HTTP; B `bug_reports_list` → `forbidden`, no page.
@@ -60,6 +62,7 @@ import {
   ERROR_CODES,
   MetaResponseSchema,
   PROTOCOL_VERSION,
+  STAFF_MAP_INTERVAL_MS,
   bugReportReference,
   type GmCommandPayload,
   type GmRejectReason,
@@ -398,6 +401,25 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
     );
     check(problems.length === 0, `A: gm_who ${problems.join('; ')}`);
     log(`  gm_who: ${who.total} online, ${who.players.length} row(s)`);
+
+    log('  atlas of staff: B map_watch forbidden; A gets gm_map until it closes the map');
+    await gm(b.zone, { cmd: 'map_watch', on: true }, 'forbidden');
+    await gm(a.zone, { cmd: 'map_watch', on: true }, 'ok');
+    await waitFor('A: a second gm_map', 2 * STAFF_MAP_INTERVAL_MS, () => a.zone.gmMaps[1]);
+    await gm(a.zone, { cmd: 'map_watch', on: false }, 'ok');
+    const mapMark = a.zone.gmMaps.length;
+    for (const { entries } of a.zone.gmMaps) {
+      const names = entries.map(({ name }) => name);
+      check(
+        names.includes(actorB.character.name) && names.includes(nameC),
+        `A: gm_map without B or C (${names.length} entries)`,
+      );
+      check(!entries.some(({ id }) => id === a.self), 'A: gm_map holds the receiver itself');
+      check(!JSON.stringify(entries).includes('@'), 'A: gm_map holds an e-mail');
+    }
+    await sleep(STAFF_MAP_INTERVAL_MS + 500);
+    check(a.zone.gmMaps.length === mapMark, 'A: gm_map goes on after on: false');
+    check(b.zone.gmMaps.length === 0, 'B (player) received gm_map');
 
     // 3. Give ------------------------------------------------------------------------------------
     log(`3. A gives B ${GIVE_QTY}× ${GIVE_ITEM}`);
@@ -879,6 +901,7 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
       gmLabel,
       game: [
         { command: 'who', result: 'ok' },
+        { command: 'map_watch', result: 'ok' },
         { command: 'give', result: 'ok' },
         { command: 'maintenance_announce', result: 'admin_only' },
         { command: 'maintenance_announce', result: 'ok' },

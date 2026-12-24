@@ -1,7 +1,7 @@
 /**
- * M4.19 (ADR 0065, docs/milestones/M4.19.md §7, docs/modules/client-fame.md): the window „Síň slávy“ above
- * the game menu: an iron frame with three tabs and one linen leaf with the names. One question to the
- * server per opening. Parts: ui/ledger.
+ * M4.19 (ADR 0065, docs/milestones/M4.19.md §7, docs/modules/client-fame.md): the window „Síň slávy“ at a totem:
+ * an iron frame with three tabs and one linen leaf with the names. One question to the server per opening.
+ * Parts: ui/ledger; when it opens and closes is `fame-hud.ts`.
  */
 import {
   HALL_OF_FAME_BOARDS,
@@ -16,37 +16,51 @@ import {
   h,
   leaf,
   paper,
+  pressesButton,
   s,
   scrollFade,
   setKids,
   setText,
   setVars,
+  stepFocus,
   tabStrip,
   textButton,
+  type KeyUse,
 } from '../ledger';
 import '../ledger/ledger.css';
 import { classEmblem } from '../lobby/class-emblem';
 import { wreath } from '../quests/completion';
-import type { OverlayHandle, OverlayHost } from '../overlay';
 import './fame.css';
 
 export interface FameWindowOptions {
   t: Translate;
-  overlays: OverlayHost;
   /** `GET /api/hall-of-fame` for the own character. */
   load: () => Promise<HallOfFameResponse>;
   /** `#rrggbb` of a class (`/api/meta`). */
   classColor: (classId: string) => string | undefined;
+  /** The × of the window. */
+  close: () => void;
+}
+
+export interface FameWindow {
+  readonly element: HTMLElement;
+  /** Keys of the open window (`bindWindowKeys`). */
+  key(event: KeyboardEvent): KeyUse;
+  focus(): void;
+  /** An answer still on its way changes nothing any more. */
+  destroy(): void;
 }
 
 /** The first three stand in a wreath. */
 const WREATHS = 3;
+/** One press of ↑ or ↓ (rows of about this height), and the share of the list PageUp and PageDown go. */
+const LINE_PX = 56;
+const PAGE_SHARE = 0.9;
 
-export function openFameWindow(options: FameWindowOptions): OverlayHandle {
+export function createFameWindow(options: FameWindowOptions): FameWindow {
   const { t } = options;
   let answer: HallOfFameResponse | null = null;
   let board: HallOfFameBoard = 'level';
-  let handle: OverlayHandle | null = null;
   let request = 0;
 
   const tabs = tabStrip(
@@ -69,8 +83,6 @@ export function openFameWindow(options: FameWindowOptions): OverlayHandle {
   );
   const message = h('div', 'rl-empty rl-empty--ink fame-message', { role: 'status' });
   const element = frame('fame-window', t('ui.fame.title'));
-  // The overlay is the dialog.
-  element.removeAttribute('role');
   element.setAttribute('data-testid', 'fame-window');
   element.append(
     h(
@@ -84,21 +96,11 @@ export function openFameWindow(options: FameWindowOptions): OverlayHandle {
         h('h2', 'rl-title', {}, t('ui.fame.title')),
         h('p', 'rl-sub', {}, t('ui.fame.intro')),
       ),
-      closeButton(t('ui.fame.close'), () => handle?.close()),
+      closeButton(t('ui.fame.close'), options.close),
     ),
     tabs.element,
     paper('fame-paper', message, page),
   );
-
-  // Enter and Space press the tab, the arrows walk along them (as in every window of the family).
-  tabs.element.addEventListener('keydown', (event) => {
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : null;
-    const next = step === null ? null : tabs.beside(step);
-    if (next === null) return;
-    event.preventDefault();
-    show(next);
-    tabs.focus(next);
-  });
 
   const placeOf = ({ rank }: FameLine): Node => {
     const text = t('ui.fame.rank', { rank });
@@ -191,15 +193,51 @@ export function openFameWindow(options: FameWindowOptions): OverlayHandle {
     void ask();
   }
 
-  handle = options.overlays.open({
-    content: element,
-    label: t('ui.fame.title'),
-    variant: 'center',
-    onClose: () => {
-      request += 1;
-    },
-  });
+  const scrollTo = (top: number) => list.scrollTo({ top });
   void ask();
-  tabs.focus(board);
-  return handle;
+
+  return {
+    element,
+    focus: () => tabs.focus(board),
+    key(event) {
+      switch (event.key) {
+        case 'Tab':
+          stepFocus(element, event.shiftKey);
+          return 'used';
+        case 'ArrowLeft':
+        case 'ArrowRight': {
+          const next = tabs.beside(event.key === 'ArrowLeft' ? -1 : 1);
+          if (next === null) return 'pass';
+          show(next);
+          tabs.focus(next);
+          return 'used';
+        }
+        case 'ArrowUp':
+        case 'ArrowDown':
+          scrollTo(list.scrollTop + (event.key === 'ArrowUp' ? -LINE_PX : LINE_PX));
+          return 'used';
+        case 'PageUp':
+        case 'PageDown': {
+          const page = list.clientHeight * PAGE_SHARE;
+          scrollTo(list.scrollTop + (event.key === 'PageUp' ? -page : page));
+          return 'used';
+        }
+        case 'Home':
+        case 'End':
+          scrollTo(event.key === 'Home' ? 0 : list.scrollHeight);
+          return 'used';
+        case 'Enter':
+          return pressesButton(element) ? 'native' : 'used';
+        case ' ':
+          // Space also picks up and talks: it belongs to the window only on one of its buttons.
+          return pressesButton(element) ? 'native' : 'pass';
+        default:
+          return 'pass';
+      }
+    },
+    destroy() {
+      request += 1;
+      element.remove();
+    },
+  };
 }

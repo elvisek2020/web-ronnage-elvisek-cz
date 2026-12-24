@@ -8,7 +8,6 @@ export const TRADE_I18N_KEYS = [
   'ui.sale.nothing',
   'ui.sale.pick',
   'ui.sale.pick_junk',
-  'ui.sale.pick_materials',
   'ui.sale.pick_worse',
   'ui.sale.pick_draughts',
   'ui.sale.clear',

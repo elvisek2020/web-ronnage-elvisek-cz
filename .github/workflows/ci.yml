@@ -1,9 +1,10 @@
 name: CI
 
 on:
-  # Branches only: a tag (desktop-v*, desktop.yml) points at a commit that was already checked.
+  # Not on `main`: there docker.yml runs this workflow before it builds the images (a second run of the same
+  # tests cost half of the minutes of every release). A tag (desktop-v*) points at a commit already checked.
   push:
-    branches: ['**']
+    branches: ['**', '!main']
   pull_request:
   workflow_call:
 

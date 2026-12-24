@@ -41,6 +41,12 @@ import {
   SUPER_MODE_GM_SUCCESS_KEYS,
 } from './super-mode';
 import {
+  STAFF_MAP_GM_COMMAND_NAMES,
+  STAFF_MAP_GM_COMMAND_SCHEMAS,
+  STAFF_MAP_GM_REJECT_REASONS,
+  STAFF_MAP_GM_SUCCESS_KEYS,
+} from './staff-map';
+import {
   GM_TRAVEL_COMMAND_NAMES,
   GM_TRAVEL_COMMAND_SCHEMAS,
   GM_TRAVEL_REJECT_REASONS,
@@ -222,6 +228,7 @@ export const ADMIN_TOOLS_GM_COMMAND_SCHEMAS = adminToolsGmCommandSchemas({
  *   character (speed, unlimited health and mana, one-hit kills) → `super_state`.
  * - `bots_*` (M4.19, docs/milestones/M4.19.md §4, bots.ts): the bots of the server → `gm_bots`,
  *   `gm_bots_reports`.
+ * - `map_watch` (ADR 0062, staff-map.ts): everybody of the zone on the atlas of staff → `gm_map`.
  * - `travel` (M4.17, docs/milestones/M4.17.md §M4, gm-travel.ts): the own character jumps to any waystone.
  */
 export const GM_COMMAND_NAMES = [
@@ -234,6 +241,8 @@ export const GM_COMMAND_NAMES = [
   'give',
   // M4.19 bots (bots.ts).
   ...BOTS_GM_COMMAND_NAMES,
+  // Players on the atlas of staff (staff-map.ts).
+  ...STAFF_MAP_GM_COMMAND_NAMES,
   // M5.1 (events.ts).
   ...EVENT_GM_COMMAND_NAMES,
   // M4.10 admin menu (admin.ts).
@@ -284,6 +293,7 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
   }),
   // M4.19 bots (bots.ts).
   ...BOTS_GM_COMMAND_SCHEMAS,
+  ...STAFF_MAP_GM_COMMAND_SCHEMAS,
   // M5.1: `/gm event start|stop|xp` (events.ts).
   ...EVENT_GM_COMMAND_SCHEMAS,
   // M4.10: admin menu `who`, `maintenance_announce`, `maintenance_cancel` (admin.ts).
@@ -423,6 +433,7 @@ export const GM_REJECT_REASONS = {
   error: { i18nKey: 'error.server_error' },
   // M4.19 bots (bots.ts).
   ...BOTS_GM_REJECT_REASONS,
+  ...STAFF_MAP_GM_REJECT_REASONS,
   // M5.1 event commands (events.ts).
   ...EVENT_GM_REJECT_REASONS,
   // M4.10 admin menu (admin.ts).
@@ -447,6 +458,7 @@ export const GM_SUCCESS_KEYS = {
   give: 'ui.gm.result.given',
   // M4.19 bots (bots.ts).
   ...BOTS_GM_SUCCESS_KEYS,
+  ...STAFF_MAP_GM_SUCCESS_KEYS,
   // M5.1 (events.ts).
   ...EVENT_GM_SUCCESS_KEYS,
   // M4.10 (admin.ts).

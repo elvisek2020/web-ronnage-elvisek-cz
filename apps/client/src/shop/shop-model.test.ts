@@ -273,7 +273,6 @@ describe('sale list (M4.18)', () => {
   const needed = {
     questFor: (id: string) => (id === 'item.silk' ? 'Hedvábné obvazy' : null),
     pieces: () => 4,
-    asked: (id: string) => id === 'item.silk',
   };
   const model = bagOf(
     [
@@ -322,8 +321,7 @@ describe('sale list (M4.18)', () => {
       from
         .filter((thing) => isOfKind(thing, kind, { ...context, ...over }))
         .map(({ item }) => item.id);
-    expect(picked('materials')).toEqual(['item.pelt', 'item.silk', 'item.silk']);
-    expect(picked('junk')).toEqual(['item.pelt']);
+    expect(picked('junk')).toEqual(['item.pelt', 'item.silk', 'item.silk']);
     // The cap is worse than the hood, the robe is for another class; the club has nothing to compare with.
     expect(picked('worse')).toEqual(['item.cap', 'item.robe']);
     expect(picked('draughts')).toEqual(['item.draught']);

@@ -388,8 +388,8 @@ describe('ShopDesk: sale list and buy-back', () => {
     };
     const { desk } = setup({ needed });
     desk.openSale();
-    desk.togglePick('materials');
-    desk.togglePick('materials');
+    desk.togglePick('junk');
+    desk.togglePick('junk');
     expect(inList(desk)).toEqual([
       ['item.pelt', 9],
       ['item.silk', 1],
@@ -411,18 +411,18 @@ describe('ShopDesk: sale list and buy-back', () => {
   it('a quick pick is on when all of its kind is in, and takes it out again', () => {
     const { desk } = setup();
     desk.openSale();
-    expect(pick(desk, 'materials')).toEqual({
-      kind: 'materials',
+    expect(pick(desk, 'junk')).toEqual({
+      kind: 'junk',
       on: true,
       part: false,
       count: 1,
     });
     desk.setSaleQty(uid(2), 3);
-    expect(pick(desk, 'materials')).toMatchObject({ on: false, part: true });
+    expect(pick(desk, 'junk')).toMatchObject({ on: false, part: true });
     // Nothing is missing, so the kind goes out; the next press takes it in whole.
-    desk.togglePick('materials');
+    desk.togglePick('junk');
     expect(inList(desk)).toEqual([]);
-    desk.togglePick('materials');
+    desk.togglePick('junk');
     desk.togglePick('draughts');
     expect(inList(desk)).toEqual([
       ['item.draught', 6],
@@ -439,8 +439,8 @@ describe('ShopDesk: sale list and buy-back', () => {
     desk.openSale();
     desk.setSaleQty(uid(2), 4);
     desk.toggleInSale(uid(4));
-    expect(pick(desk, 'materials')).toMatchObject({ on: false, part: true });
-    desk.togglePick('materials');
+    expect(pick(desk, 'junk')).toMatchObject({ on: false, part: true });
+    desk.togglePick('junk');
     expect(inList(desk)[0]).toEqual(['item.pelt', 4]);
     expect(inList(desk)[1]?.[0]).toBe('item.silk');
   });

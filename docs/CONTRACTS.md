@@ -3829,7 +3829,7 @@ Spec [docs/milestones/M4.19.md](milestones/M4.19.md), decisions ADR 0064 (bots),
 - **GM commands** (`src/bots.ts`): `bots_watch`, `bots_reports` (gm, admin, quiet), `bots_life`, `bots_load_start`, `bots_stop` (admin);
   S→C `gm_bots` (every 2 s to who watches; `moving {to: in | out, etaMs} | null` = the life fills or empties), `gm_bots_reports`. Refusals `BOTS_GM_REJECT_REASONS`.
 - **Additive on the wire:** `PlayerState.bot` (last field), `gm_who.bots` and rows with `bot: true` (`total` = players),
-  `server_perf.{cpuPct, rssMb, bots}`, `social_result` reason `bot`; `playerCount` and `ronnage_ccu` are without bots.
+  `server_perf.{cpuPct, rssMb, bots}`, `social_result` reason `bot`; `playerCount` and `ronnage_ccu` are without bots. `state.characterCount` (added 24 December, last field) counts everybody and is what the status panel shows.
 - **Join:** result `bot_refused` (4009) when the plan does not want the bot; at most `BOTS_LIMITS.maxBots` 50.
 - **Sim:** `presence.spawn.bot` → `Player.bot`, `isBot(world, entity)`; `events` gives bots no points; `loot`: a player with any share owns the drop before every bot.
 - **Content (optional part):** `bots` (content/bots.yaml: `timezone`, `roster.seed`, `life`, `load {steps, settle_s, gather_radius_m, guard}`).
@@ -3865,6 +3865,15 @@ Spec `docs/milestones/M6.4.md`, ADRs 0080 and 0081.
 - **Client:** vertex attribute `terrainRegion` (shares of Slaniska, Vraní útesy, whole coast) on near tiles and far mesh; `standFloor` (soft look of `standDensity`, `standNoise` of `@ronnage/shared`); `region-ground.ts` (colours and shader of the two regions), `town/{shipwreck,salt-works,basalt}.ts`; `isBasaltStone` = the stones of Vraní kruh only.
 - **Tools:** E2E `town` step 8 (`town-coast.ts`), `world` step 4b; bots `--spread` over twelve regions; `sim-runner` `coast-regions`, `coast-fights` (`party.ts`: fights
   of one to three players in the real simulation).
+
+## Players on the atlas of staff (ADR 0062 addendum; protocol v11 addition, content v13, database and settings v7 unchanged)
+
+- **Protocol (`src/staff-map.ts`):** GM command `map_watch {on}` (gm, admin; quiet: `STAFF_MAP_QUIET_GM_COMMANDS`), refusal `map_unavailable`, success key
+  `ui.gm.result.map_watch`. S→C `gm_map {zoneId, entries: [{id, name, level, x, z, dead?, bot?}]}` to who watches only: at once and every
+  `STAFF_MAP_INTERVAL_MS` (2 s), whole metres, at most `STAFF_MAP_LIMITS.maxEntries` (250, real players first), without the receiver. Nothing for players.
+- **Audit:** one row per opening, written before the first list; `on: false` writes none and counts at once.
+- **Server:** `rooms/zone-staff-map.ts`; `SocialStaffMap` of `ZoneSocialHost`. A watcher that left, came back over a new connection or lost the role is dropped.
+- **Client:** `admin/staff-map.ts` (`StaffMap`), `MapRights.characters`, `WorldAtlas.setCharacters`, settings `interface.showMapBots` (additive, per device, default on).
 
 ## Commands
 

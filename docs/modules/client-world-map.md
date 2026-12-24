@@ -34,6 +34,7 @@ fotografie (W4, `render/photo/photo-mode.ts`, pohled `atlas`).
 | `zoneNameKey`, `conBands`, `mapKey` | (přidáno) název zóny v hlavičce, pásma obtížnosti pro barvy úrovní krajů, text klávesy mapy na tlačítku            |
 | `onWalk(x, z)`                      | (M4.15) levé kliknutí na zem, od M4.17 jen s právem `walk`                                                         |
 | `onJump(id)`                        | (M4.17) kliknutí na kámen nebo jeho řádek s právem `jump`                                                          |
+| `botsSwitch`                        | přepínač „Pocestní“ v legendě správce (`interface.showMapBots`)                                                    |
 | `onClose`                           | tlačítko Zavřít                                                                                                    |
 | `isMapKey(code)`, `setMapKey(text)` | (M4.14) klávesa přiřazená mapě projde výřezem a mapu zavře; text klávesy na tlačítku se obnoví při každém otevření |
 | `paintSync`                         | (přidáno) namalovat celý atlas hned; výchozí po řádcích přes snímky, s `fog: null` hned                            |
@@ -42,7 +43,7 @@ Metody `WorldAtlas`: `open/close/isOpen`, `setSelf(x, z, heading)`, `setDiscover
 místa)`, `setNearWaystone(id|null)`, `refreshFog()`, `baseCanvas()`, `dispose()`; přidané
 `ready` (promise po dokreslení), `painted`, `baseVersion`, `setFog`, `setDots`, `setPin`,
 `setSelfLevel(úroveň, pásma?)`, `focusSelf()`; M4.15 `setDestination(bod|null)` a `showNotice(text)`
-(zpráva uvnitř mapy, která zakrývá oznámení HUD); M4.17 `setRights(práva)` a `setFog(mlha, plynule?)`.
+(zpráva uvnitř mapy, která zakrývá oznámení HUD); M4.17 `setRights(práva)` a `setFog(mlha, plynule?)`; `setCharacters(postavy)` pro správce.
 
 ## Malování (`atlas-paint.ts`, čisté, testované)
 
@@ -85,7 +86,7 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 
 - Postranní sloupec: sledované úkoly, kameny a legenda se posouvají, nápověda (jedna věta) stojí pod nimi a je vidět vždy. Se dvěma sledovanými
   úkoly se od 1280 × 720 vejde vše bez posouvání; kde ne, seznam se dole rozplyne místo uříznutých písmen.
-- **Legenda (M4.18)** má tři skupiny `ui.atlas.group.*`: **Místa** (osada, pamětihodnost, vyhlídka, skryté místo, neprozkoumáno), **Cestování**
+- **Legenda (M4.18)** má tři skupiny `ui.atlas.group.*`: **Místa** (osada, pamětihodnost, vyhlídka, skryté místo, totem síně slávy, neprozkoumáno), **Cestování**
   (cestovní a neobjevený kámen, bod oživení, tvoje postava, „Cíl cesty“ jen v super režimu) a **Lidé a úkoly** (lidé a obchody, lidé s úkolem,
   místo úkolu, vzácná kořist, na vlastním řádku přepínač „I snadné úkoly“; bez deníku jen první z nich). Každá dva stejné sloupce, žádný název se
   neláme: nový název musí mít nejvýš 16 písmen. Kameny v seznamu stojí po dvou, jen „Jsi tady“ má celý řádek; název kamene je zároveň tlačítko cesty.
@@ -165,10 +166,29 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   kotouč s kresbou role, popisek jméno a role; v legendě „Lidé a obchody“ s nejčastější kresbou. Popisek objeveného kamene
   vypíše, koho tam najdeš (do 40 m, `peopleAt`). Kotouče uhnou šipce, kamenům a sobě (`spreadPeople`); jméno
   osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. V super režimu se postava poslaná na člověka, kámen nebo ruinu zastaví vedle (`npc/map-walk.ts`, M6.1).
+- Totemy síně slávy (z mapy, `fame/totems.ts`): kotouč se sloupkem a třemi puntíky (`ui/nav/totem-mark.ts`) od stejného přiblížení jako lidé, uhýbají si navzájem, v bublině
+  „Síň slávy“. Člověk vedle má v bublině přednost. Na minimapě jen uvnitř kruhu.
 - Mlha: buňky 8 m jako nevymalovaný papír s měkkými okraji.
 - Cestování: stojí-li postava do 5 m od objeveného kamene, ostatní objevené kameny jsou na mapě
   i v bočním seznamu tlačítka „Cestovat: …“ (klik → `onTravel`). Nápověda a stav jsou v boční
   liště „Cestovní kameny“.
+
+### Všechny postavy (jen gm a admin)
+
+[ADR 0062](../adr/0062-staff-travel.md) (dodatek), server [gm.md](gm.md). Hráč má atlas beze změny: `MapRights.characters` je false, nic se neptá a nic nechodí.
+
+- **Dotaz (`admin/staff-map.ts`, `StaffMap`):** `map_watch` při otevření atlasu a při zavření, tempem ostatních příkazů správy (550 ms; platí poslední
+  přání). Po `self` a následném `chat_status` se otevřený atlas ptá znovu, po 6 s bez `gm_map` také (ztracený dotaz). Odmítnutí se ukáže uvnitř
+  mapy a další dotaz přijde až s novým otevřením.
+- **Poloha:** mezi dvěma zprávami značka klouže (přesun nad 80 m skočí). Kdo je v AOI, kreslí se tam, kde ho má svět, a jen jednou: jeho id je v
+  `taken` a mezi tečky už nejde.
+- **Kresba (`atlas-characters.ts`):** v každém přiblížení a i mimo prozkoumanou zemi. Hráč modře (`PLAYER_COLOR`) se jménem vedle značky, na horním
+  plátně nad názvy krajů; bot menší, šedozelený (`BOT_COLOR`), beze jména, pod kameny a lidmi. Jméno si drží stranu, neleží na jiné značce ani jménu,
+  bez místa se vynechá (`placeNames`).
+- **Bublina:** jméno, „úr. N“, u bota „Pocestný“, pak kód polohy; nejvýš čtyři postavy, hráči napřed. Mění se i pod stojící myší. Kámen a člověk mají
+  přednost. Klik na značku nic nedělá, ani v super režimu.
+- **Legenda:** ve skupině „Lidé a úkoly“ „Hráč“, „Pocestný“ a přepínač „Pocestní“, který boty skryje (i ty v AOI). Pamatuje se v zařízení.
+- Texty `cs.staffmap.yaml`, testy `admin/staff-map.test.ts` a `atlas-characters.test.ts`.
 
 ### Úkoly (M6.1)
 

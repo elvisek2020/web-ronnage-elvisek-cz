@@ -136,6 +136,8 @@ export const DEFAULT_PROP_SIZE: Readonly<
   shop_sign: { width: 0.9, depth: 0.2, height: 0.9 },
   shipwreck: { width: 8, depth: 22, height: 7 },
   rubble: { width: 14, depth: 10, height: 3 },
+  // Drawn by `fame-totems.ts`, never here.
+  fame_totem: { width: 1.1, depth: 1.1, height: 3.7 },
 };
 
 /**

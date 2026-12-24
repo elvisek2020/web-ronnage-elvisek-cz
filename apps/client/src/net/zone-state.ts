@@ -87,7 +87,10 @@ export interface ZoneStateListener {
   playerAdded(player: PlayerSnapshot): void;
   playerChanged(player: PlayerSnapshot): void;
   playerRemoved(id: number): void;
+  /** Real players in the zone (the staff panel). */
   playerCount(count: number): void;
+  /** All characters in the zone, bots included (the status panel). */
+  characterCount?(count: number): void;
   mobAdded(mob: MobSnapshot): void;
   mobChanged(mob: MobSnapshot): void;
   mobRemoved(id: number): void;
@@ -132,7 +135,7 @@ export interface ZoneStateCallbacks {
     handler: () => void,
   ): Unsubscribe;
   listen(
-    property: 'playerCount',
+    property: 'playerCount' | 'characterCount',
     handler: (value: number, previous: number) => void,
     immediate?: boolean,
   ): Unsubscribe;
@@ -260,6 +263,7 @@ export function watchZoneState(
       listener.mobRemoved(Number(key));
     }),
     callbacks.listen('playerCount', (count) => listener.playerCount(count)),
+    callbacks.listen('characterCount', (count) => listener.characterCount?.(count)),
   );
   // M5: ground drops (only when the listener wants them; older listeners stay unchanged).
   if (listener.lootAdded || listener.lootChanged || listener.lootRemoved) {

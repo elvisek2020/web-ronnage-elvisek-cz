@@ -226,8 +226,11 @@ import { ItemCooldown } from './inventory/item-cooldown';
 import { bakedAdminCatalog } from './admin/admin-catalog';
 import { isStaffRole } from './admin/admin-model';
 import { mapRights } from './admin/map-rights';
+import { StaffMap } from './admin/staff-map';
 import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
-import { openFameWindow } from './ui/fame/fame-window'; // M4.19
+import { createFameHud, type FameHud } from './ui/fame/fame-hud'; // M4.19
+import { readingEnds, TOTEM_RANGES, TotemVisit } from './fame/totem-visit';
+import { totemOfPickId, type FameTotem } from './fame/totems';
 import {
   draughtItemId,
   firstStackOf,
@@ -423,6 +426,7 @@ interface ActiveWorld {
   itemCooldown: ItemCooldown;
   /** M4.10: the staff-only admin menu „Správa hry“ of this world visit. */
   admin: AdminMenu;
+  staffMap: StaffMap;
   /** M6.2: waystones, discoveries and the travel UI of this world visit (ui/travel). */
   travel: WorldTravel; // M6.2
   /** M4.15: the loading screen and the veil of this visit, and what the screen waits for. */
@@ -447,6 +451,9 @@ interface ActiveWorld {
   quests: QuestsUi;
   questWorld: QuestWorld;
   questCast: QuestUseCast;
+  /** ADR 0065: the window „Síň slávy“ and the way to the totems that open it. */
+  fame: FameHud;
+  totems: TotemVisit;
 }
 
 const LOADING: FormError = { i18nKey: 'ui.loading' };
@@ -465,12 +472,16 @@ const VEIL_GUARD_MS = 800;
 const LEAVE_WAIT_MS = 2000;
 /** M4.16: longest wait for the settings of the account before a world is built from the local copy (ms). */
 const ACCOUNT_SETTINGS_WAIT_MS = 1500;
+/** ADR 0065: a window that begins left of this (local px) lies over the narrowest chat (chat.css). */
+const CHAT_ROOM_PX = 252;
 /** M7: a local cooldown this close to its end does not block a `skill_use` (ms). */
 const SKILL_READY_SLACK_MS = 150;
 /** M7: client side of the `skill_use` rate limit (server: 5/s). */
 const SKILL_SENDS_PER_SECOND = 4;
 /** M4.16: this much (m) over the range of a skill the character surely walks first. */
 const SKILL_WALK_SLACK_M = 1.5;
+/** ADR 0065: a drop this near (m, like `balance.loot.nearest_radius_m`) and the key at a totem in a fight stays a pickup. */
+const FIGHT_LOOT_M = 12;
 /** M4.16: people this near (m) count as „around“ in „Monitor výkonu“ (about the area of interest). */
 const PEOPLE_NEARBY_M = 48;
 /** M7: a cast bar from the state stays full this long after its end before it hides (ms). */
@@ -585,7 +596,9 @@ export class App {
     this.npcWorld = attachNpcWorld({
       world: deps.world,
       enabled: () => this.inWorld && this.aliveWorld() !== null,
-      windowOpen: () => this.active !== null && this.active.npc.controller.view !== 'none',
+      windowOpen: () =>
+        this.active !== null &&
+        (this.active.npc.controller.view !== 'none' || this.active.fame.isOpen),
       talk: (npcId) => this.active?.npc.controller.talk(npcId),
       pickup: () => this.aliveWorld()?.inventory.pickupNearest(),
       pickupKey: () => {
@@ -833,6 +846,7 @@ export class App {
       shopLayer: active?.npc.shopLayer ?? null,
       dialogueOpen: active?.npc.dialogueOpen === true,
       questLayer: active?.quests.asking ? 'question' : active?.quests.isOpen ? 'window' : null, // M6.1
+      fameOpen: active?.fame.isOpen === true,
       hasTarget:
         active !== null && !active.dead && active.targetId !== null && active.connection.connected,
       // The count field of the shop is part of its window.
@@ -855,6 +869,9 @@ export class App {
       case 'close_quest_question': // M6.1
       case 'close_quests':
         active?.quests.escape();
+        return true;
+      case 'close_fame':
+        active?.fame.close();
         return true;
       case 'close_skill_book':
         this.toggleSkillBook();
@@ -889,7 +906,6 @@ export class App {
       logout: () => void this.logout(),
       // M4.15: both open above the menu, closing them shows it again (like Nastavení).
       reportBug: () => this.openBugReport(),
-      hallOfFame: () => this.openHallOfFame(), // M4.19
       // M4.10: „Správa hry“ only for staff.
       admin: () => {
         if (this.active === active) active.admin.open();
@@ -930,25 +946,49 @@ export class App {
     });
   }
 
-  /** M4.19 (ADR 0065): „Síň slávy“ (game menu): asked once per opening. */
-  private openHallOfFame(): void {
-    const active = this.screen === 'world' ? this.active : null;
-    if (!active) return;
-    openFameWindow({
-      t: this.deps.t,
-      overlays: this.deps.hud.overlays,
-      load: () =>
-        this.session.withAccessToken((token) =>
-          this.deps.api.hallOfFame(token, active.character.id),
-        ),
-      classColor: (classId) => this.meta?.classes.find(({ id }) => id === classId)?.color,
-    });
+  /**
+   * ADR 0065: „Síň slávy“ opens at a totem, by the rules of a talk (docs/modules/npc.md): not in a fight, and a
+   * character that did not come here for it stops first.
+   */
+  private openHallOfFame(active: ActiveWorld, totem: FameTotem, walked: boolean): void {
+    if (this.active !== active || active.dead) return;
+    if (active.runState?.locked === true) {
+      active.hud.showNotice('ui.fame.in_combat');
+      return;
+    }
+    const self = active.selfId === null ? undefined : active.players.get(active.selfId);
+    if (!walked && (self?.moving || this.attackIntent.attacking)) this.stopMoving();
+    active.fame.open();
+    this.deps.world?.lookAt(totem);
+  }
+
+  /** The window came or went: the other large windows make way, the plates in the world too. */
+  private fameWindowChanged(active: ActiveWorld, open: boolean): void {
+    if (open) {
+      active.npc.controller.close();
+      active.quests.close();
+      active.characterWindow.close();
+      active.skillBook.hide();
+    } else this.deps.world?.lookAt(null);
+    active.npc.scrim.classList.toggle('is-on', open);
+    this.hideWorldPlates(open);
+    // Beside the window the chat stays; in a small room its list would look out from behind it.
+    active.chat.setCovered(open && (active.fame.windowLeft ?? CHAT_ROOM_PX) < CHAT_ROOM_PX);
+    this.syncHudMenu(active);
+    this.syncViewShift(active);
+  }
+
+  /** „Úkoly“ or the hall of fame is open: no names of people and totems beside it. A talk hides its own (`setTalk`). */
+  private hideWorldPlates(hidden: boolean): void {
+    this.npcWorld.layer.setPlatesHidden(hidden);
+    this.deps.world?.totems.setPlatesHidden(hidden);
   }
 
   /** The player did something else: the walk to a person (M6) or to an object (M6.1) is over. */
   private otherIntent(active: ActiveWorld): void {
     active.npc.controller.otherIntent();
     active.questWorld.cancelIntent();
+    active.totems.cancelIntent();
   }
 
   /** M4.17: the jump of staff to a stone leaves every walk and attack of before behind, like an ordinary trip. */
@@ -1021,6 +1061,7 @@ export class App {
     this.attackIntent.markSent(id);
     active.route.other(); // M4.15: refused or in reach = the walk goes on until the server ends it
     this.otherIntent(active); // M6
+    active.fame.close();
     this.moveSeq = seq;
     this.deps.world?.expectPath(seq);
   }
@@ -1038,6 +1079,7 @@ export class App {
     this.attackIntent.superseded();
     active.route.other(); // M4.15
     this.otherIntent(active); // M6
+    active.fame.close();
     this.moveSeq = seq;
     return true;
   }
@@ -1077,8 +1119,19 @@ export class App {
       active.questWorld.interact(object);
       return;
     }
+    const totem = this.totemOf(entityId);
+    if (totem) {
+      active.totems.interact(totem);
+      return;
+    }
     if (active.inventory.loot.has(entityId)) this.pickupAt(entityId);
     else this.selectTarget(entityId);
+  }
+
+  /** The totem of the hall of fame behind a pick id. */
+  private totemOf(entityId: number): FameTotem | null {
+    const index = totemOfPickId(entityId);
+    return this.deps.world?.totems.totems.find((totem) => totem.index === index) ?? null;
   }
 
   /**
@@ -1093,6 +1146,8 @@ export class App {
     if (person) return person;
     // M6.1: an object of a quest is used like a person is talked to: either button.
     if (active.questWorld.refOfPickId(entityId)) return { id: entityId, kind: 'npc', dead: false };
+    // So does a totem of the hall of fame.
+    if (this.totemOf(entityId)) return { id: entityId, kind: 'npc', dead: false };
     // M5 §10.6: a ground drop (`state.loot`); its id never collides with a mob or player.
     if (active.inventory.loot.has(entityId)) return { id: entityId, kind: 'loot', dead: false };
     const mob = active.mobs.get(entityId);
@@ -1148,6 +1203,7 @@ export class App {
     if (from === 'bag' && active.npc.focusBag()) return;
     active.npc.controller.close();
     active.quests.close(); // M6.1
+    active.fame.close();
     const { characterWindow, skillBook } = active;
     const opened =
       from === 'button' ? characterWindow.toggleWindow() : characterWindow.toggle(from);
@@ -1199,7 +1255,8 @@ export class App {
 
   /**
    * `F`, Space: an own drop nearby → pickup (the server walks there first), an object of a quest in reach
-   * (M6.1), else talk to a person (M6), else walk to an object of a quest whose label shows.
+   * (M6.1), else talk to a person (M6), else a totem of the hall of fame or an object of a quest whose label
+   * shows, whichever is nearer.
    */
   pickupOrTalk(): void {
     const questWorld = this.inWorld ? this.aliveWorld()?.questWorld : undefined;
@@ -1207,6 +1264,16 @@ export class App {
     if (object) questWorld?.interact(object);
     else {
       this.npcWorld.pickupOrTalk(() => {
+        const totems = this.inWorld ? this.aliveWorld()?.totems : undefined;
+        const totem = totems?.atHand() ?? null;
+        if (totem) {
+          totems?.interact(totem);
+          return true;
+        }
+        if (totems?.refusedInFight() === true) {
+          this.active?.hud.showNotice('ui.fame.in_combat');
+          return true;
+        }
         const inSight = questWorld?.inSight() ?? null;
         if (inSight) questWorld?.interact(inSight);
         return inSight !== null;
@@ -1381,6 +1448,7 @@ export class App {
     const seq = nextMoveSeq(this.moveSeq);
     if (!active.connection.send('skill_use', { skillId, targetId, seq })) return;
     active.lastSkillUseMs = now;
+    active.fame.close(); // like `attack`: nobody reads through a skill on an enemy
     this.deciding.skill(this.moveSeq);
     this.moveSeq = seq;
   }
@@ -1397,6 +1465,7 @@ export class App {
     this.attackIntent.superseded();
     active.route.other();
     this.otherIntent(active);
+    active.fame.close(); // a skill on an enemy
     this.steer.suppressUntilKeysChange();
     this.deps.world?.expectPath(approach.seq);
   }
@@ -1407,6 +1476,7 @@ export class App {
     if (!active) return;
     active.npc.controller.close(); // M6
     active.quests.close(); // M6.1
+    active.fame.close();
     if (active.skillBook.toggle()) {
       active.characterWindow.close(); // M4.14: both are large, only one is open
       this.refreshSkillBook(active);
@@ -1448,9 +1518,10 @@ export class App {
       active.npc.controller.close();
       active.characterWindow.close();
       active.skillBook.hide();
+      active.fame.close();
     }
     active.npc.scrim.classList.toggle('is-on', open);
-    this.npcWorld.layer.setPlatesHidden(open);
+    this.hideWorldPlates(open);
     active.chat.setCovered(open);
     this.syncHudMenu(active);
     this.syncViewShift(active);
@@ -2130,6 +2201,11 @@ export class App {
     });
     let announceArea: QuestsUi['announceArea'] = () => {};
     let announceDiscovery: QuestsUi['announceDiscovery'] = () => {};
+    // ADR 0062: everybody of the zone while staff have the atlas open.
+    const staffMap = new StaffMap({
+      send: (payload) => connection.send('gm_command', payload),
+      refused: (i18nKey) => navHud.showMapNotice(t(i18nKey)),
+    });
     const navHud = createNavHud({
       t,
       overlays: hud.overlays,
@@ -2142,6 +2218,7 @@ export class App {
       characterId: character.id,
       onTravel: (id) => this.active?.travel.travelTo(id), // M6.2: atlas click on a stone
       onJump: (id) => this.active?.travel.jumpTo(id), // M4.17: the same for staff
+      staffMap,
       // M6.1: marks and targets on the maps; the area banner shares its lane with finished quests.
       quests: questStore,
       announceArea: (title, subtitle) => announceArea(title, subtitle),
@@ -2345,6 +2422,48 @@ export class App {
       moveTo: (x, z) => this.moveTo(x, z),
       sendUse: (objectId) => connection.send('quest_use', { objectId }),
     }); // M6.1 ↑
+    // ADR 0065: „Síň slávy“ opens at the totems of the settlements, in the same layer.
+    const fame = createFameHud({
+      t,
+      slot: characterWindow.element,
+      load: () =>
+        this.session.withAccessToken((token) => this.deps.api.hallOfFame(token, character.id)),
+      classColor: (classId) => this.meta?.classes.find(({ id }) => id === classId)?.color,
+      sounds: {
+        open: () => this.audio.ui('menu_open'),
+        close: () => this.audio.ui('menu_close'),
+      },
+      changed: (open) => {
+        const active = own();
+        if (active) this.fameWindowChanged(active, open);
+      },
+      keysEnabled: () => this.inWorld && own() !== null,
+    });
+    const totems = new TotemVisit({
+      ranges: npcGuide?.rules ?? TOTEM_RANGES,
+      totems: () => world?.totems.totems ?? [],
+      self: () => world?.selfPose() ?? null,
+      grid: () => this.mapGrid,
+      keyFree: () => world?.questKeyFree() === true,
+      fighting: () => own()?.runState?.locked === true,
+      taken: () => world?.questObjectAtHand() === true || this.npcWorld.personAtHand(),
+      objectInSight: () => questWorld.inSight(),
+      dropNear: () => {
+        const self = world?.selfPose();
+        return !!self && inventory.loot.near(self, FIGHT_LOOT_M);
+      },
+      moveTo: (x, z) => this.moveTo(x, z),
+      open: (totem, walked) => {
+        const active = own();
+        if (active) this.openHallOfFame(active, totem, walked);
+      },
+      isOpen: () => fame.isOpen,
+      close: () => fame.close(),
+    });
+    world?.totems.setRules({
+      atHand: () => (own() ? totems.atHand() : null),
+      fighting: () => own()?.runState?.locked === true,
+    });
     // M6: dialogue and trade share the layer of the character window (ADR 0049).
     const npcWindows = createNpcWindows({
       t,
@@ -2372,6 +2491,7 @@ export class App {
           active.characterWindow.close();
           active.skillBook.hide();
           active.quests.close(); // M6.1
+          active.fame.close();
           npcWindows.scrim.classList.add('is-on');
         }
         this.syncHudMenu(active);
@@ -2427,6 +2547,7 @@ export class App {
     });
     chat.controller.onStatus((status) => {
       admin.setRole(status.role);
+      staffMap.setRole(status.role);
       // M4.15: the role is gone, so is the test mode (the server ends it in the same step).
       const active = own();
       if (active && !isStaffRole(status.role)) this.superStateChanged(active, SUPER_STATE_OFF);
@@ -2493,7 +2614,10 @@ export class App {
           active.npc.controller.reset(); // M6: the server has no conversation of ours any more
           active.questCast.reset(); // M6.1: nor a running channel
           active.questWorld.reset();
+          active.totems.cancelIntent();
+          active.fame.close();
         }
+        staffMap.entered();
         this.steer.reset();
         world?.setSelf(entityId);
         // M4.15: without WebGL there is no picture to wait for.
@@ -2765,6 +2889,7 @@ export class App {
         chat.setRoom(room);
         // M4.10: `gm_who` / `gm_result` of the admin menu; auto loot is sent again after `self`.
         admin.setRoom(room);
+        staffMap.setRoom(room);
         this.autoLoot.reset();
         this.clearAutoLootTimer();
         travel.setRoom(room); // M6.2
@@ -2808,6 +2933,8 @@ export class App {
         quests.roomChanged(); // M6.1
         questCast.reset();
         questWorld.reset();
+        totems.cancelIntent();
+        fame.close();
         inventory.roomChanged();
         // M5.1: the new room sends the active events again after `self`.
         events.reset();
@@ -2826,7 +2953,7 @@ export class App {
         if (!room) return;
         unwatch = watchZoneState(room, {
           playerAdded: (player) => {
-            if (!player.bot) visible.add(player.id); // M4.19: „V okolí jsou # hráči“
+            visible.add(player.id); // „V okolí je # postav“: bots of the server too (wish of the owner)
             world?.upsertPlayer(player);
             this.entityChanged(own(), player, null);
             updateNearby();
@@ -2843,8 +2970,8 @@ export class App {
           },
           playerCount: (count) => {
             zonePlayers = count;
-            worldHud.setPlayerCount(count);
           },
+          characterCount: (count) => worldHud.setPlayerCount(count),
           mobAdded: (mob) => {
             world?.upsertMob(mob);
             this.entityChanged(own(), null, mob);
@@ -2923,6 +3050,7 @@ export class App {
       lastSkillUseMs: Number.NEGATIVE_INFINITY,
       itemCooldown,
       admin,
+      staffMap,
       travel, // M6.2
       loading, // M4.15
       preload: null,
@@ -2937,6 +3065,8 @@ export class App {
       quests, // M6.1
       questWorld,
       questCast,
+      fame,
+      totems,
     };
     worldHud.combat.setSkillSource(this.skillHudSource(this.active));
     this.refreshSkillBook(this.active);
@@ -3162,6 +3292,7 @@ export class App {
     const now = performance.now();
     active.questWorld.update(Math.min(0.25, (now - (this.questFrameAt ?? now)) / 1000));
     this.questFrameAt = now;
+    active.totems.update();
     active.quests.tick(now);
     active.hazard.update(); // M4.18
   }
@@ -3193,7 +3324,7 @@ export class App {
       talk && pair
         ? talkShift(pair, talk.top, window.innerWidth)
         : viewShiftFor(
-            active.characterWindow.rect() ?? talk,
+            active.characterWindow.rect() ?? active.fame.rect() ?? talk,
             window.innerWidth,
             window.innerHeight,
           );
@@ -3214,7 +3345,11 @@ export class App {
       style.setProperty('--character-window-h', height);
     }
     // The chat ends left of the window (chat.css).
-    const left = active.characterWindow.left ?? active.npc.windowLeft ?? active.quests.windowLeft;
+    const left =
+      active.characterWindow.left ??
+      active.npc.windowLeft ??
+      active.quests.windowLeft ??
+      active.fame.windowLeft;
     if (left !== null && style.getPropertyValue('--character-window-left') !== `${left}px`) {
       style.setProperty('--character-window-left', `${left}px`);
     }
@@ -3961,6 +4096,7 @@ export class App {
       active.dead = true;
       active.npc.controller.reset(); // M6
       active.quests.close(); // M6.1
+      active.fame.close();
       this.closeMapOnDeath(active);
       active.characterWindow.setDead(true); // M4.14
       active.hud.drag.cancel(); // M4.16
@@ -4006,6 +4142,7 @@ export class App {
     active.dead = true;
     active.npc.controller.reset(); // M6
     active.quests.close(); // M6.1
+    active.fame.close();
     active.characterWindow.setDead(true); // M4.14
     active.hud.drag.cancel(); // M4.16
     active.killedBy = killer;
@@ -4075,6 +4212,7 @@ export class App {
         (id) => active.players.get(id) ?? active.mobs.get(id) ?? null,
       );
     }
+    this.readingInterrupted(active, message);
     for (const event of message.events) {
       // M7: over-time ticks and heals are no swings; skill hits and heals burst in the skill's
       // VFX colour.
@@ -4102,6 +4240,15 @@ export class App {
         }
       }
     }
+  }
+
+  /** ADR 0065: a blow on the character, also a miss, or its own on somebody closes the hall of fame like a talk. */
+  private readingInterrupted(active: ActiveWorld, { events }: CombatEventsMessage): void {
+    if (!active.fame.isOpen) return;
+    const end = readingEnds(events, active.selfId, active.superState.health);
+    if (end === null) return;
+    active.fame.close();
+    if (end === 'attacked') active.hud.showNotice('ui.fame.interrupted');
   }
 
   /**
@@ -4274,12 +4421,15 @@ export class App {
     this.deps.world?.setCollisionGrid(null);
     active.chat.destroy();
     active.admin.destroy();
+    active.staffMap.destroy();
     this.autoLoot.reset();
     this.clearAutoLootTimer();
     active.soundButton.destroy(); // M4.15
     active.maintenanceBanner.destroy();
     active.maintenanceScreen.destroy();
     active.questWorld.dispose(); // M6.1
+    this.deps.world?.totems.setRules(null);
+    active.fame.destroy();
     active.npc.destroy(); // M6
     active.quests.destroy(); // M6.1
     active.hazard.destroy(); // M4.18

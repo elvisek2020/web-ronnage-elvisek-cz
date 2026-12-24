@@ -35,11 +35,11 @@ const at = (index: number) => ({
 
 describe('walkability audit: the ground of the coast', () => {
   it('has no invisible wall: open land ends at water, rock or something that stands there', () => {
-    const { canvas, south, world } = generated;
+    const { canvas, south, world, totems } = generated;
     const stands = standingCells(
       canvas,
       [...world.scatter, ...south.scatter],
-      [...world.props, ...south.props],
+      [...world.props, ...south.props, ...totems],
     );
     const visible = new Set(['water', 'rock']);
     const walls: string[] = [];

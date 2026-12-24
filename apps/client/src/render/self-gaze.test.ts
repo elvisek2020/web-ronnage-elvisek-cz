@@ -42,6 +42,22 @@ describe('SelfGaze (M6.1)', () => {
     expect(gaze.apply(pose(), 0.05).heading).toBe(0);
   });
 
+  it('waits for the last steps when the work begins on the way (a totem opens on arrival)', () => {
+    const gaze = new SelfGaze();
+    gaze.work(STONE);
+    const walking = pose({ moving: true, heading: 0.4 });
+    for (let i = 0; i < 10; i += 1) expect(gaze.apply(walking, 0.05).heading).toBe(0.4);
+    expect(settled(gaze, pose({ heading: 0.4 }))).toBeCloseTo(EAST);
+    // The next walk ends it as ever.
+    gaze.apply(walking, 0.05);
+    expect(settled(gaze, pose({ heading: 0.4 }))).toBe(0.4);
+    // Closed before the character stood: it looks nowhere.
+    gaze.work(STONE);
+    gaze.apply(walking, 0.05);
+    gaze.work(null);
+    expect(settled(gaze, pose({ heading: 0.4 }))).toBe(0.4);
+  });
+
   it('gives up when the character walks, and with a new self', () => {
     const gaze = new SelfGaze();
     gaze.work(STONE);

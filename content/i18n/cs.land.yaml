@@ -11,7 +11,7 @@ npc_text.trader_salomena:
   first: 'Oheň hoří, vůz stojí, zboží je suché. V olšinách víc nechtěj. Jsem Salomena a rozbalím ti to rovnou.'
   again: Pořád v jednom kuse? Tak to se tu dá ještě něco koupit.
   q_salt: Odkud máš tolik soli?
-  a_salt: 'Ze Slanisk, od sestry Blaženy. Cesta průlazem je zase volná, jenže já si tu mezitím zvykla. Vlci sůl nekupují, ale poutníci ano.'
+  a_salt: 'Ze Slanisk, od sestry Blaženy. Cesta Slanou bránou je zase volná, jenže já si tu mezitím zvykla. Vlci sůl nekupují, ale poutníci ano.'
   q_night: Jaké to je v olšinách v noci?
   a_night: 'Tma jako v pytli a každý kořen má oči. Drž se stezky, brod je na severu a kámen svítí i v mlze. Na západním kraji je les nejhustší, tam se bloudí i ve dne.'
   q_stone: Ten kámen tu stál vždycky?

@@ -156,6 +156,8 @@ export interface ZoneStateView {
   readonly mobs: ReadonlyStateMap<MobStateView>;
   /** M5: ground drops in this client's area of interest; keyed by `lootKey(entityId)` (inventory.ts). */
   readonly loot: ReadonlyStateMap<LootStateView>;
+  /** All characters in the zone, bots of the server included: what a player reads as „Ve hře“. */
+  readonly characterCount?: number;
 }
 
 /** Map key of a mob in `ZoneStateView.mobs` (entity ids are unique across players and mobs). */

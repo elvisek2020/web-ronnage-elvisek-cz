@@ -710,11 +710,6 @@
   outline: none;
 }
 
-/* M4.19: a window of the „Runová kniha“ family (ui/ledger) brings its own card. */
-.overlay__dialog:has(> .rl-frame) {
-  backdrop-filter: none;
-}
-
 /* M4.15: a window opened from the game menu hides the menu under it (it is not the same size, so its
    edges would stick out). Closing the window shows it again, before the focus returns there. */
 .overlay:has(.game-menu):has(+ .overlay) > .overlay__dialog {
@@ -901,18 +896,6 @@
 
 .game-menu .menu-item {
   font-size: 1.08em;
-}
-
-.game-menu__footer {
-  margin-top: 1.1em;
-  font-size: 0.85em;
-  text-align: center;
-  color: var(--hud-muted);
-}
-
-.game-menu__note,
-.game-menu__hint {
-  margin: 0.2em 0;
 }
 
 /* The world HUD's "Herní nabídka" button (M4.11: top left, layout in styles/hud-layout.css). */

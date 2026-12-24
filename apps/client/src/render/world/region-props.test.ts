@@ -6,7 +6,7 @@ import { DEFAULT_PROP_SIZE, GLOW_ATTRIBUTE, buildProps, propBaseY, propPrimitive
 
 /** M6.3 town models are drawn by render/town, never by the generic props. */
 const NEW_MODELS: PropModel[] = PROP_MODELS.slice(PROP_MODELS.indexOf('waystone')).filter(
-  (model) => !TOWN_MODELS.has(model),
+  (model) => !TOWN_MODELS.has(model) && model !== 'fame_totem', // `fame-totems.ts`
 );
 
 describe('M6.2 prop stand-ins (§3.6, §10.6)', () => {

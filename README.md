@@ -8,18 +8,23 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261224.1130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261224.1400** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**totemy síně slávy**: v každé osadě stojí vyřezávaný totem, u kterého se okno Síň slávy otevírá kliknutím nebo klávesou `F`;
+z herní nabídky zmizelo ([ADR 0065](docs/adr/0065-hall-of-fame.md)). Správci vidí na mapě všechny postavy, stavový panel počítá
+i Pocestné a Haraburdí v obchodu zahrnuje všechny suroviny.
+
+Předchozí vydání **20261224.1130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **Novinky** na úvodní obrazovce u verze (texty `content/i18n/cs.news.yaml`, každé vydání tam má svůj blok) a jméno
 s povoláním pod sebou v bublině na mapě. Jména v davu už netvoří věž nad hlavami a poslední uložení postavy při odchodu se při výpadku
 databáze zkouší znovu.
 
-Předchozí vydání **20261224.0700** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
+Vydání **20261224.0700** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M6.4 – pobřeží v celé šířce**: Slaniska a Vraní útesy s osadami, lidmi a úkoly, kopce místo zdi mezi starým krajem
 a pobřežím, čtyři nové cestovní kameny, mosty a palisády průchozí tak, jak jsou nakreslené (viz [níže](#pobřeží-v-celé-šířce-m64)).
 
 Vydání **20261224.0400** (24. 12. 2026, protokol v11, obsah formátu 13, migrace `0017_m4_19_bots`) přineslo
 **M4.19 – boti a síň slávy**: „Pocestní“, které správce pouští ze „Správy hry“ (oživení světa a zátěžový test s výsledkem),
-a přehled nejlepších postav v herní nabídce. Boty zapne až tajemství `BOTS_SERVICE_TOKEN` a profil `bots`.
+a přehled nejlepších postav Síň slávy. Boty zapne až tajemství `BOTS_SERVICE_TOKEN` a profil `bots`.
 
 Vydání **20261224.0130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M4.18 – připomínky z hraní**: žhavá země pálí, tvorů je dvakrát tolik, hony na vzácná zvířata mají jistý konec, obchod
@@ -782,7 +787,7 @@ uprostřed nic neztratí, plný batoh odměnu odmítne, zakázky dne a shoda s C
 a `wilds` (M4.18: popálení na žhavé prasklině, klik kolem ní a hon na vzácné zvíře až do konce; asi 2 minuty, potřebuje CLI
 moderace a databázi)
 a `settings` (M4.16: nastavení dvou zařízení jednoho účtu, novější změna vyhrává, mlha se sjednotí, smazaná postava)
-a `fame` (M4.19: síň slávy, pořadí, čerstvá a cizí postava; do minuty).
+a `fame` (M4.19: síň slávy, pořadí, čerstvá a cizí postava, cesta k totemu v Lipovci; do minuty).
 Mimo `game` je `raid` (M4.16: celý Popelavý nájezd a odměny podle úrovně, asi 3 minuty).
 Také `bots` (M4.19: boti serveru, asi 6 minut, stack s `--profile bots`).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
@@ -1351,6 +1356,13 @@ změny):
 - Tvorů v zóně přibylo o 288, střední doba tiku se 100 boty vzrostla asi o 1,7 ms. Paměť serveru roste asi o 30 MiB, limit kontejneru stačí.
 - **Návrat ke staršímu image:** s databází se nic nedělá. Postava uložená v nových krajích vstoupí v Lipovci, nové kameny a předměty
   (`item.brine_crystal`, `item.basalt_shard`) starší server nezná a po novém povýšení zase platí.
+
+**Před nasazením 20261224.1400** (totemy síně slávy; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná):
+
+- Mapa a kolize se změnily (čtyři buňky na totem, jinde nic): server i klient jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`).
+- Kdo stál přesně na místě totemu, vstoupí do hry v Lipovci (stávající pravidlo pro neprůchozí místo).
+- **Změna pro hráče:** Síň slávy není v herní nabídce, otevírá se u totemu v osadě.
+- **Návrat ke staršímu image:** nic se nedělá.
 
 **Před nasazením aplikace ke stažení** (macOS a Windows, [ADR 0054](docs/adr/0054-desktop-shell.md); bez migrace,
 protokol i formát obsahu beze změny). Bez kroků 1 a 3 se nestane nic: hra běží jako dřív a tlačítko se neukáže.

@@ -33,7 +33,6 @@ function setup(staff: boolean) {
   };
   const actions = {
     admin: vi.fn(),
-    hallOfFame: vi.fn(),
     reportBug: vi.fn(),
     onClosed: vi.fn(),
   };
@@ -61,8 +60,6 @@ describe('openGameMenu (M4.15)', () => {
     const { item, actions, closed } = setup(true);
     item('ui.admin.menu_item').click();
     item('ui.bug_report.menu_item').click();
-    item('ui.fame.menu_item').click(); // M4.19
-    expect(actions.hallOfFame).toHaveBeenCalledTimes(1);
     expect(actions.admin).toHaveBeenCalledTimes(1);
     expect(actions.reportBug).toHaveBeenCalledTimes(1);
     expect(closed).not.toHaveBeenCalled();
@@ -83,8 +80,16 @@ describe('openGameMenu (M4.15)', () => {
     expect(document.activeElement).toBe(item('ui.menu.resume'));
   });
 
-  it('says nothing about where the keys are (H6)', () => {
+  it('has no hall of fame: it stands at the totems in the world (ADR 0065)', () => {
+    const { root } = setup(true);
+    const labels = findAll(root, byClass('menu-item')).map((node) => node.textContent);
+    expect(labels).toContain('ui.menu.resume');
+    expect(labels.filter((label) => label?.includes('fame'))).toEqual([]);
+  });
+
+  it('is only the title and the items, no lines of help under them', () => {
     const { root } = setup(false);
-    expect(findAll(root, byClass('game-menu__note'))).toHaveLength(1);
+    expect(root.children).toHaveLength(2);
+    expect(findAll(root, byClass('game-menu__list'))).toHaveLength(1);
   });
 });

@@ -124,6 +124,8 @@ describe('escapeAction with the conversation (M6)', () => {
       'close_dialogue',
     );
     expect(escapeAction({ ...open, questLayer: null })).toBe('close_skill_book');
+    // ADR 0065: the hall of fame at a totem.
+    expect(escapeAction({ ...open, questLayer: null, fameOpen: true })).toBe('close_fame');
   });
 
   it('leaves the text of the chat alone', () => {

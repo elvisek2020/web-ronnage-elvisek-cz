@@ -26,6 +26,7 @@ import {
 } from '@ronnage/content-schema';
 import type { QuestMarkKind, QuestNpcMark } from '@ronnage/shared';
 import { occludeWorld } from '../../render/world-occlusion';
+import { totemsOf, type FameTotem } from '../../fame/totems';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import { distanceText, metresTo } from '../../quests/quest-target';
 import { locationCode } from '../../util/location-code';
@@ -40,6 +41,7 @@ import { drawQuestArea } from '../nav/quest-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import { CON_COLORS, DESTINATION_COLOR, PERSON_COLOR, RARE_COLOR } from '../nav/palette';
 import { roleIcon } from '../nav/role-icons';
+import { totemIcon } from '../nav/totem-mark';
 import {
   atlasClickAction,
   atlasLabels,
@@ -85,6 +87,7 @@ import {
   WAYSTONE_GLOW,
   WAYSTONE_UNKNOWN,
 } from './atlas-palette';
+import { AtlasCharacters } from './atlas-characters';
 import { atlasPropOps, type AtlasPropOp } from './atlas-props';
 import {
   atlasNameScale,
@@ -115,6 +118,8 @@ const PAINT_ASKED_MS = 12;
 const PAINT_EDGE_PX = 90;
 /** M6.1: free place around the own arrow and around the number of a quest (px). */
 const SELF_CLEAR_PX = 15;
+/** … and what the name of another player leaves free of it (px). */
+const SELF_NAME_PX = 11;
 const NUMBER_PX = 9.5;
 /** M6.1: … and around the quest mark of a person (px). */
 const PERSON_CLEAR_PX = 9;
@@ -678,9 +683,15 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const stones = guide.waystones ?? [];
   const respawnPoints = guide.respawnPoints ?? [];
   const people = options.people ?? [];
+  const totems = totemsOf(scene.props);
   let fog: FogGrid | ShownFog | null = options.fog;
   let rights: MapRights = NO_MAP_RIGHTS;
   let conBands: ConBandRules | null = options.conBands ?? null;
+
+  // ADR 0062: everybody in the zone, for staff only.
+  const characters = new AtlasCharacters(t, options.botsSwitch, (x, z) =>
+    worldToScreen(view, vp, x, z),
+  );
 
   // --- base painting ------------------------------------------------------------------------
 
@@ -925,6 +936,18 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       legendItem('landmark', t('ui.atlas.legend_landmark')),
       legendItem('vista', t('ui.atlas.legend_vista')),
       legendItem('hidden', t('ui.atlas.legend_hidden')),
+      totems.length > 0
+        ? el(
+            'li',
+            { className: 'world-atlas__legend-item' },
+            el(
+              'span',
+              { className: 'world-atlas__swatch world-atlas__swatch--person' },
+              totemIcon(),
+            ),
+            el('span', { text: t('ui.fame.legend') }),
+          )
+        : null,
       fog ? legendItem('unexplored', t('ui.atlas.legend_unexplored')) : null,
     ),
     legendGroup(
@@ -950,6 +973,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
           )
         : null,
       ...questItems,
+      ...characters.legend,
     ),
   );
   // M4.18: the colours of the level ranges as one strip; every band has its sign of the name plates, too.
@@ -1045,6 +1069,12 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   /** What `showSelected` drew last ('' = the bubble shows something else). */
   let selectedKey = '';
   let hoverPerson: string | null = null;
+  let hoverTotem: number | null = null;
+  /** Where the pointer rests over the map, and the characters its bubble names. */
+  let pointer: { sx: number; sy: number } | null = null;
+  let hoverCharacters = '';
+  /** What `placeLabels` put on the map: names of places, stones and the marks of quests. */
+  let placeBoxes: readonly LabelBox[] = [];
   /** The bubble belongs to what lies under the pointer. */
   let hoverAny = false;
   // M6.1: marks of people, areas of the tracked quests, the place „Ukázat na mapě“ asked for.
@@ -1337,6 +1367,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       taken.push(box);
       node.style.transform = `translate(${(box.x - box.hw).toFixed(1)}px, ${(box.y - box.hh).toFixed(1)}px)`;
     }
+    placeBoxes = taken;
   };
 
   /** M6.1: „Sledované úkoly“: number, mark, name, the goal of now and how far it is. */
@@ -1791,12 +1822,20 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ? mark.kind
       : undefined;
   };
-  const shownPeople = (): { person: NpcGuideEntry; sx: number; sy: number }[] => {
-    const placed = people
+  type Placed<Thing> = Thing & { sx: number; sy: number };
+  /** ADR 0065: the totems with them, from the same zoom on; all of them keep out of each other's way. */
+  const placedMarks = (): {
+    persons: Placed<{ person: NpcGuideEntry }>[];
+    posts: Placed<{ totem: FameTotem }>[];
+  } => {
+    const persons = people
       .filter(({ id, x, z }) => personShown(view.zoom, markOf(id)) && revealedAt(x, z))
       .map((person) => ({ person, ...worldToScreen(view, vp, person.x, person.z) }));
+    const posts = totems
+      .filter(({ x, z }) => view.zoom >= PERSON_MIN_ZOOM && revealedAt(x, z))
+      .map((totem) => ({ totem, ...worldToScreen(view, vp, totem.x, totem.z) }));
     spreadPeople(
-      placed,
+      [...persons, ...posts],
       [
         ...(self ? [{ ...worldToScreen(view, vp, self.x, self.z), clear: PERSON_SELF_PX }] : []),
         ...stones.map(({ x, z }) => ({
@@ -1806,8 +1845,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ],
       PERSON_GAP_PX,
     );
-    return placed;
+    return { persons, posts };
   };
+  const shownPeople = () => placedMarks().persons;
   const personSize = () => 3.5 + Math.min(2, view.zoom * 0.35);
 
   /** M6.1: the quest the player looks at now (asked for, or under the pointer in the side panel). */
@@ -1860,6 +1900,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       const y = sy + (above ? -1 : 1) * (SHOWN_RING_PX + 12);
       shownLabel.style.transform = `translate(${sx.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${above ? '-100%' : '0'})`;
     }
+    const own = self && worldToScreen(view, vp, self.x, self.z);
+    characters.draw(ctx, view.zoom, vp, {
+      taken: own ? [{ x: own.sx, y: own.sy, hw: SELF_NAME_PX, hh: SELF_NAME_PX }] : [],
+      avoid: placeBoxes,
+    });
     for (const { questId, number, sx, sy } of numbers()) {
       const strong = lit() === questId;
       const radius = strong ? NUMBER_PX + 2 : NUMBER_PX;
@@ -1908,6 +1953,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       drawMark(ctx, sx, sy, dot, (inside ? 3 : 3.5) + Math.min(2, view.zoom * 0.3));
     }
     ctx.globalAlpha = 1;
+    characters.draw(ctx, view.zoom, vp);
     drawPlaces(ctx, true);
     // Respawn flames of unlocked respawn points.
     for (const point of unlockedRespawnPoints(respawnPoints, stones, waystonesKnown)) {
@@ -1946,7 +1992,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ctx.restore();
     }
     for (const mark of marks) drawStone(ctx, mark, time);
-    for (const { person, sx, sy } of shownPeople()) {
+    const { persons, posts } = placedMarks();
+    for (const { totem, sx, sy } of posts) {
+      const ring = totem.index === hoverTotem;
+      const style: MarkStyle = { shape: 'totem', color: PERSON_COLOR, faded: false, ring };
+      drawMark(ctx, sx, sy, style, personSize());
+    }
+    for (const { person, sx, sy } of persons) {
       const style: MarkStyle = {
         ...personStyle(person.role, markOf(person.id)),
         color: PERSON_COLOR,
@@ -2101,6 +2153,24 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     return best;
   };
 
+  /** ADR 0065: people win over a totem beside them. */
+  const totemAt = (sx: number, sy: number): FameTotem | null =>
+    placedMarks().posts.find((at) => Math.hypot(at.sx - sx, at.sy - sy) < PERSON_HIT_PX)?.totem ??
+    null;
+
+  const totemLine = () =>
+    el(
+      'span',
+      { className: 'world-atlas__tooltip-person' },
+      totemIcon(),
+      el(
+        'span',
+        { className: 'world-atlas__tooltip-who' },
+        el('b', { text: t('ui.fame.title') }),
+        el('span', { className: 'world-atlas__tooltip-role', text: t('ui.fame.totem') }),
+      ),
+    );
+
   const markWords = (npcId: string) => {
     const kind = markOf(npcId);
     const key = kind && MARK_WORDS[kind];
@@ -2182,20 +2252,28 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     // A stone wins over the people around it: its tooltip names them all.
     const person = mark || !open || !at ? null : personAt(sx, sy);
     hoverPerson = person?.id ?? null;
+    const totem = mark || person || !open || !at ? null : totemAt(sx, sy);
+    hoverTotem = totem?.index ?? null;
     if (!mark) {
       viewport.classList.remove('world-atlas__viewport--stone');
-      if (person) {
-        tooltip.replaceChildren(personLine(person), ...some(codeLine(sx, sy)));
+      if (person || totem) {
+        const line = person ? personLine(person) : totemLine();
+        tooltip.replaceChildren(line, ...some(codeLine(sx, sy)));
         placeTooltip(sx, sy);
         return;
       }
       const names = open && at ? questsAt(sx, sy) : [];
+      const here = open && at ? characters.at(sx, sy) : [];
       const code = at ? codeLine(sx, sy) : null;
-      const nothing = names.length === 0 && code === null;
+      const nothing = names.length + here.length === 0 && code === null;
       tooltip.hidden = nothing;
       hoverAny = !nothing;
       if (nothing) return;
-      tooltip.replaceChildren(...names.map((name) => el('b', { text: name })), ...some(code));
+      tooltip.replaceChildren(
+        ...characters.lines(here),
+        ...names.map((name) => el('b', { text: name })),
+        ...some(code),
+      );
       placeTooltip(sx, sy);
       return;
     }
@@ -2235,6 +2313,22 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     placeTooltip(sx, sy);
   };
 
+  /** ADR 0062: characters are for looking, also with the right to walk; what else is marked there wins. */
+  const isOnCharacter = (sx: number, sy: number) => {
+    if (characters.at(sx, sy).length === 0 || personAt(sx, sy)) return false;
+    const { x, z } = screenToWorld(view, vp, sx, sy);
+    const reach = PLACE_HIT_PX / viewScale(view, vp);
+    return !places.some(({ hint }) => hint.shape === 'point' && metresToHint(hint, x, z) <= reach);
+  };
+
+  const charactersKey = () =>
+    pointer
+      ? characters
+          .at(pointer.sx, pointer.sy)
+          .map(({ id }) => id)
+          .join()
+      : '';
+
   /** M4.15 (D8): the click mapping of `atlasClickAction`; `sx`/`sy` in viewport px. */
   const click = (sx: number, sy: number) => {
     const action = atlasClickAction(
@@ -2254,6 +2348,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         options.onJump?.(action.waystoneId);
         break;
       case 'walk':
+        if (isOnCharacter(sx, sy)) break;
         options.onWalk?.(action.x, action.z);
         break;
       default:
@@ -2278,12 +2373,15 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       const dy = sy - drag.sy;
       if (!drag.moved && dx * dx + dy * dy > DRAG_PX * DRAG_PX) {
         drag.moved = true;
+        pointer = null;
         viewport.classList.add('world-atlas__viewport--drag');
         showTooltip(null, 0, 0, false);
       }
       if (drag.moved) setView(panBy(drag.view, vp, dx, dy));
       return;
     }
+    pointer = { sx, sy };
+    hoverCharacters = charactersKey();
     showTooltip(stoneAt(sx, sy), sx, sy);
     requestRender();
   };
@@ -2298,6 +2396,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     click(sx, sy);
   };
   const onPointerLeave = () => {
+    pointer = null;
     if (!drag) showTooltip(null, 0, 0, false);
   };
   // M4.18: the right button does nothing here, not even the menu of the browser.
@@ -2403,6 +2502,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       element.hidden = true;
       shownPlace = null;
       hoverQuest = null;
+      pointer = null;
       selectStone(null);
       placePending = false;
       releaseWorld?.();
@@ -2463,8 +2563,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     },
     setRights(next) {
       const { walk, jump, coordinates } = rights;
-      if (next.walk === walk && next.jump === jump && next.coordinates === coordinates) return;
+      characters.setShown(next.characters);
+      const isSame = next.walk === walk && next.jump === jump && next.coordinates === coordinates;
       rights = next;
+      if (isSame) return;
       viewport.classList.toggle('world-atlas__viewport--walk', next.walk);
       routeLegend.hidden = !next.walk;
       if (hint) hint.textContent = t(next.walk ? 'ui.atlas.walk.hint' : 'ui.atlas.hint');
@@ -2473,6 +2575,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     setDots(next) {
       dots = next;
       if (open) requestRender();
+    },
+    setCharacters(next) {
+      characters.set(next);
+      if (!open) return;
+      // Somebody walked under the resting pointer, or away from it.
+      const key = drag ? hoverCharacters : charactersKey();
+      if (pointer && key !== hoverCharacters) {
+        hoverCharacters = key;
+        showTooltip(stoneAt(pointer.sx, pointer.sy), pointer.sx, pointer.sy);
+      }
+      requestRender();
     },
     setDestination(point) {
       destination = point;

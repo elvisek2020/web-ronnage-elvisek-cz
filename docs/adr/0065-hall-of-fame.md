@@ -20,5 +20,17 @@ zobrazených padesát.
 
 ## Důsledky
 
+- (24. 12. 2026) Okno se otevírá u totemů ve světě, ne z herní nabídky, viz dodatek.
 - Do desítek tisíc postav je dotaz levný (indexy podle postavy existují). Potom patří pořadí do databáze.
 - Stejný výsledek = stejné místo.
+
+## Dodatek: totemy v osadách (24. 12. 2026)
+
+Majitel hry nechtěl síň slávy v herní nabídce, ale ve světě. V každé osadě proto stojí vyřezávaný totem a okno se otevírá u něj.
+
+1. **Totem je rekvizita mapy, ne entita ani NPC.** Místo zná jen mapa (`fame_totem`, `tools/map-gen/src/totems.ts`), klient z ní bere kresbu, jmenovku i značku
+   na mapách. Žádná nová část obsahu, zpráva ani stav na serveru.
+2. **Server se neptá, kdo u totemu stojí.** Seznam je veřejný pro každého s ověřeným e-mailem, trasa HTTP se nemění; dosah je jen pravidlo hry v klientovi. Cesta k totemu je
+   obyčejné `move_to`.
+3. **Okno se chová jako rozhovor** (stejná místnost HUD, dosahy `balance.npc`, zavře ho zásah, vlastní útok, cestování, smrt a odchod), ne jako překryv nabídek.
+4. **Položka v herní nabídce zmizela.** Jedna cesta k oknu, vždycky ve světě; v osadě je hráč často a totem vidí na minimapě i v atlasu.

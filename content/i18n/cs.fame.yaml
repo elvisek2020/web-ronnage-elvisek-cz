@@ -1,10 +1,16 @@
-# M4.19 (docs/milestones/M4.19.md §7, ADR 0065): the window „Síň slávy“ from the game menu. The loader merges this
-# file with cs.yaml. Required keys: tools/content-build/src/fame-i18n-keys.ts. Informal, gender-neutral.
+# M4.19 (docs/milestones/M4.19.md §7, ADR 0065): the window „Síň slávy“ at the carved totems of the settlements. The
+# loader merges this file with cs.yaml. Required keys: tools/content-build/src/fame-i18n-keys.ts. Informal, gender-neutral.
 ui.fame:
   title: Síň slávy
-  menu_item: Síň slávy
   close: Zavřít
   intro: Nejlepší postavy Lipovského pomezí
+  # Above a totem in the world: the title, below it what it is, and the pill with the key („F Přečíst jména“).
+  totem: Vyřezávaný totem
+  prompt: Přečíst jména
+  # The bubble and the legend on the world map.
+  legend: Totem síně slávy
+  in_combat: V boji se jména číst nedají. Nejdřív ho dokonči.
+  interrupted: Čtení přerušil útok.
   tab_level: Zkušenost
   tab_quests: Úkoly
   tab_discoveries: Objevy
@@ -22,9 +28,9 @@ ui.fame:
   own_none_quests: Do téhle síně tě pustí první splněný úkol.
   own_none_discoveries: Do téhle síně tě pustí první objev.
   own_none: Tvoje postava se tu objeví za chvíli.
-  # Only one character takes part.
-  alone: Zatím je tu jen tvoje postava. Místo na zdi čeká na další.
-  empty: Zeď je zatím prázdná.
+  # Only one character takes part, or none: the names stand on the totem.
+  alone: Zatím je tu jen tvoje postava. Místo na totemu čeká na další.
+  empty: Na totemu zatím není žádné jméno.
   # The query is cached for a minute and characters are saved once a minute: no exact age.
   updated: Čísla se obnovují zhruba jednou za minutu.
   loading: Načítá se…

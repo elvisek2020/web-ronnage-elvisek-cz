@@ -9,6 +9,7 @@ import {
   type ChatStatusMessage,
   type GmCommandPayload,
   type GmResultMessage,
+  type GmMapMessage,
   type GmWhoMessage,
   type HazardStateMessage,
   type GmBugReportMessage,
@@ -235,6 +236,8 @@ export class ZoneClient {
   readonly eventRewards: EventRewardMessage[] = [];
   /** M4.10: `gm_who` answers (admin menu player list) in arrival order. */
   readonly gmWhos: GmWhoMessage[] = [];
+  /** `gm_map` of the atlas of staff (`map_watch`) in arrival order. */
+  readonly gmMaps: GmMapMessage[] = [];
   /** M4.12: `gm_player` answers (`player_lookup`) in arrival order. */
   readonly gmPlayers: GmPlayerMessage[] = [];
   /** M4.12: `gm_bug_reports` pages (`bug_reports_list`) in arrival order. */
@@ -431,6 +434,9 @@ export class ZoneClient {
     room.onMessage('server_perf', () => undefined);
     room.onMessage('gm_bots', () => undefined); // M4.19
     room.onMessage('gm_bots_reports', () => undefined);
+    room.onMessage('gm_map', (message: GmMapMessage) => {
+      this.gmMaps.push(message);
+    });
     room.onMessage('cast', (message: CastMessage) => {
       this.casts.push(message);
     });

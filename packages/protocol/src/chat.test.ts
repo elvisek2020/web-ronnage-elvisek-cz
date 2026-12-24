@@ -95,6 +95,7 @@ describe('chat (protocol v7)', () => {
       { cmd: 'bots_life', on: false, count: 0, hours: null, regions: [], minutes: null },
       { cmd: 'bots_load_start', count: 50, minutes: 15 },
       { cmd: 'bots_stop', what: 'all' },
+      { cmd: 'map_watch', on: true },
       // M4.10 (admin.ts)
       { cmd: 'who' },
       { cmd: 'maintenance_announce', inS: 600, reason: 'update' },

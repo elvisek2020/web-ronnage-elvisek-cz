@@ -315,6 +315,7 @@ Soubory: `admin/admin-bots.ts` (čistá pravidla), `ui/admin/bots-tab.ts` a `bot
   velká rezerva, do 80 % stíhal, do 100 % jen tak tak), je i v kopírovaném textu. Sloupce vysvětluje „Co čísla znamenají“ a popisek hlavičky.
   Tabulka kroků (nejnovější otevřená). Tick od 80 % svého času je jantarový, přes něj červený. „Zkopírovat jako
   text“ dá hlavičku a řádky s tabulátory (vloží se do tabulkového procesoru), beze jmen.
+- Kde boti a hráči právě jsou, ukazuje správci atlas ([client-world-map.md](client-world-map.md), „Všechny postavy“), ne panel.
 - V kartě **Hráči** stojí boti až za hráči se štítkem „bot“ a počítají se zvlášť; jde se k nim přesunout a přivolat je,
   sankce ani dárky nemají.
 

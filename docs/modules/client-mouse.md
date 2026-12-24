@@ -94,7 +94,7 @@ nikdy neútočí). Kořist je v `classify` druh
 `loot` a `WorldView.pick` zahrnuje dropy, které vlastní postava smí sebrat (přednost před
 mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectHit`), levý klik na ně dává záměr `pickup`
 (`docs/modules/client-inventory.md`). Lidé mají druh `npc` a id výběru `-1000 − index`
-(`npcPickId`), které nikdy nejde na server.
+(`npcPickId`), které nikdy nejde na server; totem síně slávy má `-300 − index` a otevře okno ([client-fame.md](client-fame.md)).
 
 ## Sezení
 

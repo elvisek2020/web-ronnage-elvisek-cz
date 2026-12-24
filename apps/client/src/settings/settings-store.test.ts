@@ -1119,3 +1119,12 @@ describe('two tabs of one browser (M4.16)', () => {
     }
   });
 });
+
+it('interface.showMapBots (atlas of staff): shown by default, also in an older record', () => {
+  const { showMapBots, ...older } = DEFAULT_SETTINGS.interface;
+  const stored = (iface: object) =>
+    parseStoredSettings(JSON.stringify({ ...DEFAULT_SETTINGS, interface: iface })).interface;
+  expect(showMapBots).toBe(true);
+  expect(stored(older)).toEqual(DEFAULT_SETTINGS.interface);
+  expect(stored({ ...older, showMapBots: false }).showMapBots).toBe(false);
+});

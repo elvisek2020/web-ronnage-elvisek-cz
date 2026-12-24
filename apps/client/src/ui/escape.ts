@@ -8,7 +8,7 @@
  * (M4.14: stats and bag in one non-modal window, `C` / `I`).
  * M6 (docs/milestones/M6.md §12.2): after the game menu come the trade window (question on the leaf →
  * sale list → the shop with its conversation, M4.16) and the dialogue. M6.1: then the window „Úkoly“ (its question
- * first), before the skill book.
+ * first), before the skill book. ADR 0065: the hall of fame at a totem closes at the same place as „Úkoly“.
  */
 import type { ShopLayer } from '../shop/shop-desk';
 import type { ShellScreen } from './screen-presentation';
@@ -29,6 +29,8 @@ export interface EscapeState {
   dialogueOpen?: boolean;
   /** M6.1: the window „Úkoly“: `question` = „Zahodit úkol?“ is asked, null = closed. */
   questLayer?: 'question' | 'window' | null;
+  /** ADR 0065: the window „Síň slávy“ is open. */
+  fameOpen?: boolean;
   /** A target is selected and can be cleared now (alive and connected). */
   hasTarget: boolean;
   /**
@@ -52,6 +54,7 @@ export type EscapeAction =
   | 'close_dialogue'
   | 'close_quest_question'
   | 'close_quests'
+  | 'close_fame'
   | 'close_skill_book'
   | 'close_character'
   | 'clear_target'
@@ -70,6 +73,7 @@ export function escapeAction(state: EscapeState): EscapeAction {
   if (state.dialogueOpen === true) return 'close_dialogue';
   if (state.questLayer === 'question') return 'close_quest_question';
   if (state.questLayer === 'window') return 'close_quests';
+  if (state.fameOpen === true) return 'close_fame';
   if (state.skillBookOpen === true) return 'close_skill_book';
   if (state.characterOpen) return 'close_character';
   if (state.hasTarget) return 'clear_target';

@@ -1084,7 +1084,7 @@ a bez varování: úroveň říkají jen ukazatele, název oblasti a barvy jmen.
 **Slaniska.** Moře tu každý rok ustoupí o kus dál, od chvíle, kdy se probudily kameny. Solaři ze Solniček mu nechávají pánve
 napuštěné a čekají, až voda vyschne. Barvy: písek, bílá krusta soli, šedé bahno, rákos.
 
-- **Olšový průlaz** (133,1024): cesta od tábora v olšinách, odtud je první pohled na slaniska.
+- **Slaná brána** (133,1024): cesta od tábora v olšinách, odtud je první pohled na slaniska.
 - **Solné pánve** (52–143 × 1257–1324): 24 mělkých pánví, chodí se po hrázích mezi nimi.
 - ? **Vrak Bludice** (221,1447): loď, která před třiceti lety zmizela v mlze. Odliv ji vrátil. Objev 1 800 XP.
 

@@ -1,38 +1,33 @@
 /*
- * M4.19 (ADR 0065, docs/modules/client-fame.md): the window „Síň slávy“. It is an overlay above the game menu,
- * so the overlay itself is the room `rl-room` (the windows in the world have `.hud__character-slot`).
+ * M4.19 (ADR 0065, docs/modules/client-fame.md): the window „Síň slávy“ at a totem. It stands left of the minimap
+ * column like the character window, not over the middle: the character and the totem stay in sight beside it.
  * Parts and tokens: ui/ledger/ledger.css; the wreath: ui/quests/quest-hud.css.
  */
-.overlay:has(> .overlay__dialog > .fame-window) {
-  container: rl-room / size;
-}
-/* The card of the dialog is the iron frame (its corners stick out). */
-.overlay .overlay__dialog:has(> .fame-window) {
-  box-sizing: border-box;
-  width: min(100cqw - 28px, 660px);
-  height: min(100cqh - 28px, 760px);
-  max-height: none;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-@container rl-room (min-width: 1500px) and (min-height: 780px) {
-  .overlay .overlay__dialog:has(> .fame-window) {
-    width: 800px;
-    height: min(100cqh - 48px, 960px);
-  }
-}
-
 .rl-frame.fame-window {
-  position: relative;
-  inset: auto;
-  width: 100%;
-  height: 100%;
-  margin: 0;
+  top: 6px;
+  right: 208px;
+  bottom: 6px;
+  left: auto;
+  width: min(100cqw - 216px, 620px);
+  max-height: 760px;
+  margin: auto 0 0;
   row-gap: 0;
   grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+@container rl-room (min-width: 1500px) and (min-height: 780px) {
+  .rl-frame.fame-window {
+    top: 12px;
+    bottom: 12px;
+    width: 760px;
+    max-height: 900px;
+  }
+}
+@container rl-room (max-width: 1000px) {
+  .rl-frame.fame-window {
+    right: 6px;
+    bottom: 4px;
+    width: min(100cqw - 12px, 560px);
+  }
 }
 .fame-window [hidden] {
   display: none;

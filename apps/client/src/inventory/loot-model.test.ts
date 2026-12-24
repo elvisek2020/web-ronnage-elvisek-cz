@@ -99,6 +99,9 @@ describe('LootModel', () => {
     expect(model.size).toBe(2);
     expect(model.has(50)).toBe(true);
     expect(model.pickable(8).map((loot) => loot.id)).toEqual([51]);
+    // Whoever it belongs to.
+    expect(model.near({ x: drop.x + 3, z: drop.z }, 4)).toBe(true);
+    expect(model.near({ x: drop.x + 300, z: drop.z }, 4)).toBe(false);
     model.upsert({ ...drop, ownerId: 0, isProtected: false });
     expect(model.get(50)?.ownerId).toBe(0);
     expect(model.remove(50)).toBe(true);

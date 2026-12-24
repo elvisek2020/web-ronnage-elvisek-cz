@@ -126,8 +126,6 @@ export interface NeededItems {
   questFor(itemId: string): string | null;
   /** M4.18: pieces the running quests still need together (absent = every one). */
   pieces?(itemId: string): number;
-  /** M4.18: some quest or contract of the game asks for it, running or not (absent = none). */
-  asked?(itemId: string): boolean;
 }
 
 /** Defaults of M6 (no quests). */

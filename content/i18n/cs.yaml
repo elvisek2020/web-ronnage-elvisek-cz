@@ -13,7 +13,7 @@ ui:
   disconnected: Spojení se serverem bylo přerušeno.
   reconnecting: Spojení se přerušilo, obnovuji ho…
   loading: Načítám…
-  players_online: '{count, plural, one {Ve hře je # hráč} few {Ve hře jsou # hráči} other {Ve hře je # hráčů}}'
+  players_online: '{count, plural, one {Ve hře je # postava} few {Ve hře jsou # postavy} other {Ve hře je # postav}}'
   auth:
     subtitle: Přihlas se, nebo si založ nový účet.
     tab_login: Přihlášení
@@ -59,7 +59,7 @@ ui:
     leave: Opustit svět
     rejoin: Vstoupit znovu
     back_to_characters: Zpět na výběr postavy
-    players_nearby: '{count, plural, =0 {V okolí nikdo není} one {V okolí je # hráč} few {V okolí jsou # hráči} other {V okolí je # hráčů}}'
+    players_nearby: '{count, plural, =0 {V okolí nikdo není} one {V okolí je # postava} few {V okolí jsou # postavy} other {V okolí je # postav}}'
     # M4.2: shown when the server cut a long detour (`path.partial`).
     partial_path: Cesta k cíli vede oklikou, postava ujde kus cesty. Pak klikni znovu.
   combat:
@@ -256,8 +256,6 @@ ui.menu:
   settings: Nastavení
   leave: Opustit svět
   logout: Odhlásit se
-  close_hint: 'Esc: zavřít'
-  running_note: Hra mezitím běží dál.
 
 ui.settings:
   title: Nastavení

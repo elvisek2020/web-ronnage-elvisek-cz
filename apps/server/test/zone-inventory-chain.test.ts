@@ -39,7 +39,7 @@ function harness() {
       metrics,
       log: pino({ level: 'silent' }),
       sim,
-      state: new ZoneState({ zoneId: TEST_ZONE.id, tick: 0, playerCount: 0 }),
+      state: new ZoneState({ zoneId: TEST_ZONE.id, tick: 0, playerCount: 0, characterCount: 0 }),
     },
     { ownerOf: () => undefined, isBotCharacter: (id) => bots.has(id) },
   );

@@ -22,6 +22,7 @@ class FakeCallbacks implements ZoneStateCallbacks {
   lootRemove: LootHandler[] = [];
   change = new Map<PlayerStateView | MobStateView | LootStateView, Array<() => void>>();
   count: Array<(value: number, previous: number) => void> = [];
+  characters: Array<(value: number, previous: number) => void> = [];
   unsubscribed = 0;
 
   private track<T>(list: T[], handler: T): () => void {
@@ -57,8 +58,11 @@ class FakeCallbacks implements ZoneStateCallbacks {
     this.change.set(instance, list);
     return this.track(list, handler);
   }
-  listen(_property: 'playerCount', handler: (value: number, previous: number) => void) {
-    return this.track(this.count, handler);
+  listen(
+    property: 'playerCount' | 'characterCount',
+    handler: (value: number, previous: number) => void,
+  ) {
+    return this.track(property === 'playerCount' ? this.count : this.characters, handler);
   }
 }
 
@@ -68,6 +72,7 @@ function listener() {
     playerChanged: vi.fn<ZoneStateListener['playerChanged']>(),
     playerRemoved: vi.fn<ZoneStateListener['playerRemoved']>(),
     playerCount: vi.fn<ZoneStateListener['playerCount']>(),
+    characterCount: vi.fn<NonNullable<ZoneStateListener['characterCount']>>(),
     mobAdded: vi.fn<ZoneStateListener['mobAdded']>(),
     mobChanged: vi.fn<ZoneStateListener['mobChanged']>(),
     mobRemoved: vi.fn<ZoneStateListener['mobRemoved']>(),
@@ -115,6 +120,10 @@ describe('watchZoneState', () => {
 
     callbacks.count.forEach((handler) => handler(2, 1));
     expect(events.playerCount).toHaveBeenCalledWith(2);
+    expect(events.characterCount).not.toHaveBeenCalled();
+    callbacks.characters.forEach((handler) => handler(32, 1));
+    expect(events.characterCount).toHaveBeenCalledWith(32);
+    expect(events.playerCount).toHaveBeenCalledTimes(1);
   });
 
   it('copies the encoded appearance (M4.3) and reads a missing one as empty', () => {

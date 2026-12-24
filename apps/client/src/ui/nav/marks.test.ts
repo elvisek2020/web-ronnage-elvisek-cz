@@ -10,6 +10,7 @@ import {
   entityMarkStyle,
   minimapRadiusM,
   stepMinimapZoom,
+  type CircleMark,
   type MarkEntity,
 } from './marks';
 import { ROLE_COLORS, ROLE_ICON_PATHS } from './role-icons';
@@ -215,6 +216,19 @@ describe('people on the minimap (M6)', () => {
     expect(Math.hypot(of('npc.c').sx - stone.sx, of('npc.c').sy - stone.sy)).toBeGreaterThan(12);
     // Somebody with room around stays where he is.
     expect([of('npc.d').sx, of('npc.d').sy]).toEqual([-32, -32]);
+  });
+
+  it('marks the totems of the hall of fame among them, inside the circle and beside each other (ADR 0065)', () => {
+    const people = [{ id: 'npc.d', x: 80, z: 80, role: 'trader' as const }];
+    const totems = [
+      { index: 0, x: 81, z: 80 },
+      { index: 1, x: 200, z: 100 },
+    ];
+    const marks = circleMarks(view, [], { ...options, people, totems });
+    expect(marks.map(({ key }) => key).sort()).toEqual(['npc.d', 'totem:0']);
+    const [a, b] = marks as [CircleMark, CircleMark];
+    expect(Math.hypot(a.sx - b.sx, a.sy - b.sy)).toBeGreaterThan(15);
+    expect(marks.find(({ key }) => key === 'totem:0')).toMatchObject({ shape: 'totem' });
   });
 
   it('has an own drawing and cloth for every role', () => {

@@ -8,6 +8,15 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261224_1400:
+    title: Totemy síně slávy
+    l1: V každé osadě stojí vyřezávaný totem se třemi vavřínovými věnci. Přečteš si u něj jména nejlepších postav.
+    l2: Stačí na něj kliknout, nebo k němu dojít a stisknout klávesu, kterou mluvíš s lidmi (obvykle F). Z herní nabídky Síň slávy zmizela.
+    l3: Na mapě mají totemy vlastní značku.
+    l4: „Ve hře“ a „V okolí“ teď počítají všechny postavy, i Pocestné.
+    l5: Haraburdí v obchodu vybere všechny běžné suroviny. V soupisu pak vyřadíš, co si chceš nechat.
+    l6: Z Olšin na pobřeží vede Slaná brána, dřív Olšový průlaz.
+    l7: Kameny a keře už se u postavy nezprůhledňují. Ustupují jen domy, stromy a velké balvany.
   v20261224_1130:
     title: Novinky na jednom místě
     l1: Tady si odteď po každém vydání přečteš, co se ve hře změnilo.

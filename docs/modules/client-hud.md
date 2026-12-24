@@ -443,7 +443,7 @@ Zapnutý ukáže celý panel (`.perf`) vlevo dole mezi pilulkou běhu a chatem, 
 
 Bota serveru (`PlayerSnapshot.bot`) pozná každý: na jmenovce má malou postavu s holí a tlumenější jméno
 (`nameplate--bot`, `render/players.ts`), v rámečku cíle řádek „Pocestný. Postavu řídí hra.“ (vysvětlení ustoupí, když má bot cíl). Kresba je
-jedna, `ui/bot-sign.ts` se `styles/bot-sign.css`. Vypnout to nejde. „Ve hře je N hráčů“ ani „V okolí“ boty nepočítají. Na minimapě
+jedna, `ui/bot-sign.ts` se `styles/bot-sign.css`. Vypnout to nejde. „Ve hře je N postav“ (`characterCount`) i „V okolí“ boty počítají (přání majitele 24. 12., proto „postav“, ne „hráčů“); „Správa hry“ dál rozlišuje hráče a boty (`playerCount`). Na minimapě
 a mapách jsou menší a šedozelení (`BOT_COLOR`), pod skutečnými hráči. Nová úroveň bota ukáže jen kruh, bez nápisu přes obrazovku. Test
 `ui/bot-sign.test.ts`.
 

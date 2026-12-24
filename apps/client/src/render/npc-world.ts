@@ -38,6 +38,8 @@ export interface NpcWorld {
    */
   /** `otherwise` (M6.1): asked before the plain pickup when no person is at hand; true = it did something. */
   pickupOrTalk(otherwise?: () => boolean): void;
+  /** A person is near enough for the key right now (and nothing of the player's own is nearer). */
+  personAtHand(): boolean;
   /** The conversation on screen, null = none: talking loop, faces the own character, plates hidden. */
   conversation(npcId: string | null): void;
   /** Leaving the world: no conversation, no walk, no hover. */
@@ -126,6 +128,7 @@ export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {
       if (npcId !== null) options.talk(npcId);
       else if (otherwise?.() !== true) options.pickup();
     },
+    personAtHand: () => options.enabled() && listener() !== null,
     conversation,
     reset() {
       conversation(null);

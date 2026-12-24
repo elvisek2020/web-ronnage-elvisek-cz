@@ -1,11 +1,14 @@
 /**
  * M4.19 scenario `fame` (docs/milestones/M4.19.md §7, ADR 0065): „Síň slávy“ through `GET /api/hall-of-fame`
- * on two fresh accounts, HTTP only, at most a bit over a minute (the numbers are computed once a minute).
+ * on two fresh accounts, at most a bit over a minute (the numbers are computed once a minute). The window opens at
+ * the totems of the settlements, so the last step goes to one like the client does.
  *
  * 1. Refused: no token 401, a broken character id 400.
  * 2. The three boards: order, ranks and length; no e-mail and no id in the answer.
  * 3. A fresh character appears with the next numbers: level 1, no place among quests and discoveries.
  * 4. A stranger does not learn the place of a foreign character.
+ * 5. From the spawn to the totem of Lipovec: the post itself is no ground, the character stops before it within the
+ *    reach of the window and reads the names there, still in the game.
  */
 import {
   API_ROUTES,
@@ -22,10 +25,19 @@ import { e2ePassword } from './config';
 import { freshDeletePlayers } from './delete';
 import { E2eHttp, expectError, expectOk } from './http';
 import type { E2eOptions } from './m1';
+import { join, ownPosition, requestMove, type Actor, type Joined } from './m2';
+import { distance, walkGoal, type Point } from './movement';
+import { walkTo } from './town-walk';
 
 const ROUTE = API_ROUTES.hallOfFame;
 /** The route allows 20 reads a minute and account. */
 const READ_EVERY_MS = 7_000;
+
+/** The totem of Lipovec (tools/map-gen/src/totems.ts, checked against the map in ./fame.test.ts). */
+export const LIPOVEC_TOTEM: Point = { x: 74, z: 143 };
+/** The client opens the window this near (`balance.npc.talk_range_m`) and stops the walk this far from the post (m). */
+const REACH_M = 2.5;
+const BESIDE_M = 1.5;
 
 /** What the board is ordered by: greater = better. */
 const resultOf: Record<HallOfFameBoard, (row: HallOfFameRow) => number> = {
@@ -114,4 +126,38 @@ export async function runFame(options: E2eOptions): Promise<void> {
   const stranger = await loginOrRegister(http, players.b, password, log);
   const seen = await readFame(http, stranger.accessToken, character.id);
   check(seen.own === null, 'the place of a foreign character');
+
+  log('5. at the totem of Lipovec');
+  const actor: Actor = { player: players.a, session: owner, character };
+  const joined = await join(baseUrl, players.a.label, actor);
+  try {
+    await readAtTotem(joined);
+    const read = await readFame(http, owner.accessToken, character.id);
+    check(
+      read.own?.level?.name === character.name,
+      'the names at the totem miss the own character',
+    );
+    check(ownPosition(joined), 'the character left the game while reading');
+  } finally {
+    await joined.zone.leave();
+  }
+}
+
+/** The walk of the client: up beside the post, on the side the character comes from. */
+async function readAtTotem(joined: Joined): Promise<void> {
+  const into = await requestMove(joined, LIPOVEC_TOTEM);
+  // The server refuses a closed goal or ends beside it, never in the post.
+  if (into.path) {
+    const off = distance(walkGoal(into.path), LIPOVEC_TOTEM);
+    check(off > 0.5, `a walk into the totem ends ${off.toFixed(2)} m from its middle`);
+  }
+  const from = ownPosition(joined);
+  check(from, 'no own position');
+  const away = distance(from, LIPOVEC_TOTEM);
+  const side = (a: number, b: number) => a + ((b - a) / away) * BESIDE_M;
+  const beside = { x: side(LIPOVEC_TOTEM.x, from.x), z: side(LIPOVEC_TOTEM.z, from.z) };
+  await walkTo(joined, beside, 'the totem');
+  const own = ownPosition(joined);
+  const off = own ? distance(own, LIPOVEC_TOTEM) : Number.POSITIVE_INFINITY;
+  check(off <= REACH_M, `the character stands ${off.toFixed(2)} m from the totem`);
 }

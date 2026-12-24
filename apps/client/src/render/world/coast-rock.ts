@@ -46,7 +46,7 @@ export function coastRock<T extends Material>(source: T, see?: SeeThrough): T {
   material.onBeforeCompile = (shader, renderer) => {
     previous(shader, renderer);
     const pars =
-      '#include <common>\n// xz = place, y = height above the foot of the stone.\nvarying vec3 vRockAt;\nvarying vec3 vRockUp;\nvarying vec3 vRockWorld;';
+      '#include <common>\n// xz = place, y = height above the foot of the stone.\nvarying vec3 vRockAt;\nvarying vec3 vRockUp;';
     shader.vertexShader = shader.vertexShader.replace('#include <common>', pars).replace(
       '#include <project_vertex>',
       `#include <project_vertex>
@@ -54,17 +54,15 @@ export function coastRock<T extends Material>(source: T, see?: SeeThrough): T {
   vec3 rockAt = ( instanceMatrix * vec4( transformed, 1.0 ) ).xyz;
   vRockAt = vec3( rockAt.x, rockAt.y - ( instanceMatrix * vec4( position.x, 0.0, position.z, 1.0 ) ).y + length( instanceMatrix[ 1 ].xyz ) * 0.7, rockAt.z );
   vRockUp = mat3( instanceMatrix ) * normal;
-  vRockWorld = rockAt;
 #else
   vRockAt = vec3( transformed.x, 1.0, transformed.z );
   vRockUp = normal;
-  vRockWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
 #endif`,
     );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', pars)
       .replace('#include <map_fragment>', COLOR);
-    if (see) dissolveRock(shader, see, 'vRockWorld');
+    if (see) dissolveRock(shader, see);
   };
   const baseKey = source.customProgramCacheKey.bind(source);
   material.customProgramCacheKey = () => `${baseKey()}|coast-rock${see ? '|see' : ''}`;

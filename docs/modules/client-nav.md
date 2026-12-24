@@ -180,6 +180,7 @@ nic: `NavEntity` nenese jméno cíle (titulek značky by byl bez jména).
 
 ## Omezení a další kroky
 
+- Jen atlas gm a admina ukazuje všechny postavy zóny ([client-world-map.md](client-world-map.md), „Všechny postavy“), minimapa nikdy.
 - Tečky jsou jen entity v AOI (3 × 3 buňky po 32 m), minimapa s poloměrem 72 m proto na okraji
   nemusí ukázat všechno, co by se do kruhu vešlo.
 - Vlastní kroky jsou jen v prohlížeči (v1); jiný prohlížeč ukáže jen kraje známých kamenů.

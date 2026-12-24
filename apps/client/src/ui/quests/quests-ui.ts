@@ -340,7 +340,6 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
         return questId === null ? null : words.name(questId);
       },
       pieces: (itemId) => store.piecesNeeded(itemId),
-      asked: (itemId) => store.isEverAsked(itemId),
     },
     tracker: tracker.element,
     moments: completion.element,

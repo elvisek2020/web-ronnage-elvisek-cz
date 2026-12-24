@@ -597,6 +597,7 @@ function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
     // M4.16 (settings v7): the FPS counter of older records was off by default, so on = wanted.
     monitor: salvageBoolean(source.monitor, showFps === true),
     showLocation: salvageBoolean(source.showLocation, fallback.showLocation), // M4.18
+    showMapBots: salvageBoolean(source.showMapBots, fallback.showMapBots),
     // M4.11: added inside v6; missing = default (shown).
     showStatus: salvageBoolean(source.showStatus, fallback.showStatus),
   };

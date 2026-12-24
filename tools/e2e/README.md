@@ -158,7 +158,7 @@ vlastní heslo.
 | `raid`        | `pnpm e2e -- raid`        | celý nájezd M4.16 s GM v super režimu: odměny podle úrovně, právě jednou, přihlížející nic (asi 3 minuty, mimo `game` i `all`, níže)                                                                                                                                                                                                                                                                                                                            |
 | `bots`        | `pnpm e2e -- bots`        | boti serveru M4.19: admin zapne oživení a zátěžový test, shromáždění boti jsou na dohled se značkou, zpráva o testu, zastavení hned (asi 6 minut, profil `bots`, mimo `game` i `all`, níže)                                                                                                                                                                                                                                                                     |
 | `settings`    | `pnpm e2e -- settings`    | nastavení v účtu M4.16: `GET` a `PUT /api/settings` ze dvou zařízení, nejnovější změna, starší formát, sloučená mlha, cizí a smazaná postava (níže)                                                                                                                                                                                                                                                                                                             |
-| `fame`        | `pnpm e2e -- fame`        | „Síň slávy“ M4.19: bez tokenu 401, chybné id 400, pořadí a místa na třech deskách, čerstvá postava s dalším výpočtem (do minuty), cizí postava své místo neprozradí (níže)                                                                                                                                                                                                                                                                                      |
+| `fame`        | `pnpm e2e -- fame`        | „Síň slávy“ M4.19: bez tokenu 401, chybné id 400, pořadí a místa na třech deskách, čerstvá postava s dalším výpočtem (do minuty), cizí postava své místo neprozradí, cesta k totemu v Lipovci (níže)                                                                                                                                                                                                                                                            |
 | `delete`      | `pnpm e2e -- delete`      | mazání postav M4.11: `DELETE /api/characters/:id` se špatným jménem a jménem v jiné velikosti písmen → 400, cizí, neznámé a neplatné id → 404, nevalidní tělo → 400, bez tokenu → 401, postava ve světě → 409 `character_online`, po odchodu 204, jméno je znovu volné a limit počítá jen živé postavy, vstup se smazaným id → 4005, smazání všech → prázdný seznam (níže)                                                                                      |
 | `admin`       | `pnpm e2e -- admin`       | správcovské menu M4.10 + M4.12: `who` hráče → `forbidden`, `who` GM → `gm_who`, dar, `maintenance_announce` GM → `admin_only`, hlášení chyb (seznam, detail, přečteno), `player_lookup`, ban ze hry (4008, přihlášení 403), `protected`/`self`, umlčení mimo hru, unban, admin ohlásí údržbu a zruší ji, super režim (M4.15), audit (níže)                                                                                                                      |
 | `world`       | `pnpm e2e -- world`       | svět M6.2: nová strážkyně/strážce běží po cestách z Lipovce přes Potoční soutěsku na Návrší, do Rákosné a po Pobřežní cestě do Sedla (`discoveries` = `lipovec`, `discovery_found` pro tři kameny, poloha v kraji `highland`), cesta kamenem do Rákosné (4 s sesílání, přistání do 4 m), hned další → `travel_rejected cooldown`, po novém vstupu objevy právě jednou a cesta do Lipovce (níže)                                                                 |
@@ -588,7 +588,9 @@ sebe, proto není v `game` ani `all`. Potřebuje CLI moderace jako `chat` a stac
 „Síň slávy“ (M4.19, [ADR 0065](../../docs/adr/0065-hall-of-fame.md)) jen přes `GET /api/hall-of-fame`, na dvou čerstvých účtech jako
 `delete`: bez tokenu 401, chybné id postavy 400; tři desky mají nejvýš 50 řádků, správné pořadí a místa (stejný výsledek = stejné
 místo) a v odpovědi není e-mail ani id účtu. Čísla se počítají jednou za minutu, čerstvá postava se proto objeví nejpozději
-s dalším výpočtem; cizí účet její místo nedostane. Trvá asi minutu.
+s dalším výpočtem; cizí účet její místo nedostane. Nakonec postava vstoupí do hry a dojde ze spawnu k totemu v Lipovci (74, 143): sloup sám není průchozí, zastaví se
+před ním do 2,5 m a jména přečte tam, stále ve hře. Scénář běží bez prohlížeče: ověřuje, že je totem pevný a dá se k němu dojít, **ne samotné okno klienta**
+(to hlídají testy `totem-visit`, `fame-window` a `fame-totems` v `apps/client`). Trvá asi minutu.
 
 ## Co se kontroluje (scénář settings)
 
@@ -644,7 +646,8 @@ přes CLI `admin`, postavu má jen založenou přes HTTP a do hry nevstoupí). K
 2. A pošle `who` → `gm_who` přijde před `gm_result ok` s `params.count` = `total`; seznam je
    seřazený podle jména (bez ohledu na velikost písmen, české řazení) a obsahuje A (`gm`), B a C
    (`player`) se správnou entitou, třídou, úrovní ≥ 1, bez umlčení, živé a s klíčem oblasti
-   (`area.*` nebo null) (`whoProblems`).
+   (`area.*` nebo null) (`whoProblems`). Atlas správců (ADR 0062): B `map_watch` → `forbidden`; A dostane `gm_map` s B a C, bez sebe
+   a bez e-mailu, po 2 s další, po `on: false` už žádnou.
 3. A daruje B 2 léčivé lektvary (`give`) → `ok`, B dostane `inventory_delta gm_grant` s `gained`.
 4. A (`gm`) pošle `maintenance_announce` → `admin_only`; žádné okno (CLI `status` null) a B do
    1,5 s žádné `server_notice`.

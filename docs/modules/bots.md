@@ -69,6 +69,7 @@
   cestovnímu kameni kraje, kam smí (`sendHome`; přednost mají kraje vybrané adminem).
 - Transakce může skončit, až když je bot pryč ze světa. Statistiky peněz a úkolů se proto ptají podle id postavy (`isBotCharacter`), ne
   simulace.
+- Na atlasu gm a admina jsou i boti (`gm_map` s `bot: true`, `zone-staff-map.ts`, [gm.md](gm.md)); posílá se i bez `BOTS_SERVICE_TOKEN`.
 - `gm_bots` dostává jen správce, který o něj požádal (`bots_watch`), každé 2 s a hned po změně plánu. Kdo odešel nebo ztratil roli, ze
   seznamu vypadne.
 

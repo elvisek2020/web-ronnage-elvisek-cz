@@ -32,6 +32,20 @@ describe('freePlace', () => {
     expect(found?.offset.y).toBe(0);
   });
 
+  it('a tall post keeps its plate beside its top, not on the player at its feet (ADR 0065)', () => {
+    const post = { left: 1034, right: 1106, top: 185, bottom: 580 };
+    const plate = { left: 1000, right: 1140, top: 119, bottom: 185 };
+    // The banner of an event and the target frame end right over the leaf; the player stands before the post.
+    const frame = { left: 955, top: 52, right: 1195, bottom: 190 };
+    const player = { left: 1030, top: 480, right: 1120, bottom: 700 };
+    const sideways = 70 + 72 + 8;
+    const found = freePlace(plate, post, SCREEN, [frame, player], null, sideways);
+    expect(Math.abs(found?.x ?? 0)).toBe(70 + 36 + 5);
+    expect(plate.top + (found?.y ?? 0)).toBe(frame.bottom + 5);
+    // Never farther to a side than allowed.
+    expect(freePlace(plate, post, SCREEN, [frame, player], null, 60)).toBeNull();
+  });
+
   it('keeps the whole plate on the screen and off the figure at the upper edge', () => {
     const compass = { left: 780, top: 8, right: 1140, bottom: 56 };
     for (const [x, y] of [

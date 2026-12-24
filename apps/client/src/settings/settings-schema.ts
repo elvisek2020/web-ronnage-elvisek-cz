@@ -176,6 +176,8 @@ export const InterfaceSettingsSchema = z.strictObject({
    * shown to staff only; per device.
    */
   showLocation: z.boolean(),
+  /** Bots of the server on the atlas of staff (switch „Pocestní“ in its legend); per device. */
+  showMapBots: z.boolean(),
   /**
    * M4.11 (docs/milestones/M4.11.md §5): the top-left status box of the world HUD (connection,
    * character, zone, players). Default on. Added inside v6: the field-by-field salvage gives a
@@ -224,6 +226,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     minimapZoom: 1,
     monitor: false,
     showLocation: false,
+    showMapBots: true,
     showStatus: true,
   },
 };

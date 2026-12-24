@@ -1,9 +1,13 @@
 /** i18n keys of the window „Síň slávy“ (M4.19, docs/milestones/M4.19.md §7): content/i18n/cs.fame.yaml. */
 export const FAME_I18N_KEYS = [
   'ui.fame.title',
-  'ui.fame.menu_item',
   'ui.fame.close',
   'ui.fame.intro',
+  'ui.fame.totem',
+  'ui.fame.prompt',
+  'ui.fame.legend',
+  'ui.fame.in_combat',
+  'ui.fame.interrupted',
   'ui.fame.tab_level',
   'ui.fame.tab_quests',
   'ui.fame.tab_discoveries',

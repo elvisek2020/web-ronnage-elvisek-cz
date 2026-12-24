@@ -129,8 +129,6 @@ export interface GameMenuOptions extends ShellPanelContext {
   logout: () => void;
   /** P1: "Nahlásit chybu" (opens the bug report dialog above the menu). */
   reportBug: () => void;
-  /** M4.19: „Síň slávy“ (opens above the menu). */
-  hallOfFame: () => void;
   /** M4.10: „Správa hry“ above „Nahlásit chybu“ (opens the admin panel above the menu). */
   admin: () => void;
   /** `chat_status.role` is gm/admin: the „Správa hry“ item is shown. */
@@ -157,11 +155,8 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
   resume.setAttribute('data-ui-sound', 'off');
   const admin = adminItem(t('ui.admin.menu_item'), options.admin);
   admin.hidden = !options.staff;
-  const hallOfFame = menuItem(t('ui.fame.menu_item'), 'laurel', options.hallOfFame);
-  hallOfFame.setAttribute('data-testid', 'menu-hall-of-fame');
   const items = [
     resume,
-    hallOfFame,
     menuItem(t('ui.menu.settings'), 'gear', panel('settings')),
     admin,
     menuItem(t('ui.bug_report.menu_item'), 'info', options.reportBug),
@@ -179,12 +174,6 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
     { className: 'game-menu' },
     el('h2', { className: 'game-menu__title', text: t('ui.menu.title') }),
     list,
-    el(
-      'footer',
-      { className: 'game-menu__footer' },
-      el('p', { className: 'game-menu__note', text: t('ui.menu.running_note') }),
-      el('p', { className: 'game-menu__hint', text: t('ui.menu.close_hint') }),
-    ),
   );
 
   handle = options.overlays.open({

@@ -9,9 +9,8 @@ ui.sale:
   nothing: V batohu není co prodat
   # Names the group of the quick picks (screen readers).
   pick: Vybrat celý druh
-  # Materials no quest of the game ever asks for / all of them / plain gear worse than the worn one.
+  # All materials / plain gear worse than the worn one.
   pick_junk: Haraburdí
-  pick_materials: Suroviny
   pick_worse: Slabší výbava
   pick_draughts: Lektvary a jídlo
   clear: Nic

@@ -24,6 +24,7 @@ import type { ZoneInfo } from '@ronnage/protocol';
 import type { QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
+import { totemsOf, type FameTotem } from '../../fame/totems';
 import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
 import type { ClientSettings, InterfaceSettings, SettingsStore } from '../../settings';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
@@ -31,6 +32,7 @@ import {
   createWorldAtlas,
   NO_MAP_RIGHTS,
   type AtlasDot,
+  type AtlasCharacter,
   type MapRights,
   type WorldAtlas,
 } from '../atlas';
@@ -51,7 +53,13 @@ import {
 } from './compass-model';
 import { createCompassView } from './compass-view';
 import { clampToZone, distance } from './geometry';
-import { circleMarks, entityMarkStyle, minimapRadiusM, stepMinimapZoom } from './marks';
+import {
+  circleMarks,
+  entityMarkStyle,
+  minimapRadiusM,
+  stepMinimapZoom,
+  type MarkEntity,
+} from './marks';
 import { createMinimapView } from './minimap-view';
 import { NavModel } from './nav-model';
 import {
@@ -131,6 +139,14 @@ export interface NavHudOptions {
   openMap?: () => void;
   /** M4.17: a click on any waystone in the atlas with `MapRights.jump` (staff). */
   onJump?: (waystoneId: string) => void;
+  /** ADR 0062: everybody of the zone on the atlas of staff (`admin/staff-map.ts`). */
+  staffMap?: {
+    setOpen(open: boolean): void;
+    characters(
+      seen: Iterable<MarkEntity>,
+      options: { showBots: boolean; targetId: number | null },
+    ): { characters: readonly AtlasCharacter[]; taken: ReadonlySet<number> };
+  };
   /** M6.1: marks of people, goal of the first tracked quest, areas in the atlas. */
   quests?: QuestStore;
   /**
@@ -256,6 +272,8 @@ export function createNavHud(options: NavHudOptions): NavHud {
   let travelRest: { readonly seconds: number; readonly share: number } | null = null;
   /** M6: the people of the zone (marks of the minimap and the atlas). */
   let people: readonly NpcGuideEntry[] = [];
+  /** ADR 0065: the totems of the hall of fame of the zone (its map says where). */
+  let totems: readonly FameTotem[] = [];
   const announcer = new AreaAnnouncer();
   let compassStoneId: string | null = null;
   // M6.1: quests on the maps.
@@ -410,6 +428,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
           town: model.zoneGuide.town,
           destination: source.destination(),
           people,
+          totems,
           questMarks,
           goal: goals.next,
           rares: quests ? rareSightings(quests) : [],
@@ -438,7 +457,12 @@ export function createNavHud(options: NavHudOptions): NavHud {
     const selfLevel = source.selfLevel();
     const targetId = source.targetId();
     const dots: AtlasDot[] = [];
+    const staff = mapRights.characters
+      ? options.staffMap?.characters(source.entities(), { showBots: ui.showMapBots, targetId })
+      : undefined;
+    atlas.setCharacters(staff?.characters ?? []);
     for (const entity of source.entities()) {
+      if (staff?.taken.has(entity.id)) continue;
       dots.push({
         x: entity.x,
         z: entity.z,
@@ -623,6 +647,10 @@ export function createNavHud(options: NavHudOptions): NavHud {
       onTravel: (id) => options.onTravel?.(id),
       onJump: (id) => options.onJump?.(id),
       onWalk: walkTo,
+      botsSwitch: {
+        get: () => ui.showMapBots,
+        set: (showMapBots) => writeInterface({ showMapBots }),
+      },
       onClose: closeMap,
     });
     created.setDiscoveries(waystonesKnown, landmarksKnown);
@@ -660,8 +688,10 @@ export function createNavHud(options: NavHudOptions): NavHud {
       onClose: () => {
         view.close();
         atlasHandle = null;
+        options.staffMap?.setOpen(false);
       },
     });
+    options.staffMap?.setOpen(true);
     drawMap(source.selfPose());
     schedule();
   };
@@ -714,6 +744,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       rasterPxPerM = RASTER_PX_PER_M;
       rasterZoneId = zone.id;
       rasterHasScene = scene !== null;
+      totems = totemsOf(scene?.props ?? []);
     }
     // M6.2: a new zone starts a new region announcement; the atlas follows the scene.
     if (atlasZoneId !== null && atlasZoneId !== zone.id) {

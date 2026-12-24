@@ -41,10 +41,19 @@ export interface MarkEntity {
  * M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey), M4.15 `flag` (where
  * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc),
  * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest), M4.18
- * `rare` (the rare creature of an own hunt).
+ * `rare` (the rare creature of an own hunt), ADR 0065 `totem` (a totem of the hall of fame).
  */
 export type MarkShape =
-  'diamond' | 'circle' | 'triangle' | 'town' | 'waystone' | 'flag' | 'person' | 'quest' | 'rare';
+  | 'diamond'
+  | 'circle'
+  | 'triangle'
+  | 'town'
+  | 'waystone'
+  | 'flag'
+  | 'person'
+  | 'quest'
+  | 'rare'
+  | 'totem';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -106,6 +115,8 @@ export interface CircleMarkOptions {
   waystones?: ReadonlyArray<{ id: string; x: number; z: number; known: boolean }>;
   /** M6: the people of the zone (npc guide); inside the circle only, never on the rim. */
   people?: ReadonlyArray<{ id: string; x: number; z: number; role: NpcRole }>;
+  /** ADR 0065: the totems of the hall of fame; inside the circle only, spread with the people. */
+  totems?: ReadonlyArray<{ index: number; x: number; z: number }>;
   /** M6.1: quest marks of people, by id: they stand in place of the role. */
   questMarks?: ReadonlyMap<string, QuestMarkKind>;
   /** M6.1: the first goal of the tracker the character is not at (on the rim with its distance, else on the map). */
@@ -224,10 +235,26 @@ export function circleMarks(
       .filter(({ shape, clamped }) => !clamped && (shape === 'waystone' || shape === 'town'))
       .map(({ sx, sy }) => ({ sx, sy, clear: MARK_CLEAR_PX })),
   ];
+  const inside = ({ sx, sy }: { sx: number; sy: number }) => sx * sx + sy * sy <= r2;
   const people = (options.people ?? [])
     .map(({ id, role, x, z }) => ({ id, role, ...projectToCircle(view, x, z) }))
-    .filter(({ sx, sy }) => sx * sx + sy * sy <= r2);
-  spreadPeople(people, obstacles);
+    .filter(inside);
+  const totems = (options.totems ?? [])
+    .map(({ index, x, z }) => ({ index, ...projectToCircle(view, x, z) }))
+    .filter(inside);
+  spreadPeople([...people, ...totems], obstacles);
+  for (const { index, sx, sy } of totems) {
+    marks.push({
+      key: `totem:${index}`,
+      shape: 'totem',
+      color: PERSON_COLOR,
+      faded: false,
+      ring: false,
+      sx,
+      sy,
+      clamped: false,
+    });
+  }
   for (const { id, role, sx, sy } of people) {
     marks.push({
       key: id,

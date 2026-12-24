@@ -18,11 +18,13 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * M6.4 (docs/milestones/M6.4.md §3): no southern rim, Hraniční vrchy and the three pass roads instead; decks of bridges and
  * piers as drawn, the palisade of the camp whole, the stone of Rákosná jih, the new place of Vyhlídka na Hřebeni;
  * south of z ~940 the regions of the coast come up between the old ones (./join-land.ts), so biomes changed too.
+ * ADR 0065: the seven totems of the hall of fame north of z 1024 close four cells each, nothing else changed (./totems.test.ts
+ * opens them again and gets the hash of release 20261224.0700).
  */
 const NORTH_SHA256 = {
   ground: 'ccc2c6ee513f370800b427f7624c3309848f4d7b24f8dacb9039e7fff9e8f3c3',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '7065ca179fa8855468b1475d9cef729948ef98489a73536dbbf03202eb54f6fd',
+  blocked: '09d65d768ac66390bbabbedd470ac01015a74b72a5dfc770c284498ee0cd6d7a',
   heights: '4837a7b2b7d180ec42a1a4eabfceae2515eb3b4144770fa4ab866d5727c4de52',
 } as const;
 
