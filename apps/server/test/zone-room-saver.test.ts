@@ -79,6 +79,36 @@ describe('CharacterSaver', () => {
     expect(await counterValue(saves, { trigger: 'shutdown', result: 'ok' })).toBe(1);
   });
 
+  it('tries the last save of a leaving character again when the database does not answer', async () => {
+    const { characters, metrics } = setup();
+    const saver = new CharacterSaver(characters, metrics, pino({ level: 'silent' }), [1, 1, 1]);
+    const record = characters.add({ version: 5 });
+    saver.track(record.id, record.version);
+    const store = characters.saveState.bind(characters);
+    let down = 0;
+    let calls = 0;
+    characters.saveState = (update) => {
+      calls++;
+      return down-- > 0 ? Promise.reject(new Error('timeout exceeded')) : store(update);
+    };
+    // Three failures, then the database is back: the player keeps everything, counted as one good save.
+    down = 3;
+    expect(await saver.save(record.id, at(9), 'leave', true)).toBe(6);
+    expect(calls).toBe(4);
+    expect(characters.records.get(record.id)).toMatchObject({ x: 9, version: 6 });
+    expect(await counterValue(metrics.characterSaves, { trigger: 'leave', result: 'ok' })).toBe(1);
+    // An autosave waits for the next one instead, and a database that stays away ends as an error.
+    down = 1;
+    calls = 0;
+    expect(await saver.save(record.id, at(10), 'autosave', false)).toBe(6);
+    expect(calls).toBe(1);
+    down = 99;
+    calls = 0;
+    expect(await saver.save(record.id, at(11), 'leave', true)).toBe(6);
+    expect(calls).toBe(4);
+    expect(await counterValue(metrics.characterSaves, { result: 'error' })).toBe(2);
+  });
+
   it('maps not_found to the error result', async () => {
     const { metrics, saver } = setup();
     saver.track('00000000-0000-4000-8000-000000000000', 1);

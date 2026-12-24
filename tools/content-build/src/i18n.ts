@@ -42,6 +42,7 @@ import { ADMIN_TOOLS_I18N_KEYS } from './admin-tools-i18n-keys';
 import { MAINTENANCE_I18N_KEYS } from './maintenance-i18n-keys';
 import { WORLD_I18N_KEYS } from './world-i18n-keys';
 import { NAV_I18N_KEYS } from './nav-i18n-keys';
+import { NEWS_I18N_KEYS } from './news-i18n-keys';
 import { NPC_I18N_KEYS } from './npc-i18n-keys';
 import { OPS_I18N_KEYS } from './ops-i18n-keys';
 import { OWNER_I18N_KEYS } from './owner-i18n-keys';
@@ -209,6 +210,7 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...DESKTOP_I18N_KEYS,
     // M4.16 (owner-i18n-keys.ts).
     ...OWNER_I18N_KEYS,
+    ...NEWS_I18N_KEYS,
     // M4.19 (bots-i18n-keys.ts, fame-i18n-keys.ts).
     ...BOTS_I18N_KEYS,
     ...FAME_I18N_KEYS,

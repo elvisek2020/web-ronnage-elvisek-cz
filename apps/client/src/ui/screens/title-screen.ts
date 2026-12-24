@@ -6,6 +6,7 @@
  * M4.15: the sound toggle is the shared `ui/sound-button.ts` (muted / waiting for a click / on).
  * M4.9 (docs/milestones/M4.9.md §5.7): "Přihlášený účet: …" sits at the bottom under the menu, below
  * the hint bar's row (shell.css `.title__account`).
+ * „Novinky“ (ui/news-panel.ts) sit in the bottom-right corner right above the version of the game.
  * ADR 0054: „Stáhnout aplikaci“ under the menu (ui/desktop-app/desktop-entry.ts), only with an offer.
  */
 import type { GameAudio } from '../../audio/types';
@@ -122,6 +123,13 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
   const signedInLine = account
     ? el('p', { className: 'title__account', text: accountText, attrs: { title: accountText } })
     : null;
+  const news = el(
+    'button',
+    { className: 'title__news', attrs: { type: 'button' } },
+    icon('sparkle', 'icon title__news-icon'),
+    el('span', { text: t('ui.news.button') }),
+  );
+  news.addEventListener('click', () => options.openPanel('news'));
   const notice = el('p', { className: 'title__notice', attrs: { role: 'status' } });
   showError(notice, t, options.notice ?? null);
 
@@ -209,6 +217,7 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
     el('div', { className: 'title__toggles' }, sound.element, quality, toggleNote),
     hints,
     signedInLine,
+    news,
   );
   return {
     element,

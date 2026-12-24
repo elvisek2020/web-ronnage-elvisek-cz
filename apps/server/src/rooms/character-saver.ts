@@ -12,6 +12,16 @@ export type SaveTrigger =
   | 'quest';
 type SaveResultLabel = 'ok' | 'conflict' | 'error';
 
+/**
+ * Pauses before the further tries of a save that has no later one (`leave`, `shutdown`): a database that does not
+ * answer for some seconds must not cost a leaving player the last minute (24 December: 46 characters). All tries
+ * together, each at most the connect and query timeouts of the pool, stay below the 30 s for which `RecentLeave`
+ * keeps the state of who left, so a character that comes back never meets its own late save.
+ */
+export const SAVE_RETRY_DELAYS_MS: readonly number[] = [500, 1_500, 3_000];
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** The part of a character the zone room persists (M3: HP/MP; M4: level, XP, SP). */
 export interface CharacterSnapshot {
   readonly zoneId: string;
@@ -46,7 +56,8 @@ interface SaveSlot {
  * Persists character state for one zone room through `CharacterRepository.saveState` with
  * optimistic locking (`expectedVersion`). Saves of one character are serialised, so the version
  * written by one save is the version expected by the next one (leave right after an autosave, a
- * rejoin while the leave save is still running). Never throws: conflicts and repository errors
+ * rejoin while the leave save is still running). The last save of a character (leave, shutdown)
+ * that failed with an error is tried again (`SAVE_RETRY_DELAYS_MS`); a conflict is not. Never throws: conflicts and repository errors
  * are logged and counted in `characterSaves{trigger,result}`.
  */
 export class CharacterSaver {
@@ -57,6 +68,7 @@ export class CharacterSaver {
     private readonly repository: CharacterRepository,
     private readonly metrics: ServerMetrics,
     private readonly log: Logger,
+    private readonly retryDelaysMs: readonly number[] = SAVE_RETRY_DELAYS_MS,
   ) {}
 
   /**
@@ -106,7 +118,14 @@ export class CharacterSaver {
     const current = slot;
     current.pending++;
     const run = async (): Promise<void> => {
-      const outcome = await this.write(characterId, current.version, snapshot, leftWorld);
+      let outcome = await this.write(characterId, current.version, snapshot, leftWorld);
+      const isLast = trigger === 'leave' || trigger === 'shutdown';
+      for (const delayMs of isLast ? this.retryDelaysMs : []) {
+        if (outcome.ok || outcome.reason !== 'error') break;
+        this.log.warn({ characterId, trigger, delayMs }, 'character save failed, trying again');
+        await pause(delayMs);
+        outcome = await this.write(characterId, current.version, snapshot, leftWorld);
+      }
       this.metrics.characterSaves.inc({ trigger, result: resultLabel(outcome) });
       if (outcome.ok) {
         current.version = outcome.version;

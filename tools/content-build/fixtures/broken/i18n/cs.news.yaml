@@ -1,0 +1,5 @@
+ui.news:
+  button: Novinky
+  title: Novinky ve hře
+  close: Zavřít
+  version: verze {version}

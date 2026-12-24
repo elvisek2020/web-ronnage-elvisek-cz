@@ -376,6 +376,38 @@
   text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
 }
 
+/* Right above the version of the game (`.hud__version`: 10 px from the right, 20 px from the bottom). */
+.title__news {
+  position: absolute;
+  right: 10px;
+  bottom: 42px;
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+  padding: 0.3em 0.75em;
+  border: 1px solid rgb(233 228 216 / 22%);
+  border-radius: 999px;
+  background: rgb(6 9 11 / 58%);
+  color: var(--shell-gold);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.title__news:hover {
+  border-color: var(--shell-gold);
+}
+
+.title__news:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.title__news-icon {
+  width: 1em;
+  height: 1em;
+}
+
 .title__notice {
   margin: 0;
   padding: 0.55em 0.8em;
@@ -805,6 +837,48 @@
   margin: 1.5em 0 0;
   text-align: center;
   line-height: 1.5;
+}
+
+/* --- „Novinky“ ---------------------------------------------------------------------------- */
+
+.news__title:focus {
+  outline: none;
+}
+
+.news__release {
+  max-width: 38em;
+  border-bottom: 1px solid var(--hud-line);
+}
+
+.news__head {
+  padding: 0.65em 0.2em;
+  cursor: pointer;
+}
+
+.news__head:hover .news__name {
+  color: var(--shell-gold);
+}
+
+.news__head:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.news__meta {
+  display: block;
+  margin: 0.1em 0 0 1.05em;
+  color: var(--hud-muted);
+  font-size: 0.85em;
+}
+
+.news__lines {
+  margin: 0 0 0.9em;
+  padding-left: 1.4em;
+  line-height: 1.5;
+}
+
+.news__lines li {
+  margin: 0.3em 0;
 }
 
 /* --- game menu ---------------------------------------------------------------------------- */

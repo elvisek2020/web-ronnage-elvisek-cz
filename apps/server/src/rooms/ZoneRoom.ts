@@ -236,6 +236,8 @@ export interface ZoneRoomDeps {
   readonly reconnectWindowS: number;
   /** Config AUTOSAVE_INTERVAL_S (0 = save only on leave and shutdown). */
   readonly autosaveIntervalS: number;
+  /** Pauses between the tries of a leave save (default `SAVE_RETRY_DELAYS_MS`; tests shorten them). */
+  readonly saveRetryDelaysMs?: readonly number[];
   /**
    * M4.2 §7.2: held per account from the despawn of a leaving character until its final save
    * settled; `GET /api/characters` waits on it (one instance shared with the HTTP API, app.ts).
@@ -943,7 +945,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const tickMs = 1000 / tickRateHz;
 
     this.log = logger.child({ room: this.roomId, zone: zoneId });
-    this.saver = new CharacterSaver(characters, metrics, this.log);
+    this.saver = new CharacterSaver(characters, metrics, this.log, this.deps.saveRetryDelaysMs);
     this.appearanceRules = appearanceRulesOf(content);
     this.appearanceOrder = appearanceSlotOrder(this.appearanceRules);
     this.profiler = createZoneProfiler(metrics, zoneId);

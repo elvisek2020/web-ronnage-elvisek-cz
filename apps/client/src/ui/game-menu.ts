@@ -13,6 +13,8 @@ import type { GameAudio } from '../audio/types';
 import type { Translate } from '../i18n/translator';
 import type { SettingsStore } from '../settings/settings-store';
 import { createAboutPanel } from './about-panel';
+import type { NewsRelease } from '../news/news-model';
+import { createNewsPanel } from './news-panel';
 import type { ClientSystem } from '../desktop/client-system';
 import { createDesktopLine } from './desktop-app/desktop-entry';
 import type { DesktopOffer } from './desktop-app/desktop-model';
@@ -24,7 +26,7 @@ import { bindMenuKeys, type OverlayHandle, type OverlayHost, type OverlayVariant
 import { createSettingsPanel } from './settings/settings-panel';
 import type { SettingsTabId } from './settings/settings-tabs';
 
-export type ShellPanel = 'settings' | 'about';
+export type ShellPanel = 'settings' | 'about' | 'news';
 
 /** M4.11: options of `openShellPanel`. */
 export interface ShellPanelOptions {
@@ -45,6 +47,8 @@ export interface ShellPanelContext {
   accountSettings?: Pick<AccountSettings, 'state' | 'onState'>;
   /** Client build version for the about panel. */
   version: string;
+  /** „Novinky“ of the title screen; read when the panel opens. */
+  news?: () => readonly NewsRelease[];
   /** ADR 0054: the desktop app in the about panel; `open` shows its own panel. */
   desktop?: { client: ClientSystem; offer: DesktopOffer | null; open: () => void };
 }
@@ -52,6 +56,7 @@ export interface ShellPanelContext {
 const PANEL_TITLES: Record<ShellPanel, string> = {
   settings: 'ui.settings.title',
   about: 'ui.about.title',
+  news: 'ui.news.title',
 };
 
 /** Opens a shell panel in an overlay; the panel is destroyed when the overlay closes. */
@@ -96,6 +101,9 @@ export function openShellPanel(
           }),
         close,
       });
+      break;
+    case 'news':
+      panel = createNewsPanel({ t, releases: context.news?.() ?? [], close });
       break;
   }
   handle = context.overlays.open({

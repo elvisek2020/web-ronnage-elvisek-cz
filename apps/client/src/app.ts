@@ -35,6 +35,7 @@
  * Wires the API client, the session, the zone connection, the 3D view and the overlay screens.
  * The client only renders and sends intents; every rule is checked again by the server.
  */
+import type { NewsRelease } from './news/news-model';
 import type { SkillCatalog, WorldGuide } from '@ronnage/content-schema';
 import {
   PROTOCOL_VERSION,
@@ -295,6 +296,8 @@ export interface AppDeps {
   fullscreen?: Fullscreen;
   /** M4.16: how this browser puts the game into its own window (`installHint`). */
   installHint?: InstallHint | null;
+  /** „Novinky“ of the title screen: the releases of the text catalog (absent = none, e.g. in tests). */
+  news?: () => readonly NewsRelease[];
   /** M4.4: music and sounds (silent when absent, e.g. in tests). */
   audio?: GameAudio;
   /** M4.5: `bakedWorldGuide()` (areas, town, difficulty bands); null/absent = none. */
@@ -1663,6 +1666,7 @@ export class App {
       ...(this.accountSettings ? { accountSettings: this.accountSettings } : {}),
       ...(this.deps.fullscreen ? { fullscreen: this.deps.fullscreen } : {}),
       installHint: this.deps.installHint ?? null,
+      ...(this.deps.news ? { news: this.deps.news } : {}),
     };
   }
 

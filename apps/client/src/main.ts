@@ -26,7 +26,8 @@ import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';
 import { createChatSettingsStore } from './chat/chat-settings';
 import { clientSystem } from './desktop/client-system';
-import { LOCALE, t } from './i18n';
+import { i18nKeys, LOCALE, t } from './i18n';
+import { newsReleases } from './news/news-model';
 import {
   bindWheelZoom,
   bindWorldInput,
@@ -120,6 +121,7 @@ const app = new App({
   location: window.location,
   history: window.history,
   desktopClient: system,
+  news: () => newsReleases(i18nKeys(), t),
   settings,
   chatSettings,
   accountSettings: (api) =>

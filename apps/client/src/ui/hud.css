@@ -824,6 +824,12 @@ body {
   pointer-events: none;
 }
 
+/* A name without a free place in a crowd (nameplate-declutter.ts); it fades both ways. */
+.labels .label--no-room {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
 /* M4.11 round 3: fading out under the HUD is instant (a plate moving into the compass or the
    target frame never shows over it for the length of a transition); fading back in is eased. */
 @media (prefers-reduced-motion: no-preference) {

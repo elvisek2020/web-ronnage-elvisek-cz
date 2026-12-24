@@ -17,11 +17,17 @@
  * box height (plus the gap) behind it, so a few pixels of wobble in their natural heights never
  * swaps them; they trade roles once the upper one no longer needs to climb.
  *
+ * Crowds: a box with `yieldPx` (other players, bots) climbs at most that far. Where it would have to go
+ * higher or lie over another box it gets `LABEL_NO_ROOM`: it is not drawn and takes no place, else the names
+ * of fifty characters pile up into a tower metres above their heads.
+ *
  * Cost: sorting is O(n log n); each box scans the placed ones and sorts the horizontally
  * overlapping ones, so O(n² log n) in the worst case – n is capped by the area of interest
  * (dozens), and boxes that touch nobody cost O(n).
  */
 
+/** Instead of a shift: no free place within `yieldPx`, the box is not drawn now. */
+export const LABEL_NO_ROOM = -1;
 /** Gap kept between stacked boxes (px). */
 export const LABEL_GAP_PX = 2;
 /** Largest upward shift of one box (px); beyond it the box stays at the cap (may overlap). */
@@ -38,7 +44,7 @@ export const LABEL_SETTLE_RATE = 9;
 export const LABEL_SNAP_PX = 0.5;
 
 /** Placement priorities (higher keeps its place). */
-export const LABEL_PRIORITY = Object.freeze({ other: 0, target: 1, self: 2 });
+export const LABEL_PRIORITY = Object.freeze({ bot: -1, other: 0, target: 1, self: 2 });
 
 /** A label's natural box in CSS pixels of the label layer (y grows downwards). */
 export interface LabelRect {
@@ -51,6 +57,8 @@ export interface LabelRect {
   readonly priority: number;
   /** Added to `bottom` for the ordering only (hysteresis, `labelSortBias`). */
   readonly sortBias?: number;
+  /** Climbs at most this far (px) and gives way instead of overlapping; absent = always drawn. */
+  readonly yieldPx?: number | undefined;
 }
 
 export interface LabelLayoutOptions {
@@ -106,7 +114,7 @@ function compareRects(a: LabelRect, b: LabelRect): number {
 }
 
 /**
- * Upward shift (px, ≥ 0) of every rect, keyed by id. Invalid rects (non-finite, empty) get 0 and
+ * Upward shift (px, ≥ 0, or `LABEL_NO_ROOM`) of every rect, keyed by id. Invalid rects (non-finite, empty) get 0 and
  * are no obstacle; the result does not depend on the input order. `out` (cleared first) is
  * reused for the result when given, so a per-frame caller allocates nothing.
  */
@@ -147,6 +155,10 @@ export function layoutLabels(
       }
     }
     const limit = Math.min(maxShift, Math.max(rect.top - minTop, 0));
+    if (rect.yieldPx !== undefined && rect.bottom - bottom > Math.min(rect.yieldPx, limit)) {
+      shifts.set(rect.id, LABEL_NO_ROOM);
+      continue;
+    }
     const shift = Math.min(Math.max(rect.bottom - bottom, 0), limit);
     shifts.set(rect.id, shift);
     let slot = placedPool[placedCount];

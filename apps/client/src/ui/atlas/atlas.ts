@@ -2136,9 +2136,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       'span',
       { className: 'world-atlas__tooltip-person' },
       roleIcon(person.role),
-      el('b', { text: t(person.nameKey) }),
-      el('span', { text: t(person.roleKey) }),
-      markWords(person.id),
+      el(
+        'span',
+        { className: 'world-atlas__tooltip-who' },
+        el('b', { text: t(person.nameKey) }),
+        el('span', { className: 'world-atlas__tooltip-role', text: t(person.roleKey) }),
+        markWords(person.id),
+      ),
     );
 
   /** M4.18: the location code of staff, last in every bubble, and alone over empty ground. */
@@ -2151,7 +2155,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
 
   const placeTooltip = (sx: number, sy: number) => {
     tooltip.hidden = false;
-    tooltip.style.transform = `translate(${Math.round(sx + 14)}px, ${Math.round(sy - 10)}px)`;
+    // Beside the pointer; at the right and the lower edge on its other side, never cut by the frame.
+    const { offsetWidth: width, offsetHeight: height } = tooltip;
+    const left = sx + 14 + width > vp.width ? Math.max(sx - 14 - width, 0) : sx + 14;
+    const top = Math.max(Math.min(sy - 10, vp.height - height), 0);
+    tooltip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   };
 
   /** M4.17: the bubble of the selected stone, while the pointer is over nothing else. */

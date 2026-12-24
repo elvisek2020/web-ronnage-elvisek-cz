@@ -212,6 +212,9 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   kam nesvítí slunce ani měsíc, slabé světlo ve své barvě (`SHADE_FILL` z intenzity směrových světel,
   silnější směrem k pozorovateli). Platí jen ve scéně s mlhou, tedy ve světě; lobby a okno Postava mají
   vlastní světla.
+- **Jména v davu (`label-layout.ts`, `nameplate-declutter.ts`):** jméno jiného hráče nebo bota (`crowd`) popojde nahoru nejvýš o `CROWD_CLIMB_PX` (72 px, dva řádky).
+  Kde není místo, na chvíli zmizí (`label--no-room`, aspoň 0,4 s) a už ukázaná jména mají přednost, takže neblikají. Vybraný cíl a kdo právě
+  mluví, jméno má vždy. Jména botů ustupují i tvorům. Dřív se padesát jmen naskládalo do věže až 240 px nad hlavy (hlášení z 24. 12.).
 - **Jmenovky shora (M4.14, `nameplate-declutter.ts`):** od náklonu 65° do 90° se jmenovka hráče
   a tvora odsune po obrazovce nahoru o promítnutý poloměr těla. **Posun obrazu**
   (`RenderView.setViewShift`, `setViewOffset`) uvolní vlastní postavu zpod okna Postava.

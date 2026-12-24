@@ -4,6 +4,7 @@ import { LABEL_GAP_PX, LABEL_PRIORITY } from './label-layout';
 import { MAX_SLIDE_PX } from './label-slide';
 import { AGGRO_MARKER_PX } from './mobs';
 import {
+  CROWD_CLIMB_PX,
   LABEL_UNDER_HUD_CLASS,
   MEASURE_INTERVAL_MS,
   NameplateDeclutter,
@@ -117,6 +118,48 @@ describe('NameplateDeclutter', () => {
     run(declutter, [a, b], 10);
     expect(a.element.style.translate).toBe('');
     expect(b.element.style.translate).toBe('');
+  });
+
+  it('in a crowd hides names without room, keeps the target and speakers named, never flickers', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const bots = Array.from({ length: 20 }, (_, i) => ({
+      ...plate(i + 2, -0.6 + i * 0.06),
+      crowd: 'bot' as const,
+    }));
+    const bubble: BubbleRef = { object: anchor(0.4, 2.3, 0), element: fakeElement(160, 60) };
+    const rank = (id: number) =>
+      id === 1 ? LABEL_PRIORITY.self : id === 9 ? LABEL_PRIORITY.target : LABEL_PRIORITY.other;
+    const says = (id: number) => (id === 15 ? bubble : null);
+    run(declutter, [self, ...bots], 60, rank, says);
+    const hidden = () => bots.filter(({ id }) => declutter.noRoom(id)).map(({ id }) => id);
+    const first = hidden();
+    expect(first.length).toBeGreaterThan(10);
+    expect(first).not.toContain(9);
+    expect(first).not.toContain(15);
+    for (const { id } of bots) {
+      if (id === 9 || id === 15 || first.includes(id)) continue;
+      expect(declutter.shiftOf(id)).toBeLessThanOrEqual(CROWD_CLIMB_PX);
+    }
+    run(declutter, [self, ...bots], 60, rank, says);
+    expect(hidden()).toEqual(first);
+    // The crowd is gone: the last one is named again.
+    const last = bots.find(({ id }) => id === first[0]) as NameplateRef;
+    // (`run` counts its time from zero: past the end of the shortest time a name stays hidden.)
+    run(declutter, [last], 100);
+    expect(declutter.noRoom(last.id)).toBe(false);
+    expect(declutter.shiftOf(last.id)).toBe(0);
+  });
+
+  it('a bot never pushes the name of a creature away', () => {
+    const declutter = new NameplateDeclutter();
+    const mob = plate(5, 0);
+    const bot = { ...plate(6, 0.1), crowd: 'bot' as const };
+    bot.object.position.y -= 0.3;
+    bot.object.updateMatrixWorld();
+    run(declutter, [bot, mob], 30, () => LABEL_PRIORITY.other);
+    expect(declutter.targetOf(5)).toBe(0);
+    expect(declutter.targetOf(6)).toBeGreaterThan(0);
   });
 
   it('moves the speech bubble together with its owner', () => {

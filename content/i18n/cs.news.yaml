@@ -1,0 +1,70 @@
+# What is new in the game, for players („Novinky“ beside the version on the title screen,
+# docs/modules/client-shell.md). One block per release, the newest first: `v<version with _ for the dot>`
+# with a `title` and lines `l1`, `l2`, … (at most 8). A release without its block fails
+# tools/content-build/src/news.test.ts. Write what a player notices, informal and gender-neutral, no staff tools.
+ui.news:
+  button: Novinky
+  title: Novinky ve hře
+  close: Zavřít
+  version: verze {version}
+news:
+  v20261224_1130:
+    title: Novinky na jednom místě
+    l1: Tady si odteď po každém vydání přečteš, co se ve hře změnilo.
+    l2: Jméno a povolání člověka jsou na mapě pod sebou a bublina se vždy vejde do mapy.
+    l3: V davu se jména neskládají vysoko nad hlavy. Která se nevejdou, na chvíli zmizí.
+    l4: Postava se při odchodu uloží, i když databáze zrovna pár vteřin neodpovídá.
+  v20261224_0700:
+    title: Pobřeží v celé šířce
+    l1: Na západ od Kotvína leží Slaniska (úrovně 14–16) s osadou Solničky, solnými pánvemi a vrakem lodi Bludice.
+    l2: Na východ jsou Vraní útesy (17–20) s osadou Podmajáčí a Bouřným turem, na kterého jeden nestačí.
+    l3: Rovná zeď mezi starým krajem a pobřežím je pryč. Místo ní jsou kopce a tři cesty na jih.
+    l4: Přibyly čtyři cestovní kameny, čtyři noví lidé, tři obchody a nové úkoly i zakázky.
+    l5: Po mostech a molech se chodí přesně po prknech až k zábradlí.
+    l6: Dům, před kterým stojíš, už nezmizí. Rozplyne se, jen když tě opravdu zakrývá.
+  v20261224_0400:
+    title: Síň slávy
+    l1: V herní nabídce najdeš Síň slávy s nejlepšími postavami podle zkušeností, úkolů a objevů.
+    l2: Na cestách můžeš potkat Pocestné, postavy, které vede sama hra. Poznáš je podle znaku u jména a hráčům vždy dávají přednost.
+  v20261224_0130:
+    title: Láva pálí a svět ožil
+    l1: Žhavé praskliny v Popelavé pustině a v Popelném kotli teď ubírají zdraví. Přeběhnout se dají, stát v nich ne.
+    l2: Tvorů je skoro dvakrát tolik a žijí ve skupinách. Cesty a osady zůstaly bezpečné.
+    l3: Hon na vzácné zvíře má jistý konec. U úkolu vidíš, kolik tvorů ještě zbývá, a mapa ukáže, kde se zvíře objevilo.
+    l4: Útok a sednutí mají vlastní tlačítka vlevo od lišty.
+    l5: Obchodník vykoupí víc věcí najednou. Co potřebuje rozdělaný úkol, zůstane v batohu.
+    l6: Sledované úkoly už nikdy nezmizí a mapa má přehlednější legendu.
+    l7: Zakázky počítají jen to, co se dá dnes opravdu vzít.
+  v20261223_2200:
+    title: Přístavní město Kotvín
+    l1: Na jihu světa stojí opevněné přístavní město Kotvín s majákem, obchody a novými úkoly.
+    l2: Krajina je průchozí všude, kde tak vypadá. Lesy jsou řidší a neviditelné zdi zmizely.
+    l3: Známý cestovní kámen odkryje na mapě celý svůj kraj.
+    l4: Rozhovory jsou rozdělené na příběh, vedlejší úkoly, zakázky, obchod a otázky.
+  v20261223_1845:
+    title: Nové ovládání a aplikace pro počítač
+    l1: Hru si můžeš stáhnout jako aplikaci pro Mac a Windows.
+    l2: Postava běží sama, klávesa E útočí, F a mezerník mluví a sbírají. Původní klávesy vrátíš v Nastavení.
+    l3: Nastavení, sledované úkoly i prozkoumaná mapa jdou za tvým účtem na jiné zařízení.
+    l4: Dovednost na vzdáleného tvora postavu nejdřív přivede na dosah.
+    l5: Dovednosti a věci se na lištu přetahují myší.
+  v20261223_1230:
+    title: Příběh a úkoly
+    l1: Začal příběh v šesti kapitolách a s ním čtyřicet vedlejších úkolů.
+    l2: Na tabulích v osadách visí každý den nové zakázky.
+    l3: Okno Úkoly ukáže, co máš rozdělané a kam jít dál.
+  v20261223_0830:
+    title: Lidé a obchod
+    l1: V osadách a u cestovních kamenů žijí lidé, se kterými si promluvíš.
+    l2: Obchody prodávají zbraně, zbroj i lektvary a vykoupí kořist. Prodanou věc jde vzít zpátky.
+  v20261223_0505:
+    title: Pohodlnější hraní
+    l1: Zraněná zvěř se hned nevyléčí, takže se souboje dají dokončit.
+    l2: Kliknutím dojdeš i na druhý konec světa.
+    l3: Vlastnosti, výbava a batoh jsou v jednom okně.
+    l4: Předměty a dovednosti mají malované obrázky.
+  v20261222_1937:
+    title: Větší svět
+    l1: Lipovské pomezí vyrostlo na čtvereční kilometr s devíti kraji, jezerem, horami a cestovními kameny.
+    l2: Kořist se umí sbírat sama a předměty jdou dát na lištu.
+    l3: Na jednom účtu můžeš mít tři postavy.

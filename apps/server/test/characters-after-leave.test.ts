@@ -45,6 +45,7 @@ beforeAll(async () => {
       characters: slow.repository,
       metrics: harness.metrics,
       saveBarrier: barrier,
+      saveRetryDelaysMs: [50, 50],
     }),
   );
 });
@@ -125,7 +126,7 @@ describe('GET /api/characters right after leaving the world (M4.2 finding 7)', (
         await room.leave();
         expect(barrier.holdsOf(accountId)).toBe(1);
         const started = Date.now();
-        // The failed save settles the hold: the list (still level 1) comes without the timeout.
+        // After the last try the failed save settles the hold: the list (still level 1) comes without the timeout.
         expect(await listedLevel(server, player)).toBe(1);
         expect(Date.now() - started).toBeLessThan(LEAVE_SAVE_WAIT_MS);
         expect(barrier.holdsOf(accountId)).toBe(0);

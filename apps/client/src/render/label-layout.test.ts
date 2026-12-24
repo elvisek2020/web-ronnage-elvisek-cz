@@ -3,6 +3,7 @@ import {
   easeShift,
   LABEL_GAP_PX,
   LABEL_MAX_SHIFT_PX,
+  LABEL_NO_ROOM,
   LABEL_PRIORITY,
   LABEL_SNAP_PX,
   LABEL_STICKY_PX,
@@ -97,6 +98,22 @@ describe('layoutLabels', () => {
     for (const shift of shifts.values()) expect(shift).toBeLessThanOrEqual(100);
     expect(Math.max(...shifts.values())).toBe(100);
     expect(LABEL_MAX_SHIFT_PX).toBeGreaterThan(100);
+  });
+
+  it('hides what finds no place within its climb in a crowd, and never lays one name over another', () => {
+    // The report of 24 December: fifty names in one meadow.
+    const rects = Array.from({ length: 50 }, (_, i) => ({
+      ...box(i + 1, 300 + ((i * 37) % 240), 400 + ((i * 53) % 120), 80, 34),
+      yieldPx: 72,
+    }));
+    const creature = box(99, 380, 440);
+    const shifts = layoutLabels([...rects, { ...creature, priority: 1 }]);
+    const shown = rects.filter(({ id }) => shifts.get(id) !== LABEL_NO_ROOM);
+    expect(shown.length).toBeGreaterThan(8);
+    expect(shown.length).toBeLessThan(40);
+    for (const { id } of shown) expect(shifts.get(id)).toBeLessThanOrEqual(72);
+    expectNoOverlap([...shown, creature], shifts, LABEL_GAP_PX);
+    expect(shifts.get(99)).toBe(0);
   });
 
   it('does not depend on the input order', () => {

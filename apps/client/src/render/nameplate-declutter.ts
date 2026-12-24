@@ -29,12 +29,23 @@
  * at 90° by the whole projected body or ring radius, so the figure stays visible. The offset
  * follows the camera directly (no easing); the declutter works on the moved boxes.
  *
+ * Crowds: a plate with `crowd` (another player, a bot) climbs at most `CROWD_CLIMB_PX`; without room there it
+ * fades out (`LABEL_NO_ROOM_CLASS`) and comes back when there is one. Shown plates keep their place against
+ * hidden ones, so names do not flicker. The target and a character that speaks are always named.
+ *
  * M6: a plate with `slide` (people one can talk to) does not fade under the HUD, it moves to the nearest
  * free place (label-slide.ts); it fades only with the figure itself. The own character with its ring is
  * in the way too: the prompt comes up exactly when the player stands close.
  */
 import { MathUtils, Matrix4, Object3D, Vector3, type Camera } from 'three';
-import { easeShift, labelSortBias, layoutLabels, type LabelLayoutOptions } from './label-layout';
+import {
+  easeShift,
+  LABEL_NO_ROOM,
+  LABEL_PRIORITY,
+  labelSortBias,
+  layoutLabels,
+  type LabelLayoutOptions,
+} from './label-layout';
 import { freePlace, overlaps, type Offset, type Rect } from './label-slide';
 
 /** How often cached element sizes are refreshed without a `sizeKey` change (ms). */
@@ -42,6 +53,15 @@ export const MEASURE_INTERVAL_MS = 500;
 
 /** Class of a label (and its bubble) drawn under a HUD piece (faded by hud.css). */
 export const LABEL_UNDER_HUD_CLASS = 'label--under-hud';
+
+/** Class of a plate in a crowd that has no free place now (faded by hud.css). */
+export const LABEL_NO_ROOM_CLASS = 'label--no-room';
+/** How far a plate of a crowd climbs over its neighbours (px): two rows of names. */
+export const CROWD_CLIMB_PX = 72;
+/** A hidden plate of a crowd stands in line behind the shown ones within this height (px) … */
+const HIDDEN_BIAS_PX = 60;
+/** … and stays hidden at least this long (ms). */
+export const HIDDEN_MIN_MS = 400;
 
 /** M4.14: camera tilt (radians) from which plates move off the figure; full at 90°. */
 export const PLATE_LIFT_FROM = MathUtils.degToRad(65);
@@ -74,6 +94,11 @@ export interface NameplateRef {
    * name rewritten): the cached size is then read again in the next frame.
    */
   readonly sizeKey?: number;
+  /**
+   * Another player or a bot of the server: in a crowd the plate gives way instead of climbing metres high;
+   * plates of bots also come after those of creatures and people.
+   */
+  readonly crowd?: 'player' | 'bot';
   /**
    * M4.14: radius (m) around the entity that a steep view keeps free of its plate (own ring, body);
    * absent = the plate stays at its anchor (ground loot).
@@ -118,6 +143,10 @@ interface ShiftState {
   bubbleWritten: string;
   /** The label carries `LABEL_UNDER_HUD_CLASS` (written only on a change). */
   under: boolean;
+  /** No free place in the crowd in the latest layout; hidden (class) until `hiddenUntilMs` at least. */
+  noRoom: boolean;
+  hidden: boolean;
+  hiddenUntilMs: number;
   /** M6: where a `slide` plate goes, and its drawn move (px, eased). */
   goal: Offset;
   slideX: number;
@@ -137,6 +166,7 @@ interface Box {
   bottom: number;
   priority: number;
   sortBias: number;
+  yieldPx: number | undefined;
 }
 
 interface Entry {
@@ -241,6 +271,11 @@ export class NameplateDeclutter {
     this.own = own;
   }
 
+  /** Whether a plate of a crowd is hidden for want of room (tests, debug). */
+  noRoom(id: number): boolean {
+    return this.states.get(id)?.hidden ?? false;
+  }
+
   /** Whether a label is currently faded under the HUD (tests, debug). */
   underHud(id: number): boolean {
     return this.states.get(id)?.under ?? false;
@@ -327,8 +362,12 @@ export class NameplateDeclutter {
       rect.right = right;
       rect.top = top;
       rect.bottom = bottom;
-      rect.priority = priorityOf(ref.id);
-      rect.sortBias = labelSortBias(this.states.get(ref.id)?.target);
+      const priority = priorityOf(ref.id);
+      const ordinary = ref.crowd !== undefined && priority <= LABEL_PRIORITY.other;
+      rect.priority = ordinary && ref.crowd === 'bot' ? LABEL_PRIORITY.bot : priority;
+      rect.yieldPx = ordinary && !bubble ? CROWD_CLIMB_PX : undefined;
+      const known = this.states.get(ref.id);
+      rect.sortBias = known?.noRoom ? -HIDDEN_BIAS_PX : labelSortBias(known?.target);
       this.rects.push(rect);
     }
 
@@ -344,7 +383,9 @@ export class NameplateDeclutter {
       const entry = this.entries[i] as Entry;
       const ref = entry.ref as NameplateRef;
       const bubble = entry.bubble;
-      const layoutTarget = targets.get(ref.id) ?? 0;
+      const laidOut = targets.get(ref.id) ?? 0;
+      const noRoom = laidOut === LABEL_NO_ROOM;
+      const layoutTarget = noRoom ? 0 : laidOut;
       let state = this.states.get(ref.id);
       if (!state || state.element !== ref.element) {
         if (state) this.release(state);
@@ -356,6 +397,9 @@ export class NameplateDeclutter {
           bubble: null,
           bubbleWritten: '',
           under: false,
+          noRoom,
+          hidden: false,
+          hiddenUntilMs: 0,
           goal: HOME,
           slideX: 0,
           slideY: 0,
@@ -365,9 +409,17 @@ export class NameplateDeclutter {
         this.states.set(ref.id, state);
       } else if (!hold) {
         state.target = layoutTarget;
+        state.noRoom = noRoom;
       }
       state.frame = frame;
-      state.current = easeShift(state.current, state.target, dtS);
+      if (state.noRoom) state.hiddenUntilMs = nowMs + HIDDEN_MIN_MS;
+      const hidden = nowMs < state.hiddenUntilMs;
+      // A plate that comes back appears at its place, it does not climb there.
+      state.current = state.hidden ? state.target : easeShift(state.current, state.target, dtS);
+      if (hidden !== state.hidden) {
+        state.hidden = hidden;
+        state.element.classList.toggle(LABEL_NO_ROOM_CLASS, hidden);
+      }
       const rect = entry.rect;
       let under: boolean;
       if (ref.slide && entry.body) {
@@ -448,7 +500,16 @@ export class NameplateDeclutter {
       entry = {
         ref,
         bubble,
-        rect: { id: 0, left: 0, right: 0, top: 0, bottom: 0, priority: 0, sortBias: 0 },
+        rect: {
+          id: 0,
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          priority: 0,
+          sortBias: 0,
+          yieldPx: undefined,
+        },
         lift: 0,
         body: null,
       };
@@ -465,6 +526,7 @@ export class NameplateDeclutter {
     if (state.written !== '') state.element.style.translate = '';
     if (state.bubble && state.bubbleWritten !== '') state.bubble.style.translate = '';
     if (state.under) state.element.classList.remove(LABEL_UNDER_HUD_CLASS);
+    if (state.hidden) state.element.classList.remove(LABEL_NO_ROOM_CLASS);
     state.bubble?.classList.remove(LABEL_UNDER_HUD_CLASS);
   }
 
@@ -576,7 +638,7 @@ export class NameplateDeclutter {
     const out: Rect[] = [];
     for (let i = 0; i < this.entryCount; i++) {
       const { ref, rect } = this.entries[i] as Entry;
-      if (i === index || !ref) continue;
+      if (i === index || !ref || targets.get(ref.id) === LABEL_NO_ROOM) continue;
       const state = i < index ? this.states.get(ref.id) : undefined;
       const x = state?.slideX ?? 0;
       const y = (state?.slideY ?? 0) - (targets.get(ref.id) ?? 0);

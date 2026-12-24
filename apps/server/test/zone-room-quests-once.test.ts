@@ -197,13 +197,13 @@ describe('quest XP exactly once (M6.1.md §7.3)', () => {
 
   it('the leave save fails, rejoin after 30 s: level of the DB, paid once', async () => {
     const db = createQuestDb();
-    const harness = await start(db);
+    const harness = await start(db, { saveRetryDelaysMs: [] });
     const a = await enterOpen(harness, await newQuester(db));
     await readyTalk(a);
     db.characters.saveMode = 'throw';
     await turnInTalk(a);
     await a.room.leave();
-    // Both the `quest` save and the leave save failed.
+    // Both the `quest` save and the leave save failed (every try of it).
     await eventually(() => expect(db.characters.savesOf(a.character.id)).toHaveLength(2));
     expect(db.characters.records.get(a.character.id)?.xp).toBe(0);
     db.characters.saveMode = 'ok';

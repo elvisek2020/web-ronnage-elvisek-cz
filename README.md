@@ -8,11 +8,16 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261224.0700** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261224.1130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Novinky** na úvodní obrazovce u verze (texty `content/i18n/cs.news.yaml`, každé vydání tam má svůj blok) a jméno
+s povoláním pod sebou v bublině na mapě. Jména v davu už netvoří věž nad hlavami a poslední uložení postavy při odchodu se při výpadku
+databáze zkouší znovu.
+
+Předchozí vydání **20261224.0700** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M6.4 – pobřeží v celé šířce**: Slaniska a Vraní útesy s osadami, lidmi a úkoly, kopce místo zdi mezi starým krajem
 a pobřežím, čtyři nové cestovní kameny, mosty a palisády průchozí tak, jak jsou nakreslené (viz [níže](#pobřeží-v-celé-šířce-m64)).
 
-Předchozí vydání **20261224.0400** (24. 12. 2026, protokol v11, obsah formátu 13, migrace `0017_m4_19_bots`) přineslo
+Vydání **20261224.0400** (24. 12. 2026, protokol v11, obsah formátu 13, migrace `0017_m4_19_bots`) přineslo
 **M4.19 – boti a síň slávy**: „Pocestní“, které správce pouští ze „Správy hry“ (oživení světa a zátěžový test s výsledkem),
 a přehled nejlepších postav v herní nabídce. Boty zapne až tajemství `BOTS_SERVICE_TOKEN` a profil `bots`.
 

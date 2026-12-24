@@ -1062,7 +1062,7 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
 - Tento soubor čte každý agent celý: integrační konstanty **přepisuj na současný stav** v příslušné
   oblasti, nepřidávej odstavec za milník. Historie, důvody a detaily jednoho modulu patří do `docs/`.
 - Verze aplikace je CalVer `RRRRMMDD.HHMM` v `/version.json`. Při vydání ji zvyš: server ji
-  vrací v `/health`, klient ji má zapečenou v buildu a ukazuje v rohu.
+  vrací v `/health`, klient ji má zapečenou v buildu a ukazuje v rohu. Ke každé verzi napiš hráčům blok v `content/i18n/cs.news.yaml` (Novinky, hlídá test).
 - Commit, push ani změnu git konfigurace nedělej bez výslovného pokynu.
 - Jazyk: README, CLAUDE.md, ADR a dokumentace modulů česky. Identifikátory, komentáře v kódu
   a commit messages anglicky.

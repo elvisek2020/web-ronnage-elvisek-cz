@@ -431,6 +431,7 @@ export class PlayerFigures {
         extraLeftPx: 0,
         sizeKey: 0,
         bodyRadiusM: PLATE_CLEAR_RADIUS_M,
+        crowd: player.bot ? 'bot' : 'player',
       },
       ring,
       buffer: new InterpolationBuffer(),

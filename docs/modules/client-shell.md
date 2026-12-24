@@ -97,6 +97,9 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
 - ADR 0054: na Macu a Windows je pod nabídkou „Stáhnout aplikaci“, v aplikaci „Je nová verze aplikace …“, jen
   když server má platný `/download/latest.json`; nabídka se kvůli ní neposune. Adresa `/#download`
   otevře panel, nebo jednou řekne, proč to tady nejde. Podrobnosti v [desktop.md](desktop.md).
+- **Novinky** (tlačítko v pravém dolním rohu úvodní obrazovky těsně nad verzí, `ShellPanel` `news`, `ui/news-panel.ts`): co přineslo každé
+  vydání, nejnovější rozbalené. Texty jsou `content/i18n/cs.news.yaml`, blok `news.v<datum>_<čas>` s `title` a `l1`–`l8`; klient vydání najde
+  v katalogu sám (`news/news-model.ts`). **Každé vydání potřebuje svůj blok**, jinak neprojde `news.test.ts` v content-build.
 - M4.9: přihlášenému hráči ukazuje úvodní obrazovka „Přihlášený účet: …“ dole, vystředěný pod
   tlačítky nabídky
   (`.title__account`, absolutně ve spodním odsazení sekce pod řádkem nápovědy kláves, takže se

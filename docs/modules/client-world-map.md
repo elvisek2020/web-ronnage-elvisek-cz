@@ -134,6 +134,8 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   `admin/map-rights.ts` z role a `super_state`, `setRights` platí i v otevřené mapě: kurzor `crosshair` a nápověda
   `ui.atlas.walk.hint` jen s právem chodit, jinak ruka a `ui.atlas.hint`. Ctrl + klik na Macu je pravé kliknutí.
 
+- **Bublina člověka** má jméno, povolání a značku úkolu pod sebou, nejvýš 300 px, a u pravého a dolního okraje se překlopí (`placeTooltip`),
+  takže ji rám mapy nikdy neuřízne.
 - **Poloha u myši (M4.18):** správce se zapnutým „Zobrazit polohu“ (`MapRights.coordinates`) vidí v bublině u ukazatele kód místa („412-188“,
   `locationCode`), i nad prázdnou nebo neprozkoumanou zemí; mimo zónu nic. Hráč ho nevidí nikdy.
 
