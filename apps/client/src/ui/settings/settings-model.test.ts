@@ -148,7 +148,8 @@ describe('keyOverviewModel (M4.15)', () => {
     const cap = (keysKey: string) => rows.find((row) => row.keysKey === keysKey)?.cap;
     expect(cap('ui.keybind.fixed_action.chat_keys')).toBe(true);
     expect(cap('ui.controls.menu_keys')).toBe(true);
-    expect(cap('ui.keybind.fixed_action.map_pin_keys')).toBe(false);
+    const camera = keyOverviewModel(BASE, 'camera');
+    expect(camera.find((row) => row.keysKey === 'ui.controls.zoom_keys')?.cap).toBe(false);
   });
 });
 

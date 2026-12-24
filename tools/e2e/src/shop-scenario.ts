@@ -13,6 +13,8 @@
  * 7. Walking away → `npc_closed left`, then `shop_buy` → `no_session`.
  * 8. The next conversation starts with node `again`; after leaving and joining again the other entry
  *    is still there and works.
+ * 8b. M4.18: things of four kinds and parts of stacks sold in one message (14 lines): one delta, the exact sum,
+ *    the rest of the stacks stays; the merchant keeps the last ten lines and gives one back.
  * 9. `inventory verify` is clean, the ledger has the three reasons with the NPC as the source.
  *
  * Needs the mail sink, the moderation CLI (`chat` settings) and the inventory CLI (`events` settings),
@@ -358,6 +360,48 @@ export async function runShop(options: E2eOptions): Promise<void> {
     gold -= peltEntry.price;
     checkMoney(zone, gold, 'taking the pelts back');
     check(quantityOf(bagOf(zone), pelt.id) === SHOP_LIMITS.pelts, 'K2: the pelts are not back');
+
+    // 8b. Anything at once ----------------------------------------------------------------------------
+    log('8b. things of four kinds in one sale, a part of a stack stays');
+    for (const { id, have } of SHOP_CONTENT.bulk) {
+      await gmOk(zone, { cmd: 'give', target, itemId: id, qty: have });
+      await waitFor(`K2 has ${id}`, SHOP_LIMITS.trade, () =>
+        quantityOf(bagOf(zone), id) >= have ? true : undefined,
+      );
+    }
+    const inBag = (id: string) =>
+      bagOf(zone).items.filter((item) => item.itemId === id && item.slot.startsWith('bag:'));
+    const before = SHOP_CONTENT.bulk.map(({ id }) => quantityOf(bagOf(zone), id));
+    const lines = SHOP_CONTENT.bulk.flatMap(({ id, sell, ...rest }) =>
+      inBag(id)
+        .slice(0, 'single' in rest ? sell : 1)
+        .map(({ instanceId }) => ({ instanceId, qty: 'single' in rest ? 1 : sell })),
+    );
+    const bulk = SHOP_CONTENT.bulk.reduce((total, { sell, sells }) => total + sell * sells, 0);
+    const sales = () => zone.inventoryDeltas.filter((delta) => delta.reason === 'shop_sell').length;
+    const salesBefore = sales();
+    const bulkLists = zone.npc.buybacks.length;
+    await trade(zone, 'shop_sell', () => zone.shopSell(radim.id, lines, bulk));
+    gold += bulk;
+    checkMoney(zone, gold, `${lines.length} lines in one sale`);
+    check(sales() === salesBefore + 1, `K2: ${sales() - salesBefore} deltas for one sale`);
+    SHOP_CONTENT.bulk.forEach(({ id, sell }, index) => {
+      const left = quantityOf(bagOf(zone), id);
+      check(left === before[index]! - sell, `K2: ${left} × ${id} left of ${before[index]}`);
+    });
+    const kept = await waitFor(
+      'K2: shop_buyback_list after the big sale',
+      TIMEOUTS.message,
+      () => zone.npc.buybacks[bulkLists],
+    );
+    check(
+      kept.entries.length === SHOP_CONTENT.buybackSlots,
+      `K2: ${kept.entries.length} buy-back entries, expected ${SHOP_CONTENT.buybackSlots}`,
+    );
+    const again = kept.entries[0]!;
+    await trade(zone, 'shop_buyback', () => zone.shopBuyback(radim.id, again.entryId));
+    gold -= again.price;
+    checkMoney(zone, gold, 'taking one line of it back');
     check(zone.errors.length === 0, `K2: error messages ${JSON.stringify(zone.errors)}`);
     check(zone.inventoryGaps.length === 0, `K2: ${zone.inventoryGaps.join('; ')}`);
     await zone.leave();
@@ -371,8 +415,8 @@ export async function runShop(options: E2eOptions): Promise<void> {
     );
     const expected = {
       shop_buy: -(2 * draught.price + club.price),
-      shop_sell: sum,
-      shop_buyback: -sum,
+      shop_sell: sum + bulk,
+      shop_buyback: -sum - again.price,
     };
     for (const [reason, money] of Object.entries(expected)) {
       check(

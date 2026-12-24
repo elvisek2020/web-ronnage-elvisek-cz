@@ -20,6 +20,8 @@ export interface Dead {
   atMs: number;
   /** Entity that dealt the killing blow (may no longer exist). */
   killer: EntityId | null;
+  /** M4.18: id of the ground that killed it (`killer` null). */
+  hazard?: string;
 }
 export const Dead = defineComponent<Dead>('vitals.dead');
 
@@ -144,3 +146,11 @@ export interface StatModifiers {
   atkSpeed: number;
 }
 export const StatModifiers = defineComponent<StatModifiers>('vitals.stat_modifiers');
+
+/**
+ * M4.18 (docs/milestones/M4.18.md §2): `vitals.regen` skips the entity until then (after a burn). Owned by `vitals`.
+ */
+export interface RegenPause {
+  untilMs: number;
+}
+export const RegenPause = defineComponent<RegenPause>('vitals.regen_pause');

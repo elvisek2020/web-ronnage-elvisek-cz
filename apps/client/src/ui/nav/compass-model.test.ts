@@ -37,7 +37,7 @@ describe('compassModel markers', () => {
   });
 
   it('east is +90° (right edge) when looking north', () => {
-    const { markers } = compassModel(0, self, [{ id: 'pin', x: 150, z: 100 }]);
+    const { markers } = compassModel(0, self, [{ id: 'route', x: 150, z: 100 }]);
     expect(markers[0]?.offset).toBeCloseTo(1, 9);
     expect(markers[0]?.edge).toBe(0);
   });
@@ -45,14 +45,14 @@ describe('compassModel markers', () => {
   it('clamps markers behind the camera to the nearer edge', () => {
     const { markers } = compassModel(0, self, [
       { id: 'target', x: 90, z: 120 }, // south-south-west: beyond the left edge
-      { id: 'pin', x: 110, z: 120 }, // south-south-east: beyond the right edge
+      { id: 'route', x: 110, z: 120 }, // south-south-east: beyond the right edge
     ]);
     expect(markers[0]).toMatchObject({ id: 'target', edge: -1, offset: -1 });
-    expect(markers[1]).toMatchObject({ id: 'pin', edge: 1, offset: 1 });
+    expect(markers[1]).toMatchObject({ id: 'route', edge: 1, offset: 1 });
   });
 
   it('wraps marker bearings across north', () => {
-    const { markers } = compassModel(350 * DEG, self, [{ id: 'pin', x: 110, z: 0 }]);
+    const { markers } = compassModel(350 * DEG, self, [{ id: 'route', x: 110, z: 0 }]);
     expect(markers[0]?.edge).toBe(0);
     expect(markers[0]?.offset).toBeGreaterThan(0);
   });
@@ -61,17 +61,17 @@ describe('compassModel markers', () => {
     const { markers } = compassModel(0, self, [
       { id: 'town', x: 150, z: 99 },
       { id: 'target', x: 150, z: 101 },
-      { id: 'pin', x: 100, z: 50 },
+      { id: 'route', x: 100, z: 50 },
     ]);
     const byId = Object.fromEntries(markers.map((marker) => [marker.id, marker]));
     expect(byId.target?.showDistance).toBe(true);
     expect(byId.town?.showDistance).toBe(false);
-    expect(byId.pin?.showDistance).toBe(true);
+    expect(byId.route?.showDistance).toBe(true);
   });
 
   it('has no markers without a self pose and skips broken points', () => {
-    expect(compassModel(0, null, [{ id: 'pin', x: 1, z: 1 }]).markers).toEqual([]);
-    expect(compassModel(0, self, [{ id: 'pin', x: NaN, z: 1 }]).markers).toEqual([]);
+    expect(compassModel(0, null, [{ id: 'route', x: 1, z: 1 }]).markers).toEqual([]);
+    expect(compassModel(0, self, [{ id: 'route', x: NaN, z: 1 }]).markers).toEqual([]);
   });
 });
 
@@ -85,27 +85,27 @@ describe('bearingChanged', () => {
 });
 
 describe('route marker (M4.15)', () => {
-  it('its distance wins over the pin next to it', () => {
+  it('its distance wins over the goal of a quest next to it', () => {
     const model = compassModel(0, { x: 0, z: 0 }, [
-      { id: 'pin', x: 1, z: -300 },
+      { id: 'quest', x: 1, z: -300 },
       { id: 'route', x: 0, z: -400 },
     ]);
     const shown = Object.fromEntries(model.markers.map((m) => [m.id, m.showDistance]));
-    expect(shown).toEqual({ pin: false, route: true });
+    expect(shown).toEqual({ quest: false, route: true });
   });
 });
 
 describe('quest marker (M6.1)', () => {
-  it('shows the metres to the edge of the area and gives way to the pin', () => {
+  it('shows the metres to the edge of the area and gives way to the walk', () => {
     const at = { x: 0, z: 0 };
     const [quest] = compassModel(0, at, [{ id: 'quest', x: 0, z: -90, metres: 60 }]).markers;
     expect(quest).toMatchObject({ distanceM: 60, showDistance: true });
     const both = compassModel(0, at, [
       { id: 'quest', x: 0, z: -90, metres: 60 },
-      { id: 'pin', x: 1, z: -90 },
+      { id: 'route', x: 1, z: -90 },
       { id: 'town', x: 2, z: -90 },
     ]).markers;
     const shown = Object.fromEntries(both.map((m) => [m.id, m.showDistance]));
-    expect(shown).toEqual({ quest: false, pin: true, town: false });
+    expect(shown).toEqual({ quest: false, route: true, town: false });
   });
 });

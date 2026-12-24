@@ -84,18 +84,40 @@ export function goalRow(t: Translate, first: GoalView): GoalRow {
   const fill = h('i', '');
   const bar = h('span', 'goal__bar', { 'aria-hidden': true }, fill);
   const state = h('span', 'rl-sr');
-  const element = h('li', 'goal', {}, pip, text, count, bar, state);
+  // M4.18: a goal that waits for a rare creature says what brings it, and how far that is.
+  const hunt = h('span', 'goal__hunt');
+  hunt.hidden = true;
+  const element = h('li', 'goal', {}, pip, text, count, bar, hunt, state);
   const update = (goal: GoalView) => {
     element.classList.toggle('is-done', goal.done);
     element.classList.toggle('is-later', goal.later);
     setKids(pip, goal.done && lineIcon('check'));
     setText(text, bindShort(goal.text));
+    const waits = goal.hunt && !goal.done ? goal.hunt : null;
     const counted = goal.need > 1 && !goal.later;
-    count.hidden = !counted;
-    bar.hidden = !counted || goal.done;
-    setText(count, counted ? t('ui.quests.count', { have: goal.have, need: goal.need }) : '');
+    const calls = waits !== null && !waits.here;
+    count.hidden = !counted && !calls;
+    bar.hidden = (!counted && !calls) || goal.done;
+    setText(
+      count,
+      counted
+        ? t('ui.quests.count', { have: goal.have, need: goal.need })
+        : calls
+          ? t('ui.rare_hunt.count', { kills: waits.kills, after: waits.after })
+          : '',
+    );
+    hunt.hidden = waits === null;
+    element.classList.toggle('is-rare-here', waits?.here === true);
+    if (waits) {
+      const called = waits.kills >= waits.after ? 'ready' : 'calling';
+      const words = waits.here ? 'here' : waits.coming ? 'coming' : called;
+      setText(hunt, bindShort(t(`ui.rare_hunt.${words}`)));
+    }
     setText(state, goal.done ? t('ui.quests.state.done') : '');
-    setVars(bar, { '--v': goal.need > 0 ? goal.have / goal.need : 0 });
+    setVars(bar, {
+      '--v':
+        calls && !counted ? waits.kills / waits.after : goal.need > 0 ? goal.have / goal.need : 0,
+    });
   };
   update(first);
   return { element, update };

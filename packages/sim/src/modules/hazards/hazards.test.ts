@@ -1,0 +1,190 @@
+/**
+ * Ground that hurts (docs/milestones/M4.18.md §2): a crack one metre wide across a small map, one character. The whole
+ * rule: burns by contact on the way, not only at its end; no fight, no credit; shelter; super mode; death.
+ */
+import type { ContentBundle } from '@ronnage/content-schema';
+import { describe, expect, it } from 'vitest';
+import type { EntityId, Simulation } from '../../core';
+import {
+  contextOf,
+  createTestClass,
+  createTestContent,
+  createTestMap,
+  createTestSimulation,
+  createTestZone,
+  runTicks,
+} from '../../testing';
+import { setImmobile } from '../movement';
+import { findPlayerEntity, PRESENCE_COMMANDS } from '../presence';
+import { GAME_MODULES } from '../registry';
+import { Position } from '../spatial';
+import { applyDamage, Dead, Health, isInCombat, setEndless } from '../vitals';
+import { burningOn, HAZARDS_COMMANDS } from './index';
+
+const ZONE = 'zone.crack';
+/** Columns 40 and 41 (x 20–21 m) glow; 40 × 10 m. */
+const map = createTestMap(
+  'map.crack',
+  Array.from({ length: 20 }, () => `${'.'.repeat(40)}~~${'.'.repeat(38)}`),
+);
+
+function world(change: (content: ContentBundle) => ContentBundle = (content) => content) {
+  const base = createTestContent({
+    maps: { [map.id]: map },
+    zones: { [ZONE]: createTestZone({ id: ZONE, spawn: { x: 5, z: 5 }, map }) },
+    classes: { 'class.t': createTestClass({ id: 'class.t', zoneId: ZONE }) },
+  });
+  const content = change({
+    ...base,
+    balance: {
+      ...base.balance,
+      hazards: {
+        interval_ms: 500,
+        release_ms: 900,
+        regen_pause_s: 3,
+        grace_s: 30,
+        grounds: { ember: { hp_pct_per_s: 0.1, path_cost_m: 6 } },
+      },
+    },
+  });
+  const sim = createTestSimulation({ modules: GAME_MODULES, content });
+  const burns: number[] = [];
+  const states: (string | null)[] = [];
+  sim.bus.on('hazards.burned', ({ amount }) => burns.push(amount));
+  sim.bus.on('hazards.changed', ({ hazard }) => states.push(hazard));
+  sim.enqueue({
+    type: PRESENCE_COMMANDS.spawn,
+    actor: null,
+    payload: {
+      characterId: 'c1',
+      name: 'Test',
+      classId: 'class.t',
+      zoneId: ZONE,
+      position: { x: 5, z: 5, heading: 0 },
+    },
+  });
+  runTicks(sim, 1);
+  const entity = findPlayerEntity(sim.world, 'c1') as EntityId;
+  const at = (x: number) => sim.world.add(entity, Position, { x, z: 5, heading: 0 });
+  const step = (x: number) => {
+    at(x);
+    runTicks(sim, 1);
+  };
+  return { sim, entity, burns, states, at, step, hp: () => hpOf(sim, entity) };
+}
+const hpOf = (sim: Simulation, entity: EntityId) => sim.world.require(entity, Health).hp;
+
+describe('hazards', () => {
+  it('a run over the crack burns once, although no tick ends on it, and is no fight', () => {
+    const { sim, entity, burns, states, step } = world();
+    const { maxHp } = sim.world.require(entity, Health);
+    step(18);
+    step(19.7);
+    step(21.4);
+    expect(burns).toEqual([Math.round(maxHp * 0.05)]);
+    for (let x = 22; x < 30; x += 1) step(x);
+    runTicks(sim, 10);
+    expect(burns).toHaveLength(1);
+    expect(states).toEqual(['ember', null]);
+    expect(isInCombat(contextOf(sim), entity)).toBe(false);
+  });
+
+  it('standing burns every interval and kills; hopping out and in does not burn sooner', () => {
+    const { sim, entity, burns, step, states } = world();
+    step(19);
+    step(20.5);
+    step(19.5);
+    step(20.5);
+    step(19.5);
+    expect(burns).toHaveLength(1);
+    const deaths: unknown[] = [];
+    sim.bus.on('vitals.died', (event) => deaths.push(event));
+    step(20.5);
+    runTicks(sim, 200);
+    expect(deaths).toEqual([expect.objectContaining({ entity, killer: null, hazard: 'ember' })]);
+    expect(sim.world.require(entity, Dead).hazard).toBe('ember');
+    expect(burns).toHaveLength(20);
+    expect(states.at(-1)).toBeNull();
+  });
+
+  it('regeneration rests after a burn and goes on later', () => {
+    const { sim, entity, step, hp } = world();
+    step(19);
+    step(20.5);
+    step(22);
+    const burnt = hp();
+    runTicks(sim, 25);
+    expect(hp()).toBe(burnt);
+    runTicks(sim, 30);
+    expect(hp()).toBeGreaterThan(burnt);
+    expect(entity).toBeDefined();
+  });
+
+  it('who appears on the crack is safe until it moves, who is away the whole time', () => {
+    const { sim, entity, burns, at } = world();
+    at(20.5);
+    const shelter = (away: boolean) => {
+      sim.enqueue({ type: HAZARDS_COMMANDS.shelter, actor: null, payload: { entity, away } });
+      runTicks(sim, 1);
+    };
+    shelter(true);
+    runTicks(sim, 400);
+    expect(burns).toEqual([]);
+    shelter(false);
+    runTicks(sim, 290);
+    expect(burns).toEqual([]);
+    runTicks(sim, 15);
+    expect(burns.length).toBeGreaterThan(0);
+    shelter(false);
+    const before = burns.length;
+    runTicks(sim, 10);
+    expect(burns).toHaveLength(before);
+    at(20.5);
+    sim.world.add(entity, Position, { x: 20.5, z: 6, heading: 0 });
+    runTicks(sim, 1);
+    expect(burns).toHaveLength(before + 1);
+  });
+
+  it('a root on the crack does not burn; afterwards there is one interval to step off', () => {
+    const { sim, entity, burns, states, step } = world();
+    step(19);
+    step(20.5);
+    expect(burns).toHaveLength(1);
+    setImmobile(sim.world, entity, true, 'effects');
+    runTicks(sim, 25);
+    expect(burns).toHaveLength(1);
+    expect(states.at(-1)).toBeNull();
+    setImmobile(sim.world, entity, false, 'effects');
+    runTicks(sim, 4);
+    expect(burns).toHaveLength(1);
+    runTicks(sim, 2);
+    expect(burns).toHaveLength(2);
+  });
+
+  it('super mode with endless health does not burn', () => {
+    const { sim, entity, burns, step } = world();
+    setEndless(contextOf(sim), entity, true);
+    step(19);
+    step(20.5);
+    runTicks(sim, 20);
+    expect(burns).toEqual([]);
+    expect(burningOn(sim.world, entity)).toBeNull();
+  });
+
+  it('a blow of a creature still is a fight', () => {
+    const { sim, entity } = world();
+    applyDamage(contextOf(sim), entity, 1, null);
+    expect(isInCombat(contextOf(sim), entity)).toBe(true);
+  });
+
+  it('without `balance.hazards` every ground is harmless', () => {
+    const { burns, step, sim } = world((content) => {
+      const { hazards: _, ...balance } = content.balance;
+      return { ...content, balance };
+    });
+    step(19);
+    step(20.5);
+    runTicks(sim, 20);
+    expect(burns).toEqual([]);
+  });
+});

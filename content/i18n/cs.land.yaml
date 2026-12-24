@@ -3,6 +3,7 @@
 area.greenhollow.alder_camp: Tábor v olšinách
 waystone.olsiny.name: Olšiny
 sign.to_alder_camp: Tábor v olšinách
+sign.to_stone_table: Kamenný stůl # M4.18
 npc.trader_salomena:
   name: Kramářka Salomena
   role: Kramářka

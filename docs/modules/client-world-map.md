@@ -15,7 +15,7 @@ z výškového pole, vrstevnice, stromy a les jako malované koruny se stínem, 
 hlubinu s čarami podél břehu, cesty, budovy, názvy krajů v Cinzelu s doporučenými úrovněmi
 v barvě obtížnosti, osady, pamětihodnosti, vyhlídky, objevená skrytá místa, cestovní kameny
 (objevené září a pulzují, neobjevené jsou šedé), body oživení, prozkoumaná místa (neprozkoumané
-je čistý papír), špendlík, tečky z AOI a vlastní postava. Všechno je jen prezentace dat, která
+je čistý papír), tečky z AOI a vlastní postava. Všechno je jen prezentace dat, která
 klient už má (scéna zóny v buildu, `__WORLD_GUIDE__`, stav AOI, objevy ze serveru). Mapa je na dívání
 ([ADR 0061](../adr/0061-maps-for-looking.md)): hráč z ní pošle jen cestu ke kameni (`waystone_travel`). Správce se z ní přesune
 ke kterémukoli kameni (`gm_command travel`, [ADR 0062](../adr/0062-staff-travel.md)) a v super režimu tam i dojde (`move_to`).
@@ -34,7 +34,7 @@ fotografie (W4, `render/photo/photo-mode.ts`, pohled `atlas`).
 | `zoneNameKey`, `conBands`, `mapKey` | (přidáno) název zóny v hlavičce, pásma obtížnosti pro barvy úrovní krajů, text klávesy mapy na tlačítku            |
 | `onWalk(x, z)`                      | (M4.15) levé kliknutí na zem, od M4.17 jen s právem `walk`                                                         |
 | `onJump(id)`                        | (M4.17) kliknutí na kámen nebo jeho řádek s právem `jump`                                                          |
-| `onSetPin`, `onClearPin`, `onClose` | špendlík (od M4.15 pravé tlačítko; na špendlík = odebrat), tlačítko Zavřít                                         |
+| `onClose`                           | tlačítko Zavřít                                                                                                    |
 | `isMapKey(code)`, `setMapKey(text)` | (M4.14) klávesa přiřazená mapě projde výřezem a mapu zavře; text klávesy na tlačítku se obnoví při každém otevření |
 | `paintSync`                         | (přidáno) namalovat celý atlas hned; výchozí po řádcích přes snímky, s `fog: null` hned                            |
 
@@ -83,9 +83,14 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 
 ## Zobrazení (`atlas.ts`, `atlas-model.ts`)
 
-- Postranní sloupec (M4.14): kameny a legenda se posouvají, tlačítko „Odebrat špendlík“ a nápověda stojí
-  pod nimi a jsou vidět vždy. Legenda má dva sloupce při každé velikosti (M6.3), takže se v okně 1920 × 1080 i 1280 × 720 vejde
-  vše; kde ne, seznam se dole rozplyne (`world-atlas__side-scroll--more`) místo uříznutých písmen.
+- Postranní sloupec: sledované úkoly, kameny a legenda se posouvají, nápověda (jedna věta) stojí pod nimi a je vidět vždy. Se dvěma sledovanými
+  úkoly se od 1280 × 720 vejde vše bez posouvání; kde ne, seznam se dole rozplyne místo uříznutých písmen.
+- **Legenda (M4.18)** má tři skupiny `ui.atlas.group.*`: **Místa** (osada, pamětihodnost, vyhlídka, skryté místo, neprozkoumáno), **Cestování**
+  (cestovní a neobjevený kámen, bod oživení, tvoje postava, „Cíl cesty“ jen v super režimu) a **Lidé a úkoly** (lidé a obchody, lidé s úkolem,
+  místo úkolu, vzácná kořist, na vlastním řádku přepínač „I snadné úkoly“; bez deníku jen první z nich). Každá dva stejné sloupce, žádný název se
+  neláme: nový název musí mít nejvýš 16 písmen. Kameny v seznamu stojí po dvou, jen „Jsi tady“ má celý řádek; název kamene je zároveň tlačítko cesty.
+- **Barvy úrovní (M4.18)** jsou jeden pruh od „velmi snadná“ po „smrtelně nebezpečná“; každý díl má i znak jmenovek (▼ ▼ ● ▲ ▲▲) a název
+  v `title`, barva nikdy není jediný rozdíl.
 
 - Kolo vzhledu 2: na pergamenu kolem listu mapy kreslí `drawRingGlyphs` horský prstenec jako
   šrafované inkoustové vrcholy (vysoké se sněhovou čepicí, vyšší na severu a západě jako ve 3D),
@@ -116,15 +121,18 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   do zavření.
 - **Kliknutí (`atlasClickAction(klik, zóna, MapRights)`, M4.17):**
 
-  | Klik                     | Hráč                                                 | Super režim (kterýkoli přepínač) | gm, admin             |
-  | ------------------------ | ---------------------------------------------------- | -------------------------------- | --------------------- |
-  | levý na zem, lidi, tvory | nic, jen popisek                                     | postava tam dojde                | nic                   |
-  | levý na kámen            | nabízená cesta, jinak výběr kamene                   | přesun                           | přesun hned ke kameni |
-  | pravý                    | položí špendlík, na špendlíku ho odebere (`hitsPin`) | totéž                            | totéž                 |
+  | Klik                     | Hráč                                | Super režim (kterýkoli přepínač) | gm, admin             |
+  | ------------------------ | ----------------------------------- | -------------------------------- | --------------------- |
+  | levý na zem, lidi, tvory | nic, jen popisek                    | postava tam dojde                | nic                   |
+  | levý na kámen            | nabízená cesta, jinak výběr kamene  | přesun                           | přesun hned ke kameni |
+  | pravý                    | nic (M4.18, ani nabídka prohlížeče) | totéž                            | totéž                 |
 
   Vybraný kámen si nechá bublinu a zlatý řádek v seznamu, dokud hráč neklikne jinam nebo mapu nezavře. Práva počítá
   `admin/map-rights.ts` z role a `super_state`, `setRights` platí i v otevřené mapě: kurzor `crosshair` a nápověda
   `ui.atlas.walk.hint` jen s právem chodit, jinak ruka a `ui.atlas.hint`. Ctrl + klik na Macu je pravé kliknutí.
+
+- **Poloha u myši (M4.18):** správce se zapnutým „Zobrazit polohu“ (`MapRights.coordinates`) vidí v bublině u ukazatele kód místa („412-188“,
+  `locationCode`), i nad prázdnou nebo neprozkoumanou zemí; mimo zónu nic. Hráč ho nevidí nikdy.
 
 - **Správci (M4.17):** každý kámen, i neobjevený, je v seznamu tlačítko a v mapě ukáže jméno a „Přesunout se sem“. Úspěch mapu zavře,
   odmítnutí (`gm_result`) se ukáže uvnitř ní (`ui/travel`, `jumpTo`). Běžnou cestu dál nabízí panel u kamene.
@@ -144,10 +152,10 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   místa jen v prozkoumané části a od určitého přiblížení, malé oblasti staré úžlabiny až zblízka.
   Úrovně kraje mají barvu obtížnosti nejnižší úrovně kraje vůči vlastní úrovni (`rangeBand`).
 - Živé plátno: plamínky odemčených bodů oživení, kameny (objevené s pulzující září a otáčejícím
-  se runovým kruhem, neobjevené šedé), tečky z AOI, špendlík, vlastní šipka se svatozáří;
+  se runovým kruhem, neobjevené šedé), tečky z AOI, hvězda vzácné kořisti (M4.18), vlastní šipka se svatozáří;
   kompasová růžice a měřítko; po dobu otevření běží `requestAnimationFrame`.
 - Lidé (M6, `WorldAtlasOptions.people`): od přiblížení 2× (`PERSON_MIN_ZOOM`) v prozkoumaných místech
-  kotouč s kresbou role, popisek jméno a role; v legendě „Obchodníci a lidé“ se čtyřmi nejčastějšími kresbami. Popisek objeveného kamene
+  kotouč s kresbou role, popisek jméno a role; v legendě „Lidé a obchody“ s nejčastější kresbou. Popisek objeveného kamene
   vypíše, koho tam najdeš (do 40 m, `peopleAt`). Kotouče uhnou šipce, kamenům a sobě (`spreadPeople`); jméno
   osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. V super režimu se postava poslaná na člověka, kámen nebo ruinu zastaví vedle (`npc/map-walk.ts`, M6.1).
 - Mlha: buňky 8 m jako nevymalovaný papír s měkkými okraji.
@@ -169,7 +177,7 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   pohybem stojí) a popisek s cílem na straně, kde není vlastní šipka; ostatní oblasti jsou do zavření tlumené.
 - **Vrstvy:** mapa → oblasti, tečky tvorů (v oblasti slabší), body, kameny a lidé → názvy (DOM) → horní plátno s čísly,
   kruhem a vlastní šipkou. Názvy uhnou šipce, číslům, značkám a sobě navzájem (`clearLabelShift`), bez místa zmizí.
-- **Boční lišta** roste s písmem (`18.6em`), legenda má vždy dva sloupce a neobjevené kameny stojí po dvou jen se šedým kamenem
+- **Boční lišta** roste s písmem (`18.6em`), neobjevené kameny jsou v ní jen se šedým kamenem
   (slovo „Neobjeveno“ zůstává čtečkám). Co se nevejde, se posouvá pod měkkým okrajem, řádek nikdy nekončí na hraně.
 - Názvy památek a vyhlídek jsou stojatým Alegreya Sans 14 px s tenkou září: v Cinzelu zmizely háčky nad Ř a Š.
 - Rozmalovaná mapa přechází do mlhy bez hrany. Malování běží z časovače a navíc každý snímek otevřeného atlasu
@@ -183,7 +191,7 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 - Klávesa `M` otevře atlas jako překryv `fullscreen`; mapa zóny M4.5 zůstává jen pro zónu bez scény.
 - Minimapa ukazuje i kameny (`circleMarks` s volbou `waystones`, tvar `waystone`).
 - Kompas má značku nejbližšího objeveného kamene (`nearestCompassWaystone`: ne ten, u kterého
-  postava stojí, ne vedle značky městečka; priorita cíl > cíl cesty > špendlík > kámen > městečko).
+  postava stojí, ne vedle značky městečka; priorita cíl > cíl cesty > úkol > kámen > městečko).
 - Nové metody `NavHud`: `setDiscoveries`, `setNearWaystone`, `atlas`, M4.17 `setMapRights`; volby `onTravel`, `onJump`.
 - Cedule oblasti: kraj (oblast `wild`, jejíž id je biom) se ohlásí jen tehdy, když se liší od
   naposledy ohlášeného kraje (`AreaAnnouncer`), takže chůze městečko → úžlabina → louka → úžlabina

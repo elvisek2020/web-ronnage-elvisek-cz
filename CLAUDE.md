@@ -53,7 +53,7 @@ závisí:
 - `pre_update`: `spawn.respawn` 0, `ai.think` 10, `events.run` 15, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
-  `npc.approach` 22, `npc.leash` 23, `travel.channel` 50, `quests.use` 51;
+  `npc.approach` 22, `npc.leash` 23, `hazards.burn` 30, `travel.channel` 50, `quests.use` 51;
 - `post_update`: `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20,
   `quests.scan` 21, `shop.sweep` 30.
 
@@ -99,12 +99,12 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `town` (Kotvín), `settings` (nastavení v účtu), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `settings` (nastavení v účtu), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, delete, admin, world, shop, quest, town, settings, maintenance (v tomto pořadí);
+  events, delete, admin, world, shop, quest, town, wilds, settings, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `quest`, `town`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `quest`, `town`, `wilds`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
   `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,QUESTS,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
@@ -306,7 +306,7 @@ Před změnou čti: ADR 0009, 0038 (uspávání), 0046 (zranění mobi), `docs/m
   jedna zpráva za tick všem, jejichž AOI obsahuje `src` nebo `dst`; nese i dovednosti, léčení a tiky
   (zdroj 0 = žádný). Jen vlastníkovi: `vitals {hp, maxHp, mp, maxMp}`, `auto_attack {target | null,
 reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, `out_of_range`,
-  `not_attackable`, `target_dead`, `dead`, `not_dead`), `died {killerId, killerNameKey?, killerName?}`.
+  `not_attackable`, `target_dead`, `dead`, `not_dead`), `died {killerId, killerNameKey?, killerName?, hazard?}`.
 - Auto-útok dojde na dosah (`attack_range` + 0,5 m) přes `planMove` a seká každých `1 / atk_speed` s;
   ruší ho `move_to`, `steer`, `stop`, sednutí, smrt cíle nebo útočníka. PvP není.
 - Mrtvý hráč (`dead`, hp 0) se nehne (`immobile`), dokud nepošle `respawn` → plné HP/MP na bodu
@@ -321,7 +321,7 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   a debuffy `applyModifiers` (`vitals.effectiveCombatStats`). `CombatStats.critChance` mají jen hráči
   (moby berou `balance.combat.crit_chance`). Vzorec poškození `resolveAttack`.
 - Mob: `rank normal|rare`, `ai.pack_call`, `ai.flee`, `ai.leash_reset`, `skills`; vzácný mob přes
-  `rare {mob, chance}` u spawnu zóny.
+  `rare {mob, chance, after?}` u spawnu zóny (`after` = nejpozději po tolika zabitích lovce, viz Úkoly).
 - **Obyčejný mob se nikdy nevyléčí naráz**, jen regenerací (`balance.regen.mob_hp_pct_per_s`, po
   `out_of_combat_s` bez zásahu). Živý boj sleduje až do `leash_range × balance.ai.chase.max_leash_factor`,
   pak jde domů zraněný a zásah do `leash_range` ho vrátí do boje. `ai.flee` je leknutí: nejvýš jednou za
@@ -332,6 +332,11 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   s hráčem aspoň o `chase.evade_level_gap` (3) úrovně slabším, když na něj `evade_after_s` (4 s)
   nedosáhl (střelba z nedostupného místa, vodění pomalého moba; `shouldEvade`). Dohratelnost bojů hlídá `hunt.test.ts`
   v `tools/sim-runner` nad skutečným obsahem.
+- **Země, která zraní** (M4.18, ADR 0070, `docs/modules/hazards.md`): druh země z `balance.hazards.grounds` (dnes `ember`) pálí
+  hráče všude, kde leží, moby nikdy. Je to **zranění bez boje** (`vitals.applyDamage(…, hazard)`: žádný `CombatClock`, zámek běhu ani
+  zásluha), kdo nemůže jednat (výpadek, vstup, oživení, přesun, pavučina a jiné znehybnění), je chráněný (`hazards.shelter`, `Immobile`). S→C `hazard_state {hazard | null}`,
+  `combat_events` s `hazard`. Kliknutá cesta ji obchází cenou (`path_cost_m`, `movement/ground.ts`), nikdy zdí; klávesy a predikce o ní nevědí;
+  tvor s `hazard_proof` ji neobchází. Dohratelnost bojů v kotli hlídá `crater.test.ts`.
 
 ### Postup, inventář a kořist
 
@@ -430,6 +435,8 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   v `loot_claim` = nejvýš jednou.
 - Ceny jen z `@ronnage/shared` `shop.ts` (`balance.shop.sell_factor`, `price_factor` obchodu 1–2). Kdo
   přidá obchod mezi hráči nebo sklad, musí znovu projít startovní výbavu a výkupní ceny (ADR 0050).
+- Hromadný prodej (`ui/shop/sale-list.ts`, košík `ShopDesk`: instance a kusy) je jedno `shop_sell`. Co potřebuje **běžící** úkol
+  (`NeededItems`), do soupisu nejde, vzácné věci jen ručně a s otázkou.
 - **Klient** (`apps/client/src/{npc,shop}`, `ui/{npc,shop,ledger}`, `render/npcs.ts`): mluvit = levý i pravý klik
   na postavu nebo jmenovku a `F` nebo mezerník (akce `pickup`, jen když do 6 m neleží vlastní kořist). Id výběru je `-1000 − index`
   a nikdy nejde na server. Každé místo v `app.ts`, které pošle jiný vlastní záměr, volá i
@@ -445,7 +452,7 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
 
 ### Dovednosti a lišta akcí
 
-Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na liště), `docs/modules/skills.md`,
+Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na liště), 0072 (základní akce), `docs/modules/skills.md`,
 `effects.md`, `client-skills.md`, `client-hud.md`; milníky M7, M4.9, M4.10.
 
 - Obsah `content/skills/*.yaml` (`SkillSchema`: `icon` z `SKILL_ICONS`, `target self|enemy|ally`,
@@ -471,15 +478,17 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
   `cast` / `cast_end`, `effects {entity, list, moveFactor?}` (vlastní postava a vybraný cíl, dokud je
   v AOI klienta).
 - Lišta je služba serveru (`rooms/hotbar.ts`), ne sim: C→S `hotbar_set {slot 0–11, entry}` (4/s), `entry`
-  = `{type: 'action', id: 'attack'|'sit'}` | `{type: 'skill', id}` | `{type: 'item', id: item.<snake>}` |
-  `null`; S→C `hotbar {slots}` i po každém přijatém zápisu, `hotbar_rejected {slot, reason, i18nKey}`
-  (`invalid`, `slot_out_of_range`, `not_class_skill`, `not_usable`, `unavailable`).
+  = `{type: 'skill', id}` | `{type: 'item', id: item.<snake>}` | `{type: 'draught', id: 'healing'|'mana'}` (nejlepší lektvar, který
+  postava nese a smí pít; vybírá klient přes `bestDraught`) | `null` (`{type: 'action', id: 'attack'|'sit'}` jen dokud leží na uložené liště); S→C `hotbar {slots}` i po každém přijatém zápisu, `hotbar_rejected {slot, reason, i18nKey}`
+  (`invalid`, `slot_out_of_range`, `not_class_skill`, `not_usable`, `basic_action`, `unavailable`).
+- **Útok a sednutí nejsou na liště**, mají vlastní dvě tlačítka vlevo od ní (`ui/basic-actions.ts`) s právě přiřazenou klávesou; nejdou
+  přesunout, odebrat ani přepsat a kniha je jen popisuje.
 - `balance.skills.hotbar_slots` 10 (`HOTBAR_SLOT_BOUNDS` 2–10 = klávesy v klientovi; protokol a tabulka
   dovolují 12 pozic), kód musí fungovat pro libovolnou hodnotu; `hotbar_set` na 10–11 =
   `slot_out_of_range`.
 - Tabulka `character_hotbar (character_id, slot, type action|skill|item|empty, ref)`: bez řádků =
-  výchozí lišta (útok, dovednosti třídy v pořadí knihy, zbytek prázdný; starším postavám uložila migrace 0016 tu
-  dosavadní se sezením na 2), zápis celé lišty
+  výchozí lišta (`defaultBar` v `@ronnage/shared`: 1–5 dovednosti, 7 a 8 nejlepší lektvar, zbytek prázdný), `draught` se ukládá jako
+  `type action, ref draught_<druh>`; uložené lišty se nepřevádějí. Zápis celé lišty
   v transakci, zápisy za postavu po sobě. Selhání načtení v `onAuth` = výchozí lišta, nikdy chyba
   vstupu.
 - **Přetahování v HUD jen přes `ui/drag`** (pointer události, jedna vrstva `WorldHud.drag` pro lištu, knihu i batoh),
@@ -519,6 +528,11 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
   `character`. Paměťové repozitáře postav, inventáře a úkolů sdílejí v testech jeden `MemoryQuestStore`.
 - Zásluha za zabití: aspoň 10 % poškození nebo poslední rána, do 60 m (`loot.kill_shares`). V super režimu platí
   pro úkoly i zakázky. XP úkolu je pevné (bez násobku událostí). Modul nepoužívá náhodu.
+- **Hon na vzácného moba** (ADR 0071, `quests/hunt.ts`): lovci s běžícím cílem se počítají zabití obyčejných mobů na území vzácného
+  (`QuestEntry.hunt`, uložené s úkolem jako `h`), po `rare.after` přijde na místo posledního
+  (na půdě s vlastním silným mobem jen na jeho místo, `callRare`). Počet zůstává plný, dokud přivolaný nepadne: se zásluhou pak od nuly, přivolávající
+  bez zásluhy od poloviny. `QuestEntry.coming` = je na cestě. S→C `rare_sighting {mobId, entity, at | null}`
+  všem lovcům v zóně. Text úkolu počet neříká, ukazuje ho sledovaný úkol. Úkol na vzácného moba bez `after` content-build odmítne.
 - Den zakázek zná jen server (04:00 Europe/Prague, `quests.day_changed`): 3 z 5 na tabuli, nejvýš 5 přijatých denně.
   Úklid maže jen zaplacené zakázky (`QUEST_DAILY_RETENTION_DAYS`, 30), hotové úkoly nikdy.
 - Tempo, zlaťáky a výběr odměn hlídá `quest-economy.test.ts`, dohratelnost obou tříd `quest-walkthrough.test.ts`
@@ -529,6 +543,8 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 - Sledované úkoly (nejvýš 4) a sbalení: `ronnage.quests.v1.<id postavy>`. Pořadí (`trackedOrder`): úkol,
   na který hráč klikl, k odevzdání, příběh, ostatní; mapy a kompas ukazují na první, u kterého postava nestojí (`QuestStore.leads`). Značka jednoho cíle je všude stejná
   (`runningMark` v `@ronnage/shared`), kruh s paprsky má jen skutečné odevzdání.
+  **Sledované úkoly nikdy nezmizí**: `trackerPlace` (`ui/quests/tracker-place.ts`) volí jedno ze čtyř míst, nové okno přes pravý sloupec patří
+  do `WINDOWS` v `tracker.ts`.
 - Věnec za splněný úkol, kapitola a název oblasti sdílí jednu frontu (`moment-queue.ts`), nikdy dva naráz. Novou úroveň
   z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Odměna `quest_reward` nemá řádek „Získáno“.
 - Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `F` (akce `pickup`) bere vlastní kořist → předmět úkolu
@@ -571,7 +587,7 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   nový spawn = zapsat i tam a přegenerovat mapu). Husto je v `SCATTER_DENSE` a ve skupinách `standDensity` dvou tmavých lesů.
 - **Co vypadá průchozí, musí být průchozí, a co blokuje, musí být vidět.** Volnou zemi smí v celé zóně ukončit jen voda,
   skála nebo věc, která na ní stojí (jedno pravidlo svahu po buňkách, `slope-rule.ts`: do 0,4 průchozí, strmější
-  zavřená a skála; žádné neprostupné houštiny; `ember` je průchozí); zboží a rekvizity s výškou nad kolena blokuje `south-solid.ts` (tabulka
+  zavřená a skála; žádné neprostupné houštiny; `ember` je průchozí a pálí); zboží a rekvizity s výškou nad kolena blokuje `south-solid.ts` (tabulka
   `SOLID_FOOTPRINTS`, nový druh do ní přidej). Hlídají `north-solid.test.ts`, `south-solid.test.ts` (map-gen), `solid-props.test.ts` a `solid-collision.test.ts` (klient).
 - **Voda leží rovně až ke břehu:** poslední krok výšek je `waters.ts` (jezero −0,9 m, každá řeka má jednu klesající
   hladinu). Nová voda potřebuje kolem sebe rovný břeh a dno 4 m od něj mírné, jinak klient hladinu nenakreslí.
@@ -579,6 +595,10 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
 - Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`). Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
   Každý kraj má svůj kámen (v Olšinách `olsiny`).
+- **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
+  mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`).
+- **Místa z objevů a úkolů jde najít klávesami** (`place-walks.test.ts` v map-gen, výjimky jmenovitě s důvodem) a řeka mezi otevřenými
+  břehy má přechod nejdál po 140 m.
 - **Vzhled terénu nikdy nesmí změnit výšku průchozí buňky** (`rock-relief.ts`, test
   `relief-walkable.test.ts` nad `content/dist`); scéna se staví až s kolizní mřížkou
   `setZoneScene(scene, collision)`.
@@ -735,7 +755,8 @@ remainingMs?, reason?}` všem v zóně a novému joinu po `welcome`. Hráč vid�
 
 Před změnou čti: ADR 0056, `docs/modules/client-account-settings.md`; milník M4.16 (§9).
 
-- Hráče následují části účtu `controls`, `camera`, `view`, `chat` a části postavy `tutorial`, `tracking`, `pins`, `fog`.
+- Hráče následují části účtu `controls`, `camera`, `view`, `chat` a části postavy `tutorial`, `tracking`, `fog` (`pins`
+  server jen přijímá od starších klientů).
   V zařízení zůstává kvalita grafiky, celá obrazovka, velikost rozhraní, hlasitosti a monitor výkonu.
 - `GET|PUT /api/settings` (Bearer, bez brány ověření e-mailu, 30/min na účet a metodu, tělo ≤ 24 kB, limit každé části
   v `ACCOUNT_SETTINGS_SECTIONS` a `CHARACTER_SETTINGS_SECTIONS`), tabulka `account_setting`. Klient posílá **stáří** změny,
@@ -830,7 +851,7 @@ M4.13, M4.14.
 - Nastavení: `ClientSettingsSchema` (`apps/client/src/settings/settings-schema.ts`), při načtení se
   platné hodnoty zachrání po polích, novější verze se ignoruje, výsledek i každé `set()` validuje Zod;
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
-  `ronnage.mappin.v1.*`, `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`.
+  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`.
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
   tažení → horní překryv → herní nabídku → otázku a soupis v obchodu → obchod i s rozhovorem → rozhovor →
   otázku „Zahodit úkol?“ → okno Úkoly → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
@@ -868,7 +889,7 @@ M4.13, M4.14.
 - HUD: `.hud__screen` je vlastní kontext vrstvení, nic z obrazovky nesmí vylézt nad překryv nabídek;
   rozložení drží CSS tokeny (`--topleft-bottom`, `--cluster-*`, `--chat-air`, `--skills-top`,
   `--maintenance-banner-h`), změnu šířky nebo výšky prvku ověř podle `client-hud.md`. Řada životů a many má
-  šířku `--row-width` (lišta akcí i čtyři tlačítka oken: `--menu-count` 4, `--cluster-full` 718, `--cluster-min` 476;
+  šířku `--row-width` (dvě základní akce, lišta i čtyři tlačítka oken: `--basics-count` 2, `--menu-count` 4, `--cluster-full` 827, `--cluster-min` se počítá;
   medailon uprostřed). Pravý sloupec `.hud__right` pod minimapou drží panel cestovního kamene a pod ním sledované úkoly. Chat má **pevnou velikost**
   (`--chat-w`, `--chat-h`, 480 px), hráč ji nemění tažením ani nastavením (rozhodnutí uživatele),
   jen vedle otevřeného okna postavy se zúží (`--character-window-left`);
@@ -877,9 +898,11 @@ M4.13, M4.14.
   vizuálně, jeho živá oblast pro čtečky zůstává.
 - Minimapa a mapa kreslí tečky jen z AOI. **Podle mapy se nechodí** (ADR 0061, rozhodnutí uživatele): klik do minimapy
   otevře atlas, levý klik v atlasu jen vybírá a ukazuje jména; chodí jím jen zapnutý super režim a gm s adminem
-  se jím přesouvají ke kamenům (`admin/map-rights.ts`, podruhé `App.moveFromMap`). Pravý pokládá a odebírá špendlík. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
+  se jím přesouvají ke kamenům (`admin/map-rights.ts`, podruhé `App.moveFromMap`). Pravý nedělá nic, špendlík není. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
   cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten. Klik do mapy na
   člověka, kámen nebo ruinu pošle postavu **vedle** (`npc/map-walk.ts`), server by střed odmítl.
+- „Zobrazit polohu“ (`interface.showLocation`, jen gm a admin, jen v zařízení): kód `x-z` v celých metrech (`util/location-code.ts`)
+  u chatu a u myši v atlasu, kliknutí ho zkopíruje.
 - „Monitor výkonu“ (`interface.monitor`, `ui/perf-monitor/`) je jediný přepínač výkonu a odezvy: vypnutý nic neměří.
   Tik serveru (`server_perf`, každé 2 s) dostává jen spojení s rolí gm nebo admin, nikdy hráč. „Celá obrazovka“ se
   neukládá, přepínač ukazuje skutečnost (`ui/fullscreen.ts`, pravidla v `docs/modules/desktop.md`).
@@ -944,7 +967,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
   `areas`, `waystones`, `respawn_points`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
-  760 mobů na zónu** (dnes 645, z toho 54 na pobřeží); hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  1 200 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 198, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
   40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,

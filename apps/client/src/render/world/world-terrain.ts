@@ -19,6 +19,7 @@ import { textureAnisotropy } from '../renderer';
 import type { TerrainAssets } from '../terrain';
 import { wetFallsOf } from './coast-ground';
 import { bakeContactShadow } from './contact-shadow';
+import { showCracks } from './crack-field';
 import { textureMeanLuminance } from './terrain-material';
 import { SOUTH_TREES_Z } from './south-look';
 import { seaFieldOf } from './sea-field';
@@ -173,6 +174,7 @@ export function createWorldTerrain(
   const paving = layout ? { layout, channel: plan.channelOf.cobble } : null;
   const townMask = layout ? bakeTownGround(layout, ground, options.props ?? []) : null;
   const town = townMask ? { mask: townMask, texture: townGroundTexture(townMask) } : null;
+  const hideCracks = showCracks(ground); // M4.18
   const coast = seaFieldOf(ground) ? wetFallsOf(options.props ?? []) : null;
 
   // The far mesh in 256 m chunks (frustum culled): full 4 m resolution on medium/high, every
@@ -407,6 +409,7 @@ export function createWorldTerrain(
       texturedLite?.dispose();
       mask.dispose();
       town?.texture.dispose();
+      hideCracks();
       group.removeFromParent();
     },
   };

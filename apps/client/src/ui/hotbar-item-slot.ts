@@ -8,7 +8,8 @@
  * (owned by the parallel M4.9 restyle), which only maps this view into its slot model.
  */
 import type { ItemCatalog } from '@ronnage/content-schema';
-import type { HotbarItemEntry } from '@ronnage/protocol';
+import type { HotbarDraughtKind, HotbarItemEntry } from '@ronnage/protocol';
+import { bestDraught } from '@ronnage/shared';
 import { bagIndexOf, type InventoryEntry } from '../inventory/inventory-model';
 import { catalogItem } from '../inventory/item-catalog';
 import { rarityColor } from '../inventory/loot-model';
@@ -84,6 +85,20 @@ export function itemCountOf(items: readonly InventoryEntry[], itemId: string): n
     if (entry.itemId === itemId && bagIndexOf(entry.slot) !== null) count += Math.max(entry.qty, 0);
   }
   return count;
+}
+
+/** M4.18: the draught a bar entry `{type: 'draught'}` drinks now (or shows, greyed); null without a catalog. */
+export function draughtItemId(
+  kind: HotbarDraughtKind,
+  context: ItemBarContext | null | undefined,
+  level: number,
+): string | null {
+  if (!context?.catalog) return null;
+  const { catalog, items } = context;
+  const best = bestDraught(Object.values(catalog.items), kind, level, (id) =>
+    itemCountOf(items, id),
+  );
+  return best?.item.id ?? null;
 }
 
 /** The view of an item slot at the render moment. */

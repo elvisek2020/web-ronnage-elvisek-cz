@@ -23,7 +23,9 @@ export function subscribeLocomotion(bus: EventBus, ctx: SimContext): void {
     lockRun(ctx, src);
     lockRun(ctx, dst);
   });
-  bus.on('vitals.damaged', ({ entity, source }) => {
+  bus.on('vitals.damaged', ({ entity, source, hazard }) => {
+    // M4.18: who burns must be able to run out of it.
+    if (hazard !== undefined) return;
     lockRun(ctx, entity);
     if (source !== null) lockRun(ctx, source);
   });

@@ -13,10 +13,15 @@ import { respawnSystem } from './systems';
 
 export { Mob } from './components';
 export {
+  callRare,
+  isRareComing,
+  isStrongMob,
+  livingMobOf,
   LOOSE_SLOT,
   mobCount,
   mobTemplateOf,
   removeMob,
+  spawnIndexOf,
   spawnMobAt,
   type SpawnMobAtOptions,
 } from './api';

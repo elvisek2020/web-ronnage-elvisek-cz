@@ -22,6 +22,8 @@ export interface SuperTabOptions {
   /** `AdminCatalog.superSpeedFactor` (text only; the server decides), null = unknown. */
   speedFactor: number | null;
   command: (payload: SuperModeCommand) => void;
+  /** M4.18: „Zobrazit polohu“, a setting of this device. */
+  location?: { get(): boolean; set(on: boolean): void };
 }
 
 export interface SuperTab {
@@ -61,10 +63,24 @@ export function createSuperTab(options: SuperTabOptions): SuperTab {
   });
   allOff.setAttribute('data-testid', 'admin-super-off');
 
+  const { location } = options;
+  const place =
+    location &&
+    adminSwitch(
+      t('ui.location.setting'),
+      t('ui.location.setting_hint'),
+      'admin-show-location',
+      () => {
+        location.set(!location.get());
+        place?.set(location.get(), false);
+      },
+    );
+
   return {
     element: el(
       'div',
       { className: 'admin__tab-panel admin-super' },
+      place ? el('div', { className: 'admin-super__switches' }, place.element) : null,
       muted(t('ui.admin.super.intro')),
       el('div', { className: 'admin__group-head' }, state, allOff),
       el(
@@ -78,6 +94,7 @@ export function createSuperTab(options: SuperTabOptions): SuperTab {
       locked = busy;
       const active = activeSuperSwitches(next).length > 0;
       for (const [id, entry] of switches) entry.set(next[id], busy);
+      if (location) place?.set(location.get(), false);
       state.textContent = t(active ? 'ui.admin.super.active' : 'ui.admin.super.inactive');
       state.classList.toggle('admin-super__state--on', active);
       allOff.disabled = !active || busy;

@@ -13,8 +13,8 @@ import {
   DESTINATION_COLOR,
   GOAL_COLOR,
   PERSON_COLOR,
-  PIN_COLOR,
   PLAYER_COLOR,
+  RARE_COLOR,
   TOWN_COLOR,
   WAYSTONE_KNOWN_COLOR,
   WAYSTONE_UNKNOWN_COLOR,
@@ -37,10 +37,11 @@ export interface MarkEntity {
 /**
  * M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey), M4.15 `flag` (where
  * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc),
- * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest).
+ * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest), M4.18
+ * `rare` (the rare creature of an own hunt).
  */
 export type MarkShape =
-  'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone' | 'flag' | 'person' | 'quest';
+  'diamond' | 'circle' | 'triangle' | 'town' | 'waystone' | 'flag' | 'person' | 'quest' | 'rare';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -80,7 +81,7 @@ export interface CircleMark extends MarkStyle {
   key: string;
   sx: number;
   sy: number;
-  /** Pulled onto the rim because the point lies outside (town, pin and destination only). */
+  /** Pulled onto the rim because the point lies outside (town, goal and destination only). */
   clamped: boolean;
   /** M4.15: metres from the centre, shown next to a destination flag on the rim. */
   distanceM?: number;
@@ -90,7 +91,6 @@ export interface CircleMarkOptions {
   selfLevel: number;
   conBands: ConBandRules | null;
   targetId: number | null;
-  pin: { x: number; z: number } | null;
   town: { x: number; z: number } | null;
   /** Rim inset in pixels for clamped marks (so the icon stays fully inside). */
   rimInsetPx?: number;
@@ -101,7 +101,9 @@ export interface CircleMarkOptions {
   /** M6.1: quest marks of people, by id: they stand in place of the role. */
   questMarks?: ReadonlyMap<string, QuestMarkKind>;
   /** M6.1: the first goal of the tracker the character is not at (on the rim with its distance, else on the map). */
-  goal?: { x: number; z: number; kind: QuestMarkKind; metres: number } | null;
+  goal?: { x: number; z: number; kind: QuestMarkKind; metres: number; rare?: true } | null;
+  /** M4.18: rare creatures of the own hunts that live now; on the rim when they are farther. */
+  rares?: ReadonlyArray<{ mobId: string; at: { x: number; z: number } | null }>;
   /** M4.15: where the character is walking to (gold flag, on the rim with its distance). */
   destination?: { x: number; z: number } | null;
 }
@@ -176,8 +178,8 @@ const GOAL_INSET_PX = 12;
 const FLAG_INSET_PX = 14;
 
 /**
- * Marks of a round map in draw order (town, pin, people, entities, quests, target, destination last): entities
- * outside the circle are left out; the town, the pin and the destination stick to the rim.
+ * Marks of a round map in draw order (town, people, entities, quests, target, destination last): entities
+ * outside the circle are left out; the town and the destination stick to the rim.
  */
 export function circleMarks(
   view: CircleView,
@@ -192,7 +194,6 @@ export function circleMarks(
     marks.push({ key, shape, color, faded: false, ring: false, ...clamped });
   };
   if (options.town) fixed('town', options.town, 'town', TOWN_COLOR);
-  if (options.pin) fixed('pin', options.pin, 'pin', PIN_COLOR);
 
   const r2 = view.radiusPx * view.radiusPx;
   for (const stone of options.waystones ?? []) {
@@ -231,7 +232,7 @@ export function circleMarks(
       clamped: false,
     });
   }
-  if (options.goal) {
+  if (options.goal && !options.goal.rare) {
     const { kind, metres } = options.goal;
     const offset = projectToCircle(view, options.goal.x, options.goal.z);
     const at = clampToRadius(offset.sx, offset.sy, Math.max(0, view.radiusPx - GOAL_INSET_PX));
@@ -274,6 +275,23 @@ export function circleMarks(
   const under = marks.filter(({ shape }) => shape !== 'quest');
   marks.splice(0, marks.length, ...under, ...quests);
   if (target) marks.push(target);
+  for (const { mobId, at } of options.rares ?? []) {
+    if (!at) continue;
+    const offset = projectToCircle(view, at.x, at.z);
+    const place = clampToRadius(offset.sx, offset.sy, Math.max(0, view.radiusPx - GOAL_INSET_PX));
+    const lead = options.goal?.rare && options.goal.x === at.x && options.goal.z === at.z;
+    marks.push({
+      key: `rare:${mobId}`,
+      shape: 'rare',
+      color: RARE_COLOR,
+      faded: false,
+      ring: false,
+      ...place,
+      ...(lead && !options.destination
+        ? { distanceM: shownMetres(options.goal?.metres ?? 0) }
+        : {}),
+    });
+  }
   if (options.destination) {
     const { x, z } = options.destination;
     const offset = projectToCircle(view, x, z);
@@ -288,20 +306,6 @@ export function circleMarks(
     });
   }
   return marks;
-}
-
-/** M4.15: hit radius of the pin on a map (px). */
-export const PIN_HIT_PX = 12;
-/** The head of a drawn pin stands this high above its point (px, `drawMark` with size 6). */
-const PIN_HEAD_PX = 12;
-
-/**
- * M4.15: true when a click at the offset (dx, dy) from the pin's point (px, y down) hits the drawn
- * pin: its point, its head above it or anything between, within `PIN_HIT_PX`.
- */
-export function hitsPin(dx: number, dy: number): boolean {
-  const along = Math.min(0, Math.max(-PIN_HEAD_PX, dy));
-  return Math.hypot(dx, dy - along) <= PIN_HIT_PX;
 }
 
 /** Zoom index after `steps` (+1 = closer, −1 = farther), clamped to `MINIMAP_ZOOM_RADII_M`. */

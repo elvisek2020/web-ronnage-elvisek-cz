@@ -82,7 +82,7 @@ nechává; smazání složky = odhlášení a výchozí nastavení.
 ## Vedle Safari
 
 - Aplikace má **vlastní přihlášení**. Po něm s účtem přijde ze Safari (a zpátky) ovládání, kamera, zobrazení, chat,
-  průvodce, sledované úkoly, špendlíky i prozkoumaná mapa ([client-account-settings.md](client-account-settings.md),
+  průvodce, sledované úkoly i prozkoumaná mapa ([client-account-settings.md](client-account-settings.md),
   od M4.16). V každém zařízení zvlášť zůstává grafika, zvuk, velikost rozhraní, celá obrazovka a monitor výkonu.
 - Stejná postava v obou najednou nejde: novější vstup odpojí starší a ten se sám nevrátí. Dvě různé
   postavy, i jednoho účtu, spolu ve světě být můžou.

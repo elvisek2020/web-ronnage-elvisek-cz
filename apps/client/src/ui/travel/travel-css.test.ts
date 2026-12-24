@@ -55,7 +55,9 @@ describe('travel.css (M4.13)', () => {
   });
 
   it('channel bar: centred on the bottom block (action bar and window buttons)', () => {
-    expect(css).toContain('calc(var(--channel-axis) + var(--menu-block, 199px) / 2)');
+    expect(css).toContain(
+      'calc(var(--channel-axis) + (var(--menu-block, 199px) - var(--basics-block, 109px)) / 2)',
+    );
   });
 
   it('nameplate of a stone: never takes the mouse, undiscovered has a hollow mark', () => {

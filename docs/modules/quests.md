@@ -79,6 +79,21 @@ nebo k osobě. Přeruší ho pohyb a stop (`moved`), útok, dovednost a cestová
 a nepřátelský efekt (`attacked`), smrt (`died`), sednutí (`sat`), přesun správcem, server nebo zahození úkolu
 (`cancelled`).
 
+### Vzácný lov (M4.18, ADR 0071)
+
+Kód `hunt.ts`. Lov = otevřený cíl `kill`, který splní jen vzácný mob se známou půdou (`rareHuntOf` v `@ronnage/content-schema`).
+Každé započtené zabití obyčejného tvora na té půdě (`rareGroundsOf`: všechny spawny stejné oblasti) zvedne `QuestProgress.hunt[cíl]`.
+Po `after` kusech zavolá `callRare`. Dokud vzácný mob žije nebo je na cestě (`isRareComing`), nic se nepřidává a **počet zůstává plný**, takže
+restart mezi zavoláním a zabitím stojí jen jeden další kus. Teprve jeho smrt počet mění (`endHunts`): kdo má zásluhu a lov mu ještě neskončil,
+začíná od nuly; kdo ho zavolal a zásluhu nemá, zůstane na polovině (jinak by mu kamarád bral jednoho za druhým), i když byl zrovna pryč
+(`huntDebts`, jen v paměti); ostatním lovcům se nezmění nic. Když `callRare` odmítne (na půdě žije jiný silný tvor), zkusí to další kus.
+Událost `quests.hunt_counted {entity, questId, mobId, called}` chodí při každé změně počtu, `isHuntComing` = `QuestEntry.coming` na drátě.
+Půdy i lovy si `@ronnage/content-schema` pamatuje podle objektu obsahu: předávej `content.zones`, ne nový objekt.
+
+`openHuntsOf({world, content}, entity)` = koho postava loví. Server (`rooms/rare-sightings.ts`) podle něj posílá `rare_sighting`: při
+objevení, po `quest_log`, každých 5 s, když se mob posunul o 8 m, a `at: null`, když zmizel nebo lov skončil. Počet se
+ukládá do `character_quest.progress` (`{"a": {"h": 7}}`).
+
 ## Odevzdání
 
 1. Příkaz jen založí `PendingTurnIn` a vrátí `ok`.

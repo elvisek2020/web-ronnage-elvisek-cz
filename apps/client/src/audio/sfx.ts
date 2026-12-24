@@ -53,9 +53,15 @@ export function panFor(listener: Point2, source: Point2, yaw: number): number {
   return Math.max(-MAX_PAN, Math.min(MAX_PAN, side));
 }
 
-/** Sound ids of one combat event: miss / crit / hit, plus death when it killed. */
-export function combatEventSfx(event: { crit: boolean; miss: boolean; killed: boolean }): SfxId[] {
-  const swing: SfxId = event.miss ? 'miss' : event.crit ? 'crit' : 'hit';
+/** Sound ids of one combat event: burn (M4.18) / miss / crit / hit, plus death when it killed. */
+export function combatEventSfx(event: {
+  crit: boolean;
+  miss: boolean;
+  killed: boolean;
+  hazard?: string;
+}): SfxId[] {
+  const swing: SfxId =
+    event.hazard !== undefined ? 'burn' : event.miss ? 'miss' : event.crit ? 'crit' : 'hit';
   return event.killed ? [swing, 'death'] : [swing];
 }
 
@@ -81,14 +87,21 @@ export function planCombatSfx(
 ): CombatSfxPlan {
   const plan: CombatSfxPlan = { sounds: [], ownCombat: false, ownKilled: false };
   const { selfId, listener } = context;
+  // M4.18: many characters on hot ground hiss once, the nearest one.
+  let burn: PlannedSfx | null = null;
+  const add = (sound: PlannedSfx) => {
+    if (sound.id !== 'burn') plan.sounds.push(sound);
+    else if (!burn || sound.gain > burn.gain) burn = sound;
+  };
   for (const event of message.events) {
     const own = selfId !== null && (event.src === selfId || event.dst === selfId);
     const ownDeath = own && event.killed && event.dst === selfId;
     const ids = combatEventSfx(event).filter((id) => !(ownDeath && id === 'death'));
     if (ownDeath) plan.ownKilled = true;
-    else if (own) plan.ownCombat = true;
+    // The ground is no opponent: no combat music.
+    else if (own && event.hazard === undefined) plan.ownCombat = true;
     if (own) {
-      for (const id of ids) plan.sounds.push({ id, gain: 1, pan: null });
+      for (const id of ids) add({ id, gain: 1, pan: null });
       continue;
     }
     if (!listener) continue;
@@ -101,8 +114,9 @@ export function planCombatSfx(
     if (gain === null) continue;
     const pan =
       context.listenerYaw === null ? null : panFor(listener, position, context.listenerYaw);
-    for (const id of ids) plan.sounds.push({ id, gain, pan });
+    for (const id of ids) add({ id, gain, pan });
   }
+  if (burn) plan.sounds.push(burn);
   return plan;
 }
 

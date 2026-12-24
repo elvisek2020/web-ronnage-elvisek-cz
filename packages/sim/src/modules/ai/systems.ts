@@ -1,7 +1,7 @@
 import type { Mob as MobTemplate } from '@ronnage/content-schema';
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
-import { isMoving, planMove } from '../movement';
+import { avoidsGroundAt, isMoving, planMove } from '../movement';
 import { InZone, Position } from '../spatial';
 import { isSkillReady, useSkill } from '../skills';
 import { mobTemplateOf } from '../spawn';
@@ -82,16 +82,14 @@ function wander(ctx: SimContext, mob: EntityId, brain: Brain, template: MobTempl
   if (radius <= 0) return;
   const r = radius * Math.sqrt(ctx.rng.next());
   const a = ctx.rng.float(0, TWO_PI);
-  planMove(
-    ctx,
-    mob,
-    { x: brain.homeX + r * Math.sin(a), z: brain.homeZ + r * Math.cos(a) },
-    {
-      by: AI_MOVE_BY,
-      speed: template.stats.move_speed * rules.wander_speed_factor,
-      maxPathLengthM: WANDER_PATH_RADII * radius,
-    },
-  );
+  const goal = { x: brain.homeX + r * Math.sin(a), z: brain.homeZ + r * Math.cos(a) };
+  // M4.18: nobody strolls onto ground it would rather go round; the draws above happened either way.
+  if (avoidsGroundAt(ctx, mob, goal.x, goal.z)) return;
+  planMove(ctx, mob, goal, {
+    by: AI_MOVE_BY,
+    speed: template.stats.move_speed * rules.wander_speed_factor,
+    maxPathLengthM: WANDER_PATH_RADII * radius,
+  });
 }
 
 /**

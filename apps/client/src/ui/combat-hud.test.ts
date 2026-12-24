@@ -75,7 +75,7 @@ describe('actionBarModel', () => {
     attackKey: 'F',
     sitKey: 'V',
     sitState: standing,
-    // Sitting on slot 2, as a player may put it there (the default until M4.16).
+    // Sitting on slot 2, attack on slot 1: a bar stored before M4.18.
     entries: [
       { type: 'action', id: 'attack' },
       { type: 'action', id: 'sit' },
@@ -84,14 +84,14 @@ describe('actionBarModel', () => {
     ...patch,
   });
 
-  it('has ten slots by default (M4.9): attack and nine empty ones (M4.16)', () => {
+  it('has ten slots by default (M4.9), empty without a skill catalog (M4.18)', () => {
     const { entries } = initialActionBarState('melee');
     const slots = actionBarModel(state({ entries }));
     expect(ACTION_BAR_SLOTS).toBe(10);
     expect(slots).toHaveLength(10);
-    expect(slots.map((s) => s.kind)).toEqual(['attack', ...Array<string>(9).fill('empty')]);
+    expect(slots.map((s) => s.kind)).toEqual(Array<string>(10).fill('empty'));
     expect(slots.map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    for (const slot of slots.slice(1)) {
+    for (const slot of slots) {
       expect(slot).toMatchObject({
         labelKey: 'ui.action_bar.slot_empty',
         icon: null,
@@ -119,8 +119,8 @@ describe('actionBarModel', () => {
   it('explains the attack slot in the tooltip', () => {
     const attack = (patch: Partial<ActionBarState>) => actionBarModel(state(patch))[0];
     expect(attack({})?.tooltip).toEqual([
-      { key: 'ui.action_bar.attack_hint', params: { key: 'F' } },
       { key: 'ui.action_bar.attack_no_target' },
+      { key: 'ui.action_bar.attack_hint', params: { key: 'F' } },
     ]);
     expect(attack({ attackKey: null, hasTarget: true, attackable: true })?.tooltip).toEqual([
       { key: 'ui.action_bar.attack_hint_unbound' },
@@ -137,13 +137,13 @@ describe('actionBarModel', () => {
     const player = attack({ hasTarget: true, attackable: false });
     expect(player?.disabled).toBe(true);
     expect(player?.tooltip).toEqual([
-      { key: 'ui.action_bar.attack_hint', params: { key: 'F' } },
       { key: 'ui.action_bar.attack_not_attackable' },
+      { key: 'ui.action_bar.attack_hint', params: { key: 'F' } },
     ]);
     const deadMob = attack({ hasTarget: true, attackable: false, targetDead: true });
     expect(deadMob?.tooltip).toEqual([
-      { key: 'ui.action_bar.attack_hint', params: { key: 'F' } },
       { key: 'ui.action_bar.attack_target_dead' },
+      { key: 'ui.action_bar.attack_hint', params: { key: 'F' } },
     ]);
     // Own death wins; an attackable target adds no reason.
     expect(
@@ -203,6 +203,5 @@ describe('actionBarModel', () => {
     const slots = actionBarModel(initialActionBarState('cast'));
     expect(slots.every((s) => s.disabled)).toBe(true);
     expect(slots.every((s) => s.keyHint === null)).toBe(true);
-    expect(slots[0]?.icon).toBe('staff');
   });
 });

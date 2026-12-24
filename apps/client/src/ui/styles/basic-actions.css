@@ -1,0 +1,128 @@
+/*
+ * M4.18 (docs/milestones/M4.18.md §8): attack and sit left of the action bar (ui/basic-actions.ts). The frame, the
+ * sockets, the key cap and the tooltip are those of the window buttons (hud-layout.css `.hud-menu`); here only what
+ * differs: the place, the painted picture that fills the socket and the states of the old bar slots.
+ */
+.hud-menu.basics {
+  order: -1;
+  margin-right: var(--menu-gap, 10px);
+  margin-left: 0;
+}
+
+/* A line icon until the painted one has loaded. */
+.basics__icon {
+  width: 58%;
+  height: 58%;
+}
+
+.basics__button > .basics__icon.art-icon--painted {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+/* The ring above the picture: a child covers inner shadows of the button. */
+.basics__button:has(> .art-icon--painted)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 4px;
+  box-shadow: var(--basic-ring, inset 0 0 5px rgb(0 0 0 / 70%));
+  pointer-events: none;
+}
+
+/* The same dark chip as on the bar: it has to read over every picture. */
+.hud-menu__key.basics__key {
+  top: 1px;
+  right: 1px;
+  z-index: 3;
+  box-sizing: border-box;
+  min-width: 1.35em;
+  max-width: calc(100% - 2px);
+  /* 3 px at full size; a small socket keeps more of its picture. */
+  padding: 1px clamp(1px, calc((var(--menu-btn, 40px) - 26px) * 0.25), 3px)
+    clamp(1px, calc((var(--menu-btn, 40px) - 26px) * 0.2), 2px);
+  border-radius: 3px;
+  background: rgb(5 7 10 / 74%);
+  text-align: center;
+}
+
+.hud-menu__key.basics__key[hidden] {
+  display: none;
+}
+
+.basics__button:not(.basics__button--disabled):hover > .basics__icon.art-icon--painted {
+  filter: brightness(1.14);
+}
+
+.basics__button.basics__button--disabled {
+  color: rgb(233 228 216 / 38%);
+  cursor: default;
+}
+
+.basics__button--disabled > .basics__icon.art-icon--painted {
+  filter: saturate(0.6) brightness(0.68);
+}
+
+.basics__button.basics__button--disabled:active {
+  transform: none;
+}
+
+.combat-hud--dead .basics__button > .basics__icon.art-icon--painted {
+  filter: grayscale(1) brightness(0.55);
+}
+
+/* The auto-attack runs. */
+.basics__button--attack.basics__button--active {
+  --basic-ring: inset 0 0 0 1px var(--hud-bad), inset 0 0 10px rgb(224 96 90 / 70%);
+
+  border-color: var(--hud-bad);
+  color: #ffd9d4;
+  box-shadow: 0 0 10px rgb(224 96 90 / 60%);
+  animation: basic-attack 1.2s ease-in-out infinite;
+}
+
+@keyframes basic-attack {
+  50% {
+    box-shadow: 0 0 15px rgb(224 96 90 / 85%);
+  }
+}
+
+/* Seated. */
+.basics__button--sit.basics__button--active {
+  --basic-ring: inset 0 0 0 1px var(--hud-ok), inset 0 0 10px rgb(111 207 122 / 60%);
+
+  border-color: var(--hud-ok);
+  color: #dcf7df;
+  box-shadow: 0 0 8px rgb(111 207 122 / 45%);
+}
+
+/* The group stands at the left end of the cluster: both tooltips open to the right. */
+.hud-menu.basics .hud-menu__button .hud-menu__tip {
+  right: auto;
+  left: 0;
+  text-align: left;
+  white-space: pre;
+}
+
+@media (width >= 1900px) {
+  .hud-menu__key.basics__key {
+    font-size: 11px;
+  }
+}
+
+@media (width <= 720px) {
+  .hud-menu__key.basics__key {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .basics__button--attack.basics__button--active {
+    animation: none;
+  }
+}

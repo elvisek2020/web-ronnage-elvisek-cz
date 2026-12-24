@@ -315,6 +315,11 @@ export function eventLog(reports: readonly TickReport[]): EmittedEvent[] {
   return reports.flatMap((r) => r.events);
 }
 
+/** Runs of the ground of a test map: `~` = palette 1, everything else 0. */
+function groundRuns(cells: string): number[] {
+  return (cells.match(/~+|[^~]+/g) ?? []).flatMap((run) => [run.length, run[0] === '~' ? 1 : 0]);
+}
+
 /**
  * Small compiled map for scenario tests (M2), drawn as ASCII: one string per row (row 0 = north,
  * z = 0), one character per MAP_CELL_SIZE_M cell, `#` = blocked, anything else walkable. All
@@ -342,8 +347,9 @@ export function createTestMap(id: `map.${string}`, rows: readonly string[]): Zon
       cell_size_m: MAP_CELL_SIZE_M,
       cols,
       rows: rows.length,
-      palette: ['grass'],
-      runs: [cols * rows.length, 0],
+      // M4.18: `~` = an open cell of `ember` ground.
+      palette: ['grass', 'ember'],
+      runs: groundRuns(rows.join('')),
     },
     spawns: [],
     areas: [],

@@ -9,7 +9,8 @@ import {
   type HotbarRejectReason,
   type HotbarSetMessage,
 } from '@ronnage/protocol';
-import type { HotbarRow } from '../characters/hotbars';
+import { defaultBar } from '@ronnage/shared';
+import { draughtOfRef, type HotbarRow } from '../characters/hotbars';
 
 /**
  * M7 (ADR 0032, docs/milestones/M7.md §8.3): the server-side action bar. Pure helpers; the room
@@ -40,19 +41,13 @@ export function isClassSkill(classId: string, skillId: string, content: HotbarCo
 }
 
 /**
- * The default bar (ADR 0032 §2, M4.16): slot 0 attack, then the first `slots − 1` skills of the
- * class's `skills` list (also those not learned yet), padded with null. Sitting has its key; the
- * characters from before M4.16 without rows got their old default stored by migration 0016.
+ * The default bar (ADR 0072, docs/milestones/M4.18.md §8.4): the class's skills in book order (also those not learned
+ * yet) on slots 1–5, slot 6 empty, the best healing draught on 7, the best mana draught on 8, the rest empty; further
+ * skills fill what is left. Attack and sit have their own buttons. The client computes the same one from its catalog
+ * (`defaultHotbar` in `apps/client/src/skills/catalog.ts`) until the server's bar arrives; both use `defaultBar`.
  */
 export function defaultHotbar(classId: string, content: HotbarContent): Hotbar {
-  const slots = hotbarSlotCount(content);
-  const entries: (HotbarEntry | null)[] = [
-    { type: 'action', id: 'attack' },
-    ...classSkillsOf(classId, content).map((id): HotbarEntry => ({ type: 'skill', id })),
-  ];
-  const bar: Hotbar = entries.slice(0, slots);
-  while (bar.length < slots) bar.push(null);
-  return bar;
+  return defaultBar(classSkillsOf(classId, content), hotbarSlotCount(content));
 }
 
 /**
@@ -85,6 +80,11 @@ export function resolveHotbar(
   const bar: Hotbar = Array.from({ length: slots }, () => null);
   for (const row of rows) {
     if (!Number.isInteger(row.slot) || row.slot < 0 || row.slot >= slots) continue;
+    const draught = row.type === 'action' ? draughtOfRef(row.ref) : undefined;
+    if (draught) {
+      bar[row.slot] = { type: 'draught', id: draught };
+      continue;
+    }
     if (row.type === 'action' && isHotbarAction(row.ref)) {
       bar[row.slot] = { type: 'action', id: row.ref };
     } else if (row.type === 'skill' && isClassSkill(classId, row.ref, content)) {
@@ -115,6 +115,10 @@ export function applyHotbarSet(
 ): HotbarSetResult {
   if (message.slot >= current.length) return { ok: false, reason: 'slot_out_of_range' };
   const { entry } = message;
+  // M4.18: attack and sit have their own buttons; one on an older bar may only change its slot.
+  if (entry?.type === 'action' && !current.some((s) => s?.type === 'action' && s.id === entry.id)) {
+    return { ok: false, reason: 'basic_action' };
+  }
   if (entry?.type === 'skill' && !isClassSkill(classId, entry.id, content)) {
     return { ok: false, reason: 'not_class_skill' };
   }

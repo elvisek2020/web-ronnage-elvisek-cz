@@ -6,7 +6,15 @@
  * full bundle. Pure, no I/O.
  */
 import type { ShopRules } from './npcs';
-import type { EquipSlot, Item, ItemIcon, ItemStats, ItemType, Rarity } from './schemas';
+import type {
+  DraughtKind,
+  EquipSlot,
+  Item,
+  ItemIcon,
+  ItemStats,
+  ItemType,
+  Rarity,
+} from './schemas';
 import { sellUnitPrice } from './shop-prices';
 
 export interface ItemCatalogEntry {
@@ -26,6 +34,8 @@ export interface ItemCatalogEntry {
   /** Bonuses when equipped (`ItemStats` field names), null for non-equipment. */
   stats: ItemStats | null;
   use: { kind: 'restore_hp' | 'restore_mp'; amount: number } | null;
+  /** M4.18: kind of draught for the bar entry `{type: 'draught'}`, absent = none. */
+  draught?: DraughtKind;
   /** 1 for equipment, `balance.inventory.max_stack` for stackables. */
   maxStack: number;
   price: number;
@@ -108,6 +118,7 @@ function entryOf(
     reqLevel: item.req_level,
     stats: item.stats ? { ...item.stats } : null,
     use: item.use ? { kind: item.use.kind, amount: item.use.amount } : null,
+    ...(item.draught ? { draught: item.draught } : {}),
     maxStack: item.stackable ? maxStack : 1,
     price: item.price,
     sellPrice: sellUnitPrice(item, shop),

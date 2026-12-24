@@ -38,6 +38,7 @@ export const populateCommand: CommandHandler<PopulatePayload> = {
         created.push({
           index: state.slots.length + created.length,
           zoneId,
+          spawnIndex,
           mobId: spawn.mob,
           rare: spawn.rare ? { mobId: spawn.rare.mob, chance: spawn.rare.chance } : null,
           templateId: null,

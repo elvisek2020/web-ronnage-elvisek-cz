@@ -181,12 +181,13 @@ function countKill(ctx: SimContext, entity: EntityId, templateId: string): void 
 /**
  * `loot.kill_shares`: everybody with at least `credit_min_share` of the damage, and the killer,
  * whose CURRENT entity is within `credit_radius_m` of the corpse, dead or alive; ascending by
- * character id.
+ * character id. Returns the credited entities (M4.18: `countHunts` goes on with them).
  */
-export function creditKill(ctx: SimContext, kill: SimEvents['loot.kill_shares']): void {
+export function creditKill(ctx: SimContext, kill: SimEvents['loot.kill_shares']): EntityId[] {
   const { world, content } = ctx;
   const rules = content.quests?.rules;
-  if (!rules) return;
+  const entities: EntityId[] = [];
+  if (!rules) return entities;
   const credited = new Set(
     kill.shares
       .filter(({ share }) => share >= rules.credit_min_share - SHARE_EPSILON)
@@ -203,5 +204,7 @@ export function creditKill(ctx: SimContext, kill: SimEvents['loot.kill_shares'])
     if (zoneId !== undefined && world.get(entity, InZone)?.zoneId !== zoneId) continue;
     if (Math.hypot(position.x - kill.x, position.z - kill.z) > rules.credit_radius_m) continue;
     countKill(ctx, entity, kill.templateId);
+    entities.push(entity);
   }
+  return entities;
 }

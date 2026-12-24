@@ -1,5 +1,6 @@
 import type { SimContext, SystemDef } from '../../core';
-import { isMoving, MovePath, stopMoving } from '../movement';
+import { isMoving, isWalkingOffGround, MovePath, stopMoving } from '../movement';
+import { Position } from '../spatial';
 import { Mob } from '../spawn';
 import { Dead, Health, isInCombat } from '../vitals';
 import { DamageTally, Loot, LootApproach } from './components';
@@ -40,6 +41,11 @@ export const approachSystem: SystemDef = {
         continue;
       }
       if (distanceTo(ctx, picker, approach.lootId) <= range) {
+        // M4.18: a step further when the walk would end on ground that hurts.
+        const drop = world.require(approach.lootId, Position);
+        const inReach = (p: { x: number; z: number }) =>
+          Math.hypot(p.x - drop.x, p.z - drop.z) <= range;
+        if (isWalkingOffGround(ctx, entity, inReach)) continue;
         world.remove(entity, LootApproach);
         if (world.get(entity, MovePath)?.by === LOOT_MODULE_ID) {
           stopMoving(ctx, entity, 'arrived');

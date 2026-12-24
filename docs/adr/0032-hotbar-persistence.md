@@ -76,3 +76,8 @@ Výchozí lišta je útok a pak dovednosti třídy v pořadí knihy. Sednutí m�
 hned vedle útoku. Bod 2 (výchozí lišta se neukládá) zůstává, ale znamenal by, že by se lišta přeházela
 i starým postavám, které ji nikdy neměnily. Migrace `0016_m4_16_account_settings` jim proto jednou uloží lištu,
 kterou dosud viděly; bez sednutí začínají jen postavy založené později.
+
+## Dodatek M4.18 (2026-12-23): lišta jen na dovednosti a věci
+
+Výchozí lištu mění [ADR 0072](0072-basic-actions-default-bar.md): 1–5 dovednosti, 7 a 8 nejlepší lektvar (položka `draught`), útok
+a sednutí mají vlastní tlačítka vedle lišty. Uložené lišty zůstávají, tabulka se nemění.

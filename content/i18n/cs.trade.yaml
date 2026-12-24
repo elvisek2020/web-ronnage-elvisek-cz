@@ -1,0 +1,42 @@
+# M4.18 (docs/milestones/M4.18.md §9, §10): sale of anything and the legend of the atlas. Owner: W3. Required keys:
+# tools/content-build/src/trade-i18n-keys.ts. Gender-neutral, informal.
+ui.sale:
+  # Button under the bag: starts the list; the worth of the free materials beside it.
+  open: Prodat víc věcí
+  # Heading of the list, and the same button while a begun list waits.
+  title: Soupis k prodeji
+  # The bag holds nothing anybody buys.
+  nothing: V batohu není co prodat
+  # Names the group of the quick picks (screen readers).
+  pick: Vybrat celý druh
+  # Materials no quest of the game ever asks for / all of them / plain gear worse than the worn one.
+  pick_junk: Haraburdí
+  pick_materials: Suroviny
+  pick_worse: Slabší výbava
+  pick_draughts: Lektvary a jídlo
+  clear: Nic
+  mark: Přidat do soupisu
+  unmark: Vyřadit ze soupisu
+  hint: 'Věc přidáš zaškrtnutím v jejím rohu nebo klikem s klávesou {key}.'
+  # Beside the pieces of a line: „4 z 9“; the rest is kept for a quest.
+  of: 'z {total, number}'
+  all: vše
+  kept: '{count, plural, one {# kus zůstane} few {# kusy zůstanou} other {# kusů zůstane}} na úkol {quest}.'
+  empty: Zatím tu nic není. Zaškrtni věci v batohu, nebo vyber celý druh.
+  count: '{count, plural, one {# věc} few {# věci} other {# věcí}}'
+  sum: '{count, plural, one {# věc} few {# věci} other {# věcí}} za {amount, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}'
+  sell: Prodat všechno
+  # Question before the sale: {names} = one or two rare things of the list; confirm_more when there are more of them.
+  confirm: 'Prodat i vzácné věci ({names})?'
+  confirm_more: 'Prodat i vzácné věci ({names} a {count, plural, one {# další} few {# další} other {# dalších}})?'
+  # Line of keys under the window while the list is open.
+  key_enter: přidat / vyřadit
+  key_back: zrušit soupis
+  key_click: 'Klik na věc: přidat nebo vyřadit'
+  protected_quest: Potřebuje to tvůj úkol, neprodá se.
+  unsellable: Tohle nikdo nevykoupí.
+  full: '{max, plural, one {Najednou jde prodat jen # věc.} few {Najednou jdou prodat nejvýš # věci.} other {Najednou jde prodat nejvýš # věcí.}}'
+  # After a sale of more things than the merchant keeps.
+  back_limit: '{count, plural, one {Zpátky si vezmeš jen poslední z nich.} few {Zpátky si vezmeš jen poslední # z nich.} other {Zpátky si vezmeš jen posledních # z nich.}}'
+  # End of a long line in the chat journal.
+  more: 'a {count, plural, one {# další věc} few {# další věci} other {# dalších věcí}}'

@@ -1,7 +1,6 @@
 /**
  * DOM-free state of the orientation HUD (docs/milestones/M4.5.md §7.4–7.5): the current zone and
- * its guide, the area tracker, the explored-area fog (load, reveal, throttled save) and the map
- * pin (load, set, clear). The facade (`index.ts`) owns timers and DOM and calls `tick()` at the
+ * its guide, the area tracker and the explored-area fog (load, reveal, throttled save). The facade (`index.ts`) owns timers and DOM and calls `tick()` at the
  * nav rate; tests drive this class directly with a fake clock and a memory storage.
  */
 import type {
@@ -22,7 +21,6 @@ import {
   revealAround,
   type FogGrid,
 } from './fog';
-import { clampToZone } from './geometry';
 import {
   knownRegions,
   shownFog,
@@ -30,17 +28,7 @@ import {
   type ShownFog,
   type ZoneRegions,
 } from './known-regions';
-import {
-  fogStorageKey,
-  type KeyValueStorage,
-  parsePin,
-  pinStorageKey,
-  safeGet,
-  safeRemove,
-  safeSet,
-  serializePin,
-  type MapPin,
-} from './nav-storage';
+import { fogStorageKey, type KeyValueStorage, safeGet, safeSet } from './nav-storage';
 
 /** The fog is written at most this often while it changes (and always on `flush`). */
 export const FOG_SAVE_INTERVAL_MS = 5_000;
@@ -60,7 +48,6 @@ export class NavModel {
   private fogGrid: FogGrid | null = null;
   private fogDirty = false;
   private lastFogSave = Number.NEGATIVE_INFINITY;
-  private pinValue: MapPin | null = null;
   private readonly tracker = new AreaTracker<WorldGuideArea>([]);
   /** Bumped whenever the fog changes (the map redraws its fog layer only then). */
   fogVersion = 0;
@@ -128,10 +115,6 @@ export class NavModel {
     return true;
   }
 
-  get pin(): MapPin | null {
-    return this.pinValue;
-  }
-
   /** Confirmed area of the own character (null = none or no fix yet). */
   get area(): WorldGuideArea | null {
     return this.tracker.area;
@@ -143,7 +126,7 @@ export class NavModel {
   }
 
   /**
-   * Switches to a zone (welcome): saves the previous fog, loads pin and fog of the new one and
+   * Switches to a zone (welcome): saves the previous fog, loads the fog of the new one and
    * resets the area tracker (the next fix announces its area at once). The same zone again
    * (scene loaded after `welcome`, reconnect) keeps everything, so the banner does not repeat.
    */
@@ -169,10 +152,6 @@ export class NavModel {
     this.fogVersion++;
     this.regions = null;
     this.updateRegions();
-    this.pinValue = parsePin(safeGet(this.storage, pinStorageKey(this.characterId, zone.id)), {
-      width: zone.width,
-      depth: zone.depth,
-    });
   }
 
   /** M4.15: the character stands somewhere else now: its area counts with the next fix. */
@@ -195,29 +174,6 @@ export class NavModel {
   /** Writes the fog now when it changed (leaving the world, zone change). */
   flush(nowMs: number): void {
     if (this.fogDirty) this.saveFog(nowMs);
-  }
-
-  /** Sets the pin of this character and zone (clamped into the zone). */
-  setPin(x: number, z: number): MapPin | null {
-    if (!this.zoneInfo || !Number.isFinite(x) || !Number.isFinite(z)) return null;
-    const pin = clampToZone(x, z, this.zoneInfo.width, this.zoneInfo.depth);
-    this.pinValue = pin;
-    if (
-      this.storage &&
-      !safeSet(this.storage, pinStorageKey(this.characterId, this.zoneInfo.id), serializePin(pin))
-    )
-      this.storage = null;
-    return pin;
-  }
-
-  clearPin(): void {
-    if (!this.zoneInfo) return;
-    this.pinValue = null;
-    if (
-      this.storage &&
-      !safeRemove(this.storage, pinStorageKey(this.characterId, this.zoneInfo.id))
-    )
-      this.storage = null;
   }
 
   private saveFog(nowMs: number): void {

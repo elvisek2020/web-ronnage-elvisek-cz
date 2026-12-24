@@ -54,6 +54,7 @@ describe('GAME_MODULES', () => {
         'combat',
         'effects',
         'gm',
+        'hazards',
         'spawn',
         'progression',
         'discovery',
@@ -105,6 +106,8 @@ describe('GAME_MODULES', () => {
       // M6 (ADR 0049): talking on arrival, then the leash of a conversation.
       ['npc.approach', 'update', 22],
       ['npc.leash', 'update', 23],
+      // M4.18 (ADR 0070): the ground burns after the fights, before the channels it interrupts.
+      ['hazards.burn', 'update', 30],
       ['travel.channel', 'update', 50],
       ['quests.use', 'update', 51],
       ['vitals.regen', 'post_update', -10],

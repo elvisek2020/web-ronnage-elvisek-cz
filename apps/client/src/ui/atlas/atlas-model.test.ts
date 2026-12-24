@@ -355,7 +355,7 @@ describe('opening view and clicks (M4.15)', () => {
     rights: MapRights,
     mark: ReturnType<typeof stone> | null,
     at: { x: number; z: number } = point,
-  ) => atlasClickAction({ button: 'left', point: at, stone: mark, onPin: true }, zone, rights);
+  ) => atlasClickAction({ point: at, stone: mark }, zone, rights);
   const states = ['here', 'known', 'unknown'] as const;
 
   it('left click of a player travels or selects a stone and never walks (M4.17)', () => {
@@ -370,28 +370,16 @@ describe('opening view and clicks (M4.15)', () => {
   });
 
   it('the staff test mode walks to the ground, staff jump to any stone (M4.17)', () => {
-    const superMode = { walk: true, jump: true };
+    const superMode = { walk: true, jump: true, coordinates: false };
     expect(left(superMode, null)).toEqual({ kind: 'walk', x: 500, z: 600 });
     expect(left(superMode, null, { x: -1, z: 5 })).toBeNull();
-    const staff = { walk: false, jump: true };
+    const staff = { walk: false, jump: true, coordinates: false };
     expect(left(staff, null)).toBeNull();
     for (const rights of [staff, superMode]) {
       for (const state of [...states, 'travel'] as const) {
         expect(left(rights, stone(state))).toEqual({ kind: 'jump', waystoneId: 'lipovec' });
       }
     }
-  });
-
-  it('right click sets the pin (also on a stone) or removes the one it hits', () => {
-    const right = (onPin: boolean, at = point) =>
-      atlasClickAction(
-        { button: 'right', point: at, stone: stone('travel'), onPin },
-        zone,
-        NO_MAP_RIGHTS,
-      );
-    expect(right(false)).toEqual({ kind: 'set_pin', x: 500, z: 600 });
-    expect(right(true)).toEqual({ kind: 'clear_pin' });
-    expect(right(false, { x: 1, z: 2000 })).toBeNull();
   });
 
   it('a destination outside the view is pulled inside its edge', () => {

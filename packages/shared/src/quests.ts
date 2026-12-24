@@ -26,6 +26,11 @@ export interface QuestProgress {
   counts: Readonly<Record<string, number>>;
   /** `use` objectives: indices of the used points of the object (every point counts once). */
   points: Readonly<Record<string, readonly number[]>>;
+  /**
+   * M4.18 rare hunts (docs/milestones/M4.18.md §4): objective id → ordinary kills on the ground of the wanted mob since it
+   * last came for this hunter; absent = none.
+   */
+  hunt?: Readonly<Record<string, number>>;
   /** Contracts: the day of acceptance, `YYYY-MM-DD`; quests: ''. */
   period: string;
 }

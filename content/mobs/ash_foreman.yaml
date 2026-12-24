@@ -30,3 +30,5 @@ xp: 2573
 sp: 214
 drop_table: drop.ash_foreman
 respawn_s: 35
+# M4.18: at home on the glowing cracks, takes no way round them.
+hazard_proof: [ember]

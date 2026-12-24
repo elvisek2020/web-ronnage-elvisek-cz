@@ -80,6 +80,8 @@ export interface WorldHud extends Screen {
   mountNav(element: HTMLElement): void;
   /** M4.5: run pill from `run_state`; null hides it (before the first message). */
   setRunState(state: { run: boolean; locked: boolean } | null): void;
+  /** M4.18: the location code of staff, right of the run pill. */
+  mountLocation(element: HTMLElement): void;
   /** M4.16: „Monitor výkonu“ at the bottom left, between the run pill and the chat. */
   mountMonitor(element: HTMLElement): void;
   /**
@@ -418,6 +420,9 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
       const pill = runPillState(state);
       runPill.dataset.state = pill;
       runPill.textContent = t(`ui.run.${pill}`);
+    },
+    mountLocation(pill) {
+      runPill.after(pill);
     },
     mountMonitor(monitor) {
       meta.after(monitor);

@@ -15,6 +15,7 @@ import {
   nudges,
   standPoint,
 } from './world-scenario';
+import { WILDS_CONTENT } from './world-wilds-scenario';
 
 const read = (path: string) =>
   readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), 'utf8');
@@ -186,5 +187,20 @@ describe('world helpers', () => {
     expect(arrivalProblem({ x: 403, z: 416 }, stone, 4, 0.6)).toBeNull();
     expect(arrivalProblem({ x: 405, z: 416 }, stone, 4, 0.6)).toMatch(/5\.00 m/);
     expect(arrivalProblem(undefined, stone, 4, 0.6)).toMatch(/missing/);
+  });
+});
+
+describe('wilds scenario constants (M4.18)', () => {
+  it('match the balance, the quest and its ground', () => {
+    const balance = read('content/balance.yaml');
+    const share = Number(/ember: \{ hp_pct_per_s: ([0-9.]+)/.exec(balance)?.[1]);
+    const interval = Number(/^hazards:\n\s+interval_ms: (\d+)/m.exec(balance)?.[1]);
+    expect(interval).toBe(WILDS_CONTENT.intervalMs);
+    expect((share * interval) / 1000).toBeCloseTo(WILDS_CONTENT.burnShare);
+    const { hunt } = WILDS_CONTENT;
+    expect(zoneYaml).toContain(`rare: { mob: ${hunt.mob}, chance: 0.06, after: ${hunt.after} }`);
+    expect(zoneYaml).toContain(`{ npc: ${hunt.giver.id}, x: ${hunt.giver.x}, z: ${hunt.giver.z},`);
+    const quest = read('content/quests/side_1.yaml').split(`- id: ${hunt.quest}\n`)[1];
+    expect(quest).toMatch(new RegExp(`^\\s+category: side\\n[^-]*min_level: ${hunt.level}\\n`));
   });
 });

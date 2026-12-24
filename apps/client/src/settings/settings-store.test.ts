@@ -20,6 +20,8 @@ import {
   migrateChatToggleBinding,
   migrateM410ToV6,
   parseStoredSettings,
+  bindingsFrom,
+  giveAttackItsKey,
 } from './settings-store';
 import { SETTINGS_VERSION } from './settings-schema';
 import {
@@ -34,7 +36,15 @@ import {
 } from '../input/keymap';
 
 /** M4.16: what the migration to v7 changes for a player with untouched defaults. */
-const ALL_CHANGES = [...KEYS_NOTICE_CHANGES];
+/** Of a player with the old defaults: the attack had a key (`attack`, not `attack_key`). */
+const ALL_CHANGES = KEYS_NOTICE_CHANGES.filter((change) => change !== 'attack_key');
+
+/** What untouched older keys become: the first v7 set, then the attack on E (M4.18). */
+function migratedBindings(): Record<KeyActionId, KeySlots> {
+  const bindings = m416Bindings();
+  giveAttackItsKey(bindings);
+  return bindings;
+}
 
 class MemoryStorage implements SettingsStorage {
   readonly data = new Map<string, string>();
@@ -101,7 +111,11 @@ describe('parseStoredSettings', () => {
       graphics: { quality: 'high' },
       camera: { sensitivity: 0.35, invert: false, autoFollow: true },
       // M4.5: a v1 record gets the defaults of the v2 sections.
-      controls: { ...DEFAULT_SETTINGS.controls, bindings: m416Bindings(), keysNotice: ALL_CHANGES }, // M4.16: an older record
+      controls: {
+        ...DEFAULT_SETTINGS.controls,
+        bindings: migratedBindings(),
+        keysNotice: ALL_CHANGES,
+      }, // M4.16: an older record
       // M4.16: the FPS counter was on, so the monitor is.
       interface: { ...DEFAULT_SETTINGS.interface, monitor: true },
     } satisfies ClientSettings);
@@ -112,7 +126,11 @@ describe('parseStoredSettings', () => {
     expect(parseStoredSettings(raw)).toEqual({
       ...DEFAULT_SETTINGS,
       graphics: { quality: 'medium' },
-      controls: { ...DEFAULT_SETTINGS.controls, bindings: m416Bindings(), keysNotice: ALL_CHANGES },
+      controls: {
+        ...DEFAULT_SETTINGS.controls,
+        bindings: migratedBindings(),
+        keysNotice: ALL_CHANGES,
+      },
     });
   });
 
@@ -363,7 +381,7 @@ describe('settings v2 → v3 key migration (M4.6)', () => {
   it('moves stop from S to X and gives the move actions W/S/A/D', () => {
     const { settings, migration } = loadStoredSettings(v2Record(v2Bindings()));
     expect(migration.stopMoved).toBe(true);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.alwaysRun).toBe(true);
   });
 
@@ -410,7 +428,7 @@ describe('settings v2 → v3 key migration (M4.6)', () => {
     expect(loadStoredSettings(v2Record(v2Bindings(), null)).migration.stopMoved).toBe(true);
     const v1 = loadStoredSettings(JSON.stringify({ version: 1, graphics: { quality: 'low' } }));
     expect(v1.migration.stopMoved).toBe(false);
-    expect(v1.settings.controls.bindings).toEqual(m416Bindings());
+    expect(v1.settings.controls.bindings).toEqual(migratedBindings());
   });
 
   it('a v3 record is not migrated (S on stop is a deliberate choice then)', () => {
@@ -473,7 +491,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     const { settings } = loadStoredSettings(record(v3Bindings(), 3));
     expect(settings.version).toBe(7);
     expect(settings.controls.bindings.sit).toEqual(['KeyV', null]);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.clickAttack).toBe('instant');
     expect(settings.controls.alwaysRun).toBe(true);
   });
@@ -510,7 +528,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     bindings.camera_right = ['KeyE', null];
     const { settings, migration } = loadStoredSettings(record(bindings, 2));
     expect(migration.stopMoved).toBe(true);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
   });
 
   it('a v2 record with V on a game action keeps it there and sit stays empty', () => {
@@ -548,7 +566,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     delete bindings.chat_toggle;
     const { settings } = loadStoredSettings(record(bindings, 4));
     expect(settings.controls.bindings.chat_toggle).toEqual(['KeyH', null]);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
   });
 
   it('M4.8.1: H already on another action keeps it there and chat_toggle stays empty', () => {
@@ -573,7 +591,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     const { settings } = loadStoredSettings(record(bindings, 4));
     expect(settings.controls.bindings.pickup).toEqual(['KeyF', 'Space']); // M4.16: G, moved by v7
     expect(settings.controls.bindings.inventory).toEqual(['KeyI', 'KeyB']);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
   });
 
   it('M5: G or I already on another action stays there and the new action stays empty', () => {
@@ -627,7 +645,7 @@ describe('settings v4 → v5 migration (M7)', () => {
   it('gives the hotbar keys 1–5, T and K when they are free', () => {
     const { settings } = loadStoredSettings(record(v4Bindings()));
     expect(settings.version).toBe(7);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.bindings.hotbar_1).toEqual(['Digit1', null]);
     expect(settings.controls.bindings.hotbar_5).toEqual(['Digit5', null]);
     expect(settings.controls.bindings.target_attacker).toEqual(['KeyT', null]);
@@ -650,7 +668,7 @@ describe('settings v4 → v5 migration (M7)', () => {
 
   it('V (sit) keeps its own action', () => {
     const { settings } = loadStoredSettings(record(v4Bindings()));
-    expect(settings.controls.bindings.attack).toEqual([null, null]); // M4.16: F until v7
+    expect(settings.controls.bindings.attack).toEqual(['KeyE', null]); // M4.16 took F, M4.18 gave E
     expect(settings.controls.bindings.sit).toEqual(['KeyV', null]);
   });
 
@@ -659,7 +677,7 @@ describe('settings v4 → v5 migration (M7)', () => {
     delete bindings.sit;
     delete bindings.chat_toggle;
     const { settings } = loadStoredSettings(record(bindings, 3));
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
   });
 
   it('one v4 → v5 migration carries both M5 (G, I) and M7 (1–5, T, K) actions', () => {
@@ -673,7 +691,7 @@ describe('settings v4 → v5 migration (M7)', () => {
     expect(settings.controls.bindings.inventory).toEqual(['KeyI', 'KeyB']);
     expect(settings.controls.bindings.hotbar_1).toEqual(['Digit1', null]);
     expect(settings.controls.bindings.skill_book).toEqual(['KeyK', null]);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     // A key already used in the v4 record wins over both milestones' defaults.
     const taken = v4Bindings();
     delete taken.pickup;
@@ -721,7 +739,7 @@ describe('settings v5 → v6 migration (M4.9)', () => {
   it('gives slots 6–10 the keys 6–9 and 0 when they are free', () => {
     const { settings } = loadStoredSettings(record(v5Bindings()));
     expect(settings.version).toBe(7);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.bindings.hotbar_6).toEqual(['Digit6', null]);
     expect(settings.controls.bindings.hotbar_9).toEqual(['Digit9', null]);
     expect(settings.controls.bindings.hotbar_10).toEqual(['Digit0', null]);
@@ -768,7 +786,7 @@ describe('settings v5 → v6 migration (M4.9)', () => {
     }
     const { settings } = loadStoredSettings(record(bindings, 4));
     expect(settings.version).toBe(7);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     // A key taken in the v4 record blocks the v6 slot as well as the v5 ones.
     bindings.camera_left = ['KeyQ', 'Digit9'];
     bindings.character = ['Digit2', null];
@@ -782,7 +800,7 @@ describe('settings v5 → v6 migration (M4.9)', () => {
     const bindings = v5Bindings();
     delete bindings.sit;
     const { settings } = loadStoredSettings(record(bindings, 3));
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
   });
 
   it('keeps a v6 record untouched (an empty slot is a deliberate choice then)', () => {
@@ -825,7 +843,7 @@ describe('settings v6 (M4.10: autoLoot, admin_menu)', () => {
     expect(settings.version).toBe(7);
     expect(settings.controls.autoLoot).toBe(true);
     expect(settings.controls.bindings.admin_menu).toEqual(['F10', null]);
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     // Everything else of the v5 record is kept.
     expect(settings.controls.clickAttack).toBe('second_click');
   });
@@ -954,7 +972,7 @@ describe('settings v6 → v7 migration (M4.16)', () => {
 
   it('moves untouched defaults, turns running on and asks for one notice', () => {
     const { settings, migration } = load(v6Bindings());
-    expect(settings.controls.bindings).toEqual(m416Bindings());
+    expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.alwaysRun).toBe(true);
     expect(settings.controls.keysNotice).toEqual(ALL_CHANGES);
     expect(migration.toV7).toBe(true);
@@ -995,7 +1013,7 @@ describe('settings v6 → v7 migration (M4.16)', () => {
     const { controls } = load(v6Bindings(), { alwaysRun: true }).settings;
     expect(controls.bindings.run_hold).toEqual(['ShiftLeft', 'ShiftRight']);
     expect(controls.alwaysRun).toBe(true);
-    expect(controls.keysNotice).toEqual(['attack', 'pickup', 'inventory']);
+    expect(controls.keysNotice).toEqual(['attack', 'pickup', 'inventory', 'camera']);
   });
 
   it('runs once: the old keys set by hand afterwards stay', () => {
@@ -1022,6 +1040,42 @@ describe('settings v6 → v7 migration (M4.16)', () => {
     expect(monitor(true, false)).toBe(true);
     expect(monitor(false, true)).toBe(false); // on by default: says nothing
     expect(monitor(false, false)).toBe(false);
+  });
+});
+
+describe('the attack without a key gets E (M4.18)', () => {
+  const load = (bindings: Record<KeyActionId, KeySlots>) =>
+    loadStoredSettings(
+      JSON.stringify({ version: 7, controls: { ...DEFAULT_SETTINGS.controls, bindings } }),
+    ).settings.controls;
+
+  it('for the untouched keys of the first v7 release, with lines about the attack and the camera', () => {
+    const { bindings, keysNotice } = load(m416Bindings());
+    expect(bindings).toEqual({
+      ...m416Bindings(),
+      attack: ['KeyE', null],
+      camera_left: [null, 'ArrowLeft'],
+      camera_right: [null, 'ArrowRight'],
+    });
+    expect(keysNotice).toEqual(['attack_key', 'camera']);
+    expect(load(bindings)).toMatchObject({ bindings, keysNotice: [] }); // nothing left to do
+  });
+
+  it('also for the keys that come from the account', () => {
+    expect(bindingsFrom(m416Bindings(), defaultBindings())).toEqual(migratedBindings());
+  });
+
+  it('never against a choice: unbound by hand, own camera keys, E in use', () => {
+    const own: Partial<Record<KeyActionId, KeySlots>>[] = [
+      { ...defaultBindings(), attack: [null, null] },
+      { camera_right: ['KeyE', null] },
+      { attack: ['KeyZ', null] },
+      { sit: ['KeyE', null] },
+    ];
+    for (const change of own) {
+      const bindings = { ...m416Bindings(), ...change };
+      expect(load(bindings)).toMatchObject({ bindings, keysNotice: [] });
+    }
   });
 });
 

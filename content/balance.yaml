@@ -168,12 +168,27 @@ regen:
   # (out_of_combat_s), and any own movement, attack or hit taken stands the character up.
   sit_factor: 3
 
+# M4.18 (ADR 0070, docs/milestones/M4.18.md §2, sim module `hazards`): ground that hurts players, never creatures. The keys of
+# `grounds` are ground types of the map. A burn takes hp_pct_per_s x interval_ms / 1000 of the maximum health (0.07 x 0.5 s =
+# 3.5 %): the first one with the first contact, so running over one crack costs 3.5 %, crossing the crater about 20 % and
+# standing kills after 14 s. path_cost_m = what a metre through it counts for a click on top of its length (a way round a
+# crack one metre wide is taken up to 6 m longer).
+hazards:
+  interval_ms: 500
+  release_ms: 900
+  regen_pause_s: 3
+  grace_s: 30
+  grounds:
+    ember: { hp_pct_per_s: 0.07, path_cost_m: 6 }
+
 # Mob spawning (M3, sim module `spawn`). Respawn time is per mob (`respawn_s` in content/mobs).
 spawn:
   # A dead mob lies on the ground this long before it disappears.
   corpse_s: 4
   # Random points tried inside a spawn area before taking the nearest walkable spot.
   spawn_attempts: 20
+  # M4.18: the rare mob of a hunt comes this long after the kill that called it (corpse_s is over by then).
+  rare_arrival_s: 6
 
 # Mob behaviour (M3, sim module `ai`). Aggro and leash ranges are per mob (content/mobs).
 ai:

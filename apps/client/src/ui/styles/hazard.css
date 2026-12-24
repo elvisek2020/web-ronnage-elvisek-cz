@@ -1,0 +1,51 @@
+/*
+ * M4.18 (docs/milestones/M4.18.md §2.6): ground that hurts in the HUD: the edge of the screen and the chip in the
+ * row of own effects (skills.css). No filter and no blend: the edge covers the whole canvas.
+ */
+.hazard-edge {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, rgb(255 110 24 / 62%), transparent 17%),
+    linear-gradient(180deg, rgb(255 110 24 / 34%), transparent 11%),
+    linear-gradient(90deg, rgb(255 110 24 / 42%), transparent 9%),
+    linear-gradient(270deg, rgb(255 110 24 / 42%), transparent 9%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hazard-edge.is-on {
+  opacity: 0.45;
+}
+
+.hazard-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The row shows as soon as it holds the chip, with or without another effect (`hidden` is `!important`, hud.css). */
+.effect-row.effect-row--self:has(.effect-icon--hazard) {
+  display: flex !important;
+}
+
+.effect-icon--hazard {
+  border-color: #ff7a2e;
+  background: radial-gradient(circle at 50% 78%, #a83408, #2a0f06 78%);
+  color: #ffc163;
+}
+
+.effect-icon--hazard .icon {
+  width: 18px;
+  height: 18px;
+  fill: rgb(255 150 50 / 38%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hazard-edge {
+    transition: opacity 0.3s ease-out;
+  }
+}

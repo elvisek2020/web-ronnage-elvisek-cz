@@ -47,13 +47,12 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 
 ## Lišta a dovednosti
 
-- Výchozí lišta (`defaultHotbar`, stejné pravidlo jako server): útok, sednout, první
-  `hotbar_slots − 2` dovednosti třídy v pořadí knihy (M4.9: 10 slotů, takže se vejde všech pět
-  dovedností třídy a tři sloty zůstanou prázdné). Ukazuje se, než po spawnu, převzetí nebo
+- Výchozí lišta (`defaultHotbar` = `defaultBar` z `@ronnage/shared`, stejná jako na serveru; M4.18, [ADR 0072](../adr/0072-basic-actions-default-bar.md)):
+  dovednosti třídy v pořadí knihy na 1–5, nejlepší léčivý lektvar na 7, nejlepší lektvar many na 8. Ukazuje se, než po spawnu, převzetí nebo
   obnovení spojení dorazí `hotbar`. Bez katalogu (starší bundle) má lišta
   `FALLBACK_HOTBAR_SLOTS` (10) slotů.
-- Aktivace slotu (klávesa 1–9 a 0 nebo klik, `App.useHotbarSlot`): útok → záměr `attack`,
-  sednout → jako `V`, dovednost → `App.useSkill`.
+- Aktivace slotu (klávesa 1–9 a 0 nebo klik, `App.useHotbarSlot`): dovednost → `App.useSkill`, věc a nejlepší lektvar →
+  `App.useItemSlot`, na starší liště útok → záměr `attack` a sednout → jako `V`.
 - `useSkill` odmítne lokálně (stejnými texty jako server) nenaučenou dovednost
   (`error.skill_level`), běžící sesílání (`error.skill_casting`), běžící obnovení nebo GCD
   (`error.skill_cooldown`, s tolerancí 150 ms) a u dovednosti na nepřítele chybějící
@@ -74,8 +73,9 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
   kniha dovedností → okno postavy → cíl (`ui/escape.ts`, akce `close_skill_book`). Okno postavy
   (`C`, `I`, M4.14) a kniha se navzájem zavírají, otevřené je jen jedno.
 - **Rozložení (M4.9, `ui/styles/skills.css`):** nahoře hlavička a krátká nápověda, pak **Základní
-  akce** jako jedna řada kompaktních dlaždic (ikona = úchyt pro přetažení, jméno, `Na liště: N`,
-  „Na lištu“) a **Dovednosti povolání** jako mřížka kompaktních karet: ikona (úchyt), jméno,
+  akce** jako jedna řada kompaktních dlaždic (M4.18: jen popis a odkud se použijí, „Vlevo od lišty nebo klávesa E“,
+  `ui.basics.book_*`; bez „Na lištu“ a bez přetahování), na konci **Lektvary na lištu** (dvě dlaždice „nejlepší lektvar“ s „Na
+  lištu“ a přetažením, obrázek = který by se teď vypil) a **Dovednosti povolání** jako mřížka kompaktních karet: ikona (úchyt), jméno,
   jeden řádek údajů (`Od úrovně N` nebo u nenaučené zvýrazněné `Dostupné od úrovně N`, pak mana,
   obnovení, sesílání nebo okamžité, dosah, cíl; části oddělené tečkou, tečka na začátku
   zalomeného řádku se ořízne), popis oříznutý na dva řádky, dole `Na liště: 3, 7` a „Na lištu“.

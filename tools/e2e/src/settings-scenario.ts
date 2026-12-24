@@ -8,8 +8,11 @@
  *    newer one, fog is merged; both read the same.
  * 3. Refused: no token 401, unknown section, a section over its limit, a broken body 400.
  * 4. A stranger neither reads nor writes the sections of the character.
+ * 4b. M4.18: the quests a character tracks, in their order and folded, are the same on another device after a new
+ *    login; only that character has them.
  * 5. Deleting the character deletes its sections, the account keeps its own.
  */
+import { isDeepStrictEqual } from 'node:util';
 import {
   ACCOUNT_SETTINGS_SECTIONS,
   AccountSettingsResponseSchema,
@@ -122,6 +125,29 @@ export async function runSettings(options: E2eOptions): Promise<void> {
   check(
     (await write(stranger.accessToken, fog(FOG.last, 0))).length === 0,
     'the stranger wrote a section of a foreign character',
+  );
+
+  log('4b. tracked quests: order and folding survive a new login on another device');
+  const tracking = {
+    tracked: ['quest.light_on_tower', 'quest.smoke_and_thyme', 'quest.honey_meadow'],
+    folded: true,
+  };
+  await write(first.accessToken, {
+    section: 'tracking',
+    characterId: character.id,
+    format: 1,
+    ageMs: 0,
+    data: tracking,
+  });
+  const other = await loginOrRegister(http, players.a, password, log);
+  const own = sectionOf(await read(other.accessToken), 'tracking');
+  check(
+    own?.characterId === character.id && isDeepStrictEqual(own.data, tracking),
+    `the other device reads ${JSON.stringify(own)}`,
+  );
+  check(
+    sectionOf(await read(stranger.accessToken), 'tracking') === undefined,
+    'the stranger reads the tracked quests',
   );
 
   log('5. deleting the character deletes its sections');

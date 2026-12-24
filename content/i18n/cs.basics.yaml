@@ -1,0 +1,23 @@
+# M4.18 (docs/milestones/M4.18.md §6–§8): basic actions beside the bar, draughts on the bar, the line of quests and the
+# location code. Owner: W2. Required keys: tools/content-build/src/basics-i18n-keys.ts. Gender-neutral, informal.
+error.hotbar_basic_action: Útok a sednutí mají vlastní tlačítka vedle lišty.
+ui.basics:
+  label: Základní akce
+  attack: Útok
+  sit: Sednout si
+  stand: Vstát
+  # Skill book: where attack and sit are used from.
+  book_attack: 'Vlevo od lišty{key, select, none {} other { nebo klávesa {key}}}.'
+  book_sit: 'Vlevo od lišty{key, select, none {} other { nebo klávesa {key}}}.'
+ui.draught:
+  healing: Nejlepší léčivý lektvar
+  mana: Nejlepší lektvar many
+  hint: Vypije nejsilnější, který máš v batohu a na který máš úroveň.
+  none: V batohu žádný není.
+  # Heading of the two rows at the end of the skill book.
+  book: Lektvary na lištu
+ui.location:
+  setting: Zobrazit polohu
+  setting_hint: Dole u chatu dvě čísla v metrech (x-z), v mapě totéž u myši. Pamatuje si to tohle zařízení.
+  title: 'Poloha {code}. Kliknutím ji zkopíruješ.'
+  copied: Poloha {code} je ve schránce.

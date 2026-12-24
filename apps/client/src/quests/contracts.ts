@@ -32,6 +32,23 @@ export interface QuestTarget {
   /** Localised words of what to do there („Natrhej mateřídoušku“, „Vrať se: …“). */
   goal: string;
   ready: boolean;
+  /** M4.18: the rare creature of a hunt stands there now (star on the maps, moves on). */
+  rare?: true;
+}
+
+/** M4.18 (docs/milestones/M4.18.md §4): a running quest that waits for a rare creature. */
+export interface QuestHuntView {
+  questId: string;
+  objectiveId: string;
+  mobId: string;
+  /** Localised name of the creature. */
+  name: string;
+  /** Ordinary creatures of its ground beaten since it came last. */
+  kills: number;
+  /** After so many it comes at the latest. */
+  after: number;
+  /** Where it is now, null = it has not come yet. */
+  at: GroundPoint | null;
 }
 
 /** One line of the tracker: a tracked quest, or the next step of the story when nothing is tracked. */
@@ -82,6 +99,8 @@ export interface QuestStore {
   /** Mob templates a tracked quest still wants (lozenge before the name). */
   wantedMobs(): ReadonlySet<string>;
   isDone(questId: string): boolean;
+  /** M4.18: rare hunts of all running quests, tracked or not; `at` is the place of this moment. */
+  hunts?(): readonly QuestHuntView[];
   /** After every change of any view; returns the unsubscribe function. */
   subscribe(listener: () => void): () => void;
 }

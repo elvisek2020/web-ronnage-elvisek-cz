@@ -1,7 +1,7 @@
 import { regenPerTick } from '@ronnage/shared';
 import type { SystemDef } from '../../core';
 import { regenFactorOf } from './api';
-import { CombatClock, Dead, Faction, Health, Mana, RegenCarry } from './components';
+import { CombatClock, Dead, Faction, Health, Mana, RegenCarry, RegenPause } from './components';
 
 /**
  * `vitals.regen` (post_update, order -10): alive entities out of combat for
@@ -21,6 +21,9 @@ export const regenSystem: SystemDef = {
     for (const entity of world.query(Health, CombatClock)) {
       if (world.has(entity, Dead)) continue;
       if (now - world.require(entity, CombatClock).lastMs < quietMs) continue;
+      const pause = world.get(entity, RegenPause);
+      if (pause && now < pause.untilMs) continue;
+      if (pause) world.remove(entity, RegenPause);
       const health = world.require(entity, Health);
       const mana = world.get(entity, Mana);
       const monster = world.get(entity, Faction)?.id === 'monster';

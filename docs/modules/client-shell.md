@@ -97,7 +97,8 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
 - ADR 0054: na Macu a Windows je pod nabídkou „Stáhnout aplikaci“, v aplikaci „Je nová verze aplikace …“, jen
   když server má platný `/download/latest.json`; nabídka se kvůli ní neposune. Adresa `/#download`
   otevře panel, nebo jednou řekne, proč to tady nejde. Podrobnosti v [desktop.md](desktop.md).
-- M4.9: přihlášenému hráči ukazuje úvodní obrazovka „Přihlášený účet: …“ v levém dolním rohu
+- M4.9: přihlášenému hráči ukazuje úvodní obrazovka „Přihlášený účet: …“ dole, vystředěný pod
+  tlačítky nabídky
   (`.title__account`, absolutně ve spodním odsazení sekce pod řádkem nápovědy kláves, takže se
   s ní nikdy nepřekryje; dlouhá adresa končí třemi tečkami, celá je v `title`; pravý roh patří
   verzi klienta). Čistá funkce `titleAccountLine(signedIn, email)`.
@@ -131,7 +132,7 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   dokola (fungují i z tlačítka „Vstoupit do světa“), `Home`/`End` na kartě, `Enter` nebo dvojklik
   vstoupí do světa. Pod kartami čárkovaná karta „Nová postava“ s počtem volných míst (mimo listbox),
   pod postavou jméno, povolání a úroveň a jediné zlaté tlačítko „Vstoupit do světa“. Dole vlevo jen
-  „Hlavní nabídka“ (když ji `App` předá) a účet; M4.9 odebral „Odhlásit se“ (odhlášení zůstává
+  „Hlavní nabídka“ (když ji `App` předá), široké jako karty a vysoké jako „Vstoupit do světa“; účet je jen na úvodní obrazovce; M4.9 odebral „Odhlásit se“ (odhlášení zůstává
   v nabídce úvodní obrazovky a v herní nabídce).
 - **Nová postava:** tři číslované části, žádný průvodce po krocích: **1 Povolání** vlevo (karty
   stejné výšky), **2 Vzhled** vpravo, **3 Jméno postavy** s jediným zlatým tlačítkem pod postavou.
@@ -550,7 +551,7 @@ Jen klient, protokol ani simulace se nemění.
   po `welcome` a po načtení scény zóny, `setActive(false)` při otevřené herní nabídce nebo
   skryté kartě, `destroy()` při odchodu ze světa. Klik do minimapy otevře atlas
   (`App.toggleMap`, od M4.17 se podle map nechodí). Průvodce světem (`bakedWorldGuide()`) a úložiště pro
-  špendlík a mlhu předává `main.ts`.
+  prozkoumanou mapu předává `main.ts`.
 - Jmenovky mobů mají třídu `nameplate--con-<pásmo>` podle `conBand(vlastní úroveň, úroveň
 moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivity; barva i tvar
   (▼ ● ▲ ▲▲ přes CSS `::before`) jsou v `ui/styles/controls.css`. Rámeček cíle ukazuje pásmo,
@@ -655,6 +656,9 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   uloží. **Dvě karty (M4.16):** `reread()` převezme zápis jiné karty (událost `storage`) a `set()` zapíše jen to, co
   se liší od toho, co stránka znala, takže stará karta nevrátí staré hodnoty. `interface.monitor` nahrazuje `graphics.showFps` a `interface.showPing`; zapne se jen tomu, kdo měl FPS
   (odezva byla výchozí, takže o přání nic neříká).
+  **M4.18, bez nové verze:** `giveAttackItsKey` dá útoku `E` (kameře jen šipky) hráči, který má pořád přesně klávesy prvního vydání
+  s v7 (útok bez klávesy, kamera na `Q` a `E`); platí při načtení i pro klávesy z účtu, nic ručně změněného nepřepíše. Oznámení má
+  řádek o útoku (`attack_key`, bez „dřív F“) i o kameře (`camera`: „dřív Q a E“) ([ADR 0072](../adr/0072-basic-actions-default-bar.md)).
 - **Nastavení v6 (M4.10, předchozí; sdílené se souběžným M4.9):** stejný klíč `ronnage.settings.v1`,
   `version` 6, nové pole `controls.autoLoot` („Automaticky sbírat kořist“ v sekci Ovládání, výchozí
   zapnuto, nápověda s poloměrem z katalogu předmětů) a akce `admin_menu` (sekce Rozhraní, výchozí
@@ -724,7 +728,8 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   kontext `port` (bez něj v manifestu hraje `town`); jinak pole;
   boj = auto-útok nebo vlastní zásah v posledních `combat_linger_s` sekundách; smrt boj ukončí.
   Okolí (ambient) hraje podle místa.
-- Krátké zvuky: `combat_events` → `hit`, `crit`, `miss`, při zabití navíc `death`; tlumí se
+- Krátké zvuky: `combat_events` → `hit`, `crit`, `miss`, při zabití navíc `death`, žhavá země `burn` (M4.18: nejvýš jeden na zprávu, nespustí
+  bojovou hudbu; je to zpomalený `miss`, nepovinné `rate` položky v `content/audio.yaml`); tlumí se
   vzdáleností od vlastní postavy (plně do `sfx_ref_distance_m`, ticho od `sfx_max_distance_m`),
   vlastní boj hraje vždy naplno. Cizí boj se navíc posouvá do stran podle natočení kamery
   (`listenerYaw` z `main.ts` = `world.rig.currentYaw`, ±0,8). Nejvýš `max_voices_per_sfx` hlasů

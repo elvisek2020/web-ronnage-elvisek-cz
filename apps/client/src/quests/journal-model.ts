@@ -248,9 +248,7 @@ export function contractRows(store: Source, t: Translate): JournalRow[] {
           state: done ? 'done' : 'offer',
           mark: done ? 'done' : 'daily',
           name: words.name(contract.id),
-          note: done
-            ? t('ui.quests.state.done')
-            : t('ui.quests.take_from', { npc: words.person(board.npc) }),
+          note: done ? t('ui.quests.state.done') : words.personAtPlace(board.npc),
           ...(done ? {} : { giver: board.npc }),
           usable: state === 'available',
         },
@@ -259,6 +257,24 @@ export function contractRows(store: Source, t: Translate): JournalRow[] {
   );
   const order = (row: JournalRow) => (row.state === 'done' ? 1 : 0);
   return [...running(store, 'contract', t), ...offers.sort((a, b) => order(a) - order(b))];
+}
+
+/**
+ * How many contracts the character can still take today: the daily limit never promises more than the
+ * boards of its level still offer.
+ */
+export function contractsLeft(store: Source): number {
+  const who = store.who();
+  const { catalog } = store;
+  if (!catalog || !who) return 0;
+  const free = catalog.boards
+    .flatMap((board) =>
+      contractsOfDay(board, who.day).map((contract) =>
+        contractAvailability(board, contract, who, catalog.rules),
+      ),
+    )
+    .filter((state) => state === 'available').length;
+  return Math.max(0, Math.min(catalog.rules.daily.max_per_day - who.acceptedToday, free));
 }
 
 /** Finished quests, the newest first. */

@@ -1,9 +1,8 @@
 /**
  * Zone map overlay content (docs/milestones/M4.5.md §7.4): the zone raster scaled to fit, the
- * explored-area fog, area labels with level ranges, the town, the pin, visible dots and the self
- * arrow, a legend and the pin / close buttons. Mounted by the facade into a `fullscreen`
- * overlay (the host handles Esc, focus and `inert`). Like the atlas: right click sets the pin or, on the
- * pin, removes it; left click walks there only in the staff test mode (M4.17, `setWalk`).
+ * explored-area fog, area labels with level ranges, the town, visible dots and the self
+ * arrow, a legend and the close button. Mounted by the facade into a `fullscreen`
+ * overlay (the host handles Esc, focus and `inert`). Like the atlas: a left click walks there only in the staff test mode (M4.17, `setWalk`).
  */
 import { CON_BANDS, type ConBand, type WorldGuideArea } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
@@ -13,8 +12,7 @@ import { drawMark, drawSelfArrow, prepareCanvas } from './draw';
 import { isRevealed, type FogGrid } from './fog';
 import { headingOnScreen } from './geometry';
 import type { MarkStyle } from './marks';
-import { hitsPin } from './marks';
-import { DESTINATION_COLOR, FOG_COLOR, PIN_COLOR, TOWN_COLOR } from './palette';
+import { DESTINATION_COLOR, FOG_COLOR, TOWN_COLOR } from './palette';
 
 export interface ZoneMapViewOptions {
   t: Translate;
@@ -26,8 +24,6 @@ export interface ZoneMapViewOptions {
   areas: readonly WorldGuideArea[];
   /** M4.15: left click while `setWalk(true)`. */
   onWalk: (x: number, z: number) => void;
-  onSetPin: (x: number, z: number) => void;
-  onClearPin: () => void;
   onClose: () => void;
 }
 
@@ -43,7 +39,6 @@ export interface ZoneMapFrame {
   fogVersion: number;
   self: { x: number; z: number; heading: number } | null;
   dots: ZoneMapDot[];
-  pin: { x: number; z: number } | null;
   town: { x: number; z: number } | null;
   /** M4.15: where the character is walking to. */
   destination: { x: number; z: number } | null;
@@ -52,7 +47,6 @@ export interface ZoneMapFrame {
 export interface ZoneMapView {
   readonly element: HTMLElement;
   draw(frame: ZoneMapFrame): void;
-  setPinPresent(present: boolean): void;
   /** M4.17: whether a left click walks there now (default no). */
   setWalk(walk: boolean): void;
   /** M4.15: a refused click, under the map (the HUD notices lie below the overlay). */
@@ -60,7 +54,7 @@ export interface ZoneMapView {
   destroy(): void;
 }
 
-type LegendShape = 'self' | 'player' | 'mob' | 'aggressive' | 'pin' | 'town' | 'unexplored';
+type LegendShape = 'self' | 'player' | 'mob' | 'aggressive' | 'town' | 'unexplored';
 
 /** M4.15: how long the answer to a refused map click stays (ms), like the HUD notices. */
 export const MAP_NOTICE_MS = 3_500;
@@ -130,11 +124,9 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     legendItem('mob', t('ui.nav.map_legend_mob')),
     el('li', { className: 'nav-map__cons' }, el('ul', {}, ...CON_BANDS.map(conChip))),
     legendItem('aggressive', t('ui.target.aggressive')),
-    legendItem('pin', t('ui.nav.map_legend_pin')),
     legendItem('town', t('ui.nav.map_legend_town')),
     legendItem('unexplored', t('ui.nav.map_unexplored')),
   );
-  const clearPin = button(t('ui.nav.map_pin_clear'), options.onClearPin, 'button button--small');
   const close = button(
     options.mapKey ? t('ui.nav.map_close_key', { key: options.mapKey }) : t('ui.nav.map_close'),
     options.onClose,
@@ -143,14 +135,13 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
   close.setAttribute('data-autofocus', '');
   const notice = el('p', { className: 'nav-map__notice', attrs: { role: 'status' } });
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
-  let pin: { x: number; z: number } | null = null;
   const hint = el('p', { className: 'nav-map__hint', text: t('ui.atlas.hint') });
   let walk = false;
   const side = el(
     'div',
     { className: 'nav-map__side' },
     legend,
-    el('div', { className: 'nav-map__actions' }, clearPin, close),
+    el('div', { className: 'nav-map__actions' }, close),
     hint,
     notice,
   );
@@ -174,16 +165,8 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     const point = worldAt(event);
     if (point) options.onWalk(point.x, point.z);
   };
-  const onContextMenu = (event: MouseEvent) => {
-    event.preventDefault();
-    const point = worldAt(event);
-    if (!point) return;
-    const rect = canvas.getBoundingClientRect();
-    const kx = rect.width / zoneWidth;
-    const kz = rect.height / zoneDepth;
-    if (pin && hitsPin((point.x - pin.x) * kx, (point.z - pin.z) * kz)) options.onClearPin();
-    else options.onSetPin(point.x, point.z);
-  };
+  // M4.18: the right button does nothing here, not even the menu of the browser.
+  const onContextMenu = (event: MouseEvent) => event.preventDefault();
   canvas.addEventListener('click', onClick);
   canvas.addEventListener('contextmenu', onContextMenu);
 
@@ -227,16 +210,10 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
           ctx.drawImage(layer, 0, 0, state.fog.cols * cellW, state.fog.rows * cellH);
         }
       }
-      const fixed = (
-        point: { x: number; z: number },
-        shape: 'pin' | 'town' | 'flag',
-        color: string,
-      ) =>
+      const fixed = (point: { x: number; z: number }, shape: 'town' | 'flag', color: string) =>
         drawMark(ctx, point.x * kx, point.z * kz, { shape, color, faded: false, ring: false }, 6);
       if (state.town) fixed(state.town, 'town', TOWN_COLOR);
       for (const dot of state.dots) drawMark(ctx, dot.x * kx, dot.z * kz, dot, 4);
-      pin = state.pin;
-      if (state.pin) fixed(state.pin, 'pin', PIN_COLOR);
       if (state.destination) fixed(state.destination, 'flag', DESTINATION_COLOR);
       if (state.self) {
         drawSelfArrow(
@@ -247,9 +224,6 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
           8,
         );
       }
-    },
-    setPinPresent(present) {
-      clearPin.disabled = !present;
     },
     setWalk(next) {
       walk = next;

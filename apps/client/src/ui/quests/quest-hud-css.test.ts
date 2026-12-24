@@ -9,27 +9,27 @@ describe('quest-hud.css (M6.1)', () => {
     expect(css).toContain(
       'bottom: calc( 40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 4px );',
     );
-    expect(css).toContain(
-      'width: clamp(216px, calc(var(--hud-width, 1280px) * 0.15), 280px); min-height: 28px;',
-    );
+    expect(css).toContain('width: var(--tracker-w, 216px); min-height: 28px;');
   });
 
-  it('folds the tracker under the waystone panel and hides it behind the windows', () => {
-    expect(css).toContain(
-      '.hud__right:has(.travel-panel:not([hidden])) .quest-tracker__list { display: none; }',
-    );
-    expect(css).toContain(
-      '.screen--world:has(.rl-frame:not([hidden])) .quest-tracker, .quest-tracker.is-covered { visibility: hidden; }',
-    );
+  it('shows one line of the first quest in every place but the list, and never hides it (M4.18)', () => {
+    for (const place of ['line', 'dock', 'foot']) {
+      const rules = (part: string, body: string) =>
+        new RegExp(
+          `\\.quest-tracker:is\\([^)]*\\[data-place='${place}'\\][^)]*\\)[^{]*${part} \\{ ${body}; \\}`,
+          'u',
+        ).test(css);
+      expect(rules('\\.quest-tracker__brief', 'display: flex')).toBe(true);
+      expect(rules('\\.quest-tracker__list', 'display: none')).toBe(true);
+    }
+    // Only the rows above the bars go behind a window; the tracker itself never does.
+    expect(css.match(/[^}]*\{ visibility: hidden; \}/gu)?.map((rule) => rule.trim())).toEqual([
+      expect.stringMatching(/\.loot-toasts \{ visibility: hidden; \}$/u),
+    ]);
+    expect(css).not.toContain('is-covered');
   });
 
-  it('leaves one line of the first quest at a waystone, also in the column of 1280 × 720', () => {
-    expect(css).toContain(
-      '.hud__right:has(.travel-panel:not([hidden])) .has-lead .quest-tracker__brief { display: flex; }',
-    );
-    expect(css).toContain(
-      '@container hud-right (height < 300px) { .hud__right > .travel-panel:not([hidden]) ~ .quest-tracker { display: none; } }',
-    );
+  it('leaves the line its place at a waystone in the column of 1280 × 720', () => {
     const travel = readFileSync(new URL('../travel/travel.css', import.meta.url), 'utf8');
     expect(travel.replace(/\s+/gu, ' ')).toContain(
       '@container hud-right (300px <= height < 342px) { .travel-panel__map { display: none; } }',

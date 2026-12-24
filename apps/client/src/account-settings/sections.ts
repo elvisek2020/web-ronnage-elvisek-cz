@@ -39,7 +39,7 @@ import {
   parseStoredSettings,
   type SettingsStore,
 } from '../settings/settings-store';
-import { FOG_STORAGE_PREFIX, PIN_STORAGE_PREFIX, serializePin } from '../ui/nav/nav-storage';
+import { FOG_STORAGE_PREFIX } from '../ui/nav/nav-storage';
 import {
   TUTORIAL_PREFIX,
   TUTORIAL_RESTART_ALL_KEY,
@@ -47,7 +47,7 @@ import {
   serializeProgress,
   tutorialStorageKey,
 } from '../ui/tutorial/tutorial-storage';
-import type { SectionCodec, SectionKey } from './contracts';
+import type { SectionCodec, SectionKey, SyncedSectionName } from './contracts';
 import { storageKeys } from './synced-storage';
 
 export type SectionData = Record<string, unknown>;
@@ -55,9 +55,10 @@ export type SectionData = Record<string, unknown>;
 export const ACCOUNT_SECTIONS = Object.keys(
   ACCOUNT_SETTINGS_SECTIONS,
 ) as readonly AccountSettingsSection[];
-export const CHARACTER_SECTIONS = Object.keys(
-  CHARACTER_SETTINGS_SECTIONS,
-) as readonly CharacterSettingsSection[];
+type CharacterSection = Exclude<CharacterSettingsSection, 'pins'>;
+export const CHARACTER_SECTIONS = Object.keys(CHARACTER_SETTINGS_SECTIONS).filter(
+  (name): name is CharacterSection => name !== 'pins',
+);
 
 /** The fields of `interface` that follow the player; the interface size and the monitor stay here. */
 const VIEW_FIELDS = [
@@ -85,10 +86,11 @@ export function sectionKey(section: SettingsSectionName, characterId?: string): 
 /** Null for the name of a section this client does not know. */
 export function parseSectionKey(
   key: SectionKey,
-): { section: SettingsSectionName; characterId?: string } | null {
+): { section: SyncedSectionName; characterId?: string } | null {
   const [name = '', characterId] = key.split(':');
   if (characterId !== undefined) {
-    return isCharacterSection(name) ? { section: name, characterId } : null;
+    const section = CHARACTER_SECTIONS.find((known) => known === name);
+    return section ? { section, characterId } : null;
   }
   return Object.hasOwn(ACCOUNT_SETTINGS_SECTIONS, name)
     ? { section: name as AccountSettingsSection }
@@ -96,21 +98,20 @@ export function parseSectionKey(
 }
 
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-/** `<prefix>.<character id>` and what follows (the zone of a pin or a fog). */
+/** `<prefix>.<character id>` and what follows (the zone of a fog). */
 const CHARACTER_RECORD = new RegExp(`^(.+)\\.(${UUID})(?:\\.(.+))?$`, 'i');
-const RECORD_SECTIONS: Readonly<Record<string, CharacterSettingsSection>> = {
+const RECORD_SECTIONS: Readonly<Record<string, CharacterSection>> = {
   [TUTORIAL_PREFIX]: 'tutorial',
   [trackingKey('').slice(0, -1)]: 'tracking',
-  [PIN_STORAGE_PREFIX]: 'pins',
   [FOG_STORAGE_PREFIX]: 'fog',
 };
 
 function characterRecord(
   key: string,
-): { section: CharacterSettingsSection; characterId: string; zoneId: string | undefined } | null {
+): { section: CharacterSection; characterId: string; zoneId: string | undefined } | null {
   const [, prefix = '', characterId = '', zoneId] = CHARACTER_RECORD.exec(key) ?? [];
   if (!Object.hasOwn(RECORD_SECTIONS, prefix)) return null;
-  const section = RECORD_SECTIONS[prefix] as CharacterSettingsSection;
+  const section = RECORD_SECTIONS[prefix] as CharacterSection;
   return { section, characterId, zoneId };
 }
 
@@ -151,14 +152,13 @@ export function defaultData(section: AccountSettingsSection): SectionData {
 }
 
 /** Nothing worth storing: the defaults, no record, no zone. */
-export function isDefaultData(section: SettingsSectionName, data: SectionData | null): boolean {
+export function isDefaultData(section: SyncedSectionName, data: SectionData | null): boolean {
   if (data === null) return true;
   switch (section) {
     case 'tutorial':
       return Object.keys(data).length === 0;
     case 'tracking':
       return !Array.isArray(data.tracked) || data.tracked.length === 0;
-    case 'pins':
     case 'fog':
       return !isRecord(data.zones) || Object.keys(data.zones).length === 0;
     default:
@@ -167,7 +167,7 @@ export function isDefaultData(section: SettingsSectionName, data: SectionData | 
 }
 
 /** The server refuses a section over its limit, and with it the whole request. */
-export function fitsLimit(section: SettingsSectionName, bytes: number): boolean {
+export function fitsLimit(section: SyncedSectionName, bytes: number): boolean {
   return (
     bytes <=
     (isCharacterSection(section)
@@ -310,17 +310,12 @@ const trackingCodec = ({ storage }: SectionStores, id: string): SectionCodec =>
     return parseTracking(raw) && raw;
   });
 
-function zonesCodec(
-  { storage }: SectionStores,
-  section: 'pins' | 'fog',
-  characterId: string,
-): SectionCodec {
-  const prefix = section === 'pins' ? PIN_STORAGE_PREFIX : FOG_STORAGE_PREFIX;
-  const recordKey = (zoneId: string) => `${prefix}.${characterId}.${zoneId}`;
+function fogCodec({ storage }: SectionStores, characterId: string): SectionCodec {
+  const recordKey = (zoneId: string) => `${FOG_STORAGE_PREFIX}.${characterId}.${zoneId}`;
   const zoneIds = () =>
     storageKeys(storage).flatMap((key) => {
       const record = characterRecord(key);
-      return record?.section === section && record.characterId === characterId && record.zoneId
+      return record?.section === 'fog' && record.characterId === characterId && record.zoneId
         ? [record.zoneId]
         : [];
     });
@@ -334,22 +329,12 @@ function zonesCodec(
             return value ? [[id, value]] : [];
           }),
       );
-      return section === 'fog' ? { ...mergeFogData({ zones }, null) } : { zones };
+      return { ...mergeFogData({ zones }, null) };
     },
     write(data) {
       if (!isRecord(data.zones)) return;
-      if (section === 'fog') {
-        for (const [id, zone] of Object.entries(mergeFogData(data, null).zones)) {
-          storage.setItem(recordKey(id), JSON.stringify(zone));
-        }
-        return;
-      }
-      for (const id of zoneIds()) {
-        if (!Object.hasOwn(data.zones, id)) storage.removeItem(recordKey(id));
-      }
-      for (const [id, pin] of Object.entries(data.zones)) {
-        if (!isRecord(pin) || !Number.isFinite(pin.x) || !Number.isFinite(pin.z)) continue;
-        storage.setItem(recordKey(id), serializePin({ x: Number(pin.x), z: Number(pin.z) }));
+      for (const [id, zone] of Object.entries(mergeFogData(data, null).zones)) {
+        storage.setItem(recordKey(id), JSON.stringify(zone));
       }
     },
   };
@@ -366,9 +351,8 @@ export function sectionCodec(stores: SectionStores, key: SectionKey): SectionCod
       return tutorialCodec(stores, characterId);
     case 'tracking':
       return trackingCodec(stores, characterId);
-    case 'pins':
     case 'fog':
-      return zonesCodec(stores, section, characterId);
+      return fogCodec(stores, characterId);
     default:
       return settingsCodec(stores, section);
   }

@@ -532,6 +532,55 @@ export const STAG_FORD = {
   carve: false,
 } as const satisfies Trail;
 
+/**
+ * M4.18: slabs over the rivers where open land had no crossing for hundreds of metres: over the Lipovka on the way from
+ * Návrší to the southern heather and near the lake, over the Mlžná twice. Only water and its verge are painted: neither the land nor the brook is bent
+ * for them (they are no `TRAILS`), and the woods beside them stay as they are.
+ */
+export const RIVER_FORDS: readonly Trail[] = [
+  {
+    id: 'heath_ford',
+    points: [
+      { x: 247.7, z: 390.2 },
+      { x: 242.3, z: 402.4 },
+    ],
+    halfWidth: 1.75,
+    overWater: 'ford',
+    carve: false,
+  },
+  {
+    id: 'reed_ford',
+    points: [
+      { x: 334.5, z: 424.4 },
+      { x: 329.5, z: 437.6 },
+    ],
+    halfWidth: 1.75,
+    overWater: 'ford',
+    carve: false,
+  },
+  // The Mlžná ran 370 m from the bridge of Rákosná jih to Olšový brod without one.
+  {
+    id: 'mist_ford',
+    points: [
+      { x: 340.9, z: 590.7 },
+      { x: 349.1, z: 603.3 },
+    ],
+    halfWidth: 1.75,
+    overWater: 'ford',
+    carve: false,
+  },
+  {
+    id: 'croaker_ford',
+    points: [
+      { x: 226.9, z: 654.8 },
+      { x: 235.2, z: 669.2 },
+    ],
+    halfWidth: 1.75,
+    overWater: 'ford',
+    carve: false,
+  },
+];
+
 export const TRAILS: readonly Trail[] = [
   {
     // Kotelní průrva: from the end of the cauldron road through the rim gap down to the floor.
@@ -797,6 +846,11 @@ export const WORLD_SIGNPOSTS: readonly WorldSignpost[] = [
       { labelKey: 'sign.to_alder_camp', toward: { x: 150, z: 640 } },
       { labelKey: 'sign.to_heath', toward: { x: 158, z: 592 } },
     ],
+  },
+  {
+    name: 'Kamenný stůl',
+    at: { x: 333.6, z: 136.2 },
+    boards: [{ labelKey: 'sign.to_stone_table', toward: { x: 330, z: 147 } }],
   },
   {
     name: 'Olšový brod',

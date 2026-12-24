@@ -55,6 +55,13 @@ describe('shop scenario constants', () => {
     expect(Number(field(itemFile(club.id), 'req_level'))).toBe(club.reqLevel);
     expect(Number(field(itemFile(pelt.id), 'price'))).toBe(pelt.sells);
     expect(Math.floor(club.price * 0.2)).toBe(club.sells);
+    const factors = { material: 1, weapon: 0.2, consumable: 0.25 };
+    for (const { id, have, sell, sells } of SHOP_CONTENT.bulk) {
+      const type = field(itemFile(id), 'type') as keyof typeof factors;
+      expect(Math.floor(Number(field(itemFile(id), 'price')) * factors[type]), id).toBe(sells);
+      expect(sell, id).toBeLessThanOrEqual(have);
+    }
+    expect(Number(field(read('balance.yaml'), 'buyback_slots'))).toBe(SHOP_CONTENT.buybackSlots);
     expect(read('balance.yaml')).toMatch(/sell_factor:.*material: 1\b.*weapon: 0\.2\b/);
     expect(SHOP_LIMITS.gold).toBeGreaterThan(2 * draught.price + club.price);
     expect(read(`shops/lipovec_potions.yaml`)).toContain(draught.id);

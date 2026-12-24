@@ -1,7 +1,8 @@
 /**
  * M6 (docs/milestones/M6-UI.md §9): the right column of the trade window: the bag with the sale
- * prices, the worn pieces with the affected place lit, and „Prodat haraburdí“. The cells are made
- * once and updated, so focus, scroll and a double click survive every change.
+ * prices, the worn pieces with the affected place lit, and the button of the sale list. The cells are made
+ * once and updated, so focus, scroll and a double click survive every change. M4.18: every thing has a tick
+ * in its corner (on hover and focus, on all of them while the list is open) that takes it into the list.
  */
 import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
@@ -9,7 +10,7 @@ import { bagSlotKey, equipSlotKey, type InventoryModel } from '../../inventory/i
 import { catalogItem } from '../../inventory/item-catalog';
 import { rarityColor } from '../../inventory/loot-model';
 import type { NeededItems } from '../../npc/contracts';
-import type { JunkOffer } from '../../shop/shop-desk';
+import type { SaleMark, SaleOffer } from '../../shop/shop-desk';
 import { WORN_ORDER } from '../../shop/shop-model';
 import { EQUIP_SLOT_ICONS, itemIcon } from '../inventory/item-icons';
 import {
@@ -18,6 +19,7 @@ import {
   emptySlot,
   h,
   itemSlot,
+  lineIcon,
   num,
   questMark,
   scrollFade,
@@ -42,15 +44,16 @@ export interface BagState {
   fresh: string | null;
   /** Place of the body the thing on the leaf would go to. */
   target: string | null;
-  /** The haraburdí of the bag, null = none. */
-  junk: JunkOffer | null;
+  sale: SaleOffer;
+  /** Marks of the open sale list by instance, null = closed. */
+  marks: ReadonlyMap<string, SaleMark> | null;
 }
 
 export interface BagColumn {
   readonly element: HTMLElement;
   readonly grid: HTMLElement;
   readonly cells: readonly HTMLButtonElement[];
-  readonly junkButton: HTMLButtonElement;
+  readonly saleButton: HTMLButtonElement;
   update(state: BagState): void;
   /** Sale prices of every cell (pill „Ceny“; `Alt` does the same while held). */
   setPrices(on: boolean): void;
@@ -77,7 +80,7 @@ export function createBagColumn(options: BagColumnOptions): BagColumn {
     return cell;
   });
   const fade = scrollFade(grid);
-  const count = h('span', 'shop-bag__count');
+  const fill = h('span', 'shop-bag__count');
   const prices = h(
     'button',
     'rl-filter',
@@ -85,19 +88,20 @@ export function createBagColumn(options: BagColumnOptions): BagColumn {
     t('ui.shop.prices'),
   );
   const worn = h('ul', 'shop-worn__row');
-  const junkLabel = h('span');
-  const junkSum = h('span', 'rl-btn__amount');
-  const junkButton = textButton('iron', options.openSale, junkLabel, junkSum);
-  junkButton.classList.add('shop-junk');
+  const saleLabel = h('span');
+  const saleSum = h('span', 'rl-btn__amount');
+  const saleButton = textButton('iron', options.openSale, saleLabel, saleSum);
+  saleButton.classList.add('shop-junk');
+  saleButton.dataset.testid = 'sale-open';
 
   const element = h(
     'div',
     'shop-col shop-bag',
     {},
-    h('div', 'shop-bag__head', {}, h('h3', '', {}, t('ui.shop.bag')), count, prices),
+    h('div', 'shop-bag__head', {}, h('h3', '', {}, t('ui.shop.bag')), fill, prices),
     grid,
     h('div', 'shop-worn', {}, h('h4', '', {}, t('ui.shop.worn_row')), worn),
-    h('div', 'shop-bag__foot', {}, junkButton),
+    h('div', 'shop-bag__foot', {}, saleButton),
   );
 
   const nameOf = (item: ItemCatalogEntry) => bindShort(t(item.nameKey));
@@ -123,6 +127,7 @@ export function createBagColumn(options: BagColumnOptions): BagColumn {
       itemSlot(item ?? { id: entry.itemId, icon: 'junk' }, entry.qty),
       quest !== null && h('span', 'shop-cell__need', {}, questMark('side')),
       h('span', 'shop-cell__price', {}, total > 0 ? num(total) : '–'),
+      total > 0 && h('span', 'shop-cell__tick', { title: t('ui.sale.mark') }, lineIcon('check')),
     );
     const label = [
       item ? nameOf(item) : entry.itemId,
@@ -169,37 +174,49 @@ export function createBagColumn(options: BagColumnOptions): BagColumn {
     element,
     grid,
     cells,
-    junkButton,
+    saleButton,
     setPrices,
     columns: () => getComputedStyle(grid).gridTemplateColumns.split(' ').length,
-    update({ picked, fresh, target, junk }) {
+    update({ picked, fresh, target, sale, marks }) {
       setText(
-        count,
+        fill,
         t('ui.inventory.slots_used', { used: model.usedBagSlots, total: cells.length }),
       );
-      let roving = -1;
+      grid.classList.toggle('is-listing', marks !== null);
+      if (marks) grid.setAttribute('aria-multiselectable', 'true');
+      else grid.removeAttribute('aria-multiselectable');
+      // While the list is open the arrows move only the focus: the cell under it stays in the tab order.
+      const focused = marks ? cells.findIndex((cell) => cell === document.activeElement) : -1;
+      let roving = focused;
       cells.forEach((cell, index) => {
         drawCell(cell, index);
         const id = model.at(bagSlotKey(index))?.instanceId ?? null;
-        const selected = id !== null && id === picked;
+        const mark = id === null ? undefined : marks?.get(id);
+        const selected = marks ? (mark?.qty ?? 0) > 0 : id !== null && id === picked;
         cell.setAttribute('aria-selected', String(selected));
+        cell.classList.toggle('is-in', marks !== null && selected);
+        cell.classList.toggle('is-kept', (mark?.kept ?? null) !== null);
+        // In the list: what its pieces bring, not the whole stack.
+        const price = cell.querySelector('.shop-cell__price');
+        const unit =
+          catalogItem(catalog, model.at(bagSlotKey(index))?.itemId ?? '')?.sellPrice ?? 0;
+        const pieces = (selected && mark?.qty) || (model.at(bagSlotKey(index))?.qty ?? 0);
+        if (price && unit > 0) setText(price, num(unit * pieces));
+        if (mark?.kept) cell.title = t(`ui.sale.${mark.kept}`);
+        else cell.removeAttribute('title');
         cell.classList.toggle('is-fresh', id !== null && id === fresh);
-        if (selected || (roving < 0 && picked === null && id !== null)) roving = index;
+        if (marks === null && selected) roving = index;
+        else if (roving < 0 && picked === null && id !== null) roving = index;
       });
       cells.forEach((cell, index) => (cell.tabIndex = index === Math.max(roving, 0) ? 0 : -1));
       drawWorn(target);
       // Gold only for a sum that is ready; else the button just opens the list to choose from.
-      const ready = junk !== null && junk.sum > 0;
-      const words = junk === null ? 'junk_none' : ready ? 'junk' : 'junk_review';
-      setText(junkLabel, t(`ui.shop.${words}`));
-      setKids(
-        junkSum,
-        ready
-          ? [coin(), h('span', '', {}, num(junk.sum))]
-          : junk && t('ui.shop.pieces', { count: junk.count }),
-      );
-      junkButton.classList.toggle('is-quiet', junk !== null && !ready);
-      setOff(junkButton, junk === null);
+      const { count, sum, waiting } = sale;
+      const words = count === 0 ? 'nothing' : waiting ? 'title' : 'open';
+      setText(saleLabel, t(`ui.sale.${words}`));
+      setKids(saleSum, count > 0 && sum > 0 && [coin(), h('span', '', {}, num(sum))]);
+      saleButton.classList.toggle('is-quiet', count > 0 && sum === 0);
+      setOff(saleButton, count === 0 || marks !== null);
       fade();
     },
   };

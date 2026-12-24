@@ -94,6 +94,13 @@ export interface QuestEntry {
   counts: Record<string, number>;
   /** `use` objectives: indices of the used points; absent when none. */
   points?: Record<string, number[]>;
+  /**
+   * M4.18 (docs/milestones/M4.18.md §4): `kill` objectives of a rare mob: ordinary mobs of its ground killed since the
+   * last time this hunter had it, 0..`after` of the spawn (full until the mob it called is dead); absent when none.
+   */
+  hunt?: Record<string, number>;
+  /** M4.18: that rare mob was called and appears within `balance.spawn.rare_arrival_s`; absent otherwise. */
+  coming?: true;
 }
 
 /**
@@ -222,8 +229,21 @@ export interface QuestUseStateMessage {
   reason?: QuestUseEndReason;
 }
 
+/**
+ * M4.18 S->C `rare_sighting` (owner only): the rare mob of a running hunt appeared in the zone, moved on (every 5 s while
+ * it lives, only when it moved 8 m) or is gone (`at` null). Goes to every hunter of it in the zone, however far, and
+ * after `quest_log`. The first message with a new `entity` is the announcement.
+ */
+export interface RareSightingMessage {
+  /** Mob template id, `mob.*`; its name is the content `name_key`. */
+  mobId: string;
+  entity: number;
+  at: { x: number; z: number } | null;
+}
+
 /** S->C messages of this file; `ServerMessages` extends it at the END of server-messages.ts. */
 export interface QuestServerMessages {
+  rare_sighting: RareSightingMessage;
   quest_log: QuestLogMessage;
   quest_update: QuestUpdateMessage;
   quest_completed: QuestCompletedMessage;

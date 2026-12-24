@@ -28,7 +28,8 @@
   flex: 0 1 auto;
   flex-direction: column;
   box-sizing: border-box;
-  width: clamp(216px, calc(var(--hud-width, 1280px) * 0.15), 280px);
+  /* By its place and the width of the HUD (tracker-place.ts). */
+  width: var(--tracker-w, 216px);
   min-height: 28px;
   color: var(--rl-fg);
   font: 400 14px / 1.3 var(--rl-text);
@@ -64,7 +65,7 @@
   flex: 1;
   min-width: 0;
 }
-/* Folded, the header is one line of the first quest. */
+/* Folded, and in every place but the list, the header is one line of the first quest. */
 .quest-tracker__brief {
   display: none;
   gap: 6px;
@@ -88,20 +89,27 @@
   height: 22px;
   margin-left: -4px;
 }
-.quest-tracker.is-folded.has-lead .quest-tracker__brief,
-.hud__right:has(.travel-panel:not([hidden])) .has-lead .quest-tracker__brief {
+.quest-tracker:is(
+    .is-folded,
+    [data-place='line'],
+    [data-place='dock'],
+    [data-place='foot']
+  ).has-lead
+  .quest-tracker__brief {
   display: flex;
 }
-.quest-tracker.is-folded.has-lead .quest-tracker__title,
-.hud__right:has(.travel-panel:not([hidden])) .has-lead .quest-tracker__title {
+.quest-tracker:is(
+    .is-folded,
+    [data-place='line'],
+    [data-place='dock'],
+    [data-place='foot']
+  ).has-lead
+  .quest-tracker__title {
   display: none;
 }
-/* Unfolded the rows say how many there are; folded the words need the room (beside a stone it is wider). */
-.quest-tracker:is(:not(.is-folded), .has-lead) .rl-tab__count {
+/* Unfolded the rows say how many there are; a narrow line needs the room for its words. */
+.quest-tracker:not([data-place='dock']):is(:not(.is-folded), .has-lead) .rl-tab__count {
   display: none;
-}
-.hud__right:has(.travel-panel:not([hidden])) .quest-tracker .rl-tab__count:not([hidden]) {
-  display: block;
 }
 .quest-tracker__head:hover {
   color: #fff1c9;
@@ -208,6 +216,13 @@
 .quest-tracker .goal__bar i {
   background: linear-gradient(90deg, #7f9143, #cde07c);
 }
+.quest-tracker .goal__hunt {
+  grid-column: 1 / -1;
+  color: var(--rl-fg-2);
+}
+.quest-tracker .goal.is-rare-here .goal__hunt {
+  color: #ffd75e;
+}
 .quest-tracker .goal.is-done {
   color: #b5cd6b;
 }
@@ -226,38 +241,57 @@
   color: var(--rl-fg-2);
 }
 /*
- * At a waystone the header stays as one line of the first quest, as wide as the panel above it. A short
- * column (1280 × 720) gives it the place of the map button (travel.css); one with no room for the nine
- * stones has none for it either.
+ * M4.18 (docs/milestones/M4.18.md §5): the tracker never goes away. One line under the waystone panel (as wide as it)
+ * or beside a window; without room there, above the input of the chat and as wide as the chat. A short
+ * column (1280 × 720) gives the line the place of the map button of the panel (travel.css).
  */
-.hud__right:has(.travel-panel:not([hidden])) .quest-tracker {
+.quest-tracker:is([data-place='line'], [data-place='dock'], [data-place='foot']) {
   flex: none;
-  width: clamp(216px, calc(var(--hud-width, 1280px) * 0.235), 300px);
 }
-@container hud-right (height < 300px) {
-  .hud__right > .travel-panel:not([hidden]) ~ .quest-tracker {
-    display: none;
-  }
-}
-.hud__right:has(.travel-panel:not([hidden])) .quest-tracker__list {
+.quest-tracker:is([data-place='line'], [data-place='dock'], [data-place='foot'])
+  .quest-tracker__list {
   display: none;
 }
-/* Beside the character window and the skill book: the width of the minimap column. */
-.screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden])) .quest-tracker {
-  width: 184px;
+/* As narrow as the minimap: every pixel belongs to the words (the key is on the window button, too). */
+.quest-tracker.is-narrow[data-place='line'] .quest-tracker__head {
+  gap: 0;
+  padding-inline: 8px 6px;
+}
+.quest-tracker.is-narrow[data-place='line'] .quest-tracker__head > .rl-key {
+  display: none;
+}
+.quest-tracker.is-narrow[data-place='line'] .quest-tracker__brief {
+  gap: 4px;
+  font-size: 13px;
+}
+.quest-tracker.is-narrow[data-place='line'] :is(.qt__way small) {
+  font-size: 13px;
+}
+.quest-tracker[data-place='dock'] {
+  width: 100%;
+  pointer-events: none;
+}
+.quest-tracker[data-place='dock'] .quest-tracker__head {
+  padding-inline: 8px;
+  border-right: 0;
+  border-left: 2px solid var(--rl-bronze);
+  background: rgb(9 10 11 / 84%);
+}
+/* A window over the whole screen (1024 × 600 at interface size 1.4): in the last free row, beside the run pill. */
+.quest-tracker[data-place='foot'] {
+  width: 260px;
+  margin-block: -6px;
+}
+/* A folded chat is only a tab: the line keeps the width of the minimap column and stands above it. */
+.hud__chat > .quest-tracker[data-place='dock'] {
+  width: 260px;
+  margin-bottom: 6px;
 }
 /* No room for words about a place where the character stands anyway. */
-.screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden])) .qt__way.is-here {
+.screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden]))
+  .quest-tracker:not([data-place='dock'])
+  .qt__way.is-here {
   display: none;
-}
-/* Behind an open window (or under one that reaches into the column) nothing looks out. */
-.screen--world:has(.rl-frame:not([hidden])) .quest-tracker,
-.quest-tracker.is-covered {
-  visibility: hidden;
-}
-.screen--world:has(.rl-frame:not([hidden])) .quest-tracker *,
-.quest-tracker.is-covered * {
-  pointer-events: none;
 }
 
 /* The rows above the bars („Získáno“, goals) would look out from behind a window. */

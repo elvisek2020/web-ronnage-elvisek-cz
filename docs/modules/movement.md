@@ -614,3 +614,20 @@ cíl beze změny, daleký cíl přes více úseků a přesný příchod, délka 
 zastavení při 5, 9 a 27 m/s, `unreachable`, `too_far`, `busy`, start z blokované buňky, starý obsah, každý
 způsob zrušení, `endRoute`, přečasování, čekání na kredit, 100 chodců, determinismus), skutečná mapa
 v `tools/sim-runner/src/detour.test.ts`, invariant `route_state_valid` ve všech scénářích.
+
+## Zem, která bolí (M4.18, ADR 0070)
+
+Kód `ground.ts`. Zem z `balance.hazards.grounds` stojí hledání cesty víc než svou délku, zdí není nikdy.
+
+- **Cena:** vstup na takovou buňku stojí navíc `path_cost_m` buněk (metr praskliny = 6 m navíc). `findPath` a `smoothPath`
+  dostanou `avoid {cells, extra}`; vyhlazená úsečka nesmí přejít víc takových buněk než kousek cesty, který nahrazuje. Leží-li
+  celé okno hledání mimo takovou zem (`HazardGrid.bounds`), `avoid` se nepředá a výsledek je totožný jako dřív.
+- **Limity jsou metry:** hledání s obcházením smí použít nejvýš čtvrtinu `max_search_nodes` a polovinu toho, co postavě zbývá, a obyčejnému
+  hledání nechá aspoň `search_nodes_when_busy` uzlů. Ve vytíženém ticku a v posledním pokusu úseku se proto neobchází, zato krátký klik vyjde.
+  Když neuspěje, je cesta delší než limit nebo má moc bodů, rozhodne obyčejné hledání.
+- **Kdo neobchází:** entita s `GroundProof {ids}` (dává ji `spawn` z `mob.hazard_proof`). Řízení klávesami se nemění.
+- **Konec přiblížení:** `isWalkingOffGround` nechá bojovníka, sesílajícího i sběrače dojít nejvýš o 1,5 m dál, když by jinak zůstal
+  stát na takové zemi a cíl má v dosahu i odtamtud. `planApproach` v `combat` míří rovnou na neškodné místo. Klik do praskliny vede do ní.
+- `routeGraph` bere za zástupce dílu neškodnou buňku, pokud ji díl má.
+
+Test `ground.test.ts`; měření na skutečné mapě v ADR 0070.

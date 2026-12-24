@@ -567,7 +567,7 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 .deal-sum[hidden],
-.deal-paper:not(.deal-paper--junk) .deal-sum[hidden] {
+.deal-paper:not(.deal-paper--sale) .deal-sum[hidden] {
   display: none;
 }
 .deal-sum > div {
@@ -669,7 +669,7 @@
 .deal-stamp.is-on {
   opacity: 1;
 }
-.deal-paper--junk .deal-actions .rl-btn--ink {
+.deal-paper--sale .deal-actions .rl-btn--ink {
   flex: 0 0 auto;
   padding-inline: 1em;
 }
@@ -708,86 +708,172 @@
 .deal-sold .rl-btn {
   margin: 0.9em 0 0.5em;
 }
-/* sale list */
-.junk-list {
-  flex: 1;
-  min-height: 0;
-  margin: 0 -0.5em;
-  padding: 2px 0.5em;
-}
-.junk-list .rl-ink-h:not(:first-child) {
-  margin-top: 0.7em;
-}
-.junk-row {
-  --slot: 34px;
+/* sale list (M4.18) */
+.sale-picks {
   display: flex;
-  gap: 0.6em;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 40px;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 0.45em;
+}
+.sale-pick {
+  min-height: 28px;
   margin: 0;
-  padding: 0 0.3em;
-  border: 0;
-  border-bottom: 1px solid var(--rl-ink-line);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  padding: 0.1em 0.7em;
+  border: 1px solid rgb(74 55 28 / 45%);
+  border-radius: 14px;
+  background: rgb(255 250 230 / 35%);
+  color: var(--rl-ink);
+  font: 400 max(14px, 0.93em) / 1.2 var(--rl-text);
   cursor: pointer;
 }
-.junk-row:hover {
-  background: rgb(90 66 30 / 12%);
+.sale-pick:hover {
+  background: rgb(90 66 30 / 16%);
 }
-.junk-row__box {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1.5px solid var(--rl-ink-2);
-  border-radius: 3px;
-  background: rgb(255 250 230 / 45%);
-  color: transparent;
-}
-.junk-row__box .rl-icon {
-  width: 16px;
-  height: 16px;
-  stroke-width: 3.2;
-}
-.junk-row[aria-checked='true'] .junk-row__box {
+/* On: filled, bold and with a tick, so the colour is not the only sign. */
+.sale-pick[aria-pressed='true'] {
   border-color: var(--rl-verdigris);
   background: var(--rl-verdigris);
   color: #f0f7d8;
+  font-weight: 700;
 }
-.junk-row__text {
+.sale-pick[aria-pressed='true']::before {
+  content: '✓ ';
+}
+/* Only a part of the kind is in, or fewer pieces: a dash, no fill. */
+.sale-pick[aria-pressed='mixed'] {
+  border-color: var(--rl-verdigris);
+  font-weight: 700;
+}
+.sale-pick[aria-pressed='mixed']::before {
+  content: '– ';
+}
+.sale-pick[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.sale-pick--none {
+  border-style: dashed;
+  background: none;
+}
+.sale-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -0.5em;
+  padding: 0 0.5em;
+  list-style: none;
+}
+.sale-list[hidden],
+.sale-empty[hidden] {
+  display: none;
+}
+.sale-empty {
+  display: grid;
+  flex: 1;
+  gap: 0.4em;
+  align-content: center;
+  min-height: 0;
+  color: var(--rl-ink-2);
+  text-align: center;
+  text-wrap: balance;
+}
+.sale-empty p {
+  margin: 0;
+  color: var(--rl-ink);
+}
+.sale-row {
+  --slot: 34px;
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+  min-height: 40px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--rl-ink-line);
+}
+.sale-row__text {
   flex: 1;
   min-width: 0;
 }
-.junk-row__text b {
+.sale-row__text b {
   display: block;
   overflow: hidden;
-  line-height: 1.15;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.junk-row__text small {
+.sale-row__rare {
+  margin-right: 0.3em;
+  color: var(--rarity, inherit);
+  font-style: normal;
+  -webkit-text-stroke: 0.6px var(--rl-ink);
+}
+.sale-row__qty {
   display: flex;
-  padding-bottom: 2px;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  margin: 1px 0 2px;
+  color: var(--rl-ink-2);
+  font-size: max(14px, 0.93em);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.sale-row__qty[hidden] {
+  display: none;
+}
+.sale-row__qty button {
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgb(74 55 28 / 45%);
+  border-radius: 4px;
+  background: rgb(90 66 30 / 12%);
+  color: var(--rl-ink);
+  font: 700 1em / 1 var(--rl-text);
+  cursor: pointer;
+}
+.sale-row__qty button:hover:not([aria-disabled='true']) {
+  background: rgb(90 66 30 / 28%);
+}
+.sale-row__qty button[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+.sale-row__qty input {
+  box-sizing: border-box;
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rl-ink-2);
+  background: none;
+  color: var(--rl-ink);
+  font: 700 1em / 1 var(--rl-text);
+  text-align: center;
+}
+.sale-row__of {
+  display: inline-flex;
   gap: 0.2em;
   align-items: center;
-  color: var(--rl-madder);
-  font-weight: 700;
-  line-height: 1.1;
+  margin: 0 0.25em;
 }
-.junk-row__text .qm {
-  width: 1.2em;
-  height: 1.2em;
+.sale-row__of .qm {
+  width: 1.25em;
+  height: 1.25em;
 }
-.junk-row__text .qm__blade {
+.sale-row__of .qm__blade {
   stroke-width: 1.8;
 }
-.junk-row__sum {
+.sale-row__qty .sale-row__all {
+  padding: 0 0.45em;
+  font-weight: 400;
+}
+/* With nothing to add it goes away, but never from under the focus (sale-list.ts). */
+.sale-row__qty .sale-row__all[aria-disabled='true']:not(:focus) {
+  display: none;
+}
+.sale-row__sum {
   display: inline-flex;
   flex: none;
   gap: 0.35em;
@@ -795,9 +881,28 @@
   font-weight: 700;
   font-variant-numeric: lining-nums tabular-nums;
 }
-/* The box shows the choice; the price is what one decides by. */
-.junk-row:not([aria-checked='true']) .junk-row__sum {
+.sale-row__out {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
   color: var(--rl-ink-2);
+  cursor: pointer;
+}
+.sale-row__out:hover {
+  background: rgb(90 66 30 / 22%);
+  color: var(--rl-madder);
+}
+.sale-row__out .rl-icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
 }
 
 /* the bag */
@@ -883,6 +988,56 @@
   .shop-cell__price {
   opacity: 1;
 }
+/* M4.18: the tick that takes a thing into the sale list: on hover and focus, on every thing while the list is open. */
+/* In the corner of the picture, not of the cell: in the large room the price stands under the picture. */
+.shop-cell > .rl-slot,
+.shop-cell__tick {
+  grid-area: 1 / 1;
+}
+.shop-cell__tick {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  justify-self: start;
+  margin: 0 0 -3px -3px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 21px;
+  height: 21px;
+  border: 1.5px solid #d8c391;
+  border-radius: 4px;
+  background: rgb(14 12 9 / 92%);
+  color: rgb(216 195 145 / 45%);
+  opacity: 0;
+}
+.shop-cell__tick .rl-icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3.2;
+}
+:is(.shop-cell:hover, .shop-cell:focus-visible, .shop-grid.is-listing .shop-cell) .shop-cell__tick {
+  opacity: 1;
+}
+.shop-cell__tick:hover {
+  border-color: #fff1c9;
+  color: #fff1c9;
+}
+.shop-grid.is-listing .shop-cell:not(.is-in, :hover) .shop-cell__tick {
+  color: transparent;
+}
+.shop-cell.is-in .shop-cell__tick {
+  border-color: #dff0a8;
+  background: #35702f;
+  color: #f0f7d8;
+}
+/* What may not go is grey and has no tick; the reason is its tooltip and, after a click, on the leaf. */
+.shop-cell.is-kept .shop-cell__tick {
+  display: none;
+}
+.shop-cell.is-kept .rl-slot {
+  opacity: 0.45;
+}
 .shop-cell__need {
   position: absolute;
   top: -5px;
@@ -938,7 +1093,7 @@
 .shop-junk .rl-btn__amount {
   color: #f7e0a0;
 }
-/* Nothing is ready to be sold: the list only waits for a choice. */
+/* Nothing is picked ahead: the list only waits for a choice. */
 .shop-junk.is-quiet:not(:hover) {
   border-color: var(--rl-line);
   background: rgb(255 240 205 / 4%);
@@ -967,6 +1122,11 @@
   gap: 0.4em;
   align-items: center;
 }
+/* M4.18: with the open sale list keys and clicks mean other things. */
+[data-sale='true'] > .shop-keys [data-sale='false'],
+[data-sale='false'] > .shop-keys [data-sale='true'] {
+  display: none;
+}
 .shop-keys__free {
   padding-left: 1.2em;
   border-left: 1px solid var(--rl-line-2);
@@ -976,7 +1136,7 @@
   .shop-purse__label {
     display: none;
   }
-  .shop-keys__free ~ span {
+  .shop-keys__free ~ span:not(.shop-keys__free) {
     display: none;
   }
   .deal-actions:has(.rl-btn--ink:not([hidden])) .rl-btn__label + *,
@@ -1093,6 +1253,19 @@
   }
   .deal-paper > .rl-paper__body {
     padding-bottom: 0.9em;
+  }
+}
+/* Three narrow columns: the pieces of a line keep to one row. */
+@container rl-room (min-width: 1001px) and (max-width: 1099px) {
+  .sale-row {
+    --slot: 28px;
+    gap: 0.4em;
+  }
+  .sale-row__qty input {
+    width: 28px;
+  }
+  .sale-row__of {
+    margin: 0 0.1em;
   }
 }
 /* Two columns: UI scale 1.4 at 1280 x 720 is a room of 914 x 389 local px. */
@@ -1233,19 +1406,19 @@
     min-height: 32px;
   }
   /* the purse sum in one line: 386 - 160 = 226 */
-  .deal-paper:not(.deal-paper--junk) .deal-sum {
+  .deal-paper:not(.deal-paper--sale) .deal-sum {
     display: flex;
     gap: 0.5em;
     align-items: baseline;
     margin-top: 0.2em;
   }
-  .deal-paper:not(.deal-paper--junk) .deal-sum > div {
+  .deal-paper:not(.deal-paper--sale) .deal-sum > div {
     padding: 0;
     border: 0;
     margin: 0;
     font-size: 1.05em;
   }
-  .deal-paper:not(.deal-paper--junk) .deal-sum > div:not(.deal-sum__total) dt {
+  .deal-paper:not(.deal-paper--sale) .deal-sum > div:not(.deal-sum__total) dt {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1255,7 +1428,7 @@
   .deal-sum > div:not(.deal-sum__total) dd {
     padding: 0;
   }
-  .deal-paper:not(.deal-paper--junk) .deal-sum .deal-sum__total {
+  .deal-paper:not(.deal-paper--sale) .deal-sum .deal-sum__total {
     gap: 0.5em;
     margin-left: auto;
   }

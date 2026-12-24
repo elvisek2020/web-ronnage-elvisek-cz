@@ -172,6 +172,11 @@ export const InterfaceSettingsSchema = z.strictObject({
   /** M4.16: „Monitor výkonu“ at the bottom left (`ui/perf-monitor/`); per device. */
   monitor: z.boolean(),
   /**
+   * M4.18 (docs/milestones/M4.18.md §7): the location code by the chat and at the mouse in the atlas; set in „Správa hry“,
+   * shown to staff only; per device.
+   */
+  showLocation: z.boolean(),
+  /**
    * M4.11 (docs/milestones/M4.11.md §5): the top-left status box of the world HUD (connection,
    * character, zone, players). Default on. Added inside v6: the field-by-field salvage gives a
    * stored v6 record without it the default, so `SETTINGS_VERSION` stays 6.
@@ -218,6 +223,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     minimapRotate: true,
     minimapZoom: 1,
     monitor: false,
+    showLocation: false,
     showStatus: true,
   },
 };

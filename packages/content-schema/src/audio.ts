@@ -37,12 +37,13 @@ export const REQUIRED_SFX_IDS = [
   /** M6: a trade was committed (never before the `inventory_delta`). */
   'coins',
 ] as const;
-/** M6.1 sounds; the manifest may leave them out (silent). */
+/** Sounds of M6.1 (quests) and M4.18 (`burn`: ground that hurts); the manifest may leave them out (silent). */
 export const OPTIONAL_SFX_IDS = [
   'quest_accept',
   'quest_progress',
   'quest_complete',
   'quest_chapter',
+  'burn',
 ] as const;
 export const SFX_IDS = [...REQUIRED_SFX_IDS, ...OPTIONAL_SFX_IDS] as const;
 export type RequiredSfxId = (typeof REQUIRED_SFX_IDS)[number];
@@ -89,6 +90,8 @@ export const SfxSchema = z.strictObject({
   files: z.array(AudioFilePath).min(1).max(8),
   volume: Probability,
   bus: z.enum(SFX_BUSES),
+  /** M4.18: speed and pitch of the file (1 = as recorded), so one recording serves two purposes. */
+  rate: z.number().min(0.25).max(4).optional(),
 });
 export type SfxEntry = z.output<typeof SfxSchema>;
 

@@ -16,7 +16,25 @@ interface PgClient {
 }
 
 /** Sets the level of an offline character (XP inside the level 0; HP and MP fill at the join). */
-export async function setCharacterLevel(characterId: string, level: number): Promise<void> {
+export const setCharacterLevel = (characterId: string, level: number): Promise<void> =>
+  updateCharacter(characterId, 'level = $2, xp = 0, hp = 99999, mp = 99999', [level]);
+
+/** M4.18: also where it stands when it joins. */
+export const setCharacterPlace = (
+  characterId: string,
+  { level, x, z }: { level: number; x: number; z: number },
+): Promise<void> =>
+  updateCharacter(characterId, 'level = $2, xp = 0, hp = 99999, mp = 99999, x = $3, z = $4', [
+    level,
+    x,
+    z,
+  ]);
+
+async function updateCharacter(
+  characterId: string,
+  set: string,
+  values: readonly number[],
+): Promise<void> {
   const connectionString =
     process.env[E2E_DATABASE_URL_ENV]?.trim() || process.env.DATABASE_URL?.trim();
   check(
@@ -32,16 +50,16 @@ export async function setCharacterLevel(characterId: string, level: number): Pro
   const client = new Client({ connectionString });
   try {
     await client.connect();
-    const { rowCount } = await client.query(
-      'UPDATE character SET level = $2, xp = 0, hp = 99999, mp = 99999 WHERE id = $1',
-      [characterId, level],
-    );
-    check(rowCount === 1, `level of ${characterId}: ${String(rowCount)} rows changed, expected 1`);
+    const { rowCount } = await client.query(`UPDATE character SET ${set} WHERE id = $1`, [
+      characterId,
+      ...values,
+    ]);
+    check(rowCount === 1, `character ${characterId}: ${String(rowCount)} rows changed, expected 1`);
   } catch (error) {
     if (error instanceof E2eError) throw error;
     const { code } = error as { code?: string };
     throw new E2eError(
-      `the test database refused the level (${code ?? 'unknown error'}): check ${E2E_DATABASE_URL_ENV}`,
+      `the test database refused the change (${code ?? 'unknown error'}): check ${E2E_DATABASE_URL_ENV}`,
     );
   } finally {
     await client.end().catch(() => {});

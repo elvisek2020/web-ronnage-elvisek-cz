@@ -16,8 +16,9 @@ const state = (patch: Partial<ActionBarState> = {}): ActionBarState => ({
   entries: [
     { type: 'action', id: 'attack' } as const,
     { type: 'action', id: 'sit' } as const,
-    ...defaultHotbar(TEST_SKILL_CATALOG, 'class.warden').slice(1),
-  ].slice(0, 10),
+    ...defaultHotbar(TEST_SKILL_CATALOG, 'class.warden').filter((entry) => entry?.type === 'skill'),
+    ...Array<null>(4).fill(null),
+  ],
   slotKeys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
   attackKey: 'F',
   sitKey: 'V',
@@ -156,6 +157,19 @@ describe('action bar M7 slots', () => {
     expect(slot({ attackKey: null }, 0).tooltip).toContainEqual({
       key: 'ui.action_bar.attack_hint',
       params: { key: '1' },
+    });
+  });
+
+  it('a stored bar keeps attack and sit with their states (M4.18)', () => {
+    expect(slot({ hasTarget: false, attackable: false }, 0)).toMatchObject({
+      kind: 'attack',
+      disabled: true,
+      tooltip: [{ key: 'ui.action_bar.attack_no_target' }, { key: 'ui.action_bar.attack_hint' }],
+    });
+    expect(slot({ autoAttacking: true }, 0).active).toBe(true);
+    expect(slot({ sitState: { sitting: true, regenFactor: 3 } }, 1)).toMatchObject({
+      kind: 'sit',
+      pressed: true,
     });
   });
 

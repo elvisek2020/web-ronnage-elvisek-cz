@@ -77,9 +77,9 @@ quest.road_belongs_to_people:
 
 quest.stone_table:
   name: 'Kamenný stůl'
-  summary: 'V křoví na západě pasek stojí starý kamenný stůl s runami. Znaky z něj prý umí číst pasačka Zdena.'
-  offer: 'Na západním konci pasek je v křoví mezera a za ní kamenný stůl. Děda na něm svačil a říkal, že kámen brouká. Podívej se na znaky a zeptej se na ně Zdeny na Vřesovém návrší. Ta zná každou starou píseň.'
-  progress: 'Hledej mezeru v křoví na jih od kupecké cesty, kousek od Lipové brány.'
+  summary: 'Kousek od kupecké cesty stojí na západě pasek starý kamenný stůl s runami. Znaky z něj prý umí číst pasačka Zdena.'
+  offer: 'Na západním konci pasek odbočuje z kupecké cesty pěšina. Vede mezi dvěma vztyčenými kameny ke kamennému stolu. Děda na něm svačil a říkal, že kámen brouká. Podívej se na znaky a zeptej se na ně Zdeny na Vřesovém návrší. Ta zná každou starou píseň.'
+  progress: 'Kousek za Lipovou bránou stojí u kupecké cesty tabule. Pěšina od ní vede mezi dvěma vztyčenými kameny ke stolu.'
   complete: 'Ukaž! To přece není nápis, to jsou noty. Tuhle píseň mi zpívala maminka, jen jí vždycky chyběl konec.'
   obj:
     a: 'Najdi Kamenný stůl'
@@ -312,16 +312,18 @@ quest.resin_drops:
 
 quest.whitehead_hunt:
   name: 'Vzácný lov: Bělohlavý jelen'
-  summary: 'Dřevaři občas vídají jelena s bílou hlavou. Skoro nikdo jim nevěří.'
-  offer: 'Viděli jsme ho tři a každý přísahá, že má hlavu bílou jako mléko. Objevuje se zřídka a sám od sebe. Jestli ho potkáš, přines důkaz. Mám o něj vsazený sud piva.'
-  progress: 'Bělohlavý jelen se občas ukáže mezi laněmi na pasekách. Trpělivost.'
+  summary: 'Jelen s bílou hlavou se schovává za stádem. Vyjde, až na jeho pasece ulovíš dost obyčejné zvěře.'
+  offer: 'Viděli jsme ho tři a každý přísahá, že má hlavu bílou jako mléko. Schovává se za kance a laně na pasece jihovýchodně od huti. Lov tam jednoho po druhém, dokud nevyjde sám. Pak přines důkaz, mám o něj vsazený sud piva.'
+  progress: 'Lov kance a laně na označené pasece. Kolik jich ještě zbývá, vidíš u úkolu. Pak jelen vyjde a mapa ti ukáže, kde je.'
   complete: 'Tak vidíte, chlapi! Kdo dluží komu? Sud je můj a tohle je za odměnu tobě.'
+  obj:
+    a: 'Vylákej a skol Bělohlavého jelena'
 
 quest.view_back_home:
   name: 'Pohled zpátky'
   summary: 'Z Vyhlídky nad úžlabinou je vidět celý Lipovec.'
   offer: 'Jdeš moc rychle. Všichni jste teď takoví. Vylez na pahorek na východě a podívej se zpátky na Lipovec. Nic nezabíjej, nic nesbírej. Jen se koukej.'
-  progress: 'Vyhlídka je na východním konci návrší, kde se stýkají hřbety.'
+  progress: 'Vyhlídka je na východním konci návrší. Od cesty k ní vede vyšlapaná pěšina.'
   complete: 'Vidíš, jak je to malé? A přesto za to všichni bojujeme. Teď můžeš zase běžet.'
   obj:
     a: 'Vylez na Vyhlídku nad úžlabinou'
@@ -366,9 +368,11 @@ quest.torn_nets:
 quest.reed_lady_hunt:
   name: 'Vzácný lov: Paní rákosí'
   summary: 'V rákosí žije užovka dlouhá jako člun. Rybáři jí říkají Paní.'
-  offer: 'Paní rákosí jsem viděla dvakrát. Poprvé jako dítě a podruhé včera, a nebyla o nic menší. Neukazuje se často. Když ji potkáš, měj po ruce odvary a za zády suchou zem.'
-  progress: 'Paní rákosí se občas objeví mezi užovkami na jižním břehu jezera.'
+  offer: 'Paní rákosí jsem viděla dvakrát. Poprvé jako dítě a podruhé včera, a nebyla o nic menší. Vyleze, když jí někdo loví užovky a kance na jižním břehu. Lov tam, dokud nepřijde, a měj po ruce odvary a za zády suchou zem.'
+  progress: 'Lov zvěř na označeném místě u jižního břehu jezera. Kolik kusů ještě zbývá, vidíš u úkolu. Pak se Paní ukáže a mapa ti řekne kde.'
   complete: 'Tak přece. Dneska za ni zapálím lucernu. I nepřátelům se svítí na cestu.'
+  obj:
+    a: 'Vylákej a poraz Paní rákosí'
 
 quest.creaking_bridge:
   name: 'Most, co vrže'
@@ -436,9 +440,11 @@ quest.alder_roots:
 quest.greyback_hunt:
   name: 'Vzácný lov: Jednooký šedohřbet'
   summary: 'Vůdce olšových vlků má jen jedno oko a dlouhou paměť.'
-  offer: 'To druhé oko mám já, ve sklenici na polici. Bylo to buď moje, nebo jeho. Teď je starý, zlý a vede celou smečku. Objevuje se málokdy, ale když už, nedá se splést.'
-  progress: 'Šedohřbet občas vede vlky hluboko v olšinách.'
+  offer: 'To druhé oko mám já, ve sklenici na polici. Bylo to buď moje, nebo jeho. Teď je starý, zlý a posílá před sebe smečku. Lov vlky a lišky na jihu olšin, a až jich padne dost, přijde se podívat sám.'
+  progress: 'Lov zvěř na označeném místě na jihu Černých olšin. Kolik kusů ještě zbývá, vidíš u úkolu. Pak přijde šedohřbet a mapa ti ukáže, kde je.'
   complete: 'Tak sbohem, starý lumpe. Víš, že mi bude chybět?'
+  obj:
+    a: 'Vylákej a poraz Jednookého šedohřbeta'
 
 quest.granite_for_wall:
   name: 'Žula do zdi'
@@ -521,10 +527,12 @@ quest.slag_and_iron:
 
 quest.ash_lord_hunt:
   name: 'Vzácný lov: Popelavý vládce'
-  summary: 'V Popelném kotli se občas zjeví vůdce všech popelavých smeček.'
-  offer: 'Předák je jen poskok. Opravdový pán sídlí v Kotli a ukáže se, jen když se mu chce. Kdo ho porazí, tomu tu budeme nalévat zadarmo. Nechoď na něj bez pomoci.'
-  progress: 'Vládce se někdy objeví v Kotli místo předáka.'
+  summary: 'Na dně Popelného kotle sídlí vůdce všech popelavých smeček. Vyjde, až tam ulovíš dost jeho poskoků.'
+  offer: 'Předák je jen poskok. Opravdový pán sídlí v Kotli a vyjde, teprve když mu dojdou sluhové. Lov dole předáka a lezouny, dokud nepřijde. Kdo ho porazí, tomu tu budeme nalévat zadarmo. Nechoď na něj bez pomoci.'
+  progress: 'Lov předáka a lezouny na dně Kotle. Kolik jich ještě zbývá, vidíš u úkolu. Pak vyjde vládce a mapa ti ukáže, kde je.'
   complete: 'Je po něm? Opravdu? Nechám ti nalít to jediné víno, co tu máme. Chutná jako popel, ale je to víno.'
+  obj:
+    a: 'Vylákej a poraz Popelavého vládce'
 
 contract.wolf_watch.name: 'Vlčí hlídka'
 contract.wolf_watch.summary: 'Pastevci hlásí vlky u stáda.'
@@ -638,6 +646,8 @@ ui.quests:
   more: '{count, plural, one {+# další} few {+# další} other {+# dalších}}'
   resets_in: Nové zakázky za {hours} h {minutes} min
   contracts_left: 'Dnes ještě: {count}'
+  contracts_none: Další dnes nejsou
+  contracts_over: Pro dnešek hotovo
   empty: Žádný rozdělaný úkol
   empty_hint: Nad hlavou lidí, kteří tě potřebují, visí lipový list.
   story_next: Příběh pokračuje
@@ -673,6 +683,7 @@ ui.quests:
   story_done: Příběh dokončen
   story_done_line: Devět kamenů, jeden hlas. Hlídka zase bdí.
   list_offers: K převzetí
+  list_done: Dnes hotové
   take_from: 'Přijmeš u: {npc}'
   next_step: Co dál
   kill: 'Poraz: {name}'

@@ -3,7 +3,7 @@
  * (ADR 0031 addendum), by a player's skill out of range (`skills.approach`).
  */
 import type { EntityId, SimContext } from '../../core';
-import { MOVEMENT_ERRORS, MovePath, planMove, steerVelocityOf } from '../movement';
+import { avoidsGroundAt, MOVEMENT_ERRORS, MovePath, planMove, steerVelocityOf } from '../movement';
 import { Position } from '../spatial';
 import { distanceXZ } from './api';
 
@@ -80,6 +80,40 @@ function leadPoint(
   return { x, z };
 }
 
+/** M4.18: how much closer to the target a walk may end to get off ground that hurts, and the step it is looked for (m). */
+const CLOSER_M = 1.5;
+const CLOSER_STEP_M = 0.25;
+
+/**
+ * The point `standOffM` in front of a standing target; on ground that hurts the first harmless one up to `CLOSER_M` nearer
+ * to the target, if there is one.
+ */
+function standOffPoint(
+  ctx: SimContext,
+  walker: EntityId,
+  from: { x: number; z: number },
+  target: { x: number; z: number },
+  standOffM: number,
+): { x: number; z: number } {
+  const d = distanceXZ(from, target);
+  if (!(d > 0)) return { x: target.x, z: target.z };
+  const at = (offM: number) => ({
+    x: target.x + ((from.x - target.x) / d) * offM,
+    z: target.z + ((from.z - target.z) / d) * offM,
+  });
+  const usual = at(standOffM);
+  if (!avoidsGroundAt(ctx, walker, usual.x, usual.z)) return usual;
+  for (
+    let closer = CLOSER_STEP_M;
+    closer <= Math.min(CLOSER_M, standOffM);
+    closer += CLOSER_STEP_M
+  ) {
+    const point = at(standOffM - closer);
+    if (!avoidsGroundAt(ctx, walker, point.x, point.z)) return point;
+  }
+  return usual;
+}
+
 /**
  * One tick of the walk of `walker` to `target`, called only while the target is out of reach (both
  * have a Position). No own path running (first plan, arrived, halted) -> plan now, unless the last
@@ -115,14 +149,7 @@ export function planApproach(
   // same repath interval. A lead goal that cannot be planned (wall, zone edge, other region) falls
   // back to the standing-target goal once.
   const steer = targetPath ? null : steerVelocityOf(world, target);
-  const d = distanceXZ(position, targetPosition);
-  const standingGoal =
-    d > 0
-      ? {
-          x: targetPosition.x + ((position.x - targetPosition.x) / d) * options.standOffM,
-          z: targetPosition.z + ((position.z - targetPosition.z) / d) * options.standOffM,
-        }
-      : { x: targetPosition.x, z: targetPosition.z };
+  const standingGoal = standOffPoint(ctx, walker, position, targetPosition, options.standOffM);
   let goal: { x: number; z: number };
   if (targetPath) {
     goal = leadPoint(

@@ -70,8 +70,13 @@ describe('HUD sizes under the UI scale', () => {
 
   it('counts the window buttons in the full cluster width (M4.11)', () => {
     // M6.1: 519 px bar + a 10 px gap + the 189 px box of four (4 × 40 + 3 × 5 + 2 × 6 + 2).
-    expect(tokens).toContain('--cluster-full: 718;');
-    expect(tokens).toContain('--cluster-min: 476px;');
+    // M4.18: + the 109 px group of the basic actions (10 + 2 × 40 + 5 + 2 × 6 + 2).
+    expect(tokens).toContain('--cluster-full: 827;');
+    expect(tokens).toContain('--cluster-min: calc(16.09 * var(--slot-min) + 60px);');
+    expect(tokens).toContain('--basics-count: 2;');
+    expect(tokens).toContain(
+      '--basics-block: calc( var(--menu-gap) + var(--basics-count) * var(--menu-btn) + (var(--basics-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px );',
+    );
     expect(tokens).toContain('--menu-count: 4;');
     expect(tokens).toContain('--menu-gap: max(6px, min(10px, 10 * var(--fit)));');
     expect(tokens).toContain(
@@ -86,7 +91,8 @@ describe('HUD sizes under the UI scale', () => {
 
   it('keeps one row of 10 slots, stacking under the chat when the room beside it is too small', () => {
     expect(tokens).toContain('--bar-slots: 10;');
-    expect(tokens).toContain('--slot-min: 30px;');
+    // M4.18: at a big UI scale the slots may go under 30 local px, never under 34 px of the screen.
+    expect(tokens).toContain('--slot-min: clamp(26px, calc(34px / var(--ui-scale, 1)), 30px);');
     expect(tokens).toContain(
       '--cluster-stacked: clamp(0px, calc((var(--cluster-min) - var(--cluster-room)) * 1000), 1px);',
     );
@@ -94,11 +100,13 @@ describe('HUD sizes under the UI scale', () => {
       '--cluster-edge: max(8px, calc(var(--chat-edge) - var(--cluster-stacked) * 100000));',
     );
     const cluster = flat(rule(gauges, '.combat-hud'));
-    // M4.11: the bar's centre is the anchor, the window button frame is attached on its right.
+    // M4.11, M4.18: the bar's centre is the anchor, the basic actions are attached on its left, the
+    // window button frame on its right.
     // Round 2: the right-edge limit wins (the window buttons never leave the screen).
     expect(cluster).toContain(
       'left: min( max(50%, calc(var(--cluster-edge) + var(--cluster-left))), calc(100% - var(--cluster-right) - 14px) );',
     );
+    expect(cluster).toContain('--cluster-left: calc(var(--basics-block) + var(--bar-width) / 2);');
     expect(cluster).toContain('--cluster-right: calc(var(--bar-width) / 2 + var(--menu-block));');
     expect(cluster).not.toContain('gap:');
     expect(cluster).toContain('transform: translateX(calc(-1 * var(--cluster-left)));');
@@ -113,17 +121,20 @@ describe('HUD sizes under the UI scale', () => {
     );
   });
 
-  it('runs the vitals row over the bar and the window buttons (M4.13)', () => {
+  it('runs the vitals row over the bar and the groups beside it (M4.13, M4.18)', () => {
     expect(flat(rule(gauges, '.combat-hud'))).toContain(
-      '--row-width: calc(var(--bar-width) + var(--menu-block));',
+      '--row-width: calc(var(--basics-block) + var(--bar-width) + var(--menu-block));',
     );
     const center = flat(rule(gauges, '.combat-hud__center'));
     expect(center).toContain('width: var(--row-width);');
     // The window buttons keep their place next to the bar, under the row's right end.
     expect(center).toContain('margin-right: calc(-1 * var(--menu-block));');
+    expect(center).toContain('margin-left: calc(-1 * var(--basics-block));');
     expect(center).toContain('flex: none;');
     expect(center).toContain('align-items: center;');
-    expect(rule(gauges, '.combat-hud__center > .action-bar')).toContain('align-self: flex-start;');
+    const bar = rule(gauges, '.combat-hud__center > .action-bar');
+    expect(bar).toContain('align-self: flex-start;');
+    expect(bar).toContain('margin-left: var(--basics-block);');
     expect(rule(gauges, '.vitals')).toContain('width: 100%;');
     // The own effect icons take the 28 % of the same row left of the centred 44 % cast bar.
     expect(flat(rule(css('./styles/skills.css'), '.effect-row--self'))).toContain(
@@ -139,7 +150,7 @@ describe('HUD sizes under the UI scale', () => {
   it('widens the chat only into the room left of the centred bar (M4.13)', () => {
     expect(tokens).toContain('--chat-w-legacy: max(260px, min(400px, 40vw));');
     expect(tokens).toContain(
-      '--chat-w: max( var(--chat-w-legacy), min(640px, calc(var(--hud-width) / 2 - var(--bar-width-max) / 2 - 36px)) );',
+      '--chat-w: max( var(--chat-w-legacy), min( 640px, calc(var(--hud-width) / 2 - var(--bar-width-max) / 2 - var(--basics-block-max) - 36px) ) );',
     );
     expect(tokens).toContain(
       '--bar-width-max: calc( var(--bar-slots) * var(--slot-max) + (var(--bar-slots) - 1) * var(--slot-gap-max) + 2 * var(--bar-pad-max) + 2px );',
@@ -372,7 +383,7 @@ describe('HUD sizes under the UI scale', () => {
     const channel = flat(rule(css('./travel/travel.css'), '.travel-channel'));
     // The same axis as `.combat-hud`, from the same tokens.
     expect(channel).toContain(
-      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px) );',
+      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--basics-block, 109px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px) );',
     );
     expect(channel).toContain(
       'var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 62px',

@@ -23,7 +23,7 @@ import {
 } from './common';
 import { AssetId, ClassAppearanceSchema } from './appearance';
 import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
-import { MapId } from './maps';
+import { GroundTypeSchema, MapId } from './maps';
 import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
 import {
   AiDormancySchema,
@@ -144,7 +144,16 @@ export const MobSchema = z.strictObject({
    * content-build); mobs pay no MP and ignore `level_required`.
    */
   skills: z.array(SkillId).max(4).default([]),
+  /**
+   * M4.18 (docs/milestones/M4.18.md §2): grounds of `balance.hazards.grounds` this creature is at home on: its paths take
+   * no way round them. Absent = it walks round like a player. No creature is ever hurt by the ground.
+   */
+  hazard_proof: z.array(z.string().min(1)).min(1).optional(),
 });
+
+/** M4.18: kinds of draughts, equal to `HOTBAR_DRAUGHT_KINDS` of @ronnage/protocol (a test compares them). */
+export const DRAUGHT_KINDS = ['healing', 'mana'] as const;
+export type DraughtKind = (typeof DRAUGHT_KINDS)[number];
 
 export const ItemTypeSchema = z.enum(['weapon', 'armor', 'consumable', 'material']);
 /**
@@ -280,6 +289,11 @@ export const ItemSchema = z
       .strictObject({ kind: z.enum(['restore_hp', 'restore_mp']), amount: PositiveInt })
       .optional(),
     /**
+     * M4.18 (docs/milestones/M4.18.md §8.3): it counts as a draught of this kind for the bar entry „the best draught I
+     * carry“ (`bestDraught` of @ronnage/shared). Food and tea have none. Needs the matching `use` (content-build).
+     */
+    draught: z.enum(DRAUGHT_KINDS).optional(),
+    /**
      * Base price in currency units: shops charge it times `price_factor` and pay the share
      * `balance.shop.sell_factor` of it (M6); 0 = nobody buys it.
      */
@@ -344,7 +358,16 @@ export const DropTableSchema = z.strictObject({
  * M5 (docs/milestones/M5.md §5.2): each time a slot of the spawn (re)spawns, the `rare.mob` template
  * appears instead of `mob` with probability `chance` (a named rare mob, `rank: rare`).
  */
-export const RareSpawnSchema = z.strictObject({ mob: MobId, chance: Probability });
+export const RareSpawnSchema = z.strictObject({
+  mob: MobId,
+  chance: Probability,
+  /**
+   * M4.18 (docs/milestones/M4.18.md §4): a hunter whose quest wants this mob meets it at the latest after this many
+   * ordinary kills on the ground of the spawn. Absent = by chance only. Required (content-build) where a `rare_hunt`
+   * quest asks for the mob.
+   */
+  after: PositiveInt.optional(),
+});
 export type RareSpawn = z.output<typeof RareSpawnSchema>;
 
 export const ZoneSpawnSchema = z.union([
@@ -743,6 +766,8 @@ export const SpawnRulesSchema = z.strictObject({
   corpse_s: NonNegative,
   /** Random points tried to find a walkable spawn spot before falling back to the nearest one. */
   spawn_attempts: PositiveInt,
+  /** M4.18: a rare mob a hunter called comes this long after the kill that called it (s). */
+  rare_arrival_s: NonNegative.optional(),
 });
 
 /**
@@ -931,6 +956,33 @@ export const LootRulesSchema = z.strictObject({
   expiry_warning_s: NonNegative,
 });
 
+/**
+ * M4.18 (docs/milestones/M4.18.md §2, ADR 0070): ground that hurts players (module `hazards`). Keyed by ground type of the
+ * map; the key is the id of the hazard (texts `hazard.<id>.*`). Later attacks on the ground reuse the same rules.
+ */
+export const HazardGroundSchema = z.strictObject({
+  /** Share of the maximum HP per second of contact (0.07 = 7 %). */
+  hp_pct_per_s: z.number().gt(0).max(0.5),
+  /**
+   * What one metre through it counts as in the path search, in metres of ordinary ground on top of its own: a click goes
+   * round when the detour is shorter than that. Never a wall.
+   */
+  path_cost_m: NonNegative.max(50),
+});
+export type HazardGround = z.output<typeof HazardGroundSchema>;
+export const HazardRulesSchema = z.strictObject({
+  /** Time between two burns (ms): the first contact burns at once, leaving and coming back never sooner. */
+  interval_ms: PositiveInt,
+  /** `hazard_state` ends this long after the last contact (ms). */
+  release_ms: PositiveInt,
+  /** No regeneration for this long after a burn (s). A burn is no fight: no `CombatClock`. */
+  regen_pause_s: NonNegative,
+  /** A character that enters, returns or lands on such ground is safe until it moves, at most this long (s). */
+  grace_s: Positive,
+  grounds: z.partialRecord(GroundTypeSchema, HazardGroundSchema),
+});
+export type HazardRules = z.output<typeof HazardRulesSchema>;
+
 /** content/balance.yaml: tunable constants used by @ronnage/shared formulas and the sim. */
 export const BalanceSchema = z.strictObject({
   /** xp_to_next(L) = round(base * L^exponent), levels 1..max_level. */
@@ -973,6 +1025,8 @@ export const BalanceSchema = z.strictObject({
   skills: SkillRulesSchema,
   /** M6.2 (ADR 0040, optional): waystones and discoveries; absent = both off. */
   world: WorldRulesSchema.optional(),
+  /** M4.18 (ADR 0070, optional): ground that hurts; absent = every open ground is harmless. */
+  hazards: HazardRulesSchema.optional(),
 });
 
 /**

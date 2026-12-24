@@ -1,6 +1,6 @@
 import type { Mob as MobTemplate, Zone } from '@ronnage/content-schema';
 import type { EntityId, SimContext } from '../../core';
-import { MoveSpeed } from '../movement';
+import { GroundProof, MoveSpeed } from '../movement';
 import { InZone, isWalkable, navGridFor, nearestWalkable, Position, type Point2 } from '../spatial';
 import { CombatClock, CombatStats, Faction, Health } from '../vitals';
 import { Mob } from './components';
@@ -80,8 +80,10 @@ function findSpawnPoint(ctx: SimContext, slot: Slot): Point2 | null {
  * without `rare` draw nothing, so content without rare spawns keeps its random streams.
  */
 function pickTemplateId(ctx: SimContext, slot: Slot): string {
-  if (slot.rare === null) return slot.mobId;
-  return ctx.rng.chance(slot.rare.chance) ? slot.rare.mobId : slot.mobId;
+  // The draw happens either way: a called rare mob (M4.18) never shifts the random stream.
+  const usual =
+    slot.rare !== null && ctx.rng.chance(slot.rare.chance) ? slot.rare.mobId : slot.mobId;
+  return slot.nextMobId ?? usual;
 }
 
 /**
@@ -117,6 +119,7 @@ export function createMobEntity(
   world.add(entity, Faction, { id: 'monster' });
   world.add(entity, CombatClock, { lastMs: Number.NEGATIVE_INFINITY });
   world.add(entity, MoveSpeed, { mps: stats.move_speed });
+  if (template.hazard_proof) world.add(entity, GroundProof, { ids: template.hazard_proof }); // M4.18
   return entity;
 }
 
@@ -140,6 +143,7 @@ export function spawnSlot(ctx: SimContext, slot: Slot): boolean {
   const heading = ctx.rng.float(0, TWO_PI);
   const entity = createMobEntity(ctx, template, slot.zoneId, slot.index, point, heading);
   slot.entity = entity;
+  delete slot.nextMobId;
   slot.templateId = template.id;
   slot.respawnAtMs = null;
   ctx.bus.emit('spawn.mob_spawned', {

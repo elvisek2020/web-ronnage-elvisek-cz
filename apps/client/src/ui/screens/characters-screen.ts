@@ -1,7 +1,7 @@
 import type { CharacterSummary, MetaResponse } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { createCharacterPreview, type CharacterPreview } from '../../render/character-preview';
-import { button, el, errorBox, showError, type Screen } from '../dom';
+import { el, errorBox, showError, type Screen } from '../dom';
 import type { FormError } from '../forms';
 import { icon } from '../icons';
 import { createCreateView, type CreateView } from '../lobby/create-view';
@@ -25,7 +25,6 @@ export interface CharactersScreenOptions {
   meta: MetaResponse;
   characters: readonly CharacterSummary[];
   maxCharacters: number;
-  accountEmail: string | null;
   /**
    * Creates the character; rejects with an `ApiError` shown in the form. M4.3: `appearance` is the
    * chosen `slot -> option` map (absent = class defaults on the server).
@@ -248,26 +247,21 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     notice,
   );
 
-  const backButton = el(
-    'button',
-    {
-      className: 'button lobby__quiet',
-      attrs: { type: 'button', 'data-testid': 'lobby-back' },
-    },
-    icon('back'),
-    el('span', { text: t('ui.lobby_create.back') }),
-  );
-  backButton.addEventListener('click', () => setCreating(false));
+  const wayBack = (label: string, testId: string, onClick: () => void) => {
+    const way = el(
+      'button',
+      { className: 'button lobby__way-back', attrs: { type: 'button', 'data-testid': testId } },
+      icon('back'),
+      el('span', { text: label }),
+    );
+    way.addEventListener('click', onClick);
+    return way;
+  };
+  const backButton = wayBack(t('ui.lobby_create.back'), 'lobby-back', () => setCreating(false));
   const menuButton = options.backToTitle
-    ? button(t('ui.lobby.back_to_title'), options.backToTitle, 'button lobby__quiet')
+    ? wayBack(t('ui.lobby.back_to_title'), 'lobby-title', options.backToTitle)
     : null;
-  const account = options.accountEmail
-    ? el('p', {
-        className: 'lobby__account',
-        text: t('ui.lobby.account', { email: options.accountEmail }),
-      })
-    : null;
-  const footer = el('footer', { className: 'lobby__footer' }, backButton, menuButton, account);
+  const footer = el('footer', { className: 'lobby__footer' }, backButton, menuButton);
 
   function render(): void {
     const view = currentView();
@@ -279,7 +273,6 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     // One way back: to the cards when there are some, else to the title screen.
     backButton.hidden = view !== 'create';
     if (menuButton) menuButton.hidden = view === 'create';
-    if (account) account.hidden = view === 'create';
     slots.hidden = view === 'create_only';
     showFigure();
   }

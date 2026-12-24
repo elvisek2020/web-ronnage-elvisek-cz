@@ -8,7 +8,6 @@ import type { CircleView } from './geometry';
 import {
   circleMarks,
   entityMarkStyle,
-  hitsPin,
   minimapRadiusM,
   stepMinimapZoom,
   type MarkEntity,
@@ -56,7 +55,7 @@ describe('entityMarkStyle', () => {
 
 describe('circleMarks', () => {
   const view: CircleView = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 40, radiusPx: 90 };
-  const options = { selfLevel: 3, conBands: bands, targetId: null, pin: null, town: null };
+  const options = { selfLevel: 3, conBands: bands, targetId: null, town: null };
 
   it('keeps only entities inside the circle', () => {
     const marks = circleMarks(
@@ -68,18 +67,16 @@ describe('circleMarks', () => {
     expect(marks[0]).toMatchObject({ sx: 45, sy: 0, clamped: false });
   });
 
-  it('clamps the town and the pin to the rim and draws the target last', () => {
+  it('clamps the town to the rim and draws the target last', () => {
     const marks = circleMarks(view, [mob({ id: 1 }), mob({ id: 2, x: 110 })], {
       ...options,
       targetId: 1,
       town: { x: 100, z: 300 },
-      pin: { x: 110, z: 100 },
     });
-    expect(marks.map((mark) => mark.key)).toEqual(['town', 'pin', 'mob:2', 'mob:1']);
+    expect(marks.map((mark) => mark.key)).toEqual(['town', 'mob:2', 'mob:1']);
     expect(marks[0]).toMatchObject({ shape: 'town', clamped: true, sx: 0 });
     expect(marks[0]?.sy).toBeCloseTo(84, 9); // rim 90 − 6 px inset
-    expect(marks[1]).toMatchObject({ shape: 'pin', clamped: false });
-    expect(marks[3]?.ring).toBe(true);
+    expect(marks[2]?.ring).toBe(true);
   });
 });
 
@@ -123,7 +120,6 @@ describe('waystone marks (M6.2)', () => {
       selfLevel: 1,
       conBands: null,
       targetId: null,
-      pin: null,
       town: null,
       waystones: [
         { id: 'near', x: 110, z: 100, known: true },
@@ -137,14 +133,13 @@ describe('waystone marks (M6.2)', () => {
   });
 });
 
-describe('destination flag and pin hit (M4.15)', () => {
+describe('destination flag (M4.15)', () => {
   const view = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 50, radiusPx: 90 };
-  const options = { selfLevel: 1, conBands: null, targetId: null, pin: null, town: null };
+  const options = { selfLevel: 1, conBands: null, targetId: null, town: null };
 
   it('a far destination sticks to the rim with its distance, drawn last', () => {
     const marks = circleMarks(view, [], {
       ...options,
-      pin: { x: 100, z: 90 },
       destination: { x: 100, z: 900 },
     });
     const flag = marks.at(-1);
@@ -158,20 +153,11 @@ describe('destination flag and pin hit (M4.15)', () => {
     expect(near).toMatchObject({ clamped: false, sx: 18, sy: 0 });
     expect(circleMarks(view, [], { ...options, destination: null })).toHaveLength(0);
   });
-
-  it('the pin is hit at its point and at its head above it', () => {
-    expect(hitsPin(0, 0)).toBe(true);
-    expect(hitsPin(3, -20)).toBe(true);
-    expect(hitsPin(11, -6)).toBe(true);
-    expect(hitsPin(0, 13)).toBe(false);
-    expect(hitsPin(13, -6)).toBe(false);
-    expect(hitsPin(0, -25)).toBe(false);
-  });
 });
 
 describe('people on the minimap (M6)', () => {
   const view = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 50, radiusPx: 80 };
-  const options = { selfLevel: 1, conBands: null, targetId: null, pin: null, town: null };
+  const options = { selfLevel: 1, conBands: null, targetId: null, town: null };
 
   it('marks people inside the circle with their role, never on the rim, under the mobs', () => {
     const people = [
@@ -229,7 +215,7 @@ describe('people on the minimap (M6)', () => {
 
 describe('quests on the minimap (M6.1)', () => {
   const view: CircleView = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 40, radiusPx: 90 };
-  const options = { selfLevel: 3, conBands: bands, targetId: null, pin: null, town: null };
+  const options = { selfLevel: 3, conBands: bands, targetId: null, town: null };
   const people = [
     { id: 'npc.a', x: 110, z: 100, role: 'keeper' as const },
     { id: 'npc.b', x: 90, z: 100, role: 'trader' as const },

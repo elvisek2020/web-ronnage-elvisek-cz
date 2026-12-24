@@ -57,6 +57,7 @@ const copyOf = (row: ActiveQuestRow): ActiveQuestRow => ({
   stage: row.stage,
   counts: { ...row.counts },
   points: Object.fromEntries(Object.entries(row.points).map(([id, used]) => [id, [...used]])),
+  ...(row.hunt ? { hunt: { ...row.hunt } } : {}),
 });
 
 export function createMemoryQuestRepository(

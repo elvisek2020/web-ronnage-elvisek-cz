@@ -385,8 +385,8 @@
 /* --- channel bar ------------------------------------------------------------------------------ */
 
 /* Above the vitals row and two rows of own effect icons, centred on the bottom block like the level
-   medallion (M4.13: action bar and window buttons, so the bar's centre plus half of the window
-   buttons; `left` of `.combat-hud`, gauges.css), but between the chat column and the minimap column:
+   medallion (M4.13: the bar's centre plus half of what the window buttons are wider than the basic
+   actions, M4.18; `left` of `.combat-hud`, gauges.css), but between the chat column and the minimap column:
    the block is not in the middle of the screen when the chat pushes it right. While the cluster is
    stacked under the chat, the bar stays right of the chat. */
 .travel-channel {
@@ -395,7 +395,7 @@
       var(--slot-gap, 5px) + 2 * var(--bar-pad, 6px) + 2px
   );
   --channel-axis: min(
-    max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)),
+    max(50%, calc(var(--cluster-edge, 436px) + var(--basics-block, 109px) + var(--bar-width) / 2)),
     calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px)
   );
   --channel-width: max(
@@ -410,7 +410,7 @@
   left: max(
     calc(var(--chat-edge, 436px) + var(--channel-width) / 2),
     min(
-      calc(var(--channel-axis) + var(--menu-block, 199px) / 2),
+      calc(var(--channel-axis) + (var(--menu-block, 199px) - var(--basics-block, 109px)) / 2),
       calc(100% - 200px - var(--channel-width) / 2)
     )
   );

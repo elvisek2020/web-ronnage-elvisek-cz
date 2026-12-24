@@ -30,7 +30,7 @@ Schéma `TutorialSchema` (`packages/content-schema/src/tutorial.ts`), v bundlu p
 
 Dodané kroky: pohyb 8 m → rozhovor (M4.16: `F` osloví, odpoví, sebere i použije) → běh 40 m (od M4.16 postava běží sama, krok jen říká, jak přejít na chůzi, a komu chodí, jak běh zapnout) → výběr cíle → auto-útok → mapa (`M`) → okno postavy (`C`, od M4.14 ho splní i `I` a tlačítko Postava).
 Od M4.8 (beze změny `version`, dokončený průvodce se znovu neukáže) krok výběru cíle říká, že
-hráče vybere levé tlačítko a kohokoli pravé, a krok útoku má `keys: {attack: hotbar_1, sit: sit}` (od M4.16, dřív `attack`):
+hráče vybere levé tlačítko a kohokoli pravé, a krok útoku má `keys: {attack: attack, sit: sit}` (M4.18: klávesa tlačítka vlevo od lišty; v M4.16 `hotbar_1`):
 útok levým tlačítkem na tvora, klávesa útoku a po boji sezení klávesou `{sit}` (rychlejší
 obnova zdraví). Útok levým kliknutím na nevybraného tvora splní oba kroky za sebou (aplikace
 tvora nejdřív vybere, pak přijde `auto_attack`). Text kroku útoku se řídí nastavením

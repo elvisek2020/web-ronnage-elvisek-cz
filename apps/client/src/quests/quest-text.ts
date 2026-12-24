@@ -46,6 +46,10 @@ export class QuestWords {
     return this.source.t(`${npcId}.name`);
   }
 
+  mob(mobId: string): string {
+    return this.source.t(`${mobId}.name`);
+  }
+
   item(itemId: string): string {
     const { items, t } = this.source;
     const entry = items && Object.hasOwn(items.items, itemId) ? items.items[itemId] : undefined;
@@ -92,7 +96,7 @@ export class QuestWords {
       case 'kill':
         return t('ui.quests.kill', {
           name: objective.mobs
-            .map((mob) => t(`${mob}.name`))
+            .map((mob) => this.mob(mob))
             .reduce((a, b) => t('ui.quests.or', { a, b })),
         });
       case 'talk':

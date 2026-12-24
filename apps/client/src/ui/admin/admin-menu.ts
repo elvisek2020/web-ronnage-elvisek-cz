@@ -165,7 +165,7 @@ import {
   tx,
   withUnit,
 } from './admin-dom';
-import { createSuperTab } from './super-tab';
+import { createSuperTab, type SuperTabOptions } from './super-tab';
 
 /** The part of a Colyseus room the panel listens to (`gm_who`, `gm_result`, M4.12 data). */
 export interface AdminRoom {
@@ -194,6 +194,8 @@ export interface AdminMenuOptions {
    * baked `__WORLD_GUIDE__` (null under Vitest).
    */
   guide?: WorldGuide | null;
+  /** M4.18: the switch „Zobrazit polohu“ (`interface.showLocation`), in the tab of the super mode. */
+  location?: SuperTabOptions['location'];
 }
 
 export interface AdminMenu {
@@ -1895,6 +1897,7 @@ function buildPanel(context: PanelContext): PanelView {
     t,
     speedFactor: options.catalog?.superSpeedFactor ?? null,
     command,
+    ...(options.location ? { location: options.location } : {}),
   });
   const renderSuper = () => superTab.render(context.superState(), context.superBusy());
 

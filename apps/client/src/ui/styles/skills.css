@@ -570,6 +570,12 @@
   touch-action: none;
 }
 
+/* M4.18: attack and sit are only described here, not dragged. */
+.skill-book__icon--still {
+  cursor: default;
+  touch-action: auto;
+}
+
 .skill-book__icon .art-icon {
   width: 26px;
   height: 26px;
@@ -636,6 +642,12 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+}
+
+.skill-book__where {
+  color: var(--hud-muted);
+  font-size: 12px;
+  line-height: 1.25;
 }
 
 /* --- class skills: compact cards --- */

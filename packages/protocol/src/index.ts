@@ -31,3 +31,5 @@ export * from './quests';
 // M4.16 (docs/milestones/M4.16.md): settings of the account, server load for staff.
 export * from './account-settings';
 export * from './server-perf';
+// M4.18 (docs/milestones/M4.18.md §2): ground that hurts.
+export * from './hazards';

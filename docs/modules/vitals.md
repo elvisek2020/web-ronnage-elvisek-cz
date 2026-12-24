@@ -253,3 +253,8 @@ Dvě komponenty, které zapisuje jen modul `gm` (nikdy se neukládají):
   počítá tatáž funkce (u `Endless` cíle vždy `false`).
 
 Testy: `gm/super.test.ts`.
+
+## M4.18 (zem, která bolí, ADR 0070)
+
+- `applyDamage(ctx, target, amount, source, hazard?)`: s `hazard` nejde o boj. Nenastaví `CombatClock`, jen `RegenPause`
+  (`balance.hazards.regen_pause_s`), po kterou `vitals.regen` entitu přeskočí. `vitals.damaged`, `vitals.died` i `Dead` nesou `hazard`.

@@ -60,28 +60,27 @@ const SIT = { type: 'action', id: 'sit' } as const;
 const skill = (id: string) => ({ type: 'skill' as const, id });
 const item = (id: string) => ({ type: 'item' as const, id });
 
-describe('defaultHotbar', () => {
-  it('is attack, then the first existing class skills (ADR 0032 §2)', () => {
-    expect(defaultHotbar(WARDEN, content())).toEqual([
-      ATTACK,
-      skill('skill.strike'),
-      skill('skill.guard'),
-      skill('skill.shout'),
-      skill('skill.mend'),
-    ]);
+const HEALING = { type: 'draught', id: 'healing' } as const;
+const MANA = { type: 'draught', id: 'mana' } as const;
+/** A bar as it was stored before M4.18: the attack on slot 1. */
+const OLD_BAR = [
+  ATTACK,
+  skill('skill.strike'),
+  skill('skill.guard'),
+  skill('skill.shout'),
+  skill('skill.mend'),
+];
+
+describe('defaultHotbar (M4.18)', () => {
+  it('is the existing class skills in book order, no attack and no sitting', () => {
+    expect(defaultHotbar(WARDEN, content())).toEqual([...OLD_BAR.slice(1), null]);
     expect(hotbarSlotCount(content())).toBe(5);
   });
 
   it('pads with empty slots and follows hotbar_slots', () => {
-    expect(defaultHotbar(MAGE, content())).toEqual([
-      ATTACK,
-      skill('skill.spark'),
-      null,
-      null,
-      null,
-    ]);
-    expect(defaultHotbar(MAGE, content(2))).toEqual([ATTACK, skill('skill.spark')]);
-    expect(defaultHotbar('class.unknown', content(4))).toEqual([ATTACK, null, null, null]);
+    expect(defaultHotbar(MAGE, content())).toEqual([skill('skill.spark'), null, null, null, null]);
+    expect(defaultHotbar(WARDEN, content(2))).toEqual(OLD_BAR.slice(1, 3));
+    expect(defaultHotbar('class.unknown', content(4))).toEqual([null, null, null, null]);
     expect(defaultHotbar(WARDEN, content(8))).toHaveLength(8);
   });
 });
@@ -89,24 +88,16 @@ describe('defaultHotbar', () => {
 describe('M4.9: ten slots (balance.skills.hotbar_slots 10, keys 1–9, 0)', () => {
   const ten = () => content(10);
 
-  it('the default bar is attack, the class skills in book order, then empty slots', () => {
+  it('the default bar has the skills on 1–5, the best draughts on 7 and 8, the rest empty', () => {
     expect(hotbarSlotCount(ten())).toBe(10);
     expect(defaultHotbar(WARDEN, ten())).toEqual([
-      ATTACK,
-      skill('skill.strike'),
-      skill('skill.guard'),
-      skill('skill.shout'),
-      skill('skill.mend'),
+      ...OLD_BAR.slice(1),
       null,
       null,
+      HEALING,
+      MANA,
       null,
       null,
-      null,
-    ]);
-    expect(defaultHotbar(MAGE, ten())).toEqual([
-      ATTACK,
-      skill('skill.spark'),
-      ...Array.from({ length: 8 }, () => null),
     ]);
   });
 
@@ -231,7 +222,37 @@ describe('resolveHotbar', () => {
 });
 
 describe('applyHotbarSet', () => {
-  const bar = defaultHotbar(WARDEN, content());
+  const bar = OLD_BAR;
+
+  it('M4.18: attack and sit cannot be put on the bar, one that lies there may move and go', () => {
+    const now = defaultHotbar(WARDEN, content());
+    for (const entry of [ATTACK, SIT]) {
+      expect(applyHotbarSet(now, { slot: 4, entry }, WARDEN, content())).toEqual({
+        ok: false,
+        reason: 'basic_action',
+      });
+    }
+    expect(applyHotbarSet(bar, { slot: 4, entry: SIT }, WARDEN, content()).ok).toBe(false);
+    // A swap of two slots is two messages.
+    const first = applyHotbarSet(bar, { slot: 1, entry: ATTACK }, WARDEN, content());
+    const second =
+      first.ok &&
+      applyHotbarSet(first.slots, { slot: 0, entry: OLD_BAR[1] ?? null }, WARDEN, content());
+    expect(second && second.ok && second.slots.slice(0, 2)).toEqual([OLD_BAR[1], ATTACK]);
+    expect(HOTBAR_REJECT_REASONS.basic_action.i18nKey).toBe('error.hotbar_basic_action');
+  });
+
+  it('M4.18: the best draught is an entry of its own and survives the table', () => {
+    const set = applyHotbarSet(bar, { slot: 4, entry: HEALING }, WARDEN, content());
+    expect(set.ok && set.slots[4]).toEqual(HEALING);
+    const rows = hotbarRowsOf([HEALING, MANA, ATTACK]);
+    expect(rows.map(({ type, ref }) => `${type}:${ref}`)).toEqual([
+      'action:draught_healing',
+      'action:draught_mana',
+      'action:attack',
+    ]);
+    expect(resolveHotbar(rows, WARDEN, content(3))).toEqual([HEALING, MANA, ATTACK]);
+  });
 
   it('puts an action or a class skill into a slot and clears with null', () => {
     const set = applyHotbarSet(bar, { slot: 4, entry: ATTACK }, WARDEN, content());
@@ -242,7 +263,8 @@ describe('applyHotbarSet', () => {
     const mend = applyHotbarSet(bar, { slot: 2, entry: skill('skill.mend') }, WARDEN, content());
     expect(mend.ok && mend.slots[2]).toEqual(skill('skill.mend'));
     // The input bar is never modified.
-    expect(bar).toEqual(defaultHotbar(WARDEN, content()));
+    expect(bar[0]).toEqual(ATTACK);
+    expect(bar).toHaveLength(5);
   });
 
   it('refuses slots beyond the bar and skills outside the class', () => {
@@ -260,7 +282,7 @@ describe('applyHotbarSet', () => {
 });
 
 describe('M4.10 items on the bar (ADR 0036)', () => {
-  const bar = defaultHotbar(WARDEN, content());
+  const bar = OLD_BAR;
 
   it('isUsableItem needs an existing item with a use effect', () => {
     expect(isUsableItem('item.test_draught', content())).toBe(true);

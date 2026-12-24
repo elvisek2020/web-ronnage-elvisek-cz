@@ -1,9 +1,9 @@
 # M4.17 (docs/milestones/M4.17.md §M, §D): atlas and conversation. Required UI keys:
 # tools/content-build/src/atlas-dialogue-i18n-keys.ts. Gender-neutral, informal.
-ui.atlas.hint: Tažením mapu posuneš. Pravým tlačítkem položíš špendlík, dalším pravým kliknutím na něj ho odebereš.
+ui.atlas.hint: 'Tažením mapu posuneš, kolečkem přiblížíš.'
 ui.atlas.jump:
   title: Přesunout se sem
-  hint: 'Správa: kliknutím na kterýkoli kámen se tam hned přesuneš.'
+  hint: 'Správa: klik na kámen tě tam přesune.'
 # Without {name}: the chat shows the parameter as the raw key of the stone.
 ui.gm.result.travelled: Přesun ke kameni se povedl.
 ui.gm.result.travel_unavailable: Přesun ke kameni se teď nepovedl. Zkus to znovu ve světě.
@@ -16,3 +16,13 @@ ui.npc.group:
   ask: Zeptat se
 # Beside the arrow under a long list.
 ui.npc.more: '{count, plural, one {ještě # řádek} few {ještě # řádky} other {ještě # řádků}}'
+# M4.18 (docs/milestones/M4.18.md §9): the legend in three groups, the level colours as one strip. Required keys:
+# tools/content-build/src/trade-i18n-keys.ts.
+ui.atlas.group:
+  places: Místa
+  travel: Cestování
+  people: Lidé a úkoly
+ui.atlas.levels:
+  title: Úrovně krajů pro tebe
+  easiest: velmi snadná
+  hardest: smrtelně nebezpečná

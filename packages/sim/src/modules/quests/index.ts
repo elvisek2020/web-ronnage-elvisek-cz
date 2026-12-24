@@ -17,6 +17,7 @@ import { processSystem, scanSystem, useSystem } from './systems';
 import { QUESTS_MODULE_ID } from './types';
 
 export { PendingTurnIn, QuestLog, QuestUse } from './components';
+export { isHuntComing, openHuntsOf } from './hunt';
 export { isUsingQuestObject, questDayOf, questLogOf, questUseStateOf, questWhoOf } from './api';
 export {
   questKeyOf,

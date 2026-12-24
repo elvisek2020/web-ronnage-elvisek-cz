@@ -1,8 +1,10 @@
 import type { ContentBundle, Mob as MobTemplate } from '@ronnage/content-schema';
 import type { EntityId, SimContext, World } from '../../core';
-import { navGridFor, nearestWalkable } from '../spatial';
+import { InZone, navGridFor, nearestWalkable } from '../spatial';
+import { isAlive } from '../vitals';
 import { Mob } from './components';
 import { createMobEntity } from './slots';
+import { spawnStateOf } from './state';
 
 /** M5.1: `Mob.slot` of mobs spawned by `spawnMobAt` (no spawn slot, never respawned). */
 export const LOOSE_SLOT = -1;
@@ -78,4 +80,75 @@ export function removeMob(ctx: SimContext, entity: EntityId): boolean {
   bus.emit('spawn.mob_removed', { entity, templateId: mob.templateId });
   world.destroyEntity(entity);
   return true;
+}
+
+/**
+ * M4.18 (docs/milestones/M4.18.md §4): the living mob of a template in a zone, null when there is none (smallest entity id
+ * first). Slow (every mob): for events, not for ticks.
+ */
+export function livingMobOf(world: World, zoneId: string, templateId: string): EntityId | null {
+  for (const entity of world.query(Mob, InZone)) {
+    if (world.get(entity, Mob)?.templateId !== templateId || !isAlive(world, entity)) continue;
+    if (world.get(entity, InZone)?.zoneId === zoneId) return entity;
+  }
+  return null;
+}
+
+/**
+ * M4.13 (ADR 0046): a strong mob (`rank: rare` or `ai.leash_reset`): gives up at its leash and heals, and stands alone
+ * (`callRare`).
+ */
+export function isStrongMob(template: MobTemplate): boolean {
+  return template.rank === 'rare' || template.ai.leash_reset === true;
+}
+
+/** M4.18: a called mob of this template is on its way (`callRare`), it does not live yet. */
+export function isRareComing(world: World, zoneId: string, templateId: string): boolean {
+  return spawnStateOf(world).slots.some(
+    (slot) => slot.nextMobId === templateId && slot.zoneId === zoneId,
+  );
+}
+
+/**
+ * M4.18 (docs/milestones/M4.18.md §4): brings `templateId` to its ground, `balance.spawn.rare_arrival_s` from now (or at the
+ * slot's own respawn, whichever is sooner), once; afterwards the slot is its old self. `ground` = the spawn entries of
+ * that ground (`rareGroundsOf`). It comes where the mob `victim` has just died; on a ground with a strong mob of its own
+ * only into the slot that has it as `rare`, so two strong mobs never stand side by side. False (nothing happens) for a mob
+ * without a slot, while no such slot is empty or a strong mob lives there, for an unknown template, and while such a mob
+ * lives in the zone or was called already.
+ */
+export function callRare(
+  ctx: SimContext,
+  victim: EntityId,
+  templateId: string,
+  ground: readonly number[],
+): boolean {
+  const { world, content, clock } = ctx;
+  const mob = world.exists(victim) ? world.get(victim, Mob) : undefined;
+  const { slots } = spawnStateOf(world);
+  const own = mob && mob.slot >= 0 ? slots[mob.slot] : undefined;
+  if (!own || !Object.hasOwn(content.mobs, templateId)) return false;
+  const { zoneId } = own;
+  const isStrong = (id: string | null) => {
+    const template = id !== null && Object.hasOwn(content.mobs, id) ? content.mobs[id] : undefined;
+    return template !== undefined && isStrongMob(template);
+  };
+  const places = slots.filter((slot) => slot.zoneId === zoneId && ground.includes(slot.spawnIndex));
+  if (places.some((slot) => slot.entity !== null && isStrong(slot.templateId))) return false;
+  const slot = places.some(({ mobId }) => isStrong(mobId))
+    ? places.find(({ rare, entity }) => rare?.mobId === templateId && entity === null)
+    : own;
+  if (!slot || slot.entity !== null) return false;
+  if (isRareComing(world, zoneId, templateId)) return false;
+  if (livingMobOf(world, zoneId, templateId) !== null) return false;
+  const arrivalMs = (content.balance.spawn.rare_arrival_s ?? 0) * 1000;
+  slot.nextMobId = templateId;
+  slot.respawnAtMs = Math.min(slot.respawnAtMs ?? Infinity, clock.nowMs + arrivalMs);
+  return true;
+}
+
+/** M4.18: index of a mob's entry in `zone.spawns`, null for a mob without a slot. */
+export function spawnIndexOf(world: World, entity: EntityId): number | null {
+  const slot = world.exists(entity) ? world.get(entity, Mob)?.slot : undefined;
+  return slot === undefined ? null : (spawnStateOf(world).slots[slot]?.spawnIndex ?? null);
 }

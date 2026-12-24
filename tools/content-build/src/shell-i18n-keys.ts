@@ -48,7 +48,6 @@ export const SHELL_I18N_KEYS = [
   'ui.lobby.list_label',
   'ui.lobby.slots',
   'ui.lobby.new_character',
-  'ui.lobby.account',
   'ui.lobby.back_to_title',
   'ui.lobby.preview_label',
   'ui.lobby.preview_new',

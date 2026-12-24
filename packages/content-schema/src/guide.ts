@@ -57,8 +57,16 @@ export interface WorldGuideTravel {
   waystoneUseRadiusM: number;
 }
 
+/** M4.18: a hazard as the client words it (`hazard.<id>.*`); the server decides every burn. */
+export interface WorldGuideHazard {
+  /** Share of the maximum HP per second. */
+  hpPctPerS: number;
+}
+
 export interface WorldGuide {
   conBands: ConBandRules;
+  /** M4.18: by id (= ground type), absent for content without hazards. */
+  hazards?: Record<string, WorldGuideHazard>;
   /** M6.2 (optional in the type for fixtures; `worldGuideOf` sets it when the balance has `world`). */
   travel?: WorldGuideTravel;
   /** Keyed by zone id (`zone.greenhollow`); every zone of the bundle, also those without areas. */
@@ -75,7 +83,11 @@ export interface WorldGuideSource {
       respawn_points?: readonly RespawnPoint[];
     }
   >;
-  balance: { ui: { con_bands: ConBandRules }; world?: { waystone_use_radius_m: number } };
+  balance: {
+    ui: { con_bands: ConBandRules };
+    world?: { waystone_use_radius_m: number };
+    hazards?: { grounds: Partial<Record<string, { hp_pct_per_s: number }>> };
+  };
 }
 
 function guideArea(area: ZoneArea): WorldGuideArea {
@@ -125,10 +137,19 @@ export function worldGuideOf(bundle: WorldGuideSource): WorldGuide {
     };
   }
   const { trivial_max, easy_max, even_max, hard_max } = bundle.balance.ui.con_bands;
-  const world = bundle.balance.world;
+  const { hazards, world } = bundle.balance;
   return {
     conBands: { trivial_max, easy_max, even_max, hard_max },
     zones,
     ...(world ? { travel: { waystoneUseRadiusM: world.waystone_use_radius_m } } : {}),
+    ...(hazards
+      ? {
+          hazards: Object.fromEntries(
+            Object.entries(hazards.grounds).flatMap(([id, rule]) =>
+              rule ? [[id, { hpPctPerS: rule.hp_pct_per_s }]] : [],
+            ),
+          ),
+        }
+      : {}),
   };
 }

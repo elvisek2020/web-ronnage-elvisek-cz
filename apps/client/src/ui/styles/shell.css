@@ -358,13 +358,15 @@
   gap: 0.55em;
 }
 
-/* M4.9: bottom-left corner, inside the section's bottom padding (below the hint bar's row, so the
-   two never overlap); the right side stays free for the version label (.hud__version). */
+/* M4.9: inside the section's bottom padding (below the hint bar's row, so the two never overlap),
+   centred under the buttons: the column of the menu is its frame. */
 .title__account {
   position: absolute;
+  right: 0;
   bottom: 12px;
-  left: var(--shell-pad-x);
-  max-width: calc(100% - var(--shell-pad-x) - 160px);
+  left: 0;
+  grid-column: 1 / 2;
+  text-align: center;
   margin: 0;
   overflow: hidden;
   font-size: 0.85em;

@@ -84,6 +84,7 @@ import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './que
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
+import { checkWilds } from './wilds'; // M4.18
 import { checkWorldIds } from './world-ids'; // M4.17
 import { checkDiscoveryLimits } from './world-limits';
 import { loadYamlFile, type YamlFile } from './yaml-file';
@@ -287,6 +288,17 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       }),
     );
   }
+  // M4.18 (docs/milestones/M4.18.md §2, §4): ground that hurts, rare hunts, draughts.
+  issues.push(
+    ...checkWilds({
+      balance,
+      mobs: loaded.mobs,
+      items: loaded.items,
+      zones: loaded.zones,
+      quests: quests.content,
+      catalogs: catalogs.values(),
+    }),
+  );
   // M4.7 (docs/milestones/M4.7.md §5.2).
   if (moderation) issues.push(...checkModeration(moderation, balance?.value));
   // M5.1 (docs/milestones/M5.1.md §5.3).

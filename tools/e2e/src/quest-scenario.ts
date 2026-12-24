@@ -437,6 +437,8 @@ export async function runQuest(options: E2eOptions): Promise<void> {
     );
 
     // 8. Contracts -----------------------------------------------------------------------------------------------
+    // `progress` of the last hand-in may come just after `quest_completed`: here it can bring level 3.
+    await sleep(QUEST_LIMITS.pace);
     const level = zone.progress?.level ?? 0;
     log(
       `8. contracts of Lipovec at level ${level}: the offered ones, too high, not today, abandon`,

@@ -42,14 +42,41 @@ describe('skillBookModel', () => {
   it('lists the actions and the class skills in book order with their bar slots', () => {
     const model = skillBookModel(base);
     expect(model.actions).toEqual([
-      { id: 'attack', labelKey: 'ui.action_bar.slot_attack', icon: 'sword', slots: [1] },
-      { id: 'sit', labelKey: 'ui.action_bar.slot_sit', icon: 'sit', slots: [2] },
+      {
+        id: 'attack',
+        labelKey: 'ui.basics.attack',
+        icon: 'sword',
+        hintKey: 'ui.basics.book_attack',
+        key: 'none',
+      },
+      {
+        id: 'sit',
+        labelKey: 'ui.action_bar.slot_sit',
+        icon: 'sit',
+        hintKey: 'ui.basics.book_sit',
+        key: 'none',
+      },
     ]);
     expect(model.skills.map((row) => [row.skillId, row.locked, row.slots])).toEqual([
       ['skill.heavy_blow', false, [3, 5]],
       ['skill.iron_skin', false, []],
       ['skill.battle_cry', true, []],
       ['skill.second_wind', true, []],
+    ]);
+  });
+
+  it('names the keys of attack and sit and offers the best draughts (M4.18)', () => {
+    const draught = { type: 'draught', id: 'mana' } as const;
+    const model = skillBookModel({
+      ...base,
+      hotbar: [draught, null, draught],
+      keys: { attack: 'E', sit: null },
+    });
+    expect(model.actions.map(({ key }) => key)).toEqual(['E', 'none']);
+    // Without an item catalog there is no picture; the slots are known anyway.
+    expect(model.draughts).toEqual([
+      { kind: 'healing', labelKey: 'ui.draught.healing', itemId: null, slots: [] },
+      { kind: 'mana', labelKey: 'ui.draught.mana', itemId: null, slots: [1, 3] },
     ]);
   });
 

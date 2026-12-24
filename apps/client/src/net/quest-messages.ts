@@ -19,6 +19,7 @@ import {
   type QuestUpdateMessage,
   type QuestUseEndReason,
   type QuestUseStateMessage,
+  type RareSightingMessage,
 } from '@ronnage/protocol';
 
 /** Objectives of one quest and points of one object on the wire (ids `a` to `h`, eight points). */
@@ -59,12 +60,15 @@ export function toQuestEntry(value: unknown): QuestEntry | null {
   const points = perObjective(value.points, (raw) =>
     Array.isArray(raw) ? raw.slice(0, MAX_POINTS).filter(isCount) : null,
   );
+  const hunt = perObjective(value.hunt, (raw) => (isCount(raw) ? raw : null)); // M4.18
   return {
     questId: value.questId,
     period: day(value.period),
     stage: value.stage,
     counts: perObjective(value.counts, (raw) => (isCount(raw) ? raw : null)),
     ...(Object.keys(points).length > 0 ? { points } : {}),
+    ...(Object.keys(hunt).length > 0 ? { hunt } : {}),
+    ...(value.coming === true ? { coming: true as const } : {}),
   };
 }
 
@@ -152,4 +156,14 @@ export function toQuestUseState(value: unknown): QuestUseStateMessage | null {
     remainingMs: 0,
     reason: known ? (reason as QuestUseEndReason) : 'cancelled',
   };
+}
+
+/** M4.18: `rare_sighting`. */
+export function toRareSighting(value: unknown): RareSightingMessage | null {
+  if (!isRecord(value) || !isCount(value.entity)) return null;
+  const { mobId, at } = value;
+  if (typeof mobId !== 'string' || !/^mob\.[a-z0-9_]{1,60}$/.test(mobId)) return null;
+  if (at === null) return { mobId, entity: value.entity, at };
+  if (!isRecord(at) || !Number.isFinite(at.x) || !Number.isFinite(at.z)) return null;
+  return { mobId, entity: value.entity, at: { x: at.x as number, z: at.z as number } };
 }

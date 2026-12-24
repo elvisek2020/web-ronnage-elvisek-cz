@@ -12,7 +12,7 @@ import {
   type QuestMarkKind,
 } from '@ronnage/shared';
 import type { GroundPoint } from '../../npc/contracts';
-import type { QuestLead, QuestStore, QuestTarget } from '../../quests/contracts';
+import type { QuestHuntView, QuestLead, QuestStore, QuestTarget } from '../../quests/contracts';
 import { isHere, metresTo, openHints } from '../../quests/quest-target';
 
 /**
@@ -35,7 +35,7 @@ export function peopleMarks(
 /** One place of a tracked quest on the atlas. */
 export interface QuestPlace {
   readonly questId: string;
-  /** Place in the tracker, from 1. */
+  /** Place in the tracker, from 1; 0 = not tracked (the ground of a rare hunt, M4.18). */
   readonly number: number;
   readonly nameKey: string;
   readonly hint: QuestHint;
@@ -59,6 +59,57 @@ export function trackedPlaces(
       .flatMap(({ id }) => openHints(catalog, questId, id, progress))
       .map((hint) => ({ questId, number: index + 1, nameKey, hint }));
   });
+}
+
+/** M4.18: the grounds of the rare hunts nobody tracks; they stay on the maps while the quest runs. */
+export function huntPlaces(store: Pick<QuestStore, 'catalog' | 'tracked' | 'hunts'>): QuestPlace[] {
+  const { catalog } = store;
+  if (!catalog) return [];
+  const tracked = store.tracked();
+  return (store.hunts?.() ?? [])
+    .filter(({ questId }) => !tracked.includes(questId))
+    .flatMap(({ questId, objectiveId }) =>
+      openHints(catalog, questId, objectiveId, null).map((hint) => ({
+        questId,
+        number: 0,
+        nameKey: questTextKey(questId, 'name'),
+        hint,
+      })),
+    );
+}
+
+/** M4.18: areas of the minimap: where the lines of the tracker lead and the ground of every rare hunt. */
+export function minimapAreas(
+  store: Pick<QuestStore, 'catalog' | 'hunts'>,
+  goals: QuestGoals,
+): QuestHint[] {
+  const shown = [...new Set([goals.first, goals.next])].filter((goal) => goal?.area);
+  const { catalog } = store;
+  const grounds = (store.hunts?.() ?? [])
+    .filter(({ questId }) => !shown.some((goal) => goal?.questId === questId))
+    .flatMap(({ questId, objectiveId }) =>
+      catalog ? openHints(catalog, questId, objectiveId, null) : [],
+    );
+  return [...shown.flatMap((goal) => (goal ? [areaOf(goal)] : [])), ...grounds];
+}
+
+/** The area of a goal as a hint (one drawing for the minimap and the atlas). */
+function areaOf({ x, z, area }: QuestTarget): QuestHint {
+  if (area?.shape === 'rect') return { zone: '', ...area };
+  return area
+    ? { shape: 'circle', zone: '', x, z, radius: area.radius }
+    : { shape: 'point', zone: '', x, z };
+}
+
+/** M4.18: rare creatures of the own hunts that are here now, by template id. */
+export function rareSightings(
+  store: Pick<QuestStore, 'hunts'>,
+): (QuestHuntView & { at: GroundPoint })[] {
+  const seen = new Map<string, QuestHuntView & { at: GroundPoint }>();
+  for (const hunt of store.hunts?.() ?? []) {
+    if (hunt.at) seen.set(hunt.mobId, { ...hunt, at: hunt.at });
+  }
+  return [...seen.values()];
 }
 
 /** One tracked quest as the side panel of the atlas lists it. */

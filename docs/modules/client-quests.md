@@ -34,6 +34,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 | `ui/quests/dialogue-quests.ts` | nabídka, odevzdání s volbou a stránka „Vyřízeno“ jako `DialogueExtension`                                       |
 | `ui/quests/quest-window.ts`    | okno „Úkoly“ (`J`), k němu `twig.ts` (kapitoly) a `quest-map.ts` (malá mapa)                                    |
 | `ui/quests/tracker.ts`         | sledované úkoly pod minimapou                                                                                   |
+| `ui/quests/tracker-place.ts`   | kde tracker stojí: seznam, řádek, nebo řádek u chatu (čisté, M4.18)                                             |
 | `ui/quests/completion.ts`      | věnec po splnění úkolu a kapitoly                                                                               |
 | `ui/ledger/quest-mark.ts`      | jediná kresba značek: `questMark` (SVG) a `paintQuestMark` (plátno: minimapa, atlas)                            |
 
@@ -90,8 +91,9 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 - Větvička: jeden list na kapitolu z dat. Hotové a dosažené kapitoly jsou tlačítka, pozdější jen „od úrovně
   N“. Kapitola přeskočená díky úrovni (`or_level`) je obrys se jménem.
 - Příběh = úkoly kapitoly, kde příběh pokračuje; když nic neběží, list ukáže další krok s mapou k zadavateli.
-  Zakázky mají dva nadpisy: „Rozdělané“ (obrys, pruh postupu, vzdálenost k cíli) a „K převzetí“ (u koho a jak daleko; vyčerpaný denní
-  limit = řádek nejde vybrat).
+  Zakázky mají tři nadpisy: „Rozdělané“ (obrys, pruh postupu, vzdálenost k cíli), „K převzetí“ (kdo a kde ji dá a jak daleko; vyčerpaný denní
+  limit = řádek nejde vybrat) a „Dnes hotové“. Počet „Dnes ještě“ (`contractsLeft`) je menší z čísel zbývající limit a zakázky, které jde
+  opravdu vzít; při nule „Další dnes nejsou“, a když jsou všechny zaplacené, „Pro dnešek hotovo“.
 - Splněný úkol ukáže poslední slova, odškrtané cíle, malovanou památku podle předmětu (`keepsake`, `asset.icon_ui_*`)
   s razítkem a odměnu. Po konci příběhu je místo stránky trofej (`trophyPage`): zlatý věnec se zbraní z posledního úkolu (podle povolání), runa, zvon
   a razítko, „Příběh dokončen“, jméno postavy, malovaný znak každé kapitoly (`CHAPTER_EMBLEMS`, nová kapitola bez obrázku má
@@ -113,13 +115,29 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 ## Tracker a pravý sloupec
 
 - `.hud__right` (`quest-hud.css`) stojí pod minimapou a končí 4 px nad řadou životů. První je panel cestovního
-  kamene, pod ním úkoly: u kamene jen jeden řádek prvního úkolu (značka, co dál, šipka a metry, počet). V nízkém sloupci (300–341 px,
-  např. 1280 × 720) mu dá místo tlačítko mapy, pod 300 px řádek není. Stejný řádek (bez počtu) má i sbalený tracker; pokyn, který se nevejde, nahradí jen jméno místa
-  nebo člověka.
+  kamene, pod ním úkoly.
+- **Hon na vzácné zvíře (M4.18)** ukazuje pod cílem „7 z 16“ a „Lov tam zvěř, ať se ukáže“, po posledním úlovku „16 z 16“ a „Už se blíží, rozhlédni se“
+  (`QuestEntry.coming` od serveru; plný počet bez něj říká „Je blízko, jen lov dál“), a jakmile přijde `rare_sighting`, „Už je tady, jdi za značkou!“.
+- **Aspoň jeden řádek je vidět vždy (M4.18).** O místě rozhoduje čistá funkce `trackerPlace` (`ui/quests/tracker-place.ts`, test) desetkrát za
+  sekundu z obdélníků sloupce, panelu kamene a otevřených oken, výsledek je v `data-place`:
+  1. `list` – celý seznam, dokud na něj má sloupec místo; nad oknem, které do sloupce zasahuje, kratší („+2 další“);
+  2. `line` – jen hlavička s prvním úkolem (značka, co dál, šipka, metry): pod panelem kamene (široká jako on) nebo vedle rozhovoru, obchodu
+     a okna Úkoly (184 px, bez klávesy); pokyn, který se nevejde, nahradí jméno místa nebo člověka;
+  3. `dock` – když okno nebo panel zabere i to místo (obchod v 1024 × 600, vysoký panel kamene), stejný řádek stojí nad vstupem chatu a je
+     široký jako chat; nad složeným chatem 260 px.
+  4. `foot` – leží-li okno i přes chat (1024 × 600 při velikosti rozhraní 1,4), je řádek dole vedle ukazatele běhu.
+- Na všech místech je to tentýž prvek, jen mění rodiče. Klik na řádek mimo `list` otevře okno Úkoly. `visibility: hidden` ani
+  `display: none` tracker nikdy nedostane (hlídá `quest-hud-css.test.ts`), jen celoobrazovkové překryvy (atlas, nastavení, správa, smrt) kryjí celý HUD.
+- Ověřeno v 1024 × 600, 1280 × 720 a 2150 × 1328 při velikosti rozhraní 0,8, 1 a 1,4 ve světě, u kamene, v rozhovoru, obchodu, Úkolech, postavě
+  a knize dovedností. Kdo přidá okno, které může sloupec zakrýt, dopíše jeho selektor do `WINDOWS` v `tracker.ts`.
+- Volba, pořadí i sbalení jdou za účtem (oddíl `tracking`, [client-account-settings.md](client-account-settings.md)).
+- **Vzácný lov (M4.18):** pod cílem „7 z 16“ s proužkem a „Lov tam zvěř, ať se ukáže“ (`GoalView.hunt` z `QuestEntry.hunt` a `QuestCatalog.hunts`),
+  a jakmile tvor přijde, zlatě „Už je tady, jdi za značkou!“. Oznámení (hláška, Deník, zvuk objevu) přijde jednou na entitu tvora, i při víc lovech najednou
+  (`App.rareSighted`); místa drží `QuestLogStore.applySighting`, nový deník je zahodí a server je pošle znovu. Mapy: [client-nav.md](client-nav.md).
 - Řádek = značka, jméno, šipka podle kamery, vzdálenost k okraji oblasti („jsi na místě“ uvnitř), cíle
   současného kroku. Co se nevejde, se nekreslí a počítá („+2 další“).
 - Levý klik = tento úkol první (míří na něj mapy) a otevře se v okně; pravý klik = nesledovat; hlavička
-  sbalí. Vedle okna postavy a knihy dovedností má sloupec 184 px; okno pod trackerem mu jen zkrátí výšku (`setRoom`, „+N další“), zmizí, až když se nevejde ani první řádek.
+  sbalí. Vedle okna postavy a knihy dovedností má seznam 184 px (`listWidth`).
 - Klik myší nechá fokus, kde byl (jako ostatní tlačítka HUD), takže `Enter` dál otevírá chat; otevřené okno fokus dostane,
   jen když hráč zrovna nepíše.
 - Bez sledovaných úkolů jeden řádek s pokynem: název dalšího úkolu a zlatě „Promluv: Rychtář Matěj“, nebo „Příběh

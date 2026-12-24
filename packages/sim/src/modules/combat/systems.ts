@@ -1,6 +1,6 @@
 import { resolveAttack } from '@ronnage/shared';
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
-import { MovePath, stopMoving, stopSteering } from '../movement';
+import { isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
 import {
   applyDamage,
@@ -99,6 +99,8 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
   // 2. in reach: halt, face, swing
   const reach = reachOf(stats, ctx);
   if (d <= reach) {
+    // M4.18: a step further when the walk would end on ground that hurts.
+    if (isWalkingOffGround(ctx, attacker, (p) => distanceXZ(p, targetPosition) <= reach)) return;
     // Any running path ends in reach: the combat approach, and also an own `move_to` path when
     // the attack was started while walking (that path does not cancel the attack).
     if (world.has(attacker, MovePath)) stopMoving(ctx, attacker, 'halted');

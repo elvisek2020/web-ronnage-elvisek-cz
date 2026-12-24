@@ -6,6 +6,7 @@ import { discoveryModule } from './discovery';
 import { effectsModule } from './effects';
 import { eventsModule } from './events';
 import { gmModule } from './gm';
+import { hazardsModule } from './hazards';
 import { inventoryModule } from './inventory';
 import { locomotionModule } from './locomotion';
 import { lootModule } from './loot';
@@ -59,4 +60,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   shopModule,
   // M6.1 (ADR 0051): quests and daily contracts; needs npc, so it resolves right before shop (by id).
   questsModule,
+  // M4.18 (ADR 0070): ground that hurts; resolves right after gm (ties by id).
+  hazardsModule,
 ];

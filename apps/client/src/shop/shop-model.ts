@@ -356,7 +356,7 @@ export interface DealContext {
   isWorn: boolean;
   /** Title of the quest that needs the item. */
   quest: string | null;
-  /** What the ticked haraburdí would bring. */
+  /** What the free materials of the bag would bring. */
   junkValue: number;
   /** Class name in the words of the player. */
   className: (classId: string) => string;
@@ -498,14 +498,20 @@ export function quipOf(
 
 // --- sale list --------------------------------------------------------------------------------------
 
-export interface SaleLine {
+/** A thing of the bag as the sale list sees it (docs/milestones/M4.18.md §10). */
+export interface SaleThing {
   entry: InventoryEntry;
   item: ItemCatalogEntry;
-  total: number;
-  /** Raw material (else gear that is no upgrade). */
-  material: boolean;
+  /** Most pieces that may go: the stack without what a running quest still needs; 0 = protected. */
+  max: number;
   /** Quest that needs it, null = free. */
   quest: string | null;
+}
+
+/** A line of the list: `qty` pieces of a thing. */
+export interface SaleLine extends SaleThing {
+  qty: number;
+  total: number;
 }
 
 export interface SaleContext extends GoodsContext {
@@ -513,63 +519,81 @@ export interface SaleContext extends GoodsContext {
   needed: NeededItems;
 }
 
+/** Quick picks over the list, in the order on screen. */
+export const SALE_KINDS = ['junk', 'materials', 'worse', 'draughts'] as const;
+export type SaleKind = (typeof SALE_KINDS)[number];
+
+/** Rare and epic things are chosen only by hand and asked about before the sale. */
 const PLAIN: ReadonlySet<Rarity> = new Set(['common', 'uncommon']);
+export const isPrecious = (item: Pick<ItemCatalogEntry, 'rarity'>): boolean =>
+  !PLAIN.has(item.rarity);
 
 /**
- * What „Prodat haraburdí“ lists, in bag order: every material, then plain gear that is no upgrade.
- * Consumables and rare or epic gear never appear.
+ * Everything of the bag somebody buys, in bag order. What a running quest still needs stays: its pieces are
+ * kept back from the first stacks of the item, only the rest may go.
  */
-export function saleList(
+export function saleThings(
   entries: Iterable<InventoryEntry>,
-  { catalog, buyer, worn, needed }: SaleContext,
-): SaleLine[] {
-  const lines: SaleLine[] = [];
-  for (const entry of entries) {
-    const item = bagIndexOf(entry.slot) === null ? undefined : catalogItem(catalog, entry.itemId);
-    if (!item || item.sellPrice === 0) continue;
-    const material = isJunk(item);
-    const spare =
-      item.slot !== null &&
-      PLAIN.has(item.rarity) &&
-      !(
-        isUsableClass(item, buyer) && compareWithWorn(item, worn(item), buyer).verdict === 'better'
-      );
-    if (!material && !spare) continue;
-    lines.push({
-      entry,
-      item,
-      total: item.sellPrice * entry.qty,
-      material,
-      quest: needed.questFor(item.id),
+  { catalog, needed }: Pick<SaleContext, 'catalog' | 'needed'>,
+): SaleThing[] {
+  const place = ({ slot }: InventoryEntry) => bagIndexOf(slot) ?? 0;
+  const bag = [...entries].filter(({ slot }) => bagIndexOf(slot) !== null);
+  const kept = new Map<string, number>();
+  return bag
+    .sort((a, b) => place(a) - place(b))
+    .flatMap((entry) => {
+      const item = catalogItem(catalog, entry.itemId);
+      if (!item || item.sellPrice === 0) return [];
+      const quest = needed.questFor(item.id);
+      const wanted = quest === null ? 0 : (needed.pieces?.(item.id) ?? Number.POSITIVE_INFINITY);
+      const missing = Math.max(0, wanted - (kept.get(item.id) ?? 0));
+      const keep = Math.min(entry.qty, missing);
+      kept.set(item.id, (kept.get(item.id) ?? 0) + keep);
+      return [{ entry, item, max: entry.qty - keep, quest }];
     });
-  }
-  const slot = (line: SaleLine) => bagIndexOf(line.entry.slot) ?? 0;
-  return lines.sort((a, b) => Number(b.material) - Number(a.material) || slot(a) - slot(b));
 }
 
-/** Ticked when the list opens: materials nobody waits for. */
-export const isTicked = (line: SaleLine): boolean => line.material && line.quest === null;
+/** Does a quick pick take this thing? Never rare or epic things. */
+export function isOfKind(
+  { item, quest }: SaleThing,
+  kind: SaleKind,
+  { buyer, worn, needed }: SaleContext,
+): boolean {
+  if (isPrecious(item)) return false;
+  switch (kind) {
+    case 'materials':
+      return isJunk(item);
+    case 'junk':
+      // Things that exist only to be sold: no quest of the game ever asks for them.
+      return isJunk(item) && quest === null && needed.asked?.(item.id) !== true;
+    case 'worse': {
+      if (item.slot === null) return false;
+      if (!isUsableClass(item, buyer)) return true;
+      // Better at something and worse at something else is the player's choice.
+      const { verdict } = compareWithWorn(item, worn(item), buyer);
+      return verdict !== 'better' && verdict !== 'mixed';
+    }
+    case 'draughts':
+      return item.type === 'consumable';
+  }
+}
 
-export const saleValue = (lines: readonly SaleLine[]): number =>
+export const lineOf = (thing: SaleThing, qty: number): SaleLine => ({
+  ...thing,
+  qty,
+  total: thing.item.sellPrice * qty,
+});
+
+export const saleValue = (lines: readonly Pick<SaleLine, 'total'>[]): number =>
   lines.reduce((sum, line) => sum + line.total, 0);
 
-/** The requests of one sale, at most `NPC_LIMITS.maxSellLines` lines each; totals like the server. */
-export function saleRequests(
+/** The one request of the list; the total like the server counts it. Null = nothing to sell. */
+export function saleRequest(
   lines: readonly SaleLine[],
-): { lines: ShopSellLine[]; total: number }[] {
-  const requests: { lines: ShopSellLine[]; total: number }[] = [];
-  for (let from = 0; from < lines.length; from += NPC_LIMITS.maxSellLines) {
-    const part = lines.slice(from, from + NPC_LIMITS.maxSellLines);
-    const total = sellTotal(
-      part.map(({ item, entry }) => ({ unit: item.sellPrice, qty: entry.qty })),
-    );
-    if (total === null) continue;
-    requests.push({
-      lines: part.map(({ entry }) => ({ instanceId: entry.instanceId, qty: entry.qty })),
-      total,
-    });
-  }
-  return requests;
+): { lines: ShopSellLine[]; total: number } | null {
+  const total = sellTotal(lines.map(({ item, qty }) => ({ unit: item.sellPrice, qty })));
+  if (lines.length === 0 || total === null) return null;
+  return { lines: lines.map(({ entry, qty }) => ({ instanceId: entry.instanceId, qty })), total };
 }
 
 /** Places of the row „Máš na sobě“. */

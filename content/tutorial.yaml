@@ -34,8 +34,8 @@ steps:
   - id: attack
     title_key: ui.tutorial.step.attack.title
     text_key: ui.tutorial.step.attack.text
-    # M4.16: the attack has no key of its own any more; it sits on slot 1 of the bar.
-    keys: { attack: hotbar_1, sit: sit }
+    # M4.18: the key of the button left of the bar (not a slot of the bar any more).
+    keys: { attack: attack, sit: sit }
     trigger: { type: auto_attack }
   - id: map
     title_key: ui.tutorial.step.map.title

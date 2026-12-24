@@ -47,6 +47,27 @@ describe('combatEventSfx', () => {
   });
 });
 
+describe('ground that hurts (M4.18)', () => {
+  it('hisses once for a crowd, own burn first, and is no fight', () => {
+    const burns = [2, SELF, 3].map((dst) => event(0, dst, { hazard: 'ember' }));
+    const near = { 2: { x: 20, z: 0 }, 3: { x: 1, z: 0 } };
+    expect(planCombatSfx({ tick: 1, events: burns }, context(near))).toEqual({
+      sounds: [{ id: 'burn', gain: 1, pan: null }],
+      ownCombat: false,
+      ownKilled: false,
+    });
+    const others = burns.filter(({ dst }) => dst === 2);
+    const [far] = planCombatSfx({ tick: 1, events: others }, context(near)).sounds;
+    expect(far).toMatchObject({ id: 'burn' });
+    expect(far?.gain).toBeLessThan(1);
+    const deadly = [event(0, SELF, { hazard: 'ember', killed: true })];
+    expect(planCombatSfx({ tick: 1, events: deadly }, context({}))).toMatchObject({
+      sounds: [{ id: 'burn' }],
+      ownKilled: true,
+    });
+  });
+});
+
 describe('distanceGain', () => {
   it('is full up to ref, linear to max, absent at and beyond max', () => {
     expect(distanceGain(0, RULES)).toBe(1);

@@ -7,13 +7,13 @@
  * - the explored-area fog as unpainted paper (soft edges), or nothing in photo mode;
  * - DOM labels: regions in Cinzel with level ranges in their difficulty colour, towns (a flame
  *   for respawn towns), landmarks, vistas and discovered hidden places (by zoom, only explored);
- * - a live canvas: waystones (known ones glow and pulse, unknown ones grey), the pin, AOI dots and
+ * - a live canvas: waystones (known ones glow and pulse, unknown ones grey), AOI dots and
  *   the own marker with a halo; a compass rose and a scale bar;
  * - travel: standing at a known stone (`setNearWaystone`) every other known stone becomes a
  *   button (map click or the side list) → `onTravel(id)`; the server decides.
  *
  * Interaction: drag = pan, wheel / buttons / +− = zoom at the cursor, click on a stone = travel or select
- * it, right click = put the pin there or, on the pin, remove it, Home = centre on the character. Only
+ * it, Home = centre on the character. Only
  * with `MapRights` (M4.17, `setRights`): click on the ground = walk there, on any stone = jump. Every
  * opening starts centred on the character (M4.15, H1). Nothing here is unit-tested (DOM, canvas, rAF);
  * the maths lives in `atlas-model.ts`, the painting in `atlas-paint.ts`.
@@ -26,18 +26,19 @@ import {
 } from '@ronnage/content-schema';
 import type { QuestMarkKind, QuestNpcMark } from '@ronnage/shared';
 import { occludeWorld } from '../../render/world-occlusion';
-import type { QuestTarget } from '../../quests/contracts';
+import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import { distanceText, metresTo } from '../../quests/quest-target';
+import { locationCode } from '../../util/location-code';
 import { button, el } from '../dom';
 import { questMark, scrollFade } from '../ledger';
 import { drawMapText, drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
 import { isRevealed, type FogGrid } from '../nav/fog';
 import { paperOf, type ShownFog } from '../nav/known-regions';
 import { distance, headingOnScreen } from '../nav/geometry';
-import { hitsPin, personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
+import { personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
 import { drawQuestArea } from '../nav/quest-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
-import { CON_COLORS, DESTINATION_COLOR, PERSON_COLOR, PIN_COLOR } from '../nav/palette';
+import { CON_COLORS, DESTINATION_COLOR, PERSON_COLOR, RARE_COLOR } from '../nav/palette';
 import { roleIcon } from '../nav/role-icons';
 import {
   atlasClickAction,
@@ -120,12 +121,12 @@ const SHOWN_RING_PX = 26;
 const QUEST_LIST_MS = 400;
 /** Hit radius of a waystone marker (CSS px). */
 const STONE_HIT_PX = 16;
-/** M6: marks of people shown in the legend. */
-const LEGEND_ROLES = 4;
 /** Drag threshold (CSS px) between a click and a pan. */
 const DRAG_PX = 4;
 /** M6: hit radius of a person's mark (CSS px). */
 const PERSON_HIT_PX = 11;
+/** M4.18: hit radius of a rare creature (CSS px). */
+const RARE_HIT_PX = 14;
 /** M6: middle of a person's mark from the own arrow, from a stone and from another person (px). */
 const PERSON_SELF_PX = 19;
 const PERSON_STONE_PX = 17;
@@ -592,6 +593,8 @@ function drawClosedPeaks(
   ctx.restore();
 }
 
+const some = (node: HTMLElement | null): HTMLElement[] => (node ? [node] : []);
+
 /** Middle of a hint. */
 const middleOf = (hint: QuestHint): { x: number; z: number } =>
   hint.shape === 'rect' ? { x: hint.x + hint.width / 2, z: hint.z + hint.depth / 2 } : hint;
@@ -847,7 +850,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     ),
   );
 
-  // Side panel: legend, the known stones (travel buttons when standing at one), pin actions.
+  // Side panel: legend, the known stones (travel buttons when standing at one).
   const legendItem = (shape: string, text: string) =>
     el(
       'li',
@@ -858,19 +861,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       }),
       el('span', { text }),
     );
-  const conChip = (band: (typeof CON_BANDS)[number]) =>
-    el(
-      'li',
-      { className: `world-atlas__con world-atlas__con--${band}` },
-      el('span', { text: t(`ui.target.con.${band}`) }),
-    );
   // M6.1: only with quests; the easy ones behind a switch.
   const easySwitch = el('input', { attrs: { type: 'checkbox' } });
   const questLegend = el(
     'li',
-    { className: 'world-atlas__legend-item world-atlas__legend-item--quests' },
+    { className: 'world-atlas__legend-item' },
     el('span', { className: 'world-atlas__swatch world-atlas__swatch--quest' }, questMark('main')),
     el('span', { text: t('ui.quests.legend') }),
+  );
+  const easyLegend = el(
+    'li',
+    { className: 'world-atlas__legend-item world-atlas__legend-item--wide' },
     el(
       'label',
       { className: 'world-atlas__easy' },
@@ -878,43 +879,84 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       el('span', { text: t('ui.quests.legend_easy') }),
     ),
   );
-  questLegend.hidden = true;
+  const questItems = [
+    questLegend,
+    legendItem('quest-place', t('ui.atlas.legend_quest_place')),
+    legendItem('rare', t('ui.rare_hunt.marker')),
+    easyLegend,
+  ];
+  const showQuestLegend = (shown: boolean) => {
+    for (const item of questItems) item.hidden = !shown;
+  };
+  showQuestLegend(false);
   easySwitch.addEventListener('change', () => requestRender());
+  const [commonRole] = commonRoles(people, 1);
+  // M4.17: only the staff test mode walks by the map.
+  const routeLegend = legendItem('route', t('ui.route.marker'));
+  routeLegend.hidden = true;
+  // M4.18 (docs/milestones/M4.18.md §9): three groups of two even columns.
+  const legendGroup = (name: string, ...items: (HTMLElement | null)[]) =>
+    el(
+      'section',
+      { className: 'world-atlas__group' },
+      el('h4', { className: 'world-atlas__group-title', text: t(`ui.atlas.group.${name}`) }),
+      el('ul', { className: 'world-atlas__legend' }, ...items),
+    );
   const legend = el(
-    'ul',
-    { className: 'world-atlas__legend' },
-    legendItem('waystone', t('ui.atlas.legend_waystone')),
-    legendItem('waystone-unknown', t('ui.atlas.legend_waystone_unknown')),
-    legendItem('town', t('ui.atlas.legend_town')),
-    legendItem('respawn', t('ui.atlas.legend_respawn')),
-    people.length > 0
-      ? el(
-          'li',
-          { className: 'world-atlas__legend-item world-atlas__legend-item--people' },
-          ...commonRoles(people, LEGEND_ROLES).map((role) =>
+    'div',
+    { className: 'world-atlas__groups' },
+    legendGroup(
+      'places',
+      legendItem('town', t('ui.atlas.legend_town')),
+      legendItem('landmark', t('ui.atlas.legend_landmark')),
+      legendItem('vista', t('ui.atlas.legend_vista')),
+      legendItem('hidden', t('ui.atlas.legend_hidden')),
+      fog ? legendItem('unexplored', t('ui.atlas.legend_unexplored')) : null,
+    ),
+    legendGroup(
+      'travel',
+      legendItem('waystone', t('ui.atlas.legend_waystone')),
+      legendItem('waystone-unknown', t('ui.atlas.legend_waystone_unknown')),
+      legendItem('respawn', t('ui.atlas.legend_respawn')),
+      legendItem('self', t('ui.atlas.legend_you')),
+      routeLegend,
+    ),
+    legendGroup(
+      'people',
+      commonRole
+        ? el(
+            'li',
+            { className: 'world-atlas__legend-item' },
             el(
               'span',
               { className: 'world-atlas__swatch world-atlas__swatch--person' },
-              roleIcon(role),
+              roleIcon(commonRole),
             ),
-          ),
-          el('span', { text: t('ui.npc.legend') }),
-        )
-      : null,
-    questLegend,
-    legendItem('landmark', t('ui.atlas.legend_landmark')),
-    legendItem('vista', t('ui.atlas.legend_vista')),
-    legendItem('hidden', t('ui.atlas.legend_hidden')),
-    legendItem('self', t('ui.atlas.legend_you')),
-    legendItem('pin', t('ui.atlas.legend_pin')),
-    options.onWalk ? legendItem('route', t('ui.route.marker')) : null,
-    fog ? legendItem('unexplored', t('ui.nav.map_unexplored')) : null,
+            el('span', { text: t('ui.npc.legend') }),
+          )
+        : null,
+      ...questItems,
+    ),
   );
+  // M4.18: the colours of the level ranges as one strip; every band has its sign of the name plates, too.
+  const conSegment = (band: (typeof CON_BANDS)[number]) => {
+    const name = t(`ui.target.con.${band}`);
+    return el('li', {
+      className: `world-atlas__con world-atlas__con--${band}`,
+      attrs: { title: name, 'aria-label': name },
+    });
+  };
   const cons = el(
     'div',
     { className: 'world-atlas__cons' },
-    el('p', { className: 'world-atlas__cons-title', text: t('ui.atlas.region_levels_title') }),
-    el('ul', {}, ...CON_BANDS.map(conChip)),
+    el('h4', { className: 'world-atlas__group-title', text: t('ui.atlas.levels.title') }),
+    el('ul', {}, ...CON_BANDS.map(conSegment)),
+    el(
+      'p',
+      { className: 'world-atlas__cons-ends', attrs: { 'aria-hidden': 'true' } },
+      el('span', { text: t('ui.atlas.levels.easiest') }),
+      el('span', { text: t('ui.atlas.levels.hardest') }),
+    ),
   );
   // M6.1: which quest each number on the map is.
   const questTitle = el('h3', {
@@ -925,16 +967,6 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   questTitle.hidden = true;
   const stoneList = el('ul', { className: 'world-atlas__stones' });
   const stoneHint = el('p', { className: 'world-atlas__stone-hint' });
-  const actions = el('div', { className: 'world-atlas__actions' });
-  let clearPinButton: HTMLButtonElement | null = null;
-  if (options.onClearPin) {
-    clearPinButton = button(
-      t('ui.nav.map_pin_clear'),
-      () => options.onClearPin?.(),
-      'button button--small',
-    );
-    actions.append(clearPinButton);
-  }
   const hint =
     options.mapKey === undefined
       ? null
@@ -963,7 +995,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     { className: 'world-atlas__side' },
     sideScroll,
     // M4.14: never scrolled away.
-    el('div', { className: 'world-atlas__side-foot' }, actions, hint),
+    el('div', { className: 'world-atlas__side-foot' }, hint),
   );
   const element = el(
     'div',
@@ -983,7 +1015,6 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let self: { x: number; z: number; heading: number } | null = null;
   let selfLevel = 1;
   let dots: readonly AtlasDot[] = [];
-  let pin: { x: number; z: number } | null = null;
   let destination: { x: number; z: number } | null = null;
   /** M4.15: this opening is not centred on the character yet (no size or no position so far). */
   let centrePending = false;
@@ -1006,6 +1037,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let questMarks: ReadonlyMap<string, QuestNpcMark> = new Map();
   let places: readonly QuestPlace[] = [];
   let tracked: readonly TrackedQuest[] = [];
+  let rares: readonly QuestHuntView[] = [];
   /** Places with a number; the other points of a quest are drawn small. */
   let leading: ReadonlySet<QuestPlace> = new Set();
   let questRows: { quest: TrackedQuest; node: HTMLElement; goal: HTMLElement; far: HTMLElement }[] =
@@ -1096,7 +1128,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const areas: typeof out = [];
     for (const place of places) {
       const { questId, number, hint } = place;
-      if (!leading.has(place)) continue;
+      if (!leading.has(place) || number === 0) continue;
       const { x, z } = middleOf(hint);
       const { sx, sy } = worldToScreen(view, vp, x, z);
       const own = self && worldToScreen(view, vp, self.x, self.z);
@@ -1408,7 +1440,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
           className: 'world-atlas__charge',
           attrs: { 'aria-hidden': 'true' },
         });
-        go.append(el('span', { text: t('ui.travel.travel_to', { name }) }), wait, bar);
+        // M4.18: two in a row, so the name alone; the hint below says what a click does.
+        go.setAttribute('aria-label', t('ui.travel.travel_to', { name }));
+        go.title = t('ui.travel.travel_to', { name });
+        go.append(el('span', { className: 'world-atlas__stone-name', text: name }), wait, bar);
         trips.push({ go, wait, bar });
         item.append(go);
       } else {
@@ -1892,10 +1927,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       };
       drawMark(ctx, sx, sy, style, personSize());
     }
-    if (pin) {
-      const { sx, sy } = worldToScreen(view, vp, pin.x, pin.z);
-      const style: MarkStyle = { shape: 'pin', color: PIN_COLOR, faded: false, ring: false };
-      drawMark(ctx, sx, sy, style, 6);
+    for (const { at } of rares) {
+      if (!at) continue;
+      const { sx, sy } = worldToScreen(view, vp, at.x, at.z);
+      drawMark(ctx, sx, sy, { shape: 'rare', color: RARE_COLOR, faded: false, ring: false }, 6);
     }
     if (destination) {
       const at = worldToScreen(view, vp, destination.x, destination.z);
@@ -2055,6 +2090,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const questsAt = (sx: number, sy: number): string[] => {
     const { x, z } = screenToWorld(view, vp, sx, sy);
     const reach = PLACE_HIT_PX / viewScale(view, vp);
+    const here = rares.flatMap(({ name, at }) => {
+      const on = at && worldToScreen(view, vp, at.x, at.z);
+      return on && Math.hypot(on.sx - sx, on.sy - sy) <= RARE_HIT_PX
+        ? [`${name} · ${t('ui.rare_hunt.marker')}`]
+        : [];
+    });
+    if (here.length > 0) return here;
     const names = places
       .filter(({ hint }) => metresToHint(hint, x, z) <= (hint.shape === 'point' ? reach : 0))
       .map(({ nameKey }) => t(nameKey));
@@ -2070,6 +2112,14 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       el('span', { text: t(person.roleKey) }),
       markWords(person.id),
     );
+
+  /** M4.18: the location code of staff, last in every bubble, and alone over empty ground. */
+  const codeLine = (sx: number, sy: number): HTMLElement | null => {
+    if (!rights.coordinates || !open) return null;
+    const at = screenToWorld(view, vp, sx, sy);
+    if (at.x < 0 || at.z < 0 || at.x > zoneWidth || at.z > zoneDepth) return null;
+    return el('span', { className: 'world-atlas__tooltip-code', text: locationCode(at) });
+  };
 
   const placeTooltip = (sx: number, sy: number) => {
     tooltip.hidden = false;
@@ -2088,25 +2138,28 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     selectedKey = key;
   };
 
-  const showTooltip = (mark: WaystoneMark | null, sx: number, sy: number) => {
+  /** `at` false = the pointer has left the map. */
+  const showTooltip = (mark: WaystoneMark | null, sx: number, sy: number, at = true) => {
     hoverStone = mark?.stone.id ?? null;
     hoverAny = true;
     selectedKey = '';
     // A stone wins over the people around it: its tooltip names them all.
-    const person = mark || open === false ? null : personAt(sx, sy);
+    const person = mark || !open || !at ? null : personAt(sx, sy);
     hoverPerson = person?.id ?? null;
     if (!mark) {
       viewport.classList.remove('world-atlas__viewport--stone');
       if (person) {
-        tooltip.replaceChildren(personLine(person));
+        tooltip.replaceChildren(personLine(person), ...some(codeLine(sx, sy)));
         placeTooltip(sx, sy);
         return;
       }
-      const names = open ? questsAt(sx, sy) : [];
-      tooltip.hidden = names.length === 0;
-      hoverAny = names.length > 0;
-      if (names.length === 0) return;
-      tooltip.replaceChildren(...names.map((name) => el('b', { text: name })));
+      const names = open && at ? questsAt(sx, sy) : [];
+      const code = at ? codeLine(sx, sy) : null;
+      const nothing = names.length === 0 && code === null;
+      tooltip.hidden = nothing;
+      hoverAny = !nothing;
+      if (nothing) return;
+      tooltip.replaceChildren(...names.map((name) => el('b', { text: name })), ...some(code));
       placeTooltip(sx, sy);
       return;
     }
@@ -2138,24 +2191,25 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       mark.state === 'unknown'
         ? []
         : peopleAt(people, mark.stone).filter(({ x, z }) => revealedAt(x, z));
-    tooltip.replaceChildren(el('span', { text }), ...around.map(personLine));
+    tooltip.replaceChildren(
+      el('span', { text }),
+      ...around.map(personLine),
+      ...some(hoverStone === null ? null : codeLine(sx, sy)),
+    );
     placeTooltip(sx, sy);
   };
 
   /** M4.15 (D8): the click mapping of `atlasClickAction`; `sx`/`sy` in viewport px. */
-  const click = (which: 'left' | 'right', sx: number, sy: number) => {
-    const at = pin ? worldToScreen(view, vp, pin.x, pin.z) : null;
+  const click = (sx: number, sy: number) => {
     const action = atlasClickAction(
       {
-        button: which,
         point: screenToWorld(view, vp, sx, sy),
         stone: stoneAt(sx, sy),
-        onPin: at !== null && hitsPin(sx - at.sx, sy - at.sy),
       },
       { width: zoneWidth, depth: zoneDepth },
       rights,
     );
-    if (which === 'left') selectStone(action?.kind === 'select' ? action.waystoneId : null);
+    selectStone(action?.kind === 'select' ? action.waystoneId : null);
     switch (action?.kind) {
       case 'travel':
         travel(action.waystoneId);
@@ -2165,12 +2219,6 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         break;
       case 'walk':
         options.onWalk?.(action.x, action.z);
-        break;
-      case 'set_pin':
-        options.onSetPin?.(action.x, action.z);
-        break;
-      case 'clear_pin':
-        options.onClearPin?.();
         break;
       default:
         break;
@@ -2195,7 +2243,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (!drag.moved && dx * dx + dy * dy > DRAG_PX * DRAG_PX) {
         drag.moved = true;
         viewport.classList.add('world-atlas__viewport--drag');
-        showTooltip(null, 0, 0);
+        showTooltip(null, 0, 0, false);
       }
       if (drag.moved) setView(panBy(drag.view, vp, dx, dy));
       return;
@@ -2211,17 +2259,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     viewport.releasePointerCapture?.(event.pointerId);
     if (wasDrag) return;
     const { sx, sy } = localPoint(event);
-    click('left', sx, sy);
+    click(sx, sy);
   };
   const onPointerLeave = () => {
-    if (!drag) showTooltip(null, 0, 0);
+    if (!drag) showTooltip(null, 0, 0, false);
   };
-  const onContextMenu = (event: MouseEvent) => {
-    event.preventDefault();
-    measure();
-    const { sx, sy } = localPoint(event);
-    click('right', sx, sy);
-  };
+  // M4.18: the right button does nothing here, not even the menu of the browser.
+  const onContextMenu = (event: MouseEvent) => event.preventDefault();
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
     measure();
@@ -2327,7 +2371,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       placePending = false;
       releaseWorld?.();
       releaseWorld = null;
-      showTooltip(null, 0, 0);
+      showTooltip(null, 0, 0, false);
       if (noticeTimer) clearTimeout(noticeTimer);
       noticeTimer = null;
       notice.textContent = '';
@@ -2382,19 +2426,16 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       atlas.refreshFog();
     },
     setRights(next) {
-      if (next.walk === rights.walk && next.jump === rights.jump) return;
+      const { walk, jump, coordinates } = rights;
+      if (next.walk === walk && next.jump === jump && next.coordinates === coordinates) return;
       rights = next;
       viewport.classList.toggle('world-atlas__viewport--walk', next.walk);
+      routeLegend.hidden = !next.walk;
       if (hint) hint.textContent = t(next.walk ? 'ui.atlas.walk.hint' : 'ui.atlas.hint');
       renderStoneList();
     },
     setDots(next) {
       dots = next;
-      if (open) requestRender();
-    },
-    setPin(next) {
-      pin = next;
-      if (clearPinButton) clearPinButton.disabled = next === null;
       if (open) requestRender();
     },
     setDestination(point) {
@@ -2416,7 +2457,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       placesVersion += 1;
       tracked = next.tracked;
       renderQuests();
-      questLegend.hidden = false;
+      showQuestLegend(true);
+      if (open) requestRender();
+    },
+    setRares(next) {
+      rares = next;
       if (open) requestRender();
     },
     focusPlace(target) {

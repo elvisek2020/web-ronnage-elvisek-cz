@@ -24,6 +24,21 @@ const WANDER_M = 4.5;
 /** A crack is painted as `ember` within this distance of its line (m). */
 export const CRATER_CRACK_M = 0.55;
 
+/**
+ * M4.18: cracks hurt, so there is none where a quest makes one stand still: around the three points of `cauldron_heart`
+ * (content/quests/objects.yaml, a map-gen test compares them).
+ */
+export const CRATER_CLEAR = {
+  radius: 3,
+  points: [
+    { x: 870, z: 900 },
+    { x: 898, z: 920 },
+    { x: 902.5, z: 871 },
+  ],
+} as const;
+/** The crust closes over within this belt around the clear circles (m). */
+const CLEAR_EDGE_M = 1;
+
 export interface CraterCrack {
   /** Distance from the line of the nearest crack (m). */
   readonly distance: number;
@@ -80,5 +95,11 @@ export function craterCrack(x: number, z: number): CraterCrack {
   // Whole in the middle, broken towards the wall and out in the waste.
   const gone = r > CRATER.floorRadius - 1 ? 0.25 + (r - CRATER.floorRadius) / 90 : r / 95;
   const t = (latticeNoise(SEED, x, z, 5, 3) - gone) / 0.12 + 0.5;
-  return { distance, alive: t < 0 ? 0 : t > 1 ? 1 : t };
+  let alive = t < 0 ? 0 : t > 1 ? 1 : t;
+  for (const p of CRATER_CLEAR.points) {
+    const d = Math.sqrt((x - p.x) * (x - p.x) + (z - p.z) * (z - p.z));
+    const open = (d - CRATER_CLEAR.radius) / CLEAR_EDGE_M;
+    if (open < 1) alive *= open < 0 ? 0 : open;
+  }
+  return { distance, alive };
 }

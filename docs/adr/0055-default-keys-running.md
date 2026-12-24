@@ -58,5 +58,6 @@ obrazovky. Klávesa, která je opravdu dole, se vrátí se svým opakováním.
 
 Po hraní s novými klávesami majitel určil výchozí sadu podle svého nastavení: **útok má `E`**, kamera se otáčí a naklání jen
 šipkami, batoh otevírá jen `I` a minimapa se přibližuje numerickými `+` a `−`. `B` a `Q` jsou volné. Bez nové verze nastavení
-a bez migrace: uložené klávesy hráčů zůstávají, novou sadu dá tlačítko „Výchozí klávesy“. „Původní klávesy“ (sada před M4.16)
+a bez migrace: uložené klávesy hráčů zůstávají, novou sadu dá tlačítko „Výchozí klávesy“ (M4.18 doplnil `E` těm, kdo měli útok
+bez klávesy a sadu neměnili, [ADR 0072](0072-basic-actions-default-bar.md)). „Původní klávesy“ (sada před M4.16)
 se nemění. Výchozí hodnoty předchozího vydání drží `M416_DEFAULTS` v `keymap.ts`, dál je používá migrace na verzi 7.

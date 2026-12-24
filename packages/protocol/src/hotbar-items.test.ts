@@ -3,6 +3,7 @@ import { ERROR_CODES } from './errors';
 import {
   HOTBAR_ITEM_ID_MAX_LENGTH,
   HOTBAR_ITEM_REJECT_REASONS,
+  HotbarDraughtEntrySchema,
   HotbarItemEntrySchema,
   HotbarItemRefSchema,
 } from './hotbar-items';
@@ -37,7 +38,10 @@ describe('hotbar item entry', () => {
     expect(HotbarItemEntrySchema.safeParse({ type: 'item', id: 'item.a', qty: 2 }).success).toBe(
       false,
     );
-    expect(HotbarEntrySchema.options.at(-1)).toBe(HotbarItemEntrySchema);
+    expect(HotbarEntrySchema.options.at(-2)).toBe(HotbarItemEntrySchema);
+    expect(HotbarEntrySchema.options.at(-1)).toBe(HotbarDraughtEntrySchema); // M4.18
+    expect(HotbarEntrySchema.safeParse({ type: 'draught', id: 'mana' }).success).toBe(true);
+    expect(HotbarEntrySchema.safeParse({ type: 'draught', id: 'bread' }).success).toBe(false);
     // The older variants are unchanged.
     expect(HotbarEntrySchema.parse({ type: 'action', id: 'sit' })).toEqual({
       type: 'action',
@@ -66,12 +70,13 @@ describe('hotbar item entry', () => {
     expect(bar.slots[1]).toEqual({ type: 'item', id: 'item.small_draught' });
   });
 
-  it('adds the reject reason not_usable at the END of HOTBAR_REJECT_REASONS', () => {
+  it('adds its reject reasons at the END of HOTBAR_REJECT_REASONS', () => {
     expect(HOTBAR_ITEM_REJECT_REASONS).toEqual({
       not_usable: { i18nKey: 'error.hotbar_not_usable' },
+      basic_action: { i18nKey: 'error.hotbar_basic_action' }, // M4.18
     });
     expect(HOTBAR_REJECT_REASONS.not_usable).toEqual(HOTBAR_ITEM_REJECT_REASONS.not_usable);
-    expect(Object.keys(HOTBAR_REJECT_REASONS).at(-1)).toBe('not_usable');
+    expect(Object.keys(HOTBAR_REJECT_REASONS).slice(-2)).toEqual(['not_usable', 'basic_action']);
     // An unknown item id is `invalid` (no new reason for it).
     expect(HOTBAR_REJECT_REASONS.invalid.i18nKey).toBe('error.invalid_message');
   });

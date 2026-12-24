@@ -6,5 +6,6 @@ rarity: rare
 icon: potion_red_big
 req_level: 14
 use: { kind: restore_hp, amount: 360 }
+draught: healing
 price: 240
 stackable: true

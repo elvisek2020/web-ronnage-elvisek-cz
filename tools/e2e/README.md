@@ -45,8 +45,9 @@ pnpm e2e -- world                # svět 1 km: běh Lipovec → Návrší → R�
 pnpm e2e -- shop                 # postavy a obchod: dojití k NPC, dialog, nákup, prodej, zpětný odkup jednou, odmítnutí, ledger (M6, asi půl minuty)
 pnpm e2e -- quest                # úkoly: první čtyři úkoly příběhu, dvojí odevzdání, odchod uprostřed, plný batoh, zakázky, CLI quests (M6.1, asi 3 minuty)
 pnpm e2e -- town                 # Kotvín: kamenem z Lipovce, pěšky přes molo a most k majáku, druhý klient, WASD u hradby, návrat na molo, dva obchody, dva úkoly (M6.3, asi 4,5 minuty)
+pnpm e2e -- wilds                # žhavé praskliny (popálení, obejití, smrt) a vzácný lov od přijetí po skolení (M4.18, asi 2 minuty)
 pnpm e2e -- maintenance          # ohlášená údržba přes CLI: zrušení, zavření, 4010, návrat (P1.2, asi 1–2 minuty)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + quest + town + maintenance proti pnpm dev (Vite proxy)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + quest + town + wilds + maintenance proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
 pnpm e2e -- assets               # jen doručení assetů (nginx se sestaveným klientem, M4.3.1)
 pnpm e2e -- manifest             # každý soubor z content/assets.yaml beze změny, rozpočty, žádný planned (M4.3.1)
@@ -162,6 +163,7 @@ vlastní heslo.
 | `shop`        | `pnpm e2e -- shop`        | postavy a obchod M6: cesta k NPC a uzel `first`, vzdálené NPC `too_far`, nákup, `price_changed`, `not_enough_gold`, prodej, zpětný odkup dvojklikem právě jednou, `left`, uzel `again`, odkup po novém vstupu, `inventory verify` a ledger se zdrojem NPC (níže)                                                                                                                                                                                                |
 | `quest`       | `pnpm e2e -- quest`       | úkoly M6.1: `quest_log` po vstupu, `no_session`, `wrong_npc`, odměna, dvojí odevzdání jednou, předměty ve světě s přerušením, odchod uprostřed a návrat hned i po 3 s, plný batoh `bag_full`, denní zakázky, shoda s CLI `quests`, `inventory verify` (níže)                                                                                                                                                                                                    |
 | `town`        | `pnpm e2e -- town`        | přístavní město M6.3: cesta kamenem, pěší trasa přes molo a most k majáku, druhý klient do 5 cm, WASD u hradby, návrat na molo, obchody o desetinu dražší, dopis a lucerny, `inventory verify` (níže)                                                                                                                                                                                                                                                           |
+| `wilds`       | `pnpm e2e -- wilds`       | zem, která bolí, a vzácný lov (M4.18): vstup na prasklině bez popálení, popálení 3,5 %, klávesy přes prasklinu, klik kolem ní, smrt bez vraha, počítadlo lovu po odchodu, jelen nejpozději po 16 kusech                                                                                                                                                                                                                                                         |
 | `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                                                                                                                                                 |
 | `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `delete`, `admin`, `world`, `shop`, `quest`, `town` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                              |
 | `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`), `/content-hash.txt` má otisk obsahu (`no-cache`), `/download/` nabízí balíčky aplikace, nebo je tam 404 (ADR 0054) |
@@ -887,3 +889,16 @@ server) a `pnpm e2e -- shell --base-url http://127.0.0.1:4173`.
   předchozí běh skončil uprostřed, krok 2 postavy vrátí. Při odmítnutí (např. postava stojí
   příliš daleko po ručním hraní za C nebo D) pomůže čistá databáze.
 - Výstup je jen popis kroků, tokeny, cookies ani heslo skript nevypisuje.
+
+## Co se kontroluje (scénář wilds)
+
+[M4.18 §2 a §4](../../docs/milestones/M4.18.md), [ADR 0070](../../docs/adr/0070-ground-that-hurts.md),
+[ADR 0071](../../docs/adr/0071-rare-hunts.md). Čísla jsou ve `src/world-wilds-scenario.ts` (`WILDS_CONTENT`), `src/world.test.ts` je porovná
+s obsahem. Potřebuje CLI `moderation` a testovací databázi jako `town`: obě postavy v ní před vstupem dostanou úroveň a místo.
+
+1. Postava, která vstoupí do hry na prasklině, nehoří, dokud se nepohne. Pak jí popálení bere 3,5 % životů (`combat_events` se `src` 0
+   a `hazard`), přijde `hazard_state` a hned vedle si smí sednout, protože popálení není boj.
+2. Klávesami rovně přes prasklinu = jedno popálení. Klik za její konec ji obejde bez popálení.
+3. Kdo v prasklině zůstane stát, zemře asi za 14 s: `died` s `killerId: null` a `hazard`.
+4. Vzácný lov: počet roste s každým kusem, odchod uprostřed ho nesmaže, jelen vyjde nejpozději po 16 kusech, `rare_sighting` řekne kde
+   a po skolení značku zase vezme.

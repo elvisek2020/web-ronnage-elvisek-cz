@@ -25,6 +25,8 @@ export interface ActiveQuestRow extends QuestRowKey {
   readonly counts: Readonly<Record<string, number>>;
   /** `use` objectives: indices of the used points. */
   readonly points: Readonly<Record<string, readonly number[]>>;
+  /** M4.18 rare hunts: objective id → ordinary kills since the mob last came; absent = none. */
+  readonly hunt?: Readonly<Record<string, number>>;
 }
 
 export interface UnpaidQuestRow extends QuestRowKey {
@@ -73,14 +75,23 @@ export interface QuestRepository {
   deleteContractsBefore(day: string): Promise<number>;
 }
 
-/** `character_quest.progress`: a number, or count and used points of a `use` objective. */
-export type StoredQuestProgress = Record<string, number | { n: number; p: number[] }>;
+/**
+ * `character_quest.progress`: a number, or count and used points of a `use` objective, or (M4.18) the kills of a rare hunt.
+ * An older server reads a hunt as „nothing done yet“, which is true for the objective.
+ */
+export type StoredQuestProgress = Record<
+  string,
+  number | { n: number; p: number[] } | { h: number }
+>;
 
 /** Counters and points as the `progress` column stores them (`{"a": 3, "b": {"n": 2, "p": [0, 3]}}`). */
 export function encodeQuestProgress(
-  row: Pick<ActiveQuestRow, 'counts' | 'points'>,
+  row: Pick<ActiveQuestRow, 'counts' | 'points' | 'hunt'>,
 ): StoredQuestProgress {
   const stored: StoredQuestProgress = {};
+  // First: a finished objective needs its count, not its hunt.
+  for (const [id, kills] of Object.entries(row.hunt ?? {}))
+    if (kills > 0) stored[id] = { h: kills };
   for (const [id, count] of Object.entries(row.counts)) {
     const points = row.points[id];
     stored[id] = points ? { n: count, p: [...points] } : count;
@@ -92,9 +103,11 @@ export function encodeQuestProgress(
 export function decodeQuestProgress(stored: unknown): {
   counts: Record<string, number>;
   points: Record<string, number[]>;
+  hunt?: Record<string, number>;
 } {
   const counts: Record<string, number> = {};
   const points: Record<string, number[]> = {};
+  const hunt: Record<string, number> = {};
   const isCount = (value: unknown): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
   if (typeof stored === 'object' && stored !== null && !Array.isArray(stored)) {
@@ -102,14 +115,15 @@ export function decodeQuestProgress(stored: unknown): {
       if (isCount(value)) {
         counts[id] = value;
       } else if (typeof value === 'object' && value !== null) {
-        const { n, p } = value as { n?: unknown; p?: unknown };
+        const { n, p, h } = value as { n?: unknown; p?: unknown; h?: unknown };
+        if (isCount(h)) hunt[id] = h;
         if (!isCount(n) || !Array.isArray(p)) continue;
         counts[id] = n;
         points[id] = p.filter((point): point is number => Number.isSafeInteger(point));
       }
     }
   }
-  return { counts, points };
+  return { counts, points, ...(Object.keys(hunt).length > 0 ? { hunt } : {}) };
 }
 
 // --- pure changes of a stored log ------------------------------------------------------------------

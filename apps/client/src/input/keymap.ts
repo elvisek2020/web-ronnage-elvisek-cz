@@ -268,11 +268,14 @@ export function m416Bindings(): Record<KeyActionId, KeySlots> {
   return result;
 }
 
-/** M4.16: what the migration to settings v7 may have changed for a player (`controls.keysNotice`). */
+/** M4.16: what the migrations of the keys may have changed for a player (`controls.keysNotice`). */
 export const KEYS_NOTICE_CHANGES = [
   ...(Object.keys(PRE_M416_DEFAULTS) as MovedKeyAction[]),
   /** Running was off and is on now. */
   'always_run',
+  /** M4.18 (`giveAttackItsKey`): the attack got a key (it had none), the camera lost its letters. */
+  'attack_key',
+  'camera',
 ] as const;
 export type KeysNoticeChange = (typeof KEYS_NOTICE_CHANGES)[number];
 
@@ -317,7 +320,6 @@ export const FIXED_CONTROLS: readonly FixedControl[] = [
   fixed('zoom', 'camera', 'ui.controls.zoom'),
   fixed('rotate_drag', 'camera', 'ui.keybind.fixed_action.rotate_drag'),
   fixed('tilt_drag', 'camera', 'ui.keybind.fixed_action.tilt_drag'),
-  fixed('map_pin', 'interface', 'ui.keybind.fixed_action.map_pin'),
   fixed('chat', 'interface', 'ui.keybind.fixed_action.chat'),
   fixed('menu', 'interface', 'ui.controls.menu'),
 ];

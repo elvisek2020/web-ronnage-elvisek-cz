@@ -3,9 +3,14 @@
  * and without a server. A section without `SectionMeta` has never been compared with the account; what
  * happens to it here is „from before“ and never wins over something the account already has.
  */
-import { ACCOUNT_SETTINGS_LIMITS, type SettingsSectionName } from '@ronnage/protocol';
+import { ACCOUNT_SETTINGS_LIMITS } from '@ronnage/protocol';
 import { mergeFogData } from '@ronnage/shared';
-import { MAX_PARKED_ACCOUNTS, type SectionMeta, type SyncMeta } from './contracts';
+import {
+  MAX_PARKED_ACCOUNTS,
+  type SectionMeta,
+  type SyncedSectionName,
+  type SyncMeta,
+} from './contracts';
 import { isDefaultData, sameData, type SectionData } from './sections';
 
 export const emptyMeta = (): SyncMeta => ({ v: 1, owner: null, sections: {}, parked: {} });
@@ -130,7 +135,7 @@ export function mergeGuide(account: SectionData, here: SectionData): SectionData
 
 /** What to do with one section after an answer of the server (`remote` undefined = it has none). */
 export function resolveSection(
-  section: SettingsSectionName,
+  section: SyncedSectionName,
   format: number,
   local: LocalSection,
   remote: RemoteSection | undefined,

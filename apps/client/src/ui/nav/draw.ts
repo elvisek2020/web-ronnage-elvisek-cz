@@ -41,7 +41,7 @@ export function prepareCanvas(
   return { ctx, width, height };
 }
 
-/** One mark (dot, diamond, triangle, pin or town icon) centred at (x, y), `size` = radius. */
+/** One mark (dot, diamond, triangle, stone, flag or town icon) centred at (x, y), `size` = radius. */
 export function drawMark(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -56,6 +56,10 @@ export function drawMark(
   }
   if (style.shape === 'quest') {
     if (style.quest) drawQuestMark(ctx, x, y, style.quest, size * QUEST_MARK_SIZE, style.ring);
+    return;
+  }
+  if (style.shape === 'rare') {
+    drawRareMark(ctx, x, y, size * 1.9, style.color);
     return;
   }
   ctx.save();
@@ -82,15 +86,6 @@ export function drawMark(
       ctx.lineTo(x - size * 1.15, y + size * 0.85);
       ctx.closePath();
       break;
-    case 'pin': {
-      // Tear drop with the point at (x, y).
-      const r = size;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - r * 0.85, y - r * 1.5);
-      ctx.arc(x, y - r * 2, r, Math.PI * 0.84, Math.PI * 0.16);
-      ctx.closePath();
-      break;
-    }
     case 'waystone': {
       // A standing stone: tall narrow triangle.
       ctx.moveTo(x, y - size * 1.5);
@@ -132,6 +127,37 @@ export function drawMark(
     ctx.arc(x, y, size + 4, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+/** M4.18: a star in a dark disc with a gold rim: no other mark of the maps looks like it. */
+function drawRareMark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  color: string,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(26, 13, 6, 0.94)';
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.75;
+  ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const reach = radius * (i % 2 === 0 ? 0.74 : 0.31);
+    const angle = (i * Math.PI) / 5;
+    ctx.lineTo(x + Math.sin(angle) * reach, y - Math.cos(angle) * reach);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffe07a';
+  ctx.fill();
   ctx.restore();
 }
 

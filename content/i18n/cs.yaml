@@ -245,7 +245,6 @@ ui.lobby:
   # ui.character_delete.slots_full_hint, a character can be deleted now).
   slots_full: Víc postav na tomto účtu založit nejde.
   new_character: Nová postava
-  account: 'Účet: {email}'
   back_to_title: Hlavní nabídka
   preview_label: 'Náhled postavy {name}'
   preview_new: Náhled nové postavy
@@ -335,7 +334,6 @@ ui.nav:
   dir_nw: SZ
   marker_target: 'Cíl: {name}'
   marker_town: '{name}'
-  marker_pin: Špendlík
   distance: '{meters, number, integer} m'
   minimap_label: Minimapa
   minimap_zoom_in: Přiblížit minimapu
@@ -347,11 +345,9 @@ ui.nav:
   map_close: Zavřít mapu
   # The key that opens the map also closes it (M4.14).
   map_close_key: 'Zavřít mapu ({key})'
-  map_pin_clear: Odebrat špendlík
   map_legend_self: Tvoje postava
   map_legend_player: Další hráči
   map_legend_mob: Tvorové
-  map_legend_pin: Špendlík
   map_legend_town: Městečko
   map_unexplored: Neprozkoumané místo
   # Area banner when entering a named area (`areas` of content/zones).
@@ -405,8 +401,6 @@ ui.keybind:
     tilt_drag_keys: Tažení pravým tlačítkem nahoru a dolů
     minimap_click: Otevření mapy z minimapy
     minimap_click_keys: Levé tlačítko na minimapě
-    map_pin: Špendlík na mapě
-    map_pin_keys: Pravé tlačítko na mapě
   action:
     stop: Zastavit
     run_hold: 'Chůze / běh: jen při držení'
@@ -500,10 +494,10 @@ ui.tutorial:
     attack:
       title: Útok
       # M4.8: {click_attack} is the setting controls.clickAttack (instant | second_click).
-      text: '{click_attack, select, second_click {Klikni levým tlačítkem na tvora a vybereš ho, dalším kliknutím na vybraného tvora postava zaútočí} other {Klikni levým tlačítkem na tvora a postava zaútočí}}, vybraný cíl napadneš i klávesou {attack}. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou. Po boji si klávesou {sit} sedni, zdraví se vsedě obnovuje rychleji. Než vyrazíš dál, stejnou klávesou zase vstaň.'
+      text: '{click_attack, select, second_click {Klikni levým tlačítkem na tvora a vybereš ho, dalším kliknutím na vybraného tvora postava zaútočí} other {Klikni levým tlačítkem na tvora a postava zaútočí}}, vybraný cíl napadneš i klávesou {attack} nebo tlačítkem vlevo od lišty. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou. Po boji si klávesou {sit} sedni, zdraví se vsedě obnovuje rychleji. Než vyrazíš dál, stejnou klávesou zase vstaň.'
     map:
       title: Mapa
-      text: 'Klávesou {map} nebo kliknutím na minimapu otevřeš mapu světa. Kolečkem ji přiblížíš, pravým tlačítkem položíš špendlík. Probuzený cestovní kámen odkryje celý svůj kraj.'
+      text: 'Klávesou {map} nebo kliknutím na minimapu otevřeš mapu světa. Kolečkem ji přiblížíš, tažením posuneš. Probuzený cestovní kámen odkryje celý svůj kraj.'
     character:
       title: Postava
       text: 'Klávesou {character} otevřeš okno postavy s vlastnostmi, výbavou a batohem.'
@@ -1369,10 +1363,10 @@ ui.atlas:
   legend_respawn: Bod oživení
   legend_landmark: Pamětihodnost
   legend_vista: Vyhlídka
-  legend_hidden: Objevené skryté místo
+  legend_hidden: Skryté místo
   legend_you: Tvoje postava
-  legend_pin: Špendlík
-  region_levels_title: Barva úrovní krajů podle tvé úrovně
+  legend_unexplored: Neprozkoumáno
+  legend_quest_place: Místo úkolu
   region_levels: 'úr. {min}–{max}'
   region_level: 'úr. {level}'
   stones_title: Cestovní kameny
@@ -1790,7 +1784,7 @@ ui.route:
   marker: Cíl cesty
   distance: '{meters, number} m'
 ui.atlas.walk:
-  hint: 'Super režim: kliknutím postava dojde na místo. Pravým tlačítkem položíš špendlík, dalším pravým kliknutím na něj ho odebereš.'
+  hint: 'Super režim: kliknutím postava dojde na místo. Tažením mapu posuneš, kolečkem přiblížíš.'
 
 # M6 "Lidé, rozhovory a obchody" (docs/milestones/M6.md §12.7, §14, M6-UI.md): dialogue window, trade
 # window, refusals. Own dotted blocks right before ui.credits; required UI keys:
@@ -1806,7 +1800,7 @@ ui.npc:
   # Plate of the NPC while the own character walks to it.
   walking: 'Jdeš k: {name}'
   # Atlas legend.
-  legend: Obchodníci a lidé
+  legend: Lidé a obchody
   option:
     shop_weapons: Ukaž mi zbraně.
     shop_armor: Ukaž mi zbroj.
@@ -1847,7 +1841,6 @@ ui.shop:
   only_class: Jen {class}
   deed_buy: Kupní list
   deed_sell: Výkupní list
-  deed_junk: Soupis k prodeji
   deed_level: úroveň {level}
   pieces: '{count, plural, one {# kus} few {# kusy} other {# kusů}}'
   type_off_hand: Do levé ruky
@@ -1893,7 +1886,7 @@ ui.shop:
   no_gold: Nestačí zlaťáky
   bag_full: Batoh je plný
   unsellable: Nejde prodat
-  junk_value: Haraburdí v batohu ti vynese {amount, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}.
+  junk_value: Suroviny v batohu ti vynesou {amount, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}.
   hunt_hint: Něco prodej, nebo se vrať po lovu.
   why_level: Nasadíš až od úrovně {level}, teď máš {have}.
   why_class: Nosí jen {class}. Koupit jde, nasadit ne.
@@ -1909,14 +1902,7 @@ ui.shop:
   confirm_unusable: Tohle teď nevyužiješ. Koupit i tak?
   confirm_worn: Tohle už máš na sobě. Koupit další?
   cancel: Zrušit
-  junk: Prodat haraburdí
-  junk_none: Žádné haraburdí nemáš.
-  junk_review: Projít věci k prodeji
-  junk_materials: Suroviny
-  junk_gear: Výbava, která tě neposílí
-  junk_sell: Prodat vybrané
   junk_nothing: Nic není vybrané
-  junk_after: Výkup vybraného
   empty_pick: Vyber zboží nebo věc z batohu
   empty_pick_hint: Vlevo je zboží, vpravo tvůj batoh.
   empty_buyback: Zatím není co vzít zpět

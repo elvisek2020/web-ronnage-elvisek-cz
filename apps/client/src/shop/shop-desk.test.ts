@@ -315,38 +315,51 @@ describe('ShopDesk: bag', () => {
 });
 
 describe('ShopDesk: sale list and buy-back', () => {
-  it('ticks free materials only and sells what is ticked', () => {
-    const { desk, requests, stamps, done } = setup();
-    expect(desk.junkOffer).toEqual({ sum: 54, count: 3 });
-    desk.openSale();
-    expect(desk.layer).toBe('sale_list');
+  const listOf = (desk: ShopDesk) => {
     const { page } = desk;
     if (page.kind !== 'sale') throw new Error('no sale list');
-    expect(page.lines.map((line) => [line.item.id, desk.isTicked(line)])).toEqual([
-      ['item.pelt', true],
-      ['item.silk', false],
-      ['item.cap', false],
-    ]);
-    desk.tick(uid(5), true);
+    return page;
+  };
+  const inList = (desk: ShopDesk) => listOf(desk).lines.map(({ item, qty }) => [item.id, qty]);
+  const pick = (desk: ShopDesk, kind: string) =>
+    listOf(desk).picks.find((entry) => entry.kind === kind);
+
+  it('the button starts a list with the free materials, other things join by hand; one request', () => {
+    const { desk, requests, stamps, done } = setup();
+    expect(desk.saleOffer).toEqual({ waiting: false, sum: 54, count: 4 });
+    desk.openSale();
+    expect(desk.layer).toBe('sale_list');
+    expect(inList(desk)).toEqual([['item.pelt', 9]]);
+    desk.toggleInSale(uid(5));
+    desk.setSaleQty(uid(2), 4);
+    expect(listOf(desk).sum).toBe(26);
     desk.act();
     expect(requests).toEqual([
       {
         kind: 'sell',
         lines: [
-          { instanceId: uid(2), qty: 9 },
+          { instanceId: uid(2), qty: 4 },
           { instanceId: uid(5), qty: 1 },
         ],
-        total: 56,
+        total: 26,
       },
     ]);
-    done({ reason: 'shop_sell', removed: ['bag:1', 'bag:4'], currency: 442 });
+    const rest = { slot: 'bag:1', instanceId: uid(2), itemId: 'item.pelt', qty: 5 };
+    done({ reason: 'shop_sell', upserted: [rest], removed: ['bag:4'], currency: 412 });
     expect(stamps).toEqual(['got']);
-    const pelts = { itemId: 'item.pelt', qty: 9 };
     expect(desk.page).toMatchObject({
       kind: 'empty',
-      sold: { lines: [pelts, { itemId: 'item.cap', qty: 1 }], sum: 56 },
+      sold: {
+        lines: [
+          { itemId: 'item.pelt', qty: 4 },
+          { itemId: 'item.cap', qty: 1 },
+        ],
+        sum: 26,
+      },
       undo: null,
     });
+    // The next list begins anew.
+    expect(desk.saleOffer).toEqual({ waiting: false, sum: 30, count: 3 });
   });
 
   it('one line sold through the list can be taken back right there', () => {
@@ -358,34 +371,152 @@ describe('ShopDesk: sale list and buy-back', () => {
     expect(desk.page).toMatchObject({ kind: 'empty', sold: { sum: 54 }, undo: PELTS });
   });
 
-  it('gear alone is counted, not valued: nothing would be sold without a tick', () => {
-    expect(
-      setup({
-        bag: [
-          ['cap', 1],
-          ['vest', 1],
-        ],
-      }).desk.junkOffer,
-    ).toEqual({ sum: 0, count: 2 });
-    expect(setup({ bag: [['draught', 2]] }).desk.junkOffer).toBeNull();
+  it('a click with the modifier opens the list with just that thing', () => {
+    const { desk } = setup();
+    desk.toggleInSale(uid(1));
+    expect(inList(desk)).toEqual([['item.draught', 6]]);
+    desk.toggleInSale(uid(1));
+    expect([desk.layer, inList(desk)]).toEqual(['sale_list', []]);
+    desk.act();
+    expect(desk.busy).toBe(false);
   });
 
-  it('sells more than 40 lines in batches and stamps once', () => {
-    const bag = Array.from({ length: 95 }, () => ['pelt', 1] as const);
-    const { desk, requests, stamps, done } = setup({ bag });
+  it('keeps what a quest needs, on every way into the list', () => {
+    const needed: NeededItems = {
+      questFor: (id) => (id === 'item.silk' ? 'Hedvábné obvazy' : null),
+      pieces: () => 2,
+    };
+    const { desk } = setup({ needed });
+    desk.openSale();
+    desk.togglePick('materials');
+    desk.togglePick('materials');
+    expect(inList(desk)).toEqual([
+      ['item.pelt', 9],
+      ['item.silk', 1],
+    ]);
+    desk.setSaleQty(uid(4), 3);
+    expect(inList(desk)[1]).toEqual(['item.silk', 1]);
+    const all = setup().desk; // nobody says how many: all of it stays
+    all.openSale();
+    all.toggleInSale(uid(4));
+    expect(inList(all)).toEqual([['item.pelt', 9]]);
+    expect(all.note).toEqual({ key: 'ui.sale.protected_quest' });
+    expect(all.saleMarks.get(uid(4))).toEqual({ qty: 0, kept: 'protected_quest' });
+    // With the list closed the leaf of the thing opens and says why.
+    const closed = setup().desk;
+    closed.toggleInSale(uid(4));
+    expect([closed.layer, closed.bagPick]).toEqual(['window', uid(4)]);
+  });
+
+  it('a quick pick is on when all of its kind is in, and takes it out again', () => {
+    const { desk } = setup();
+    desk.openSale();
+    expect(pick(desk, 'materials')).toEqual({
+      kind: 'materials',
+      on: true,
+      part: false,
+      count: 1,
+    });
+    desk.setSaleQty(uid(2), 3);
+    expect(pick(desk, 'materials')).toMatchObject({ on: false, part: true });
+    // Nothing is missing, so the kind goes out; the next press takes it in whole.
+    desk.togglePick('materials');
+    expect(inList(desk)).toEqual([]);
+    desk.togglePick('materials');
+    desk.togglePick('draughts');
+    expect(inList(desk)).toEqual([
+      ['item.draught', 6],
+      ['item.pelt', 9],
+    ]);
+    desk.togglePick('draughts');
+    expect(inList(desk)).toEqual([['item.pelt', 9]]);
+    desk.clearSale();
+    expect(inList(desk)).toEqual([]);
+  });
+
+  it('a quick pick adds what is missing and leaves the pieces set by hand', () => {
+    const { desk } = setup({ needed: { questFor: () => null, pieces: () => 0 } });
+    desk.openSale();
+    desk.setSaleQty(uid(2), 4);
+    desk.toggleInSale(uid(4));
+    expect(pick(desk, 'materials')).toMatchObject({ on: false, part: true });
+    desk.togglePick('materials');
+    expect(inList(desk)[0]).toEqual(['item.pelt', 4]);
+    expect(inList(desk)[1]?.[0]).toBe('item.silk');
+  });
+
+  it('asks once before rare things; a change of the list takes the question back', () => {
+    const { desk, requests } = setup();
+    desk.openSale();
+    desk.toggleInSale(uid(3));
+    desk.act();
+    expect([desk.ask, desk.layer, requests.length]).toEqual(['rare', 'question', 0]);
+    desk.toggleInSale(uid(5));
+    expect([desk.ask, desk.layer]).toEqual([null, 'sale_list']);
+    desk.act();
+    desk.cancelAsk();
+    expect(desk.layer).toBe('sale_list');
+    desk.act();
+    desk.act();
+    expect(requests).toMatchObject([{ kind: 'sell', total: 54 + 76 + 2 }]);
+  });
+
+  it('a look at a ware does not lose the list, closing it does', () => {
+    const { desk } = setup();
+    desk.openSale();
+    desk.toggleInSale(uid(1));
+    desk.choose({ side: 'buy', id: 'item.vest' });
+    expect([desk.layer, desk.rowPick]).toEqual(['window', 'item.vest']);
+    expect(desk.saleOffer).toMatchObject({ waiting: true, sum: 54 + 60 });
+    desk.openSale();
+    expect(listOf(desk).lines).toHaveLength(2);
+    desk.closeSale();
+    expect(desk.saleOffer).toMatchObject({ waiting: false, sum: 54 });
+  });
+
+  it('follows the bag: a thing that is gone and a smaller stack', () => {
+    const { desk, model } = setup();
+    desk.openSale();
+    desk.toggleInSale(uid(1));
+    const less = { slot: 'bag:0', instanceId: uid(1), itemId: 'item.draught', qty: 2 };
+    model.applyDelta({ revision: 2, reason: 'use', upserted: [less], removed: ['bag:1'] });
+    expect(inList(desk)).toEqual([['item.draught', 2]]);
+  });
+
+  it('a refusal keeps the list and says why', () => {
+    const { desk, refuse } = setup();
     desk.openSale();
     desk.act();
-    const range = (from: number, to: number) =>
-      Array.from({ length: to - from }, (_, index) => `bag:${from + index}`);
-    done({ reason: 'shop_sell', removed: range(0, 40) });
-    done({ reason: 'shop_sell', removed: range(40, 80) });
-    expect(stamps).toEqual([]);
-    done({ reason: 'shop_sell', removed: range(80, 95) });
-    expect(requests.map((request) => (request.kind === 'sell' ? request.lines.length : 0))).toEqual(
-      [40, 40, 15],
-    );
-    expect(stamps).toEqual(['got']);
-    expect(desk.page).toMatchObject({ kind: 'empty', sold: { sum: 570 } });
+    refuse('error.shop.price_changed');
+    expect(inList(desk)).toEqual([['item.pelt', 9]]);
+    expect(desk.note).toEqual({ key: 'error.shop.price_changed' });
+  });
+
+  it('gear alone is counted, not picked; an empty bag has nothing to open', () => {
+    const { desk } = setup({
+      bag: [
+        ['cap', 1],
+        ['vest', 1],
+      ],
+    });
+    expect(desk.saleOffer).toEqual({ waiting: false, sum: 0, count: 2 });
+    desk.openSale();
+    expect(inList(desk)).toEqual([]);
+    const empty = setup({ bag: [] }).desk;
+    empty.openSale();
+    expect([empty.saleOffer.count, empty.layer]).toEqual([0, 'window']);
+  });
+
+  it('holds as many lines as one message takes and says so', () => {
+    const { desk, requests } = setup({
+      bag: Array.from({ length: 45 }, () => ['pelt', 1] as const),
+    });
+    desk.openSale();
+    expect(listOf(desk).lines).toHaveLength(40);
+    desk.toggleInSale(uid(44));
+    expect(desk.note).toEqual({ key: 'ui.sale.full', params: { max: 40 } });
+    desk.act();
+    expect(requests).toMatchObject([{ kind: 'sell', total: 240 }]);
   });
 
   it('closing the list returns to the thing before it', () => {

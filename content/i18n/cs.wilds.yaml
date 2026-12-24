@@ -1,0 +1,25 @@
+# M4.18 (docs/milestones/M4.18.md §2, §4): ground that hurts and rare hunts. Owner: W3. Required keys:
+# tools/content-build/src/wilds-i18n-keys.ts. Gender-neutral, informal.
+# Every ground of balance.hazards has `name` (chip beside the effects), `death` (line of the death screen) and `journal`
+# (line in the Deník).
+hazard.ember:
+  name: Žhavá země
+  death: Dostala tě žhavá země. Přes praskliny přebíhej, nestůj v nich.
+  journal: Tvoje postava zemřela na žhavé zemi.
+ui.hazard:
+  # Tooltip of the chip.
+  hint: '{name}: bere {percent, number, percent} životů za sekundu. Popojdi na tmavou zem.'
+  # Screen readers, once per contact.
+  alert: Stojíš na žhavé zemi, popojdi.
+# Rare hunts: line of the tracker and the window „Úkoly“ under the goal.
+ui.rare_hunt:
+  calling: 'Lov tam zvěř, ať se ukáže'
+  count: '{kills} z {after}'
+  # The count is full but it is not called: another strong creature stands there, or the last one died without this hunter.
+  ready: 'Je blízko, jen lov dál'
+  # The last kill called it, it comes within seconds.
+  coming: 'Už se blíží, rozhlédni se'
+  here: Už je tady, jdi za značkou!
+  # Announcement to the hunters.
+  sighted: '{name} vylézá z úkrytu! Místo ukazuje mapa.'
+  marker: Vzácná kořist

@@ -1,5 +1,5 @@
 import type { EntityId, World } from '../../core';
-import { AoiCell, AoiObserver } from './components';
+import { AoiCell, AoiObserver, cellKey } from './components';
 
 /** Entities the observer currently sees (ascending, incl. itself); empty for non-observers. */
 export function visibleTo(world: World, observer: EntityId): readonly EntityId[] {
@@ -17,10 +17,10 @@ export interface AoiStats {
 /** Cheap counters for server metrics (`ronnage_aoi_cells`). */
 export function aoiStats(world: World): AoiStats {
   const tracked = world.query(AoiCell);
-  const cells = new Set<string>();
+  const cells = new Set<number>();
   for (const entity of tracked) {
     const { cx, cz } = world.require(entity, AoiCell);
-    cells.add(`${cx}:${cz}`);
+    cells.add(cellKey(cx, cz));
   }
   return {
     tracked: tracked.length,

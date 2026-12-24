@@ -59,6 +59,8 @@ ui.quests:
   more: '{count, plural, one {+# další} few {+# další} other {+# dalších}}'
   resets_in: Nové zakázky za {hours} h {minutes} min
   contracts_left: 'Dnes ještě: {count}'
+  contracts_none: Další dnes nejsou
+  contracts_over: Pro dnešek hotovo
   empty: Žádný rozdělaný úkol
   empty_hint: Nad hlavou lidí, kteří tě potřebují, visí lipový list.
   story_next: Příběh pokračuje
@@ -95,6 +97,7 @@ ui.quests:
   story_done: Příběh dokončen
   story_done_line: Devět kamenů, jeden hlas. Hlídka zase bdí.
   list_offers: K převzetí
+  list_done: Dnes hotové
   take_from: 'Přijmeš u: {npc}'
   next_step: Co dál
   kill: 'Poraz: {name}'

@@ -6,19 +6,40 @@
  * M4.9 (docs/milestones/M4.9.md §5.6): the wide card layout. `skillCardText` gives a card's
  * compact texts (one meta line, the description clamped by CSS, the slots note) and the full
  * tooltip (name, level, numbers, description, effects, slots).
+ *
+ * M4.18 (docs/milestones/M4.18.md §8.2–§8.3): attack and sit are descriptions only (their buttons stand beside the
+ * bar), and two rows put „the best draught“ on it.
  */
 import type { SkillCatalog, SkillCatalogEntry, SkillIcon } from '@ronnage/content-schema';
-import type { HotbarAction, HotbarEntry } from '@ronnage/protocol';
+import {
+  HOTBAR_DRAUGHT_KINDS,
+  type HotbarAction,
+  type HotbarDraughtKind,
+  type HotbarEntry,
+} from '@ronnage/protocol';
 import { classSkillIds, skillOf } from '../skills/catalog';
 import { skillStatsLines, skillTooltipLines, type SkillTextTranslate } from '../skills/skill-text';
 import type { AttackStyle } from './action-bar';
+import { draughtItemId, type ItemBarContext } from './hotbar-item-slot';
 import type { IconName } from './icons';
 
 export interface SkillBookActionRow {
   id: HotbarAction;
   labelKey: string;
   icon: IconName;
-  /** 1-based bar slots holding this action. */
+  /** M4.18: where it is used from (`ui.basics.book_*`), with its key; it is not for the bar. */
+  hintKey: string;
+  /** Display text of the bound key, `none` = unbound (the `select` of the text). */
+  key: string;
+}
+
+/** M4.18: „the best draught of this kind“, an entry for the bar. */
+export interface SkillBookDraughtRow {
+  kind: HotbarDraughtKind;
+  labelKey: string;
+  /** The one it would drink now, else the weakest (picture only); null without an item catalog. */
+  itemId: string | null;
+  /** 1-based bar slots holding this entry. */
   slots: number[];
 }
 
@@ -36,6 +57,7 @@ export interface SkillBookSkillRow {
 export interface SkillBookModel {
   actions: SkillBookActionRow[];
   skills: SkillBookSkillRow[];
+  draughts: SkillBookDraughtRow[];
 }
 
 export interface SkillBookState {
@@ -46,6 +68,10 @@ export interface SkillBookState {
   known: readonly string[] | null;
   level: number;
   hotbar: readonly (HotbarEntry | null)[];
+  /** M4.18: display texts of the keys of attack and sit, null = unbound. */
+  keys?: Readonly<Record<HotbarAction, string | null>>;
+  /** M4.18: bag and item catalog for the pictures of the draughts. */
+  items?: ItemBarContext | null;
 }
 
 function slotsOf(hotbar: readonly (HotbarEntry | null)[], type: string, id: string): number[] {
@@ -57,18 +83,21 @@ function slotsOf(hotbar: readonly (HotbarEntry | null)[], type: string, id: stri
 }
 
 export function skillBookModel(state: SkillBookState): SkillBookModel {
+  const keyOf = (id: HotbarAction) => state.keys?.[id] ?? 'none';
   const actions: SkillBookActionRow[] = [
     {
       id: 'attack',
-      labelKey: 'ui.action_bar.slot_attack',
+      labelKey: 'ui.basics.attack',
       icon: state.attackStyle === 'cast' ? 'staff' : 'sword',
-      slots: slotsOf(state.hotbar, 'action', 'attack'),
+      hintKey: 'ui.basics.book_attack',
+      key: keyOf('attack'),
     },
     {
       id: 'sit',
       labelKey: 'ui.action_bar.slot_sit',
       icon: 'sit',
-      slots: slotsOf(state.hotbar, 'action', 'sit'),
+      hintKey: 'ui.basics.book_sit',
+      key: keyOf('sit'),
     },
   ];
   const skills: SkillBookSkillRow[] = [];
@@ -86,7 +115,13 @@ export function skillBookModel(state: SkillBookState): SkillBookModel {
       slots: slotsOf(state.hotbar, 'skill', skillId),
     });
   }
-  return { actions, skills };
+  const draughts = HOTBAR_DRAUGHT_KINDS.map((kind) => ({
+    kind,
+    labelKey: `ui.draught.${kind}`,
+    itemId: draughtItemId(kind, state.items, state.level),
+    slots: slotsOf(state.hotbar, 'draught', kind),
+  }));
+  return { actions, skills, draughts };
 }
 
 /** First empty bar slot (0-based) for "Na lištu", null when the bar is full. */

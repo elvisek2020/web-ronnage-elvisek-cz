@@ -12,7 +12,13 @@ import { activeSuperSwitches } from './super-mode';
 export function mapRights(
   role: ChatStatusMessage['role'] | undefined,
   superState: Pick<SuperStateMessage, 'speed' | 'health' | 'oneHit'>,
+  /** M4.18: `interface.showLocation`. */
+  showLocation = false,
 ): MapRights {
   if (role === undefined || !isStaffRole(role)) return NO_MAP_RIGHTS;
-  return { walk: activeSuperSwitches(superState).length > 0, jump: true };
+  return {
+    walk: activeSuperSwitches(superState).length > 0,
+    jump: true,
+    coordinates: showLocation,
+  };
 }

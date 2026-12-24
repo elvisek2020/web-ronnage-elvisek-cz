@@ -3,8 +3,8 @@
  * ADR 0031, ADR 0032): skills, cooldowns, effects and the server-side action bar.
  *
  * 1. A fresh verified warden joins: `skills.known` contains heavy_blow and iron_skin, `hotbar` is
- *    the default bar [attack, the five warden skills in book order, four empty slots] (M4.9: 10 slots,
- *    keys 1–9, 0; M4.16: without „sit“).
+ *    the default bar (M4.18, ADR 0072): the five warden skills in book order, slot 6 empty, the best healing
+ *    draught on 7, the best mana draught on 8, 9 and 0 empty; no attack and no „sit“.
  * 2. `skill_use iron_skin` -> own `effects` with the buff, `cooldowns` has iron_skin; an immediate
  *    second use -> `skill_rejected {cooldown}` (with the request's `seq`).
  * 3. The buff leaves the own `effects` within `duration_s` + 1.5 s.
@@ -13,9 +13,9 @@
  *    the request's `seq`, then the `path` with it, on arrival a `combat_events` entry with
  *    `skill: 'skill.heavy_blow'` and `src` = self (a miss is retried after the cooldown, at most 3
  *    tries) and `skill_approach null`; an immediate repeat -> `skill_rejected {cooldown}`.
- * 5. `hotbar_set` slot 4 -> attack, slot 3 -> null, M4.9 the last slot 9 -> sit: each answered by
- *    the whole `hotbar`; a rune mage skill -> `hotbar_rejected {not_class_skill}`; slot 10 (beyond
- *    the 10-slot bar) -> `hotbar_rejected {slot_out_of_range}`.
+ * 5. `hotbar_set` slot 3 -> null, slot 5 -> the best mana draught, the last slot 9 -> a herb tea: each answered
+ *    by the whole `hotbar`; attack and sit -> `hotbar_rejected {basic_action}` (they have their own buttons), a
+ *    rune mage skill -> `{not_class_skill}`; slot 10 (beyond the 10-slot bar) -> `{slot_out_of_range}`.
  * 6. Leave, join again on a new connection: `hotbar` equals the saved bar.
  *
  * Uses the fixed coordinates of zone.greenhollow (docs/maps.md). Never logs credentials.
@@ -28,6 +28,7 @@ import {
   type EffectsMessage,
   type EffectView,
   type HotbarEntry,
+  type HotbarRejectReason,
   MetaResponseSchema,
   type MobStateView,
   PROTOCOL_VERSION,
@@ -59,6 +60,8 @@ export const SKILLS_CONTENT = {
   ironSkin: { id: 'skill.iron_skin', durationS: 10, cooldownS: 20, levelRequired: 1 },
   /** A skill of another class (rune mage) for `not_class_skill`. */
   foreignSkill: 'skill.spark_rune',
+  /** A thing with a `use` for the last slot. */
+  usable: 'item.herb_tea',
   /** balance.skills */
   hotbarSlots: 10,
   gcdS: 1,
@@ -105,18 +108,20 @@ export function freshSkillsPlayer(random: (n: number) => number = randomInt): E2
   };
 }
 
-/** The default bar of a class (ADR 0032 §2): attack, the first `slots − 1` skills, nulls. Pure. */
+/**
+ * The default bar of a class (ADR 0072): up to five skills, slot 6 empty, the best healing draught on 7, the best
+ * mana draught on 8, the rest empty. Written out here on purpose, not taken from the shared rule. Pure.
+ */
 export function defaultBarOf(
   classSkills: readonly string[],
   slots: number = SKILLS_CONTENT.hotbarSlots,
 ): (HotbarEntry | null)[] {
-  const entries: (HotbarEntry | null)[] = [
-    { type: 'action', id: 'attack' },
-    ...classSkills.map((id): HotbarEntry => ({ type: 'skill', id })),
-  ];
-  const bar = entries.slice(0, slots);
-  while (bar.length < slots) bar.push(null);
-  return bar;
+  check(classSkills.length <= 5, 'more than five skills: the scenario knows no such default bar');
+  const bar: (HotbarEntry | null)[] = Array.from({ length: slots }, () => null);
+  classSkills.forEach((id, slot) => (bar[slot] = { type: 'skill', id }));
+  if (slots > 6) bar[6] = { type: 'draught', id: 'healing' };
+  if (slots > 7) bar[7] = { type: 'draught', id: 'mana' };
+  return bar.slice(0, slots);
 }
 
 /** Whether two bars hold the same entries in the same slots. Pure. */
@@ -377,10 +382,10 @@ async function editBar(
   const { zone } = joined;
   let bar = zone.hotbar?.slots ?? defaultBarOf(SKILLS_CONTENT.classSkills);
   const edits: Array<[number, HotbarEntry | null]> = [
-    [4, { type: 'action', id: 'attack' }],
     [3, null],
+    [5, { type: 'draught', id: 'mana' }],
     // M4.9: the last of the 10 slots (key 0).
-    [SKILLS_CONTENT.hotbarSlots - 1, { type: 'action', id: 'sit' }],
+    [SKILLS_CONTENT.hotbarSlots - 1, { type: 'item', id: SKILLS_CONTENT.usable }],
   ];
   for (const [slot, entry] of edits) {
     await sleep(HOTBAR_SET_GAP_MS);
@@ -399,33 +404,32 @@ async function editBar(
     );
     bar = expected;
   }
-  await sleep(HOTBAR_SET_GAP_MS);
-  const rejectedFrom = zone.hotbarRejections.length;
-  zone.hotbarSet(2, { type: 'skill', id: SKILLS_CONTENT.foreignSkill });
-  const rejected = await waitFor(
-    `${zone.label}: hotbar_rejected for a rune mage skill`,
-    TIMEOUTS.message,
-    () => zone.hotbarRejections[rejectedFrom],
-  );
-  check(
-    rejected.reason === 'not_class_skill' && rejected.slot === 2,
-    `${zone.label}: foreign skill answered ${JSON.stringify(rejected)}, expected not_class_skill`,
-  );
-  // M4.9: one slot beyond the 10-slot bar (the protocol allows 0–11).
-  await sleep(HOTBAR_SET_GAP_MS);
-  const beyondFrom = zone.hotbarRejections.length;
-  zone.hotbarSet(SKILLS_CONTENT.hotbarSlots, { type: 'action', id: 'attack' });
-  const beyond = await waitFor(
-    `${zone.label}: hotbar_rejected for slot ${SKILLS_CONTENT.hotbarSlots}`,
-    TIMEOUTS.message,
-    () => zone.hotbarRejections[beyondFrom],
-  );
-  check(
-    beyond.reason === 'slot_out_of_range' && beyond.slot === SKILLS_CONTENT.hotbarSlots,
-    `${zone.label}: slot ${SKILLS_CONTENT.hotbarSlots} answered ${JSON.stringify(beyond)}, expected slot_out_of_range`,
-  );
+  const foreign: HotbarEntry = { type: 'skill', id: SKILLS_CONTENT.foreignSkill };
+  const refusals: [number, HotbarEntry, HotbarRejectReason][] = [
+    // M4.18: attack and sit are not for the bar.
+    [2, { type: 'action', id: 'attack' }, 'basic_action'],
+    [2, { type: 'action', id: 'sit' }, 'basic_action'],
+    [2, foreign, 'not_class_skill'],
+    // M4.9: one slot beyond the 10-slot bar (the protocol allows 0–11).
+    [SKILLS_CONTENT.hotbarSlots, { type: 'draught', id: 'healing' }, 'slot_out_of_range'],
+  ];
+  for (const [slot, entry, reason] of refusals) {
+    await sleep(HOTBAR_SET_GAP_MS);
+    const from = zone.hotbarRejections.length;
+    const bars = zone.hotbarLog.length;
+    zone.hotbarSet(slot, entry);
+    const answer = await waitFor(
+      `${zone.label}: hotbar_rejected ${reason}`,
+      TIMEOUTS.message,
+      () => zone.hotbarRejections[from],
+    );
+    check(
+      answer.reason === reason && answer.slot === slot && zone.hotbarLog.length === bars,
+      `${zone.label}: ${entry.id} on ${slot} answered ${JSON.stringify(answer)}, expected ${reason}`,
+    );
+  }
   log(
-    `  bar ${JSON.stringify(bar.map((e) => e?.id ?? null))}; foreign skill and slot ${SKILLS_CONTENT.hotbarSlots} refused`,
+    `  bar ${JSON.stringify(bar.map((e) => e?.id ?? null))}; attack, sit, a foreign skill and slot ${SKILLS_CONTENT.hotbarSlots} refused`,
   );
   return bar;
 }
@@ -460,7 +464,7 @@ export async function runSkills(options: E2eOptions): Promise<void> {
     log(`4. walk to the beginner meadow, ${SKILLS_CONTENT.heavyBlow.id} on a mob`);
     await checkDamageSkill(s, log);
 
-    log('5. hotbar_set: slot 4 -> attack, slot 3 -> empty, a foreign skill is refused');
+    log('5. hotbar_set: slot 3 -> empty, the best draught and a tea; attack and sit are refused');
     const saved = await editBar(s, log);
 
     log('6. leave, join again on a new connection: the saved bar comes back');

@@ -14,6 +14,7 @@ import type { AtlasThumbnailSource, QuestTarget } from '../../quests/contracts';
 import {
   chaptersOf,
   contractRows,
+  contractsLeft,
   countsOf,
   doneRows,
   JOURNAL_TABS,
@@ -296,16 +297,19 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
     };
   }
 
-  /** „Rozdělané“ and „K převzetí“ over the two halves of the contracts. */
+  /** „Rozdělané“, „K převzetí“ and „Dnes hotové“ over the parts of the contracts. */
   function withHeadings(nodes: readonly HTMLElement[]): Kid[] {
     if (tab !== 'contracts') return [...nodes];
     const running = rows.filter(({ state }) => state === 'active' || state === 'ready').length;
+    const open = rows.filter(({ state }) => state !== 'done').length;
     const heading = (key: string) => h('h4', 'jr-list__head', { role: 'presentation' }, t(key));
     return [
       running > 0 && heading('ui.quests.tag.active'),
       ...nodes.slice(0, running),
-      running < nodes.length && heading('ui.quests.list_offers'),
-      ...nodes.slice(running),
+      running < open && heading('ui.quests.list_offers'),
+      ...nodes.slice(running, open),
+      open < nodes.length && heading('ui.quests.list_done'),
+      ...nodes.slice(open),
     ];
   }
 
@@ -313,7 +317,8 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
     const key = JSON.stringify([
       tab,
       shownChapter(),
-      rows.map(({ questId, giver }) => [questId, giver]),
+      // The state moves a contract under another heading even when the order stays.
+      rows.map(({ questId, giver, state }) => [questId, giver, tab === 'contracts' ? state : '']),
     ]);
     if (key !== listKey) {
       listKey = key;
@@ -362,12 +367,17 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
     note.hidden = tab !== 'contracts' || !who || left === null;
     if (note.hidden || !who || left === null) return;
     const minutes = Math.ceil(left / 60_000);
-    const max = store.catalog?.rules.daily.max_per_day ?? 0;
     const text = t('ui.quests.resets_in', {
       hours: Math.floor(minutes / 60),
       minutes: minutes % 60,
     });
-    const quota = t('ui.quests.contracts_left', { count: Math.max(0, max - who.acceptedToday) });
+    const count = contractsLeft(store);
+    // „Pro dnešek hotovo“ only when every contract of the day is really paid.
+    const over = rows.length > 0 && rows.every(({ state }) => state === 'done');
+    const quota =
+      count > 0
+        ? t('ui.quests.contracts_left', { count })
+        : t(over ? 'ui.quests.contracts_over' : 'ui.quests.contracts_none');
     if (note.dataset.text === text + quota) return;
     note.dataset.text = text + quota;
     setKids(note, lineIcon('clock'), h('span', '', {}, text), h('b', '', {}, quota));

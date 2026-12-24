@@ -178,7 +178,7 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
           );
         }
         for (const mark of frame.marks(radiusPx)) {
-          const size = mark.shape === 'pin' || mark.shape === 'flag' ? 5 : MARK_SIZE;
+          const size = mark.shape === 'flag' ? 5 : MARK_SIZE;
           drawMark(ctx, cx + mark.sx, cy + mark.sy, mark, size);
           if (mark.clamped && mark.distanceM !== undefined) {
             const length = Math.hypot(mark.sx, mark.sy) || 1;

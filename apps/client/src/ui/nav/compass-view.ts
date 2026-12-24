@@ -28,10 +28,10 @@ interface MarkerNode {
 export interface CompassView {
   readonly element: HTMLElement;
   update(model: CompassModel): void;
-  /** `title` of a marker (town name, pin), '' for none. */
+  /** `title` of a marker (town name, goal), '' for none. */
   setMarkerTitle(id: CompassMarkerId, title: string): void;
-  /** M6.1: drawing of the `quest` marker. */
-  setQuestMark(kind: QuestMarkKind): void;
+  /** M6.1: drawing of the `quest` marker; M4.18 `rare` = the star of a rare creature. */
+  setQuestMark(kind: QuestMarkKind | 'rare'): void;
 }
 
 export function createCompassView(t: Translate): CompassView {
@@ -47,7 +47,7 @@ export function createCompassView(t: Translate): CompassView {
   // Markers in their own layer: the tick track fades out at the edges, clamped markers must not.
   const markerLayer = el('div', { className: 'nav-compass__markers' });
   const markers = new Map<CompassMarkerId, MarkerNode>();
-  for (const id of ['town', 'waystone', 'quest', 'pin', 'route', 'target'] as const) {
+  for (const id of ['town', 'waystone', 'quest', 'route', 'target'] as const) {
     const distance = el('span', { className: 'nav-compass__distance' });
     const root = el(
       'span',
@@ -71,7 +71,7 @@ export function createCompassView(t: Translate): CompassView {
     markerLayer,
   );
 
-  let questKind: QuestMarkKind | null = null;
+  let questKind: QuestMarkKind | 'rare' | null = null;
 
   const percent = (offset: number) => `${(50 + offset * 50).toFixed(2)}%`;
 
@@ -134,7 +134,11 @@ export function createCompassView(t: Translate): CompassView {
     setQuestMark(kind) {
       if (kind === questKind) return;
       questKind = kind;
-      markers.get('quest')?.root.firstElementChild?.replaceChildren(questMark(kind, true));
+      markers
+        .get('quest')
+        ?.root.firstElementChild?.replaceChildren(
+          kind === 'rare' ? el('span', { className: 'nav-compass__rare' }) : questMark(kind, true),
+        );
     },
     setMarkerTitle(id, title) {
       const node = markers.get(id);

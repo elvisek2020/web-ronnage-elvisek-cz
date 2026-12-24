@@ -83,6 +83,8 @@ async function joinCharacter(character: ReturnType<typeof addCharacter>): Promis
   return { ...player, self: entityId, characterId: character.id };
 }
 
+const HEALING = { type: 'draught', id: 'healing' } as const;
+
 describe('ZoneRoom hotbar (M7)', () => {
   it(
     'sends the default bar after the spawn without writing it',
@@ -106,31 +108,25 @@ describe('ZoneRoom hotbar (M7)', () => {
       const player = await joinCharacter(character);
       await player.log.next('hotbar');
 
-      player.room.send('hotbar_set', { slot: 4, entry: { type: 'action', id: 'attack' } });
+      player.room.send('hotbar_set', { slot: 4, entry: { type: 'draught', id: 'healing' } });
       await expect(player.log.next<HotbarMessage>('hotbar', 2)).resolves.toEqual({
-        slots: [DEFAULT_BAR[0], DEFAULT_BAR[1], DEFAULT_BAR[2], DEFAULT_BAR[3], DEFAULT_BAR[0]],
+        slots: [DEFAULT_BAR[0], DEFAULT_BAR[1], DEFAULT_BAR[2], DEFAULT_BAR[3], HEALING],
       });
       player.room.send('hotbar_set', { slot: 3, entry: null });
       await expect(player.log.next<HotbarMessage>('hotbar', 3)).resolves.toEqual({
-        slots: [DEFAULT_BAR[0], DEFAULT_BAR[1], DEFAULT_BAR[2], null, DEFAULT_BAR[0]],
+        slots: [DEFAULT_BAR[0], DEFAULT_BAR[1], DEFAULT_BAR[2], null, HEALING],
       });
       // A not yet learned class skill (level 5) is allowed.
       player.room.send('hotbar_set', { slot: 0, entry: { type: 'skill', id: SKILL.late } });
       await expect(player.log.next<HotbarMessage>('hotbar', 4)).resolves.toEqual({
-        slots: [
-          { type: 'skill', id: SKILL.late },
-          DEFAULT_BAR[1],
-          DEFAULT_BAR[2],
-          null,
-          DEFAULT_BAR[0],
-        ],
+        slots: [{ type: 'skill', id: SKILL.late }, DEFAULT_BAR[1], DEFAULT_BAR[2], null, HEALING],
       });
       expect(hotbars.rows.get(character.id)).toEqual([
         { slot: 0, type: 'skill', ref: SKILL.late },
-        { slot: 1, type: 'skill', ref: SKILL.strike },
-        { slot: 2, type: 'skill', ref: SKILL.guard },
+        { slot: 1, type: 'skill', ref: SKILL.guard },
+        { slot: 2, type: 'skill', ref: SKILL.bolt },
         { slot: 3, type: 'empty', ref: '' },
-        { slot: 4, type: 'action', ref: 'attack' },
+        { slot: 4, type: 'action', ref: 'draught_healing' },
       ]);
       expect(player.log.all('hotbar_rejected')).toEqual([]);
       expect(await counterValue(harness.deps.metrics.hotbarSets, { result: 'ok' })).toBe(
@@ -181,7 +177,7 @@ describe('ZoneRoom hotbar (M7)', () => {
     async () => {
       const player = await joinCharacter(addCharacter(OTHER_CLASS_ID));
       await expect(player.log.next<HotbarMessage>('hotbar')).resolves.toEqual({
-        slots: [DEFAULT_BAR[0], { type: 'skill', id: SKILL.spark }, null, null, null],
+        slots: [{ type: 'skill', id: SKILL.spark }, null, null, null, null],
       });
       await player.room.leave();
     },

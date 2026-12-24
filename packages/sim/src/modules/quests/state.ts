@@ -7,6 +7,10 @@ import { InZone } from '../spatial';
 export interface QuestsState {
   /** Contract day; '' until the first `quests.day_changed`. */
   day: string;
+  /** M4.18 rare hunts: zone and mob → character id of the hunter whose kill called the mob, until it is dead. */
+  huntCallers: Map<string, string>;
+  /** M4.18: character and mob, when the called mob died while its caller was away (`countHunts` settles it). */
+  huntDebts: Set<string>;
 }
 
 const states = new WeakMap<World, QuestsState>();
@@ -15,7 +19,7 @@ const states = new WeakMap<World, QuestsState>();
 export function questsStateOf(world: World): QuestsState {
   let state = states.get(world);
   if (!state) {
-    state = { day: '' };
+    state = { day: '', huntCallers: new Map(), huntDebts: new Set() };
     states.set(world, state);
   }
   return state;

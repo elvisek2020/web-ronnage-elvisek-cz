@@ -34,7 +34,7 @@ přes `index.ts` tohoto modulu.
 | `isWalkable(grid, x, z)`               | Bod leží v zóně na průchozí buňce.                                                                                                                                                                                                  |
 | `nearestWalkable(grid, x, z, radiusM)` | Bod se nejdřív ořízne do zóny; je-li průchozí, vrátí se (kopie). Jinak střed nejbližší průchozí buňky v eukleidovské vzdálenosti ≤ `radiusM` (shoda → menší index buňky), jinak `null`. Prohledává jen čtverec kolem poloměru.      |
 | `navRegions(grid)`                     | Souvislé průchozí oblasti (ADR 0008): `Int32Array` s 0 pro blokovanou buňku a 1… pro oblast; spojení jen přes hrany (= konektivita A\* bez řezání rohů), čísla v pořadí průchodu řádků. Jednou na mřížku (flood fill), pak z cache. |
-| `routeGraph(grid, tileCells)`          | M4.15 (ADR 0048): hrubý graf zóny pro dlouhé cesty (`RouteGraph`), viz níže. Sdílený, jen ke čtení.                                                                                                                                 |
+| `routeGraph(grid, tileCells, hazard?)` | M4.15 (ADR 0048): hrubý graf zóny pro dlouhé cesty (`RouteGraph`), viz níže. Sdílený, jen ke čtení.                                                                                                                                 |
 | `NavGrid`, `GridCell`, `Point2`        | Typy mřížky, buňky a bodu.                                                                                                                                                                                                          |
 
 ## Komponenty
@@ -79,6 +79,12 @@ jejich uzly. Nepřesná je jen délka.
   `navRegions`.
 - Skutečná mapa: 13 211 uzlů, 96 520 hran, stavba asi 60 ms při startu zóny
   (`movement.prepareNavigation`).
+
+## Zem, která bolí (M4.18, ADR 0070)
+
+`hazardGridFor(content, zoneId)` vrací mřížku navigačních buněk s kódem nebezpečné země (`cells`, `ids`, `bounds` = obdélník, ve
+kterém všechny leží), nebo `null` pro obsah a mapy bez ní. `hazardAt(grid, x, z)` řekne id země pod bodem. Staví se jednou
+z vrstvy `ground` zkompilované mapy, sdílená, jen ke čtení. Čte ji `hazards` (popálení) a `movement` (cena cesty).
 
 ## Příkazy
 

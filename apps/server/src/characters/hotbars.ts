@@ -2,7 +2,12 @@
  * M7 (ADR 0032, docs/milestones/M7.md §8.3): the stored action bar of a character. The room's
  * hotbar service (rooms/hotbar.ts) turns rows into slots; repositories store whole bars.
  */
-import { SKILL_PROTOCOL_LIMITS, type HotbarEntry } from '@ronnage/protocol';
+import {
+  HOTBAR_DRAUGHT_KINDS,
+  SKILL_PROTOCOL_LIMITS,
+  type HotbarDraughtKind,
+  type HotbarEntry,
+} from '@ronnage/protocol';
 
 /**
  * Kinds of stored rows (`empty` = a slot the player cleared on purpose). Mirrors the DB check.
@@ -11,7 +16,7 @@ import { SKILL_PROTOCOL_LIMITS, type HotbarEntry } from '@ronnage/protocol';
 export type HotbarRowType = 'action' | 'skill' | 'empty' | 'item';
 
 /**
- * One stored slot: `ref` = `attack`/`sit` for actions, the skill id for skills, the item id for
+ * One stored slot: `ref` = `attack`/`sit` (M4.18: or `draught_healing`/`draught_mana`) for actions, the skill id for skills, the item id for
  * items (M4.10), '' for empty.
  */
 export interface HotbarRow {
@@ -20,6 +25,18 @@ export interface HotbarRow {
   type: HotbarRowType;
   ref: string;
 }
+
+/** M4.18: „the best draught“ is stored as type `action` (the CHECK of the table knows no other word) with this ref. */
+const DRAUGHT_REF_PREFIX = 'draught_';
+/** The kind of draught a stored `action` row means, undefined for attack, sit and anything unknown. */
+export const draughtOfRef = (ref: string): HotbarDraughtKind | undefined =>
+  HOTBAR_DRAUGHT_KINDS.find((kind) => ref === `${DRAUGHT_REF_PREFIX}${kind}`);
+
+const rowOf = (entry: HotbarEntry | null): Pick<HotbarRow, 'type' | 'ref'> => {
+  if (entry === null) return { type: 'empty', ref: '' };
+  if (entry.type === 'draught') return { type: 'action', ref: `${DRAUGHT_REF_PREFIX}${entry.id}` };
+  return { type: entry.type, ref: entry.id };
+};
 
 /** Slots of a whole bar (index = slot, null = empty). */
 export type HotbarSlots = readonly (HotbarEntry | null)[];
@@ -46,7 +63,5 @@ export function hotbarRowsOf(slots: HotbarSlots): HotbarRow[] {
   if (slots.length === 0 || slots.length > SKILL_PROTOCOL_LIMITS.maxHotbarSlots) {
     throw new Error(`a hotbar has 1-${SKILL_PROTOCOL_LIMITS.maxHotbarSlots} slots`);
   }
-  return slots.map((entry, slot) =>
-    entry === null ? { slot, type: 'empty', ref: '' } : { slot, type: entry.type, ref: entry.id },
-  );
+  return slots.map((entry, slot) => ({ slot, ...rowOf(entry) }));
 }

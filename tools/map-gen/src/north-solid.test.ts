@@ -381,8 +381,10 @@ describe('open woods', () => {
     const circles = [...zone.matchAll(round)]
       .map(([, x, z, radius]) => ({ x: Number(x), z: Number(z), radius: Number(radius) }))
       .filter((circle) => circle.z < 1024 && !inWindow(circle));
-    expect(circles.length).toBeGreaterThan(60);
-    expect(SCATTER_THIN_CIRCLES).toEqual(circles);
+    // M4.18: a mixed group is several spawns in one circle; the list names every circle once.
+    const once = [...new Map(circles.map((circle) => [JSON.stringify(circle), circle])).values()];
+    expect(once.length).toBeGreaterThan(90);
+    expect(SCATTER_THIN_CIRCLES).toEqual(once);
   });
 
   it('keep the two dark woods dark: stands of trees between the mob areas', () => {
@@ -391,7 +393,8 @@ describe('open woods', () => {
       (tree) =>
         /^tree/.test(tree.kind) && standDensity(biomeOf(tree.x, tree.z), tree.x, tree.z) > 0.5,
     );
-    expect(stands.length).toBeGreaterThan(700);
+    // 709 until M4.18, whose new groups of creatures got their room.
+    expect(stands.length).toBeGreaterThan(660);
     // No two trunks of a stand are neighbours: one walks through it.
     const close = stands.filter((a) =>
       stands.some((b) => a !== b && Math.hypot(a.x - b.x, a.z - b.z) < 2.6),

@@ -1,7 +1,7 @@
 # Orientační HUD klienta (`apps/client/src/ui/nav`, M4.5)
 
 > Nejde o herní modul simulace (`packages/sim`), ale o část klienta: kompas, minimapa, mapa zóny
-> (klávesa `M`) se špendlíkem a prozkoumanými místy a cedule při vstupu do pojmenované oblasti.
+> (klávesa `M`) s prozkoumanými místy a cedule při vstupu do pojmenované oblasti.
 > Specifikace: [docs/milestones/M4.5.md](../milestones/M4.5.md) §7.2–7.5, napojení do aplikace
 > popisuje [client-shell.md](client-shell.md), kontrakty [docs/CONTRACTS.md](../CONTRACTS.md).
 >
@@ -11,7 +11,7 @@
 > [client-world-map.md](client-world-map.md), cestování [client-travel.md](client-travel.md).
 >
 > **M4.15:** dlouhé cesty ([ADR 0048](../adr/0048-long-walks.md)): cíl cesty na minimapě, mapě, atlasu
-> a kompasu, špendlík je na pravém tlačítku.
+> a kompasu. Špendlík (M4.5) zrušil M4.18.
 >
 > **M4.17** ([ADR 0061](../adr/0061-maps-for-looking.md)): mapa je na dívání. Kliknutí na minimapu otevře atlas, do mapy chodí jen
 > super režim a známý kámen odkryje celý svůj kraj.
@@ -40,8 +40,8 @@ Aplikace (`app.ts`, W4) vytvoří jeden HUD na návštěvu světa a dodá:
 | `moveTo`      | kliknutí na zem v atlasu a mapě zóny, jen s právem `walk` (M4.17): aplikace pošle `move_to` jako při kliknutí na zem                    |
 | `openMap`     | (M4.17) kliknutí na minimapu: aplikace otevře mapu stejně jako klávesou `M` (všimne si toho i průvodce)                                 |
 | `onJump`      | (M4.17) kliknutí na kámen v atlasu s právem `jump` (gm, admin)                                                                          |
-| `storage`     | `localStorage` (nebo null = jen paměť) pro špendlík a prozkoumaná místa                                                                 |
-| `characterId` | klíč úložiště (špendlík a mlha jsou pro každou postavu a zónu zvlášť)                                                                   |
+| `storage`     | `localStorage` (nebo null = jen paměť) pro prozkoumaná místa                                                                            |
+| `characterId` | klíč úložiště (mlha je pro každou postavu a zónu zvlášť)                                                                                |
 
 Metody: `setZone(zone, scene)` (po `welcome` a znovu po načtení scény; stejná zóna podruhé nic
 neresetuje, takže se cedule neopakuje), `toggleMap()`, `mapOpen`, `zoomMinimap(±1)`,
@@ -55,20 +55,20 @@ v mapě odkryje plynule).
 | Soubor                                                                                                                  | Obsah                                                                                                                                                                                       |
 | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `index.ts`                                                                                                              | rozhraní fasády (finální) a `createNavHud`: smyčka `requestAnimationFrame`, propojení modelů a pohledů, nastavení, překryv mapy (čisté moduly tento soubor nikdy neimportují, žádný cyklus) |
-| `nav-model.ts`                                                                                                          | bez DOM: zóna a její průvodce, sledování oblasti, mlha (načtení, odkrývání, ukládání nejvýš po 5 s), špendlík                                                                               |
+| `nav-model.ts`                                                                                                          | bez DOM: zóna a její průvodce, sledování oblasti, mlha (načtení, odkrývání, ukládání nejvýš po 5 s)                                                                                         |
 | `geometry.ts`                                                                                                           | úhly, směr k bodu, projekce mapy s otočením a její inverze, kruhový výřez, přichycení k okraji                                                                                              |
-| `compass-model.ts`                                                                                                      | pás kompasu: okno 180°, dílky po 15°, 8 světových stran, značky (cíl, městečko, špendlík) s přichycením k okraji a vzdáleností                                                              |
+| `compass-model.ts`                                                                                                      | pás kompasu: okno 180°, dílky po 15°, 8 světových stran, značky (cíl, městečko, úkol) s přichycením k okraji a vzdáleností                                                                  |
 | `raster-spec.ts`                                                                                                        | popis obrázku celé zóny (2 px na metr) jako seznam kreslicích operací: povrch po řádcích, stromy a velké kameny, stavby                                                                     |
 | `marks.ts`                                                                                                              | tečky entit (tvar a barva podle obtížnosti), značky v kruhové minimapě, kroky přiblížení                                                                                                    |
 | `fog.ts`                                                                                                                | mlha v1: bitová mapa buněk 8 m, odkrytí v okruhu 40 m, uložení `{"c","r","b"}` (base64)                                                                                                     |
-| `nav-storage.ts`                                                                                                        | klíče úložiště, čtení a zápis špendlíku, přístup k úložišti, který nikdy nevyhodí výjimku                                                                                                   |
+| `nav-storage.ts`                                                                                                        | klíče úložiště, úklid starých špendlíků (`dropMapPins`), přístup k úložišti, který nikdy nevyhodí výjimku                                                                                   |
 | `area-tracker.ts`                                                                                                       | `AreaTracker` (potvrzení změny oblasti po 600 ms, první poloha hned), druhý řádek cedule (úrovně / bezpečné místo)                                                                          |
 | `palette.ts`                                                                                                            | barvy mapy (jen vzhled)                                                                                                                                                                     |
 | `compass-view.ts`, `minimap-view.ts`, `zone-map-view.ts`, `area-banner-view.ts`, `draw.ts`, `raster.ts`, `nav-icons.ts` | tenké DOM a canvas lepidlo bez logiky (netestuje se, Vitest běží v Node)                                                                                                                    |
 | `../styles/nav.css`                                                                                                     | styly všech částí včetně varianty překryvu `fullscreen`                                                                                                                                     |
 
 Čisté moduly mají testy vedle sebe (`*.test.ts`): kompas, projekce a inverze, popis rastru,
-mlha (kódování, odkrývání, nesouhlas velikosti), špendlík, sledování oblasti (zpoždění, první
+mlha (kódování, odkrývání, nesouhlas velikosti), sledování oblasti (zpoždění, první
 poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešným úložištěm.
 
 ## Chování
@@ -79,9 +79,9 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   posune jen pás kompasu a v režimu otáčení minimapa (nejvýš ~30 Hz), aby otáčení nesekalo.
 - **Kompas:** pás nahoře uprostřed, okno 180° kolem směru kamery, popisky `ui.nav.dir_*`
   (sever zvýrazněný). Značky: cíl (jen když je ve stavu a žije), městečko (střed první oblasti
-  `town`, uvnitř městečka se neukazuje) a špendlík; mimo okno se přichytí k okraji se šipkou.
+  `town`, uvnitř městečka se neukazuje); mimo okno se přichytí k okraji se šipkou.
   Vzdálenost pod značkou (od 3 m); když se dvě značky překrývají, vzdálenost má jen důležitější
-  (cíl > cíl cesty > špendlík > kámen > městečko). Cíl cesty (M4.15, žlutý praporek, titulek
+  (cíl > cíl cesty > úkol > kámen > městečko). Cíl cesty (M4.15, žlutý praporek, titulek
   `ui.route.marker`) se ukazuje jen dál než 40 m (`COMPASS_ROUTE_MIN_M`), blíž je vidět na zemi.
 - **Minimapa:** kulatá, 180 px, ostrá i na HiDPI (DPR max. 2). Od M4.11 (ADR 0043) sedí přímo
   v pravém horním rohu (`styles/nav.css` `top: 8px; right: 8px`, bronzový lem); tlačítko nabídky
@@ -92,7 +92,7 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   24/40/60/72 m podle `interface.minimapZoom` (víc by AOI stejně nenaplnila). Otáčení s kamerou (nahoře je směr pohledu, na okraji „S“)
   nebo sever nahoře. Tečky: hráči modré kosočtverce, tvorové kruhy v barvě obtížnosti
   (`conBand`), útočící bez varování trojúhelníky, mrtví průhlední, cíl s kroužkem; městečko
-  a špendlík se mimo kruh přichytí k okraji, cíl cesty (M4.15, zlatý praporek) také a s ním
+  se mimo kruh přichytí k okraji, cíl cesty (M4.15, zlatý praporek) také a s ním
   vzdálenost (`ui.route.distance`); vlastní šipka ve středu. Pod mapou název oblasti
   (nebo zóny) a tlačítka −, otáčení, +. Lidé (M6) mají v kruhu tmavý kotouč s kresbou své role
   (`role-icons.ts`: jiný tvar pro každou roli), mimo kruh se nekreslí; kotouče uhnou šipce, kameni a sobě
@@ -100,11 +100,10 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   uprostřed (M4.17, dřív tam postava došla), pravé nic.
 - **Mapa zóny (`M`):** překryv přes celou obrazovku s obrázkem zóny, mlhou neprozkoumaných míst
   (měkké okraje), popisky oblastí (divoké oblasti s doporučenou úrovní, památky menší pod svým
-  obdélníkem, úzké pásy svisle), městečkem, špendlíkem, tečkami a šipkou, legendou (včetně pěti
-  barev obtížnosti) a tlačítky Odebrat špendlík / Zavřít mapu (tlačítko na zapomenutí
+  obdélníkem, úzké pásy svisle), městečkem, tečkami a šipkou, legendou (včetně pěti
+  barev obtížnosti) a tlačítkem Zavřít mapu (tlačítko na zapomenutí
   prozkoumaných míst zrušilo M4.14, uložená mlha zůstává). Jako atlas: levé kliknutí
-  něco dělá jen v super režimu (`setWalk`, M4.17), pravé položí špendlík a pravé na špendlík (`hitsPin`, 12 px kolem hrotu i hlavičky) ho
-  odebere. Ctrl + klik na Macu je pravé kliknutí.
+  něco dělá jen v super režimu (`setWalk`, M4.17), pravé nic, ani nabídku prohlížeče (M4.18).
 - **Klávesa mapy zavírá i otevírá (M4.14):** otevřená mapa je překryv, takže `App.inWorld` je
   `false` a `WorldKeys` dřív stisk zahodily. Stav směrování má proto vlastní `mapOpen`
   (`App.mapOpen`), který se testuje před `enabled`: s otevřenou mapou projde jen akce `map`, i když
@@ -112,8 +111,7 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   přednost jen tehdy, když nejsou přiřazené mapě (`WorldAtlasOptions.isMapKey`). Tlačítko
   „Zavřít mapu (M)“ jmenuje aktuální klávesu (`ui.nav.map_close_key`, `setMapKey` při každém otevření;
   bez klávesy jen „Zavřít mapu“).
-- **Špendlík:** jeden na postavu a zónu, `ronnage.mappin.v1.<characterId>.<zoneId>` =
-  `{"x":…,"z":…}`; neplatná nebo mimo zónu uložená hodnota = žádný špendlík.
+- **Špendlík zrušil M4.18:** pravé tlačítko na mapách nic nedělá a záznamy `ronnage.mappin.v1.*` maže klient při startu (`dropMapPins`).
 - **Mlha v1:** jen pohodlí v prohlížeči (celá mapa je v buildu, nic neskrývá), buňky 8 m, odkrytí
   40 m kolem postavy každý takt, `ronnage.mapfog.v1.<characterId>.<zoneId>`, ukládá se nejvýš
   po 5 s, při změně zóny, pozastavení a odchodu. Jiná velikost mřížky nebo poškozená data =
@@ -162,8 +160,12 @@ překreslení (10 Hz, stejně jako tracker, takže obojí ukazuje stejné metry)
 - **Minimapa:** značka úkolu nahradí u člověka kresbu role, jen „později“ (`soon`) ne: tam zůstane řemeslo. Cíl sedí na okraji
   s metry (s vlajkou cesty jen bez nich), jeho oblast je zlatá plocha s čárkovaným okrajem. Značky úkolů leží nad tečkami tvorů.
   Do 22 px se kreslí štíhlý list se stopkou (`SMALL_MARK_PX`), lipový by vypadal jako srdce.
-- **Kompas:** značka `quest`, priorita cíl > cíl cesty > špendlík > **úkol** > kámen > městečko. Metry jsou
+- **Kompas:** značka `quest`, priorita cíl > cíl cesty > **úkol** > kámen > městečko. Metry jsou
   k okraji oblasti.
+- **Vzácný lov (M4.18):** revír každého běžícího lovu je na minimapě i v atlasu, i když ho hráč nesleduje (`huntPlaces`, `minimapAreas`; bez
+  čísla). Jakmile server ohlásí tvora (`rare_sighting`), je na minimapě, v atlasu i na kompasu **hvězda v tmavém kotouči** (tvar značky `rare`,
+  `RARE_COLOR`), mimo kruh minimapy na okraji s metry, a míří na ni tracker i kompas (`QuestTarget.rare`). Tvor na dohled má hvězdu tam,
+  kde ho klient kreslí (`QuestLogStoreOptions.creatureAt`), jinak na posledním hlášeném místě (nejvýš 5 s staré).
 - **Název místa** pod minimapou se vejde celý: od 21 znaků o stupeň menší (`nav-minimap__area--long`), štítek je široký jako kruh.
 - **Atlas:** viz [client-world-map.md](client-world-map.md). `NavHud.showOnMap(target)` ho otevře na daném místě,
   `NavHud.atlasThumbnail()` vrátí malý obrázek mapy pro okno „Úkoly“ (JPEG, nejvýš 1024 px, URL `blob:`).

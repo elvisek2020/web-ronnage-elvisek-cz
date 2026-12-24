@@ -3,6 +3,8 @@ ui.keys.notice: x
 ui.keys.changed_talk: x
 ui.keys.changed_run: x
 ui.keys.changed_attack: x
+ui.keys.changed_camera: x
+ui.keys.and: x
 ui.keys.changed_bag: x
 ui.keys.changed_back: x
 ui.keys.classic: x
@@ -59,4 +61,3 @@ ui.keys.overwrite: x
 ui.skill_approach.bar: x
 ui.fullscreen.hint_window: x
 ui.fullscreen.hint_window_app: x
-ui.bar_drag.attack_gone: x

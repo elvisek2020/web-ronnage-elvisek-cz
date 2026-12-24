@@ -55,6 +55,14 @@ export const ROCK_GRANITE_LINEAR = hexLinear(0x7d7a76);
 export const ROCK_COOL_LINEAR = hexLinear(0x7c8494);
 export const ROCK_COOL_Y: readonly [number, number] = [55, 120];
 
+/**
+ * Noise whose cell follows the pixel: the lattices of level `i` and `i + 1` cross-faded by `f` (floor and
+ * fraction of a log2 of metres per pixel). Both taps share ONE offset: the coarse lattice of a level is
+ * the fine one of the next, otherwise the pattern jumps on circles around the camera. Needs `WORLD_NOISE_GLSL`.
+ */
+export const zoomNoiseGlsl = (at: string, i: string, f: string): string =>
+  `mix(wNoise(${at} * exp2(-${i}) + 3.3), wNoise(${at} * exp2(-${i} - 1.0) + 3.3), ${f})`;
+
 /** Hash, value noise, fbm and the cloud shadow (no textures). */
 export const WORLD_NOISE_GLSL = `
 float wHash(vec2 p) {

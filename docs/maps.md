@@ -234,7 +234,7 @@ okraj olšin (`SCATTER_DENSE`, kmen od kmene asi 5,5 m, dvě mýtiny pro snovač
   spawnu a aspoň 60 % kruhu tvoří dosažitelné průchozí buňky (část mimo mapu se počítá jako
   neprůchozí). Okraj kruhu mírumilovných mobů je aspoň 4 m od osady a 10 m od cestovního kamene
   a bodu oživení, u agresivních aspoň 25 m od obojího a 80 m od městečka se spawnem zóny. Součet
-  `count` všech spawnů zóny je nejvýš 760 (M6.3, dřív 600). Okraj kruhu agresivních mobů je aspoň 18 m
+  `count` všech spawnů zóny je nejvýš 1 200 (M4.18, dřív 760). Okraj kruhu agresivních mobů je aspoň 18 m
   od každé cesty (pravidlo 9);
 - (M6.2) mimo zónu smí stát jen `waterfall`; výškové pole má rozměr mapy (vzorky na rozích buněk).
 
@@ -356,6 +356,21 @@ ověří, že osy cest a stezek, kruhy kamenů, body oživení a oblasti mobů j
 skončí seznamem problémů. Průchozí buňky, na které se ze spawnu nedá dojít, generátor zablokuje.
 Změna rozvržení mění i `content/zones/greenhollow.yaml` (oblasti, kameny, body oživení), E2E
 `world` a trasy sim-runneru.
+
+### Místa a brody M4.18
+
+Specifikace: [M4.18 §3, §6](milestones/M4.18.md), konstanty `WORN_PATHS`, `RIVER_FORDS` a `CRATER_CLEAR`.
+
+- **Kamenný stůl:** od kupecké cesty (331, 132) vede vyšlapaná pěšina mezi dvěma kameny (326, 141) a (335, 141) ke stolu, u cesty je
+  tabule. Kruh stromů je na sever otevřený 45° na obě strany, deska má 5 m a nohy v jedné řadě, takže se za ní nikdo nezachytí.
+- **Vyhlídka nad úžlabinou:** pěšina od cesty (258, 324) k mohylce.
+- **Brody** s kamennou dlažbou a dvěma kameny na každém konci: Lipovka (245, 396) a (332, 431), Mlžná (345, 597) a (231, 662). Malují jen
+  vodu a břeh, výšky ani koryto nemění.
+- **Kotel:** kolem tří bodů `cauldron_heart` nejsou do 3 m praskliny.
+- `place-walks.test.ts` hlídá, že na každé místo úkolu, objevu a vyhlídky dojde člověk s klávesami ze všech otevřených stran (výjimky
+  jsou jmenovitě s důvodem), že řeka nemá otevřené břehy bez přechodu déle než 140 m (Bystřina v soutěsce ne) a že do 2,5 m od
+  úkolových předmětů, lidí, kamenů a bodů oživení nic nepálí.
+- Kruhy nových skupin mobů jsou v `SCATTER_THIN_CIRCLES`, každý jednou, i když má skupina víc druhů.
 
 ## Pobřeží M6.3
 

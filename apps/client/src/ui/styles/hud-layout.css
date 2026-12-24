@@ -277,9 +277,12 @@
     filter 0.12s ease;
 }
 
+/* M4.18: sockets under 36 px push the picture away from the key in the corner. */
 .hud-menu__icon {
+  --off: clamp(0px, calc((36px - var(--menu-btn, 40px)) * 0.4), 3px);
   width: 58%;
   height: 58%;
+  translate: calc(-1 * var(--off)) var(--off);
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 90%));
 }
 
@@ -298,7 +301,8 @@
   max-width: calc(100% - 6px);
   overflow: hidden;
   color: var(--hud-accent);
-  font-size: 10px;
+  /* Shrinks with the socket (like the bag fill below), never under 8.5 px. */
+  font-size: clamp(8.5px, calc(var(--menu-btn, 40px) * 0.27), 10px);
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;

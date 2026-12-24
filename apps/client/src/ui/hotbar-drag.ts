@@ -33,6 +33,9 @@ export function awayFrom(
  * what the target held, maybe null). An entry from the book or the bag that is on the bar already moves
  * from there, a new one sets the slot and what was there goes to the first empty one, when there is any.
  * A slot onto itself and an entry equal to what the slot holds send nothing.
+ *
+ * M4.18: the server takes attack and sit only while they lie on the bar (`basic_action`), so one on an older bar is
+ * set on its new slot before the old one is overwritten.
  */
 export function dropMessages(
   bar: readonly (HotbarEntry | null)[],
@@ -49,26 +52,22 @@ export function dropMessages(
     if (from < 0) {
       const free = current === null ? -1 : bar.indexOf(null);
       const placed = { slot: target, entry };
-      return free < 0 ? [placed] : [placed, { slot: free, entry: current }];
+      if (free < 0) return [placed];
+      const moved = { slot: free, entry: current };
+      return current?.type === 'action' ? [moved, placed] : [placed, moved];
     }
   } else from = payload.from;
   if (from === target || from < 0 || from >= bar.length) return [];
   const moved = bar[from] ?? null;
   if (sameEntry(moved, current)) return [];
-  return [
-    { slot: target, entry: moved },
-    { slot: from, entry: current },
-  ];
-}
-
-/** The change took the last attack off the bar. */
-export function attackLeft(
-  before: readonly (HotbarEntry | null)[],
-  after: readonly (HotbarEntry | null)[],
-): boolean {
-  const has = (bar: readonly (HotbarEntry | null)[]) =>
-    bar.some((entry) => entry?.type === 'action' && entry.id === 'attack');
-  return has(before) && !has(after);
+  const there = { slot: target, entry: moved };
+  const back = { slot: from, entry: current };
+  if (current?.type !== 'action') return [there, back];
+  if (moved?.type !== 'action') return [back, there];
+  // Attack and sit change places: one of them waits on a third slot meanwhile.
+  const spare = bar.findIndex((entry, slot) => slot !== target && slot !== from);
+  if (spare < 0) return [there, back];
+  return [{ slot: spare, entry: current }, there, back, { slot: spare, entry: bar[spare] ?? null }];
 }
 
 export function sameEntry(a: HotbarEntry | null, b: HotbarEntry | null): boolean {

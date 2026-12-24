@@ -7,9 +7,11 @@ export const OWNER_I18N_KEYS = [
   'ui.keys.changed_talk',
   'ui.keys.changed_run',
   'ui.keys.changed_attack',
+  'ui.keys.changed_camera',
   'ui.keys.changed_bag',
   'ui.keys.changed_back',
   'ui.keys.or',
+  'ui.keys.and',
   'ui.keys.classic',
   'ui.keys.sets_hint',
   'ui.keys.active_set',
@@ -62,6 +64,5 @@ export const OWNER_I18N_KEYS = [
   'ui.fullscreen.install_safari',
   'ui.fullscreen.install_chromium',
   'ui.bar_drag.remove',
-  'ui.bar_drag.attack_gone',
   'ui.bar_drag.slot_hint',
 ] as const;

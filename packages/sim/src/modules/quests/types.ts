@@ -66,6 +66,8 @@ export interface QuestRow {
   stage: number;
   counts: Record<string, number>;
   points: Record<string, number[]>;
+  /** M4.18: `QuestProgress.hunt`, absent = none. */
+  hunt?: Record<string, number>;
 }
 /** A finished quest whose XP is not in the character's level yet. */
 export interface QuestUnpaidRow {

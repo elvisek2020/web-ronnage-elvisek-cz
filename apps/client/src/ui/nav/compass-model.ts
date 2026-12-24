@@ -1,6 +1,6 @@
 /**
  * Compass ribbon model (docs/milestones/M4.5.md §7.2): a window of `windowDeg` (180°) centred on
- * the camera bearing, ticks every 15°, the 8 cardinal labels, and markers (target, town, pin)
+ * the camera bearing, ticks every 15°, the 8 cardinal labels, and markers (target, town, goal)
  * clamped to the edges. Pure: offsets are fractions of the half width (−1 = left edge, 0 =
  * centre, +1 = right edge), the view converts them to pixels.
  */
@@ -26,7 +26,7 @@ export const COMPASS_POINTS: ReadonlyArray<{ deg: number; key: string; major: bo
  * `route`: the end of the running walk (farther than `COMPASS_ROUTE_MIN_M`), M6.1 `quest`: the
  * first goal of the tracker the character is not at.
  */
-export type CompassMarkerId = 'target' | 'town' | 'pin' | 'waystone' | 'route' | 'quest';
+export type CompassMarkerId = 'target' | 'town' | 'waystone' | 'route' | 'quest';
 
 /** M4.15: a nearer destination is in sight anyway (the marker on the ground). */
 export const COMPASS_ROUTE_MIN_M = 40;
@@ -35,7 +35,6 @@ export const COMPASS_ROUTE_MIN_M = 40;
 const MARKER_PRIORITY: readonly CompassMarkerId[] = [
   'target',
   'route',
-  'pin',
   'quest',
   'waystone',
   'town',

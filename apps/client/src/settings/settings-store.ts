@@ -33,6 +33,9 @@
  * after M4.9's) gives `controls.autoLoot` its default (on) when the record has none and `admin_menu`
  * F10 only when no other stored action uses it. No notice.
  *
+ * M4.18 (no new version): `giveAttackItsKey` puts the attack on E for players who still have the keys of the first
+ * v7 release, where it had none.
+ *
  * Settings v7 (M4.16, docs/milestones/M4.16.md §2.2): `migrateBindingsToV7` moves the four changed
  * defaults of an older record that the player never touched, `alwaysRun` still off (the old default)
  * turns on, and `controls.keysNotice` asks the app for one quiet notice. `interface.monitor` starts on
@@ -292,6 +295,10 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
     keysNotice = v7.alwaysRunBefore ? v7.moved : [...v7.moved, 'always_run'];
     alwaysRun = true;
   }
+  if (giveAttackItsKey(bindings)) {
+    if (!keysNotice.includes('attack')) keysNotice.push('attack_key');
+    keysNotice.push('camera');
+  }
   return {
     controls: {
       bindings,
@@ -332,6 +339,7 @@ export function bindingsFrom(value: unknown, current: KeyBindings): KeyBindings 
       KEY_ACTION_IDS.some((other) => bindings[other].includes(code)) ? null : code,
     ) as KeySlots;
   }
+  giveAttackItsKey(bindings);
   return bindings;
 }
 
@@ -526,6 +534,25 @@ export function migrateBindingsToV7(
   };
 }
 
+/**
+ * M4.18 (ADR 0072): release 20261223.1845 left the attack without a key, slot 1 of the bar had it. Now the bar is
+ * for skills only, so whoever still has exactly those keys (attack none, camera on Q and E) gets the defaults of
+ * today: `E` attacks, the arrows turn the camera. An attack unbound by hand under the later defaults stays unbound,
+ * and nothing is taken from another action. In place, needs no mark in the record: the second run finds nothing.
+ */
+const ATTACK_KEY_MOVE = ['attack', 'camera_left', 'camera_right'] as const;
+export function giveAttackItsKey(bindings: Record<KeyActionId, KeySlots>): boolean {
+  if (!ATTACK_KEY_MOVE.every((id) => sameSlots(bindings[id], m416Defaults(id)))) return false;
+  const [key] = keyActionDef('attack').defaults;
+  const others = KEY_ACTION_IDS.filter((id) => !ATTACK_KEY_MOVE.some((moved) => moved === id));
+  if (others.some((id) => bindings[id].includes(key))) return false;
+  for (const id of ATTACK_KEY_MOVE) {
+    const [first, second] = keyActionDef(id).defaults;
+    bindings[id] = [first, second];
+  }
+  return true;
+}
+
 /** A new action's default keys, each only when no other action uses that key (no conflict). */
 function assignNewActionDefaults(
   bindings: Record<KeyActionId, KeySlots>,
@@ -569,6 +596,7 @@ function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
         : fallback.minimapZoom,
     // M4.16 (settings v7): the FPS counter of older records was off by default, so on = wanted.
     monitor: salvageBoolean(source.monitor, showFps === true),
+    showLocation: salvageBoolean(source.showLocation, fallback.showLocation), // M4.18
     // M4.11: added inside v6; missing = default (shown).
     showStatus: salvageBoolean(source.showStatus, fallback.showStatus),
   };

@@ -10,6 +10,7 @@ import {
   type GmCommandPayload,
   type GmResultMessage,
   type GmWhoMessage,
+  type HazardStateMessage,
   type GmBugReportMessage,
   type GmBugReportsMessage,
   type GmPlayerMessage,
@@ -84,6 +85,7 @@ import {
   type QuestRejectedMessage,
   type QuestUpdateMessage,
   type QuestUseStateMessage,
+  type RareSightingMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
@@ -272,6 +274,9 @@ export class ZoneClient {
     rejections: QuestRejectedMessage[];
     useStates: QuestUseStateMessage[];
   } = { view: undefined, logs: [], updates: [], completions: [], rejections: [], useStates: [] };
+  /** M4.18: `hazard_state` (own character on ground that hurts) and `rare_sighting` in arrival order. */
+  readonly hazardStates: HazardStateMessage[] = [];
+  readonly rareSightings: RareSightingMessage[] = [];
   /** Close code once the room has left. */
   leftWith: number | undefined;
   private seq = 0;
@@ -501,6 +506,12 @@ export class ZoneClient {
     });
     room.onMessage('quest_use_state', (message: QuestUseStateMessage) => {
       this.quest.useStates.push(message);
+    });
+    room.onMessage('hazard_state', (message: HazardStateMessage) => {
+      this.hazardStates.push(message);
+    });
+    room.onMessage('rare_sighting', (message: RareSightingMessage) => {
+      this.rareSightings.push(message);
     });
     room.onMessage('gm_player', (message: GmPlayerMessage) => {
       this.gmPlayers.push(message);

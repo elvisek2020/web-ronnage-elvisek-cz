@@ -15,11 +15,7 @@
  * (`SyncedStorage.isolate`), leaves its changes parked under its own account and sends nothing until its
  * player comes back to the lobby or signs in again.
  */
-import type {
-  AccountSettingsSection,
-  SettingsSectionName,
-  StoredSettingsSection,
-} from '@ronnage/protocol';
+import type { AccountSettingsSection, StoredSettingsSection } from '@ronnage/protocol';
 import { ACCOUNT_SETTINGS_LIMITS } from '@ronnage/protocol';
 import { isApiError } from '../api';
 import {
@@ -30,6 +26,7 @@ import {
   type SectionKey,
   type SyncMeta,
   type SyncState,
+  type SyncedSectionName,
 } from './contracts';
 import { CHAT_SETTINGS_STORAGE_KEY } from '../chat/chat-settings';
 import { SETTINGS_STORAGE_KEY } from '../settings/settings-schema';
@@ -79,6 +76,7 @@ export interface AccountSettingsOptions extends Omit<SectionStores, 'storage'> {
 
 type SaveItem = Parameters<AccountSettingsApi['save']>[1][number] & {
   key: SectionKey;
+  section: SyncedSectionName;
   changedAt: number | null;
 };
 
@@ -293,7 +291,7 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
 
   function resolve(
     key: SectionKey,
-    section: SettingsSectionName,
+    section: SyncedSectionName,
     remote: RemoteSection | undefined,
     meta: SyncMeta,
   ): void {
@@ -557,8 +555,9 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
       applying = false;
     }
     const meta = readMeta();
-    for (const section of CHARACTER_SECTIONS)
-      delete meta.sections[sectionKey(section, characterId)];
+    // Also what older clients kept (`pins`).
+    for (const key of Object.keys(meta.sections))
+      if (key.endsWith(`:${characterId}`)) delete meta.sections[key];
     writeMeta(meta);
   }
 }

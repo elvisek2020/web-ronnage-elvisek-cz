@@ -92,6 +92,17 @@
   transform: scaleX(var(--v, 0));
   transform-origin: 0 50%;
 }
+/* M4.18: a rare hunt: what brings the creature; gold once it is there. */
+.goal__hunt {
+  grid-column: 2 / -1;
+  color: var(--rl-ink-2);
+  font-size: 0.94em;
+  line-height: 1.25;
+}
+.goal.is-rare-here .goal__hunt {
+  color: var(--rl-verdigris);
+  font-weight: 700;
+}
 .goals > .goal.is-done {
   color: var(--rl-verdigris);
 }

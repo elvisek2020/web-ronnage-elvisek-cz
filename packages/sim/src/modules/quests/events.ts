@@ -13,6 +13,11 @@ declare module '../../core/events' {
       have: number;
       need: number;
     };
+    /**
+     * M4.18: the count of a rare hunt (`QuestProgress.hunt`) moved: up by a kill (`called` = the rare mob comes now), down
+     * when the called mob died.
+     */
+    'quests.hunt_counted': { entity: EntityId; questId: string; mobId: string; called: boolean };
     /** M6.1: every objective of a stage is done and the next one began. */
     'quests.stage_changed': { entity: EntityId; questId: string; stage: number };
     /** M6.1: the last stage is done. Not emitted for a stage with `deliver`. */

@@ -21,6 +21,19 @@ export const SHOP_CONTENT = {
   /** Level 3 weapon of the warden: a fresh character may buy it, not wear it. */
   club: { id: 'item.iron_studded_club', price: 140, reqLevel: 3, sells: 28 },
   pelt: { id: 'item.wolf_pelt', sells: 6 },
+  /**
+   * M4.18: things of four kinds for one big sale (`have` pieces, `sell` of them go); the club of the kit takes a
+   * place of its own per piece.
+   */
+  bulk: [
+    { id: 'item.oak_cudgel', have: 10, sell: 10, sells: 6, single: true },
+    { id: 'item.doe_hide', have: 20, sell: 12, sells: 10 },
+    { id: 'item.boar_hide', have: 5, sell: 5, sells: 8 },
+    { id: 'item.herb_tea', have: 3, sell: 3, sells: 6 },
+    { id: 'item.mana_tonic', have: 4, sell: 1, sells: 11 },
+  ],
+  /** balance.shop.buyback_slots */
+  buybackSlots: 10,
   /** Starter weapon, worn from the first second. */
   wornSlot: 'equip:right_hand',
   currency: 'currency.gold',

@@ -56,7 +56,7 @@ export const HUD_OCCLUDER_SELECTOR = [
   '.shop-window',
   // M6.1
   '.quest-window',
-  '.quest-tracker:not(.is-covered)',
+  '.quest-tracker',
   '.quest-complete',
   '.discovery-toast--in',
   '.nav-banner--visible',

@@ -89,6 +89,9 @@ sesílání je uprostřed nad medailonem (44 % řady), řada vlastních účink�
 ukazatelů**, nikdy přes pruh many. Chat je zhruba dvakrát vyšší a na širokých oknech i širší
 (viz Velikost chatu).
 
+**M4.18** ([ADR 0072](../adr/0072-basic-actions-default-bar.md)): útok a sednutí odešly z lišty do vlastní skupiny dvou
+tlačítek **vlevo od ní**, lišta je jen na dovednosti a věci. Řada ukazatelů vede přes všechny tři skupiny.
+
 ## Soubory
 
 | Oblast                 | Soubor (`apps/client/src/`)                                                                                                                                                                                                                                                                  |
@@ -96,6 +99,7 @@ ukazatelů**, nikdy přes pruh many. Chat je zhruba dvakrát vyšší a na širo
 | Sestavení              | `ui/combat-hud.ts` – `createCombatHud` (řada ukazatelů s medailonem, lišta, tlačítka oken, rámeček cíle, překryv smrti), `barPercent`; M4.11 volba `openWindow`, vlastnost `hudMenu`                                                                                                         |
 | Ukazatele (M4.9/M4.11) | `ui/vital-gauge.ts` – `createVitalGauge('hp' \| 'mp', t)`, čisté `gaugeModel`, `lowHpNotice`, `gaugeDigits`, `LOW_HP_PCT` (30); M4.11 vodorovné pruhy                                                                                                                                        |
 | Tlačítka oken (M4.11)  | `ui/hud-menu.ts` – `createHudMenu`, `HUD_MENU_ITEMS`, `HUD_MENU_KEY_ACTIONS`, `HUD_MENU_ICONS`, čisté `hudMenuTooltip`, `hudMenuLabelKey`, `ariaKeyShortcut`, `bagFillText`                                                                                                                  |
+| Základní akce (M4.18)  | `ui/basic-actions.ts` – `createBasicActions`, čisté `basicActionModel`, `basicActionTooltip`; stavy sdílí se starými pozicemi lišty (`basicSlotModel` v `ui/action-bar.ts`); `ui/styles/basic-actions.css`                                                                                   |
 | Horní rozložení        | `ui/screens/world-hud.ts` – sloupec `.hud__topleft` (nabídka + stavový panel), `setStatusBoxVisible`, `hudMenu`; styly `ui/styles/hud-layout.css` (M4.11, importují ho `world-hud.ts` a `hud-menu.ts`)                                                                                       |
 | Lišta akcí             | `ui/action-bar.ts` – `createActionBar`, čisté `actionBarModel`, `initialActionBarState(styl, sloty)`, `attackStyleOf`, `boundKeyText`, `ACTION_BAR_SLOTS` (10); M7 `slotTooltipText`, `skillKnown`, `fallbackEntries`                                                                        |
 | Přetahování (M4.16)    | `ui/drag/` – `createDragLayer` (jediné přetahování v HUD, jen pointer events, `drag.css`), čisté `ui/hotbar-drag.ts` (`hotbarPayload`, `dropMessages`, `applyHotbarSets`, `awayFrom`), `skills/hotbar-outbox.ts` (fronta `hotbar_set`)                                                       |
@@ -167,7 +171,7 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   (`person`, `book`, od druhého kola `compass` = kruh s ryskami a šikmou střelkou,
   složená mapa `map` byla knize moc podobná), skrytým popiskem `ui.hud_menu.<id>` (Postava `ui.character_window.menu_label`; `aria-label`),
   klávesou vpravo nahoře (`.hud-menu__key`, od třetího kola bez destičky, na stejném místě
-  a stejným písmem jako `1`–`0` slotů; bez klávesy skrytá) a vlastním tooltipem `.hud-menu__tip` (`ui.hud_menu.tooltip {label, key}`,
+  a stejným písmem jako `1`–`0` slotů; M4.18: menší s tlačítkem, 10 až 8,5 px, a pod 36 px obrázek ustoupí doleva dolů; bez klávesy skrytá) a vlastním tooltipem `.hud-menu__tip` (`ui.hud_menu.tooltip {label, key}`,
   „Mapa (M)“, při najetí i fokusu z klávesnice; M4.13: nad řadou ukazatelů, která vede i nad
   tlačítky, takže nezakryje pruh many; u prvního tlačítka se rozbalí doprava, u posledních
   dvou doleva, takže nesahá mimo obrazovku a je i nad panelem cestovního kamene;
@@ -189,6 +193,30 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 - Stav `aria-pressed` a `.hud-menu__button--open` nastavuje `App.syncHudMenu` po každém přepnutí
   a v každém snímku světa (`worldFrame`), takže sedí i po zavření přes `Esc`, vlastní tlačítko
   okna nebo překryv (mapa); `setOpen` sahá do DOM jen při změně.
+
+## Základní akce vlevo od lišty (M4.18)
+
+- `div.hud-menu.basics` (`role="group"`, `ui.basics.label`, `data-testid=basic-actions`): **Útok** (`basic-attack`) a **Sednout si /
+  Vstát** (`basic-sit`). Rám, lůžka, klávesa a tooltip jsou z tlačítek oken (`.hud-menu`), malovaný obrázek vyplní celé lůžko.
+- Klávesa v rohu je ta, která je opravdu přiřazená akcím `attack` a `sit` (`CombatHud.setActionKeys(bindings)`, volá se při vstupu a při
+  změně kláves; nastaví i `aria-keyshortcuts` a nápovědu starých pozic). Bez klávesy roh zmizí.
+- Stavy počítá `basicSlotModel` z téhož stavu jako lišta: běžící útok červený prstenec s pulzem, sezení zelený a `aria-pressed`, bez cíle,
+  mrtvý cíl, hráč v cíli a vlastní smrt ztlumené s `aria-disabled` a důvodem na druhém řádku tooltipu i v `aria-description`.
+- Klik dělá totéž co klávesa (`App.attack`, `App.toggleSit`), myší fokus nenechá. Skupina není zdroj ani cíl přetahování.
+- Tooltipy se otevírají nad řadou ukazatelů a oba doprava, takže neutečou pod chat.
+- **Místo:** tokeny `--basics-count` 2, `--basics-block` (109 px při plné velikosti) a `--basics-block-max` v `gauges.css`;
+  `--cluster-full` 827. Kotva celku zůstává **střed lišty**, `--cluster-left` má navíc skupinu. O její šířku ustoupil jen chat nad 400 px.
+  `--slot-min` je `clamp(26px, 34px / --ui-scale, 30px)` a `--cluster-min` se z něj počítá, takže celek se kvůli skupině neskládá.
+
+  | Okno × měřítko    | pozice lišty | skupina | řada ukazatelů | chat   | složeno |
+  | ----------------- | ------------ | ------- | -------------- | ------ | ------- |
+  | 1280 × 720 × 1,0  | 46 px        | 436–535 | 436–1263       | 400 px | ne      |
+  | 1024 × 600 × 1,0  | 31,9 px      | 434–503 | 434–1010       | 400 px | ne      |
+  | 1280 × 720 × 1,4  | 36,4 px      | 602–680 | 601–1260       | 560 px | ne      |
+  | 1280 × 720 × 0,8  | 36,8 px      | 349–428 | 349–1011       | 320 px | ne      |
+  | 2150 × 1328 × 1,0 | 52 px        | 658–770 | 658–1595       | 622 px | ne      |
+
+  Naměřeno v běžící hře (px obrazovky); 1280 × 720 a 2150 × 1328 vyšly ve WebKitu stejně.
 
 ## Horní rozložení a stavový panel (M4.11)
 
@@ -263,14 +291,18 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 
 ## Lišta akcí
 
+**M4.18 – jen dovednosti a věci:** výchozí lišta je 1–5 dovednosti v pořadí knihy, 6 prázdná, 7 a 8 nejlepší léčivý lektvar a lektvar many,
+9 a 0 prázdné (`defaultBar` v `@ronnage/shared`). Položka `{type: 'draught'}` má na pozici hvězdičku vlevo dole (`.action-slot__best`), jméno
+`ui.draught.*` a kreslí lektvar, který by teď vypila (`draughtItemId`); bez něj je šedá. Útok a sednutí se zobrazí jen na liště uložené
+dřív: fungují, jdou přesunout i odebrat, ale ne vrátit (`error.hotbar_basic_action`).
+
 **M7 – nastavitelná lišta** (podrobnosti [client-skills.md](client-skills.md)):
 
 - Počet slotů = `balance.skills.hotbar_slots` z katalogu dovedností (M4.9: **10**, meze
   `HOTBAR_SLOT_BOUNDS` 2–10; bez katalogu `FALLBACK_HOTBAR_SLOTS` 10). Obsah slotů je
   `ActionBarState.entries` (`hotbar` ze serveru; než dorazí, výchozí lišta třídy z katalogu
-  `defaultHotbar`: útok, dovednosti povolání v pořadí knihy, zbytek prázdný; „Sednout“ na slotu 2 mají
-  jen postavy založené před M4.16). Druhy slotů:
-  `attack`, `sit`, `skill`, `empty` (neznámá dovednost = prázdný).
+  `defaultHotbar`). Druhy slotů: `skill`, `item`, `empty` (neznámá dovednost = prázdný), na starších lištách
+  i `attack` a `sit`.
 - Klávesy `hotbar_1`…`hotbar_10` (výchozí 1–9 a 0, nastavení v6) aktivují sloty, nápověda v rohu
   je jejich klávesa (u útoku a sednutí při nepřiřazené klávese slotu klávesa akce `attack` / `sit`; M4.9 ji
   ukazuje tlumeně i prázdný slot, takže deset pozic čte jako 1–9, 0). Od M4.16 útok vlastní výchozí
@@ -316,7 +348,7 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 - Kód nepředpokládá počet slotů (testy pro 5 i 10 slotů); rozložení, velikosti a počet slotů
   zůstávají na M4.9.
 
-**Akce útok a sednutí (z M4.8.1):**
+**Útok a sednutí na liště uložené před M4.18 (z M4.8.1):**
 
 - Skupina s popiskem `ui.action_bar.label`:
   1. **útok** – ikona meče, nebo hole, když má třída `appearance.attack_anim: cast`
@@ -331,9 +363,7 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   `ActionBarState.targetDead`) nebo `attack_not_attackable` (hráč), `attack_active`,
   `disabled_dead`, `ui.rest.sit` / `ui.rest.stand`, `ui.rest.button_hint {key}` /
   `ui.action_bar.sit_hint_unbound`.
-- Klávesy: `CombatHud.setAttackKey(text | null)` a `setSitKey(text | null)` dostávají
-  `primaryKeyText(bindings, 'attack' | 'sit', t)`; `App.enterWorld` je volá při vstupu a odběr
-  nastavení při každé změně kláves. Text „nepřiřazeno“ nebo null = bez nápovědy (`boundKeyText`).
+- Klávesy: pozice ukazuje svou (`hotbar_N`), bez ní klávesu akce (`CombatHud.setActionKeys(bindings)`).
 
 ## Střed a stavy
 
@@ -369,6 +399,16 @@ by navíc spolklo puštění kláves chůze a „pustit mimo“ by nešlo odliš
 - Útok nemá vlastní klávesu. Když z lišty zmizí poslední a akce `attack` žádnou nemá, hláška řekne, že ho vrátí
   kniha dovedností (`attackLeft`, `ui.bar_drag.attack_gone`).
 - Posluchače visí na `window` jen po dobu stisku. Chůze při tažení běží dál a puštění klávesy ji zastaví.
+
+## Žhavá země a poloha (M4.18)
+
+- **Žhavá země (`ui/hazard-hud.ts`, `ui/styles/hazard.css`):** dokud platí `hazard_state`, stojí první v řadě vlastních účinků hranatý štítek
+  s plamenem (tooltip `ui.hazard.hint`, procenta z `__WORLD_GUIDE__.hazards`) a okraj obrazovky slabě žhne; každé popálení ho na 250 ms
+  rozsvítí. S omezeným pohybem okraj jen klidně svítí. Čtečka dostane jednu větu na dotek. Štítek vkládá zvenku `update()` v každém snímku,
+  protože řada účinků se při změně staví znovu. Nová místnost a smrt stav smažou, server ho po `self` pošle znovu.
+- **Poloha (`ui/location-pill.ts`):** gm a admin s přepínačem „Zobrazit polohu“ (Správa hry → Super režim, `interface.showLocation`, jen
+  v tomto zařízení) mají vpravo od ukazatele běhu dvě celá čísla v metrech, `412-188` (x-z). Mění se nejvýš 5× za sekundu, klik je zkopíruje.
+  Ztráta role i vypnutí ji hned skryjí, hráč ji nevidí ani se zapnutým nastavením. Totéž u myši v atlasu: [client-world-map.md](client-world-map.md).
 
 ## Monitor výkonu (M4.16)
 

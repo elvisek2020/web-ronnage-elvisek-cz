@@ -12,6 +12,7 @@ import type { GameModule } from '../../core';
 import './events';
 import { moveToCommand, steerCommand, steerResetCommand, stopCommand } from './commands';
 import {
+  GroundProof,
   Immobile,
   MoveHold,
   MovePath,
@@ -24,6 +25,7 @@ import {
 import { advanceSystem, routeSystem, steerSystem } from './systems';
 
 export {
+  GroundProof,
   Immobile,
   MoveHold,
   MovePath,
@@ -47,6 +49,7 @@ export {
   stopSteering,
   teleport,
 } from './api';
+export { avoidsGroundAt, isWalkingOffGround } from './ground';
 export { isMoveHeld, isMoving, speedFactorOf, steerStateOf, steerVelocityOf } from './queries';
 export {
   findPath,
@@ -58,6 +61,7 @@ export {
   STEP_COST,
   truncatePath,
   WINDOW_REQUIRED_CELLS,
+  type AvoidedGround,
   type PathSearchFailure,
   type SearchWindow,
   type PathSearchLimits,
@@ -87,7 +91,10 @@ export const movementModule: GameModule = {
   dependsOn: ['spatial'],
   contentSchemas: {
     zones: z.record(z.string(), ZoneSchema),
-    balance: z.looseObject({ movement: BalanceSchema.shape.movement }),
+    balance: z.looseObject({
+      movement: BalanceSchema.shape.movement,
+      hazards: BalanceSchema.shape.hazards,
+    }),
   },
   components: [
     MovePath,
@@ -98,6 +105,7 @@ export const movementModule: GameModule = {
     SpeedSources,
     Steer,
     MoveHold,
+    GroundProof,
   ],
   commands: [moveToCommand, stopCommand, steerCommand, steerResetCommand],
   systems: [advanceSystem, steerSystem, routeSystem],

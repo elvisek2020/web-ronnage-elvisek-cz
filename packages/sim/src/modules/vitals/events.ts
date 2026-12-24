@@ -10,6 +10,8 @@ declare module '../../core/events' {
       amount: number;
       hp: number;
       maxHp: number;
+      /** M4.18: the ground did it: no fight, `source` null. */
+      hazard?: string;
     };
     /** HP reached 0: `Dead` added, movement stopped and `Immobile` set. */
     'vitals.died': {
@@ -17,6 +19,8 @@ declare module '../../core/events' {
       killer: EntityId | null;
       x: number;
       z: number;
+      /** M4.18: the ground killed it. */
+      hazard?: string;
     };
     /**
      * M7: `applyHeal` raised HP (amount > 0, after clamping at maxHp). Not emitted for heals that

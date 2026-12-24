@@ -30,9 +30,25 @@ export const HotbarItemEntrySchema = z.strictObject({
 export type HotbarItemEntry = z.output<typeof HotbarItemEntrySchema>;
 
 /**
- * Extra `HOTBAR_REJECT_REASONS` of M4.10:
- * - `not_usable`: the item exists but has no `use` effect (equipment, materials).
+ * M4.18 (docs/milestones/M4.18.md §8.3, ADR 0072): „the best draught of this kind I may drink and carry“. The client
+ * resolves it from its bag (`bestDraught` of @ronnage/shared) and uses it with an ordinary `item_use`; with none in the
+ * bag the slot is greyed. Items take part through their content field `draught`.
+ */
+export const HOTBAR_DRAUGHT_KINDS = ['healing', 'mana'] as const;
+export type HotbarDraughtKind = (typeof HOTBAR_DRAUGHT_KINDS)[number];
+export const HotbarDraughtEntrySchema = z.strictObject({
+  type: z.literal('draught'),
+  id: z.enum(HOTBAR_DRAUGHT_KINDS),
+});
+export type HotbarDraughtEntry = z.output<typeof HotbarDraughtEntrySchema>;
+
+/**
+ * Extra `HOTBAR_REJECT_REASONS`:
+ * - `not_usable` (M4.10): the item exists but has no `use` effect (equipment, materials).
+ * - `basic_action` (M4.18): attack and sit have their own buttons and cannot be put on the bar any more; one that
+ *   lies on an older bar may still be moved to another slot (`applyHotbarSet`).
  */
 export const HOTBAR_ITEM_REJECT_REASONS = {
   not_usable: { i18nKey: 'error.hotbar_not_usable' },
+  basic_action: { i18nKey: 'error.hotbar_basic_action' },
 } as const satisfies Record<string, { i18nKey: string }>;

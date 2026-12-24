@@ -11,12 +11,14 @@ import {
   filtersOf,
   groupsOf,
   isExpensive,
-  isTicked,
+  isOfKind,
   maxQtyOf,
   quipOf,
   rowStretch,
-  saleList,
-  saleRequests,
+  lineOf,
+  saleRequest,
+  saleThings,
+  type SaleKind,
   saleValue,
   waresOf,
   wornFor,
@@ -267,8 +269,12 @@ describe('the deed', () => {
   });
 });
 
-describe('sale list', () => {
-  const needed = { questFor: (id: string) => (id === 'item.silk' ? 'Hedvábné obvazy' : null) };
+describe('sale list (M4.18)', () => {
+  const needed = {
+    questFor: (id: string) => (id === 'item.silk' ? 'Hedvábné obvazy' : null),
+    pieces: () => 4,
+    asked: (id: string) => id === 'item.silk',
+  };
   const model = bagOf(
     [
       ['cap', 1],
@@ -278,37 +284,61 @@ describe('sale list', () => {
       ['silk_gloves', 1],
       ['silk', 3],
       ['token', 2],
+      ['silk', 5],
+      ['robe', 1],
+      ['club', 1],
     ],
     { chest: 'vest', head: 'hood' },
   );
-  const lines = saleList(model.entries(), { ...goods(model), catalog: SHOP_CATALOG, needed });
+  const context = { ...goods(model), catalog: SHOP_CATALOG, needed };
+  const things = saleThings(model.entries(), context);
+  const most = (list: typeof things) => list.map(({ item, max }) => [item.id, max]);
 
-  it('lists materials, then plain gear that is no upgrade; no potions, rare things or upgrades', () => {
-    expect(lines.map(({ item }) => item.id)).toEqual(['item.pelt', 'item.silk', 'item.cap']);
-  });
-
-  it('ticks materials nobody waits for', () => {
-    expect(lines.filter(isTicked).map(({ item }) => item.id)).toEqual(['item.pelt']);
-    expect(saleValue(lines.filter(isTicked))).toBe(54);
-    const free = saleList(model.entries(), {
-      ...goods(model),
+  it('is everything of the bag somebody buys, without what a running quest still needs', () => {
+    expect(most(things)).toEqual([
+      ['item.cap', 1],
+      ['item.draught', 6],
+      ['item.pelt', 9],
+      ['item.jerkin', 1],
+      ['item.silk_gloves', 1],
+      // Four are wanted: the whole first stack and one piece of the second one stay.
+      ['item.silk', 0],
+      ['item.silk', 4],
+      ['item.robe', 1],
+      ['item.club', 1],
+    ]);
+    // Nobody says how many: the whole of it stays.
+    const all = saleThings(model.entries(), {
       catalog: SHOP_CATALOG,
-      needed: NO_NEEDED_ITEMS,
+      needed: { questFor: needed.questFor },
     });
-    expect(saleValue(free.filter(isTicked))).toBe(90);
+    expect(all.filter(({ item }) => item.id === 'item.silk').map(({ max }) => max)).toEqual([0, 0]);
+    const free = saleThings(model.entries(), { catalog: SHOP_CATALOG, needed: NO_NEEDED_ITEMS });
+    expect(free.every(({ entry, max }) => max === entry.qty)).toBe(true);
   });
 
-  it('splits a long list into requests of at most 40 lines with exact totals', () => {
-    const big = bagOf(
-      Array.from({ length: 95 }, () => ['pelt', 2] as const),
-      {},
-      0,
-      100,
-    );
-    const all = saleList(big.entries(), { ...goods(big), catalog: SHOP_CATALOG, needed });
-    const requests = saleRequests(all);
-    expect(requests.map((request) => request.lines.length)).toEqual([40, 40, 15]);
-    expect(requests.map((request) => request.total)).toEqual([480, 480, 180]);
+  it('quick picks take a kind, never rare things, upgrades or a matter of taste', () => {
+    const picked = (kind: SaleKind, from = things, over = {}) =>
+      from
+        .filter((thing) => isOfKind(thing, kind, { ...context, ...over }))
+        .map(({ item }) => item.id);
+    expect(picked('materials')).toEqual(['item.pelt', 'item.silk', 'item.silk']);
+    expect(picked('junk')).toEqual(['item.pelt']);
+    // The cap is worse than the hood, the robe is for another class; the club has nothing to compare with.
+    expect(picked('worse')).toEqual(['item.cap', 'item.robe']);
+    expect(picked('draughts')).toEqual(['item.draught']);
+    const mace = bagOf([['club', 1]], { right_hand: 'swift_mace' });
+    const clubs = saleThings(mace.entries(), context);
+    // Stronger but slower: the player decides.
+    expect(picked('worse', clubs, goods(mace))).toEqual([]);
+  });
+
+  it('goes as one request with the total the server counts', () => {
+    const lines = things.filter(({ max }) => max > 0).map((thing) => lineOf(thing, 1));
+    const request = saleRequest(lines);
+    expect(request?.lines).toHaveLength(8);
+    expect(request?.total).toBe(saleValue(lines));
+    expect(saleRequest([])).toBeNull();
   });
 });
 

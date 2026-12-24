@@ -51,6 +51,10 @@ import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 import { SKILLS_I18N_KEYS } from './skills-i18n-keys';
 import { STEER_I18N_KEYS } from './steer-i18n-keys';
 import { ATLAS_DIALOGUE_I18N_KEYS } from './atlas-dialogue-i18n-keys'; // M4.17
+// M4.18
+import { BASICS_I18N_KEYS } from './basics-i18n-keys';
+import { TRADE_I18N_KEYS } from './trade-i18n-keys';
+import { WILDS_I18N_KEYS } from './wilds-i18n-keys';
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -166,6 +170,10 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...OPS_I18N_KEYS,
     ...STEER_I18N_KEYS,
     ...ATLAS_DIALOGUE_I18N_KEYS, // M4.17
+    // M4.18 (docs/milestones/M4.18.md).
+    ...BASICS_I18N_KEYS,
+    ...TRADE_I18N_KEYS,
+    ...WILDS_I18N_KEYS,
     ...CHAT_I18N_KEYS,
     ...REST_I18N_KEYS,
     ...ACTION_BAR_I18N_KEYS,

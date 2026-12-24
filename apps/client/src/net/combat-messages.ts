@@ -16,6 +16,7 @@ import {
   type DiedMessage,
   type VitalsMessage,
 } from '@ronnage/protocol';
+import { isHazardId } from './hazard-messages';
 
 /** Upper bound of events accepted from one `combat_events` message (anything above is dropped). */
 export const MAX_COMBAT_EVENTS = 256;
@@ -29,7 +30,7 @@ const isCount = (value: unknown): value is number =>
 
 function toCombatEvent(value: unknown): CombatEventMessage | null {
   if (!isRecord(value)) return null;
-  const { src, dst, dmg, crit, miss, killed, skill, heal, periodic } = value;
+  const { src, dst, dmg, crit, miss, killed, skill, heal, periodic, hazard } = value;
   if (!isEntityId(src) || !isEntityId(dst) || !isCount(dmg)) return null;
   const event: CombatEventMessage = {
     src,
@@ -49,6 +50,7 @@ function toCombatEvent(value: unknown): CombatEventMessage | null {
     event.killed = false;
   }
   if (periodic === true) event.periodic = true;
+  if (isHazardId(hazard)) event.hazard = hazard; // M4.18
   return event;
 }
 
@@ -112,7 +114,7 @@ const MAX_NAME_LENGTH = 64;
 
 export function toDied(value: unknown): DiedMessage | null {
   if (!isRecord(value)) return null;
-  const { killerId, killerNameKey, killerName } = value;
+  const { killerId, killerNameKey, killerName, hazard } = value;
   const message: DiedMessage = { killerId: isEntityId(killerId) ? killerId : null };
   if (typeof killerNameKey === 'string' && NAME_KEY.test(killerNameKey)) {
     message.killerNameKey = killerNameKey;
@@ -120,5 +122,6 @@ export function toDied(value: unknown): DiedMessage | null {
   if (typeof killerName === 'string' && killerName.length <= MAX_NAME_LENGTH) {
     message.killerName = killerName;
   }
+  if (isHazardId(hazard)) message.hazard = hazard; // M4.18
   return message;
 }

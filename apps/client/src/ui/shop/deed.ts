@@ -13,7 +13,6 @@ import {
   isUsableClass,
   statDeltas,
   type Buyer,
-  type SaleLine,
   type StatDelta,
   type Text,
   type TradeStat,
@@ -38,14 +37,16 @@ import {
   setVars,
   stamp,
   textButton,
-  type Kid,
   type PrimaryButton,
 } from '../ledger';
+import { createSaleList } from './sale-list';
 
 /** So many icons of a sale stand in the row, the rest is a number. */
 const SOLD_ICONS = 6;
 /** How long the stamp stays after it has landed (ms). */
 const STAMP_MS = 820;
+/** The sale list is one page as long as it is open: things go in and out of it. */
+const SALE_KEY = 'sale';
 const QUICK_COUNTS = [1, 5, 10] as const;
 /** So much empty leaf (px) goes to a big picture above the name instead. */
 const ROOMY_PX = 120;
@@ -56,6 +57,8 @@ export interface DeedOptions {
   desk: ShopDesk;
   buyer: () => Buyer;
   enterKey: string;
+  /** Click with this key takes a thing of the bag into the sale list. */
+  modifier: string;
   /** The gold button was pressed. */
   act: () => void;
   /** The button beside it was pressed. */
@@ -86,7 +89,7 @@ interface PageView {
   primary: PrimaryButton | null;
   cancel: HTMLButtonElement | null;
   input: HTMLInputElement | null;
-  update(page: ShopPage): void;
+  update(page: ShopPage): unknown;
 }
 
 const STAMP_KEYS: Readonly<Record<Stamp, string>> = {
@@ -229,6 +232,7 @@ export function createDeed(options: DeedOptions): Deed {
       h('span', '', {}, t(single ? 'ui.shop.take_back' : 'ui.shop.tab_buyback')),
       amount,
     );
+    const why = h('small');
     const body = h(
       'div',
       'rl-empty rl-empty--ink deal-sold',
@@ -243,8 +247,9 @@ export function createDeed(options: DeedOptions): Deed {
       only && h('small', 'deal-sold__name', {}, nameOf(only)),
       h('p', '', {}, t('ui.shop.sold_for')),
       h('p', 'deal-sold__sum', {}, h('span', '', {}, num(sum)), coin()),
+      !single && h('small', '', {}, t('ui.sale.count', { count: lines.length })),
       undo,
-      h('small', '', {}, t('ui.shop.why_back')),
+      why,
     );
     return {
       key: soldKey({ lines, sum }),
@@ -256,101 +261,35 @@ export function createDeed(options: DeedOptions): Deed {
         const entry = next.kind === 'empty' ? next.undo : null;
         undo.hidden = single && entry === null;
         setOff(undo, desk.busy);
+        // The merchant keeps only the last lines (`balance.shop.buyback_slots`).
+        const kept = desk.buybackEntries.length;
+        const all = lines.length <= kept || kept === 0;
+        setText(why, all ? t('ui.shop.why_back') : t('ui.sale.back_limit', { count: kept }));
         setKids(amount, entry && [coin(), h('span', '', {}, num(entry.price))]);
       },
     };
   }
 
-  function salePage(page: Extract<ShopPage, { kind: 'sale' }>): PageView {
-    const boxes = new Map<string, HTMLButtonElement>();
-    const line = (entry: SaleLine) => {
-      const { item } = entry;
-      const id = entry.entry.instanceId;
-      const box = h(
-        'button',
-        'junk-row',
-        { type: 'button', role: 'checkbox', 'aria-checked': false },
-        h('span', 'junk-row__box', {}, lineIcon('check')),
-        itemSlot(item, entry.entry.qty),
-        h(
-          'span',
-          'junk-row__text',
-          {},
-          h('b', '', {}, nameOf(item)),
-          entry.quest !== null &&
-            h(
-              'small',
-              '',
-              {},
-              questMark('side'),
-              h('span', '', {}, t('ui.shop.why_quest', { quest: entry.quest })),
-            ),
-        ),
-        h('span', 'junk-row__sum', {}, h('span', '', {}, num(entry.total)), coin()),
-      );
-      setRarity(box, colorOf(item));
-      box.addEventListener('click', () =>
-        desk.tick(id, box.getAttribute('aria-checked') !== 'true'),
-      );
-      boxes.set(id, box);
-      return box;
-    };
-    const part = (key: string, lines: readonly SaleLine[]): Kid =>
-      lines.length > 0 && [h('h4', 'rl-ink-h', {}, t(key)), lines.map(line)];
-    const list = h(
-      'div',
-      'junk-list',
-      {},
-      part(
-        'ui.shop.junk_materials',
-        page.lines.filter(({ material }) => material),
-      ),
-      part(
-        'ui.shop.junk_gear',
-        page.lines.filter(({ material }) => !material),
-      ),
-    );
-    const fade = scrollFade(list);
-    const total = h('dd');
-    const why = h('p', 'deal-why is-poor', { role: 'alert' });
-    const main = primaryButton(options.enterKey, options.act);
-    const back = textButton('ink', options.cancel, t('ui.shop.cancel'));
+  function salePage(): PageView {
+    const list = createSaleList({
+      t,
+      catalog,
+      desk,
+      enterKey: options.enterKey,
+      modifier: options.modifier,
+      act: options.act,
+      cancel: options.cancel,
+      say,
+      nameOf,
+      seal,
+    });
     return {
-      key: saleKey(page),
-      paper: paper(
-        'deal-paper has-no-aim deal-paper--junk',
-        h('p', 'deal-kind', {}, t('ui.shop.deed_junk')),
-        list,
-        h(
-          'dl',
-          'deal-sum',
-          {},
-          h('div', 'deal-sum__total', {}, h('dt', '', {}, t('ui.shop.junk_after')), total),
-        ),
-        why,
-        h('div', 'deal-actions', {}, main.element, back),
-        seal,
-      ),
-      primary: main,
-      cancel: null,
+      key: SALE_KEY,
+      paper: list.paper,
+      primary: list.primary,
+      cancel: list.cancel,
       input: null,
-      update(next) {
-        if (next.kind !== 'sale') return;
-        const { busy, note } = desk;
-        for (const entry of next.lines) {
-          boxes
-            .get(entry.entry.instanceId)
-            ?.setAttribute('aria-checked', String(desk.isTicked(entry)));
-        }
-        setKids(total, h('span', '', {}, `+ ${num(next.sum)}`), coin());
-        why.hidden = note === null;
-        setText(why, note ? say(note) : '');
-        setOff(back, busy);
-        if (busy) main.set({ text: t('ui.shop.saving'), busy: true });
-        else if (next.sum > 0) main.set({ text: t('ui.shop.junk_sell'), money: next.sum });
-        else main.set({ text: t('ui.shop.junk_nothing'), off: true });
-        fade();
-      },
+      update: (next) => next.kind === 'sale' && list.update(next),
     };
   }
 
@@ -604,15 +543,11 @@ export function createDeed(options: DeedOptions): Deed {
     };
   }
 
-  /** The list of a sale is a new page when its things change. */
-  const saleKey = (page: Extract<ShopPage, { kind: 'sale' }>) =>
-    `sale:${page.lines.map(({ entry }) => `${entry.instanceId}*${entry.qty}`).join()}`;
-
   const soldKey = (sold: Sold | null) =>
     `empty:${sold ? `${sold.lines.map(({ itemId, qty }) => `${itemId}*${qty}`).join()}:${sold.sum}` : ''}`;
 
   const keyOf = (page: ShopPage): string => {
-    if (page.kind === 'sale') return saleKey(page);
+    if (page.kind === 'sale') return SALE_KEY;
     if (page.kind === 'deed') return `${page.subject.side}:${desk.pick?.id ?? ''}`;
     return soldKey(page.sold);
   };
@@ -621,11 +556,7 @@ export function createDeed(options: DeedOptions): Deed {
     const { page } = desk;
     if (view?.key !== keyOf(page)) {
       view =
-        page.kind === 'sale'
-          ? salePage(page)
-          : page.kind === 'deed'
-            ? deedPage(page)
-            : emptyPage(page);
+        page.kind === 'sale' ? salePage() : page.kind === 'deed' ? deedPage(page) : emptyPage(page);
       setKids(element, view.paper);
     }
     view.update(page);

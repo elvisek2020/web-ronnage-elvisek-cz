@@ -55,6 +55,7 @@ import {
   Health,
   hpPercent,
   isAlive,
+  isDormant, // M4.18
   isAutoAttacked,
   isInCombat,
   isMoving,
@@ -188,6 +189,7 @@ import {
 import { zoneInfoOf } from './zone-info';
 import { ZoneAdmin } from './zone-admin'; // M4.10
 import { ZoneEvents } from './zone-events'; // M5.1
+import { ZoneHazards } from './zone-hazards'; // M4.18
 import { ZoneNpc } from './zone-npc'; // M6
 import { QuestXpMarks } from './quest-xp-marks'; // M6.1
 import { loadJoinQuests, ZoneQuests } from './zone-quests'; // M6.1
@@ -561,6 +563,11 @@ interface ProjectedMob extends Projected {
   /** M7: running cast. */
   casting: string;
   castMs: number;
+  /**
+   * M4.18: what a sleeping mob (`isDormant`) looked like when it was projected last. While it sleeps on with the same
+   * components nothing about it can have changed, and most of the 1 200 mobs of the zone sleep.
+   */
+  asleep?: { position: Position | undefined; health: Health | undefined };
 }
 
 /** Common projected fields of `PlayerState` and `MobState`. */
@@ -870,6 +877,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private world!: ZoneWorld;
   /** M6: dialogue and shop adapter (zone-npc.ts). */
   private npc!: ZoneNpc;
+  /** M4.18: ground that hurts. */
+  private hazards!: ZoneHazards;
   /** M6.1: quest log adapter (zone-quests.ts). */
   private quests!: ZoneQuests;
   /** M4.15: staff test mode adapter (zone-super.ts). */
@@ -1208,6 +1217,17 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       },
     );
     this.npc.subscribe(); // M6
+    // M4.18 (docs/milestones/M4.18.md §2): ground that hurts.
+    this.hazards = new ZoneHazards(this.sim, {
+      sendToEntity: (entity, type, message) => {
+        const binding = this.currentBindingOf(entity);
+        if (binding === undefined || binding.client.userData?.reconnection) return false;
+        binding.client.send(type, message);
+        return true;
+      },
+      pushCombatEvent: (event) => this.combatEvents.push(event),
+    });
+    this.hazards.subscribe();
     // M6.1 (docs/milestones/M6.1.md §7): quests and daily contracts.
     this.quests = new ZoneQuests(
       {
@@ -1388,6 +1408,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     // A rejected reconnection (window expired, takeover, disposal) continues with onLeave.
     reconnection.catch(() => {});
     data.reconnection = reconnection;
+    this.hazards.away(data.entity); // M4.18
     this.log.info(
       { sessionId: client.sessionId, characterId: data.characterId, code, windowS },
       'client dropped, waiting for reconnection',
@@ -1431,6 +1452,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.events.sendJoinState(client, binding.record.id); // M5.1
       this.world.sendJoinState(client, binding.entity); // M6.2
       this.quests.sendJoinState(client, binding.entity); // M6.1
+      this.hazards.sendJoinState(binding.entity); // M4.18
       // The client keeps its UI state across a reconnection, but messages sent while the socket
       // was down are lost: re-announce the current auto-attack and a death.
       client.send('auto_attack', {
@@ -1473,6 +1495,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // Nobody controls it any more: its own auto-attack ends (it only takes hits now).
       this.clearCombatIntent(binding);
       this.endOwnWalk(binding); // M4.15
+      this.hazards.away(binding.entity); // M4.18
       this.world.cancelTravel(binding.entity); // M6.2
       this.npc.cancel(binding.entity); // M6
       this.quests.cancelUse(binding.entity); // M6.1
@@ -1787,6 +1810,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.world.cancelTravel(binding.entity); // M6.2: the new tab never inherits a channel
       this.npc.cancel(binding.entity); // M6: nor a conversation
       this.quests.sendJoinState(client, binding.entity); // M6.1: the entity keeps its log
+      this.hazards.sendJoinState(binding.entity); // M4.18
       this.quests.cancelUse(binding.entity); // M6.1
       // The new tab starts without a target or an auto-attack: end both in the sim too (next
       // tick; a running attack answers with `auto_attack {target: null, reason: 'command'}`), so
@@ -1917,6 +1941,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.events.sendJoinState(binding.client, characterId); // M5.1
       this.world.sendJoinState(binding.client, entity, true); // M6.2 (discoveries after restore)
       this.quests.sendJoinState(binding.client, entity, true); // M6.1 (likewise)
+      this.hazards.sendJoinState(entity); // M4.18
       // M4.12: banned in game between onJoin and this spawn (`ban` closes spawned members only).
       if (this.social.bannedSince(binding.accountId, authOf(binding.client).profileReadAtMs)) {
         this.kickMember(binding, ERROR_CODES.banned, 'ban');
@@ -2565,18 +2590,28 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   /** Same projection for mobs (M3.md §6); returns the number of living mobs (metric). */
   private projectMobs(): number {
     let alive = 0;
+    const { world } = this.sim;
     for (const [entity, last] of this.projectedMobs) {
+      const position = world.get(entity, Position);
+      const health = world.get(entity, Health);
+      const dormant = isDormant(world, entity);
+      if (dormant && last.asleep?.position === position && last.asleep?.health === health) {
+        if (!last.dead) alive++;
+        continue;
+      }
       const mob = this.state.mobs.get(mobKey(entity));
       if (mob) {
         this.projectEntity(entity, mob, last);
         // M4.5.md §3.3: whom the mob auto-attacks (target of target, nameplates), 0 = nobody.
-        const targetId = autoAttackTargetOf(this.sim.world, entity) ?? 0;
+        const targetId = autoAttackTargetOf(world, entity) ?? 0;
         if (last.targetId !== targetId) mob.targetId = last.targetId = targetId;
         // M7: mob skills are instant in M7, but the projection is generic.
-        const { casting, castMs } = castProjectionOf(castingOf(this.sim.world, entity));
+        const { casting, castMs } = castProjectionOf(castingOf(world, entity));
         if (last.casting !== casting) mob.casting = last.casting = casting;
         if (last.castMs !== castMs) mob.castMs = last.castMs = castMs;
       }
+      if (dormant && !last.moving) last.asleep = { position, health };
+      else delete last.asleep;
       if (!last.dead) alive++;
     }
     return alive;
@@ -2739,13 +2774,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     if (isMob) return;
     const binding = this.currentBindingOf(entity);
     if (!binding) return;
-    binding.client.send('died', this.diedMessageOf(killer));
+    binding.client.send('died', this.diedMessageOf(killer, event.hazard));
   }
 
   /** `died {killerId, killerNameKey | killerName}`; a vanished killer keeps only its id. */
-  private diedMessageOf(killer: EntityId | null): DiedMessage {
+  private diedMessageOf(killer: EntityId | null, hazard?: string): DiedMessage {
     const { world, content } = this.sim;
     const message: DiedMessage = { killerId: killer };
+    if (hazard !== undefined) message.hazard = hazard; // M4.18
     if (killer !== null) {
       const template = mobTemplateOf(world, content, killer);
       const killerName = this.byEntity.get(killer)?.record.name;
@@ -2759,7 +2795,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private resendDied(binding: Binding): void {
     if (binding.entity === null) return;
     const dead = this.sim.world.get(binding.entity, Dead);
-    if (dead) binding.client.send('died', this.diedMessageOf(dead.killer));
+    if (dead) binding.client.send('died', this.diedMessageOf(dead.killer, dead.hazard));
   }
 
   /** Refused `target` / `attack` / `respawn` intents of the last tick -> `combat_rejected`. */

@@ -16,6 +16,8 @@ export interface Slot {
   /** Running index over all slots of the simulation (= `Mob.slot`). */
   index: number;
   zoneId: string;
+  /** M4.18: index of the slot's entry in `zone.spawns`. */
+  spawnIndex: number;
   /** Base template of the slot (`ZoneSpawn.mob`). */
   mobId: string;
   /**
@@ -23,6 +25,8 @@ export interface Slot {
    * (re)spawn of the slot (`ZoneSpawn.rare`); null = never.
    */
   rare: { mobId: string; chance: number } | null;
+  /** M4.18: template the next mob of the slot has for sure (`callRare`), absent = the usual choice. */
+  nextMobId?: string;
   /** Template of the slot's current (or last spawned) mob; null before its first spawn. */
   templateId: string | null;
   area: SpawnArea;

@@ -120,10 +120,14 @@ export interface DialogueExtension {
   attach?(npcId: string, host: DialogueHost): () => void;
 }
 
-/** Items a running quest needs: badge, unticked in the sale list, a question before a sale. */
+/** Items a running quest needs: badge, kept back in the sale list, a question before a single sale. */
 export interface NeededItems {
   /** Localised quest title, null = free to sell. */
   questFor(itemId: string): string | null;
+  /** M4.18: pieces the running quests still need together (absent = every one). */
+  pieces?(itemId: string): number;
+  /** M4.18: some quest or contract of the game asks for it, running or not (absent = none). */
+  asked?(itemId: string): boolean;
 }
 
 /** Defaults of M6 (no quests). */

@@ -155,7 +155,7 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   většina pixelů bere 1–2 vzorky), slabé zvlněné vrstvy (žádné drážky kolem kuželů), svislé
   stružky podél vlastní vodorovné osy stěny (bez švu promítání), teple a chladně zbarvené
   minerály, ztmavené pukliny z `fwidth(N)` (ne na cestách), sníh nad 90 m (výš i na strmějších svazích) a na povrchu `snow`,
-  žhnoucí pukliny na `ember` (emisivní, pulzují, chytá je bloom na vysoké kvalitě), mokro z deště
+  žhnoucí pukliny na `ember` (emisivní, pulzují, chytá je bloom na vysoké kvalitě; viz „Žhavé praskliny“), mokro z deště
   (`uWetness`) a u vody ztmaví a dostane sluneční odlesk. Stíny mraků přidává W4 globálně ve fog
   chunku, terén je znovu nenásobí.
 - `low`: ploché barvy vrcholů s plochým stínováním (vzhled před M4.3), vzdálená síť jen barvy.
@@ -307,11 +307,25 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
 
 - Pukliny kreslí jedna čistá funkce `craterCrack` (`@ronnage/shared`): mapa z ní maluje buňky `ember`, klient z ní při startu upeče
   texturu vzdáleností (`world/crater-net.ts`, 288 × 288, `TERRAIN_CRATER_NET`), takže čáry jsou tenké a nepřerušené z každé dálky.
-  `low` je maluje oranžově bez záře. Ostatní pukliny pustiny svítí podle buněk jako dřív.
+  `low` je maluje oranžově bez záře. Čára svítí jen tam, kde ji mapa opravdu maluje (`alive` od 0,5).
 - Dno ke středu tmavne (`CRATER_CHAR`) a slabě žhne (`CRATER_LIGHT`), nad ním stoupají jiskry (`world/crater-embers.ts`, jedno volání, do
   150 m). Vstup hlídají dva ohořelé kameny a větev puklin, která vybíhá průrvou ven.
 - **Skála ve vlastním stínu:** `shadeLiftGlsl` platí ve dne i zblízka (`SHADE_NEAR`, `SHADE_NEAR_BOUNCE`), stěna u Orlí římsy byla v poledne
   černá díra. V noci se nic nemění.
+
+### Žhavé praskliny (M4.18)
+
+Žhavá zem pálí ([hazards.md](hazards.md)), proto platí **co svítí, to pálí, a co je tmavé, nepálí**:
+
+- V pustině kreslí záři jen buňky `ember` samy (`world/crack-field.ts`). Při stavbě terénu se z nich upeče jedna textura vzdáleností (3 body na
+  metr, jen obdélník s prasklinami, asi 1,1 MB): čára vede středem každé buňky k sousedním a je vyrovnaná nejvýš o 0,2 m, aby nelezla po
+  schodech. Shader z ní dělá pás 0,5 m na každou stranu, žhavé jádro s roztřepeným okrajem, slabou záři a ohořelý lem. Do M4.17 kreslil
+  bloudící čáry v pruhu až 6 m kolem buněk. `low` kreslí tentýž pás barvou. Žádné volání navíc.
+- `crackGlow` v TypeScriptu je stejný vzorec jako GLSL (`crackGlowGlsl`), kdo mění jeden, mění oba. Test nad skutečnou mapou: střed každé
+  buňky svítí a nic nesvítí dál než 0,8 m od buňky.
+- **Popálení** (`combat_events` s `hazard`): `WorldView.showBurn` → `burn-fx.ts`, jiskry a obláček kouře u nohou každé postavy na dohled, dva
+  instancované meshe pro všechny dohromady, na `low` nic. Číslo „−35“ je červené u vlastní postavy, jinak malé. V HUD viz
+  [client-hud.md](client-hud.md).
 
 ### Lesy a svahy po M4.17
 
@@ -603,6 +617,8 @@ a vody), ne geometrie.
   (procedurální sloup a rameno, `asset.lantern_wall` svítí, tůň a noční světlo), sud jablek a bedna
   mrkve. Ručně umístěné stromy úžlabiny 1,6× s rozptylem ±35 %. Vzdálená zelená země má trsy trávy
   stálé velikosti na obrazovce.
+  Šum, jehož buňka roste se vzdáleností, míchá jen `zoomNoiseGlsl` (`shader-chunks.ts`): oba sousední stupně mají
+  stejný posun, jinak kresba skočí na kruzích kolem kamery (hlášení z 23. 12., test `coast-ground.test.ts`).
 - **Voda:** pěna 1,8 m v ~2 m skvrnách, širší mělčina, mokrý pruh břehu (`shoreWetness`
   v `terrain-tiles.ts`, ≤ 3 buňky od vody a ≤ 0,9 m nad hladinou), tok z jezera náběhem podle
   sklonu (0,004–0,07, na druhou). Obří jedle 30 m.

@@ -42,6 +42,8 @@ import {
   type QuestLogMessage,
   type QuestRejectedMessage,
   type QuestUpdateMessage,
+  type HazardStateMessage,
+  type RareSightingMessage,
   type QuestUseStateMessage,
   type PathMessage,
   type ProgressMessage,
@@ -62,6 +64,7 @@ import {
   type XpGainMessage,
   parseServerNotice,
 } from '@ronnage/protocol';
+import { toHazardState } from './hazard-messages';
 import {
   isVitalsMessage,
   toAutoAttack,
@@ -93,6 +96,7 @@ import {
   toQuestRejected,
   toQuestUpdate,
   toQuestUseState,
+  toRareSighting,
 } from './quest-messages';
 import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
 import { toSitRejected, toSitState } from './rest-messages';
@@ -271,6 +275,10 @@ export interface ConnectionOptions {
   onQuestCompleted?: (message: QuestCompletedMessage) => void;
   onQuestRejected?: (message: QuestRejectedMessage) => void;
   onQuestUseState?: (message: QuestUseStateMessage) => void;
+  /** M4.18: the rare mob of a running hunt appeared, moved on or is gone. */
+  onRareSighting?: (message: RareSightingMessage) => void;
+  /** M4.18: the own character burns on some ground, or no longer does. */
+  onHazardState?: (message: HazardStateMessage) => void;
   /**
    * M4.6 dev-only latency simulation (`?lag=<ms>`, `net/lag.ts`): simulated round trip in ms; every
    * outgoing `send` and every incoming room message is delayed by half of it. 0/absent = off.
@@ -691,6 +699,9 @@ export class ZoneConnection {
     relay('quest_completed', toQuestCompleted, this.options.onQuestCompleted);
     relay('quest_rejected', toQuestRejected, this.options.onQuestRejected);
     relay('quest_use_state', toQuestUseState, this.options.onQuestUseState);
+    // M4.18: rare hunts and ground that hurts.
+    relay('rare_sighting', toRareSighting, this.options.onRareSighting);
+    relay('hazard_state', toHazardState, this.options.onHazardState);
     // Not lagged (M4.6): the reason of a close must be known before the (undelayed) leave.
     room.onMessage('error', (message: ErrorMessage) => {
       // Rate-limit and invalid-message errors are answers to single messages, not the reason the

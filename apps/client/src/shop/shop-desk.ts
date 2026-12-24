@@ -5,9 +5,12 @@
  *
  * Nothing is optimistic: bag, purse and goods come from the server's messages; a page changes only
  * when `ShopNet` reports the end of a request.
+ *
+ * M4.18 (docs/milestones/M4.18.md §10): the sale list („Soupis k prodeji“) is a basket of anything from the bag:
+ * instance → pieces. It stays filled while the player looks at a ware meanwhile; closing it empties it.
  */
 import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
-import type { BuybackEntry, ShopOffer, ShopSellLine } from '@ronnage/protocol';
+import { NPC_LIMITS, type BuybackEntry, type ShopOffer } from '@ronnage/protocol';
 import type { InventoryEntry, InventoryModel } from '../inventory/inventory-model';
 import { bagIndexOf } from '../inventory/inventory-model';
 import { catalogItem } from '../inventory/item-catalog';
@@ -21,14 +24,17 @@ import {
   filtersOf,
   groupsOf,
   isExpensive,
-  isTicked,
+  isOfKind,
+  isPrecious,
   isTooHigh,
   isUsableClass,
+  lineOf,
   maxQtyOf,
   payableUpgrade,
   quipOf,
-  saleList,
-  saleRequests,
+  SALE_KINDS,
+  saleRequest,
+  saleThings,
   saleValue,
   topUpgrade,
   wornFor,
@@ -38,7 +44,9 @@ import {
   type Comparison,
   type Deal,
   type DealContext,
+  type SaleKind,
   type SaleLine,
+  type SaleThing,
   type StatDelta,
   type Subject,
   type Text,
@@ -58,8 +66,18 @@ export type ShopLayer = 'question' | 'sale_list' | 'window';
 export type ShopPage =
   /** Nothing picked; `sold` = the sale that just happened, `undo` = its entry when it can come back. */
   | { kind: 'empty'; sold: Sold | null; undo: BuybackEntry | null }
-  | { kind: 'sale'; lines: readonly SaleLine[]; sum: number }
+  /** The sale list: what is in it, in bag order, and which quick picks it holds whole. */
+  | { kind: 'sale'; lines: readonly SaleLine[]; sum: number; picks: readonly SalePick[] }
   | { kind: 'deed'; subject: Subject; comparison: Comparison | null; deal: Deal };
+
+/** A quick pick: `on` = everything of the kind that may go is in the list, `part` = only some of it. */
+export interface SalePick {
+  kind: SaleKind;
+  on: boolean;
+  part: boolean;
+  /** Things of the kind in the bag; 0 = the pick is off. */
+  count: number;
+}
 
 export interface Sold {
   /** What went over the counter; one line can be taken back right on the page. */
@@ -76,11 +94,22 @@ export interface Dressed {
   deltas: readonly StatDelta[];
 }
 
-/** What „Prodat haraburdí“ would list. */
-export interface JunkOffer {
-  /** Value of the ticked lines; 0 = nothing is sold without a tick of the player. */
+/** The button under the bag. */
+export interface SaleOffer {
+  /** A list the player has begun waits; else the button starts one with the free materials in it. */
+  waiting: boolean;
+  /** Value of the list it opens with; 0 = nothing is picked ahead. */
   sum: number;
+  /** Things somebody buys; 0 = nothing to sell. */
   count: number;
+}
+
+/** What the bag draws at a thing while the list is open. */
+export interface SaleMark {
+  /** Pieces in the list. */
+  qty: number;
+  /** Why it cannot go, null = it can. */
+  kept: 'unsellable' | 'protected_quest' | null;
 }
 
 export interface ShopDeskOptions {
@@ -121,17 +150,16 @@ export class ShopDesk {
 
   private wares: Ware[] = [];
   private buyback: readonly BuybackEntry[] = [];
-  /** Ticked lines of the open sale list, null = closed. */
-  private ticked: Set<string> | null = null;
+  /** The sale list: instance → pieces. */
+  private readonly basket = new Map<string, number>();
+  /** The list lies on the leaf. */
+  private listing = false;
   private beforeSale: Pick | null = null;
   private sold: Sold | null = null;
   /** The sale on its way. */
   private selling: Sold | null = null;
   /** The gear bought on this page, for the time it is put on. */
   private fitting: Dressed | null = null;
-  /** Further requests of a long sale list, and what the finished ones brought. */
-  private batches: { lines: ShopSellLine[]; total: number }[] = [];
-  private batchSum = 0;
 
   constructor(private readonly options: ShopDeskOptions) {}
 
@@ -156,18 +184,13 @@ export class ShopDesk {
     this.dropLostPick();
     this.qty = Math.min(this.qty, this.maxQty);
     if (this.bought !== null && !this.bagEntry(this.bought)) this.bought = null;
-    if (this.ticked) {
-      const present = new Set(this.saleLines().map((line) => line.entry.instanceId));
-      for (const id of this.ticked) if (!present.has(id)) this.ticked.delete(id);
-    }
+    this.trimBasket();
     this.options.changed(false);
   }
 
   settled(outcome: ShopOutcome): void {
     const { request } = outcome;
     if (outcome.kind === 'refused') {
-      this.batches = [];
-      this.batchSum = 0;
       this.note = { key: outcome.i18nKey, ...(outcome.params ? { params: outcome.params } : {}) };
       this.quip = this.note;
       this.options.changed(false);
@@ -181,7 +204,7 @@ export class ShopDesk {
         stamp = 'paid';
         break;
       case 'sell':
-        if (!this.wasSold(request.total)) return;
+        this.wasSold();
         stamp = 'got';
         break;
       case 'buyback':
@@ -234,22 +257,22 @@ export class ShopDesk {
   /** The selected row, null while the leaf shows something else. */
   get rowPick(): string | null {
     const side = this.tab === 'back' ? 'back' : 'buy';
-    return this.ticked === null && this.pick?.side === side ? this.pick.id : null;
+    return !this.listing && this.pick?.side === side ? this.pick.id : null;
   }
 
   get bagPick(): string | null {
-    return this.ticked === null && this.pick?.side === 'sell' ? this.pick.id : null;
+    return !this.listing && this.pick?.side === 'sell' ? this.pick.id : null;
   }
 
   get layer(): ShopLayer {
     if (this.ask !== null) return 'question';
-    return this.ticked === null ? 'window' : 'sale_list';
+    return this.listing ? 'sale_list' : 'window';
   }
 
   get page(): ShopPage {
-    if (this.ticked) {
+    if (this.listing) {
       const lines = this.saleLines();
-      return { kind: 'sale', lines, sum: saleValue(lines.filter((line) => this.isTicked(line))) };
+      return { kind: 'sale', lines, sum: saleValue(lines), picks: this.salePicks() };
     }
     const subject = this.subject();
     if (!subject) {
@@ -312,16 +335,30 @@ export class ShopDesk {
     );
   }
 
-  isTicked(line: SaleLine): boolean {
-    return this.ticked?.has(line.entry.instanceId) ?? isTicked(line);
+  /** The sale list is open. */
+  get isListing(): boolean {
+    return this.listing;
   }
 
-  /** What „Prodat haraburdí“ would list, null = nothing. */
-  get junkOffer(): JunkOffer | null {
-    const lines = this.saleLines();
-    return lines.length === 0
-      ? null
-      : { sum: saleValue(lines.filter(isTicked)), count: lines.length };
+  get saleOffer(): SaleOffer {
+    const waiting = this.basket.size > 0;
+    return {
+      waiting,
+      sum: waiting ? saleValue(this.saleLines()) : this.freeMaterials,
+      count: this.things().filter(({ max }) => max > 0).length,
+    };
+  }
+
+  /** What the bag draws at each of its things, by instance. */
+  get saleMarks(): ReadonlyMap<string, SaleMark> {
+    const sellable = new Map(this.things().map((thing) => [thing.entry.instanceId, thing]));
+    return new Map(
+      this.bagEntries().map(({ instanceId }) => {
+        const thing = sellable.get(instanceId);
+        const kept = !thing ? 'unsellable' : thing.max === 0 ? 'protected_quest' : null;
+        return [instanceId, { qty: this.basket.get(instanceId) ?? 0, kept }];
+      }),
+    );
   }
 
   /** The upgrade the list marks and the window opens on, null = none to wear now. */
@@ -380,8 +417,8 @@ export class ShopDesk {
   /** The gold button. `fast` = a double click, which also asks before a big expense. */
   act(fast = false): void {
     if (this.busy) return;
-    if (this.ticked) {
-      this.sellTicked();
+    if (this.listing) {
+      this.sellBasket();
       return;
     }
     if (this.bought !== null) {
@@ -458,31 +495,78 @@ export class ShopDesk {
     this.options.changed(false);
   }
 
+  /**
+   * The button under the bag: a list the player has begun, else a new one with the free materials in it (what
+   * used to be „Prodat haraburdí“).
+   */
   openSale(): void {
-    if (this.busy || this.ticked) return;
-    const lines = this.saleLines();
-    if (lines.length === 0) return;
-    this.beforeSale = this.pick;
-    this.setPick(null);
-    this.ticked = new Set(lines.filter(isTicked).map((line) => line.entry.instanceId));
-    this.quip = this.merchantLine();
-    this.options.changed(false);
+    if (this.busy || this.listing || this.saleOffer.count === 0) return;
+    if (this.basket.size === 0) this.takeKind('materials');
+    this.showList();
   }
 
+  /** `Esc` and „Zrušit“: the list is thrown away. */
   closeSale(): void {
     if (this.busy) return;
-    this.ticked = null;
+    this.basket.clear();
     this.setPick(this.beforeSale);
     this.dropLostPick();
     this.options.changed(false);
   }
 
-  tick(instanceId: string, on: boolean): void {
-    if (this.busy || !this.ticked) return;
-    if (on) this.ticked.add(instanceId);
-    else this.ticked.delete(instanceId);
+  /** A thing of the bag goes in whole or comes out; the first one opens the list. */
+  toggleInSale(instanceId: string): void {
+    if (this.busy) return;
+    const thing = this.things().find(({ entry }) => entry.instanceId === instanceId);
+    if (!this.listing) {
+      // Nothing opens for a thing that may not go: the leaf of the thing itself says why.
+      if (!thing || thing.max === 0) {
+        this.choose({ side: 'sell', id: instanceId });
+        return;
+      }
+      this.showList();
+      // Already waiting in the list: the click brought the list back, it does not take the thing out.
+      if (this.basket.has(instanceId)) {
+        this.options.changed(false);
+        return;
+      }
+    }
     this.clearNote();
-    this.options.changed(false);
+    if (this.basket.has(instanceId)) this.basket.delete(instanceId);
+    else if (!thing) this.say({ key: 'ui.sale.unsellable' });
+    else if (thing.max === 0) this.say({ key: 'ui.sale.protected_quest' });
+    else this.take(thing);
+    this.changedList();
+  }
+
+  /** Pieces of a line; 0 takes it out. */
+  setSaleQty(instanceId: string, qty: number): void {
+    const thing = this.things().find(({ entry }) => entry.instanceId === instanceId);
+    if (this.busy || !this.listing || !thing || !this.basket.has(instanceId)) return;
+    const pieces = Math.min(Math.floor(qty) || 0, thing.max);
+    if (pieces > 0) this.basket.set(instanceId, pieces);
+    else this.basket.delete(instanceId);
+    this.clearNote();
+    this.changedList();
+  }
+
+  /** A quick pick: takes in everything of the kind, or takes it out again when all of it is in. */
+  togglePick(kind: SaleKind): void {
+    if (this.busy || !this.listing) return;
+    this.clearNote();
+    const things = this.ofKind(kind);
+    // Adds what is missing; pieces set by hand stay as they are. Nothing missing = all of it goes out again.
+    if (things.some(({ entry }) => !this.basket.has(entry.instanceId))) this.takeKind(kind);
+    else for (const { entry } of things) this.basket.delete(entry.instanceId);
+    this.changedList();
+  }
+
+  /** „Nic“. */
+  clearSale(): void {
+    if (this.busy || !this.listing) return;
+    this.basket.clear();
+    this.clearNote();
+    this.changedList();
   }
 
   // --- inside ----------------------------------------------------------------------------------------
@@ -496,7 +580,7 @@ export class ShopDesk {
     this.fresh = null;
     this.note = null;
     this.sold = null;
-    this.ticked = null;
+    this.listing = false;
     const subject = this.subject();
     // A stack from the bag is offered whole.
     this.qty = subject?.side === 'sell' ? subject.entry.qty : 1;
@@ -505,7 +589,7 @@ export class ShopDesk {
 
   /** What the merchant says about what lies on the leaf, null = the greeting. */
   private merchantLine(): Text | null {
-    if (this.ticked) return { key: 'ui.shop.quip.sell' };
+    if (this.listing) return { key: 'ui.shop.quip.sell' };
     const subject = this.subject();
     if (!subject) return this.tab === 'back' ? { key: 'ui.shop.quip.buyback' } : null;
     const quip = quipOf(subject, this.dealContext(subject), this.compare(subject.item));
@@ -589,14 +673,87 @@ export class ShopDesk {
       room: this.roomFor(item),
       isWorn: this.worn(item)?.id === item.id,
       quest: this.options.needed.questFor(item.id),
-      junkValue: this.junkOffer?.sum ?? 0,
+      junkValue: this.freeMaterials,
       className: this.options.className,
     };
   }
 
+  // --- the sale list ---------------------------------------------------------------------------------
+
+  private things(): SaleThing[] {
+    return saleThings(this.options.model.entries(), this.options);
+  }
+
+  /** The list in bag order. */
   private saleLines(): SaleLine[] {
-    const { catalog, model, needed } = this.options;
-    return saleList(model.entries(), { ...this.goodsContext(), catalog, needed });
+    return this.things().flatMap((thing) => {
+      const qty = this.basket.get(thing.entry.instanceId);
+      return qty === undefined ? [] : [lineOf(thing, qty)];
+    });
+  }
+
+  /** Things a quick pick takes in. */
+  private ofKind(kind: SaleKind): SaleThing[] {
+    const { catalog, needed } = this.options;
+    const context = { ...this.goodsContext(), catalog, needed };
+    return this.things().filter((thing) => thing.max > 0 && isOfKind(thing, kind, context));
+  }
+
+  private get freeMaterials(): number {
+    return saleValue(this.ofKind('materials').map((thing) => lineOf(thing, thing.max)));
+  }
+
+  private salePicks(): SalePick[] {
+    return SALE_KINDS.map((kind) => {
+      const things = this.ofKind(kind);
+      const all = things.every(({ entry, max }) => this.basket.get(entry.instanceId) === max);
+      const on = all && things.length > 0;
+      const part = !on && things.some(({ entry }) => this.basket.has(entry.instanceId));
+      return { kind, on, part, count: things.length };
+    });
+  }
+
+  private take({ entry, max }: SaleThing): void {
+    if (!this.basket.has(entry.instanceId) && this.basket.size >= NPC_LIMITS.maxSellLines) {
+      this.say({ key: 'ui.sale.full', params: { max: NPC_LIMITS.maxSellLines } });
+    } else this.basket.set(entry.instanceId, max);
+  }
+
+  private takeKind(kind: SaleKind): void {
+    for (const thing of this.ofKind(kind)) {
+      if (!this.basket.has(thing.entry.instanceId)) this.take(thing);
+    }
+  }
+
+  /** What left the bag leaves the list, a smaller stack or a new need makes the line smaller. */
+  private trimBasket(): void {
+    if (this.basket.size === 0) return;
+    const most = new Map(this.things().map(({ entry, max }) => [entry.instanceId, max]));
+    for (const [id, qty] of this.basket) {
+      const max = most.get(id) ?? 0;
+      if (max === 0) this.basket.delete(id);
+      else if (qty > max) this.basket.set(id, max);
+    }
+  }
+
+  private showList(): void {
+    this.beforeSale = this.pick;
+    this.setPick(null);
+    this.listing = true;
+    this.quip = this.merchantLine();
+    this.options.changed(false);
+  }
+
+  /** The question was about another list. */
+  private changedList(): void {
+    this.ask = null;
+    this.options.changed(false);
+  }
+
+  /** The game says why something does not work. */
+  private say(text: Text): void {
+    this.note = text;
+    this.quip = text;
   }
 
   private trade(subject: Subject, deal: Deal, equip: boolean): void {
@@ -615,20 +772,21 @@ export class ShopDesk {
     } else this.request({ kind: 'buyback', entryId: subject.entry.entryId });
   }
 
-  private sellTicked(): void {
-    const lines = this.saleLines().filter((line) => this.isTicked(line));
-    this.batches = saleRequests(lines);
-    this.batchSum = 0;
+  private sellBasket(): void {
+    const lines = this.saleLines();
+    const request = saleRequest(lines);
+    if (!request) return;
+    if (this.ask === null && lines.some(({ item }) => isPrecious(item))) {
+      this.ask = 'rare';
+      this.clearNote();
+      this.options.changed(false);
+      return;
+    }
     this.selling = {
-      lines: lines.map(({ item, entry }) => ({ itemId: item.id, qty: entry.qty })),
-      sum: 0,
+      lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty })),
+      sum: request.total,
     };
-    this.nextBatch();
-  }
-
-  private nextBatch(): boolean {
-    const batch = this.batches.shift();
-    return batch !== undefined && this.request({ kind: 'sell', ...batch });
+    this.request({ kind: 'sell', ...request });
   }
 
   private request(request: ShopRequest): boolean {
@@ -654,22 +812,15 @@ export class ShopDesk {
     this.qty = Math.min(this.qty, this.maxQty);
   }
 
-  /** False while further batches of the same sale go out. */
-  private wasSold(total: number): boolean {
-    this.batchSum += total;
-    if (this.ticked && this.nextBatch()) return false;
+  private wasSold(): void {
+    const { selling, listing } = this;
     const subject = this.subject();
-    const { batchSum, selling, ticked } = this;
-    this.batchSum = 0;
-    if (ticked) {
-      this.setPick(null);
-      this.sold = selling && { ...selling, sum: batchSum };
-    } else if (subject?.side === 'sell') this.qty = Math.min(this.qty, subject.entry.qty);
+    if (!listing && subject?.side === 'sell') this.qty = Math.min(this.qty, subject.entry.qty);
     else {
+      if (listing) this.basket.clear();
       this.setPick(null);
       this.sold = selling;
     }
     this.quip = { key: 'ui.shop.quip.sold' };
-    return true;
   }
 }

@@ -55,6 +55,8 @@ import {
   type SkillRejectedMessage,
   type SkillsMessage,
   type DiedMessage,
+  type HazardStateMessage,
+  type RareSightingMessage,
   type LevelUpMessage,
   type MetaResponse,
   type PutAccountSettingsRequest,
@@ -108,7 +110,7 @@ import type { SkillHudSource } from './ui/combat-hud';
 import type { HudMenuItemId } from './ui/hud-menu'; // M4.11
 import { collectHudOccluders } from './ui/hud-occluders'; // M4.11 polish
 import type { DragPayload } from './ui/drag';
-import { attackLeft, dropMessages, hotbarPayload } from './ui/hotbar-drag';
+import { dropMessages, hotbarPayload } from './ui/hotbar-drag';
 import { createSkillBook, type SkillBook } from './ui/skill-book';
 // M4.14: stats, live figure and bag in one window (C, I).
 import {
@@ -223,7 +225,12 @@ import { bakedAdminCatalog } from './admin/admin-catalog';
 import { isStaffRole } from './admin/admin-model';
 import { mapRights } from './admin/map-rights';
 import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
-import { firstStackOf, hotbarEntryOfItem, ITEM_COOLDOWN_KEY } from './ui/hotbar-item-slot';
+import {
+  draughtItemId,
+  firstStackOf,
+  hotbarEntryOfItem,
+  ITEM_COOLDOWN_KEY,
+} from './ui/hotbar-item-slot';
 import { waystoneTravelPayload } from './net/world-messages'; // M6.2
 import { zoneGuideOf } from './world-guide'; // M4.15
 import { createWorldTravel, type WorldTravel } from './ui/travel'; // M6.2
@@ -258,6 +265,8 @@ import { QuestUseCast } from './quests/use-cast';
 import { attachQuestWorld } from './render/quest-world';
 import { createAreaBannerView } from './ui/nav/area-banner-view';
 import { questGoals } from './ui/nav/quest-map';
+import { createHazardHud, type HazardHud } from './ui/hazard-hud'; // M4.18
+import { createLocationPill, type LocationPill } from './ui/location-pill'; // M4.18
 import { createQuestsUi, type QuestsUi } from './ui/quests/quests-ui';
 
 export interface AppDeps {
@@ -288,7 +297,7 @@ export interface AppDeps {
   audio?: GameAudio;
   /** M4.5: `bakedWorldGuide()` (areas, town, difficulty bands); null/absent = none. */
   worldGuide?: WorldGuide | null;
-  /** M4.5: storage of the map pin and the explored-area fog (localStorage); null = memory only. */
+  /** M4.5: storage of the explored-area fog (localStorage); null = memory only. */
   navStorage?: NavStorage | null;
   /** P1: recent client errors attached to bug reports (none when absent). */
   errors?: ErrorBuffer;
@@ -339,6 +348,12 @@ interface ActiveWorld {
   dead: boolean;
   /** Killer name shown on the death overlay (null = unknown). */
   killedBy: string | null;
+  /** M4.18: whole sentence of the death screen, undefined = the killer's name. */
+  deathLine: string | undefined;
+  /** M4.18: location code of staff. */
+  location: LocationPill;
+  /** M4.18: ground that hurts: chip and edge of the screen. */
+  hazard: HazardHud;
   /** `performance.now()` of the last level-up notice: the kill notice of that tick must not hide it. */
   levelUpNoticeAt: number | null;
   /** M4.5: compass, minimap, zone map and area banner of this world visit. */
@@ -593,15 +608,14 @@ export class App {
       }
       const active = this.active;
       if (!active) return;
+      if (next.interface.showLocation !== before.interface.showLocation) this.syncMapRights(active); // M4.18
       if (next.controls.bindings !== before.controls.bindings) {
-        active.hud.combat.setSitKey(primaryKeyText(next.controls.bindings, 'sit', this.deps.t));
-        active.hud.combat.setAttackKey(
-          primaryKeyText(next.controls.bindings, 'attack', this.deps.t),
-        );
+        active.hud.combat.setActionKeys(next.controls.bindings);
         // M7: slot key hints (M4.9: 1–9, 0) and the skill book key of the empty slot hint.
         active.hud.combat.setSkillContext(this.slotKeyContext(next.controls.bindings));
         active.hud.hudMenu.setKeys(next.controls.bindings); // M4.11: window button tooltips
         active.quests.setKey(this.questKey(next.controls.bindings)); // M6.1
+        this.refreshSkillBook(active); // M4.18: it names the keys of attack and sit
       }
       if (
         next.controls.bindings !== before.controls.bindings ||
@@ -1204,6 +1218,16 @@ export class App {
     }
     if (entry.type === 'item') {
       this.useItemSlot(entry.id);
+      return;
+    }
+    if (entry.type === 'draught') {
+      // M4.18: the best one the character may drink and carries.
+      const itemId = draughtItemId(
+        entry.id,
+        { items: [...active.inventory.model.entries()], catalog: this.itemCatalog },
+        active.level ?? active.character.level,
+      );
+      if (itemId !== null) this.useItemSlot(itemId);
       return;
     }
     this.useSkill(entry.id);
@@ -1913,7 +1937,6 @@ export class App {
         meta,
         characters: list.characters,
         maxCharacters: list.maxCharacters,
-        accountEmail: this.session.account?.email ?? null,
         notice,
         create: async (name, classId, appearance) => {
           try {
@@ -1966,7 +1989,7 @@ export class App {
     this.prefetchForEntry(list.characters[0]?.zoneId); // M4.15
   }
 
-  /** M4.16: guide, pinned quests, pins and fog are read when the world is built, so they come first. */
+  /** M4.16: guide, tracked quests and fog are read when the world is built, so they come first. */
   private async enterWhenSettled(character: CharacterSummary): Promise<void> {
     const { nav } = this;
     await this.accountSettings?.settled(ACCOUNT_SETTINGS_WAIT_MS);
@@ -2026,8 +2049,7 @@ export class App {
     worldHud.mountTopRow(superBadge.element);
     world?.clearPlayers();
     const settings = this.settings.get();
-    worldHud.combat.setSitKey(primaryKeyText(settings.controls.bindings, 'sit', t));
-    worldHud.combat.setAttackKey(primaryKeyText(settings.controls.bindings, 'attack', t));
+    worldHud.combat.setActionKeys(settings.controls.bindings);
     worldHud.combat.setSkillContext({
       ...this.slotKeyContext(settings.controls.bindings),
       catalog,
@@ -2043,6 +2065,11 @@ export class App {
     worldHud.setLagBadge(lagMs > 0 ? lagMs : null);
     const tutorial = this.createTutorial(worldHud);
     const monitor = this.createMonitor(worldHud, () => own()); // M4.16
+    const location = createLocationPill({
+      t,
+      copied: (code) => worldHud.showNotice('ui.location.copied', { code }),
+    }); // M4.18
+    worldHud.mountLocation(location.element);
 
     let unwatch: (() => void) | null = null;
     const visible = new Set<number>();
@@ -2077,6 +2104,7 @@ export class App {
       level: character.level,
       bag,
       tracking: new QuestTracking(this.deps.navStorage ?? null, trackingKey(character.id)),
+      creatureAt: (id) => own()?.mobs.get(id) ?? null, // M4.18: a rare creature in sight
     });
     let announceArea: QuestsUi['announceArea'] = () => {};
     let announceDiscovery: QuestsUi['announceDiscovery'] = () => {};
@@ -2359,13 +2387,23 @@ export class App {
       items: this.itemCatalog,
       quickMuteMinutes: bakedContextMuteMinutes(),
       events: events.store,
+      // M4.18: a setting of this device, no command.
+      location: {
+        get: () => this.settings.get().interface.showLocation,
+        set: (showLocation) => {
+          const settings = this.settings.get();
+          this.settings.set({ ...settings, interface: { ...settings.interface, showLocation } });
+        },
+      },
     });
     chat.controller.onStatus((status) => {
       admin.setRole(status.role);
       // M4.15: the role is gone, so is the test mode (the server ends it in the same step).
       const active = own();
       if (active && !isStaffRole(status.role)) this.superStateChanged(active, SUPER_STATE_OFF);
-      navHud.setMapRights(mapRights(status.role, active?.superState ?? SUPER_STATE_OFF)); // M4.17
+      const { showLocation } = this.settings.get().interface; // M4.18
+      const state = active?.superState ?? SUPER_STATE_OFF;
+      navHud.setMapRights(mapRights(status.role, state, showLocation)); // M4.17
     });
     const updateNearby = () => {
       if (this.active?.connection === connection) {
@@ -2675,6 +2713,15 @@ export class App {
         questCast.apply(message, object?.label ?? '', performance.now());
         questWorld.onUseState(message);
       },
+      // M4.18: rare hunts and ground that hurts.
+      onRareSighting: (message) => {
+        const active = own();
+        if (active) this.rareSighted(active, message);
+      },
+      onHazardState: (message) => {
+        const active = own();
+        if (active) this.hazardChanged(active, message);
+      },
       // M5.1: events lite.
       onEventState: (message) => {
         if (own()) events.state(message);
@@ -2707,6 +2754,7 @@ export class App {
           active.steerSeq = null;
           active.runState = null;
           active.lastPose = null;
+          active.hazard.set(null); // M4.18: told again after `self` while it burns
           // M4.15: no walk and no test mode until the new room says so.
           active.route.cancel();
           this.superStateChanged(active, SUPER_STATE_OFF);
@@ -2806,6 +2854,13 @@ export class App {
       targetId: null,
       dead: false,
       killedBy: null,
+      deathLine: undefined,
+      location,
+      hazard: createHazardHud({
+        t,
+        host: worldHud.element,
+        guide: this.deps.worldGuide ?? null,
+      }),
       levelUpNoticeAt: null,
       nav: navHud,
       level: null,
@@ -3040,11 +3095,31 @@ export class App {
       this.syncHudMenu(this.active); // M4.11
       this.syncLabelOccluders(this.active);
       this.questFrame(this.active); // M6.1
+      this.syncLocation(this.active); // M4.18
       this.syncTravelVeil(this.active); // M4.15
       // M4.16: a window opened over the HUD (M, F10): letting go over it must not take anything off the bar.
       const { drag } = this.active.hud;
       if (drag.current && this.deps.hud.overlays.depth > 0) drag.cancel();
     }
+  }
+
+  /** What the maps offer: the role, the test mode and the location switch decide (M4.17, M4.18). */
+  private syncMapRights(active: ActiveWorld): void {
+    const { showLocation } = this.settings.get().interface;
+    const { role } = active.chat.controller.status;
+    active.nav.setMapRights(mapRights(role, active.superState, showLocation));
+  }
+
+  private locationAt = Number.NEGATIVE_INFINITY;
+
+  /** M4.18: the location code of staff follows the walk, at most five times a second. */
+  private syncLocation(active: ActiveWorld): void {
+    const now = performance.now();
+    if (now - this.locationAt < 200) return;
+    this.locationAt = now;
+    const shown =
+      this.settings.get().interface.showLocation && isStaffRole(active.chat.controller.status.role);
+    active.location.update(shown ? (this.deps.world?.selfPose() ?? null) : null);
   }
 
   /** `performance.now()` of the previous frame for the quests in the world. */
@@ -3055,7 +3130,8 @@ export class App {
     const now = performance.now();
     active.questWorld.update(Math.min(0.25, (now - (this.questFrameAt ?? now)) / 1000));
     this.questFrameAt = now;
-    active.quests.tick(now, () => active.characterWindow.rect());
+    active.quests.tick(now);
+    active.hazard.update(); // M4.18
   }
 
   /** Last time the HUD rectangles for the label fade were read (`performance.now()` ms). */
@@ -3310,13 +3386,9 @@ export class App {
     const { controls } = settings;
     if (controls.keysNotice.length === 0) return;
     active.hud.showNotice('ui.keys.notice');
-    const attack = active.skills.hotbar.findIndex(
-      (entry) => entry?.type === 'action' && entry.id === 'attack',
-    );
     for (const { i18nKey, params } of keysNoticeLines(
       controls.keysNotice,
       controls.bindings,
-      attack < 0 ? null : attack,
       this.deps.t,
     )) {
       active.chat.controller.notice(i18nKey, params);
@@ -3419,7 +3491,7 @@ export class App {
     active.superState = message;
     active.superBadge.update(message);
     active.admin.setSuper(message);
-    active.nav.setMapRights(mapRights(active.chat.controller.status.role, message)); // M4.17
+    this.syncMapRights(active); // M4.17
     if (this.steer.steering && before.speedFactor !== message.speedFactor) {
       this.deps.world?.steerSpeed(this.steerSpeedMps(active, active.steerRun));
     }
@@ -3482,6 +3554,11 @@ export class App {
   /** The skill book's state (class skills, learned ones, where they sit on the bar). */
   private refreshSkillBook(active: ActiveWorld): void {
     if (!active.skillBook.shown) return;
+    const { bindings } = this.settings.get().controls;
+    const keyOf = (action: 'attack' | 'sit') =>
+      bindings[action].some((code) => code !== null)
+        ? primaryKeyText(bindings, action, this.deps.t)
+        : null;
     active.skillBook.update({
       catalog: active.skills.catalog,
       classId: active.character.classId,
@@ -3489,6 +3566,8 @@ export class App {
       known: active.skills.known,
       level: this.viewerLevel(active),
       hotbar: active.skills.hotbar,
+      keys: { attack: keyOf('attack'), sit: keyOf('sit') },
+      items: { items: active.inventory.model.entries(), catalog: this.itemCatalog },
     });
   }
 
@@ -3506,17 +3585,8 @@ export class App {
     const active = this.screen === 'world' ? this.active : null;
     if (!active || !active.connection.connected) return;
     if (sets.length === 0) return;
-    const before = active.skills.hotbar;
     active.skills.changeHotbar(sets);
     this.flushHotbar(active);
-    const { bindings } = this.settings.get().controls;
-    const attackKey = bindings.attack.some((code) => code !== null);
-    if (!attackKey && attackLeft(before, active.skills.hotbar)) {
-      const book = bindings.skill_book.some((code) => code !== null);
-      active.hud.showNotice('ui.bar_drag.attack_gone', {
-        key: book ? primaryKeyText(bindings, 'skill_book', this.deps.t) : 'none',
-      });
-    }
   }
 
   private flushHotbar(active: ActiveWorld): void {
@@ -3544,9 +3614,9 @@ export class App {
     if (!active) return;
     const slot = firstEmptySlot(active.skills.hotbar);
     if (slot === null) {
-      // M4.10: an item from the inventory has its own text (drag onto a slot instead).
+      // M4.10: a thing has its own text (drag it onto a slot instead).
       active.hud.showNotice(
-        entry.type === 'item' ? 'ui.hotbar_item.bar_full' : 'ui.skills.bar_full',
+        entry.type === 'skill' ? 'ui.skills.bar_full' : 'ui.hotbar_item.bar_full',
       );
       return;
     }
@@ -3859,7 +3929,7 @@ export class App {
       this.closeMapOnDeath(active);
       active.characterWindow.setDead(true); // M4.14
       active.hud.drag.cancel(); // M4.16
-      active.hud.combat.showDeath(active.killedBy);
+      active.hud.combat.showDeath(active.killedBy, active.deathLine);
     } else if (!self.dead && active.dead) {
       active.dead = false;
       active.characterWindow.setDead(false); // M4.14
@@ -3874,6 +3944,24 @@ export class App {
    */
   private closeMapOnDeath(active: ActiveWorld): void {
     if (active.nav.mapOpen) this.toggleMap();
+  }
+
+  /** M4.18 (docs/milestones/M4.18.md §2.6): the own character burns on some ground, or no longer does. */
+  private hazardChanged(active: ActiveWorld, message: HazardStateMessage): void {
+    active.hazard.set(message.hazard);
+  }
+
+  /** M4.18 (docs/milestones/M4.18.md §4): the rare mob of a hunt appeared, moved on or is gone. */
+  private rareSighted(active: ActiveWorld, message: RareSightingMessage): void {
+    // Told again after every log and whenever it moves: announced once per creature.
+    if (!active.quests.store.applySighting(message)) return;
+    const line = {
+      i18nKey: 'ui.rare_hunt.sighted',
+      params: { name: this.deps.t(`${message.mobId}.name`) },
+    };
+    active.hud.showNotice(line.i18nKey, line.params);
+    active.chat.controller.addJournal(line);
+    this.audio.levelUp(); // the sound of a discovery
   }
 
   private died(active: ActiveWorld, message: DiedMessage): void {
@@ -3894,7 +3982,10 @@ export class App {
     active.rootRestart = 'none';
     active.route.cancel(); // M4.15
     this.closeMapOnDeath(active);
-    active.hud.combat.showDeath(killer);
+    active.hazard.set(null); // M4.18
+    // The ground has a sentence of its own.
+    active.deathLine = message.hazard && this.deps.t(`hazard.${message.hazard}.death`);
+    active.hud.combat.showDeath(killer, active.deathLine);
     this.audio.died();
   }
 
@@ -3950,7 +4041,11 @@ export class App {
     for (const event of message.events) {
       // M7: over-time ticks and heals are no swings; skill hits and heals burst in the skill's
       // VFX colour.
-      if (event.heal !== true && event.periodic !== true) {
+      if (event.hazard !== undefined) {
+        // M4.18: the ground burns; nobody swung.
+        world?.showBurn(event.dst);
+        if (event.dst === active.selfId) active.hazard.burned();
+      } else if (event.heal !== true && event.periodic !== true) {
         world?.showSwing(event.src, event.dst, event.miss);
       }
       if (event.skill !== undefined && !event.miss && event.periodic !== true) {
@@ -4150,6 +4245,7 @@ export class App {
     active.questWorld.dispose(); // M6.1
     active.npc.destroy(); // M6
     active.quests.destroy(); // M6.1
+    active.hazard.destroy(); // M4.18
     this.npcWorld.reset();
     // M5: window (M4.14), toasts and drops of this visit.
     active.characterWindow.destroy();

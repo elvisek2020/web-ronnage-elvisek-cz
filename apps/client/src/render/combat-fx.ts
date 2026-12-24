@@ -78,6 +78,10 @@ export function floatingTextFor(
   }
   if (event.miss) return { i18nKey: 'ui.combat.miss', kind: 'miss' };
   const taken = selfId !== null && event.dst === selfId;
+  // M4.18: the ground takes health: with a minus, nobody swung.
+  if (event.hazard !== undefined) {
+    return { i18nKey: null, plain: `−${amount}`, kind: taken ? 'taken' : 'dot' };
+  }
   if (event.periodic === true) {
     return { i18nKey: null, plain: String(amount), kind: taken ? 'taken' : 'dot' };
   }

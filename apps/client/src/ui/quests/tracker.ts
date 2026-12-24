@@ -3,8 +3,9 @@
  * the camera and distance, goals of the current stage. Rows are kept and updated; what does not fit is
  * counted, never cut. Without a tracked quest one row says how the story goes on.
  *
- * Folded, and beside the panel of a waystone, the header itself is one line of the first quest: its
- * mark, what to do and how far that is (quest-hud.css decides which face of the header shows).
+ * Folded, beside the panel of a waystone and beside a window, the header itself is one line of the first quest: its
+ * mark, what to do and how far that is. M4.18: it never goes away (`tracker-place.ts`): without room under the
+ * minimap the line stands above the input of the chat.
  */
 import { runningMark, type QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
@@ -15,6 +16,14 @@ import { bearingTo, distanceText, isHere, metresTo } from '../../quests/quest-ta
 import { bindShort, h, keyCap, lineIcon, questMark, setKids, setText, setVars } from '../ledger';
 import { goalRow, type GoalRow } from './parts';
 import type { SelfPose } from './quest-map';
+import {
+  LINE_PX,
+  listWidth,
+  NARROW_PX,
+  trackerPlace,
+  type Box,
+  type TrackerPlace,
+} from './tracker-place';
 import './quest-hud.css';
 
 export interface QuestTrackerOptions {
@@ -34,11 +43,8 @@ export interface QuestTracker {
   tick(): void;
   /** Rows that fit into the column. */
   fit(): void;
-  /**
-   * Height left above a window that reaches into the column (local px), null = all of it. The list gets
-   * shorter; it goes only when not even the first row has room.
-   */
-  setRoom(height: number | null): void;
+  /** M4.18: looks for its place in the world screen: list, one line, or one line at the chat. */
+  place(host: HTMLElement): void;
   destroy(): void;
 }
 
@@ -88,14 +94,14 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
     });
   };
   pressable(head, () => {
-    // Beside a waystone there is no room to unfold: the window tells the rest.
-    const squeezed = !store.tracking.folded && !list.hidden && list.offsetParent === null;
-    if (squeezed) options.open(store.leads()[0]?.questId ?? null);
+    // One line has no room to unfold: the window tells the rest.
+    if (where !== 'list') options.open(store.leads()[0]?.questId ?? null);
     else store.setFolded(!store.tracking.folded);
   });
 
   let rows: RowView[] = [];
   let drawn = '';
+  let where: TrackerPlace['place'] = 'list';
 
   // In the next frame: a layout inside the notification makes Safari report a loop as an error.
   const observer =
@@ -249,7 +255,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
     }
     for (const row of rows) row.update();
     element.classList.toggle('is-folded', folded);
-    head.setAttribute('aria-expanded', String(!folded));
+    head.setAttribute('aria-expanded', String(where === 'list' && !folded));
     list.hidden = folded || rows.length === 0;
     count.hidden = tracked.length < 2;
     setText(count, String(tracked.length));
@@ -259,7 +265,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
 
   function fit(): void {
     briefText = null;
-    if (list.hidden || element.offsetParent === null) return;
+    if (list.hidden || where !== 'list' || element.offsetParent === null) return;
     for (const row of rows) row.element.hidden = false;
     more.hidden = true;
     // First all heights, then the changes: one layout however many rows go.
@@ -281,7 +287,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
     if (element.hidden || !self || !store.available) return;
     const bearing = options.cameraBearing();
     tickBrief(self, bearing);
-    if (list.hidden) return;
+    if (list.hidden || where !== 'list') return;
     for (const row of rows) {
       if (!row.element.hidden) showWay(row, row.target(self), self, bearing);
     }
@@ -329,17 +335,64 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
 
   const stop = store.subscribe(draw);
 
-  let room: number | null = null;
-  function setRoom(height: number | null): void {
-    const next = height === null ? null : Math.max(0, Math.floor(height));
-    if (next !== room) {
-      room = next;
-      element.style.maxHeight = next === null ? '' : `${next}px`;
-      fit();
-    }
+  /** The column under the minimap, where the tracker was mounted. */
+  let home: HTMLElement | null = null;
+  /** Header and first row as they were measured last: a list that is not shown has no height. */
+  let least = LINE_PX + LIST_PADDING + 48;
+  let shape = '';
+  function place(host: HTMLElement): void {
+    home ??= element.parentElement;
+    if (!home || element.hidden) return;
+    const screen = host.getBoundingClientRect();
+    const scale = screen.width / host.offsetWidth || 1;
+    const local = (node: Element): Box => {
+      const { left, top, right, bottom } = node.getBoundingClientRect();
+      return {
+        left: (left - screen.left) / scale,
+        top: (top - screen.top) / scale,
+        right: (right - screen.left) / scale,
+        bottom: (bottom - screen.top) / scale,
+      };
+    };
+    const shown = (selector: string) =>
+      [...host.querySelectorAll(selector)].map(local).filter((box) => box.right > box.left);
+    const beside = host.querySelector(NARROWING) !== null;
+    const width = listWidth(host.offsetWidth, beside);
     const first = list.hidden ? undefined : rows[0]?.element;
-    const least = head.offsetHeight + (first ? first.offsetHeight + LIST_PADDING : 0);
-    element.classList.toggle('is-covered', next !== null && next < least);
+    if (where === 'list' && first && first.offsetHeight > 0) {
+      least = head.offsetHeight + first.offsetHeight + LIST_PADDING;
+    }
+    const [stone] = shown('.hud__right .travel-panel:not([hidden])');
+    const chat = dockOf(host);
+    const bar = chat && local(chat.before);
+    const next = trackerPlace({
+      column: local(home),
+      stone: stone?.bottom ?? null,
+      list: { width, height: list.hidden ? LINE_PX : least },
+      lineWidth: NARROW_PX,
+      dock: bar && { ...bar, top: bar.top - LINE_PX, bottom: bar.top },
+      windows: shown(WINDOWS),
+    });
+    const wide = stone && !beside ? stone.right - stone.left : NARROW_PX;
+    const height = next.place === 'list' ? next.height : null;
+    const to = next.place;
+    const foot = to === 'foot' ? host.querySelector('.hud__meta') : null;
+    const parent = to === 'dock' && chat ? chat.parent : (foot ?? home);
+    const before = to === 'dock' && chat ? chat.before : null;
+    const key = [to, height, Math.round(to === 'list' ? width : wide)].join();
+    if (key === shape && element.parentElement === parent && element.nextSibling === before) return;
+    shape = key;
+    where = to;
+    if (element.parentElement !== parent || element.nextSibling !== before) {
+      parent.insertBefore(element, before);
+    }
+    element.dataset.place = to;
+    element.classList.toggle('is-narrow', to === 'line' && wide <= NARROW_PX);
+    head.setAttribute('aria-expanded', String(to === 'list' && !store.tracking.folded));
+    element.style.maxHeight = height === null ? '' : `${height}px`;
+    setVars(element, { '--tracker-w': `${Math.round(to === 'list' ? width : wide)}px` });
+    fit();
+    tick();
   }
 
   return {
@@ -350,7 +403,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
     },
     tick,
     fit,
-    setRoom,
+    place,
     destroy() {
       stop();
       observer?.disconnect();
@@ -361,3 +414,17 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
 
 /** Lower padding of the list (quest-hud.css). */
 const LIST_PADDING = 6;
+/** Windows that can cover the column under the minimap, and those that leave it the width of the minimap. */
+const WINDOWS =
+  '.rl-frame:not([hidden]), .character-window:not([hidden]), .hud__skills:not([hidden])';
+const NARROWING = '.character-window:not([hidden]), .hud__skills:not([hidden])';
+
+/** Above the input of the chat, or above the tab of a folded one. */
+function dockOf(host: HTMLElement): { parent: Element; before: Element } | null {
+  const chat = host.querySelector('.hud__chat > .chat');
+  if (!chat?.parentElement) return null;
+  if (chat.classList.contains('chat--collapsed'))
+    return { parent: chat.parentElement, before: chat };
+  const bar = chat.querySelector('.chat__bar');
+  return bar?.parentElement ? { parent: bar.parentElement, before: bar } : null;
+}

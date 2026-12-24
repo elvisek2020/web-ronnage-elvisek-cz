@@ -39,6 +39,8 @@ sfx:
   death: { files: [sfx/death.ogg], volume: 0.8, bus: sfx }
   player_death: { files: [sfx/player_death.m4a], volume: 1, bus: sfx }
   level_up: { files: [sfx/level_up.ogg], volume: 1, bus: sfx }
+  # M4.18: ground that burns: the whoosh of a miss, slowed down to a short flare.
+  burn: { files: [sfx/miss_1.m4a, sfx/miss_2.m4a], volume: 0.5, bus: sfx, rate: 0.6 }
   ui_click: { files: [ui/click.ogg], volume: 0.7, bus: ui }
   ui_hover: { files: [ui/hover.ogg], volume: 0.4, bus: ui }
   menu_open: { files: [ui/menu_open.ogg], volume: 0.7, bus: ui }

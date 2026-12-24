@@ -1,7 +1,7 @@
 /**
  * M6.2 world atlas (docs/milestones/M6.2.md §12): the painted map of the whole zone, also the
  * source the minimap crops, with waystones (discovered ones glow), landmarks, regions with level
- * ranges, roads, the explored-area fog and the pin; a click on a discovered stone while standing
+ * ranges, roads and the explored-area fog; a click on a discovered stone while standing
  * at a stone starts `waystone_travel`. Owner W5 (apps/client/src/ui/atlas/**). Photo mode (W4)
  * opens it through `createWorldAtlas` with everything discovered.
  *
@@ -15,7 +15,7 @@ import type {
 } from '@ronnage/content-schema';
 import type { QuestNpcMark } from '@ronnage/shared';
 import type { Translate } from '../../i18n';
-import type { QuestTarget } from '../../quests/contracts';
+import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import type { FogGrid } from '../nav/fog';
 import type { ShownFog } from '../nav/known-regions';
@@ -45,10 +45,12 @@ export interface MapRights {
   readonly walk: boolean;
   /** Jump to any waystone, also an undiscovered one: gm and admin. */
   readonly jump: boolean;
+  /** M4.18: the location code beside the pointer: staff who switched it on in „Správa hry“. */
+  readonly coordinates: boolean;
 }
 
 /** An ordinary player: a map is for looking. */
-export const NO_MAP_RIGHTS: MapRights = { walk: false, jump: false };
+export const NO_MAP_RIGHTS: MapRights = { walk: false, jump: false, coordinates: false };
 
 export interface WorldAtlasOptions {
   zoneId: string;
@@ -79,10 +81,6 @@ export interface WorldAtlasOptions {
   onWalk?: (x: number, z: number) => void;
   /** M4.17: left click on a stone or its row in the side list, only with `MapRights.jump`. */
   onJump?: (waystoneId: string) => void;
-  /** Right click on the map (M4.15, was the left one): place the pin. Omitted = no pin. */
-  onSetPin?: (x: number, z: number) => void;
-  /** Right click on the pin / "Odebrat špendlík". */
-  onClearPin?: () => void;
   /** Close button (the overlay host closes the overlay); omitted = no button (photo mode). */
   onClose?: () => void;
   /**
@@ -136,7 +134,6 @@ export interface WorldAtlas {
   setRights(rights: MapRights): void;
   /** Mob and player dots of the client's AOI state. */
   setDots(dots: readonly AtlasDot[]): void;
-  setPin(pin: { x: number; z: number } | null): void;
   /** M4.15: the end of the running walk (gold flag, dashed line from the own marker). */
   setDestination(point: { x: number; z: number } | null): void;
   /** M4.15: a short message inside the map (it covers the HUD notices). */
@@ -147,6 +144,8 @@ export interface WorldAtlas {
   setMapKey(keyText: string): void;
   /** M6.1: marks of people and the areas of the tracked quests; the legend shows them from then on. */
   setQuests(quests: AtlasQuests): void;
+  /** M4.18: rare creatures of the own hunts that are here now (star with the name under the pointer). */
+  setRares(rares: readonly QuestHuntView[]): void;
   /** M6.1 „Ukázat na mapě“: the view goes to this place and marks it until the map closes. */
   focusPlace(target: QuestTarget): void;
   /** Centres the view on the own marker (zoomed in). */

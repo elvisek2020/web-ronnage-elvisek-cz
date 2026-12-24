@@ -7,10 +7,13 @@ ui.keys:
   # From the old key to the new ones, a line only for what changed for this player.
   changed_talk: 'Mluvit, sebrat, použít: {keys}{old, select, none {} other { (dřív {old})}}.'
   changed_attack: 'Útok: {key, select, none {} other {{key} nebo }}kliknutí na tvora{old, select, none {} other { (dřív {old})}}.'
+  changed_camera: 'Kamera: {keys, select, none {} other {{keys} nebo }}tažení pravým tlačítkem (dřív {old}).'
   changed_run: 'Běh je zapnutý pořád{shift, select, idle {, Shift už nic nedělá} other {}}.{key, select, none {} other { Na chůzi a zpátky přepíná {key}.}}'
   changed_bag: 'Batoh: {old}, nově i {key}.'
   # Between two keys of one action, with the spaces.
   or: ' nebo '
+  # Between the two keys that turn the camera.
+  and: ' a '
   changed_back: Původní klávesy vrátíš v Nastavení, v části Ovládání.
   # Buttons under the key table.
   classic: Původní klávesy
@@ -82,6 +85,4 @@ ui.fullscreen:
 ui.bar_drag:
   # Under the dragged picture when letting go takes the thing off the bar.
   remove: Odebrat z lišty
-  # The attack has no key of its own by default. {key} = key of the skill book, none = without one.
-  attack_gone: 'Útok už není na liště. Vrátíš ho z knihy dovedností{key, select, none {} other { ({key})}}.'
   slot_hint: Tažením změníš pořadí, tažením mimo lištu odebereš.

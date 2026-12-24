@@ -64,8 +64,8 @@ describe('tutorial panel content', () => {
 
   it('M4.8: the attack step names the attack and the sit key (rebindable)', () => {
     const bindings = defaultBindings();
-    expect(stepKeyParams({ attack: 'hotbar_1', sit: 'sit' }, bindings, t)).toEqual({
-      attack: '1',
+    expect(stepKeyParams({ attack: 'attack', sit: 'sit' }, bindings, t)).toEqual({
+      attack: 'E',
       sit: 'V',
     });
     bindings.sit = ['KeyB', null];
@@ -76,13 +76,13 @@ describe('tutorial panel content', () => {
     const view = { kind: 'step', stepIndex: 3 } as const;
     const bindings = defaultBindings();
     expect(tutorialPanelContent(tutorial, view, null, t, bindings)?.text).toBe(
-      'Klikni na tvora, nebo 1.',
+      'Klikni na tvora, nebo E.',
     );
     expect(tutorialPanelContent(tutorial, view, null, t, bindings, 'instant')?.text).toBe(
-      'Klikni na tvora, nebo 1.',
+      'Klikni na tvora, nebo E.',
     );
     expect(tutorialPanelContent(tutorial, view, null, t, bindings, 'second_click')?.text).toBe(
-      'Vyber tvora a klikni znovu, nebo 1.',
+      'Vyber tvora a klikni znovu, nebo E.',
     );
     expect(stepSettingParams('second_click', true)).toEqual({
       click_attack: 'second_click',

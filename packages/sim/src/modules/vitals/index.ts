@@ -20,6 +20,7 @@ import {
   OneHit,
   RegenCarry,
   RegenFactor,
+  RegenPause,
   RegenSources,
   StatModifiers,
 } from './components';
@@ -96,6 +97,7 @@ export const vitalsModule: GameModule = {
     CombatClock,
     RegenCarry,
     RegenFactor,
+    RegenPause,
     GearBonus,
     RegenSources,
     StatModifiers,

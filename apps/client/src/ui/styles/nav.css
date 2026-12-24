@@ -111,10 +111,23 @@
   clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%);
 }
 
-.nav-compass__marker--pin .nav-compass__glyph {
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: #e4553f;
+/* M4.18: the rare creature of a hunt is here. */
+.nav-compass__rare {
+  display: grid;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #e8c04a;
+  border-radius: 50%;
+  background: #1a0d06;
+  color: #ffe07a;
+  font-size: 12px;
+  line-height: 1;
+  place-items: center;
+}
+
+.nav-compass__rare::before {
+  content: '★';
 }
 
 /* M4.15: where the character is walking to. */
@@ -596,12 +609,6 @@
 
 .nav-map__swatch--aggressive {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-
-.nav-map__swatch--pin {
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: #e4553f;
 }
 
 .nav-map__swatch--town {

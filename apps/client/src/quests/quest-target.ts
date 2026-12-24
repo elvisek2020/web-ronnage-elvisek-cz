@@ -66,12 +66,20 @@ export function targetOfTask(
   from: GroundPoint,
   catalog: QuestCatalog,
   words: QuestWords,
+  /** M4.18: the rare creature an objective waits for, once it is there. */
+  sighted: (objectiveId: string) => (GroundPoint & { readonly name: string }) | null = () => null,
 ): QuestTarget | null {
   if (isReady(task, progress, bagCount)) {
     return personTarget(task.id, task.turnIn, words.goTo(task), true, words);
   }
   for (const objective of task.stages[progress.stage] ?? []) {
     if (objectiveState(objective, progress, bagCount).done) continue;
+    const rare = sighted(objective.id);
+    if (rare) {
+      const { x, z, name: label } = rare;
+      const goal = words.objective(task.id, objective);
+      return { questId: task.id, x, z, area: null, label, goal, ready: false, rare: true };
+    }
     const hint = hintToward(openHints(catalog, task.id, objective.id, progress), from);
     if (!hint) continue;
     const label =

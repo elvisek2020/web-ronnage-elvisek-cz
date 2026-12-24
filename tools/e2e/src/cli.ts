@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -96,6 +96,7 @@ import { runSteer } from './steer';
 import { runTown } from './town-scenario';
 import { runVerify } from './verify-scenario';
 import { runWorld } from './world';
+import { runWilds } from './world-wilds-scenario';
 
 const SCENARIOS = {
   m1: [runM1],
@@ -134,6 +135,8 @@ const SCENARIOS = {
   quest: [runQuest],
   /** M6.3: Kotvín: travel, walk, shops, quests, relog on the pier; before `maintenance`. */
   town: [runTown],
+  /** M4.18: ground that hurts and a rare hunt until the mob is down; before `maintenance`. */
+  wilds: [runWilds],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -161,6 +164,7 @@ const SCENARIOS = {
     runShop,
     runQuest,
     runTown,
+    runWilds,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -199,13 +203,14 @@ const SCENARIOS = {
     runShop,
     runQuest,
     runTown,
+    runWilds,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

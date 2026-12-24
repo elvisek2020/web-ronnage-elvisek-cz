@@ -3851,3 +3851,26 @@ Postgres advisory lock (`persistence/db.ts`), so parallel test files cannot race
 `boot()` from `@colyseus/testing` always binds the fixed port 2568; server tests therefore listen
 on an ephemeral port instead (`startRoomServer` in `apps/server/test/support-room.ts`, the HTTP
 tests in `support-http.ts`), so test files can run in parallel workers.
+
+## M4.18 contracts: ground that hurts, rare hunts, basic actions, best draught (protocol v11 additions, content v13 optional parts, no migration, settings v7)
+
+Spec `docs/milestones/M4.18.md` (§12 lists every place), ADRs 0070–0072.
+
+- **Protocol (additive):** S→C, owner only: `hazard_state {hazard: string | null}` (on a change and after every `self`) and `rare_sighting {mobId,
+entity, at: {x, z} | null}` (a new `entity` = the announcement; every 5 s after 8 m of movement; `null` = gone; after `quest_log`).
+  `combat_events` entry `hazard?` (`src` 0, no `skill`), `died.hazard?` (`killerId` null). `QuestEntry.hunt?: Record<objective, number>` = ordinary
+  kills since this hunter last had it (full until the called mob is dead); `QuestEntry.coming?: true` = it was called and appears within seconds.
+- **Hotbar:** `HotbarEntrySchema` += `{type: 'draught', id: 'healing' | 'mana'}` (stored as `type 'action', ref 'draught_<id>'`, older servers
+  read an empty slot); `HOTBAR_REJECT_REASONS` += `basic_action` (`error.hotbar_basic_action`): `attack` and `sit` are accepted only while one
+  lies on the stored bar (`applyHotbarSet`), so a swap sends the new slot first. `defaultBar` (`@ronnage/shared`) is the default of server and client.
+- **Shared:** `hazardBurn`, `hazardProbes`, `bestDraught`, `defaultBar`, `QuestProgress.hunt`.
+- **Sim:** module `hazards` (system `hazards.burn`, `update` 30; command `hazards.shelter {entity, away}`, events `hazards.burned`,
+  `hazards.changed`); `vitals.applyDamage(…, hazard)` = damage without a fight; component `GroundProof` of `movement` (set by `spawn` from
+  `mob.hazard_proof`); `callRare`, `isRareComing`, `isStrongMob`, `livingMobOf`; `quests/hunt.ts` (`openHuntsOf`, `isHuntComing`). Path costs in `movement/ground.ts`; steering does not know them.
+- **Room:** `rooms/zone-hazards.ts`, `rooms/rare-sightings.ts`.
+- **Content (optional):** `balance.hazards {interval_ms, release_ms, regen_pause_s, grace_s, grounds: {<ground>: {hp_pct_per_s, path_cost_m}}}`,
+  `balance.spawn.rare_arrival_s`, `mob.hazard_proof`, `item.draught`, `rare.after` of a spawn (required where a `rare_hunt` quest asks for the
+  mob, ≤ 20), `sfx.burn` and `rate` in `content/audio.yaml`. `MAX_ZONE_MOBS` 1 200.
+- **Client:** settings `interface.showLocation` (additive, per device, staff only); `giveAttackItsKey` (no version); account section `pins` is accepted by the
+  server for older clients, but neither read nor sent any more; `ronnage.mappin.v1.*` is deleted at start.
+- **Tools:** E2E scenario `wilds` (cracks and a whole rare hunt, in `game` and `all`), `settings` step 4b, `shop` step 8b.

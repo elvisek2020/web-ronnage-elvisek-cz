@@ -41,6 +41,11 @@ const ICONS = {
   ],
   // The desktop app (ADR 0054): an arrow into a tray.
   download: ['M12 4v11M7.5 10.5L12 15l4.5-4.5', 'M4.5 15.5V20h15v-4.5'],
+  // M4.18: ground that burns (chip beside the own effects).
+  flame: [
+    'M12.2 3c.6 3.3 5.3 5.6 5.3 10.6a5.5 5.5 0 0 1-11 .4c0-2.1 1.1-3.6 2.2-4.8.3 1.3.9 2 1.8 2.4-.4-3.2.2-6.3 1.7-8.6z',
+    'M12.2 19.1a2.4 2.4 0 0 0 2.3-2.5c0-1.5-1.3-2.3-1.9-3.7-1.3 1.2-2.7 2.2-2.7 3.8a2.3 2.3 0 0 0 2.3 2.4z',
+  ],
   back: ['M19.5 12h-15M10 6.5L4.5 12l5.5 5.5'],
   menu: ['M4.5 7h15M4.5 12h15M4.5 17h15'],
   close: ['M6 6l12 12M18 6L6 18'],
@@ -69,6 +74,8 @@ const ICONS = {
   ],
   // M7: the level lock badge of a skill slot / skill book row.
   lock: ['M7.5 11V8a4.5 4.5 0 0 1 9 0v3', 'M5.5 11h13v9.5h-13z', 'M12 14.5v2.5'],
+  // M4.18: „the best draught“ on a bar slot.
+  star: ['M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z'],
   // M4.9: rune glyphs engraved at the top of the HP / MP gauges (own drawings): the life rune is
   // a stave with a diamond heart and rising branches, the mind rune a stave with a hooked crescent.
   rune_life: ['M12 2.5v19', 'M12 8.5l3 3.5-3 3.5-3-3.5z', 'M12 6.5l4-3M12 6.5l-4-3', 'M9 21.5h6'],

@@ -10,6 +10,7 @@ import {
 } from '../../core';
 import {
   cellAt,
+  hazardGridFor,
   InZone,
   isInsideZone,
   navGridFor,
@@ -34,6 +35,7 @@ import {
   type PathRoute,
 } from './components';
 import { PATH_SEARCH_SECTION, ROUTE_SEARCH_SECTION } from './constants';
+import { avoidedGroundIn } from './ground';
 import {
   findPath,
   pathCostBound,
@@ -404,17 +406,40 @@ function searchPoints(
   let cells: GridCell[] = [start];
   let expanded = 0;
   if (goalCell.col !== start.col || goalCell.row !== start.row) {
-    const cap = ctx.content.balance.movement.max_search_nodes;
+    const { max_search_nodes: cap, search_nodes_when_busy: kept } = ctx.content.balance.movement;
     const allowance = searchAllowance(ctx, entity, lastTry);
     if (allowance.nodes < 1) return { ok: false, reason: MOVEMENT_ERRORS.busy, expanded: 0 };
     // A*, bounded by the length limit (M6.2: windowed around the start)
     const maxCost = pathCostBound(lengthLimitM, grid.cellSize);
-    const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
-      findPath(grid, start, goalCell, { maxNodes: allowance.nodes, maxCost }),
-    );
     const win = searchWindow(grid, start, maxCost);
     recordWindow(ctx.world, (win.c1 - win.c0 + 1) * (win.r1 - win.r0 + 1));
-    expanded = result.expanded;
+    // M4.18: first round the ground that hurts. The limits are lengths, not costs: when that way is too long, has too
+    // many corners or is not found soon enough, the plain search below decides as if the ground were harmless.
+    const avoid = avoidedGroundIn(ctx, entity, grid.zoneId, win);
+    // The plain search keeps at least what a busy tick allows, so a short click or the last try of a leg never fails for it.
+    const { nodes } = allowance;
+    const maxNodes = Math.floor(Math.min(nodes / 2, nodes - kept, cap * AROUND_SEARCH_SHARE));
+    let around = 0;
+    if (avoid !== undefined && maxNodes >= 1) {
+      const careful = profiled(ctx, PATH_SEARCH_SECTION, () =>
+        findPath(grid, start, goalCell, { maxNodes, maxCost, avoid }),
+      );
+      around = careful.expanded;
+      if (careful.ok) {
+        const points = smoothPath(grid, from, careful.cells, goal, avoid);
+        if (
+          pathLength(points) <= lengthLimitM &&
+          points.length <= ctx.content.balance.movement.max_waypoints
+        ) {
+          allowance.spend(around);
+          return { ok: true, points, expanded: around };
+        }
+      }
+    }
+    const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
+      findPath(grid, start, goalCell, { maxNodes: allowance.nodes - around, maxCost }),
+    );
+    expanded = around + result.expanded;
     allowance.spend(expanded);
     if (!result.ok) {
       let reason: MovementError = MOVEMENT_ERRORS.busy;
@@ -435,6 +460,12 @@ function searchPoints(
   }
   return { ok: true, points, expanded };
 }
+
+/**
+ * M4.18: the search round ground that hurts gets at most this share of `max_search_nodes` (and half of what is left), so
+ * the plain search after it can still cover nearly the whole area of a path of the longest length.
+ */
+const AROUND_SEARCH_SHARE = 0.25;
 
 /**
  * What one search of `entity` may expand now: its own credit, the zone backstop and the hard cap
@@ -470,8 +501,9 @@ function searchAllowance(
 type RouteRules = NonNullable<ContentBundle['balance']['movement']['route']>;
 
 /** The zone's coarse graph for the content's tile size. */
-function graphOf(grid: NavGrid, rules: RouteRules): RouteGraph {
-  return routeGraph(grid, Math.max(1, Math.round(rules.tile_m / grid.cellSize)));
+function graphOf(content: ContentBundle, grid: NavGrid, rules: RouteRules): RouteGraph {
+  const tileCells = Math.max(1, Math.round(rules.tile_m / grid.cellSize));
+  return routeGraph(grid, tileCells, hazardGridFor(content, grid.zoneId)?.cells);
 }
 
 /**
@@ -483,7 +515,7 @@ export function prepareNavigation(content: ContentBundle, zoneId: string): void 
   const grid = navGridFor(content, zoneId);
   navRegions(grid);
   const rules = content.balance.movement.route;
-  if (rules) graphOf(grid, rules);
+  if (rules) graphOf(content, grid, rules);
 }
 
 type PlannedRoute =
@@ -508,7 +540,7 @@ function planRoute(
 ): PlannedRoute {
   const { entity, position, grid } = mover;
   const movement = ctx.content.balance.movement;
-  const graph = graphOf(grid, rules);
+  const graph = graphOf(ctx.content, grid, rules);
   // A character on a blocked cell (map change) starts in the part next to it.
   const free = nearestWalkable(grid, position.x, position.z, movement.snap_radius_m);
   const startCell = free ? cellAt(grid, free.x, free.z) : null;
@@ -577,7 +609,7 @@ function planLeg(
   const movement = ctx.content.balance.movement;
   const rules = movement.route;
   if (!rules) return { ok: false, reason: MOVEMENT_ERRORS.detour, expanded: 0 };
-  const graph = graphOf(grid, rules);
+  const graph = graphOf(ctx.content, grid, rules);
   const { goal, nodes, next } = route;
   const limit = Math.max(movement.max_path_length_m, movement.max_detour_path_length_m);
   const legM = Math.min(movement.max_path_length_m, Math.max(rules.leg_min_m, speed * rules.leg_s));

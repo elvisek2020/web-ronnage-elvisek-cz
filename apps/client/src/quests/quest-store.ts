@@ -14,6 +14,7 @@ import type {
   QuestEntry,
   QuestLogMessage,
   QuestUpdateMessage,
+  RareSightingMessage,
 } from '@ronnage/protocol';
 import {
   acceptedTodayOf,
@@ -31,7 +32,13 @@ import {
 } from '@ronnage/shared';
 import type { InventoryModel } from '../inventory/inventory-model';
 import type { GroundPoint } from '../npc/contracts';
-import type { OpenQuestObject, QuestLead, QuestStore, QuestTarget } from './contracts';
+import type {
+  OpenQuestObject,
+  QuestHuntView,
+  QuestLead,
+  QuestStore,
+  QuestTarget,
+} from './contracts';
 import { targetOfGiver, targetOfTask } from './quest-target';
 import type { QuestWords } from './quest-text';
 import { trackedOrder, type QuestTracking } from './quest-tracking';
@@ -43,6 +50,8 @@ export interface QuestLogStoreOptions {
   tracking: QuestTracking;
   level: number;
   now?: () => number;
+  /** M4.18: drawn place of an entity in sight; a sighting is up to 5 s old. */
+  creatureAt?: (entity: number) => GroundPoint | null;
 }
 
 interface Log {
@@ -63,6 +72,14 @@ export interface GoalView {
   done: boolean;
   /** Belongs to a stage that has not come yet. */
   later: boolean;
+  /** M4.18: the goal waits for a rare creature: how far that is, or that it is here. */
+  hunt?: {
+    readonly kills: number;
+    readonly after: number;
+    readonly here: boolean;
+    /** It was called and comes within seconds. */
+    readonly coming?: true;
+  };
 }
 
 /** Id of the hand-in among the `steps` (objective ids are single letters). */
@@ -78,10 +95,11 @@ interface Views {
   marks: Map<string, QuestNpcMark | null>;
 }
 
-const progressOf = ({ stage, counts, points = {}, period }: QuestEntry): QuestProgress => ({
+const progressOf = ({ stage, counts, points = {}, hunt, period }: QuestEntry): QuestProgress => ({
   stage,
   counts,
   points,
+  ...(hunt ? { hunt } : {}),
   period,
 });
 
@@ -103,6 +121,12 @@ export class QuestLogStore implements QuestStore {
   private views: Views | null = null;
   /** Ready quests of the last notification, null = nothing to compare with. */
   private readyBefore: ReadonlySet<string> | null = null;
+  /** M4.18: rare creatures of the own hunts that live now, by template id. */
+  private readonly sightings = new Map<string, RareSightingMessage & { at: GroundPoint }>();
+  /** M4.18: living rare creatures already announced, by entity: a new log and every move tell them again. */
+  private readonly announced = new Set<number>();
+  /** M4.18: rare creatures that are on their way (`QuestEntry.coming`), until they come or the next update. */
+  private readonly called = new Set<string>();
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private readonly stopBag: () => void;
@@ -140,6 +164,10 @@ export class QuestLogStore implements QuestStore {
     };
     this.open = true;
     this.readyBefore = null;
+    // Told again after every log.
+    this.sightings.clear();
+    this.called.clear();
+    for (const entry of message.active) this.noteCalled(entry.questId, entry);
     this.tracking.sync([...this.log.active.keys()]);
     this.changed();
   }
@@ -154,6 +182,7 @@ export class QuestLogStore implements QuestStore {
 
   applyUpdate({ change, questId, entry }: QuestUpdateMessage): void {
     if (!this.log || !this.open) return;
+    this.noteCalled(questId, entry);
     if (entry) this.log.active.set(questId, progressOf(entry));
     else this.log.active.delete(questId);
     if (change === 'accepted') {
@@ -163,6 +192,22 @@ export class QuestLogStore implements QuestStore {
     }
     if (!entry) this.tracking.remove(questId);
     this.changed();
+  }
+
+  /** M4.18: the rare creature of a hunt came, moved on or is gone. True = announce it (once per creature). */
+  applySighting({ mobId, entity, at }: RareSightingMessage): boolean {
+    const known = this.sightings.get(mobId);
+    const isNews = at !== null && !this.announced.has(entity);
+    if (at === null) this.announced.delete(entity);
+    else this.announced.add(entity);
+    if (at) {
+      this.sightings.set(mobId, { mobId, entity, at });
+      this.called.delete(mobId);
+      if (known?.entity === entity) return isNews; // Only its place: views ask for it every time.
+    } else if (known?.entity !== entity) return false;
+    else this.sightings.delete(mobId);
+    this.changed();
+    return isNews;
   }
 
   /** Also for a quest the open log already lists as done (XP paid after a return). */
@@ -266,6 +311,7 @@ export class QuestLogStore implements QuestStore {
             ...(progress ? {} : { have: 0, done: false }),
             ...(index < stage ? { done: true } : {}),
             later: index > stage,
+            ...(index === stage ? this.huntOf(questId, objective.id) : {}),
           })),
     );
   }
@@ -312,7 +358,33 @@ export class QuestLogStore implements QuestStore {
     const task = this.task(questId);
     const progress = this.progress(questId);
     if (!task || !progress || !this.catalogValue) return null;
-    return targetOfTask(task, progress, this.bagCount, from, this.catalogValue, this.words);
+    return targetOfTask(
+      task,
+      progress,
+      this.bagCount,
+      from,
+      this.catalogValue,
+      this.words,
+      (objectiveId) => {
+        const hunt = this.catalogValue?.hunts?.[questId]?.[objectiveId];
+        const at = hunt && this.placeOf(hunt.mobId);
+        return at ? { ...at, name: this.words.mob(hunt.mobId) } : null;
+      },
+    );
+  }
+
+  hunts(): readonly QuestHuntView[] {
+    const { hunts = {} } = this.catalogValue ?? {};
+    return [...(this.who()?.active ?? [])].flatMap(([questId, progress]) =>
+      this.openObjectives(questId).flatMap(({ id }): QuestHuntView[] => {
+        const hunt = hunts[questId]?.[id];
+        if (!hunt) return [];
+        const { mobId, after } = hunt;
+        const kills = Math.min(progress.hunt?.[id] ?? 0, after);
+        const name = this.words.mob(mobId);
+        return [{ questId, objectiveId: id, mobId, name, kills, after, at: this.placeOf(mobId) }];
+      }),
+    );
   }
 
   openObjects(): readonly OpenQuestObject[] {
@@ -344,12 +416,59 @@ export class QuestLogStore implements QuestStore {
     return null;
   }
 
+  /** M4.18: pieces of this item all running quests together still take (the sale list keeps them back). */
+  piecesNeeded(itemId: string): number {
+    let pieces = 0;
+    for (const questId of this.who()?.active.keys() ?? []) {
+      const stages = this.task(questId)?.stages.slice(this.progress(questId)?.stage ?? 0) ?? [];
+      for (const objective of stages.flat()) {
+        if (objective.kind === 'deliver' && objective.item === itemId) pieces += objective.count;
+      }
+    }
+    return pieces;
+  }
+
+  /** M4.18: some quest or contract of the game asks for this item. */
+  isEverAsked(itemId: string): boolean {
+    const { quests = [], boards = [] } = this.catalogValue ?? {};
+    return [
+      ...quests.flatMap(({ stages }) => stages.flatMap((stage) => stage.objectives)),
+      ...boards.flatMap(({ contracts }) => contracts.map(({ objective }) => objective)),
+    ].some((objective) => objective.kind === 'deliver' && objective.item === itemId);
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
   // --- inside ---------------------------------------------------------------------------------------
+
+  /** Of an open goal that waits for a rare creature. */
+  private huntOf(questId: string, objectiveId: string): Pick<GoalView, 'hunt'> {
+    const hunt = this.hunts().find(
+      (one) => one.questId === questId && one.objectiveId === objectiveId,
+    );
+    if (!hunt) return {};
+    const { kills, after, at, mobId } = hunt;
+    const coming = at === null && this.called.has(mobId);
+    return { hunt: { kills, after, here: at !== null, ...(coming && { coming }) } };
+  }
+
+  private noteCalled(questId: string, entry: QuestUpdateMessage['entry']): void {
+    for (const { mobId } of Object.values(this.catalogValue?.hunts?.[questId] ?? {})) {
+      if (entry?.coming) this.called.add(mobId);
+      else this.called.delete(mobId);
+    }
+  }
+
+  /** M4.18: a rare creature that lives now: drawn where it is in sight, else where it was seen last. */
+  private placeOf(mobId: string): GroundPoint | null {
+    const seen = this.sightings.get(mobId);
+    if (!seen) return null;
+    const { x, z } = this.options.creatureAt?.(seen.entity) ?? seen.at;
+    return { x, z };
+  }
 
   private isStory(questId: string): boolean {
     return this.task(questId)?.kind === 'main';

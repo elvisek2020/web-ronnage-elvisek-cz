@@ -1,6 +1,6 @@
 /**
  * M4.5 orientation HUD (docs/milestones/M4.5.md §7.2–7.5): compass, minimap, zone map (M) with
- * pin and explored-area fog, area banner. Client only: it draws the zone scene the build already
+ * the explored-area fog, area banner. Client only: it draws the zone scene the build already
  * has and the entities of `state.players` / `state.mobs` (AOI), so nothing leaks.
  *
  * The app (writer W4) creates one `NavHud` per world visit, mounts `element` in the world HUD,
@@ -19,13 +19,7 @@
  * base once it is ready and shows the waystones; the area banner skips a repeated region
  * (`AreaAnnouncer`, the `valley` catch-all).
  */
-import type {
-  NpcGuideEntry,
-  QuestHint,
-  WorldGuide,
-  WorldGuideArea,
-  ZoneScene,
-} from '@ronnage/content-schema';
+import type { NpcGuideEntry, WorldGuide, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
 import type { QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
@@ -61,8 +55,11 @@ import { circleMarks, entityMarkStyle, minimapRadiusM, stepMinimapZoom } from '.
 import { createMinimapView } from './minimap-view';
 import { NavModel } from './nav-model';
 import {
+  huntPlaces,
+  minimapAreas,
   peopleMarks,
   questGoals,
+  rareSightings,
   trackedPlaces,
   trackedQuests,
   type QuestGoals,
@@ -103,7 +100,7 @@ export interface NavSource {
   destination(): { x: number; z: number } | null;
 }
 
-/** Storage used for the pin and the explored-area fog (localStorage; null = memory only). */
+/** Storage used for the explored-area fog (localStorage; null = memory only). */
 export type NavStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 export interface NavHudOptions {
@@ -121,7 +118,7 @@ export interface NavHudOptions {
    */
   moveTo: (x: number, z: number) => void;
   storage: NavStorage | null;
-  /** Character id: pin and fog are stored per character and zone. */
+  /** Character id: the fog is stored per character and zone. */
   characterId: string;
   /** M6.2: a click on a known waystone in the atlas while standing at a known stone. */
   onTravel?: (waystoneId: string) => void;
@@ -200,14 +197,6 @@ export const ARRIVAL_BANNER_MS = 700;
 export const MINIMAP_TURN_MS = 33;
 
 const NO_GOALS: QuestGoals = { first: null, next: null };
-
-/** The area of a goal as a hint (one drawing for the minimap and the atlas). */
-function areaOf({ x, z, area }: QuestTarget): QuestHint {
-  if (area?.shape === 'rect') return { zone: '', ...area };
-  return area
-    ? { shape: 'circle', zone: '', x, z, radius: area.radius }
-    : { shape: 'point', zone: '', x, z };
-}
 
 function now(): number {
   return typeof performance === 'undefined' ? Date.now() : performance.now();
@@ -332,7 +321,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     if (!quests || !pose || quests.who() === null) return;
     goals = questGoals(quests, pose);
     if (!goals.next) return;
-    compass.setQuestMark(goals.next.kind);
+    compass.setQuestMark(goals.next.rare ? 'rare' : goals.next.kind);
     if (goals.next.goal !== goalLabel) {
       goalLabel = goals.next.goal;
       compass.setMarkerTitle('quest', goalLabel);
@@ -355,7 +344,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
         const mark = quests.markOf(id);
         return mark ? [[id, mark] as const] : [];
       }),
-      places: trackedPlaces(quests),
+      places: [...trackedPlaces(quests), ...huntPlaces(quests)],
       tracked: trackedQuests(quests),
     });
   };
@@ -368,8 +357,6 @@ export function createNavHud(options: NavHudOptions): NavHud {
     // The town marker leads home; inside the town it would only sit under the own feet.
     const town = model.zoneGuide.town;
     if (town && model.area?.kind !== 'town') markers.push({ id: 'town', x: town.x, z: town.z });
-    const pin = model.pin;
-    if (pin) markers.push({ id: 'pin', x: pin.x, z: pin.z });
     // M6.2: the nearest known waystone (not the one the character stands at, not next to town).
     const stone = pose ? nearestCompassWaystone(model.zoneGuide, waystonesKnown, pose, town) : null;
     if (stone) {
@@ -412,20 +399,18 @@ export function createNavHud(options: NavHudOptions): NavHud {
       raster,
       rasterPxPerM,
       showNorth: ui.minimapRotate,
-      areas: [...new Set([goals.first, goals.next])].flatMap((goal) =>
-        goal?.area ? [areaOf(goal)] : [],
-      ),
+      areas: quests ? minimapAreas(quests, goals) : [],
       marks: (radiusPx) =>
         circleMarks({ ...view, radiusPx }, source.entities(), {
           selfLevel: source.selfLevel(),
           conBands: model.conBands,
           targetId: source.targetId(),
-          pin: model.pin,
           town: model.zoneGuide.town,
           destination: source.destination(),
           people,
           questMarks,
           goal: goals.next,
+          rares: quests ? rareSightings(quests) : [],
           waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
             id: stone.id,
             x: stone.x,
@@ -460,7 +445,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     }
     dots.sort((a, b) => Number(a.ring) - Number(b.ring));
     atlas.setDots(dots);
-    atlas.setPin(model.pin);
+    atlas.setRares(quests ? rareSightings(quests) : []);
     atlas.setDestination(source.destination());
     atlas.setSelfLevel(selfLevel);
     if (atlasFogVersion !== model.shownVersion) {
@@ -485,14 +470,12 @@ export function createNavHud(options: NavHudOptions): NavHud {
     }
     // The target last (on top).
     dots.sort((a, b) => Number(a.ring) - Number(b.ring));
-    map.view.setPinPresent(model.pin !== null);
     map.view.draw({
       raster,
       fog: model.shownFog,
       fogVersion: model.shownVersion,
       self: pose,
       dots,
-      pin: model.pin,
       town: model.zoneGuide.town,
       destination: source.destination(),
     });
@@ -638,14 +621,6 @@ export function createNavHud(options: NavHudOptions): NavHud {
       onTravel: (id) => options.onTravel?.(id),
       onJump: (id) => options.onJump?.(id),
       onWalk: walkTo,
-      onSetPin: (x, z) => {
-        model.setPin(x, z);
-        drawMap(source.selfPose());
-      },
-      onClearPin: () => {
-        model.clearPin();
-        drawMap(source.selfPose());
-      },
       onClose: closeMap,
     });
     created.setDiscoveries(waystonesKnown, landmarksKnown);
@@ -705,14 +680,6 @@ export function createNavHud(options: NavHudOptions): NavHud {
       zoneDepth: zone.depth,
       areas: model.zoneGuide.areas,
       onWalk: walkTo,
-      onSetPin: (x, z) => {
-        model.setPin(x, z);
-        drawMap(source.selfPose());
-      },
-      onClearPin: () => {
-        model.clearPin();
-        drawMap(source.selfPose());
-      },
       onClose: closeMap,
     });
     const handle = options.overlays.open({
@@ -758,7 +725,6 @@ export function createNavHud(options: NavHudOptions): NavHud {
     else if (atlas?.painted) useAtlasRaster();
     const town = model.townArea;
     compass.setMarkerTitle('town', town ? t('ui.nav.marker_town', { name: t(town.nameKey) }) : '');
-    compass.setMarkerTitle('pin', t('ui.nav.marker_pin'));
     compass.setMarkerTitle('route', t('ui.route.marker'));
     updateAreaLabel();
     lastTick = Number.NEGATIVE_INFINITY;

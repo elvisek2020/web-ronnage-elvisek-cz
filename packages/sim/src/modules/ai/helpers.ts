@@ -4,7 +4,7 @@ import { startAutoAttack, stopAutoAttack } from '../combat';
 import { isMoving, MovePath, planMove, speedFactorOf, stopMoving } from '../movement';
 import { Level } from '../progression';
 import { Position } from '../spatial';
-import { mobTemplateOf } from '../spawn';
+import { isStrongMob, mobTemplateOf } from '../spawn';
 import { healFull, Health, isAlive } from '../vitals';
 import { Brain, Dormant, type BrainState } from './components';
 import { AI_MOVE_BY, FLEE_EXTRA_S, FLEE_PATH_FACTOR, HOME_PATH_EXTRA_M } from './constants';
@@ -36,7 +36,7 @@ export function haltWander(ctx: SimContext, mob: EntityId): void {
  * home. Every other mob is ordinary: it keeps its wounds and can always be fought again.
  */
 export function resetsOnLeash(template: MobTemplate): boolean {
-  return template.rank === 'rare' || template.ai.leash_reset === true;
+  return isStrongMob(template);
 }
 
 /** M4.13: how far from home (m) an ordinary mob follows a live fight. */

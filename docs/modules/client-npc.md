@@ -16,21 +16,21 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 
 ## Soubory
 
-| Soubor                         | Co dělá                                                                                                                                         |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `net/npc-messages.ts`          | kontrola tvaru šesti zpráv S→C, stropy z `NPC_LIMITS`, texty odmítnutí jen z tabulek protokolu                                                  |
-| `npc/npc-controller.ts`        | stav rozhovoru: cesta k postavě, otevřené okno, volba, zavření, „už víš“                                                                        |
-| `npc/dialogue-model.ts`        | skupiny, pořadí a čísla řádků, hustota seznamu, ikony rolí (čisté)                                                                              |
-| `npc/contracts.ts`             | rozhraní světa (`NpcLayer`) a přípojky úkolů M6.1                                                                                               |
-| `shop/shop-model.ts`           | čistá pravidla: porovnání, skupiny zboží, co se otevře vybrané, list (`dealOf`), otázky, soupis k prodeji                                       |
-| `shop/shop-desk.ts`            | stav okna obchodu bez DOM: výběr, počet, otázka, právě koupené a prodané                                                                        |
-| `shop/shop-net.ts`             | jeden požadavek naráz, konec podle důvodu delty, 8 s bez odpovědi, „Koupit a nasadit“                                                           |
-| `npc/talk-view.ts`             | kam se posune obraz, aby oba stáli nad oknem (čisté)                                                                                            |
-| `shop/bag-grid.ts`             | šipky v batohu s mezerami (čisté)                                                                                                               |
-| `inventory/mutation-budget.ts` | zrcadlo `INVENTORY_MUTATION_RATE_LIMIT`, společné pro batoh a obchod                                                                            |
-| `ui/npc/npc-windows.ts`        | spojení všeho pro jednu návštěvu světa (`createNpcWindows`), volá ho `app.ts`                                                                   |
-| `ui/npc/dialogue-window.ts`    | okno rozhovoru                                                                                                                                  |
-| `ui/shop/*`                    | okno obchodu: `goods-column` (zboží, zpětný odkup), `deed` (list), `bag-column` (batoh, „Máš na sobě“, haraburdí), `shop-window` (myš, klávesy) |
+| Soubor                         | Co dělá                                                                                                                                                    |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `net/npc-messages.ts`          | kontrola tvaru šesti zpráv S→C, stropy z `NPC_LIMITS`, texty odmítnutí jen z tabulek protokolu                                                             |
+| `npc/npc-controller.ts`        | stav rozhovoru: cesta k postavě, otevřené okno, volba, zavření, „už víš“                                                                                   |
+| `npc/dialogue-model.ts`        | skupiny, pořadí a čísla řádků, hustota seznamu, ikony rolí (čisté)                                                                                         |
+| `npc/contracts.ts`             | rozhraní světa (`NpcLayer`) a přípojky úkolů M6.1                                                                                                          |
+| `shop/shop-model.ts`           | čistá pravidla: porovnání, skupiny zboží, co se otevře vybrané, list (`dealOf`), otázky, soupis k prodeji                                                  |
+| `shop/shop-desk.ts`            | stav okna obchodu bez DOM: výběr, počet, otázka, právě koupené a prodané                                                                                   |
+| `shop/shop-net.ts`             | jeden požadavek naráz, konec podle důvodu delty, 8 s bez odpovědi, „Koupit a nasadit“                                                                      |
+| `npc/talk-view.ts`             | kam se posune obraz, aby oba stáli nad oknem (čisté)                                                                                                       |
+| `shop/bag-grid.ts`             | šipky v batohu s mezerami (čisté)                                                                                                                          |
+| `inventory/mutation-budget.ts` | zrcadlo `INVENTORY_MUTATION_RATE_LIMIT`, společné pro batoh a obchod                                                                                       |
+| `ui/npc/npc-windows.ts`        | spojení všeho pro jednu návštěvu světa (`createNpcWindows`), volá ho `app.ts`                                                                              |
+| `ui/npc/dialogue-window.ts`    | okno rozhovoru                                                                                                                                             |
+| `ui/shop/*`                    | okno obchodu: `goods-column` (zboží, zpětný odkup), `deed` (list), `sale-list` (soupis), `bag-column` (batoh, „Máš na sobě“), `shop-window` (myš, klávesy) |
 
 ## Rozhovor
 
@@ -100,13 +100,33 @@ Vlevo zboží, uprostřed jediný list s vybranou věcí, vpravo batoh. V úzké
   (`is-roomy`); bez porovnání jdou počet a součet hned pod ni (`is-bare`). Tlačítka zůstávají na místě.
 - Prodej z batohu nabízí celý stoh. Po prodeji list ukáže, co odešlo (nejvýš šest obrázků a „+N“), a částku;
   jednu věc jde „Vzít zpět“ rovnou, u více vede tlačítko na záložku „Zpětný odkup“.
-- Soupis haraburdí: suroviny zaškrtnuté (kromě těch na úkol), pod nimi nezaškrtnutá obyčejná výbava,
-  která neposílí. Když nic není předem zaškrtnuté, tlačítko jen nabídne „Projít věci k prodeji“ s počtem.
-  Nejvýš 40 řádků na zprávu, další dávka až po předchozí odpovědi, jedno razítko.
+- Po větším prodeji, než kolik si obchodník nechává (deset řádků), to list řekne (`ui.sale.back_limit`).
 - Odmítnutí nechá stránku a napíše důvod pod součet i do hlavičky (bez uvozovek, mluví hra). Jakmile
   přestane platit, vrátí se věta obchodníka (`clearNote`).
 - Nákup, prodej a zpětný odkup nemají oznámení „Získáno“; do Deníku jde jeden řádek
   „Nákup: … za …“ / „Prodej: … za …“ (`journalOfTrade`).
+
+### Soupis k prodeji (M4.18)
+
+Prodat jde cokoli najednou: soupis (`ShopDesk`, mapa instance → kusy) leží na listu místo kupního listu (`ui/shop/sale-list.ts`).
+
+- **Do soupisu:** zaškrtnutí v rohu věci (při najetí a fokusu, při otevřeném soupisu na všech), Ctrl nebo Cmd + klik, `Shift + Enter`, nebo
+  tlačítko „Prodat víc věcí“ pod batohem. To začne soupis se všemi volnými surovinami a jejich cenu má na sobě (dřívější „Prodat
+  haraburdí“). Při otevřeném soupisu každý klik i pravé tlačítko věc přidá nebo vyřadí;
+  druhá půlka dvojkliku se zahodí, jinak by věc hned zase vypadla. Řádek kláves dole říká, co klik, `Enter` a `Esc` v soupisu dělají. Ctrl + klik na Macu je pravé tlačítko, proto
+  nikdy neprodá hned.
+- **Celé druhy** (`isOfKind`): Haraburdí (suroviny, které žádný úkol hry nechce), Suroviny, Slabší výbava (obyčejná a neobvyklá, horší nebo
+  stejná jako nošená, i pro jiné povolání; věc v něčem lepší a v něčem horší ne), Lektvary a jídlo; „Nic“ soupis vyprázdní. Výběr
+  svítí, když je v soupisu celý druh, a má pomlčku (`aria-pressed="mixed"`), když jen část. Klik doplní, co chybí, a kusy nastavené ručně
+  nechá; když nechybí nic, druh vyřadí. Vzácné a epické věci jen ručně, v soupisu mají ◆ a otázka před prodejem je jmenuje.
+- **Část hromádky:** − číslo +, „vše“, číslo jde i napsat (platí po `Enter` nebo opuštění pole). Nepoužitelné „vše“ jen zešedne, nikdy nezmizí:
+  fokus by spadl na stránku a další `Enter` by prodal celý soupis.
+- **Chráněné:** co ještě chtějí rozdělané úkoly (`NeededItems.pieces`, součet přes úkoly), zůstává z prvních hromádek; přidat jdou jen
+  kusy navíc („12 z 20“ se značkou úkolu). Věc, ze které nezbývá nic, je šedá bez zaškrtnutí a po kliknutí list řekne proč. Nošené věci
+  v batohu nejsou.
+- **Prodej** je jedno `shop_sell` (nejvýš 40 řádků, jedna transakce). List pak ukáže obrázky, počet a částku; Deník jmenuje prvních šest věcí.
+- Pohled na zboží soupis neztratí, tlačítko pod batohem ho vrátí. `Esc` a „Zrušit“ ho zahodí (nejdřív otázku). Soupis se sám opraví, když
+  věc zmizí nebo se hromádka zmenší.
 
 ### Čekání na odpověď
 
@@ -117,21 +137,23 @@ limit dovolí (mezera 350 ms mezi obchody a společný kbelík s batohem).
 
 ## Myš a klávesy
 
-| Vstup                | Rozhovor              | Obchod                                                      |
-| -------------------- | --------------------- | ----------------------------------------------------------- |
-| klik                 | odpověď               | vybere                                                      |
-| dvojklik             | –                     | koupí jeden kus / prodá celý stoh                           |
-| pravé tlačítko       | –                     | v batohu prodá, na zboží jen vybere                         |
-| `1`–`9`, `0`         | řádek                 | nechává liště akcí                                          |
-| `Enter`              | zaměřený řádek        | zlaté tlačítko, na jiném tlačítku to tlačítko               |
-| `F`, mezerník        | jako `Enter`          | `F` nic, mezerník jen tlačítko s fokusem                    |
-| `↑` `↓`              | mezi řádky            | výběr                                                       |
-| `←` `→`              | –                     | zboží ↔ batoh, v batohu po věcech; na záložce další záložka |
-| `+` `−`              | –                     | počet (na české klávesnici horní řada číslic zůstává liště) |
-| `Alt`                | –                     | výkupní ceny                                                |
-| `Tab`, `Home`, `End` | pohyb                 | pohyb                                                       |
-| `I`                  | konec, batoh          | fokus do batohu                                             |
-| `Esc`                | stránka úkolu → konec | otázka → soupis → zavře obchod i rozhovor                   |
+| Vstup                | Rozhovor              | Obchod                                                                 |
+| -------------------- | --------------------- | ---------------------------------------------------------------------- |
+| klik                 | odpověď               | vybere                                                                 |
+| dvojklik             | –                     | koupí jeden kus / prodá celý stoh                                      |
+| pravé tlačítko       | –                     | v batohu prodá, na zboží jen vybere, v soupisu přidá                   |
+| Ctrl / Cmd + klik    | –                     | věc do soupisu a z něj                                                 |
+| `Shift + Enter`      | –                     | totéž pro věc s fokusem                                                |
+| `1`–`9`, `0`         | řádek                 | nechává liště akcí                                                     |
+| `Enter`              | zaměřený řádek        | zlaté tlačítko, na jiném tlačítku to tlačítko; v soupisu na věci přidá |
+| `F`, mezerník        | jako `Enter`          | `F` nic, mezerník jen tlačítko s fokusem                               |
+| `↑` `↓`              | mezi řádky            | výběr                                                                  |
+| `←` `→`              | –                     | zboží ↔ batoh, v batohu po věcech; na záložce další záložka            |
+| `+` `−`              | –                     | počet (na české klávesnici horní řada číslic zůstává liště)            |
+| `Alt`                | –                     | výkupní ceny                                                           |
+| `Tab`, `Home`, `End` | pohyb                 | pohyb                                                                  |
+| `I`                  | konec, batoh          | fokus do batohu                                                        |
+| `Esc`                | stránka úkolu → konec | otázka → soupis → zavře obchod i rozhovor                              |
 
 Dokud obchod čeká na odpověď, šipky výběrem ani fokusem nehnou: `Enter` potom patří řádku, který svítí.
 Druhá půlka dvojkliku na tlačítko listu se zahodí, když mu první dala jiný význam (otázka, „Nasadit“,
@@ -150,7 +172,8 @@ Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro strá
 
 - `DialogueExtension.rows(npcId)` přidá řádky do skupin `story`, `side` a `contracts`; `open(id, host)` smí ukázat stránku ve
   stejném rámu (`host.openPage(element, keys)`; klávesy dostává stránka první, `Esc` ji zavře).
-- `NeededItems.questFor(itemId)`: odznak v batohu, nezaškrtnuto v soupisu, otázka před prodejem.
+- `NeededItems.questFor(itemId)`: odznak v batohu a otázka před prodejem jedné věci; `pieces` (kolik kusů rozdělané úkoly ještě chtějí)
+  a `asked` (chce ji vůbec nějaký úkol hry) pro soupis.
 
 ## Testy
 

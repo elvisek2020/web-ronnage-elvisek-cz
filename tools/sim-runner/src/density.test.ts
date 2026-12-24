@@ -57,7 +57,7 @@ const MAX_EMPTY_CELLS = 40;
 const COAST_Z = 1024;
 const COAST_AREA = 'harbor_vale';
 const PORT_AREA = 'kotvin';
-const COAST_MOBS = 54;
+const COAST_MOBS = 150;
 /** Empty cells of the coast outside the port (pass, roads, lighthouse rock). */
 const COAST_MAX_EMPTY_CELLS = 14;
 /**
@@ -68,6 +68,15 @@ const OPEN_M = 10;
 const OPEN_RAYS = 16;
 const OPEN_MIN_SHARE = 0.2;
 const OPEN_MIN_MEAN = 0.65;
+/** M4.18: how far one looks for company, and the share of the ground outside the valley and the towns without any. */
+const COMPANY_M = 32;
+const COMPANY_STEP_M = 8;
+const MAX_LONELY_SHARE = 0.15;
+/** M4.18: living mobs of the zone, now at least and before. */
+const MIN_MOBS = 1100;
+const MOBS_BEFORE = 645;
+/** M4.18: two round groups with hunters stay this far apart, edge to edge: one is pulled without the other. */
+const GROUP_GAP_M = 10;
 /** Without players almost every mob sleeps (M6.2 dormancy, tick budget of §3.5). */
 const MIN_DORMANT_SHARE = 0.95;
 const SETTLE_TICKS = 50;
@@ -232,6 +241,56 @@ describe('mob density of the open world (M4.13)', () => {
     expect(inland.length, inland.map(at).join(' ')).toBeLessThanOrEqual(MAX_EMPTY_CELLS);
   });
 
+  it('leaves hardly any ground outside the towns without company (M4.18)', () => {
+    const list = homes[0] as Home[];
+    expect(list.length).toBeGreaterThanOrEqual(MIN_MOBS);
+    const towns = zone.areas.filter(({ kind }) => kind === 'town');
+    const reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
+    /** Share of the open ground farther than `COMPANY_M` from every one of these creatures. */
+    const lonely = (company: readonly Home[], from: number, to: number): number => {
+      let all = 0;
+      let alone = 0;
+      for (let z = from + COMPANY_STEP_M / 2; z < to; z += COMPANY_STEP_M) {
+        for (let x = COMPANY_STEP_M / 2; x < zone.size.width; x += COMPANY_STEP_M) {
+          if (reached[cellIndexAt(grid, x, z)] !== 1 || (x < 256 && z < 256)) continue;
+          if (towns.some(({ rect }) => outside(rect, { x, z }) === 0)) continue;
+          all += 1;
+          if (!company.some((h) => Math.hypot(h.x - x, h.z - z) <= COMPANY_M)) alone += 1;
+        }
+      }
+      return alone / all;
+    };
+    // The spawns of M4.18 stand at the end of the list, so the first ones are the world before it: 27 and 43 %.
+    const before = list.slice(0, MOBS_BEFORE);
+    for (const [from, to] of [
+      [0, COAST_Z],
+      [COAST_Z, zone.size.depth],
+    ] as const) {
+      expect(lonely(before, from, to)).toBeGreaterThan(0.25);
+      expect(lonely(list, from, to)).toBeLessThanOrEqual(MAX_LONELY_SHARE);
+    }
+  });
+
+  it('leaves room between round groups with hunters (M4.18)', () => {
+    const groups = new Map<string, { x: number; z: number; radius: number; hunts: boolean }>();
+    for (const spawn of zone.spawns) {
+      if (!('center' in spawn)) continue;
+      const { x, z } = spawn.center;
+      const group = groups.get(`${x}|${z}`) ?? { x, z, radius: spawn.radius, hunts: false };
+      group.hunts ||= content.mobs[spawn.mob]?.ai.type === 'aggressive';
+      groups.set(`${x}|${z}`, group);
+    }
+    const hunters = [...groups.values()].filter(({ hunts }) => hunts);
+    expect(hunters.length).toBeGreaterThan(20);
+    for (const a of hunters) {
+      for (const b of hunters) {
+        if (a === b) continue;
+        const gap = Math.hypot(a.x - b.x, a.z - b.z) - a.radius - b.radius;
+        expect(gap, `${at(a)} and ${at(b)}`).toBeGreaterThanOrEqual(GROUP_GAP_M);
+      }
+    }
+  });
+
   it('lets the world sleep while nobody is around', () => {
     const sim = sims[0] as Simulation;
     for (let i = 0; i < SETTLE_TICKS; i++) sim.step();
@@ -244,7 +303,7 @@ describe('mob density of the open world (M4.13)', () => {
 describe('the coast (M6.3)', () => {
   const coastOf = (list: Home[]) => list.filter((h) => h.z >= COAST_Z);
 
-  it('has its 54 mobs inside the region and nobody aggressive near the port or its people', () => {
+  it('has its 150 mobs inside the region and nobody aggressive near the port or its people', () => {
     const vale = rectOf(COAST_AREA);
     const port = rectOf(PORT_AREA);
     const people = zone.npcs.filter((npc) => npc.z >= COAST_Z);

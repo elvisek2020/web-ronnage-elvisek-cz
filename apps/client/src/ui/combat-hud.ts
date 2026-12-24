@@ -19,11 +19,14 @@
  * every HUD panel; static with reduced motion).
  * M4.13 (docs/milestones/M4.13.md §4.1): the vitals row spans the bar and the window buttons
  * (gauges.css `--row-width`), the medallion in its middle.
+ * M4.18 (docs/milestones/M4.18.md §8): attack and sit stand in their own group left of the bar
+ * (`basic-actions.ts`), the vitals row spans all three groups.
  */
 import type { ConBand } from '@ronnage/content-schema';
 import { CON_BANDS } from '@ronnage/content-schema';
 import type { SitStateMessage, VitalsMessage } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
+import { primaryKeyText, type KeyBindings } from '../input/keymap';
 import {
   boundKeyText,
   createActionBar,
@@ -31,6 +34,7 @@ import {
   type ActionBarState,
   type AttackStyle,
 } from './action-bar';
+import { createBasicActions } from './basic-actions';
 import { button, el } from './dom';
 import type { DragLayer, DragPayload } from './drag';
 import { createHudMenu, type HudMenu, type HudMenuItemId } from './hud-menu';
@@ -122,21 +126,19 @@ export interface CombatHud {
   setAutoAttacking(active: boolean): void;
   /** M4.8: the last `sit_state` (null = none yet in this room). */
   setSitState(state: SitStateMessage | null): void;
-  /**
-   * M4.8: display text of the `sit` key (`primaryKeyText`) for the slot hint and tooltip; the
-   * "unbound" text or null hides the hint.
-   */
-  setSitKey(keyText: string | null): void;
-  /** M4.8.1: display text of the `attack` key, same rules as `setSitKey`. */
-  setAttackKey(keyText: string | null): void;
+  /** Keys of attack and sit: caps and tooltips of their buttons (M4.18), hints of old bar slots. */
+  setActionKeys(bindings: KeyBindings): void;
   /** M7: hotbar entries, slot keys, catalog, known skills, level (re-renders the bar). */
   setSkillContext(context: SkillBarContext): void;
   /** M7: where cooldowns, casts and effects are read from (null = none: static bar). */
   setSkillSource(source: SkillHudSource | null): void;
   /** M7: the current bar entries (what a slot key activates). */
   readonly entries: ActionBarState['entries'];
-  /** Shows the death overlay; `killedBy` is the killer's display name if known. */
-  showDeath(killedBy: string | null): void;
+  /**
+   * Shows the death overlay; `killedBy` is the killer's display name if known, `line` (M4.18) a whole sentence instead
+   * (the ground did it).
+   */
+  showDeath(killedBy: string | null, line?: string): void;
   hideDeath(): void;
   readonly deathShown: boolean;
 }
@@ -230,6 +232,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     ownLevel,
     mp.element,
   );
+  const basics = createBasicActions({ t, attack: options.attack, toggleSit: options.toggleSit });
   // M4.11: window buttons right of the bar (the App toggles the panels).
   const hudMenu = createHudMenu({ t, activate: (id) => options.openWindow?.(id) });
   // M4.9: the M4.8 rest chip ("Odpočíváš (regenerace ×N)") is gone; a seated character shows
@@ -237,6 +240,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   const own = el(
     'div',
     { className: 'combat-hud', attrs: { 'data-testid': 'combat-hud' } },
+    basics.element,
     el('div', { className: 'combat-hud__center' }, ownCast.element, vitals, actionBar.element),
     hudMenu.element,
     hp.note,
@@ -294,6 +298,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   const render = () => {
     if (source) Object.assign(slots, source.timers(performance.now()));
     actionBar.render(slots);
+    basics.render(slots);
     own.classList.toggle('combat-hud--attacking', slots.autoAttacking && !slots.dead);
     own.classList.toggle('combat-hud--sitting', slots.sitState?.sitting === true && !slots.dead);
     own.classList.toggle('combat-hud--dead', slots.dead);
@@ -395,12 +400,10 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       slots.sitState = state;
       render();
     },
-    setSitKey(keyText) {
-      slots.sitKey = boundKeyText(keyText, unbound);
-      render();
-    },
-    setAttackKey(keyText) {
-      slots.attackKey = boundKeyText(keyText, unbound);
+    setActionKeys(bindings) {
+      basics.setKeys(bindings);
+      slots.attackKey = boundKeyText(primaryKeyText(bindings, 'attack', t), unbound);
+      slots.sitKey = boundKeyText(primaryKeyText(bindings, 'sit', t), unbound);
       render();
     },
     setSkillContext(context) {
@@ -434,11 +437,12 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     get entries() {
       return slots.entries;
     },
-    showDeath(killedBy) {
+    showDeath(killedBy, line) {
       slots.dead = true;
       render();
       deathText.textContent =
-        killedBy === null ? t('ui.death.killed') : t('ui.death.killed_by', { name: killedBy });
+        line ??
+        (killedBy === null ? t('ui.death.killed') : t('ui.death.killed_by', { name: killedBy }));
       if (death.hidden) {
         death.hidden = false;
         respawnButton.focus();

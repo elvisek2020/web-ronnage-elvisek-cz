@@ -16,7 +16,7 @@ const state = () => new SkillClientState(TEST_SKILL_CATALOG, 'class.warden');
 describe('SkillClientState', () => {
   it('starts with the default bar and takes the server bar', () => {
     const skills = state();
-    expect(skills.hotbar[1]).toEqual({ type: 'skill', id: 'skill.heavy_blow' });
+    expect(skills.hotbar[0]).toEqual({ type: 'skill', id: 'skill.heavy_blow' });
     expect(skills.hotbarFromServer).toBe(false);
     skills.setHotbar([{ type: 'action', id: 'sit' }, null]);
     // M4.9: padded to the ten slots of the content.

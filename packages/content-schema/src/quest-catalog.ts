@@ -8,7 +8,7 @@
  * The parts keep their content shapes on purpose: the pure functions of `@ronnage/shared` `quests.ts`
  * take the bundle part and this catalog alike, so server and client answer the same.
  */
-import type { DropTable, Mob, Zone } from './schemas';
+import type { DropTable, Mob, Zone, ZoneSpawn } from './schemas';
 import type { ZoneMap } from './maps';
 import type { QuestObjective, QuestsContent } from './quests';
 
@@ -29,6 +29,11 @@ export interface QuestCatalog extends QuestsContent {
    * entry.
    */
   hints: Record<string, Record<string, QuestHint[]>>;
+  /**
+   * M4.18: rare hunts by quest and objective id (`rareHuntsOf`): the client counts `QuestEntry.hunt` against `after`.
+   * Optional in the type for fixtures; `questCatalogOf` always sets it.
+   */
+  hunts?: Record<string, Record<string, RareHunt>>;
 }
 
 /** The parts of a content bundle `questCatalogOf` reads. */
@@ -70,7 +75,7 @@ export function questCatalogOf(bundle: QuestCatalogSource): QuestCatalog | null 
   for (const board of content.boards) {
     for (const contract of board.contracts) collect(contract, board.npc, [[contract.objective]]);
   }
-  return { ...content, hints };
+  return { ...content, hints, hunts: rareHuntsOf(content, bundle.zones) };
 }
 
 /**
@@ -263,4 +268,115 @@ function dropChance(mob: Mob, itemId: string, tables: QuestCatalogSource['drop_t
     if (total > 0) none *= 1 - (group.chance * own) / total;
   }
   return 1 - none;
+}
+
+// --- rare hunts (M4.18) ------------------------------------------------------------------------------
+//
+// docs/milestones/M4.18.md §4: the ground a named rare mob comes to and how many ordinary kills there bring it at the
+// latest. One rule for the simulation (module `quests`), the client build and content-build. Here and not in a file of its
+// own: the Vite config of the client loads this file without a bundler.
+
+export interface RareGround {
+  /** `RareSpawn.after`; the smallest one when several spawns bring the same mob. */
+  after: number;
+  /**
+   * Indices into `zone.spawns` of every spawn on the same ground (same `area`, or same circle): any ordinary mob of
+   * these spawns counts, not only the one the rare mob replaces.
+   */
+  spawns: number[];
+}
+
+const groundKey = (spawn: ZoneSpawn): string =>
+  'area' in spawn ? spawn.area : `${spawn.center.x}|${spawn.center.z}|${spawn.radius}`;
+
+/** Content never changes while it is in use, and the simulation asks at every kill: each answer is worked out once. */
+const groundsOfSpawns = new WeakMap<Zone['spawns'], ReadonlyMap<string, RareGround>>();
+const huntsOfZones = new WeakMap<object, WeakMap<QuestObjective, RareHunt | null>>();
+
+/** Grounds of the zone's rare mobs that have `after`, by mob id. */
+export function rareGroundsOf(zone: Pick<Zone, 'spawns'>): ReadonlyMap<string, RareGround> {
+  const known = groundsOfSpawns.get(zone.spawns);
+  if (known) return known;
+  const grounds = findRareGrounds(zone);
+  groundsOfSpawns.set(zone.spawns, grounds);
+  return grounds;
+}
+
+function findRareGrounds(zone: Pick<Zone, 'spawns'>): Map<string, RareGround> {
+  const grounds = new Map<string, RareGround>();
+  for (const { rare, ...spawn } of zone.spawns) {
+    if (rare?.after === undefined) continue;
+    const key = groundKey(spawn);
+    const known = grounds.get(rare.mob);
+    const spawns = zone.spawns.flatMap((other, index) => (groundKey(other) === key ? [index] : []));
+    grounds.set(rare.mob, {
+      after: Math.min(rare.after, known?.after ?? Infinity),
+      spawns: [...new Set([...(known?.spawns ?? []), ...spawns])].sort((a, b) => a - b),
+    });
+  }
+  return grounds;
+}
+
+/** One rare mob an objective waits for. */
+export interface RareHunt {
+  mobId: string;
+  after: number;
+}
+
+/**
+ * The hunt behind an objective: `kill` that only a rare mob with a known ground can fulfil, else null. Pass the `zones` of
+ * the content itself, not a new object: the answer is remembered by both.
+ */
+export function rareHuntOf(
+  objective: QuestObjective,
+  zones: Readonly<Record<string, Pick<Zone, 'spawns'>>>,
+): RareHunt | null {
+  if (objective.kind !== 'kill') return null;
+  let hunts = huntsOfZones.get(zones);
+  if (!hunts) huntsOfZones.set(zones, (hunts = new WeakMap()));
+  let hunt = hunts.get(objective);
+  if (hunt === undefined) hunts.set(objective, (hunt = findRareHunt(objective, zones)));
+  return hunt;
+}
+
+function findRareHunt(
+  objective: Extract<QuestObjective, { kind: 'kill' }>,
+  zones: Readonly<Record<string, Pick<Zone, 'spawns'>>>,
+): RareHunt | null {
+  const all = Object.values(zones);
+  // A mob that always stands somewhere needs no waiting.
+  if (all.some(({ spawns }) => spawns.some(({ mob }) => objective.mobs.includes(mob)))) return null;
+  for (const zone of all) {
+    const grounds = rareGroundsOf(zone);
+    for (const mobId of objective.mobs) {
+      const ground = grounds.get(mobId);
+      if (ground) return { mobId, after: ground.after };
+    }
+  }
+  return null;
+}
+
+/** Quest or contract id → objective id → hunt; quests without one are left out. */
+export function rareHuntsOf(
+  content: Pick<QuestsContent, 'quests' | 'boards'>,
+  zones: Readonly<Record<string, Pick<Zone, 'spawns'>>>,
+): Record<string, Record<string, RareHunt>> {
+  const result: Record<string, Record<string, RareHunt>> = {};
+  const collect = (id: string, objectives: readonly QuestObjective[]) => {
+    const hunts = objectives.flatMap((objective): [string, RareHunt][] => {
+      const hunt = rareHuntOf(objective, zones);
+      return hunt ? [[objective.id, hunt]] : [];
+    });
+    if (hunts.length > 0) result[id] = Object.fromEntries(hunts);
+  };
+  for (const quest of content.quests) {
+    collect(
+      quest.id,
+      quest.stages.flatMap((stage) => stage.objectives),
+    );
+  }
+  for (const board of content.boards) {
+    for (const contract of board.contracts) collect(contract.id, [contract.objective]);
+  }
+  return result;
 }

@@ -1,6 +1,6 @@
 import type { EntityId, SimContext, SystemDef } from '../../core';
 import { planApproach, startAutoAttack } from '../combat';
-import { MovePath, stopMoving, stopSteering } from '../movement';
+import { isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { Dead, Health, Mana } from '../vitals';
@@ -24,7 +24,10 @@ function walkIntoRange(ctx: SimContext, entity: EntityId): void {
   const position = world.require(entity, Position);
   const targetPosition = world.require(target, Position);
   const d = distanceXZ(position, targetPosition);
-  if (d <= skill.range_m + content.balance.skills.range_tolerance_m) {
+  const reach = skill.range_m + content.balance.skills.range_tolerance_m;
+  if (d <= reach) {
+    // M4.18: a step further when the walk would end on ground that hurts.
+    if (isWalkingOffGround(ctx, entity, (p) => distanceXZ(p, targetPosition) <= reach)) return;
     if (world.has(entity, MovePath)) stopMoving(ctx, entity, 'halted');
     stopSteering(ctx, entity, 'superseded');
     const heading = Math.atan2(targetPosition.x - position.x, targetPosition.z - position.z);

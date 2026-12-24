@@ -6,5 +6,6 @@ rarity: uncommon
 icon: potion_blue_big
 req_level: 8
 use: { kind: restore_mp, amount: 120 }
+draught: mana
 price: 120
 stackable: true

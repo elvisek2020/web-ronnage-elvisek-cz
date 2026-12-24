@@ -13,6 +13,7 @@ import {
   type SkillCatalogEntry,
 } from '@ronnage/content-schema';
 import type { HotbarEntry } from '@ronnage/protocol';
+import { defaultBar } from '@ronnage/shared';
 
 /** The baked catalog, null when the build has none (older bundle) or outside a Vite build. */
 export function bakedSkillCatalog(): SkillCatalog | null {
@@ -52,20 +53,14 @@ export function classSkillIds(catalog: SkillCatalog | null, classId: string | un
 }
 
 /**
- * The default bar of a class (ADR 0032, the same rule as the server's `defaultHotbar`): slot 1
- * attack, then the first class skills (M4.16: no sitting any more); the rest empty. Shown until `hotbar` arrives.
+ * The default bar of a class (`defaultBar` of @ronnage/shared, the same rule as the server's `defaultHotbar`): skills on
+ * 1–5, the best healing draught on 7, the best mana draught on 8. Shown until `hotbar` arrives.
  */
 export function defaultHotbar(
   catalog: SkillCatalog | null,
   classId: string | undefined,
 ): (HotbarEntry | null)[] {
-  const slots = hotbarSlotsOf(catalog);
-  const bar: (HotbarEntry | null)[] = [{ type: 'action', id: 'attack' }];
-  for (const id of classSkillIds(catalog, classId).slice(0, slots - 1)) {
-    bar.push({ type: 'skill', id });
-  }
-  while (bar.length < slots) bar.push(null);
-  return bar.slice(0, slots);
+  return defaultBar(classSkillIds(catalog, classId), hotbarSlotsOf(catalog));
 }
 
 /** Skill ids of a class known at `level` (`level_required <= level`), class order. */

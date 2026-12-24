@@ -43,6 +43,9 @@ describe('Deník entries', () => {
       i18nKey: 'ui.chat.journal_died',
       params: { killer: 'Borek' },
     });
+    expect(journalOfDeath({ killerId: null, hazard: 'ember' }, t)).toEqual({
+      i18nKey: 'hazard.ember.journal',
+    });
     expect(journalOfDeath({ killerId: null }, t)).toEqual({
       i18nKey: 'ui.chat.journal_died_unknown',
     });

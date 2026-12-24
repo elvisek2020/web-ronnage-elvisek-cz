@@ -5,6 +5,7 @@ import {
   chapterAfter,
   chaptersOf,
   contractRows,
+  contractsLeft,
   countsOf,
   doneRows,
   mapWindow,
@@ -89,6 +90,12 @@ describe('window „Úkoly“ (M6.1)', () => {
       { questId: 'contract.wolves', state: 'done' },
     ]);
     expect(contractRows(open({}, 11).store, spell)).toEqual([]);
+    // The rest of the daily limit counts only while a board still has something to take.
+    expect(contractsLeft(fresh)).toBe(2);
+    expect(contractsLeft(open({ doneToday: ['contract.wolves'] }, 6).store)).toBe(1);
+    expect(contractsLeft(full)).toBe(0);
+    expect(contractsLeft(open({}, 11).store)).toBe(0);
+    expect(contractRows(fresh, spell)[0]?.note).toContain('npc.reeve.name');
   });
 
   it('lists finished quests from the newest and leaves out removed ones', () => {

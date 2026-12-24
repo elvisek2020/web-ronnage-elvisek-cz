@@ -119,16 +119,14 @@ export interface QuestsUi {
   onRejected(message: QuestRejectedMessage): void;
   /** A new room: nothing is known until its log comes. */
   roomChanged(): void;
-  /** Every frame; works at most ten times a second. `covered` = a window reaches over the tracker. */
-  tick(nowMs: number, covered: () => DOMRect | null): void;
+  /** Every frame; works at most ten times a second. */
+  tick(nowMs: number): void;
   destroy(): void;
 }
 
 const TICK_MS = 100;
-/** Distances in the window and whether something covers the tracker. */
+/** Distances in the window. */
 const SLOW_TICK_MS = 500;
-/** Free space between the tracker and a window under it (px). */
-const TRACKER_AIR = 8;
 const PROGRESS_SOUND_GAP_MS = 1_000;
 /** `quest_completed` comes a moment after the messages of the level it brought. */
 const BEFORE_MOMENT_MS = 250;
@@ -341,6 +339,8 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
         const questId = store.questNeeding(itemId);
         return questId === null ? null : words.name(questId);
       },
+      pieces: (itemId) => store.piecesNeeded(itemId),
+      asked: (itemId) => store.isEverAsked(itemId),
     },
     tracker: tracker.element,
     moments: completion.element,
@@ -437,22 +437,14 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
       lane.clear();
       completed.clear();
     },
-    tick(nowMs, covered) {
+    tick(nowMs) {
       if (nowMs - tickedMs < TICK_MS) return;
       tickedMs = nowMs;
+      tracker.place(options.host);
       tracker.tick();
       if (nowMs - slowMs < SLOW_TICK_MS) return;
       slowMs = nowMs;
       view?.tick();
-      const window_ = covered();
-      const own = tracker.element.getBoundingClientRect();
-      const reaches =
-        window_ !== null &&
-        window_.right > own.left &&
-        window_.left < own.right &&
-        window_.bottom > own.top;
-      const scale = own.width / tracker.element.offsetWidth || 1;
-      tracker.setRoom(reaches ? (window_.top - own.top) / scale - TRACKER_AIR : null);
     },
     destroy() {
       net.reset();

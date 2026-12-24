@@ -10,6 +10,7 @@ import type {
 } from './chat';
 import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from './events';
 import type { InventoryServerMessages } from './inventory';
+import type { HazardServerMessages } from './hazards';
 import type { ServerNoticeMessage } from './maintenance';
 import type { NpcServerMessages } from './npc';
 import type { QuestServerMessages } from './quests';
@@ -56,6 +57,8 @@ export interface CombatEventMessage {
   heal?: boolean;
   /** M7: a damage-over-time or heal-over-time tick (`skill` = the skill that applied it). */
   periodic?: boolean;
+  /** M4.18: the ground did it (`src` 0, no `skill`); id of the hazard (hazards.ts). */
+  hazard?: string;
 }
 
 /**
@@ -135,6 +138,8 @@ export interface DiedMessage {
   killerNameKey?: string;
   /** Character name when the killer was a player (PvP comes later). */
   killerName?: string;
+  /** M4.18: the ground killed it (`killerId` null): `hazard.<id>.death` instead of a name. */
+  hazard?: string;
 }
 
 /**
@@ -381,6 +386,7 @@ export interface ServerMessages
     RouteServerMessages,
     NpcServerMessages,
     QuestServerMessages,
+    HazardServerMessages,
     ServerPerfServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;

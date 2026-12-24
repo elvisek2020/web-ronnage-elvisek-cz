@@ -4,5 +4,6 @@ type: consumable
 rarity: common
 icon: potion_blue
 use: { kind: restore_mp, amount: 50 }
+draught: mana
 price: 45
 stackable: true

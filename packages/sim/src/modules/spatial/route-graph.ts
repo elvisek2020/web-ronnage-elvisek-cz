@@ -24,7 +24,7 @@ export interface RouteGraph {
   readonly nodeOfCell: Int32Array;
   /**
    * Representative point of a node in metres: centre of the part's cell nearest to its centroid
-   * (ties: lower cell index), therefore always walkable.
+   * (ties: lower cell index), therefore always walkable. M4.18: harmless cells come first.
    */
   readonly x: Float64Array;
   readonly z: Float64Array;
@@ -35,14 +35,16 @@ export interface RouteGraph {
   readonly edgeCost: Float64Array;
 }
 
-const graphCache = new WeakMap<NavGrid, Map<number, RouteGraph>>();
+type GraphsByTile = Map<number, Map<Uint8Array | undefined, RouteGraph>>;
+const graphCache = new WeakMap<NavGrid, GraphsByTile>();
 
 /**
  * The coarse graph of `grid` with tiles of `tileCells` cells (integer >= 1). Built once per grid and
  * tile size (about 60 ms for a 2048 x 2048 grid; the server does it when the zone starts, not on the
- * first click) and cached like `navRegions`.
+ * first click) and cached like `navRegions`. M4.18: `hazard` (`HazardGrid.cells`) keeps the ends of the legs off ground
+ * that hurts wherever a part has other cells.
  */
-export function routeGraph(grid: NavGrid, tileCells: number): RouteGraph {
+export function routeGraph(grid: NavGrid, tileCells: number, hazard?: Uint8Array): RouteGraph {
   if (!Number.isInteger(tileCells) || tileCells < 1) {
     throw new Error(`spatial.routeGraph: tileCells must be a positive integer, got ${tileCells}`);
   }
@@ -51,15 +53,20 @@ export function routeGraph(grid: NavGrid, tileCells: number): RouteGraph {
     byTile = new Map();
     graphCache.set(grid, byTile);
   }
-  let graph = byTile.get(tileCells);
+  let byHazard = byTile.get(tileCells);
+  if (!byHazard) {
+    byHazard = new Map();
+    byTile.set(tileCells, byHazard);
+  }
+  let graph = byHazard.get(hazard);
   if (!graph) {
-    graph = buildRouteGraph(grid, tileCells);
-    byTile.set(tileCells, graph);
+    graph = buildRouteGraph(grid, tileCells, hazard);
+    byHazard.set(hazard, graph);
   }
   return graph;
 }
 
-function buildRouteGraph(grid: NavGrid, tileCells: number): RouteGraph {
+function buildRouteGraph(grid: NavGrid, tileCells: number, hazard?: Uint8Array): RouteGraph {
   const { cols, rows, blocked, cellSize } = grid;
   const tileCols = Math.ceil(cols / tileCells);
   const tileRows = Math.ceil(rows / tileCells);
@@ -111,7 +118,10 @@ function buildRouteGraph(grid: NavGrid, tileCells: number): RouteGraph {
             const c = cell % cols;
             const dc = c - midCol;
             const dr = (cell - c) / cols - midRow;
-            const d2 = dc * dc + dr * dr;
+            // Farther than any cell of the tile: such a cell only stands in when the part has no other.
+            const burnt =
+              hazard !== undefined && hazard[cell] !== 0 ? 2 * tileCells * tileCells : 0;
+            const d2 = dc * dc + dr * dr + burnt;
             if (d2 < bestD2 || (d2 === bestD2 && cell < best)) {
               bestD2 = d2;
               best = cell;

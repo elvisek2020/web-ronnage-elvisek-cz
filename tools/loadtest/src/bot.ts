@@ -232,6 +232,9 @@ export const BOT_SERVER_MESSAGES = {
   quest_use_state: 'ignored',
   skill_approach: 'handled', // M4.16
   server_perf: 'ignored',
+  // M4.18: burning ground (the numbers come as `combat_events`) and rare hunts (bots have none).
+  hazard_state: 'ignored',
+  rare_sighting: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */

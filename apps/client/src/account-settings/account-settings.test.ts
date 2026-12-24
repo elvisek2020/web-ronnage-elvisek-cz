@@ -3,10 +3,11 @@ import { mergeFogData } from '@ronnage/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api';
 import { createChatSettingsStore } from '../chat/chat-settings';
+import { trackingKey } from '../quests/quest-tracking';
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '../settings/settings-schema';
 import { createSettingsStore } from '../settings/settings-store';
 import { createFog, encodeFog, revealAround, type FogGrid } from '../ui/nav/fog';
-import { fogStorageKey, pinStorageKey } from '../ui/nav/nav-storage';
+import { fogStorageKey } from '../ui/nav/nav-storage';
 import { withAutoLoot, withInvert, withUiScale, withVolume } from '../ui/settings/settings-model';
 import { tutorialStorageKey } from '../ui/tutorial/tutorial-storage';
 import { createAccountSettings } from './account-settings';
@@ -18,6 +19,9 @@ const BOB = '00000000-0000-4000-8000-00000000000b';
 const HERO = '11111111-1111-4111-8111-111111111111';
 const ZONE = 'zone.greenhollow';
 const DAY = 24 * 3600 * 1000;
+/** A record of the tracked quests. */
+const tracks = (...tracked: string[]) =>
+  JSON.stringify({ v: 1, tracked, folded: false, picked: null });
 
 type Item = Parameters<AccountSettingsApi['save']>[1][number];
 interface Row {
@@ -287,14 +291,14 @@ describe('settings that follow the player', () => {
     const before = old.open(); // played before there were settings in the account
     before.invert(true);
     before.storage.setItem(fogStorageKey(HERO, ZONE), walked(100, 100));
-    before.storage.setItem(pinStorageKey(HERO, ZONE), '{"x":5,"z":6}');
+    before.storage.setItem(trackingKey(HERO), tracks('quest.a'));
     const history = old.open();
     await history.signIn(ANNA);
     await later(1000);
     const fresh = browser(server).open();
     await fresh.signIn(ANNA);
     expect(fresh.settings.get().camera.invert).toBe(true);
-    expect(fresh.storage.getItem(pinStorageKey(HERO, ZONE))).toBe('{"x":5,"z":6}');
+    expect(fresh.storage.getItem(trackingKey(HERO))).toBe(tracks('quest.a'));
     expect(fresh.storage.getItem(fogStorageKey(HERO, ZONE))).toBe(walked(100, 100));
 
     // Another browser with an older history of its own: the account wins, the fog is put together.
@@ -339,10 +343,10 @@ describe('settings that follow the player', () => {
   });
 
   it('entering waits for the account, but not for ever', async () => {
-    server.rows(ANNA).set(`pins:${HERO}`, {
+    server.rows(ANNA).set(`tracking:${HERO}`, {
       format: 1,
       at: Date.now(),
-      data: { zones: { [ZONE]: { x: 5, z: 6 } } },
+      data: { v: 1, tracked: ['quest.a'] },
     });
     server.stallMs = 800;
     const mac = browser(server).open();
@@ -353,7 +357,7 @@ describe('settings that follow the player', () => {
     expect(entered).toBe(false);
     await later(1);
     expect(entered).toBe(true);
-    expect(mac.storage.getItem(pinStorageKey(HERO, ZONE))).not.toBeNull();
+    expect(mac.storage.getItem(trackingKey(HERO))).not.toBeNull();
 
     server.stallMs = 5000;
     const slow = browser(server).open();
@@ -364,7 +368,7 @@ describe('settings that follow the player', () => {
     expect(entered).toBe(true);
     // The world is built already: its records stay as they are until the lobby.
     await later(10_000);
-    expect(slow.storage.getItem(pinStorageKey(HERO, ZONE))).toBeNull();
+    expect(slow.storage.getItem(trackingKey(HERO))).toBeNull();
   });
 
   it('works offline and catches up, also after the page was closed', async () => {
@@ -448,42 +452,54 @@ describe('settings that follow the player', () => {
     const at = Date.now();
     server.rows(ANNA).set('controls', { format: 1, at, data: { bindings: 7, alwaysRun: 'yes' } });
     server.rows(ANNA).set('camera', { format: 1, at, data: { invert: true, sensitivity: 'x' } });
-    server.rows(ANNA).set(`pins:${HERO}`, { format: 1, at, data: { zones: { a: { x: 'n' } } } });
+    server.rows(ANNA).set(`tracking:${HERO}`, { format: 1, at, data: { v: 1, tracked: 'n' } });
     server.rows(ANNA).set(`tutorial:${HERO}`, { format: 1, at, data: { version: 'x' } });
     server.rows(ANNA).set('nonsense', { format: 1, at, data: {} });
     const mac = browser(server).open();
     await mac.signIn(ANNA);
     expect(mac.settings.get().controls).toEqual(DEFAULT_SETTINGS.controls);
     expect(mac.settings.get().camera).toEqual({ ...DEFAULT_SETTINGS.camera, invert: true });
-    expect(mac.storage.getItem(pinStorageKey(HERO, 'a'))).toBeNull();
+    expect(mac.storage.getItem(trackingKey(HERO))).toBeNull();
     expect(mac.storage.getItem(tutorialStorageKey(HERO))).toBeNull();
   });
 
   it('forgets the records of a deleted character and never sends them again', async () => {
     const mac = browser(server).open();
     await mac.signIn(ANNA);
-    mac.storage.setItem(pinStorageKey(HERO, ZONE), '{"x":5,"z":6}');
+    mac.storage.setItem(trackingKey(HERO), tracks('quest.a'));
     server.deleted.add(HERO);
     await later(2000); // deleted by another device meanwhile: the answer leaves it out
-    mac.storage.setItem(pinStorageKey(HERO, ZONE), '{"x":7,"z":6}');
+    mac.storage.setItem(trackingKey(HERO), tracks('quest.b'));
     await later(5000);
     expect(server.saves).toHaveLength(1);
     await mac.signIn(ANNA, []);
-    expect(mac.storage.getItem(pinStorageKey(HERO, ZONE))).toBeNull();
+    expect(mac.storage.getItem(trackingKey(HERO))).toBeNull();
     expect(mac.storage.getItem(SYNC_STORAGE_KEY)).not.toContain(HERO);
   });
 
-  it('a removed pin is removed on the other device', async () => {
+  it('a removed record is removed on the other device', async () => {
     const [a, b] = [browser(server).open(), browser(server).open()];
     await a.signIn(ANNA);
-    a.storage.setItem(pinStorageKey(HERO, ZONE), '{"x":5,"z":6}');
+    a.storage.setItem(trackingKey(HERO), tracks('quest.a'));
     await later(2000);
     await b.signIn(ANNA);
-    expect(b.storage.getItem(pinStorageKey(HERO, ZONE))).toBe('{"x":5,"z":6}');
-    b.storage.removeItem(pinStorageKey(HERO, ZONE));
+    expect(b.storage.getItem(trackingKey(HERO))).toBe(tracks('quest.a'));
+    b.storage.removeItem(trackingKey(HERO));
     await later(2000);
     await a.signIn(ANNA);
-    expect(a.storage.getItem(pinStorageKey(HERO, ZONE))).toBeNull();
+    expect(a.storage.getItem(trackingKey(HERO))).toBeNull();
+  });
+
+  it('leaves the map pins of older clients alone (M4.18)', async () => {
+    const mac = browser(server).open();
+    const row = { format: 1, at: Date.now(), data: { zones: { [ZONE]: { x: 5, z: 6 } } } };
+    server.rows(ANNA).set(`pins:${HERO}`, row);
+    await mac.signIn(ANNA);
+    mac.storage.setItem(trackingKey(HERO), tracks('quest.a'));
+    await later(5000);
+    expect(server.saves.flat().map(({ section }) => section)).toEqual(['tracking']);
+    expect(server.rows(ANNA).get(`pins:${HERO}`)).toEqual(row);
+    expect(mac.storage.getItem(SYNC_STORAGE_KEY)).not.toContain('pins');
   });
 
   it('puts the fog of a zone that has grown together', async () => {
@@ -667,13 +683,13 @@ describe('settings that follow the player', () => {
       const [here, other] = [browser(server).open(), browser(server).open()];
       await here.signIn(ANNA);
       here.storage.setItem(key, guide(['move', 'run'], false));
-      here.storage.setItem(pinStorageKey(HERO, ZONE), '{"x":1,"z":1}');
+      here.storage.setItem(trackingKey(HERO), tracks('quest.a'));
       await later(5000);
       await other.signIn(ANNA);
       await later(DAY);
       if (there !== null) {
         other.storage.setItem(key, there);
-        other.storage.setItem(pinStorageKey(HERO, ZONE), '{"x":9,"z":9}');
+        other.storage.setItem(trackingKey(HERO), tracks('quest.b'));
       }
       await later(DAY);
       if (slow === 'stalled') server.stallMs = 4000;
@@ -689,18 +705,18 @@ describe('settings that follow the player', () => {
       it(`never replaces what another device did meanwhile (${slow})`, async () => {
         const here = await apart(guide(['move', 'run', 'target', 'attack'], true), slow);
         here.storage.setItem(key, guide(['move', 'run', 'character'], false));
-        here.storage.setItem(pinStorageKey(HERO, ZONE), '{"x":2,"z":2}');
+        here.storage.setItem(trackingKey(HERO), tracks('quest.c'));
         server.online = true;
         await later(30_000);
         expect(stored()).toMatchObject({ dismissed: true });
-        expect(server.saves.flat().filter(({ section }) => section === 'pins')).toHaveLength(2);
+        expect(server.saves.flat().filter(({ section }) => section === 'tracking')).toHaveLength(2);
         server.stallMs = 0;
         await here.signIn(ANNA); // the lobby
         await later(5000);
         const all = { done: ['move', 'run', 'target', 'attack', 'character'], dismissed: true };
         expect(stored()).toMatchObject(all);
         expect(JSON.parse(here.storage.getItem(key) ?? '')).toMatchObject(all);
-        expect(here.storage.getItem(pinStorageKey(HERO, ZONE))).toBe('{"x":9,"z":9}');
+        expect(here.storage.getItem(trackingKey(HERO))).toBe(tracks('quest.b'));
       });
 
       it(`goes out as soon as it is clear that nobody did (${slow})`, async () => {

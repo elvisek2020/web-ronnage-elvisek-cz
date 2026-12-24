@@ -43,6 +43,29 @@
   display: none;
 }
 
+/* M4.18: location code of staff (ui/location-pill.ts); figures of one width, so it does not jump. */
+.hud__location {
+  margin: 0;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  color: var(--hud-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+  cursor: copy;
+  pointer-events: auto;
+}
+
+.hud__location:is(:hover, :focus-visible) {
+  color: #ffe9b8;
+}
+
+.hud__location[hidden] {
+  display: none;
+}
+
 /* Shape next to the colour: hollow circle walking, filled arrow running, bar when locked. */
 .hud__run::before {
   content: '';

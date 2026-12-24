@@ -20,7 +20,7 @@ cesty táhly břehy až o 2,6 m od sebe, takže hladina jezera i řek visela a s
    plošší než 0,3. Žádný hřbet, masiv, stolová hora ani lem tím nedostal novou cestu skrz (testy v `north-solid.test.ts`).
 3. **Houštiny se ruší.** Lesy jsou řídké všude (kmen asi po 8 m), kde žijí mobové, ještě řidší. Hloubku drží dva tmavé lesy
    (Šerý hvozd, Černé olšiny) skupinami stromů mimo moby a hustý západní okraj olšin, obojí průchozí.
-4. **Pukliny (`ember`) jsou průchozí**, oheň zůstává vzhledem. V kotli tvoří souvislou síť z jedné funkce pro mapu i klienta (`craterCrack`). Zraňovat nemají: nikdo by nevěděl proč.
+4. **Pukliny (`ember`) jsou průchozí**, oheň zůstává vzhledem. V kotli tvoří souvislou síť z jedné funkce pro mapu i klienta (`craterCrack`). Zraňovat nemají: nikdo by nevěděl proč (od M4.18 zraňují, viz [ADR 0070](0070-ground-that-hurts.md)).
 5. **Voda se srovná naposledy.** Poslední krok výšek (`waters.ts`) dá každé vodě jednu úroveň břehu a ohne k ní jen úzký pruh
    okolí. Hladinu dál počítá klient z břehu, žádná nová data v mapě nejsou.
 

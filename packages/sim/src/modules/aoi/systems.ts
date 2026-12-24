@@ -1,8 +1,6 @@
 import type { EntityId, SystemDef, World } from '../../core';
 import { Position } from '../spatial';
-import { AoiCell, AoiObserver } from './components';
-
-const cellKey = (cx: number, cz: number): string => `${cx}:${cz}`;
+import { AoiCell, AoiObserver, cellKey } from './components';
 
 /**
  * Step 1: (re)assigns AoiCell for every entity with a Position. The raw cell is
@@ -10,11 +8,11 @@ const cellKey = (cx: number, cz: number): string => `${cx}:${cz}`;
  * that cell expanded by `hysteresis` on every side. Entities that lost their Position lose
  * their cell. Returns cell -> entities (ascending).
  */
-function assignCells(world: World, size: number, hysteresis: number): Map<string, EntityId[]> {
+function assignCells(world: World, size: number, hysteresis: number): Map<number, EntityId[]> {
   for (const entity of world.query(AoiCell)) {
     if (!world.has(entity, Position)) world.remove(entity, AoiCell);
   }
-  const index = new Map<string, EntityId[]>();
+  const index = new Map<number, EntityId[]>();
   for (const entity of world.query(Position)) {
     const { x, z } = world.require(entity, Position);
     let cell = world.get(entity, AoiCell);

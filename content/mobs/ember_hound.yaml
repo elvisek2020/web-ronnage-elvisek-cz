@@ -23,3 +23,5 @@ xp: 1095
 sp: 91
 drop_table: drop.ember_hound
 respawn_s: 35
+# M4.18: at home on the glowing cracks, takes no way round them.
+hazard_proof: [ember]

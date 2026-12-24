@@ -11,7 +11,7 @@ import {
   revealedCount,
 } from './fog';
 import { FOG_SAVE_INTERVAL_MS, NavModel } from './nav-model';
-import { fogStorageKey, pinStorageKey, type KeyValueStorage } from './nav-storage';
+import { fogStorageKey, type KeyValueStorage } from './nav-storage';
 
 const ZONE: ZoneInfo = {
   id: 'zone.test',
@@ -179,39 +179,8 @@ describe('NavModel fog', () => {
     nav.setZone(ZONE, 0);
     nav.tick({ x: 20, z: 20 }, FOG_SAVE_INTERVAL_MS);
     nav.tick({ x: 100, z: 100 }, 2 * FOG_SAVE_INTERVAL_MS);
-    nav.setPin(5, 5);
     expect(attempts).toBe(1);
-    expect(nav.pin).toEqual({ x: 5, z: 5 });
     expect(nav.fog && revealedCount(nav.fog)).toBeGreaterThan(0);
-  });
-});
-
-describe('NavModel pin', () => {
-  it('sets, stores, reloads and clears the pin per character and zone', () => {
-    const { map, storage } = memoryStorage();
-    const nav = model(storage);
-    nav.setZone(ZONE, 0);
-    expect(nav.pin).toBeNull();
-    expect(nav.setPin(300, 40)).toEqual({ x: 127.99, z: 40 });
-    expect(map.get(pinStorageKey('char-1', 'zone.test'))).toBe('{"x":127.99,"z":40}');
-    const again = model(storage);
-    again.setZone(ZONE, 0);
-    expect(again.pin).toEqual({ x: 127.99, z: 40 });
-    const otherCharacter = new NavModel({ guide: null, storage, characterId: 'char-2' });
-    otherCharacter.setZone(ZONE, 0);
-    expect(otherCharacter.pin).toBeNull();
-    again.clearPin();
-    expect(again.pin).toBeNull();
-    expect(map.has(pinStorageKey('char-1', 'zone.test'))).toBe(false);
-  });
-
-  it('ignores an invalid stored pin and pins before a zone', () => {
-    const { map, storage } = memoryStorage();
-    map.set(pinStorageKey('char-1', 'zone.test'), '{"x":"a"}');
-    const nav = model(storage);
-    expect(nav.setPin(1, 1)).toBeNull();
-    nav.setZone(ZONE, 0);
-    expect(nav.pin).toBeNull();
   });
 });
 

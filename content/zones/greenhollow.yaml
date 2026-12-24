@@ -21,20 +21,20 @@ spawns:
       mob: mob.moss_beetle,
       count: 5,
       area: honey_meadow,
-      rare: { mob: mob.mossback_matriarch, chance: 0.06 },
+      rare: { mob: mob.mossback_matriarch, chance: 0.06, after: 16 },
     }
   - {
       mob: mob.grey_wolf,
       count: 4,
       area: hollow_meadow,
-      rare: { mob: mob.greyfang_elder, chance: 0.05 },
+      rare: { mob: mob.greyfang_elder, chance: 0.05, after: 20 },
     }
   - { mob: mob.thornback_boar, count: 3, area: hollow_meadow }
   - {
       mob: mob.forest_weaver,
       count: 4,
       area: hollow_edge,
-      rare: { mob: mob.silkmother, chance: 0.05 },
+      rare: { mob: mob.silkmother, chance: 0.05, after: 20 },
     }
   - { mob: mob.rock_beetle, count: 5, area: rocky_slope }
   - { mob: mob.ancient_stoneshell, count: 1, area: rocky_slope }
@@ -50,7 +50,7 @@ spawns:
       mob: mob.glade_doe,
       count: 3,
       area: glades_3,
-      rare: { mob: mob.whitehead_stag, chance: 0.06 },
+      rare: { mob: mob.whitehead_stag, chance: 0.06, after: 16 },
     }
   - { mob: mob.glade_doe, count: 4, area: glades_4 }
   - { mob: mob.russet_fox, count: 2, area: glades_4 }
@@ -62,7 +62,7 @@ spawns:
       mob: mob.heath_hornet,
       count: 5,
       area: heath_2,
-      rare: { mob: mob.hornet_queen, chance: 0.06 },
+      rare: { mob: mob.hornet_queen, chance: 0.06, after: 16 },
     }
   - { mob: mob.heath_hornet, count: 5, area: heath_3 }
   - { mob: mob.heath_vole, count: 4, area: heath_3 }
@@ -71,7 +71,12 @@ spawns:
   - { mob: mob.mud_boar, count: 4, area: lake_1 }
   - { mob: mob.shore_shellback, count: 5, area: lake_2 }
   - { mob: mob.water_snake, count: 3, area: lake_2 }
-  - { mob: mob.water_snake, count: 4, area: lake_3, rare: { mob: mob.reed_lady, chance: 0.06 } }
+  - {
+      mob: mob.water_snake,
+      count: 4,
+      area: lake_3,
+      rare: { mob: mob.reed_lady, chance: 0.06, after: 16 },
+    }
   - { mob: mob.mud_boar, count: 3, area: lake_3 }
   - { mob: mob.reed_toad, count: 5, area: lake_4 }
   - { mob: mob.shore_shellback, count: 3, area: lake_4 }
@@ -79,7 +84,12 @@ spawns:
   - { mob: mob.bog_toad, count: 5, area: marsh_1 }
   - { mob: mob.peat_snake, count: 3, area: marsh_1 }
   - { mob: mob.reed_spider, count: 5, area: marsh_2 }
-  - { mob: mob.bog_toad, count: 3, area: marsh_2, rare: { mob: mob.old_bogmother, chance: 0.06 } }
+  - {
+      mob: mob.bog_toad,
+      count: 3,
+      area: marsh_2,
+      rare: { mob: mob.old_bogmother, chance: 0.06, after: 16 },
+    }
   - { mob: mob.peat_snake, count: 5, area: marsh_3 }
   - { mob: mob.reed_spider, count: 3, area: marsh_3 }
   - { mob: mob.bog_toad, count: 4, area: marsh_4 }
@@ -91,7 +101,7 @@ spawns:
       mob: mob.moss_stag,
       count: 4,
       area: dusk_forest_2,
-      rare: { mob: mob.ancient_whitehorn, chance: 0.05 },
+      rare: { mob: mob.ancient_whitehorn, chance: 0.05, after: 20 },
     }
   - { mob: mob.dusk_wolf, count: 4, area: dusk_forest_2 }
   - { mob: mob.grove_weaver, count: 5, area: dusk_forest_3 }
@@ -108,7 +118,7 @@ spawns:
       mob: mob.alder_wolf,
       count: 5,
       area: alder_wood_2,
-      rare: { mob: mob.oneeyed_greyback, chance: 0.05 },
+      rare: { mob: mob.oneeyed_greyback, chance: 0.05, after: 20 },
     }
   - { mob: mob.root_weaver, count: 5, area: alder_wood_3 }
   - { mob: mob.mist_fox, count: 4, area: alder_wood_3 }
@@ -132,7 +142,7 @@ spawns:
       mob: mob.grey_hornet,
       count: 4,
       area: barrow_boss,
-      rare: { mob: mob.arch_warden, chance: 0.05 },
+      rare: { mob: mob.arch_warden, chance: 0.05, after: 20 },
     }
   # Popelavá pustina (16–20), 40 mobs; the foreman guards Černá Hláska, the ash lord may rise in
   # the crater instead of its foreman.
@@ -146,7 +156,12 @@ spawns:
   - { mob: mob.ash_crawler, count: 3, area: ash_waste_4 }
   - { mob: mob.ash_foreman, count: 1, area: ash_watch }
   - { mob: mob.ember_hound, count: 3, area: ash_watch }
-  - { mob: mob.ash_foreman, count: 1, area: ash_boss, rare: { mob: mob.ash_lord, chance: 0.12 } }
+  - {
+      mob: mob.ash_foreman,
+      count: 1,
+      area: ash_boss,
+      rare: { mob: mob.ash_lord, chance: 0.12, after: 8 },
+    }
   - { mob: mob.ash_crawler, count: 2, area: ash_boss }
   # M4.13 (docs/milestones/M4.13.md §3): peaceful wildlife around Lipovec and along the valley roads.
   - { mob: mob.field_longear, count: 3, center: { x: 12, z: 147 }, radius: 7 }
@@ -266,7 +281,7 @@ spawns:
       mob: mob.stray_bull,
       count: 5,
       area: harbor_vale_4,
-      rare: { mob: mob.goldhorn_bull, chance: 0.06 },
+      rare: { mob: mob.goldhorn_bull, chance: 0.06, after: 16 },
     }
   - { mob: mob.orchard_wasp, count: 5, area: harbor_vale_4 }
   - { mob: mob.vale_doe, count: 3, center: { x: 466, z: 1116 }, radius: 12 }
@@ -286,6 +301,256 @@ spawns:
   - { mob: mob.barrow_vole, count: 2, center: { x: 490, z: 926 }, radius: 12 }
   - { mob: mob.barrow_vole, count: 2, center: { x: 610, z: 926 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 2, center: { x: 676, z: 978 }, radius: 10 }
+  # M4.18 (docs/milestones/M4.18.md §3): about twice as many creatures outside the valley. First the herds and
+  # hunting grounds that were there grow, then come new places: groups of 6 or 7, their edges at least 12 m apart, hunters
+  # at least 19 m from a road and 28 m from a town. Always at the end: the places of all mobs before stay the same.
+  # glades: + 47
+  - { mob: mob.glade_doe, count: 2, center: { x: 518, z: 110 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 2, center: { x: 296, z: 44 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 2, center: { x: 326, z: 110 }, radius: 12 }
+  - { mob: mob.russet_fox, count: 4, center: { x: 494, z: 44 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 2, center: { x: 410, z: 146 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 2, center: { x: 374, z: 110 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 2, center: { x: 432, z: 88 }, radius: 10 }
+  - { mob: mob.glade_doe, count: 2, area: glades_1 }
+  - { mob: mob.glade_doe, count: 2, area: glades_2 }
+  - { mob: mob.glade_doe, count: 2, area: glades_3 }
+  # by Smolná brána
+  - { mob: mob.glade_doe, count: 6, center: { x: 566, z: 146 }, radius: 12 }
+  # behind Smolná huť
+  - { mob: mob.glade_doe, count: 6, center: { x: 491, z: 152 }, radius: 12 }
+  # at Lipová brána
+  - { mob: mob.glade_doe, count: 6, center: { x: 275, z: 119 }, radius: 12 }
+  # the north-eastern corner: boars among the does
+  - { mob: mob.glade_boar, count: 4, center: { x: 536, z: 65 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 3, center: { x: 536, z: 65 }, radius: 12 }
+  # heath: + 38
+  - { mob: mob.heath_vole, count: 2, center: { x: 236, z: 332 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 2, center: { x: 158, z: 320 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 2, center: { x: 152, z: 374 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 2, center: { x: 134, z: 272 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 2, area: heath_1 }
+  - { mob: mob.heath_vole, count: 3, area: heath_2 }
+  # above Návrší
+  - { mob: mob.heath_vole, count: 6, center: { x: 209, z: 290 }, radius: 12 }
+  # in the bend of the Lipovka
+  - { mob: mob.heath_vole, count: 6, center: { x: 197, z: 359 }, radius: 12 }
+  # between Návrší and the ford: vipers after the voles
+  - { mob: mob.heath_vole, count: 4, center: { x: 240, z: 371 }, radius: 12 }
+  - { mob: mob.heath_viper, count: 3, center: { x: 240, z: 371 }, radius: 12 }
+  # the southern heather
+  - { mob: mob.heath_vole, count: 6, center: { x: 164, z: 416 }, radius: 12 }
+  # lake: + 57
+  - { mob: mob.heath_vole, count: 2, center: { x: 296, z: 314 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 2, center: { x: 290, z: 368 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 2, center: { x: 356, z: 350 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 2, center: { x: 458, z: 536 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 2, center: { x: 440, z: 392 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 2, center: { x: 614, z: 350 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 2, center: { x: 626, z: 416 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 2, center: { x: 338, z: 410 }, radius: 12 }
+  - { mob: mob.shore_shellback, count: 3, center: { x: 416, z: 596 }, radius: 12 }
+  - { mob: mob.mud_boar, count: 1, center: { x: 416, z: 596 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 2, center: { x: 422, z: 338 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 2, area: lake_1 }
+  - { mob: mob.shore_doe, count: 2, area: lake_2 }
+  - { mob: mob.shore_doe, count: 2, area: lake_3 }
+  - { mob: mob.shore_doe, count: 2, area: lake_4 }
+  # the south-eastern meadows: boars among the does
+  - { mob: mob.mud_boar, count: 4, center: { x: 671, z: 611 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 3, center: { x: 671, z: 611 }, radius: 12 }
+  # south of the outpost
+  - { mob: mob.shore_doe, count: 6, center: { x: 470, z: 623 }, radius: 12 }
+  # the north-western meadows: snakes after the does
+  - { mob: mob.shore_doe, count: 5, center: { x: 353, z: 290 }, radius: 12 }
+  - { mob: mob.water_snake, count: 2, center: { x: 353, z: 290 }, radius: 12 }
+  # the north-eastern reeds
+  - { mob: mob.shore_shellback, count: 4, center: { x: 671, z: 317 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 3, center: { x: 671, z: 317 }, radius: 12 }
+  # highland: + 61
+  - { mob: mob.reed_toad, count: 2, center: { x: 680, z: 374 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 2, center: { x: 698, z: 428 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 830, z: 620 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 734, z: 302 }, radius: 12 }
+  - { mob: mob.granite_shell, count: 3, center: { x: 962, z: 584 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 1, center: { x: 962, z: 584 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 746, z: 398 }, radius: 12 }
+  - { mob: mob.ridge_wolf, count: 3, center: { x: 860, z: 416 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 1, center: { x: 860, z: 416 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 806, z: 566 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 878, z: 590 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 764, z: 350 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, area: highland_1 }
+  - { mob: mob.crag_aurochs, count: 2, area: highland_2 }
+  # over Bílá stužka
+  - { mob: mob.crag_aurochs, count: 6, center: { x: 968, z: 485 }, radius: 12 }
+  # south of Sedlo
+  - { mob: mob.crag_aurochs, count: 6, center: { x: 800, z: 479 }, radius: 12 }
+  # the south-eastern scree
+  - { mob: mob.granite_shell, count: 3, center: { x: 923, z: 620 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 4, center: { x: 923, z: 620 }, radius: 12 }
+  # the upper Bystřina: wolves round a herd
+  - { mob: mob.ridge_wolf, count: 4, center: { x: 926, z: 452 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 926, z: 452 }, radius: 12 }
+  # west of Pobořená brána
+  - { mob: mob.granite_shell, count: 3, center: { x: 782, z: 614 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 4, center: { x: 782, z: 614 }, radius: 12 }
+  # marsh: + 50
+  - { mob: mob.mist_croaker, count: 2, center: { x: 176, z: 632 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 2, center: { x: 152, z: 692 }, radius: 12 }
+  - { mob: mob.bog_toad, count: 3, center: { x: 254, z: 626 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 1, center: { x: 254, z: 626 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 2, center: { x: 134, z: 740 }, radius: 12 }
+  - { mob: mob.reed_spider, count: 3, center: { x: 332, z: 620 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 1, center: { x: 332, z: 620 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 2, center: { x: 164, z: 518 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 2, center: { x: 122, z: 578 }, radius: 12 }
+  - { mob: mob.alder_nibbler, count: 2, center: { x: 74, z: 770 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 2, area: marsh_1 }
+  - { mob: mob.mist_croaker, count: 3, area: marsh_2 }
+  - { mob: mob.mist_croaker, count: 3, area: marsh_3 }
+  - { mob: mob.mist_croaker, count: 3, area: marsh_4 }
+  # the northern edge of the marsh
+  - { mob: mob.mist_croaker, count: 6, center: { x: 152, z: 458 }, radius: 12 }
+  # the far west of the marsh: snakes after the croakers
+  - { mob: mob.peat_snake, count: 4, center: { x: 38, z: 566 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 3, center: { x: 38, z: 566 }, radius: 12 }
+  # the pools east of the stone
+  - { mob: mob.bog_toad, count: 3, center: { x: 212, z: 596 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 3, center: { x: 212, z: 596 }, radius: 12 }
+  # dusk_forest: + 52
+  - { mob: mob.dusk_doe, count: 2, center: { x: 980, z: 296 }, radius: 12 }
+  - { mob: mob.moss_stag, count: 3, center: { x: 968, z: 38 }, radius: 12 }
+  - { mob: mob.dusk_wolf, count: 1, center: { x: 968, z: 38 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 2, center: { x: 740, z: 104 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 2, center: { x: 782, z: 296 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 2, center: { x: 925, z: 304 }, radius: 12 }
+  - { mob: mob.dusk_wolf, count: 3, center: { x: 736, z: 40 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 1, center: { x: 736, z: 40 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 2, center: { x: 668, z: 188 }, radius: 10 }
+  - { mob: mob.dusk_doe, count: 3, area: dusk_forest_1 }
+  - { mob: mob.dusk_doe, count: 3, area: dusk_forest_2 }
+  - { mob: mob.dusk_doe, count: 3, area: dusk_forest_3 }
+  - { mob: mob.dusk_doe, count: 3, area: dusk_forest_4 }
+  - { mob: mob.dusk_doe, count: 3, area: dusk_forest_5 }
+  # under the serpentines
+  - { mob: mob.dusk_doe, count: 6, center: { x: 734, z: 224 }, radius: 12 }
+  # by the stone of the forest
+  - { mob: mob.dusk_doe, count: 6, center: { x: 725, z: 164 }, radius: 12 }
+  # the south-eastern edge of the forest: weavers after the does
+  - { mob: mob.grove_weaver, count: 4, center: { x: 947, z: 248 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 3, center: { x: 947, z: 248 }, radius: 12 }
+  # alder_wood: + 42
+  - { mob: mob.mist_fox, count: 4, center: { x: 92, z: 962 }, radius: 12 }
+  - { mob: mob.alder_nibbler, count: 2, center: { x: 86, z: 848 }, radius: 12 }
+  - { mob: mob.root_weaver, count: 3, center: { x: 320, z: 968 }, radius: 12 }
+  - { mob: mob.mist_fox, count: 1, center: { x: 320, z: 968 }, radius: 12 }
+  - { mob: mob.alder_wolf, count: 3, center: { x: 48, z: 942 }, radius: 10 }
+  - { mob: mob.alder_nibbler, count: 1, center: { x: 48, z: 942 }, radius: 10 }
+  - { mob: mob.alder_nibbler, count: 3, area: alder_wood_1 }
+  - { mob: mob.alder_nibbler, count: 3, area: alder_wood_2 }
+  - { mob: mob.alder_nibbler, count: 3, area: alder_wood_3 }
+  # the heart of the alder wood: foxes after the nibblers
+  - { mob: mob.mist_fox, count: 4, center: { x: 110, z: 905 }, radius: 12 }
+  - { mob: mob.alder_nibbler, count: 3, center: { x: 110, z: 905 }, radius: 12 }
+  # east of Liščí doupě
+  - { mob: mob.alder_nibbler, count: 6, center: { x: 66, z: 893 }, radius: 12 }
+  # behind the camp
+  - { mob: mob.alder_nibbler, count: 6, center: { x: 38, z: 800 }, radius: 12 }
+  # barrow_vale: + 47
+  - { mob: mob.barrow_viper, count: 3, center: { x: 596, z: 980 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 1, center: { x: 596, z: 980 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 2, center: { x: 494, z: 794 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 2, center: { x: 524, z: 956 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 2, center: { x: 620, z: 782 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 2, center: { x: 446, z: 770 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 2, center: { x: 490, z: 926 }, radius: 12 }
+  - { mob: mob.barrow_fox, count: 3, center: { x: 610, z: 926 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 1, center: { x: 610, z: 926 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 3, area: barrow_vale_1 }
+  - { mob: mob.barrow_vole, count: 3, area: barrow_vale_2 }
+  - { mob: mob.barrow_vole, count: 3, area: barrow_vale_3 }
+  - { mob: mob.barrow_vole, count: 2, area: barrow_vale_4 }
+  # along the trade road
+  - { mob: mob.barrow_vole, count: 6, center: { x: 554, z: 785 }, radius: 12 }
+  # the middle of the vale
+  - { mob: mob.barrow_vole, count: 6, center: { x: 485, z: 851 }, radius: 12 }
+  # the eastern slope
+  - { mob: mob.barrow_vole, count: 6, center: { x: 626, z: 830 }, radius: 12 }
+  # ash_waste: + 63
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 830, z: 806 }, radius: 12 }
+  - { mob: mob.ember_hound, count: 4, center: { x: 980, z: 980 }, radius: 12 }
+  - { mob: mob.slag_boar, count: 3, center: { x: 980, z: 842 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 1, center: { x: 980, z: 842 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 824, z: 692 }, radius: 12 }
+  - { mob: mob.ash_crawler, count: 3, center: { x: 872, z: 986 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 1, center: { x: 872, z: 986 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 770, z: 800 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 890, z: 812 }, radius: 12 }
+  - { mob: mob.ember_hound, count: 4, center: { x: 818, z: 878 }, radius: 12 }
+  - { mob: mob.slag_boar, count: 3, center: { x: 986, z: 908 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 1, center: { x: 986, z: 908 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 866, z: 662 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 676, z: 978 }, radius: 10 }
+  - { mob: mob.cinder_beetle, count: 3, area: ash_waste_1 }
+  - { mob: mob.cinder_beetle, count: 3, area: ash_waste_2 }
+  - { mob: mob.cinder_beetle, count: 3, area: ash_waste_3 }
+  - { mob: mob.cinder_beetle, count: 2, area: ash_waste_4 }
+  # west of the camp
+  - { mob: mob.cinder_beetle, count: 6, center: { x: 791, z: 743 }, radius: 12 }
+  # south of the crater
+  - { mob: mob.ash_crawler, count: 4, center: { x: 926, z: 971 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 3, center: { x: 926, z: 971 }, radius: 12 }
+  # north-east of the crater: hounds round the beetles
+  - { mob: mob.ember_hound, count: 4, center: { x: 944, z: 803 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 3, center: { x: 944, z: 803 }, radius: 12 }
+  # harbor_vale: + 96
+  - { mob: mob.vale_boar, count: 3, center: { x: 466, z: 1116 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 2, center: { x: 404, z: 1236 }, radius: 12 }
+  - { mob: mob.vale_doe, count: 2, center: { x: 404, z: 1352 }, radius: 12 }
+  - { mob: mob.vale_doe, count: 2, area: harbor_vale_1 }
+  - { mob: mob.orchard_wasp, count: 2, area: harbor_vale_2 }
+  - { mob: mob.vale_doe, count: 2, area: harbor_vale_3 }
+  - { mob: mob.vale_boar, count: 3, area: harbor_vale_4 }
+  # under the lighthouse
+  - { mob: mob.vale_doe, count: 4, center: { x: 731, z: 1445 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 2, center: { x: 731, z: 1445 }, radius: 12 }
+  # the road to the lighthouse
+  - { mob: mob.vale_doe, count: 4, center: { x: 713, z: 1349 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 2, center: { x: 713, z: 1349 }, radius: 12 }
+  # the fields before Horní brána
+  - { mob: mob.vale_doe, count: 4, center: { x: 488, z: 1205 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 2, center: { x: 488, z: 1205 }, radius: 12 }
+  # the southern end of the pass
+  - { mob: mob.vale_doe, count: 4, center: { x: 503, z: 1049 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 2, center: { x: 503, z: 1049 }, radius: 12 }
+  # the western meadows
+  - { mob: mob.vale_doe, count: 4, center: { x: 335, z: 1265 }, radius: 12 }
+  - { mob: mob.orchard_wasp, count: 2, center: { x: 335, z: 1265 }, radius: 12 }
+  # the far west: boars among the voles
+  - { mob: mob.vale_boar, count: 4, center: { x: 338, z: 1199 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 3, center: { x: 338, z: 1199 }, radius: 12 }
+  # the farm at the salt road
+  - { mob: mob.vale_doe, count: 4, center: { x: 410, z: 1292 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 2, center: { x: 410, z: 1292 }, radius: 12 }
+  # the avenue
+  - { mob: mob.stray_bull, count: 4, center: { x: 512, z: 1148 }, radius: 12 }
+  - { mob: mob.vale_doe, count: 2, center: { x: 512, z: 1148 }, radius: 12 }
+  # the far east behind Zářečí
+  - { mob: mob.stray_bull, count: 4, center: { x: 737, z: 1301 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 3, center: { x: 737, z: 1301 }, radius: 12 }
+  # by the windmill
+  - { mob: mob.stray_bull, count: 3, center: { x: 434, z: 1193 }, radius: 12 }
+  - { mob: mob.vale_doe, count: 3, center: { x: 434, z: 1193 }, radius: 12 }
+  # under the view over the port
+  - { mob: mob.vale_doe, count: 4, center: { x: 518, z: 1097 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 2, center: { x: 518, z: 1097 }, radius: 12 }
+  # the way up to the lighthouse
+  - { mob: mob.stray_bull, count: 3, center: { x: 734, z: 1394 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 3, center: { x: 734, z: 1394 }, radius: 12 }
+  # west of the windmill
+  - { mob: mob.grain_vole, count: 4, center: { x: 386, z: 1187 }, radius: 12 }
+  - { mob: mob.orchard_wasp, count: 2, center: { x: 386, z: 1187 }, radius: 12 }
 # M6 (ADR 0049): people of the zone; `face` = the point they look at. Checked by content-build
 # (walkable, free ground around, distances to waystones, spawn points and each other).
 # Home headings stay within about 60 degrees of the default camera (it looks from the south-east), so

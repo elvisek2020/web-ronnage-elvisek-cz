@@ -374,7 +374,7 @@ export const SOUTH_MOB_AREAS: readonly { name: string; area: Rect }[] = [
 
 /**
  * Circle spawns of stage 2 (`spawns` of the zone YAML then): the ground stays open and reachable.
- * All five are peaceful, so they may lie beside roads and fields.
+ * The peaceful ones may lie beside roads and fields. M4.18: one line per spawn, two for a mixed group.
  */
 export const SOUTH_SPAWN_CIRCLES: readonly { mob: string; at: Point; radius: number }[] = [
   { mob: 'vale_doe', at: { x: 466, z: 1116 }, radius: 12 },
@@ -382,6 +382,35 @@ export const SOUTH_SPAWN_CIRCLES: readonly { mob: string; at: Point; radius: num
   { mob: 'grain_vole', at: { x: 404, z: 1236 }, radius: 12 },
   { mob: 'vale_doe', at: { x: 404, z: 1352 }, radius: 12 },
   { mob: 'vale_doe', at: { x: 716, z: 1256 }, radius: 8 },
+  { mob: 'vale_boar', at: { x: 466, z: 1116 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 404, z: 1236 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 404, z: 1352 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 731, z: 1445 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 731, z: 1445 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 713, z: 1349 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 713, z: 1349 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 488, z: 1205 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 488, z: 1205 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 503, z: 1049 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 503, z: 1049 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 335, z: 1265 }, radius: 12 },
+  { mob: 'orchard_wasp', at: { x: 335, z: 1265 }, radius: 12 },
+  { mob: 'vale_boar', at: { x: 338, z: 1199 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 338, z: 1199 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 410, z: 1292 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 410, z: 1292 }, radius: 12 },
+  { mob: 'stray_bull', at: { x: 512, z: 1148 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 512, z: 1148 }, radius: 12 },
+  { mob: 'stray_bull', at: { x: 737, z: 1301 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 737, z: 1301 }, radius: 12 },
+  { mob: 'stray_bull', at: { x: 434, z: 1193 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 434, z: 1193 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 518, z: 1097 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 518, z: 1097 }, radius: 12 },
+  { mob: 'stray_bull', at: { x: 734, z: 1394 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 734, z: 1394 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 386, z: 1187 }, radius: 12 },
+  { mob: 'orchard_wasp', at: { x: 386, z: 1187 }, radius: 12 },
 ];
 
 /** Must equal `waystones` / `respawn_points` of content/zones/greenhollow.yaml (z ≥ 1024). */

@@ -19,6 +19,37 @@ import { DEFAULT_TERRAIN_DETAIL, tileChannels, tileFragmentCode } from './terrai
 import { planTerrainChannels } from './terrain-tiles';
 
 describe('meadow of the coast', () => {
+  it('cross-fades noise levels without a jump on circles around the camera', () => {
+    // Lattice scale and offset of both taps, read from the shader text itself.
+    const taps = (glsl: string) =>
+      [...glsl.matchAll(/wNoise\(\w+ \* exp2\(-\w+( - 1\.0)?\) \+ ([\d.]+)\)/g)].map((m) => ({
+        step: m[1] ? 1 : 0,
+        offset: Number(m[2]),
+      }));
+    const plan = planTerrainChannels(null);
+    const channels = tileChannels(plan, [], DEFAULT_TERRAIN_DETAIL, 6, () => null);
+    const old = tileFragmentCode(channels, DEFAULT_TERRAIN_DETAIL, plan.channelOf.rock, null, null);
+    for (const glsl of [coastGroundGlsl(false), old]) {
+      const [fine, coarse, ...rest] = taps(glsl);
+      expect(rest).toEqual([]);
+      expect([fine?.step, coarse?.step]).toEqual([0, 1]);
+      const tuft = (x: number, z: number, level: number) => {
+        const i = Math.floor(level);
+        const tap = (t = fine) => {
+          const k = 2 ** -(i + (t?.step ?? 0));
+          return shaderNoise(x * k + (t?.offset ?? 0), z * k + (t?.offset ?? 0));
+        };
+        return tap(fine) * (1 - (level - i)) + tap(coarse) * (level - i);
+      };
+      for (const level of [-4, -3, -2, -1, 0, 1]) {
+        for (let k = 0; k < 60; k++) {
+          const [x, z] = [300 + k * 7.31, 1200 + k * 3.77];
+          expect(Math.abs(tuft(x, z, level - 1e-6) - tuft(x, z, level + 1e-6))).toBeLessThan(1e-3);
+        }
+      }
+    }
+  });
+
   it('is a smooth deterministic field with swathes and open pasture', () => {
     let tall = 0;
     let flowers = 0;

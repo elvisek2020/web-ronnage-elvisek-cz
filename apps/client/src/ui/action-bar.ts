@@ -4,9 +4,9 @@
  *
  * M7 (docs/milestones/M7.md §9.4, ADR 0032): the bar is configurable. Each slot holds an entry of
  * the server-side hotbar (`hotbar`; the class default from the skill catalog until it arrives):
- * the built-in actions `attack` (sword for melee classes, staff for casters, by the class
- * `appearance.attack_anim`) and `sit`, a class skill, or nothing. Keys `hotbar_1`…`hotbar_10`
- * (1–9, 0 since M4.9; 1–5 in M7) activate the slots; `F` and `V` keep working. A skill slot shows its icon, a cooldown
+ * a class skill, a usable item, the best draught of a kind (M4.18) or nothing. M4.18 (ADR 0072): the built-in
+ * actions attack and sit have their own buttons (`basic-actions.ts`); a bar stored earlier may still hold them.
+ * Keys `hotbar_1`…`hotbar_10` (1–9, 0 since M4.9; 1–5 in M7) activate the slots. A skill slot shows its icon, a cooldown
  * sweep (GCD shading on every skill slot), a no-mana tint and a lock badge before the level;
  * right click clears a slot, skill book rows and other slots can be dropped onto it, and a slot dragged
  * well outside the bar is cleared (M4.16, `ui/drag`).
@@ -17,7 +17,7 @@
  */
 import './styles/hotbar-items.css';
 import type { SkillCatalog, SkillIcon } from '@ronnage/content-schema';
-import type { HotbarEntry, SitStateMessage } from '@ronnage/protocol';
+import type { HotbarDraughtKind, HotbarEntry, SitStateMessage } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../i18n/translator';
 import { skillOf } from '../skills/catalog';
 import { timerFraction, type Timer } from '../skills/skill-state';
@@ -25,6 +25,7 @@ import { skillTooltipLines } from '../skills/skill-text';
 import { actionArt, itemArt, skillArt } from './art-icon';
 import { el } from './dom';
 import {
+  draughtItemId,
   ITEM_COOLDOWN_KEY,
   itemSlotModel,
   type ItemBarContext,
@@ -106,6 +107,8 @@ export interface ActionSlotModel {
   approaching?: boolean;
   /** M4.10: the item of an item slot (icon, count, first stack), absent otherwise. */
   item?: ItemSlotView;
+  /** M4.18: the slot holds „the best draught of this kind“ (`item` = the one it would drink now). */
+  draught?: HotbarDraughtKind;
 }
 
 export interface ActionBarState {
@@ -146,11 +149,9 @@ export interface ActionBarState {
   items?: ItemBarContext | null;
 }
 
-/** The bar without skills: attack and empty slots. */
+/** The bar without a skill catalog: empty slots. */
 export function fallbackEntries(slots = ACTION_BAR_SLOTS): (HotbarEntry | null)[] {
-  const entries: (HotbarEntry | null)[] = [{ type: 'action', id: 'attack' }];
-  while (entries.length < slots) entries.push(null);
-  return entries;
+  return Array.from({ length: slots }, () => null);
 }
 
 export function initialActionBarState(
@@ -182,61 +183,62 @@ export function initialActionBarState(
 
 const NO_M7 = { skillIcon: null, skillId: null, sweep: null, noMana: false, locked: false };
 
-function attackSlot(state: ActionBarState, index: number): ActionSlotModel {
-  const tooltip: TooltipLine[] = [];
-  if (state.dead) tooltip.push({ key: 'ui.action_bar.disabled_dead' });
-  else if (state.autoAttacking) tooltip.push({ key: 'ui.action_bar.attack_active' });
-  // M4.16: the attack has no key of its own by default: the key of the slot it sits on.
-  const attackKey = state.slotKeys[index - 1] ?? state.attackKey;
-  tooltip.push(
-    attackKey === null
-      ? { key: 'ui.action_bar.attack_hint_unbound' }
-      : { key: 'ui.action_bar.attack_hint', params: { key: attackKey } },
-  );
-  // Why the slot is disabled (own death is already the first line).
-  if (!state.dead && !state.hasTarget) tooltip.push({ key: 'ui.action_bar.attack_no_target' });
-  else if (!state.dead && !state.attackable) {
-    tooltip.push({
-      key: state.targetDead
-        ? 'ui.action_bar.attack_target_dead'
-        : 'ui.action_bar.attack_not_attackable',
-    });
+/** What attack and sit look like now, on their own button and on a slot of an older bar. */
+export function basicSlotModel(
+  state: ActionBarState,
+  id: 'attack' | 'sit',
+): Pick<ActionSlotModel, 'disabled' | 'active' | 'pressed'> & {
+  /** Why it cannot be used, or that it runs; null = nothing to say. */
+  statusKey: string | null;
+} {
+  const { dead } = state;
+  if (id === 'sit') {
+    const { disabled, pressed } = restButtonModel(state.sitState, dead);
+    return {
+      disabled,
+      active: pressed,
+      pressed,
+      statusKey: dead ? 'ui.action_bar.disabled_dead' : null,
+    };
+  }
+  let statusKey: string | null = null;
+  if (dead) statusKey = 'ui.action_bar.disabled_dead';
+  else if (state.autoAttacking) statusKey = 'ui.action_bar.attack_active';
+  else if (!state.hasTarget) statusKey = 'ui.action_bar.attack_no_target';
+  else if (!state.attackable) {
+    statusKey = state.targetDead
+      ? 'ui.action_bar.attack_target_dead'
+      : 'ui.action_bar.attack_not_attackable';
   }
   return {
-    ...NO_M7,
-    index,
-    kind: 'attack',
-    icon: state.attackStyle === 'cast' ? 'staff' : 'sword',
-    labelKey: 'ui.action_bar.slot_attack',
-    keyHint: state.slotKeys[index - 1] ?? state.attackKey,
-    tooltip,
-    disabled: !state.hasTarget || !state.attackable || state.dead,
-    active: state.autoAttacking && !state.dead,
+    disabled: !state.hasTarget || !state.attackable || dead,
+    active: state.autoAttacking && !dead,
     pressed: null,
+    statusKey,
   };
 }
 
-function sitSlot(state: ActionBarState, index: number): ActionSlotModel {
-  const rest = restButtonModel(state.sitState, state.dead);
-  const tooltip: TooltipLine[] = [];
-  if (state.dead) tooltip.push({ key: 'ui.action_bar.disabled_dead' });
-  else tooltip.push({ key: rest.labelKey });
-  tooltip.push(
-    state.sitKey === null
-      ? { key: 'ui.action_bar.sit_hint_unbound' }
-      : { key: 'ui.rest.button_hint', params: { key: state.sitKey } },
-  );
+/** Attack or sit on a slot of a bar stored before M4.18; its key is the one of the slot, else the action's own. */
+function actionSlot(state: ActionBarState, index: number, id: 'attack' | 'sit'): ActionSlotModel {
+  const { statusKey, ...basic } = basicSlotModel(state, id);
+  const key = state.slotKeys[index - 1] ?? (id === 'attack' ? state.attackKey : state.sitKey);
+  const attack = id === 'attack';
+  const hint = attack ? 'ui.action_bar.attack_hint' : 'ui.rest.button_hint';
+  const unbound = attack ? 'ui.action_bar.attack_hint_unbound' : 'ui.action_bar.sit_hint_unbound';
+  const tooltip: TooltipLine[] = statusKey === null ? [] : [{ key: statusKey }];
+  if (!attack && !state.dead) {
+    tooltip.push({ key: basic.active ? 'ui.rest.stand' : 'ui.rest.sit' });
+  }
+  tooltip.push(key === null ? { key: unbound } : { key: hint, params: { key } });
   return {
     ...NO_M7,
+    ...basic,
     index,
-    kind: 'sit',
-    icon: 'sit',
-    labelKey: 'ui.action_bar.slot_sit',
-    keyHint: state.slotKeys[index - 1] ?? state.sitKey,
+    kind: id,
+    icon: attack ? (state.attackStyle === 'cast' ? 'staff' : 'sword') : 'sit',
+    labelKey: attack ? 'ui.action_bar.slot_attack' : 'ui.action_bar.slot_sit',
+    keyHint: key,
     tooltip,
-    disabled: rest.disabled,
-    active: rest.pressed,
-    pressed: rest.pressed,
   };
 }
 
@@ -373,6 +375,33 @@ function itemSlot(state: ActionBarState, index: number, itemId: string): ActionS
   };
 }
 
+/** M4.18: „the best draught of this kind“: the slot of the one it would drink now, named by what it is for. */
+function draughtSlot(
+  state: ActionBarState,
+  index: number,
+  draught: HotbarDraughtKind,
+): ActionSlotModel {
+  const itemId = draughtItemId(draught, state.items, state.level);
+  if (itemId === null) return emptySlot(state, index);
+  const slot = itemSlot(state, index, itemId);
+  const none = slot.item?.count === 0;
+  // The lines of the item („Použít: …“, how many) belong to the one it drinks; without any there is none to name.
+  const lines = none ? [] : slot.tooltip.filter(({ key }) => key !== 'ui.skills.slot_clear_hint');
+  if (none && state.dead) lines.push({ key: 'ui.action_bar.disabled_dead' });
+  return {
+    ...slot,
+    draught,
+    labelKey: `ui.draught.${draught}`,
+    tooltip: [
+      { key: `ui.draught.${draught}` },
+      { key: 'ui.draught.hint' },
+      ...lines,
+      ...(none ? [{ key: 'ui.draught.none' }] : []),
+      { key: 'ui.skills.slot_clear_hint' },
+    ],
+  };
+}
+
 /** All slots of the bar for a state, in order (as many as `state.entries`). */
 export function actionBarModel(state: ActionBarState): ActionSlotModel[] {
   return state.entries.map((entry, i) => {
@@ -380,7 +409,8 @@ export function actionBarModel(state: ActionBarState): ActionSlotModel[] {
     if (entry === null) return emptySlot(state, index);
     if (entry.type === 'skill') return skillSlot(state, index, entry.id);
     if (entry.type === 'item') return itemSlot(state, index, entry.id);
-    return entry.id === 'attack' ? attackSlot(state, index) : sitSlot(state, index);
+    if (entry.type === 'draught') return draughtSlot(state, index, entry.id);
+    return actionSlot(state, index, entry.id);
   });
 }
 
@@ -450,6 +480,8 @@ interface SlotView {
   lock: HTMLElement;
   /** M4.10: count badge of an item slot. */
   count: HTMLElement;
+  /** M4.18: the star of „the best draught“. */
+  best: HTMLElement;
   iconKey: string;
   model: ActionSlotModel | null;
 }
@@ -498,6 +530,7 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
   const { drag } = options;
   const entryOf = (model: ActionSlotModel | null | undefined): HotbarEntry | null => {
     if (!model || model.kind === 'empty') return null;
+    if (model.draught) return { type: 'draught', id: model.draught };
     if (model.item) return { type: 'item', id: model.item.itemId };
     if (model.skillId !== null) return { type: 'skill', id: model.skillId };
     return { type: 'action', id: model.kind === 'sit' ? 'sit' : 'attack' };
@@ -520,11 +553,15 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
       className: 'action-slot__count',
       attrs: { 'aria-hidden': 'true' },
     });
+    // M4.18: tells „the best one“ from a fixed item (also in the tooltip and the name).
+    const best = el('span', { className: 'action-slot__best', attrs: { 'aria-hidden': 'true' } });
+    best.append(icon('star', 'icon action-slot__best-icon'));
+    best.hidden = true;
     sweep.hidden = true;
     seconds.hidden = true;
     lock.hidden = true;
     countBadge.hidden = true;
-    slot.append(sweep, seconds, lock, countBadge, key);
+    slot.append(sweep, seconds, lock, countBadge, best, key);
     // A mouse click must not keep the focus on the slot (Space / Enter would press it again);
     // keyboard users still reach it with Tab.
     slot.addEventListener('mousedown', (event) => event.preventDefault());
@@ -563,6 +600,7 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
       seconds,
       lock,
       count: countBadge,
+      best,
       iconKey: '',
       model: null,
     });
@@ -587,6 +625,8 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         }
         // M4.10: item slot extras (count badge, rarity colour, greyed when none is left).
         writeItemExtras(slot, view.count, model.item ?? null);
+        view.best.hidden = model.draught === undefined;
+        setAttr(slot, 'data-draught', model.draught ?? null);
         for (const kind of ['attack', 'sit', 'skill', 'empty', 'item'] as const) {
           slot.classList.toggle(`action-slot--${kind}`, model.kind === kind);
         }

@@ -26,11 +26,12 @@
  * queries below see the real window width. So the local HUD width is `100vw / --ui-scale`, and
  * the cluster sizes itself from the room it really has: every size token is
  * `max(<floor>, min(<breakpoint value>, <full-size value> × --fit))`, where `--fit` is that room
- * divided by the full cluster width (718 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2 and the
- * 199 px window button group: a 10 px gap and a box of 4 × 40 + 3 × 5 + 2 × 6 + 2).
+ * divided by the full cluster width (827 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2, the
+ * 199 px window button group: a 10 px gap and a box of 4 × 40 + 3 × 5 + 2 × 6 + 2, and on the left the
+ * 109 px group of the basic actions (M4.18): the same with two buttons).
  *
  * Stacking (M4.9, ten slots need room): when the room right of the chat is below
- * `--cluster-min` (the cluster with 30 px slots, ~476 px), `--cluster-stacked` flips from 0px to
+ * `--cluster-min` (the cluster with the smallest slots, ~543 px at 30 px), `--cluster-stacked` flips from 0px to
  * 1px. The cluster then centres on the whole width (`--cluster-edge` drops to 8 px) and the left
  * column (`.hud__left`, hud.css) lifts above it by `--cluster-lift` (the bar, the vitals row and
  * one row of effect icons), so the chat sits above the cluster instead of under it. The tokens
@@ -43,6 +44,11 @@
  * of the centred action bar at its full size, so the bar never moves because of it; the stacking
  * test reads the legacy width, so the wider chat can never flip the layout. The size is fixed (no
  * resizing by the player, by their choice).
+ *
+ * M4.18 (docs/milestones/M4.18.md §8.1): attack and sit stand in a group of two left of the bar
+ * (ui/basic-actions.ts, `--basics-block`). The bar stays centred on the screen, so the chat leaves room for
+ * the group too; the vitals row spans all three. At a big UI scale the slots may be smaller than 30 local px
+ * (they are still at least 34 screen px), so the cluster does not stack because of the group.
  */
 
 .screen--world {
@@ -50,14 +56,15 @@
   --slot-max: 46px;
   --slot-gap-max: 5px;
   --bar-pad-max: 6px;
-  --slot-min: 30px;
+  --slot-min: clamp(26px, calc(34px / var(--ui-scale, 1)), 30px);
   --vital-max: 24px;
   --medal-max: 42px;
   /* Bar slots (`balance.skills.hotbar_slots`; combat-hud.ts sets the real count on the cluster). */
   --bar-slots: 10;
-  /* Full-size cluster width in px (see above) and the cluster width at the 30 px slot floor. */
-  --cluster-full: 718;
-  --cluster-min: 476px;
+  /* Full-size cluster width in px (see above) and the cluster width at the slot floor (all its parts
+     but the fixed paddings and gaps grow with the slot). */
+  --cluster-full: 827;
+  --cluster-min: calc(16.09 * var(--slot-min) + 60px);
   /* Local width of the zoomed HUD. */
   --hud-width: calc(100vw / var(--ui-scale, 1));
   /* The action bar at the full size of the current breakpoint. */
@@ -65,12 +72,21 @@
     var(--bar-slots) * var(--slot-max) + (var(--bar-slots) - 1) * var(--slot-gap-max) + 2 *
       var(--bar-pad-max) + 2px
   );
+  /* The basic actions at that size: gap, two buttons and the gap between them, padding, border. */
+  --basics-count: 2;
+  --basics-block-max: calc(
+    10px + var(--basics-count) * var(--slot-max) * 0.87 + (var(--basics-count) - 1) *
+      var(--slot-gap-max) + 2 * var(--bar-pad-max) + 2px
+  );
   /* Chat width (M4.13; ui/chat/chat.css `.chat`): the released width, or up to 640 px while the
      full-size bar stays centred on the screen (36 px = 12 px left margin + the air). */
   --chat-w-legacy: max(260px, min(400px, 40vw));
   --chat-w: max(
     var(--chat-w-legacy),
-    min(640px, calc(var(--hud-width) / 2 - var(--bar-width-max) / 2 - 36px))
+    min(
+      640px,
+      calc(var(--hud-width) / 2 - var(--bar-width-max) / 2 - var(--basics-block-max) - 36px)
+    )
   );
   /* Right edge of the chat column plus a margin (round 2: 24 px of air). */
   --chat-air: 24px;
@@ -104,6 +120,11 @@
     var(--menu-gap) + var(--menu-count) * var(--menu-btn) + (var(--menu-count) - 1) *
       var(--slot-gap) + 2 * var(--bar-pad) + 2px
   );
+  /* M4.18: the basic actions, the same box and gap left of the bar. */
+  --basics-block: calc(
+    var(--menu-gap) + var(--basics-count) * var(--menu-btn) + (var(--basics-count) - 1) *
+      var(--slot-gap) + 2 * var(--bar-pad) + 2px
+  );
   /* Room between the vitals row and the bar frame. */
   --vital-bar-gap: 7px;
   /* How far the left column rises above its usual bottom (50 px) while stacked: the cluster
@@ -120,11 +141,12 @@
     var(--bar-slots) * var(--slot-size) + (var(--bar-slots) - 1) * var(--slot-gap) + 2 *
       var(--bar-pad) + 2px
   );
-  /* The action bar's centre is the anchor: the window button frame is attached to its right. */
-  --cluster-left: calc(var(--bar-width) / 2);
+  /* The action bar's centre is the anchor: the basic actions are attached to its left, the window
+     buttons to its right. */
+  --cluster-left: calc(var(--basics-block) + var(--bar-width) / 2);
   --cluster-right: calc(var(--bar-width) / 2 + var(--menu-block));
-  /* M4.13: the vitals row runs over the bar and the window buttons. */
-  --row-width: calc(var(--bar-width) + var(--menu-block));
+  /* M4.13, M4.18: the vitals row runs over the whole cluster. */
+  --row-width: calc(var(--basics-block) + var(--bar-width) + var(--menu-block));
 
   position: absolute;
   /* 8 px higher while stacked: the run pill and ping (bottom left) then sit under the HP bar. */
@@ -144,8 +166,8 @@
   pointer-events: none;
 }
 
-/* M4.13: as wide as the whole block (the negative margin lets the window buttons stand next to the
-   bar, under the row's right end), so the own cast bar centres on the medallion too. */
+/* M4.13: as wide as the whole block (the negative margins let the basic actions and the window buttons
+   stand next to the bar, under the row's ends), so the own cast bar centres on the medallion too. */
 .combat-hud__center {
   display: flex;
   flex: none;
@@ -154,10 +176,12 @@
   align-items: center;
   width: var(--row-width);
   margin-right: calc(-1 * var(--menu-block));
+  margin-left: calc(-1 * var(--basics-block));
 }
 
 .combat-hud__center > .action-bar {
   align-self: flex-start;
+  margin-left: var(--basics-block);
 }
 
 /* --- vitals row: HP bar, level medallion, MP bar ---------------------------------------------- */

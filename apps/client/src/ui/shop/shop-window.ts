@@ -5,6 +5,8 @@
  *
  * Mouse: click picks, double click trades (one ware, the whole stack), the right button sells a bag
  * stack and only picks a ware. One delegated listener per list with `event.detail`, never `dblclick`.
+ * M4.18: the tick in the corner of a thing, Ctrl or Cmd + click and `Shift + Enter` take it into the sale list; while
+ * the list is open every click, right click, `Enter` and Space on a thing takes it in or out, and the arrows only move.
  * Safari does not focus a clicked button, so every press sets the focus itself.
  */
 // The shared parts first: this sheet builds on them.
@@ -44,6 +46,8 @@ import { createGoodsColumn } from './goods-column';
 
 /** Room width from which the sale prices stand under every cell (the class `large`). */
 const LARGE_ROOM_PX = 1500;
+/** Firefox on a Mac sends a click after the context menu of Ctrl + click: within this time (ms) it is the same press. */
+const SAME_PRESS_MS = 400;
 /** The pointer of the leaf stays this far from its ends (px). */
 const POINTER_MARGIN = 26;
 
@@ -143,6 +147,7 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     desk,
     buyer: options.buyer,
     enterKey: keyText('Enter', t),
+    modifier: navigator.userAgent.includes('Macintosh') ? 'Cmd' : 'Ctrl',
     act: () => act(),
     actSecond: () => actSecond(),
     cancel: () => escape(),
@@ -154,11 +159,15 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     needed: options.needed,
     openSale: () => {
       desk.openSale();
-      focusOn(deed.primary);
+      const { page } = desk;
+      // Nothing picked ahead: the quick picks are the first thing to use, not a gold button that is off.
+      const picks = page.kind === 'sale' && page.lines.length === 0;
+      focusOn(picks ? deed.element.querySelector<HTMLElement>('.sale-pick') : deed.primary);
     },
   });
-  const hint = (keys: string, words: string) =>
-    h('span', '', {}, keyCap(keys), t(`ui.shop.hint_${words}`));
+  /** `sale` = shown only with (true) or only without (false) the open sale list; there keys and clicks mean other things. */
+  const hint = (keys: string | null, words: string, sale: 'true' | 'false' | null = null) =>
+    h('span', '', { 'data-sale': sale }, keys !== null && keyCap(keys), t(words));
   root.append(
     niche(person, 'rl-niche--shop'),
     h(
@@ -178,13 +187,16 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
       'footer',
       'shop-keys',
       { 'aria-hidden': true },
-      hint('↑ ↓', 'move'),
-      hint('← →', 'side'),
-      hint(keyText('Enter', t), 'trade'),
-      hint('Alt', 'prices'),
-      hint(keyText('Escape', t), 'back'),
-      h('span', 'shop-keys__free', {}, t('ui.shop.hint_dbl')),
-      h('span', '', {}, t('ui.shop.sell_hint')),
+      hint('↑ ↓', 'ui.shop.hint_move'),
+      hint('← →', 'ui.shop.hint_side'),
+      hint(keyText('Enter', t), 'ui.shop.hint_trade', 'false'),
+      hint(keyText('Enter', t), 'ui.sale.key_enter', 'true'),
+      hint('Alt', 'ui.shop.hint_prices'),
+      hint(keyText('Escape', t), 'ui.shop.hint_back', 'false'),
+      hint(keyText('Escape', t), 'ui.sale.key_back', 'true'),
+      h('span', 'shop-keys__free', { 'data-sale': 'false' }, t('ui.shop.hint_dbl')),
+      h('span', 'shop-keys__free', { 'data-sale': 'true' }, t('ui.sale.key_click')),
+      hint(null, 'ui.shop.sell_hint', 'false'),
     ),
   );
 
@@ -215,6 +227,7 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
   function draw(list: boolean): void {
     if (!opened) return;
     root.dataset.tab = desk.tab;
+    root.dataset.sale = String(desk.isListing);
     root.setAttribute('aria-busy', String(desk.busy));
     const line = desk.quip;
     const words = line ? bindShort(said(line)) : options.greeting;
@@ -237,10 +250,13 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
       fresh: desk.fresh,
       target:
         page.kind === 'deed' && desk.compare(page.subject.item) ? page.subject.item.slot : null,
-      junk: desk.junkOffer,
+      sale: desk.saleOffer,
+      marks: desk.isListing ? desk.saleMarks : null,
     });
     aim();
-    if (lostPlace && focused && !focused.isConnected) restoreFocus(lostPlace);
+    const gone = focused instanceof HTMLElement && focused.offsetParent === null;
+    const lost = gone && !root.contains(document.activeElement);
+    if (lostPlace && lost) restoreFocus(lostPlace);
   }
 
   /** Where a focused control stands, to find a stand-in when it is drawn away. */
@@ -352,15 +368,36 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     const id = rowOf(event)?.dataset.row;
     if (id !== undefined && !desk.busy) pickRow(id, false);
   });
+  /** Takes the thing of a cell into the sale list or out of it. */
+  function toggleCell(index: number, ring: boolean): boolean {
+    const entry = entryAt(index);
+    if (!entry || desk.busy) return false;
+    desk.toggleInSale(entry.instanceId);
+    show(bag.cells[index], ring);
+    return true;
+  }
+  let menuPressMs = Number.NEGATIVE_INFINITY;
   bag.grid.addEventListener('click', (event) => {
     const index = cellOf(event);
     if (desk.busy || !entryAt(index)) return;
+    const onTick = event.target instanceof Element && event.target.closest('.shop-cell__tick');
+    if (desk.isListing || onTick || event.ctrlKey || event.metaKey) {
+      // The second half of a double click would take the thing out again.
+      const first = event.detail < 2 && event.timeStamp - menuPressMs > SAME_PRESS_MS;
+      if (first) toggleCell(index, event.detail === 0);
+      return;
+    }
     if (event.detail === 2) {
       if (desk.bagPick === entryAt(index)?.instanceId && desk.ask === null) act();
     } else if (event.detail < 2) pickCell(index, event.detail === 0);
   });
   bag.grid.addEventListener('contextmenu', (event) => {
-    if (!desk.busy && pickCell(cellOf(event), false)) act();
+    if (desk.busy) return;
+    if (desk.isListing || event.ctrlKey) {
+      // Ctrl + click of a Mac is the right button: it must not sell at once.
+      if (event.ctrlKey) menuPressMs = event.timeStamp;
+      toggleCell(cellOf(event), false);
+    } else if (pickCell(cellOf(event), false)) act();
   });
   root.addEventListener('contextmenu', (event) => event.preventDefault());
 
@@ -388,6 +425,10 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     showBag();
     const picked = bag.cells.findIndex((_, index) => entryAt(index)?.instanceId === desk.bagPick);
     const first = bag.cells.findIndex((_, index) => entryAt(index) !== undefined);
+    if (desk.isListing) {
+      show(bag.cells[Math.max(first, 0)], true);
+      return;
+    }
     if (!pickCell(picked >= 0 ? picked : first, true)) focusOn(bag.cells[0]);
   }
 
@@ -405,6 +446,11 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     const focused = bag.cells.findIndex((cell) => cell === document.activeElement);
     const picked = bag.cells.findIndex((_, index) => entryAt(index)?.instanceId === desk.bagPick);
     const next = nextCell(occupied, Math.max(focused, picked, 0), key, bag.columns());
+    if (desk.isListing) {
+      if (next === 'leave') focusOn(deed.element.querySelector<HTMLElement>('.sale-pick'));
+      else if (next !== null) show(bag.cells[next], true);
+      return;
+    }
     if (next === 'leave') enterGoods();
     else if (next !== null) pickCell(next, true);
   }
@@ -449,6 +495,13 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
       if (desk.ask === null) focusOn(deed.primary);
       return 'used';
     }
+    // The pieces of a line of the sale list: `Enter` takes the number.
+    if (focused instanceof HTMLInputElement && root.contains(focused)) {
+      if (event.key !== 'Enter') return 'native';
+      focused.blur();
+      focusOn(focused);
+      return 'used';
+    }
     if (isGridKey(event.key)) {
       if (desk.busy) return 'used';
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -459,7 +512,8 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
           return 'used';
         }
       }
-      if (desk.layer !== 'window') stepAnswers(event.key);
+      if (desk.isListing && bag.grid.contains(focused)) bagKey(event.key);
+      else if (desk.layer !== 'window') stepAnswers(event.key);
       else if (
         bag.element.contains(focused) ||
         (desk.bagPick !== null && !goods.element.contains(focused))
@@ -469,6 +523,11 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
       return 'used';
     }
     if (event.key === 'Enter' || event.key === ' ') {
+      const cell = bag.cells.findIndex((node) => node === focused);
+      if (cell >= 0 && (desk.isListing || (event.shiftKey && event.key === 'Enter'))) {
+        toggleCell(cell, true);
+        return 'used';
+      }
       if (pressesButton(root)) return 'native';
       if (event.key === ' ') return root.contains(focused) ? 'used' : 'pass';
       act();
@@ -491,7 +550,7 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
       focusOn(deed.primary);
     } else {
       desk.closeSale();
-      focusOn(bag.junkButton);
+      focusOn(bag.saleButton);
     }
     return true;
   }

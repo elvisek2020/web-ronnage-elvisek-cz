@@ -325,7 +325,7 @@
 }
 
 /* M6.1: people with a quest and the switch for the easy ones. */
-.world-atlas__legend-item--quests {
+.world-atlas__legend-item--wide {
   grid-column: 1 / -1;
 }
 
@@ -344,7 +344,6 @@
   display: flex;
   gap: 0.4em;
   align-items: center;
-  margin-left: auto;
   color: var(--hud-muted, #a9a294);
   cursor: pointer;
 }
@@ -358,6 +357,12 @@
 
 .world-atlas__easy:hover {
   color: var(--hud-fg, #e9e4d8);
+}
+
+.world-atlas__tooltip-code {
+  color: #cfe9e5;
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
 }
 
 .world-atlas__tooltip-quest {
@@ -537,6 +542,11 @@
   padding-right: 0.5em;
 }
 
+/* Its own height plus the gap: with more the panel would be shorter than its content and show a scrollbar for one pixel. */
+.world-atlas__side-scroll > .rl-more {
+  margin-top: -42px;
+}
+
 .world-atlas__side-scroll.is-more-down {
   mask-image: linear-gradient(#000 calc(100% - 2.6em), transparent);
 }
@@ -573,7 +583,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.world-atlas__stones > * {
+/* Only the stone the character stands at says more than its name. */
+.world-atlas__stone--here:not(.world-atlas__stone--jump) {
   grid-column: 1 / -1;
 }
 
@@ -684,12 +695,25 @@
   display: none;
 }
 
-/* M6.3: two columns at every size: ten stones, the legend and the level colours fit at 1080p. */
+/* M4.18: three groups with a small heading, each in two even columns; no name wraps. */
+.world-atlas__groups {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.world-atlas__group-title {
+  margin: 0 0 0.25em;
+  color: #cdbb90;
+  font: 600 0.8em / 1.2 var(--shell-serif);
+  letter-spacing: 0.04em;
+}
+
 .world-atlas__legend {
   display: grid;
-  flex: none;
-  grid-template-columns: 0.86fr 1fr;
-  gap: 0.45em 0.5em;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35em 0.2em;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -710,7 +734,6 @@
 /* Two in a row and short: the grey stone of the legend says „undiscovered“, screen readers get the word. */
 .world-atlas__stone--unknown {
   position: relative;
-  grid-column: span 1;
   gap: 0.45em;
   align-items: center;
   justify-content: flex-start;
@@ -765,7 +788,6 @@
 
 /* M4.17: staff jump to any stone, two in a row like the undiscovered ones. */
 .world-atlas__stone--jump {
-  grid-column: span 1;
   padding: 0;
   background: none;
 }
@@ -836,7 +858,7 @@
 
 .world-atlas__legend-item {
   display: flex;
-  gap: 0.5em;
+  gap: 0.4em;
   align-items: center;
   font-size: 0.85em;
   line-height: 1.2;
@@ -884,15 +906,6 @@
   place-items: center;
 }
 
-.world-atlas__legend-item--people {
-  grid-column: 1 / -1;
-  gap: 0.25em;
-}
-
-.world-atlas__legend-item--people > :last-child {
-  margin-left: 0.35em;
-}
-
 .world-atlas__swatch--person svg {
   width: 11px;
   height: 11px;
@@ -930,10 +943,28 @@
   background: #f3dc9a;
 }
 
-.world-atlas__swatch--pin {
-  border-radius: 50% 50% 50% 0;
-  background: #e4553f;
-  transform: rotate(-45deg) scale(0.8);
+/* M4.18: as on the map: a gold area, the star of a rare creature. */
+.world-atlas__swatch--quest-place {
+  box-sizing: border-box;
+  border: 1.5px dashed #f1d68e;
+  border-radius: 50%;
+  background: rgb(240 200 98 / 32%);
+}
+
+.world-atlas__swatch--rare {
+  display: grid;
+  box-sizing: border-box;
+  border: 1.5px solid #e8c04a;
+  border-radius: 50%;
+  background: #1a0d06;
+  color: #ffd75e;
+  font-size: 10px;
+  line-height: 1;
+  place-items: center;
+}
+
+.world-atlas__swatch--rare::before {
+  content: '★';
 }
 
 .world-atlas__swatch--route {
@@ -946,54 +977,73 @@
   background: rgb(214 199 166 / 93%);
 }
 
-.world-atlas__cons-title {
-  margin: 0.2em 0;
-  color: var(--hud-muted, #a9a294);
-  font-size: 0.82em;
-}
-
 .world-atlas__cons ul {
-  flex-flow: row wrap;
+  flex-flow: row nowrap;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid rgb(10 8 5 / 85%);
+  border-radius: 4px;
 }
 
 .world-atlas__con {
-  padding: 0.05em 0.55em;
-  border-radius: 999px;
-  background: rgb(26 20 12 / 72%);
-  font-size: 0.8em;
-  font-weight: 700;
+  flex: 1;
+  padding: 0.1em 0;
+  color: #14100a;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .world-atlas__con--trivial {
-  color: #9a9a9a;
+  background: #9a9a9a;
 }
 
 .world-atlas__con--easy {
-  color: #6fcf7a;
+  background: #6fcf7a;
 }
 
 .world-atlas__con--even {
-  color: #f2efe6;
+  background: #f2efe6;
 }
 
 .world-atlas__con--hard {
-  color: #f0a043;
+  background: #f0a043;
 }
 
 .world-atlas__con--deadly {
-  color: #e0544c;
+  background: #e0544c;
 }
 
-.world-atlas__actions {
+/* The signs of the name plates (ui/styles/controls.css): the colour is never the only cue. */
+.world-atlas__con:is(.world-atlas__con--trivial, .world-atlas__con--easy)::before {
+  content: '▼';
+}
+
+.world-atlas__con--even::before {
+  content: '●';
+}
+
+.world-atlas__con--hard::before {
+  content: '▲';
+}
+
+.world-atlas__con--deadly::before {
+  content: '▲▲';
+}
+
+.world-atlas__cons-ends {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4em;
+  justify-content: space-between;
+  margin: 0.15em 0 0;
+  color: var(--hud-muted, #a9a294);
+  font-size: 0.8em;
 }
 
 /* Low windows (1280 × 720): everything in the side panel fits without scrolling. */
 @container atlas-side (height < 760px) {
   .world-atlas__side-scroll {
-    gap: 0.4em;
+    /* Two tracked quests and every stone known just fit into 720 px. */
+    gap: 0.3em;
   }
 
   .world-atlas__side-title {
@@ -1008,12 +1058,26 @@
     padding-block: 0.1em;
   }
 
+  .world-atlas__travel {
+    min-height: 0;
+    padding-block: 0;
+    line-height: 1.35;
+  }
+
+  .world-atlas__groups {
+    gap: 0.25em;
+  }
+
+  .world-atlas__group-title {
+    margin-bottom: 0.15em;
+  }
+
   .world-atlas__legend {
-    gap: 0.4em 0.5em;
+    gap: 0.15em 0.2em;
   }
 
   .world-atlas__legend-item {
-    font-size: 0.82em;
+    font-size: 0.8em;
   }
 }
 

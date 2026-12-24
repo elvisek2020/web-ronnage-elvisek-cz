@@ -4,6 +4,7 @@
  * count (M4.9 grows the bar to 10).
  */
 import { describe, expect, it } from 'vitest';
+import type { ItemCatalogEntry } from '@ronnage/content-schema';
 import type { HotbarEntry } from '@ronnage/protocol';
 import type { InventoryEntry } from '../inventory/inventory-model';
 import { TEST_ITEM_CATALOG } from '../inventory/item-catalog';
@@ -161,6 +162,69 @@ describe('action bar with item entries (any slot count)', () => {
       'ui.hotbar_item.count_title{"count":8}',
       'ui.skills.slot_clear_hint',
       'ui.bar_drag.slot_hint',
+    ]);
+  });
+});
+
+describe('the best draught of a kind (M4.18)', () => {
+  const pour = (id: string, amount: number, reqLevel: number) => ({
+    ...(TEST_ITEM_CATALOG.items[DRAUGHT] as ItemCatalogEntry),
+    id,
+    nameKey: `${id}.name`,
+    reqLevel,
+    draught: 'healing' as const,
+    use: { kind: 'restore_hp' as const, amount },
+  });
+  const catalog = {
+    ...TEST_ITEM_CATALOG,
+    items: { 'item.small': pour('item.small', 60, 1), 'item.big': pour('item.big', 200, 8) },
+  };
+  const slotAt = (level: number, held: [string, number][]) =>
+    actionBarModel({
+      ...initialActionBarState('melee'),
+      entries: [{ type: 'draught', id: 'healing' }],
+      level,
+      items: {
+        catalog,
+        items: held.map(([itemId, qty], index) => ({
+          slot: `bag:${index}`,
+          instanceId: itemId,
+          itemId,
+          qty,
+        })),
+      },
+    })[0];
+
+  it('shows the strongest one the level allows, under its own name and with the star', () => {
+    const held: [string, number][] = [
+      ['item.small', 4],
+      ['item.big', 2],
+    ];
+    expect(slotAt(5, held)).toMatchObject({
+      kind: 'item',
+      draught: 'healing',
+      labelKey: 'ui.draught.healing',
+      item: { itemId: 'item.small', count: 4 },
+      disabled: false,
+    });
+    expect(slotAt(8, held)?.item).toMatchObject({ itemId: 'item.big', count: 2 });
+    expect(slotAt(8, held)?.tooltip.map(({ key }) => key)).toEqual([
+      'ui.draught.healing',
+      'ui.draught.hint',
+      'ui.hotbar_item.tooltip_use',
+      'ui.hotbar_item.count_title',
+      'ui.skills.slot_clear_hint',
+    ]);
+  });
+
+  it('is greyed with a picture and says so when the bag holds none', () => {
+    const slot = slotAt(8, []);
+    expect(slot).toMatchObject({ disabled: true, item: { itemId: 'item.small', count: 0 } });
+    expect(slot?.tooltip.map(({ key }) => key)).toEqual([
+      'ui.draught.healing',
+      'ui.draught.hint',
+      'ui.draught.none',
+      'ui.skills.slot_clear_hint',
     ]);
   });
 });

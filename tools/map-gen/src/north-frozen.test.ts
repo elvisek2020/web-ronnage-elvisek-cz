@@ -23,11 +23,13 @@ import {
  * SHA-256 of the north block. M4.17 opened the old land on purpose (docs/milestones/M4.17.md §2, ADR 0060): even
  * waters, slope rule cell by cell, no thickets, rare trunks, open cracks and the camp in the alder wood; biomes
  * unchanged since M6.2. Before: release 20261223.1230 = M4.13 (`fixtures/north-before-m417.json`).
+ * M4.18 (docs/milestones/M4.18.md §3, §6): four fords, the ways to Kamenný stůl and Vyhlídka nad úžlabinou, no cracks at
+ * the three hearts of the crater, fewer trunks where the new groups of creatures live; heights and biomes unchanged.
  */
 const NORTH_SHA256 = {
-  ground: '20e9cfc67177ebae6d819f3a341539c753a547b1a79f90d36f2f2078165ba8d0',
+  ground: 'ce979341a9f3db5a409300e668beef9b14e4830275482b8fd12bf32f800d67bc',
   biome: '541142d03489062c41a22a53f57ba48fc9fe9ee195cb5bf8addd26034ff5389b',
-  blocked: '928a4a88b7aab675f20a237b5f8529dd6124d455881fce2f60fd1bdd70891365',
+  blocked: '3499703de7110d4833da28d4f4c035a5c3b97c7cd0b96f147604bffaed377d98',
   heights: 'bee6a5e2e94d60bf1b2fd24bc908e5140218753861c7b39543450ea82537918f',
 } as const;
 

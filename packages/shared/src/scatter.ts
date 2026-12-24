@@ -371,58 +371,90 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 614, z: 350, radius: 12 }, // reed_toad
   { x: 626, z: 416, radius: 12 }, // shore_doe
   { x: 338, z: 410, radius: 12 }, // reed_toad
-  { x: 416, z: 596, radius: 12 }, // mud_boar
+  { x: 416, z: 596, radius: 12 }, // mud_boar, shore_shellback
   { x: 698, z: 428, radius: 12 }, // shore_doe
   { x: 422, z: 338, radius: 12 }, // reed_toad
   { x: 176, z: 632, radius: 12 }, // mist_croaker
   { x: 152, z: 692, radius: 12 }, // mist_croaker
-  { x: 254, z: 626, radius: 12 }, // mist_croaker
+  { x: 254, z: 626, radius: 12 }, // mist_croaker, bog_toad
   { x: 134, z: 740, radius: 12 }, // mist_croaker
-  { x: 332, z: 620, radius: 12 }, // mist_croaker
+  { x: 332, z: 620, radius: 12 }, // mist_croaker, reed_spider
   { x: 164, z: 518, radius: 12 }, // mist_croaker
   { x: 122, z: 578, radius: 12 }, // mist_croaker
   { x: 980, z: 296, radius: 12 }, // dusk_doe
-  { x: 968, z: 38, radius: 12 }, // dusk_wolf
+  { x: 968, z: 38, radius: 12 }, // dusk_wolf, moss_stag
   { x: 740, z: 104, radius: 12 }, // dusk_doe
   { x: 782, z: 296, radius: 12 }, // dusk_doe
   { x: 74, z: 770, radius: 12 }, // alder_nibbler
   { x: 92, z: 962, radius: 12 }, // mist_fox
   { x: 86, z: 848, radius: 12 }, // alder_nibbler
-  { x: 320, z: 968, radius: 12 }, // mist_fox
+  { x: 320, z: 968, radius: 12 }, // mist_fox, root_weaver
   { x: 830, z: 620, radius: 12 }, // crag_aurochs
   { x: 734, z: 302, radius: 12 }, // crag_aurochs
-  { x: 962, z: 584, radius: 12 }, // crag_aurochs
+  { x: 962, z: 584, radius: 12 }, // crag_aurochs, granite_shell
   { x: 746, z: 398, radius: 12 }, // crag_aurochs
-  { x: 860, z: 416, radius: 12 }, // crag_aurochs
+  { x: 860, z: 416, radius: 12 }, // crag_aurochs, ridge_wolf
   { x: 806, z: 566, radius: 12 }, // crag_aurochs
   { x: 878, z: 590, radius: 12 }, // crag_aurochs
   { x: 764, z: 350, radius: 12 }, // crag_aurochs
-  { x: 596, z: 980, radius: 12 }, // barrow_vole
+  { x: 596, z: 980, radius: 12 }, // barrow_vole, barrow_viper
   { x: 494, z: 794, radius: 12 }, // barrow_vole
   { x: 524, z: 956, radius: 12 }, // barrow_vole
   { x: 620, z: 782, radius: 12 }, // barrow_vole
   { x: 446, z: 770, radius: 12 }, // barrow_vole
   { x: 830, z: 806, radius: 12 }, // cinder_beetle
   { x: 980, z: 980, radius: 12 }, // ember_hound
-  { x: 980, z: 842, radius: 12 }, // cinder_beetle
+  { x: 980, z: 842, radius: 12 }, // cinder_beetle, slag_boar
   { x: 824, z: 692, radius: 12 }, // cinder_beetle
-  { x: 872, z: 986, radius: 12 }, // cinder_beetle
+  { x: 872, z: 986, radius: 12 }, // cinder_beetle, ash_crawler
   { x: 770, z: 800, radius: 12 }, // cinder_beetle
   { x: 890, z: 812, radius: 12 }, // cinder_beetle
   { x: 818, z: 878, radius: 12 }, // ember_hound
-  { x: 986, z: 908, radius: 12 }, // cinder_beetle
+  { x: 986, z: 908, radius: 12 }, // cinder_beetle, slag_boar
   { x: 866, z: 662, radius: 12 }, // cinder_beetle
   { x: 122, z: 796, radius: 9 }, // alder_nibbler
   { x: 46, z: 846, radius: 9 }, // alder_nibbler
-  { x: 48, z: 942, radius: 10 }, // alder_nibbler
+  { x: 48, z: 942, radius: 10 }, // alder_nibbler, alder_wolf
   { x: 925, z: 304, radius: 12 }, // dusk_doe
   { x: 982, z: 331, radius: 8 }, // crag_aurochs
-  { x: 736, z: 40, radius: 12 }, // dusk_doe
+  { x: 736, z: 40, radius: 12 }, // dusk_doe, dusk_wolf
   { x: 668, z: 188, radius: 10 }, // dusk_doe
   { x: 432, z: 88, radius: 10 }, // glade_doe
   { x: 490, z: 926, radius: 12 }, // barrow_vole
-  { x: 610, z: 926, radius: 12 }, // barrow_vole
+  { x: 610, z: 926, radius: 12 }, // barrow_vole, barrow_fox
   { x: 676, z: 978, radius: 10 }, // cinder_beetle
+  { x: 566, z: 146, radius: 12 }, // glade_doe
+  { x: 491, z: 152, radius: 12 }, // glade_doe
+  { x: 275, z: 119, radius: 12 }, // glade_doe
+  { x: 536, z: 65, radius: 12 }, // glade_boar, glade_doe
+  { x: 209, z: 290, radius: 12 }, // heath_vole
+  { x: 197, z: 359, radius: 12 }, // heath_vole
+  { x: 240, z: 371, radius: 12 }, // heath_vole, heath_viper
+  { x: 164, z: 416, radius: 12 }, // heath_vole
+  { x: 671, z: 611, radius: 12 }, // mud_boar, shore_doe
+  { x: 470, z: 623, radius: 12 }, // shore_doe
+  { x: 353, z: 290, radius: 12 }, // shore_doe, water_snake
+  { x: 671, z: 317, radius: 12 }, // shore_shellback, reed_toad
+  { x: 968, z: 485, radius: 12 }, // crag_aurochs
+  { x: 800, z: 479, radius: 12 }, // crag_aurochs
+  { x: 923, z: 620, radius: 12 }, // granite_shell, crag_aurochs
+  { x: 926, z: 452, radius: 12 }, // ridge_wolf, crag_aurochs
+  { x: 782, z: 614, radius: 12 }, // granite_shell, crag_aurochs
+  { x: 152, z: 458, radius: 12 }, // mist_croaker
+  { x: 38, z: 566, radius: 12 }, // peat_snake, mist_croaker
+  { x: 212, z: 596, radius: 12 }, // bog_toad, mist_croaker
+  { x: 734, z: 224, radius: 12 }, // dusk_doe
+  { x: 725, z: 164, radius: 12 }, // dusk_doe
+  { x: 947, z: 248, radius: 12 }, // grove_weaver, dusk_doe
+  { x: 110, z: 905, radius: 12 }, // mist_fox, alder_nibbler
+  { x: 66, z: 893, radius: 12 }, // alder_nibbler
+  { x: 38, z: 800, radius: 12 }, // alder_nibbler
+  { x: 554, z: 785, radius: 12 }, // barrow_vole
+  { x: 485, z: 851, radius: 12 }, // barrow_vole
+  { x: 626, z: 830, radius: 12 }, // barrow_vole
+  { x: 791, z: 743, radius: 12 }, // cinder_beetle
+  { x: 926, z: 971, radius: 12 }, // ash_crawler, cinder_beetle
+  { x: 944, z: 803, radius: 12 }, // ember_hound, cinder_beetle
 ];
 
 /**

@@ -5,7 +5,6 @@
  */
 import type { Translate } from '../i18n/translator';
 import {
-  HOTBAR_KEY_ACTIONS,
   keyText,
   PRE_M416_DEFAULTS,
   type KeyActionId,
@@ -19,14 +18,18 @@ export interface KeysNoticeLine {
   params?: Record<string, string>;
 }
 
+/** Keys that turned the camera up to M4.17. */
+const CAMERA_LETTERS: readonly { action: KeyActionId; code: string }[] = [
+  { action: 'camera_left', code: 'KeyQ' },
+  { action: 'camera_right', code: 'KeyE' },
+];
+
 /** Value of a `select` parameter when there is no such key. */
 const NONE = 'none';
 
-/** `attackSlot` = 0-based slot of the bar with the attack, null = it is not on the bar. */
 export function keysNoticeLines(
   changes: readonly KeysNoticeChange[],
   bindings: KeyBindings,
-  attackSlot: number | null,
   t: Translate,
 ): KeysNoticeLine[] {
   const bound = (action: KeyActionId) => bindings[action].filter((code) => code !== null);
@@ -45,12 +48,22 @@ export function keysNoticeLines(
       params: { keys: names(bound('pickup')), old: lost('pickup') },
     });
   }
-  if (changes.includes('attack')) {
-    const slotKey = attackSlot === null ? undefined : HOTBAR_KEY_ACTIONS[attackSlot];
-    const [key] = [...bound('attack'), ...(slotKey ? bound(slotKey) : [])];
+  if (changes.includes('attack') || changes.includes('attack_key')) {
+    const [key] = bound('attack');
+    const old = changes.includes('attack') ? lost('attack') : NONE;
     lines.push({
       i18nKey: 'ui.keys.changed_attack',
-      params: { key: key === undefined ? NONE : keyText(key, t), old: lost('attack') },
+      params: { key: key === undefined ? NONE : keyText(key, t), old },
+    });
+  }
+  const letters = CAMERA_LETTERS.map(({ code }) => code);
+  const turns = CAMERA_LETTERS.flatMap(({ action }) => bound(action));
+  if (changes.includes('camera') && !turns.some((code) => letters.includes(code))) {
+    const pair = (codes: readonly string[]) =>
+      codes.map((code) => keyText(code, t)).join(t('ui.keys.and'));
+    lines.push({
+      i18nKey: 'ui.keys.changed_camera',
+      params: { keys: turns.length > 0 ? pair(turns) : NONE, old: pair(letters) },
     });
   }
   const shiftIsIdle = changes.includes('run_hold') && bound('run_hold').length === 0;

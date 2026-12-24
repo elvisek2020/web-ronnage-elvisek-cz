@@ -7,7 +7,7 @@
  */
 import { propSize } from '../props';
 import type { MapProp } from '@ronnage/content-schema';
-import { glslFloat as f } from './shader-chunks';
+import { glslFloat as f, zoomNoiseGlsl } from './shader-chunks';
 import { SOUTH_TREES_Z, southAt } from './south-look';
 
 /** A fall of the coast: the rock around it is wet (m). */
@@ -116,7 +116,7 @@ export function coastGroundGlsl(paved: boolean): string {
     '    float meadowLi = floor(meadowL);',
     '    float meadowLf = meadowL - meadowLi;',
     '    vec2 meadowQ = terrainWp * vec2(0.6, 1.0);',
-    '    float meadowTuft = mix(wNoise(meadowQ * exp2(-meadowLi) + 3.3), wNoise(meadowQ * exp2(-meadowLi - 1.0) + 7.9), meadowLf);',
+    `    float meadowTuft = ${zoomNoiseGlsl('meadowQ', 'meadowLi', 'meadowLf')};`,
     `    float meadowS = ${noise(SWATHE_M, 2.3)} * 0.55 + ${noise(RAGGED_M, 8.1)} * 0.45;`,
     `    float meadowTall = smoothstep(${f(SWATHE_BAND[0])}, ${f(SWATHE_BAND[1])}, meadowS);`,
     // Crisp clumps in the middle distance, where the texture has faded to felt.
@@ -132,7 +132,7 @@ export function coastGroundGlsl(paved: boolean): string {
     `      float meadowH = ${noise(61, 13.9)};`,
     `      vec3 meadowC = meadowH < 0.38 ? ${vec(MEADOW_FLOWERS[0]!)} : meadowH < 0.5 ? ${vec(MEADOW_FLOWERS[1]!)} : meadowH < 0.62 ? ${vec(MEADOW_FLOWERS[2]!)} : ${vec(MEADOW_FLOWERS[3]!)};`,
     '      vec2 meadowP = terrainWp * exp2(-meadowLi) * 7.0;',
-    '      float meadowD = mix(step(0.86, wHash(floor(meadowP) + 3.0)), step(0.87, wHash(floor(meadowP * 0.5) + 3.0)), meadowLf);',
+    '      float meadowD = mix(step(0.86, wHash(floor(meadowP) + 3.0)), step(0.86, wHash(floor(meadowP * 0.5) + 3.0)), meadowLf);',
     '      terrainAlbedo = mix(terrainAlbedo, meadowC, meadowD * meadowF * meadowK * 0.6 * smoothstep(0.03, 0.07, meadowPx) * (1.0 - 0.6 * smoothstep(0.12, 0.4, meadowPx)));',
     '    }',
     '  }',

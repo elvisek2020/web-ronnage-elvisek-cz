@@ -2,6 +2,7 @@ import type { EntityId, EventBus, SimContext } from '../../core';
 import { registerDialogueFacts } from '../npc';
 import { QuestLog } from './components';
 import { CLOSED_LOG, openLogOf } from './log';
+import { huntKill } from './hunt';
 import { creditKill, settleAll } from './progress';
 import { turnInCommitted, turnInFailed, turnInReloaded } from './turn-in';
 import type { SimQuestUseEndReason } from './types';
@@ -23,7 +24,9 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
   bus.on('presence.player_entered', ({ entity }) => {
     if (world.exists(entity)) world.add(entity, QuestLog, CLOSED_LOG);
   });
-  bus.on('loot.kill_shares', (kill) => creditKill(ctx, kill));
+  bus.on('loot.kill_shares', (kill) => {
+    huntKill(ctx, kill, creditKill(ctx, kill));
+  });
   bus.on('npc.talked', ({ entity }) => settleAll(ctx, entity));
   bus.on('inventory.committed', ({ mutation }) => turnInCommitted(ctx, mutation));
   bus.on('inventory.mutation_failed', ({ mutation, reason }) => {

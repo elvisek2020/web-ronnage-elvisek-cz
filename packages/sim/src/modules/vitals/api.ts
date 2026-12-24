@@ -14,6 +14,7 @@ import {
   OneHit,
   RegenCarry,
   RegenFactor,
+  RegenPause,
   RegenSources,
   StatModifiers,
   type GearBonusComponent,
@@ -38,12 +39,16 @@ export interface DamageResult {
  *
  * M4.15: an `Endless` target keeps full HP and never dies; everything else (combat marks, the
  * `vitals.damaged` event with the amount) happens as usual.
+ *
+ * M4.18 (docs/milestones/M4.18.md §2): `hazard` = the ground did it (`source` null). That is no fight: nobody is
+ * marked in combat, only the regeneration of the target rests (`pauseRegen`); both events carry the id.
  */
 export function applyDamage(
   ctx: SimContext,
   target: EntityId,
   amount: number,
   source: EntityId | null,
+  hazard?: string,
 ): DamageResult {
   const { world, bus, clock } = ctx;
   if (!world.exists(target)) return { hp: 0, died: false };
@@ -55,12 +60,21 @@ export function applyDamage(
 
   const hp = world.has(target, Endless) ? health.maxHp : Math.max(0, health.hp - points);
   world.add(target, Health, { hp, maxHp: health.maxHp });
-  markInCombat(ctx, target);
+  if (hazard === undefined) markInCombat(ctx, target);
+  else pauseRegen(ctx, target);
   if (source !== null && world.exists(source)) markInCombat(ctx, source);
-  bus.emit('vitals.damaged', { entity: target, source, amount: points, hp, maxHp: health.maxHp });
+  const by = hazard === undefined ? {} : { hazard };
+  bus.emit('vitals.damaged', {
+    entity: target,
+    source,
+    amount: points,
+    hp,
+    maxHp: health.maxHp,
+    ...by,
+  });
   if (hp > 0) return { hp, died: false };
 
-  world.add(target, Dead, { atMs: clock.nowMs, killer: source });
+  world.add(target, Dead, { atMs: clock.nowMs, killer: source, ...by });
   stopMoving(ctx, target, 'halted');
   setImmobile(world, target, true, VITALS_MODULE_ID);
   world.remove(target, RegenCarry);
@@ -70,6 +84,7 @@ export function applyDamage(
     killer: source,
     x: position?.x ?? 0,
     z: position?.z ?? 0,
+    ...by,
   });
   return { hp: 0, died: true };
 }
@@ -85,6 +100,12 @@ export function healFull(ctx: SimContext, entity: EntityId): void {
   if (mana && mana.mp !== mana.maxMp)
     world.add(entity, Mana, { mp: mana.maxMp, maxMp: mana.maxMp });
   world.remove(entity, RegenCarry);
+}
+
+/** M4.18: no regeneration for `balance.hazards.regen_pause_s` from now on (a burn is no fight). */
+function pauseRegen(ctx: SimContext, entity: EntityId): void {
+  const pauseMs = (ctx.content.balance.hazards?.regen_pause_s ?? 0) * 1000;
+  if (pauseMs > 0) ctx.world.add(entity, RegenPause, { untilMs: ctx.clock.nowMs + pauseMs });
 }
 
 /** Records that the entity just took part in a fight (a miss counts too). */

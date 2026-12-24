@@ -53,6 +53,7 @@ export interface AudioBufferLike {
 export interface AudioBufferSourceNodeLike extends AudioNodeLike {
   buffer: AudioBufferLike | null;
   loop: boolean;
+  readonly playbackRate?: AudioParamLike;
   onended: ((event: Event) => void) | null;
   start(when?: number): void;
   stop(when?: number): void;
@@ -373,6 +374,7 @@ export class AudioEngine {
 
     const source = context.createBufferSource();
     source.buffer = buffer;
+    if (entry.rate !== undefined && source.playbackRate) source.playbackRate.value = entry.rate;
     const voiceGain = context.createGain();
     voiceGain.gain.value = entry.volume * gain;
     source.connect(voiceGain);

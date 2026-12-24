@@ -63,3 +63,30 @@
 .action-slot--none-left .action-slot__count {
   color: #c9605a;
 }
+
+/* M4.18: „the best draught I carry“ against a fixed item: a star at the lower left, never colour alone. */
+.action-slot__best {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  /* Leaves the picture free on the smallest slots (big UI scale). */
+  width: min(14px, calc(var(--slot-size, 46px) * 0.31));
+  height: min(14px, calc(var(--slot-size, 46px) * 0.31));
+  border-radius: 3px;
+  background: rgb(5 7 10 / 74%);
+  color: var(--hud-accent);
+  pointer-events: none;
+}
+
+.action-slot__best[hidden] {
+  display: none;
+}
+
+.action-slot__best-icon {
+  width: 80%;
+  height: 80%;
+  fill: currentColor;
+}

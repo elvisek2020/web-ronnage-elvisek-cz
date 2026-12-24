@@ -125,6 +125,15 @@ export interface SpeedSources {
 export const SpeedSources = defineComponent<SpeedSources>('movement.speed_sources');
 
 /**
+ * M4.18 (ADR 0070, docs/modules/movement.md „Zem, která bolí“): hazards (`balance.hazards.grounds`) the entity is at home
+ * on: its paths take no way round them. Set by `spawn` from `mob.hazard_proof`; absent = it avoids them all.
+ */
+export interface GroundProof {
+  ids: readonly string[];
+}
+export const GroundProof = defineComponent<GroundProof>('movement.ground_proof');
+
+/**
  * M4.6 (ADR 0022, docs/milestones/M4.6.md §4.1): keyboard steering intent of an entity (players).
  * Added by the first `movement.steer`, kept afterwards (an ended intent stays with `active: false`
  * so heartbeats of its `seq` cannot revive it). Owned by `movement`; others read it through

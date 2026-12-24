@@ -12,7 +12,7 @@ platí kopie v prohlížeči.
 | Jde s hráčem                                                                                                               | Zůstává v zařízení                                                             |
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `controls` (klávesy, běh, útok kliknutím, automatické sbírání), `camera`, `view` (stavový panel, kompas, minimapa), `chat` | kvalita grafiky, celá obrazovka, velikost rozhraní, hlasitosti, monitor výkonu |
-| na postavu `tutorial` (průvodce), `tracking` (sledované úkoly), `pins` (špendlíky), `fog` (prozkoumaná mapa)               |                                                                                |
+| na postavu `tutorial` (průvodce), `tracking` (sledované úkoly), `fog` (prozkoumaná mapa)                                   |                                                                                |
 
 ## Soubory
 
@@ -35,7 +35,7 @@ platí kopie v prohlížeči.
    a porovnání po částech.
 3. **Část bez `SectionMeta`** se s účtem ještě neporovnala. Účet vyhrává, ať je tu cokoli; co účet nemá, pošle se
    s největším stářím. Teprve potom mají změny svůj čas.
-4. **Vstup do světa** čeká na načtení (`settled`, nejvýš 1,5 s), protože průvodce, sledované úkoly, špendlík a mapa
+4. **Vstup do světa** čeká na načtení (`settled`, nejvýš 1,5 s), protože průvodce, sledované úkoly a mapa
    se čtou při stavbě světa. Pak se jejich záznamy odpovědí na načtení až do výběru postavy nemění.
 5. **Odeslání** po jednom požadavku, nejvýš 16 částí a 22 kB dat, části nad limit zůstanou místní. Odpověď říká, co je
    uložené teď; když mezitím vyhrálo jiné zařízení, převezme se to. Po chybě znovu za 5, 15, 60 a 300 s a s událostí
@@ -71,7 +71,7 @@ Stav (`off | synced | saving | offline`) ukazuje patička Nastavení.
 
 `account-settings.test.ts`: dvě zařízení v obou pořadích, hodiny o den vedle, výpadek a zavřená stránka, zařízení
 s historií a nové, pomalé načtení při vstupu do světa, změna po odhlášení, dva účty v jednom prohlížeči, novější
-formát, rozbitá data, smazaná postava, odebraný špendlík, zóna, která vyrostla, blokované a plné úložiště, odmítnutá
+formát, rozbitá data, smazaná postava, odebraný záznam, zóna, která vyrostla, blokované a plné úložiště, odmítnutá
 část, migrace kláves, dvě karty jednoho i dvou hráčů (s událostí i před ní), relace obnovená pro jiný účet, vstup do
 světa před odpovědí na známém zařízení.
 

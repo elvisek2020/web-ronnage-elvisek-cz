@@ -28,6 +28,7 @@ import {
 } from './camera-follow';
 import { CameraRig } from './camera-rig';
 import { arrivalViewAt } from './arrival-view';
+import { BurnEffects } from './burn-fx';
 import { ChatBubbles } from './chat-bubbles';
 import { setSharedTextureMaxPx } from './assets/asset-registry';
 import { renderCatalog } from './assets/catalog';
@@ -142,6 +143,8 @@ export class WorldView {
   private readonly levelUps: LevelUpEffects;
   /** M7: cast glows, impact bursts and root rings. */
   private readonly skillFx: SkillEffects;
+  /** M4.18: sparks at the feet on ground that hurts. */
+  private readonly burns: BurnEffects;
   private readonly ring: SelectionRing;
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
@@ -219,6 +222,8 @@ export class WorldView {
     this.levelUps = new LevelUpEffects(this.world.scene);
     this.skillFx = new SkillEffects(this.world.scene);
     this.skillFx.setMinimal(!this.quality.models);
+    this.burns = new BurnEffects(this.world.scene);
+    this.burns.setMinimal(!this.quality.models);
     this.ring = new SelectionRing(this.world.scene);
     this.marker = new MoveMarker(this.world.scene);
     this.view = startRenderer(
@@ -699,6 +704,11 @@ export class WorldView {
     this.skillFx.impact(entityId, vfx, performance.now());
   }
 
+  /** M4.18: the ground burns a visible character. */
+  showBurn(entityId: number): void {
+    this.burns.spawn(entityId, performance.now());
+  }
+
   /** Root ring under an entity (own character, target) while it is rooted. */
   setRooted(entityId: number, rooted: boolean): void {
     this.skillFx.setRooted(entityId, rooted);
@@ -865,6 +875,7 @@ export class WorldView {
     this.chatBubbles?.clear();
     this.levelUps.clear();
     this.skillFx.clear();
+    this.burns.clear();
     this.declutter.reset();
     this.setTarget(null);
     this.selfId = null;
@@ -893,6 +904,7 @@ export class WorldView {
     this.questObjects.setModels(quality.models);
     this.townsfolk.setQuality(quality);
     this.skillFx.setMinimal(!quality.models);
+    this.burns.setMinimal(!quality.models);
     this.loot.setQuality(lootMarkerQuality(quality));
     this.lodTimerS = LOD_INTERVAL_S;
     this.world.setQuality(quality);
@@ -1148,6 +1160,7 @@ export class WorldView {
     this.chatBubbles?.update(now, (id) => this.players.position(id));
     this.levelUps.update(now);
     this.skillFx.update(now, this.fxPositionOf);
+    this.burns.update(now, this.fxPositionOf);
     const target = this.targetId;
     const mobAt = target === null ? null : this.mobs.position(target);
     const at = mobAt ?? (target === null ? null : this.players.position(target));

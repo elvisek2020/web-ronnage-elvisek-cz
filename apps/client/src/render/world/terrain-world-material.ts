@@ -40,6 +40,13 @@ import {
   type CropKind,
 } from '@ronnage/shared';
 import { COAST_BEDS_GLSL, coastGroundGlsl, coastRockGlsl, type WetFall } from './coast-ground';
+import {
+  CRACK_PARS_GLSL,
+  TERRAIN_CRACKS,
+  TERRAIN_CRACKS_BOX,
+  crackFieldGlsl,
+  crackGlowGlsl,
+} from './crack-field';
 import { CRATER_PARS_GLSL, TERRAIN_CRATER, TERRAIN_CRATER_NET, craterNetGlsl } from './crater-net';
 import { CROP_ROW_M } from './crop-model';
 import { GROUND_COLORS } from './ground-palette';
@@ -51,6 +58,7 @@ import {
   glslFloat as f,
   glslVec3,
   shadeLiftGlsl,
+  zoomNoiseGlsl,
 } from './shader-chunks';
 import { darkenPlainGreen, fadeIntoSky, southAt } from './south-look';
 import {
@@ -68,10 +76,9 @@ import { TOWN_GROUND_UNIFORM, townGroundGlsl, type TownGroundMask } from './town
 export const SNOW_LINE_M = 105;
 /**
  * Emissive strength of the ember cracks (> 1 so the `high` bloom catches them). Round 3: 3.4 (was
- * 2.4, the cracks barely bloomed) plus a wide low-frequency halo (`EMBER_HALO`).
+ * 2.4, the cracks barely bloomed).
  */
 export const EMBER_GLOW = 3.4;
-const EMBER_HALO = 0.15;
 /** Strength of the warm light on the floor of the cauldron, and what is left of the pale ash in its middle. */
 const CRATER_LIGHT = 0.085;
 const CRATER_CHAR = 0.3;
@@ -312,7 +319,7 @@ export function tileFragmentCode(
     'float terrainTuftI = floor(terrainTuftL);',
     'float terrainTuftF = terrainTuftL - terrainTuftI;',
     'vec2 terrainTuftP = terrainWp * vec2(0.55, 1.0);',
-    'float terrainTuft = mix(wNoise(terrainTuftP * exp2(-terrainTuftI) + 3.3), wNoise(terrainTuftP * exp2(-terrainTuftI - 1.0) + 7.9), terrainTuftF);',
+    `float terrainTuft = ${zoomNoiseGlsl('terrainTuftP', 'terrainTuftI', 'terrainTuftF')};`,
     `terrainAlbedo *= 1.0 + (terrainTuft - 0.5) * ${f(GRASS_TUFT)} * terrainGreen * smoothstep(0.02, 0.06, terrainPx);`,
     // Heather flecks on the muted heath (pink sprigs, never a solid magenta field).
     `float terrainHeath = 1.0 - smoothstep(0.012, 0.03, distance(vColor.rgb, ${glslVec3(...HEATH_LINEAR)})) - 8.0 * vMisc.y;`,
@@ -518,23 +525,24 @@ const EMBER_GLSL = [
   // A frayed thin line, hotter in the middle, with a glow of about a metre on the crust beside it.
   '    float craterFray = (wNoise(vTerrainWorld.xz * 1.7) - 0.5) * 0.34 + (wNoise(vTerrainWorld.xz * 5.1 + 7.0) - 0.5) * 0.2;',
   '    float craterD = max(craterNet.x + craterFray, 0.0);',
-  '    float craterLine = (1.0 - smoothstep(0.05, 0.27, craterD)) * craterNet.y;',
+  // M4.18: the map paints a crack from half of it on; below that the crust is closed and dark.
+  '    float craterAlive = smoothstep(0.44, 0.6, craterNet.y);',
+  '    float craterLine = (1.0 - smoothstep(0.05, 0.27, craterD)) * craterAlive;',
   '    float craterGlow = exp(-craterD * 1.7) * craterNet.y;',
   '    float craterPulse = 0.78 + 0.22 * sin(wTime * 1.3 + wNoise(vTerrainWorld.xz * 0.13) * 6.2831);',
   `    totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * (craterLine * ${f(EMBER_GLOW * 0.8)} + craterGlow * 0.42) * craterPulse;`,
   '  }',
   '}',
-  // M4.17: the glow ends within a metre of the crack (the vertices smear its share over three).
-  'float emberShare = smoothstep(0.22, 0.7, vMisc.y) * (1.0 - craterOwn);',
-  'if (emberShare > 0.0) {',
-  '  vec2 emberP = vTerrainWorld.xz * 0.45;',
-  '  float emberRidge = 1.0 - abs(wNoise(emberP) * 2.0 - 1.0);',
-  '  float emberRidge2 = 1.0 - abs(wNoise(emberP * 2.3 + 11.0) * 2.0 - 1.0);',
-  '  float emberCrack = pow(emberRidge, 10.0) + 0.6 * pow(emberRidge2, 14.0);',
-  // Round 3: a soft halo around the cracks (glowing ground, not a flat squiggle decal).
-  `  emberCrack += pow(emberRidge, 3.0) * ${f(EMBER_HALO)};`,
-  '  float emberPulse = 0.72 + 0.28 * sin(wTime * 1.3 + wNoise(emberP * 0.3) * 6.2831);',
-  `  totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * (emberCrack * ${f(EMBER_GLOW)} + 0.08) * emberShare * emberPulse;`,
+  // M4.18: in the waste exactly the cells that burn (`crack-field.ts`).
+  crackFieldGlsl('vTerrainWorld.xz'),
+  'if (crackD < 2.5 && craterOwn < 1.0) {',
+  crackGlowGlsl(
+    '(wNoise(vTerrainWorld.xz * 1.7) * 0.62 + wNoise(vTerrainWorld.xz * 5.1 + 7.0) * 0.38)',
+    '(1.0 - craterOwn)',
+  ),
+  '  diffuseColor.rgb *= 1.0 - 0.78 * crackChar;',
+  '  float crackPulse = (0.78 + 0.22 * sin(wTime * 1.3 + wNoise(vTerrainWorld.xz * 0.13) * 6.2831)) * (0.72 + 0.5 * wNoise(vTerrainWorld.xz * 0.9 + 3.0));',
+  `  totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * crackLight * ${f(EMBER_GLOW * 0.8)} * crackPulse;`,
   '}',
 ].join('\n');
 
@@ -642,6 +650,8 @@ export function createTileMaterial(
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_BODY}`);
     shader.uniforms.uCrater = TERRAIN_CRATER;
     shader.uniforms.uCraterNet = TERRAIN_CRATER_NET;
+    shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
+    shader.uniforms.uCracks = TERRAIN_CRACKS;
     if (options.town) shader.uniforms[TOWN_GROUND_UNIFORM] = { value: options.town.texture };
     const samplers = [
       ...channels.map((channel, c) =>
@@ -653,7 +663,7 @@ export function createTileMaterial(
     shader.fragmentShader = smoothShadows(shader.fragmentShader, '!defined( TERRAIN_LITE )')
       .replace(
         '#include <common>',
-        `#include <common>\n${FRAGMENT_HEAD}\n${CRATER_PARS_GLSL}\n${samplers}`,
+        `#include <common>\n${FRAGMENT_HEAD}\n${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}\n${samplers}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -700,24 +710,26 @@ export function createFlatTileMaterial(uniforms: AtmosphereUniforms): MeshLamber
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uCrater = TERRAIN_CRATER;
     shader.uniforms.uCraterNet = TERRAIN_CRATER_NET;
+    shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
+    shader.uniforms.uCracks = TERRAIN_CRACKS;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute vec4 ${TILE_ATTRIBUTES.misc};\nvarying vec3 vSkirtNormal;\nvarying float vEmber;\nvarying vec2 vCraterAt;`,
+        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec2 vCraterAt;`,
       )
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvSkirtNormal = normalMatrix * objectNormal;\nvEmber = ${TILE_ATTRIBUTES.misc}.y;\nvCraterAt = position.xz;`,
+        `#include <begin_vertex>\nvSkirtNormal = normalMatrix * objectNormal;\nvCraterAt = position.xz;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying float vEmber;\nvarying vec2 vCraterAt;\n${CRATER_PARS_GLSL}`,
+        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec2 vCraterAt;\n${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}`,
       )
       // M4.17: cracks do not glow here, so they are painted.
       .replace(
         '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>\n${craterNetGlsl('vCraterAt')}\nfloat crackPaint = max(smoothstep(0.42, 0.56, vEmber) * (1.0 - craterOwn), (1.0 - smoothstep(0.22, 0.36, craterNet.x)) * smoothstep(0.3, 0.6, craterNet.y));\ndiffuseColor.rgb *= 1.0 - 0.8 * crackPaint;\ntotalEmissiveRadiance += ${glslVec3(...LOW_CRACK)} * crackPaint;\nif (uCrater.z > 0.0) diffuseColor.rgb *= mix(vec3(0.52, 0.42, 0.38), vec3(1.0), smoothstep(uCrater.z * 0.3, uCrater.z * 1.1, distance(vCraterAt, uCrater.xy)));`,
+        `#include <emissivemap_fragment>\n${craterNetGlsl('vCraterAt')}\n${crackFieldGlsl('vCraterAt')}\nfloat crackPaint = max((1.0 - smoothstep(0.34, 0.5, crackD)) * (1.0 - craterOwn), (1.0 - smoothstep(0.22, 0.36, craterNet.x)) * smoothstep(0.3, 0.6, craterNet.y));\ndiffuseColor.rgb *= 1.0 - 0.8 * crackPaint;\ntotalEmissiveRadiance += ${glslVec3(...LOW_CRACK)} * crackPaint;\nif (uCrater.z > 0.0) diffuseColor.rgb *= mix(vec3(0.52, 0.42, 0.38), vec3(1.0), smoothstep(uCrater.z * 0.3, uCrater.z * 1.1, distance(vCraterAt, uCrater.xy)));`,
       )
       .replace(
         '#include <normal_fragment_begin>',

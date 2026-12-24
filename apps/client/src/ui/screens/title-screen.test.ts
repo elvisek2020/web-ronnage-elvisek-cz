@@ -59,12 +59,13 @@ describe('titleAccountLine (M4.9)', () => {
     expect(shellI18nKeys()).toContain('ui.title.signed_in_as');
   });
 
-  it('sits in the bottom-left corner of the title screen (shell.css)', () => {
+  it('sits at the bottom of the title screen, centred under the menu (shell.css)', () => {
     const css = readFileSync(new URL('../styles/shell.css', import.meta.url), 'utf8');
     const rule = /\.title__account\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toMatch(/position:\s*absolute/);
     expect(rule).toMatch(/bottom:/);
-    expect(rule).toMatch(/left:\s*var\(--shell-pad-x\)/);
+    expect(rule).toMatch(/grid-column:\s*1/);
+    expect(rule).toMatch(/text-align:\s*center/);
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
   });
 });

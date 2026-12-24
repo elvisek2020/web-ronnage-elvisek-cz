@@ -17,6 +17,16 @@ export interface PathSearchLimits {
    * after such pruning, the result is `too_far` (every path costs more than the bound).
    */
   maxCost?: number;
+  /** M4.18: ground the walker rather goes round (never a wall). */
+  avoid?: AvoidedGround;
+}
+
+/** M4.18 (ADR 0070): cells that cost more than their length. */
+export interface AvoidedGround {
+  /** `HazardGrid.cells`: 0 = ordinary ground, else the code of a hazard; same index as `NavGrid.blocked`. */
+  readonly cells: Uint8Array;
+  /** By code: added in STEP_COST units for every such cell entered; 0 = the walker does not mind it. `extra[0]` is 0. */
+  readonly extra: readonly number[];
 }
 
 /**
@@ -256,6 +266,10 @@ const inGrid = (grid: NavGrid, cell: GridCell): boolean =>
  * the heap pops in the same order and the result (cells, failure, `expanded`) is identical to a
  * search over the whole grid (tests compare both). Throws when a grid above
  * `WINDOW_REQUIRED_CELLS` is searched without `maxCost` (a programming error, never input).
+ *
+ * M4.18: entering a cell of `limits.avoid` costs its `extra` on top. The heuristic stays the plain length, so it is still
+ * consistent; `maxCost` bounds the COST, which is never below the length, so the window holds as before. The start cell
+ * costs nothing, a goal on such ground costs the same whatever the way.
  */
 export function findPath(
   grid: NavGrid,
@@ -329,6 +343,9 @@ function search(
     return i === startIndex || blocked[i] === 0;
   };
 
+  const avoided = limits.avoid?.cells;
+  const extra = limits.avoid?.extra ?? [];
+
   const s = scratchFor(w * (r1 - r0 + 1));
   const gen = s.generation;
   const open = s.open;
@@ -364,7 +381,10 @@ function search(
       if (diagonal && (!walkable(col + dc, row) || !walkable(col, row + dr))) continue;
       const next = (nr - r0) * w + (nc - c0);
       if (closed[next] === gen) continue;
-      const g = gCurrent + (diagonal ? STEP_COST.diagonal : STEP_COST.straight);
+      const g =
+        gCurrent +
+        (diagonal ? STEP_COST.diagonal : STEP_COST.straight) +
+        (avoided === undefined ? 0 : (extra[avoided[nr * cols + nc] as number] ?? 0));
       if (stamp[next] === gen && g >= (gs[next] as number)) continue;
       const h = heuristic(nc, nr);
       if (g + h > maxCost) {
@@ -410,9 +430,16 @@ const CORNER_EPSILON = 1e-12;
 /**
  * True when the straight segment a-b crosses only walkable cells (supercover traversal; passing
  * exactly through a cell corner needs both side cells walkable). False when an end point is
- * non-finite or outside the zone.
+ * non-finite or outside the zone. M4.18: with `avoid` also false when it crosses more than `allowed` such cells (the one
+ * under `a` counts too).
  */
-export function hasLineOfSight(grid: NavGrid, a: Point2, b: Point2): boolean {
+export function hasLineOfSight(
+  grid: NavGrid,
+  a: Point2,
+  b: Point2,
+  avoid?: AvoidedGround,
+  allowed = 0,
+): boolean {
   const inside = (p: Point2) =>
     Number.isFinite(p.x) &&
     Number.isFinite(p.z) &&
@@ -439,6 +466,14 @@ export function hasLineOfSight(grid: NavGrid, a: Point2, b: Point2): boolean {
   const endCol = Math.min(Math.floor(x1), grid.cols - 1);
   const endRow = Math.min(Math.floor(z1), grid.rows - 1);
   if (!walk(col, row)) return false;
+  let left = allowed;
+  /** Counts the current cell; true = one too many. */
+  const spent = (): boolean => {
+    if (avoid === undefined || !isAvoided(avoid, row * grid.cols + col)) return false;
+    left -= 1;
+    return left < 0;
+  };
+  if (spent()) return false;
 
   const dx = x1 - x0;
   const dz = z1 - z0;
@@ -471,10 +506,13 @@ export function hasLineOfSight(grid: NavGrid, a: Point2, b: Point2): boolean {
       tMaxX += tDeltaX;
       tMaxZ += tDeltaZ;
     }
-    if (!walk(col, row)) return false;
+    if (!walk(col, row) || spent()) return false;
   }
   return true;
 }
+
+const isAvoided = (avoid: AvoidedGround, cell: number): boolean =>
+  (avoid.extra[avoid.cells[cell] as number] ?? 0) > 0;
 
 const samePoint = (a: Point2, b: Point2): boolean => a.x === b.x && a.z === b.z;
 
@@ -483,13 +521,15 @@ const samePoint = (a: Point2, b: Point2): boolean => a.x === b.x && a.z === b.z;
  * repeat; the exact goal replaces the last centre (if the goal is not visible from the last
  * anchor, the goal cell centre stays before it). Result starts with `start`, ends with `goal`,
  * has >= 2 points and no two equal consecutive points except possibly start == goal. Fresh
- * objects (never aliases the inputs).
+ * objects (never aliases the inputs). M4.18: with `avoid` a straight piece may not cross more such cells than the piece of
+ * the grid path it replaces, or smoothing would pull the line back through the crack the search went round.
  */
 export function smoothPath(
   grid: NavGrid,
   start: Point2,
   cells: readonly GridCell[],
   goal: Point2,
+  avoid?: AvoidedGround,
 ): Point2[] {
   const first: Point2 = { x: start.x, z: start.z };
   const result: Point2[] = [first];
@@ -498,13 +538,31 @@ export function smoothPath(
     if (!samePoint(last, p)) result.push({ x: p.x, z: p.z });
   };
   const centres = cells.map((c) => cellCenter(grid, c.col, c.row));
+  /** `crossed[i]` = avoided cells among the first `i` cells of the grid path. */
+  const crossed: number[] = [0];
+  if (avoid !== undefined) {
+    for (const { col, row } of cells) {
+      const before = crossed[crossed.length - 1] as number;
+      crossed.push(before + (isAvoided(avoid, row * grid.cols + col) ? 1 : 0));
+    }
+  }
+  const visible = (from: Point2, fromIndex: number, to: Point2, toIndex: number): boolean =>
+    avoid === undefined
+      ? hasLineOfSight(grid, from, to)
+      : hasLineOfSight(
+          grid,
+          from,
+          to,
+          avoid,
+          (crossed[toIndex + 1] as number) - (crossed[Math.max(0, fromIndex)] as number),
+        );
 
   let anchor: Point2 = first;
   // Index of the centre the anchor sits on; -1 = the exact start (inside cell 0).
   let anchorIndex = -1;
   let k = 1;
   while (k < centres.length) {
-    if (hasLineOfSight(grid, anchor, centres[k] as Point2)) {
+    if (visible(anchor, anchorIndex, centres[k] as Point2, k)) {
       k += 1;
       continue;
     }
@@ -520,7 +578,7 @@ export function smoothPath(
   }
 
   const lastIndex = centres.length - 1;
-  if (lastIndex > anchorIndex && !hasLineOfSight(grid, anchor, goal)) {
+  if (lastIndex > anchorIndex && !visible(anchor, anchorIndex, goal, lastIndex)) {
     push(centres[lastIndex] as Point2);
   }
   const last = result[result.length - 1] as Point2;

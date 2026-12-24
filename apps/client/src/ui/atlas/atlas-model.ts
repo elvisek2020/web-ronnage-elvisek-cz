@@ -318,36 +318,30 @@ export type AtlasClickAction =
   | { kind: 'jump'; waystoneId: string }
   /** M4.17: the stone stays marked in the map and in the side list. */
   | { kind: 'select'; waystoneId: string }
-  | { kind: 'walk'; x: number; z: number }
-  | { kind: 'set_pin'; x: number; z: number }
-  | { kind: 'clear_pin' };
+  | { kind: 'walk'; x: number; z: number };
 
 /**
- * What a click on the atlas does (docs/milestones/M4.15.md §7.2, D8; M4.17 §M5, §M24). Left on a stone:
- * staff jump there, everybody else travels when the stone offers it now, else selects it. Left on the
- * ground: nothing, with `rights.walk` (staff test mode) walk there. Right: remove the pin that was hit,
- * else put the pin there. Null = nothing (also outside the zone).
+ * What a left click on the atlas does (docs/milestones/M4.15.md §7.2, D8; M4.17 §M5, §M24). On a stone:
+ * staff jump there, everybody else travels when the stone offers it now, else selects it. On the
+ * ground: nothing, with `rights.walk` (staff test mode) walk there. Null = nothing (also outside the zone).
  */
 export function atlasClickAction(
   click: {
-    button: 'left' | 'right';
     point: { x: number; z: number };
     stone: WaystoneMark | null;
-    onPin: boolean;
   },
   zone: { width: number; depth: number },
   rights: MapRights,
 ): AtlasClickAction | null {
-  const { button, point, stone } = click;
-  if (button === 'right' && click.onPin) return { kind: 'clear_pin' };
-  if (button === 'left' && stone) {
+  const { point, stone } = click;
+  if (stone) {
     const waystoneId = stone.stone.id;
     if (rights.jump) return { kind: 'jump', waystoneId };
     return { kind: stone.state === 'travel' ? 'travel' : 'select', waystoneId };
   }
-  if (button === 'left' && !rights.walk) return null;
+  if (!rights.walk) return null;
   if (point.x < 0 || point.z < 0 || point.x > zone.width || point.z > zone.depth) return null;
-  return { kind: button === 'left' ? 'walk' : 'set_pin', x: point.x, z: point.z };
+  return { kind: 'walk', x: point.x, z: point.z };
 }
 
 // --- view maths -----------------------------------------------------------------------------

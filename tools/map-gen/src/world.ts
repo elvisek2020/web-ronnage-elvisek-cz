@@ -77,6 +77,7 @@ import {
   ROADS,
   SETTLEMENTS,
   SNOW_LINE_M,
+  RIVER_FORDS,
   STAG_FORD,
   STAG_ISLE,
   TRAILS,
@@ -455,7 +456,12 @@ function paintCraterNet(ctx: Ctx): void {
  * Paths people trod, on open ground only and without a cut in the land. `eagle_path`: from
  * Vyhlídka na Hřebeni round the massif to Orlí římsa (M4.17: nobody could tell that one gets there), with cairns.
  */
-export const WORN_PATHS: readonly { id: string; points: readonly Point[] }[] = [
+export const WORN_PATHS: readonly {
+  id: string;
+  points: readonly Point[];
+  /** M4.18: without gaps, also through heather: the path is there to be found. */
+  whole?: true;
+}[] = [
   {
     id: 'eagle_path',
     points: [
@@ -467,17 +473,38 @@ export const WORN_PATHS: readonly { id: string; points: readonly Point[] }[] = [
       { x: 997, z: 346 },
     ],
   },
+  {
+    // M4.18: from the trade road between two standing stones to the front of the table.
+    id: 'stone_table_path',
+    whole: true,
+    points: [
+      { x: 331, z: 132 },
+      { x: 330.6, z: 141 },
+      { x: 330, z: 147.5 },
+    ],
+  },
+  {
+    // M4.18: from the road over Návrší up to the cairn.
+    id: 'vista_path',
+    whole: true,
+    points: [
+      { x: 258, z: 324 },
+      { x: 263, z: 313 },
+      { x: 269.5, z: 303 },
+    ],
+  },
 ];
 
 function paintWornPaths(ctx: Ctx): void {
   const { canvas, seed } = ctx;
   const natural = new Set<number>([G.grass, G.forest, G.sand, G.rock]);
-  for (const { points } of WORN_PATHS) {
+  for (const { points, whole } of WORN_PATHS) {
     canvas.forRect(polylineBounds(points, 3), (index, x, z) => {
-      if (canvas.blocked[index] || !natural.has(canvas.ground[index] as number)) return;
+      const ground = canvas.ground[index] as number;
+      if (canvas.blocked[index] || !(natural.has(ground) || (whole && ground === G.heath))) return;
       const { distance } = nearestOnPolyline(points, x, z);
       if (distance > 0.75 + 0.9 * valueNoise(hashInts(seed, 527), x, z, 6)) return;
-      if (valueNoise(hashInts(seed, 528), x, z, 4) < 0.16) return;
+      if (!whole && valueNoise(hashInts(seed, 528), x, z, 4) < 0.16) return;
       canvas.ground[index] = G.dirt;
     });
   }
@@ -487,7 +514,7 @@ function paintWornPaths(ctx: Ctx): void {
 
 function paintTrails(ctx: Ctx): void {
   const { canvas } = ctx;
-  for (const trail of TRAILS) {
+  for (const trail of [...TRAILS, ...RIVER_FORDS]) {
     canvas.forRect(polylineBounds(trail.points, trail.halfWidth + 1), (index, x, z) => {
       const { distance } = nearestOnPolyline(trail.points, x, z);
       if (distance > trail.halfWidth) return;
@@ -834,8 +861,9 @@ function rocks(
 
 function placeLandmarks(ctx: Ctx): void {
   const { canvas, props } = ctx;
-  // Kamenný stůl (dolmen) in a ring of trees and bushes, open to the trade road in the north.
-  for (let k = 0; k < 14; k++) {
+  // Kamenný stůl (dolmen) in a ring of trees and bushes. M4.18: open to the trade road in the north over 45° to each side
+  // (nobody saw the gap of 26°), two standing stones as its gate, and the slab short enough to walk round.
+  for (let k = 1; k < 13; k++) {
     const angle = ((-90 + 26 + (k * (360 - 52)) / 13) * Math.PI) / 180;
     const x = round2(330 + (k % 2 ? 11.8 : 10.6) * Math.cos(angle));
     const z = round2(150 + (k % 2 ? 11.8 : 10.6) * Math.sin(angle));
@@ -849,11 +877,19 @@ function placeLandmarks(ctx: Ctx): void {
     });
     if (!bush) disc(ctx, x, z, 0.5);
   }
-  props.push({ model: 'standing_stone', x: 327, z: 151, rotationDeg: 8, scale: 1.2 });
-  props.push({ model: 'standing_stone', x: 333.5, z: 151.5, rotationDeg: -6, scale: 1.15 });
-  disc(ctx, 327, 151, 0.7);
-  disc(ctx, 333.5, 151.5, 0.7);
-  footprint(ctx, 'ruin_wall', rect(326.5, 149.6, 334, 151), 1.4);
+  // Its two legs stand in one line with the slab: no corner behind it catches anybody.
+  props.push({ model: 'standing_stone', x: 327.7, z: 150.3, rotationDeg: 8, scale: 1.2 });
+  props.push({ model: 'standing_stone', x: 332.3, z: 150.3, rotationDeg: -6, scale: 1.15 });
+  disc(ctx, 327.7, 150.3, 0.7);
+  disc(ctx, 332.3, 150.3, 0.7);
+  footprint(ctx, 'ruin_wall', rect(327.5, 149.6, 332.5, 151), 1.4);
+  for (const [x, turn] of [
+    [326, 14],
+    [335, -10],
+  ] as const) {
+    props.push({ model: 'standing_stone', x, z: 141, rotationDeg: turn, scale: 1.3 });
+    disc(ctx, x, 141, 0.7);
+  }
   // Vyhlídka nad úžlabinou: a cairn on the knoll.
   rocks(
     ctx,
@@ -880,6 +916,14 @@ function placeLandmarks(ctx: Ctx): void {
   for (const [end, next] of [
     [pointAt(STAG_FORD.points, edge), pointAt(STAG_FORD.points, edge + 1)],
     [pointAt(STAG_FORD.points, length), pointAt(STAG_FORD.points, length - 1)],
+    // M4.18: the same marks at the fords of the rivers.
+    ...RIVER_FORDS.flatMap(({ points }) => {
+      const far = polylineLength(points);
+      return [
+        [pointAt(points, 0), pointAt(points, 1)],
+        [pointAt(points, far), pointAt(points, far - 1)],
+      ] as const;
+    }),
   ] as const) {
     for (const side of [-1, 1]) {
       const x = round2(end.x - side * 2.6 * (next.z - end.z));

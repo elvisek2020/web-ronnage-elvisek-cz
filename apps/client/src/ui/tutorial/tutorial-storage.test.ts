@@ -103,7 +103,7 @@ describe('tutorial storage', () => {
   it('restartAll removes every record (and only those) and sets the marker', () => {
     const storage = new MemoryStorage();
     storage.setItem('ronnage.settings.v1', '{}');
-    storage.setItem('ronnage.mappin.v1.c1.zone.greenhollow', '{}');
+    storage.setItem('ronnage.mapfog.v1.c1.zone.greenhollow', '{}');
     saveProgress(storage, 'c1', { version: 1, done: [], dismissed: true });
     saveProgress(storage, 'c2', { version: 1, done: ['move'], dismissed: false });
     expect(tutorialKeys(storage).sort()).toEqual([
@@ -113,7 +113,7 @@ describe('tutorial storage', () => {
     expect(restartAllPending(storage)).toBe(false);
     expect(restartAll(storage)).toBe(true);
     expect([...storage.map.keys()].sort()).toEqual([
-      'ronnage.mappin.v1.c1.zone.greenhollow',
+      'ronnage.mapfog.v1.c1.zone.greenhollow',
       'ronnage.settings.v1',
       TUTORIAL_RESTART_ALL_KEY,
     ]);

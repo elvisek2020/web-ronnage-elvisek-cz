@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HotbarEntry } from '@ronnage/protocol';
-import {
-  applyHotbarSets,
-  attackLeft,
-  awayFrom,
-  dropMessages,
-  hotbarPayload,
-  sameEntry,
-} from './hotbar-drag';
+import { applyHotbarSets, awayFrom, dropMessages, hotbarPayload, sameEntry } from './hotbar-drag';
 
 const attack: HotbarEntry = { type: 'action', id: 'attack' };
 const sit: HotbarEntry = { type: 'action', id: 'sit' };
@@ -42,10 +35,10 @@ describe('dropMessages', () => {
 
   it('an entry onto a full slot: what was there goes to the first empty one', () => {
     expect(dropMessages(bar, 0, { kind: 'entry', entry: mark })).toEqual([
-      { slot: 0, entry: mark },
       { slot: 3, entry: attack },
+      { slot: 0, entry: mark },
     ]);
-    // Without room it is replaced (the app says so when it was the attack).
+    // Without room it is replaced.
     expect(dropMessages([attack, sit, blow], 0, { kind: 'entry', entry: mark })).toEqual([
       { slot: 0, entry: mark },
     ]);
@@ -57,15 +50,9 @@ describe('dropMessages', () => {
       { slot: 2, entry: null },
     ]);
     expect(dropMessages(bar, 0, { kind: 'entry', entry: blow })).toEqual([
-      { slot: 0, entry: blow },
       { slot: 2, entry: attack },
+      { slot: 0, entry: blow },
     ]);
-  });
-
-  it('knows when the last attack left the bar', () => {
-    expect(attackLeft([attack, blow], [null, blow])).toBe(true);
-    expect(attackLeft([attack, attack], [null, attack])).toBe(false);
-    expect(attackLeft([null, blow], [blow, blow])).toBe(false);
   });
 
   it('swaps two slots (the source may become empty)', () => {
@@ -73,13 +60,40 @@ describe('dropMessages', () => {
       { slot: 4, entry: blow },
       { slot: 2, entry: null },
     ]);
+    // The server takes an action only while it lies on the bar (M4.18): it moves before it is overwritten.
+    expect(dropMessages(bar, 0, { kind: 'slot', from: 2 })).toEqual([
+      { slot: 2, entry: attack },
+      { slot: 0, entry: blow },
+    ]);
     expect(dropMessages(bar, 0, { kind: 'slot', from: 1 })).toEqual([
+      { slot: 2, entry: attack },
       { slot: 0, entry: sit },
       { slot: 1, entry: attack },
+      { slot: 2, entry: blow },
     ]);
     expect(dropMessages(bar, 2, { kind: 'slot', from: 2 })).toEqual([]);
     expect(dropMessages(bar, 3, { kind: 'slot', from: 4 })).toEqual([]);
     expect(dropMessages(bar, 9, { kind: 'entry', entry: blow })).toEqual([]);
+  });
+
+  it('never has the server refuse an action of an older bar (M4.18)', () => {
+    // The rule of the server (`applyHotbarSet`): an action must lie on the bar when it is set.
+    const accepted = (sets: { slot: number; entry: HotbarEntry | null }[]) =>
+      sets.reduce<(HotbarEntry | null)[]>((now, set) => {
+        if (set.entry?.type === 'action') {
+          expect(now.some((entry) => sameEntry(entry, set.entry))).toBe(true);
+        }
+        return applyHotbarSets(now, [set]);
+      }, bar);
+    for (let from = 0; from < bar.length; from += 1) {
+      for (let to = 0; to < bar.length; to += 1) {
+        const end = accepted(dropMessages(bar, to, { kind: 'slot', from }));
+        const wanted = [...bar];
+        [wanted[from], wanted[to]] = [bar[to] ?? null, bar[from] ?? null];
+        expect(end).toEqual(wanted);
+      }
+      accepted(dropMessages(bar, from, { kind: 'entry', entry: mark }));
+    }
   });
 
   it('applies sets optimistically to a copy', () => {

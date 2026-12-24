@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '../i18n/translator';
-import { m416Bindings, KEYS_NOTICE_CHANGES, type KeyActionId, type KeySlots } from './keymap';
+import {
+  m416Bindings,
+  KEYS_NOTICE_CHANGES,
+  type KeyActionId,
+  type KeySlots,
+  type KeysNoticeChange,
+} from './keymap';
 import { keysNoticeLines } from './keys-notice';
 
 /** The real texts: the block `ui.keys` of content/i18n/cs.owner.yaml. */
@@ -18,26 +24,30 @@ function realTexts(): Record<string, string> {
     ]),
   );
 }
-const t = createTranslator('cs', { ...realTexts(), 'ui.keybind.key.space': 'Mezerník' });
-const ALL = [...KEYS_NOTICE_CHANGES];
+const t = createTranslator('cs', {
+  ...realTexts(),
+  'ui.keybind.key.space': 'Mezerník',
+  'ui.keybind.key.arrow_left': '←',
+  'ui.keybind.key.arrow_right': '→',
+});
+const ALL: KeysNoticeChange[] = KEYS_NOTICE_CHANGES.filter(
+  (change) => change !== 'camera' && change !== 'attack_key',
+);
 const BACK = 'Původní klávesy vrátíš v Nastavení, v části Ovládání.';
 
 function lines(
-  changes: typeof ALL,
+  changes: KeysNoticeChange[],
   own: Partial<Record<KeyActionId, KeySlots>> = {},
-  attackSlot: number | null = 0,
 ): string[] {
   const bindings = { ...m416Bindings(), ...own };
-  return keysNoticeLines(changes, bindings, attackSlot, t).map(({ i18nKey, params }) =>
-    t(i18nKey, params),
-  );
+  return keysNoticeLines(changes, bindings, t).map(({ i18nKey, params }) => t(i18nKey, params));
 }
 
 describe('lines of the notice about the new keys', () => {
   it('goes from the old key to the new ones', () => {
     expect(lines(ALL)).toEqual([
       'Mluvit, sebrat, použít: F nebo Mezerník (dřív G).',
-      'Útok: 1 nebo kliknutí na tvora (dřív F).',
+      'Útok: kliknutí na tvora (dřív F).',
       'Běh je zapnutý pořád, Shift už nic nedělá. Na chůzi a zpátky přepíná R.',
       'Batoh: I, nově i B.',
       BACK,
@@ -59,6 +69,23 @@ describe('lines of the notice about the new keys', () => {
     expect(lines([])).toEqual([BACK]);
   });
 
+  it('E used to turn the camera: says so, and „dřív F“ only to whom F attacked', () => {
+    const own: Partial<Record<KeyActionId, KeySlots>> = {
+      attack: ['KeyE', null],
+      camera_left: ['ArrowLeft', null],
+      camera_right: ['ArrowRight', null],
+    };
+    expect(lines(['attack_key', 'camera'], own)).toEqual([
+      'Útok: E nebo kliknutí na tvora.',
+      'Kamera: ← a → nebo tažení pravým tlačítkem (dřív Q a E).',
+      BACK,
+    ]);
+    expect(lines(['attack', 'camera'], own)[0]).toBe('Útok: E nebo kliknutí na tvora (dřív F).');
+    // The old letters came back by hand meanwhile.
+    const classic: Partial<Record<KeyActionId, KeySlots>> = { ...own, camera_left: ['KeyQ', null] };
+    expect(lines(['camera'], classic)).toEqual([BACK]);
+  });
+
   it('names the keys bound now', () => {
     expect(lines(['pickup'], { pickup: ['KeyG', 'Space'] })).toEqual([
       'Mluvit, sebrat, použít: G nebo Mezerník.', // F was taken: the old key still works
@@ -67,7 +94,9 @@ describe('lines of the notice about the new keys', () => {
     expect(lines(['attack'], { attack: ['KeyZ', null] })[0]).toBe(
       'Útok: Z nebo kliknutí na tvora (dřív F).',
     );
-    expect(lines(['attack'], {}, null)[0]).toBe('Útok: kliknutí na tvora (dřív F).');
+    expect(lines(['attack'], { attack: ['KeyE', null] })[0]).toBe(
+      'Útok: E nebo kliknutí na tvora (dřív F).',
+    );
     expect(
       lines(['always_run'], { run_toggle: [null, null], run_hold: ['AltLeft', null] })[0],
     ).toBe('Běh je zapnutý pořád.');

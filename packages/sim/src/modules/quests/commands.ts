@@ -64,6 +64,7 @@ const RestoreSchema = z.strictObject({
       stage: Count,
       counts: z.record(z.string(), Count),
       points: z.record(z.string(), z.array(Count)),
+      hunt: z.record(z.string(), Count).optional(), // M4.18
     }),
   ),
   done: z.array(Id),

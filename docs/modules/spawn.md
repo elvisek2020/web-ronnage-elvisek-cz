@@ -171,3 +171,15 @@ cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
   a na dosažitelných buňkách, bez hráčů spí aspoň 95 % mobů) a `beginner.test.ts` (postava stejné
   úrovně bez výbavy a dovedností porazí nové moby úrovní 1–3 s aspoň polovinou HP a srnce
   úrovně 4 přežije).
+
+## M4.18 ([M4.18 §3, §4](../milestones/M4.18.md), ADR 0071)
+
+- **`callRare(ctx, victim, templateId, ground)`**: slot právě zabitého moba přivede příště tuto šablonu, `balance.spawn.rare_arrival_s` po
+  ráně. Má-li půda (`ground` = položky `zone.spawns`) vlastního silného moba (`isStrongMob`), přijde jen do slotu, který ho má jako `rare`,
+  a nikdy, dokud tam silný mob žije: Popelavý vládce tak nestojí vedle předáka. Vrací `false` i tehdy, když takový mob v zóně žije nebo
+  je na cestě (`isRareComing`). Los při oživení proběhne tak jako tak, takže se proud náhody
+  neposune. Volá ho jen `quests` (vzácný lov).
+- **`livingMobOf(world, zoneId, templateId)`** a **`spawnIndexOf(world, entity)`** (položka `zone.spawns`, ze které mob je).
+- `mob.hazard_proof` → komponenta `GroundProof` z `movement`: tvor chodí po té zemi rovně.
+- Greenhollow má 1 198 mobů (dřív 645), limit `MAX_ZONE_MOBS` je 1 200. Nové spawny jsou na konci `zone.spawns`; skupina = víc
+  spawnů ve stejném kruhu.

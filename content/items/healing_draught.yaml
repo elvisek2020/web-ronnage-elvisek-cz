@@ -4,5 +4,6 @@ type: consumable
 rarity: common
 icon: potion_red
 use: { kind: restore_hp, amount: 60 }
+draught: healing
 price: 40
 stackable: true

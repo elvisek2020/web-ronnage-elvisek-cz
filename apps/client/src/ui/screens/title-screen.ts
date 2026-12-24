@@ -4,7 +4,7 @@
  * round sound and graphics-quality toggles
  * in the top-right corner and a keyboard hint bar at the bottom. Sits on the title backdrop.
  * M4.15: the sound toggle is the shared `ui/sound-button.ts` (muted / waiting for a click / on).
- * M4.9 (docs/milestones/M4.9.md §5.7): "Přihlášený účet: …" sits in the bottom-left corner, below
+ * M4.9 (docs/milestones/M4.9.md §5.7): "Přihlášený účet: …" sits at the bottom under the menu, below
  * the hint bar's row (shell.css `.title__account`).
  * ADR 0054: „Stáhnout aplikaci“ under the menu (ui/desktop-app/desktop-entry.ts), only with an offer.
  */

@@ -47,6 +47,7 @@ import {
   scaleYawDirection,
 } from './settings';
 import { createHud } from './ui';
+import { dropMapPins } from './ui/nav/nav-storage';
 import { createFullscreen, installHint } from './ui/fullscreen';
 import { bakedTutorial } from './ui/tutorial';
 import { bakedWorldGuide } from './world-guide';
@@ -73,6 +74,7 @@ document.title = t('app.title');
 // M4.16 (ADR 0056): the stores write through `synced`, so what belongs to the account is noticed.
 const synced = createSyncedStorage(browserStorage());
 const { storage } = synced;
+dropMapPins(storage); // M4.18: the map pin is gone
 const settings = createSettingsStore({ storage });
 const chatSettings = createChatSettingsStore({ storage });
 

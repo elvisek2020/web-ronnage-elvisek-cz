@@ -15,7 +15,7 @@
  *   right after the step (save trigger `quest`), never inside the event;
  * - tells the owner: `quest_log` after `self`, a restore and a new contract day; at most one
  *   `quest_update` per quest and step; `quest_completed` after the step's `inventory_delta`;
- *   `quest_rejected` and `quest_use_state`;
+ *   `quest_rejected` and `quest_use_state`; M4.18 `rare_sighting` (rare-sightings.ts);
  * - keeps the contract day (`questDay`) and queues `quests.day_changed`.
  *
  * Finishing a quest is NOT here: it is the inventory transaction (`InventoryMutationInput.quest`).
@@ -36,6 +36,7 @@ import {
 } from '@ronnage/protocol';
 import { questTaskOf, type QuestProgress } from '@ronnage/shared';
 import {
+  isHuntComing,
   questDayOf,
   questLogOf,
   QUESTS_COMMANDS,
@@ -65,6 +66,7 @@ import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { QuestWrites, type QuestWritesDeps } from './quest-writes';
 import type { QuestXpMarks } from './quest-xp-marks';
+import { RareSightings } from './rare-sightings';
 
 // --- compile-time guard: the sim mirrors the protocol vocabulary (docs/milestones/M6.1.md §8) -----
 
@@ -156,7 +158,7 @@ export function questRejectedMessage(
   return message;
 }
 
-export function questEntryOf(questId: string, progress: QuestProgress): QuestEntry {
+export function questEntryOf(questId: string, progress: QuestProgress, coming = false): QuestEntry {
   const entry: QuestEntry = {
     questId,
     period: progress.period,
@@ -167,6 +169,8 @@ export function questEntryOf(questId: string, progress: QuestProgress): QuestEnt
   if (points.length > 0) {
     entry.points = Object.fromEntries(points.map(([id, used]) => [id, [...used]]));
   }
+  if (progress.hunt) entry.hunt = { ...progress.hunt }; // M4.18
+  if (coming) entry.coming = true;
   return entry;
 }
 
@@ -176,6 +180,7 @@ const rowOf = (questId: string, progress: QuestProgress): ActiveQuestRow => ({
   stage: progress.stage,
   counts: { ...progress.counts },
   points: Object.fromEntries(Object.entries(progress.points).map(([id, used]) => [id, [...used]])),
+  ...(progress.hunt ? { hunt: { ...progress.hunt } } : {}),
 });
 
 const contractsSince = (day: QuestDay): string => questDayBefore(day.day, CONTRACT_DAYS_LOADED);
@@ -244,12 +249,15 @@ export class ZoneQuests {
   /** Character id → sim time at which its bare counters are due. */
   private readonly countersDue = new Map<string, number>();
   private disposed = false;
+  /** M4.18: where the rare mobs of the running hunts are. */
+  private readonly rare: RareSightings;
 
   constructor(
     private readonly deps: ZoneQuestsDeps,
     private readonly host: ZoneQuestsHost,
   ) {
     this.enabled = deps.content.quests !== undefined;
+    this.rare = new RareSightings(deps, host);
     this.writes = new QuestWrites({
       repository: deps.repository,
       chain: deps.chain,
@@ -275,6 +283,7 @@ export class ZoneQuests {
       this.changeOf(entity, questId).accepted = true;
     });
     on('quests.progressed', ({ entity, questId }) => void this.changeOf(entity, questId));
+    on('quests.hunt_counted', ({ entity, questId }) => void this.changeOf(entity, questId)); // M4.18
     on('quests.stage_changed', ({ entity, questId }) => {
       this.changeOf(entity, questId).stage = true;
     });
@@ -314,6 +323,9 @@ export class ZoneQuests {
       metrics.quests.completed.inc({ category });
       if (category === 'main') metrics.quests.mainQuest.inc({ quest: mutation.quest.questId });
     });
+    on('spawn.mob_spawned', ({ entity, templateId }) => this.rare.appeared(entity, templateId));
+    on('vitals.died', ({ entity }) => this.rare.gone(entity));
+    on('spawn.mob_removed', ({ entity }) => this.rare.gone(entity));
     this.openDay();
   }
 
@@ -357,6 +369,7 @@ export class ZoneQuests {
     const characterId = this.host.characterIdOf(entity);
     if (fresh && characterId !== undefined && !this.closed.has(characterId)) return;
     client.send('quest_log', this.logMessage(entity));
+    this.rare.tellAgain(entity);
     const use = questUseStateOf(this.deps.sim.world, entity, this.deps.sim.clock.nowMs);
     if (use.objectId !== null) client.send('quest_use_state', use);
   }
@@ -388,6 +401,7 @@ export class ZoneQuests {
   leave(characterId: string, entity: EntityId): void {
     this.flush(characterId, entity);
     this.changes.delete(entity);
+    this.rare.leave(entity);
     if (this.closed.get(characterId) === entity) this.closed.delete(characterId);
   }
 
@@ -469,6 +483,7 @@ export class ZoneQuests {
     }
     if (this.deps.now() >= this.day.endsAtMs) this.openDay();
     for (const entity of this.dayQueue.splice(0, this.dayBatch)) this.sendLog(entity);
+    this.rare.afterStep();
   }
 
   /** Autosave tick: writes everything that waits and loads the logs that are still closed. */
@@ -554,12 +569,13 @@ export class ZoneQuests {
       actor: null,
       payload: {
         entity,
-        active: log.active.map(({ questId, period, stage, counts, points }) => ({
+        active: log.active.map(({ questId, period, stage, counts, points, hunt }) => ({
           questId,
           period,
           stage,
           counts: { ...counts },
           points: Object.fromEntries(Object.entries(points).map(([id, used]) => [id, [...used]])),
+          ...(hunt ? { hunt: { ...hunt } } : {}),
         })),
         done: [...log.done],
         doneToday: log.contractsDone.map(({ questId, period }) => ({ questId, period })),
@@ -661,14 +677,21 @@ export class ZoneQuests {
       this.host.sendToEntity(entity, 'quest_update', {
         change: kind,
         questId,
-        entry: questEntryOf(questId, progress),
+        entry: questEntryOf(questId, progress, this.isComing(entity, questId)),
       });
     }
+  }
+
+  /** M4.18: the rare mob of this hunt was called a moment ago. */
+  private isComing(entity: EntityId, questId: string): boolean {
+    const { sim, content } = this.deps;
+    return isHuntComing({ world: sim.world, content }, entity, questId);
   }
 
   private sendLog(entity: EntityId): void {
     if (this.deps.sim.world.exists(entity)) {
       this.host.sendToEntity(entity, 'quest_log', this.logMessage(entity));
+      this.rare.tellAgain(entity);
     }
   }
 
@@ -690,7 +713,9 @@ export class ZoneQuests {
       acceptedToday: log.acceptedToday,
       active: [...log.active]
         .slice(0, QUEST_LIMITS.maxActive)
-        .map(([questId, progress]) => questEntryOf(questId, progress)),
+        .map(([questId, progress]) =>
+          questEntryOf(questId, progress, this.isComing(entity, questId)),
+        ),
       done: [...log.done].slice(-QUEST_LIMITS.maxDone),
       doneToday: doneToday.map(([questId]) => questId).slice(-QUEST_LIMITS.maxDoneToday),
     };

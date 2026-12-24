@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dropMapPins,
   fogStorageKey,
-  parsePin,
-  pinStorageKey,
   safeGet,
   safeRemove,
   safeSet,
-  serializePin,
   type KeyValueStorage,
 } from './nav-storage';
-
-const bounds = { width: 256, depth: 256 };
 
 const failing: KeyValueStorage = {
   getItem: () => {
@@ -26,26 +22,27 @@ const failing: KeyValueStorage = {
 
 describe('storage keys', () => {
   it('are per character and zone', () => {
-    expect(pinStorageKey('c1', 'zone.greenhollow')).toBe('ronnage.mappin.v1.c1.zone.greenhollow');
     expect(fogStorageKey('c1', 'zone.greenhollow')).toBe('ronnage.mapfog.v1.c1.zone.greenhollow');
   });
 });
 
-describe('pin', () => {
-  it('round-trips (rounded to centimetres)', () => {
-    const raw = serializePin({ x: 12.3456, z: 200.001 });
-    expect(raw).toBe('{"x":12.35,"z":200}');
-    expect(parsePin(raw, bounds)).toEqual({ x: 12.35, z: 200 });
-  });
-
-  it('rejects broken or out-of-zone values', () => {
-    expect(parsePin(null, bounds)).toBeNull();
-    expect(parsePin('{', bounds)).toBeNull();
-    expect(parsePin('null', bounds)).toBeNull();
-    expect(parsePin('[1,2]', bounds)).toBeNull();
-    expect(parsePin('{"x":"1","z":2}', bounds)).toBeNull();
-    expect(parsePin('{"x":-1,"z":2}', bounds)).toBeNull();
-    expect(parsePin('{"x":10,"z":300}', bounds)).toBeNull();
+describe('dropMapPins (M4.18)', () => {
+  it('removes the records of the old map pin and nothing else', () => {
+    const map = new Map([
+      ['ronnage.mappin.v1.c1.zone.a', '{}'],
+      ['ronnage.mapfog.v1.c1.zone.a', '{}'],
+      ['ronnage.mappin.v1.c2.zone.a', '{}'],
+    ]);
+    const storage = {
+      get length() {
+        return map.size;
+      },
+      key: (index: number) => [...map.keys()][index] ?? null,
+      removeItem: (key: string) => void map.delete(key),
+    };
+    dropMapPins(storage);
+    expect([...map.keys()]).toEqual(['ronnage.mapfog.v1.c1.zone.a']);
+    expect(() => dropMapPins({ ...failing, key: () => 'x', length: 1 })).not.toThrow();
   });
 });
 

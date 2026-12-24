@@ -96,3 +96,12 @@ describe('lunge, flash and death timing', () => {
     expect(deathPose(FALL_S + FADE_S, false)).toEqual({ roll: Math.PI / 2, opacity: 1 });
   });
 });
+
+describe('burn on hot ground (M4.18)', () => {
+  it('floats with a minus, red for the own character only', () => {
+    const burn = { src: 0, dst: 7, dmg: 35, crit: false, miss: false, killed: false };
+    const event = { ...burn, hazard: 'ember' };
+    expect(floatingTextFor(event, 7)).toEqual({ i18nKey: null, plain: '−35', kind: 'taken' });
+    expect(floatingTextFor(event, 8).kind).toBe('dot');
+  });
+});

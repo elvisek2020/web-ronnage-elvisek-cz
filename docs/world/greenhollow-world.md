@@ -248,7 +248,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 - **Místa:**
   - Stanoviště **Smolná huť** (470,120): dřevařský tábor s plotem, ohništěm, stany a hranicemi
     dřeva.
-  - ? **Kamenný stůl** (330,150): dolmen za mezerou v křoví.
+  - ? **Kamenný stůl** (330,150): dolmen na jih od kupecké cesty, pěšina k němu vede mezi dvěma kameny (M4.18).
 - **Tvorové:**
   - Lesní laň (deer, pasivní, 5)
   - Ryšavá liška (fox, agresivní, utíká při nízkém zdraví, 6)

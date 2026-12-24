@@ -29,6 +29,8 @@ import { EVENT_UI_KEYS } from '../ui/event-banner-model';
 
 /** Deník lines kept per world visit. */
 export const JOURNAL_CAP = 200;
+/** So many things of one trade are named, the rest is a number. */
+const JOURNAL_TRADE_ITEMS = 6;
 
 export interface JournalEntry {
   i18nKey: string;
@@ -49,7 +51,10 @@ export function journalOfLevelUp(message: LevelUpMessage): JournalEntry {
 
 /** Death with the killer's name: a mob's `killerNameKey` (translated) or a player's name. */
 export function journalOfDeath(message: DiedMessage, t: Translate): JournalEntry {
-  const killer = message.killerNameKey ? t(message.killerNameKey) : message.killerName;
+  const { hazard, killerName, killerNameKey } = message;
+  // M4.18: nobody attacked, the ground did it.
+  if (hazard) return { i18nKey: `hazard.${hazard}.journal` };
+  const killer = killerNameKey ? t(killerNameKey) : killerName;
   return killer
     ? { i18nKey: 'ui.chat.journal_died', params: { killer } }
     : { i18nKey: 'ui.chat.journal_died_unknown' };
@@ -147,10 +152,14 @@ export function journalOfTrade(
     const name = itemDisplayName(catalog, itemId, t);
     return qty > 1 ? t('ui.loot.label_qty', { name, qty }) : name;
   });
+  // M4.18: a whole bag sold at once is still one line.
+  const more = items.length - JOURNAL_TRADE_ITEMS;
+  const named = more > 1 ? items.slice(0, JOURNAL_TRADE_ITEMS) : items;
+  const words = named.join(', ');
   return {
     i18nKey: sale ? 'ui.shop.journal_sell' : 'ui.shop.journal_buy',
     params: {
-      items: items.join(', '),
+      items: more > 1 ? `${words} ${t('ui.sale.more', { count: more })}` : words,
       amount: currencyAmountText(catalog, Math.abs(delta.currency - goldBefore), t),
     },
   };

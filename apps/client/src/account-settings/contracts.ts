@@ -15,15 +15,17 @@ import type { SettingsSectionName, StoredSettingsSection } from '@ronnage/protoc
 /** Key of the record `SyncMeta` in the browser. */
 export const SYNC_STORAGE_KEY = 'ronnage.sync.v1';
 
+/** M4.18: the map pin is gone. The server still takes `pins` of older clients, nobody here reads or sends them. */
+export type SyncedSectionName = Exclude<SettingsSectionName, 'pins'>;
+
 /** Versions of `data` this client writes and understands. */
-export const SECTION_FORMATS: Readonly<Record<SettingsSectionName, number>> = {
+export const SECTION_FORMATS: Readonly<Record<SyncedSectionName, number>> = {
   controls: 1,
   camera: 1,
   view: 1,
   chat: 1,
   tutorial: 1,
   tracking: 1,
-  pins: 1,
   fog: 1,
 };
 

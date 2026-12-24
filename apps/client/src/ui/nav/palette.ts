@@ -62,9 +62,10 @@ export const PLAYER_COLOR = '#5aa8f0';
 export const GOAL_COLOR = '#f1d68e';
 export const SELF_COLOR = '#f3dc9a';
 export const TARGET_RING_COLOR = '#ffd75e';
-export const PIN_COLOR = '#e4553f';
 /** M4.15: the flag at the end of the running walk (minimap, atlas). */
 export const DESTINATION_COLOR = '#ffd75e';
+/** M4.18: the rare creature of an own hunt (as its name: `balance.ui.rare_mob_color`). */
+export const RARE_COLOR = '#e8c04a';
 export const TOWN_COLOR = '#d9b45a';
 export const OUTLINE_COLOR = 'rgba(8, 10, 12, 0.85)';
 export const RIM_COLOR = 'rgba(217, 180, 90, 0.55)';

@@ -6,7 +6,11 @@
  * FINAL CONTRACT (designer). Shapes are frozen; changes go through the integrator.
  */
 import { z } from 'zod';
-import { HOTBAR_ITEM_REJECT_REASONS, HotbarItemEntrySchema } from './hotbar-items';
+import {
+  HOTBAR_ITEM_REJECT_REASONS,
+  HotbarDraughtEntrySchema,
+  HotbarItemEntrySchema,
+} from './hotbar-items';
 
 /** Wire limits of the M7 messages. Gameplay numbers live in content/balance.yaml `skills`. */
 export const SKILL_PROTOCOL_LIMITS = {
@@ -45,7 +49,7 @@ export type SkillUseMessage = z.output<typeof SkillUseSchema>;
 /** Per-client rate limit of `skill_use` (key presses; the GCD is the real bound). */
 export const SKILL_USE_RATE_LIMIT = 5;
 
-/** Built-in hotbar actions (not skills); the attack is slot 1 of the default bar. */
+/** Built-in actions (not skills). M4.18: they have their own buttons; only bars stored before still hold them. */
 export const HOTBAR_ACTIONS = ['attack', 'sit'] as const;
 export type HotbarAction = (typeof HOTBAR_ACTIONS)[number];
 
@@ -58,6 +62,8 @@ export const HotbarEntrySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('skill'), id: SkillRefSchema }),
   // M4.10 (hotbar-items.ts); keep at the END.
   HotbarItemEntrySchema,
+  // M4.18 (additive).
+  HotbarDraughtEntrySchema,
 ]);
 export type HotbarEntry = z.output<typeof HotbarEntrySchema>;
 
@@ -271,7 +277,7 @@ export const HOTBAR_REJECT_REASONS = {
   slot_out_of_range: { i18nKey: 'error.hotbar_invalid' },
   not_class_skill: { i18nKey: 'error.hotbar_invalid' },
   unavailable: { i18nKey: 'error.hotbar_unavailable' },
-  // M4.10 (hotbar-items.ts): `not_usable`.
+  // M4.10, M4.18 (hotbar-items.ts): `not_usable`, `basic_action`.
   ...HOTBAR_ITEM_REJECT_REASONS,
 } as const satisfies Record<string, { i18nKey: string }>;
 export type HotbarRejectReason = keyof typeof HOTBAR_REJECT_REASONS;
