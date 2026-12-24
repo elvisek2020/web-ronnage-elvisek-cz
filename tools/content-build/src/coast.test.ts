@@ -1,7 +1,7 @@
 /**
- * M6.3 (docs/milestones/M6.3.md §8.3): the content of the coast, release R1. content-build refuses a
- * person without texts, but says nothing about a text nobody uses: every id of `cs.coast.yaml` must
- * belong to something in the bundle, and no text may name land that is not open yet (release R2).
+ * M6.3 (docs/milestones/M6.3.md §8.3): the content of the coast, M6.4.md §9: the content of the coast.
+ * content-build refuses a person without texts, but says nothing about a text nobody uses: every id of its three catalogs
+ * must belong to something in the bundle.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -15,14 +15,14 @@ const REAL_CONTENT = resolve(import.meta.dirname, '../../../content');
 const ZONE_ID = 'zone.greenhollow';
 /** Everything south of the old rim belongs to the coast. */
 const COAST_Z = 1024;
-/** Places of release R2 (bible 17.1): mountains until then. */
-const CLOSED_LAND =
-  /slanisk|solničk|solnick|vraní(?:ch)? útes|vraní kruh|podmajáč|olšový průlaz|popelný průsmyk|bludic/i;
+/** Catalogs of the three regions of the coast (M6.4: Slaniska and Vraní útesy). */
+const CATALOGS = ['cs.coast.yaml', 'cs.west.yaml', 'cs.east.yaml'];
 const PEOPLE = [
   'alchemist_stela',
   'armourer_marketa',
   'boatman_ondra',
   'captain_vendula',
+  'elder_ambroz',
   'farmer_vojta',
   'fishmonger_alois',
   'harbormaster_vavrinec',
@@ -31,7 +31,10 @@ const PEOPLE = [
   'mayor_ctirad',
   'priestess_judita',
   'smith_krystof',
+  'trader_blazena',
+  'trader_libuse',
   'trader_nela',
+  'trader_zora',
 ];
 
 /**
@@ -44,7 +47,7 @@ const FACES_THE_WAY_IN: Readonly<Record<string, { x: number; z: number }>> = {
 };
 
 let bundle: ContentBundle;
-/** Flat texts of cs.coast.yaml. */
+/** Flat texts of the three catalogs. */
 let texts: Map<string, string>;
 
 function flatten(value: unknown, path: string[], into: Map<string, string>): void {
@@ -59,7 +62,9 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(formatIssues(result.issues));
   bundle = result.bundle;
   texts = new Map();
-  flatten(parse(await readFile(resolve(REAL_CONTENT, 'i18n/cs.coast.yaml'), 'utf8')), [], texts);
+  for (const file of CATALOGS) {
+    flatten(parse(await readFile(resolve(REAL_CONTENT, 'i18n', file), 'utf8')), [], texts);
+  }
 }, 60_000);
 
 describe('texts of the coast', () => {
@@ -92,24 +97,17 @@ describe('texts of the coast', () => {
     expect(texts.size).toBeGreaterThan(130);
     expect([...texts.keys()].filter((key) => !used.has(key))).toEqual([]);
   });
-
-  it('never name land that is still closed', () => {
-    expect([...texts].filter(([, text]) => CLOSED_LAND.test(text))).toEqual([]);
-    // The rule itself works.
-    expect(CLOSED_LAND.test('Osada Solničky')).toBe(true);
-    expect(CLOSED_LAND.test('Solná brána')).toBe(false);
-  });
 });
 
 describe('people of the coast', () => {
-  it('are thirteen, all with a place, a question of their own and the same rows in every node', () => {
+  it('are seventeen, all with a place, a question of their own and the same rows in every node', () => {
     const placed = bundle.zones[ZONE_ID]!.npcs.filter(({ z }) => z >= COAST_Z);
     expect(placed.map(({ npc }) => npc.slice('npc.'.length)).sort()).toEqual(PEOPLE);
     for (const { npc: id } of placed) {
       const { nodes, start } = bundle.dialogues[bundle.npcs[id]!.dialogue]!;
       expect(start.at(-1)?.node, id).toBe('again');
       const questions = nodes.first!.options.filter(({ kind }) => kind === 'goto');
-      expect(questions.length, id).toBe(1);
+      expect(questions.length, id).toBeGreaterThanOrEqual(1);
       for (const row of nodes.again!.options) expect(nodes.first!.options, id).toContainEqual(row);
     }
   });

@@ -1,0 +1,16 @@
+# M6.4 (docs/milestones/M6.4.md §9): every node carries the same rows (`*hub`), quest rows are drawn by the client.
+id: dialogue.trader_zora
+start:
+  - { when: { quest_done: quest.storm_on_cliffs }, node: after }
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.trader_zora.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: cliffs, kind: goto, node: cliffs, text_key: npc_text.trader_zora.q_cliffs }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  after: { text_key: npc_text.trader_zora.after, options: *hub }
+  again: { text_key: npc_text.trader_zora.again, options: *hub }
+  cliffs: { text_key: npc_text.trader_zora.a_cliffs, options: *hub }

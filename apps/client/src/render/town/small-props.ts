@@ -12,10 +12,13 @@
 import type { MapProp, PropStyle } from '@ronnage/content-schema';
 import { Quaternion, TorusGeometry, Vector3 } from 'three';
 import { propSize } from '../props';
+import { basaltSheaf } from './basalt';
 import { fishBarrels, netHeap, pennants, ropeCoils, trough, upturnedBoat } from './harbour-props';
 import type { PropSink, Point } from './prop-sink';
 import { laundry } from './laundry';
 import { buoys, cargoStack, firewood, mooringBuoys, shipTimber } from './quay-goods';
+import { saltPan } from './salt-works';
+import { shipwreck } from './shipwreck';
 import { lyingCat, pigeonFlock, sittingGull } from './small-animals';
 import type { TownMotion } from './town-animation';
 import { townHash } from './town-models';
@@ -30,6 +33,8 @@ interface Frame {
   readonly d: number;
   readonly h: number;
   readonly far: boolean;
+  /** Height of the ground at a local point over the base of the prop (m). */
+  readonly floor: (x: number, z: number) => number;
   /** Hash of the prop, [0, 1). */
   readonly r: (salt: number) => number;
   readonly style: PropStyle | undefined;
@@ -1693,7 +1698,10 @@ type SmallModel =
   | 'bench'
   | 'clutter'
   | 'shop_sign'
-  | 'rubble';
+  | 'rubble'
+  | 'salt_pan'
+  | 'shipwreck'
+  | 'standing_stone';
 
 const BUILDERS: Readonly<Record<SmallModel, Builder>> = {
   fountain,
@@ -1717,6 +1725,9 @@ const BUILDERS: Readonly<Record<SmallModel, Builder>> = {
   clutter,
   shop_sign: shopSign,
   rubble,
+  salt_pan: saltPan,
+  shipwreck,
+  standing_stone: basaltSheaf,
 };
 
 /** Left out of the far geometry: small and passable (nobody misses them from 60 m away). */
@@ -1767,8 +1778,26 @@ export function smallPropBaseY(prop: MapProp, ground: SmallPropGround): number {
     return Number.isFinite(level) ? level - 0.05 : ground.heightAt(prop.x, prop.z);
   }
   if (prop.model === 'garden_bed') return bedLevel(prop, ground);
+  if (prop.model === 'salt_pan') return dykeLevel(prop, ground);
   const y = ground.heightAt(prop.x, prop.z);
   return prop.model === 'lamp_post' || prop.model === 'shop_sign' ? y : y - 0.03;
+}
+
+/** Level of the dykes round a salt pan: the pool in its middle lies deeper (M6.4). */
+export function dykeLevel(prop: MapProp, ground: Pick<SmallPropGround, 'heightAt'>): number {
+  const { width, depth } = propSize(prop);
+  const [cos, sin] = [Math.cos(prop.rot), Math.sin(prop.rot)];
+  let sum = 0;
+  for (const [u, v] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
+    const [x, z] = [u * (width / 2 + 0.9), v * (depth / 2 + 0.9)];
+    sum += ground.heightAt(prop.x + x * cos + z * sin, prop.z - x * sin + z * cos);
+  }
+  return sum / 4;
 }
 
 /** Floor of a garden bed: the highest ground along its edge, so no hump of the lawn swallows a board. */
@@ -1813,7 +1842,7 @@ export function addGardenLantern(
 /**
  * Writes one prop into the sink. `low` = the far version of everything that matters on the `low`
  * preset (also the small blocking props the far version of the better presets leaves out).
- * Unknown models (release R2: `salt_pan`, `shipwreck`) draw nothing. Returns whether it drew.
+ * Unknown models draw nothing. Returns whether it drew.
  */
 export function addSmallProp(
   sink: PropSink,
@@ -1825,9 +1854,11 @@ export function addSmallProp(
   if (!build) return false;
   if (skipped(prop, detail)) return false;
   const size = propSize(prop);
+  const base = smallPropBaseY(prop, ground);
+  const [cos, sin] = [Math.cos(prop.rot), Math.sin(prop.rot)];
   sink.place(
     prop.x,
-    smallPropBaseY(prop, ground),
+    base,
     prop.z,
     prop.rot,
     townHash(prop, 0),
@@ -1844,6 +1875,7 @@ export function addSmallProp(
     style: prop.style,
     prop,
     attended: stallAttended(prop, ground.people),
+    floor: (x, z) => ground.heightAt(prop.x + x * cos + z * sin, prop.z - x * sin + z * cos) - base,
   });
   return true;
 }

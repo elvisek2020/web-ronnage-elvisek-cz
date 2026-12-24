@@ -213,8 +213,8 @@
 
 .world-atlas__label--region .world-atlas__label-name {
   color: #24170a;
-  /* On a small map (1280 × 720 at UI scale 1.4) 16 px names ran into each other. */
-  font-size: clamp(11px, 2cqw, 16px);
+  /* M6.4: as large as the sheet is wide (`atlasNameScale`): on a small map 16 px names ran into each other. */
+  font-size: calc(16px * var(--atlas-name-scale, 1));
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -230,7 +230,7 @@
 }
 
 .world-atlas__label--town .world-atlas__label-name {
-  font-size: 13px;
+  font-size: max(11px, calc(13px * var(--atlas-name-scale, 1)));
   font-weight: 700;
   letter-spacing: 0.06em;
 }

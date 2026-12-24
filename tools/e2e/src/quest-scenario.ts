@@ -165,8 +165,11 @@ export async function handIn(
   return done;
 }
 
+/** A target nearer than this is attacked at once (m; `balance.combat.max_target_distance_m` is 40). */
+const ATTACK_FROM_M = 34;
+
 /** Kills mobs of `templates` until `finished`. */
-async function hunt(
+export async function hunt(
   joined: Joined,
   templates: readonly string[],
   finished: () => boolean,
@@ -184,14 +187,20 @@ async function hunt(
     check(
       Date.now() - lastProgress < QUEST_LIMITS.kill,
       `${zone.label}: no quest progress for ${QUEST_LIMITS.kill} ms at ${describeOwn(joined)}; ` +
-        `${JSON.stringify(zone.quest.view?.active)}; ${describeMobs(zone)}`,
+        `${JSON.stringify(zone.quest.view?.active)}; ${describeMobs(zone)}; ` +
+        `last refusals ${JSON.stringify(zone.combatRejections.slice(-3))}, target #${target}`,
     );
     const current = zone.mob(target);
     if (!current || current.dead || Date.now() - attackedAt > 5_000) {
       const next = templates
         .map((template) => nearestAlive(joined, template))
         .find((mob) => mob !== undefined);
-      if (next) {
+      const own = ownPosition(joined);
+      if (next && own && distance(own, next) > ATTACK_FROM_M) {
+        // The server refuses a target farther than 40 m, however often one asks: walk up to it first.
+        zone.moveTo(next.x, next.z);
+        await sleep(750);
+      } else if (next) {
         target = next.id;
         attackedAt = Date.now();
         zone.attack(next.id);

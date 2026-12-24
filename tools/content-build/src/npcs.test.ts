@@ -92,17 +92,17 @@ describe('people, dialogues and shops (M6)', () => {
     ]);
   }, 60_000);
 
-  it('has the people of M6 (20), M6.1 (4), the coast (13) and the camp in the alder wood (1), twenty-five with a shop', async () => {
+  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4) and the camp in the alder wood (1), twenty-eight with a shop', async () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(formatIssues(result.issues));
     const { bundle } = result;
-    expect(Object.keys(bundle.npcs)).toHaveLength(38);
-    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(38);
+    expect(Object.keys(bundle.npcs)).toHaveLength(42);
+    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(42);
     const shops = Object.values(bundle.npcs).flatMap((npc) => npc.shop ?? []);
     expect([...new Set(shops)].sort()).toEqual(Object.keys(bundle.shops).sort());
     // M4.17: Kramářka Salomena sells the same as Zvěd Vít (`shop.ferry_trader`), the only shared shop.
-    expect(shops).toHaveLength(25);
-    expect(new Set(shops).size).toBe(24);
+    expect(shops).toHaveLength(28);
+    expect(new Set(shops).size).toBe(27);
     // The beacon tier has one shop (ADR 0050).
     const beacon = Object.values(bundle.shops).filter((shop) =>
       shop.stock.some((entry) => entry.item.startsWith('item.beacon_')),

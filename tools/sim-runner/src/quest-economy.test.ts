@@ -14,9 +14,9 @@ import { choiceQuality, goodsValue, paceOf, potionsValue } from './quest-economy
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 const CLASSES = ['class.warden', 'class.rune_mage'] as const;
-/** Files of the inland pack and of the coast (M6.3). */
+/** Files of the inland pack and of the coast (M6.3, its two regions M6.4). */
 const INLAND = /^(chapter_\d+|side_\d+|contracts)\.yaml$/;
-const COAST = /^coast\.yaml$/;
+const COAST = /^coast(_west|_east)?\.yaml$/;
 
 let content: ContentBundle;
 let quests: QuestsContent;
@@ -117,10 +117,13 @@ describe('pace (M6.1.md §12.1)', () => {
 });
 
 describe('the coast on top of it (M6.3.md §5.3)', () => {
-  it('has six side quests, the letter first', () => {
-    expect(coast).toHaveLength(6);
+  it('has ten side quests, the letter first', () => {
+    expect(coast).toHaveLength(6 + 4);
     expect(coast.every((quest) => quest.category === 'side')).toBe(true);
-    expect(coast[0]).toMatchObject({ id: 'quest.letter_to_port', min_level: 4 });
+    expect(coast.find(({ min_level }) => min_level < 5)!.id).toBe('quest.letter_to_port');
+    expect(coast.filter(({ group }) => group).map(({ id }) => id)).toEqual([
+      'quest.storm_on_cliffs',
+    ]);
   });
 
   it.each(CLASSES)('%s: with both packs quests still never replace the hunting', (classId) => {

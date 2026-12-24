@@ -73,15 +73,15 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
     expect(main).toHaveLength(24);
-    expect(content!.quests).toHaveLength(64 + 6);
+    expect(content!.quests).toHaveLength(64 + 6 + 4);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(content!.boards).toHaveLength(5 + 1);
-    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5);
-    expect(content!.objects).toHaveLength(22 + 2);
+    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4);
+    expect(content!.objects).toHaveLength(22 + 2 + 2);
   });
 
   it('takes a new region as one more file, with its texts in one more catalog file', async () => {
@@ -484,5 +484,16 @@ describe('hints of the quest catalog', () => {
         if (places[0]?.shape === 'circle') expect(places.length).toBeLessThanOrEqual(3);
       }
     }
+  });
+
+  it('„Oči na hřebeni“ names the place where the viewpoint is (it moved in M6.4)', async () => {
+    const { zones, i18n } = await bundleWith({});
+    const texts = i18n.cs;
+    const zone = zones['zone.greenhollow']!;
+    const { rect } = zone.areas.find(({ id }) => id === 'vista_ridge')!;
+    const stone = zone.waystones!.find(({ id }) => id === 'sedlo')!;
+    const away = Math.hypot(rect.x + rect.width / 2 - stone.x, rect.z + rect.depth / 2 - stone.z);
+    expect(texts['quest.two_views.progress']).toContain('hned nad Sedlem');
+    expect(away).toBeLessThan(80);
   });
 });

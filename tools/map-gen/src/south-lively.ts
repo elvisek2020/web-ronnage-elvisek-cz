@@ -7,6 +7,7 @@
 import type { PropModel } from '@ronnage/content-schema';
 import { rect, type Rect } from './layout';
 import { facingDeg, round2, type SouthCtx } from './south-canvas';
+import { gardenWall } from './place-prop';
 import { gardenBed, plantTree } from './south-land';
 import { layGoods } from './south-goods';
 import type { PropSpec } from './world';
@@ -47,34 +48,6 @@ export function dressLively(ctx: SouthCtx, add: AddProp): void {
   marketLife(ctx, add);
   quayClusters(ctx, add);
   bridgeForecourt(ctx, add);
-}
-
-/** A garden wall a → b along one axis, 0.6 m wide, in pieces of about 4 m. */
-function gardenWall(ctx: SouthCtx, x0: number, z0: number, x1: number, z1: number): void {
-  const alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
-  const length = alongX ? x1 - x0 : z1 - z0;
-  const count = Math.max(1, Math.round(length / 4.4));
-  for (let k = 0; k < count; k++) {
-    const mid = ((k + 0.5) / count) * length;
-    const x = alongX ? x0 + mid : x0;
-    const z = alongX ? z0 : z0 + mid;
-    const half = length / count / 2;
-    const area = alongX
-      ? rect(x - half, z - 0.3, x + half, z + 0.3)
-      : rect(x - 0.3, z - half, x + 0.3, z + half);
-    if (!ctx.isFreeRect(area, 0)) continue;
-    ctx.canvas.paint(area, null, 1);
-    ctx.props.push({
-      model: 'hedge',
-      style: 'stone_base',
-      x: round2(x),
-      z: round2(z),
-      ...(alongX ? {} : { rotationDeg: 90 }),
-      width: round2(2 * half),
-      depth: 0.6,
-      height: 0.85,
-    });
-  }
 }
 
 function cornerYards(ctx: SouthCtx, add: AddProp): void {

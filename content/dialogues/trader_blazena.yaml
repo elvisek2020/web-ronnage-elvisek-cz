@@ -1,0 +1,16 @@
+# M6.4 (docs/milestones/M6.4.md §9): every node carries the same rows (`*hub`), quest rows are drawn by the client.
+id: dialogue.trader_blazena
+start:
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.trader_blazena.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: tide, kind: goto, node: tide, text_key: npc_text.trader_blazena.q_tide }
+      - { id: sister, kind: goto, node: sister, text_key: npc_text.trader_blazena.q_sister }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.trader_blazena.again, options: *hub }
+  sister: { text_key: npc_text.trader_blazena.a_sister, options: *hub }
+  tide: { text_key: npc_text.trader_blazena.a_tide, options: *hub }

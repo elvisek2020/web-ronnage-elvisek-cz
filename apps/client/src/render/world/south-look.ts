@@ -93,6 +93,9 @@ const FOLIAGE_GLSL = [
   '    float stoneTop = smoothstep(0.55, 0.9, (vec4(normal, 0.0) * viewMatrix).y);',
   '    vec3 stoneTone = leafL * mix(vec3(0.8, 0.76, 0.66), vec3(0.6, 0.72, 0.4), 0.3 * stoneTop);',
   '    leafTone = mix(leafTone, stoneTone, 0.85 * stoneK);',
+  // M6.4: the bare trees of the salt flats are driftwood, bleached by sun and salt.
+  '    float driftK = (1.0 - smoothstep(312.0, 340.0, vFogWorldPosition.x)) * smoothstep(1064.0, 1100.0, vFogWorldPosition.z) * (1.0 - leafG) * (1.0 - stoneK) * (1.0 - smoothstep(0.12, 0.3, leafL));',
+  '    leafTone = mix(leafTone, vec3(0.33, 0.3, 0.255) * (0.6 + 2.2 * leafL), 0.9 * driftK);',
   '    vec3 leafRatio = leafTone / leafA;',
   '    float leafDay = 1.0 - uSouthNight;',
   // Softer light side, brighter shade: light scatters inside a crown.

@@ -331,6 +331,10 @@ packs:
     license_quote: Own work of the RonnAge project, all rights reserved
     downloaded: 2026-12-22
     archives:
+      - file: add-i/basalt_shard.png
+        sha256: f8fe07ddebb884c75a92821411c5ea293cd51aa9ad10009ad65eb2fdf1b53193
+      - file: add-i/brine_crystal.png
+        sha256: dc08686b9f054f6aa180d6989138c826b60c4024bbdd2248f8dc69ac168fe11e
       - file: items/_gold.png
         sha256: 950f5939f10995308d2a266bbe04342282015c3ef2a37fac05de4af75ff5bb31
       - file: items/_key.png
@@ -653,6 +657,14 @@ packs:
     license_quote: Own work of the RonnAge project, all rights reserved
     downloaded: 2026-12-22
     archives:
+      - file: add-p/elder_ambroz.png
+        sha256: 81459c94c2f741731b3225742698cce51d786fd65951c2070bd0ae4e4a8b4863
+      - file: add-p/trader_blazena.png
+        sha256: 2d908a5a156439c646af31e965318ece363bc45fdc1b0f1033274fc2f5b8ccc2
+      - file: add-p/trader_libuse.png
+        sha256: 35b60c9ab5d062d25d17c48de4729a78db751812c6983f382dd6e0d00b1e8b6b
+      - file: add-p/trader_zora.png
+        sha256: eb775d1c60d8baaa68b57e39a1df242dfdd88286961f230172e2db471e01f269
       - file: portraits/alchemist_dorota.png
         sha256: 5a20a12700d6574402658c640dd1a3efefe43b74caaab5cd446280c2cb56e992
       - file: portraits/alchemist_oldrich.png
@@ -2840,6 +2852,426 @@ files:
     max_bytes: 70000
     group: region
     notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.portrait_alchemist_dorota:
+    file: game/portraits/alchemist_dorota.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/alchemist_dorota.png
+    sha256: 6ced1607e1cd1b217f235ec387375ef282729f88d22ff383703f4433c7ef76bf
+    bytes: 72944
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_alchemist_oldrich:
+    file: game/portraits/alchemist_oldrich.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/alchemist_oldrich.png
+    sha256: 3c6a898e78cdcc2b5f138b936eb74f989b4e2970fecd131dfee5ee9c32313c7f
+    bytes: 70856
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_alchemist_radka:
+    file: game/portraits/alchemist_radka.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/alchemist_radka.png
+    sha256: 1ce99c52c69ec3ecabc64cdbed2a81bc923cfa610f78672e6a3f013e70b52e85
+    bytes: 63366
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_alchemist_stela:
+    file: game/portraits/alchemist_stela.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/alchemist_stela.png
+    sha256: 31df9588e6820ed8557d9dc67c49bfe1651c328b8116cfe3b942e9e00a05c924
+    bytes: 67176
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_armourer_bozena:
+    file: game/portraits/armourer_bozena.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/armourer_bozena.png
+    sha256: 92a495d6762b8b8924d3b07b66194bcea15e82fc3ef5cdf6cceaa521a1d3d273
+    bytes: 58686
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_armourer_ctibor:
+    file: game/portraits/armourer_ctibor.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/armourer_ctibor.png
+    sha256: c40a15abb25ffd9ed17a783c4d4463b19d5f2b2723f2384d7d741c49ec128b0f
+    bytes: 65398
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_armourer_johana:
+    file: game/portraits/armourer_johana.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/armourer_johana.png
+    sha256: 22be939b00dc2437148c0303d35bc14d4f50f5b83a3cbf64a976a4cd5527e81d
+    bytes: 84282
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_armourer_marketa:
+    file: game/portraits/armourer_marketa.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/armourer_marketa.png
+    sha256: 511c1bab3088eea4203d33c0fa711059a6ab5c64d22f1f5bbbb2bfccbb60f973
+    bytes: 67962
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_beekeeper_miluna:
+    file: game/portraits/beekeeper_miluna.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/beekeeper_miluna.png
+    sha256: 6958ea4b864d0eed0e29d2f63c3163319f97f982a113e5b9646d69cfa2519ec5
+    bytes: 68710
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_boatman_ondra:
+    file: game/portraits/boatman_ondra.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/boatman_ondra.png
+    sha256: 5713f4c4626f40b7aa33dbf5dcc98f33af1357b51b6c2fe9709796c485eae1c0
+    bytes: 57144
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_captain_rostislav:
+    file: game/portraits/captain_rostislav.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/captain_rostislav.png
+    sha256: 139ecc072961b551134c7868ea7fdde89feaeb0cfcc775e0f73fda543783bb7a
+    bytes: 73736
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_captain_vendula:
+    file: game/portraits/captain_vendula.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/captain_vendula.png
+    sha256: 31f90e45e8a514400bbd01958529f40fc7055262499660ba3339a23e57821700
+    bytes: 68866
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_chronicler_zdislav:
+    file: game/portraits/chronicler_zdislav.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/chronicler_zdislav.png
+    sha256: 262dc511db2864ddd0b8e3aff11c8abe260ee9b73422aa898d0aee907ce06ace
+    bytes: 60830
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_elder_ambroz:
+    file: game/portraits/elder_ambroz.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - add-p/elder_ambroz.png
+    sha256: a65e274654aa68c64d369e003cae16ec407ce7f4fbf81d29d800d49b317fe225
+    bytes: 68918
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_farmer_vojta:
+    file: game/portraits/farmer_vojta.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/farmer_vojta.png
+    sha256: 599535bc79f58caa4fe26f7dc1826d4ab5e04642c2a9f41bda7a7dc6a4426ad6
+    bytes: 67222
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_fishmonger_alois:
+    file: game/portraits/fishmonger_alois.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/fishmonger_alois.png
+    sha256: 1ec8f6acd2df3c0031d26303a6fed52396c1e0dc4ea877c05cfb2e00a2100bea
+    bytes: 70952
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_guard_hynek:
+    file: game/portraits/guard_hynek.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/guard_hynek.png
+    sha256: 9634210a81663c597f4ab8289caf1f57c8dba908801c134959aebed58d13cf69
+    bytes: 58748
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_harbormaster_vavrinec:
+    file: game/portraits/harbormaster_vavrinec.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/harbormaster_vavrinec.png
+    sha256: 0b3e6cca6fba8ce0ca94c6391c50dc3820f6ae1e7ba97d5d2a863141d5aa3c05
+    bytes: 62114
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_herbalist_vesna:
+    file: game/portraits/herbalist_vesna.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/herbalist_vesna.png
+    sha256: 85854b413a2b89727758d812eda78facc4ac743006c83643477c2666a5660cce
+    bytes: 76112
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_innkeeper_hedvika:
+    file: game/portraits/innkeeper_hedvika.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/innkeeper_hedvika.png
+    sha256: 8a983c310d1363ba8a889d7e2988e46e17d06ab66d4aba595f0453a34dcb68f9
+    bytes: 48866
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_innkeeper_matous:
+    file: game/portraits/innkeeper_matous.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/innkeeper_matous.png
+    sha256: 6d0efde9854b5c1365ce98ccda485f9acd102293863a05ddf1f6335c026eac22
+    bytes: 62206
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_keeper_alzbeta:
+    file: game/portraits/keeper_alzbeta.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/keeper_alzbeta.png
+    sha256: eccd5255739756dc63fe9795c4b9d67670e82dafb3bdcf5e769d8fd46a60f57d
+    bytes: 69602
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_keeper_prokop:
+    file: game/portraits/keeper_prokop.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/keeper_prokop.png
+    sha256: 08d0ad501dc583a412c40372a9e162cd2062fecfd9bcc498c49196be3ab185e9
+    bytes: 53222
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_mayor_ctirad:
+    file: game/portraits/mayor_ctirad.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/mayor_ctirad.png
+    sha256: d6adbdd09081ef4825a9c0953c7e8d1a8ba5f2792f4324e31a74cbfdd26672e2
+    bytes: 60394
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_mirewife_otylie:
+    file: game/portraits/mirewife_otylie.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/mirewife_otylie.png
+    sha256: 3a0adcf138fbc42d7e7efe77a89fe07216fb53e69e3b6ad4d099c03a21ce9e84
+    bytes: 65274
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_priestess_judita:
+    file: game/portraits/priestess_judita.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/priestess_judita.png
+    sha256: fa03cff9b6816baa4834f0f0cdf067852e4878b774c0eac2c5260e021c885f10
+    bytes: 58026
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_quartermaster_jitka:
+    file: game/portraits/quartermaster_jitka.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/quartermaster_jitka.png
+    sha256: 9068adc71d68851045e80e1e65e1c0b39ae13813f5ee876f060c8bb78443c2ff
+    bytes: 64728
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_ranger_borek:
+    file: game/portraits/ranger_borek.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/ranger_borek.png
+    sha256: 0c52d015fdb69792876cafeff61d0621bcbc3440a56a1e9ead28f5f252c56b51
+    bytes: 61306
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_reeve_matej:
+    file: game/portraits/reeve_matej.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/reeve_matej.png
+    sha256: de6c6456aa3e4143022c251e285173b1a4060bec9493caffa2c26a5520d151ef
+    bytes: 53382
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_scout_vit:
+    file: game/portraits/scout_vit.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/scout_vit.png
+    sha256: f99d6be1d1da98027cf0c17140e61d8a0b00eba1234565f28074a60895737015
+    bytes: 69066
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_shepherd_zdena:
+    file: game/portraits/shepherd_zdena.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/shepherd_zdena.png
+    sha256: 6c9a1179cdddd57790d7c8d614e5246795fec79eea39d68299774ada6f4b4a18
+    bytes: 72544
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_smith_havel:
+    file: game/portraits/smith_havel.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/smith_havel.png
+    sha256: 80b1e0ef4bf80c179b06b7b6a26bfff1a3f8670719ba3604537a1ec52503e4b1
+    bytes: 65218
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_smith_krystof:
+    file: game/portraits/smith_krystof.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/smith_krystof.png
+    sha256: d8aa1168252430914637e278700a0ac211e1c07277f0895fa9f8b7a87519d211
+    bytes: 62102
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_smith_radim:
+    file: game/portraits/smith_radim.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/smith_radim.png
+    sha256: 5ebd9b173ac2ad9e6de201ba170ae52c95e72a20d977c0e29acaacc961275e84
+    bytes: 58684
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_smith_tadeas:
+    file: game/portraits/smith_tadeas.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/smith_tadeas.png
+    sha256: 6e4e11bae50111556c13010f8966496408501e10aa266987d5af66fbd492cc90
+    bytes: 67410
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_trader_blazena:
+    file: game/portraits/trader_blazena.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - add-p/trader_blazena.png
+    sha256: cb9122049c1425f1a80eeea933fd7f9df99b7562cd138fd886cf7dbd44ab26a4
+    bytes: 61080
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_trader_libuse:
+    file: game/portraits/trader_libuse.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - add-p/trader_libuse.png
+    sha256: 4692136717b8a2ae444f62bf1ca8b2eb1126c7727e289fedc433343f6670a90e
+    bytes: 57866
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_trader_nela:
+    file: game/portraits/trader_nela.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/trader_nela.png
+    sha256: c6ed217d26baa35f8775e43fa022775c4a0761ad3c48e604153e7f5aa4f2a3d5
+    bytes: 75814
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_trader_salomena:
+    file: game/portraits/trader_salomena.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/trader_salomena.png
+    sha256: 3cf07edb89202b471217b9ded0556119ea95b978a838fe06a3d721665f680288
+    bytes: 62534
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_trader_zora:
+    file: game/portraits/trader_zora.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - add-p/trader_zora.png
+    sha256: 138a4dd97412beef198f33d6c2531d81fa8fcf4a772765d436b5a3eb9d7b3992
+    bytes: 67474
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_warden_drahomira:
+    file: game/portraits/warden_drahomira.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/warden_drahomira.png
+    sha256: e75fca91bf12fcb4aa58e13d8f610e68e5f7c65e8236f70863e7b1ae6dd3678a
+    bytes: 61196
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_woodcutter_jarmil:
+    file: game/portraits/woodcutter_jarmil.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/woodcutter_jarmil.png
+    sha256: b33df4b9a995b574e15920bdea5a7cbc2b456039278c26160eab40801cd03d91
+    bytes: 76182
+    max_bytes: 90000
+    group: lazy
   asset.icon_item_alder_root:
     file: game/icons/item/alder_root.webp
     kind: texture
@@ -2988,6 +3420,16 @@ files:
       - items/barrow_shard.png
     sha256: e98171c8ee1ae356a03f82b6633ea8622f82e222863f0727a7e3305e39c8cd14
     bytes: 6984
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_basalt_shard:
+    file: game/icons/item/basalt_shard.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - add-i/basalt_shard.png
+    sha256: 5c519f38a5b05519def3f6f93490199d0ba9b9dad4ba938f9a384e289f4cce5e
+    bytes: 4608
     max_bytes: 16000
     group: lazy
   asset.icon_item_beacon_armor:
@@ -3148,6 +3590,16 @@ files:
       - items/bog_moss.png
     sha256: 89625fd7dcef33af0254b5c62b5f77fa67486a55bf415e79454fa488a28477e4
     bytes: 10770
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_brine_crystal:
+    file: game/icons/item/brine_crystal.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - add-i/brine_crystal.png
+    sha256: da7d7683b3c787e7de145ce8d2ee96a4d050e1045771e10a599f858cc4de6c89
+    bytes: 6076
     max_bytes: 16000
     group: lazy
   asset.icon_item_chalk_rune_focus:
@@ -4399,384 +4851,4 @@ files:
     sha256: 00675f92b5a250a035af78d2bdee46293e4fa6b2c6cc786c617f1721855dd0e6
     bytes: 7026
     max_bytes: 16000
-    group: lazy
-  asset.portrait_alchemist_dorota:
-    file: game/portraits/alchemist_dorota.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/alchemist_dorota.png
-    sha256: 6ced1607e1cd1b217f235ec387375ef282729f88d22ff383703f4433c7ef76bf
-    bytes: 72944
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_alchemist_oldrich:
-    file: game/portraits/alchemist_oldrich.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/alchemist_oldrich.png
-    sha256: 3c6a898e78cdcc2b5f138b936eb74f989b4e2970fecd131dfee5ee9c32313c7f
-    bytes: 70856
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_alchemist_radka:
-    file: game/portraits/alchemist_radka.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/alchemist_radka.png
-    sha256: 1ce99c52c69ec3ecabc64cdbed2a81bc923cfa610f78672e6a3f013e70b52e85
-    bytes: 63366
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_alchemist_stela:
-    file: game/portraits/alchemist_stela.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/alchemist_stela.png
-    sha256: 31df9588e6820ed8557d9dc67c49bfe1651c328b8116cfe3b942e9e00a05c924
-    bytes: 67176
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_armourer_bozena:
-    file: game/portraits/armourer_bozena.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/armourer_bozena.png
-    sha256: 92a495d6762b8b8924d3b07b66194bcea15e82fc3ef5cdf6cceaa521a1d3d273
-    bytes: 58686
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_armourer_ctibor:
-    file: game/portraits/armourer_ctibor.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/armourer_ctibor.png
-    sha256: c40a15abb25ffd9ed17a783c4d4463b19d5f2b2723f2384d7d741c49ec128b0f
-    bytes: 65398
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_armourer_johana:
-    file: game/portraits/armourer_johana.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/armourer_johana.png
-    sha256: 22be939b00dc2437148c0303d35bc14d4f50f5b83a3cbf64a976a4cd5527e81d
-    bytes: 84282
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_armourer_marketa:
-    file: game/portraits/armourer_marketa.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/armourer_marketa.png
-    sha256: 511c1bab3088eea4203d33c0fa711059a6ab5c64d22f1f5bbbb2bfccbb60f973
-    bytes: 67962
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_beekeeper_miluna:
-    file: game/portraits/beekeeper_miluna.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/beekeeper_miluna.png
-    sha256: 6958ea4b864d0eed0e29d2f63c3163319f97f982a113e5b9646d69cfa2519ec5
-    bytes: 68710
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_boatman_ondra:
-    file: game/portraits/boatman_ondra.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/boatman_ondra.png
-    sha256: 5713f4c4626f40b7aa33dbf5dcc98f33af1357b51b6c2fe9709796c485eae1c0
-    bytes: 57144
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_captain_rostislav:
-    file: game/portraits/captain_rostislav.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/captain_rostislav.png
-    sha256: 139ecc072961b551134c7868ea7fdde89feaeb0cfcc775e0f73fda543783bb7a
-    bytes: 73736
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_captain_vendula:
-    file: game/portraits/captain_vendula.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/captain_vendula.png
-    sha256: 31f90e45e8a514400bbd01958529f40fc7055262499660ba3339a23e57821700
-    bytes: 68866
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_chronicler_zdislav:
-    file: game/portraits/chronicler_zdislav.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/chronicler_zdislav.png
-    sha256: 262dc511db2864ddd0b8e3aff11c8abe260ee9b73422aa898d0aee907ce06ace
-    bytes: 60830
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_farmer_vojta:
-    file: game/portraits/farmer_vojta.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/farmer_vojta.png
-    sha256: 599535bc79f58caa4fe26f7dc1826d4ab5e04642c2a9f41bda7a7dc6a4426ad6
-    bytes: 67222
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_fishmonger_alois:
-    file: game/portraits/fishmonger_alois.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/fishmonger_alois.png
-    sha256: 1ec8f6acd2df3c0031d26303a6fed52396c1e0dc4ea877c05cfb2e00a2100bea
-    bytes: 70952
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_guard_hynek:
-    file: game/portraits/guard_hynek.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/guard_hynek.png
-    sha256: 9634210a81663c597f4ab8289caf1f57c8dba908801c134959aebed58d13cf69
-    bytes: 58748
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_harbormaster_vavrinec:
-    file: game/portraits/harbormaster_vavrinec.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/harbormaster_vavrinec.png
-    sha256: 0b3e6cca6fba8ce0ca94c6391c50dc3820f6ae1e7ba97d5d2a863141d5aa3c05
-    bytes: 62114
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_herbalist_vesna:
-    file: game/portraits/herbalist_vesna.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/herbalist_vesna.png
-    sha256: 85854b413a2b89727758d812eda78facc4ac743006c83643477c2666a5660cce
-    bytes: 76112
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_innkeeper_hedvika:
-    file: game/portraits/innkeeper_hedvika.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/innkeeper_hedvika.png
-    sha256: 8a983c310d1363ba8a889d7e2988e46e17d06ab66d4aba595f0453a34dcb68f9
-    bytes: 48866
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_innkeeper_matous:
-    file: game/portraits/innkeeper_matous.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/innkeeper_matous.png
-    sha256: 6d0efde9854b5c1365ce98ccda485f9acd102293863a05ddf1f6335c026eac22
-    bytes: 62206
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_keeper_alzbeta:
-    file: game/portraits/keeper_alzbeta.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/keeper_alzbeta.png
-    sha256: eccd5255739756dc63fe9795c4b9d67670e82dafb3bdcf5e769d8fd46a60f57d
-    bytes: 69602
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_keeper_prokop:
-    file: game/portraits/keeper_prokop.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/keeper_prokop.png
-    sha256: 08d0ad501dc583a412c40372a9e162cd2062fecfd9bcc498c49196be3ab185e9
-    bytes: 53222
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_mayor_ctirad:
-    file: game/portraits/mayor_ctirad.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/mayor_ctirad.png
-    sha256: d6adbdd09081ef4825a9c0953c7e8d1a8ba5f2792f4324e31a74cbfdd26672e2
-    bytes: 60394
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_mirewife_otylie:
-    file: game/portraits/mirewife_otylie.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/mirewife_otylie.png
-    sha256: 3a0adcf138fbc42d7e7efe77a89fe07216fb53e69e3b6ad4d099c03a21ce9e84
-    bytes: 65274
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_priestess_judita:
-    file: game/portraits/priestess_judita.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/priestess_judita.png
-    sha256: fa03cff9b6816baa4834f0f0cdf067852e4878b774c0eac2c5260e021c885f10
-    bytes: 58026
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_quartermaster_jitka:
-    file: game/portraits/quartermaster_jitka.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/quartermaster_jitka.png
-    sha256: 9068adc71d68851045e80e1e65e1c0b39ae13813f5ee876f060c8bb78443c2ff
-    bytes: 64728
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_ranger_borek:
-    file: game/portraits/ranger_borek.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/ranger_borek.png
-    sha256: 0c52d015fdb69792876cafeff61d0621bcbc3440a56a1e9ead28f5f252c56b51
-    bytes: 61306
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_reeve_matej:
-    file: game/portraits/reeve_matej.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/reeve_matej.png
-    sha256: de6c6456aa3e4143022c251e285173b1a4060bec9493caffa2c26a5520d151ef
-    bytes: 53382
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_scout_vit:
-    file: game/portraits/scout_vit.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/scout_vit.png
-    sha256: f99d6be1d1da98027cf0c17140e61d8a0b00eba1234565f28074a60895737015
-    bytes: 69066
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_shepherd_zdena:
-    file: game/portraits/shepherd_zdena.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/shepherd_zdena.png
-    sha256: 6c9a1179cdddd57790d7c8d614e5246795fec79eea39d68299774ada6f4b4a18
-    bytes: 72544
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_smith_havel:
-    file: game/portraits/smith_havel.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/smith_havel.png
-    sha256: 80b1e0ef4bf80c179b06b7b6a26bfff1a3f8670719ba3604537a1ec52503e4b1
-    bytes: 65218
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_smith_krystof:
-    file: game/portraits/smith_krystof.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/smith_krystof.png
-    sha256: d8aa1168252430914637e278700a0ac211e1c07277f0895fa9f8b7a87519d211
-    bytes: 62102
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_smith_radim:
-    file: game/portraits/smith_radim.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/smith_radim.png
-    sha256: 5ebd9b173ac2ad9e6de201ba170ae52c95e72a20d977c0e29acaacc961275e84
-    bytes: 58684
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_smith_tadeas:
-    file: game/portraits/smith_tadeas.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/smith_tadeas.png
-    sha256: 6e4e11bae50111556c13010f8966496408501e10aa266987d5af66fbd492cc90
-    bytes: 67410
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_trader_nela:
-    file: game/portraits/trader_nela.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/trader_nela.png
-    sha256: c6ed217d26baa35f8775e43fa022775c4a0761ad3c48e604153e7f5aa4f2a3d5
-    bytes: 75814
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_trader_salomena:
-    file: game/portraits/trader_salomena.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/trader_salomena.png
-    sha256: 3cf07edb89202b471217b9ded0556119ea95b978a838fe06a3d721665f680288
-    bytes: 62534
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_warden_drahomira:
-    file: game/portraits/warden_drahomira.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/warden_drahomira.png
-    sha256: e75fca91bf12fcb4aa58e13d8f610e68e5f7c65e8236f70863e7b1ae6dd3678a
-    bytes: 61196
-    max_bytes: 90000
-    group: lazy
-  asset.portrait_woodcutter_jarmil:
-    file: game/portraits/woodcutter_jarmil.webp
-    kind: texture
-    pack: ronnage_painted_portraits
-    sources:
-      - portraits/woodcutter_jarmil.png
-    sha256: b33df4b9a995b574e15920bdea5a7cbc2b456039278c26160eab40801cd03d91
-    bytes: 76182
-    max_bytes: 90000
     group: lazy

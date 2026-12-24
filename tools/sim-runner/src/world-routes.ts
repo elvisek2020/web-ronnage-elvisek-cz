@@ -20,7 +20,7 @@ export interface WorldRoute {
 
 const p = (x: number, z: number): RoutePoint => ({ x, z });
 
-/** The road graph of `zone.greenhollow` (1024 × 1536 m; since M6.3 with the coast of Kotvín). */
+/** The road graph of `zone.greenhollow` (1024 × 1536 m; since M6.3 with the coast of Kotvín, since M6.4 with both regions beside it). */
 export const GREENHOLLOW_ROUTES: readonly WorldRoute[] = [
   {
     id: 'old_trade_road',
@@ -149,8 +149,89 @@ export const GREENHOLLOW_ROUTES: readonly WorldRoute[] = [
     ],
   },
   {
+    // M6.3, since M6.4 on to Solničky.
     id: 'salt_road',
-    points: [p(514, 1303), p(490, 1308), p(436, 1308), p(400, 1306), p(362, 1295)],
+    points: [
+      p(514, 1303),
+      p(490, 1308),
+      p(436, 1308),
+      p(400, 1306),
+      p(352, 1292),
+      p(300, 1273),
+      p(262, 1262),
+      p(220, 1256),
+      p(190, 1249),
+      p(172, 1246),
+    ],
+  },
+  {
+    // M6.4: on from Zářečí to Podmajáčí.
+    id: 'cliff_road',
+    points: [p(664, 1308), p(700, 1300), p(736, 1304), p(772, 1322), p(784, 1340), p(784, 1354)],
+  },
+  {
+    // M6.4: camp in the alder wood → Olšový průlaz → Solničky.
+    id: 'alder_gap_road',
+    points: [
+      p(92, 800),
+      p(106, 826),
+      p(118, 856),
+      p(130, 882),
+      p(139, 906),
+      p(138, 940),
+      p(134, 976),
+      p(133, 1024),
+      p(136, 1072),
+      p(148, 1120),
+      p(160, 1174),
+      p(168, 1226),
+    ],
+  },
+  {
+    // M6.4: Solničky → past the salt works → the wreck of the Bludice.
+    id: 'wreck_path',
+    points: [
+      p(173.5, 1252),
+      p(173.5, 1270),
+      p(176, 1312),
+      p(186, 1358),
+      p(200, 1404),
+      p(209, 1434),
+    ],
+  },
+  {
+    // M6.4: camp under Černá Hláska → Popelný průsmyk → Podmajáčí.
+    id: 'cinder_gap_road',
+    points: [
+      p(830, 750),
+      p(843, 778),
+      p(824, 793),
+      p(806, 818),
+      p(790, 842),
+      p(783, 868),
+      p(783, 896),
+      p(803, 918),
+      p(824, 944),
+      p(830, 984),
+      p(831, 1024),
+      p(838, 1086),
+      p(826, 1140),
+      p(812, 1190),
+      p(800, 1250),
+      p(790, 1300),
+      p(784, 1340),
+      p(784, 1354),
+    ],
+  },
+  {
+    // M6.4: Podmajáčí → Vraní kruh.
+    id: 'raven_path',
+    points: [p(784, 1354), p(804, 1364), p(850, 1392), p(900, 1396), p(936, 1398)],
+  },
+  {
+    // M6.4: from the road of the pass to the stone of the cliffs.
+    id: 'ridge_path',
+    points: [p(812, 1190), p(860, 1216), p(904, 1238)],
   },
   { id: 'mill_lane', points: [p(524, 1170), p(470, 1180), p(424, 1191)] },
 ];

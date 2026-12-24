@@ -1,0 +1,8 @@
+# M6.4: regional material of salt_flats (docs/milestones/M6.4.md §8).
+id: item.brine_crystal
+name_key: item.brine_crystal.name
+type: material
+rarity: common
+icon: gem
+price: 31
+stackable: true

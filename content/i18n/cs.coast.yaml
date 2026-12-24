@@ -1,7 +1,7 @@
-# M6.3 (docs/milestones/M6.3.md §8.3): texts of the southern coast, release R1. content-build merges
-# every `cs.<area>.yaml` into `cs.yaml`; a key in two files is an error. ICU MessageFormat, neutral to
-# the player. Only R1 rows: no text here may name land of release R2. Every id below exists in the
-# content (tools/content-build/src/coast.test.ts). Who speaks how: docs/world/greenhollow-world.md §17.4.
+# M6.3 (docs/milestones/M6.3.md §8.3): texts of Kotvín and its meadows (Slaniska: cs.west.yaml, Vraní útesy: cs.east.yaml).
+# content-build merges every `cs.<area>.yaml` into `cs.yaml`; a key in two files is an error. ICU MessageFormat, neutral to
+# the player. Every id below exists in the content (tools/content-build/src/coast.test.ts). Who speaks how:
+# docs/world/greenhollow-world.md §17.6.
 area:
   greenhollow:
     merchant_gap: Kupecká soutěska
@@ -122,7 +122,7 @@ npc_text:
     first: Nela, zboží na cestu. Boty, rukavice, nohavice. Kdo jde z Kotvína dál, ten u mě začíná. Kdo se vrací, ten mi to prodává.
     again: Kam to bude tentokrát? Podle toho ti vyberu boty.
     q_roads: Kam se dá z města jít?
-    a_roads: Na sever soutěskou k mohylám. Na východ přes most do Zářečí a k majáku. Na západ jen k polím, dál leží sesuv. Už se odklízí. Prý.
+    a_roads: Na sever soutěskou k mohylám. Na východ přes most do Zářečí, k majáku a dál na útesy. Na západ solnou cestou do Solniček, sesuv je konečně pryč. Na skály to chce pořádné boty. Náhodou je mám.
   captain_vendula:
     first: Kapitánka Vendula. Na polích je klid, jen na západě ryjí kanci a hradeb se nebojí. Já se nebojím jich. Jenže jich je víc.
     again: Hlídka drží. Něco k hlášení?

@@ -10,6 +10,7 @@
  */
 import type { Biome } from '@ronnage/content-schema';
 import { rect, type Point, type Rect } from './layout';
+import { PASS_ROADS_NORTH } from './pass-roads';
 
 export const WORLD_SIZE_M = 1024;
 /** The M4–M5.1 map window: drawn exactly as before (exceptions: M6.2 §3.1). */
@@ -272,10 +273,14 @@ export interface Road {
   surface: 'dirt' | 'boardwalk';
   /** Width of the terrain cut beside the road (m); small in the crater gap. */
   cutM?: number;
+  /** M6.4: highest level (m) at the end of the road, where it leaves the old land for the coast. */
+  exit?: number;
 }
 
 /** Road half width (4.5 m dirt band, bible: 4 m; see docs/maps.md). */
 export const ROAD_HALF_WIDTH_M = 2.25;
+/** M6.4: reach of the cut of a pass road in the old land (m). */
+export const PASS_CUT_M = 40;
 /** Roads within this distance of a settlement rect are cobble. */
 export const COBBLE_NEAR_TOWN_M = 40;
 
@@ -492,6 +497,13 @@ export const ROADS: readonly Road[] = [
     crossing: 'bridge',
     surface: 'dirt',
   },
+  // M6.4: through Hraniční vrchy to the coast. A short cut: the land around them stays as it was.
+  ...PASS_ROADS_NORTH.map((road): Road => ({
+    ...road,
+    crossing: 'bridge',
+    surface: 'dirt',
+    cutM: PASS_CUT_M,
+  })),
 ];
 
 /**
@@ -636,6 +648,7 @@ export const WAYSTONES: readonly (Point & { id: string; reachM?: number })[] = [
   { id: 'mohyly', x: 480, z: 760 },
   { id: 'hlaska', x: 830, z: 762 },
   { id: 'olsiny', x: 76, z: 812, reachM: 34 }, // M4.17: Tábor v olšinách, by the Olšová stezka
+  { id: 'rakosna_south', x: 463, z: 600, reachM: 34 }, // M6.4: beside Zvěd Vít
 ];
 /** Blocked disc of a waystone prop (M6.2 §3.6). */
 export const WAYSTONE_BLOCK_RADIUS_M = 0.6;

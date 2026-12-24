@@ -1,0 +1,15 @@
+# M6.4 (docs/milestones/M6.4.md §9): every node carries the same rows (`*hub`), quest rows are drawn by the client.
+id: dialogue.elder_ambroz
+start:
+  - { when: { quest_done: quest.salt_over_gold }, node: after }
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.elder_ambroz.first
+    options: &hub
+      - { id: pans, kind: goto, node: pans, text_key: npc_text.elder_ambroz.q_pans }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  after: { text_key: npc_text.elder_ambroz.after, options: *hub }
+  again: { text_key: npc_text.elder_ambroz.again, options: *hub }
+  pans: { text_key: npc_text.elder_ambroz.a_pans, options: *hub }

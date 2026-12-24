@@ -21,7 +21,12 @@
  * The tables below are generator data like tools/map-gen/src/layout.ts (they shape collision),
  * not tunable game balance. Owner: W1 (map-gen); the client only reads them.
  */
-import type { Biome, GroundType, PropModel } from '@ronnage/content-schema';
+import type { Biome, GroundType } from '@ronnage/content-schema';
+import { EAST_CLEARINGS, EAST_PRESETS } from './scatter-east';
+import type { ScatterClearing, ScatterKind, ScatterKindRule, ScatterPreset } from './scatter-types';
+import { WEST_CLEARINGS, WEST_PRESETS } from './scatter-west';
+
+export type { ScatterClearing, ScatterKind, ScatterKindRule, ScatterPreset } from './scatter-types';
 
 /**
  * Seed of the world scatter of `zone.greenhollow`: `hashInts(DEFAULT_SEED, 7)` of tools/map-gen
@@ -34,42 +39,6 @@ export const SCATTER_SEED = 3_120_574_160;
 export const SCATTER_CELL_M = 32;
 /** Each cell is split into SUB x SUB jitter slots; at most one candidate per slot (spacing). */
 export const SCATTER_SUB = 8;
-
-/** Prop models the scatter produces (a subset of `PROP_MODELS`). */
-export type ScatterKind = Extract<
-  PropModel,
-  | 'tree_pine'
-  | 'tree_oak'
-  | 'tree_birch'
-  | 'tree_dead'
-  | 'tree_twisted'
-  | 'bush'
-  | 'rock_small'
-  | 'rock_large'
-  | 'reeds'
->;
-
-export interface ScatterKindRule {
-  kind: ScatterKind;
-  /** Relative weight among the preset's kinds. */
-  weight: number;
-  /** Uniform scale range. */
-  scale: readonly [number, number];
-  /**
-   * Collision of the kind in the nav grid (map-gen): `trunk` = 2 x 2 cells (1 x 1 m) around the
-   * position (like M4 trees), `round` = cells within `radiusM * scale`, `none` = visual only.
-   */
-  blocks: 'trunk' | 'round' | 'none';
-  radiusM?: number;
-}
-
-export interface ScatterPreset {
-  /** Probability that a jitter slot holds a candidate (0–1). */
-  fill: number;
-  /** Slot fill of a grove core (default `GROVE_FILL`). */
-  grove?: number;
-  kinds: readonly ScatterKindRule[];
-}
 
 /** Placed scatter instance (metres, radians in the prop `rot` convention). */
 export interface ScatterInstance {
@@ -252,15 +221,9 @@ export const SCATTER_PRESETS: Readonly<
     },
     mud: { fill: 0.3, kinds: [visual('reeds', 1, [0.8, 1.3])] },
   },
+  salt_flats: WEST_PRESETS,
+  crow_cliffs: EAST_PRESETS,
 };
-
-/** An axis-aligned rectangle in metres (x0 ≤ x < x1, z0 ≤ z < z1). */
-export interface ScatterClearing {
-  readonly x0: number;
-  readonly z0: number;
-  readonly x1: number;
-  readonly z1: number;
-}
 
 /**
  * M6.3: places of `zone.greenhollow` where nothing scatters although the ground would allow it: the
@@ -286,10 +249,13 @@ export const SCATTER_CLEARINGS: readonly ScatterClearing[] = [
   { x0: 856, z0: 828, x1: 904, z1: 878 }, // Kotelní průrva, the way down to it
   { x0: 312, z0: 132, x1: 348, z1: 168 }, // Kamenný stůl: its ring of trees and bushes is placed
   { x0: 52, z0: 792, x1: 94, z1: 832 }, // the camp in the alder wood
-  { x0: 892, z0: 298, x1: 922, z1: 324 }, // Vyhlídka na Hřebeni: open all round, or it is no view
+  { x0: 797, z0: 360, x1: 829, z1: 390 }, // Vyhlídka na Hřebeni: open all round, or it is no view (M6.4: moved)
   { x0: 32, z0: 832, x1: 60, z1: 860 }, // two glades for the nibblers in the dense edge of the alder wood
   { x0: 33, z0: 927, x1: 63, z1: 957 },
   { x0: 26, z0: 886, x1: 56, z1: 914 }, // Liščí doupě: its boulders and its tree are placed, the chest is seen
+  // M6.4: Slaniska and Vraní útesy keep their own lists.
+  ...WEST_CLEARINGS,
+  ...EAST_CLEARINGS,
 ];
 
 /**
@@ -446,7 +412,7 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 734, z: 224, radius: 12 }, // dusk_doe
   { x: 725, z: 164, radius: 12 }, // dusk_doe
   { x: 947, z: 248, radius: 12 }, // grove_weaver, dusk_doe
-  { x: 110, z: 905, radius: 12 }, // mist_fox, alder_nibbler
+  { x: 104, z: 905, radius: 12 }, // mist_fox, alder_nibbler
   { x: 66, z: 893, radius: 12 }, // alder_nibbler
   { x: 38, z: 800, radius: 12 }, // alder_nibbler
   { x: 554, z: 785, radius: 12 }, // barrow_vole
@@ -582,6 +548,10 @@ export function groveCore(mask: number): number {
   return smooth01((mask - GROVE_EDGE) / (GROVE_CORE - GROVE_EDGE));
 }
 
+/** The noise of the stands, 0–1: one begins at 0.55 and is full at 0.63 (the client draws a softer floor under them). Pure. */
+export const standNoise = (x: number, z: number): number =>
+  latticeNoise(SCATTER_SEED, x, z, STAND_SCALE_M, 903);
+
 /**
  * How much (x, z) belongs to a stand of trees, 0–1 (1 in `SCATTER_DENSE`). Shared by map-gen, which blocks the
  * trunks, and the client, which darkens the ground under them and lets ferns grow there. Pure.
@@ -589,7 +559,7 @@ export function groveCore(mask: number): number {
 export function standDensity(biome: Biome, x: number, z: number): number {
   if (!STAND_BIOMES.has(biome)) return 0;
   if (SCATTER_DENSE.some((area) => within(area, x, z))) return 1;
-  const v = latticeNoise(SCATTER_SEED, x, z, STAND_SCALE_M, 903);
+  const v = standNoise(x, z);
   if (v <= STAND_EDGE || nearMobs(x, z, STAND_MARGIN_M)) return 0;
   return smooth01((v - STAND_EDGE) / (STAND_CORE - STAND_EDGE));
 }

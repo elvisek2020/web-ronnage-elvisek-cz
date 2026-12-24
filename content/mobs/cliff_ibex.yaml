@@ -1,0 +1,28 @@
+# M6.4 (crow_cliffs, docs/milestones/M6.4.md §8): peaceful, also along the roads.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.cliff_ibex
+name_key: mob.cliff_ibex.name
+level: 17
+appearance:
+  model: stag
+  color: '#8b8577'
+  scale: 0.9
+stats:
+  atk_speed: 1
+  attack_range: 2
+  hp: 890
+  matk: 0
+  mdef: 35
+  move_speed: 6
+  mp: 0
+  patk: 48
+  pdef: 44
+ai:
+  aggro_range: 0
+  leash_range: 30
+  type: passive
+xp: 1095
+sp: 91
+drop_table: drop.cliff_ibex
+respawn_s: 35
+skills: []

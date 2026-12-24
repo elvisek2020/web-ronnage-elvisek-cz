@@ -8,6 +8,10 @@ Statement: These images were made for RonnAge and ship only as part of the game.
 Source files: not in the repository; folder/name and sha256 of every PNG are listed below. The list is
   written by `pnpm assets:icons`, the text above by hand.
 
+sha256: 81459c94c2f741731b3225742698cce51d786fd65951c2070bd0ae4e4a8b4863  add-p/elder_ambroz.png
+sha256: 2d908a5a156439c646af31e965318ece363bc45fdc1b0f1033274fc2f5b8ccc2  add-p/trader_blazena.png
+sha256: 35b60c9ab5d062d25d17c48de4729a78db751812c6983f382dd6e0d00b1e8b6b  add-p/trader_libuse.png
+sha256: eb775d1c60d8baaa68b57e39a1df242dfdd88286961f230172e2db471e01f269  add-p/trader_zora.png
 sha256: 5a20a12700d6574402658c640dd1a3efefe43b74caaab5cd446280c2cb56e992  portraits/alchemist_dorota.png
 sha256: d27d641e8e4caffddce68e51d53c7baa70eb2b523bf50b1cf3f7f04f754f7962  portraits/alchemist_oldrich.png
 sha256: 17d6948ef816462eeb1e2042a5ed068e49958ca2a52c15473482b02478bbdd1e  portraits/alchemist_radka.png

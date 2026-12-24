@@ -58,6 +58,7 @@ const C = {
   rockDark: 0x74746f,
   reed: 0x9a9a52,
   reedTip: 0x6b4f2e,
+  reedFar: 0x7d7d45,
 } as const;
 
 /** Paints every vertex of a geometry one colour (non-indexed copy). */
@@ -437,7 +438,17 @@ function blobOf(kind: ScatterKind): BufferGeometry {
         painted(at(new DodecahedronGeometry(1.4, 0), 0, 0.72, 0, 0.66), C.rockDark, 0.08),
       ]);
     case 'reeds':
-      return merge([painted(at(new ConeGeometry(0.4, 1.3, 4), 0, 0.65, 0), C.reed)]);
+      // M6.4: a few leaning blades. One cone read as a yellow traffic cone on the pale flats.
+      return merge(
+        Array.from({ length: 5 }, (_, i) => {
+          const a = i * 2.39996 + 0.4;
+          const h = 1.15 + (i % 3) * 0.22;
+          const blade = new ConeGeometry(0.055, h, 3, 1, true).translate(0, h / 2, 0);
+          blade.rotateZ(-0.2 * Math.cos(a)).rotateX(0.2 * Math.sin(a));
+          blade.translate(0.2 * Math.cos(a), 0, 0.2 * Math.sin(a));
+          return painted(blade, i % 2 ? C.reedFar : C.reed, 0.1);
+        }),
+      );
   }
 }
 

@@ -325,8 +325,12 @@ export async function runWorld(options: E2eOptions): Promise<void> {
     );
     log(`  travel_rejected {cooldown, seconds: ${seconds}}`);
 
-    // 5. Relog: discoveries exactly once, position at Rákosná -----------------------------------
-    log('5. leave and rejoin: discoveries exactly once each, still at Rákosná');
+    // 4b. The stone of Zvěd Vít (M6.4) ----------------------------------------------------------
+    log('4b. over Rákosný most to the stone of Rákosná jih');
+    await discoverStone(w, 'rakosna_south', WORLD_ROUTES.toRakosnaSouth, log);
+
+    // 5. Relog: discoveries exactly once, position at Rákosná jih --------------------------------
+    log('5. leave and rejoin: discoveries exactly once each, still at Rákosná jih');
     const foundBefore = w.zone.discoveryFound.length;
     w = await rejoin(baseUrl, actor, w.zone, open);
     const again = await waitFor(
@@ -334,13 +338,13 @@ export async function runWorld(options: E2eOptions): Promise<void> {
       TIMEOUTS.message,
       () => w.zone.discoveries,
     );
-    const expected = ['kotvin', 'lipovec', 'navrsi', 'rakosna', 'sedlo'];
+    const expected = ['kotvin', 'lipovec', 'navrsi', 'rakosna', 'rakosna_south', 'sedlo'];
     const againProblem = discoveriesProblem(again, expected);
     check(againProblem === null, `W2: discoveries after the rejoin: ${againProblem ?? ''}`);
     const here = ownPosition(w);
     check(
-      here && distance(here, WORLD_CONTENT.waystones.rakosna) <= WORLD_LIMITS.rejoinNearM,
-      `W2: after the rejoin at ${here ? formatPoint(here) : '?'}, expected near the Rákosná stone`,
+      here && distance(here, WORLD_CONTENT.waystones.rakosna_south) <= WORLD_LIMITS.rejoinNearM,
+      `W2: after the rejoin at ${here ? formatPoint(here) : '?'}, expected near the stone of Rákosná jih`,
     );
     await sleep(1_000);
     check(
@@ -350,7 +354,7 @@ export async function runWorld(options: E2eOptions): Promise<void> {
     log(`  discoveries ${JSON.stringify(again.waystones)}, at ${formatPoint(here)}`);
 
     // 6. Travel to Lipovec (cooldown not persisted) ---------------------------------------
-    log('6. waystone_travel rakosna → lipovec (the cooldown did not survive the relog)');
+    log('6. waystone_travel rakosna_south → lipovec (the cooldown did not survive the relog)');
     await travel(w, 'lipovec', log);
 
     log(`world: all checks passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);

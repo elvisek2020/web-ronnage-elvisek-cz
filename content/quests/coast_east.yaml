@@ -1,0 +1,19 @@
+# M6.4 (docs/milestones/M6.4.md §9): Vraní útesy.
+quests:
+  - id: quest.storm_on_cliffs
+    category: side
+    group: true
+    min_level: 19
+    giver: npc.trader_zora
+    stages:
+      - objectives:
+          - id: a
+            kind: kill
+            mobs:
+              - mob.storm_aurochs
+            count: 1
+    rewards:
+      xp: 18700
+      sp: 1558
+      currency: 540
+      choice: [item.ashen_armor, item.ashen_shield, item.ashen_robe, item.ashen_focus]

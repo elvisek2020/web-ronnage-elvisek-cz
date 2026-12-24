@@ -1,0 +1,28 @@
+# M6.4 (docs/milestones/M6.4.md §9): placed by zones/greenhollow.yaml.
+id: npc.trader_libuse
+name_key: npc.trader_libuse.name
+role: trader
+role_key: npc.trader_libuse.role
+look:
+  outfit: peasant
+  color: '#5f7a4a'
+  legs: '#40382e'
+  wear:
+    - piece: skirt
+      color: '#4d5a44'
+    - piece: cloak
+      color: '#7b6a50'
+    - piece: scarf
+      color: '#b9ae8f'
+  appearance:
+    body: slender
+    skin: deep
+    hair: short
+    hair_color: ash
+    beard: none
+    outfit_color: moss
+  weapon: asset.staff
+idle: lantern
+kit: wagon
+dialogue: dialogue.trader_libuse
+shop: shop.cliff_trader

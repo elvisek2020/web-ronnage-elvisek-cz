@@ -1,0 +1,28 @@
+# M6.4 (salt_flats, docs/milestones/M6.4.md §8): peaceful, sits by the pools and along the roads.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.brine_frog
+name_key: mob.brine_frog.name
+level: 15
+appearance:
+  model: frog
+  color: '#b7c2a8'
+  scale: 1.15
+stats:
+  atk_speed: 0.9
+  attack_range: 1.4
+  hp: 695
+  matk: 0
+  mdef: 30
+  move_speed: 4
+  mp: 0
+  patk: 37
+  pdef: 37
+ai:
+  aggro_range: 0
+  leash_range: 30
+  type: passive
+xp: 913
+sp: 76
+drop_table: drop.brine_frog
+respawn_s: 35
+skills: []

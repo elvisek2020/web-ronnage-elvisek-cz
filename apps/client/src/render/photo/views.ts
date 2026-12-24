@@ -7,6 +7,9 @@
  *
  * M6.3 (docs/milestones/M6.3.md §12): fifteen views of Kotvín and the coast; `kotvin_aerial` is the
  * budget view. Owner of the new ones: W4.
+ *
+ * M6.4 (docs/milestones/M6.4.md §14): twelve views of Slaniska, Vraní útesy, the hills between the old land and the
+ * coast and the bridge at the lake.
  */
 import type { WeatherKind } from '@ronnage/content-schema';
 
@@ -294,6 +297,116 @@ export const PHOTO_VIEWS = {
     dist: 400,
     time: 0.5,
     ui: 'atlas',
+  },
+  salt_pans: {
+    subject:
+      'Solné pánve at sunset: every basin another colour, the sun in the brine, heaps of salt',
+    x: 98,
+    z: 1290,
+    look: 270,
+    tilt: 11,
+    dist: 70,
+    time: 0.735,
+  },
+  solnicky: {
+    subject: 'Solničky in the morning: houses, square, racks and carts, the flats behind',
+    x: 170,
+    z: 1246,
+    look: 200,
+    tilt: 18,
+    dist: 46,
+    time: 0.33,
+  },
+  tide_flats: {
+    subject: 'Slaniska: white crust, creeks that shine like the sky, driftwood trees, the village',
+    x: 225,
+    z: 1330,
+    look: 300,
+    tilt: 16,
+    dist: 40,
+    time: 0.42,
+  },
+  wreck_bludice: {
+    subject: 'The Bludice on the beach: ribs, red rails, the open sea behind',
+    x: 219,
+    z: 1446,
+    look: 205,
+    tilt: 17,
+    dist: 28,
+    time: 0.4,
+  },
+  crow_cliffs: {
+    subject: 'Vraní útesy: the plateau, Podmajáčí, the lighthouse and the sea',
+    x: 860,
+    z: 1400,
+    look: 320,
+    tilt: 14,
+    dist: 110,
+    time: 0.5,
+  },
+  podmajaci: {
+    subject: 'Podmajáčí from the way to the ring: net racks, boats on land, lighthouse',
+    x: 784,
+    z: 1360,
+    look: 330,
+    tilt: 25,
+    dist: 62,
+    time: 0.45,
+  },
+  raven_ring: {
+    subject: 'Vraní kruh: seven sheaves of basalt columns, ravens, sea',
+    x: 947,
+    z: 1399,
+    look: 20,
+    tilt: 15,
+    dist: 34,
+    time: 0.44,
+  },
+  storm_cape: {
+    subject: 'The burnt ground of Bouřný tur between split trees over the sea',
+    x: 968,
+    z: 1472,
+    look: 330,
+    tilt: 28,
+    dist: 44,
+    time: 0.6,
+  },
+  join_west: {
+    subject:
+      'Olšový průlaz from above: the alder wood runs out into the flats, nobody sees an old edge',
+    x: 180,
+    z: 1040,
+    look: 0,
+    tilt: 35,
+    dist: 260,
+    time: 0.45,
+  },
+  join_middle: {
+    subject: 'The hills between the barrow vale and Kotvín from above',
+    x: 400,
+    z: 1030,
+    look: 180,
+    tilt: 40,
+    dist: 300,
+    time: 0.45,
+  },
+  join_east: {
+    subject: 'Popelný průsmyk: ash, road, green cliffs and Kotvín in the distance',
+    x: 831,
+    z: 1040,
+    look: 0,
+    tilt: 18,
+    dist: 70,
+    time: 0.42,
+  },
+  lake_bridge: {
+    subject: 'Bridge over the outflow of the lake: boards across, railings, water beside them',
+    x: 400,
+    z: 459,
+    look: 20,
+    tilt: 18,
+    dist: 17,
+    time: 0.42,
   },
 } as const satisfies Record<string, PhotoView>;
 

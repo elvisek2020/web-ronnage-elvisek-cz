@@ -19,6 +19,7 @@ import {
   distance,
   engage,
   haltWander,
+  nextAttacker,
   planHome,
   resetsOnLeash,
   shouldEvade,
@@ -179,7 +180,14 @@ function decide(
         return goHome();
       }
       const enemy = autoAttackTargetOf(world, mob);
-      if (enemy === null) return goHome();
+      if (enemy === null) {
+        // M6.4: one of a group fell, the fight goes on with the others.
+        const other = nextAttacker(ctx, brain);
+        if (other !== null && startAutoAttack(ctx, mob, other).ok) {
+          return { ...next, enemy: other, other: null };
+        }
+        return goHome();
+      }
       // M7: a scare at low HP, else maybe use a skill on the enemy.
       if (shouldScare(ctx, mob, brain, template)) {
         return startScare(ctx, mob, next, template, enemy);

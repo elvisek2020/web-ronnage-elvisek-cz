@@ -1,0 +1,78 @@
+# M6.4 (docs/milestones/M6.4.md §9): Slaniska. Points: tools/map-gen west-layout WEST_QUEST_POINTS.
+quests:
+  - id: quest.anchor_moved
+    category: side
+    min_level: 14
+    giver: npc.mayor_ctirad
+    stages:
+      - objectives:
+          - id: a
+            kind: waystone
+            waystone: solnicky
+      - objectives:
+          - id: b
+            kind: use
+            object: salt_marks
+            count: 3
+    rewards:
+      xp: 5600
+      sp: 467
+      currency: 120
+      items:
+        - item: item.strong_mana_tonic
+          qty: 1
+  - id: quest.what_bludice_took
+    category: side
+    min_level: 15
+    giver: npc.harbormaster_vavrinec
+    stages:
+      - objectives:
+          - id: a
+            kind: visit
+            area: wreck
+      - objectives:
+          - id: b
+            kind: use
+            object: ships_log
+            count: 1
+    rewards:
+      xp: 6600
+      sp: 550
+      currency: 140
+      items:
+        - item: item.grand_healing_draught
+          qty: 1
+  - id: quest.salt_over_gold
+    category: side
+    min_level: 16
+    giver: npc.elder_ambroz
+    stages:
+      - objectives:
+          - id: a
+            kind: deliver
+            item: item.brine_crystal
+            count: 10
+    rewards:
+      xp: 7700
+      sp: 642
+      currency: 390
+      items:
+        - item: item.strong_healing_draught
+          qty: 1
+objects:
+  - id: salt_marks
+    model: rune_glow
+    points:
+      - x: 70
+        z: 1275.75
+      - x: 98
+        z: 1290.75
+      - x: 126
+        z: 1305.75
+      - x: 84
+        z: 1305.75
+  - id: ships_log
+    model: book
+    points:
+      - x: 214
+        z: 1436.5

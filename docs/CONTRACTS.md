@@ -3846,6 +3846,26 @@ Spec [docs/milestones/M4.19.md](milestones/M4.19.md), decisions ADR 0064 (bots),
   keeps its behaviour. Bots read the content without the quests of rare hunts (`withoutRareHunts`).
 - **Client:** `disposeClone` also frees the bone textures of the skeletons of a clone.
 
+## M6.4 contracts: the coast in its full width, hills instead of a rim (protocol v11, content v13 unchanged, no migration, settings v7)
+
+Spec `docs/milestones/M6.4.md`, ADRs 0080 and 0081.
+
+- **Protocol, server, schema:** nothing new. `packages/content-schema` changed one comment.
+- **Sim:** `Brain.other` (internal to `ai`): when the enemy of a mob dies or leaves, the mob turns to the last other attacker of the last `chase.provoked_s`
+  instead of going home; so a strong mob does not heal because one of a group fell. `ai` listens to `vitals.died`: the fallen player is forgotten at once.
+- **Content rules:** `MAX_ZONE_MOBS` 1 490 (`world-checks.ts`; whoever wants more measures the tick again). Regions `salt_flats` and `crow_cliffs` have a stone
+  each, texts in `cs.west.yaml` and `cs.east.yaml`, quests in `coast_west.yaml` and `coast_east.yaml`. New spawns stand at the end of `spawns`.
+- **Map generator:** `SOUTH_SLICES` is gone. `paintWest`, `dressWest` (`west.ts`, `west-tides.ts`, data `west-layout.ts`) and `paintEast`, `dressEast`
+  (`east.ts`, `east-layout.ts`); `BORDER_HILLS` and `borderHillAdd(x, z, seed)` for both halves; `PASS_ROADS` split at z 1024 into `ROADS` and `SOUTH_ROADS`.
+  `settleDecks(canvas, props)` runs after the last road of the north; `Ctx.built` = cells no later paving opens. `GeneratedMap.valleyProps`.
+- **Border of the regions:** `coastRegionAt`, `landBiomeAt`, `coastGroundAt` (`join-land.ts`) for both halves; groups of creatures at the border stand in its `HOMES`.
+- **Shared data that must agree:** `WEST_SPAWN_CIRCLES`, `EAST_SPAWN_CIRCLES`, `*_MOB_AREAS` = spawns of the zone YAML (`south-people.test.ts`); `WRECK_HULL` =
+  `wreckHull()` of the client; quest points, stones and respawn points of the layouts = YAML.
+- **Scatter (`@ronnage/shared`):** `scatter-west.ts`, `scatter-east.ts`, types in `scatter-types.ts`: read by the generator and the client.
+- **Client:** vertex attribute `terrainRegion` (shares of Slaniska, Vraní útesy, whole coast) on near tiles and far mesh; `standFloor` (soft look of `standDensity`, `standNoise` of `@ronnage/shared`); `region-ground.ts` (colours and shader of the two regions), `town/{shipwreck,salt-works,basalt}.ts`; `isBasaltStone` = the stones of Vraní kruh only.
+- **Tools:** E2E `town` step 8 (`town-coast.ts`), `world` step 4b; bots `--spread` over twelve regions; `sim-runner` `coast-regions`, `coast-fights` (`party.ts`: fights
+  of one to three players in the real simulation).
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).

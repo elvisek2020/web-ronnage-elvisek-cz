@@ -34,6 +34,11 @@ export interface Brain {
   struckAtMs: number;
   /** M4.13: it gave up on a much weaker enemy it cannot get at: healed, deaf to hits until home. */
   evading: boolean;
+  /**
+   * M6.4: the last living attacker that is not the current enemy, and when it hit. Whoever fights beside a fallen player is
+   * the next enemy (`nextAttacker`): a strong mob does not go home and heal because one of a group died.
+   */
+  other: { entity: EntityId; atMs: number } | null;
 }
 export const Brain = defineComponent<Brain>('ai.brain');
 

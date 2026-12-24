@@ -19,10 +19,12 @@ import { createFountainWater } from './fountain-water';
 import { createGulls, gullCount } from './gulls';
 import { createLighthouseBeam } from './lighthouse-beam';
 import { PropSink, TOWN_GLOW_ATTRIBUTE, TOWN_OWNER_ATTRIBUTE } from './prop-sink';
-import { addGardenLantern, addSmallProp, type SmallDetail } from './small-props';
+import { createBrine } from './salt-works';
+import { addGardenLantern, addSmallProp, dykeLevel, type SmallDetail } from './small-props';
 import { createSmoke } from './smoke';
 import { registerTownAnimation } from './town-animation';
 import { createTownFade, TOWN_FADE_SLOTS } from './town-material';
+import { isBasaltStone } from './town-models';
 import { wallOwner } from './town-plan';
 import { beaconLamp, smokeSources } from './town-emitters';
 import {
@@ -46,6 +48,8 @@ import {
 export const NEAR_M: Readonly<Record<TownDetail, number>> = { low: 0, medium: 44, high: 88 };
 /** … and beyond this nothing is drawn (`low` has a 220 m fog, the others see the town from the pass). */
 export const FAR_M: Readonly<Record<TownDetail, number>> = { low: 200, medium: 420, high: 640 };
+/** Ravens over Vraní kruh. */
+const RAVENS = 8;
 /** A sector changes back only this much farther out (m), so it never flickers. */
 const HYSTERESIS_M = 6;
 
@@ -74,12 +78,13 @@ export function smallPropMaterial(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute float ${TOWN_GLOW_ATTRIBUTE};\nattribute float ${TOWN_OWNER_ATTRIBUTE};\nuniform vec3 townFade[ ${TOWN_FADE_SLOTS} ];\nvarying float vTownGlow;\nflat varying float vTownGone;`,
+        `#include <common>\nattribute float ${TOWN_GLOW_ATTRIBUTE};\nattribute float ${TOWN_OWNER_ATTRIBUTE};\nuniform vec3 townFade[ ${TOWN_FADE_SLOTS} ];\nvarying float vTownGlow;\nvarying float vTownOpen;\nflat varying float vTownGone;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 vTownGlow = ${TOWN_GLOW_ATTRIBUTE};
+vTownOpen = 1.0 - smoothstep( 330.0, 350.0, position.x ) + smoothstep( 742.0, 756.0, position.x );
 vTownGone = 0.0;
 if ( ${TOWN_OWNER_ATTRIBUTE} > 0.5 ) for ( int i = 0; i < ${TOWN_FADE_SLOTS}; i ++ ) {
   if ( abs( townFade[ i ].x - ${TOWN_OWNER_ATTRIBUTE} ) < 0.5 ) vTownGone = townFade[ i ].y;
@@ -88,13 +93,19 @@ if ( ${TOWN_OWNER_ATTRIBUTE} > 0.5 ) for ( int i = 0; i < ${TOWN_FADE_SLOTS}; i 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying float vTownGlow;\nflat varying float vTownGone;\nuniform float townLights;\nuniform float townGlowTime;',
+        '#include <common>\nvarying float vTownGlow;\nvarying float vTownOpen;\nflat varying float vTownGone;\nuniform float townLights;\nuniform float townGlowTime;',
       )
       .replace(
         '#include <clipping_planes_fragment>',
         // The noise of the dissolving houses; what hangs on them goes completely, no ghost of a sign.
         `#include <clipping_planes_fragment>
 if ( vTownGone > 0.0 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) < vTownGone * 1.01 ) discard;`,
+      )
+      // M6.4: on the open flats and cliffs beside the town the bright ground lights the shaded sides, or a
+      // hull and a column are black cut-outs by day. Inside the port the walls do not let that light in.
+      .replace(
+        '#include <lights_fragment_end>',
+        '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * vTownOpen * 1.9 * (1.0 - townLights);',
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -219,6 +230,14 @@ export const createTownLife: CreateTownPart = (context) => {
     : null;
   if (water) group.add(water.mesh);
 
+  // M6.4: the brine of the salt pans of Slaniska.
+  const brine = createBrine(
+    sectors.flatMap((sector) => sector.small).filter((prop) => prop.model === 'salt_pan'),
+    (prop) => dykeLevel(prop, { heightAt }),
+    uniforms,
+  );
+  if (brine) group.add(brine.mesh);
+
   // --- beam, smoke, gulls ------------------------------------------------------------------------
   const lamp = beaconLamp(sectors, heightAt);
   const beam = lamp ? createLighthouseBeam(new Vector3(lamp.x, lamp.y, lamp.z), uniforms) : null;
@@ -235,6 +254,20 @@ export const createTownLife: CreateTownPart = (context) => {
     }));
   const gulls = createGulls(perches, uniforms);
   if (gulls) group.add(gulls.mesh);
+  // M6.4: ravens over the basalt ring on the cliffs.
+  const ravens = createGulls(
+    sectors
+      .flatMap((sector) => sector.small)
+      .filter(isBasaltStone)
+      .map((prop) => ({
+        x: prop.x,
+        y: heightAt(prop.x, prop.z) + propSize(prop).height,
+        z: prop.z,
+      })),
+    uniforms,
+    true,
+  );
+  if (ravens) group.add(ravens.mesh);
 
   const showSmall = (low: boolean) => {
     if (smallLow === low) return;
@@ -259,6 +292,8 @@ export const createTownLife: CreateTownPart = (context) => {
       beam?.setView(quality.landmarkViewM);
       smoke?.setBudget(quality.particleBudget);
       gulls?.setCount(gullCount(detail));
+      ravens?.setCount(Math.min(gullCount(detail), RAVENS));
+      brine?.setPlain(detail === 'low');
     },
     updateView(camera) {
       if (small) {
@@ -276,7 +311,9 @@ export const createTownLife: CreateTownPart = (context) => {
       }
       beam?.update(camera);
       gulls?.update(camera);
+      ravens?.update(camera);
       water?.update(camera);
+      brine?.update(camera);
       if (water && detail === 'low') water.mesh.visible = false;
     },
     pendingWork: () => 0,
@@ -291,7 +328,9 @@ export const createTownLife: CreateTownPart = (context) => {
       beam?.dispose();
       smoke?.dispose();
       gulls?.dispose();
+      ravens?.dispose();
       water?.dispose();
+      brine?.dispose();
       group.removeFromParent();
     },
   };

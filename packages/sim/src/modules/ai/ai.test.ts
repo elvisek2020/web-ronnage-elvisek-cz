@@ -523,6 +523,65 @@ describe('ai + spawn: kill and respawn', () => {
 });
 
 describe('ai: player death', () => {
+  it('a strong mob fights on with the others of a group when its enemy falls, without healing', () => {
+    const { sim } = newSim({
+      mob: {
+        ai: { type: 'aggressive', aggro_range: 6, leash_reset: true },
+        stats: { patk: 60, hp: 1000 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 2);
+    sim.enqueue(spawnPlayer(HOME.x + 3, HOME.z + 1, 'char-friend'));
+    sim.step();
+    const friend = findPlayerEntity(sim.world, 'char-friend') as EntityId;
+    runUntil(sim, () => brainOf(sim, mob).enemy === player, 20);
+    const hit = (source: EntityId) => applyDamage(contextOf(sim), mob, 40, source);
+    for (let i = 0; i < 80 && !sim.world.has(player, Dead); i++) {
+      if (i % 10 === 0) hit(friend);
+      sim.step();
+    }
+    expect(sim.world.has(player, Dead)).toBe(true);
+    const wounded = sim.world.require(mob, Health).hp;
+    expect(wounded).toBeLessThan(1000);
+    runUntil(sim, () => brainOf(sim, mob).enemy === friend, 10);
+    expect(brainOf(sim, mob).state).toBe('engaged');
+    expect(sim.world.require(mob, Health).hp).toBeLessThanOrEqual(wounded);
+    // Nobody is left: home, healed.
+    runUntil(sim, () => sim.world.has(friend, Dead), 200);
+    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 100);
+    expect(sim.world.require(mob, Health).hp).toBe(1000);
+  });
+
+  it('a strong mob does not heal either when the fallen player respawns in the same tick', () => {
+    const { sim } = newSim({
+      mob: {
+        ai: { type: 'aggressive', aggro_range: 6, leash_reset: true },
+        stats: { patk: 60, hp: 1000 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 2);
+    sim.enqueue(spawnPlayer(HOME.x + 3, HOME.z + 1, 'char-friend'));
+    sim.step();
+    const friend = findPlayerEntity(sim.world, 'char-friend') as EntityId;
+    runUntil(sim, () => brainOf(sim, mob).enemy === player, 20);
+    const hit = (source: EntityId) => applyDamage(contextOf(sim), mob, 40, source);
+    for (let i = 0; i < 80 && !sim.world.has(player, Dead); i++) {
+      if (i % 10 === 0) hit(friend);
+      sim.step();
+    }
+    expect(sim.world.has(player, Dead)).toBe(true);
+    expect(brainOf(sim, mob).enemy).toBeNull();
+    const wounded = sim.world.require(mob, Health).hp;
+    sim.enqueue({ type: 'vitals.respawn', actor: player, payload: {} });
+    for (let i = 0; i < 15; i++) {
+      sim.step();
+      expect(brainOf(sim, mob).state, `tick ${i}`).toBe('engaged');
+      expect(sim.world.require(mob, Health).hp).toBeLessThanOrEqual(wounded);
+    }
+    expect(sim.world.has(player, Dead)).toBe(false);
+    expect(brainOf(sim, mob).enemy).toBe(friend);
+  });
+
   it('a strong mob kills the player, returns home; vitals.respawn puts the player in town', () => {
     const { sim } = newSim({
       mob: { ai: { type: 'aggressive', aggro_range: 6 }, stats: { patk: 500, hp: 1000 } },

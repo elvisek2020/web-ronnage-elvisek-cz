@@ -8,11 +8,15 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261224.0400** (24. 12. 2026, protokol v11, obsah formátu 13, migrace `0017_m4_19_bots`). Přináší
+**Stav:** aktuální vydání je **20261224.0700** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**M6.4 – pobřeží v celé šířce**: Slaniska a Vraní útesy s osadami, lidmi a úkoly, kopce místo zdi mezi starým krajem
+a pobřežím, čtyři nové cestovní kameny, mosty a palisády průchozí tak, jak jsou nakreslené (viz [níže](#pobřeží-v-celé-šířce-m64)).
+
+Předchozí vydání **20261224.0400** (24. 12. 2026, protokol v11, obsah formátu 13, migrace `0017_m4_19_bots`) přineslo
 **M4.19 – boti a síň slávy**: „Pocestní“, které správce pouští ze „Správy hry“ (oživení světa a zátěžový test s výsledkem),
 a přehled nejlepších postav v herní nabídce. Boty zapne až tajemství `BOTS_SERVICE_TOKEN` a profil `bots`.
 
-Předchozí vydání **20261224.0130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
+Vydání **20261224.0130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M4.18 – připomínky z hraní**: žhavá země pálí, tvorů je dvakrát tolik, hony na vzácná zvířata mají jistý konec, obchod
 vykoupí cokoli najednou a útok se sednutím mají vlastní tlačítka vedle lišty (viz [níže](#připomínky-z-hraní-m418)).
 
@@ -340,6 +344,23 @@ Specifikace a výsledky v [docs/milestones/M6.3.md](docs/milestones/M6.3.md), ma
   i úvodní stránka mají srovnaná tlačítka.
 
 Specifikace a výsledky v [docs/milestones/M4.18.md](docs/milestones/M4.18.md).
+
+### Pobřeží v celé šířce (M6.4)
+
+**M6.4** (vydáno 24. 12. 2026 ve verzi 20261224.0700) dokončuje jih světa: na západ od Kotvína leží **Slaniska** (úrovně 14–16) se solnými pánvemi,
+osadou Solničky a vrakem Bludice, na východ **Vraní útesy** (17–20) s osadou Podmajáčí, kruhem čedičových sloupů a Bouřným
+turem, na kterého nestačí jeden. Rovnou zeď mezi starým krajem a pobřežím nahradily **Hraniční vrchy**: jednotlivé kopce, přes
+které se dá na mnoha místech přejít, a vedle Kupecké soutěsky dvě nové cesty, **Olšový průlaz** z Olšin do Solniček a
+**Popelný průsmyk** od Hlásky do Podmajáčí ([ADR 0080](docs/adr/0080-hills-instead-of-a-rim.md)).
+
+- **Nové cestovní kameny:** Solničky, Podmajáčí, Vraní útesy a Rákosná jih u Zvěda Víta. Celkem jich je patnáct, v obou osadách je i bod oživení.
+- **Lidé a úkoly:** Solařka Blažena, Stařešina Ambrož, Rybářka Zora a Poutnice Libuše, tři obchody, čtyři vedlejší úkoly
+  (jeden pro skupinu) a čtyři zakázky na tabuli v přístavu. Ve Slaniskách, na útesech a na vrších žije 288 nových tvorů čtrnácti druhů.
+- **Mosty, mola a palisády:** chodí se přesně po nakreslené mostovce až k zábradlí a nikdy za něj, palisáda tábora U Hlásky je zavřená
+  po celé délce ([ADR 0081](docs/adr/0081-decks-as-drawn.md)).
+- **Vyhlídka na Hřebeni** má nové místo nad Sedlem a ukazuje jezero, Sedlo a Černou Hlásku.
+
+Specifikace a výsledky v [docs/milestones/M6.4.md](docs/milestones/M6.4.md), kraje v [bibli světa](docs/world/greenhollow-world.md) (kapitola 17).
 
 ### Průchozí starý svět, mapy a rozhovory (M4.17)
 
@@ -1316,6 +1337,16 @@ změny):
 - Aktualizuj i `docker-compose.yml`, `docker-compose.prod.yml` a `ops/deploy/check-images.sh`. Přesný postup pro stroj
   bez klonu repozitáře je v [docs/milestones/M4.19.md](docs/milestones/M4.19.md) §13.
 
+**Před nasazením M6.4** (Slaniska, Vraní útesy a Hraniční vrchy; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná):
+
+- Mapa, kolize i rozptyl stromů se změnily: server i klient jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`) jako u M6.3.
+- Pozice uložených postav se nemění. Kdo stál na místě, které je teď skalní stěna vrchů (asi 0,4 ha), zábradlí mostu nebo okraj mola,
+  vstoupí do hry v Lipovci (stávající pravidlo pro neprůchozí místo).
+- **Změna pro hráče:** kdo padne ve Slaniskách nebo na útesech a zná kámen osady, probudí se v ní, ostatní dál v Kotvíně.
+- Tvorů v zóně přibylo o 288, střední doba tiku se 100 boty vzrostla asi o 1,7 ms. Paměť serveru roste asi o 30 MiB, limit kontejneru stačí.
+- **Návrat ke staršímu image:** s databází se nic nedělá. Postava uložená v nových krajích vstoupí v Lipovci, nové kameny a předměty
+  (`item.brine_crystal`, `item.basalt_shard`) starší server nezná a po novém povýšení zase platí.
+
 **Před nasazením aplikace ke stažení** (macOS a Windows, [ADR 0054](docs/adr/0054-desktop-shell.md); bez migrace,
 protokol i formát obsahu beze změny). Bez kroků 1 a 3 se nestane nic: hra běží jako dřív a tlačítko se neukáže.
 
@@ -2013,6 +2044,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M6.3   | jižní pobřeží s opevněným přístavním městem Kotvín: zóna 1024 × 1536 m, otevřené moře, stavebnice domů ([spec](docs/milestones/M6.3.md)); více zón se přesouvá do M10/M11                                                                                                                                                   | z Lipovce kamenem na náměstí Kotvína, pěšky na konec mola a k majáku (E2E `town`)                                  | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.2200                                                                                                         |
 | M4.17  | ★ připomínky z hraní: starý svět průchozí tam, kde tak vypadá, řidší lesy, rovná voda a Kamenná lávka, kámen v Olšinách, mapy jen k prohlížení, přesun GM ke kamenům, skupiny v rozhovoru ([spec](docs/milestones/M4.17.md))                                                                                                | audit chůze klávesami: nejvýš 1 % konců bez viditelné překážky (`north-solid.test.ts`), E2E `game`                 | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.2200                                                                                                         |
 | M4.18  | ★ připomínky z hraní: žhavá země pálí, dvojnásobek tvorů, hony na vzácná zvířata s jistým koncem, prodej čehokoli najednou, útok a sednutí vedle lišty, nová výchozí lišta, sledované úkoly nikdy nezmizí, kód polohy pro správce ([spec](docs/milestones/M4.18.md))                                                        | průchod prasklinou, celý hon na jelena a hromadný prodej (E2E `wilds`, `shop`, `skills`)                           | hotovo, vydáno ve verzi 20261224.0130                                                                                                                      |
+| M6.4   | ★ pobřeží v celé šířce: Slaniska a Vraní útesy s osadami, kameny, lidmi, úkoly a 288 tvory, Hraniční vrchy místo zdi, mosty a palisády průchozí tak, jak jsou nakreslené ([spec](docs/milestones/M6.4.md))                                                                                                                  | ze starého kraje pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`), audity `join`, `decks`         | hotovo, vydáno ve verzi 20261224.0700                                                                                                                      |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |

@@ -57,11 +57,16 @@ export class Canvas {
   }
 
   /** Calls fn for every cell whose centre is within `radius` of (x, z). */
-  forCircle(x: number, z: number, radius: number, fn: (index: number) => void): void {
+  forCircle(
+    x: number,
+    z: number,
+    radius: number,
+    fn: (index: number, x: number, z: number) => void,
+  ): void {
     this.forRect(rect(x - radius, z - radius, x + radius, z + radius), (index, cx, cz) => {
       const dx = cx - x;
       const dz = cz - z;
-      if (dx * dx + dz * dz <= radius * radius) fn(index);
+      if (dx * dx + dz * dz <= radius * radius) fn(index, cx, cz);
     });
   }
 

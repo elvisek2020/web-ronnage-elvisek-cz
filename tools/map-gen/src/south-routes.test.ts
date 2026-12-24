@@ -1,28 +1,24 @@
 /**
  * M6.3 §11 "Generator", the coast as a whole (docs/milestones/M6.3.md §4.2–4.3): everything of the
- * plan is reachable, the roads are walkable and gentle, closed slices are closed, the sea is open and
+ * plan is reachable, the roads are walkable and gentle, the edges are closed, the sea is open and
  * the scatter keeps out of the town.
  */
-import { cropAt, SCATTER_SEED, scatterCell, SCATTER_CELL_M } from '@ronnage/shared';
+import { cropAt } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pointAt, polylineLength } from './canvas';
 import {
   coastZ,
   COLS,
-  corridorDistance,
+  DEFAULT_SEED,
   floodFrom,
   generateGreenhollow,
   insideWalls,
-  PASS_CORRIDOR_M,
   PIER_DECK_M,
   PIER_END_Z,
   PIERS_X,
   RIVER_BRIDGE,
   scatterFootprint,
-  scatterLookup,
   SEA_LEVEL_M,
-  SLICE_C_MAX_X,
-  SLICE_C_MIN_X,
   SOUTH_MOB_AREAS,
   SOUTH_NPC_POINTS,
   SOUTH_QUEST_POINTS,
@@ -31,6 +27,7 @@ import {
   SOUTH_SPAWN_CIRCLES,
   SOUTH_WAYSTONES,
   SOUTH_Z0,
+  STRIBRNICE_FORD,
   TOWN_PLATEAU_M,
   ZONE_DEPTH_M,
   ZONE_ROWS,
@@ -39,6 +36,7 @@ import {
 } from './index';
 import { polygonInset } from './south-land';
 import { FIELDS } from './south-layout';
+import { southShape } from './south-shape';
 
 const LIPOVEC: Point = { x: 60, z: 140 };
 /** People of the shops (§5.2): at most this far from the stone on foot. */
@@ -140,7 +138,6 @@ describe('roads of the coast', () => {
         const b = pointAt(points, s + 4);
         const where = `${id} at (${a.x.toFixed(1)}, ${a.z.toFixed(1)})`;
         expect(open(a.x, a.z), where).toBe(true);
-        if (a.z < SOUTH_Z0 - 60) continue; // the old road grade is checked in index.test
         const grade = Math.abs(field.at(b.x, b.z) - field.at(a.x, a.z)) / 4;
         expect(grade, where).toBeLessThanOrEqual(0.1);
         // Square to the road: at least the 4.5 m of the band, also in the pass.
@@ -152,57 +149,21 @@ describe('roads of the coast', () => {
       }
     }
   });
-
-  it('opens the pass without leaving trunks of removed trees behind', () => {
-    const { north, canvas, world } = generated;
-    const lookup = scatterLookup(canvas);
-    let removed = 0;
-    for (const tree of world.scatter) {
-      if (corridorDistance(tree.x, tree.z) > PASS_CORRIDOR_M - 3) continue;
-      const cell = scatterCell(
-        SCATTER_SEED,
-        Math.floor(tree.x / SCATTER_CELL_M),
-        Math.floor(tree.z / SCATTER_CELL_M),
-        lookup,
-      );
-      const footprint = scatterFootprint(north, tree);
-      if (cell.some((other) => other.x === tree.x && other.z === tree.z)) {
-        for (const index of footprint) expect(canvas.blocked[index]).toBe(1);
-        continue;
-      }
-      removed++;
-      const others = new Set(cell.flatMap((other) => scatterFootprint(canvas, other)));
-      for (const index of footprint) {
-        if (world.blockedBeforeScatter[index] || others.has(index)) continue;
-        expect(canvas.blocked[index], `${tree.kind} (${tree.x}, ${tree.z})`).toBe(0);
-      }
-    }
-    expect(removed).toBeGreaterThan(0);
-  });
 });
 
 describe('shape of the coast', () => {
-  it('keeps the closed slices closed', () => {
-    const { blocked } = generated.canvas;
+  it('is closed at its western and eastern edge and opens to the sea over its whole width', () => {
+    const { blocked, ground } = generated.canvas;
+    const sea = ground[(ZONE_ROWS - 1) * COLS + 1040];
     for (let row = SOUTH_Z0 * 2; row < ZONE_ROWS; row++) {
-      for (let col = 0; col < COLS; col++) {
-        const x = (col + 0.5) * 0.5;
-        if (x >= SLICE_C_MIN_X && x <= SLICE_C_MAX_X) continue;
-        if (blocked[row * COLS + col] === 0) throw new Error(`open cell (${x}, ${row / 2})`);
+      for (const col of [0, 6, COLS - 7, COLS - 1]) {
+        expect(blocked[row * COLS + col], `(${(col + 0.5) / 2}, ${row / 2})`).toBe(1);
       }
     }
-  });
-
-  it('opens to the sea along one long run of the southern edge', () => {
-    const { ground } = generated.canvas;
-    const sea = ground[(ZONE_ROWS - 1) * COLS + 1040];
-    let run = 0;
     for (let col = 0; col < COLS; col++) {
-      if (ground[(ZONE_ROWS - 1) * COLS + col] === sea) run++;
+      expect(ground[(ZONE_ROWS - 1) * COLS + col]).toBe(sea);
     }
-    expect(run / 2).toBeGreaterThan(560);
     expect(coastZ(520)).toBe(1406);
-    expect(coastZ(100)).toBe(Infinity);
   });
 
   it('has a level town, piers just above the sea and the lighthouse high over it', () => {
@@ -224,17 +185,8 @@ describe('shape of the coast', () => {
     expect(RIVER_BRIDGE.x1 - RIVER_BRIDGE.x0).toBe(24);
   });
 
-  it('has a rim with ledges and scree instead of a curtain, and water up to the bridge', () => {
+  it('has water up to the stone bridge', () => {
     const { field } = generated.south;
-    // From the crest (z 1024) to the open land: the face takes 28 m or more nearly everywhere.
-    let wide = 0;
-    let columns = 0;
-    for (let x = 340; x <= 740; x += 8) {
-      if (corridorDistance(x, 1040) < 40) continue;
-      columns++;
-      if (field.at(x, 1052) > field.at(x, 1112) + 4) wide++;
-    }
-    expect(wide / columns).toBeGreaterThan(0.75);
     // The bed lies under the water on both sides of the deck.
     const middle = (RIVER_BRIDGE.x0 + RIVER_BRIDGE.x1) / 2;
     for (const z of [1300, 1316]) {
@@ -264,5 +216,33 @@ describe('shape of the coast', () => {
         if (index >= COLS * SOUTH_Z0 * 2) expect(canvas.blocked[index]).toBe(1);
       }
     }
+  });
+});
+
+describe('Stříbrnice', () => {
+  it('is crossed on foot by the ford, so no open bank is longer than 140 m without a crossing (M6.4)', () => {
+    const shape = southShape(DEFAULT_SEED);
+    const { canvas } = generated;
+    const [a, b] = STRIBRNICE_FORD.points as readonly [Point, Point];
+    for (let s = 0; s <= 1; s += 0.02) {
+      const at = { x: a.x + (b.x - a.x) * s, z: a.z + (b.z - a.z) * s };
+      expect(open(at.x, at.z), `ford (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`).toBe(true);
+    }
+    let from = 1080;
+    let longest = 0;
+    for (let z = 1080; z <= 1400; z += 0.5) {
+      // The middle of the stream at this z: open there = a crossing.
+      let middle = 640;
+      let best = Infinity;
+      for (let x = 625; x < 665; x += 0.5) {
+        const { distance } = shape.river(x, z);
+        if (distance < best) [best, middle] = [distance, x];
+      }
+      if (canvas.blocked[canvas.indexAt(middle, z)]) continue;
+      longest = Math.max(longest, z - from);
+      from = z;
+    }
+    expect(longest).toBeGreaterThan(50);
+    expect(longest).toBeLessThanOrEqual(140);
   });
 });

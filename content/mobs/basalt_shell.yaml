@@ -1,0 +1,29 @@
+# M6.4 (crow_cliffs, docs/milestones/M6.4.md §8): slow and hard.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.basalt_shell
+name_key: mob.basalt_shell.name
+level: 19
+appearance:
+  model: beetle
+  color: '#34383f'
+  scale: 1.4
+stats:
+  atk_speed: 0.8
+  attack_range: 1.8
+  hp: 1070
+  matk: 0
+  mdef: 56
+  move_speed: 3.8
+  mp: 0
+  patk: 43
+  pdef: 70
+ai:
+  aggro_range: 5
+  leash_range: 30
+  type: aggressive
+xp: 1287
+sp: 107
+drop_table: drop.basalt_shell
+respawn_s: 35
+skills:
+  - skill.shell_harden

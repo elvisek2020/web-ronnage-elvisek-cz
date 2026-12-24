@@ -70,6 +70,7 @@ import {
   WORLD_SIZE_M,
   type Road,
 } from './world-layout';
+import { borderHillAdd } from './border-hills';
 import { settleWaters } from './waters';
 
 export * from './height-grid';
@@ -257,29 +258,38 @@ function regionLevel(id: string, x: number, z: number, seed: number): number {
 const LAKE_RECT = regionOf('lake').rect;
 const MARSH_RECT = regionOf('marsh').rect;
 
+/**
+ * Level of the regions before anything is carved or raised. M6.4: also south of z 1024, where the old land runs out
+ * under the coast (./south-heights): there the edge of the world is no edge any more.
+ */
+export function regionBase(x: number, z: number, seed: number): number {
+  // Wide blends (220 m transitions) keep the level change between regions under ~0.08.
+  const blend = 110;
+  let sum = 0;
+  let weight = 0;
+  for (const region of REGIONS) {
+    const d = distanceToRect(region.rect, x, z);
+    if (d >= blend) continue;
+    const w = 1 - smoothstep(d / blend);
+    sum += w * regionLevel(region.id, x, z, seed);
+    weight += w;
+  }
+  let h = weight > 0 ? sum / weight : 0;
+  // The land climbs gently towards the world rim (a basin around the lake), except the wet
+  // lowlands: up to EDGE_RISE_M over the outer 260 m.
+  const edge = Math.max(0, Math.min(x, z, WORLD_SIZE_M - x, WORLD_SIZE_M - z));
+  const wet =
+    smoothstep(1 - distanceToRect(LAKE_RECT, x, z) / 120) * 0.9 +
+    smoothstep(1 - distanceToRect(MARSH_RECT, x, z) / 80) * 0.7;
+  h += EDGE_RISE_M * (1 - smoothstep(edge / 260)) * Math.max(0, 1 - wet);
+  return h;
+}
+
 /** Step 1: blended region levels, hills, mounds, the vista knoll and the valley flattening. */
 function baseHeights(grid: HeightGrid, seed: number): void {
   const mounds = barrowMounds(seed);
-  // Wide blends (220 m transitions) keep the level change between regions under ~0.08.
-  const blend = 110;
   grid.forAll((i, j, x, z) => {
-    let sum = 0;
-    let weight = 0;
-    for (const region of REGIONS) {
-      const d = distanceToRect(region.rect, x, z);
-      if (d >= blend) continue;
-      const w = 1 - smoothstep(d / blend);
-      sum += w * regionLevel(region.id, x, z, seed);
-      weight += w;
-    }
-    let h = weight > 0 ? sum / weight : 0;
-    // The land climbs gently towards the world rim (a basin around the lake), except the wet
-    // lowlands: up to EDGE_RISE_M over the outer 260 m.
-    const edge = Math.min(x, z, WORLD_SIZE_M - x, WORLD_SIZE_M - z);
-    const wet =
-      smoothstep(1 - distanceToRect(LAKE_RECT, x, z) / 120) * 0.9 +
-      smoothstep(1 - distanceToRect(MARSH_RECT, x, z) / 80) * 0.7;
-    h += EDGE_RISE_M * (1 - smoothstep(edge / 260)) * Math.max(0, 1 - wet);
+    let h = regionBase(x, z, seed);
     // Vyhlídka nad úžlabinou: a gentle knoll by the ridge junction.
     h += 9 * bump(Math.hypot(x - 270, z - 300) / 85);
     // Obří jedle stands on a slight rise.
@@ -499,12 +509,19 @@ export interface RoadProfile {
 }
 
 /** Step 6: grade-limited road profiles and the carved road beds (sequential, in ROADS order). */
-function carveRoads(grid: HeightGrid, rivers: readonly RiverProfile[]): RoadProfile[] {
+function carveRoads(
+  grid: HeightGrid,
+  rivers: readonly RiverProfile[],
+  list: readonly Road[],
+): RoadProfile[] {
   const out: RoadProfile[] = [];
-  for (const road of ROADS) {
+  for (const road of list) {
     const step = 2;
     const length = polylineLength(road.points);
     const raw = sampleAlong(road.points, step, (p) => grid.at(p.x, p.z));
+    if (road.exit !== undefined) {
+      raw[raw.length - 1] = Math.min(raw[raw.length - 1] as number, road.exit);
+    }
     if (road.crossing === 'bridge') {
       // Bridges: the deck stays at bank level (interpolate across the water).
       const wet = raw.map((_, k) => {
@@ -569,7 +586,7 @@ function raiseMountains(grid: HeightGrid, seed: number): void {
       const t = smoothstep((depth + 10) / 30);
       h = Math.max(h, h + rise * t);
     }
-    grid.set(i, j, h);
+    grid.set(i, j, h + borderHillAdd(x, z, seed));
   });
 }
 
@@ -677,10 +694,22 @@ export function buildHeights(seed: number): HeightResult {
   carveLake(grid);
   const rivers = carveRivers(grid);
   flattenSettlements(grid);
-  const roads = carveRoads(grid, rivers);
+  const roads = carveRoads(
+    grid,
+    rivers,
+    ROADS.filter(({ exit }) => exit === undefined),
+  );
   flattenWaystones(grid);
   shapeLandmarks(grid, seed);
   levelBowl(grid);
+  // M6.4: the pass roads last, so nothing that hangs on a level (stones, crater) moves for them.
+  roads.push(
+    ...carveRoads(
+      grid,
+      rivers,
+      ROADS.filter(({ exit }) => exit !== undefined),
+    ),
+  );
   raiseMountains(grid, seed);
   carveTrails(grid);
   const waters = settleWaters(grid, rivers, seed);

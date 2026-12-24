@@ -19,6 +19,8 @@ export interface HarbourFrame {
   readonly far: boolean;
   readonly r: (salt: number) => number;
   readonly prop: MapProp;
+  /** Height of the ground at a local point over the base of the prop (m). */
+  readonly floor: (x: number, z: number) => number;
 }
 
 const WOOD = 0x9a7146;

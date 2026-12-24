@@ -231,11 +231,11 @@ export const AGGRESSIVE_CIRCLE_STONE_CLEARANCE_M = 25;
 /** Aggressive circles stay this far from the starting town (the one with the zone spawn point). */
 export const AGGRESSIVE_CIRCLE_START_TOWN_CLEARANCE_M = 80;
 /**
- * M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns, tick budget §3.5). M4.18: 1 200, measured on the
- * helper server with `sim:run --scenario world` and 300 walkers: a tick takes as long with 1 199 as with 645 (p99 about
- * 12 ms), because idle mobs far from players sleep; docs/milestones/M4.18.md §3.
+ * M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns, tick budget §3.5). M4.18 raised it to 1 200, M6.4 to
+ * 1 490 for Slaniska and Vraní útesy: idle mobs far from players sleep, so a tick costs the same (measured with
+ * `sim:run --scenario world` and 300 walkers, docs/milestones/M6.4.md §8.3).
  */
-export const MAX_ZONE_MOBS = 1200;
+export const MAX_ZONE_MOBS = 1490;
 /**
  * M6.3 §3.1, rule 9: the edge of an aggressive circle spawn stays this far from every road cell
  * (dirt, cobble, bridge, boardwalk); a peaceful one may touch a road.

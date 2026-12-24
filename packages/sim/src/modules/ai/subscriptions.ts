@@ -28,6 +28,9 @@ import {
  *
  * M4.13: an own swing is remembered (`struckAtMs`); a chase that ends because no way leads to a much
  * weaker enemy makes the mob evade (`shouldEvade`).
+ *
+ * M6.4: the last attacker beside the current enemy is remembered (`other`) and is the next enemy when that one falls;
+ * a player who died is forgotten in the same moment, however fast they respawn.
  */
 export function subscribeAi(bus: EventBus, ctx: SimContext): void {
   const { world, clock, rng, content } = ctx;
@@ -49,6 +52,7 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
       provokedAtMs: Number.NEGATIVE_INFINITY,
       struckAtMs: Number.NEGATIVE_INFINITY,
       evading: false,
+      other: null,
     });
   });
 
@@ -83,6 +87,11 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
         provokedAtMs: attacker !== null ? clock.nowMs : before.provokedAtMs,
         // A scared mob turns back to whoever hit it last.
         enemy: attacker !== null && before.state === 'fleeing' ? attacker : before.enemy,
+        // M6.4: who stays when the enemy falls.
+        other:
+          attacker !== null && attacker !== before.enemy
+            ? { entity: attacker, atMs: clock.nowMs }
+            : before.other,
       });
     }
     if (attacker !== null) engage(ctx, entity, attacker, ['idle', 'returning']);
@@ -91,6 +100,20 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     if (brain.state !== 'idle' && brain.state !== 'engaged') return;
     if (!shouldScare(ctx, entity, brain, template)) return;
     writeBrain(ctx, entity, startScare(ctx, entity, brain, template, attacker ?? brain.enemy));
+  });
+
+  // M6.4: who fell is forgotten at once: one who wakes in town before the next think is no enemy any more.
+  bus.on('vitals.died', ({ entity }) => {
+    if (world.has(entity, Mob)) return;
+    for (const mob of world.query(Mob, Brain)) {
+      const brain = world.require(mob, Brain);
+      if (brain.enemy !== entity && brain.other?.entity !== entity) continue;
+      writeBrain(ctx, mob, {
+        ...brain,
+        enemy: brain.enemy === entity ? null : brain.enemy,
+        other: brain.other?.entity === entity ? null : brain.other,
+      });
+    }
   });
 
   // M7: pack call - the hit mob alerts idle mates of the same template (also on the killing hit).

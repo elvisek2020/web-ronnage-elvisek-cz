@@ -133,8 +133,18 @@ export function buildWaterBlocks(
   heights: TerrainHeights,
   blockCells: number,
   sea: SeaField | null = null,
+  /** M6.4: places whose water is drawn by somebody else (the brine of the salt pans). */
+  apart: ((x: number, z: number) => boolean) | null = null,
 ): WaterArrays[] {
   const mask = waterMask(heights);
+  if (apart) {
+    const { cols: across, cellSize } = heights.ground;
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i]) continue;
+      const row = Math.floor(i / across);
+      if (apart((i - row * across + 0.5) * cellSize, (row + 0.5) * cellSize)) mask[i] = 0;
+    }
+  }
   if (!mask.includes(1)) return [];
   const shore = shoreDistance(heights);
   const { soft } = heights;

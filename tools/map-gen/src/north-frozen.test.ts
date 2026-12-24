@@ -1,23 +1,13 @@
 /**
- * M6.3 (docs/milestones/M6.3.md §4.1, gate G2): the old 1024 × 1024 m world is frozen. The old
- * pipeline still draws exactly the map of before the coast (hash of its arrays), and the coast may
- * change it only in the corridor of the open pass, never closing a walkable cell.
+ * M6.3 (docs/milestones/M6.3.md §4.1, gate G2): the old 1024 × 1024 m world is frozen (hash of its arrays). What M6.4
+ * changed in it and where: ./join.test.ts.
  *
  * When a merged milestone changes the old map on purpose, regenerate `NORTH_SHA256` in the same
  * commit and say so there.
  */
 import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  COLS,
-  corridorDistance,
-  generateGreenhollow,
-  HEIGHT_SAMPLES,
-  PASS_CORRIDOR_M,
-  PASS_HEIGHT_Z0,
-  ROWS,
-  type GeneratedMap,
-} from './index';
+import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } from './index';
 
 /**
  * SHA-256 of the north block. M4.17 opened the old land on purpose (docs/milestones/M4.17.md §2, ADR 0060): even
@@ -25,12 +15,15 @@ import {
  * unchanged since M6.2. Before: release 20261223.1230 = M4.13 (`fixtures/north-before-m417.json`).
  * M4.18 (docs/milestones/M4.18.md §3, §6): four fords, the ways to Kamenný stůl and Vyhlídka nad úžlabinou, no cracks at
  * the three hearts of the crater, fewer trunks where the new groups of creatures live; heights and biomes unchanged.
+ * M6.4 (docs/milestones/M6.4.md §3): no southern rim, Hraniční vrchy and the three pass roads instead; decks of bridges and
+ * piers as drawn, the palisade of the camp whole, the stone of Rákosná jih, the new place of Vyhlídka na Hřebeni;
+ * south of z ~940 the regions of the coast come up between the old ones (./join-land.ts), so biomes changed too.
  */
 const NORTH_SHA256 = {
-  ground: 'ce979341a9f3db5a409300e668beef9b14e4830275482b8fd12bf32f800d67bc',
-  biome: '541142d03489062c41a22a53f57ba48fc9fe9ee195cb5bf8addd26034ff5389b',
-  blocked: '3499703de7110d4833da28d4f4c035a5c3b97c7cd0b96f147604bffaed377d98',
-  heights: 'bee6a5e2e94d60bf1b2fd24bc908e5140218753861c7b39543450ea82537918f',
+  ground: 'ccc2c6ee513f370800b427f7624c3309848f4d7b24f8dacb9039e7fff9e8f3c3',
+  biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
+  blocked: '7065ca179fa8855468b1475d9cef729948ef98489a73536dbbf03202eb54f6fd',
+  heights: '4837a7b2b7d180ec42a1a4eabfceae2515eb3b4144770fa4ab866d5727c4de52',
 } as const;
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -41,7 +34,7 @@ beforeAll(() => {
 }, 120_000);
 
 describe('M6.3 §4.1: the frozen north', () => {
-  it('draws the old block byte for byte as before the coast', () => {
+  it('draws the old block byte for byte', () => {
     const { north, heights } = generated;
     const samples = new Uint8Array(heights.samples.length * 2);
     heights.samples.forEach((value, i) => {
@@ -56,39 +49,14 @@ describe('M6.3 §4.1: the frozen north', () => {
     }).toEqual(NORTH_SHA256);
   });
 
-  it('changes it only in the corridor of the pass and never closes a cell', () => {
-    const { north, canvas } = generated;
-    const bad: string[] = [];
-    let opened = 0;
-    for (let index = 0; index < COLS * ROWS; index++) {
-      const closed = north.blocked[index] === 0 && canvas.blocked[index] !== 0;
-      const changed =
-        north.blocked[index] !== canvas.blocked[index] ||
-        north.ground[index] !== canvas.ground[index] ||
-        north.biome[index] !== canvas.biome[index];
-      if (!changed) continue;
-      const x = ((index % COLS) + 0.5) * 0.5;
-      const z = (Math.floor(index / COLS) + 0.5) * 0.5;
-      if (closed) bad.push(`closed (${x}, ${z})`);
-      if (corridorDistance(x, z) > PASS_CORRIDOR_M) bad.push(`outside the corridor (${x}, ${z})`);
-      if (north.blocked[index] !== canvas.blocked[index]) opened++;
-    }
-    expect(bad.slice(0, 10)).toEqual([]);
-    expect(opened).toBeGreaterThan(100); // the pass is open
-  });
-
-  it('only lowers heights, only in the corridor and south of the rim foot', () => {
-    const { heights, south } = generated;
-    for (let j = 0; j < HEIGHT_SAMPLES; j++) {
-      for (let i = 0; i < HEIGHT_SAMPLES; i++) {
-        const before = heights.samples[j * HEIGHT_SAMPLES + i] as number;
-        const after = south.field.samples[j * HEIGHT_SAMPLES + i] as number;
-        if (before === after) continue;
-        const where = `sample (${i * 4}, ${j * 4})`;
-        expect(after, where).toBeLessThan(before);
-        expect(j * 4, where).toBeGreaterThanOrEqual(PASS_HEIGHT_Z0);
-        expect(corridorDistance(i * 4, j * 4), where).toBeLessThanOrEqual(PASS_CORRIDOR_M + 4);
-      }
-    }
+  it('is finished before the coast begins: not one cell and not one height of it changes there (M6.4)', () => {
+    const { north, canvas, heights, south } = generated;
+    const cells = COLS * ROWS;
+    expect(Buffer.compare(north.blocked, canvas.blocked.subarray(0, cells))).toBe(0);
+    expect(Buffer.compare(north.ground, canvas.ground.subarray(0, cells))).toBe(0);
+    expect(Buffer.compare(north.biome, canvas.biome.subarray(0, cells))).toBe(0);
+    expect([...south.field.samples.subarray(0, HEIGHT_SAMPLES * HEIGHT_SAMPLES)]).toEqual([
+      ...heights.samples,
+    ]);
   });
 });

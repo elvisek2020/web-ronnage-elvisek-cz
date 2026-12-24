@@ -635,10 +635,24 @@ function bridgePrimitives(prop: MapProp): PropPart[] {
   const rail = height;
   const z = depth / 2 - 0.15;
   const parts: PropPart[] = [
-    box(width, 0.3, depth, 0, deckTop - 0.15, 0, COLORS.wood),
+    box(width, 0.28, depth - 0.1, 0, deckTop - 0.17, 0, COLORS.woodDark),
     box(width, 0.12, 0.14, 0, deckTop + rail, -z, COLORS.woodDark),
     box(width, 0.12, 0.14, 0, deckTop + rail, z, COLORS.woodDark),
   ];
+  // M6.4: boards across the way.
+  const boards = Math.max(4, Math.round(width / 0.9));
+  for (let i = 0; i < boards; i++)
+    parts.push(
+      box(
+        width / boards - 0.1,
+        0.1,
+        depth,
+        -width / 2 + ((i + 0.5) * width) / boards,
+        deckTop - 0.03,
+        0,
+        COLORS.wood,
+      ),
+    );
   const posts = Math.max(2, Math.round(width / 2.5) + 1);
   for (let i = 0; i < posts; i++) {
     const x = -width / 2 + 0.1 + ((width - 0.2) * i) / (posts - 1);

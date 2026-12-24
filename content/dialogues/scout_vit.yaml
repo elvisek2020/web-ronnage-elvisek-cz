@@ -10,6 +10,8 @@ nodes:
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
       - { id: barrows, kind: goto, node: barrows, text_key: npc_text.scout_vit.q_barrows }
+      - { id: stone, kind: goto, node: stone, text_key: npc_text.scout_vit.q_stone }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.scout_vit.again, options: *hub }
+  stone: { text_key: npc_text.scout_vit.a_stone, options: *hub }
   barrows: { text_key: npc_text.scout_vit.a_barrows, options: *hub }

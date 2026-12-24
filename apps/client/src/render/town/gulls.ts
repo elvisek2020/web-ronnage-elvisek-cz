@@ -120,6 +120,7 @@ uniform float uAwake;
 uniform vec3 uSunDirection;
 uniform vec3 uSunColor;
 uniform vec3 uSky;
+uniform float uDark;
 varying vec3 vColor;
 varying float vFog;
 uniform vec3 uFogColor;
@@ -150,6 +151,8 @@ void main() {
   float lit = 0.35 + 0.65 * abs( dot( normal, uSunDirection ) );
   vec3 white = mix( vec3( 0.92, 0.93, 0.95 ), vec3( 0.16, 0.17, 0.2 ), aPart.z * aPart.z );
   white = mix( white, vec3( 0.9, 0.55, 0.12 ), aPart.w );
+  // Ravens (M6.4): black with a cold gloss, beak and all.
+  white = mix( white, vec3( 0.05, 0.055, 0.075 ) + 0.03 * aPart.z, uDark );
   vColor = white * ( uSunColor * lit * 0.3 + uSky * 0.45 );
   vFog = 1.0 - exp( mv.z * 0.0022 );
   gl_Position = projectionMatrix * mv;
@@ -173,7 +176,7 @@ export interface Gulls {
   dispose(): void;
 }
 
-/** Birds circling over `centres` (piers, boats); null without any. */
+/** Birds circling over `centres` (piers, boats); null without any. `ravens` (M6.4): bigger, black, in wide slow rings. */
 export function createGulls(
   centres: ReadonlyArray<{ x: number; y: number; z: number }>,
   uniforms: Pick<
@@ -186,6 +189,7 @@ export function createGulls(
     | 'uNightLights'
     | 'uWetness'
   >,
+  ravens = false,
 ): Gulls | null {
   if (centres.length === 0) return null;
   const bird = gullGeometry();
@@ -203,13 +207,21 @@ export function createGulls(
         centre.x + (r(1) - 0.5) * 8,
         centre.z + (r(2) - 0.5) * 8,
         7 + r(3) * 13,
-        centre.y + 5 + r(4) ** 1.5 * 12,
+        centre.y + (ravens ? 9 : 5) + r(4) ** 1.5 * 12,
       ],
       i * 4,
     );
     // Metres per second stay bird-like whatever the radius.
-    const speed = (5.5 + r(6) * 2.5) / (7 + r(3) * 13);
-    flight.set([r(5) * 6.28, (r(7) < 0.5 ? -1 : 1) * speed, r(8), 0.95 + r(9) * 0.35], i * 4);
+    const speed = ((5.5 + r(6) * 2.5) / (7 + r(3) * 13)) * (ravens ? 0.8 : 1);
+    flight.set(
+      [
+        r(5) * 6.28,
+        (r(7) < 0.5 ? -1 : 1) * speed,
+        r(8),
+        (0.95 + r(9) * 0.35) * (ravens ? 1.12 : 1),
+      ],
+      i * 4,
+    );
   }
   geometry.setAttribute('iOrbit', new InstancedBufferAttribute(orbit, 4));
   geometry.setAttribute('iFlight', new InstancedBufferAttribute(flight, 4));
@@ -229,13 +241,14 @@ export function createGulls(
       uSky: uniforms.uSkyHorizon,
       uFogColor: uniforms.uFogColor,
       uAwake: awake,
+      uDark: { value: ravens ? 1 : 0 },
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     side: 2,
   });
   const mesh = new Mesh(geometry, material);
-  mesh.name = 'town:gulls';
+  mesh.name = ravens ? 'town:ravens' : 'town:gulls';
   return {
     mesh,
     setCount(count) {

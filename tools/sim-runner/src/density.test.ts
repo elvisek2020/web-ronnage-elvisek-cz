@@ -2,7 +2,7 @@
  * Living wilderness (docs/milestones/M4.13.md §3.5): the real content (`checkContent` on `content/`)
  * populated through the real GAME_MODULES with five seeds. Wherever a newcomer leaves Lipovec, along
  * the first roads and in every region there are mobs to see, and nothing aggressive lives near the
- * town. The coast (M6.3) has its own rules at the end. Uses the homes of the mobs (where they spawned), so strolling cannot make it flaky.
+ * town. The meadows of Kotvín (M6.3) have their own rules at the end, the regions beside them (M6.4) ./coast-regions.test. Uses the homes of the mobs (where they spawned), so strolling cannot make it flaky.
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
@@ -48,6 +48,10 @@ const ROAD = [
 ];
 const ROAD_STEP_M = 10;
 const ROAD_RADIUS_M = 25;
+/** M6.4: the meadows between the two new regions; a group at their border may stand a few metres outside. */
+const MEADOWS = { from: 318, to: 750, border: 8 };
+const inMeadows = ({ x, z }: { x: number; z: number }) =>
+  z >= COAST_Z && x >= MEADOWS.from && x < MEADOWS.to;
 /** World grid: cells with at least a quarter walkable ground, empty = fewer than half a mob. */
 const CELL_M = 64;
 const CELL_MIN_WALKABLE_SHARE = 0.25;
@@ -57,7 +61,7 @@ const MAX_EMPTY_CELLS = 40;
 const COAST_Z = 1024;
 const COAST_AREA = 'harbor_vale';
 const PORT_AREA = 'kotvin';
-const COAST_MOBS = 150;
+const COAST_MOBS = 150 + 24; // M4.18 and the herds of M6.4 on Hraniční vrchy
 /** Empty cells of the coast outside the port (pass, roads, lighthouse rock). */
 const COAST_MAX_EMPTY_CELLS = 14;
 /**
@@ -301,17 +305,17 @@ describe('mob density of the open world (M4.13)', () => {
 });
 
 describe('the coast (M6.3)', () => {
-  const coastOf = (list: Home[]) => list.filter((h) => h.z >= COAST_Z);
+  const coastOf = (list: Home[]) => list.filter(inMeadows);
 
   it('has its 150 mobs inside the region and nobody aggressive near the port or its people', () => {
     const vale = rectOf(COAST_AREA);
     const port = rectOf(PORT_AREA);
-    const people = zone.npcs.filter((npc) => npc.z >= COAST_Z);
+    const people = zone.npcs.filter(inMeadows);
     expect(people.length).toBeGreaterThanOrEqual(13);
     for (const list of homes) {
       const coast = coastOf(list);
       expect(coast).toHaveLength(COAST_MOBS);
-      expect(coast.filter((h) => outside(vale, h) > 0)).toEqual([]);
+      expect(coast.filter((h) => outside(vale, h) > MEADOWS.border)).toEqual([]);
       const wild = coast.filter((h) => content.mobs[h.mob]?.ai.type === 'aggressive');
       expect(wild.length).toBeGreaterThan(0);
       expect(wild.filter((h) => outside(port, h) < RING_M)).toEqual([]);
@@ -326,7 +330,8 @@ describe('the coast (M6.3)', () => {
     const port = rectOf(PORT_AREA);
     const middle = CELL_M / 2;
     const empty = emptyCells().filter(
-      ({ x, z }) => z >= COAST_Z && outside(port, { x: x + middle, z: z + middle }) > 0,
+      ({ x, z }) =>
+        inMeadows({ x: x + middle, z }) && outside(port, { x: x + middle, z: z + middle }) > 0,
     );
     expect(empty.length, empty.map(at).join(' ')).toBeLessThanOrEqual(COAST_MAX_EMPTY_CELLS);
   });

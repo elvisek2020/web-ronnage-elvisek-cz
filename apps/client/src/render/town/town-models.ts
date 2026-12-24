@@ -28,7 +28,6 @@ export const TOWN_KIT_MODELS: ReadonlySet<PropModel> = new Set<PropModel>([
   'quay_wall',
 ]);
 
-/** `salt_pan` and `shipwreck` belong to release R2: no R1 map has them and nobody draws them yet. */
 export const TOWN_SMALL_MODELS: ReadonlySet<PropModel> = new Set<PropModel>([
   'fountain',
   'market_stall',
@@ -61,10 +60,21 @@ export const isTownKitProp = (prop: Pick<MapProp, 'model' | 'style'>): boolean =
   (prop.model === 'bridge' && prop.style === 'stone_base') ||
   (prop.model === 'dock' && prop.style === 'timber') ||
   ((prop.model === 'hedge' || prop.model === 'waystone') && prop.style === 'stone_base');
-export const isTownSmallProp = (prop: Pick<MapProp, 'model' | 'style'>): boolean =>
-  TOWN_SMALL_MODELS.has(prop.model) && !isTownKitProp(prop);
-export const isTownProp = (prop: Pick<MapProp, 'model' | 'style'>): boolean =>
-  isTownKitProp(prop) || isTownSmallProp(prop);
+/** Where standing stones are basalt: Vraní kruh on the cliffs. Barrows and the marks of a ford stay plain stone. */
+const BASALT_FROM = { x: 900, z: 1300 } as const;
+export const isBasaltStone = (
+  prop: Pick<MapProp, 'model'> & Partial<Pick<MapProp, 'x' | 'z'>>,
+): boolean =>
+  prop.model === 'standing_stone' &&
+  (prop.x ?? 0) >= BASALT_FROM.x &&
+  (prop.z ?? 0) >= BASALT_FROM.z;
+/** M6.4: also the basalt stones of Vraní kruh, by their place (`basalt.ts`). */
+export const isTownSmallProp = (
+  prop: Pick<MapProp, 'model' | 'style'> & Partial<Pick<MapProp, 'x' | 'z'>>,
+): boolean => (TOWN_SMALL_MODELS.has(prop.model) || isBasaltStone(prop)) && !isTownKitProp(prop);
+export const isTownProp = (
+  prop: Pick<MapProp, 'model' | 'style'> & Partial<Pick<MapProp, 'x' | 'z'>>,
+): boolean => isTownKitProp(prop) || isTownSmallProp(prop);
 
 /**
  * The stable identity of a town prop on the client: its position in centimetres (the map carries no

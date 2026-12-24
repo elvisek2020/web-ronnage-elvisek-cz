@@ -24,9 +24,11 @@ import {
   Vector3,
 } from 'three';
 import { contactFactor, type ContactShadow } from './contact-shadow';
-import { CROP_KINDS, cropAt, standDensity } from '@ronnage/shared';
+import { CROP_KINDS, cropAt } from '@ronnage/shared';
 import { CROP_COLORS } from './crop-model';
 import { GROUND_COLORS, hash01 } from './ground-palette';
+import { standFloor } from './stand-floor';
+import { REGIONS_FROM_Z, REGION_COLORS, regionShare, type RegionShare } from './region-ground';
 import { seaFieldOf, type SeaField } from './sea-field';
 import type { TerrainHeights } from './terrain-heights';
 import { insidePaving, type TownPaving } from './town-paving';
@@ -237,6 +239,47 @@ function setLookupColor(lookups: PaletteLookups, entry: number, hex: number): vo
   lookups.color[entry * 3 + 2] = color.b;
 }
 
+/** M6.4: the flat colours of the two regions of the coast, 3 per palette entry like `PaletteLookups.color`. */
+function regionLookups(palette: readonly GroundType[], base: Float32Array) {
+  const of = (region: 'flats' | 'cliffs'): Float32Array => {
+    const out = Float32Array.from(base);
+    const color = new Color();
+    palette.forEach((type, i) => {
+      const hex = REGION_COLORS[region][type];
+      if (hex === undefined) return;
+      color.setHex(hex);
+      out.set([color.r, color.g, color.b], i * 3);
+    });
+    return out;
+  };
+  return { flats: of('flats'), cliffs: of('cliffs') };
+}
+type RegionLookups = ReturnType<typeof regionLookups>;
+
+/** Channel `c` of the colour of palette entry `p` where the regions have the shares `at`. */
+const regionColor = (
+  color: Float32Array,
+  regions: RegionLookups,
+  at: RegionShare,
+  p: number,
+  c: number,
+): number => {
+  const i = p * 3 + c;
+  const plain = color[i] as number;
+  return (
+    plain +
+    ((regions.flats[i] as number) - plain) * at.flats +
+    ((regions.cliffs[i] as number) - plain) * at.cliffs
+  );
+};
+
+/** Writes the shares of vertex `v` as bytes. */
+function writeShare(out: Uint8Array, v: number, share: RegionShare): void {
+  out[v * 4] = toByte(share.flats);
+  out[v * 4 + 1] = toByte(share.cliffs);
+  out[v * 4 + 2] = toByte(share.coast);
+}
+
 /** Brightness jitter of vertex (ix, iz) (the M4.3 `vertexShade`). */
 function shadeOf(ix: number, iz: number): number {
   return 1 + (hash01(ix, iz, COLOR_SALT) * 2 - 1) * COLOR_JITTER;
@@ -284,6 +327,8 @@ export interface TileArrays {
   readonly splatA: Uint8Array;
   readonly splatB: Uint8Array;
   readonly misc: Uint8Array;
+  /** M6.4: shares of Slaniska, Vraní útesy and the whole coast, one byte spare. */
+  readonly region: Uint8Array;
   readonly index: Uint16Array | Uint32Array;
   /** Vertices of the grid part (the skirt follows). */
   readonly gridVertices: number;
@@ -313,6 +358,8 @@ export function buildTileArrays(
   const fieldType = ground.palette.indexOf('field');
   const lookups = paletteLookups(extendedPalette(ground.palette), plan);
   CROP_KINDS.forEach((kind, i) => setLookupColor(lookups, sandBed + 1 + i, CROP_COLORS[kind]));
+  const regions = regionLookups(ground.palette, lookups.color);
+  const share: RegionShare = { flats: 0, cliffs: 0, coast: 0 };
   const fieldShare = hasFieldShare(plan);
   const step = spec.step;
   const x0 = spec.tx * TERRAIN_TILE_M;
@@ -353,6 +400,7 @@ export function buildTileArrays(
   const splatA = new Uint8Array(total * 4);
   const splatB = new Uint8Array(total * 4);
   const misc = new Uint8Array(total * 4);
+  const region = new Uint8Array(total * 4);
   const weights = new Float32Array(TERRAIN_CHANNELS);
   let minY = Number.POSITIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
@@ -397,6 +445,11 @@ export function buildTileArrays(
       const sharp = paving !== null && insidePaving(paving, ix * cellSize, iz * cellSize);
       const radius = sharp ? vstep : feather;
       const jitter = !sharp && vstep < FEATHER_CELLS;
+      const regional = iz * cellSize >= REGIONS_FROM_Z && heights.biome !== null;
+      if (regional) {
+        regionShare(heights.biomeAt, ix * cellSize, iz * cellSize, share);
+        writeShare(region, v, share);
+      }
       const jx = jitter ? Math.round((featherHash(ix, iz, 1) - 0.5) * 2.2) : 0;
       const jz = jitter ? Math.round((featherHash(ix, iz, 2) - 0.5) * 2.2) : 0;
       for (let dz = -radius; dz < radius; dz++) {
@@ -415,9 +468,15 @@ export function buildTileArrays(
           }
           const channel = lookups.channel[p] as number;
           weights[channel] = (weights[channel] as number) + 1;
-          r += lookups.color[p * 3] as number;
-          g += lookups.color[p * 3 + 1] as number;
-          b += lookups.color[p * 3 + 2] as number;
+          if (regional) {
+            r += regionColor(lookups.color, regions, share, p, 0);
+            g += regionColor(lookups.color, regions, share, p, 1);
+            b += regionColor(lookups.color, regions, share, p, 2);
+          } else {
+            r += lookups.color[p * 3] as number;
+            g += lookups.color[p * 3 + 1] as number;
+            b += lookups.color[p * 3 + 2] as number;
+          }
           snow += lookups.snow[p] as number;
           ember += lookups.ember[p] as number;
           wet += lookups.wet[p] as number;
@@ -441,7 +500,7 @@ export function buildTileArrays(
       const shade = (shadeOf(ix, iz) * ao) / count;
       // M4.17: under the stands of the dark woods lie leaves and roots, not a lawn.
       const [wx, wz] = [ix * cellSize, iz * cellSize];
-      const wood = heights.biome ? standDensity(heights.biomeAt(wx, wz), wx, wz) : 0;
+      const wood = heights.biome ? standFloor(heights.biomeAt, wx, wz) : 0;
       const stand = wood * (1 - walkway / count);
       colors[v * 4] = toByte(r * shade * (1 - STAND_FLOOR[0] * stand));
       colors[v * 4 + 1] = toByte(g * shade * (1 - STAND_FLOOR[1] * stand));
@@ -488,6 +547,7 @@ export function buildTileArrays(
       splatA[v * 4 + c] = splatA[source * 4 + c] as number;
       splatB[v * 4 + c] = splatB[source * 4 + c] as number;
       misc[v * 4 + c] = misc[source * 4 + c] as number;
+      region[v * 4 + c] = region[source * 4 + c] as number;
     }
   });
   minY -= drop;
@@ -533,11 +593,29 @@ export function buildTileArrays(
       false,
     );
   }
-  return { positions, normals, colors, splatA, splatB, misc, index, gridVertices, minY, maxY };
+  return {
+    positions,
+    normals,
+    colors,
+    splatA,
+    splatB,
+    misc,
+    region,
+    index,
+    gridVertices,
+    minY,
+    maxY,
+  };
 }
 
 /** Attribute names of the tile geometry (the material reads them). */
-export const TILE_ATTRIBUTES = { splatA: 'splatA', splatB: 'splatB', misc: 'terrainMisc' } as const;
+export const TILE_ATTRIBUTES = {
+  splatA: 'splatA',
+  splatB: 'splatB',
+  misc: 'terrainMisc',
+  /** M6.4: shares of Slaniska, Vraní útesy and the whole coast (`regionShare`). */
+  region: 'terrainRegion',
+} as const;
 
 /** three geometry of a tile (bounding volumes set, no further computation). */
 export function tileGeometry(arrays: TileArrays): BufferGeometry {
@@ -548,6 +626,7 @@ export function tileGeometry(arrays: TileArrays): BufferGeometry {
   geometry.setAttribute(TILE_ATTRIBUTES.splatA, new Uint8BufferAttribute(arrays.splatA, 4, true));
   geometry.setAttribute(TILE_ATTRIBUTES.splatB, new Uint8BufferAttribute(arrays.splatB, 4, true));
   geometry.setAttribute(TILE_ATTRIBUTES.misc, new Uint8BufferAttribute(arrays.misc, 4, true));
+  geometry.setAttribute(TILE_ATTRIBUTES.region, new Uint8BufferAttribute(arrays.region, 4, true));
   geometry.setIndex(
     arrays.index instanceof Uint32Array
       ? new Uint32BufferAttribute(arrays.index, 1)
@@ -604,6 +683,8 @@ export interface FarArrays {
   readonly colors: Uint8Array;
   /** x = snow, y = ember, z = wet, w = walkway shares of the vertex's 4 m neighbourhood. */
   readonly misc: Uint8Array;
+  /** M6.4: as in `TileArrays`. */
+  readonly region: Uint8Array;
   readonly index: Uint32Array;
   /** Vertex grid size. */
   readonly cols: number;
@@ -624,6 +705,8 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
   const fieldType = ground.palette.indexOf('field');
   const lookups = paletteLookups(extendedPalette(ground.palette), plan);
   CROP_KINDS.forEach((kind, i) => setLookupColor(lookups, sandBed + 1 + i, CROP_COLORS[kind]));
+  const regions = regionLookups(ground.palette, lookups.color);
+  const share: RegionShare = { flats: 0, cliffs: 0, coast: 0 };
   const widthM = ground.cols * ground.cellSize;
   const depthM = ground.rows * ground.cellSize;
   const spacing = (heights.field?.spacing ?? flatStepM) * Math.max(1, Math.round(stride));
@@ -634,6 +717,7 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
   const normals = new Float32Array(count * 3);
   const colors = new Uint8Array(count * 4);
   const misc = new Uint8Array(count * 4);
+  const region = new Uint8Array(count * 4);
   const h = new Float32Array(count);
   for (let j = 0; j < gz; j++) {
     for (let i = 0; i < gx; i++) {
@@ -672,6 +756,11 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
       let wet = 0;
       let walkway = 0;
       let n = 0;
+      const regional = z >= REGIONS_FROM_Z && heights.biome !== null;
+      if (regional) {
+        regionShare(heights.biomeAt, x, z, share);
+        writeShare(region, v, share);
+      }
       for (let dz = -half; dz < half; dz += sampleStep) {
         const row = Math.floor(z / ground.cellSize) + dz;
         if (row < 0 || row >= ground.rows) continue;
@@ -685,9 +774,15 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
           } else if (p === fieldType) {
             p = sandBed + cropEntry((col + 0.5) * ground.cellSize, (row + 0.5) * ground.cellSize);
           }
-          r += lookups.color[p * 3] as number;
-          g += lookups.color[p * 3 + 1] as number;
-          b += lookups.color[p * 3 + 2] as number;
+          if (regional) {
+            r += regionColor(lookups.color, regions, share, p, 0);
+            g += regionColor(lookups.color, regions, share, p, 1);
+            b += regionColor(lookups.color, regions, share, p, 2);
+          } else {
+            r += lookups.color[p * 3] as number;
+            g += lookups.color[p * 3 + 1] as number;
+            b += lookups.color[p * 3 + 2] as number;
+          }
           snow += lookups.snow[p] as number;
           ember += lookups.ember[p] as number;
           wet += lookups.wet[p] as number;
@@ -699,9 +794,11 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
         n = 1;
         r = g = b = 0.25;
       }
-      colors[v * 4] = toByte(r / n);
-      colors[v * 4 + 1] = toByte(g / n);
-      colors[v * 4 + 2] = toByte(b / n);
+      // M6.4: the floor of the dark woods as on the near tiles.
+      const stand = heights.biome ? standFloor(heights.biomeAt, x, z) * (1 - walkway / n) : 0;
+      colors[v * 4] = toByte((r / n) * (1 - STAND_FLOOR[0] * stand));
+      colors[v * 4 + 1] = toByte((g / n) * (1 - STAND_FLOOR[1] * stand));
+      colors[v * 4 + 2] = toByte((b / n) * (1 - STAND_FLOOR[2] * stand));
       colors[v * 4 + 3] = 255;
       misc[v * 4] = toByte(snow / n);
       misc[v * 4 + 1] = toByte(ember / n);
@@ -719,7 +816,7 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
       t += 6;
     }
   }
-  return { positions, normals, colors, misc, index, cols: gx, rows: gz };
+  return { positions, normals, colors, misc, region, index, cols: gx, rows: gz };
 }
 
 /**
@@ -734,6 +831,7 @@ export function farChunkGeometries(arrays: FarArrays, chunk: number): BufferGeom
     normal: new Float32BufferAttribute(arrays.normals, 3),
     color: new Uint8BufferAttribute(arrays.colors, 4, true),
     misc: new Uint8BufferAttribute(arrays.misc, 4, true),
+    region: new Uint8BufferAttribute(arrays.region, 4, true),
   };
   const out: BufferGeometry[] = [];
   for (let j0 = 0; j0 < rows - 1; j0 += chunk) {
@@ -764,6 +862,7 @@ export function farChunkGeometries(arrays: FarArrays, chunk: number): BufferGeom
       geometry.setAttribute('normal', attributes.normal);
       geometry.setAttribute('color', attributes.color);
       geometry.setAttribute(TILE_ATTRIBUTES.misc, attributes.misc);
+      geometry.setAttribute(TILE_ATTRIBUTES.region, attributes.region);
       geometry.setIndex(new Uint32BufferAttribute(index, 1));
       const x0 = positions[(j0 * cols + i0) * 3] as number;
       const z0 = positions[(j0 * cols + i0) * 3 + 2] as number;
@@ -784,6 +883,7 @@ export function farGeometry(arrays: FarArrays): BufferGeometry {
   geometry.setAttribute('normal', new Float32BufferAttribute(arrays.normals, 3));
   geometry.setAttribute('color', new Uint8BufferAttribute(arrays.colors, 4, true));
   geometry.setAttribute(TILE_ATTRIBUTES.misc, new Uint8BufferAttribute(arrays.misc, 4, true));
+  geometry.setAttribute(TILE_ATTRIBUTES.region, new Uint8BufferAttribute(arrays.region, 4, true));
   geometry.setIndex(new Uint32BufferAttribute(arrays.index, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();

@@ -34,7 +34,7 @@ describe('road graph of zone.greenhollow', () => {
     }
   });
 
-  it('has only reachable waypoints on the coast (M6.3)', () => {
+  it('has only reachable waypoints on the coast (M6.3, M6.4)', () => {
     const coast = GREENHOLLOW_ROUTES.filter((route) =>
       route.points.some((point) => point.z > 1024),
     );
@@ -42,6 +42,12 @@ describe('road graph of zone.greenhollow', () => {
       'harbor_road',
       'beacon_path',
       'salt_road',
+      'cliff_road',
+      'alder_gap_road',
+      'wreck_path',
+      'cinder_gap_road',
+      'raven_path',
+      'ridge_path',
       'mill_lane',
     ]);
     for (const { id, points } of coast) {

@@ -1,0 +1,77 @@
+id: drop.storm_stag
+# M6.4: regional material, money, potions and rarely a piece of gear of the level (docs/milestones/M6.4.md §8).
+currency:
+  min: 30
+  max: 80
+  chance: 0.6
+groups:
+  - chance: 0.45
+    items:
+      - item: item.basalt_shard
+        min: 1
+        max: 2
+        weight: 100
+  - chance: 0.1
+    items:
+      - item: item.strong_healing_draught
+        min: 1
+        max: 1
+        weight: 45
+      - item: item.strong_mana_tonic
+        min: 1
+        max: 1
+        weight: 25
+      - item: item.grand_healing_draught
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.grand_mana_tonic
+        min: 1
+        max: 1
+        weight: 15
+  - chance: 0.05
+    items:
+      - item: item.ashen_mace
+        min: 1
+        max: 1
+        weight: 20
+      - item: item.ashen_staff
+        min: 1
+        max: 1
+        weight: 20
+      - item: item.ashen_shield
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.ashen_helm
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.ashen_armor
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.ashen_leggings
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.ashen_focus
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.ashen_cowl
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.ashen_robe
+        min: 1
+        max: 1
+        weight: 15
+      - item: item.ashen_gloves
+        min: 1
+        max: 1
+        weight: 10
+      - item: item.ashen_boots
+        min: 1
+        max: 1
+        weight: 10

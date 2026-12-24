@@ -1,0 +1,8 @@
+# M6.4: regional material of crow_cliffs (docs/milestones/M6.4.md §8).
+id: item.basalt_shard
+name_key: item.basalt_shard.name
+type: material
+rarity: common
+icon: ore
+price: 40
+stackable: true

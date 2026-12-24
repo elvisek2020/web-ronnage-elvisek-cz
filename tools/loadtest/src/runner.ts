@@ -92,7 +92,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       (options.shopShare > 0 ? `, shop share ${options.shopShare}` : '') +
       (options.questShare > 0 ? `, quest share ${options.questShare}` : '') +
       (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : '') +
-      (options.spread ? ', spreading over the ten regions' : '') +
+      (options.spread ? ', spreading over the twelve regions' : '') +
       (options.far ? ', walking to waystones and areas of the whole zone' : '') +
       (options.gather ? `, gathering at the waystone ${options.gather}` : ''),
   );

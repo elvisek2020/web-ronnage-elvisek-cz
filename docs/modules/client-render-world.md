@@ -330,7 +330,9 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
 ### Lesy a svahy po M4.17
 
 - **Skupiny stromů:** v Šerém hvozdu a Černých olšinách stojí stromy ve skupinách mimo oblasti mobů (`standDensity`, `@ronnage/shared`). Klient
-  pod nimi ztmaví zem (`STAND_FLOOR` v `terrain-tiles.ts`) a dá tam pětkrát víc kapradí a hub (`standShare` v `ground-cover.ts`).
+  pod nimi ztmaví zem (`STAND_FLOOR` v `terrain-tiles.ts`) a dá tam pětkrát víc kapradí a hub (`standShare` v `ground-cover.ts`). Od M6.4
+  se obojí řídí měkkou podobou `standFloor` (`stand-floor.ts`), která u oblastí mobů, u okraje lesa i hustého pruhu doběhne asi na 14 m, jinak
+  ležely na trávě tmavé obdélníky. Kmeny (kolize) drží dál tvrdé pravidlo.
 - **Žádné hladké koule:** co nekreslí blízká sada, je v celé zóně impostor stejného vzhledu (dřív jen na pobřeží); pod blízkou sadou se složí.
 - **Kdo je vidět skrz (`see-through.ts`):** strom ustoupí i tehdy, když má kmen vedle postavy nebo těsně za ní a větve jí visí před hlavou
   (`BOUGHS`, úzký kužel). Balvan zmizí jen v kruhu do 2,6 m tam, kde postavu, cíl nebo útočníka zakrývá (`dissolveRock`).
@@ -649,6 +651,7 @@ z konstanty; mapa bez moře se kreslí jako dřív.
 | Vlny o skály za deště  | `surf-splash.ts` – `buildSplashes`                                                                                                           |
 | Odlesky lamp na nízké  | `low-streaks.ts`                                                                                                                             |
 | Dno přístavu           | `harbour-bed.ts` – `dropHarbourBed`: dno hned za zdmi nábřeží a mol                                                                          |
+| Slaniska a Vraní útesy | `region-ground.ts` – barvy země podle kraje, slaniska, čediče a spálená zem v GLSL (M6.4)                                                    |
 | Testy a testovací svět | `sea-field`, `sea`, `sea-rocks`, `coast-ground`, `coast-render` (`.test.ts`), malé pobřeží `fake-coast.ts`                                   |
 
 ### Moře
@@ -784,9 +787,37 @@ Stejná oprava listí, deště a mokrých skal by prospěla i starým krajům; �
   vidět jako svislá čára. Sever drží starý vzhled.
 - Tráva pokryvu běží podle `uTime` atmosféry, proto ji `freeze=1` režimu fotografie zastaví.
 
+### Slaniska a Vraní útesy (M6.4, `region-ground.ts`)
+
+- **Barva země patří kraji.** `regionShare` čte mřížku biomů (přechod 14 m na obě strany) a dlaždice, vzdálená síť i nízká kvalita
+  berou barvy z `REGION_COLORS`. Bahno a písek slanisek jsou vybledlé a blízko sebe, jinak byla pláň maskáč; skála útesů je čedič.
+- **Slaniska** (`regionGroundGlsl`): stružky a kaluže, které zrcadlí oblohu (`terrainFilm`, barva mlhy), stopy vln v písku, bílé
+  výkvěty na okraji bahna, krusta z desek na povrchu `salt`, červenající slanorožec. Voda se kreslí jen na rovině do 5 m nad mořem,
+  je to vzhled: stružkou se projde.
+- **Vraní útesy:** plochá skála je dlažba z hlav šestibokých sloupů (`wColumns`), svislá má sloupy vedle sebe (`wRegionRock`; bez
+  kamery blízko přejde do jedné barvy). Vřes jsou snítky v suché trávě, ne fialová skvrna. Na `STORM_GROUND` (oblast `crow_boss`) je
+  spálená zem s roztavenými větvemi po blescích: posune-li se oblast, posuň i konstantu (hlídá `coast-props.test.ts`).
+- Shader pozná povrch podle barvy vrcholu (sůl má nejvíc modré, čedič má modré víc než červené). Kdo mění `REGION_COLORS`, ověří
+  prahy v GLSL a `region-ground.test.ts`. Podíly krajů nese každý vrchol
+  (atribut `terrainRegion`: Slaniska, útesy, celé pobřeží), takže detail sleduje mapu i v jazycích na obou stranách z 1024; `wRegion` zůstal jen pro horský prstenec.
+- Vzdálená síť má tutéž kresbu bez jemných věcí (`REGION_FAR_GLSL`), jinak je na světlých pláních vidět rovný okraj blízkých dlaždic, který jde s hráčem.
+  Kdo mění `regionGroundGlsl`, upraví i ji a porovná pohledy (60, 1050) a (60, 1120).
+- `saltWorksOf` = obdélník solných pánví: hráze jsou bílé, břehový pás řeky v nich neplatí a hladinu mapy v pánvích vynechá
+  `water-layer.ts` (`brineAt`), protože tam leží solanka z `town/salt-works.ts`.
+- Rákos zdálky je pět stébel (`blobOf`), ne kužel. **Potok nad Stříbrným pádem** pramení mezi třemi bloky (`springRocks`) tam, kde za ním začíná stěna (`STREAM_MAX_SLOPE`).
+- Vápenec a čedič má i horský prstenec vedle pobřeží (`RING_SEA`), tráva a les na jeho mysech ustoupily (zdálky zelená šmouha).
+- Suché stromy slanisek jsou naplavené dřevo (`south-look.ts`), mokré bahno na jihu olšin se proti slunci neleskne jako krém.
+
+### Mosty (M6.4)
+
+Mostovka jsou jednotlivá prkna napříč (0,5 m), každé z pásu prken textury `wood_trim` (`strip`), na třech trámech a s piloty; zábradlí
+má i střední příčku a stojí 0,15 m od okraje. Chodí se přesně po ní: buňky podle ní dělá `tools/map-gen/src/decks.ts` (ADR 0081),
+shodu nakresleného a průchozího hlídá `town/coast-props.test.ts` nad skutečnou mapou.
+
 ### Hřeben jako clona (`render/world/ridge-screen.ts`)
 
-Hraniční hřeben je vysoký 55–85 m, jen v Kupecké soutěsce klesá na 17 m. `RidgeScreen` řekne, zda kvádr leží celý za ním: všechny
+Od M6.4 místo hřebene stojí jednotlivé vrchy se sedly, clona proto zakryje málo a jen tam, kde vrch opravdu stojí; pravidlo se nemění.
+Do M6.3 byl hraniční hřeben vysoký 55–85 m, jen v Kupecké soutěsce klesal na 17 m. `RidgeScreen` řekne, zda kvádr leží celý za ním: všechny
 přímky od kamery ke kvádru musí projít pod nejnižším hřebenem v cestě (o 4 m sníženým). Skryté bloky vody a z druhé strany celé město
 (`town`) se nekreslí: pohled z náměstí na sever ušetří 85 tisíc trojúhelníků a 9 volání. Obraz se nemění (devět pohledů se clonou i bez ní,
 rozdíl na úrovni dvou snímků téže scény).

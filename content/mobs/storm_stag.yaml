@@ -1,0 +1,28 @@
+# M6.4 (crow_cliffs, docs/milestones/M6.4.md §8): the strongest of the plateau.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.storm_stag
+name_key: mob.storm_stag.name
+level: 20
+appearance:
+  model: stag
+  color: '#5a6f8c'
+  scale: 1.35
+stats:
+  atk_speed: 1
+  attack_range: 2
+  hp: 1090
+  matk: 0
+  mdef: 40
+  move_speed: 6
+  mp: 0
+  patk: 56
+  pdef: 51
+ai:
+  aggro_range: 6
+  leash_range: 30
+  type: aggressive
+xp: 1386
+sp: 116
+drop_table: drop.storm_stag
+respawn_s: 35
+skills: []

@@ -86,7 +86,14 @@ import {
   WAYSTONE_UNKNOWN,
 } from './atlas-palette';
 import { atlasPropOps, type AtlasPropOp } from './atlas-props';
-import { besideBox, freeBox, type LabelBox, type LabelSide } from './atlas-label-layout';
+import {
+  atlasNameScale,
+  besideBox,
+  clearBox,
+  freeBox,
+  type LabelBox,
+  type LabelSide,
+} from './atlas-label-layout';
 import { atlasDrawings, atlasTownOps, drawAtlasTown } from './atlas-town';
 import {
   NO_MAP_RIGHTS,
@@ -115,6 +122,8 @@ const PERSON_CLEAR_PX = 9;
 const LABEL_SHIFT_PX = 40;
 const REGION_SHIFT_PX = 110;
 const REGION_ASIDE_PX = 90;
+/** M6.4: free width left and right of the name of a region (px). */
+const REGION_AIR_PX = 14;
 /** M6.1: the ring around the place the player asked for (px). */
 const SHOWN_RING_PX = 26;
 /** M6.1: distances in the side panel (ms). */
@@ -500,7 +509,11 @@ function fadeSheet(
 /** The sea beside the bay, round the capes to the frame (`outerCoast`); `paint` lays its colour over a box. */
 function drawOuterSea(
   ctx: CanvasRenderingContext2D,
-  sea: { readonly from: number; readonly to: number },
+  sea: {
+    readonly from: number;
+    readonly to: number;
+    readonly shore: { readonly from: number; readonly to: number };
+  },
   bottom: number,
   scale: number,
   vp: { readonly width: number; readonly height: number },
@@ -508,6 +521,7 @@ function drawOuterSea(
 ): void {
   for (const side of [-1, 1] as const) {
     const shore = side < 0 ? sea.from : sea.to;
+    const north = side < 0 ? sea.shore.from : sea.shore.to;
     const frame = side < 0 ? -10 : vp.width + 10;
     const run = (frame - shore) * side;
     if (run <= 0) continue;
@@ -515,7 +529,7 @@ function drawOuterSea(
     const start = shore - side * SEA_SIDE_PX;
     for (let px = 0; px <= run + SEA_SIDE_PX + 8; px += 8) {
       const x = start + side * px;
-      coast.push({ x, y: bottom - outerCoast((side * (x - shore)) / scale, side) * scale });
+      coast.push({ x, y: bottom - outerCoast((side * (x - shore)) / scale, side, north) * scale });
     }
     const line = () => {
       ctx.beginPath();
@@ -1198,7 +1212,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (vp.width <= 0) return;
     const zoomClass = view.zoom >= 3 ? 'near' : view.zoom >= 1.6 ? 'mid' : 'far';
     labelLayer.dataset.zoom = zoomClass;
-    const sizesKey = `${zoomClass}:${vp.width}`;
+    // M6.4: at a glance on the whole map the names are as large as the sheet allows.
+    const sheet = (zoneWidth * viewScale(view, vp)) / view.zoom;
+    labelLayer.style.setProperty(
+      '--atlas-name-scale',
+      zoomClass === 'far' ? atlasNameScale(sheet).toFixed(3) : '1',
+    );
+    const sizesKey = `${zoomClass}:${vp.width}:${vp.height}`;
     if (sizesKey !== labelSizesKey) {
       labelSizesKey = sizesKey;
       labelSizes = new Map();
@@ -1260,9 +1280,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     shown.sort((a, b) => labelOrder(a.label.kind) - labelOrder(b.label.kind));
     for (const { label, node, sx, y, above } of shown) {
       const { hw, hh } = sizeOfLabel(node);
-      const [w, h] = [hw * 2, hh * 2];
-      const box = { cx: sx, cy: above ? y - h / 2 : y, w, h };
       const region = label.kind === 'region';
+      // M6.4: air on both sides of the name of a region, or two on one line read as one.
+      const [w, h] = [(hw + (region ? REGION_AIR_PX : 0)) * 2, hh * 2];
+      const box = { cx: sx, cy: above ? y - h / 2 : y, w, h };
       // The name of a region goes around the areas, too, when it can.
       const shift = region
         ? (clearLabelPlace(
@@ -1295,6 +1316,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     for (const { label } of beside) {
       if (label.kind !== 'town') taken.push(signOf(label, SIGN_CLEAR_PX));
     }
+    // M6.4: nor does theirs lie on the roofs of a town.
+    const roofs = beside.flatMap(({ label }) => (label.kind === 'town' ? [signOf(label)] : []));
     for (const { label, node } of beside) {
       const size = sizeOfLabel(node);
       const sign = signOf(label);
@@ -1307,7 +1330,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
           ? { ...box, y: Math.min(sign.y, Math.max(box.y, TOWN_NAME_EDGE_PX - size.hh)) }
           : box;
       });
-      const box = freeBox(boxes, taken);
+      // M6.4: without room the name of a small drawing waits for a closer look, that of a town stays.
+      const box = town ? freeBox(boxes, taken) : clearBox(boxes, [...taken, ...roofs]);
+      node.hidden = box === null;
+      if (box === null) continue;
       taken.push(box);
       node.style.transform = `translate(${(box.x - box.hw).toFixed(1)}px, ${(box.y - box.hh).toFixed(1)}px)`;
     }
@@ -1572,6 +1598,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const sea = openSea && {
       from: origin.sx + openSea.from * scale,
       to: origin.sx + openSea.to * scale,
+      shore: openSea.shore,
     };
     const sheet = { x: origin.sx, y: origin.sy, w: sheetW, h: sheetH };
     drawRingGlyphs(ctx, vp, sheet, sea);
@@ -1631,9 +1658,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       on.restore();
     }
     fadeSheet(on, sheet, sea);
-    ctx.drawImage(sheetCanvas, 0, 0, vp.width, vp.height);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    // M6.4: under the sheet: its sides fade, so the shore of the bay runs on into the coast beside it.
     if (sea) {
       const middle = ((openSea?.from ?? 0) + (openSea?.to ?? 0)) / 2 / zoneWidth;
       drawOuterSea(ctx, sea, origin.sy + sheetH, scale, vp, (x, y, w, h) => {
@@ -1644,6 +1669,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         }
       });
     }
+    ctx.drawImage(sheetCanvas, 0, 0, vp.width, vp.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     // Over the fog: its soft lower edge would leave a bright line across the bay.
     if (sea) {
       const lastRow =

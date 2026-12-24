@@ -22,9 +22,15 @@ export const WORLD_CONTENT = {
     lipovec: { x: 70, z: 128 },
     navrsi: { x: 200, z: 312 },
     rakosna: { x: 400, z: 416 },
+    /** M6.4: beside Zvěd Vít at the southern end of the bridge. */
+    rakosna_south: { x: 463, z: 600 },
     sedlo: { x: 800, z: 440 },
     /** M6.3: the port town on the southern coast. */
     kotvin: { x: 508, z: 1299 },
+    /** M6.4: the coast beside it. */
+    solnicky: { x: 180, z: 1236 },
+    podmajaci: { x: 796, z: 1350 },
+    utesy: { x: 912, z: 1242 },
   },
   /** Stones known without discovering them (`known_by_default`). */
   knownByDefault: ['lipovec', 'kotvin'] as readonly string[],
@@ -60,6 +66,13 @@ export const WORLD_ROUTES = {
     { x: 300, z: 360 },
     { x: 350, z: 385 },
     { x: 390, z: 405 },
+  ],
+  /** M6.4, Mohylová cesta: Rákosná → Rákosný most → the camp of Zvěd Vít. */
+  toRakosnaSouth: [
+    { x: 396, z: 440 },
+    { x: 410, z: 492 },
+    { x: 442, z: 538 },
+    { x: 467, z: 580 },
   ],
   /** Pobřežní cesta: Rákosná → north shore → the climb to the Sedlo stage. */
   toSedlo: [

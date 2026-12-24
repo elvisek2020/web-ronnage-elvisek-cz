@@ -42,6 +42,8 @@ export interface FadeBox extends RoofBox {
   readonly solid: boolean;
   /** Masonry all through (town walls): no room to look into. */
   readonly wall: boolean;
+  /** Radius of a round building without its eaves (m), 0 = it has corners. */
+  readonly round: number;
   /** Depth of the open porch behind the front (m): people walk under it. */
   readonly porch: number;
   /** Floor of the building (m). */
@@ -49,6 +51,11 @@ export interface FadeBox extends RoofBox {
   /** A gate hides somebody with its storey over the passage or with one of its towers, never as a block. */
   readonly gate: { readonly storey: RoofBox; readonly towers: readonly RoofBox[] } | null;
 }
+
+/** Buildings that stand on a circle: the corners of their prop box are open ground. */
+const ROUND: ReadonlySet<string> = new Set(['windmill', 'lighthouse', 'round_tower']);
+/** The camera sees past the side of a wall by this much before it counts as hidden (m). */
+const SIGHT_M = 0.35;
 
 /** The forge of the smithy and the loggia of the town hall (`special-buildings.ts`). */
 const PORCH_M: Readonly<Partial<Record<string, number>>> = { smithy: 3.9, town_hall: 2.3 };
@@ -63,6 +70,7 @@ export function fadeBoxOf(plan: TownBuildingPlan, groundY: number): FadeBox {
     gate: prop.model === 'town_gate' ? gateParts(prop, groundY, yMax) : null,
     solid: prop.model !== 'town_gate',
     wall: prop.model === 'town_wall' || prop.model === 'round_tower',
+    round: ROUND.has(prop.model) ? Math.min(size.width, size.depth) / 2 : 0,
     porch: PORCH_M[prop.model] ?? 0,
     x: prop.x,
     z: prop.z,
@@ -136,13 +144,47 @@ export function cutHeight(box: FadeBox, camera: Vector3, focus: Vector3): number
   return TOWN_GATE_CUT_M;
 }
 
+/**
+ * Somebody who stands right at a house, nearer than its eaves reach (`BEYOND_M`), is behind it only when the line of
+ * sight runs through the walls themselves: in front of them nothing is in the way and the house stays.
+ */
+function beforeTheWall(box: FadeBox, camera: Vector3, focus: Vector3): boolean {
+  const [dx, dz] = [focus.x - box.x, focus.z - box.z];
+  const x = dx * box.cos - dz * box.sin;
+  const z = dx * box.sin + dz * box.cos;
+  if (Math.abs(x) > box.halfX + SIGHT_M || Math.abs(z) > box.halfZ + SIGHT_M) return false;
+  const [cx, cz] = [camera.x - box.x, camera.z - box.z];
+  const ux = cx * box.cos - cz * box.sin - x;
+  const uz = cx * box.sin + cz * box.cos - z;
+  if (box.round > 0) {
+    // Nearest point of the way to the camera from the axis.
+    const t = Math.min(Math.max(-(x * ux + z * uz) / Math.max(ux * ux + uz * uz, 1e-6), 0), 1);
+    return Math.hypot(x + t * ux, z + t * uz) >= box.round;
+  }
+  // The same line against the walls (slabs of the box without its eaves).
+  let [from, to] = [0, 1];
+  for (const [at, step, half] of [
+    [x, ux, box.halfX - BEYOND_M],
+    [z, uz, box.halfZ - BEYOND_M],
+  ] as const) {
+    if (Math.abs(step) < 1e-9) {
+      if (Math.abs(at) >= half) return true;
+      continue;
+    }
+    const [a, b] = [(-half - at) / step, (half - at) / step];
+    from = Math.max(from, Math.min(a, b));
+    to = Math.min(to, Math.max(a, b));
+  }
+  return from >= to;
+}
+
 /** Whether a building hides the character: a gate only with what really lies in the line of sight. */
 function hides(box: FadeBox, camera: Vector3, focus: Vector3, y: number): boolean {
-  if (!segmentHitsRoof(box, camera, focus.x, y, focus.z, 0.35)) return false;
-  if (!box.gate) return true;
-  if (segmentHitsRoof(box.gate.storey, camera, focus.x, y, focus.z, 0.35)) return true;
+  if (!segmentHitsRoof(box, camera, focus.x, y, focus.z, SIGHT_M)) return false;
+  if (!box.gate) return !beforeTheWall(box, camera, focus);
+  if (segmentHitsRoof(box.gate.storey, camera, focus.x, y, focus.z, SIGHT_M)) return true;
   for (const tower of box.gate.towers) {
-    if (segmentHitsRoof(tower, camera, focus.x, y, focus.z, 0.35)) return true;
+    if (segmentHitsRoof(tower, camera, focus.x, y, focus.z, SIGHT_M)) return true;
   }
   return false;
 }
@@ -154,6 +196,7 @@ function hides(box: FadeBox, camera: Vector3, focus: Vector3, y: number): boolea
 function inside(box: FadeBox, focus: Vector3): boolean {
   const dx = focus.x - box.x;
   const dz = focus.z - box.z;
+  if (box.round > 0) return Math.hypot(dx, dz) < box.round - 0.3;
   const front = dx * box.sin + dz * box.cos;
   const deep = box.halfZ - BEYOND_M - 0.3;
   return (

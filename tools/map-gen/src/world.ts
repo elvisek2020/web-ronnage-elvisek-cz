@@ -15,7 +15,6 @@ import {
   type Biome,
   type GroundType,
   type PropModel,
-  type PropStyle,
 } from '@ronnage/content-schema';
 import {
   CRATER,
@@ -59,8 +58,13 @@ import {
 } from './heights';
 import { rect, signRotationDeg, type Point, type Rect } from './layout';
 import { ROCK_SLOPE, rockFray, slopeAt, WALK_SLOPE } from './slope-rule';
+import { settleDecks } from './decks';
+import { coastGroundAt, coastRegionAt, JOIN_BAND_Z } from './join-land';
+import type { PropSpec } from './prop-spec';
 import { fbm, hashInts, valueNoise } from './random';
 import { warpedBiomeAt, worldDistances, type DistanceField } from './regions';
+import { coastZ } from './south-layout';
+import { southSeed } from './south-shape';
 import {
   ALDER_CAMP,
   BLACK_WATCH,
@@ -90,27 +94,6 @@ import {
   type Road,
 } from './world-layout';
 
-/** A prop to write into the Tiled `props` layer (see ./index.ts `buildTiledMap`). */
-export interface PropSpec {
-  model: PropModel;
-  x: number;
-  z: number;
-  /** Clockwise degrees as seen in Tiled. */
-  rotationDeg?: number;
-  scale?: number;
-  width?: number;
-  depth?: number;
-  height?: number;
-  /** Write as an axis-aligned rectangle (footprint) instead of a point. */
-  rect?: boolean;
-  /** `signpost` only: i18n key of the board text (string property `label_key`, M4.2). */
-  labelKey?: string;
-  /** M6.3: look of a styled town prop (`PROP_STYLES_OF`), string property `style`. */
-  style?: PropStyle;
-  /** M6.3: `town_house` only, int property `storeys`. */
-  storeys?: number;
-}
-
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
@@ -123,7 +106,12 @@ function assignBiomes(canvas: Canvas, seed: number): void {
   const block = 16; // tiles per 8 m
   for (let bz = 0; bz < ROWS / block; bz++) {
     for (let bx = 0; bx < COLS / block; bx++) {
-      const biome = BIOME_INDEX[warpedBiomeAt(bx * 8 + 0.25, bz * 8 + 0.25, seed)];
+      const biome =
+        BIOME_INDEX[
+          // M6.4: south of z ~950 the regions of the coast come up between the old ones (./join-land).
+          coastRegionAt(bx * 8 + 4, bz * 8 + 4, seed) ??
+            warpedBiomeAt(bx * 8 + 0.25, bz * 8 + 0.25, seed)
+        ];
       for (let r = bz * block; r < (bz + 1) * block; r++) {
         canvas.biome.fill(biome, r * COLS + bx * block, r * COLS + (bx + 1) * block);
       }
@@ -155,6 +143,8 @@ interface Ctx {
   keep: DistanceField;
   /** Cells closed as a mountain (ridge, massif, rim, mesa, crater rim): the slope rule may open their foot. */
   mountain: Uint8Array;
+  /** M6.4: 1 = something built stands here (house, tent, wall, palisade); no later paving opens it. */
+  built: Uint8Array;
 }
 
 const G = GROUND_INDEX;
@@ -175,6 +165,7 @@ export function paintWorld(canvas: Canvas, seed: number, heights: HeightResult):
     roads,
     keep,
     mountain: new Uint8Array(canvas.blocked.length),
+    built: new Uint8Array(canvas.blocked.length),
   };
   assignBiomes(canvas, seed);
   paintNaturalGround(ctx);
@@ -184,6 +175,7 @@ export function paintWorld(canvas: Canvas, seed: number, heights: HeightResult):
   paintTrails(ctx);
   paintSettlements(ctx);
   paintRoads(ctx);
+  settleDecks(canvas, ctx.props);
   placeLandmarks(ctx);
   placeAlderCamp(ctx);
   placeWaystones(ctx);
@@ -200,63 +192,75 @@ export function paintWorld(canvas: Canvas, seed: number, heights: HeightResult):
 
 // --- natural ground ----------------------------------------------------------------------------------
 
-function paintNaturalGround(ctx: Ctx): void {
-  const { canvas, seed } = ctx;
+/** Natural ground of an old region at a point. M6.4: also south of z 1024, where these regions run out (./south-land). */
+export function naturalGroundOf(biome: Biome, x: number, z: number, seed: number): GroundType {
   const n = (k: number) => hashInts(seed, 500, k);
+  let ground: GroundType = 'grass';
+  switch (biome) {
+    case 'glades': {
+      // Copses (remízky) of walkable forest floor on rolling grass.
+      if (fbm(n(1), x, z, 38) > 0.6) ground = 'forest';
+      break;
+    }
+    case 'heath': {
+      ground = 'heath';
+      if (fbm(n(2), x, z, 30) > 0.63) ground = 'grass';
+      if (fbm(n(3), x, z, 17) > 0.72) ground = 'rock';
+      break;
+    }
+    case 'lake': {
+      if (fbm(n(4), x, z, 34) > 0.66) ground = 'forest';
+      break;
+    }
+    case 'marsh': {
+      ground = 'mud';
+      if (fbm(n(5), x, z, 26) > 0.57) ground = 'grass';
+      break;
+    }
+    case 'dusk_forest': {
+      ground = 'forest';
+      if (fbm(n(6), x, z, 34) > 0.67) ground = 'grass';
+      break;
+    }
+    case 'alder_wood': {
+      ground = 'forest';
+      if (fbm(n(8), x, z, 22) > 0.6) ground = 'mud';
+      break;
+    }
+    case 'highland': {
+      if (fbm(n(11), x, z, 28) > 0.64) ground = 'rock';
+      break;
+    }
+    case 'barrow_vale': {
+      if (fbm(n(12), x, z, 30) > 0.7) ground = 'heath';
+      break;
+    }
+    case 'ash_waste': {
+      ground = 'ash';
+      if (fbm(n(13), x, z, 24) > 0.66) ground = 'rock';
+      break;
+    }
+    default:
+      break;
+  }
+  return ground;
+}
+
+function paintNaturalGround({ canvas, seed }: Ctx): void {
   canvas.forAll((index, x, z) => {
     if (inValley(x, z)) return;
     // Ground follows the same organic borders at cell resolution (the 8 m biome grid is blockier).
-    const biome = warpedBiomeAt(x, z, seed);
-    let ground: GroundType = 'grass';
-    switch (biome) {
-      case 'glades': {
-        // Copses (remízky) of walkable forest floor on rolling grass.
-        if (fbm(n(1), x, z, 38) > 0.6) ground = 'forest';
-        break;
-      }
-      case 'heath': {
-        ground = 'heath';
-        if (fbm(n(2), x, z, 30) > 0.63) ground = 'grass';
-        if (fbm(n(3), x, z, 17) > 0.72) ground = 'rock';
-        break;
-      }
-      case 'lake': {
-        if (fbm(n(4), x, z, 34) > 0.66) ground = 'forest';
-        break;
-      }
-      case 'marsh': {
-        ground = 'mud';
-        if (fbm(n(5), x, z, 26) > 0.57) ground = 'grass';
-        break;
-      }
-      case 'dusk_forest': {
-        ground = 'forest';
-        if (fbm(n(6), x, z, 34) > 0.67) ground = 'grass';
-        break;
-      }
-      case 'alder_wood': {
-        ground = 'forest';
-        if (fbm(n(8), x, z, 22) > 0.6) ground = 'mud';
-        break;
-      }
-      case 'highland': {
-        if (fbm(n(11), x, z, 28) > 0.64) ground = 'rock';
-        break;
-      }
-      case 'barrow_vale': {
-        if (fbm(n(12), x, z, 30) > 0.7) ground = 'heath';
-        break;
-      }
-      case 'ash_waste': {
-        ground = 'ash';
-        if (fbm(n(13), x, z, 24) > 0.66) ground = 'rock';
-        break;
-      }
-      default:
-        break;
-    }
-    canvas.ground[index] = G[ground];
     canvas.blocked[index] = 0;
+    if (z > JOIN_BAND_Z[0] - 5) {
+      // M6.4: the same fray over the borders as on the coast (./south-land).
+      const fray = 9 * (fbm(southSeed(seed, 21), x, z, 13) - 0.5);
+      const coast = coastRegionAt(x + fray, z + fray, seed);
+      if (coast) {
+        canvas.ground[index] = G[coastGroundAt(coast, x, z, seed, coastZ(x))];
+        return;
+      }
+    }
+    canvas.ground[index] = G[naturalGroundOf(warpedBiomeAt(x, z, seed), x, z, seed)];
   });
 }
 
@@ -493,6 +497,15 @@ export const WORN_PATHS: readonly {
       { x: 269.5, z: 303 },
     ],
   },
+  {
+    // M6.4: from the trade road up to the cairn of Vyhlídka na Hřebeni.
+    id: 'ridge_vista_path',
+    points: [
+      { x: 791, z: 384 },
+      { x: 800, z: 376 },
+      { x: 811, z: 374.5 },
+    ],
+  },
 ];
 
 function paintWornPaths(ctx: Ctx): void {
@@ -543,6 +556,7 @@ function footprint(
   ctx.canvas.paint(area, ground, 1);
   ctx.canvas.forRect(area, (index) => {
     ctx.mountain[index] = 0;
+    ctx.built[index] = 1;
   });
   ctx.props.push({
     model,
@@ -577,6 +591,9 @@ function line(
     const x = a.x + ((b.x - a.x) * k) / steps;
     const z = a.z + ((b.z - a.z) * k) / steps;
     disc(ctx, x, z, thickness / 2);
+    ctx.canvas.forCircle(x, z, thickness / 2, (index) => {
+      ctx.built[index] = 1;
+    });
   }
   ctx.props.push({
     model,
@@ -1003,13 +1020,21 @@ function placeLandmarks(ctx: Ctx): void {
     width: 14,
     height: 54,
   });
-  // Vyhlídka na Hřebeni and Orlí římsa.
+  // Vyhlídka na Hřebeni (M6.4: over Sedlo, where one sees the lake), and the first cairn of the way to Orlí římsa.
+  rocks(
+    ctx,
+    [
+      [814, 376, 1.3],
+      [817.4, 375.2, 0.9],
+      [815.4, 379, 0.75],
+    ],
+    'rock_small',
+  );
   rocks(
     ctx,
     [
       [904, 309, 1.2],
-      [907.5, 308.4, 0.8],
-      [905.5, 311.8, 0.7],
+      [905.1, 309.5, 0.8],
     ],
     'rock_small',
   );
@@ -1157,7 +1182,8 @@ function placeWaystones(ctx: Ctx): void {
   for (const stone of WAYSTONES) {
     if (inValley(stone.x, stone.z)) continue; // Lipovec: valley exception (./index.ts).
     canvas.forCircle(stone.x, stone.z, WAYSTONE_RING_M, (index) => {
-      if (canvas.ground[index] === G.water) return;
+      // M6.4: the ring of `hlaska` opened eight metres of the palisade behind it.
+      if (canvas.ground[index] === G.water || ctx.built[index]) return;
       canvas.ground[index] = G.cobble;
       canvas.blocked[index] = 0;
     });
@@ -1305,10 +1331,17 @@ function applyScatter(ctx: Ctx): ScatterInstance[] {
   return all;
 }
 
-/** Walkable cells outside the valley that nobody can reach from the spawn become blocked. */
+/**
+ * Walkable cells outside the valley that nobody can reach from the spawn become blocked. M6.4: ground that goes on over the
+ * southern edge may be reached from the coast, so it is not decided here but over the whole zone (./south `blockPockets`).
+ */
 function blockPockets(ctx: Ctx): number {
   const { canvas } = ctx;
   const reached = floodFrom(canvas, canvas.indexAt(60, 140));
+  const last = COLS * (canvas.rows - 1);
+  for (let col = 0; col < COLS; col++) {
+    if (!canvas.blocked[last + col] && !reached[last + col]) floodFrom(canvas, last + col, reached);
+  }
   let count = 0;
   for (let index = 0; index < canvas.blocked.length; index++) {
     if (canvas.blocked[index] || reached[index]) continue;
@@ -1321,8 +1354,12 @@ function blockPockets(ctx: Ctx): number {
   return count;
 }
 
-export function floodFrom(canvas: Canvas, start: number): Uint8Array {
-  const reached = new Uint8Array(canvas.blocked.length);
+/** Marks every open cell connected with `start` (in `reached`, when given). */
+export function floodFrom(
+  canvas: Canvas,
+  start: number,
+  reached: Uint8Array = new Uint8Array(canvas.blocked.length),
+): Uint8Array {
   if (start < 0 || canvas.blocked[start]) return reached;
   const queue = new Int32Array(canvas.blocked.length);
   let head = 0;
@@ -1407,5 +1444,6 @@ function verifyWorld(ctx: Ctx): string[] {
   return [...new Set(problems)];
 }
 
+export type { PropSpec } from './prop-spec';
 export { clamp01, smoothstep };
 export { BIOME_WARP_FINE_M, BIOME_WARP_M, biomeAtPoint, warpedBiomeAt } from './regions';

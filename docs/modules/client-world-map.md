@@ -106,6 +106,9 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 - **Okraj listu (M6.3, `fadeSheet`):** list nemá rámeček ani stín, posledních 56 px přejde do pergamenu (jižní břeh 26 px).
   Kreslí se na vlastní plátno a hrany se z něj vymažou. Vrcholy okolních hor mají 32 % síly, k rámu řídnou a liší se velikostí.
 - **Moře vedle zálivu (M6.3, `drawOuterSea`, `outerCoast`):** pobřeží pokračuje kolem mysů až k rámu stejnou vodou; je to jen kresba.
+  M6.4: navazuje na výšku, ve které břeh opouští list (`openSeaOf().shore`), a kreslí se pod ním, takže přechod je plynulý.
+- **Jih v celé šířce (M6.4):** uzavřené pláty vedle Kotvína zmizely (`closedLandOf` na této mapě vrací null), vrchy na rozhraní mají měkčí
+  stíny než masiv (`SOFT_HILLS_Z`), pánve barvu své solanky (`brineAge`), vrak a kruh se dokreslí až po objevení jako jiná skrytá místa.
 - **Jméno zůstává na souši (M6.3, `insideSheet`):** kraj ani osada nepřesahuje přes hranu listu, jméno se posune dovnitř.
 - **Nabíjení kamenů (M6.3, `setTravelRest`):** řádek „Cestovat: …“ i klik do mapy čekají stejně jako panel kamene: sekundy, tenký
   proužek a důvod. Jediný zdroj odpočtu je `TravelModel.rest` ([client-travel.md](client-travel.md)).
@@ -142,6 +145,8 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   atlas ani minimapa. Dokreslí se po nálezu (`drawSecrets`), i do malé mapy v okně Úkoly.
 - **Názvy (M4.17):** kraj má jméno vždy. Umístí se první a uhne kamenům, vlastní šipce i číslům úkolů nahoru, dolů i do stran
   (`clearLabelPlace`), jména osad a míst uhýbají jemu. Kraje a osady mají pevný světlý lem.
+- **Názvy na malém listu (M6.4, `atlas-label-layout.ts`):** na celé mapě jsou názvy krajů a osad tak velké, jak je list široký (`atlasNameScale`, plné od 690 px,
+  nejmíň 0,66), vedle názvu kraje zůstává 14 px volno. Jméno drobné kresby (mlýn, maják, předměstí) bez volného místa se nenapíše a počká na přiblížení (`clearBox`), jméno města ano.
 - **Lesy (M4.17):** hustota korun odpovídá světu (`crownDensityFactor`): u mobů řídko, v tmavých lesích skupiny. Platí i pro minimapu.
 - **Cíl cesty (M4.15):** zlatý praporek se vzdáleností a čárkovaná přímka od postavy; mimo výřez stojí
   praporek u okraje (`clampToViewport`). Stav drží `route-target.ts` ([client-nav.md](client-nav.md)).

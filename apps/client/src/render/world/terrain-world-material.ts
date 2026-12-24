@@ -60,6 +60,13 @@ import {
   shadeLiftGlsl,
   zoomNoiseGlsl,
 } from './shader-chunks';
+import {
+  REGION_FIELD_GLSL,
+  REGION_FILM_GLSL,
+  REGION_FAR_GLSL,
+  regionGroundGlsl,
+  type SaltWorks,
+} from './region-ground';
 import { darkenPlainGreen, fadeIntoSky, southAt } from './south-look';
 import {
   TERRAIN_TILE_M,
@@ -188,6 +195,8 @@ export function tileFragmentCode(
   coast: readonly WetFall[] | null = null,
   /** M6.3: what the paving of the town is used for (`town-ground.ts`). */
   town: TownGroundMask | null = null,
+  /** M6.4: the salt pans of the coast. */
+  works: SaltWorks | null = null,
 ): string {
   const angle = (MACRO_ROTATION_DEG * Math.PI) / 180;
   const cos = Math.cos(angle).toFixed(5);
@@ -332,7 +341,7 @@ export function tileFragmentCode(
   if (hasFieldShare({ textures: channels })) lines.push(FIELD_GLSL);
   if (paving) lines.push(pavingColorGlsl(paving.layout));
   if (paving && town) lines.push(townGroundGlsl(town));
-  if (coast) lines.push(coastGroundGlsl(paving !== null));
+  if (coast) lines.push(coastGroundGlsl(paving !== null), regionGroundGlsl(works));
   // Slope rock (round 1): true triplanar mapping (weights |N|^4; faces with a tiny weight are
   // skipped, so most pixels take 1–2 taps), warped faint strata, grass/scree on ledges and dark
   // crevices where the normal bends quickly. Derivatives are taken before any branch.
@@ -410,6 +419,11 @@ export function tileFragmentCode(
     `  float rockLuma = dot(rockAlbedo, ${LUMA}) / max(dot(${rockBaseGlsl}, ${LUMA}), 0.01);`,
     '  float rockPalN = wNoise(terrainWp / 41.0 + 5.3);',
     '  rockAlbedo = wRockPalette(vTerrainWorld, rockPalN) * rockLuma;',
+    ...(coast
+      ? [
+          '  rockAlbedo = wRegionRock(rockAlbedo, vRegion.xy, vTerrainWorld, terrainN, terrainWorldPx);',
+        ]
+      : []),
     // Round 3: vertical fractures (dark crevice lines down the steep faces) and moss on up-facing
     // rock in green regions; not on the lite terrain of medium (fill rate).
     // Round 4: the fractures dominate the strata (0.7) and the lite terrain draws them too (one
@@ -444,7 +458,8 @@ export function tileFragmentCode(
     // Wet ground (rain, mud, shores) darkens; the sheen follows after the lights.
     // Round 4: 0.65 (was 0.5): the wet shore band (terrain-tiles `shoreWetness`) reads at
     // gameplay distance.
-    'terrainWet = clamp(max(vMisc.z * 0.65, wWetness * (1.0 - terrainSnow)), 0.0, 1.0);',
+    // M6.4: a crust of salt lies dry on wet mud.
+    'terrainWet = clamp(max(vMisc.z * 0.65 * (1.0 - terrainDry), wWetness * (1.0 - terrainSnow)), 0.0, 1.0);',
     'terrainAlbedo *= mix(1.0, 0.58, terrainWet);',
     // M4.17: the floor of the cauldron is charred, the more the nearer to its middle (`TERRAIN_CRATER`).
     'if (uCrater.z > 0.0) {',
@@ -556,6 +571,8 @@ const LIGHTS_GLSL = [
   '  float terrainSpec = pow(max(dot(normalize(vTerrainNormal), terrainH), 0.0), 64.0);',
   // M6.3: wet rock is rough: no milky streaks of the low sun or moon on the cliffs of the coast.
   `  terrainSpec *= mix(1.0, 0.45 * smoothstep(0.8, 0.97, normalize(vTerrainNormal).y), ${southAt('vTerrainWorld.z')});`,
+  // M6.4: down to the coast one looks into the sun: the mud of the alder wood lay there like patches of cream.
+  `  terrainSpec *= mix(1.0, 0.14, ${southAt('vTerrainWorld.z + 190.0')});`,
   '  reflectedLight.directDiffuse += wSunColor * terrainSpec * (terrainWet * 0.5 + terrainSnow * 0.18) * terrainCloud;',
   '}',
 ].join('\n');
@@ -567,9 +584,11 @@ const VERTEX_HEAD = [
   `attribute vec4 ${TILE_ATTRIBUTES.splatA};`,
   `attribute vec4 ${TILE_ATTRIBUTES.splatB};`,
   `attribute vec4 ${TILE_ATTRIBUTES.misc};`,
+  `attribute vec4 ${TILE_ATTRIBUTES.region};`,
   'varying vec4 vSplatA;',
   'varying vec4 vSplatB;',
   'varying vec4 vMisc;',
+  'varying vec3 vRegion;',
   'varying vec3 vTerrainWorld;',
   'varying vec3 vTerrainNormal;',
 ].join('\n');
@@ -578,6 +597,7 @@ const VERTEX_BODY = [
   `vSplatA = ${TILE_ATTRIBUTES.splatA};`,
   `vSplatB = ${TILE_ATTRIBUTES.splatB};`,
   `vMisc = ${TILE_ATTRIBUTES.misc};`,
+  `vRegion = ${TILE_ATTRIBUTES.region}.xyz;`,
   // Terrain meshes are not transformed: model space = world space.
   'vTerrainWorld = position;',
   'vTerrainNormal = normal;',
@@ -587,11 +607,13 @@ const FRAGMENT_HEAD = [
   'varying vec4 vSplatA;',
   'varying vec4 vSplatB;',
   'varying vec4 vMisc;',
+  'varying vec3 vRegion;',
   'varying vec3 vTerrainWorld;',
   'varying vec3 vTerrainNormal;',
   ATMOSPHERE_UNIFORMS_GLSL,
   WORLD_NOISE_GLSL,
   COAST_BEDS_GLSL,
+  REGION_FIELD_GLSL,
 ].join('\n');
 
 /** Options shared by the terrain materials. */
@@ -603,6 +625,8 @@ export interface TerrainMaterialOptions {
   readonly paving?: { readonly layout: TownPaving; readonly channel: number } | null;
   /** M6.3: the zone has the southern coast (its falls wet the rock around them). */
   readonly coast?: readonly WetFall[] | null;
+  /** M6.4: the salt pans of the coast: their dykes are salt. */
+  readonly works?: SaltWorks | null;
   /** M6.3: hierarchy of the town ground: the baked mask and its texture. */
   readonly town?: { readonly mask: TownGroundMask; readonly texture: Texture } | null;
 }
@@ -636,6 +660,7 @@ export function createTileMaterial(
     options.paving ?? null,
     options.coast ?? null,
     options.town?.mask ?? null,
+    options.works ?? null,
   );
   const key = `terrain-world:${codeHash(code)}`;
   material.customProgramCacheKey = () =>
@@ -667,7 +692,7 @@ export function createTileMaterial(
       )
       .replace(
         '#include <map_fragment>',
-        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nvec3 terrainBump = vec3(0.0);\n{\n${code}\n}`,
+        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nfloat terrainDry = 0.0;\nfloat terrainFilm = 0.0;\nvec3 terrainBump = vec3(0.0);\n{\n${code}\n}`,
       )
       // Round 2: the rock bump bends the shading normal (view space).
       .replace(
@@ -679,7 +704,7 @@ export function createTileMaterial(
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${EMBER_GLSL}`)
       .replace(
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>\n${LIGHTS_GLSL}\n${SHADE.ambient}`,
+        `#include <lights_fragment_end>\n${LIGHTS_GLSL}\n${REGION_FILM_GLSL}\n${SHADE.ambient}`,
       )
       .replace('#include <fog_fragment>', SHADE.fog);
   };
@@ -803,7 +828,9 @@ export function createFarMaterial(
         [
           '#include <common>',
           `attribute vec4 ${TILE_ATTRIBUTES.misc};`,
+          `attribute vec4 ${TILE_ATTRIBUTES.region};`,
           'varying vec4 vMisc;',
+          'varying vec3 vRegion;',
           'varying vec3 vTerrainWorld;',
           'varying vec3 vTerrainNormal;',
         ].join('\n'),
@@ -813,6 +840,7 @@ export function createFarMaterial(
         [
           '#include <begin_vertex>',
           `vMisc = ${TILE_ATTRIBUTES.misc};`,
+          `vRegion = ${TILE_ATTRIBUTES.region}.xyz;`,
           'vTerrainWorld = position;',
           'vTerrainNormal = normal;',
         ].join('\n'),
@@ -821,11 +849,13 @@ export function createFarMaterial(
       'uniform sampler2D uTileMask;',
       'uniform vec2 uTileGrid;',
       'varying vec4 vMisc;',
+      'varying vec3 vRegion;',
       'varying vec3 vTerrainWorld;',
       'varying vec3 vTerrainNormal;',
       ATMOSPHERE_UNIFORMS_GLSL,
       WORLD_NOISE_GLSL,
       COAST_BEDS_GLSL,
+      REGION_FIELD_GLSL,
     ].join('\n');
     const cut = [
       `vec2 farTile = floor(vTerrainWorld.xz / ${f(TERRAIN_TILE_M)});`,
@@ -839,9 +869,11 @@ export function createFarMaterial(
           'vec3 farN = normalize(vTerrainNormal);',
           'float farNoise = wNoise(vTerrainWorld.xz / 9.0) * 0.6 + wNoise(vTerrainWorld.xz / 31.0) * 0.4;',
           'diffuseColor.rgb *= 0.88 + 0.24 * farNoise;',
+          'vec2 farP = vTerrainWorld.xz;',
+          REGION_FAR_GLSL,
           'float farRock = (1.0 - smoothstep(0.74, 0.92, farN.y)) * (1.0 - vMisc.w * smoothstep(0.45, 0.7, farN.y));',
           // Round 3: the shared rock palette (as the near cliffs and the ring).
-          'diffuseColor.rgb = mix(diffuseColor.rgb, wRockPalette(vTerrainWorld, farNoise) * (0.8 + 0.35 * farNoise), farRock);',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, wRegionRock(wRockPalette(vTerrainWorld, farNoise) * (0.8 + 0.35 * farNoise), vRegion.xy, vTerrainWorld, farN, length(fwidth(vTerrainWorld))), farRock);',
           // M6.3: the fractures of the near cliffs, or the edge of the near tiles shows as a vertical
           // line on the southern face of the rim. Only there: the old regions keep their far look.
           `float farSouth = smoothstep(${f(FAR_CREVICE_Z[0])}, ${f(FAR_CREVICE_Z[1])}, vTerrainWorld.z);`,

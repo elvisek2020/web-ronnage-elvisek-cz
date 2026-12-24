@@ -33,8 +33,9 @@ export default defineConfig({
         name,
         include: [`${dir}/src/**/*.test.ts`, `${dir}/test/**/*.test.ts`, `${dir}/*.test.js`],
         environment: 'node',
-        // Long simulated runs over the 1 km world pass the 5 s default on a loaded machine.
-        testTimeout: 20_000,
+        // Generating the map, checking the whole content and long simulated runs share two to four cores on a CI
+        // runner: a check of one second took over 20 s there beside the map generator (M6.4).
+        testTimeout: 60_000,
       },
     })),
   },

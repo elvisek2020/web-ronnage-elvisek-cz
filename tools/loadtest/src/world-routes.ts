@@ -1,6 +1,6 @@
 /**
  * M6.2 `--spread` (docs/milestones/M6.2.md §13.3): bots are assigned round-robin to the nine new
- * regions of the 1 km zone (since M6.3 also to the coast of Kotvín) and first run the roads
+ * regions of the 1 km zone (since M6.3 also to the coast of Kotvín, since M6.4 to Slaniska and Vraní útesy) and first run the roads
  * (docs/world/greenhollow-world.md §7) from the spawn to their region, then wander there as usual. Pure: the route state machine only answers
  * "where next" for the walk controller's `pickTarget`; time and the server stay outside.
  *
@@ -22,6 +22,8 @@ export const SPREAD_REGIONS = [
   'barrow_vale',
   'ash_waste',
   'harbor_vale',
+  'salt_flats',
+  'crow_cliffs',
 ] as const;
 export type SpreadRegion = (typeof SPREAD_REGIONS)[number];
 
@@ -137,6 +139,59 @@ export const SPREAD_ROUTES: Readonly<Record<SpreadRegion, readonly Point[]>> = {
     { x: 514, z: 1303 },
     { x: 520, z: 1335 },
     { x: 520, z: 1395 },
+  ],
+  // M6.4: from the camp in the alder wood through Olšový průlaz, past Solničky to the wreck.
+  salt_flats: [
+    ...VIA_BLATA,
+    { x: 160, z: 612 },
+    { x: 138, z: 672 },
+    { x: 120, z: 730 },
+    { x: 112, z: 760 },
+    { x: 92, z: 800 },
+    { x: 106, z: 826 },
+    { x: 118, z: 856 },
+    { x: 130, z: 882 },
+    { x: 139, z: 906 },
+    { x: 138, z: 940 },
+    { x: 134, z: 976 },
+    { x: 133, z: 1024 },
+    { x: 136, z: 1072 },
+    { x: 148, z: 1120 },
+    { x: 160, z: 1174 },
+    { x: 168, z: 1226 },
+    { x: 173.5, z: 1252 },
+    { x: 173.5, z: 1270 },
+    { x: 176, z: 1312 },
+  ],
+  // M6.4: past Černá Hláska through Popelný průsmyk to Podmajáčí and up to Vraní kruh.
+  crow_cliffs: [
+    ...VIA_MOHYLY,
+    { x: 520, z: 778 },
+    { x: 580, z: 790 },
+    { x: 640, z: 800 },
+    { x: 700, z: 800 },
+    { x: 760, z: 790 },
+    { x: 794, z: 760 },
+    { x: 814, z: 742 },
+    { x: 843, z: 778 },
+    { x: 824, z: 793 },
+    { x: 806, z: 818 },
+    { x: 790, z: 842 },
+    { x: 783, z: 868 },
+    { x: 783, z: 896 },
+    { x: 803, z: 918 },
+    { x: 824, z: 944 },
+    { x: 830, z: 984 },
+    { x: 831, z: 1024 },
+    { x: 838, z: 1086 },
+    { x: 826, z: 1140 },
+    { x: 812, z: 1190 },
+    { x: 800, z: 1250 },
+    { x: 790, z: 1300 },
+    { x: 784, z: 1340 },
+    { x: 784, z: 1354 },
+    { x: 804, z: 1364 },
+    { x: 850, z: 1392 },
   ],
 };
 

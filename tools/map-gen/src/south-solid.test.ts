@@ -10,8 +10,6 @@ import {
   floodFrom,
   generateGreenhollow,
   RIVER_BRIDGE,
-  SLICE_C_MAX_X,
-  SLICE_C_MIN_X,
   SOUTH_NPC_POINTS,
   SOUTH_QUEST_POINTS,
   SOUTH_Z0,
@@ -37,13 +35,18 @@ const at = (index: number) => ({
 
 describe('walkability audit: the ground of the coast', () => {
   it('has no invisible wall: open land ends at water, rock or something that stands there', () => {
-    const { canvas, south } = generated;
-    const stands = standingCells(canvas, south.scatter, south.props);
+    const { canvas, south, world } = generated;
+    const stands = standingCells(
+      canvas,
+      [...world.scatter, ...south.scatter],
+      [...world.props, ...south.props],
+    );
     const visible = new Set(['water', 'rock']);
     const walls: string[] = [];
     let border = 0;
-    for (let row = SOUTH_Z0 * 2 + 1; row < ZONE_ROWS - 1; row++) {
-      for (let col = SLICE_C_MIN_X * 2 - 4; col < SLICE_C_MAX_X * 2 + 4; col++) {
+    // The rows on both sides of z 1024 as well: ./north-solid.test.ts ends one row before them.
+    for (let row = SOUTH_Z0 * 2 - 2; row < ZONE_ROWS - 1; row++) {
+      for (let col = 1; col < COLS - 1; col++) {
         const index = row * COLS + col;
         if (!canvas.blocked[index]) continue;
         const steps = [1, -1, COLS, -COLS];
@@ -88,7 +91,7 @@ describe('walkability audit: the ground of the coast', () => {
       ...south.props.filter((prop) => prop.model.startsWith('tree_')),
     ].filter(({ x, z }) => z < 1232 || x < 430 || x > 660);
     for (let z = 1050; z < 1440; z += 10) {
-      for (let x = 340; x < 740; x += 10) {
+      for (let x = 30; x < 1000; x += 10) {
         const near = trees.filter((t) => Math.abs(t.x - x) < 10 && Math.abs(t.z - z) < 10);
         if (canvas.blocked[canvas.indexAt(x, z)]) continue;
         expect(near.length, `trees within 20 × 20 m of (${x}, ${z})`).toBeLessThanOrEqual(14);

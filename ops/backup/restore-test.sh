@@ -29,7 +29,7 @@ RESTORE_TEST_COMPARE="${RESTORE_TEST_COMPARE:-present}"
 # Key tables (schema-qualified, quoted); the migrations table comes first. M5/M7 (night release)
 # added the inventory ledger and the hotbar, M5.1 the event run history, M6.2 the discoveries,
 # M6.1 the quests, M4.16 the account settings (an older dump already fails on the migration count).
-TABLES='drizzle.__drizzle_migrations public.account public.character public.session public.email_verification_token public.password_reset_token public.bug_report public.item_instance public.item_ledger public.character_hotbar public.event_run public.character_discovery public.character_quest public.character_quest_done public.account_setting'
+TABLES='drizzle.__drizzle_migrations public.account public.character public.session public.email_verification_token public.password_reset_token public.bug_report public.item_instance public.item_ledger public.character_hotbar public.event_run public.character_discovery public.character_quest public.character_quest_done public.account_setting public.bot_profile public.bot_control public.bot_load_run'
 MIGRATIONS_TABLE='drizzle.__drizzle_migrations'
 
 source_db="$PGDATABASE"

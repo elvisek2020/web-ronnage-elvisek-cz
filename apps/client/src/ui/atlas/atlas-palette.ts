@@ -48,8 +48,23 @@ const BIOME_GROUND: Readonly<Partial<Record<Biome, Partial<Record<GroundType, st
   ash_waste: { grass: '#7e7658', forest: '#4a4538', dirt: '#9c8c76', rock: '#6f6761' },
   // M6.3: sunny lowland by the sea, pale salt flats, windy basalt cliffs (R2).
   harbor_vale: { grass: '#93a858', forest: '#587a3e', dirt: '#c9ab7a', sand: '#e6d3a0' },
-  salt_flats: { grass: '#9a9c6e', mud: '#8a7d68', sand: '#e6dcc0' },
-  crow_cliffs: { grass: '#7f8f68', forest: '#445a44', rock: '#6d6c6e', dirt: '#ab9a7e' },
+  // M6.4: bleached marsh meadow and silt, white crust; basalt, wind-dried grass.
+  salt_flats: {
+    grass: '#a9ab72',
+    forest: '#7f8a55',
+    mud: '#a3957a',
+    sand: '#e4d9b9',
+    salt: '#f1eee6',
+    rock: '#b3aa98',
+    dirt: '#c8b088',
+  },
+  crow_cliffs: {
+    grass: '#8a9c69',
+    forest: '#4c6647',
+    rock: '#737a82',
+    heath: '#8b7f77',
+    dirt: '#b8a27f',
+  },
 };
 
 /** How strongly the biome tint colours ground types without an override (0–1). */

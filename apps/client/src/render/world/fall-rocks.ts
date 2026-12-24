@@ -246,8 +246,10 @@ export function createFallRocks(
   props: readonly MapProp[],
   heightAt: HeightAt,
   uniforms: AtmosphereUniforms,
+  /** M6.4: the blocks round the springs (`springRocks`). */
+  springs: readonly MapProp[] = [],
 ): Mesh<BufferGeometry, MeshLambertMaterial> | null {
-  const rocks = fallRocksOf(props);
+  const rocks = [...fallRocksOf(props), ...springs];
   if (rocks.length === 0) return null;
   const arrays = buildFallRocks(rocks, coastFalls(props), heightAt);
   const geometry = new BufferGeometry();

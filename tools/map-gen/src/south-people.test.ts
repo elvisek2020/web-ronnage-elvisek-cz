@@ -47,7 +47,7 @@ describe('people and quest objects of the coast', () => {
     const { spawns } = content.zones[ZONE_ID]!;
     const areas = new Set(
       spawns.flatMap((spawn) =>
-        'area' in spawn && spawn.area.startsWith('harbor_vale_') ? [spawn.area] : [],
+        'area' in spawn && /^(?:harbor_vale|salt_flats|crow)_/.test(spawn.area) ? [spawn.area] : [],
       ),
     );
     expect([...areas].sort()).toEqual(SOUTH_MOB_AREAS.map(({ name }) => name).sort());

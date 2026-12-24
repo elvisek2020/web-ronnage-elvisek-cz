@@ -137,6 +137,20 @@ export function engage(
 }
 
 /**
+ * M6.4: whom an engaged mob turns to when its enemy is dead or gone: the last other attacker, when it is alive and hit the
+ * mob within `chase.provoked_s`. An enemy that died is forgotten at once (`vitals.died` in ./subscriptions); one that is merely
+ * out of reach is no reason (the mob goes home as before).
+ */
+export function nextAttacker(ctx: SimContext, brain: Brain): EntityId | null {
+  const { world, clock, content } = ctx;
+  if (brain.enemy !== null && world.exists(brain.enemy) && isAlive(world, brain.enemy)) return null;
+  if (brain.other === null) return null;
+  const { entity, atMs } = brain.other;
+  if (clock.nowMs - atMs >= content.balance.ai.chase.provoked_s * 1000) return null;
+  return world.exists(entity) && isAlive(world, entity) ? entity : null;
+}
+
+/**
  * M7: true when the mob has `ai.flee`, its HP fraction is at or below `hp_pct` and (M4.13) it has
  * not been scared in this fight yet.
  */

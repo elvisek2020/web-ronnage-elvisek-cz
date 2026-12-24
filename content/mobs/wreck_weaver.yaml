@@ -1,0 +1,29 @@
+# M6.4 (crow_cliffs, docs/milestones/M6.4.md §8): spins between the stones.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.wreck_weaver
+name_key: mob.wreck_weaver.name
+level: 19
+appearance:
+  model: spider
+  color: '#4c6660'
+  scale: 1.25
+stats:
+  atk_speed: 1
+  attack_range: 1.5
+  hp: 795
+  matk: 0
+  mdef: 35
+  move_speed: 4.8
+  mp: 0
+  patk: 54
+  pdef: 44
+ai:
+  aggro_range: 7
+  leash_range: 30
+  type: aggressive
+xp: 1287
+sp: 107
+drop_table: drop.wreck_weaver
+respawn_s: 35
+skills:
+  - skill.weaver_web

@@ -4,7 +4,7 @@
  * field (greenhollow.height.png). The old valley window 0–256 m ("Zelená úžlabina") is drawn by
  * the M2–M5.1 pipeline below with its own constants (./layout, docs/milestones/M2.md §4.4) and
  * stays byte-identical except the three exceptions of docs/milestones/M6.2.md §3.1
- * (`applyValleyExceptions`); the nine new regions come from ./world (layout ./world-layout,
+ * (`applyValleyExceptions`) and the railings of its bridge (M6.4); the nine new regions come from ./world (layout ./world-layout,
  * heights ./heights). File format: M2.md §4.2 (`TiledMapSchema` in @ronnage/content-build).
  * M6.3 (docs/milestones/M6.3.md §4, ADR 0052): that whole pipeline is the frozen NORTH block; the
  * strip z ≥ 1024 m comes from ./south (layout ./south-layout, ./south-town, heights
@@ -34,6 +34,7 @@ import {
   type PropModel,
 } from '@ronnage/content-schema';
 import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect } from './canvas';
+import { deckPart } from './decks';
 import { zlibDeflate } from './deflate';
 import { buildHeights, HEIGHT_SAMPLES, type HeightResult } from './heights';
 import { extendSouth, type SouthResult } from './south';
@@ -97,7 +98,21 @@ export * from './layout';
 export * from './world-layout';
 export * from './south-layout';
 export * from './south-town';
-export { corridorDistance, type HeightSamples, type SouthResult } from './south';
+export * from './pass-roads';
+export type { SouthRoad, SouthSpawnCircle } from './south-types';
+export * from './west-layout';
+export * from './east-layout';
+export {
+  BORDER_HILLS,
+  borderHillAdd,
+  eastBorder,
+  HILLS_Z,
+  JOIN_Z0,
+  westBorder,
+} from './border-hills';
+export { coastRegionAt, JOIN_BAND_Z, landBiomeAt, pastJoin } from './join-land';
+export { deckPart, inPropFrame, isTurnedDeck, settleDecks } from './decks';
+export { type HeightSamples, type SouthResult } from './south';
 export { buildHeights, HEIGHT_SAMPLES, HEIGHT_SPACING_M, quadSlope, ROAD_GRADE } from './heights';
 export { biomeAtPoint, floodFrom, scatterFootprint, scatterLookup, type PropSpec } from './world';
 export { Canvas, COLS, ROWS } from './canvas';
@@ -125,6 +140,8 @@ export interface GeneratedMap {
   south: SouthResult;
   /** M6.2: props removed from the valley window by the road extensions (§3.1 exception 2). */
   removedValleyProps: number;
+  /** Props of the old valley (Lipovec, its bridge and fences) as written. */
+  valleyProps: PropSpec[];
 }
 
 export const DEFAULT_SEED = 20261221;
@@ -250,8 +267,10 @@ export function generateGreenhollow(
   placeRuinTower(canvas, props);
   scatterNature(canvas, props, seed, noiseSeed);
 
-  // M6.2: the three allowed exceptions inside the window, then the new regions.
+  // M6.2: the three allowed exceptions inside the window (M6.4: and the railings), then the new regions.
   const removedValleyProps = applyValleyExceptions(canvas, props);
+  closeValleyRailings(canvas);
+  const valleyProps = props.slice();
   const heights = buildHeights(seed);
   const world = paintWorld(canvas, seed, heights);
   if (world.problems.length > 0 && !options.lenient) {
@@ -260,7 +279,7 @@ export function generateGreenhollow(
   props.push(...world.props);
 
   // M6.3: the frozen north is copied into the whole zone, then the coast is painted.
-  const south = extendSouth(north, heights, world, seed);
+  const south = extendSouth(north, heights, seed);
   if (south.problems.length > 0 && !options.lenient) {
     throw new Error(`map-gen coast checks failed:\n  ${south.problems.slice(0, 40).join('\n  ')}`);
   }
@@ -277,6 +296,7 @@ export function generateGreenhollow(
     world,
     south,
     removedValleyProps,
+    valleyProps,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
       { path: TERRAIN_IMAGE, contents: terrainTilesetImage() },
@@ -326,6 +346,20 @@ function distanceToPolyline(points: readonly Point[], x: number, z: number): num
     best = Math.min(best, distanceToSegment(x, z, points[i] as Point, points[i + 1] as Point));
   }
   return best;
+}
+
+/** The fourth exception (M6.4 §5): the railings of the bridge of Lipovec close like those of every other bridge. */
+function closeValleyRailings(canvas: Canvas): void {
+  const deck: PropSpec = {
+    model: 'bridge',
+    x: (BRIDGE.x0 + BRIDGE.x1) / 2,
+    z: (BRIDGE.z0 + BRIDGE.z1) / 2,
+    width: BRIDGE.x1 - BRIDGE.x0,
+    depth: BRIDGE.z1 - BRIDGE.z0,
+  };
+  canvas.forRect(BRIDGE, (index, x, z) => {
+    if (deckPart(deck, x, z) === 'railing') canvas.blocked[index] = 1;
+  });
 }
 
 /**

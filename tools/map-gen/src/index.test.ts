@@ -304,7 +304,7 @@ describe('M6.2 §3.1: the old valley window', () => {
     VALLEY_BORDER_OPENINGS.some((r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1);
   const lipovec = WAYSTONES.find((stone) => stone.id === 'lipovec') as Point;
 
-  it('keeps ground and collision except the three allowed exceptions', () => {
+  it('keeps ground and collision except the allowed exceptions', () => {
     expect(fixture.groundTypes).toEqual(GROUND_TYPES.slice(0, fixture.groundTypes.length));
     const ground = layerGids(generated, 'ground');
     const collision = layerGids(generated, 'collision');
@@ -318,7 +318,10 @@ describe('M6.2 §3.1: the old valley window', () => {
         const b = collision[r * N + c] ? 1 : 0;
         const og = oldGround[r * W + c] as number;
         const ob = oldBlocked[r * W + c] as number;
-        if (b > ob && Math.hypot(x - lipovec.x, z - lipovec.z) > 0.6) {
+        // M6.4: the railings of the bridge.
+        const railing =
+          x > 116 && x < 129 && (Math.abs(z - 133.25) < 0.1 || Math.abs(z - 138.75) < 0.1);
+        if (b > ob && !railing && Math.hypot(x - lipovec.x, z - lipovec.z) > 0.6) {
           bad.push(`newly blocked (${x}, ${z})`);
         }
         if (b < ob && !inOpening(x, z) && !nearExtension(x, z, ROAD_HALF_WIDTH_M + 4.5)) {
@@ -467,7 +470,10 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
     }
     expect(water).toBeGreaterThan(100_000); // stream, three rivers, the lake, pools
     const bridge = cellsIn(nav, BRIDGE);
-    expect(bridge.every((index) => nav.blocked[index] === 0)).toBe(true);
+    // Between its railings (M6.4): the outermost row of cells on both sides is closed.
+    const inside = cellsIn(nav, { ...BRIDGE, z0: BRIDGE.z0 + 0.5, z1: BRIDGE.z1 - 0.5 });
+    expect(inside.every((index) => nav.blocked[index] === 0)).toBe(true);
+    expect(bridge.filter((index) => nav.blocked[index] === 0)).toHaveLength(inside.length);
     expect(groundTypeAt(map, 122.5, 136)).toBe('bridge');
     const ford = cellsIn(nav, FORD);
     expect(ford.every((index) => nav.blocked[index] === 0)).toBe(true);
@@ -545,12 +551,13 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
     expect(obstacles).toEqual([]);
   });
 
-  it('keeps the old paths and 2 m around them free (except the stream banks)', () => {
+  it('keeps the old paths and 2 m around them free (except the stream banks and the railings of the bridge)', () => {
     for (let r = 0; r < W; r++) {
       for (let c = 0; c < W; c++) {
         const p = { x: (c + 0.5) * 0.5, z: (r + 0.5) * 0.5 };
         if (PATHS.every((path) => distanceToPolyline(path, p) > 3.5)) continue;
         if (nav.blocked[r * N + c] === 0) continue;
+        if (groundAt(p.x, p.z) === 'bridge' && Math.abs(p.z - 136) > 2.5) continue; // M6.4
         expect(groundAt(p.x, p.z), `blocked path cell at ${p.x},${p.z}`).toBe('water');
       }
     }

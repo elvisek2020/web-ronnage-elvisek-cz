@@ -156,7 +156,7 @@ export const MARSH_POOL_WATER = 0.64;
 export const MARSH_POOL_RIM = 0.6;
 
 /** Width of the world rim band at a point of an edge (M6.2 §3.3 step 5). */
-function rimWidth(edge: 'n' | 's' | 'e' | 'w', along: number, seed: number): number {
+export function rimWidth(edge: 'n' | 'e' | 'w', along: number, seed: number): number {
   const noise = valueNoise(hashInts(seed, 71, edge.charCodeAt(0)), along, 0, 90);
   let width = RIM.minWidth + (RIM.maxWidth - RIM.minWidth) * noise;
   if (edge === 'e' && along > 326 && along < 374) width = Math.min(width, 15); // Orlí římsa
@@ -169,13 +169,13 @@ function rimWidth(edge: 'n' | 's' | 'e' | 'w', along: number, seed: number): num
 export function rimDepth(x: number, z: number, seed: number): number {
   // Returns how deep inside the rim band the point lies (> 0 inside, ≤ 0 outside the band).
   let depth = -Infinity;
-  const consider = (edge: 'n' | 's' | 'e' | 'w', d: number, along: number) => {
+  const consider = (edge: 'n' | 'e' | 'w', d: number, along: number) => {
     depth = Math.max(depth, rimWidth(edge, along, seed) - d);
   };
   if (x >= VALLEY.x1) consider('n', z, x);
   if (z >= VALLEY.z1) consider('w', x, z);
   consider('e', WORLD_SIZE_M - x, z);
-  consider('s', WORLD_SIZE_M - z, x);
+  // M6.4: no rim in the south any more, the land goes on through Hraniční vrchy (./border-hills).
   return depth;
 }
 

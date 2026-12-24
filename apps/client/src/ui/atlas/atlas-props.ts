@@ -6,6 +6,7 @@
  * and small rocks are noise at map scale and skipped; waystones are a live overlay (`atlas.ts`).
  */
 import type { MapProp, PropModel, ZoneScene } from '@ronnage/content-schema';
+import { brineAge } from '../../render/town/salt-works';
 import { STRUCTURE_FILL, TREE_COLORS } from './atlas-palette';
 
 export interface AtlasCrownOp {
@@ -68,6 +69,8 @@ const FOOTPRINT: Readonly<Partial<Record<PropModel, { width: number; depth: numb
   campfire: { width: 1.4, depth: 1.4 },
   tent: { width: 3.4, depth: 3 },
   waterfall: { width: 12, depth: 2 },
+  salt_pan: { width: 11.5, depth: 12.5 },
+  shipwreck: { width: 8, depth: 22 },
 };
 
 interface BoxStyle {
@@ -100,10 +103,21 @@ const BOX_STYLE: Readonly<Partial<Record<PropModel, BoxStyle>>> = {
   gate: { fill: STRUCTURE_FILL.stone, shadow: 2, min: 2 },
   campfire: { fill: '#ff9a3c', round: true, min: 2.5 },
   waterfall: { fill: '#f4fbff', min: 3 },
+  salt_pan: { fill: '#8fb6b8' },
+  shipwreck: { fill: '#6b5644', ridge: true, shadow: 2, round: true },
 };
+
+/** M6.4: the brine of a salt pan in its age (`salt-works.ts`): clear, milky, rose, crusted. */
+const BRINE_FILLS = ['#5f9aa8', '#a3c4bf', '#d3a59b', '#efe9e2'] as const;
+const fillOf = (prop: MapProp, style: BoxStyle): string =>
+  prop.model === 'salt_pan'
+    ? (BRINE_FILLS[Math.min(3, Math.floor(brineAge(prop) * 4.2))] ?? style.fill)
+    : style.fill;
 
 /** Draw order: low things first. */
 const BOX_ORDER: readonly PropModel[] = [
+  'salt_pan',
+  'shipwreck',
   'bridge',
   'dock',
   'fence',
@@ -176,7 +190,7 @@ export function atlasPropOps(scene: ZoneScene, pxPerM: number): AtlasPropOp[] {
         h: Math.max(min, depth * pxPerM),
         // three.js turns +Y by `rot` (x' = x cos + z sin); canvas rotate(a) turns the other way.
         angle: -prop.rot,
-        fill: style.fill,
+        fill: fillOf(prop, style),
         ridge: style.ridge ?? false,
         shadow: style.shadow ?? 0,
         round: style.round ?? false,

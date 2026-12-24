@@ -53,9 +53,41 @@ export const SLOT_COLORS: Readonly<Record<HouseTextureKey | BridgeTextureKey, nu
 const ROOF_TINTS = [0xffffff, 0xb8977a, 0x8d8f96] as const;
 const WALL_TINTS = [0xffffff, 0xf2d9ae, 0xdde2e4] as const;
 
+/** Breadth of a board of a bridge deck (m). */
+const BOARD_M = 0.5;
+
 interface Part {
   geometry: BufferGeometry;
   tint: number;
+  /** The grain of the wood runs along local z instead of x (M6.4: boards across a deck). */
+  across?: boolean;
+  /**
+   * M6.4: rows of the wood trim sheet the part is cut from (`v` from, to) and a shift along the grain. Without it the
+   * part runs over the whole sheet, its end grain and iron band included.
+   */
+  strip?: readonly [from: number, to: number, shift: number];
+}
+
+/** Rows of `asset.tex_wood_trim`: pale weathered boards and dark timber (v grows upwards). */
+const BOARD_ROWS = [0.705, 0.985] as const;
+const TIMBER_ROWS = [0.4, 0.68] as const;
+
+/** Moves the texture rows of every face (two triangles) into the strip. */
+function cutFromStrip(geometry: BufferGeometry, [from, to, shift]: NonNullable<Part['strip']>) {
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < uv.count; i += 6) {
+    let low = Number.POSITIVE_INFINITY;
+    let high = Number.NEGATIVE_INFINITY;
+    for (let k = i; k < i + 6; k++) {
+      low = Math.min(low, uv.getY(k));
+      high = Math.max(high, uv.getY(k));
+    }
+    const scale = Math.min(1, (to - from) / Math.max(high - low, 1e-6));
+    const slack = to - from - (high - low) * scale;
+    const start = from + slack * (shift - Math.floor(shift));
+    for (let k = i; k < i + 6; k++)
+      uv.setXY(k, uv.getX(k) + shift, start + (uv.getY(k) - low) * scale);
+  }
 }
 
 type Parts<K extends string> = Record<K, Part[]>;
@@ -188,15 +220,46 @@ export function bridgePartsLocal(prop: MapProp): Parts<BridgeTextureKey> {
   const rail = height;
   const z = depth / 2 - 0.15;
   const parts: Parts<BridgeTextureKey> = { planks: [], base: [] };
-  const plank = (geometry: BufferGeometry) => parts.planks.push({ geometry, tint: 0xffffff });
-  plank(boxAt(width, 0.3, depth, 0, deckTop - 0.15, 0));
-  plank(boxAt(width, 0.12, 0.14, 0, deckTop + rail, -z));
-  plank(boxAt(width, 0.12, 0.14, 0, deckTop + rail, z));
+  const beam = (geometry: BufferGeometry, tint = 0xffffff) =>
+    parts.planks.push({
+      geometry,
+      tint,
+      strip: [...TIMBER_ROWS, hash01(parts.planks.length, Math.round(prop.x), 73)],
+    });
+  // M6.4: boards across the way, each a little different, on three beams along it.
+  const boards = Math.max(4, Math.round(width / BOARD_M));
+  const pitch = width / boards;
+  for (let i = 0; i < boards; i++) {
+    const r = hash01(Math.round(prop.x * 10) + i, Math.round(prop.z * 10), 71);
+    const shade = 0.78 + 0.24 * r;
+    parts.planks.push({
+      geometry: boxAt(
+        pitch - 0.045,
+        0.1,
+        depth - 0.03 - 0.12 * hash01(i, Math.round(prop.x), 72),
+        -width / 2 + (i + 0.5) * pitch,
+        deckTop - 0.05 - 0.012 * r,
+        0,
+      ),
+      tint: new Color(shade, shade * (0.97 + 0.03 * r), shade * 0.95).getHex(),
+      across: true,
+      strip: [...BOARD_ROWS, r * 3.7],
+    });
+  }
+  for (const side of [-1, 0, 1])
+    beam(boxAt(width, 0.24, 0.24, 0, deckTop - 0.22, side * (depth / 2 - 0.45)), 0xb9ab98);
+  for (const side of [-z, z]) {
+    beam(boxAt(width, 0.12, 0.16, 0, deckTop + rail, side));
+    beam(boxAt(width, 0.08, 0.08, 0, deckTop + rail * 0.52, side), 0xd8cdbd);
+  }
   const posts = Math.max(2, Math.round(width / 2.5) + 1);
   for (let i = 0; i < posts; i++) {
     const x = -width / 2 + 0.1 + ((width - 0.2) * i) / (posts - 1);
-    plank(boxAt(0.16, rail, 0.16, x, deckTop + rail / 2, -z));
-    plank(boxAt(0.16, rail, 0.16, x, deckTop + rail / 2, z));
+    for (const side of [-z, z]) beam(boxAt(0.16, rail + 0.12, 0.16, x, deckTop + rail / 2, side));
+    // Piles in the water under every other post.
+    if (i % 2 === 1 && i < posts - 1)
+      for (const side of [-1, 1])
+        beam(boxAt(0.26, 2.4, 0.26, x, deckTop - 1.45, side * (depth / 2 - 0.45)), 0x9c9082);
   }
   // Stone abutments under both ends (down into the stream bank).
   for (const end of [-1, 1]) {
@@ -213,7 +276,10 @@ function finishPart(part: Part, repeatM: number, world: Matrix4): BufferGeometry
   const source = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', source.getAttribute('position').clone());
+  if (part.across) geometry.rotateY(Math.PI / 2);
   planarUvs(geometry, repeatM);
+  if (part.across) geometry.rotateY(-Math.PI / 2);
+  if (part.strip) cutFromStrip(geometry, part.strip);
   geometry.applyMatrix4(world);
   geometry.computeVertexNormals();
   const count = geometry.getAttribute('position').count;

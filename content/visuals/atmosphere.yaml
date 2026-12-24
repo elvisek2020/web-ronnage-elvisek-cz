@@ -324,22 +324,77 @@ moods:
       sky: { zenith: '#5068b0', horizon: '#f6bca4', sun_glow: '#ff9c52' }
       fog_color: '#cda6ac'
       vignette: 0.65
-  # Slaniska (R2): pale salt haze over the tidal flats.
+  # M6.4 (docs/milestones/M6.4.md §6). Slaniska: white ground under a wide pale sky; thin haze, so the salt works and
+  # the wreck are seen from the pass. The puffs of mist are few: on white crust they were grey smears.
   salt_flats:
-    fog_tint: '#f0ece6'
-    fog_density: 0.6
-    grade_tint: '#f6efe6'
-    exposure: 1.05
-    particles: { mist: 0.16 }
-    weather: { clear: 6, cloudy: 3, rain: 0.6, fog: 2 }
-  # Vraní útesy (R2): a cold windy plateau above the sea.
+    fog_tint: '#eef0f0'
+    fog_density: 0.38
+    grade_tint: '#fbf8f2'
+    exposure: 1.02
+    particles: { mist: 0.05 }
+    weather: { clear: 6, cloudy: 3, rain: 0.6, fog: 1.4 }
+    day:
+      # White ground needs less light than a meadow, or its crust is a blank sheet.
+      exposure: 0.96
+      sun: '#fff7ea'
+      sun_gain: 1
+      hemisphere: { sky: '#b4cfee', ground: '#a89c84', intensity: 1.02 }
+      sky: { zenith: '#3d84d8', horizon: '#dbe8f0' }
+      fog: 0.7
+      vignette: 0.6
+      contrast: 1.24
+      saturation: 1.08
+      warmth: 0.008
+      split_tone: 0.16
+    # Moonlight lies on the crust like on snow.
+    night:
+      moon: '#a3b7d0'
+      moon_gain: 0.85
+      hemisphere: { sky: '#4c6783', ground: '#2b2d31' }
+      hemisphere_gain: 0.98
+      sky: { zenith: '#070f1b', horizon: '#22384a' }
+    sunset:
+      exposure: 1.18
+      sun_gain: 1.18
+      hemisphere: { sky: '#d0b0c6', ground: '#97755f' }
+      hemisphere_gain: 1.32
+      sky: { zenith: '#5468ae', horizon: '#f8bda0', sun_glow: '#ff9850' }
+      fog_color: '#d2aaac'
+      vignette: 0.65
+  # Vraní útesy: a windy plateau with a view of the open sea; clear cold light, clouds that come and go.
   crow_cliffs:
-    fog_tint: '#dde6ee'
-    fog_density: 0.7
-    grade_tint: '#e2e9f2'
-    exposure: 0.95
-    particles: { mist: 0.1, leaves: 0.05 }
-    weather: { clear: 3, cloudy: 4, rain: 2, fog: 1.5 }
+    fog_tint: '#dbe7f2'
+    fog_density: 0.36
+    grade_tint: '#f3f6fa'
+    exposure: 0.99
+    particles: { mist: 0.03, leaves: 0.06 }
+    weather: { clear: 4, cloudy: 4, rain: 1.8, fog: 1 }
+    day:
+      exposure: 1.09
+      sun: '#fff2de'
+      sun_gain: 1.1
+      hemisphere: { sky: '#a3c3ec', ground: '#8d9080', intensity: 1.12 }
+      sky: { zenith: '#2a68c4', horizon: '#c0d7ec' }
+      fog: 0.75
+      vignette: 0.62
+      contrast: 1.18
+      saturation: 1.07
+      warmth: 0.012
+      split_tone: 0.18
+    night:
+      moon: '#8ea4c0'
+      moon_gain: 0.8
+      hemisphere: { sky: '#48617c', ground: '#24272c' }
+      hemisphere_gain: 0.92
+      sky: { zenith: '#070f1c', horizon: '#1d3246' }
+    sunset:
+      exposure: 1.18
+      sun_gain: 1.2
+      hemisphere: { sky: '#c6aac6', ground: '#86695c' }
+      hemisphere_gain: 1.32
+      sky: { zenith: '#4c62ac', horizon: '#f2b4a2', sun_glow: '#ff9650' }
+      fog_color: '#c8a2ae'
+      vignette: 0.65
 
 post:
   # Threshold is the linear HDR luminance before tone mapping: only the sun disc, embers,

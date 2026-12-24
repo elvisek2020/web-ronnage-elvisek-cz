@@ -1,0 +1,23 @@
+# M6.4 (docs/milestones/M6.4.md §9): placed by zones/greenhollow.yaml.
+id: npc.elder_ambroz
+name_key: npc.elder_ambroz.name
+role: keeper
+role_key: npc.elder_ambroz.role
+look:
+  outfit: peasant
+  color: '#b8ab94'
+  legs: '#4a4238'
+  wear:
+    - piece: cloak
+      color: '#6f6a62'
+  appearance:
+    body: sturdy
+    skin: pale
+    hair: long
+    hair_color: white
+    beard: full
+    outfit_color: natural
+  weapon: asset.staff
+idle: stand
+kit: none
+dialogue: dialogue.elder_ambroz

@@ -1,13 +1,12 @@
 /**
- * M6.3: the shared state of the coast painters (./south, ./south-land, ./south-dressing) and small
+ * M6.3: the shared state of the coast painters (./south, ./south-land, ./south-dressing, ./west, ./east) and small
  * helpers. `built` marks footprints of buildings, walls and towers, so roads never cut into them.
  */
-import { expand, nearestOnPolyline, type Canvas } from './canvas';
+import { expand, type Canvas } from './canvas';
 import type { Point, Rect } from './layout';
-import type { HeightSamples } from './south-heights';
-import { PASS_ROAD } from './south-layout';
 import type { SouthShape } from './south-shape';
-import type { PropSpec } from './world';
+import type { HeightSamples } from './south-types';
+import type { PropSpec } from './prop-spec';
 
 export interface SouthCtx {
   canvas: Canvas;
@@ -70,9 +69,4 @@ export function disc(canvas: Canvas, x: number, z: number, radius: number): void
   canvas.forCircle(x, z, radius, (index) => {
     canvas.blocked[index] = 1;
   });
-}
-
-/** Distance to the centre line of the open pass road (m): the §4.1 corridor test. */
-export function corridorDistance(x: number, z: number): number {
-  return nearestOnPolyline(PASS_ROAD.points, x, z).distance;
 }

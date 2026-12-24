@@ -95,7 +95,12 @@ describe('world scenario constants', () => {
 
   it('never asks for a hop longer than the server allows (80 m)', () => {
     let from: Point = WORLD_CONTENT.spawn;
-    for (const route of [WORLD_ROUTES.toNavrsi, WORLD_ROUTES.toRakosna, WORLD_ROUTES.toSedlo]) {
+    for (const route of [
+      WORLD_ROUTES.toNavrsi,
+      WORLD_ROUTES.toRakosna,
+      WORLD_ROUTES.toRakosnaSouth,
+      WORLD_ROUTES.toSedlo,
+    ]) {
       const hops = densifyRoute(from, route, WORLD_LIMITS.hopM);
       let prev: Point = from;
       for (const hop of hops) {

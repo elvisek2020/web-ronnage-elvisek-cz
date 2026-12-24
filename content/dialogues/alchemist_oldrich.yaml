@@ -10,6 +10,8 @@ nodes:
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_potions }
       - { id: supply, kind: goto, node: supply, text_key: npc_text.alchemist_oldrich.q_supply }
+      - { id: south, kind: goto, node: south, text_key: npc_text.alchemist_oldrich.q_south }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.alchemist_oldrich.again, options: *hub }
+  south: { text_key: npc_text.alchemist_oldrich.a_south, options: *hub }
   supply: { text_key: npc_text.alchemist_oldrich.a_supply, options: *hub }

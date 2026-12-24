@@ -27,6 +27,8 @@ import {
   DEFAULT_SEED,
   floodFrom,
   generateGreenhollow,
+  isTurnedDeck,
+  JOIN_Z0,
   LAKE,
   MASSIF_BOWL,
   MASSIF_TRAILS,
@@ -155,6 +157,7 @@ describe('walkability audit: the old land', () => {
     ) as { blocked: string };
     const before = inflateSync(Buffer.from(fixture.blocked, 'base64'));
     const { canvas } = generated;
+    const decks = [...generated.valleyProps, ...generated.world.props].filter(isTurnedDeck);
     const closed: string[] = [];
     let opened = 0;
     for (let index = 0; index < COLS * ROWS; index++) {
@@ -168,6 +171,10 @@ describe('walkability audit: the old land', () => {
       if (x > camp.x0 && x < camp.x1 && z > camp.z0 && z < camp.z1) continue;
       if (groundAt(index) === 'water' && nearFord(x, z) < 4) continue;
       if (stands[index]) continue;
+      // M6.4: a deck ends where it is drawn, and a hill of the join took this ground (./join.test.ts).
+      if (decks.some((deck) => Math.hypot(deck.x - x, deck.z - z) < (deck.width ?? 0) / 2 + 12))
+        continue;
+      if (z > JOIN_Z0) continue;
       closed.push(`${x},${z} ${groundAt(index)}`);
     }
     expect(opened / 4).toBeGreaterThan(50_000); // m²

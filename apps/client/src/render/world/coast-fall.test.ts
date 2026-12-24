@@ -1,7 +1,14 @@
 /** M6.3: the fall of the coast, the rock beside it and the breakers on the stacks. */
 import type { MapProp } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
-import { FALL_STRANDS, buildCoastFall, coastPoolGeometry, planCoastFall } from './coast-fall';
+import {
+  FALL_STRANDS,
+  STREAM_MAX_SLOPE,
+  buildCoastFall,
+  coastPoolGeometry,
+  planCoastFall,
+  springRocks,
+} from './coast-fall';
 import { blockFaces, buildFallRocks, fallBlocks, fallRocksOf } from './fall-rocks';
 import { ledgeWoods } from './scatter-layer';
 import { buildSplashes } from './surf-splash';
@@ -22,7 +29,7 @@ const heightAt = (x: number, z: number): number => {
   if (back <= 0) return POOL_Y - 0.4;
   if (back < 4) return POOL_Y - 0.4 + (back / 4) * 16;
   const middle = 640 + Math.max(0, back - 6) * 0.3;
-  return POOL_Y + 15.6 + 0.6 * (back - 4) + Math.min(3, 0.4 * Math.abs(x - middle));
+  return POOL_Y + 15.6 + 0.4 * (back - 4) + Math.min(3, 0.4 * Math.abs(x - middle));
 };
 const rock = (x: number, z: number, scale: number): MapProp => ({
   model: 'rock_large',
@@ -45,6 +52,32 @@ describe('fall of the coast', () => {
     // It lands in the pool, in front of the rock.
     expect(plan.foot[2]).toBeGreaterThan(FALL.z);
     expect(plan.foot[1]).toBe(POOL_Y);
+  });
+
+  it('springs up at the foot of a face, round and in curves, between blocks (M6.4)', () => {
+    // Behind 9 m of gentle bed a second step of the rock, as on the real map.
+    const stepped = (x: number, z: number): number => {
+      const back = FALL.z - z;
+      return heightAt(x, z) + 1.6 * Math.max(0, back - 13);
+    };
+    const { stream, lip } = planCoastFall(FALL, stepped, POOL_Y);
+    expect(FALL.z - stream[0]![2]).toBeLessThan(13.5);
+    expect(lip[2] - stream[0]![2]).toBeGreaterThan(5);
+    let before: number | null = null;
+    for (let k = 1; k < stream.length; k++) {
+      const [a, b] = [stream[k - 1]!, stream[k]!];
+      const run = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      expect((a[1] - b[1]) / run, `step ${k}`).toBeLessThanOrEqual(STREAM_MAX_SLOPE);
+      const heading = Math.atan2(b[0] - a[0], b[2] - a[2]);
+      if (before !== null) expect(Math.abs(heading - before), `bend ${k}`).toBeLessThan(0.45);
+      before = heading;
+    }
+    // Round, not a needle: half a metre wide within the first metre.
+    const { run } = buildCoastFall(planCoastFall(FALL, stepped, POOL_Y));
+    expect(run[1]!).toBeGreaterThan(0.2);
+    expect(run[7 * 3 + 1]!).toBeGreaterThan(0.5);
+    for (const rock of springRocks(planCoastFall(FALL, stepped, POOL_Y)))
+      expect(Math.hypot(rock.x - stream[0]![0], rock.z - stream[0]![2])).toBeLessThan(2.2);
   });
 
   it('falls in strands of different width with clear gaps at the foot', () => {

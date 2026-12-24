@@ -451,8 +451,8 @@ spawns:
   - { mob: mob.alder_nibbler, count: 3, area: alder_wood_2 }
   - { mob: mob.alder_nibbler, count: 3, area: alder_wood_3 }
   # the heart of the alder wood: foxes after the nibblers
-  - { mob: mob.mist_fox, count: 4, center: { x: 110, z: 905 }, radius: 12 }
-  - { mob: mob.alder_nibbler, count: 3, center: { x: 110, z: 905 }, radius: 12 }
+  - { mob: mob.mist_fox, count: 4, center: { x: 104, z: 905 }, radius: 12 }
+  - { mob: mob.alder_nibbler, count: 3, center: { x: 104, z: 905 }, radius: 12 }
   # east of Liščí doupě
   - { mob: mob.alder_nibbler, count: 6, center: { x: 66, z: 893 }, radius: 12 }
   # behind the camp
@@ -551,6 +551,122 @@ spawns:
   # west of the windmill
   - { mob: mob.grain_vole, count: 4, center: { x: 386, z: 1187 }, radius: 12 }
   - { mob: mob.orchard_wasp, count: 2, center: { x: 386, z: 1187 }, radius: 12 }
+  # M6.4 Slaniska (14–16), docs/milestones/M6.4.md §8.
+  - { mob: mob.brine_crab, count: 5, area: salt_flats_1 }
+  - { mob: mob.salt_viper, count: 4, area: salt_flats_1 }
+  - { mob: mob.brine_boar, count: 5, area: salt_flats_2 }
+  - { mob: mob.salt_viper, count: 4, area: salt_flats_2 }
+  - { mob: mob.tide_hornet, count: 5, area: salt_flats_3 }
+  - { mob: mob.brine_crab, count: 4, area: salt_flats_3 }
+  - {
+      mob: mob.brine_boar,
+      count: 5,
+      area: salt_flats_4,
+      rare: { mob: mob.brine_matriarch, chance: 0.06 },
+    }
+  - { mob: mob.tide_hornet, count: 3, area: salt_flats_4 }
+  - { mob: mob.tide_hornet, count: 5, area: salt_flats_5 }
+  - { mob: mob.salt_viper, count: 3, area: salt_flats_5 }
+  # north of the salt works: boars at the dykes
+  - { mob: mob.brine_boar, count: 3, center: { x: 81, z: 1220 }, radius: 12 }
+  - { mob: mob.brine_crab, count: 3, center: { x: 81, z: 1220 }, radius: 12 }
+  # along the salt road
+  - { mob: mob.brine_crab, count: 6, center: { x: 216, z: 1244 }, radius: 12 }
+  # the border of the meadows
+  - { mob: mob.brine_frog, count: 6, center: { x: 270, z: 1247 }, radius: 12 }
+  # the way to the wreck
+  - { mob: mob.brine_crab, count: 6, center: { x: 183, z: 1424 }, radius: 12 }
+  # south of the village
+  - { mob: mob.brine_frog, count: 6, center: { x: 168, z: 1349 }, radius: 12 }
+  # west of the salt works
+  - { mob: mob.salt_viper, count: 3, center: { x: 45, z: 1283 }, radius: 12 }
+  - { mob: mob.brine_frog, count: 3, center: { x: 45, z: 1283 }, radius: 12 }
+  # behind Olšový průlaz
+  - { mob: mob.brine_crab, count: 6, center: { x: 117, z: 1049 }, radius: 12 }
+  # the saddle between the hills
+  - { mob: mob.brine_boar, count: 4, center: { x: 273, z: 1040 }, radius: 12 }
+  - { mob: mob.brine_crab, count: 2, center: { x: 273, z: 1040 }, radius: 12 }
+  # the dunes at the bay
+  - { mob: mob.salt_viper, count: 3, center: { x: 255, z: 1421 }, radius: 12 }
+  - { mob: mob.brine_crab, count: 3, center: { x: 255, z: 1421 }, radius: 12 }
+  # beside the road of the pass
+  - { mob: mob.brine_frog, count: 6, center: { x: 176, z: 1108 }, radius: 12 }
+  # north of the village
+  - { mob: mob.brine_crab, count: 6, center: { x: 149, z: 1195 }, radius: 12 }
+  # between the works and the way to the wreck
+  - { mob: mob.brine_frog, count: 6, center: { x: 155, z: 1285 }, radius: 12 }
+  # the flats in the north-east
+  - { mob: mob.tide_hornet, count: 4, center: { x: 293, z: 1096 }, radius: 12 }
+  - { mob: mob.brine_frog, count: 2, center: { x: 293, z: 1096 }, radius: 12 }
+  # in the alder wood that runs down from the hills
+  - { mob: mob.brine_boar, count: 4, center: { x: 200, z: 1060 }, radius: 12 }
+  - { mob: mob.brine_frog, count: 2, center: { x: 200, z: 1060 }, radius: 12 }
+  # the corner behind the alder wood
+  - { mob: mob.salt_viper, count: 4, center: { x: 59, z: 1051 }, radius: 12 }
+  - { mob: mob.brine_crab, count: 2, center: { x: 59, z: 1051 }, radius: 12 }
+  # the bend of the salt road
+  - { mob: mob.brine_crab, count: 6, center: { x: 209, z: 1282 }, radius: 12 }
+  # end of Slaniska
+  # M6.4 Vraní útesy (17–20), docs/milestones/M6.4.md §8.
+  - { mob: mob.gale_wolf, count: 5, area: crow_cliffs_1 }
+  - { mob: mob.cliff_ibex, count: 4, area: crow_cliffs_1 }
+  - { mob: mob.cliff_ibex, count: 5, area: crow_cliffs_2 }
+  - { mob: mob.gale_wolf, count: 5, area: crow_cliffs_3 }
+  - { mob: mob.wreck_weaver, count: 4, area: crow_cliffs_3 }
+  - { mob: mob.storm_stag, count: 5, area: crow_cliffs_4 }
+  - { mob: mob.basalt_shell, count: 4, area: crow_cliffs_4 }
+  - {
+      mob: mob.wreck_weaver,
+      count: 5,
+      area: crow_cliffs_5,
+      rare: { mob: mob.wreck_lady, chance: 0.05 },
+    }
+  - { mob: mob.cliff_vole, count: 3, area: crow_cliffs_5 }
+  - { mob: mob.storm_aurochs, count: 1, area: crow_boss }
+  # above the road of the pass
+  - { mob: mob.cliff_ibex, count: 6, center: { x: 840, z: 1226 }, radius: 12 }
+  # under Popelný vrch
+  - { mob: mob.basalt_shell, count: 4, center: { x: 795, z: 1109 }, radius: 12 }
+  - { mob: mob.cliff_ibex, count: 2, center: { x: 795, z: 1109 }, radius: 12 }
+  # above the hamlet
+  - { mob: mob.cliff_vole, count: 6, center: { x: 798, z: 1403 }, radius: 12 }
+  # east of Vraní kruh
+  - { mob: mob.gale_wolf, count: 4, center: { x: 975, z: 1385 }, radius: 12 }
+  - { mob: mob.cliff_ibex, count: 2, center: { x: 975, z: 1385 }, radius: 12 }
+  # behind Havraní vrch
+  - { mob: mob.basalt_shell, count: 4, center: { x: 960, z: 1058 }, radius: 12 }
+  - { mob: mob.cliff_ibex, count: 2, center: { x: 960, z: 1058 }, radius: 12 }
+  # the cliffs over the lighthouse bay
+  - { mob: mob.gale_wolf, count: 4, center: { x: 783, z: 1463 }, radius: 12 }
+  - { mob: mob.cliff_vole, count: 2, center: { x: 783, z: 1463 }, radius: 12 }
+  # beside the road to the hamlet
+  - { mob: mob.cliff_vole, count: 6, center: { x: 805, z: 1294 }, radius: 12 }
+  # the mouth of Popelný průsmyk
+  - { mob: mob.cliff_ibex, count: 6, center: { x: 850, z: 1072 }, radius: 12 }
+  # under the fork to the stone
+  - { mob: mob.cliff_vole, count: 6, center: { x: 838, z: 1150 }, radius: 12 }
+  # the meadow at the stone of the cliffs
+  - { mob: mob.cliff_vole, count: 6, center: { x: 880, z: 1243 }, radius: 12 }
+  # the ash that runs out over the saddle east of the pass
+  - { mob: mob.ash_crawler, count: 4, center: { x: 901, z: 1057 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 901, z: 1057 }, radius: 12 }
+  # the edge over Vraní kruh
+  - { mob: mob.storm_stag, count: 4, center: { x: 973, z: 1318 }, radius: 12 }
+  - { mob: mob.cliff_ibex, count: 2, center: { x: 973, z: 1318 }, radius: 12 }
+  # the hollow at the border of the meadows
+  - { mob: mob.gale_wolf, count: 4, center: { x: 775, z: 1057 }, radius: 12 }
+  - { mob: mob.cliff_vole, count: 2, center: { x: 775, z: 1057 }, radius: 12 }
+  # over the hamlet, on the way to Vraní kruh
+  - { mob: mob.cliff_ibex, count: 6, center: { x: 826, z: 1360 }, radius: 12 }
+  # end of Vraní útesy
+  # M6.4: herds on the southern side of Hraniční vrchy, over the meadows of Kotvín
+  - { mob: mob.vale_doe, count: 3, center: { x: 350, z: 1040 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 3, center: { x: 350, z: 1040 }, radius: 12 }
+  - { mob: mob.vale_doe, count: 6, center: { x: 420, z: 1038 }, radius: 12 }
+  - { mob: mob.grain_vole, count: 3, center: { x: 566, z: 1038 }, radius: 12 }
+  - { mob: mob.vale_doe, count: 3, center: { x: 566, z: 1038 }, radius: 12 }
+  - { mob: mob.stray_bull, count: 3, center: { x: 712, z: 1040 }, radius: 12 }
+  - { mob: mob.vale_doe, count: 3, center: { x: 712, z: 1040 }, radius: 12 }
 # M6 (ADR 0049): people of the zone; `face` = the point they look at. Checked by content-build
 # (walkable, free ground around, distances to waystones, spawn points and each other).
 # Home headings stay within about 60 degrees of the default camera (it looks from the south-east), so
@@ -612,6 +728,11 @@ npcs:
   - { npc: npc.keeper_prokop, x: 705.5, z: 1421, face: { x: 702, z: 1411 } }
   # M4.17: the camp in the alder wood.
   - { npc: npc.trader_salomena, x: 68.5, z: 811, face: { x: 74, z: 816 } }
+  # M6.4: Solničky, Podmajáčí and the stone in the wind (points: WEST_NPC_POINTS, EAST_NPC_POINTS of tools/map-gen).
+  - { npc: npc.trader_blazena, x: 172, z: 1250, face: { x: 177, z: 1255 } }
+  - { npc: npc.elder_ambroz, x: 166, z: 1238, face: { x: 171, z: 1242 } }
+  - { npc: npc.trader_zora, x: 780, z: 1363, face: { x: 786, z: 1366 } }
+  - { npc: npc.trader_libuse, x: 905, z: 1246, face: { x: 910, z: 1250 } }
 # M4.5: named areas (area banner, map labels, compass town marker; docs/milestones/M4.5.md §5.3).
 # Rectangles x/z = north-west corner (x east, z south). The FIRST area containing a point wins,
 # so small landmarks come before the large areas around them. Level ranges follow the mobs.
@@ -720,8 +841,9 @@ areas:
   - id: vista_ridge
     name_key: area.greenhollow.vista_ridge
     kind: landmark
-    rect: { x: 895, z: 300, width: 20, depth: 20 }
-    vista: { yaw_deg: 250, tilt_deg: 20, distance_m: 110 }
+    # M6.4: moved from (904, 308), where the camera stood 19 m from the northern massif.
+    rect: { x: 803, z: 365, width: 20, depth: 20 }
+    vista: { yaw_deg: 306, tilt_deg: 20, distance_m: 110 }
   - id: eagle_ledge
     name_key: area.greenhollow.eagle_ledge
     kind: landmark
@@ -783,6 +905,32 @@ areas:
     name_key: area.greenhollow.raven_beacon
     kind: landmark
     rect: { x: 698, z: 1410, width: 28, depth: 36 }
+  # M6.4: the passes to the west and the east and what lies hidden there (XP only at hidden places).
+  - id: alder_gap
+    name_key: area.greenhollow.alder_gap
+    kind: landmark
+    level_range: { min: 14, max: 16 }
+    rect: { x: 114, z: 990, width: 38, depth: 72 }
+  - id: salt_pans
+    name_key: area.greenhollow.salt_pans
+    kind: landmark
+    level_range: { min: 14, max: 16 }
+    rect: { x: 52, z: 1257, width: 91, depth: 67 }
+  - id: wreck
+    name_key: area.greenhollow.wreck
+    kind: landmark
+    rect: { x: 204, z: 1428, width: 32, depth: 26 }
+    discover: { xp: 1800 }
+  - id: cinder_gap
+    name_key: area.greenhollow.cinder_gap
+    kind: landmark
+    level_range: { min: 17, max: 20 }
+    rect: { x: 812, z: 990, width: 40, depth: 72 }
+  - id: raven_stones
+    name_key: area.greenhollow.raven_stones
+    kind: landmark
+    rect: { x: 934, z: 1386, width: 26, depth: 26 }
+    discover: { xp: 2600 }
   # The suburb behind the stone bridge: before `kotvin`, whose rectangle reaches as far as the lighthouse road.
   - id: zareci
     name_key: area.greenhollow.zareci
@@ -818,6 +966,15 @@ areas:
     name_key: area.greenhollow.kotvin
     kind: town
     rect: { x: 428, z: 1224, width: 266, depth: 218 }
+  # M6.4
+  - id: solnicky
+    name_key: area.greenhollow.solnicky
+    kind: town
+    rect: { x: 150, z: 1226, width: 40, depth: 40 }
+  - id: podmajaci
+    name_key: area.greenhollow.podmajaci
+    kind: town
+    rect: { x: 764, z: 1340, width: 40, depth: 40 }
   # Regions (= map biomes); where rects overlap, the earlier region wins (as in the biome layer).
   - id: glades
     name_key: area.greenhollow.glades
@@ -869,7 +1026,18 @@ areas:
     name_key: area.greenhollow.harbor_vale
     kind: wild
     level_range: { min: 12, max: 14 }
-    rect: { x: 326, z: 1024, width: 424, depth: 434 }
+    rect: { x: 326, z: 1024, width: 424, depth: 512 }
+  # M6.4
+  - id: salt_flats
+    name_key: area.greenhollow.salt_flats
+    kind: wild
+    level_range: { min: 14, max: 16 }
+    rect: { x: 0, z: 1024, width: 326, depth: 512 }
+  - id: crow_cliffs
+    name_key: area.greenhollow.crow_cliffs
+    kind: wild
+    level_range: { min: 17, max: 20 }
+    rect: { x: 750, z: 1024, width: 274, depth: 512 }
   - id: valley
     name_key: area.greenhollow.valley
     kind: wild
@@ -892,6 +1060,11 @@ waystones:
   - { id: kotvin, name_key: waystone.kotvin.name, x: 508, z: 1299, known_by_default: true }
   # M4.17: every region has its stone.
   - { id: olsiny, name_key: waystone.olsiny.name, x: 76, z: 812 }
+  # M6.4: Zvěd Vít was the only one without a stone; the villages of the coast and the cliffs.
+  - { id: rakosna_south, name_key: waystone.rakosna_south.name, x: 463, z: 600 }
+  - { id: solnicky, name_key: waystone.solnicky.name, x: 180, z: 1236 }
+  - { id: podmajaci, name_key: waystone.podmajaci.name, x: 796, z: 1350 }
+  - { id: utesy, name_key: waystone.utesy.name, x: 912, z: 1242 }
 # M6.2: a dead character returns to the nearest respawn point whose waystone it has discovered
 # (docs/milestones/M6.2.md §6.5); the point lies inside its town area.
 respawn_points:
@@ -901,3 +1074,5 @@ respawn_points:
   - { id: hlaska, area: hlaska_camp, point: { x: 828, z: 744 }, waystone: hlaska }
   - { id: kotvin, area: kotvin, point: { x: 514, z: 1303.5 }, waystone: kotvin }
   - { id: olsiny, area: alder_camp, point: { x: 71, z: 819 }, waystone: olsiny }
+  - { id: solnicky, area: solnicky, point: { x: 170, z: 1246 }, waystone: solnicky } # M6.4
+  - { id: podmajaci, area: podmajaci, point: { x: 787, z: 1360 }, waystone: podmajaci }

@@ -20,11 +20,19 @@ const SEA_MIN_M = 64;
  * Where the sea leaves the sheet in the south (m along x), null without one: no peaks are drawn out there,
  * the world has none either (`zoneOpenings` of the 3D sea).
  */
-export function openSeaOf(scene: ZoneScene): { readonly from: number; readonly to: number } | null {
+export interface OpenSea {
+  readonly from: number;
+  readonly to: number;
+  /** M6.4: how far north of the southern edge the water reaches at both ends (m): the shore goes on from there. */
+  readonly shore: { readonly from: number; readonly to: number };
+}
+
+export function openSeaOf(scene: ZoneScene): OpenSea | null {
   const { cols, rows, cell_size_m: cellM, palette, runs } = scene.ground;
   const water = palette.indexOf('water');
   if (water < 0) return null;
-  const last = decodeGroundRuns(runs, cols * rows).slice((rows - 1) * cols);
+  const cells = decodeGroundRuns(runs, cols * rows);
+  const last = cells.slice((rows - 1) * cols);
   let best: { from: number; to: number } | null = null;
   let start = -1;
   for (let col = 0; col <= cols; col++) {
@@ -35,7 +43,14 @@ export function openSeaOf(scene: ZoneScene): { readonly from: number; readonly t
     if (run.to - run.from >= Math.max(SEA_MIN_M, best ? best.to - best.from : 0)) best = run;
     start = -1;
   }
-  return best;
+  if (!best) return null;
+  const reach = (x: number): number => {
+    const col = Math.min(cols - 1, Math.max(0, Math.round(x / cellM)));
+    let row = rows;
+    while (row > 0 && cells[(row - 1) * cols + col] === water) row--;
+    return (rows - row) * cellM;
+  };
+  return { ...best, shore: { from: reach(best.from), to: reach(best.to - cellM) } };
 }
 
 /** Share of parchment (0–1) at a world point; null for a map without closed slices. */
@@ -118,12 +133,12 @@ const OUTER_SEA_RUN_M = 300;
 /**
  * M6.3: the coast beside the sheet: the sea does not end with the bay, it goes on round the capes to the frame
  * of the picture. How far north of the southern edge it reaches (m), `d` metres outwards from the shore of
- * the bay. Drawn only: nobody gets there. Pure.
+ * the bay, where the water stands `shore` metres north of the edge (M6.4). Drawn only: nobody gets there. Pure.
  */
-export function outerCoast(d: number, side: -1 | 1): number {
-  if (d <= 0) return 0;
+export function outerCoast(d: number, side: -1 | 1, shore = 0): number {
+  if (d <= 0) return shore;
   const t = Math.min(d / OUTER_SEA_RUN_M, 1);
-  const rise = OUTER_SEA_RISE_M * t * t * (3 - 2 * t);
+  const rise = shore + Math.max(0, OUTER_SEA_RISE_M - shore) * t * t * (3 - 2 * t);
   const wobble = 7 * Math.sin(d * 0.043 + side) + 4 * Math.sin(d * 0.107 + 2 * side);
   return Math.max(0, rise + wobble * Math.min(1, d / 60));
 }

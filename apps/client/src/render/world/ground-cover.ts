@@ -12,7 +12,6 @@
  * strips (`per_m2`, `scale` and `tint` still come from the YAML layer).
  */
 import type { Biome, GroundCover, GroundType, MapProp, PropModel } from '@ronnage/content-schema';
-import { standDensity } from '@ronnage/shared';
 import {
   Color,
   Group,
@@ -31,6 +30,7 @@ import { hash01 } from '../terrain';
 import { meadowAt } from './coast-ground';
 import { cropGeometry, cropMaterial, cropStands } from './crop-model';
 import { SOUTH_TREES_Z } from './south-look';
+import { standFloor } from './stand-floor';
 
 /** The ground grid subset placement reads (`GroundField` of `terrain.ts`, structurally). */
 export interface CoverField {
@@ -178,8 +178,8 @@ export function coastShare(type: GroundType, x: number, z: number): number {
 const STAND_GATHER = 5;
 
 /** Share of them that stands at a point: the YAML density in the open, five times as much under a stand. Pure. */
-export function standShare(biome: Biome, x: number, z: number): number {
-  return (1 + (STAND_GATHER - 1) * standDensity(biome, x, z)) / STAND_GATHER;
+export function standShare(biomeAt: (x: number, z: number) => Biome, x: number, z: number): number {
+  return (1 + (STAND_GATHER - 1) * standFloor(biomeAt, x, z)) / STAND_GATHER;
 }
 
 /** Everything placement needs about the zone. */
@@ -280,7 +280,7 @@ export function coverCell(ctx: CoverContext, cx: number, cz: number): CoverCell 
         const z = (cz + hash01(a, cz, salt + 2)) * size;
         if (crop && !cropStands(x, z)) continue;
         if (gather > 1 && hash01(a, cz, salt + 7) >= coastShare(type, x, z)) continue;
-        if (wood && hash01(a, cz, salt + 7) >= standShare(wood(x, z), x, z)) continue;
+        if (wood && hash01(a, cz, salt + 7) >= standShare(wood, x, z)) continue;
         if (!coverAllowed(ctx, type, x, z)) continue;
         if (!list) {
           list = [];

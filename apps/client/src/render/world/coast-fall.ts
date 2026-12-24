@@ -13,9 +13,15 @@ import { propSize, type HeightAt } from '../props';
 const GRAVITY = 9.8;
 /** Speed of the stream and of the water leaving the lip (m/s). */
 const STREAM_MPS = 2.6;
-/** The stream is drawn this far behind the lip (m). */
+/** The stream is drawn at most this far behind the lip (m), in steps of this length. */
 export const STREAM_LENGTH_M = 15;
-const STREAM_STEPS = 10;
+const STREAM_STEP_M = 0.75;
+/** M6.4: ground steeper than this is a face, no bed: the water springs up at its foot (rise per metre, over 1.5 m). */
+export const STREAM_MAX_SLOPE = 0.5;
+/** Largest step aside of the course per `STREAM_STEP_M` (m). */
+const MAX_TURN_M = 0.42;
+/** The spring always lies at least this far behind the lip (m). */
+const STREAM_MIN_M = 6;
 const FALL_STEPS = 18;
 const COLUMNS = 6;
 /** Depth of the stream in its notch (m). */
@@ -42,7 +48,7 @@ export interface CoastFallPlan {
   /** Middle of the lip and of the foot (m, world). */
   readonly lip: readonly [number, number, number];
   readonly foot: readonly [number, number, number];
-  /** Points of the stream from its source to the lip. */
+  /** Points of the stream from its spring to the lip. */
   readonly stream: readonly (readonly [number, number, number])[];
   readonly width: number;
   readonly dirX: number;
@@ -69,11 +75,10 @@ export function planCoastFall(prop: MapProp, heightAt: HeightAt, poolY: number):
     heightAt(...point(lipBack + 0.25, 0)) - heightAt(...point(lipBack, 0)) > 0.3
   )
     lipBack += 0.25;
-  const stream: [number, number, number][] = [];
+  const bed: { back: number; across: number }[] = [];
   let middle = 0;
-  let top = -Infinity;
-  for (let k = 0; k <= STREAM_STEPS; k++) {
-    const back = lipBack + (k / STREAM_STEPS) * STREAM_LENGTH_M;
+  for (let k = 0; k * STREAM_STEP_M <= STREAM_LENGTH_M; k++) {
+    const back = lipBack + k * STREAM_STEP_M;
     // The lowest ground near the last point: the stream follows the bend of its notch.
     let best = middle;
     let low = Infinity;
@@ -82,8 +87,32 @@ export function planCoastFall(prop: MapProp, heightAt: HeightAt, poolY: number):
       if (y < low) [low, best] = [y, across];
     }
     middle += (best - middle) * 0.7;
-    top = Math.max(top, heightAt(...point(back, middle)) + STREAM_DEPTH_M);
-    const [x, z] = point(back, middle);
+    const here = heightAt(...point(back, middle));
+    if (k * STREAM_STEP_M >= STREAM_MIN_M) {
+      // The lowest way on, not the straight one: the notch may bend.
+      const next = [-1, -0.5, 0, 0.5, 1].map((o) => heightAt(...point(back + 1.5, middle + o)));
+      const rise = Math.min(...next) - here;
+      if (rise > 1.5 * STREAM_MAX_SLOPE) break;
+    }
+    bed.push({ back, across: middle });
+  }
+  // Water bends in curves: the course is the mean of its neighbours, three times over.
+  for (let pass = 0; pass < 3; pass++) {
+    const old = bed.map(({ across }) => across);
+    for (let k = 1; k + 1 < bed.length; k++)
+      bed[k]!.across = (old[k - 1]! + 2 * old[k]! + old[k + 1]!) / 4;
+  }
+  // The spring lies in the line of the last metres, and nowhere the water runs sideways: the sheet is as wide as the fall.
+  for (let k = 1; k < bed.length; k++) {
+    const last = bed[k - 1]!.across;
+    const turn = bed[k]!.across - last;
+    bed[k]!.across = last + Math.min(Math.max(turn, -MAX_TURN_M), MAX_TURN_M);
+  }
+  const stream: [number, number, number][] = [];
+  let top = -Infinity;
+  for (const { back, across } of bed) {
+    const [x, z] = point(back, across);
+    top = Math.max(top, heightAt(x, z) + STREAM_DEPTH_M);
     stream.push([x, top, z]);
   }
   stream.reverse();
@@ -98,6 +127,25 @@ export function planCoastFall(prop: MapProp, heightAt: HeightAt, poolY: number):
     dirX,
     dirZ,
   };
+}
+
+/** M6.4: the cleft the stream springs from: a block on each side of it and one behind, drawn by `fall-rocks.ts`. Pure. */
+export function springRocks(plan: CoastFallPlan): MapProp[] {
+  const { stream, dirX, dirZ } = plan;
+  const [x, , z] = stream[0]!;
+  return (
+    [
+      [-1.7, 0.1, 1.1],
+      [1.6, 0.4, 0.9],
+      [0.15, 1.5, 1.3],
+    ] as const
+  ).map(([across, back, scale], k) => ({
+    model: 'rock_large',
+    x: x + dirZ * across - dirX * back,
+    z: z - dirX * across - dirZ * back,
+    rot: k * 1.7,
+    scale,
+  }));
 }
 
 export interface CoastFallArrays {
@@ -136,7 +184,8 @@ export function buildCoastFall(plan: CoastFallPlan): CoastFallArrays {
     for (let i = 0; i <= COLUMNS; i++) {
       const u = (i / COLUMNS) * 2 - 1;
       // A strand is round in front, the stream sags to its banks.
-      const bulge = drop > 0 ? (1 - u * u) * 0.35 * strand.body : 0;
+      // … from the lip on: there it hangs together with the stream.
+      const bulge = drop > 0 ? (1 - u * u) * 0.35 * strand.body * Math.min(drop * 14, 1) : 0;
       positions.push(
         x + acrossX * u * half + dirX * bulge,
         y + (drop <= 0 ? 0.08 * (1 - u * u) : 0),
@@ -168,7 +217,11 @@ export function buildCoastFall(plan: CoastFallPlan): CoastFallArrays {
   const full: Strand = { lip: [0, 0.3], foot: [0, 0.3], leap: 0, body: 1 };
   stream.forEach(([x, y, z], k) => {
     const share = lengths[k]! / whole;
-    const half = lipHalf * (0.42 + 0.58 * share * share) * (0.86 + 0.2 * Math.sin(k * 2.1));
+    // Round where it springs up, never a point.
+    const out = Math.min(lengths[k]! / 1.1, 1);
+    const round = 0.35 + 0.65 * Math.sqrt(1 - (1 - out) ** 2);
+    const half =
+      lipHalf * (0.42 + 0.58 * share * share) * (0.86 + 0.2 * Math.sin(lengths[k]! * 1.4)) * round;
     row(x, y, z, half, lengths[k]! / STREAM_MPS, share - 1, full, 9, 0.35, k === 0);
   });
   // The strands: a free fall from the lip, each with its own leap.

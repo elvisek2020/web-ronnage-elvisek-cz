@@ -130,7 +130,7 @@ const LANDMARK_POINTS: readonly Point[] = [
   { x: 640, z: 240 },
   { x: 120, z: 730 },
   { x: 40, z: 900 },
-  { x: 905, z: 310 },
+  { x: 813, z: 375 }, // Vyhlídka na Hřebeni (M6.4)
   { x: 480, z: 720 },
   { x: 560, z: 860 },
   { x: 560, z: 980 },

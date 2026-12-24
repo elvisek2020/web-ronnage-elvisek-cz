@@ -28,9 +28,12 @@ Vše je procedurální a barevné po vrcholech: žádný soubor se nestahuje, ni
 | `town-emitters.ts`   | body na domech W3: ústí komínů, výheň, lucerna majáku                                                                                                                                        |
 | `lighthouse-beam.ts` | dva otáčivé kužely a záblesk majáku, jedno kreslicí volání                                                                                                                                   |
 | `smoke.ts`           | kouř z komínů a jiskry výhně, jeden `Points`, nejvýš 220 částic                                                                                                                              |
+| `shipwreck.ts`       | M6.4: vrak Bludice (jeden na mapě, asi 4 600 trojúhelníků zblízka, 1 000 zdálky)                                                                                                             |
+| `salt-works.ts`      | M6.4: solná pánev (prkna, kužely soli, hrablo, stavidlo) a solanka všech pánví jako jedna síť                                                                                                |
+| `basalt.ts`          | M6.4: menhiry pobřeží jako snopy čedičových sloupů, na některých sedí krkavec                                                                                                                |
 | `gulls.ts`           | nejvýš 14 racků, jedna instancovaná síť                                                                                                                                                      |
 
-Testy: `small-props.test.ts`, `town-life.test.ts` (syntetická scéna, ne počty ze skutečné mapy).
+Testy: `small-props.test.ts`, `coast-props.test.ts` (nakreslené = zavřené, i nad skutečnou mapou), `town-life.test.ts` (syntetická scéna, ne počty ze skutečné mapy).
 
 ## Jak to kreslí
 
@@ -77,6 +80,20 @@ Testy: `small-props.test.ts`, `town-life.test.ts` (syntetická scéna, ne počty
 - **Kašna:** kotva, řetěz z článků, které se drží, a dvě lucerny na skále jsou tady; obruba a voda viz
   [client-town.md](client-town.md). Truhlíky kreslí celé stavebnice, `addSmallProp` pro ně nic nedělá.
 - **Racci** krouží nad loděmi, jeřábem a sítěmi, v noci a za silného deště nelétají.
+
+## Slaniska a Vraní útesy (M6.4)
+
+- Vesnice, solné pánve, vrak i kamenný kruh jdou stejnou cestou jako Kotvín: sektory 48 m, jeden `BatchedMesh`.
+- **Vrak** leží na boku, záď (+z) ke břehu, příď k moři. Co je nad kolenem, drží v půdorysu, který mapa zavírá
+  (`WRECK_HULL` v `tools/map-gen/src/west-layout.ts` je změřený na `wreckHull`): změna trupu = změřit znovu.
+  Prkna, sudy a kotva (`wreckLitter`) leží na skutečném terénu (`HarbourFrame.floor`), naváté dno dělá generátor (`westBed`).
+- **Pánve:** stáří solanky je z polohy (`brineAge`): čirá, mléčná, růžová, bílá krusta. Zralé (od `RIPE`) mají kužely a nářadí, vše
+  nad zavřenou vodou. `createBrine` zrcadlí oblohu denní doby ve shaderu, bez druhého průchodu; `low` má jednu barvu na pánev.
+  Hladina je 5 cm pod hrází (`dykeLevel`).
+- **Menhir** se kreslí jako čedič jen na pobřeží (`isBasaltStone`, z ≥ 1024), mohyly ve vnitrozemí se nemění. Nad kruhem krouží až
+  8 krkavců: `createGulls(…, true)`.
+- Mimo hradby (x < 340 a x > 750) světlá země přisvětluje odvrácené strany drobných rekvizit (`vTownOpen`), jinak byl trup i sloup
+  ve dne černá silueta. Kotvín se nezměnil.
 
 ## Rozpočet
 

@@ -110,6 +110,7 @@ export async function requestMove(
 ): Promise<{ seq: number; path?: PathMessage; rejected?: MoveRejectedMessage }> {
   const { zone } = joined;
   const seq = zone.moveTo(target.x, target.z, run);
+  const askedAt = Date.now();
   return waitFor(
     `${zone.label} gets path or move_rejected for move_to ${formatPoint(target)} (seq ${seq})`,
     TIMEOUTS.message,
@@ -121,7 +122,19 @@ export async function requestMove(
       );
       if (path) return { seq, path };
       const rejected = zone.moveRejections.find((r) => r.seq === seq);
-      return rejected ? { seq, rejected } : undefined;
+      if (rejected) return { seq, rejected };
+      // M6.4: a hit in the tick of the request ends the running at once, then only the re-timed path is sent.
+      const later = Date.now() - askedAt > 1_000 && zone.paths.find((p) => p.seq === seq);
+      return later ? { seq, path: later } : undefined;
+    },
+    () => {
+      const own = ownPosition(joined);
+      const last = zone.paths.at(-1);
+      return (
+        `at ${own ? formatPoint(own) : '?'} moving ${own?.moving}, last path ${last?.seq} (${last?.speed} m/s), ` +
+        `last refusal ${JSON.stringify(zone.moveRejections.at(-1))}, route_ended ${JSON.stringify(zone.routeEnds.at(-1))}, ` +
+        `errors ${JSON.stringify(zone.errors)}`
+      );
     },
   );
 }

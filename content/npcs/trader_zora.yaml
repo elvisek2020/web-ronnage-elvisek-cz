@@ -1,0 +1,26 @@
+# M6.4 (docs/milestones/M6.4.md §9): placed by zones/greenhollow.yaml.
+id: npc.trader_zora
+name_key: npc.trader_zora.name
+role: trader
+role_key: npc.trader_zora.role
+look:
+  outfit: peasant
+  color: '#8a4a52'
+  legs: '#3c3a40'
+  wear:
+    - piece: skirt
+      color: '#46525e'
+    - piece: shawl
+      color: '#c7b79a'
+    - piece: bun
+  appearance:
+    body: slender
+    skin: brown
+    hair: short
+    hair_color: black
+    beard: none
+    outfit_color: wine
+idle: fold_arms
+kit: wagon
+dialogue: dialogue.trader_zora
+shop: shop.cape_trader

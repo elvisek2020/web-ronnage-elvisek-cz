@@ -1,0 +1,30 @@
+# M6.4 (salt_flats, docs/milestones/M6.4.md §8): calls its swarm within 8 m.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.tide_hornet
+name_key: mob.tide_hornet.name
+level: 15
+appearance:
+  model: wasp
+  color: '#6fa3a8'
+  scale: 1.1
+stats:
+  atk_speed: 1.5
+  attack_range: 1.5
+  hp: 495
+  matk: 0
+  mdef: 23
+  move_speed: 6.5
+  mp: 0
+  patk: 39
+  pdef: 29
+ai:
+  aggro_range: 6
+  leash_range: 30
+  type: aggressive
+  pack_call:
+    radius_m: 8
+xp: 913
+sp: 76
+drop_table: drop.tide_hornet
+respawn_s: 35
+skills: []

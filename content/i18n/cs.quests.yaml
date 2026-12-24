@@ -457,7 +457,7 @@ quest.two_views:
   name: 'Oči na hřebeni'
   summary: 'Rostislav potřebuje vědět, co se hýbe v pustině. Nejlíp je vidět z hřebene.'
   offer: 'Zvědy nemám a dalekohled nám ukradl krkavec. Vylez na Vyhlídku na Hřebeni a pak najdi Orlí římsu, je na východním úbočí. A dívej se na jih, na dým.'
-  progress: 'Vyhlídka je na severovýchodě plošiny. Římsa leží ještě dál na východ.'
+  progress: 'Vyhlídka je hned nad Sedlem, od kupecké cesty k ní vede pěšina na severovýchod. Orlí římsa leží mnohem dál na východ.'
   complete: 'Dým na třech místech? To není požár, to je dýchání. Zapíšu to dvakrát, aby mi to na jihu věřili.'
   obj:
     a: 'Vystoupej na Vyhlídku na Hřebeni'

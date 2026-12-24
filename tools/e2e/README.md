@@ -41,10 +41,10 @@ pnpm e2e -- skills               # dovednosti a lišta: buff, přebíjení, úde
 pnpm e2e -- events               # invaze: GM spustí cvičný poplach, dva bojují, odměna jednou, XP ×2, CLI start/stop (M5.1, asi 2 minuty)
 pnpm e2e -- delete               # mazání postav: potvrzení jménem, cizí 404, ve světě 409, jméno znovu volné, vstup 4005 (M4.11, pár sekund)
 pnpm e2e -- admin                # správcovské menu: who, dar, údržba jen pro admina, ohlášení a zrušení ze hry, hlášení chyb, vyhledání hráče, ban a unban ze hry, umlčení mimo hru, audit (M4.10 + M4.12, asi 2 minuty)
-pnpm e2e -- world                # svět 1 km: běh Lipovec → Návrší → Rákosná → Sedlo, objevy, cestovní kameny (M6.2, asi 3–4 minuty)
+pnpm e2e -- world                # svět 1 km: běh Lipovec → Návrší → Rákosná → Sedlo a Rákosná jih, objevy, cestovní kameny (M6.2, asi 3–4 minuty)
 pnpm e2e -- shop                 # postavy a obchod: dojití k NPC, dialog, nákup, prodej, zpětný odkup jednou, odmítnutí, ledger (M6, asi půl minuty)
 pnpm e2e -- quest                # úkoly: první čtyři úkoly příběhu, dvojí odevzdání, odchod uprostřed, plný batoh, zakázky, CLI quests (M6.1, asi 3 minuty)
-pnpm e2e -- town                 # Kotvín: kamenem z Lipovce, pěšky přes molo a most k majáku, druhý klient, WASD u hradby, návrat na molo, dva obchody, dva úkoly (M6.3, asi 4,5 minuty)
+pnpm e2e -- town                 # Kotvín: kamenem z Lipovce, pěšky přes molo a most k majáku, druhý klient, WASD u hradby, návrat na molo, dva obchody, dva úkoly (M6.3); pak Slaniska a Vraní útesy (M6.4), celkem 7 až 11 minut podle zakázek dne
 pnpm e2e -- wilds                # žhavé praskliny (popálení, obejití, smrt) a vzácný lov od přijetí po skolení (M4.18, asi 2 minuty)
 pnpm e2e -- maintenance          # ohlášená údržba přes CLI: zrušení, zavření, 4010, návrat (P1.2, asi 1–2 minuty)
 pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world + shop + quest + town + wilds + maintenance proti pnpm dev (Vite proxy)
@@ -717,8 +717,8 @@ Větší svět M6.2 ([docs/milestones/M6.2.md](../../docs/milestones/M6.2.md) §
 v `src/world-scenario.ts` (`WORLD_CONTENT`, `WORLD_ROUTES`); `src/world.test.ts` je porovná
 s `content/balance.yaml` (`world`) a `content/zones/greenhollow.yaml` (kameny, kraj `highland`).
 
-1. Nový ověřený účet (strážce, mail sink) vstoupí: zóna 1024 × 1024 m, `discoveries.waystones` je
-   přesně `['lipovec']` (známý od začátku), přijde klidový `travel_state`.
+1. Nový ověřený účet (strážce, mail sink) vstoupí: zóna 1024 × 1536 m, `discoveries.waystones` je
+   přesně `['kotvin', 'lipovec']` (známé od začátku), přijde klidový `travel_state`.
 2. Běh po Lipovské stezce (brána, západní břeh potoka, Potoční soutěska, Vřesový můstek) na
    Návrší a dál do Rákosné: `move_to` s `run` po úsecích nejvýš 60 m (celou trasu
    zkouší scénář `nav`), částečná cesta pokračuje dalším požadavkem, zablokovaný bod se zkusí v okolí (2–11 m).
@@ -727,8 +727,8 @@ s `content/balance.yaml` (`world`) a `content/zones/greenhollow.yaml` (kameny, k
 4. Po vypršení boje (`out_of_combat_s`) `waystone_travel {to: 'rakosna'}` → `travel_state`
    s `castMs` 4000, pak `reason: 'arrived'` s nabíjením 60 s a poloha do 4,6 m od kamene;
    hned `waystone_travel {to: 'lipovec'}` → `travel_rejected cooldown` se sekundami 1–60.
-5. Odchod a nový vstup: `discoveries` je přesně `lipovec, navrsi, rakosna, sedlo` (každý jednou,
-   seřazené), postava stojí u Rákosné a žádný `discovery_found` se nezopakuje.
+5. Přes Rákosný most ke kameni Zvěda Víta (`rakosna_south`, M6.4). Odchod a nový vstup: `discoveries` je přesně `kotvin,
+lipovec, navrsi, rakosna, rakosna_south, sedlo` (každý jednou, seřazené), postava stojí u něj a žádný `discovery_found` se nezopakuje.
 6. `waystone_travel {to: 'lipovec'}` projde (nabíjení se neukládá), příchod u Lipovce.
 7. Smrt cestou skončí jasnou chybou (mob area příliš blízko cesty, M6.2 §3.9).
 
@@ -809,7 +809,10 @@ jen zápis do testovací databáze (`src/test-db.ts`, balíček `pg` si bere ze 
 5. Odchod na konci mola a návrat: stejné místo do 5 cm.
 6. Chléb od Matouše za běžnou cenu, zbraň od Kryštofa o desetinu dražší.
 7. Dopis se vyplatí jednou (druhé odevzdání `not_active`). Čtyři lucerny pro Juditu, první přerušená krokem.
-8. (Slaniska a Vraní útesy až s vydáním R2.)
+8. Slaniska a Vraní útesy (M6.4, `src/town-coast.ts`, čísla `src/town-coast-content.ts`) s vlastní postavou úrovně 19 v super
+   režimu: pěšky do Solniček (kámen objevený bez XP a započtený úkolu), ryba u Blaženy o 15 % dražší, sůl pro Ambrože, tři značky
+   mezi solnými pánvemi, vrak (XP jednou) a jeho deník. Odchod u vraku a návrat: stejné místo, objevy zůstaly, žádné XP podruhé.
+   Pak Podmajáčí, Vraní kruh, Bouřný tur s výběrem odměny a z nových loveckých zakázek ty, které jsou dnes na tabuli.
 
 Nakonec `inventory verify` a ledger: jen nákupy u obou obchodníků a jedna odměna na úkol. Správce má v super režimu
 zapnuté jen zdraví, protože cestu k majáku hlídají kanci úrovně 14.

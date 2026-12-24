@@ -14,8 +14,6 @@ const prop = (
 ): MapProp => ({ model, x, z, rot: 0, scale: 1, ...(style ? { style } : {}), ...extra });
 
 const GROUND = { heightAt: () => 2, waterLevelAt: () => -1 };
-/** Models of release R2: no map has them, nobody draws them. */
-const LATER: ReadonlySet<PropModel> = new Set<PropModel>(['salt_pan', 'shipwreck']);
 /** Written into the kit as a whole (`stone-dressing.ts`). */
 const OF_STONE: ReadonlySet<PropModel> = new Set<PropModel>(['planter']);
 const STYLES: Partial<Record<PropModel, PropStyle[]>> = {
@@ -48,7 +46,7 @@ const EXTRA: Partial<Record<PropModel, PropStyle[]>> = {
   clothes_line: ['pennants'],
 };
 const SAMPLES: MapProp[] = [...TOWN_SMALL_MODELS]
-  .filter((model) => !LATER.has(model) && !OF_STONE.has(model))
+  .filter((model) => !OF_STONE.has(model))
   .flatMap((model) =>
     [...(STYLES[model] ?? [undefined]), ...(EXTRA[model] ?? [])].map((style) =>
       prop(model, 500, 1300, style),
@@ -62,7 +60,7 @@ function geometryOf(p: MapProp, detail: 'near' | 'far' | 'low') {
 }
 
 describe('small props of the town (M6.3 §6.3)', () => {
-  it('draws every small model of R1 with finite, unit-normal geometry', () => {
+  it('draws every small model with finite, unit-normal geometry', () => {
     for (const sample of SAMPLES) {
       const name = `${sample.model} ${sample.style ?? ''}`;
       const geometry = geometryOf(sample, 'near');
@@ -87,8 +85,10 @@ describe('small props of the town (M6.3 §6.3)', () => {
       const near = (geometryOf(sample, 'near')?.getIndex()?.count ?? 0) / 3;
       const far = (geometryOf(sample, 'far')?.getIndex()?.count ?? 0) / 3;
       const name = `${sample.model} ${sample.style ?? ''}`;
-      expect(near, name).toBeLessThanOrEqual(1700);
-      expect(far, name).toBeLessThanOrEqual(sample.model === 'fountain' ? 620 : 460);
+      // M6.4: there is one wreck, 22 m long.
+      const wreck = sample.model === 'shipwreck';
+      expect(near, name).toBeLessThanOrEqual(wreck ? 4800 : 1700);
+      expect(far, name).toBeLessThanOrEqual(wreck ? 1100 : sample.model === 'fountain' ? 620 : 460);
       expect(far, name).toBeLessThan(near);
     }
     // The town has about a hundred lamp posts.
@@ -110,8 +110,8 @@ describe('small props of the town (M6.3 §6.3)', () => {
     expect(geometryOf(prop('clothes_line', 5, 5, 'pennants'), 'low')).not.toBeNull();
   });
 
-  it('draws nothing for models of a later release and of the kit', () => {
-    for (const model of [...LATER, ...OF_STONE]) {
+  it('draws nothing for models of the kit', () => {
+    for (const model of OF_STONE) {
       expect(addSmallProp(new PropSink(), prop(model, 1, 1), 'near', GROUND), model).toBe(false);
     }
   });

@@ -327,7 +327,7 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   pak jde domů zraněný a zásah do `leash_range` ho vrátí do boje. `ai.flee` je leknutí: nejvýš jednou za
   boj, `distance_m` ≤ 12, pak se vrátí k útočníkovi; auto-útok hráče se kvůli němu neztratí.
 - Silný mob (`rank: rare` nebo `ai.leash_reset: true`, rozhoduje jen `resetsOnLeash`) se za `leash_range`
-  vzdá, vyléčí naplno a cestou domů ignoruje zásahy. Nová elita s `rank: normal` **musí** mít
+  vzdá, vyléčí naplno a cestou domů ignoruje zásahy. Smrt jednoho ze skupiny boj neruší: mob jde po dalším, kdo do něj bije (`nextAttacker`, M6.4). Nová elita s `rank: normal` **musí** mít
   `leash_reset: true`; silný mob nesmí mít `ai.flee`. Stejně se vyléčí i obyčejný mob, který vzdá boj
   s hráčem aspoň o `chase.evade_level_gap` (3) úrovně slabším, když na něj `evade_after_s` (4 s)
   nedosáhl (střelba z nedostupného místa, vodění pomalého moba; `shouldEvade`). Dohratelnost bojů hlídá `hunt.test.ts`
@@ -505,7 +505,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 24 hlavních a 40 vedlejších úkolů, 25 zakázek na 5 tabulích, 22 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 24 hlavních a 50 vedlejších úkolů, 34 zakázek na 6 tabulích, 26 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“.
@@ -555,13 +555,13 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.md`, `travel.md`, `client-travel.md`,
 `client-world-map.md`, `docs/maps.md`, bible `docs/world/greenhollow-world.md`; milníky M6.2, M6.3, M4.17.
 
-- Jedna zóna `zone.greenhollow` („Lipovské pomezí“) 1024 × 1536 m (M6.3): nav 2048 × 3072 buněk po
+- Jedna zóna `zone.greenhollow` („Lipovské pomezí“) 1024 × 1536 m (M6.3, od M6.4 pobřeží v celé šířce: Slaniska, Kotvínské luhy, Vraní útesy): nav 2048 × 3072 buněk po
   0,5 m, scéna 1 m, biomy 8 m, výškové pole 257 × 385 po 4 m. Sever (z < 1024) hlídají otisky
-  `NORTH_SHA256` v `north-frozen.test.ts`: měň je jen spolu s mapou a s důvodem v komentáři; pobřeží s Kotvínem maluje `tools/map-gen/src/south*.ts`. Stará úžlabina
+  `NORTH_SHA256` v `north-frozen.test.ts`: měň je jen spolu s mapou a s důvodem v komentáři; pobřeží s Kotvínem maluje `tools/map-gen/src/south*.ts`, jeho kraje `west*.ts` a `east*.ts`. Stará úžlabina
   zůstává na 0–256 m (pozice uložených postav se nemigrují, **souřadnice neposouvej**), Lipovec se spawnem (60, 140).
 - Oblasti (`areas`: `id`, `name_key` `area.<zóna>.<id>`, `kind town|wild|landmark`, `level_range`,
   `rect`, `discover`, `vista`): **první shoda vyhrává** (`areaAt`), pořadí: původní → landmarky → osady →
-  9 krajů (`wild`, id = biom) → `valley` (desátý kraj) jako záchytná poslední. content-build hlídá
+  kraje (`wild`, id = biom) → `valley` jako záchytná poslední, dohromady 13 krajů. content-build hlídá
   průchozí buňku v každé oblasti a spawn v první town oblasti.
 - `balance.world`: objev kamene 8 m, cesta do 5 m od kamene, sesílání 4 s, nabíjení 60 s (neukládá se),
   přistání 2–4 m, cena 0. Poloměr „u kamene“ bere klient z `__WORLD_GUIDE__`, ne z konstanty.
@@ -589,12 +589,17 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   skála nebo věc, která na ní stojí (jedno pravidlo svahu po buňkách, `slope-rule.ts`: do 0,4 průchozí, strmější
   zavřená a skála; žádné neprostupné houštiny; `ember` je průchozí a pálí); zboží a rekvizity s výškou nad kolena blokuje `south-solid.ts` (tabulka
   `SOLID_FOOTPRINTS`, nový druh do ní přidej). Hlídají `north-solid.test.ts`, `south-solid.test.ts` (map-gen), `solid-props.test.ts` a `solid-collision.test.ts` (klient).
+- **Mezi starým krajem a pobřežím není zeď** (M6.4, ADR 0080): Hraniční vrchy jsou jednotlivé kopce s mírným hřbetem a nejvýš jednou stěnou
+  (`border-hills.ts`, `hill-shape.ts`), tři cesty `pass-roads.ts`. Vrchy počítá jedna funkce (`borderHillAdd`) pro obě půlky; malíř pobřeží severně od z 1024
+  nezmění ani buňku (jen kapsu přes tu čáru zavře až nad celou zónou). Kraje do sebe zapadají v jazycích (`join-land.ts`, z 945–1125), novou skupinu tvorů u hranice zapiš do `HOMES`. Starý kraj se smí změnit jen tam, kde to dovolí `join.test.ts` (srovnání s vydáním 20261223.2200).
+- **Po mostě a molu se chodí přesně po nakreslené mostovce** (ADR 0081, `decks.ts`): zábradlí je zavřené i nad břehem a bez mezer, vstup z cesty volný;
+  ploty, zdi a palisády jsou zavřené po celé čáře. Hlídá `decks.test.ts` nad celou zónou.
 - **Voda leží rovně až ke břehu:** poslední krok výšek je `waters.ts` (jezero −0,9 m, každá řeka má jednu klesající
   hladinu). Nová voda potřebuje kolem sebe rovný břeh a dno 4 m od něj mírné, jinak klient hladinu nenakreslí.
   Brod patří pod stejnou hladinu a klient na něj klade kameny (`ford-slabs.ts`). Hlídají `waters.test.ts` a `water-level.test.ts`.
 - Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`). Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
-  Každý kraj má svůj kámen (v Olšinách `olsiny`).
+  Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 15.
 - **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
   mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`).
 - **Místa z objevů a úkolů jde najít klávesami** (`place-walks.test.ts` v map-gen, výjimky jmenovitě s důvodem) a řeka mezi otevřenými
@@ -970,8 +975,10 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - Kotvín (M6.3, ADR 0053, `client-town.md`, `client-town-life.md`): budovy, hradby a nábřeží staví procedurální
   stavebnice `render/town/` (jeden materiál, části města po 48 m), drobné rekvizity a světla `town-life.ts`;
   ostatní rekvizity dál `prop-layer.ts`, model bez kusu do 0,75 × `landmarkViewM` od kamery se nekreslí.
+- Slaniska a Vraní útesy (M6.4): barvy a povrch kreslí `render/world/region-ground.ts`, vrak, solné pánve a čedič `render/town/{shipwreck,salt-works,basalt}.ts`.
+  Podíl kraje nese vrchol (`terrainRegion`), vzdálená síť má tutéž kresbu zjednodušeně (`REGION_FAR_GLSL`): měň obojí. Shader pozná sůl a čedič podle barvy vrcholu: po změně `REGION_COLORS` ověř prahy (`region-ground.test.ts`). Trup vraku v klientovi a `WRECK_HULL` v map-gen musí souhlasit.
 - Ladění: `?debug=render` (`globalThis.__ronnageRender`), režim fotografie bez sítě
-  `?debug=photo&view=…` (`globalThis.__ronnagePhoto.ready`, 25 pevných pohledů, `qset=`, `fixedres=1`).
+  `?debug=photo&view=…` (`globalThis.__ronnagePhoto.ready`, 37 pevných pohledů, `qset=`, `fixedres=1`).
 
 ### Obsah a mapa
 
@@ -987,7 +994,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
   `areas`, `waystones`, `respawn_points`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
-  1 200 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 198, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  1 490 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 486, z toho 438 na pobřeží, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
   40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,
@@ -998,7 +1005,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   `visual`, `classes`, `req_level`, `stats`, `use`.
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
-- Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`).
+- Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
 - Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
   `ui.<oblast>.*`, chyby `error.*`, oznámení `notice.*` a `system.*`.
 - Testy nad skutečnou mapou čtou `content/dist`, proto před nimi spusť `pnpm content:build`.

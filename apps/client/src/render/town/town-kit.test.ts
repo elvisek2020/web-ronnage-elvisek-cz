@@ -375,6 +375,34 @@ describe('M6.3 town kit: seeing the character', () => {
     }
   });
 
+  it('leaves the house alone whose wall one stands in front of, round ones by their circle', () => {
+    // House 0 stands at (100, 100); its walls end 0.3 to 0.9 m beside the character.
+    const plan = only(house(100, 100));
+    const box = [fadeBoxOf(plan, 0)];
+    const half = (box[0]?.halfZ ?? 0) - 0.6;
+    for (const gap of [0.3, 0.6, 0.9]) {
+      const focus = new Vector3(100, 0, 100 + half + gap);
+      expect(buildingsInTheWay(box, new Vector3(100, 12, focus.z + 12), focus, out)).toBe(0);
+      expect(buildingsInTheWay(box, new Vector3(100, 12, focus.z - 12), focus, out)).toBe(1);
+    }
+    // The report of 23 December: the windmill at (412, 1192), the character at (415.1, 1197.2).
+    const mill = [fadeBoxOf(only({ ...kitProp('windmill'), x: 412, z: 1192, rot: 1.571 }), 0)];
+    const focus = new Vector3(415.13, 0, 1197.24);
+    for (const [x, z] of [
+      [0, 12],
+      [12, 0],
+      [9, 9],
+    ] as const) {
+      const camera = (side: number) => new Vector3(focus.x + side * x, 12, focus.z + side * z);
+      expect(buildingsInTheWay(mill, camera(1), focus, out)).toBe(0);
+    }
+    expect(buildingsInTheWay(mill, new Vector3(409, 12, 1187), focus, out)).toBe(1);
+    // In the corner of its box, outside the round wall: hidden from the other side.
+    const corner = new Vector3(415.6, 0, 1195.6);
+    expect(buildingsInTheWay(mill, new Vector3(404, 12, 1184), corner, out)).toBe(1);
+    expect(buildingsInTheWay(mill, new Vector3(424, 12, 1204), corner, out)).toBe(0);
+  });
+
   it('eases in and out and frees its slot', () => {
     const slots = Array.from({ length: TOWN_FADE_SLOTS }, () => new Vector3());
     const fade = new BuildingFade(boxes, slots);

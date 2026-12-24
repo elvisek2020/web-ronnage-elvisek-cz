@@ -1,12 +1,12 @@
 /**
- * M6.3 painter of the southern coast (docs/milestones/M6.3.md §4, ADR 0052). Gets the finished north
- * block, copies it into a canvas of `ZONE_ROWS` rows (equal columns, so one `set()` per array) and
- * paints z ≥ 1024. North of that line it may only touch the corridor of the open pass
- * (`corridorDistance` ≤ `PASS_CORRIDOR_M`), and a cell that was walkable stays walkable.
+ * M6.3 painter of the southern coast (docs/milestones/M6.3.md §4, ADR 0052), since M6.4 over its whole width. Gets the finished
+ * old land, copies it into a canvas of `ZONE_ROWS` rows (equal columns, so one `set()` per array) and paints z ≥ 1024.
+ * It never touches a cell north of that line: the hills between both and the roads through them belong to both halves
+ * (./border-hills, ./pass-roads).
  *
- * Order (§4.3): biomes → natural ground → sea → river → fields → town → roads → bridge → stones →
+ * Order (§4.3): biomes → natural ground → sea → river → ford → fields → town → west and east → roads → bridge → stones →
  * landmarks → outskirts and dressing → signposts → slope rule → scatter → pockets → verification.
- * Open land lives in ./south-land, the small props of the town in ./south-dressing.
+ * Open land lives in ./south-land, the small props of the town in ./south-dressing, Slaniska in ./west, Vraní útesy in ./east.
  */
 import { MAP_CELL_SIZE_M, MAX_WALKABLE_SLOPE } from '@ronnage/content-schema';
 import { SCATTER_CELL_M, SCATTER_SEED, scatterCell, type ScatterInstance } from '@ronnage/shared';
@@ -26,20 +26,16 @@ import { HEIGHT_SPACING_M, type HeightResult } from './heights';
 import { rect, signRotationDeg, type Point } from './layout';
 import { valueNoise } from './random';
 import { ROCK_SLOPE, rockFray, slopeAt, WALK_SLOPE } from './slope-rule';
-import {
-  corridorDistance,
-  createSouthCtx,
-  disc,
-  facingDeg,
-  round2,
-  type SouthCtx,
-} from './south-canvas';
+import { build, placeBuilding } from './place-building';
+import { createSouthCtx, disc, facingDeg, round2, type SouthCtx } from './south-canvas';
 import { dressTown, paintYards, RAMPART_GARDEN, TEMPLE_GARDEN } from './south-dressing';
-import { buildZoneHeights, sampleSlope, type HeightSamples } from './south-heights';
+import { buildZoneHeights, sampleSlope } from './south-heights';
+import type { HeightSamples } from './south-types';
 import {
   dressOutskirts,
   paintBiomes,
   paintFields,
+  paintFord,
   paintNaturalGround,
   paintRiver,
   paintRoads,
@@ -52,7 +48,6 @@ import { blockMasonry, blockSolids, openPorches } from './south-solid';
 import { dressWaters } from './south-waters';
 import {
   OPEN_QUAD_SLOPE,
-  PASS_CORRIDOR_M,
   SILVER_FALLS,
   SOUTH_MOB_AREAS,
   SOUTH_RESPAWN_POINTS,
@@ -93,19 +88,13 @@ import {
   TOWN_WALL_LINES,
   TOWN_WALL_THICKNESS_M,
   WINDMILL,
-  type TownBuilding,
 } from './south-town';
-import {
-  floodFrom,
-  scatterFootprint,
-  scatterLookup,
-  type PropSpec,
-  type WorldPaintResult,
-} from './world';
+import { floodFrom, scatterFootprint, scatterLookup, type PropSpec } from './world';
+import { dressEast, paintEast } from './east';
+import { dressWest, paintWest } from './west';
 import { WAYSTONE_BLOCK_RADIUS_M } from './world-layout';
 
-export { corridorDistance } from './south-canvas';
-export type { HeightSamples } from './south-heights';
+export type { HeightSamples } from './south-types';
 
 export interface SouthResult {
   /** The whole zone (north copy + coast), `ZONE_ROWS` rows. */
@@ -139,12 +128,7 @@ const TOWER_FOOT_M = 0.25;
 /** Largest pocket (cells) that may close inside the walls: 1 m². */
 const MAX_TOWN_POCKET_CELLS = 4;
 
-export function extendSouth(
-  north: Canvas,
-  heights: HeightResult,
-  world: WorldPaintResult,
-  seed: number,
-): SouthResult {
+export function extendSouth(north: Canvas, heights: HeightResult, seed: number): SouthResult {
   const canvas = new Canvas(ZONE_ROWS);
   canvas.ground.set(north.ground);
   canvas.blocked.set(north.blocked);
@@ -152,7 +136,7 @@ export function extendSouth(
   canvas.occupied.set(north.occupied);
   canvas.biome.set(north.biome);
   const shape = southShape(seed);
-  const field = buildZoneHeights(heights, north, seed, shape);
+  const field = buildZoneHeights(heights, seed, shape);
   const ctx = createSouthCtx({
     canvas,
     north,
@@ -171,10 +155,12 @@ export function extendSouth(
   paintBiomes(ctx);
   paintNaturalGround(ctx);
   paintRiver(ctx);
+  paintFord(ctx);
   paintFields(ctx);
   paintTown(ctx);
+  paintWest(ctx);
+  paintEast(ctx);
   paintRoads(ctx);
-  keepNorthOpen(ctx);
   placeBridge(ctx);
   placeStones(ctx);
   placeLandmarks(ctx);
@@ -184,11 +170,12 @@ export function extendSouth(
   dressWaters(ctx);
   plantFields(ctx);
   dressMeadows(ctx);
+  dressWest(ctx);
+  dressEast(ctx);
   placeSignposts(ctx);
   blockMasonry(ctx);
   openPorches(ctx);
   applySlopeRule(ctx);
-  reopenRemovedScatter(ctx, world);
   const scatter = applyScatter(ctx);
   blockSolids(ctx, SPAWN);
   const problems: string[] = [];
@@ -197,36 +184,7 @@ export function extendSouth(
   return { canvas, field, scatter, props: ctx.props, pocketCells, problems };
 }
 
-/** A walkable cell of the old map never closes. */
-function keepNorthOpen({ canvas, north }: SouthCtx): void {
-  for (let i = 0; i < north.blocked.length; i++) {
-    if (north.blocked[i] === 0) canvas.blocked[i] = 0;
-  }
-}
-
 // --- the town ---------------------------------------------------------------------------------------
-
-/** Blocks the cells of a footprint and marks them as built. */
-function build(ctx: SouthCtx, index: number): void {
-  ctx.canvas.blocked[index] = 1;
-  ctx.built[index] = 1;
-}
-
-function placeBuilding(ctx: SouthCtx, building: TownBuilding): void {
-  const { area, front, model, height, style, storeys } = building;
-  ctx.canvas.forRect(area, (index) => build(ctx, index));
-  const [dx, dz] = FRONT_DIR[front];
-  ctx.props.push({
-    model,
-    x: (area.x0 + area.x1) / 2,
-    z: (area.z0 + area.z1) / 2,
-    rotationDeg: facingDeg(dx, dz),
-    ...buildingSize(building),
-    height,
-    ...(style ? { style } : {}),
-    ...(storeys ? { storeys } : {}),
-  });
-}
 
 function paintTown(ctx: SouthCtx): void {
   const { canvas, props } = ctx;
@@ -518,26 +476,6 @@ function placeLandmarks(ctx: SouthCtx): void {
     width: SILVER_FALLS.width,
     height: SILVER_FALLS.height,
   });
-  // R1: the salt road ends at a landslide.
-  const end = SOUTH_ROADS.find((road) => road.id === 'salt_road')?.points.at(-1);
-  if (end) {
-    canvas.forRect(rect(end.x - 14, end.z - 12, end.x - 1, end.z + 12), (index, x, z) => {
-      const reach =
-        11 - Math.abs(z - end.z) * 0.5 + 2 * valueNoise(southSeed(ctx.seed, 31), x, z, 3);
-      if (x > end.x - 14 + reach) return;
-      canvas.ground[index] = G.rock;
-      canvas.blocked[index] = 1;
-    });
-    props.push({
-      model: 'rubble',
-      x: end.x - 6,
-      z: end.z,
-      width: 16,
-      depth: 8,
-      height: 3,
-      rotationDeg: 90,
-    });
-  }
 }
 
 function placeStones(ctx: SouthCtx): void {
@@ -548,7 +486,10 @@ function placeStones(ctx: SouthCtx): void {
       canvas.blocked[index] = 0;
     });
     disc(canvas, stone.x, stone.z, WAYSTONE_BLOCK_RADIUS_M);
-    props.push({ model: 'waystone', style: 'stone_base', x: stone.x, z: stone.z });
+    // The stepped base belongs to the town; the stones of the open land stand like those in the north.
+    if (stone.id === 'kotvin')
+      props.push({ model: 'waystone', style: 'stone_base', x: stone.x, z: stone.z });
+    else props.push({ model: 'waystone', x: stone.x, z: stone.z });
   }
 }
 
@@ -572,30 +513,35 @@ function placeSignposts(ctx: SouthCtx): void {
  * Stage 2 (walkability audit): on open land of the coast blocked ⇔ rock, cell by cell. A cell closes and
  * turns to rock where the drawn ground really is steep (`WALK_SLOPE` with a ragged edge, or a quad over
  * `MAX_WALKABLE_SLOPE`); every gentler bank stays green and open, down to the water. Whole quads over the
- * old limit close only on paving, and in the corridor of the frozen north. Land that is closed anyway
+ * old limit close only on paving. Land that is closed anyway
  * (mountains) shows rock from `ROCK_SLOPE` on, like the north (./world `applySlopeRule`).
  */
 function applySlopeRule(ctx: SouthCtx): void {
-  const { canvas, field, north, seed } = ctx;
+  const { canvas, field, seed } = ctx;
   const cells = HEIGHT_SPACING_M / MAP_CELL_SIZE_M;
-  const natural = new Set<number>([G.grass, G.forest, G.field, G.mud, G.sand]);
+  const natural = new Set<number>([
+    G.grass,
+    G.forest,
+    G.field,
+    G.mud,
+    G.sand,
+    G.heath,
+    G.ash,
+    G.rock,
+    G.salt,
+    G.dirt,
+  ]);
   const fray = [32, 33, 34, 35].map((k) => southSeed(seed, k)) as [number, number, number, number];
-  for (let j = 240; j + 1 < field.rows; j++) {
+  for (let j = SOUTH_Z0 / HEIGHT_SPACING_M; j + 1 < field.rows; j++) {
     for (let i = 0; i + 1 < field.cols; i++) {
       const steepest = sampleSlope(field, i, j);
       if (steepest <= OPEN_QUAD_SLOPE + 1e-6) continue;
       for (let r = j * cells; r < (j + 1) * cells; r++) {
         for (let c = i * cells; c < (i + 1) * cells; c++) {
           const index = r * COLS + c;
-          if (index < north.blocked.length) {
-            if (north.blocked[index] !== 0) {
-              canvas.blocked[index] = 1;
-              // M4.17: the shoulder of the pass road ran on over a foot of the ridge that is closed.
-              if (canvas.ground[index] === G.sand) canvas.ground[index] = G.rock;
-            }
-            continue;
-          }
           const ground = canvas.ground[index] as number;
+          // Flat stones lead over the bed of a ford.
+          if (ground === G.ford) continue;
           if (ctx.built[index] || !natural.has(ground)) {
             canvas.blocked[index] = 1;
             continue;
@@ -604,57 +550,13 @@ function applySlopeRule(ctx: SouthCtx): void {
           const z = cellCentre(r);
           const slope = slopeAt(field, x, z) + rockFray(fray, x, z, 0.12);
           if (canvas.blocked[index]) {
-            // Woods climb steeper than meadows before the rock shows, but not beside the pass road.
-            const wooded = ground === G.forest && corridorDistance(x, z) > PASS_CORRIDOR_M / 2;
-            if (slope > (wooded ? 2 : 1) * ROCK_SLOPE) canvas.ground[index] = G.rock;
+            if (slope > ROCK_SLOPE) canvas.ground[index] = G.rock;
           } else if (slope > WALK_SLOPE || steepest > MAX_WALKABLE_SLOPE) {
             canvas.blocked[index] = 1;
             canvas.ground[index] = G.rock;
           }
         }
       }
-    }
-  }
-}
-
-/**
- * §4.1 rule 2: the pass road repaints ground under trees of the north, so they are not drawn any
- * more. Their footprint opens again where nothing else blocked it: a cell opens only when it was open
- * before the scatter and no remaining tree covers it.
- */
-function reopenRemovedScatter(ctx: SouthCtx, world: WorldPaintResult): void {
-  const { canvas, north } = ctx;
-  const lookup = scatterLookup(canvas);
-  const kept = new Uint8Array(north.blocked.length);
-  const removed: ScatterInstance[] = [];
-  const stays = new Map<number, Set<string>>();
-  const id = (tree: ScatterInstance) => `${tree.kind}:${tree.x}:${tree.z}`;
-  for (const tree of world.scatter) {
-    if (corridorDistance(tree.x, tree.z) > PASS_CORRIDOR_M + 4) continue;
-    const cx = Math.floor(tree.x / SCATTER_CELL_M);
-    const cz = Math.floor(tree.z / SCATTER_CELL_M);
-    const key = cz * 4096 + cx;
-    let cell = stays.get(key);
-    if (!cell) {
-      cell = new Set(scatterCell(SCATTER_SEED, cx, cz, lookup).map(id));
-      stays.set(key, cell);
-    }
-    if (!cell.has(id(tree))) {
-      removed.push(tree);
-      continue;
-    }
-    // A tree beside the verge keeps its whole trunk.
-    for (const index of scatterFootprint(north, tree)) {
-      kept[index] = 1;
-      if (north.blocked[index]) canvas.blocked[index] = 1;
-    }
-  }
-  for (const tree of removed) {
-    for (const index of scatterFootprint(north, tree)) {
-      if (kept[index] || world.blockedBeforeScatter[index]) continue;
-      const x = cellCentre(index % COLS);
-      const z = cellCentre(Math.floor(index / COLS));
-      if (corridorDistance(x, z) <= PASS_CORRIDOR_M) canvas.blocked[index] = 0;
     }
   }
 }
@@ -677,15 +579,23 @@ function applyScatter(ctx: SouthCtx): ScatterInstance[] {
   return all;
 }
 
-/** Blocks walkable cells nobody can reach; a pocket of more than 1 m² inside the walls is a mistake. */
+/**
+ * Blocks walkable cells nobody can reach; a pocket of more than 1 m² inside the walls is a mistake. A pocket that begins in the
+ * old land and goes on over z 1024 was left open there (./world `blockPockets`): it closes in both canvases.
+ */
 function blockPockets(ctx: SouthCtx, problems: string[]): number {
-  const { canvas } = ctx;
+  const { canvas, north } = ctx;
+  const seam = north.blocked.length - COLS;
+  const close = (index: number) => {
+    canvas.blocked[index] = 1;
+    if (index < north.blocked.length) north.blocked[index] = 1;
+  };
   const reached = floodFrom(canvas, canvas.indexAt(SPAWN.x, SPAWN.z));
   let count = 0;
-  for (let start = ctx.north.blocked.length; start < canvas.blocked.length; start++) {
+  for (let start = seam; start < canvas.blocked.length; start++) {
     if (canvas.blocked[start] || reached[start]) continue;
     const pocket = [start];
-    canvas.blocked[start] = 1;
+    close(start);
     for (let k = 0; k < pocket.length; k++) {
       const index = pocket[k] as number;
       const col = index % COLS;
@@ -695,9 +605,8 @@ function blockPockets(ctx: SouthCtx, problems: string[]): number {
         index - COLS,
         index + COLS,
       ]) {
-        if (next < ctx.north.blocked.length || next >= canvas.blocked.length) continue;
-        if (canvas.blocked[next]) continue;
-        canvas.blocked[next] = 1;
+        if (next < 0 || next >= canvas.blocked.length || canvas.blocked[next]) continue;
+        close(next);
         pocket.push(next);
       }
     }
@@ -760,20 +669,18 @@ function verify(ctx: SouthCtx): string[] {
       problems.push(`mob area ${name}: only ${((100 * walk) / cells).toFixed(0)} % reachable`);
     }
   }
-  // The frozen north (§4.1): nothing closes, nothing changes outside the corridor.
+  // The old land is finished before the coast begins (M6.4): not one cell of it changes here.
   for (let index = 0; index < north.blocked.length; index++) {
-    const closed = north.blocked[index] === 0 && canvas.blocked[index] !== 0;
-    const changed =
-      canvas.blocked[index] !== north.blocked[index] ||
-      canvas.ground[index] !== north.ground[index] ||
-      canvas.biome[index] !== north.biome[index];
-    if (!closed && !changed) continue;
+    if (
+      canvas.blocked[index] === north.blocked[index] &&
+      canvas.ground[index] === north.ground[index] &&
+      canvas.biome[index] === north.biome[index]
+    )
+      continue;
     const x = cellCentre(index % COLS);
     const z = cellCentre(Math.floor(index / COLS));
-    if (closed || corridorDistance(x, z) > PASS_CORRIDOR_M) {
-      problems.push(`north cell (${x}, ${z}) changed outside the corridor rules`);
-      break;
-    }
+    problems.push(`cell (${x}, ${z}) of the old land changed`);
+    break;
   }
   return problems;
 }

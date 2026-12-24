@@ -1,0 +1,79 @@
+# M6.4 (docs/milestones/M6.4.md §9): texts of Vraní útesy. content-build merges every `cs.<area>.yaml` into `cs.yaml`; a key in two
+# files is an error. ICU MessageFormat, neutral to the player. Every id exists in the content (tools/content-build/src/coast.test.ts).
+# Who speaks how: docs/world/greenhollow-world.md §17.6.
+area:
+  greenhollow:
+    cinder_gap: Popelný průsmyk
+    raven_stones: Vraní kruh
+    podmajaci: Osada Podmajáčí
+    crow_cliffs: Vraní útesy
+waystone:
+  podmajaci:
+    name: Podmajáčí
+  utesy:
+    name: Vraní útesy
+sign:
+  to_podmajaci: Osada Podmajáčí
+  to_crow_cliffs: Vraní útesy · úr. 17–20
+  to_crow_stone: Kámen na útesech
+mob:
+  cliff_ibex:
+    name: Útesový kozorožec
+  cliff_vole:
+    name: Útesový hraboš
+  gale_wolf:
+    name: Větrný vlk
+  wreck_weaver:
+    name: Vraková snovačka
+  basalt_shell:
+    name: Čedičový krunýř
+  storm_stag:
+    name: Bouřný jelen
+  wreck_lady:
+    name: Paní vraků
+  storm_aurochs:
+    name: Bouřný tur
+item:
+  basalt_shard:
+    name: Čedičový úlomek
+shop:
+  cape_trader:
+    name: Bedna na mysu
+  cliff_trader:
+    name: Ranec u kamene
+npc:
+  trader_zora:
+    name: Rybářka Zora
+    role: Kramářka
+  trader_libuse:
+    name: Poutnice Libuše
+    role: Kramářka
+npc_text:
+  alchemist_oldrich:
+    q_south: Kam vede ten průsmyk na jih?
+    a_south: K moři. Popel tam končí a začíná vítr. Na útesech běhají vlci a něco s blesky v rozích, tak se drž cesty. Dole je osada Podmajáčí a v ní Zora. Vyřiď jí, že ty ryby došly v pořádku. Skoro.
+  trader_zora:
+    first: Zora. Sítě suším na skalách, ryby na větru a boty vůbec, tady to nemá cenu. Co potřebuješ nahoru na útesy?
+    again: Že fouká? Tohle nic není. Počkej na podzim.
+    q_cliffs: Co žije na útesech?
+    a_cliffs: Kozorožci a hraboši, ti jsou v pořádku. Vlci, co běhají s větrem, ti ne. A když zahřmí z čistého nebe, jdi pryč. To chodí Bouřný tur.
+    after: Sítě visí, blesky ne. Kdykoli půjdeš kolem, vyber si nejlepší rybu z věšáku. Zaplatit se musí, tak velká radost to zase není.
+  trader_libuse:
+    first: Libuše, poutnice. Ke kameni jsem si přišla pro klid a prodávám tu už druhou zimu. Klid tu není, ale vítr je zadarmo.
+    again: Kámen hučí, vítr hučí, já prodávám. Co si vezmeš?
+    q_ring: Co je to za kruh nad mořem?
+    a_ring: Vraní kruh. Sedm sloupů z čediče kolem ničeho. Havrani na nich sedí celé dny, ale doprostřed nikdy nevletí. A já jsem zvědavá, ne hloupá.
+quest:
+  storm_on_cliffs:
+    name: Bouře na útesech
+    summary: Na útesech se blýská z čistého nebe. Kam blesk uhodí, tam stojí Bouřný tur.
+    offer: Třikrát mi blesk zapálil sítě a ani jednou nepršelo. To není počasí, to je Bouřný tur. Stojí na mysu za Vraním kruhem a je vyšší než chalupa. Vezmi si někoho s sebou. A kdyby zahřmělo, nestůj pod sítí.
+    progress: Bouřný tur stojí na jihovýchodním mysu Vraních útesů. Po porážce se vrací asi za deset minut.
+    complete: Slyšíš to ticho? Poprvé po měsíci mi síť schne, a nehoří. Vezmi si tohle. Leželo to v truhle po někom, kdo na něj šel bez doprovodu.
+contract:
+  gale_pack:
+    name: Smečka ve větru
+    summary: Větrní vlci sledují cestu k Podmajáčí a kupci se vracejí.
+  basalt_road:
+    name: Čedič na molo
+    summary: Přístav opravuje hráz a čedič drží proti moři nejlépe.

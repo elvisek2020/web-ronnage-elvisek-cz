@@ -7,7 +7,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { distanceToRect, GROUND_INDEX } from './canvas';
 import {
   floodFrom,
+  EAST_BUILDINGS,
   generateGreenhollow,
+  WEST_BUILDINGS,
   insideWalls,
   OUTSKIRT_BUILDINGS,
   PIER_END_Z,
@@ -170,8 +172,9 @@ describe('Kotvín: on the map', () => {
     const { props: coast } = generated.south;
     expect(props('town_house')).toHaveLength(
       TOWN_HOUSES.length +
-        [...TOWN_SPECIAL, ...OUTSKIRT_BUILDINGS].filter(({ model }) => model === 'town_house')
-          .length,
+        [...TOWN_SPECIAL, ...OUTSKIRT_BUILDINGS, ...WEST_BUILDINGS, ...EAST_BUILDINGS].filter(
+          ({ model }) => model === 'town_house',
+        ).length,
     );
     for (const prop of coast) {
       const optional = (OPTIONAL_PROP_STYLES_OF as Partial<Record<string, readonly string[]>>)[

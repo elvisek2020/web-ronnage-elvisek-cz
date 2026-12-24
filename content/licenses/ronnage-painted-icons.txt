@@ -8,6 +8,8 @@ Statement: These images were made for RonnAge and ship only as part of the game.
 Source files: not in the repository; folder/name and sha256 of every PNG are listed below. The list is
   written by `pnpm assets:icons`, the text above by hand.
 
+sha256: f8fe07ddebb884c75a92821411c5ea293cd51aa9ad10009ad65eb2fdf1b53193  add-i/basalt_shard.png
+sha256: dc08686b9f054f6aa180d6989138c826b60c4024bbdd2248f8dc69ac168fe11e  add-i/brine_crystal.png
 sha256: 950f5939f10995308d2a266bbe04342282015c3ef2a37fac05de4af75ff5bb31  items/_gold.png
 sha256: 5423fdfc1015fa176a4ef740704f31557d6f55a2d3353bcd3f7df7cdbc053a1e  items/_key.png
 sha256: 6f1fae39001a12cad7ad58af43c45cee872d345f8c4f67e98fa3399219fb0ffb  items/_letter.png

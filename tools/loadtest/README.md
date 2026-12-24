@@ -104,9 +104,9 @@ false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůs
     Souhrn má řádek `skills:` (použití, dojití na dosah, zásahy, minutí, dokončená a přerušená sesílání,
     `skill_rejected` podle důvodu); do verdiktu nevstupuje. Bez `--attack` je `--skills` chyba
     argumentů. Ostatní zprávy M7 (`effects`, `hotbar`, `hotbar_rejected`) boti ignorují.
-11. Rozprostření po světě (M6.2): s `--spread` jsou klikající boti po řadě přiřazeni devíti novým
-    krajům zóny 1 km (`src/world-routes.ts`: Jelení paseky, Vřesové návrší, Lesklé jezero, Mlžná
-    blata, Šerý hvozd, Černé olšiny, Hřbetní skály, Údolí mohyl, Popelavá pustina). Nejdřív běží
+11. Rozprostření po světě (M6.2): s `--spread` jsou klikající boti po řadě přiřazeni dvanácti
+    krajům zóny (`src/world-routes.ts`: Jelení paseky, Vřesové návrší, Lesklé jezero, Mlžná
+    blata, Šerý hvozd, Černé olšiny, Hřbetní skály, Údolí mohyl, Popelavá pustina, Kotvínské luhy, od M6.4 Slaniska a Vraní útesy). Nejdřív běží
     po cestách (body leží na osách cest generátoru mapy, `ROADS` v
     `tools/map-gen/src/world-layout.ts`, takže jsou na průchozích buňkách; úseky nejvýš 60 m, bod je
     splněný do 4 m, po 5 neúspěšných požadavcích se přeskočí) a v cíli bloudí jako obvykle. Když
@@ -218,7 +218,7 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 | `--far`                 | vypnuto                            | klikající boti chodí na náhodné kameny a oblasti celé zóny (dlouhé cesty, M4.15)                                                                                                                                        |
 | `--shop <podíl>`        | `0`                                | podíl klikajících botů 0–1, kteří asi jednou za minutu obchodují s nejbližším NPC (M6); selhaný nebo nezodpovězený obchod = selhání                                                                                     |
 | `--quests <podíl>`      | `0`                                | podíl klikajících botů 0–1, kteří asi jednou za minutu berou a odevzdávají úkoly (M6.1); neshoda se serverem nebo zpráva bez odpovědi = selhání                                                                         |
-| `--spread`              | vypnuto                            | klikající boti nejdřív doběhnou po cestách do jednoho z devíti krajů M6.2 (po řadě), pak bloudí tam (M6.2)                                                                                                              |
+| `--spread`              | vypnuto                            | klikající boti nejdřív doběhnou po cestách do jednoho z dvanácti krajů (po řadě), pak bloudí tam (M6.2)                                                                                                                 |
 | `--gather <kámen>`      | vypnuto                            | klikající boti se přenesou k cestovnímu kameni (id, např. `kotvin`) a bloudí do 45 m od něj (M6.3); kdo nedorazí = selhání                                                                                              |
 | `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL`                                                                                                                           |
 | `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                                                                                                                                             |

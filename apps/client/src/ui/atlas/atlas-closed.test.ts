@@ -52,6 +52,7 @@ describe('open sea below the sheet (M6.3)', () => {
     expect(openSeaOf(edge((c) => (c >= 4 && c < 24) || (c >= 40 && c < 200)))).toEqual({
       from: 40,
       to: 200,
+      shore: { from: 1, to: 1 },
     });
     expect(openSeaOf(edge((c) => c >= 100 && c < 130))).toBeNull();
     expect(openSeaOf(edge(() => false))).toBeNull();
@@ -65,6 +66,14 @@ describe('the edges of the sheet (M6.3)', () => {
       expect(outerCoast(20, side)).toBeLessThan(12);
       expect(outerCoast(400, side)).toBeGreaterThan(60);
       expect(outerCoast(400, side)).toBeLessThan(95);
+    }
+  });
+
+  it('starts where the shore leaves the sheet (M6.4)', () => {
+    for (const side of [-1, 1] as const) {
+      expect(outerCoast(0, side, 26)).toBe(26);
+      expect(Math.abs(outerCoast(4, side, 26) - 26)).toBeLessThan(2);
+      expect(outerCoast(400, side, 26)).toBeGreaterThan(60);
     }
   });
 

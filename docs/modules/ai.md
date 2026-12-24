@@ -68,7 +68,10 @@ Rozhodnutí podle stavu:
 - **`engaged`**: za vodítkem (silný mob hned za `leash_range`, obyčejný podle `balance.ai.chase`,
   viz M4.13 níže) → `stopAutoAttack('leash')`, silný mob navíc `healFull`, cesta domů (`planMove`
   s `by 'ai'`, `maxPathLengthM = 2·leash_range·max_leash_factor + 10`), stav `returning`,
-  `enemy = null`. Jinak když mob už neútočí (nepřítel umřel, ztratil se) → cesta domů, `returning`.
+  `enemy = null`. Jinak když nepřítel umřel nebo zmizel ze světa a do `chase.provoked_s`
+  zasáhl moba i někdo jiný (`Brain.other`, `nextAttacker`, M6.4), pustí se do něj a **neléčí se**: smrt jednoho ze skupiny boj nezruší.
+  Padlého hráče mob zapomene hned při `vitals.died`, takže na tom nic nezmění ani okamžité „Oživit“.
+  Když už neútočí a nikdo takový není → cesta domů, `returning`.
 - **`returning`**: dokud jde, nic. Stojí-li do 1 m od domova → stav `idle`, nová pauza před
   procházkou (silný mob navíc `healFull`, obyčejný je doma s tím zdravím, které má). Jinak (cesta selhala) nové naplánování cesty domů – nikdy teleport.
 - **`idle`**: agresivní mob hledá nejbližšího živého hráče (`Faction player`) ve stejné zóně do
@@ -104,7 +107,7 @@ spawn a ai (seed 42, otevřená testovací zóna, `createTestMob` / `createTestC
 - **zabití a respawn** (`spawn.mob_killed` s vrahem, mrtvola po `corpse_s`, nový mob s novým id
   po `respawn_s`);
 - **smrt hráče** (silný mob zabije hráče, vrátí se domů, mrtvého hráče neaggruje, `vitals.respawn`
-  → město s plným HP);
+  → město s plným HP); **ve skupině** jde silný mob po dalším útočníkovi a vyléčí se, až když nezbude nikdo;
 - **procházky** zůstávají v `wander_radius_m` a mají zpomalenou rychlost;
 - **determinismus** (dva běhy, stejný log událostí);
 - **běžící hráči (M4.5, s modulem `locomotion`)**: odemčený běžící hráč (v testech 7 m/s, ve hře od M4.8.1 9 m/s) uteče vlkovi

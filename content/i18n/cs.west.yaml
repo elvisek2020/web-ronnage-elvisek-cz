@@ -1,0 +1,88 @@
+# M6.4 (docs/milestones/M6.4.md §9): texts of Slaniska. content-build merges every `cs.<area>.yaml` into `cs.yaml`; a key in two
+# files is an error. ICU MessageFormat, neutral to the player. Every id exists in the content (tools/content-build/src/coast.test.ts).
+# Who speaks how: docs/world/greenhollow-world.md §17.6.
+area:
+  greenhollow:
+    alder_gap: Olšový průlaz
+    salt_pans: Solné pánve
+    wreck: Vrak Bludice
+    solnicky: Osada Solničky
+    salt_flats: Slaniska
+waystone:
+  solnicky:
+    name: Solničky
+sign:
+  to_solnicky: Osada Solničky
+  to_salt_flats: Slaniska · úr. 14–16
+mob:
+  brine_crab:
+    name: Solný krab
+  brine_frog:
+    name: Solný skokan
+  salt_viper:
+    name: Slanisková zmije
+  tide_hornet:
+    name: Přílivová sršeň
+  brine_boar:
+    name: Solnický kanec
+  brine_matriarch:
+    name: Solná bachyně
+item:
+  brine_crystal:
+    name: Solný krystal
+shop:
+  salt_trader:
+    name: Vůz v Solničkách
+npc:
+  trader_blazena:
+    name: Solařka Blažena
+    role: Kramářka
+  elder_ambroz:
+    name: Stařešina Ambrož
+    role: Solničky
+npc_text:
+  trader_blazena:
+    first: Blažena. Sůl mám, kupce ne. Moře každý rok ustoupí o pár kroků a naše živobytí s ním. Vezmi si něco na cestu.
+    again: Sůl se nezkazí. Nálada ano. Co to bude?
+    q_tide: Proč moře ustupuje?
+    q_sister: Znáš Salomenu z olšin?
+    a_sister: Sestra! Vyrazila prodat vůz soli a zůstala v lese. Prý za to mohl sesuv. Já myslím, že ten kámen, co si vezla. Až půjdeš kolem, vyřiď jí, že mi dluží koně.
+    a_tide: Začalo to, když se probudily kameny. Moře slyší něco, co my ne, a couvá před tím. Nebo k tomu jde. Zezadu se to špatně pozná.
+  elder_ambroz:
+    first: Ambrož, v Solničkách nejstarší. Ne nejmoudřejší, to je rozdíl. Pamatuji příliv až k prahu. Teď k němu ráno jdu půl hodiny.
+    again: Moře se zase nevrátilo. Posaď se, počkáme spolu.
+    q_pans: K čemu jsou ty pánve?
+    after: Polévka je slaná a dcera psala. Že prý to s tou solí myslela vážně. Já vím, já jen dlouho neposlouchal. Posaď se.
+    a_pans: Pustíš do nich moře a počkáš. Slunce vypije vodu a sůl nechá tobě. Celé řemeslo je v tom čekání a já jsem mistr.
+quest:
+  anchor_moved:
+    name: Kotva se pohnula
+    summary: Kotva na náměstí se v noci otočila. Ctirad chce vědět proč.
+    offer: Nikomu to neříkej. Kotva se v noci otočila. O dva prsty, ale otočila. Ukazuje na západ, přesně na Slaniska. Dojdi do Solniček, probuď tamní kámen a prohlédni značky, které na pánvích zůstaly po moři.
+    progress: Do Solniček vede cesta od Solné brány. Solné pánve leží na západ od osady, choď po hrázích.
+    complete: Tři značky a všechny míří na moře? Takže moře před námi neutíká. Něco si ho volá. Tohle si nechám pro sebe a tobě dám odměnu.
+    obj:
+      b: Prohlédni značku v soli
+      a: Probuď kámen v Solničkách
+  what_bludice_took:
+    name: Co odnesla Bludice
+    summary: Loď Bludice chybí v přístavní knize třicet let. Odliv odkryl její vrak.
+    offer: Mám v knize jeden neuzavřený řádek. Bludice, náklad neznámý, návrat žádný. Moře teď ustoupilo a někdo za Slanisky viděl stěžeň. Najdi vrak a přečti, co stojí v lodním deníku. Řádky se mají dopsat.
+    progress: Vrak leží na pobřeží Slanisk, ze Solniček k němu vede cesta na jih. Deník hledej u zádi.
+    complete: „Vezeme světlo na sever a kámen zpátky.“ Světlo na sever, to mohla být čočka pro Hlásku! A ten kámen? Řádek uzavírám, ale tužku si nechám po ruce.
+    obj:
+      a: Najdi vrak Bludice
+      b: Přečti lodní deník
+  salt_over_gold:
+    name: Sůl nad zlato
+    summary: Solničkám dochází sůl. Ambrož potřebuje deset solných krystalů.
+    offer: Dcera mi jednou řekla, že mě má ráda jako sůl. Urazil jsem se. Dneska bych za tu větu dal všechno zlato, protože sůl nám dochází. Přines deset krystalů a vesnice přežije zimu.
+    progress: Solné krystaly nosí na hřbetě všechna zvěř Slanisk. Krabi a skokani se do boje nehrnou, zmije, sršně a kanci ano.
+    complete: Čisté jako ranní led. Dneska bude polévka po dlouhé době slaná, pojď ochutnat. A dceři napíšu, že měla pravdu.
+contract:
+  tide_swarm:
+    name: Sršně z přílivu
+    summary: Přílivové sršně zahnaly solaře z pánví. Bez solařů není sůl.
+  brine_boars:
+    name: Rejdiště v soli
+    summary: Solničtí kanci ničí hráze rychleji, než je vesnice staví.

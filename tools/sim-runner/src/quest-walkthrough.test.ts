@@ -105,7 +105,7 @@ describe('the story from the first to the last quest', () => {
         missing(),
         `running: ${[...questLogOf(sim.world, entity)!.active.keys()].join(', ')}`,
       ).toEqual([]);
-      expect(wanted.length).toBeGreaterThanOrEqual(58);
+      expect(wanted.length).toBeGreaterThanOrEqual(62);
     },
     300_000,
   );

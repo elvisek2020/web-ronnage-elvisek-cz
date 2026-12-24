@@ -105,8 +105,9 @@ export function coastGroundGlsl(paved: boolean): string {
   return [
     `float terrainCoast = ${southAt('terrainWp.y')};`,
     'float terrainBank = 0.0;',
-    'if (terrainCoast > 0.0) {',
-    '  float meadowK = terrainGreen * terrainCoast;',
+    // M6.4: the meadows are where the map says so, the banks and the rock everywhere on the coast.
+    'if (vRegion.z > 0.0 || terrainCoast > 0.0) {',
+    '  float meadowK = terrainGreen * vRegion.z;',
     '  if (meadowK > 0.02) {',
     // Metres per pixel from the distance: the derivatives jump from triangle to triangle.
     '    vec3 meadowV = cameraPosition - vTerrainWorld;',
@@ -143,6 +144,8 @@ export function coastGroundGlsl(paved: boolean): string {
     // At the sea: wet sand on the beach, and a rock stays a rock.
     '    float bankSea = 1.0 - smoothstep(-0.7, 0.1, vTerrainWorld.y);',
     '    terrainBank *= 1.0 - bankSea * (1.0 - smoothstep(0.78, 0.92, terrainN.y));',
+    // M6.4: the dykes of the salt pans are salt, not the bank of a river.
+    '    terrainBank *= 1.0 - smoothstep(0.4, 0.56, vColor.b);',
     `    vec3 bankC = mix(vec3(0.2, 0.145, 0.088), vec3(0.46, 0.385, 0.26), smoothstep(0.3, 0.62, ${noise(4.7, 31.4)}));`,
     '    bankC = mix(bankC, vec3(0.5, 0.41, 0.25), bankSea);',
     '    bankC *= 0.82 + 0.36 * bankN;',

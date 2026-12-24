@@ -9,6 +9,7 @@ import type { EnvironmentVisuals, MapProp } from '@ronnage/content-schema';
 import { Group, Mesh, type Box3, type Material } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
 import { createFordSlabs } from './ford-slabs';
+import { brineAt, saltWorksOf } from './region-ground';
 import { seaFieldOf } from './sea-field';
 import type { ScreenBox } from './ridge-screen';
 import type { TerrainHeights } from './terrain-heights';
@@ -55,7 +56,7 @@ export function createWaterLayer(
     readonly uniforms: AtmosphereUniforms;
     readonly environment: EnvironmentVisuals | null;
     readonly flowMps: number;
-    /** Map props: standing stones beside a ford get a ribbon. */
+    /** Map props: standing stones beside a ford get a ribbon, salt pans have brine of their own. */
     readonly props?: readonly MapProp[];
   },
 ): WaterLayer {
@@ -64,7 +65,9 @@ export function createWaterLayer(
   // Water in 256 m blocks: frustum culling keeps the lake out of the budget when it is behind.
   const seaField = seaFieldOf(heights.ground);
   const seaBlocks = new Set<Mesh>();
-  const waters = buildWaterBlocks(heights, WATER_BLOCK_CELLS, seaField).map((arrays) => {
+  const props = options.props ?? [];
+  const apart = saltWorksOf(props) ? brineAt(props) : null;
+  const waters = buildWaterBlocks(heights, WATER_BLOCK_CELLS, seaField, apart).map((arrays) => {
     const mesh = new Mesh(waterGeometryOf(arrays));
     if (arrays.seas) seaBlocks.add(mesh);
     return mesh;

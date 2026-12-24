@@ -11,11 +11,12 @@
  * Owner: W1. Ids are stable: variety is hashed from the house id (generator) or from the prop
  * position (client `townHash`), never from an array index.
  */
-import type { PropStyle } from '@ronnage/content-schema';
+import { EAST_NPC_POINTS, EAST_QUEST_POINTS } from './east-layout';
 import { rect, type Point, type Rect } from './layout';
+import type { Front, TownBuilding } from './south-types';
+import { WEST_NPC_POINTS, WEST_QUEST_POINTS } from './west-layout';
 
-/** The side of a building that faces the street. */
-export type Front = 'n' | 's' | 'e' | 'w';
+export type { Front, TownBuilding } from './south-types';
 
 /** Outward direction (dx, dz) of a front. */
 export const FRONT_DIR: Readonly<Record<Front, readonly [number, number]>> = {
@@ -24,17 +25,6 @@ export const FRONT_DIR: Readonly<Record<Front, readonly [number, number]>> = {
   e: [1, 0],
   w: [-1, 0],
 };
-
-export interface TownBuilding {
-  id: string;
-  model: 'town_house' | 'town_hall' | 'temple' | 'inn' | 'smithy' | 'warehouse' | 'shed';
-  area: Rect;
-  front: Front;
-  height: number;
-  /** `town_house` only. */
-  style?: PropStyle;
-  storeys?: 1 | 2 | 3;
-}
 
 /** Footprint of a building in its own frame: width along the front, depth behind it. */
 export function buildingSize(building: { area: Rect; front: Front }): {
@@ -1174,6 +1164,8 @@ export const SOUTH_NPC_POINTS: Readonly<Record<string, Point>> = {
   boatman_ondra: { x: 516, z: 1434 },
   farmer_vojta: { x: 676, z: 1306.5 },
   keeper_prokop: { x: 705.5, z: 1421 },
+  ...WEST_NPC_POINTS,
+  ...EAST_NPC_POINTS,
 };
 export const SOUTH_QUEST_POINTS: Readonly<Record<string, readonly Point[]>> = {
   sea_lantern: [
@@ -1185,4 +1177,6 @@ export const SOUTH_QUEST_POINTS: Readonly<Record<string, readonly Point[]>> = {
     { x: 472, z: 1430 },
   ],
   beacon_lens: [{ x: 716, z: 1424.5 }],
+  ...WEST_QUEST_POINTS,
+  ...EAST_QUEST_POINTS,
 };

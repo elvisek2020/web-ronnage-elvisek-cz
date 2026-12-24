@@ -1,0 +1,10 @@
+# M6.4 (docs/milestones/M6.4.md §9): out in the wild everything costs a little more; no beacon piece.
+id: shop.salt_trader
+name_key: shop.salt_trader.name
+price_factor: 1.15
+stock:
+  - item: item.strong_healing_draught
+  - item: item.strong_mana_tonic
+  - item: item.smoked_fish
+  - item: item.highland_gloves
+  - item: item.highland_boots

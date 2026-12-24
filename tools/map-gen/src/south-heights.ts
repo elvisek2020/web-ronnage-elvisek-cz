@@ -1,26 +1,19 @@
 /**
- * M6.3 heights of the zone with the southern coast (docs/milestones/M6.3.md §4.1–4.2, ADR 0052):
- * 257 × 385 samples every 4 m. Rows 0–256 are the quantised samples of the frozen north block; only
- * samples at z ≥ `PASS_HEIGHT_Z0` in the corridor of the open pass are lowered (never raised). Rows
- * 257–384 are the coast, built in this order:
+ * M6.3 heights of the zone with the southern coast (docs/milestones/M6.3.md §4.1–4.2, ADR 0052), M6.4 over its whole width
+ * and without a seam (docs/milestones/M6.4.md §3.3): 257 × 385 samples every 4 m. Rows 0–256 are the samples of the old land.
+ * Rows 257–384 are the coast, built in this order:
  *
- * rolling base with hills → river → town and suburb → roads (the pass road falls on one even grade
- * and its fan carries the land) → lighthouse rock → beach and sea bed → closed slices and the
- * southern face of the rim → Stříbrný pád → plateau, quay and piers.
+ * the old land runs out under the coast (`regionBase` plus what the roads and hills did to its last row) into the level of
+ * the slice → river → settlements → roads → lighthouse rock → beach, cliffs and sea bed → Hraniční vrchy and the mountains
+ * of the two edges → Stříbrný pád → plateau, quay and piers → beds of the salt pans.
  *
  * Every clamp is a cone gentler than `OPEN_QUAD_SLOPE`, so open land stays walkable; what is
- * steeper (rim, capes, river cliff, lighthouse rock, quay) is blocked by the slope rule.
+ * steeper (hills, cliffs, lighthouse rock, quay) is blocked by the slope rule.
  */
+import { HEIGHT_FIELD_OFFSET_M, HEIGHT_FIELD_SCALE } from '@ronnage/content-schema';
 import {
-  HEIGHT_FIELD_OFFSET_M,
-  HEIGHT_FIELD_SCALE,
-  MAP_CELL_SIZE_M,
-} from '@ronnage/content-schema';
-import {
-  type Canvas,
-  clamp01,
-  COLS,
   distanceToRect,
+  expand,
   lerp,
   nearestOnPolyline,
   pointAt,
@@ -34,22 +27,21 @@ import {
   HEIGHT_SPACING_M,
   profileAt,
   quantise,
+  regionBase,
   type HeightResult,
   type Profile,
 } from './heights';
-import { rect } from './layout';
-import { fbm, valueNoise } from './random';
+import { eastBorder, borderHillAdd, westBorder } from './border-hills';
+import { EAST_TERRACES, eastLevel, eastSteps } from './east';
+import { rect, type Point } from './layout';
+import { PASS_ROADS_SOUTH } from './pass-roads';
+import { fbm, hashInts, valueNoise } from './random';
 import {
   BEACON_ROCK,
   HILLS,
-  LANDSLIDE_Z,
-  OPEN_QUAD_SLOPE,
-  PASS_CORRIDOR_M,
-  PASS_HEIGHT_Z0,
-  PASS_ROAD,
-  SCARP_WIDTH_M,
   SILVER_FALLS,
   SOUTH_ROADS,
+  SOUTH_WAYSTONES,
   SOUTH_Z0,
   ZONE_DEPTH_M,
   ZONE_HEIGHT_ROWS,
@@ -65,18 +57,9 @@ import {
   SUBURB,
   TOWN_PLATEAU_M,
 } from './south-town';
-
-/** Height samples of the whole zone (row-major, `cols` × `rows`, every 4 m). */
-export interface HeightSamples {
-  readonly cols: number;
-  readonly rows: number;
-  /** Quantised samples (the PNG contents). */
-  readonly samples: Uint16Array;
-  /** Height (m) of sample (i, j), read back from the quantised value. */
-  get(i: number, j: number): number;
-  /** Bilinear height at (x, z), clamped to the field. */
-  at(x: number, z: number): number;
-}
+import type { HeightSamples, SouthRoad } from './south-types';
+import { WEST_TERRACES, westBed, westLevel } from './west';
+import { PASS_CUT_M, RIM } from './world-layout';
 
 export function heightSamples(cols: number, rows: number, samples: Uint16Array): HeightSamples {
   const get = (i: number, j: number) =>
@@ -109,45 +92,18 @@ export function sampleSlope(field: HeightSamples, i: number, j: number): number 
   );
 }
 
-/** Fall of the pass road: from the old valley floor to the gate on one even grade (≤ 0.08). */
-const PASS_GRADE = 0.0765;
-/** Half width (m) of the level floor of the cutting: road, verges and a little room beside them. */
-export const PASS_FLOOR_M = 7;
+/** The road from Kupecká soutěska falls evenly and lies on the level of the town from this z on. */
+const PASS_FOOT_Z = 1221;
+/** A pass road never falls faster than this south of z 1024: where the land drops faster it lies on a low bank. */
+const PASS_FALL = 0.078;
 /**
- * Side of the cutting (§4.1 rule 3): level on the floor, 65 m at 28 m = the crest of the old rim. The
- * floor is 2 m wider on each side than first planned: on the 4 m grid 5 m left less than a road.
+ * The coast takes over from the old land within this distance of z 1024 (m), by slice: long enough that the way down from
+ * the ash country stays a slope one walks. The old regions end after 110 m; beyond `OLD_LAND_M` their level goes on as it is there.
  */
-export const passWall = (d: number): number => {
-  const out = d - PASS_FLOOR_M;
-  return out <= 0 ? 0 : 1.2 * out + 0.09 * out * out;
-};
-
-/** The shoulders south of the rim open wider than the cutting itself. */
-const softShoulder = (d: number): number => {
-  const out = d - PASS_FLOOR_M;
-  return out <= 0 ? 0 : 0.7 * out + 0.03 * out * out;
-};
-
-/**
- * Two or three ledges in the southern face: shelves of a few metres between steep steps, tilted and
- * broken by noise, so the rim is no curtain. Only what is clearly above the land takes part.
- */
-function ledged(
-  ridge: number,
-  land: number,
-  s: (k: number) => number,
-  x: number,
-  z: number,
-): number {
-  const above = ridge - land;
-  if (above < 6) return ridge;
-  const step = 15 + 8 * valueNoise(s(37), x, 0, 74);
-  const tilt = 9 * (valueNoise(s(38), x, z, 47) - 0.5) + 4 * (valueNoise(s(39), x, z, 15) - 0.5);
-  const q = (above + tilt) / step;
-  const floor = Math.floor(q);
-  const shelf = (floor + smoothstep((q - floor - 0.46) / 0.5)) * step - tilt;
-  return land + lerp(above, shelf, 0.78 * smoothstep((above - 6) / 10));
-}
+const JOIN_M = { west: 140, vale: 116, east: 144 } as const;
+const OLD_LAND_M = 92;
+/** Half width of the blend between two slices (m). */
+const SLICE_BLEND_M = 48;
 
 /** Land at the shore (m): the client draws the sea 0.15 m below its lowest shore = −1.0 m. */
 const SHORE_M = -0.85;
@@ -162,6 +118,8 @@ const RIVER_MOUTH_DEPTH_M = 1.6;
 const ROAD_CORE_M = 8.5;
 const ROAD_REACH_M = 70;
 const PASS_REACH_M = 120;
+/** Reach of a cut at z 1024, equal to that of the old land (`PASS_CUT_M`), and the way over which it widens (m). */
+const CUT_WIDENS_M = 60;
 /** The land inside the walls (and 6 m around them) is exactly the plateau. */
 const PLATEAU = rect(430, 1226, 622, QUAY_EDGE_Z);
 const PLATEAU_REACH_M = 110;
@@ -226,66 +184,8 @@ class CoastGrid {
 const COAST_AREA = rect(0, SOUTH_Z0, ZONE_WIDTH_M, ZONE_DEPTH_M);
 const around = (x: number, z: number, r: number) => rect(x - r, z - r, x + r, z + r);
 
-/**
- * Cells that were walkable stay walkable, so the corridor may not make their quads steep: lowers the
- * higher sample of every such quad edge until it is ≤ `OPEN_QUAD_SLOPE` (z ≥ `PASS_HEIGHT_Z0` only,
- * never raises anything).
- */
-function easeOpenQuads(samples: Uint16Array, cols: number, northCanvas: Canvas): void {
-  const j0 = PASS_HEIGHT_Z0 / HEIGHT_SPACING_M;
-  const step = Math.floor(OPEN_QUAD_SLOPE * HEIGHT_SPACING_M * HEIGHT_FIELD_SCALE);
-  const cells = HEIGHT_SPACING_M / MAP_CELL_SIZE_M;
-  const open: [number, number][] = [];
-  for (let j = j0 - 1; j + 1 < HEIGHT_SAMPLES; j++) {
-    for (let i = 0; i + 1 < cols; i++) {
-      if (nearestOnPolyline(PASS_ROAD.points, i * 4 + 2, j * 4 + 2).distance > PASS_CORRIDOR_M + 4)
-        continue;
-      let walkable = false;
-      for (let k = 0; k < cells * cells && !walkable; k++) {
-        const c = i * cells + (k % cells);
-        const r = j * cells + Math.floor(k / cells);
-        walkable = northCanvas.blocked[r * COLS + c] === 0;
-      }
-      if (walkable) open.push([i, j]);
-    }
-  }
-  for (let pass = 0, changed = true; changed && pass < 64; pass++) {
-    changed = false;
-    const ease = (a: number, b: number) => {
-      const ha = samples[a] as number;
-      const hb = samples[b] as number;
-      const high = ha > hb ? a : b;
-      const low = Math.min(ha, hb);
-      if (Math.abs(ha - hb) <= step || high < j0 * cols) return;
-      samples[high] = low + step;
-      changed = true;
-    };
-    for (const [i, j] of open) {
-      const at = j * cols + i;
-      ease(at, at + 1);
-      ease(at, at + cols);
-      ease(at + 1, at + cols + 1);
-      ease(at + cols, at + cols + 1);
-    }
-  }
-}
-
-/** Level of the pass road at z ≥ `PASS_HEIGHT_Z0` (it ends on the plateau in the gate). */
-function passLevel(old: HeightSamples): (z: number) => number {
-  const length = polylineLength(PASS_ROAD.points);
-  let x0 = 0;
-  for (let s = 0; s <= length; s += 0.5) {
-    const p = pointAt(PASS_ROAD.points, s);
-    x0 = p.x;
-    if (p.z >= PASS_HEIGHT_Z0) break;
-  }
-  const top = old.at(x0, PASS_HEIGHT_Z0);
-  return (z) => Math.max(TOWN_PLATEAU_M, top - PASS_GRADE * (z - PASS_HEIGHT_Z0));
-}
-
 export function buildZoneHeights(
   north: HeightResult,
-  northCanvas: Canvas,
   seed: number,
   shape: SouthShape,
 ): HeightSamples {
@@ -294,49 +194,65 @@ export function buildZoneHeights(
   const samples = new Uint16Array(cols * rows);
   samples.set(north.samples);
   const old = heightSamples(cols, HEIGHT_SAMPLES, north.samples);
-  const road = passLevel(old);
-  const passDistance = (x: number, z: number) => nearestOnPolyline(PASS_ROAD.points, x, z).distance;
-
-  // The corridor through the old rim: only lowered.
-  for (let j = Math.ceil(PASS_HEIGHT_Z0 / HEIGHT_SPACING_M); j < HEIGHT_SAMPLES; j++) {
-    for (let i = 0; i < cols; i++) {
-      const z = j * HEIGHT_SPACING_M;
-      const d = passDistance(i * HEIGHT_SPACING_M, z);
-      if (d > PASS_CORRIDOR_M) continue;
-      const h = Math.min(old.get(i, j), road(z) + passWall(d));
-      samples[j * cols + i] = Math.min(samples[j * cols + i] as number, quantise(h));
-    }
-  }
-  easeOpenQuads(samples, cols, northCanvas);
 
   const grid = new CoastGrid();
-  baseLand(grid, seed);
+  baseLand(grid, old, seed);
   const cutBed = carveRiver(grid, shape);
   levelSettlements(grid, seed);
-  carveRoads(grid, road);
+  carveRoads(grid, old);
   raiseBeaconRock(grid);
   cutBed();
   shapeShore(grid, shape);
-  raiseMountains(grid, old, seed, shape, road, passDistance);
+  raiseMountains(grid, seed, shape);
   raiseFalls(grid, seed);
   buildHarbour(grid);
+  grid.map(COAST_AREA, westBed);
   for (let k = HEIGHT_SAMPLES * cols; k < samples.length; k++) {
     samples[k] = quantise(grid.h[k] as number);
   }
   return heightSamples(cols, rows, samples);
 }
 
-/** 1. Rolling farmland that sinks from the foot of the ridge to the sea, with a few named hills. */
-function baseLand(grid: CoastGrid, seed: number): void {
+/** Level of the meadows of Kotvín: rolling farmland that sinks to the sea, with a few named hills. */
+function valeLevel(x: number, z: number, seed: number): number {
+  const rolling = 0.8 + 5.4 * fbm(southSeed(seed, 11), x, z, 150);
+  const apron = 5.5 * (1 - smoothstep((z - 1036) / 160));
+  let h = rolling * lerp(1, 0.42, smoothstep((z - 1220) / 150)) + apron;
+  for (const hill of HILLS) {
+    const t = Math.hypot(x - hill.x, z - hill.z) / hill.radius;
+    if (t < 1) h += (hill.height * (1 + Math.cos(Math.PI * t))) / 2;
+  }
+  return h;
+}
+
+/**
+ * 1. The land of the three slices, blended over ~100 m, and the old land that runs out under it: its own level goes on
+ * south of z 1024, with what its roads and stones did to its last row, and gives way to the coast.
+ */
+function baseLand(grid: CoastGrid, old: HeightSamples, seed: number): void {
+  const edge = SOUTH_Z0;
+  const left = Array.from({ length: HEIGHT_SAMPLES }, (_, i) => {
+    const x = i * HEIGHT_SPACING_M;
+    const last = HEIGHT_SAMPLES - 1;
+    // Without the hills: they are raised at the end, on both sides of the line.
+    return (
+      old.get(i, last) - borderHillAdd(x, edge, seed) - rimAt(x, old) - regionBase(x, edge, seed)
+    );
+  });
   grid.map(COAST_AREA, (_h, x, z) => {
-    const rolling = 0.8 + 5.4 * fbm(southSeed(seed, 11), x, z, 150);
-    const apron = 5.5 * (1 - smoothstep((z - 1036) / 160));
-    let h = rolling * lerp(1, 0.42, smoothstep((z - 1220) / 150)) + apron;
-    for (const hill of HILLS) {
-      const t = Math.hypot(x - hill.x, z - hill.z) / hill.radius;
-      if (t < 1) h += (hill.height * (1 + Math.cos(Math.PI * t))) / 2;
-    }
-    return h;
+    const west = 1 - smoothstep((x - westBorder(z, seed) + SLICE_BLEND_M) / (2 * SLICE_BLEND_M));
+    const east = smoothstep((x - eastBorder(z, seed) + SLICE_BLEND_M) / (2 * SLICE_BLEND_M));
+    const vale = 1 - west - east;
+    const coast =
+      (west > 0 ? west * westLevel(x, z, seed) : 0) +
+      (vale > 0 ? vale * valeLevel(x, z, seed) : 0) +
+      (east > 0 ? east * eastLevel(x, z, seed) : 0);
+    const join = west * JOIN_M.west + vale * JOIN_M.vale + east * JOIN_M.east;
+    const t = smoothstep((z - edge) / join);
+    if (t >= 1) return coast;
+    const rest =
+      (left[Math.round(x / HEIGHT_SPACING_M)] as number) * (1 - smoothstep((z - edge) / 56));
+    return lerp(regionBase(x, Math.min(z, edge + OLD_LAND_M), seed) + rest, coast, t);
   });
 }
 
@@ -349,6 +265,8 @@ function carveRiver(grid: CoastGrid, shape: SouthShape): () => void {
   const values: number[] = [];
   let low = Infinity;
   const area = rect(540, SOUTH_Z0, 740, 1450);
+  // The old land stands high beside the falls: the sides of the valley climb faster there, or its rim is a cliff.
+  const sides = (z: number) => 0.09 + 0.13 * (1 - smoothstep((z - 1080) / 64));
   // Bank level by course share t: monotone along the bed, from the pool of the falls to the sea.
   const bed: number[][] = Array.from({ length: Math.round(1 / step) + 1 }, () => []);
   grid.forBox(area, (index, x, z) => {
@@ -370,18 +288,20 @@ function carveRiver(grid: CoastGrid, shape: SouthShape): () => void {
   const limited = gradeLimitBelow(values, step * course, 0.06);
   const profile: Profile = { step, values: limited };
   grid.map(area, (h, x, z) => {
+    // The last row of the old land knows nothing of the river: its valley opens behind the fall.
+    const opens = smoothstep((z - SOUTH_Z0 - 6) / 34);
     const { distance, half, t } = shape.river(x, z);
-    const near = pull(h, profileAt(profile, t), distance, half + 2, 80, 0.09);
+    const near = pull(h, profileAt(profile, t), distance, half + 2, 80, sides(z));
     // On the inside of a bend the nearest point of the river jumps, and so did the land: a step in the
     // middle of a meadow. Away from the banks the level is the mean over a stretch of the course.
     const blend = smoothstep((distance - half - 6) / 14);
-    if (blend === 0) return near;
+    if (blend === 0) return lerp(h, near, opens);
     let sum = 0;
     for (let k = -4; k <= 4; k++) {
       const other = shape.river(x, z + 6 * k);
-      sum += pull(h, profileAt(profile, other.t), distance, half + 2, 80, 0.09);
+      sum += pull(h, profileAt(profile, other.t), distance, half + 2, 80, sides(z));
     }
-    return lerp(near, sum / 9, blend);
+    return lerp(h, lerp(near, sum / 9, blend), opens);
   });
   const cut = () =>
     grid.map(area, (h, x, z) => {
@@ -408,13 +328,36 @@ function levelSettlements(grid: CoastGrid, seed: number): void {
     const level = 0.8 + 0.4 * (valueNoise(southSeed(seed, 12), x, z, 26) - 0.5);
     return pull(h, level, distanceToRect(SUBURB, x, z), 0, 46, 0.07);
   });
+  for (const { area, level, core, reach } of [...WEST_TERRACES, ...EAST_TERRACES]) {
+    grid.map(expand(area, reach), (h, x, z) =>
+      pull(h, level, distanceToRect(area, x, z), core, reach, 0.08),
+    );
+  }
+  for (const { id, x: cx, z: cz } of SOUTH_WAYSTONES) {
+    if (id === 'kotvin') continue;
+    const level = grid.at(cx, cz);
+    grid.map(around(cx, cz, 60), (h, x, z) =>
+      pull(h, level, Math.hypot(x - cx, z - cz), 9, 60, 0.08),
+    );
+  }
 }
 
-/** 4. Roads: the pass road on its even grade, the others cut into the land (grade ≤ 0.07). */
-function carveRoads(grid: CoastGrid, passRoad: (z: number) => number): void {
-  // The pass road again at the end: the cones of its side roads may not bend its even grade.
-  for (const { id, points } of [...SOUTH_ROADS, PASS_ROAD]) {
-    const pass = id === PASS_ROAD.id;
+/** 4. Roads, cut into the land (grade ≤ 0.08): those through the hills start at the level the old land gives them. */
+function carveRoads(grid: CoastGrid, old: HeightSamples): void {
+  const harbour = PASS_ROADS_SOUTH[0] as SouthRoad;
+  const last = HEIGHT_SAMPLES - 1;
+  // The pass roads again at the end: the cones of their side roads may not bend their even grade, nor they
+  // that of the way up from Zářečí.
+  const again = [
+    ...PASS_ROADS_SOUTH.slice(1),
+    ...SOUTH_ROADS.filter(({ id }) => id === 'cliff_road'),
+  ];
+  for (const [round, { id, points }] of [...SOUTH_ROADS, ...again, harbour].entries()) {
+    // The second time only behind the pass: beside z 1024 one cut must do, as in the old land.
+    const second = round >= SOUTH_ROADS.length;
+    const first = points[0] as Point;
+    const pass = first.z === SOUTH_Z0;
+    const level = pass ? old.at(first.x, last * HEIGHT_SPACING_M) : 0;
     const step = 2;
     const length = polylineLength(points);
     const raw: number[] = [];
@@ -424,13 +367,36 @@ function carveRoads(grid: CoastGrid, passRoad: (z: number) => number): void {
       const h = grid.at(p.x, p.z);
       raw.push(p.x > RIVER_BRIDGE.x0 && p.x < RIVER_BRIDGE.x1 ? RIVER_BANK_M : h);
     }
-    const profile: Profile = { step, values: pass ? raw : gradeLimitBelow(raw, step, 0.07) };
-    const reach = pass ? PASS_REACH_M : ROAD_REACH_M;
-    grid.map(polylineBounds(points, reach), (h, x, z) => {
+    if (pass) raw[0] = level;
+    const profile: Profile = {
+      step,
+      values: gradeLimitBelow(raw, step, pass ? 0.08 : 0.07).map((h, k) =>
+        pass ? Math.max(h, level - PASS_FALL * k * step) : h,
+      ),
+    };
+    const even = id === harbour.id;
+    const wide = even ? PASS_REACH_M : ROAD_REACH_M;
+    grid.map(polylineBounds(points, wide), (h, x, z) => {
       const { distance, s } = nearestOnPolyline(points, x, z);
-      // The pass road runs south: its level by z alone has no jump where the line bends.
-      const target = pass ? passRoad(Math.max(z, PASS_HEIGHT_Z0)) : profileAt(profile, s);
-      return pull(h, target, distance, ROAD_CORE_M, reach, pass ? 0.06 : 0.07);
+      // The road to the port runs south: its level by z alone has no jump where the line bends.
+      const target = even
+        ? Math.max(
+            TOWN_PLATEAU_M,
+            lerp(level, TOWN_PLATEAU_M, (z - SOUTH_Z0) / (PASS_FOOT_Z - SOUTH_Z0)),
+          )
+        : profileAt(profile, s);
+      if (!pass) return pull(h, target, distance, ROAD_CORE_M, wide, 0.07);
+      // At z 1024 the cut is the one of the old land, then it opens into the land.
+      const t = smoothstep((z - SOUTH_Z0) / CUT_WIDENS_M);
+      const cut = pull(
+        h,
+        target,
+        distance,
+        ROAD_CORE_M,
+        lerp(PASS_CUT_M, wide, t),
+        lerp(0.08, even ? 0.06 : 0.07, t),
+      );
+      return second ? lerp(h, cut, smoothstep((z - SOUTH_Z0 - 12) / 100)) : cut;
     });
   }
 }
@@ -444,84 +410,45 @@ function raiseBeaconRock(grid: CoastGrid): void {
   });
 }
 
-/** 3. Beach (6–14 m of sand), shore and sea bed; the lighthouse rock drops steeply instead. */
+/** 3. Beach (6–14 m of sand), shore and sea bed; the lighthouse rock and Vraní útesy drop steeply instead. */
 function shapeShore(grid: CoastGrid, shape: SouthShape): void {
-  grid.map(rect(100, 1370, 800, ZONE_DEPTH_M), (h, x, z) => {
+  grid.map(rect(0, 1370, ZONE_WIDTH_M, ZONE_DEPTH_M), (h, x, z) => {
     const d = shape.coastDistance(x, z);
     if (d <= 0) return Math.min(h, Math.max(SEA_BED_M, SHORE_M + SEA_BED_SLOPE * d));
     const { x: cx, z: cz } = BEACON_ROCK;
     const rock = 1 - smoothstep((Math.hypot(x - cx, z - cz - 8) - 20) / 20);
-    return Math.min(h, SHORE_M + lerp(BEACH_SLOPE, 1.4, rock) * d);
+    const cliffs = smoothstep((x - 752) / 40);
+    return Math.min(h, SHORE_M + lerp(BEACH_SLOPE, 1.4, Math.max(rock, cliffs)) * d);
   });
 }
 
-/**
- * Stage 2 (walkability audit): the open land ends at a low scarp, not at an invisible line in a wood that
- * climbs gently. `inside` = distance behind the edge of the walkable land (m).
- */
-function scarp(s: (k: number) => number, x: number, z: number, inside: number): number {
-  if (inside <= 0) return 0;
-  // The landslide at the end of the salt road is steep on its own and carries the rubble.
-  const slide = x < 400 ? smoothstep((Math.abs(z - LANDSLIDE_Z) - 14) / 10) : 1;
-  return slide * (3 + 1.8 * valueNoise(s(46), x, z, 17)) * smoothstep(inside / SCARP_WIDTH_M);
+/** Height (m) of the rim of the old land in its last row, at its western and eastern end (the hills not counted). */
+function rimAt(x: number, old: HeightSamples): number {
+  const side = Math.min(x, ZONE_WIDTH_M - x);
+  if (side >= RIM_FOOT_M) return 0;
+  const foot = x < ZONE_WIDTH_M / 2 ? RIM_FOOT_M : ZONE_WIDTH_M - RIM_FOOT_M;
+  return old.at(x, SOUTH_Z0) - old.at(foot, SOUTH_Z0);
 }
+/** The rim of the edges reaches this far into the last row of the old land (m). */
+const RIM_FOOT_M = 44;
 
-/**
- * 2 + 6. The southern face of the rim (it starts at the old edge row 256, so there is no seam) and the
- * closed slices: mountains from a wandering foot line, lower towards the bay, capes at the shore.
- */
-function raiseMountains(
-  grid: CoastGrid,
-  old: HeightSamples,
-  seed: number,
-  shape: SouthShape,
-  road: (z: number) => number,
-  passDistance: (x: number, z: number) => number,
-): void {
+/** 2. Hraniční vrchy (one function on both sides of z 1024) and the mountains of the edges, down to the sea as capes. */
+function raiseMountains(grid: CoastGrid, seed: number, shape: SouthShape): void {
   const s = (k: number) => southSeed(seed, k);
-  const last = HEIGHT_SAMPLES - 1;
-  grid.map(COAST_AREA, (base, x, z) => {
-    let h = base;
-    const inside = Math.max(shape.west(z) - x, x - shape.east(z));
-    if (inside > -2) {
+  grid.map(COAST_AREA, (h, x, z) => {
+    const depth = shape.rim(x, z);
+    let rise = 0;
+    if (depth > -10) {
       const shore = shape.coastDistance(x, z);
-      if (shore > 0) {
-        // A warped distance: spurs and gullies instead of a wall along the foot line.
-        const wx = 26 * (fbm(s(13), x, z, 44) - 0.5) * clamp01(inside / 24);
-        const d = Math.max(0, inside + wx + 2);
-        const ridged = 1 - Math.abs(2 * fbm(s(14), x, z, 58) - 1);
-        const mass = 0.62 + 0.76 * fbm(s(15), x, z, 150);
-        const body = smoothstep((d - 5) / 88) * (30 + 40 * ridged * ridged) * mass;
-        const talus = 3.2 * smoothstep(d / 18);
-        const cape = 0.3 + 0.7 * smoothstep((shore - 10) / 130);
-        h += (talus + body * cape) * smoothstep(shore / 16);
-        h += scarp(s, x, z, inside) * smoothstep(shore / 5);
-      }
+      const ridged = 1 - Math.abs(2 * fbm(s(14), x, z, 46) - 1);
+      const wild = 30 + 30 * ridged * ridged + 12 * (valueNoise(s(15), x, z, 15) - 0.5);
+      // At z 1024 the rim of the old land (./heights `raiseMountains`).
+      const same = lerp(RIM.rise[0], RIM.rise[1], fbm(hashInts(seed, 72), x, z, 70));
+      const mass = lerp(same, wild, smoothstep((z - SOUTH_Z0) / 50));
+      const cape = shore <= 0 ? 0 : 0.35 + 0.65 * smoothstep((shore - 6) / 90);
+      rise = mass * smoothstep((depth + 10) / 30) * cape * smoothstep(shore / 10);
     }
-    // The rim: mirrored, its crest wandering a little south of the old edge.
-    const foot = shape.ridgeFoot(x);
-    if (z < foot + 24) {
-      // Spurs and gullies down the slope, and peaks just south of the old edge.
-      const gully = 1 - Math.abs(2 * fbm(s(16), x, z * 0.35, 30) - 1);
-      const flat = clamp01((z - SOUTH_Z0) / (foot - SOUTH_Z0));
-      // Buttresses: whole stretches of the face step forward, others fall back into bays.
-      const buttress = 1.3 * (valueNoise(s(18), x, 0, 41) - 0.5);
-      const t = clamp01(flat + (2.1 * (0.62 - gully) - buttress) * flat * (1 - flat));
-      const top = old.get(x / HEIGHT_SPACING_M, last);
-      // Peaks and crags right behind the old edge break its level line, seen from the town.
-      const crag = valueNoise(s(17), x, 0, 38) ** 1.6 * (0.55 + 0.9 * valueNoise(s(19), x, z, 13));
-      const crest = 46 * crag * 4 * flat * (1 - flat) ** 3;
-      // Steep under the crest, running out into a scree slope at the foot.
-      const fallen = lerp(smoothstep(t), 1 - (1 - t) ** 2.4, 0.6);
-      const ridge = lerp(Math.max(top, h) + crest, h, fallen);
-      h = Math.max(h + scarp(s, x, z, foot - z), ledged(ridge, h, s, x, z));
-      const gap = passDistance(x, z);
-      h = Math.min(
-        h,
-        road(z) + lerp(passWall(gap), softShoulder(gap), smoothstep((z - 1030) / 22)),
-      );
-    }
-    return h;
+    return h + rise + borderHillAdd(x, z, seed) + eastSteps(x, z, seed);
   });
 }
 

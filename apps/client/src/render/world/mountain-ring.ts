@@ -41,6 +41,7 @@ import {
   glslVec3,
   shadeLiftGlsl,
 } from './shader-chunks';
+import { REGION_FIELD_GLSL } from './region-ground';
 import type { SeaOpening } from './sea-field';
 import { fadeIntoSky } from './south-look';
 import { SNOW_LINE_M } from './terrain-world-material';
@@ -552,6 +553,10 @@ export function ringColorCode(): string {
     'vec3 ringRock = wRockPalette(ringP, wNoise(ringP.xz / 70.0)) * ringForm * (0.86 + 0.24 * ringNoise);',
     'ringRock *= mix(vec3(1.03, 1.0, 0.96), vec3(0.94, 0.96, 1.0), wNoise(ringP.xz / 90.0 + ringP.y / 60.0));',
     'ringRock *= 1.0 - 0.7 * wCrevice(ringP, ringN, ringPx) * smoothstep(0.85, 0.45, ringN.y);',
+    // M6.4: limestone beside the salt flats, basalt behind the cliffs, like the rock inside the zone.
+    '#ifdef RING_SEA',
+    'ringRock = wRegionRock(ringRock, ringP, ringN, ringPx);',
+    '#endif',
     `vec3 ringGrass = ${glslVec3(ALPINE.r, ALPINE.g, ALPINE.b)} * (0.82 + 0.3 * ringNoise);`,
     '#ifdef RING_TEXTURED',
     `vec3 ringRp = ringP / ${glslFloat(RING_ROCK_TILE_M)};`,
@@ -574,11 +579,20 @@ export function ringColorCode(): string {
     'float ringGreen = smoothstep(0.7, 0.84, ringBentN.y + (ringNoise - 0.5) * 0.12) * (1.0 - smoothstep(45.0, 120.0, vRingAbove + ringNoise * 25.0));',
     // Forest floor under the ring forest: darker, cooler green.
     'ringGrass = mix(ringGrass * vec3(0.62, 0.74, 0.62), ringGrass, smoothstep(55.0, 95.0, vRingAbove));',
+    // M6.4: beside the coast the high meadows are the dry grass of the wind and the salt, no alpine green.
+    '#ifdef RING_SEA',
+    'vec2 ringSide = wRegion(ringP);',
+    'ringGrass = mix(ringGrass, dot(ringGrass, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.18, 1.0, 0.62), 0.75 * (ringSide.x + ringSide.y));',
+    '#endif',
     'vec3 ringColor = mix(ringRock, ringGrass, ringGreen);',
     // Round 2 forest canopy: low, gentle ring faces read as dense conifer forest from afar
     // (crown dots and dark gaps), with the 3D clumps of `buildRingForest` on top.
     'float ringStand = smoothstep(0.3, 0.5, wNoise(ringP.xz / 60.0 + 3.7));',
     'float ringForest = smoothstep(0.55, 0.7, ringN.y + (ringNoise - 0.5) * 0.16) * (1.0 - smoothstep(70.0, 105.0, vRingAbove + ringNoise * 24.0)) * ringStand;',
+    // M6.4: on the bare capes a ledge of forest was a green smear.
+    '#ifdef RING_SEA',
+    'ringForest *= 1.0 - ringSide.x - ringSide.y;',
+    '#endif',
     'float ringCrowns = wNoise(ringP.xz / 3.4) * 0.6 + wNoise(ringP.xz / 1.6 + 9.0) * 0.4;',
     `vec3 ringCanopy = mix(${glslVec3(...CANOPY_DARK)}, ${glslVec3(...CANOPY_LIGHT)}, smoothstep(0.35, 0.8, ringCrowns)) * (0.85 + 0.3 * wNoise(ringP.xz / 23.0));`,
     'ringColor = mix(ringColor, ringCanopy, ringForest);',
@@ -812,6 +826,7 @@ export function createMountainRing(
           'uniform vec2 uRingMeans;',
           ATMOSPHERE_UNIFORMS_GLSL,
           WORLD_NOISE_GLSL,
+          openings.length > 0 ? REGION_FIELD_GLSL : '',
         ].join('\n'),
       )
       // Round 1: no fog cap: the ring takes the same distance/height-ordered fog as the terrain.

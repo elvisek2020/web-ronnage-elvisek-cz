@@ -44,6 +44,7 @@ import {
   coastPoolFragment,
   coastPoolGeometry,
   planCoastFall,
+  springRocks,
 } from './coast-fall';
 import { coastFalls, createFallRocks } from './fall-rocks';
 
@@ -552,8 +553,15 @@ export function createWaterfalls(
     }
   }
   const coastParts: { mesh: Mesh<BufferGeometry, ShaderMaterial>; prop: MapProp }[] = [];
+  const coastPlans = coast.map((prop) => {
+    const ahead = [prop.x + Math.sin(prop.rot) * 4, prop.z + Math.cos(prop.rot) * 4] as const;
+    const level = waterLevelAt(...ahead);
+    const poolY = Number.isFinite(level) ? level : heightAt(prop.x, prop.z);
+    return { poolY, plan: planCoastFall(prop, heightAt, poolY) };
+  });
   // The rock beside it, hidden where nobody could tell it from the cliff.
-  const cliff = createFallRocks(scene.props, heightAt, uniforms);
+  const springs = coastPlans.flatMap(({ plan }) => springRocks(plan));
+  const cliff = createFallRocks(scene.props, heightAt, uniforms, springs);
   if (cliff) group.add(cliff);
   const coastMists: { sprite: Sprite; opacity: number; prop: MapProp }[] = [];
   if (coast.length > 0) {
@@ -575,10 +583,7 @@ export function createWaterfalls(
     const poolOf = material('coast_pool', POOL_VERTEX, coastPoolFragment(FALL_NOISE));
     coast.forEach((prop, k) => {
       const { width } = propSize(prop);
-      const ahead = [prop.x + Math.sin(prop.rot) * 4, prop.z + Math.cos(prop.rot) * 4] as const;
-      const level = waterLevelAt(...ahead);
-      const poolY = Number.isFinite(level) ? level : heightAt(prop.x, prop.z);
-      const plan = planCoastFall(prop, heightAt, poolY);
+      const { plan, poolY } = coastPlans[k]!;
       const [x, , z] = plan.foot;
       const water = new Mesh(coastFallGeometry(buildCoastFall(plan)), waterOf);
       const pool = new Mesh(coastPoolGeometry(plan, waterLevelAt), poolOf);

@@ -142,6 +142,8 @@ dvojí definice). Při zatažené obloze stíny mizí (všude stín).
   kamery, každých 150 ms, a nálada se navíc časově vyhlazuje (rychlost 0,8/s). Přechod přes
   hranici regionu je tak plynulý na 40 m.
 - Nálada: odstín a hustota mlhy, odstín barevné LUT, expozice a podíly částic.
+- M6.4: vlastní den, noc a západ mají vedle `harbor_vale` i `salt_flats` (bílá zem potřebuje méně světla, jinak je krusta prázdný list;
+  mlhy málo, na soli byla šedou šmouhou) a `crow_cliffs` (čistý chladný vzduch, daleký výhled na moře).
 - Počasí: `weatherAt(epochMs, weather, biomeIndex, nálada.weather)` dominantního biomu, slot
   15 min, posledních `blend_s` před koncem slotu se prolíná s dalším, při změně biomu se váhy
   vyhlazují (0,35/s). Déšť nejvýš 20 % slotů. Vzhled počasí (`WEATHER_LOOKS` v `moods.ts`):

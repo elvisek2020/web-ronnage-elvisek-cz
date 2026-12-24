@@ -234,7 +234,7 @@ okraj olšin (`SCATTER_DENSE`, kmen od kmene asi 5,5 m, dvě mýtiny pro snovač
   spawnu a aspoň 60 % kruhu tvoří dosažitelné průchozí buňky (část mimo mapu se počítá jako
   neprůchozí). Okraj kruhu mírumilovných mobů je aspoň 4 m od osady a 10 m od cestovního kamene
   a bodu oživení, u agresivních aspoň 25 m od obojího a 80 m od městečka se spawnem zóny. Součet
-  `count` všech spawnů zóny je nejvýš 1 200 (M4.18, dřív 760). Okraj kruhu agresivních mobů je aspoň 18 m
+  `count` všech spawnů zóny je nejvýš 1 490 (M6.4; M4.18 1 200, M6.3 760). Okraj kruhu agresivních mobů je aspoň 18 m
   od každé cesty (pravidlo 9);
 - (M6.2) mimo zónu smí stát jen `waterfall`; výškové pole má rozměr mapy (vzorky na rozích buněk).
 
@@ -300,12 +300,12 @@ Specifikace: [M6.2 §3](milestones/M6.2.md), bible [§3–§7](world/greenhollow
 v `tools/map-gen/src/world-layout.ts`. Souřadnice v metrech.
 
 **Úžlabina (x 0–256, z 0–256)** se kreslí původním postupem bajtově stejně (test proti
-`tools/map-gen/src/fixtures/valley-window.json`) až na tři výjimky: otevřený okraj v průsmycích
+`tools/map-gen/src/fixtures/valley-window.json`) až na čtyři výjimky: otevřený okraj v průsmycích
 (V: z 112–152 a 56–72, J: x 96–152, potok tu dál teče jako voda), hliněné prodloužení cest
 k průsmykům (křižovatka (150, 136) → (256, 136), mýtina (190, 60) → (256, 64), od brány po západním
 břehu potoka → (108, 256)), které jen ubírají stromy a kameny (19 kusů), a cestovní kámen na tržišti
-(70, 128) s novými tabulemi u S4 a v průsmycích. Žádná buňka úžlabiny se nezablokovala kromě
-kruhu kamene.
+(70, 128) s novými tabulemi u S4 a v průsmycích. Od M6.4 je čtvrtá zavřené zábradlí mostu
+(116–129, 133–139). Jinak se žádná buňka úžlabiny nezablokovala kromě kruhu kamene.
 
 | Prvek               | Kde                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -375,9 +375,8 @@ Specifikace: [M4.18 §3, §6](milestones/M4.18.md), konstanty `WORN_PATHS`, `RIV
 ## Pobřeží M6.3
 
 Specifikace: [M6.3 §4–§5](milestones/M6.3.md), rozhodnutí: [ADR 0052](adr/0052-zone-grows-south.md),
-svět: bible, [kapitola 17](world/greenhollow-world.md). Souřadnice v metrech, z ≥ 1024. Postaven je jen
-řez C (x 330–740, vydání R1; průchozí země sahá místy po x 328–748 a z 1456, proto má oblast
-`harbor_vale` obdélník 326–750 × 1024–1458); sousední řezy W a E jsou zatím hory.
+svět: bible, [kapitola 17](world/greenhollow-world.md). Souřadnice v metrech, z ≥ 1024. Od M6.4 je pobřeží v celé
+šířce: Slaniska (x 0–326), Kotvínské luhy (326–750) a Vraní útesy (750–1024), viz [Pobřeží v celé šířce M6.4](#pobřeží-v-celé-šířce-m64).
 
 **Kde co je** (`tools/map-gen/src/`):
 
@@ -396,12 +395,9 @@ svět: bible, [kapitola 17](world/greenhollow-world.md). Souřadnice v metrech, 
 | `south-meadows.ts`  | ohrada se stohy vlevo od přístavní cesty, pruh mezi řekou a hradbou: keře, pěšina, prádelní místo           |
 | `south-solid.ts`    | poslední krok: kolize zboží, zábradlí mostu, brány a pilířů, otevřené podloubí a kovárna                    |
 
-**Zmrazený sever.** Starý postup běží beze změny na vlastním plátně 2048 × 2048 a výsledek se zkopíruje.
-Severně od z 1024 se smí měnit jen koridor otevřeného průsmyku (`corridorDistance` ≤ 28 m od osy
-cesty): pás cesty, znovu otevřené stopy stromů, které cesta odstranila, od z 972 snížené výšky
-a ukazatel. Průchozí buňka se nikdy nezavře. Hlídá to `north-frozen.test.ts` (SHA-256 starých polí; M4.17 starý kraj
-záměrně otevřel a otisk změnil).
-Když se starý svět změní záměrně, přegenerujte mapu a otisk ve stejném commitu a napište to do něj.
+**Starý kraj** (z < 1024) kreslí starý postup na vlastním plátně a výsledek se zkopíruje; pobřeží v něm od M6.4 nezmění ani buňku
+(vrchy a cesty mezi oběma kraji patří oběma půlkám, viz níže). Hlídá to `north-frozen.test.ts` (SHA-256) a `join.test.ts`. Když se starý kraj
+změní záměrně, přegenerujte mapu a otisk ve stejném commitu a napište to do něj.
 
 | Prvek               | Kde a jak                                                                                                                                                                                                                                                                                                                |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -412,13 +408,12 @@ Když se starý svět změní záměrně, přegenerujte mapu a otisk ve stejném
 | Stříbrnice          | pramen v zářezu hřebene (~646, 1041) → Stříbrný pád (640, 1060) z jižní stěny lemu → most u Zářečí (638, 1308) → záliv (646, 1436); pod mostem dno klesá pod hladinu moře, vedle mostovky je koryto až k oběma jeho stěnám                                                                                               |
 | Zářečí, statek      | osm domů 654–694 × 1285–1340 se zahradami a sadem; statek (410, 1270) u solné cesty; větrný mlýn (412, 1192) na kopci                                                                                                                                                                                                    |
 | Maják Vraní oko     | (712, 1432) na skále 5,2 m vysoké, cesta k němu ≤ 0,085, směrem k moři útes                                                                                                                                                                                                                                              |
-| Solná cesta         | v R1 končí u (352, 1292) sesuvem (`rubble`)                                                                                                                                                                                                                                                                              |
-| Zavřené řezy        | západně od x 326 a východně od x 748 není žádná průchozí buňka; volnou zemi ukončuje 3–5 m vysoká skalní mez (`scarp`, `SCARP_WIDTH_M` 5), les roste až nad ní                                                                                                                                                           |
+| Solná cesta         | od Solné brány (436, 1308) přes (352, 1292) do Solniček (172, 1246), M6.4                                                                                                                                                                                                                                                |
+| Okraje zóny         | lem na západě a na východě pokračuje v zátokách a ostrozích až k moři (`SouthShape.rim`), jižní okraj je po celé šířce moře (M6.4)                                                                                                                                                                                       |
 | Oblasti a kruhy     | `harbor_vale_1`–`_4` a pět kruhů `SOUTH_SPAWN_CIRCLES` jsou připravené (průchozí aspoň ze 75 %), žije v nich 54 zvířat (bible 17.8)                                                                                                                                                                                      |
 | Kámen a bod oživení | `kotvin` (508, 1299) a (514, 1303,5)                                                                                                                                                                                                                                                                                     |
 
-**Jižní stěna lemu** klesá od starého hřebene (z 1024) k patě v z 1050–1100: pilíře, dvě až tři římsy s trávou,
-suťový svah a les na dolní třetině; ramena soutěsky se na jihu rozevírají pozvolna. **Pole** (`FIELDS`) mají
+**Pole** (`FIELDS`) mají
 pruhy plodin podle `cropAt` (`@ronnage/shared`, stejně je kreslí klient), stohy a vozy na strništi, remízky
 (`hedgerows`) a ploty s mezerou (`fences`). **Dlažba** města sahá 2,6 m za obdélník ulice, tedy k soklům průčelí,
 za ní je udusaná hlína a trávník jen ve dvorcích.
@@ -447,6 +442,34 @@ takže se ostatní domy nezmění. Generátor sám odmítne kapsu nad 1 m² uvni
 postavy, úkolu, oživení nebo mola a kruh či oblast mobů s malým podílem průchozích buněk. Překryvy
 budov, šířku ulic a bran, volné dveře, sklon cest a vzdálenost obchodů od kamene hlídají testy
 `south-town.test.ts` a `south-routes.test.ts`.
+
+## Pobřeží v celé šířce M6.4
+
+Specifikace: [M6.4](milestones/M6.4.md), rozhodnutí: [ADR 0080](adr/0080-hills-instead-of-a-rim.md) a [ADR 0081](adr/0081-decks-as-drawn.md).
+
+| Soubor                                         | Obsah                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `hill-shape.ts`                                | tvar jednoho kopce (hřbet a stěna), pro Hraniční vrchy i čedičové stupně                          |
+| `border-hills.ts`                              | Hraniční vrchy (`BORDER_HILLS`), jedna funkce výšek pro obě půlky, hranice krajů pobřeží          |
+| `join-land.ts`                                 | kde končí staré kraje a začíná pobřeží (`coastRegionAt`), přírodní povrch pobřeží pro obě půlky   |
+| `pass-roads.ts`                                | tři cesty mezi vrchy, rozdělené na z 1024: severní půlka patří do `ROADS`, jižní do `SOUTH_ROADS` |
+| `decks.ts`                                     | průchozí je nakreslená mostovka uvnitř zábradlí (`settleDecks`)                                   |
+| `west-layout.ts`, `west.ts`, `scatter-west.ts` | Slaniska: plán, malování a rozptyl (poslední v `@ronnage/shared`), koryta `west-tides.ts`         |
+| `east-layout.ts`, `east.ts`, `scatter-east.ts` | Vraní útesy, stejně rozdělené                                                                     |
+| `place-building.ts`, `place-prop.ts`           | dům na plátně a mezi rekvizitami, společné pro Kotvín, Solničky a Podmajáčí                       |
+
+- **Vrchy** (`hill-shape.ts`): každý má mírný hřbet, na který se dá vyjít, a většina jednu rozbitou skalní stěnu, pokaždé jinam obrácenou. Zavírá se jen stěna
+  (pravidlo sklonu 0,4). Z čáry z 1024 je otevřených asi 800 m. Pásmo `HILLS_Z` 886–1164, cesty a Stříbrnice mají kolem sebe klid (`passFactor`, `riverFactor`),
+  Popelný kotel také (`craterFactor`). Výšky držte pod 16 m na 80 m hřbetu, jinak se hřbet zavře. Průsmyky: Olšový průlaz (133, 1024), Kupecká soutěska (500, 1024), Popelný průsmyk (831, 1024).
+- **Hranice krajů** (`join-land.ts`): jazyky a ostrůvky v pásmu `JOIN_BAND_Z` 932–1160 podle `JOIN_LINE`, kolem skupin tvorů uhýbá (`HOMES`; novou skupinu u hranice tam zapište). `join.test.ts` hlídá rozpětí aspoň
+  120 m, žádný vodorovný úsek přes 40 m a žádných 200 m šířky v pásu 30 m. Kapsa, která přesahuje přes z 1024, se zavírá až nad celou zónou (`south.ts blockPockets`).
+- **Slaniska** (`west-tides.ts`): blátivá koryta přílivu (`TIDEWAYS`) se brodí, dvě ústí u (150, 1476) a (285, 1444) jsou moře. Podle vzdálenosti od koryt se kreslí mokrý písek, solná
+  krusta a slaná louka, na vrších nad 1,7 m jen písek a tráva. U vraku leží naváté dno (`westBed`). Trup vraku zavírá `WRECK_HULL`, změřený na nakreslené lodi.
+- **Vraní útesy**: čtyři čedičové stupně (`BASALT_STEPS`), Libušin tábor (`CLIFF_CAMP`), spálená zem Bouřného tura (`STORM_GROUND`, 18 m bez překážek).
+- **Brod přes Stříbrnici** (`STRIBRNICE_FORD`, asi (646, 1186)): mezi vodopádem a mostem Zářečí nebylo 240 m kudy přejít.
+- **Starý kraj pokračuje pod pobřežím** (`regionBase`) a ustoupí mu do 116–144 m (`JOIN_M`); dál než 110 m za z 1024 úroveň starých krajů neexistuje, proto od 92 m platí poslední (`OLD_LAND_M`).
+- **Kameny:** `solnicky` (180, 1236), `podmajaci` (796, 1350), `utesy` (912, 1242) a u zvěda Víta `rakosna_south` (463, 600). **Vyhlídka na Hřebeni** je na (813, 375) nad Sedlem.
+- Body lidí, úkolů, oblasti a kruhy zvířat jsou v `west-layout.ts` a `east-layout.ts` a musí se rovnat obsahu (`south-people.test.ts`).
 
 ## Pevné body, na které spoléhají testy
 

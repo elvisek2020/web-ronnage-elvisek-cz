@@ -22,19 +22,22 @@ const REGION_RECTS: Record<string, [number, number, number, number]> = {
   highland: [700, 300, 1024, 640],
   barrow_vale: [340, 620, 640, 1024],
   ash_waste: [640, 640, 1024, 1024],
-  harbor_vale: [326, 1024, 750, 1458], // M6.3
+  harbor_vale: [326, 1024, 750, 1536], // M6.3
+  salt_flats: [0, 1024, 326, 1536], // M6.4
+  crow_cliffs: [750, 1024, 1024, 1536],
 };
 
 const SPAWN = { x: 60, z: 140 };
 
 describe('spread routes', () => {
-  it('assigns the ten regions round-robin', () => {
-    expect(SPREAD_REGIONS).toHaveLength(10);
+  it('assigns the twelve regions round-robin', () => {
+    expect(SPREAD_REGIONS).toHaveLength(12);
     expect(spreadRegionOf(0)).toBe('glades');
     expect(spreadRegionOf(8)).toBe('ash_waste');
     expect(spreadRegionOf(9)).toBe('harbor_vale');
-    expect(spreadRegionOf(10)).toBe('glades');
-    expect(new Set(Array.from({ length: 20 }, (_, i) => spreadRegionOf(i))).size).toBe(10);
+    expect(spreadRegionOf(10)).toBe('salt_flats');
+    expect(spreadRegionOf(12)).toBe('glades');
+    expect(new Set(Array.from({ length: 24 }, (_, i) => spreadRegionOf(i))).size).toBe(12);
   });
 
   it('ends every route inside its region, starts near the spawn, hops ≤ 60 m', () => {

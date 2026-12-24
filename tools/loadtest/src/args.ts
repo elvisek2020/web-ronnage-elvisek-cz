@@ -169,7 +169,7 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
                           0-1 (M6; default ${LOADTEST_DEFAULTS.shopShare}); failed or unanswered trades fail the run
   --quests <share>        share of clicking bots that take and hand in quests about once a minute,
                           0-1 (M6.1; default ${LOADTEST_DEFAULTS.questShare}); with --attack their kills count
-  --spread                clicking bots first run the roads to one of the ten regions
+  --spread                clicking bots first run the roads to one of the twelve regions
                           (round-robin), then wander there (M6.2; default off)
   --far                   clicking bots walk to random waystones and areas of the whole zone (M4.15;
                           default off); refused clicks and stops on the way fail the run

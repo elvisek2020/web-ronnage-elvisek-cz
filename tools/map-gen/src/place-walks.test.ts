@@ -22,6 +22,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pointAt, polylineLength } from './canvas';
 import { RIVERS, type Point } from './index';
+import { RIVER_STRIBRNICE } from './south-layout';
 
 const ZONE_ID = 'zone.greenhollow';
 let content: ContentBundle;
@@ -146,6 +147,11 @@ const KNOWN: Record<string, { why: string; most: number }> = {
   'hermit_diary 1': { why: 'inside that cave', most: 2 },
   'chapel_bell 1': { why: 'between the walls of the drowned chapel', most: 1 },
   eagle_ledge: { why: 'a ledge round a corner of the massif', most: 1 },
+  // M6.4
+  vista_ridge: { why: 'the walls of Sedlo stand between', most: 5 },
+  'salt_marks 1': { why: 'on the dykes between the salt pans', most: 3 },
+  'salt_marks 3': { why: 'on the dykes between the salt pans', most: 3 },
+  'salt_marks 4': { why: 'on the dykes between the salt pans', most: 1 },
   'resin_tree 1': { why: 'the fence of the woodcutters of Smolná huť', most: 7 },
   'resin_tree 2': { why: 'the fence of the woodcutters of Smolná huť', most: 7 },
 };
@@ -205,7 +211,10 @@ describe('ground that hurts', () => {
 describe('rivers', () => {
   it('open land on both banks is never longer than 140 m without a crossing', () => {
     const longest: Record<string, string> = {};
-    for (const river of RIVERS) {
+    for (const river of [
+      ...RIVERS,
+      { ...RIVER_STRIBRNICE, id: 'stribrnice', halfWidth: RIVER_STRIBRNICE.halfWidthM },
+    ]) {
       const length = polylineLength(river.points);
       let run = 0;
       let worst = 0;

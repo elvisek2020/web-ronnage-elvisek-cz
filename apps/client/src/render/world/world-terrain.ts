@@ -18,6 +18,7 @@ import type { AtmosphereUniforms } from '../atmosphere';
 import { textureAnisotropy } from '../renderer';
 import type { TerrainAssets } from '../terrain';
 import { wetFallsOf } from './coast-ground';
+import { saltWorksOf } from './region-ground';
 import { bakeContactShadow } from './contact-shadow';
 import { showCracks } from './crack-field';
 import { textureMeanLuminance } from './terrain-material';
@@ -176,6 +177,7 @@ export function createWorldTerrain(
   const town = townMask ? { mask: townMask, texture: townGroundTexture(townMask) } : null;
   const hideCracks = showCracks(ground); // M4.18
   const coast = seaFieldOf(ground) ? wetFallsOf(options.props ?? []) : null;
+  const works = coast ? saltWorksOf(options.props ?? []) : null;
 
   // The far mesh in 256 m chunks (frustum culled): full 4 m resolution on medium/high, every
   // other sample on low (built when first needed).
@@ -236,7 +238,7 @@ export function createWorldTerrain(
       tileChannels(plan, [], detail, tileM, () => null),
       detail,
       rockChannel,
-      { uniforms: options.uniforms, paving, coast, town },
+      { uniforms: options.uniforms, paving, coast, works, town },
     );
     return untextured;
   };
@@ -291,6 +293,7 @@ export function createWorldTerrain(
         anisotropy: textureAnisotropy(),
         paving,
         coast,
+        works,
         town,
       });
       texturedLite = createTileMaterial(channels, detail, rockChannel, {
@@ -298,6 +301,7 @@ export function createWorldTerrain(
         anisotropy: textureAnisotropy(),
         paving,
         coast,
+        works,
         town,
       });
       setTerrainLite(texturedLite, true);

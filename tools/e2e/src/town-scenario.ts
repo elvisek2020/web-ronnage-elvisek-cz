@@ -12,7 +12,7 @@
  * 5. Leaves on the pier, joins again: the same spot within 5 cm.
  * 6. Road bread from Matouš at the common price, a weapon from Kryštof a tenth dearer; `inventory verify`.
  * 7. The letter is paid once (the second hand-in is refused); four lanterns for Judita, one channel interrupted.
- * (8. Slaniska and Vraní útesy come with release R2.)
+ * 8. Slaniska and Vraní útesy (M6.4): ./town-coast.ts, a character of its own.
  *
  * Needs the mail sink, the moderation and the inventory CLI and the test database
  * (`RONNAGE_E2E_DATABASE_URL`), see tools/e2e/README.md. Never logs credentials.
@@ -25,12 +25,13 @@ import { gmOk, inventoryCli } from './events-scenario';
 import { E2eHttp, expectOk } from './http';
 import { quantityOf } from './inventory';
 import type { E2eOptions } from './m1';
-import { join, ownPosition, prepareActor, requestMove, type Actor, type Joined } from './m2';
-import { describeOwn, ownDead } from './m3';
-import { distance, formatPoint, walkGoal, walkTimeoutMs, type Point } from './movement';
+import { join, ownPosition, prepareActor, type Actor, type Joined } from './m2';
+import { describeOwn } from './m3';
+import { distance, formatPoint } from './movement';
 import { questRewardTransactions } from './quest';
 import { accept, entryOf, handIn, refused, talk, useObject } from './quest-scenario';
 import { offerPrice, tradeLedger } from './shop';
+import { runCoastRegions } from './town-coast';
 import { openShop, talk as talkShop, trade } from './shop-scenario';
 import { setCharacterLevel } from './test-db';
 import {
@@ -42,56 +43,12 @@ import {
   TOWN_WALL,
   townSlideProblem,
 } from './town';
+import { walkTo } from './town-walk';
 import { travel } from './world';
 import { WORLD_CONTENT, discoveriesProblem, standPoint } from './world-scenario';
 import type { ZoneClient } from './zone';
 
 const { matej, ctirad, judita, matous, krystof, bread, weapon, letter, lanterns } = TOWN_CONTENT;
-
-/**
- * One click: accepted, not partial, and the character stands exactly at its end. A hit by a mob ends a long
- * walk (`route_ended combat`, ADR 0048); the player clicks again, and so does this.
- */
-async function walkTo(joined: Joined, target: Point, name: string, tries = 4): Promise<void> {
-  const { zone } = joined;
-  const endsBefore = zone.routeEnds.length;
-  let answer = await requestMove(joined, target, true);
-  // `busy` is the fair search budget (ADR 0008), not an answer about the way.
-  for (let k = 0; k < 10 && answer.rejected?.reason === 'busy'; k++) {
-    await sleep(400);
-    answer = await requestMove(joined, target, true);
-  }
-  const { path } = answer;
-  check(
-    path,
-    `${zone.label}: move_to ${name} ${formatPoint(target)} refused (${answer.rejected?.reason}) at ${describeOwn(joined)}`,
-  );
-  check(!path.partial, `${zone.label}: the path to ${name} is partial`);
-  const goal = walkGoal(path);
-  check(
-    distance(goal, target) <= 0.8,
-    `${zone.label}: the path to ${name} ends at ${formatPoint(goal)}, expected ${formatPoint(target)}`,
-  );
-  const end = await waitFor(
-    `${zone.label} arrives at ${name}`,
-    walkTimeoutMs(path, TIMEOUTS.walkSlack),
-    () => {
-      check(!ownDead(joined), `${zone.label} died on the way to ${name}`);
-      const own = ownPosition(joined);
-      if (!own || own.moving) return undefined;
-      if (distance(own, goal) <= 0.3) return 'arrived';
-      return zone.routeEnds.length > endsBefore ? 'cut off' : undefined;
-    },
-    () => `${describeOwn(joined)}, route_ended ${JSON.stringify(zone.routeEnds.at(-1))}`,
-  );
-  if (end === 'arrived') return;
-  const reason = zone.routeEnds.at(-1)?.reason;
-  check(
-    reason === 'combat' && tries > 0,
-    `${zone.label}: the walk to ${name} ended (${reason}) at ${describeOwn(joined)}`,
-  );
-  await walkTo(joined, target, name, tries - 1);
-}
 
 /** Both clients agree where `joined` stands. */
 async function sameSpot(watcher: Joined, joined: Joined, where: string): Promise<number> {
@@ -310,6 +267,7 @@ export async function runTown(options: E2eOptions): Promise<void> {
     for (const quest of [letter.id, lanterns.id]) {
       check(rewards[`quest:${quest}`] === 1, `ledger: ${JSON.stringify(rewards)} for ${quest}`);
     }
+    await runCoastRegions(options);
     log(`town: all checks passed in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   } finally {
     await Promise.all(open.map((client) => client.leaveQuietly()));

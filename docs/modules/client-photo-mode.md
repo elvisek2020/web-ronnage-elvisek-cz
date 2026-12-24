@@ -19,7 +19,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vstup        | `entry.ts` (skript `index.html`) – `photoModeRequested` → `render/photo/photo-boot.ts`, jinak hra (`main.ts` beze změny struktury, kvůli souběžným M4.9 a M4.10) |
 | Parametry    | `render/photo/photo-params.ts` – `parsePhotoParams`, `PhotoParams`, `PhotoReadiness`, `globalThis.__ronnagePhoto`                                                |
-| Záběry       | `render/photo/views.ts` – `PHOTO_VIEWS` (10 posuzovaných záběrů M6.2 §17, 15 záběrů pobřeží M6.3 §12)                                                            |
+| Záběry       | `render/photo/views.ts` – `PHOTO_VIEWS` (10 posuzovaných záběrů M6.2 §17, 15 záběrů pobřeží M6.3 §12, 12 M6.4 §14)                                               |
 | Režim        | `render/photo/photo-mode.ts` – `startPhotoMode` (svět, kamera, postava, atlas, statistiky)                                                                       |
 | Připravenost | `render/photo/photo-readiness.ts` – `PhotoReadinessTracker`, `FpsWindow` (čisté)                                                                                 |
 | Testy        | `render/photo/photo-params.test.ts`, `render/photo/photo-readiness.test.ts`                                                                                      |

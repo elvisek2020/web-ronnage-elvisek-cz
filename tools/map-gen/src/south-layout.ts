@@ -4,10 +4,29 @@
  * `HEIGHT_SAMPLES` of the old generator keep their values and mean the frozen north block; the
  * constants here describe the whole zone and the new strip z ≥ 1024. Kotvín itself: ./south-town.
  *
- * Owner: W1 (first form by the coordinator). Only release R1 (slice C, x 330–740) has data here.
+ * M6.4 (docs/milestones/M6.4.md): the coast in its full width. Slaniska (./west-layout) and Vraní útesy (./east-layout) keep
+ * their own data; their lists are joined here at the end of each list.
  */
 import { MAP_CELL_SIZE_M } from '@ronnage/content-schema';
 import { rect, type Point, type Rect } from './layout';
+import {
+  EAST_MOB_AREAS,
+  EAST_RESPAWN_POINTS,
+  EAST_ROADS,
+  EAST_SIGNPOSTS,
+  EAST_SPAWN_CIRCLES,
+  EAST_WAYSTONES,
+} from './east-layout';
+import { PASS_ROADS_SOUTH } from './pass-roads';
+import type { SouthRoad, SouthSpawnCircle } from './south-types';
+import {
+  WEST_MOB_AREAS,
+  WEST_RESPAWN_POINTS,
+  WEST_ROADS,
+  WEST_SIGNPOSTS,
+  WEST_SPAWN_CIRCLES,
+  WEST_WAYSTONES,
+} from './west-layout';
 import { WORLD_SIZE_M, type WorldSignpost } from './world-layout';
 
 /** Whole zone (metres), its nav rows and height sample rows (columns are those of the north). */
@@ -18,68 +37,38 @@ export const ZONE_HEIGHT_ROWS = ZONE_DEPTH_M / 4 + 1;
 /** The new strip starts here (= the old southern edge). */
 export const SOUTH_Z0 = WORLD_SIZE_M;
 
-/**
- * Slices of the coast: C = Kotvín (R1), W = Slaniska, E = Vraní útesy (both R2). A slice that is off
- * is a mountain. The only trace of R2 in the generator.
- */
-export type SouthSlice = 'C' | 'W' | 'E';
-export const SOUTH_SLICES: readonly SouthSlice[] = ['C'];
-/** Walkable land of slice C never leaves these x bounds while its neighbours are closed (§11). */
-export const SLICE_C_MIN_X = 326;
-export const SLICE_C_MAX_X = 748;
-
-/** The landslide (`rubble`) that ends the salt road in R1 comes down the western slope here. */
-export const LANDSLIDE_Z = 1292;
-
 /** Steepest quad (rise per metre) of the old rule: land gentler than this is always open. */
 export const OPEN_QUAD_SLOPE = 0.15;
-/** Width (m) of the rock scarp behind the edge of the walkable land (./south-heights). */
-export const SCARP_WIDTH_M = 5;
-/** Changes north of z 1024 are allowed only this close to the centre line of an open pass (§4.1). */
-export const PASS_CORRIDOR_M = 28;
-/** Heights of the north may change (only be lowered) from here to the south. */
-export const PASS_HEIGHT_Z0 = 972;
-
-export interface SouthRoad {
-  id: string;
-  points: readonly Point[];
-}
 
 /** Centre lines of the R1 roads (dirt 4.5 m, `sand` verge 1.5 m), north to south. */
 export const SOUTH_ROADS: readonly SouthRoad[] = [
+  // M6.4: the three roads through the hills start at z 1024 (./pass-roads).
+  ...PASS_ROADS_SOUTH,
   {
-    // Kupecká soutěska: junction with the Mohyly road -> pass -> Horní brána. The pass road.
-    id: 'harbor_road',
-    points: [
-      { x: 466, z: 766 },
-      { x: 480, z: 800 },
-      { x: 486, z: 850 },
-      { x: 486, z: 920 },
-      { x: 494, z: 980 },
-      { x: 500, z: 1024 },
-      { x: 500, z: 1070 },
-      { x: 512, z: 1120 },
-      { x: 524, z: 1170 },
-      { x: 520, z: 1205 },
-      { x: 520, z: 1232 },
-    ],
-  },
-  {
-    // Solná brána -> landslide (`rubble`, R1 ends here).
+    // Solná brána -> Solničky.
     id: 'salt_road',
     points: [
       { x: 436, z: 1308 },
       { x: 400, z: 1306 },
       { x: 352, z: 1292 },
+      { x: 300, z: 1273 },
+      { x: 262, z: 1262 },
+      { x: 220, z: 1256 },
+      { x: 190, z: 1249 },
+      { x: 172, z: 1246 },
     ],
   },
   {
-    // Říční brána -> bridge -> Zářečí.
+    // Říční brána -> bridge -> Zářečí -> Podmajáčí.
     id: 'cliff_road',
     points: [
       { x: 616, z: 1308 },
       { x: 664, z: 1308 },
       { x: 700, z: 1300 },
+      { x: 736, z: 1304 },
+      { x: 772, z: 1322 },
+      { x: 784, z: 1340 },
+      { x: 784, z: 1354 },
     ],
   },
   {
@@ -99,10 +88,9 @@ export const SOUTH_ROADS: readonly SouthRoad[] = [
       { x: 420, z: 1192 },
     ],
   },
+  ...WEST_ROADS,
+  ...EAST_ROADS,
 ];
-
-/** The road whose corridor cuts the old rim (index into `SOUTH_ROADS`). */
-export const PASS_ROAD: SouthRoad = SOUTH_ROADS[0] as SouthRoad;
 
 /** River Stříbrnice from the falls under the ridge into the bay (half width grows downstream). */
 export const RIVER_STRIBRNICE = {
@@ -123,13 +111,28 @@ export const RIVER_STRIBRNICE = {
   halfWidthM: [3, 6] as const,
 };
 
-/** Coast line, x ascending: land to the north, the sea to the south. */
+/**
+ * M6.4: a ford of flat stones between the falls and the bridge of Zářečí (240 m of open meadow on both banks): the line one
+ * walks, from bank to bank, and its half width.
+ */
+export const STRIBRNICE_FORD = {
+  points: [
+    { x: 632, z: 1181 },
+    { x: 660, z: 1191 },
+  ] as readonly Point[],
+  halfWidthM: 1.75,
+} as const;
+
+/** Coast line over the whole width, x ascending: land to the north, the sea to the south (M6.4: no closed slices). */
 export const COAST: readonly Point[] = [
-  { x: 150, z: 1536 },
-  { x: 158, z: 1500 },
-  { x: 190, z: 1476 },
-  { x: 240, z: 1452 },
-  { x: 300, z: 1440 },
+  { x: 0, z: 1512 },
+  { x: 46, z: 1507 },
+  { x: 92, z: 1513 },
+  { x: 138, z: 1502 },
+  { x: 168, z: 1484 },
+  { x: 198, z: 1465 },
+  { x: 240, z: 1454 },
+  { x: 300, z: 1441 },
   { x: 360, z: 1430 },
   { x: 410, z: 1418 },
   { x: 436, z: 1406 },
@@ -139,13 +142,20 @@ export const COAST: readonly Point[] = [
   { x: 668, z: 1430 },
   { x: 700, z: 1440 },
   { x: 728, z: 1462 },
-  { x: 744, z: 1492 },
-  { x: 752, z: 1536 },
+  { x: 746, z: 1485 },
+  { x: 770, z: 1497 },
+  { x: 804, z: 1492 },
+  { x: 840, z: 1505 },
+  { x: 880, z: 1512 },
+  { x: 924, z: 1506 },
+  { x: 962, z: 1514 },
+  { x: 1000, z: 1507 },
+  { x: 1024, z: 1510 },
 ];
 /** Sea surface (m): the client reads it from the water of the edge cells (§4.2.3). */
 export const SEA_LEVEL_M = -1;
 
-/** z of the coast line at x (∞ west and east of the bay: no sea there). */
+/** z of the coast line at x. */
 export function coastZ(x: number): number {
   for (let i = 0; i + 1 < COAST.length; i++) {
     const a = COAST[i] as Point;
@@ -348,7 +358,7 @@ export const ORCHARDS: readonly {
  * below the viewpoint, so the first look out of Kupecká soutěska is open.
  */
 export const AVENUES: readonly { road: string; from: number; to: number }[] = [
-  { road: 'harbor_road', from: 372, to: 462 },
+  { road: 'harbor_road', from: 109.93, to: 199.93 }, // arc from z 1024 on
   { road: 'salt_road', from: 8, to: 45 },
   { road: 'cliff_road', from: 60, to: 80 },
 ];
@@ -369,14 +379,16 @@ export const SOUTH_MOB_AREAS: readonly { name: string; area: Rect }[] = [
   { name: 'harbor_vale_1', area: rect(360, 1084, 440, 1150) },
   { name: 'harbor_vale_2', area: rect(556, 1086, 612, 1182) },
   { name: 'harbor_vale_3', area: rect(332, 1332, 388, 1396) },
-  { name: 'harbor_vale_4', area: rect(672, 1080, 732, 1182) },
+  { name: 'harbor_vale_4', area: rect(672, 1094, 732, 1182) },
+  ...WEST_MOB_AREAS,
+  ...EAST_MOB_AREAS,
 ];
 
 /**
  * Circle spawns of stage 2 (`spawns` of the zone YAML then): the ground stays open and reachable.
  * The peaceful ones may lie beside roads and fields. M4.18: one line per spawn, two for a mixed group.
  */
-export const SOUTH_SPAWN_CIRCLES: readonly { mob: string; at: Point; radius: number }[] = [
+export const SOUTH_SPAWN_CIRCLES: readonly SouthSpawnCircle[] = [
   { mob: 'vale_doe', at: { x: 466, z: 1116 }, radius: 12 },
   { mob: 'grain_vole', at: { x: 590, z: 1206 }, radius: 8 },
   { mob: 'grain_vole', at: { x: 404, z: 1236 }, radius: 12 },
@@ -411,17 +423,31 @@ export const SOUTH_SPAWN_CIRCLES: readonly { mob: string; at: Point; radius: num
   { mob: 'grain_vole', at: { x: 734, z: 1394 }, radius: 12 },
   { mob: 'grain_vole', at: { x: 386, z: 1187 }, radius: 12 },
   { mob: 'orchard_wasp', at: { x: 386, z: 1187 }, radius: 12 },
+  ...WEST_SPAWN_CIRCLES,
+  ...EAST_SPAWN_CIRCLES,
+  // M6.4: herds on the southern side of Hraniční vrchy.
+  { mob: 'vale_doe', at: { x: 350, z: 1040 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 350, z: 1040 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 420, z: 1038 }, radius: 12 },
+  { mob: 'grain_vole', at: { x: 566, z: 1038 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 566, z: 1038 }, radius: 12 },
+  { mob: 'stray_bull', at: { x: 712, z: 1040 }, radius: 12 },
+  { mob: 'vale_doe', at: { x: 712, z: 1040 }, radius: 12 },
 ];
 
 /** Must equal `waystones` / `respawn_points` of content/zones/greenhollow.yaml (z ≥ 1024). */
 export const SOUTH_WAYSTONES: readonly { id: string; x: number; z: number }[] = [
   { id: 'kotvin', x: 508, z: 1299 },
+  ...WEST_WAYSTONES,
+  ...EAST_WAYSTONES,
 ];
 export const SOUTH_RESPAWN_POINTS: readonly { id: string; point: Point }[] = [
   { id: 'kotvin', point: { x: 514, z: 1303.5 } },
+  ...WEST_RESPAWN_POINTS,
+  ...EAST_RESPAWN_POINTS,
 ];
 
-/** Boards of R1; texts `sign.*` in content/i18n/cs.coast.yaml. The first one stands in the north. */
+/** Boards of the coast; texts `sign.*` in content/i18n/cs.{coast,west,east}.yaml. Those at z < 1024 stand in the old land. */
 export const SOUTH_SIGNPOSTS: readonly WorldSignpost[] = [
   {
     name: 'Mohyly jih',
@@ -448,4 +474,6 @@ export const SOUTH_SIGNPOSTS: readonly WorldSignpost[] = [
     at: { x: 696, z: 1306 },
     boards: [{ labelKey: 'sign.to_raven_beacon', toward: { x: 703, z: 1340 } }],
   },
+  ...WEST_SIGNPOSTS,
+  ...EAST_SIGNPOSTS,
 ];

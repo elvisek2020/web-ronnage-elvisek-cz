@@ -20,6 +20,14 @@ const GAP_PX = 4;
 /** Overlaps up to this (px²) do not count: the halo of a name is wider than its letters. */
 const SLACK_PX2 = 12;
 
+/** Width of the whole land on the screen (px) at which its names have their full size, and the least share of it. */
+const FULL_NAMES_LAND_PX = 690;
+const LEAST_NAME_SCALE = 0.66;
+
+/** M6.4: size of the names on the whole map: a sheet half as wide has no room for the same letters. Pure. */
+export const atlasNameScale = (landPx: number): number =>
+  Math.min(1, Math.max(LEAST_NAME_SCALE, landPx / FULL_NAMES_LAND_PX));
+
 /** Overlapping area of two boxes (px²). */
 export function overlapOf(a: LabelBox, b: LabelBox): number {
   const w = a.hw + b.hw - Math.abs(a.x - b.x);
@@ -42,6 +50,14 @@ export function besideBox(
     hw,
     hh,
   };
+}
+
+/** The first box that meets nothing in `taken`, null when every side is taken: two names on each other tell nothing. */
+export function clearBox(boxes: readonly LabelBox[], taken: readonly LabelBox[]): LabelBox | null {
+  const box = freeBox(boxes, taken);
+  let covered = 0;
+  for (const other of taken) covered += overlapOf(box, other);
+  return covered <= SLACK_PX2 ? box : null;
 }
 
 /** The first box that meets nothing in `taken`; without one the box that covers the least of it. */

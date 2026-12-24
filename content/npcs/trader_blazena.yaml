@@ -1,0 +1,27 @@
+# M6.4 (docs/milestones/M6.4.md §9): placed by zones/greenhollow.yaml.
+id: npc.trader_blazena
+name_key: npc.trader_blazena.name
+role: trader
+role_key: npc.trader_blazena.role
+look:
+  outfit: peasant
+  color: '#d9cfb8'
+  legs: '#5b4a3a'
+  wear:
+    - piece: skirt
+      color: '#8fa3a6'
+    - piece: apron
+      color: '#efe9da'
+    - piece: scarf
+      color: '#7d5a4a'
+  appearance:
+    body: slender
+    skin: olive
+    hair: short
+    hair_color: dark_brown
+    beard: none
+    outfit_color: sand
+idle: stand
+kit: wagon
+dialogue: dialogue.trader_blazena
+shop: shop.salt_trader

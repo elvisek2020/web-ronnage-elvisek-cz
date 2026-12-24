@@ -1,0 +1,30 @@
+# M6.4 (crow_cliffs, docs/milestones/M6.4.md §8): a pack: calls within 12 m.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.gale_wolf
+name_key: mob.gale_wolf.name
+level: 18
+appearance:
+  model: wolf
+  color: '#93a5b5'
+  scale: 1.2
+stats:
+  atk_speed: 1.2
+  attack_range: 1.7
+  hp: 830
+  matk: 0
+  mdef: 37
+  move_speed: 5.6
+  mp: 0
+  patk: 48
+  pdef: 46
+ai:
+  aggro_range: 7
+  leash_range: 30
+  type: aggressive
+  pack_call:
+    radius_m: 12
+xp: 1190
+sp: 99
+drop_table: drop.gale_wolf
+respawn_s: 35
+skills: []

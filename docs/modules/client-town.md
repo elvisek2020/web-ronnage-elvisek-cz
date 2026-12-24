@@ -128,6 +128,9 @@ chybějící textura. Kreslí se jen během rozplynutí (jinak vertex shader tro
 | brána                                                                        | věže a pilíře do 3,2 m s kamennou krytkou; sokl, jen když by postavu zakryl sám pahýl věže |
 | cokoli z rozplynuté budovy blíž než 2,6–4,6 m od kamery (`TOWN_FADE_NEAR_M`) | rozplyne se, nic neleží přes objektiv                                                      |
 
+Kdo stojí těsně před zdí (blíž, než kam sahá okap `BEYOND_M`), tomu dům nic nezakrývá: rozplyne se, jen když pohled vede skrz samotné
+zdi (`beforeTheWall`, hlášení od mlýna 23. 12.). Mlýn, maják a kulaté věže se měří kruhem, ne obdélníkem rekvizity.
+
 **Brána je celek:** všechny její díly mají jedno id (test) a ustoupí, jen když v cestě pohledu opravdu stojí patro nad průjezdem
 nebo věž (`gateParts`), ne celý kvádr. Průjezdem se tedy dívá skrz a brána zůstává celá; ověřeno na všech třech bránách zvenku, zevnitř
 i v průjezdu při náklonu 10, 17 a 35°. Díl hradby má uzavřené konce, takže po ústupu brány není vidět do duté zdi.

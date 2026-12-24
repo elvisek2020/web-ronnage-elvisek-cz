@@ -111,6 +111,23 @@ boards:
         min_level: 14
         objective: { id: a, kind: kill, mobs: [mob.vale_boar], count: 8 }
         rewards: { xp: 2500, sp: 208, currency: 120 }
+      # M6.4: Slaniska and Vraní útesy.
+      - id: contract.tide_swarm
+        min_level: 15
+        objective: { id: a, kind: kill, mobs: [mob.tide_hornet], count: 8 }
+        rewards: { xp: 3000, sp: 250, currency: 145 }
+      - id: contract.brine_boars
+        min_level: 16
+        objective: { id: a, kind: kill, mobs: [mob.brine_boar], count: 8 }
+        rewards: { xp: 3500, sp: 292, currency: 170 }
+      - id: contract.gale_pack
+        min_level: 18
+        objective: { id: a, kind: kill, mobs: [mob.gale_wolf], count: 10 }
+        rewards: { xp: 4600, sp: 383, currency: 245 }
+      - id: contract.basalt_road
+        min_level: 19
+        objective: { id: a, kind: deliver, item: item.basalt_shard, count: 10 }
+        rewards: { xp: 5300, sp: 442, currency: 500 }
 
 objects:
   # Along the quay and one on the western pier (SOUTH_QUEST_POINTS in tools/map-gen keeps the ground free).

@@ -462,7 +462,11 @@ describe('hunting on the coast (M6.3 §8)', () => {
   /** Spawns of harbor_vale: area names or circles beyond the old southern rim. */
   const coastMobs = (): MobTemplate[] => {
     const ids = zone.spawns
-      .filter((s) => ('center' in s ? s.center.z >= 1024 : s.area.startsWith('harbor_vale_')))
+      .filter((s) =>
+        'center' in s
+          ? s.center.z >= 1024 && s.center.x > 326 && s.center.x < 750
+          : s.area.startsWith('harbor_vale_'),
+      )
       .flatMap((s) => (s.rare ? [s.mob, s.rare.mob] : [s.mob]));
     return [...new Set(ids)].map(mobById);
   };

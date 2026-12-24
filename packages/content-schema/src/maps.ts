@@ -88,8 +88,8 @@ export type GroundType = z.output<typeof GroundTypeSchema>;
  * (sized: `width` = fall width, `height` = drop). Collision radii: docs/maps.md.
  * M6.3 (docs/milestones/M6.3.md §3.1, ADR 0053) appends the town kit of Kotvín, `town_house` …
  * `rubble` (`TOWN_PROP_MODELS`): buildings and fortifications are drawn by the client's town layer
- * (`render/town/town-layer.ts`), small pieces by `render/town/small-props.ts`. `salt_pan` and
- * `shipwreck` belong to release R2 (no R1 map uses them).
+ * (`render/town/town-layer.ts`), small pieces by `render/town/small-props.ts`; `salt_pan`,
+ * `shipwreck` and the basalt look of `standing_stone` on the coast came with M6.4.
  */
 export const PROP_MODELS = [
   'tree_pine',

@@ -6,20 +6,10 @@
  * pass road (corridor rule of §4.1).
  */
 import type { PropModel } from '@ronnage/content-schema';
-import {
-  cropAt,
-  groveCore,
-  groveDensity,
-  SCATTER_CLEARINGS,
-  SCATTER_SEED,
-  scatterCleared,
-  type CropKind,
-} from '@ronnage/shared';
+import { cropAt, type CropKind } from '@ronnage/shared';
 import {
   BIOME_INDEX,
   COLS,
-  distanceToRect,
-  distanceToSegment,
   expand,
   GROUND_INDEX,
   inRect,
@@ -27,6 +17,7 @@ import {
   pointAt,
   polylineBounds,
 } from './canvas';
+import { coastGroundAt, landBiomeAt } from './join-land';
 import { rect, type Point } from './layout';
 import { fbm, hashInts, hashString, valueNoise } from './random';
 import {
@@ -36,15 +27,17 @@ import {
   SILVER_FALLS,
   SOUTH_ROADS,
   SOUTH_Z0,
+  STRIBRNICE_FORD,
   ZONE_DEPTH_M,
-  SCARP_WIDTH_M,
   ZONE_WIDTH_M,
   type SouthField,
 } from './south-layout';
-import { PASS_FLOOR_M } from './south-heights';
 import { southSeed } from './south-shape';
-import { corridorDistance, disc, round2, type SouthCtx } from './south-canvas';
+import { disc, round2, type SouthCtx } from './south-canvas';
+import { fence } from './place-prop';
 import { RIVER_BRIDGE, SUBURB, TOWN_HOUSES, insideWalls } from './south-town';
+import { inletDistance } from './west-tides';
+import { naturalGroundOf } from './world';
 import { ROAD_HALF_WIDTH_M } from './world-layout';
 
 const G = GROUND_INDEX;
@@ -62,18 +55,13 @@ export function roadDistance(x: number, z: number): number {
 
 // --- natural ground, sea, river -----------------------------------------------------------------------
 
-/** Biomes (8 m blocks): the old ones reach a few metres over the edge, under the rock of the rim. */
+/** Biomes (8 m blocks). */
 export function paintBiomes(ctx: SouthCtx): void {
   const { canvas, seed } = ctx;
   const block = 16;
-  const lastNorth = (SOUTH_Z0 * 2 - 1) * COLS;
   for (let bz = SOUTH_Z0 / 8; bz < ZONE_DEPTH_M / 8; bz++) {
     for (let bx = 0; bx < COLS / block; bx++) {
-      const reach = 4 + 14 * valueNoise(southSeed(seed, 20), bx * 8, 0, 40);
-      const old = bz * 8 + 4 - SOUTH_Z0 < reach;
-      const biome = old
-        ? (canvas.biome[lastNorth + bx * block] as number)
-        : BIOME_INDEX.harbor_vale;
+      const biome = BIOME_INDEX[landBiomeAt(bx * 8 + 4, bz * 8 + 4, seed)];
       for (let r = bz * block; r < (bz + 1) * block; r++) {
         canvas.biome.fill(biome, r * COLS + bx * block, r * COLS + (bx + 1) * block);
       }
@@ -81,74 +69,39 @@ export function paintBiomes(ctx: SouthCtx): void {
   }
 }
 
-/** Meadows with copses, wooded mountain feet, rock of the closed slices and the rim, sea, beach. */
+/** Natural ground of every region of the coast, the mountains of its edges, sea and beach. */
 export function paintNaturalGround(ctx: SouthCtx): void {
   const { canvas, seed, shape } = ctx;
   const n = (k: number) => southSeed(seed, k);
   const coast = Array.from({ length: COLS }, (_, c) => shape.coast((c + 0.5) / 2));
-  const foot = Array.from({ length: COLS }, (_, c) => shape.ridgeFoot((c + 0.5) / 2));
-  let rowZ = Number.NaN;
-  let west = 0;
-  let east = 0;
   canvas.forRect(rect(0, SOUTH_Z0, ZONE_WIDTH_M, ZONE_DEPTH_M), (index, x, z) => {
-    const col = index % COLS;
-    if (z !== rowZ) {
-      rowZ = z;
-      west = shape.west(z);
-      east = shape.east(z);
-    }
-    const shoreZ = coast[col] as number;
-    if (z > shoreZ) {
+    const shoreZ = coast[index % COLS] as number;
+    const inlet = inletDistance(x, z, seed);
+    if (z > shoreZ || inlet < 0) {
       canvas.ground[index] = G.water;
       canvas.blocked[index] = 1;
       return;
     }
-    // How deep the cell lies in the open land (< 0 = in the mountains).
-    const side = Math.min(x - west, east - x);
-    const rim = z - (foot[col] as number);
-    if (side < -70) {
+    if (shape.rim(x, z) > 0) {
       canvas.ground[index] = G.rock;
       canvas.blocked[index] = 1;
       return;
     }
-    const inland = Math.min(side, rim);
-    const edge = 16 * fbm(n(21), x, z, 26);
-    if (inland < 0) {
-      // Forest climbs the feet of the mountains and frays out into bare rock.
-      // The southern face of the rim keeps woods on its lower third and grass on its ledges: its steep
-      // cells turn to rock in the slope rule.
-      const wooded = inland > -4 - 1.6 * edge || (rim < 0 && rim > -26 - 0.6 * edge && side > -12);
-      // The scarp at the edge of the open land is bare: blocked ground has to look blocked.
-      canvas.ground[index] =
-        inland > -SCARP_WIDTH_M
-          ? G.rock
-          : wooded
-            ? G.forest
-            : rim < 0 && side > -30
-              ? G.grass
-              : G.rock;
-      canvas.blocked[index] = 1;
+    canvas.blocked[index] = 0;
+    // Ground follows the borders at cell resolution, frayed over a few metres.
+    const fray = 9 * (fbm(n(21), x, z, 13) - 0.5);
+    const biome = landBiomeAt(x + fray, z + fray, seed);
+    if (biome !== 'salt_flats' && biome !== 'crow_cliffs' && biome !== 'harbor_vale') {
+      canvas.ground[index] = G[naturalGroundOf(biome, x, z, seed)];
       return;
     }
-    canvas.blocked[index] = 0;
-    let ground: number = G.grass;
-    if (inland < edge - 5 && shoreZ - z > 12) ground = G.forest;
-    else if (isCopse(x, z, 0.3 * (valueNoise(n(22), x, z, 9) - 0.5))) ground = G.forest;
-    // One beach from the tower at the river mouth to the rock of the lighthouse.
-    const beach = 6 + 9 * valueNoise(n(23), x, z, 19) + (x > 616 && x < 700 ? 2.5 : 0);
-    // The shore distance along z is close enough: the coast runs mostly east–west.
-    if (shoreZ - z < beach) ground = G.sand;
-    canvas.ground[index] = ground;
+    // One beach from the tower at the river mouth to the rock of the lighthouse (the distance along z is close enough:
+    // the coast runs mostly east–west).
+    const beach =
+      biome === 'harbor_vale' &&
+      shoreZ - z < 6 + 9 * valueNoise(n(23), x, z, 19) + (x > 616 && x < 700 ? 2.5 : 0);
+    canvas.ground[index] = beach ? G.sand : G[coastGroundAt(biome, x, z, seed, shoreZ)];
   });
-}
-
-/** Forest floor under the groves of the shared scatter; it thins out towards the clearings. */
-function isCopse(x: number, z: number, ragged: number): boolean {
-  const core = groveCore(groveDensity(SCATTER_SEED, x, z)) + ragged;
-  if (core < 0.4) return false;
-  let clearing = Infinity;
-  for (const area of SCATTER_CLEARINGS) clearing = Math.min(clearing, distanceToRect(area, x, z));
-  return core > 0.4 + 0.8 * (1 - clearing / 14) && !scatterCleared(x, z);
 }
 
 export function paintRiver(ctx: SouthCtx): void {
@@ -179,6 +132,31 @@ export function paintRiver(ctx: SouthCtx): void {
       canvas.ground[index] = valueNoise(southSeed(seed, 25), x, z, 13) > 0.46 ? G.sand : G.mud;
     }
   });
+}
+
+/** The ford of Stříbrnice and the standing stones that mark both its ends, like at the fords of the old land. */
+export function paintFord(ctx: SouthCtx): void {
+  const { canvas, props } = ctx;
+  const [a, b] = STRIBRNICE_FORD.points as readonly [Point, Point];
+  const wet: Point[] = [];
+  canvas.forRect(polylineBounds([a, b], 3), (index, x, z) => {
+    const { distance } = nearestOnPolyline([a, b], x, z);
+    if (distance > STRIBRNICE_FORD.halfWidthM || canvas.ground[index] !== G.water) return;
+    canvas.ground[index] = G.ford;
+    canvas.blocked[index] = 0;
+    wet.push({ x, z });
+  });
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  const [ux, uz] = [(b.x - a.x) / length, (b.z - a.z) / length];
+  const along = wet.map((p) => (p.x - a.x) * ux + (p.z - a.z) * uz);
+  for (const s of [Math.min(...along) - 1.2, Math.max(...along) + 1.2]) {
+    for (const side of [-1, 1]) {
+      const x = round2(a.x + ux * s - uz * side * 2.7);
+      const z = round2(a.z + uz * s + ux * side * 2.7);
+      props.push({ model: 'standing_stone', x, z, rotationDeg: side * 12, scale: 0.8 });
+      disc(canvas, x, z, 0.5);
+    }
+  }
 }
 
 // --- fields, orchards, avenues ------------------------------------------------------------------------
@@ -353,7 +331,7 @@ function fenceField(ctx: SouthCtx, field: SouthField, edge: number): void {
 
 // --- roads --------------------------------------------------------------------------------------------
 
-/** Road bands (dirt, gravel verge) of the coast and through the pass; the stone bridge. */
+/** Road bands (dirt, gravel verge) of the coast. */
 export function paintRoads(ctx: SouthCtx): void {
   const { canvas, seed } = ctx;
   const keep = new Set<number>([G.cobble, G.bridge, G.boardwalk]);
@@ -361,23 +339,15 @@ export function paintRoads(ctx: SouthCtx): void {
     canvas.forRect(polylineBounds(road.points, 5), (index, x, z) => {
       const d = nearestOnPolyline(road.points, x, z).distance;
       // The verge frays a little; the road band keeps its width (rules of content-build).
-      const verge = VERGE_M + (z >= SOUTH_Z0 ? valueNoise(southSeed(seed, 27), x, z, 4) - 0.3 : 0);
+      const verge = VERGE_M + valueNoise(southSeed(seed, 27), x, z, 4) - 0.3;
       if (d > ROAD_HALF_WIDTH_M + Math.max(verge, 1)) return;
       const ground = canvas.ground[index] as number;
       if (keep.has(ground) || ground === G.water) return;
-      if (z < SOUTH_Z0 && ground === G.dirt) return;
-      if (z >= SOUTH_Z0 && ctx.built[index]) return; // houses, towers
+      if (z < SOUTH_Z0 || ctx.built[index]) return; // the old land; houses, towers
       canvas.ground[index] = d <= ROAD_HALF_WIDTH_M ? G.dirt : G.sand;
       canvas.blocked[index] = 0;
     });
   }
-  // The rim inside the cutting of the pass opens (the slope rule closes its steep sides again).
-  canvas.forRect(rect(440, 960, 560, SOUTH_Z0 + 60), (index, x, z) => {
-    const d = corridorDistance(x, z);
-    if (d > PASS_FLOOR_M) return;
-    canvas.blocked[index] = 0;
-    if (canvas.ground[index] === G.rock) canvas.ground[index] = d < 4.4 ? G.sand : G.rock;
-  });
 }
 
 export function placeBridge(ctx: SouthCtx): void {
@@ -407,28 +377,6 @@ export function placeBridge(ctx: SouthCtx): void {
 }
 
 // --- places outside the walls ---------------------------------------------------------------------------
-
-/** A fence along a → b (≤ 12 m pieces, blocked line), like the fences of the north. */
-export function fence(ctx: SouthCtx, a: Point, b: Point): void {
-  const { canvas, props } = ctx;
-  const length = Math.hypot(b.x - a.x, b.z - a.z);
-  canvas.forRect(polylineBounds([a, b], 1), (index, x, z) => {
-    if (distanceToSegment(x, z, a, b) <= 0.3) canvas.blocked[index] = 1;
-  });
-  const count = Math.ceil(length / 12);
-  for (let k = 0; k < count; k++) {
-    const t = (k + 0.5) / count;
-    props.push({
-      model: 'fence',
-      x: round2(a.x + (b.x - a.x) * t),
-      z: round2(a.z + (b.z - a.z) * t),
-      rotationDeg: round2((Math.atan2(b.z - a.z, b.x - a.x) * 180) / Math.PI),
-      width: round2(length / count),
-      depth: 0.3,
-      height: 1.2,
-    });
-  }
-}
 
 /** The farm at the salt road, the yard of the windmill, gardens of Zářečí, the lighthouse rock. */
 export function dressOutskirts(ctx: SouthCtx): void {

@@ -1,0 +1,29 @@
+# M6.4 (salt_flats, docs/milestones/M6.4.md §8): rare, instead of a boar of salt_flats_4.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml); checked by tools/sim-runner tempo.test.ts.
+id: mob.brine_matriarch
+name_key: mob.brine_matriarch.name
+level: 17
+rank: rare
+appearance:
+  model: boar
+  color: '#e6ddcf'
+  scale: 1.8
+stats:
+  atk_speed: 0.9
+  attack_range: 1.7
+  hp: 1955
+  matk: 0
+  mdef: 41
+  move_speed: 5
+  mp: 0
+  patk: 50
+  pdef: 50
+ai:
+  aggro_range: 7
+  leash_range: 30
+  type: aggressive
+xp: 4380
+sp: 365
+drop_table: drop.brine_matriarch
+respawn_s: 15
+skills: []

@@ -1,7 +1,7 @@
 /**
  * M6.3 §11: where a character wakes up after death on the REAL map, with the port town Kotvín known by
  * default. Nearest respawn point (straight line) whose stone the character knows; so a death in the far
- * south of the old lands now leads to the coast instead of to Lipovec (release note).
+ * south of the old lands now leads to the coast instead of to Lipovec (release note). M6.4: and every stone can be travelled to.
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
@@ -13,6 +13,7 @@ import {
   GAME_MODULES,
   Position,
   PRESENCE_COMMANDS,
+  TRAVEL_COMMANDS,
   VITALS_COMMANDS,
   type DiscoveryRestorePayload,
   type SpawnPayload,
@@ -74,6 +75,40 @@ function wakeUp(at: { x: number; z: number }, known: readonly string[] = []): st
   return pointId;
 }
 
+describe('waystones of the real map (M6.4)', () => {
+  it('from the first one to every other: known, travelled to, standing on free ground beside it', () => {
+    const zone = content.zones[ZONE_ID]!;
+    const grid = scenarioGrid(content, ZONE_ID);
+    const [first, ...others] = zone.waystones!;
+    expect(others.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(['rakosna_south', 'solnicky', 'podmajaci', 'utesy']),
+    );
+    for (const stone of others) {
+      const sim = createTestSimulation({ modules: GAME_MODULES, seed: 11, content });
+      const position = { x: first!.x, z: first!.z + 2.5, heading: 0 };
+      const payload = {
+        characterId: 'char-a',
+        name: 'Poutnik',
+        classId: 'class.warden',
+        zoneId: ZONE_ID,
+        position,
+      } satisfies SpawnPayload;
+      sim.enqueue({ type: PRESENCE_COMMANDS.spawn, actor: null, payload });
+      sim.step();
+      const hero = findPlayerEntity(sim.world, 'char-a')!;
+      const restore = { entity: hero, waystones: [stone.id], landmarks: [] };
+      sim.enqueue({ type: DISCOVERY_COMMANDS.restore, actor: null, payload: restore });
+      sim.step();
+      sim.enqueue({ type: TRAVEL_COMMANDS.start, actor: hero, payload: { to: stone.id } });
+      for (const { result } of sim.step().commands) expect(result, stone.id).toEqual({ ok: true });
+      for (let k = 0; k < 50; k++) sim.step();
+      const { x, z } = sim.world.require(hero, Position);
+      expect(Math.hypot(x - stone.x, z - stone.z), stone.id).toBeLessThan(4.6);
+      expect(grid.blocked[cellIndexAt(grid, x, z)], stone.id).toBe(0);
+    }
+  });
+});
+
 describe('respawn on the real map (M6.3 §11)', () => {
   it('a newcomer who dies at (600, 800) wakes in Kotvín, near Rákosná only when it knows it', () => {
     expect(wakeUp({ x: 600, z: 800 })).toBe('kotvin');
@@ -81,7 +116,7 @@ describe('respawn on the real map (M6.3 §11)', () => {
     expect(wakeUp({ x: 600, z: 800 }, ['rakosna', 'hlaska'])).toBe('hlaska');
   });
 
-  it('everybody who dies on the coast wakes in Kotvín, whatever else they know', () => {
+  it('everybody who dies in the meadows of Kotvín wakes there, whatever else they know', () => {
     const all = ['rakosna', 'sedlo', 'hlaska'];
     for (const at of [
       { x: 516, z: 1438 },
@@ -91,6 +126,18 @@ describe('respawn on the real map (M6.3 §11)', () => {
     ]) {
       expect(wakeUp(at, all), `(${at.x}, ${at.z})`).toBe('kotvin');
     }
+  });
+
+  it('Slaniska and Vraní útesy wake in their village once its stone is known, else in Kotvín (M6.4)', () => {
+    const west = { x: 100, z: 1400 };
+    const east = { x: 960, z: 1440 };
+    expect(wakeUp(west)).toBe('kotvin');
+    expect(wakeUp(west, ['solnicky'])).toBe('solnicky');
+    expect(wakeUp(east)).toBe('kotvin');
+    expect(wakeUp(east, ['podmajaci'])).toBe('podmajaci');
+    // The stone of the cliffs and the one of Zvěd Vít are for travelling only.
+    expect(wakeUp({ x: 905, z: 1252 }, ['utesy'])).toBe('kotvin');
+    expect(wakeUp({ x: 466, z: 594 }, ['rakosna_south'])).not.toBe('rakosna_south');
   });
 
   it('the alder wood wakes in its camp once its stone is known, else far away', () => {
