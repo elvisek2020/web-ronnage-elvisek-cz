@@ -130,8 +130,12 @@ describe('the repository around the shell', { skip: !inRepository }, () => {
     const workflow = read('../../.github/workflows/desktop.yml');
     const triggers = /^on:\n((?: .*\n)+)/m.exec(workflow)?.[1];
     assert.equal(triggers, "  workflow_dispatch:\n  push:\n    tags: ['desktop-v*']\n");
-    // A tag of the shell does not run the CI of the game either.
-    assert.match(read('../../.github/workflows/ci.yml'), /\n {2}push:\n {4}branches: \['\*\*'\]\n/);
+    // A tag of the shell does not run the CI of the game either (a push filter with branches alone ignores
+    // tags), nor does `main`: there docker.yml runs it before the images.
+    assert.match(
+      read('../../.github/workflows/ci.yml'),
+      /\n {2}push:\n {4}branches: \['\*\*', '!main'\]\n {2}pull_request:\n/,
+    );
   });
 
   it('is built only from main and asks for a new version before macOS and before the push', () => {
