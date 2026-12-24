@@ -867,6 +867,12 @@ async function execute(
         deps.out(`${targetDisplay(target.value)} already has role ${command.role}.\n`);
         return EXIT_OK;
       }
+      // M4.19 (ADR 0064): the database would refuse it as well (`account_bot_ck`).
+      const profile = await repo.joinProfile(target.value.accountId, new Date(deps.now()));
+      if (profile?.kind === 'bot') {
+        deps.err(`${targetDisplay(target.value)} is a bot of the server: it cannot have a role.\n`);
+        return EXIT_ERROR;
+      }
       const previous = await repo.setRole(
         target.value.accountId,
         command.role,

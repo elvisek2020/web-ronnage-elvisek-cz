@@ -1,0 +1,147 @@
+# M4.19 (docs/milestones/M4.19.md, ADR 0064): bots of the server. The tab „Boti“ of „Správa hry“, results of its
+# commands, the sign for players and the server line of „Monitor výkonu“. The loader merges this file with
+# cs.yaml. Required keys: tools/content-build/src/bots-i18n-keys.ts. Informal, gender-neutral.
+ui.bots:
+  # For every player.
+  name: Pocestný
+  sign_label: Pocestný, postava řízená hrou
+  target_hint: Postavu řídí hra.
+  map_legend: Pocestní, řídí je hra
+ui.admin.tab_bots: Boti
+ui.admin.bot_tag: bot
+# Follows the sentence with the number of characters.
+ui.admin.bots_count: '{count, plural, one {K tomu # bot.} few {K tomu # boti.} other {K tomu # botů.}}'
+ui.admin.bots:
+  # The feature is off on this server.
+  disabled: Boti jsou na tomto serveru vypnutí.
+  disabled_hint: 'Zapnou se proměnnou BOTS_SERVICE_TOKEN (aspoň 32 znaků) v nastavení serveru a službou bots, viz README, „Před nasazením M4.19“.'
+  read_only: Boty mění jen admin. Tady vidíš, co právě dělají.
+  # State of the service.
+  service: Služba botů
+  service_none: ještě se neozvala
+  service_ok: běží
+  service_silent: 'neodpovídá, naposledy před {seconds, number, integer} s'
+  service_outdated: má jinou verzi než server, je potřeba její nový image
+  service_version: 'verze {version}'
+  # Live numbers.
+  wanted: Má být
+  online: Ve hře
+  joining: Na cestě
+  errors: Chyby za 10 minut
+  errors_none: žádné
+  # Reasons of failures, other = the reason as the service sent it.
+  error_reason: '{reason, select, join_failed {vstup se nepovedl} join_refused {server vstup odmítl} session {nedostali přihlášení} lost {spadlo spojení} timeout {server neodpověděl včas} rate_limited {příliš rychlé vstupy} other {{reason}}}'
+  error_line: '{reason}: {count, number, integer}'
+  # Life.
+  life: Oživení
+  life_hint: Pocestní chodí po cestách, odpočívají, loví a plní první úkoly. Hráčům ustupují.
+  life_on: Zapnuto
+  life_off: Vypnuto
+  life_asleep: 'Zapnuto, teď je mimo dobu {from, number, integer}–{to, number, integer} h.'
+  life_moving_in: 'Přicházejí po jednom, všichni budou ve hře asi za {minutes, number, integer} min.'
+  life_moving_out: 'Odcházejí po jednom, poslední odejde asi za {minutes, number, integer} min.'
+  life_covered: Teď běží zátěžový test, oživení počká.
+  life_ends: 'Samo skončí za {time}.'
+  life_left: '{days, plural, =0 {} one {# den a } few {# dny a } other {# dní a }}{hours, number, integer} h {minutes, number, integer} min'
+  count: Počet botů
+  hours: Denní doba
+  hours_all: celý den
+  hours_from: od
+  hours_to: do
+  hours_unit: h
+  hours_same: Začátek a konec se musí lišit.
+  regions: Kraje
+  regions_all: podle úrovně bota
+  region_levels: 'úroveň {min, number, integer}–{max, number, integer}'
+  regions_high: Boti začínají na první úrovni a v těchto krajích by neměli co lovit, takže by postávali u osad. Přidej i kraj od první nebo druhé úrovně.
+  ends: Automatický konec
+  ends_never: nikdy
+  ends_left: 'za {time}'
+  ends_hours: '{count, plural, one {za # hodinu} few {za # hodiny} other {za # hodin}}'
+  ends_days: '{count, plural, one {za # den} few {za # dny} other {za # dní}}'
+  life_start: Zapnout oživení
+  life_save: Uložit změny
+  life_stop: Vypnout
+  # Load test.
+  load: Zátěžový test
+  load_hint: 'Zjistí, co s hrou udělá plný server. Boti nejdřív obklopí tvoji postavu, pak se rozejdou po světě. Zůstaň ve hře a hraj. Boti v testu nikomu neustupují: loví a sbírají, co je kolem.'
+  load_players_warning: '{count, plural, one {Ve hře je ještě # hráč.} few {Ve hře jsou ještě # hráči.} other {Ve hře je ještě # hráčů.}} Hra se jim může zpomalit a boti v testu neustupují: loví a sbírají i to, co by chtěli hráči.'
+  load_minutes: Délka
+  load_minutes_value: '{count, plural, one {# minuta} few {# minuty} other {# minut}}'
+  load_start: Spustit test
+  load_stop: Zastavit test
+  load_running: 'Krok {step, number, integer} z {steps, number, integer}, zbývá {time}'
+  load_ends: 'Celý test skončí za {time}.'
+  load_around: 'Boti se drží kolem postavy {name}.'
+  # A notice in the world when the panel is closed.
+  load_ended: 'Zátěžový test: {outcome}. Čísla najdeš ve Správě hry na záložce Boti.'
+  load_confirm: Spustit zátěžový test?
+  stop_all: Odvolat všechny boty
+  step_none: '{count, plural, =0 {bez botů} other {# botů}}'
+  step_gathered: '{count, plural, one {# bot pohromadě} few {# boti pohromadě} other {# botů pohromadě}}'
+  step_spread: '{count, plural, one {# bot po světě} few {# boti po světě} other {# botů po světě}}'
+  # Report of a load test.
+  reports: Poslední testy
+  last: Poslední výsledek
+  last_more: Zobrazit čísla
+  # The answer in words: {step} = the hardest step, {pct} = share of the time a tick has.
+  verdict_reserve: 'Server stíhal s velkou rezervou. I v nejtěžším kroku ({step}) mu stačilo {pct, number, integer} % času, který na výpočet má.'
+  verdict_enough: 'Server stíhal, ale velká rezerva už to není. V nejtěžším kroku ({step}) potřeboval {pct, number, integer} % času, který na výpočet má.'
+  verdict_near: 'Server stíhal jen tak tak. V nejtěžším kroku ({step}) potřeboval {pct, number, integer} % času, který na výpočet má.'
+  verdict_over: 'Server nestíhal. Nejhorší to bylo v kroku {step}, hra se při tom mohla sekat.'
+  # The guard ended the first step.
+  verdict_alone: Server nestíhal už sám, ještě než boti přišli. Brzdí ho něco jiného, zkus test později.
+  verdict_nothing: Test skončil dřív, než se s boty stihlo něco změřit.
+  verdict_joined: 'Do hry se dostalo nejvýš {joined, number, integer} z {count, number, integer} botů, výsledek platí jen pro ně.'
+  verdict_early: 'Na plný počet {count, plural, one {# bota} few {# botů} other {# botů}} už test nedošel.'
+  legend: Co čísla znamenají
+  about_joined: Kolik botů bylo v tom kroku nejvíc ve hře.
+  about_tick: Jak dlouho serveru průměrně trvá jeden výpočet hry (tick). Dělá jich deset za sekundu.
+  about_p95: 95 ze 100 výpočtů bylo rychlejších.
+  about_p99: 99 ze 100 výpočtů bylo rychlejších. Podle tohohle čísla se pozná, jestli server stíhá.
+  about_max: Nejdelší jediný výpočet. Jeden delší než 100 ms nevadí, v pohybu ho skoro nejde poznat.
+  about_cpu: Kolik procesoru si server hry vzal, 100 % je jedno jádro.
+  about_memory: Kolik paměti server hry zabíral.
+  about_loop: O kolik se opozdilo ostatní, co server dělá, třeba odpovědi hráčům. 99 ze 100 zpoždění bylo menších.
+  about_messages: Kolik zpráv poslali hráči a boti za sekundu.
+  about_errors: Nepovedené vstupy a spadlá spojení botů.
+  reports_empty: Zatím žádný test neproběhl.
+  report_title: '{at, date, short} {at, time, short}, {count, plural, one {# bot} few {# boti} other {# botů}}'
+  outcome: '{outcome, select, finished {doběhl celý} stopped {zastavený ze Správy hry} guard {zastavil ho server, nestíhal} service_lost {skončil, služba botů přestala odpovídat} anchor_left {skončil, postava odešla ze hry} closed {skončil údržbou} restart {přerušil ho restart serveru} other {{outcome}}}'
+  report_copy: Zkopírovat jako text
+  report_copied: Výsledek testu je ve schránce.
+  report_copy_failed: Zkopírovat se nepovedlo.
+  report_version: 'Verze serveru {version}.'
+  col_step: Krok
+  col_joined: Ve hře
+  col_tick: Tick průměr
+  col_p95: p95
+  col_p99: p99
+  col_max: Nejvíc
+  col_cpu: Procesor
+  col_memory: Paměť
+  col_loop: Zdržení p99
+  col_messages: Zprávy
+  col_errors: Chyby
+  ms: '{value, number, ::.0} ms'
+  percent: '{value, number, integer} %'
+  megabytes: '{value, number, integer} MB'
+  per_second: '{value, number, integer}/s'
+  budget_hint: 'Tick má na práci {budget, number, integer} ms. 100 % procesoru je jedno jádro.'
+ui.gm.result:
+  bots_disabled: Boti jsou na tomto serveru vypnutí.
+  bots_service_offline: Služba botů neodpovídá, test nejde spustit.
+  bots_load_running: Zátěžový test už běží.
+  bots_not_running: Není co zastavit.
+  bots_unknown_region: 'Kraj {name} tahle zóna nemá.'
+  bots_no_anchor: Tvoje postava není ve hře.
+  bots_watch: Stav botů se sleduje.
+  bots_reports: '{count, plural, one {Je uložený # test.} few {Jsou uložené # testy.} other {Je uloženo # testů.}}'
+  bots_life: '{count, plural, =0 {Oživení je vypnuté.} one {Oživení je zapnuté, # bot.} few {Oživení je zapnuté, # boti.} other {Oživení je zapnuté, # botů.}}'
+  bots_load_started: 'Zátěžový test začal: {count, plural, one {# bot} few {# boti} other {# botů}}, {minutes, plural, one {# minuta} few {# minuty} other {# minut}}.'
+  bots_stopped: Boti odcházejí.
+# Answer to a player who blocks or reports a bot.
+ui.moderation.result.bot: '{name} je pocestný: postavu řídí hra, nikdo za ní nesedí. Když dělá něco divného, pošli to prosím přes Nahlásit chybu.'
+ui.monitor.server: Server
+ui.monitor.server_value: 'procesor {cpu, number, integer} %, paměť {memory, number, integer} MB'
+ui.monitor.server_bots: '{count, plural, one {# bot} few {# boti} other {# botů}}'

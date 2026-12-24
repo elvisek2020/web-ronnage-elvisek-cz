@@ -1,4 +1,5 @@
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
+import { type BotMetrics, createBotMetrics } from './bot-metrics'; // M4.19
 import { createNpcMetrics, type NpcMetrics } from './npc-metrics'; // M6
 import { createQuestMetrics, type QuestMetrics } from './quest-metrics'; // M6.1
 import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
@@ -273,6 +274,8 @@ export interface ServerMetrics {
   readonly quests: QuestMetrics;
   /** M4.15: long walks and the staff test mode (comfort-metrics.ts). */
   readonly comfort: ComfortMetrics;
+  /** M4.19: bots of the server (bot-metrics.ts). */
+  readonly bots: BotMetrics;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
@@ -311,7 +314,11 @@ export function createMetrics(): ServerMetrics {
       buckets: TICK_BUCKETS_MS,
       registers,
     }),
-    ccu: new Gauge({ name: 'ronnage_ccu', help: 'Concurrently connected clients', registers }),
+    ccu: new Gauge({
+      name: 'ronnage_ccu',
+      help: 'Concurrently connected clients (M4.19: without bots of the server)',
+      registers,
+    }),
     msgsIn: new Counter({
       name: 'ronnage_msgs_in_total',
       help: 'Client messages received',
@@ -816,5 +823,6 @@ export function createMetrics(): ServerMetrics {
     npc: createNpcMetrics(registers), // M6
     quests: createQuestMetrics(registers), // M6.1
     comfort: createComfortMetrics(registers), // M4.15
+    bots: createBotMetrics(registers), // M4.19
   };
 }

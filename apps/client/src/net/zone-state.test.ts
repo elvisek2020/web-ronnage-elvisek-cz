@@ -1,7 +1,12 @@
 import type { LootStateView, MobStateView, PlayerStateView } from '@ronnage/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoomLike } from './connection';
-import { watchZoneState, type ZoneStateCallbacks, type ZoneStateListener } from './zone-state';
+import {
+  snapshotOf,
+  watchZoneState,
+  type ZoneStateCallbacks,
+  type ZoneStateListener,
+} from './zone-state';
 
 type PlayerHandler = (player: PlayerStateView, key: string) => void;
 type MobHandler = (mob: MobStateView, key: string) => void;
@@ -141,6 +146,13 @@ describe('watchZoneState', () => {
       handler({ ...base, id: 8, appearance: undefined as unknown as string }, '8'),
     );
     expect(events.playerAdded.mock.calls[1]?.[0].appearance).toBe('');
+  });
+
+  it('says who is a bot of the server; a missing field is a player (M4.19)', () => {
+    const view = { id: 1, name: 'Vlypryka' } as PlayerStateView;
+    expect(snapshotOf({ ...view, bot: true }).bot).toBe(true);
+    expect(snapshotOf({ ...view, bot: false }).bot).toBeUndefined();
+    expect(snapshotOf(view).bot).toBeUndefined();
   });
 
   it('unsubscribes everything, including per-player change handlers', () => {

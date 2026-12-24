@@ -15,6 +15,7 @@ import type { ServerNoticeMessage } from './maintenance';
 import type { NpcServerMessages } from './npc';
 import type { QuestServerMessages } from './quests';
 import type { ServerPerfServerMessages } from './server-perf';
+import type { BotsServerMessages } from './bots';
 import type { SitRejectedMessage, SitStateMessage } from './rest';
 import type { TravelServerMessages } from './travel';
 import type {
@@ -374,6 +375,7 @@ export interface SelfMessage {
  * ./admin-tools.ts (`AdminToolsServerMessages`).
  * M4.15 (protocol v10, additive): `super_state` (./super-mode.ts) and `route_ended` (./route.ts).
  * M4.16 (protocol v11, additive): `skill_approach` (./skills.ts), `server_perf` (./server-perf.ts).
+ * M4.19 (protocol v11, additive): `gm_bots`, `gm_bots_reports` (./bots.ts).
  * M6 (protocol v11): `npc_*` and `shop_*` come from ./npc.ts (`NpcServerMessages`).
  */
 export interface ServerMessages
@@ -387,7 +389,8 @@ export interface ServerMessages
     NpcServerMessages,
     QuestServerMessages,
     HazardServerMessages,
-    ServerPerfServerMessages {
+    ServerPerfServerMessages,
+    BotsServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

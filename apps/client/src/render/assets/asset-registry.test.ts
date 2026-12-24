@@ -201,8 +201,14 @@ describe('cloneModel', () => {
     const disposed = vi.fn();
     (meshA.material as MeshLambertMaterial).addEventListener('dispose', disposed);
     template.geometry.addEventListener('dispose', disposed);
+    // The renderer gives every skeleton it draws a texture of its bones.
+    meshA.skeleton.computeBoneTexture();
+    meshB.skeleton.computeBoneTexture();
+    meshA.skeleton.boneTexture?.addEventListener('dispose', disposed);
     disposeClone(a);
-    expect(disposed).toHaveBeenCalledTimes(1);
+    expect(disposed).toHaveBeenCalledTimes(2);
+    expect(meshA.skeleton.boneTexture).toBeNull();
+    expect(meshB.skeleton.boneTexture).not.toBeNull();
   });
 });
 

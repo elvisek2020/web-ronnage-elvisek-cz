@@ -420,11 +420,12 @@ Zapnutý ukáže celý panel (`.perf`) vlevo dole mezi pilulkou běhu a chatem, 
 | 1     | FPS za poslední sekundu, nejhorší 1 % (průměr nejpomalejšího 1 % z 600 snímků), čas snímku a z toho podíl skriptu |
 | 2     | odezva (medián 5) a kolísání (průměrný rozdíl sousedních, 10 vzorků), velikost obrazu a kvalita                   |
 | 3     | volání vykreslení, trojúhelníky, textury (celý snímek se všemi průchody)                                          |
-| 4     | hráči, tvorové a lidé v okolí, „Zkopírovat měření“                                                                |
+| 4     | hráči, tvorové a lidé v okolí, M4.19 i boti (kreslí se jako hráči), „Zkopírovat měření“                           |
 | 5     | jen `gm` a `admin`: tick serveru (`server_perf` každé 2 s; hráči ho server neposílá)                              |
+| 6     | M4.19, jen `gm` a `admin`: procesor a paměť procesu serveru (100 % = jedno jádro), počet botů v zóně              |
 
 - **Barva** patří jen číslu, které je problém: nejhorší 1 % pod 20 FPS, odezva přes 150 ms, tick od 80 % svého
-  času (`PerfLine.bad`). Druhé sloupce prvních dvou řádků začínají na stejném místě.
+  času, procesor serveru od 80 % jednoho jádra (`PerfLine.bad`). Druhé sloupce prvních dvou řádků začínají na stejném místě.
 - **Podíl skriptu** = čas uvnitř našeho snímku kreslicí smyčky ku času mezi snímky. Vytížení procesoru
   a grafiky prohlížeč neprozradí, proto tu není. Neznámá hodnota je „–“, mezera přes 1 s (skrytá záložka)
   není pomalý snímek a měření začne znovu.
@@ -437,6 +438,14 @@ Zapnutý ukáže celý panel (`.perf`) vlevo dole mezi pilulkou běhu a chatem, 
 - **Kopie a hlášení:** `perfText` = panel, verze, čas, zóna a pozice, prohlížeč a okno, nejvýš 1200 znaků, nikdy
   jméno ani e-mail. Totéž (z chvíle otevření dialogu) jde se zapnutým monitorem do „Nahlásit chybu“
   jako `context.performance`; dialog to říká a správci to uvidí v detailu hlášení i v `reports show`.
+
+## Znak pocestného (M4.19)
+
+Bota serveru (`PlayerSnapshot.bot`) pozná každý: na jmenovce má malou postavu s holí a tlumenější jméno
+(`nameplate--bot`, `render/players.ts`), v rámečku cíle řádek „Pocestný. Postavu řídí hra.“ (vysvětlení ustoupí, když má bot cíl). Kresba je
+jedna, `ui/bot-sign.ts` se `styles/bot-sign.css`. Vypnout to nejde. „Ve hře je N hráčů“ ani „V okolí“ boty nepočítají. Na minimapě
+a mapách jsou menší a šedozelení (`BOT_COLOR`), pod skutečnými hráči. Nová úroveň bota ukáže jen kruh, bez nápisu přes obrazovku. Test
+`ui/bot-sign.test.ts`.
 
 ## Rozmístění (`ui/styles/gauges.css`)
 

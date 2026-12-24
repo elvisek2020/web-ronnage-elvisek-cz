@@ -225,7 +225,7 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
     async joinProfile(accountId, now) {
       if (!isUuid(accountId)) return null;
       const [row] = await db
-        .select({ role: account.role, bannedUntil: account.bannedUntil })
+        .select({ role: account.role, bannedUntil: account.bannedUntil, kind: account.kind })
         .from(account)
         .where(eq(account.id, accountId))
         .limit(1);
@@ -243,6 +243,7 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
         bannedUntil: futureBan(row.bannedUntil, now),
         mute: latestMute(mutes.map((mute) => mute.expiresAt)),
         blocks,
+        kind: row.kind,
       };
     },
 

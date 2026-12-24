@@ -34,7 +34,7 @@ import {
   type InventorySnapshot,
   type LedgerEntry,
 } from '@ronnage/shared';
-import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, ne, not, sql } from 'drizzle-orm';
 import type {
   CommitFailure,
   EconomyItem,
@@ -53,6 +53,7 @@ import { loggableError, type Logger } from '../logger';
 import type { Db } from './db';
 import { isUuid } from './pg-errors';
 import {
+  botProfile,
   character,
   characterQuest,
   characterQuestDone,
@@ -453,15 +454,27 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
 
     async economy(since) {
       const recent = gte(itemLedger.createdAt, since);
+      const moneyIn = sql<string>`coalesce(sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} > 0), 0)`;
+      const moneyOut = sql<string>`coalesce(-sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} < 0), 0)`;
+      // M4.19 (ADR 0064): what the server's bots earn and spend says nothing about the players.
+      const ofBot = inArray(
+        itemLedger.characterId,
+        db.select({ id: botProfile.characterId }).from(botProfile),
+      );
+      const [botMoney] = await db
+        .select({ in: moneyIn, out: moneyOut })
+        .from(itemLedger)
+        .where(and(recent, ne(itemLedger.currencyDelta, 0), ofBot));
+      const bots = { in: toNumber(botMoney?.in ?? 0), out: toNumber(botMoney?.out ?? 0) };
       const flowRows = await db
         .select({
           reason: itemLedger.reason,
-          in: sql<string>`coalesce(sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} > 0), 0)`,
-          out: sql<string>`coalesce(-sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} < 0), 0)`,
+          in: moneyIn,
+          out: moneyOut,
           transactions: sql<string>`count(distinct ${itemLedger.txId})`,
         })
         .from(itemLedger)
-        .where(and(recent, ne(itemLedger.currencyDelta, 0)))
+        .where(and(recent, ne(itemLedger.currencyDelta, 0), not(ofBot)))
         .groupBy(itemLedger.reason)
         .orderBy(asc(itemLedger.reason));
       const itemRows = await db
@@ -477,11 +490,13 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
             recent,
             inArray(itemLedger.reason, ['shop_buy', 'shop_sell', 'shop_buyback']),
             ne(itemLedger.qtyDelta, 0),
+            not(ofBot),
           ),
         )
         .groupBy(itemLedger.reason, itemLedger.itemId)
         .orderBy(asc(itemLedger.reason), asc(itemLedger.itemId));
       return {
+        bots: bots.in + bots.out > 0 ? bots : null,
         flows: flowRows.map((row) => ({
           reason: row.reason,
           in: toNumber(row.in),

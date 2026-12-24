@@ -404,7 +404,7 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
         { reason: 'shop_sell', itemId: item, qty: 1, transactions: 1 },
       ]);
       const future = await admin.economy(new Date(Date.now() + 3_600_000));
-      expect(future).toEqual({ flows: [], items: [] });
+      expect(future).toEqual({ flows: [], items: [], bots: null });
     });
 
     it('verify: ok after real transactions, mismatch after a tampered row', async () => {

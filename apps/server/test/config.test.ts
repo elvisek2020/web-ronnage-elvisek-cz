@@ -421,4 +421,33 @@ describe('loadConfig', () => {
       }
     });
   });
+
+  describe('M4.19 bots of the server (docs/milestones/M4.19.md §3)', () => {
+    const token = 'test-only-bots-token-0123456789abcdef';
+
+    it('are off without a token, an empty one counts as none', () => {
+      expect(loadConfig({}).BOTS_SERVICE_TOKEN).toBeUndefined();
+      expect(loadConfig({ BOTS_SERVICE_TOKEN: '' }).BOTS_SERVICE_TOKEN).toBeUndefined();
+      expect(loadConfig({ BOTS_SERVICE_TOKEN: token })).toMatchObject({
+        BOTS_SERVICE_TOKEN: token,
+        BOTS_API_PORT: 9465,
+      });
+    });
+
+    it('refuse a short token and the JWT secret, without printing either', () => {
+      for (const env of [
+        { BOTS_SERVICE_TOKEN: 'short-one' },
+        { BOTS_SERVICE_TOKEN: token, JWT_SECRET: token },
+      ]) {
+        let message = '';
+        try {
+          loadConfig(env);
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toContain('BOTS_SERVICE_TOKEN');
+        expect(message).not.toContain(env.BOTS_SERVICE_TOKEN);
+      }
+    });
+  });
 });

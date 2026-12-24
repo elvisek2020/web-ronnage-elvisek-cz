@@ -1,0 +1,27 @@
+# M4.19: the required keys of cs.fame.yaml; none of them is part of the broken cases.
+ui.fame.title: x
+ui.fame.menu_item: x
+ui.fame.close: x
+ui.fame.intro: x
+ui.fame.tab_level: x
+ui.fame.tab_quests: x
+ui.fame.tab_discoveries: x
+ui.fame.rank: x
+ui.fame.level: x
+ui.fame.level_value: x
+ui.fame.xp_value: x
+ui.fame.xp_label: x
+ui.fame.max_level: x
+ui.fame.quests_value: x
+ui.fame.discoveries_value: x
+ui.fame.own: x
+ui.fame.own_rank: x
+ui.fame.own_none_quests: x
+ui.fame.own_none_discoveries: x
+ui.fame.own_none: x
+ui.fame.alone: x
+ui.fame.empty: x
+ui.fame.updated: x
+ui.fame.loading: x
+ui.fame.failed: x
+ui.fame.retry: x

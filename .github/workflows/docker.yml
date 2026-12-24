@@ -32,7 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [server, client]
+        # All three from one commit: they carry the same content bundle (contentHash).
+        image: [server, client, bots]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -70,7 +71,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-  # `latest` moves only after BOTH images of this commit exist: the production server refuses a client
+  # `latest` moves only after ALL images of this commit exist: the production server refuses a client
   # built from other content (contentHash, docs/milestones/M6.md §8.1).
   latest:
     name: Tag latest
@@ -95,10 +96,10 @@ jobs:
         run: |
           repo=ghcr.io/elvisek2020/web-ronnage-elvisek-cz
           tag="sha-${GITHUB_SHA::7}"
-          # Both must exist before either tag moves.
-          for image in server client; do
+          # All must exist before any tag moves.
+          for image in server client bots; do
             docker buildx imagetools inspect "$repo-$image:$tag" > /dev/null
           done
-          for image in server client; do
+          for image in server client bots; do
             docker buildx imagetools create --tag "$repo-$image:latest" "$repo-$image:$tag"
           done

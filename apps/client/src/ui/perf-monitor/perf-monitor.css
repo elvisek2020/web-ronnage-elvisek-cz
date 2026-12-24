@@ -71,8 +71,8 @@
   height: 1.1em;
 }
 
-/* The server tick: staff only. */
-.perf:not([data-staff='on']) > .perf__row:last-child {
+/* The server tick and its process (M4.19): staff only. */
+.perf:not([data-staff='on']) > .perf__row:nth-child(n + 5) {
   display: none;
 }
 

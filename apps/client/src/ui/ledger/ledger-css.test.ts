@@ -14,6 +14,8 @@ const SHEETS = [
   '../quests/quest-page.css',
   '../quests/quest-window.css',
   '../quests/quest-hud.css',
+  // M4.19
+  '../fame/fame.css',
 ];
 
 describe('sheets of the dialogue and trade windows', () => {
@@ -54,10 +56,11 @@ describe('sheets of the dialogue and trade windows', () => {
     expect(read('../npc/npc-dialogue.css')).toContain('.rl-frame.npc-dialogue {');
     expect(read('../shop/shop.css')).toContain('.rl-frame.shop-window {');
     expect(read('../quests/quest-window.css')).toContain('.rl-frame.quest-window {');
+    expect(read('../fame/fame.css')).toContain('.rl-frame.fame-window {');
   });
 
   it('no script writes markup or style attributes (CSP)', () => {
-    for (const folder of ['.', '../npc', '../shop', '../quests']) {
+    for (const folder of ['.', '../npc', '../shop', '../quests', '../fame']) {
       const files = readdirSync(dir(folder)).filter((file) => /(?<!\.test)\.ts$/.test(file));
       for (const file of files) {
         const code = read(`${folder}/${file}`);

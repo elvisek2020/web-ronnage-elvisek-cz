@@ -155,6 +155,7 @@ export function describeModerationRepository(
           bannedUntil: null,
           mute: null,
           blocks: [],
+          kind: 'player',
         });
       });
 

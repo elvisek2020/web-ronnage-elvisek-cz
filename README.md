@@ -8,11 +8,15 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261224.0130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261224.0400** (24. 12. 2026, protokol v11, obsah formátu 13, migrace `0017_m4_19_bots`). Přináší
+**M4.19 – boti a síň slávy**: „Pocestní“, které správce pouští ze „Správy hry“ (oživení světa a zátěžový test s výsledkem),
+a přehled nejlepších postav v herní nabídce. Boty zapne až tajemství `BOTS_SERVICE_TOKEN` a profil `bots`.
+
+Předchozí vydání **20261224.0130** (24. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M4.18 – připomínky z hraní**: žhavá země pálí, tvorů je dvakrát tolik, hony na vzácná zvířata mají jistý konec, obchod
 vykoupí cokoli najednou a útok se sednutím mají vlastní tlačítka vedle lišty (viz [níže](#připomínky-z-hraní-m418)).
 
-Předchozí vydání **20261223.2200** (23. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
+Vydání **20261223.2200** (23. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M6.3 – jižní pobřeží a přístavní město Kotvín** a **M4.17 – průchodná krajina**: řidší lesy, srovnané vody, žádné
 neviditelné zdi, mapa jen na dívání, kraj odkrytý cestovním kamenem a rozhovory ve skupinách.
 
@@ -749,8 +753,12 @@ a prodá, zpětný odkup dvojklikem projde jen jednou, odchod rozhovor ukončí 
 u obchodů id obchodníka; potřebuje CLI moderace a inventáře)
 a `quest` (M6.1: nová postava odehraje první čtyři úkoly příběhu, dvojí odevzdání zaplatí jen jednou, odchod
 uprostřed nic neztratí, plný batoh odměnu odmítne, zakázky dne a shoda s CLI `quests`; asi 2–3 minuty)
-a `settings` (M4.16: nastavení dvou zařízení jednoho účtu, novější změna vyhrává, mlha se sjednotí, smazaná postava).
+a `wilds` (M4.18: popálení na žhavé prasklině, klik kolem ní a hon na vzácné zvíře až do konce; asi 2 minuty, potřebuje CLI
+moderace a databázi)
+a `settings` (M4.16: nastavení dvou zařízení jednoho účtu, novější změna vyhrává, mlha se sjednotí, smazaná postava)
+a `fame` (M4.19: síň slávy, pořadí, čerstvá a cizí postava; do minuty).
 Mimo `game` je `raid` (M4.16: celý Popelavý nájezd a odměny podle úrovně, asi 3 minuty).
+Také `bots` (M4.19: boti serveru, asi 6 minut, stack s `--profile bots`).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
 vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
@@ -924,6 +932,14 @@ Nové v M5.1 (události, [ADR 0033](docs/adr/0033-events-lite.md)), obě nepovin
 
 Vlny, odměny, okna zvýšených XP a rozvrh jsou obsah v [`content/events.yaml`](content/events.yaml)
 (časy v pásmu `timezone`, Europe/Prague).
+
+Nové v M4.19 (boti serveru, [ADR 0064](docs/adr/0064-server-bots.md)), nepovinné:
+
+| Proměnná             | Výchozí | Význam                                                                                                       |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `BOTS_SERVICE_TOKEN` | –       | společné tajemství serveru a služby `bots`, aspoň 32 znaků, jiné než `JWT_SECRET`; prázdné = boti neexistují |
+| `BOTS_API_PORT`      | `9465`  | vnitřní port pro službu botů, nikdy přes nginx                                                               |
+| `BOTS_API_HOST`      | `HOST`  | adresa vnitřního portu; compose nastaví jméno, které existuje jen v síti `ronnage_bots`                      |
 
 Nové v M6.1 (úkoly, [ADR 0051](docs/adr/0051-quests.md)), nepovinné:
 
@@ -1289,6 +1305,16 @@ beze změny):
   Špendlíky v atlasu zmizí, záznam v účtu (`pins`) server dál přijímá od starších klientů.
 - **Návrat ke staršímu image:** s databází se nic nedělá. Položku „nejlepší lektvar“ čte starší server jako prázdnou pozici a rozdělaný
   počet honu na vzácné zvíře jako nulu; po novém povýšení počet pokračuje, pokud ho starší server mezitím nepřepsal.
+
+**Před nasazením M4.19** (boti serveru, zátěžový test ve hře, síň slávy; protokol v11 a obsah formátu 13 beze
+změny):
+
+- **Migrace `0017_m4_19_bots`** jen přidá sloupec `account.kind` a tabulky `bot_profile`, `bot_control` a `bot_load_run`.
+  Starší server s nimi běží dál.
+- Samotné vydání nic viditelně nezmění. Boty zapne až `BOTS_SERVICE_TOKEN` (aspoň 32 znaků, `openssl rand -hex 32`)
+  a `bots` v `COMPOSE_PROFILES`. Pak je ovládá admin ve hře: „Správa hry“ → „Boti“.
+- Aktualizuj i `docker-compose.yml`, `docker-compose.prod.yml` a `ops/deploy/check-images.sh`. Přesný postup pro stroj
+  bez klonu repozitáře je v [docs/milestones/M4.19.md](docs/milestones/M4.19.md) §13.
 
 **Před nasazením aplikace ke stažení** (macOS a Windows, [ADR 0054](docs/adr/0054-desktop-shell.md); bez migrace,
 protokol i formát obsahu beze změny). Bez kroků 1 a 3 se nestane nic: hra běží jako dřív a tlačítko se neukáže.
@@ -1976,6 +2002,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M4.14  | ★ jedno okno Postava (vlastnosti, živá postava s výbavou, batoh; nasazení přetažením na postavu), dvě přehledné obrazovky lobby, náklon kamery 10–90°, `M` mapu i zavře, bez „Zapomenout prozkoumaná místa“ ([spec](docs/milestones/M4.14.md))                                                                              | předmět přetažený na postavu si vezme, `C`/`I`/`M` okno otevřou i zavřou, kamera 10° i 90°                         | vydáno 23. 12. 2026 ve verzi 20261223.0505                                                                                                                 |
 | M4.15  | ★ připomínky z hraní v Safari: zvuk v Safari s tlačítkem v HUD, načítací obrazovka až do hotového obrazu, chůze kamkoli v zóně (i z minimapy a atlasu), super režim pro GM a admina, návrat do herní nabídky, větší Nastavení, malované ikony předmětů a dovedností ([spec](docs/milestones/M4.15.md))                      | klik 1 km daleko dojde bez zastávky, zvuk ve WebKitu hraje po přerušení, žádný snímek načítání s náhradní grafikou | vydáno 23. 12. 2026 ve verzi 20261223.0505                                                                                                                 |
 | M4.16  | ★ připomínky z hraní: nové výchozí klávesy a běh, nastavení v účtu, dovednost dojde na dosah, `Tab` podle obrazu, přetahování na liště i v Safari, „Monitor výkonu“, celá obrazovka, odměny invaze podle úrovně ([spec](docs/milestones/M4.16.md))                                                                          | dovednost z dálky dojde a zasáhne (E2E `skills`), nastavení z jednoho prohlížeče platí v druhém (E2E `settings`)   | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1845                                                                                                         |
+| M4.19  | ★ boti serveru: oživení světa a zátěžový test ze „Správy hry“ (nejvýš 50, oddělený kontejner), procesor a paměť v „Monitoru výkonu“, okno Síň slávy ([spec](docs/milestones/M4.19.md))                                                                                                                                      | 50 botů 15 minut kolem admina i po světě se změřenou zprávou; zastavení do vteřiny; boti neubírají hráčům          | hotovo, vydáno ve verzi 20261224.0400                                                                                                                      |
 | M7     | skilly a třídy (F2), lišta rychlých akcí, buffy, assist, dovednosti mobů; před M6                                                                                                                                                                                                                                           | nová třída jen přes YAML, lišta přežije přihlášení jinde                                                           | hotovo                                                                                                                                                     |
 | M4.9   | dávka UI a lobby: nejdřív vstát, runové ukazatele, lišta 10, kniha dovedností, 3 postavy                                                                                                                                                                                                                                    | vsedě pohyb odmítnut, lobby se 3 postavami, lišta 1–9 a 0                                                          | hotovo (vydáno 22. 12. 2026)                                                                                                                               |
 | M4.11  | ★ HUD v2 (vodorovné životy a mana, tlačítka oken, nabídka vlevo, minimapa v rohu), vypínatelný stavový panel, záložky nastavení, mazání postav                                                                                                                                                                              | smazání postavy v lobby (E2E `delete`), jméno i místo zase volné                                                   | hotovo (vydáno 22. 12. 2026)                                                                                                                               |

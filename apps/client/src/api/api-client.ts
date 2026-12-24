@@ -12,6 +12,7 @@ import {
   CharacterListResponseSchema,
   CreateCharacterResponseSchema,
   characterPath,
+  HallOfFameResponseSchema,
   HttpErrorBodySchema,
   MeResponseSchema,
   MetaResponseSchema,
@@ -26,6 +27,7 @@ import {
   type CreateCharacterResponse,
   type CredentialsRequest,
   type DeleteCharacterRequest,
+  type HallOfFameResponse,
   type MeResponse,
   type MetaResponse,
   type PasswordResetConfirmRequest,
@@ -229,6 +231,16 @@ export class ApiClient {
       body,
       keepalive: true,
       schema: AccountSettingsResponseSchema,
+    });
+  }
+
+  /** M4.19 (ADR 0065): the best characters and the place of `characterId`. */
+  hallOfFame(accessToken: string, characterId: string): Promise<HallOfFameResponse> {
+    return this.request({
+      method: 'GET',
+      path: `${API_ROUTES.hallOfFame}?character=${encodeURIComponent(characterId)}`,
+      accessToken,
+      schema: HallOfFameResponseSchema,
     });
   }
 

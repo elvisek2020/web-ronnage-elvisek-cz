@@ -35,6 +35,7 @@ import {
   type AttackStyle,
 } from './action-bar';
 import { createBasicActions } from './basic-actions';
+import { botSign } from './bot-sign';
 import { button, el } from './dom';
 import type { DragLayer, DragPayload } from './drag';
 import { createHudMenu, type HudMenu, type HudMenuItemId } from './hud-menu';
@@ -59,6 +60,8 @@ export interface TargetInfo {
   aggressive: boolean;
   /** M4.5: who the mob attacks (null = nobody or not a mob). */
   targetOf: TargetOf | null;
+  /** M4.19: a bot of the server. */
+  bot?: boolean;
 }
 
 export interface CombatHudOptions {
@@ -263,13 +266,30 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   targetAggro.hidden = true;
   const targetOf = el('span', { className: 'target__of' });
   targetOf.hidden = true;
+  // M4.19: „Pocestný“, on one line with the target of the target.
+  const targetBotHint = el('span', {
+    className: 'target__bot-hint',
+    text: t('ui.bots.target_hint'),
+  });
+  const targetSign = botSign(t);
+  targetSign.setAttribute('aria-hidden', 'true'); // the word stands next to it
+  const targetBot = el(
+    'span',
+    { className: 'target__bot', attrs: { 'data-testid': 'target-bot' } },
+    targetSign,
+    el('span', { text: t('ui.bots.name') }),
+    targetBotHint,
+  );
+  targetBot.hidden = true;
+  const targetLine = el('div', { className: 'target__line' }, targetBot, targetOf);
+  targetLine.hidden = true;
   const target = el(
     'div',
     { className: 'hud__panel hud__target', attrs: { 'aria-live': 'polite' } },
     el('div', { className: 'target__head' }, targetAggro, targetName, targetLevel),
     targetBar.element,
     targetDead,
-    targetOf,
+    targetLine,
     targetCast.element,
     targetEffects.element,
   );
@@ -384,6 +404,9 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       targetOf.hidden = ofLine === null;
       targetOf.textContent = ofLine ? t(ofLine.key, ofLine.params) : '';
       targetOf.classList.toggle('target__of--self', info.targetOf?.kind === 'self');
+      targetBot.hidden = !info.bot;
+      targetBotHint.hidden = ofLine !== null;
+      targetLine.hidden = ofLine === null && !info.bot;
       targetBar.fill.style.width = `${barPercent(info.hpPct, 100)}%`;
       targetBar.value.textContent = t('ui.combat.bar_value', {
         value: Math.round(info.hpPct),

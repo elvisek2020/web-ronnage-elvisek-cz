@@ -62,7 +62,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   `tabAfterKey`). Karta a její panel jsou provázané (`aria-controls`, `aria-labelledby`). Fokus po otevření nekreslí rámeček (`data-quiet-focus`),
   dokud správce nestiskne klávesu nebo neklikne; rámeček klávesnice je čárkovaný uvnitř karty,
   takže se neplete s aktivní kartou. Karty: **Hráči · Super režim (M4.15) · Hlášení chyb (odznak) ·
-  Oznámení · Události · Údržba**. `open(karta)` otevře okno rovnou na kartě (fokus dostane její záložka). Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
+  Oznámení · Události · Boti (M4.19) · Údržba**. `open(karta)` otevře okno rovnou na kartě (fokus dostane její záložka). Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
   smazány).
 - Jeden vlastní systém tlačítek `.admin-btn` (výchozí sekundární, `--primary` = hlavní odeslání
   formuláře, `--caution` (kolo 3, jantarová) = vratné sankce: Sankce…, Umlčet…, Odpojit…,
@@ -290,6 +290,34 @@ karty v daném otevření okna a znovu po úspěšném `announce`. Text oznámen
   `parseXpFactor`), „Nastavit“ (primární, `event_xp {factor}`, i Enter) a „Vypnout ruční násobek“
   (`event_xp {factor: null}`). Bez části `events` v obsahu se skupina nezobrazí.
 
+### Boti (M4.19)
+
+Boti serveru ([bots.md](bots.md), [M4.19.md](../milestones/M4.19.md) §4): `gm` se dívá (ovládání je vypnuté), mění jen `admin`.
+Soubory: `admin/admin-bots.ts` (čistá pravidla), `ui/admin/bots-tab.ts` a `bots-tab.css` (karta), `net/bots-messages.ts` (kontrola
+`gm_bots` a `gm_bots_reports`).
+
+- **Živá čísla** posílá server sám každé 2 s, dokud o ně panel stojí: `bots_watch {on: true}` při zobrazení karty, `false` při
+  jejím opuštění nebo zavření okna. Je to jediná výjimka z pravidla, že se panel sám neobnovuje: jeden řádek auditu za otevření.
+- **Běžící zátěžový test se sleduje až do konce, i se zavřeným oknem** (správce při něm hraje): konec oznámí hláška ve světě
+  (`ui.admin.bots.load_ended`, 9 s), v otevřeném okně řádek výsledku, a vždy zůstane i řádek v chatu na kartě Systém. Když zpráva o testu nepřijde do pěti stavů, sledování skončí.
+- Server bez `BOTS_SERVICE_TOKEN` (`enabled: false`): jen věta, jak boty zapnout.
+- **Nahoře** stav služby, „Má být / Ve hře / Na cestě“, chyby za 10 minut a „Odvolat všechny boty“ (`bots_stop all`).
+  Oživení se plní po jednom (50 botů asi 19 minut): „Na cestě“ proto počítá všechny, kdo ještě chybí, a karta říká, za jak dlouho budou
+  všichni ve hře nebo pryč (`gm_bots.moving`, odhad serveru).
+- **Zátěžový test:** počet (2–50) a délka (5–60 minut, předvolených 15). „Spustit test“ a „Zastavit test“ stojí na stejném místě
+  v řádku nadpisu, takže jsou vidět na každé obrazovce. Bez služby je spuštění vypnuté. Hrají-li i jiní (`players`, podle
+  `state.playerCount` bez botů), panel se nejdřív zeptá. Za běhu ukazuje kroky a zbývající čas. `bots_stop` předbíhá frontu příkazů.
+- **Oživení:** jedno přání posílané vždy celé (`bots_life`): počet, denní doba, kraje (nic vybraného = podle úrovně bota),
+  automatický konec. Co správce rozepsal (`LifeDraft`), nové stavy nepřepíšou; po uložení se formulář řídí serverem. Konec, který
+  už běží, se při uložení jiné změny posílá jako zbývající čas (`keep`). „Vypnout“ nechá boty odejít po jednom.
+  Mezi testy je dole **Poslední výsledek** s tlačítkem „Zobrazit čísla“.
+- **Poslední testy:** nad tabulkou věta, jestli server stíhal a s jakou rezervou (`reportVerdict`: podle p99 nejtěžšího kroku; do 50 %
+  velká rezerva, do 80 % stíhal, do 100 % jen tak tak), je i v kopírovaném textu. Sloupce vysvětluje „Co čísla znamenají“ a popisek hlavičky.
+  Tabulka kroků (nejnovější otevřená). Tick od 80 % svého času je jantarový, přes něj červený. „Zkopírovat jako
+  text“ dá hlavičku a řádky s tabulátory (vloží se do tabulkového procesoru), beze jmen.
+- V kartě **Hráči** stojí boti až za hráči se štítkem „bot“ a počítají se zvlášť; jde se k nim přesunout a přivolat je,
+  sankce ani dárky nemají.
+
 ### Údržba (jen admin)
 
 Stav okna nahoře, pod ním `.admin-form--cols`: „Za kolik minut“ (pole s jednotkou „min“,
@@ -311,6 +339,8 @@ je zlatý (informace), červený jen „probíhá“; „Rychlá volba“ má po
 vlastní šipku.
 
 ## Texty
+
+M4.19: `content/i18n/cs.bots.yaml`, povinné klíče `tools/content-build/src/bots-i18n-keys.ts`.
 
 Bloky `ui.admin.*` (M4.10) a `ui.admin.bugs|lookup|ban|duration.*` (M4.12),
 `ui.keybind.action.admin_menu` a `ui.gm.result.*` těsně před `ui.credits` v
@@ -378,6 +408,9 @@ tlačítko vypnuté, stav údržby a násobku), `ui.admin.pick.*` (seznam předm
 - Kolo 3 v čistých modulech: `rowSlots` (admin-model), `banMissing` / `muteMissing` /
   `kickMissing` (admin-sanctions), `nextNewAfterMark` (admin-bugs).
 - `ui/super-badge.test.ts` (M4.15: odznak, ikony, příkaz přepnutí).
+- M4.19: `admin/admin-bots.test.ts` (přání, časy, buňky a text zprávy), `net/bots-messages.test.ts`, „Boti“
+  v `ui/admin/admin-menu.test.ts` (sledování, rozepsaný formulář, dotaz před testem, pořadí zastavení, konec testu se zavřeným
+  oknem, řádky botů); ukázkové zprávy `admin/bots-fixture.ts`.
 - `admin/admin-history.test.ts` (kolo 2: kontroly obou zpráv historie, stavy okna údržby,
   předvolby z katalogu a mezí).
 - `chat/chat-controller.test.ts` (tiché výsledky se do Systému nepíšou, sankce ano, trvalý zákaz

@@ -560,7 +560,12 @@ export class WorldView {
     const isPlayer = (id: number) => this.players.snapshot(id) !== null;
     const hit = preferObjectHit(object, entity, loot, isCorpse, isPlayer);
     // M6: the plates of the people stand over the canvas; one counts where nothing else is hit.
-    return hit ?? this.plateUnder(ndcX, ndcY);
+    // M4.19: a bot of the server comes last, it never takes a click meant for what is behind or beside it.
+    return (
+      hit ??
+      this.plateUnder(ndcX, ndcY) ??
+      pickEntity(origin, direction, this.players.pickCandidates('bots'))
+    );
   }
 
   /** The person or (M6.1) quest object whose plate is at a point in normalised device coordinates. */

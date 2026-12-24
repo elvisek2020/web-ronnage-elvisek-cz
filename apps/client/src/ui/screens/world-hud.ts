@@ -56,7 +56,7 @@ export interface WorldHud extends Screen {
   /** Short-lived notice why a movement was refused (`move_rejected.i18nKey`). */
   showMoveRejected(i18nKey: string): void;
   /** Short-lived notice in the same line (combat rejections, kills; M3). */
-  showNotice(i18nKey: string, params?: MessageParams): void;
+  showNotice(i18nKey: string, params?: MessageParams, ms?: number): void;
   /**
    * Own HP/MP gauges and action bar (M4.8.1; M4.9 10 slots; M4.11 horizontal bars and window
    * buttons), target frame and death overlay (M3).
@@ -143,6 +143,8 @@ export function runPillState(state: {
 
 /** How long a movement rejection stays on screen (ms). */
 export const MOVE_NOTICE_MS = 2_500;
+/** M4.19: a whole sentence that came without the player doing anything. */
+export const LONG_NOTICE_MS = 9_000;
 
 const STATUS_KEYS: Record<ConnectionStatus['kind'], string> = {
   connecting: 'ui.connecting',
@@ -304,7 +306,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   // M6.1: waystone panel and tracked quests; finished quests.
   const rightColumn = el('div', { className: 'hud__right' });
   const momentsSlot = el('div', { className: 'hud__moments' });
-  const showToast = (text: string, i18nKey: string) => {
+  const showToast = (text: string, i18nKey: string, ms = MOVE_NOTICE_MS) => {
     clearToastTimer();
     toast.dataset.notice = i18nKey; // M6.1: the wreath of a finished quest names a new level itself
     toast.textContent = text;
@@ -312,7 +314,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     toastTimer = setTimeout(() => {
       toastTimer = null;
       toast.hidden = true;
-    }, MOVE_NOTICE_MS);
+    }, ms);
   };
 
   element.append(
@@ -373,8 +375,8 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     showMoveRejected(i18nKey) {
       showToast(t(i18nKey), i18nKey);
     },
-    showNotice(i18nKey, params) {
-      showToast(t(i18nKey, params), i18nKey);
+    showNotice(i18nKey, params, ms) {
+      showToast(t(i18nKey, params), i18nKey, ms);
     },
     destroy() {
       clearToastTimer();

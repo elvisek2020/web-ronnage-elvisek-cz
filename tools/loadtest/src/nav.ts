@@ -5,6 +5,9 @@
  * zone spawn point, so bots do not aim at enclosed spots. Pure.
  */
 import { decodeBlockedRuns, MAP_CELL_SIZE_M, type ContentBundle } from '@ronnage/content-schema';
+import type { Random } from '@ronnage/shared';
+
+export { seededRandom, type Random } from '@ronnage/shared';
 
 export interface BotGrid {
   readonly zoneId: string;
@@ -21,21 +24,6 @@ export interface BotGrid {
 export interface Point {
   x: number;
   z: number;
-}
-
-/** Uniform float in [0, 1). */
-export type Random = () => number;
-
-/** mulberry32: small seeded PRNG so a bot's walk is reproducible from its index. */
-export function seededRandom(seed: number): Random {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 0x1_0000_0000;
-  };
 }
 
 /** Cell index of (x, z), -1 outside the zone or for non-finite input. */

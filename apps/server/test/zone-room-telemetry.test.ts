@@ -19,6 +19,8 @@ import type {
   HeatCellTotal,
   TelemetryHeatRepository,
 } from '../src/telemetry/types';
+import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
+import { FakeBotsDirector } from './support-bots';
 import {
   combatContent,
   COMBAT_ZONE,
@@ -83,6 +85,8 @@ function telemetryContent(): ContentBundle {
 }
 
 let harness: RoomHarness;
+const director = new FakeBotsDirector();
+const moderation = createMemoryModerationRepository();
 const heat = new RecordingHeat();
 const metrics = createMetrics();
 
@@ -94,6 +98,8 @@ beforeAll(async () => {
       zoneId: ZONE,
       content: telemetryContent(),
       metrics,
+      moderation,
+      bots: director,
       telemetry: {
         settings: { enabled: true, sampleIntervalMs: 200, heatFlushIntervalMs: 400 },
         heat,
@@ -205,6 +211,56 @@ describe('ZoneRoom telemetry', () => {
       expect(await histogramCount(metrics.sessionDuration)).toBe(sessions + 1),
     );
   }, 15_000);
+
+  it('leaves the bots of the server out of everything about players (M4.19)', async () => {
+    const numbers = async () => ({
+      kills: await funnel('first_kill'),
+      level2: await funnel('level_2'),
+      band: await counterValue(metrics.levelUpsByBand),
+      levelUps: await counterValue(metrics.levelUps),
+      died: await counterValue(metrics.deaths, { kind: 'player' }),
+      deaths: await counterValue(metrics.playerDeaths),
+      sessions: await histogramCount(metrics.sessionDuration),
+      samples: await counterValue(metrics.telemetryHeatSamples),
+      money: await counterValue(metrics.currencyFlow),
+    });
+    const before = await numbers();
+    const [hunter, victim] = [
+      harness.characters.add({
+        name: 'Botlovec',
+        zoneId: ZONE,
+        x: WEAK_MOB_AT.x + 2,
+        z: WEAK_MOB_AT.z,
+      }),
+      harness.characters.add({
+        name: 'Botobet',
+        zoneId: ZONE,
+        x: STRONG_MOB_AT.x,
+        z: STRONG_MOB_AT.z + 4,
+      }),
+    ];
+    for (const bot of [hunter, victim]) {
+      moderation.setBot(bot.accountId);
+      director.roster.push(bot.id);
+    }
+    director.want({ mode: 'life', count: 2, regions: [] });
+    const join = (bot: CharacterRecord) =>
+      joinAs(harness, bot, { token: harness.tokens.issueBot(bot.accountId) });
+    const [first, second] = [await join(hunter), await join(victim)];
+    let mobId = 0;
+    await eventually(() => {
+      const mob = mobsOf(first.room).find((m) => m.templateId === WEAK_MOB.id && !m.dead);
+      expect(mob).toBeDefined();
+      mobId = mob!.id;
+    }, 6000);
+    first.room.send('attack', { entityId: mobId, seq: 1 });
+    await first.log.next<LevelUpMessage>('level_up', 1, 10_000);
+    await second.log.next<DiedMessage>('died', 1, 8000);
+    expect(await gaugeValue(metrics.playersByArea, { zone: ZONE, area: 'none' })).toBe(0);
+    director.want({ mode: 'off', count: 0 });
+    await eventually(async () => expect(await counterValue(metrics.bots.online)).toBe(0));
+    expect(await numbers()).toEqual(before);
+  }, 25_000);
 
   it('samples players per area and the heat map without any ids', async () => {
     const player = await joinAt(TOWN.x + 1, TOWN.z + 1);

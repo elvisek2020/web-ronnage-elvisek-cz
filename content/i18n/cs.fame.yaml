@@ -1,0 +1,32 @@
+# M4.19 (docs/milestones/M4.19.md §7, ADR 0065): the window „Síň slávy“ from the game menu. The loader merges this
+# file with cs.yaml. Required keys: tools/content-build/src/fame-i18n-keys.ts. Informal, gender-neutral.
+ui.fame:
+  title: Síň slávy
+  menu_item: Síň slávy
+  close: Zavřít
+  intro: Nejlepší postavy Lipovského pomezí
+  tab_level: Zkušenost
+  tab_quests: Úkoly
+  tab_discoveries: Objevy
+  # A row: rank, name, value. {pct} = whole percents of the way to the next level.
+  rank: '{rank, number, integer}.'
+  level: 'úroveň {level, number, integer}'
+  level_value: '{level, number, integer}. úroveň'
+  xp_value: '{pct, number, integer} %'
+  xp_label: '{pct, number, integer} % do další úrovně'
+  max_level: nejvyšší úroveň
+  quests_value: '{count, plural, one {# úkol} few {# úkoly} other {# úkolů}}'
+  discoveries_value: '{count, plural, one {# objev} few {# objevy} other {# objevů}}'
+  own: tvoje postava
+  own_rank: 'Tvoje místo: {rank, number, integer}. z {total, number, integer}'
+  own_none_quests: Do téhle síně tě pustí první splněný úkol.
+  own_none_discoveries: Do téhle síně tě pustí první objev.
+  own_none: Tvoje postava se tu objeví za chvíli.
+  # Only one character takes part.
+  alone: Zatím je tu jen tvoje postava. Místo na zdi čeká na další.
+  empty: Zeď je zatím prázdná.
+  # The query is cached for a minute and characters are saved once a minute: no exact age.
+  updated: Čísla se obnovují zhruba jednou za minutu.
+  loading: Načítá se…
+  failed: Síň slávy se teď nepodařilo otevřít.
+  retry: Zkusit znovu

@@ -47,8 +47,9 @@ export function drawMark(
   x: number,
   y: number,
   style: MarkStyle,
-  size: number,
+  fullSize: number,
 ): void {
+  const size = style.small ? fullSize * 0.7 : fullSize;
   if (style.shape === 'person') {
     // The drawing needs about 12 px to be told apart: twice the size of a dot.
     if (style.role) drawRoleMark(ctx, x, y, style.role, size * 2, style.color, style.ring);

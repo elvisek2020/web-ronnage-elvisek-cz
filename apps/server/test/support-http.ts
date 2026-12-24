@@ -11,6 +11,7 @@ import { CSRF_HEADER, CSRF_HEADER_VALUE, REFRESH_COOKIE_NAME } from '@ronnage/pr
 import { pino } from 'pino';
 import { createGameServer, type GameServerDeps } from '../src/app';
 import type { PasswordHasher } from '../src/auth/password';
+import type { HallOfFameRepository } from '../src/fame/types';
 import type { CharacterRepository } from '../src/characters/types';
 import { createAccessTokenService } from '../src/auth/tokens';
 import type { ApiDeps, HttpRateLimits, RateLimitRule } from '../src/http/types';
@@ -28,6 +29,7 @@ import {
   createMemoryBugReportRepository,
   createMemoryCharacterRepository,
   createMemoryEmailVerificationRepository,
+  createMemoryHallOfFameRepository,
   createMemoryPasswordResetRepository,
   createMemorySessionRepository,
   type MemoryAccountRepository,
@@ -220,6 +222,7 @@ export const GENEROUS_RATE_LIMITS: HttpRateLimits = {
   deleteCharacterPerAccount: GENEROUS,
   settingsReadPerAccount: GENEROUS,
   settingsWritePerAccount: GENEROUS,
+  hallOfFamePerAccount: GENEROUS,
 };
 
 /** M4.1: public origin used in test verification links. */
@@ -309,6 +312,8 @@ export function createApiHarness(
     passwordReset?: Partial<ApiDeps['settings']['passwordReset']>;
     /** M4.9: content bundle (default `httpTestContent()`, one character per account). */
     content?: ContentBundle;
+    /** M4.19: default an empty wall. */
+    hallOfFame?: HallOfFameRepository;
   } = {},
 ): ApiHarness {
   const clock = manualClock();
@@ -356,6 +361,7 @@ export function createApiHarness(
         ...overrides.passwordReset,
       },
     },
+    hallOfFame: overrides.hallOfFame ?? createMemoryHallOfFameRepository(),
     now: clock.now,
     ...(overrides.passwords ? { passwords: overrides.passwords } : {}),
     emailVerifications,

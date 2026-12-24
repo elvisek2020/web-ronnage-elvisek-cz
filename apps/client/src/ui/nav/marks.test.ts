@@ -13,7 +13,7 @@ import {
   type MarkEntity,
 } from './marks';
 import { ROLE_COLORS, ROLE_ICON_PATHS } from './role-icons';
-import { CON_COLORS, PLAYER_COLOR } from './palette';
+import { CON_COLORS, BOT_COLOR, PLAYER_COLOR } from './palette';
 
 const bands = TEST_WORLD_GUIDE.conBands;
 
@@ -35,6 +35,17 @@ describe('entityMarkStyle', () => {
       color: PLAYER_COLOR,
       faded: false,
       ring: false,
+    });
+  });
+
+  it('a bot of the server never looks like a player (M4.19)', () => {
+    const style = entityMarkStyle(mob({ kind: 'player', bot: true }), 3, bands, 7);
+    expect(style).toEqual({
+      shape: 'diamond',
+      color: BOT_COLOR,
+      faded: false,
+      ring: true,
+      small: true,
     });
   });
 

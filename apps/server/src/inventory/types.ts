@@ -134,6 +134,13 @@ export interface EconomyItem {
   transactions: number;
 }
 
+export interface EconomyData {
+  flows: EconomyFlow[];
+  items: EconomyItem[];
+  /** M4.19 (ADR 0064): in no other number. */
+  bots: { in: number; out: number } | null;
+}
+
 /** Read-only operator queries (CLI `inventory`, Drizzle only). */
 export interface InventoryAdminRepository {
   /**
@@ -147,9 +154,10 @@ export interface InventoryAdminRepository {
   ledger(characterId: string, limit: number, reason?: LedgerReason): Promise<LedgerRecord[]>;
   /**
    * M6 (`inventory economy`): the whole ledger since `since`, summed per reason (money, only reasons
-   * that moved any) and per shop reason and item (pieces).
+   * that moved any) and per shop reason and item (pieces). M4.19: players only; `bots` = the money of the
+   * server's bots, null when they moved none.
    */
-  economy(since: Date): Promise<{ flows: EconomyFlow[]; items: EconomyItem[] }>;
+  economy(since: Date): Promise<EconomyData>;
   /**
    * One character, or every character with ledger rows when `characterId` is omitted (M4.11:
    * deleted characters included, their ledger must still match).

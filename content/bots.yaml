@@ -1,0 +1,49 @@
+# M4.19 bots of the server („Pocestní“, ADR 0064, docs/milestones/M4.19.md §5): optional bundle part `bots`.
+# The admin decides in „Správa hry“ whether, how many and when; the numbers here say how they behave.
+timezone: Europe/Prague
+
+roster:
+  # Names and looks follow from the seed; a change concerns only bots that do not exist yet.
+  seed: cesta
+
+life:
+  defaults:
+    count: 15
+    hours: { from: 8, to: 23 }
+  # They come and go one by one.
+  arrival_s: { min: 5, max: 40 }
+  activities: { hunt: 35, walk: 18, rest: 10, talk: 6, shop: 4, quest: 22, home: 5 }
+  hunt_s: { min: 180, max: 600 }
+  rest_s: { min: 20, max: 90 }
+  pause_s: { min: 2, max: 12 }
+  # Between two creatures; decides how fast they grow and how much they write to the ledger.
+  kill_pause_s: { min: 40, max: 140 }
+  prey: { below: 3, above: 1 }
+  run_share: 0.5
+  yield:
+    creature_m: 25
+    fight_m: 40
+    retreat_m: 70
+    away_s: 180
+  crowd: { radius_m: 20, max: 3 }
+  # Rests at least this far from people, stones and things of quests: players click there.
+  clear_m: 7
+  rest_below_hp: 0.45
+  rested_hp: 0.9
+  talk_s: { min: 4, max: 14 }
+  death_pause_s: { min: 10, max: 30 }
+  sight_m: 28
+  leave_creatures: 2
+  trip_m: 450
+
+load:
+  # First the server alone, then around the admin, then over the world. 45 % of the time each.
+  steps:
+    - { place: none, bots: 0, time: 0.1 }
+    - { place: gathered, bots: 0.5, time: 0.2 }
+    - { place: gathered, bots: 1, time: 0.25 }
+    - { place: spread, bots: 1, time: 0.25 }
+    - { place: spread, bots: 0.5, time: 0.2 }
+  settle_s: 25
+  gather_radius_m: 22
+  guard: { tick_p99_ms: 80, loop_p99_ms: 250, for_s: 10 }

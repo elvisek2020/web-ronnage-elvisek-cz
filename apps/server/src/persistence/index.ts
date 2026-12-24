@@ -76,4 +76,9 @@ export {
   type MemoryAccountSettingsRepository,
   type MemoryAccountSettingsStore,
 } from './memory-account-settings';
+// M4.19 (ADR 0064, ADR 0065): bots of the server, hall of fame.
+export { createBotRepository } from './bots';
+export { createMemoryBotRepository, type MemoryBotRepository } from './memory-bots';
+export { createHallOfFameRepository } from './hall-of-fame';
+export { createMemoryHallOfFameRepository } from './memory-hall-of-fame';
 export * as schema from './schema';

@@ -3817,6 +3817,35 @@ Spec `docs/milestones/M4.17.md`, ADRs 0060–0063.
   (test). `startZoneId` and `checkWorldIds`: one start zone, ids of areas, stones and respawn points unique in the whole world; a join of a
   character that stands in another existing zone is refused with 4500.
 
+## M4.19 contracts: bots of the server, load test, hall of fame (protocol v11 and content v13 unchanged, DB migration 0017)
+
+Spec [docs/milestones/M4.19.md](milestones/M4.19.md), decisions ADR 0064 (bots), ADR 0065 (hall of fame).
+
+- **Identity:** `account.kind: player | bot`; a bot has `password_hash = '!'` and `bot-<uuid>@bots.invalid` (check
+  `account_bot_ck`). `AccessTokenService.issueBot(accountId, ttlS)` adds the claim `bot`; `requireBearer` refuses it, the zone room
+  requires it for a `bot` account and refuses it for a `player`. `JoinModerationProfile.kind`, `AccountRecord.kind`.
+- **Internal API** (`@ronnage/protocol/bots-service`, not in the package index): `POST /internal/bots/v1/sync` and `/session` on
+  `BOTS_API_HOST:BOTS_API_PORT` with `BOTS_SERVICE_TOKEN`; the server exists without it.
+- **GM commands** (`src/bots.ts`): `bots_watch`, `bots_reports` (gm, admin, quiet), `bots_life`, `bots_load_start`, `bots_stop` (admin);
+  S→C `gm_bots` (every 2 s to who watches; `moving {to: in | out, etaMs} | null` = the life fills or empties), `gm_bots_reports`. Refusals `BOTS_GM_REJECT_REASONS`.
+- **Additive on the wire:** `PlayerState.bot` (last field), `gm_who.bots` and rows with `bot: true` (`total` = players),
+  `server_perf.{cpuPct, rssMb, bots}`, `social_result` reason `bot`; `playerCount` and `ronnage_ccu` are without bots.
+- **Join:** result `bot_refused` (4009) when the plan does not want the bot; at most `BOTS_LIMITS.maxBots` 50.
+- **Sim:** `presence.spawn.bot` → `Player.bot`, `isBot(world, entity)`; `events` gives bots no points; `loot`: a player with any share owns the drop before every bot.
+- **Content (optional part):** `bots` (content/bots.yaml: `timezone`, `roster.seed`, `life`, `load {steps, settle_s, gather_radius_m, guard}`).
+- **DB 0017:** `account.kind`, `bot_profile` (slot 0–49), `bot_control` (one row), `bot_load_run` (one open, 10 kept).
+- **HTTP:** `GET /api/hall-of-fame?character=<uuid>` (Bearer, verified e-mail, 20 per minute and account), `src/hall-of-fame.ts`.
+- **Service:** `apps/bots`, image `…-bots` from the same commit, compose profile `bots`, networks `ronnage_bots` (server) and
+  `ronnage_bots_entry` (client). `@ronnage/loadtest/kit` = shared behaviours. Names and looks: `bot-identity.ts` of `@ronnage/shared`.
+- **Server:** `BotsDirector.mayStay(characterId)` (5 minutes to leave after the clock or a lower number, never after a stop);
+  `InventoryAdminRepository.economy` counts players only, `bots {in, out} | null` = money of the bots; `moderation role` refuses a bot.
+- **Metrics:** `ronnage_bots_online`, `ronnage_bots_wanted`, `ronnage_bots_mode{mode}`, `ronnage_bots_api_requests_total{route, result}`,
+  `ronnage_bots_load_runs_total{outcome}`.
+- **Tools:** E2E `fame` (in `game`), `bots` (alone, about 6 minutes, compose profile `bots`).
+- **With M4.18:** `BotConfig.leaveRare`, `BotConfig.hazardsFor`, `hurtingGroundOf`, `StepOff` in the kit: only `apps/bots` sets them, `pnpm loadtest`
+  keeps its behaviour. Bots read the content without the quests of rare hunts (`withoutRareHunts`).
+- **Client:** `disposeClone` also frees the bone textures of the skeletons of a clone.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).

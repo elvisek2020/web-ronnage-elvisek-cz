@@ -18,6 +18,9 @@ import {
   ADMIN_GM_BAN_PERMANENT_KEY,
   ADMIN_ONLY_GM_COMMANDS,
   ADMIN_TOOLS_LIMITS,
+  BOTS_ADMIN_ONLY_COMMANDS,
+  type BotsGmCommand,
+  type BotsGmRejectReason,
   type AdminToolsGmCommandName,
   type AccountRole,
   bugReportReference,
@@ -28,6 +31,7 @@ import {
   EVENT_GM_XP_OFF_KEY,
   GM_REJECT_REASONS,
   GM_SUCCESS_KEYS,
+  isBotsGmCommand,
   type GM_TRAVEL_REJECT_REASONS,
   type GmAnnouncementEntry,
   type GmCommandName,
@@ -132,6 +136,8 @@ export interface SocialMember {
   readonly record: { readonly id: string; readonly name: string };
   readonly entity: EntityId | null;
   social: SocialState;
+  /** M4.19 (ADR 0064): a bot of the server: it never writes and nobody can write to it. */
+  readonly bot?: boolean;
 }
 
 /** The narrow room surface `ZoneSocial` uses. */
@@ -176,9 +182,31 @@ export interface ZoneSocialHost {
    */
   readonly superMode?: SocialSuper;
   /**
+   * M4.19 (docs/milestones/M4.19.md §4): the room's ZoneBots. Absent = the `bots_*` commands answer
+   * `bots_disabled`.
+   */
+  readonly bots?: SocialBots;
+  /**
    * M4.17 staff travel (docs/milestones/M4.17.md §M24). Absent = `travel` answers `travel_unavailable`.
    */
   readonly travel?: SocialTravel;
+}
+
+/** Outcome of a `bots_*` command (ZoneBots). */
+export type SocialBotsOutcome =
+  | { readonly ok: true; readonly params?: Record<string, string | number> }
+  | {
+      readonly ok: false;
+      readonly reason: BotsGmRejectReason | 'error';
+      readonly params?: Record<string, string | number>;
+    };
+
+/** The part of ZoneBots the GM commands use; the role, the audit and `gm_result` stay here. */
+export interface SocialBots {
+  /** Decides the audit result before anything changes. */
+  precheck(member: SocialMember, payload: BotsGmCommand): SocialBotsOutcome;
+  /** Does it; `by` = `gm:<name>`. Sends `gm_bots` / `gm_bots_reports` itself. */
+  execute(member: SocialMember, payload: BotsGmCommand, by: string): Promise<SocialBotsOutcome>;
 }
 
 /** The part of the room `gm_command travel` uses. */
@@ -411,7 +439,7 @@ const muteKey = (mute: ActiveMute | null): string =>
   mute === null ? 'none' : mute.until === null ? 'permanent' : String(mute.until.getTime());
 
 /** Who a block / report is about: online, or the author of a recent chat line. */
-type SocialTarget = RecentSender;
+type SocialTarget = RecentSender & { readonly bot?: true };
 
 export class ZoneSocial {
   /** Null when the bundle has no `moderation` part (chat disabled). */
@@ -526,7 +554,8 @@ export class ZoneSocial {
 
   private onChat(member: SocialMember, payload: ChatPayload): void {
     const { metrics } = this.deps;
-    if (!this.chat || member.entity === null) {
+    // M4.19: a bot never writes, whatever its service sends.
+    if (!this.chat || member.entity === null || member.bot) {
       metrics.chatRejected.inc({ reason: 'invalid' });
       member.client.send('chat_rejected', chatRejection('invalid'));
       return;
@@ -563,9 +592,9 @@ export class ZoneSocial {
     };
   }
 
-  /** The chat's view of the room (online, spawned, non-lingering members). */
+  /** The chat's view of the room (online, spawned, non-lingering members; M4.19: without bots). */
   private directory(): ChatDirectory {
-    const members = this.host.members();
+    const members = this.host.members().filter((member) => !member.bot);
     const participants = (list: readonly SocialMember[]) =>
       list.flatMap((m) => (m.entity === null ? [] : [this.participantOf(m, m.entity)]));
     return {
@@ -689,6 +718,12 @@ export class ZoneSocial {
       return;
     }
 
+    // M4.19 (docs/milestones/M4.19.md §4): bots of the server, no target.
+    if (isBotsGmCommand(payload)) {
+      await this.botsCommand(run, payload);
+      return;
+    }
+
     // 2. Target: online (kick, teleport, summon, give); M4.12 mute/unmute also offline.
     const typed = payload.target;
     const online = this.memberByName(typed);
@@ -808,6 +843,40 @@ export class ZoneSocial {
     if (outcome.reason === 'audit_failed') return; // `audit` answered `error`
     if (audited) await this.auditFailure(audited, null, 'super_unavailable');
     this.gmFinish(run, 'super_unavailable');
+  }
+
+  /**
+   * M4.19 `bots_*` (docs/milestones/M4.19.md §4): changes are for the admin only; like the maintenance
+   * commands the precheck decides the audit result, the row is written first, and a refusal decided
+   * later gets a second row.
+   */
+  private async botsCommand(run: GmRun, payload: BotsGmCommand): Promise<void> {
+    const { bots } = this.host;
+    if (BOTS_ADMIN_ONLY_COMMANDS.includes(payload.cmd) && run.role !== 'admin') {
+      if (await this.audit(run, null, 'admin_only', false)) this.gmFinish(run, 'admin_only');
+      return;
+    }
+    const check: SocialBotsOutcome = bots
+      ? bots.precheck(run.gm, payload)
+      : { ok: false, reason: 'bots_disabled' };
+    if (!(await this.audit(run, null, check.ok ? 'ok' : check.reason, check.ok))) return;
+    if (!check.ok || !bots) {
+      if (!check.ok) this.gmFinish(run, check.reason, check.params);
+      return;
+    }
+    let outcome: SocialBotsOutcome;
+    try {
+      outcome = await bots.execute(run.gm, payload, this.actorOf(run).label);
+    } catch (err) {
+      this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'bots command failed');
+      outcome = { ok: false, reason: 'error' };
+    }
+    if (outcome.ok) {
+      this.gmFinish(run, 'ok', outcome.params);
+      return;
+    }
+    await this.auditFailure(run, null, outcome.reason);
+    this.gmFinish(run, outcome.reason, outcome.params);
   }
 
   /**
@@ -1682,6 +1751,7 @@ export class ZoneSocial {
     const nameKey = characterNameKey(name);
     const target = this.findTarget(nameKey);
     if (!target) return finish('not_found', { name });
+    if (target.bot) return finish('bot', { name: target.name }); // M4.19
     if (target.accountId === member.accountId) return finish('self');
     const nowMs = this.deps.now();
     let result;
@@ -1809,6 +1879,7 @@ export class ZoneSocial {
     if (!rules || !this.chat) return finish('error');
     const target = this.findTarget(characterNameKey(payload.name));
     if (!target) return finish('not_found', { name: payload.name });
+    if (target.bot) return finish('bot', { name: target.name }); // M4.19: nobody sits behind it
     if (target.accountId === member.accountId) return finish('self');
     const nowMs = this.deps.now();
     try {
@@ -1862,6 +1933,7 @@ export class ZoneSocial {
         accountId: online.accountId,
         characterId: online.record.id,
         name: online.record.name,
+        ...(online.bot ? { bot: true } : {}),
       };
     }
     return this.chat?.ring.recentFrom(nameKey);

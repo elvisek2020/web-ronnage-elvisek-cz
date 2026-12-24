@@ -13,9 +13,16 @@ export interface ServerPerfMessage {
   tickMaxMs: number;
   /** Time a step may take (ms) at the current tick rate. */
   budgetMs: number;
-  /** Players and mobs of the whole zone. */
+  /** Players (M4.19: without bots) and mobs of the whole zone. */
   players: number;
   mobs: number;
+  /**
+   * M4.19 (additive): CPU of the server process since the last message (100 = one core), its resident
+   * memory in MiB and the bots in the zone. Absent on an older server.
+   */
+  cpuPct?: number;
+  rssMb?: number;
+  bots?: number;
 }
 
 /** S->C messages of this file, merged at the END of `ServerMessages`. */

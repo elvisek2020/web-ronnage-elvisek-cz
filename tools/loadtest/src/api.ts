@@ -17,12 +17,10 @@ import {
   type MetaResponse,
   type VerifyEmailStatus,
 } from '@ronnage/protocol';
+import { BotFailure } from './failure';
 import { nameVariant } from './identity';
 
-/** A bot step failed; `message` is short and groups well in the summary. */
-export class BotFailure extends Error {
-  override name = 'BotFailure';
-}
+export { BotFailure };
 
 const HTTP_TIMEOUT_MS = 10_000;
 /** Name variants tried when the generated character name is taken. */

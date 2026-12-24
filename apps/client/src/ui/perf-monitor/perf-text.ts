@@ -9,7 +9,7 @@ import type { PerfPlace, PerfSnapshot } from './contracts';
 
 /** One line of the monitor: what it is and its values; the first value is the main one. */
 export interface PerfLine {
-  id: 'fps' | 'frame' | 'ping' | 'draw' | 'picture' | 'around' | 'tick';
+  id: 'fps' | 'frame' | 'ping' | 'draw' | 'picture' | 'around' | 'tick' | 'server';
   label: string;
   values: string[];
   /** Which part is a problem: the first value or what follows it. Absent = everything is fine. */
@@ -25,13 +25,16 @@ const BAD_TICK_SHARE = 0.8;
 /** Rounds away the differences nobody reads (−0 included). */
 const whole = (value: number) => Math.round(value) || 0;
 
-/** Every line of the panel in its order; `tick` only for staff. */
+/** Share of one core the server process may take (M4.19). */
+const BAD_CPU_PCT = 80;
+
+/** Every line of the panel in its order; `tick` and `server` (M4.19) only for staff. */
 export function perfLines(snapshot: PerfSnapshot, staff: boolean, t: Translate): PerfLine[] {
   const { frame, render, ping, server, around } = snapshot;
   const line = (
     id: PerfLine['id'],
     known: boolean,
-    values: () => [key: string, params: MessageParams][],
+    values: () => (readonly [key: string, params: MessageParams])[],
   ): PerfLine => ({
     id,
     label: t(`ui.monitor.${id}`),
@@ -59,13 +62,26 @@ export function perfLines(snapshot: PerfSnapshot, staff: boolean, t: Translate):
       ['ui.monitor.picture_value', { width: render?.width ?? 0, height: render?.height ?? 0 }],
       [`ui.settings.quality_${render?.quality ?? 'high'}`, {}],
     ]),
-    line('around', around !== null, () => [['ui.monitor.around_value', { ...around }]]),
+    line('around', around !== null, () => {
+      const { bots = 0, ...rest } = around ?? {};
+      return [
+        ['ui.monitor.around_value', { ...rest }],
+        ...(bots > 0 ? [['ui.monitor.server_bots', { count: bots }] as const] : []),
+      ];
+    }),
   ];
   if (staff) {
     lines.push(
       line('tick', server !== null, () => [
         ['ui.monitor.tick_value', { ms: server?.tickMs ?? 0 }],
         ['ui.monitor.tick_max', { ms: server?.tickMaxMs ?? 0, budget: server?.budgetMs ?? 0 }],
+      ]),
+      line('server', server?.cpuPct !== undefined, () => [
+        [
+          'ui.monitor.server_value',
+          { cpu: whole(server?.cpuPct ?? 0), memory: whole(server?.rssMb ?? 0) },
+        ],
+        ['ui.monitor.server_bots', { count: server?.bots ?? 0 }],
       ]),
     );
   }
@@ -78,6 +94,7 @@ export function perfLines(snapshot: PerfSnapshot, staff: boolean, t: Translate):
   if (server) {
     const limit = server.budgetMs * BAD_TICK_SHARE;
     mark('tick', server.tickMs >= limit ? 'main' : server.tickMaxMs >= limit && 'more');
+    mark('server', (server.cpuPct ?? 0) >= BAD_CPU_PCT && 'main');
   }
   return lines;
 }

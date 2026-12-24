@@ -98,10 +98,10 @@ Ověření běhu:
   `walkers --far` dlouhé cesty, `steer --super-factor 3` super režim). Invarianty mj. `steer_state_valid`, `route_state_valid`,
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
-  `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `settings` (nastavení v účtu), `maintenance` (odpojí všechny, proto běží
+  `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, delete, admin, world, shop, quest, town, wilds, settings, maintenance (v tomto pořadí);
+  events, settings, fame, delete, admin, world, shop, quest, town, wilds, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
   Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `quest`, `town`, `wilds`, `maintenance`) potřebují
@@ -152,7 +152,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 7** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0016_m4_16_account_settings`** (`apps/server/drizzle`).
+- poslední migrace **`0017_m4_19_bots`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -388,7 +388,7 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 - `LootState {id, itemId, nameKey, rarity, qty, x, z, ownerId, isProtected, expiring}`; chráněný drop má
   `ownerId` = aktuální entitu vlastníka (0, když není v zóně), nechráněný 0 = kdokoli.
 - Právo má hráč s největším poškozením, které si mob ještě nevyléčil (regenerace podíly poměrně
-  zmenšuje; shoda: kdo ho dosáhl dřív), po `protect_s` (10 s), pak kdokoli;
+  zmenšuje; shoda: kdo ho dosáhl dřív; bot serveru až po každém skutečném hráči), po `protect_s` (10 s), pak kdokoli;
   zmizí po `despawn_s` (15 s), `expiring` se zapne jednou v `despawn − expiry_warning_s` (5 s).
 - Před dropem vydá `loot` událost `loot.kill_shares` (podíly na poškození, i u moba bez dropu).
 - Drop se hází vlastním Rng proudem na kill (ostatní náhoda beze změny). Server seed odvozuje
@@ -694,6 +694,26 @@ health?, oneHit?}` (rychlost × `moderation.gm.super_speed_factor` 3, nekonečn�
   `maintenance_presets_minutes` jdou do klienta přes `__ADMIN_CATALOG__`, server je ignoruje.
 - Výběr předmětu v „Dát předmět“: čistý model `admin/item-picker-model.ts` (kategorie z `type` a `slot`
   katalogu, hledání bez diakritiky), pohled `ui/admin/item-picker.ts`; limity `give` rozhoduje server.
+
+### Boti serveru a síň slávy
+
+Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bots.md`, `client-admin.md` („Boti“),
+`client-fame.md`.
+
+- `account.kind = 'bot'`: bez hesla, relace, pošty a role (hlídá i databáze). Token bota (údaj `bot`, 60 s) platí jen
+  pro místnost zóny, `requireBearer` ho odmítá. **Nová trasa nebo cesta k účtu musí boty odmítnout také.**
+- Rozhoduje server (`src/bots`, `rooms/zone-bots.ts`), služba `apps/bots` jen plní plán z vnitřního rozhraní
+  (`@ronnage/protocol/bots-service`, `BOTS_SERVICE_TOKEN`, port 9465, nikdy přes nginx). Strop 50 platí při každém vstupu.
+- Oživení (`bot_control`) přežije restart, zátěžový test (`bot_load_run`) má vždy konec a restart ho uzavře.
+- Boti se nepočítají do `playerCount`, CCU, telemetrie, ekonomiky ani síně slávy a v invazi nemají body (`isBot` v simulaci).
+  Nová statistika hráčů je musí vynechat; po transakci se ptej `isBotCharacter` (bot už může být pryč). Chování sdílí se zátěžovým nástrojem jen přes `tools/loadtest/src/kit.ts`.
+- Hlava bota oživení je čistá (`apps/bots/src/life/mind.ts`, čísla `content/bots.yaml` `life`): hráč má vždy přednost, bere jen vlastní
+  chráněnou kořist, nikdy nemluví. Každé pravidlo ustupování má test (`mind.test.ts`), nové přidej také.
+- Vzácného tvora nikdy nenapadne žádný bot (ani v zátěžovém testu) a úkol s honem nevezme (`src/rare.ts`). Ze žhavé země boti do vteřiny
+  sejdou a cíl na ní nemají (`StepOff`, `hurtingGroundOf` v `tools/loadtest/src/hazards.ts`; `pnpm loadtest` se nemění).
+- `roster.seed` v `content/bots.yaml` se po nasazení nemění (jména botů). Zpráva o testu má vždy řádek kroku, který zastavila pojistka.
+- Hráči nesmí překážet: klik na něj platí až po všem ostatním, na mapách je menší a šedozelený, bez nápisu o nové úrovni.
+- Síň slávy: `GET /api/hall-of-fame` (jen s ověřeným e-mailem), jeden dotaz nejvýš za 60 s, nikdy účet ani e-mail.
 
 ### Události (invaze a násobek XP)
 

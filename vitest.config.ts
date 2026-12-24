@@ -17,6 +17,7 @@ const projects = [
   { name: 'mail-sink', dir: 'tools/mail-sink' },
   { name: 'server', dir: 'apps/server' },
   { name: 'client', dir: 'apps/client' },
+  { name: 'bots', dir: 'apps/bots' },
   { name: 'eslint-config', dir: 'tools/eslint-config' },
 ] as const;
 

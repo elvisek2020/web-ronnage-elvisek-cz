@@ -14,6 +14,7 @@ export { createTitleScreen, type TitleScreenOptions } from './screens/title-scre
 export { createVerifyScreen, type VerifyScreenOptions } from './screens/verify-screen';
 export {
   createWorldHud,
+  LONG_NOTICE_MS,
   MOVE_NOTICE_MS,
   type EndedActions,
   type WorldHud,

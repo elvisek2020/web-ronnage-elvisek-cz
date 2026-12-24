@@ -150,6 +150,23 @@ module.exports = {
       to: { path: '^apps/', pathNot: '^apps/$1/' },
     },
 
+    {
+      name: 'server-not-to-tools',
+      severity: 'error',
+      comment:
+        'The server never contains the bots: they play through the public entrypoint (ADR 0064).',
+      from: { path: '^apps/server/src/' },
+      to: { path: '^tools/' },
+    },
+    {
+      name: 'bots-only-loadtest-kit',
+      severity: 'error',
+      comment:
+        'apps/bots shares behaviours with the load tool through tools/loadtest/src/kit.ts only: no accounts, passwords or mail sink (ADR 0064).',
+      from: { path: '^apps/bots/' },
+      to: { path: '^tools/', pathNot: '^tools/loadtest/src/kit\\.ts$' },
+    },
+
     // --- generated output and data -----------------------------------------------
     {
       name: 'no-generated-or-data-imports',

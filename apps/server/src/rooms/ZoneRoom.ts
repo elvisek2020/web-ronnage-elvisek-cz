@@ -54,6 +54,7 @@ import {
   GM_COMMANDS,
   Health,
   hpPercent,
+  isBot, // M4.19
   isAlive,
   isDormant, // M4.18
   isAutoAttacked,
@@ -103,6 +104,7 @@ import type { QuestRepository, StoredQuestLog } from '../characters/quests'; // 
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
 import type { BugReportRepository } from '../bug-reports/types'; // M4.12
 import type { InventoryRepository, InventorySnapshot } from '../inventory/types';
+import type { BotsDirector } from '../bots/types'; // M4.19
 import type { EventRepository } from '../events/types';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
@@ -188,6 +190,7 @@ import {
 } from './steer-messages'; // M4.6
 import { zoneInfoOf } from './zone-info';
 import { ZoneAdmin } from './zone-admin'; // M4.10
+import { ZoneBots } from './zone-bots'; // M4.19
 import { ZoneEvents } from './zone-events'; // M5.1
 import { ZoneHazards } from './zone-hazards'; // M4.18
 import { ZoneNpc } from './zone-npc'; // M6
@@ -327,6 +330,11 @@ export interface ZoneRoomDeps {
    */
   readonly contentHash?: string;
   readonly enforceContentHash?: boolean;
+  /**
+   * M4.19 (ADR 0064): the plan of the server's bots. Absent = the feature is off and no account of the
+   * kind `bot` may join.
+   */
+  readonly bots?: BotsDirector;
 }
 
 /** Returned by `onAuth`, available as `client.auth` in onJoin. */
@@ -444,11 +452,18 @@ function authOf(client: ZoneClient): ZoneAuth {
   return client.auth;
 }
 
+/** M4.19: the connection plays a bot of the server. */
+function isBotClient(client: ZoneClient): boolean {
+  return client.auth?.profile.kind === 'bot';
+}
+
 /** One character present (or about to be) in this room. */
 interface Binding {
   /** The connection currently playing the character (changes on takeover and reconnection). */
   client: ZoneClient;
   readonly accountId: string;
+  /** M4.19 (ADR 0064): a bot of the server (`account.kind`). */
+  readonly bot: boolean;
   record: CharacterRecord;
   /** Null until the spawn command ran. */
   entity: EntityId | null;
@@ -585,6 +600,7 @@ type ZoneJoinResult =
   | 'maintenance'
   | 'character_not_found'
   | 'duplicate'
+  | 'bot_refused' // M4.19
   | 'error';
 
 /**
@@ -657,6 +673,17 @@ export async function authenticateZoneJoin(
   }
   if (!profile) throw reject('unauthorized', ERROR_CODES.unauthorized);
   if (profile.bannedUntil !== null) throw reject('banned', ERROR_CODES.banned);
+  // M4.19 (ADR 0064): the account of a bot joins only with a token issued for a bot, and such a token
+  // opens nothing else. The number of bots is the server's own decision, at every join.
+  const bot = profile.kind === 'bot';
+  if (bot !== (claims.bot === true)) throw reject('unauthorized', ERROR_CODES.unauthorized);
+  if (bot) {
+    // Before the first join there is no room (and no other bot); onJoin asks again.
+    const admitted = registry?.room
+      ? registry.room.admitsBot(characterId)
+      : deps.bots?.admits(characterId, 0) === true;
+    if (!admitted) throw reject('bot_refused', ERROR_CODES.kicked);
+  }
 
   // M4.1 (ADR 0011): an unverified account may not play. Read from the DB on every join, so a
   // confirmation takes effect without a new access token.
@@ -724,7 +751,7 @@ export async function authenticateZoneJoin(
 
   // M7 (ADR 0032 §5): the action bar never fails a join (default bar on any error).
   const hotbar = await loadHotbar(deps, character, registry);
-  const funnelNewcomer = await loadFunnelNewcomer(deps, character);
+  const funnelNewcomer = !bot && (await loadFunnelNewcomer(deps, character)); // M4.19
   // M6.2 (ADR 0040): discoveries never fail a join either (none on any error).
   const discoveries = await loadJoinDiscoveries(
     deps.discoveries,
@@ -839,6 +866,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private readonly projectedMobs = new Map<EntityId, ProjectedMob>();
   /** M4.8: reason of the last `rest.sit_changed` per entity in the current tick (cleared after `sendSitState`). */
   private readonly sitReasons = new Map<EntityId, SitChangeReason>();
+  /** M4.19: entities of bots, from `player_entered` to `player_left` (not in `state.playerCount`). */
+  private readonly botEntities = new Set<EntityId>();
   /** Swings resolved during the current step, sent AOI-filtered after it (`combat_events`). */
   private combatEvents: CombatEventMessage[] = [];
   /** Despawn commands queued per character whose `player_left` has not happened yet. */
@@ -885,6 +914,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private superMode!: ZoneSuper;
   /** M4.16: step times for the staff's performance monitor. */
   private perf!: ZonePerf;
+  /** M4.19: bots of the server (zone-bots.ts). */
+  private bots!: ZoneBots;
   /** M4.15: timing hook of the sim; also the search time per tick. */
   private profiler!: ZoneProfiler;
   /**
@@ -939,7 +970,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         sim: this.sim,
         state: this.state,
       },
-      { ownerOf: (entity) => this.currentBindingOf(entity) },
+      {
+        ownerOf: (entity) => this.currentBindingOf(entity),
+        isBotCharacter: (characterId) => this.bots.isBotCharacter(characterId), // M4.19
+      },
     );
     // M5.1 (docs/milestones/M5.1.md §7.1-§7.2): invasions and the XP boost.
     this.events = new ZoneEvents(
@@ -992,8 +1026,33 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     // M4.16: the server part of the staff's performance monitor.
     this.perf = new ZonePerf(
       tickMs,
-      { members: () => this.socialMembers(), players: () => this.state.players.size },
+      {
+        members: () => this.socialMembers(),
+        players: () => this.state.playerCount,
+        bots: () => this.bots.online, // M4.19
+      },
       performance.now(),
+    );
+    // M4.19 (docs/milestones/M4.19.md §4): bots of the server.
+    this.bots = new ZoneBots(
+      {
+        zoneId,
+        content,
+        director: this.deps.bots ?? null,
+        metrics,
+        log: this.log,
+        now: Date.now,
+      },
+      {
+        members: () => this.socialMembers(),
+        isLive: (member) => this.isSocialLive(member),
+        players: () => this.state.playerCount,
+        positionOf: (entity) => this.sim.world.get(entity, Position),
+        levelOf: (entity) => this.levelOf(entity, 1),
+        place: (entity, x, z) => this.enqueuePlacement(entity, x, z),
+        dismiss: (characterId) => this.dismissBot(characterId),
+        isClosed: () => this.shuttingDown || this.maintenanceClosed(),
+      },
     );
     // M4.10 (docs/milestones/M4.10.md §7.4): the admin menu's `who` and maintenance commands.
     const admin = new ZoneAdmin(
@@ -1036,6 +1095,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         events: this.events, // M5.1
         admin, // M4.10
         superMode: this.superMode, // M4.15
+        bots: this.bots, // M4.19
         // M4.17: staff travel; this room runs one zone.
         travel: {
           stoneNameKey: (id, waystone) =>
@@ -1079,7 +1139,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.sim.bus.on('presence.player_entered', (event) =>
       this.guard('presence.player_entered', () => {
         this.onPlayerEntered(event);
-        this.telemetry?.playerEntered(event, Date.now());
+        // M4.19: a bot is no session, newcomer, death or level-up of a player.
+        if (!isBot(this.sim.world, event.entity)) {
+          this.telemetry?.playerEntered(event, Date.now());
+        }
       }),
     );
     this.sim.bus.on('presence.player_left', (event) =>
@@ -1087,6 +1150,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         this.onPlayerLeft(event);
         this.telemetry?.playerLeft(event, Date.now());
         this.superMode.playerLeft(event.entity); // M4.15
+        this.bots.left(event.entity); // M4.19
       }),
     );
     this.sim.bus.on('aoi.entered', (event) =>
@@ -1174,8 +1238,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.subscribeSkillEvents(); // M7
     this.sim.bus.on('progression.leveled_up', (event) =>
       this.guard('progression.leveled_up', () => {
-        this.deps.metrics.levelUps.inc();
         this.currentBindingOf(event.entity)?.client.send('level_up', levelUpMessageOf(event));
+        if (isBot(this.sim.world, event.entity)) return; // M4.19
+        this.deps.metrics.levelUps.inc();
         this.telemetry?.leveledUp(event);
       }),
     );
@@ -1251,6 +1316,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         xpMarksOf: (entity) => this.byEntity.get(entity)?.questXp,
         saveProgress: (entity) => this.saveQuestXp(entity),
         playedEntities: () => [...this.eventBindings()].map((binding) => binding.entity),
+        isBotCharacter: (characterId) => this.bots.isBotCharacter(characterId), // M4.19
       },
     );
     this.quests.subscribe(); // M6.1
@@ -1316,6 +1382,18 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     return this.draining || this.maintenance.isClosed(Date.now());
   }
 
+  /**
+   * M4.19 (ADR 0064): the server's own cap of its bots: the plan wants this character and there is room.
+   * Bots that joined but did not spawn yet count as well (`bindings`).
+   */
+  admitsBot(characterId: string): boolean {
+    let others = 0;
+    for (const binding of this.bindings.values()) {
+      if (binding.bot && binding.record.id !== characterId) others++;
+    }
+    return this.bots.admits(characterId, others);
+  }
+
   /** M5: resolves once the character's in-flight inventory transactions settled (join path). */
   inventoryIdle(characterId: string): Promise<void> {
     return this.inventory.idle(characterId);
@@ -1334,7 +1412,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       reconnection: null,
       moderated: null,
     };
-    this.deps.metrics.ccu.inc();
+    if (!isBotClient(client)) this.deps.metrics.ccu.inc();
     // P1.2: a join that passed onAuth just before the zone closed (the drain raced its websocket)
     // is turned away with the same 4010 as in onAuth.
     if (this.maintenanceClosed()) {
@@ -1367,6 +1445,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         'join refused: the account was banned',
       );
       this.refuseJoin(client, ERROR_CODES.banned);
+    }
+    // M4.19: the plan changed, or other bots were faster, between onAuth and this join.
+    if (isBotClient(client) && !this.admitsBot(character.id)) {
+      this.refuseJoin(client, ERROR_CODES.kicked);
     }
     client.send('welcome', {
       protocolVersion: PROTOCOL_VERSION,
@@ -1470,7 +1552,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   override onLeave(client: ZoneClient, code?: number): void {
-    this.deps.metrics.ccu.dec();
+    if (!isBotClient(client)) this.deps.metrics.ccu.dec();
     // Frees the view's id and its visibility bits now instead of at garbage collection.
     client.view?.dispose();
     const data = client.userData;
@@ -1592,6 +1674,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
    */
   override onBeforeShutdown(): void {
     this.shuttingDown = true;
+    this.bots.closing(); // M4.19: a load test ends
     // M5.1: a running invasion ends `aborted` (no rewards) in the next (or the final) step.
     this.events.drain('shutdown');
     const notice = restartingNotice();
@@ -1646,6 +1729,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.world.dispose(); // M6.2
     this.quests.dispose(); // M6.1
     this.superMode.dispose(); // M4.15
+    this.bots.dispose(); // M4.19
     // P1.2: final heat map flush (before index.ts closes the DB pool), then stop listening.
     if (this.telemetry) await this.telemetry.dispose();
     this.maintenance.dispose();
@@ -1660,6 +1744,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const binding: Binding = {
       client,
       accountId,
+      bot: isBotClient(client), // M4.19
       record,
       entity: null,
       spawn: null,
@@ -1734,6 +1819,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         progress,
         // M5: the DB inventory loaded in onAuth (the sim view starts from it).
         inventory: binding.inventory,
+        ...(binding.bot ? { bot: true } : {}), // M4.19
       },
     };
     binding.spawn = command;
@@ -1795,6 +1881,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     binding.record = this.newerRecord(binding.record, record);
     // M4.7: the new connection's profile was loaded just now (onAuth): it replaces the old state.
     binding.social = socialStateOf(profile, record.createdAt);
+    this.bots.unwatch(binding); // M4.19: the new page asks again
     this.resendOwnerState(binding);
     this.saver.track(record.id, record.version);
     dataOf(client).entity = binding.entity;
@@ -1896,6 +1983,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         casting: '',
         castMs: 0,
         targetId: 0,
+        bot: binding?.bot === true, // M4.19
       }),
     );
     this.projected.set(entity, {
@@ -1911,7 +1999,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       castMs: 0,
       targetId: 0,
     });
-    this.state.playerCount = this.state.players.size;
+    if (binding?.bot) this.botEntities.add(entity); // M4.19
+    this.countPlayers();
 
     if (!binding) {
       this.log.error({ characterId, entity }, 'player entered without a pending spawn');
@@ -1942,6 +2031,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.world.sendJoinState(binding.client, entity, true); // M6.2 (discoveries after restore)
       this.quests.sendJoinState(binding.client, entity, true); // M6.1 (likewise)
       this.hazards.sendJoinState(entity); // M4.18
+      if (binding.bot) this.bots.entered(entity, characterId); // M4.19
       // M4.12: banned in game between onJoin and this spawn (`ban` closes spawned members only).
       if (this.social.bannedSince(binding.accountId, authOf(binding.client).profileReadAtMs)) {
         this.kickMember(binding, ERROR_CODES.banned, 'ban');
@@ -1949,12 +2039,18 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
   }
 
+  /** `state.playerCount`: characters of real players (M4.19: bots do not count). */
+  private countPlayers(): void {
+    this.state.playerCount = this.state.players.size - this.botEntities.size;
+  }
+
   private onPlayerLeft(event: SimEvents['presence.player_left']): void {
     const { entity, characterId, x, z, heading, reason } = event;
     // Deleting the entry removes it from every client's view.
     this.state.players.delete(playerKey(entity));
     this.projected.delete(entity);
-    this.state.playerCount = this.state.players.size;
+    this.botEntities.delete(entity); // M4.19
+    this.countPlayers();
 
     // Every `player_left` answers one queued despawn of this room (FIFO per character).
     const releaseHold = this.takeLeaveHold(characterId);
@@ -2197,6 +2293,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private async drainForMaintenance(window: MaintenanceWindowView): Promise<void> {
     const started = Date.now();
     this.draining = true;
+    this.bots.closing(); // M4.19: a load test ends
     let characters = 0;
     // M5.1: a running invasion ends `aborted` in the step the drain waits for (before the despawns).
     this.events.drain('maintenance');
@@ -2273,6 +2370,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     for (const binding of this.bindings.values()) {
       const { entity } = binding;
       if (entity === null || binding.lingerSinceMs !== null || !isAlive(world, entity)) continue;
+      if (binding.bot) continue; // M4.19: neither players by area nor the heat map
       const position = world.get(entity, Position);
       if (!position) continue;
       yield { x: position.x, z: position.z, superMode: this.superMode.isActive(entity) };
@@ -2491,6 +2589,35 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.closeWithError(binding.client, error);
   }
 
+  /**
+   * M4.19 (ADR 0064): the plan does not want this bot: it leaves at once, also when it lingers after a
+   * fight (its connection is gone already).
+   */
+  private dismissBot(characterId: string): void {
+    const binding = this.bindings.get(characterId);
+    if (!binding?.bot) return;
+    const lingering = binding.lingerSinceMs !== null;
+    binding.lingerSinceMs = null;
+    // Despawned here and not in onLeave like a kick: closing the socket needs an answer of the other side,
+    // and a hung service must not keep its bots in the world.
+    this.despawn(binding, 'kicked');
+    if (lingering) return;
+    const data = dataOf(binding.client);
+    data.kicked = true;
+    const { reconnection } = data;
+    if (reconnection) {
+      if ('reject' in reconnection) (reconnection.reject as (reason?: unknown) => void)();
+    } else {
+      this.closeWithError(binding.client, ERROR_CODES.kicked);
+    }
+  }
+
+  /** M4.19: puts a bot of a load step near (x, z); the sim finds a walkable spot. */
+  private enqueuePlacement(entity: EntityId, x: number, z: number): void {
+    const binding = this.byEntity.get(entity);
+    if (binding?.bot && this.isSocialLive(binding)) this.enqueueTeleport(binding, x, z);
+  }
+
   /** The `error` a moderated connection gets (GM kick 4009, ban 4008). */
   private moderationErrorOf(reason: 'kick' | 'ban'): ProtocolError {
     return reason === 'ban' ? ERROR_CODES.banned : ERROR_CODES.kicked;
@@ -2543,6 +2670,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const ended = performance.now();
     metrics.tickDuration.observe({ zone: zoneId }, ended - started);
     this.perf.stepped(ended - started, mobsAlive, ended); // M4.16
+    this.bots.stepped(ended - started, ended); // M4.19
     metrics.comfort.searchTickDuration.observe({ zone: zoneId }, this.profiler.takeSearchMs());
     metrics.entitiesPerZone.set({ zone: zoneId }, this.sim.world.entityCount);
     metrics.aoiCells.set({ zone: zoneId }, aoiStats(this.sim.world).occupiedCells);
@@ -2584,7 +2712,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       if (last.targetId !== targetId) player.targetId = last.targetId = targetId;
     }
     // Every player of the zone, also those outside a client's AOI.
-    this.state.playerCount = this.state.players.size;
+    this.countPlayers();
   }
 
   /** Same projection for mobs (M3.md §6); returns the number of living mobs (metric). */
@@ -2770,7 +2898,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const { world } = this.sim;
     const { entity, killer } = event;
     const isMob = world.has(entity, Mob);
-    this.deps.metrics.deaths.inc({ kind: isMob ? 'mob' : 'player' });
+    // M4.19: a bot that died is neither.
+    if (isMob || !isBot(world, entity)) {
+      this.deps.metrics.deaths.inc({ kind: isMob ? 'mob' : 'player' });
+    }
     if (isMob) return;
     const binding = this.currentBindingOf(entity);
     if (!binding) return;

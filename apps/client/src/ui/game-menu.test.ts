@@ -31,7 +31,12 @@ function setup(staff: boolean) {
     closeTop: () => false,
     closeAll: () => undefined,
   };
-  const actions = { admin: vi.fn(), reportBug: vi.fn(), onClosed: vi.fn() };
+  const actions = {
+    admin: vi.fn(),
+    hallOfFame: vi.fn(),
+    reportBug: vi.fn(),
+    onClosed: vi.fn(),
+  };
   const menu = openGameMenu({
     t: (key) => key,
     overlays,
@@ -56,6 +61,8 @@ describe('openGameMenu (M4.15)', () => {
     const { item, actions, closed } = setup(true);
     item('ui.admin.menu_item').click();
     item('ui.bug_report.menu_item').click();
+    item('ui.fame.menu_item').click(); // M4.19
+    expect(actions.hallOfFame).toHaveBeenCalledTimes(1);
     expect(actions.admin).toHaveBeenCalledTimes(1);
     expect(actions.reportBug).toHaveBeenCalledTimes(1);
     expect(closed).not.toHaveBeenCalled();

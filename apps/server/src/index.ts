@@ -11,6 +11,7 @@ import { loadContent, startZoneId } from './content';
 import { createLogger, type Logger } from './logger';
 import { createEmailVerificationGate } from './auth/email-verification';
 import { createAccessTokenService } from './auth/tokens';
+import { createBotsApiServer, createBotsDirector, isOwnAddress, refuseOnAddress } from './bots'; // M4.19
 import { CharacterDeletionGate } from './characters/presence-gate';
 import { CharacterSaveBarrier } from './characters/save-barrier';
 import { DEFAULT_HTTP_RATE_LIMITS, scaleRateLimits } from './http/rate-limit';
@@ -28,6 +29,7 @@ import { createMetrics, createMetricsServer } from './metrics';
 import {
   createAccountRepository,
   createAccountSettingsRepository,
+  createBotRepository,
   createBugReportRepository,
   createCharacterRepository,
   createDatabase,
@@ -36,6 +38,7 @@ import {
   createHotbarRepository,
   createInventoryRepository,
   createEventRepository,
+  createHallOfFameRepository,
   createMaintenanceRepository,
   createModerationRepository,
   createPasswordResetRepository,
@@ -149,6 +152,25 @@ async function main(config: Config, log: Logger): Promise<void> {
     );
   }
 
+  // M4.19 (ADR 0064): the server's bots exist only with a service token (and the content part `bots`).
+  const bots =
+    config.BOTS_SERVICE_TOKEN !== undefined && content.bots
+      ? createBotsDirector({
+          repository: createBotRepository(database.db),
+          tokens,
+          content,
+          rules: content.bots,
+          zoneId: startZoneId(content),
+          contentHash,
+          serverVersion: APP_VERSION,
+          budgetMs: 1000 / config.TICK_RATE_HZ,
+          metrics,
+          logger: log,
+          now: Date.now,
+        })
+      : null;
+  await bots?.start();
+
   const gameServer = createGameServer({
     zoneId: startZoneId(content),
     content,
@@ -192,6 +214,7 @@ async function main(config: Config, log: Logger): Promise<void> {
     // M6.2 (ADR 0040): discoveries in `character_discovery`.
     discoveries: createDiscoveryRepository(database.db),
     quests, // M6.1
+    ...(bots ? { bots } : {}), // M4.19
     // M5.1 (ADR 0033): event runs, manual XP boosts and the `events` CLI request queue.
     events: createEventRepository(database.db),
     eventsPollIntervalS: config.EVENTS_POLL_INTERVAL_S,
@@ -209,6 +232,7 @@ async function main(config: Config, log: Logger): Promise<void> {
       bugReports,
       moderation,
       accountSettings: createAccountSettingsRepository(database.db), // M4.16
+      hallOfFame: createHallOfFameRepository(database.db), // M4.19
       characters,
       tokens,
       content,
@@ -238,8 +262,22 @@ async function main(config: Config, log: Logger): Promise<void> {
       },
     },
   });
+  // M4.19: own listener, never behind nginx (compose: network ronnage_bots only).
+  const botsServer =
+    bots && config.BOTS_SERVICE_TOKEN !== undefined
+      ? createBotsApiServer({
+          director: bots,
+          token: config.BOTS_SERVICE_TOKEN,
+          metrics,
+          logger: log,
+          now: Date.now,
+        })
+      : null;
   gameServer.onBeforeShutdown(() => log.info('shutting down'));
   gameServer.onShutdown(async () => {
+    botsServer?.close();
+    botsServer?.closeAllConnections();
+    await bots?.stop();
     housekeeping.stop();
     maintenance.stop();
     metricsServer.close();
@@ -248,6 +286,21 @@ async function main(config: Config, log: Logger): Promise<void> {
     log.info('server stopped');
   });
   await gameServer.listen(config.PORT, config.HOST);
+  if (botsServer) {
+    // The game never depends on the bots: a failed listener is only logged.
+    botsServer
+      .on('error', (err) => log.error({ err }, 'bots: internal listener failed'))
+      .listen(config.BOTS_API_PORT, config.BOTS_API_HOST ?? config.HOST, () => {
+        const bound = botsServer.address();
+        const own = typeof bound === 'object' && bound !== null && isOwnAddress(bound.address);
+        const game = gameServer.transport.server;
+        if (own && game) refuseOnAddress(game, bound.address);
+        log.info(
+          { port: config.BOTS_API_PORT, gamePortClosed: own },
+          'bots: internal listener ready',
+        );
+      });
+  }
 
   log.info({ port: config.PORT, metricsPort: config.METRICS_PORT }, 'server listening');
 }

@@ -28,10 +28,12 @@ import {
   TRAVEL_REJECT_REASONS,
 } from '@ronnage/protocol';
 import { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
+import { BOTS_I18N_KEYS } from './bots-i18n-keys';
 import { CHARACTER_LOBBY_I18N_KEYS } from './character-lobby-i18n-keys';
 import { CHAT_I18N_KEYS } from './chat-i18n-keys';
 import { DESKTOP_I18N_KEYS } from './desktop-i18n-keys';
 import { EVENTS_I18N_KEYS } from './events-i18n-keys';
+import { FAME_I18N_KEYS } from './fame-i18n-keys';
 import { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
 import { LOBBY_HUD_I18N_KEYS } from './lobby-hud-i18n-keys';
 import { LOOK_I18N_KEYS } from './look-i18n-keys';
@@ -207,6 +209,9 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...DESKTOP_I18N_KEYS,
     // M4.16 (owner-i18n-keys.ts).
     ...OWNER_I18N_KEYS,
+    // M4.19 (bots-i18n-keys.ts, fame-i18n-keys.ts).
+    ...BOTS_I18N_KEYS,
+    ...FAME_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

@@ -41,6 +41,7 @@ import {
   questLogOf,
   QUESTS_COMMANDS,
   questUseStateOf,
+  isBot, // M4.19
   type Command,
   type EntityId,
   type QuestCancelUsePayload,
@@ -115,6 +116,8 @@ export interface ZoneQuestsHost {
   saveProgress(entity: EntityId): void;
   /** Entities with a player at the other end (a new contract day). */
   playedEntities(): EntityId[];
+  /** M4.19: also of a bot that already left the zone. */
+  isBotCharacter(characterId: string): boolean;
 }
 
 export interface ZoneQuestsDeps {
@@ -278,8 +281,10 @@ export class ZoneQuests {
     const { sim, metrics } = this.deps;
     const on = <K extends keyof SimEvents>(type: K, handler: (event: SimEvents[K]) => void) =>
       sim.bus.on(type, (event) => this.guard(type, () => handler(event)));
+    // M4.19: the story funnel is about players, not about the server's bots.
+    const isPlayer = (entity: EntityId) => !isBot(sim.world, entity);
     on('quests.accepted', ({ entity, questId }) => {
-      metrics.quests.accepted.inc({ category: this.categoryOf(questId) });
+      if (isPlayer(entity)) metrics.quests.accepted.inc({ category: this.categoryOf(questId) });
       this.changeOf(entity, questId).accepted = true;
     });
     on('quests.progressed', ({ entity, questId }) => void this.changeOf(entity, questId));
@@ -288,7 +293,7 @@ export class ZoneQuests {
       this.changeOf(entity, questId).stage = true;
     });
     on('quests.abandoned', ({ entity, questId, period }) => {
-      metrics.quests.abandoned.inc({ category: this.categoryOf(questId) });
+      if (isPlayer(entity)) metrics.quests.abandoned.inc({ category: this.categoryOf(questId) });
       this.changeOf(entity, questId).abandoned.push(period);
     });
     on('quests.xp_granted', (event) => this.onXpGranted(event));
@@ -318,7 +323,8 @@ export class ZoneQuests {
     );
     on('quests.resync', ({ entity }) => this.onResync(entity));
     on('inventory.committed', ({ mutation }) => {
-      if (!mutation.quest) return;
+      // The bot may have left before its hand-in was committed.
+      if (!mutation.quest || this.host.isBotCharacter(mutation.characterId)) return;
       const category = this.categoryOf(mutation.quest.questId);
       metrics.quests.completed.inc({ category });
       if (category === 'main') metrics.quests.mainQuest.inc({ quest: mutation.quest.questId });

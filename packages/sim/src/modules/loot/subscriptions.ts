@@ -45,6 +45,7 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
           damage: (previous?.damage ?? 0) + effective,
           reachedTick: clock.tick,
           entity: source,
+          ...(player.bot === true ? { bot: true } : {}),
         },
       },
     });

@@ -3,7 +3,14 @@
  * every UPDATE must `SET version = version + 1 WHERE id = ? AND version = ?`.
  * After editing this file run `pnpm db:generate` and commit the new migration in drizzle/.
  */
-import type { EventKind, EventOutcome, MaintenanceReason } from '@ronnage/protocol';
+import type {
+  BotsHours,
+  BotsLoadOutcome,
+  BotsLoadStep,
+  EventKind,
+  EventOutcome,
+  MaintenanceReason,
+} from '@ronnage/protocol';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -23,6 +30,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { StoredQuestProgress } from '../characters/quests';
+
+/** M4.19 (ADR 0064): who plays the characters of an account. */
+export type AccountKind = 'player' | 'bot';
 
 export const account = pgTable(
   'account',
@@ -49,11 +59,23 @@ export const account = pgTable(
      * the zone room re-reads it from the DB on every GM command.
      */
     role: text('role').$type<AccountRole>().notNull().default('player'),
+    /**
+     * M4.19 (ADR 0064): `player`, or `bot` for an account the server made for one of its own bots.
+     * Never changes. The check below keeps a bot without a password and without a staff role even when
+     * the code has a mistake.
+     */
+    kind: text('kind').$type<AccountKind>().notNull().default('player'),
     version: integer('version').notNull().default(1),
   },
   (table) => [
     uniqueIndex('account_email_lower_uq').on(sql`lower(${table.email})`),
     check('account_role_ck', sql`${table.role} in ('player', 'gm', 'admin')`),
+    check('account_kind_ck', sql`${table.kind} in ('player', 'bot')`),
+    // `!` is no argon2 hash (`BOT_PASSWORD_HASH`): nothing verifies against it.
+    check(
+      'account_bot_ck',
+      sql`${table.kind} <> 'bot' or (${table.role} = 'player' and ${table.passwordHash} = '!')`,
+    ),
   ],
 );
 
@@ -866,3 +888,81 @@ export type CharacterQuestDoneRow = typeof characterQuestDone.$inferSelect;
 export type AccountSettingRow = typeof accountSetting.$inferSelect;
 export type EventRun = typeof eventRun.$inferSelect;
 export type EventRequest = typeof eventRequest.$inferSelect;
+
+/**
+ * M4.19 (ADR 0064, docs/milestones/M4.19.md §6): the bots of the server. A slot gets its account
+ * (`account.kind = 'bot'`) and character once and keeps them, so the same travellers come back. Rows are
+ * inserted once and never updated: no `version`.
+ */
+export const botProfile = pgTable(
+  'bot_profile',
+  {
+    slot: smallint('slot').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .unique('bot_profile_account_id_uq')
+      .references(() => account.id, { onDelete: 'cascade' }),
+    characterId: uuid('character_id')
+      .notNull()
+      .unique('bot_profile_character_id_uq')
+      .references(() => character.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  // The hard cap of 50 (`BOTS_LIMITS.maxBots`) holds in the database too.
+  (table) => [check('bot_profile_slot_ck', sql`${table.slot} between 0 and 49`)],
+);
+
+/**
+ * M4.19: the standing wish „Oživení“ of the admin, one row (`id` 1). Absent = never switched on. Written
+ * only by the running server (one process), the last write wins.
+ */
+export const botControl = pgTable(
+  'bot_control',
+  {
+    id: smallint('id').primaryKey().default(1),
+    lifeOn: boolean('life_on').notNull(),
+    lifeCount: smallint('life_count').notNull(),
+    /** Null = the whole day. */
+    lifeHours: jsonb('life_hours').$type<BotsHours>(),
+    /** Area ids; empty = wherever the level fits. */
+    lifeRegions: jsonb('life_regions').$type<string[]>().notNull().default([]),
+    lifeEndsAt: timestamp('life_ends_at', { withTimezone: true }),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+    /** `gm:<character name>`. */
+    changedBy: text('changed_by').notNull(),
+  },
+  (table) => [
+    check('bot_control_one_row_ck', sql`${table.id} = 1`),
+    check('bot_control_count_ck', sql`${table.lifeCount} between 0 and 50`),
+  ],
+);
+
+/**
+ * M4.19: load tests, the running one (`ended_at` null, at most one) and the last
+ * `BOTS_LIMITS.keptReports`. A start of the server closes an open row with the outcome `restart`.
+ */
+export const botLoadRun = pgTable(
+  'bot_load_run',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    startedBy: text('started_by').notNull(),
+    count: smallint('count').notNull(),
+    minutes: smallint('minutes').notNull(),
+    serverVersion: text('server_version').notNull(),
+    budgetMs: doublePrecision('budget_ms').notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    outcome: text('outcome').$type<BotsLoadOutcome>(),
+    /** Written after every step, so a crash keeps the finished ones. */
+    steps: jsonb('steps').$type<BotsLoadStep[]>().notNull().default([]),
+  },
+  (table) => [
+    uniqueIndex('bot_load_run_one_open_idx')
+      .on(sql`(true)`)
+      .where(sql`${table.endedAt} IS NULL`),
+    index('bot_load_run_started_at_idx').on(table.startedAt),
+    check('bot_load_run_count_ck', sql`${table.count} between 1 and 50`),
+    check('bot_load_run_minutes_ck', sql`${table.minutes} between 1 and 60`),
+    check('bot_load_run_end_ck', sql`(${table.endedAt} IS NULL) = (${table.outcome} IS NULL)`),
+  ],
+);

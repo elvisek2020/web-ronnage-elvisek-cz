@@ -4,7 +4,7 @@
   "tags": ["ronnage"],
   "timezone": "browser",
   "schemaVersion": 41,
-  "version": 11,
+  "version": 12,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -3728,6 +3728,145 @@
           "refId": "B",
           "expr": "sum(increase(ronnage_quest_xp_repaid_total[1h]))",
           "legendFormat": "XP paid later"
+        }
+      ]
+    },
+    {
+      "id": 110,
+      "type": "row",
+      "title": "Boti (M4.19)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 309,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 111,
+      "type": "timeseries",
+      "title": "Bots in the zone and wanted",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 310,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(ronnage_bots_online)",
+          "legendFormat": "online"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(ronnage_bots_wanted)",
+          "legendFormat": "wanted"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(ronnage_ccu)",
+          "legendFormat": "players"
+        }
+      ]
+    },
+    {
+      "id": 112,
+      "type": "timeseries",
+      "title": "Bots service: internal API requests by result (per minute)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 310,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (route, result) (increase(ronnage_bots_api_requests_total[1m]))",
+          "legendFormat": "{{route}} {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 113,
+      "type": "timeseries",
+      "title": "Mode of the bots (1 = current), ended load tests by outcome (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 310,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (mode) (ronnage_bots_mode)",
+          "legendFormat": "{{mode}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (outcome) (increase(ronnage_bots_load_runs_total[1h]))",
+          "legendFormat": "test {{outcome}}"
         }
       ]
     }

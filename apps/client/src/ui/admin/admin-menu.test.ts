@@ -4,7 +4,8 @@ import { TEST_ADMIN_CATALOG } from '../../admin/admin-catalog';
 import { ADMIN_RESULT_OK_MS } from '../../admin/admin-model';
 import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
 import type { OverlayHost, OverlayOptions } from '../overlay';
-import { createAdminMenu, tabAfterKey, type AdminRoom } from './admin-menu';
+import { gmBots, gmReport, RUNNING } from '../../admin/bots-fixture';
+import { createAdminMenu, tabAfterKey, type AdminMenuOptions, type AdminRoom } from './admin-menu';
 import {
   byAttr,
   byClass,
@@ -73,7 +74,7 @@ function who(players: { name: string; role?: string; mutedUntil?: number | null 
   };
 }
 
-function setup(role: 'gm' | 'admin' = 'gm') {
+function setup(role: 'gm' | 'admin' = 'gm', extra: Partial<AdminMenuOptions> = {}) {
   const sent: GmCommandPayload[] = [];
   const overlays: { options: OverlayOptions; closed: boolean }[] = [];
   const host: OverlayHost = {
@@ -117,6 +118,7 @@ function setup(role: 'gm' | 'admin' = 'gm') {
     items: TEST_ITEM_CATALOG,
     quickMuteMinutes: 15,
     events: null,
+    ...extra,
   });
   menu.setRoom(room);
   menu.setRole(role);
@@ -128,7 +130,7 @@ function setup(role: 'gm' | 'admin' = 'gm') {
       .content as unknown as FakeElement;
   /** Lets the panel queue send everything (≥ 550 ms apart). */
   const flush = () => vi.advanceTimersByTime(5000);
-  return { menu, sent, emit, panel, top, flush, overlays };
+  return { menu, sent, emit, panel, top, flush, overlays, room };
 }
 
 const text = (node: FakeElement) => node.textContent;
@@ -151,7 +153,7 @@ describe('admin panel structure (M4.12 §7.1, §7.2)', () => {
     const { panel } = setup();
     const root = panel();
     expect(findAll(root, byClass('admin__tab')).map((tab) => tab.getAttribute('data-tab'))).toEqual(
-      ['players', 'super', 'bugs', 'announce', 'events', 'maintenance'],
+      ['players', 'super', 'bugs', 'announce', 'events', 'bots', 'maintenance'],
     );
     expect(findAll(root, byTag('footer'))).toEqual([]);
     expect(root.textContent).not.toContain('help_ban');
@@ -854,7 +856,7 @@ describe('round 4 fixes (M4.12 §18)', () => {
   it('tabs and panels are linked both ways; Home/End jump to the first/last tab', () => {
     const { panel } = setup();
     const tabs = findAll(panel(), byAttr('role', 'tab'));
-    expect(tabs).toHaveLength(6);
+    expect(tabs).toHaveLength(7);
     for (const tab of tabs) {
       const controls = tab.getAttribute('aria-controls') ?? '';
       const target = find(panel(), byAttr('id', controls));
@@ -1097,5 +1099,208 @@ describe('Super režim (M4.15)', () => {
     const second = overlays.at(-1)?.options.content as unknown as FakeElement;
     expect(find(second, byAttr('data-panel', 'super')).hidden).toBe(false);
     expect(find(second, byAttr('data-tab', 'super')).hasAttribute('data-autofocus')).toBe(true);
+  });
+});
+
+describe('Boti (M4.19)', () => {
+  const life = {
+    on: true,
+    count: 15,
+    hours: { from: 8, to: 23 },
+    regions: [],
+    remainingMs: null,
+    awake: true,
+  };
+  const ok = (cmd: string) => ({ cmd, ok: true, i18nKey: 'x' });
+  function bots(role: 'gm' | 'admin' = 'admin', extra: Partial<AdminMenuOptions> = {}) {
+    const s = setup(role, extra);
+    s.menu.open('bots');
+    s.flush();
+    const node = (testId: string) => find(s.panel(), byTestId(testId));
+    const of = (prefix: string) => s.sent.filter(({ cmd }) => cmd.startsWith(prefix));
+    return { ...s, node, of, click: (testId: string) => node(testId).click() };
+  }
+  const start = (s: ReturnType<typeof bots>) => {
+    node15(s).selectedIndex = 2; // 15 minutes (the fake select has no value setter)
+    s.click('admin-bots-load-start');
+  };
+  const node15 = (s: ReturnType<typeof bots>) => s.node('admin-bots-load-minutes');
+
+  it('watches only while the tab is on screen and asks the reports once', () => {
+    const s = bots();
+    expect(s.of('bots_')).toEqual([{ cmd: 'bots_watch', on: true }]);
+    s.emit('gm_bots', gmBots());
+    s.emit('gm_bots', gmBots());
+    s.flush();
+    expect(s.of('bots_reports')).toHaveLength(1);
+    s.menu.open('players');
+    s.flush();
+    expect(s.sent.at(-1)).toEqual({ cmd: 'bots_watch', on: false });
+    // There and back before the queue moved: one question, the last one counts.
+    s.menu.open('bots');
+    s.menu.open('events');
+    s.menu.open('bots');
+    s.flush();
+    expect(s.sent.at(-1)).toEqual({ cmd: 'bots_watch', on: true });
+    s.menu.close();
+    s.flush();
+    expect(s.sent.at(-1)).toEqual({ cmd: 'bots_watch', on: false });
+  });
+
+  it('a server without the token says how to switch the feature on', () => {
+    const s = bots();
+    s.emit('gm_bots', gmBots({ enabled: false }));
+    s.flush();
+    expect(s.node('admin-bots-disabled').isHiddenDeep).toBe(false);
+    expect(s.node('admin-bots-load').isHiddenDeep).toBe(true);
+    expect(s.of('bots_reports')).toEqual([]);
+  });
+
+  it('a gm sees everything and changes nothing', () => {
+    const s = bots('gm');
+    s.emit('gm_bots', gmBots({ life, wanted: 15, online: 14, load: RUNNING }));
+    expect(text(s.node('admin-bots-online'))).toBe('14');
+    for (const id of ['life-save', 'life-stop', 'load-start', 'load-stop', 'stop-all', 'count']) {
+      expect(s.node(`admin-bots-${id}`).disabled, id).toBe(true);
+    }
+  });
+
+  it('keeps what the admin typed until it is sent, then follows the server', () => {
+    const s = bots();
+    s.emit('gm_bots', gmBots({ life }));
+    const count = s.node('admin-bots-count');
+    expect(count.value).toBe('15');
+    expect(s.node('admin-bots-life-save').disabled).toBe(true);
+    count.value = '30';
+    count.dispatch('input');
+    s.emit('gm_bots', gmBots({ life, online: 9 }));
+    expect(count.value).toBe('30');
+    s.click('admin-bots-life-save');
+    expect(s.node('admin-bots-life-save').disabled).toBe(true);
+    s.flush();
+    expect(s.sent.at(-1)).toMatchObject({ cmd: 'bots_life', on: true, count: 30, minutes: null });
+    s.emit('gm_result', ok('bots_life'));
+    s.emit('gm_bots', gmBots({ life: { ...life, count: 30 } }));
+    s.emit('gm_bots', gmBots({ life: { ...life, count: 7 } })); // another admin
+    expect(count.value).toBe('7');
+  });
+
+  it('asks before a test that others would feel, not when alone', () => {
+    let players = 1;
+    const s = bots('admin', { players: () => players });
+    s.emit('gm_bots', gmBots());
+    start(s);
+    s.flush();
+    expect(s.of('bots_load')).toEqual([{ cmd: 'bots_load_start', count: 50, minutes: 15 }]);
+    s.emit('gm_result', ok('bots_load_start'));
+    players = 3;
+    start(s);
+    expect(s.top().textContent).toContain('load_players_warning{"count":2}');
+    find(s.top(), (node) => node.hasAttribute('data-confirm')).click();
+    s.flush();
+    expect(s.of('bots_load')).toHaveLength(2);
+  });
+
+  it('needs the service for a test, not for the wish', () => {
+    const s = bots();
+    s.emit(
+      'gm_bots',
+      gmBots({ service: { state: 'silent', lastContactMs: 60_000, version: '1' } }),
+    );
+    expect(s.node('admin-bots-load-start').disabled).toBe(true);
+    expect(s.node('admin-bots-life-save').disabled).toBe(false);
+  });
+
+  it('„Zastavit test“ goes before everything that waits', () => {
+    const s = setup('admin');
+    s.menu.open('bots');
+    s.emit('gm_bots', gmBots({ load: RUNNING }));
+    find(s.panel(), byTestId('admin-bots-load-stop')).click();
+    vi.advanceTimersByTime(600);
+    expect(s.sent[1]).toEqual({ cmd: 'bots_stop', what: 'load' });
+  });
+
+  it('a test is watched to its end and says how it ended, also with the panel closed', () => {
+    const announce = vi.fn();
+    const s = bots('admin', { announce });
+    s.emit('gm_bots_reports', { reports: [gmReport('old')] });
+    s.emit('gm_bots', gmBots({ load: RUNNING }));
+    s.menu.close();
+    s.flush();
+    expect(s.sent.at(-1)).not.toEqual({ cmd: 'bots_watch', on: false });
+    s.emit('gm_bots', gmBots());
+    s.emit('gm_bots_reports', {
+      reports: [gmReport('new', { outcome: 'guard' }), gmReport('old')],
+    });
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(
+      'ui.admin.bots.load_ended',
+      { outcome: 'ui.admin.bots.outcome{"outcome":"guard"}' },
+      false,
+    );
+    s.flush();
+    expect(s.sent.at(-1)).toEqual({ cmd: 'bots_watch', on: false });
+  });
+
+  it('the last result stands in the card of the test, not only under the fold', () => {
+    const announce = vi.fn();
+    const s = bots('admin', { announce });
+    s.emit('gm_bots', gmBots());
+    expect(s.node('admin-bots-last').hidden).toBe(true);
+    s.emit('gm_bots_reports', { reports: [gmReport('old')] });
+    expect(s.node('admin-bots-last').hidden).toBe(false);
+    expect(s.node('admin-bots-last').textContent).toContain('ui.admin.bots.verdict_near');
+    s.emit('gm_bots', gmBots({ load: RUNNING }));
+    expect(s.node('admin-bots-last').hidden).toBe(true);
+    s.emit('gm_bots', gmBots());
+    s.emit('gm_bots_reports', {
+      reports: [gmReport('new', { outcome: 'guard' }), gmReport('old')],
+    });
+    expect(s.node('admin-bots-last').textContent).toContain('ui.admin.bots.verdict_over');
+    // The chat keeps the line although the panel is open.
+    expect(announce).toHaveBeenCalledWith('ui.admin.bots.load_ended', expect.anything(), true);
+  });
+
+  it('a filling world says so', () => {
+    const s = bots();
+    s.emit(
+      'gm_bots',
+      gmBots({ life, wanted: 15, online: 3, moving: { to: 'in', etaMs: 270_000 } }),
+    );
+    const line = s.node('admin-bots-life-moving');
+    expect(line.hidden).toBe(false);
+    expect(line.textContent).toBe('ui.admin.bots.life_moving_in{"minutes":5}');
+    expect(s.node('admin-bots-joining').textContent).toBe('12');
+    s.emit('gm_bots', gmBots({ life, wanted: 15, online: 15 }));
+    expect(line.hidden).toBe(true);
+  });
+
+  it('stops watching when the report of the test never comes', () => {
+    const s = bots();
+    s.emit('gm_bots', gmBots({ load: RUNNING }));
+    s.menu.close();
+    for (let i = 0; i < 6; i += 1) s.emit('gm_bots', gmBots());
+    s.flush();
+    expect(s.sent.at(-1)).toEqual({ cmd: 'bots_watch', on: false });
+  });
+
+  it('bots stand last among the players, counted apart, without sanctions and gifts', () => {
+    const { panel, emit } = setup('admin');
+    const list = who([{ name: 'Adam' }, { name: 'Zora' }]);
+    const [bot, player] = list.players;
+    emit('gm_who', { ...list, total: 1, bots: 1, players: [{ ...bot, bot: true }, player] });
+    const rows = findAll(
+      panel(),
+      (node) => node.tagName === 'TR' && node.hasAttribute('data-name'),
+    );
+    expect(rows.map((row) => row.getAttribute('data-name'))).toEqual(['Zora', 'Adam']);
+    const enabled = (row?: FakeElement) =>
+      row &&
+      findAll(row, byTag('button'))
+        .filter((node) => !node.disabled)
+        .map((node) => node.getAttribute('data-action'));
+    expect(enabled(rows[0])).toEqual(['sanctions', 'teleport_to', 'summon', 'give']);
+    expect(enabled(rows[1])).toEqual(['teleport_to', 'summon']);
+    expect(panel().textContent).toContain('ui.admin.bots_count{"count":1}');
   });
 });

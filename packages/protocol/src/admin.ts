@@ -101,6 +101,8 @@ export interface GmWhoEntry {
   /** Like `chat_status.mutedUntil`: null = not muted, 0 = muted without end, else epoch ms. */
   mutedUntil: number | null;
   dead: boolean;
+  /** M4.19: a bot of the server; absent = a player. */
+  bot?: true;
 }
 
 /**
@@ -110,8 +112,10 @@ export interface GmWhoEntry {
  */
 export interface GmWhoMessage {
   zoneId: string;
-  /** All online characters in the zone (may exceed `players.length`). */
+  /** All online characters in the zone (may exceed `players.length`). M4.19: without bots. */
   total: number;
+  /** M4.19: bots of the server in the zone (they are listed after the players); absent = none. */
+  bots?: number;
   /** True when `total > players.length`. */
   truncated: boolean;
   players: GmWhoEntry[];

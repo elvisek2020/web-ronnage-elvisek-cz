@@ -58,6 +58,10 @@ export const PlayerState = schema(
     castMs: t.uint16(),
     /** M7: selected target (`combat.Target`), 0 = none; projected by ZoneRoom (W2). */
     targetId: t.uint32(),
+    /**
+     * M4.19 (additive, keep LAST): a bot of the server (`account.kind`); static, set in `onPlayerEntered`.
+     */
+    bot: t.boolean(),
   },
   'PlayerState',
 );

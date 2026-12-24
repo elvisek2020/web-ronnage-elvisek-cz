@@ -89,6 +89,12 @@ describe('chat (protocol v7)', () => {
       { cmd: 'event_stop' },
       { cmd: 'event_xp', factor: 2 },
       { cmd: 'event_xp', factor: null },
+      // M4.19 (bots.ts)
+      { cmd: 'bots_watch', on: true },
+      { cmd: 'bots_reports' },
+      { cmd: 'bots_life', on: false, count: 0, hours: null, regions: [], minutes: null },
+      { cmd: 'bots_load_start', count: 50, minutes: 15 },
+      { cmd: 'bots_stop', what: 'all' },
       // M4.10 (admin.ts)
       { cmd: 'who' },
       { cmd: 'maintenance_announce', inS: 600, reason: 'update' },

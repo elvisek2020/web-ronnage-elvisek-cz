@@ -325,6 +325,36 @@ describe('drops of a killed mob', () => {
     ]);
   });
 
+  it('a player who joined a fight of a bot gets the drop, whatever their shares (M4.19)', () => {
+    const world = lootWorld();
+    const bot = spawnManual(world, 'char-bot', { bot: true });
+    const player = spawnManual(world, 'char-a');
+    const ctx = contextOf(world.sim);
+    const rabbit = mobOf(world, RABBIT.id);
+    applyDamage(ctx, rabbit, 12, bot);
+    applyDamage(ctx, rabbit, 1, player);
+    // It gave way and even left the game before the end.
+    run(world, {
+      type: PRESENCE_COMMANDS.despawn,
+      actor: null,
+      payload: { characterId: 'char-bot', reason: 'leave' },
+    });
+    expect(world.sim.world.exists(bot)).toBe(false);
+    kill(world, rabbit, player);
+    expect(eventsOf(world.log, 'loot.dropped')[0]?.ownerEntity).toBe(player);
+  });
+
+  it('a kill by bots only belongs to the one who did most of it (M4.19)', () => {
+    const world = lootWorld();
+    const first = spawnManual(world, 'char-bot-a', { bot: true });
+    const second = spawnManual(world, 'char-bot-b', { bot: true });
+    const ctx = contextOf(world.sim);
+    const rabbit = mobOf(world, RABBIT.id);
+    applyDamage(ctx, rabbit, 5, first);
+    kill(world, rabbit, second);
+    expect(eventsOf(world.log, 'loot.dropped')[0]?.ownerEntity).toBe(second);
+  });
+
   it('evicts the oldest unclaimed drops above max_ground_items', () => {
     const world = lootWorld({ loot: { max_ground_items: 4 } });
     const a = spawnManual(world, 'char-a');

@@ -90,7 +90,7 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   vzhled `styles/nav.css`).
   Obrázek zóny se vytvoří jednou na scénu (bez scény jednobarevná plocha velikosti zóny). Poloměr
   24/40/60/72 m podle `interface.minimapZoom` (víc by AOI stejně nenaplnila). Otáčení s kamerou (nahoře je směr pohledu, na okraji „S“)
-  nebo sever nahoře. Tečky: hráči modré kosočtverce, tvorové kruhy v barvě obtížnosti
+  nebo sever nahoře. Tečky: hráči modré kosočtverce, boti serveru (M4.19) menší šedozelené pod nimi, tvorové kruhy v barvě obtížnosti
   (`conBand`), útočící bez varování trojúhelníky, mrtví průhlední, cíl s kroužkem; městečko
   se mimo kruh přichytí k okraji, cíl cesty (M4.15, zlatý praporek) také a s ním
   vzdálenost (`ui.route.distance`); vlastní šipka ve středu. Pod mapou název oblasti

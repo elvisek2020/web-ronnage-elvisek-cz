@@ -30,6 +30,7 @@ import { createVerificationSender, mountAuthRoutes } from './auth-routes';
 import { mountBugReportRoutes } from './bug-report-routes';
 import { mountCharacterRoutes } from './character-routes';
 import { sendError } from './errors';
+import { mountHallOfFameRoutes } from './hall-of-fame-routes';
 import { mountPasswordResetRoutes } from './password-reset-routes';
 import { createRateLimiter } from './rate-limit';
 import type { ApiDeps, EmailVerificationSettings, PasswordResetSettings } from './types';
@@ -252,6 +253,17 @@ export function createApiRouter(deps: ApiDeps): Router {
     tokens: deps.tokens,
     readLimiter: createRateLimiter(limits.settingsReadPerAccount, now),
     writeLimiter: createRateLimiter(limits.settingsWritePerAccount, now),
+    now,
+    metrics,
+    logger,
+  });
+
+  mountHallOfFameRoutes(router, {
+    repository: deps.hallOfFame,
+    tokens: deps.tokens,
+    emailGate,
+    limiter: createRateLimiter(limits.hallOfFamePerAccount, now),
+    xpToNext: deps.content.balance.progression.xp_to_next,
     now,
     metrics,
     logger,

@@ -132,7 +132,8 @@ nápovědy daného příkazu. Po chybě použití text v poli zůstane, aby šel
   nabídky otevřené myší fokus na jménu nezůstane (Enter pak znovu otevře chat).
 - Nahlášení: kategorie (povinná), nepovinná poznámka s počítadlem (≤ 200 kódových bodů),
   poznámka o soukromí `ui.moderation.report_note_hint`; výsledek přijde jako `social_result`
-  (místní hláška + toast v HUD).
+  (místní hláška + toast v HUD). M4.19: u bota serveru je to důvod `bot`, vysvětlení místo nahlášení
+  i blokace.
 - Nastavení chatu (ozubené kolo): velikost písma malé/střední/velké (12/14/16 px přes
   `.chat[data-font]`, bez inline stylů), bubliny, skrývání vulgarismů, seznam blokovaných
   s Odblokovat a počtem `{count} z {max}`.

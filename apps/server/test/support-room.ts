@@ -47,6 +47,13 @@ export class FakeTokens implements AccessTokenVerifier {
     return token;
   }
 
+  /** M4.19: a token issued for a bot of the server. */
+  issueBot(accountId: string): string {
+    const token = `bot-${randomBytes(12).toString('base64url')}`;
+    this.tokens.set(token, { accountId, expiresAtMs: Number.MAX_SAFE_INTEGER, bot: true });
+    return token;
+  }
+
   verify(token: string): Promise<AccessClaims | null> {
     return Promise.resolve(this.tokens.get(token) ?? null);
   }

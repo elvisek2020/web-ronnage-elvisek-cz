@@ -176,6 +176,7 @@ import {
   createWorldHud,
   errorOf,
   escapeAction,
+  LONG_NOTICE_MS,
   MOVE_NOTICE_MS,
   openGameMenu,
   openShellPanel,
@@ -225,6 +226,7 @@ import { bakedAdminCatalog } from './admin/admin-catalog';
 import { isStaffRole } from './admin/admin-model';
 import { mapRights } from './admin/map-rights';
 import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
+import { openFameWindow } from './ui/fame/fame-window'; // M4.19
 import {
   draughtItemId,
   firstStackOf,
@@ -884,6 +886,7 @@ export class App {
       logout: () => void this.logout(),
       // M4.15: both open above the menu, closing them shows it again (like Nastavení).
       reportBug: () => this.openBugReport(),
+      hallOfFame: () => this.openHallOfFame(), // M4.19
       // M4.10: „Správa hry“ only for staff.
       admin: () => {
         if (this.active === active) active.admin.open();
@@ -921,6 +924,21 @@ export class App {
       performance: active.monitor.text(), // M4.16: the measurement of the moment it was opened
       submit: (body) =>
         this.session.withAccessToken((token) => this.deps.api.submitBugReport(token, body)),
+    });
+  }
+
+  /** M4.19 (ADR 0065): „Síň slávy“ (game menu): asked once per opening. */
+  private openHallOfFame(): void {
+    const active = this.screen === 'world' ? this.active : null;
+    if (!active) return;
+    openFameWindow({
+      t: this.deps.t,
+      overlays: this.deps.hud.overlays,
+      load: () =>
+        this.session.withAccessToken((token) =>
+          this.deps.api.hallOfFame(token, active.character.id),
+        ),
+      classColor: (classId) => this.meta?.classes.find(({ id }) => id === classId)?.color,
     });
   }
 
@@ -2377,6 +2395,8 @@ export class App {
     });
     worldHud.mountEvents(...events.elements);
     worldHud.progress.mountBoostBadge(events.badge);
+    /** M4.19: `state.playerCount` (players without bots), null = not known. */
+    let zonePlayers: number | null = null;
     // M4.10: the admin menu (staff only; the role comes with `chat_status`).
     const admin = createAdminMenu({
       t,
@@ -2394,6 +2414,11 @@ export class App {
           const settings = this.settings.get();
           this.settings.set({ ...settings, interface: { ...settings.interface, showLocation } });
         },
+      },
+      players: () => zonePlayers, // M4.19
+      announce: (i18nKey, params, panelOpen) => {
+        chat.controller.notice(i18nKey, params);
+        if (!panelOpen) worldHud.showNotice(i18nKey, params, LONG_NOTICE_MS);
       },
     });
     chat.controller.onStatus((status) => {
@@ -2797,7 +2822,7 @@ export class App {
         if (!room) return;
         unwatch = watchZoneState(room, {
           playerAdded: (player) => {
-            visible.add(player.id);
+            if (!player.bot) visible.add(player.id); // M4.19: „V okolí jsou # hráči“
             world?.upsertPlayer(player);
             this.entityChanged(own(), player, null);
             updateNearby();
@@ -2812,7 +2837,10 @@ export class App {
             this.entityRemoved(own(), id);
             updateNearby();
           },
-          playerCount: (count) => worldHud.setPlayerCount(count),
+          playerCount: (count) => {
+            zonePlayers = count;
+            worldHud.setPlayerCount(count);
+          },
           mobAdded: (mob) => {
             world?.upsertMob(mob);
             this.entityChanged(own(), null, mob);
@@ -3768,10 +3796,12 @@ export class App {
         const people = npcsOfZone(bakedNpcGuide(), active.zoneId ?? '').filter(
           (person) => Math.hypot(person.x - at.x, person.z - at.z) <= PEOPLE_NEARBY_M,
         );
+        const bots = [...active.players.values()].filter((player) => player.bot).length; // M4.19
         return {
-          players: nearbyCount(new Set(active.players.keys()), active.selfId),
+          players: nearbyCount(new Set(active.players.keys()), active.selfId) - bots,
           mobs: active.mobs.size,
           people: people.length,
+          bots,
         };
       },
       staff: () => this.staff,
@@ -3860,6 +3890,7 @@ export class App {
         kind: 'player',
         con: null,
         aggressive: false,
+        bot: player.bot === true, // M4.19
         // M7: target of target for players too (`PlayerState.targetId`).
         targetOf: resolveTargetOf(
           player.targetId,
@@ -4020,6 +4051,8 @@ export class App {
     const world = this.deps.world;
     if (!world) return;
     world.showLevelUp(player.id);
+    // M4.19: for a bot the quiet ring is enough, nobody has to be congratulated.
+    if (player.bot) return;
     world.showFloatingText(
       player.id,
       this.deps.t('ui.progress.level_up_other', { name: player.name, level: player.level }),
@@ -4289,9 +4322,12 @@ function isTransient(error: unknown): boolean {
 /** M4.5: the other visible players and the mobs as minimap/map dots (AOI only). */
 function* navEntities(active: ActiveWorld | null): Iterable<NavEntity> {
   if (!active) return;
-  for (const player of active.players.values()) {
+  // M4.19: bots first, so that every map draws real players over them.
+  const players = [...active.players.values()].sort((a, b) => Number(!a.bot) - Number(!b.bot));
+  for (const player of players) {
     if (player.id === active.selfId) continue;
     yield {
+      ...(player.bot ? { bot: true } : {}),
       id: player.id,
       kind: 'player',
       x: player.x,

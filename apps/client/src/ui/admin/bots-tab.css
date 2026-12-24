@@ -1,0 +1,317 @@
+/*
+ * M4.19 (docs/milestones/M4.19.md §4): the tab „Boti“ of „Správa hry“ (ui/admin/bots-tab.ts). Buttons, fields,
+ * chips and tables are those of admin.css.
+ */
+
+.admin-bots__main {
+  display: grid;
+  gap: var(--admin-group-gap);
+}
+
+.admin-bots__summary {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-bots__numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 2em;
+  margin: 0;
+}
+
+.admin-bots__numbers dt {
+  color: var(--admin-muted);
+  font-size: 0.85em;
+}
+
+.admin-bots__numbers dd {
+  margin: 0;
+  min-height: 1.5em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-bots__service {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2em 0.6em;
+}
+
+.admin-bots__service .admin__chip {
+  white-space: normal;
+}
+
+.admin-bots__service .admin__muted {
+  font-weight: 400;
+}
+
+.admin-bots__summary > .admin-btn {
+  flex: none;
+}
+
+.admin-bots__cards {
+  display: grid;
+  gap: var(--admin-group-gap);
+}
+
+@container (width >= 1000px) {
+  .admin-bots__cards {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.admin-bots__cards > .admin__group > .admin-form__actions {
+  align-items: center;
+  justify-self: stretch;
+  margin-top: auto;
+}
+
+/* Before the buttons, not between them. */
+.admin-bots__cards .admin-form__actions > .admin__muted {
+  margin-right: auto;
+}
+
+.admin-bots__on {
+  color: var(--hud-accent);
+}
+
+.admin-bots__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--admin-gap) 1.2em;
+}
+
+.admin-bots__fields > .admin__error {
+  flex-basis: 100%;
+}
+
+.admin-bots__fields .admin-input--narrow {
+  width: 6em;
+}
+
+/* Wide enough for „za 1 den a 1 h 50 min“, so the row never jumps. */
+.admin-bots__fields select[data-testid='admin-bots-end'] {
+  width: 12em;
+}
+
+.admin-bots__hours {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.admin-bots__hours .admin-select {
+  width: 4.6em;
+}
+
+.admin-select:disabled,
+.admin-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-bots .admin__chips {
+  gap: 0.4em;
+}
+
+.admin-bots .admin__chips small {
+  color: var(--admin-muted);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A chosen region stays readable for a gm who only looks. */
+.admin-bots .admin-btn[aria-pressed='true']:disabled {
+  border-color: color-mix(in srgb, var(--hud-accent) 55%, transparent);
+  color: color-mix(in srgb, var(--hud-accent) 80%, transparent);
+}
+
+/* --- running test -------------------------------------------------------------------------------- */
+
+.admin-bots__running {
+  display: grid;
+  gap: var(--admin-gap);
+}
+
+.admin-bots__steps {
+  display: grid;
+  gap: 0.25em;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.admin-bots__steps > li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.25em 0.6em;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--admin-muted);
+  counter-increment: step;
+}
+
+.admin-bots__steps > li::before {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.7em;
+  height: 1.7em;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  content: counter(step);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.admin-bots__steps > li[data-state='done']::before {
+  border-color: var(--admin-ok);
+  color: var(--admin-ok);
+  content: '✓';
+}
+
+.admin-bots__steps > li[data-state='now'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 12%);
+  color: var(--hud-fg);
+  font-weight: 600;
+}
+
+.admin-bots__steps > li[data-state='now']::before {
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+}
+
+/* --- last result --------------------------------------------------------------------------------- */
+
+.admin-bots__last {
+  display: grid;
+  gap: 0.35em;
+  justify-items: start;
+  margin-top: auto;
+  padding-top: 0.7em;
+  border-top: 1px solid var(--shell-edge);
+}
+
+.admin-bots__last-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.7em;
+  align-items: center;
+  margin: 0;
+}
+
+.admin-bots__verdict {
+  margin: 0;
+  max-width: 62em;
+  color: var(--hud-fg);
+}
+
+.admin-bots__report > .admin-bots__verdict {
+  margin: 0.5em 0;
+}
+
+.admin-bots__legend > dl {
+  display: grid;
+  gap: 0.35em 1.6em;
+  margin: 0.5em 0 0;
+}
+
+.admin-bots__legend > dl > div {
+  display: grid;
+  grid-template-columns: 8.5em minmax(0, 1fr);
+}
+
+.admin-bots__legend dt {
+  color: var(--hud-fg);
+  font-weight: 600;
+}
+
+.admin-bots__legend dd {
+  margin: 0;
+  color: var(--admin-muted);
+}
+
+@container (width >= 1000px) {
+  .admin-bots__legend > dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --- reports --------------------------------------------------------------------------------------- */
+
+.admin-bots__reports {
+  display: grid;
+  gap: 0.6em;
+}
+
+.admin-bots__report + .admin-bots__report {
+  padding-top: 0.6em;
+  border-top: 1px solid var(--shell-edge);
+}
+
+.admin-bots__report > summary {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 1em;
+}
+
+.admin-bots__report > summary strong {
+  color: var(--hud-fg);
+}
+
+.admin-bots__table {
+  overflow-x: auto;
+  scrollbar-color: color-mix(in srgb, var(--hud-fg) 30%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.admin-bots__table :is(th, td) {
+  white-space: nowrap;
+}
+
+.admin-bots__table tbody th {
+  border-top: 1px solid var(--shell-edge);
+  color: var(--hud-fg);
+  font-size: 1em;
+}
+
+.admin-bots__table :is(th, td):not(:first-child) {
+  padding-right: 0.2em;
+  padding-left: 0.9em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.admin-bots__near {
+  color: var(--admin-caution-fg);
+}
+
+.admin-bots__over {
+  color: var(--admin-danger-fg);
+  font-weight: 700;
+}
+
+.admin-bots__report-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em 0.9em;
+  margin-top: 0.5em;
+}
+
+.admin-bots__report-foot > :last-child {
+  margin-left: auto;
+}
+
+@container (width < 900px) {
+  .admin-bots__table {
+    font-size: 0.86em;
+  }
+}

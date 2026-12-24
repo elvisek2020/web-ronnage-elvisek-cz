@@ -59,7 +59,9 @@ selhal).
 - `vitals.damaged` moba od hráče přičte **efektivní** poškození: zabíjející úder se počítá jen do
   HP, které mob ještě měl (přebití se nepočítá; poslední známé HP si modul pamatuje po každém
   zásahu a na konci každého ticku). `reachedTick` = tick posledního zásahu.
-- Vlastník dropů = nejvyšší součet (shoda: menší `reachedTick`, pak menší id entity). Bez záznamu
+- Vlastník dropů = nejvyšší součet (shoda: menší `reachedTick`, pak menší id entity). M4.19: má-li na mobovi
+  podíl aspoň jeden skutečný hráč, podíly botů serveru se nepočítají (`DamageTally …bot`): bot, který hráči ustoupil,
+  si kořist nenechá. Bez záznamu
   a s hráčem jako vrahem vlastní vrah, jinak nikdo (drop smí vzít kdokoli hned).
 - `ownerEntity` je aktuální entita postavy (mohla se mezitím znovu přihlásit), jinak null.
   Během ochrany ji modul drží aktuální: `presence.player_left` vlastníka ji nastaví na null,

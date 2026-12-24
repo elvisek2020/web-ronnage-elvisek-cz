@@ -54,6 +54,8 @@ describe('drizzle migration journal', () => {
       '0015_m6_1_quests',
       // M4.16 (ADR 0055, 0056): account_setting, bug_report.performance, old default bars stored.
       '0016_m4_16_account_settings',
+      // M4.19 (ADR 0064): account.kind, bot_profile, bot_control, bot_load_run.
+      '0017_m4_19_bots',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);

@@ -5,6 +5,7 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import { PROTOCOL_VERSION } from '@ronnage/protocol';
 import type { CollisionGrid } from '@ronnage/shared';
+import { accountLogin } from './account-login';
 import { BotApi, BotFailure } from './api';
 import type { LoadtestOptions } from './args';
 import { Bot } from './bot';
@@ -221,11 +222,15 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       const bot = new Bot({
         index,
         label: botLabel(options.prefix, index),
-        email: botEmail(options.prefix, index),
-        password: deps.password,
-        characterName: botCharacterName(options.prefix, index),
-        classId,
-        appearance: randomAppearance(meta.appearance, classId, appearanceRandom),
+        login: accountLogin({
+          email: botEmail(options.prefix, index),
+          password: deps.password,
+          characterName: botCharacterName(options.prefix, index),
+          classId,
+          appearance: randomAppearance(meta.appearance, classId, appearanceRandom),
+          api,
+          mailSinkUrl,
+        }),
         baseUrl: options.baseUrl,
         wanderRadiusM: options.wanderRadiusM,
         attack: options.attack,
@@ -247,8 +252,6 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
               gatherFor: (zoneId: string): GatherPlan => gatherPlanOf(deps.content, zoneId, gather),
             }),
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
-        api,
-        mailSinkUrl,
         gridFor,
         collisionFor,
         log,

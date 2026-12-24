@@ -84,6 +84,8 @@ export interface ZoneInventoryDeps {
 export interface ZoneInventoryHost {
   /** The current (non-lingering, not replaced) binding of a player entity (room `currentBindingOf`). */
   ownerOf(entity: EntityId): InventoryOwner | undefined;
+  /** M4.19: also of a bot that already left the zone. */
+  isBotCharacter(characterId: string): boolean;
 }
 
 /** Outcome of a GM grant (`/gm give`, M5.md §6.6) once the sim and the DB decided. */
@@ -524,7 +526,9 @@ export class ZoneInventory {
       const known = this.committedRevisions.get(mutation.characterId) ?? -1;
       if (result.revision > known)
         this.committedRevisions.set(mutation.characterId, result.revision);
-      const delta = currencyDeltaOf(mutation.ops);
+      // M4.19: money of the server's bots is no economy of players.
+      const ofBot = this.host.isBotCharacter(mutation.characterId);
+      const delta = ofBot ? 0 : currencyDeltaOf(mutation.ops);
       if (delta > 0) metrics.currencyFlow.inc({ direction: 'in', reason }, delta);
       else if (delta < 0) metrics.currencyFlow.inc({ direction: 'out', reason }, -delta);
     } else if (result.reason !== 'already_claimed') {

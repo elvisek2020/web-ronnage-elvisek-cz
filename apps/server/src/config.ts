@@ -1,3 +1,4 @@
+import { BOTS_API_LIMITS } from '@ronnage/protocol/bots-service';
 import { z } from 'zod';
 
 /**
@@ -252,6 +253,27 @@ const BaseConfigSchema = z.object({
    * (false: only GM and CLI start events, e.g. on a test server). Default true.
    */
   EVENTS_SCHEDULE_ENABLED: BooleanFlag(true),
+  // --- M4.19 (ADR 0064, docs/milestones/M4.19.md §3) ---
+  /**
+   * Shared secret of the service `bots` (`apps/bots`), at least 32 characters. Empty = the bots of the
+   * server do not exist: no internal listener, no bot may join, the panel says how to enable them.
+   * Never logged; must not equal JWT_SECRET.
+   */
+  BOTS_SERVICE_TOKEN: OptionalString.pipe(
+    z
+      .string()
+      .min(BOTS_API_LIMITS.minTokenLength, {
+        error: `must have at least ${BOTS_API_LIMITS.minTokenLength} characters (openssl rand -hex 32)`,
+      })
+      .optional(),
+  ),
+  /** Internal listener of the bots service; never proxied by the public entrypoint. */
+  BOTS_API_PORT: z.coerce.number().int().min(1).max(65535).default(9465),
+  /**
+   * Bind address of that listener (default HOST). Compose sets a hostname that resolves only on the
+   * network `ronnage_bots`, like METRICS_HOST.
+   */
+  BOTS_API_HOST: OptionalString,
 
   /** Replaced variables: read only to refuse a stale .env with a clear message (see superRefine). */
   SMTP_SECURITY: OptionalString,
@@ -292,6 +314,13 @@ export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
       message: config.EMAIL_VERIFICATION_REQUIRED
         ? 'PUBLIC_BASE_URL is required in production while EMAIL_VERIFICATION_REQUIRED=true (e.g. https://ronnage.example.com)'
         : 'PUBLIC_BASE_URL is required in production when SMTP_HOST is set (password reset links, e.g. https://ronnage.example.com)',
+    });
+  }
+  if (config.BOTS_SERVICE_TOKEN !== undefined && config.BOTS_SERVICE_TOKEN === config.JWT_SECRET) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['BOTS_SERVICE_TOKEN'],
+      message: 'BOTS_SERVICE_TOKEN must not be the same as JWT_SECRET',
     });
   }
   if (config.SMTP_HOST !== undefined && config.SMTP_FROM === undefined) {

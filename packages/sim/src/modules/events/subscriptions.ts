@@ -10,12 +10,17 @@ import { eventsStateOf, flooredPoints, type Run } from './state';
  * Contribution, mob bookkeeping, reward delivery and presence (docs/milestones/M5.1.md §6.1.3):
  * `vitals.damaged`, `vitals.died`, `vitals.healed`, `spawn.mob_killed`, `entity.destroyed`,
  * `presence.player_entered` / `player_left`, `inventory.committed` / `inventory.mutation_failed`.
+ * M4.19: bots of the server never contribute.
  * M4.16: `skills.used` of an `ally` skill on another fighting player = support.
  */
 export function subscribeEvents(bus: EventBus, ctx: SimContext): void {
   const { world } = ctx;
-  const characterOf = (entity: number | null): string | undefined =>
-    entity !== null && world.exists(entity) ? world.get(entity, Player)?.characterId : undefined;
+  // M4.19 (ADR 0064): a bot of the server is nobody here. Its hits and help earn no points (they would raise
+  // the share real players need) and healing a bot is no contribution.
+  const characterOf = (entity: number | null): string | undefined => {
+    const player = entity !== null && world.exists(entity) ? world.get(entity, Player) : undefined;
+    return player?.bot === true ? undefined : player?.characterId;
+  };
 
   const addPoints = (run: Run, entity: EntityId, character: string, points: number): void => {
     run.points.set(character, (run.points.get(character) ?? 0) + points);

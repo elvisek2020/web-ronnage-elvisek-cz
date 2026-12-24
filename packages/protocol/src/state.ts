@@ -72,6 +72,11 @@ export interface PlayerStateView {
    * target-of-target). May be outside this client's AOI.
    */
   readonly targetId: number;
+  /**
+   * M4.19 (additive in v11, LAST field of the Schema): a bot of the server, a small sign on the name
+   * plate and „Pocestný“ in the target frame. Static. Absent on an older server = a player.
+   */
+  readonly bot?: boolean;
 }
 
 /**
@@ -143,7 +148,7 @@ export interface ZoneStateView {
   readonly zoneId: string;
   /** Sim tick of the last projected step. */
   readonly tick: number;
-  /** All player characters in the zone (not only the visible ones in `players`). */
+  /** All player characters in the zone (not only the visible ones in `players`); M4.19: without bots. */
   readonly playerCount: number;
   /** Players in this client's area of interest, incl. its own character; keyed by `playerKey(entityId)`. */
   readonly players: ReadonlyStateMap<PlayerStateView>;

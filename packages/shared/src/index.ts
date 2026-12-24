@@ -18,3 +18,4 @@ export * from './event-reward';
 // M4.18 (docs/milestones/M4.18.md §2, §8.3)
 export * from './hazards';
 export * from './draughts';
+export * from './bot-identity';

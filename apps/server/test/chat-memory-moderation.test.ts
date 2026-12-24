@@ -51,6 +51,7 @@ describe('memory moderation repository', () => {
       bannedUntil: null,
       mute: null,
       blocks: [],
+      kind: 'player',
     });
     expect(await repo.roleOf('a')).toBe('player');
     repo.setRole('a', 'gm');

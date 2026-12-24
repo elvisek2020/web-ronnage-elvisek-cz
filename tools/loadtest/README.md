@@ -282,3 +282,9 @@ Postavy botů zůstávají v databázi i se svou poslední pozicí. Další běh
   `run.ts`, `steer.ts`, `chat.ts`, `loot.ts`, `skills.ts`, `shop.ts`, `quests.ts`, `metrics.ts`, `summary.ts`,
   `verify.ts`), unit testy:
   `pnpm vitest run --project loadtest`.
+
+## Sdílené chování (`src/kit.ts`, M4.19)
+
+Boti serveru (`apps/bots`, [docs/modules/bots.md](../../docs/modules/bots.md)) používají stejné chování přes jediný vstup
+`@ronnage/loadtest/kit`: `Bot`, řadiče boje, dovedností, obchodu a úkolů a mřížku zóny. Není v něm nic o účtech, heslech ani poště
+(`src/account-login.ts` je jen pro tento nástroj). Změna chování tak platí pro oba; po ní spusť i `pnpm vitest run --project bots`.

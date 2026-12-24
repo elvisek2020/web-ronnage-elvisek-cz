@@ -40,6 +40,8 @@ export const API_ROUTES = {
   bugReport: '/api/bug-report',
   /** M4.16 (ADR 0056): `GET` and `PUT` of the settings that belong to the account (Bearer). */
   accountSettings: '/api/settings',
+  /** M4.19 (ADR 0065): `GET` the best characters (Bearer), see hall-of-fame.ts. */
+  hallOfFame: '/api/hall-of-fame',
 } as const;
 
 // --- e-mail verification (M4.1, ADR 0011) ---------------------------------------------------

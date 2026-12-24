@@ -69,6 +69,8 @@ export interface MemoryModerationRepository extends ModerationRepository {
    * again with `false` (room tests of DB failures).
    */
   failMethod(method: keyof ModerationRepository, fail?: boolean): void;
+  /** Test helper (M4.19): the account belongs to a bot of the server. */
+  setBot(accountId: string): void;
   /** Every appended audit row, oldest first. */
   audit(): readonly AuditRecord[];
   /** Every sanction, oldest first. */
@@ -94,6 +96,8 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
   const roles = new Map<string, AccountRole>();
   const bans = new Map<string, Date | null>();
   const forgotten = new Set<string>();
+  /** M4.19: accounts of the server's bots (`setBot`). */
+  const bots = new Set<string>();
   /** Live character name key -> owning account (only what tests registered; M4.11: never deleted ones). */
   const nameOwners = new Map<string, string>();
   const blocks: StoredBlock[] = [];
@@ -204,11 +208,18 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
   };
 
   return {
+    setBot(accountId) {
+      bots.add(accountId);
+    },
     joinProfile(accountId, now) {
       return guard('joinProfile', (): JoinModerationProfile | null =>
         forgotten.has(accountId)
           ? null
-          : { ...statusOf(accountId, now), blocks: blocksOf(accountId) },
+          : {
+              ...statusOf(accountId, now),
+              blocks: blocksOf(accountId),
+              kind: bots.has(accountId) ? 'bot' : 'player',
+            },
       );
     },
     statuses(accountIds, now) {

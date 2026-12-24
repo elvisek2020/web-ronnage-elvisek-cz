@@ -4,7 +4,7 @@
  * (gm, admin; role from `chat_status`). A modal overlay (Esc, the close button, the scrim or `F10`
  * close it) with a fixed height (only the tab body scrolls); the header holds the title, the result
  * line of the last command (one line, never a row of its own) and „Zavřít“; the focus starts on the
- * first tab (←/→ switch tabs). Six tabs:
+ * first tab (←/→ switch tabs). Seven tabs:
  * - Hráči: `who` on open and „Obnovit“ (never polled) → the `gm_who` table; every row's actions
  *   stay on ONE line: „Sankce…“ (opens the chooser with mute/unmute, kick, ban by the rank rule) |
  *   teleport, summon, „Dát předmět…“ (always last, at the right edge). The lookup (`player_lookup` →
@@ -18,6 +18,7 @@
  *   context (zone and area by name), the technical details folded; the new count is the tab badge;
  * - Oznámení: `announce {text}`;
  * - Události: invasions from `__ADMIN_CATALOG__` (start; stop on the heading row), XP factor;
+ * - Boti (M4.19, `bots-tab.ts`): `bots_watch` while the tab is on screen (or a load test runs) → `gm_bots`;
  * - Údržba (admin only; a gm sees why): `maintenance_announce {inS, reason?}` / `maintenance_cancel`.
  * Round 2 (docs/milestones/M4.12.md §16): Oznámení and Údržba show their history
  * (`announce_history` → `gm_announcements`, `maintenance_history` → `gm_maintenance_history`, asked
@@ -44,6 +45,8 @@ import {
   type GmBugReportFilter,
   type GmBugReportStatus,
   type GmAnnouncementsMessage,
+  type GmBotsMessage,
+  type GmBotsReport,
   type GmBugReportSummary,
   type GmCommandPayload,
   type GmMaintenanceHistoryMessage,
@@ -129,6 +132,7 @@ import {
   type AdminLookupAction,
 } from '../../admin/admin-sanctions';
 import type { EventStore } from '../../events/event-store';
+import { toGmBots, toGmBotsReports } from '../../net/bots-messages';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { itemDisplayName } from '../../inventory/item-catalog';
 import { bakedWorldGuide } from '../../world-guide';
@@ -138,6 +142,7 @@ import type { OverlayHandle, OverlayHost } from '../overlay';
 import {
   accountOf,
   openBanDialog,
+  openConfirmDialog,
   openGiveDialog,
   openKickDialog,
   openMuteDialog,
@@ -165,6 +170,7 @@ import {
   tx,
   withUnit,
 } from './admin-dom';
+import { createBotsTab } from './bots-tab';
 import { createSuperTab, type SuperTabOptions } from './super-tab';
 
 /** The part of a Colyseus room the panel listens to (`gm_who`, `gm_result`, M4.12 data). */
@@ -196,6 +202,13 @@ export interface AdminMenuOptions {
   guide?: WorldGuide | null;
   /** M4.18: the switch „Zobrazit polohu“ (`interface.showLocation`), in the tab of the super mode. */
   location?: SuperTabOptions['location'];
+  /** M4.19: real players in the zone, the own character included (null = not known). */
+  players?: () => number | null;
+  /**
+   * M4.19: how a load test ended, for the chat (it stays there); `panelOpen` false = the player is in the
+   * world and has to be told there as well.
+   */
+  announce?: (i18nKey: string, params: MessageParams, panelOpen: boolean) => void;
 }
 
 export interface AdminMenu {
@@ -216,6 +229,9 @@ export interface AdminMenu {
   toggle(): void;
   destroy(): void;
 }
+
+/** M4.19: how many `gm_bots` without a test we wait for its report. */
+const BOTS_REPORT_WAIT = 5;
 
 const MESSAGE_GM_EVENT = /^event\.[a-z0-9_]+\.name$/u;
 
@@ -275,6 +291,14 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
   let advanceFrom: string | null = null;
   /** Round 4: the tab on screen (its history is asked again after a new room). */
   let shownTab: AdminTab | null = null;
+  /** M4.19: the tab „Boti“: what the server said last and whether it is asked to go on. */
+  let bots: GmBotsMessage | null = null;
+  let botsReports: readonly GmBotsReport[] | null = null;
+  let botsWatched = false;
+  /** A load test was running in the last `gm_bots`, its report has not come yet. */
+  let botsTest = false;
+  /** `gm_bots` without the test since then. */
+  let botsAfterTest = 0;
   /** M4.15: the last `super_state` and the timer that unlocks the switches without an answer. */
   let superState: SuperStateMessage = SUPER_STATE_OFF;
   let superTimer: ReturnType<typeof setTimeout> | null = null;
@@ -302,6 +326,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     view?.showPending();
     if (payload.cmd === 'super_mode') view?.renderSuper();
     pump();
+    if (payload.cmd.startsWith('bots_')) view?.renderBots();
   };
 
   /** M4.15: the switches unlock with the answer, or when the server never answered. */
@@ -313,6 +338,17 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       view?.renderSuper();
     }, ADMIN_PENDING_TIMEOUT_MS + 50);
   };
+
+  /** M4.19: `gm_bots` comes while the tab is on screen, and to the end of a load test. */
+  const watchBots = (on: boolean) => {
+    if (on === botsWatched) return;
+    botsWatched = on;
+    queue.drop('bots_watch');
+    command({ cmd: 'bots_watch', on });
+  };
+  const BOTS_CHANGES = ['bots_life', 'bots_load_start', 'bots_stop'] as const;
+  const botsBusy = () =>
+    BOTS_CHANGES.some((cmd) => queue.has(cmd) || pending.waitingFor(cmd, now()));
 
   // --- state changes from the panel -----------------------------------------------------------
 
@@ -349,10 +385,13 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     },
     tabShown: (tab) => {
       shownTab = tab;
+      watchBots(tab === 'bots' || botsTest); // M4.19
       // Round 2: the history is asked once per opening, when its tab is first shown.
       if (historyAsked.has(tab)) return;
       if (tab === 'announce') command({ cmd: 'announce_history' });
       else if (tab === 'maintenance') command({ cmd: 'maintenance_history' });
+      // M4.19: a server without bots has no reports either.
+      else if (tab === 'bots' && bots?.enabled) command({ cmd: 'bots_reports' });
       else return;
       historyAsked.add(tab);
     },
@@ -396,6 +435,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     }
     if (result.cmd === 'bug_report_mark' && !result.ok) advanceFrom = null;
     if (result.cmd === 'super_mode') view?.renderSuper();
+    if (result.cmd.startsWith('bots_')) view?.renderBots(result.ok && result.cmd === 'bots_life');
     if (isQuietCommand(result.cmd) && result.ok) view?.settle();
     else view?.showResult(text, result.ok);
     // A changed account (sanction, kick) is asked for again once: the table and an open card.
@@ -447,6 +487,9 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       maintenance: () => maintenance,
       announcements: () => announcements,
       maintenanceHistory: () => maintenanceHistory,
+      bots: () => bots,
+      botsReports: () => botsReports,
+      botsBusy,
       now,
       waiting: () => pending.waitingForChange(now()) || queue.hasChange(),
     });
@@ -460,6 +503,8 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
         view = null;
         unsubscribeEvents?.();
         unsubscribeEvents = null;
+        shownTab = null;
+        watchBots(botsTest); // M4.19: a running test is watched to its end
       },
     });
     unsubscribeEvents = options.events?.subscribe(() => view?.renderEvents()) ?? null;
@@ -488,6 +533,8 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
         close();
         queue.clear();
         pending.clear();
+        bots = null;
+        botsWatched = botsTest = false;
       } else if (changed) {
         view?.setRole(next);
       }
@@ -503,8 +550,11 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       announcements = null;
       maintenanceHistory = null;
       historyAsked.clear();
+      bots = null;
+      botsWatched = false;
       queue.clear();
       pending.clear();
+      view?.renderBots();
       view?.renderPlayers();
       view?.renderLookup();
       view?.renderBugs();
@@ -571,12 +621,47 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
         maintenanceHistory = parsed;
         view?.renderMaintenance();
       });
+      // M4.19: the tab „Boti“.
+      listen('gm_bots', (payload) => {
+        const parsed = toGmBots(payload);
+        if (!parsed) return;
+        bots = parsed;
+        view?.renderBots();
+        if (shownTab === 'bots') actions.tabShown(shownTab);
+        if (parsed.load) {
+          botsTest = true;
+          botsAfterTest = 0;
+        } else if (botsTest && (botsAfterTest += 1) > BOTS_REPORT_WAIT) {
+          botsTest = false; // no report came (database error)
+          watchBots(shownTab === 'bots');
+        }
+      });
+      listen('gm_bots_reports', (payload) => {
+        const parsed = toGmBotsReports(payload);
+        if (!parsed) return;
+        const [newest] = parsed.reports;
+        // A test that ended while we watched; the first answer only fills the list.
+        const ended = botsTest && botsReports !== null && newest?.id !== botsReports[0]?.id;
+        botsReports = parsed.reports;
+        view?.renderBots();
+        if (!ended || !newest) return;
+        botsTest = false;
+        const outcome = t('ui.admin.bots.outcome', { outcome: newest.outcome });
+        if (view) {
+          const text = `${t('ui.admin.bots.load')}: ${outcome}`;
+          view.showResult(text, newest.outcome === 'finished' || newest.outcome === 'stopped');
+        }
+        options.announce?.('ui.admin.bots.load_ended', { outcome }, view !== null);
+        watchBots(shownTab === 'bots');
+      });
       // Round 4: a new room (rejoin, resumed connection) while the panel is open asks its data
       // again – the players, the inbox and the history of the tab on screen – instead of leaving
       // empty lists until the next tab switch.
       if (handle) {
         askOpeningData();
         if (shownTab !== null) actions.tabShown(shownTab);
+      } else {
+        watchBots(botsTest); // M4.19
       }
     },
     notice(notice) {
@@ -620,6 +705,8 @@ interface PanelView {
   renderAnnouncements(): void;
   /** M4.15: the switches of „Super režim“. */
   renderSuper(): void;
+  /** M4.19: the tab „Boti“; `lifeSaved` = the server just took the wish. */
+  renderBots(lifeSaved?: boolean): void;
   selectTab(tab: AdminTab): void;
   setRole(role: AccountRole): void;
   /** Round 2: stops the result fade timer (the window closed). */
@@ -665,6 +752,10 @@ interface PanelContext {
   maintenance: () => BannerState;
   announcements: () => GmAnnouncementsMessage | null;
   maintenanceHistory: () => GmMaintenanceHistoryMessage | null;
+  bots: () => GmBotsMessage | null;
+  botsReports: () => readonly GmBotsReport[] | null;
+  /** M4.19: a change of the bots waits for its slot or its answer. */
+  botsBusy: () => boolean;
   now: () => number;
   waiting: () => boolean;
 }
@@ -675,6 +766,7 @@ const TAB_LABELS: Record<AdminTab, string> = {
   bugs: 'ui.admin.bugs.tab',
   announce: 'ui.admin.tab_announce',
   events: 'ui.admin.tab_events',
+  bots: 'ui.admin.tab_bots',
   maintenance: 'ui.admin.tab_maintenance',
 };
 
@@ -929,10 +1021,20 @@ function buildPanel(context: PanelContext): PanelView {
   const renderPlayers = () => {
     const list = context.who();
     const players = list ? sortWhoRows(list.players) : [];
-    count.textContent = list ? t('ui.admin.players_count', { count: list.total }) : '';
+    count.textContent = list
+      ? [
+          t('ui.admin.players_count', { count: list.total }),
+          list.bots ? t('ui.admin.bots_count', { count: list.bots }) : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : '';
     truncated.textContent =
       list?.truncated === true
-        ? t('ui.admin.players_truncated', { shown: list.players.length, total: list.total })
+        ? t('ui.admin.players_truncated', {
+            shown: list.players.length,
+            total: list.total + (list.bots ?? 0),
+          })
         : '';
     truncated.hidden = list?.truncated !== true;
     empty.hidden = list === null || players.length > 0;
@@ -986,6 +1088,11 @@ function buildPanel(context: PanelContext): PanelView {
     const name = el('th', { attrs: { scope: 'row' }, text: entry.name });
     if (entry.role !== 'player') {
       name.append(el('span', { className: 'admin__tag', text: t(`ui.admin.role_${entry.role}`) }));
+    }
+    if (entry.bot) {
+      name.append(
+        el('span', { className: 'admin__tag admin__tag--own', text: t('ui.admin.bot_tag') }),
+      );
     }
     if (isOwnRow(entry, viewer.ownName)) {
       name.append(
@@ -1901,6 +2008,29 @@ function buildPanel(context: PanelContext): PanelView {
   });
   const renderSuper = () => superTab.render(context.superState(), context.superBusy());
 
+  // --- bots (M4.19) -------------------------------------------------------------------------
+  const botsTab = createBotsTab({
+    t,
+    command,
+    others: () => Math.max(0, (options.players?.() ?? 1) - 1),
+    confirmLoad: (players, start) =>
+      openConfirmDialog(dialogs, {
+        title: t('ui.admin.bots.load_confirm'),
+        text: t('ui.admin.bots.load_players_warning', { count: players }),
+        confirmLabel: t('ui.admin.bots.load_start'),
+        confirm: start,
+      }),
+  });
+  const renderBots = (lifeSaved = false) => {
+    if (lifeSaved) botsTab.lifeSaved();
+    botsTab.render({
+      status: context.bots(),
+      reports: context.botsReports(),
+      admin: maintenanceAllowed(role),
+      busy: context.botsBusy(),
+    });
+  };
+
   // --- tabs ---------------------------------------------------------------------------------
   const panels: Record<AdminTab, HTMLElement> = {
     players: playersPanel,
@@ -1908,6 +2038,7 @@ function buildPanel(context: PanelContext): PanelView {
     bugs: bugsPanel,
     announce: announcePanel,
     events: eventsPanel,
+    bots: botsTab.element,
     maintenance: maintenancePanel,
   };
   const badge = el('span', {
@@ -2007,10 +2138,12 @@ function buildPanel(context: PanelContext): PanelView {
   renderMaintenance();
   renderAnnouncements();
   renderSuper();
+  renderBots();
 
   return {
     element,
     renderSuper,
+    renderBots,
     selectTab,
     renderPlayers,
     renderLookup,
@@ -2023,6 +2156,7 @@ function buildPanel(context: PanelContext): PanelView {
       renderPlayers();
       renderLookup();
       renderMaintenance();
+      renderBots();
     },
     dispose: stopResultTimer,
     focusReport(id) {

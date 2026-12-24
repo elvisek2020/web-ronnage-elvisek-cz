@@ -73,7 +73,10 @@ export class FakeElement {
   parent: FakeElement | null = null;
   readonly attributes = new Map<string, string>();
   readonly classList = new FakeClassList(this);
-  readonly style = { setProperty: (_name: string, _value: string) => undefined };
+  readonly style = {
+    setProperty: (_name: string, _value: string) => undefined,
+    removeProperty: (_name: string) => '',
+  };
   hidden = false;
   disabled = false;
   checked = false;
@@ -220,6 +223,12 @@ export class FakeElement {
       node.parent = this;
       this.children.push(node);
     }
+  }
+
+  /** M4.19: what the action bar uses. */
+  prepend(node: FakeElement): void {
+    node.parent = this;
+    this.children.unshift(node);
   }
 
   replaceChildren(...nodes: FakeElement[]): void {

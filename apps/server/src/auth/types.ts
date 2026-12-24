@@ -4,12 +4,21 @@
  * and may grow, but existing members keep their meaning.
  */
 
+import type { AccountKind } from '../persistence/schema';
+
+export type { AccountKind };
+
 /** Verified claims of an access token. */
 export interface AccessClaims {
   /** `sub` claim: account uuid. */
   readonly accountId: string;
   /** `exp` claim in epoch milliseconds. */
   readonly expiresAtMs: number;
+  /**
+   * M4.19 (ADR 0064): the token was issued for a bot of the server: good for the zone room only, every
+   * route of the HTTP API answers 401 (`requireBearer`). Absent = a player.
+   */
+  readonly bot?: true;
 }
 
 /** Used by ZoneRoom.onAuth. Resolves null for any invalid, expired or malformed token (never throws for bad input). */
@@ -21,6 +30,8 @@ export interface AccessTokenVerifier {
 export interface AccessTokenService extends AccessTokenVerifier {
   /** Returns the compact JWS and its lifetime in seconds. */
   issue(accountId: string): Promise<{ token: string; expiresInS: number }>;
+  /** M4.19: a token with the claim `bot`, valid `ttlS` seconds (`BOTS_API_LIMITS.accessTokenTtlS`). */
+  issueBot(accountId: string, ttlS: number): Promise<{ token: string; expiresInS: number }>;
 }
 
 export interface AccountRecord {
@@ -37,6 +48,8 @@ export interface AccountRecord {
    * before checking the password; refresh rejects a session whose epoch differs.
    */
   readonly credentialsEpoch: number;
+  /** M4.19 (ADR 0064): a `bot` never logs in, refreshes, resets a password or gets an e-mail. */
+  readonly kind: AccountKind;
 }
 
 export interface AccountRepository {

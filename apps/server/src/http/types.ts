@@ -16,6 +16,7 @@ import type { BugReportRepository } from '../bug-reports/types';
 import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRepository } from '../characters/types';
+import type { HallOfFameRepository } from '../fame/types';
 import type { Logger } from '../logger';
 import type { MaintenanceMonitor } from '../maintenance/types';
 import type { Mailer, PasswordResetEmailComposer, VerificationEmailComposer } from '../mail';
@@ -50,6 +51,8 @@ export interface HttpRateLimits {
   readonly settingsReadPerAccount: RateLimitRule;
   /** M4.16: PUT /api/settings per account (Bearer). */
   readonly settingsWritePerAccount: RateLimitRule;
+  /** M4.19: GET /api/hall-of-fame per account (Bearer). */
+  readonly hallOfFamePerAccount: RateLimitRule;
 }
 
 /**
@@ -124,6 +127,8 @@ export interface ApiDeps {
   readonly moderation?: Pick<ModerationRepository, 'staffStatusOf'>;
   /** M4.16 (ADR 0056): settings that follow the player. */
   readonly accountSettings: AccountSettingsRepository;
+  /** M4.19 (ADR 0065): „Síň slávy“. */
+  readonly hallOfFame: HallOfFameRepository;
   /**
    * M4.2 §7.2: `GET /api/characters` waits (at most `LEAVE_SAVE_WAIT_MS`) for leave saves of the
    * account. `createGameServer` always sets it to the zone room's barrier (one per process); a

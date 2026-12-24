@@ -19,6 +19,8 @@ export interface PickCandidate {
   /** Horizontal radius (m) and height (m) of the body (after scale). */
   radius: number;
   height: number;
+  /** M4.19: the hit radius itself, without the generosity (bots: only a click on the body counts). */
+  reachM?: number;
 }
 
 /** Hit volumes are inflated by this factor so small creatures are easy to click. */
@@ -49,7 +51,8 @@ export function pickHit(
   const dz = direction.z / len;
   let best: PickHit | null = null;
   for (const c of candidates) {
-    const r = Math.max(Math.max(c.radius, c.height / 2) * PICK_GENEROSITY, MIN_PICK_RADIUS_M);
+    const r =
+      c.reachM ?? Math.max(Math.max(c.radius, c.height / 2) * PICK_GENEROSITY, MIN_PICK_RADIUS_M);
     const cx = c.x - origin.x;
     const cy = c.y + c.height / 2 - origin.y;
     const cz = c.z - origin.z;

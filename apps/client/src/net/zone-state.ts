@@ -32,6 +32,8 @@ export interface PlayerSnapshot {
   castMs: number;
   /** M7: the player's selected target, 0 = none (`/assist`, target of target). */
   targetId: number;
+  /** M4.19: a bot of the server (`PlayerStateView.bot`). */
+  bot?: boolean;
 }
 
 /** Copy of one `state.mobs` entry (see `MobStateView`, M3). */
@@ -165,6 +167,7 @@ export function snapshotOf(player: PlayerStateView): PlayerSnapshot {
     casting: typeof player.casting === 'string' ? player.casting : '',
     castMs: typeof player.castMs === 'number' ? player.castMs : 0,
     targetId: typeof player.targetId === 'number' ? player.targetId : 0,
+    ...(player.bot === true ? { bot: true } : {}),
   };
 }
 

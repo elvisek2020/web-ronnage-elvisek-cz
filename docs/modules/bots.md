@@ -1,0 +1,175 @@
+# Boti serveru („Pocestní“, M4.19)
+
+> Rozhodnutí: [ADR 0064](../adr/0064-server-bots.md), zadání a vlastnictví souborů:
+> [docs/milestones/M4.19.md](../milestones/M4.19.md). Tento dokument popisuje hotový stav, naměřená čísla jsou v §14.
+
+## Cesta jednoho bota
+
+1. Admin ve „Správě hry“ zapne oživení nebo zátěžový test. Přání uloží server (`bot_control`, `bot_load_run`).
+2. Služba `apps/bots` se každé 2 s zeptá na plán (`POST /internal/bots/v1/sync`) a řekne, kdo hraje a co selhalo.
+3. Pro každou pozici plánu si vyžádá token (`/session`). Poprvé server založí účet a postavu a uloží je do
+   `bot_profile`; příště vrátí tytéž.
+4. Bot vstoupí do hry jako prohlížeč, přes nginx (`BOTS_GAME_URL`). Server znovu ověří druh účtu, token a strop.
+5. Když ho plán už nechce, místnost ho propustí (4009), nebo odejde sám.
+
+## Server
+
+| Soubor                       | Obsah                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| `src/bots/types.ts`          | kontrakty: `BotRepository`, `BotsDirector`                             |
+| `src/bots/director.ts`       | plán: oživení, zátěžový test, poslední slovo služby                    |
+| `src/bots/load-recorder.ts`  | měření jednoho kroku testu (`StepRecorder`) a pojistka (`LoadGuard`)   |
+| `src/bots/roster.ts`         | kdo je bot dané pozice: jméno, povolání, vzhled (`roster.seed`)        |
+| `src/bots/api-server.ts`     | vnitřní rozhraní na `BOTS_API_PORT`                                    |
+| `src/bots/process-meter.ts`  | procesor a paměť procesu („Monitor výkonu“ i zátěžový test)            |
+| `src/rooms/zone-bots.ts`     | místnost: přítomnost, strop, propouštění, rozmístění, záložka „Boti“   |
+| `src/metrics/bot-metrics.ts` | metriky `ronnage_bots_*`                                               |
+| `src/persistence/bots.ts`    | tabulky `bot_profile`, `bot_control`, `bot_load_run` (a `memory-bots`) |
+
+### Plán (`BotsDirector`)
+
+- **Jedny hodiny.** `settle(now)` dožene konec oživení, kroky a konec testu a řekne posluchačům, že se plán změnil. Volá ho
+  každý dotaz (služba, vstup, místnost, záložka), takže nic nezávisí na tom, že místnost už tiká.
+- **Oživení** se nejdřív uloží a teprve pak platí; když zápis selže, nezmění se nic (`error`). **Zastavení je opačně:** platí hned
+  a zápis se opakuje každých 10 s, dokud nevyjde. Stejně se dopíše zpráva o testu. Zastavení vyhraje i nad
+  přáním, které se právě ukládá.
+- **Vypnutí bez spěchu.** Po automatickém konci a po „Vypnout“ zůstává plán ještě 5 minut `life` s nulou, aby služba posílala boty domů
+  po jednom; `off` by je propustil všechny naráz. „Odvolat všechny boty“ a „Zastavit test“ dají `off` hned.
+- **Odchod.** Po změně hodin nebo nižším počtu smí bot zůstat ještě 5 minut (`LEAVE_GRACE_MS`, `mayStay`), služba je mezitím posílá
+  domů po jednom. Po „Zastavit“ a při každé změně, které se týká zátěžového testu, platí jen plán.
+- **Hodiny** jsou celé hodiny v pásmu `timezone` z `content/bots.yaml`, `from > to` znamená přes půlnoc, `to: 24` do půlnoci.
+- **Pozice** dostane účet a postavu při první žádosti o token, zakládá se vždy jedna najednou. Obsazené jméno = další jméno téže
+  pozice. `roster.ts` skládá jména s krokem `NAME_STEP`, aby se sousedé nerýmovali,
+  a jména proti pravopisu („Hyčyka“) přeskočí. `roster.seed` po nasazení neměň: noví boti by dostali jiná jména.
+
+### Zátěžový test
+
+- Kroky a jejich podíly jsou v `content/bots.yaml` (`load.steps`). Prvních `settle_s` se neměří, u krátkého kroku nejvýš polovina.
+  `joined` a `errors` platí za celý krok, ostatní sloupce jen za měřenou část.
+- Tick: přesné kvantily ze všech délek kroku místnosti. Procesor: `process.cpuUsage` (100 = jedno jádro). Zdržení smyčky:
+  `monitorEventLoopDelay` po 10 ms, od naměřené mezery se těchto 10 ms odečítá. Zprávy: přírůstek `ronnage_msgs_in_total`.
+- Mimo test se neměří nic (žádné pole, žádný histogram).
+- **Pojistka** běží celý test, i v neměřené části: p99 ticků za posledních `for_s` sekund, nebo p99 zdržení smyčky v horší ze dvou
+  posledních sekund, je na mezi po celých `for_s` sekund → konec `guard`.
+- Konce: `finished`, `stopped`, `guard`, `service_lost` (služba mlčí 45 s), `anchor_left` (postava správce je pryč 30 s), `closed`
+  (údržba, vypnutí), `restart` (test zůstal otevřený po pádu serveru). Nedokončený krok má řádek od 10 s měření, po `guard` vždy
+  (i z neměřené části: právě ten krok server neunesl).
+- Uložených je posledních 10 zpráv, záložka dostává 5.
+
+### Místnost (`ZoneBots`)
+
+- Jednou za sekundu řekne řediteli, kolik je botů a hráčů a kde stojí postava správce (`observe`), a srovná svět s plánem
+  (`enforce`); totéž hned při změně plánu a při vstupu bota.
+- `ZoneRoom.dismissBot` bota **odstraní ze světa hned** a spojení zavře až potom: zavření čeká na odpověď druhé strany a zaseknutá
+  služba by jinak boty ve hře držela. Platí i pro postavu, která dobíhá po boji.
+- Místo v testu: kolem správce slunečnicový vzor podle pozice (`sunflowerPoint`, `gather_radius_m`), po světě pozice postupně obcházejí kraje
+  (`wild`). Kdo je od svého místa daleko (64 m, po světě 120 m: umřel, nebo místo nebylo průchozí), dostane nové; pětkrát hned, pak nejvýš
+  jednou za 10 s.
+- Bot oživení, který vstoupí v kraji nad svou úrovní (tam ho nechal poslední krok testu nebo pád serveru), se hned přesune k některému
+  cestovnímu kameni kraje, kam smí (`sendHome`; přednost mají kraje vybrané adminem).
+- Transakce může skončit, až když je bot pryč ze světa. Statistiky peněz a úkolů se proto ptají podle id postavy (`isBotCharacter`), ne
+  simulace.
+- `gm_bots` dostává jen správce, který o něj požádal (`bots_watch`), každé 2 s a hned po změně plánu. Kdo odešel nebo ztratil roli, ze
+  seznamu vypadne.
+
+### Vnitřní rozhraní
+
+Pořadí kontrol: trasa → token → velikost → JSON → Zod → akce. Před tokenem se z požadavku nečte nic a odpověď je vždy stejná (401
+na známé trase, jinak 404). Špatný token se počítá v `ronnage_bots_api_requests_total{result="unauthorized"}` a do logu jde nejvýš
+jeden řádek za minutu, bez hodnoty. Server je kvůli tomuto rozhraní členem sítě `ronnage_bots`, proto na téže adrese hned zavírá
+spojení na herní port (`src/bots/game-port.ts`): boti chodí přes nginx jako všichni. Nejvýš 5 žádostí o token za sekundu, 16 spojení, pomalý požadavek skončí po 5 s.
+
+### Co boti neovlivní
+
+Právo na kořist: má-li na tvorovi podíl skutečný hráč, podíly botů se nepočítají ([loot.md](loot.md)). Dál `playerCount`, `ronnage_ccu`,
+délka relací, smrti (`ronnage_deaths_total` jen hráči a mobové), úrovně, trychtýř nováčků, hráči podle oblastí, teplotní mapa, `ronnage_currency_flow_total`,
+příběhový trychtýř a počty úkolů, `inventory economy` (jejich peníze jsou na zvláštním řádku a v `--json` v poli `bots`), síň slávy a body
+v invazi. Technické metriky (`ronnage_msgs_in_total`, transakce inventáře, délka ticku, `ronnage_xp_*`, obchody podle krámu) je počítají: měří zátěž.
+`moderation role` bota odmítne, databáze také (`account_bot_ck`).
+
+Testy: `test/bots-*.test.ts` (plán, měření, rozhraní, repozitáře, identita), `zone-bots.test.ts`, `zone-room-bots*.test.ts`;
+`bots-repository.db.test.ts` maže tabulky botů, potřebuje proto databázi jen pro testy.
+
+## Služba
+
+`apps/bots` je samostatný proces (image `…-bots`, compose služba `bots` v profilu `bots`). Nemá stav, databázi ani seznam účtů: plní
+plán serveru a smí kdykoli zmizet. Chování sdílí s nástrojem na zátěž, ale jen přes `@ronnage/loadtest/kit` (hlídá
+`lint:boundaries`, pravidlo `bots-only-loadtest-kit`).
+
+| Soubor                 | Obsah                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `src/index.ts`         | start, kontrola živosti na smyčce `BOTS_HEALTH_PORT`, SIGTERM                                    |
+| `src/service.ts`       | smyčka: hlášení → plán → pauza; bez serveru 60 s nikdo nehraje (`PLAN_LOST_MS`)                  |
+| `src/server-api.ts`    | klient vnitřního rozhraní, chyby nesou jen název                                                 |
+| `src/fleet.ts`         | kdo má hrát: příchody, odchody, nové pokusy, hlášení (`FleetCore`, čas a náhoda zvenku)          |
+| `src/player.ts`        | rozhraní jednoho bota pro flotilu                                                                |
+| `src/outcome.ts`       | čím může spojení skončit a jak se to jmenuje v hlášení                                           |
+| `src/load/load-bot.ts` | bot zátěžového testu = `Bot` z nástroje na zátěž, jen cíle chůze jsou z plánu                    |
+| `src/life/mind.ts`     | rozhodování bota oživení, čistá funkce stavu: vjem dovnitř, jeden záměr ven                      |
+| `src/life/life-bot.ts` | jeho tělo: spojení, převod stavu na vjem a záměru na zprávu, dovednosti a obchod ze sdílené sady |
+| `src/life/world.ts`    | co bot ví o zóně z obsahu: loviště, místa, lidé, kraje                                           |
+| `src/life/errand.ts`   | další krok úkolů; `gear.ts` lepší kus výbavy a lektvar; `commons.ts` domluva botů mezi sebou     |
+
+### Příchody a odchody (`FleetCore`)
+
+- V testu vstupuje nejvýš jeden bot za 0,7 s (nginx dovolí 2 za sekundu), v oživení jeden za `life.arrival_s`. Nejvýš 6 vstupů čeká
+  na odpověď. Každý vstup má čerstvý token.
+- Spadlé spojení: nový pokus za 5 s, pak dvojnásobek až do minuty, s rozptylem. Kdo vypadl se serverem, drží si místo: po restartu se
+  vracejí všichni hned tempem 0,7 s (50 botů do minuty), ne po jednom jako noví.
+- 4009 = plán bota nechce: žádná chyba, čeká na plán. 4010 = údržba, také není chyba. 4001 = minutu to nezkouší nikdo. 4004 = jednou
+  hned s novým tokenem.
+- V oživení odcházejí po jednom, nejdřív ti, kdo zrovna nebojují, a všichni do 4 minut (server by zbylé vyhodil po 5). Vypnutí a každá
+  změna testu platí hned. Jiný režim = bot odejde a vrátí se s druhou hlavou.
+- SIGTERM: všichni se odhlásí, nejvýš 10 s, konec 0.
+- Hlášené chyby: `join_failed`, `join_refused`, `session`, `lost`, `timeout`, `rate_limited` (texty `ui.admin.bots.error_reason`).
+
+### Oživení (`life`)
+
+Čísla jsou jen v `content/bots.yaml` (`life`), tady je, co znamenají. Bot přemýšlí každých 0,4 s a rozhoduje v tomto pořadí: smrt →
+**skuteční hráči** → invaze → obrana → vlastní boj → vlastní kořist → zotavení → co zrovna dělá → co dál.
+
+- **Hráč má přednost.** Bot nikdy nezaútočí na tvora, který má cíl, je zraněný, má ho vybraného kdokoli jiný, nebo stojí do `creature_m` od
+  hráče. Vlastní boj pustí, jakmile se do něj hráč zapojí. Bojuje-li hráč do `fight_m`, bot lov ukončí, odejde aspoň `retreat_m` daleko
+  a `away_s` se tam nevrátí. Brání se jen tvorovi, u kterého žádný hráč není, jinak uteče.
+- **Kořist:** po každém `self` pošle `set_auto_loot off` (automat by bral i to, co po hráči zbylo) a zvedá jen `isProtected` drop
+  s vlastním `ownerId`.
+- **Žhavá země (M4.18):** viz [níže](#žhavá-země-a-vzácní-tvorové-m418). Na útočníka, který na ní stojí, bot počká 5 s (na dosah udeří hned), pak odejde.
+- **Lov:** jen loviště s tvory od `prey.below` pod do `prey.above` nad svou úrovní, v krajích, které admin vybral (nic = všechny)
+  a které se úrovní potkávají. Loviště, kde se o ně dělí silnější útočný tvor
+  (smíšené skupiny od M4.18, `Ground.danger` nad `prey.above`), vynechá. Nikdy vzácný tvor, tvor invaze ani silák (`leash_reset`). Posledních `leave_creatures` volných tvorů nechá
+  být. Mezi dvěma tvory čeká `kill_pause_s`: to určuje, jak rychle roste a kolik píše do ledgeru. Když vyrostl z okolí, vydá se na jednu
+  dlouhou cestu k nejbližšímu vhodnému lovišti. **Nevyhovuje-li úrovni žádný vybraný kraj, bot neloví** a zůstává v osadách.
+- **Žádný dav:** boti jednoho procesu si říkají, kam jdou a koho loví (`Commons`). Kde je `crowd.max` postav v okruhu `crowd.radius_m`, tam
+  bot nejde a nezůstane; dva boti nikdy neloví téhož tvora.
+- **Nestojí v cestě:** neusedne blíž než `clear_m` od člověka, cestovního kamene a předmětu úkolu; zraněný bot nejdřív poodejde.
+- **Ostatní:** procházka k rozcestí, kameni nebo vyhlídce (do `trip_m`), odpočinek vsedě, rozhovor (`talk_s`), obchod (prodá nepotřebné, koupí
+  lektvar, nechá si, co chtějí úkoly), úkoly (odevzdat → pokračovat → vzít nový, nejvýš tři najednou), cesta domů. Vybírá se podle
+  vah `activities`; co nejde, to se přeskočí.
+- **Invaze:** od ohlášení do konce nikdo nejde k napadené osadě a kdo tam je, odejde. Body za ni bot nemá (`Player.bot`).
+- **Nikdy nepošle `chat`.** Server ho od bota nepřijme.
+
+### Žhavá země a vzácní tvorové (M4.18)
+
+Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazardsFor` a `leaveRare` dává jen `LoadBot`).
+
+- **Cíl nikdy neleží na zemi, která pálí,** ani na jejím okraji (0,5 m): `hurtingGroundOf` (`tools/loadtest/src/hazards.ts`) ji ze
+  schůdné mřížky vyřízne, takže ji nezná procházka, loviště, odpočinek, ústup ani místo v zátěžovém testu. Tvora, který na ní stojí, bot nenapadne.
+- **Kdo na ní přesto stojí** (dobojoval tam, vstoupil do hry, dal ho tam server), sejde nejkratší cestou dřív než cokoli jiného: reflex `StepOff`, v oživení
+  do 0,4 s, v testu do 0,25 s od zprávy `hazard_state`. Kdo přes prasklinu jde, jde dál. Reflex je v těle bota, hlava vidí jen přerušenou cestu.
+- **Vzácného tvora nenapadne nikdo,** ani když ho přivolal lovec a stojí hned vedle; před útočícím bot oživení odejde. Úkoly, které vzácného tvora
+  chtějí (`rareHuntsOf`), boti neznají (`src/rare.ts`): svými úlovky by ho přivolali a nechali stát.
+
+### Zátěžový test (`load`)
+
+Bot útočí, sbírá, polovina běhá, polovina používá dovednosti a plní úkoly, pětina obchoduje, nikdo nemluví. Shromáždění chodí do
+`load.gather_radius_m` kolem postavy správce, plán nese její polohu. Kdo je o 6 m dál (správce odešel, honil tvora), nechá všeho a běží
+zpátky (`BotConfig.recall`), a navštěvuje jen lidi v tomhle dosahu: správce má mít všechny na dohled. Rozptýlení se potulují do 40 m kolem místa, kam je dal server.
+
+### Ladění
+
+`LOG_LEVEL=debug` ukáže, proč kdo skončil, `trace` každý záměr a každé odmítnutí serveru. Lokálně: server s `BOTS_SERVICE_TOKEN`,
+`pnpm dev` a `pnpm --filter @ronnage/bots dev` (`BOTS_GAME_URL` = adresa Vite), nebo compose `--profile bots`.
+
+Testy (`pnpm vitest run --project bots`): `mind.test.ts` (každé pravidlo ustupování jednou scénou), `fleet.test.ts` (tempo, každý konec,
+SIGTERM), `bodies.test.ts` (obě těla proti falešné místnosti: každá zpráva projde schématem protokolu), `life-world.test.ts` (skutečný
+obsah), `service.test.ts`; `hazards.test.ts` v `tools/loadtest`. Celek proti běžícímu stacku: `pnpm e2e -- bots`.

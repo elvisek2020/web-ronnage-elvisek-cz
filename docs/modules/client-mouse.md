@@ -64,6 +64,10 @@ Klik na drop jiného hráče by skončil jen `loot_rejected not_owner` bez kroku
 nebo tvora za ním (chůze na místo zabití, kde leží cizí kořist, funguje jako před M5). Vlastní drop
 při plné tašce se kliknout dá: server odpoví `inventory_full` a hláška řekne proč.
 
+**Bot serveru** (M4.19) nikdy nevezme klik, který patří něčemu jinému: `pick` se ho ptá až po tvorech, hráčích, lidech, kořisti
+a předmětech úkolů, i když stojí blíž. Zasáhnout ho jde jen do 0,7 m od středu těla (`reachM`, bez zvětšení ostatních), takže klik
+vedle něj jde na zem.
+
 **Omezovač útoků** (`input/attack-intent.ts`, `AttackIntentSender`, oprava po revizi M4.8): útok
 levým tlačítkem svádí k rychlému klikání, server ale pustí jen 5 `attack`/s a zbytek tiše zahodí
 (`rate_limited` je nefatální), takže po rychlém přepnutí cíle mohl rámeček cíle ukazovat jiného

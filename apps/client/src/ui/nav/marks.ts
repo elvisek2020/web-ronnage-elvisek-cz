@@ -9,6 +9,7 @@ import { shownMetres } from '../../quests/quest-target';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { clampToRadius, distance, projectToCircle, type CircleView } from './geometry';
 import {
+  BOT_COLOR,
   CON_COLORS,
   DESTINATION_COLOR,
   GOAL_COLOR,
@@ -32,6 +33,8 @@ export interface MarkEntity {
   dead: boolean;
   level: number;
   aggressive: boolean;
+  /** M4.19: a bot of the server, never drawn like a player. */
+  bot?: boolean;
 }
 
 /**
@@ -50,6 +53,8 @@ export interface MarkStyle {
   faded: boolean;
   /** The selected target: ring around the dot. */
   ring: boolean;
+  /** M4.19: smaller than the others (bots). */
+  small?: boolean;
   /** M6, shape `person`: which drawing (`role-icons.ts`). */
   role?: NpcRole;
   /** M6.1, shape `quest`: which drawing (`paintQuestMark`). */
@@ -64,6 +69,9 @@ export function entityMarkStyle(
   targetId: number | null,
 ): MarkStyle {
   const ring = targetId !== null && entity.id === targetId;
+  if (entity.bot) {
+    return { shape: 'diamond', color: BOT_COLOR, faded: entity.dead, ring, small: true };
+  }
   if (entity.kind === 'player') {
     return { shape: 'diamond', color: PLAYER_COLOR, faded: entity.dead, ring };
   }

@@ -37,7 +37,7 @@ export interface PerfMonitorOptions {
   /** One round trip to the server (ms); silent without a connection. */
   ping: (answer: (ms: number) => void) => void;
   around: () => PerfSnapshot['around'];
-  /** The account is gm or admin (the server tick). */
+  /** The account is gm or admin (the server tick, M4.19 its process and bots). */
   staff: () => boolean;
   place: () => PerfPlace;
   notice: (i18nKey: string) => void;
@@ -64,6 +64,7 @@ const ROWS: readonly (readonly PerfLine['id'][])[] = [
   ['draw'],
   ['around'],
   ['tick'],
+  ['server'],
 ];
 
 export function createPerfMonitor(options: PerfMonitorOptions): PerfMonitor {

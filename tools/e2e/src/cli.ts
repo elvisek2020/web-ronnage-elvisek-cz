@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -25,7 +25,10 @@
  * each also after a rejoin, the XP boost doubles a kill, CLI start/stop; needs the moderation,
  * events and inventory CLIs), `raid` (M4.16: the whole town raid won by a GM in the super mode; a
  * beginner with a few blows and the GM get the rewards of their own levels exactly once, a bystander
- * nothing; about 3 minutes, same CLIs, in no list), `settings` (M4.16 settings in the account: two
+ * nothing; about 3 minutes, same CLIs, in no list), `bots` (M4.19: an admin switches the life and a load
+ * test on, the gathered bots are in sight, the report has every step, stop is at once; about 6 minutes, needs
+ * the moderation CLI and the compose profile `bots`, in no list), `fame` (M4.19 hall of fame: refusals, order and ranks,
+ * a fresh character with the next numbers; about a minute), `settings` (M4.16 settings in the account: two
  * devices, newest change, older format, merged fog, foreign and deleted character, limits), `delete` (M4.11 character deletion on two fresh accounts: typed-name
  * confirmation 400, foreign/unknown/malformed id 404, no token 401, in the zone 409
  * `character_online`, 204, name reuse, the limit counts live characters, join with the deleted id
@@ -42,12 +45,13 @@
  * contracts, the log against the `quests` CLI; same CLIs as `shop`), `town` (M6.3: the port town Kotvín: by
  * waystone there, on foot over quay, pier and bridge to the lighthouse, a second client, WASD along the
  * wall, a relog on the pier, two shops, two quests; same CLIs plus the database for the level),
+ * `wilds` (M4.18: burning ground and a rare hunt played to its end; about 2 minutes, same CLI and database as `town`),
  * `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
- * play + look + nav + steer + chat + rest + loot + skills + events + settings + delete + admin + world +
- * shop + quest + town + maintenance),
+ * play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world +
+ * shop + quest + town + wilds + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -69,10 +73,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { runAdmin } from './admin-scenario';
+import { runBotsScenario } from './bots';
 import { runChat } from './chat-scenario';
 import { runDelete } from './delete-scenario';
 import { runEntrypoint } from './entrypoint';
 import { runEvents } from './events-scenario';
+import { runFame } from './fame-scenario';
 import { runLook, runLookAssets } from './look';
 import { runLoot } from './loot-scenario';
 import { runM1 } from './m1';
@@ -118,6 +124,10 @@ const SCENARIOS = {
   events: [runEvents],
   /** M4.16: the whole raid with its rewards by level; long, so in no list. */
   raid: [runRaid],
+  /** M4.19: the server's bots: life, load test, report, stop; long and alone, so in no list. */
+  bots: [runBotsScenario],
+  /** M4.19: „Síň slávy“ (GET /api/hall-of-fame) on fresh accounts. */
+  fame: [runFame],
   /** M4.16: settings that follow the player (GET and PUT /api/settings) on fresh accounts. */
   settings: [runSettings],
   /** M4.11: character deletion (DELETE /api/characters/:id) on fresh accounts. */
@@ -158,6 +168,7 @@ const SCENARIOS = {
     runSkills,
     runEvents,
     runSettings,
+    runFame,
     runDelete,
     runAdmin,
     runWorld,
@@ -197,6 +208,7 @@ const SCENARIOS = {
     runSkills,
     runEvents,
     runSettings,
+    runFame,
     runDelete,
     runAdmin,
     runWorld,
@@ -210,7 +222,7 @@ const SCENARIOS = {
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

@@ -17,6 +17,7 @@ import {
 import { InZone, Position, spatialModule } from '../spatial';
 import {
   findPlayerEntity,
+  isBot,
   Player,
   PRESENCE_COMMANDS,
   PRESENCE_ERRORS,
@@ -691,5 +692,27 @@ describe('M5: spawn inventory', () => {
         reason: PRESENCE_ERRORS.invalid_payload,
       });
     }
+  });
+
+  it('M4.19: marks a bot of the server, and nobody else', () => {
+    for (const [bot, expected] of [
+      [true, true],
+      [false, false],
+      [undefined, false],
+    ] as const) {
+      const sim = newSim();
+      const payload = spawnPayload();
+      sim.enqueue(spawn({ ...payload, ...(bot === undefined ? {} : { bot }) }));
+      sim.step();
+      const entity = findPlayerEntity(sim.world, payload.characterId) ?? 0;
+      expect(isBot(sim.world, entity)).toBe(expected);
+      expect(sim.world.require(entity, Player)).toEqual({
+        characterId: payload.characterId,
+        name: payload.name,
+        classId: payload.classId,
+        ...(expected ? { bot: true } : {}),
+      });
+    }
+    expect(isBot(newSim().world, 999)).toBe(false);
   });
 });

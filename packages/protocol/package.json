@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./bots-service": "./src/bots-service.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

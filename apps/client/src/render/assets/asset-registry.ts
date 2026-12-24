@@ -35,6 +35,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
   RepeatWrapping,
+  SkinnedMesh,
   SRGBColorSpace,
   type Texture,
   TextureLoader,
@@ -463,12 +464,16 @@ function colorOf(material: Material): string | undefined {
   return color instanceof Color ? `#${color.getHexString()}` : undefined;
 }
 
-/** Disposes the per-clone materials of a `cloneModel` result (geometries/textures are shared). */
+/**
+ * Disposes what a `cloneModel` result has for itself: its materials and the bone textures of its skeletons
+ * (geometries and other textures are shared).
+ */
 export function disposeClone(root: Object3D): void {
   const seen = new Set<Material>();
   root.traverse((node) => {
     const mesh = asMesh(node);
     if (!mesh) return;
+    if (mesh instanceof SkinnedMesh) mesh.skeleton.dispose();
     for (const material of materialsOf(mesh)) {
       if (seen.has(material)) continue;
       seen.add(material);

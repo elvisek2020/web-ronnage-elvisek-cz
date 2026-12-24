@@ -35,11 +35,18 @@ services:
       SMTP_USER: ''
       SMTP_PASSWORD: ''
       SMTP_FROM: noreply@ronnage.test
+      # Dev-only (public in this repo) so that `--profile bots` works locally.
+      BOTS_SERVICE_TOKEN: ${BOTS_SERVICE_TOKEN:-ronnage-compose-dev-only-bots-token-never-use-in-prod}
     depends_on:
       mailsink:
         condition: service_healthy
     networks:
       ronnage_dev_mail: {}
+
+  # Only with --profile bots: the same dev-only token as the server above.
+  bots:
+    environment:
+      BOTS_SERVICE_TOKEN: ${BOTS_SERVICE_TOKEN:-ronnage-compose-dev-only-bots-token-never-use-in-prod}
 
   # Dev-only SMTP sink (M4.1). Runs tools/mail-sink/src/sink.ts directly with Node's type
   # stripping (self-contained file, no dependencies, no build). Hardening is written out here

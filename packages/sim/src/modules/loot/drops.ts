@@ -68,7 +68,8 @@ export interface LootOwner {
 
 /**
  * The top damage dealer of the tally (ties: smaller `reachedTick`, then smaller entity id); without
- * a tally a player killer owns the drops; else nobody (null).
+ * a tally a player killer owns the drops; else nobody (null). M4.19: a real player who took part comes
+ * before every bot of the server, whatever their shares: a bot that gave way must not keep the drop.
  */
 export function lootOwnerOf(
   ctx: SimContext,
@@ -80,7 +81,9 @@ export function lootOwnerOf(
   let best: { characterId: string; damage: number; reachedTick: number; entity: EntityId } | null =
     null;
   if (tally) {
-    for (const [characterId, entry] of Object.entries(tally.byCharacter)) {
+    const claims = Object.entries(tally.byCharacter);
+    const players = claims.filter(([, claim]) => claim.bot !== true);
+    for (const [characterId, entry] of players.length > 0 ? players : claims) {
       if (
         best === null ||
         entry.damage > best.damage ||

@@ -20,6 +20,7 @@ import { createMemoryInventoryRepository } from '../src/persistence/memory-inven
 import { ZoneInventory } from '../src/rooms/zone-inventory';
 import { ZoneState } from '../src/rooms/zone-state';
 import { TEST_ZONE, testContent } from './fixtures';
+import { counterValue } from './support-room';
 
 const CHARACTER = randomUUID();
 
@@ -27,17 +28,20 @@ function harness() {
   const content = testContent();
   const sim = createSimulation({ modules: GAME_MODULES, content, seed: 1, tickMs: 100 });
   const repository = createMemoryInventoryRepository(inventoryRulesOf(content));
+  const metrics = createMetrics();
+  /** Characters the room knows as bots (M4.19). */
+  const bots = new Set<string>();
   const inventory = new ZoneInventory(
     {
       zoneId: TEST_ZONE.id,
       content,
       repository,
-      metrics: createMetrics(),
+      metrics,
       log: pino({ level: 'silent' }),
       sim,
       state: new ZoneState({ zoneId: TEST_ZONE.id, tick: 0, playerCount: 0 }),
     },
-    { ownerOf: () => undefined },
+    { ownerOf: () => undefined, isBotCharacter: (id) => bots.has(id) },
   );
   inventory.subscribe();
   let mutationId = 0;
@@ -62,7 +66,7 @@ function harness() {
       .step()
       .commands.filter(({ command }) => command.type === INVENTORY_COMMANDS.commit)
       .map(({ command }) => command.payload as CommitPayload);
-  return { repository, inventory, request, commits };
+  return { repository, inventory, request, commits, metrics, bots };
 }
 
 describe('ZoneInventory.runExclusive', () => {
@@ -109,6 +113,20 @@ describe('ZoneInventory.runExclusive', () => {
     release();
     await task;
     await expect(drained).resolves.toBe(true);
+  });
+});
+
+describe('ZoneInventory money flow (M4.19)', () => {
+  it('leaves out a bot whose transaction commits after it left the world', async () => {
+    const h = harness();
+    h.repository.setApplyDelayMs(10);
+    // No entity of either character is in the world any more.
+    const bot = randomUUID();
+    h.bots.add(bot);
+    h.request({}, bot);
+    h.request({ ops: [{ op: 'currency', delta: 7 }] });
+    await h.inventory.drain();
+    expect(await counterValue(h.metrics.currencyFlow)).toBe(7);
   });
 });
 

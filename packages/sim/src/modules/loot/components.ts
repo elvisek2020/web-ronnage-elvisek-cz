@@ -42,7 +42,16 @@ export const Loot = defineComponent<Loot>('loot.loot');
  * per character id, total damage and the tick it reached that total (ties: earlier wins).
  */
 export interface DamageTally {
-  byCharacter: Record<string, { damage: number; reachedTick: number; entity: EntityId }>;
+  byCharacter: Record<
+    string,
+    {
+      damage: number;
+      reachedTick: number;
+      entity: EntityId;
+      /** M4.19: a bot of the server; kept here because it may be gone when the mob dies. */
+      bot?: boolean;
+    }
+  >;
 }
 export const DamageTally = defineComponent<DamageTally>('loot.damage_tally');
 

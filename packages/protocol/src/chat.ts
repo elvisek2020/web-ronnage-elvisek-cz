@@ -23,6 +23,12 @@ import {
   GmAccountRefSchema,
 } from './admin-tools';
 import {
+  BOTS_GM_COMMAND_NAMES,
+  BOTS_GM_COMMAND_SCHEMAS,
+  BOTS_GM_REJECT_REASONS,
+  BOTS_GM_SUCCESS_KEYS,
+} from './bots';
+import {
   EVENT_GM_COMMAND_NAMES,
   EVENT_GM_COMMAND_SCHEMAS,
   EVENT_GM_REJECT_REASONS,
@@ -214,6 +220,8 @@ export const ADMIN_TOOLS_GM_COMMAND_SCHEMAS = adminToolsGmCommandSchemas({
  *   character (resolved in the DB); `kick`, `teleport_to`, `summon`, `give` stay online-only.
  * - `super_mode` (M4.15, docs/milestones/M4.15.md §6, super-mode.ts): the staff test mode of the own
  *   character (speed, unlimited health and mana, one-hit kills) → `super_state`.
+ * - `bots_*` (M4.19, docs/milestones/M4.19.md §4, bots.ts): the bots of the server → `gm_bots`,
+ *   `gm_bots_reports`.
  * - `travel` (M4.17, docs/milestones/M4.17.md §M4, gm-travel.ts): the own character jumps to any waystone.
  */
 export const GM_COMMAND_NAMES = [
@@ -224,6 +232,8 @@ export const GM_COMMAND_NAMES = [
   'teleport_to',
   'summon',
   'give',
+  // M4.19 bots (bots.ts).
+  ...BOTS_GM_COMMAND_NAMES,
   // M5.1 (events.ts).
   ...EVENT_GM_COMMAND_NAMES,
   // M4.10 admin menu (admin.ts).
@@ -272,6 +282,8 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
       .regex(/^(?:item|currency)\.[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must look like "item.some_name"'),
     qty: z.number().int().min(1).max(GM_GIVE_MAX_QTY),
   }),
+  // M4.19 bots (bots.ts).
+  ...BOTS_GM_COMMAND_SCHEMAS,
   // M5.1: `/gm event start|stop|xp` (events.ts).
   ...EVENT_GM_COMMAND_SCHEMAS,
   // M4.10: admin menu `who`, `maintenance_announce`, `maintenance_cancel` (admin.ts).
@@ -409,6 +421,8 @@ export const GM_REJECT_REASONS = {
   /** M5 `give`: the bag has no room (or the grant failed in the DB). */
   give_failed: { i18nKey: 'ui.gm.result.give_failed' },
   error: { i18nKey: 'error.server_error' },
+  // M4.19 bots (bots.ts).
+  ...BOTS_GM_REJECT_REASONS,
   // M5.1 event commands (events.ts).
   ...EVENT_GM_REJECT_REASONS,
   // M4.10 admin menu (admin.ts).
@@ -431,6 +445,8 @@ export const GM_SUCCESS_KEYS = {
   teleport_to: 'ui.gm.result.teleported',
   summon: 'ui.gm.result.summoned',
   give: 'ui.gm.result.given',
+  // M4.19 bots (bots.ts).
+  ...BOTS_GM_SUCCESS_KEYS,
   // M5.1 (events.ts).
   ...EVENT_GM_SUCCESS_KEYS,
   // M4.10 (admin.ts).
@@ -477,6 +493,7 @@ export type SocialAction = (typeof SOCIAL_ACTIONS)[number];
  * - `not_blocked`: unblock of a name that is not on the list
  * - `already`: block of an account that is already blocked
  * - `error`: database failure
+ * - `bot` (M4.19): block or report of a bot of the server: nothing to block, nobody to report (`name`)
  */
 export const SOCIAL_REJECT_REASONS = {
   not_found: { i18nKey: 'ui.moderation.result.not_found' },
@@ -485,6 +502,7 @@ export const SOCIAL_REJECT_REASONS = {
   not_blocked: { i18nKey: 'ui.moderation.result.not_blocked' },
   already: { i18nKey: 'ui.moderation.result.already' },
   error: { i18nKey: 'error.server_error' },
+  bot: { i18nKey: 'ui.moderation.result.bot' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type SocialRejectReason = keyof typeof SOCIAL_REJECT_REASONS;
 

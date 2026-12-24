@@ -429,6 +429,8 @@ export class ZoneClient {
     });
     // M4.16: staff only (how the server keeps up); no scenario needs it.
     room.onMessage('server_perf', () => undefined);
+    room.onMessage('gm_bots', () => undefined); // M4.19
+    room.onMessage('gm_bots_reports', () => undefined);
     room.onMessage('cast', (message: CastMessage) => {
       this.casts.push(message);
     });

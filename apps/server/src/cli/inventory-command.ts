@@ -10,6 +10,7 @@ import { EQUIP_SLOTS } from '@ronnage/content-schema';
 import { parseSlotKey, type InventorySnapshot } from '@ronnage/shared';
 import {
   LEDGER_REASONS,
+  type EconomyData,
   type EconomyFlow,
   type EconomyItem,
   type InventoryAdminRepository,
@@ -44,7 +45,8 @@ Commands:
   verify [<character>] [--json]                ledger sums == held items and money
                                                (every character with ledger rows when omitted)
   economy [--since <7d|24h|ISO>] [--json]      money in and out per reason, sink ratio, top ${ECONOMY_TOP} bought
-                                               and sold items of all characters (default ${DEFAULT_ECONOMY_SINCE})
+                                               and sold items of all players (default ${DEFAULT_ECONOMY_SINCE});
+                                               the money of the server's bots is one extra line
 
 Environment: DATABASE_URL (default postgres://ronnage:ronnage@localhost:5432/ronnage),
 CONTENT_BUNDLE (optional, item names; default content/dist/content.bundle.json).
@@ -278,12 +280,11 @@ export interface EconomyReport {
     transactions: number;
     takenBack: number;
   }>;
+  /** M4.19: money of the server's bots, in no other number; null = they moved none. */
+  readonly bots: EconomyData['bots'];
 }
 
-export function economyReportOf(
-  since: Date,
-  { flows, items }: { flows: readonly EconomyFlow[]; items: readonly EconomyItem[] },
-): EconomyReport {
+export function economyReportOf(since: Date, { flows, items, bots }: EconomyData): EconomyReport {
   const sum = (side: 'in' | 'out') => flows.reduce((total, flow) => total + flow[side], 0);
   const moneyIn = sum('in');
   const moneyOut = sum('out');
@@ -310,12 +311,17 @@ export function economyReportOf(
       transactions,
       takenBack: takenBack.get(itemId) ?? 0,
     })),
+    bots,
   };
 }
 
 export function formatEconomy(report: EconomyReport, itemName: ItemNameOf): string {
   const lines = [`Economy since ${isoMinute(report.since)}`];
-  if (report.flows.length === 0) return `${lines[0]}: no money moved.\n`;
+  // M4.19 (ADR 0064): apart, so that nobody takes it for the money of players.
+  const bots = report.bots
+    ? `Bots of the server (not counted above): in ${report.bots.in}, out ${report.bots.out}\n`
+    : '';
+  if (report.flows.length === 0) return `${lines[0]}: no money moved.\n${bots}`;
   const row = (name: string, moneyIn: number, moneyOut: number, transactions = '') =>
     `  ${name.padEnd(13)}${String(moneyIn).padStart(14)}${String(moneyOut).padStart(14)}${transactions.padStart(14)}`.trimEnd();
   lines.push(
@@ -348,7 +354,7 @@ export function formatEconomy(report: EconomyReport, itemName: ItemNameOf): stri
       text: `${pieces(i.qty, i.transactions)}  (${i.takenBack})`,
     })),
   );
-  return lines.join('\n') + '\n';
+  return lines.join('\n') + '\n' + (bots && `\n${bots}`);
 }
 
 // --- commands -------------------------------------------------------------------------------

@@ -12,5 +12,16 @@ export function toServerPerf(value: unknown): ServerPerfMessage | null {
   const { tickMs, tickMaxMs, budgetMs, players, mobs } = value as Record<string, unknown>;
   if (!isAmount(tickMs) || !isAmount(tickMaxMs) || !isAmount(budgetMs)) return null;
   if (!isAmount(players) || !isAmount(mobs)) return null;
-  return { tickMs, tickMaxMs, budgetMs, players, mobs };
+  // M4.19: absent on an older server.
+  const { cpuPct, rssMb, bots } = value as Record<string, unknown>;
+  const process = isAmount(cpuPct) && isAmount(rssMb) ? { cpuPct, rssMb } : {};
+  return {
+    tickMs,
+    tickMaxMs,
+    budgetMs,
+    players,
+    mobs,
+    ...process,
+    ...(isAmount(bots) ? { bots } : {}),
+  };
 }

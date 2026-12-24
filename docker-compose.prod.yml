@@ -21,6 +21,10 @@
 # set RONNAGE_DOWNLOADS_TAG to the version of the app (the image has no `latest`). Without them the
 # game runs as before and offers no download. See README, "Před nasazením aplikace ke stažení".
 #
+# The bots of the server (M4.19, ADR 0064) are opt-in too: BOTS_SERVICE_TOKEN in .env (openssl rand -hex 32)
+# and `bots` in COMPOSE_PROFILES. The image has the tag of the server and the client. Without the token
+# the game runs as before. See README, "Před nasazením M4.19".
+#
 # The reverse proxy (Nginx Proxy Manager) joins the ronnage_proxy network and points at
 # client:8080 with "Websockets Support" on. Images are private: docker login ghcr.io first.
 
@@ -47,6 +51,11 @@ services:
   client:
     build: !reset null
     image: ghcr.io/elvisek2020/web-ronnage-elvisek-cz-client:${RONNAGE_TAG:-latest}
+
+  # Only with the bots profile; refuses to start without BOTS_SERVICE_TOKEN.
+  bots:
+    build: !reset null
+    image: ghcr.io/elvisek2020/web-ronnage-elvisek-cz-bots:${RONNAGE_TAG:-latest}
 
   # Only with the downloads profile. The default is not a real tag: a forgotten variable fails the pull
   # with its own name instead of blocking every compose command (`:?` would).

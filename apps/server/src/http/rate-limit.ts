@@ -20,6 +20,8 @@ export const DEFAULT_HTTP_RATE_LIMITS: HttpRateLimits = Object.freeze({
   // M4.16 (docs/milestones/M4.16.md §9): GET and PUT /api/settings.
   settingsReadPerAccount: { max: 30, windowS: 60 },
   settingsWritePerAccount: { max: 30, windowS: 60 },
+  // M4.19 (docs/milestones/M4.19.md §7): GET /api/hall-of-fame.
+  hallOfFamePerAccount: { max: 20, windowS: 60 },
 });
 
 /**

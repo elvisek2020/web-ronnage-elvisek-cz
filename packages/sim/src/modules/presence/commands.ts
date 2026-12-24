@@ -61,6 +61,7 @@ const SpawnPayloadSchema = z.object({
     })
     .nullable()
     .optional(),
+  bot: z.boolean().optional(), // M4.19
 });
 
 const DESPAWN_REASONS = ['leave', 'kicked', 'shutdown'] as const satisfies readonly DespawnReason[];
@@ -88,6 +89,7 @@ export const spawnCommand: CommandHandler<SpawnPayload> = {
       vitals,
       progress,
       inventory,
+      bot,
     } = parsed.data;
 
     const zone = Object.hasOwn(content.zones, zoneId) ? content.zones[zoneId] : undefined;
@@ -112,7 +114,7 @@ export const spawnCommand: CommandHandler<SpawnPayload> = {
         : zoneSpawnPosition(zone);
 
     const entity = world.createEntity();
-    world.add(entity, Player, { characterId, name, classId });
+    world.add(entity, Player, { characterId, name, classId, ...(bot === true ? { bot } : {}) });
     world.add(entity, Position, position);
     world.add(entity, InZone, { zoneId });
     bus.emit('presence.player_entered', {

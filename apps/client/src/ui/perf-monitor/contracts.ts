@@ -41,7 +41,8 @@ export interface PerfSnapshot {
   ping: { ms: number; jitterMs: number } | null;
   /** Only for gm and admin. */
   server: ServerPerfMessage | null;
-  around: { players: number; mobs: number; people: number } | null;
+  /** M4.19: `players` without bots, `bots` when some are around (they are drawn like players). */
+  around: { players: number; mobs: number; people: number; bots?: number } | null;
 }
 
 /** Added to the text of „Zkopírovat měření“ (never a name, an e-mail or an address). */

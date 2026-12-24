@@ -480,6 +480,23 @@ export function openUnbanDialog(context: DialogContext, target: DialogTarget): v
   });
 }
 
+/** M4.19: one question before a change that others feel. */
+export function openConfirmDialog(
+  context: DialogContext,
+  question: { title: string; text: string; confirmLabel: string; confirm: () => void },
+): void {
+  dialog(context, {
+    title: question.title,
+    testId: 'admin-confirm-dialog',
+    body: [el('p', { className: 'admin__muted', text: question.text })],
+    confirmLabel: question.confirmLabel,
+    confirm: () => {
+      question.confirm();
+      return true;
+    },
+  });
+}
+
 export function openKickDialog(context: DialogContext, target: DialogTarget): void {
   const { t } = context;
   const reason = reasonInput({ 'data-autofocus': '' });

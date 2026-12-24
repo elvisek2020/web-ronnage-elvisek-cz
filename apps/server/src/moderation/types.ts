@@ -13,6 +13,7 @@
  */
 import type { AccountRole, ChatMessageChannel, ReportCategory } from '@ronnage/protocol';
 import type {
+  AccountKind,
   PlayerReportContextLine,
   PlayerReportStatus,
   SanctionKind,
@@ -102,6 +103,8 @@ export interface BlockRecord {
 /** Loaded once in onAuth: the status plus the account's block list (oldest first). */
 export interface JoinModerationProfile extends ModerationStatus {
   readonly blocks: readonly BlockRecord[];
+  /** M4.19 (ADR 0064): `bot` = one of the server's bots, joins only with a token issued for it. */
+  readonly kind: AccountKind;
 }
 
 export interface BlockInput {

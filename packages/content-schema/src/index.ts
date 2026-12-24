@@ -8,6 +8,7 @@ export * from './atmosphere';
 export * from './audio';
 export * from './moderation';
 export * from './events';
+export * from './bots';
 export * from './appearance';
 export * from './assets';
 export * from './visuals';

@@ -74,7 +74,16 @@ describe('PingRecorder', () => {
   });
 });
 
-const TICK: ServerPerfMessage = { tickMs: 2.1, tickMaxMs: 8, budgetMs: 100, players: 9, mobs: 5 };
+const TICK: ServerPerfMessage = {
+  tickMs: 2.1,
+  tickMaxMs: 8,
+  budgetMs: 100,
+  players: 9,
+  mobs: 5,
+  cpuPct: 34.4,
+  rssMb: 312,
+  bots: 50,
+};
 const SNAPSHOT: PerfSnapshot = {
   frame: { fps: 59.6, worstFps: 41.2, frameMs: 16.7, scriptShare: 0.344 },
   render: {
@@ -131,11 +140,27 @@ describe('the texts', () => {
       'tick:more',
     ]);
     expect(bad({ ...SNAPSHOT, server: { ...TICK, tickMs: 82 } })).toEqual(['tick:main']);
+    expect(bad({ ...SNAPSHOT, server: { ...TICK, cpuPct: 91 } })).toEqual(['server:main']);
   });
 
   it('only staff has the server tick', () => {
     expect(perfText(SNAPSHOT, PLACE, false, t)).not.toContain('tick');
     expect(perfText(SNAPSHOT, PLACE, true, t)).toContain('ui.monitor.tick_max(8|100)');
+  });
+
+  it('counts bots apart: around the character and of the whole zone (M4.19)', () => {
+    const around = { players: 1, mobs: 2, people: 0, bots: 25 };
+    const lines = perfLines({ ...SNAPSHOT, around }, true, t);
+    const valuesOf = (id: string) => lines.find((line) => line.id === id)?.values;
+    expect(valuesOf('around')).toEqual([
+      'ui.monitor.around_value(1|2|0)',
+      'ui.monitor.server_bots(25)',
+    ]);
+    expect(valuesOf('server')?.[1]).toBe('ui.monitor.server_bots(50)');
+    const { cpuPct: _cpu, ...old } = TICK;
+    expect(perfLines({ ...SNAPSHOT, server: old }, true, t).at(-1)?.values).toEqual([
+      'ui.monitor.unknown',
+    ]);
   });
 
   it('the copied text has the place, the version and the browser and fits a report', () => {
@@ -242,6 +267,7 @@ describe('createPerfMonitor', () => {
       'ui.monitor.draw_value(412)',
       'ui.monitor.around_value(0|7|2)',
       '',
+      '',
     ]);
     expect(s.monitor.text()).toContain('ui.monitor.fps_value(100)');
     s.monitor.destroy();
@@ -255,7 +281,8 @@ describe('createPerfMonitor', () => {
     s.monitor.serverPerf(TICK);
     vi.advanceTimersByTime(1000);
     expect(s.element.dataset.staff).toBe('on');
-    expect(s.text().at(-1)).toBe('ui.monitor.tick_value(2.1)');
+    expect(s.text().at(-2)).toBe('ui.monitor.tick_value(2.1)');
+    expect(s.text().at(-1)).toBe('ui.monitor.server_value(34|312)'); // M4.19
     vi.advanceTimersByTime(6000);
     expect(s.text().at(-1)).toBe('ui.monitor.unknown');
     s.role.staff = false;

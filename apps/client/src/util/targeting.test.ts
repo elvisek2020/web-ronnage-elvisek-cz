@@ -51,6 +51,13 @@ describe('pickHit / preferLootHit (M5 §10.6)', () => {
     expect(pickHit(origin, ray, [])).toBeNull();
   });
 
+  it('a body with a reach of its own takes only clicks on it (M4.19)', () => {
+    const person = { id: 9, x: 10, y: 0, z: 1, radius: 0.5, height: 1.8 };
+    expect(pickHit(origin, ray, [person])?.id).toBe(9);
+    expect(pickHit(origin, ray, [{ ...person, reachM: 0.7 }])).toBeNull();
+    expect(pickHit(origin, ray, [{ ...person, z: 0.4, reachM: 0.7 }])?.id).toBe(9);
+  });
+
   it('a drop behind a living creature loses, a nearer one wins', () => {
     const entity = pickHit(origin, ray, [wolf]);
     expect(preferLootHit(entity, pickHit(origin, ray, [drop]), alive)).toBe(7);

@@ -57,6 +57,8 @@ export interface AdminMember {
   readonly record: { readonly name: string; readonly classId: string };
   readonly entity: EntityId | null;
   readonly social: SocialState;
+  /** M4.19: a bot of the server. */
+  readonly bot?: boolean;
 }
 
 /** The narrow room surface `ZoneAdmin` reads. */
@@ -95,7 +97,7 @@ type ZoneAreas = ContentBundle['zones'][string]['areas'];
 
 /**
  * Sorts the entries by name (case-insensitive, Czech collation, then entity id for a stable order)
- * and keeps at most `max` rows; `total` counts all of them. Pure.
+ * and keeps at most `max` rows; `total` counts all players. M4.19: bots come last and count in `bots`. Pure.
  */
 export function whoMessageOf(
   zoneId: string,
@@ -104,14 +106,18 @@ export function whoMessageOf(
 ): GmWhoMessage {
   const sorted = [...entries].sort(
     (a, b) =>
-      a.name.localeCompare(b.name, 'cs', { sensitivity: 'base' }) || a.entityId - b.entityId,
+      Number(a.bot ?? false) - Number(b.bot ?? false) ||
+      a.name.localeCompare(b.name, 'cs', { sensitivity: 'base' }) ||
+      a.entityId - b.entityId,
   );
   const players = sorted.slice(0, Math.max(0, max));
+  const bots = entries.filter((entry) => entry.bot).length;
   return {
     zoneId,
-    total: entries.length,
+    total: entries.length - bots,
     truncated: entries.length > players.length,
     players,
+    ...(bots > 0 ? { bots } : {}),
   };
 }
 
@@ -228,6 +234,7 @@ export class ZoneAdmin implements SocialAdmin {
         role: member.social.role,
         mutedUntil: mutedUntilOf(member.social.mute, nowMs),
         dead: this.host.isDead(entity),
+        ...(member.bot ? { bot: true } : {}), // M4.19
       });
     }
     return whoMessageOf(this.deps.zoneId, entries);

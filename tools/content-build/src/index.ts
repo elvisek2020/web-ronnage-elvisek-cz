@@ -32,6 +32,7 @@ import {
   CharacterVisualsSchema,
   CONTENT_COLLECTIONS,
   EnvironmentVisualsSchema,
+  BotsContentSchema,
   EventsContentSchema,
   CONTENT_FORMAT_VERSION,
   CONTENT_ID_PREFIXES,
@@ -76,7 +77,7 @@ import {
   readHeightPng,
   type MapLabelRef,
 } from './maps';
-import { checkEvents } from './events';
+import { checkEvents, isValidTimeZone } from './events';
 import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
 import { checkNpcs } from './npcs';
@@ -147,6 +148,8 @@ const AUDIO_FILE = 'audio.yaml';
 const MODERATION_FILE = 'moderation.yaml';
 /** M5.1: optional invasions, XP boost and schedule; the bundle has no `events` part without it. */
 const EVENTS_FILE = 'events.yaml';
+/** M4.19: optional rules of the server's bots. */
+const BOTS_FILE = 'bots.yaml';
 /** M4.3: customisation catalog, licence manifest and render mapping (all required). */
 const APPEARANCE_FILE = 'appearance.yaml';
 const ASSETS_FILE = 'assets.yaml';
@@ -181,6 +184,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     issues,
   );
   const events = await loadOptionalSingle(contentDir, EVENTS_FILE, EventsContentSchema, issues);
+  const bots = await loadOptionalSingle(contentDir, BOTS_FILE, BotsContentSchema, issues); // M4.19
   const quests = await loadQuests(contentDir, issues); // M6.1
   const appearance = await loadSingle(contentDir, APPEARANCE_FILE, AppearanceCatalogSchema, issues);
   const assets = await loadSingle(contentDir, ASSETS_FILE, AssetManifestSchema, issues);
@@ -315,6 +319,10 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       }),
     );
   }
+  // M4.19 (docs/milestones/M4.19.md §5).
+  if (bots && !isValidTimeZone(bots.value.timezone)) {
+    issues.push(issueAt(bots.source, ['timezone'], `unknown time zone ${bots.value.timezone}`));
+  }
   // M4.3 (docs/milestones/M4.3.md §4.3, §5.4).
   if (assets) issues.push(...(await checkAssetManifest({ contentDir, assets })));
   if (appearance) {
@@ -395,6 +403,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ...(moderation ? { moderation: moderation.value } : {}),
     ...(events ? { events: events.value } : {}),
     ...(quests.content ? { quests: quests.content } : {}),
+    ...(bots ? { bots: bots.value } : {}),
     appearance: appearance.value,
     assets: assets.value,
     visuals: {

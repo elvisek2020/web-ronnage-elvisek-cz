@@ -8,6 +8,8 @@ export interface Player {
   name: string;
   /** Content class id, e.g. `class.warden`. */
   classId: string;
+  /** M4.19 (ADR 0064): a bot of the server (`SpawnPayload.bot`); absent = a player. */
+  bot?: true;
 }
 
 export const Player = defineComponent<Player>('presence.player');

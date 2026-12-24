@@ -78,6 +78,8 @@ export interface NavEntity {
   level: number;
   /** Mobs: `MobState.aggressive`. */
   aggressive: boolean;
+  /** M4.19: `PlayerState.bot`. */
+  bot?: boolean;
 }
 
 /** Pulled by the nav HUD on every redraw (≤ 10 Hz) and on demand (map open, click). */

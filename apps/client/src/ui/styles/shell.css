@@ -678,6 +678,11 @@
   outline: none;
 }
 
+/* M4.19: a window of the „Runová kniha“ family (ui/ledger) brings its own card. */
+.overlay__dialog:has(> .rl-frame) {
+  backdrop-filter: none;
+}
+
 /* M4.15: a window opened from the game menu hides the menu under it (it is not the same size, so its
    edges would stick out). Closing the window shows it again, before the focus returns there. */
 .overlay:has(.game-menu):has(+ .overlay) > .overlay__dialog {

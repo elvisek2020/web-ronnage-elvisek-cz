@@ -1,0 +1,232 @@
+/** M4.19: what the bots of the life read from the real content (`pnpm content:build` first). */
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseContentBundle, rareHuntsOf } from '@ronnage/content-schema';
+import { botGridFor, isReachable, seededRandom } from '@ronnage/loadtest/kit';
+import type { InventoryItemView, QuestLogMessage } from '@ronnage/protocol';
+import { describe, expect, it } from 'vitest';
+import { questSteps, wantedItems, withEntry } from '../src/life/errand';
+import { betterPiece, draught } from '../src/life/gear';
+import { distance, LifeWorld } from '../src/life/world';
+import { loadDestination, peopleInReach } from '../src/load/load-bot';
+
+const BUNDLE = fileURLToPath(new URL('../../../content/dist/content.bundle.json', import.meta.url));
+
+describe.skipIf(!existsSync(BUNDLE))('real content', () => {
+  const content = parseContentBundle(JSON.parse(readFileSync(BUNDLE, 'utf8')));
+  const rules = content.bots!.life;
+  const zone = Object.values(content.zones).find((z) => z.spawns.length > 0)!;
+  const world = new LifeWorld(content, content.classes['class.warden']!.starting_zone, rules);
+  const cap = content.balance.xp_curve.max_level;
+
+  it('every level finds enough grounds to spread 50 bots over', () => {
+    for (let level = 1; level <= cap; level++) {
+      const grounds = world.grounds.filter(
+        (g) =>
+          g.level !== null &&
+          g.level >= level - rules.prey.below &&
+          g.level <= level + rules.prey.above &&
+          g.danger <= level + rules.prey.above &&
+          world.suits(g.region, level),
+      );
+      expect(grounds.length, `level ${level}`).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('knows no rare or strong creature, and only spots where one can stand', () => {
+    const random = seededRandom(1);
+    const strong = zone.spawns.filter((s) => content.mobs[s.mob]?.rank !== 'normal');
+    expect(world.grounds.length).toBeLessThanOrEqual(zone.spawns.length - strong.length);
+    for (const ground of world.grounds) {
+      const spot = world.spotIn(ground, random);
+      expect(spot && isReachable(world.grid, spot.x, spot.z), JSON.stringify(ground)).toBe(true);
+    }
+  });
+
+  it('no ground, place, town or person leads onto burning ground', () => {
+    const random = seededRandom(7);
+    const all = botGridFor(content, world.zoneId);
+    // The new map has such ground, and it can be walked on.
+    const burning = world.hazards!.hurts.reduce(
+      (sum, hurts, i) => sum + (hurts && all.reachable[i]! ? 1 : 0),
+      0,
+    );
+    expect(burning).toBeGreaterThan(1000);
+    for (const ground of world.grounds) {
+      for (let i = 0; i < 40; i++) {
+        const spot = world.spotIn(ground, random);
+        expect(spot && !world.hurts(spot), JSON.stringify(ground)).toBe(true);
+      }
+    }
+    for (const at of [...world.places, ...world.towns, ...world.people]) {
+      for (const metres of [2, 6, 24, 70]) {
+        for (let i = 0; i < 20; i++) {
+          const spot = world.near(at, metres, random);
+          // The middle of a signpost or a hall is no place to stand: null is a fair answer.
+          expect(spot && world.hurts(spot)).not.toBe(true);
+        }
+      }
+    }
+  });
+
+  it('its herds are mixed: a beginner is sent to no ground with a hunter in it', () => {
+    const spawned = zone.spawns.reduce((sum, { count }) => sum + count, 0);
+    expect(spawned).toBeGreaterThan(1000);
+    expect(world.grounds.some((g) => g.level !== null && g.danger > g.level)).toBe(true);
+    const spawn = world.grid.spawn;
+    const beginners = world.grounds.filter(
+      (g) => g.level !== null && g.level <= 1 + rules.prey.above && world.suits(g.region, 1),
+    );
+    expect(beginners.length).toBeGreaterThanOrEqual(15);
+    for (const g of beginners) {
+      expect(g.danger, JSON.stringify(g)).toBeLessThanOrEqual(1 + rules.prey.above);
+      expect(distance(g, spawn)).toBeLessThanOrEqual(rules.trip_m);
+    }
+  });
+
+  it('takes no quest for a rare creature, and nothing waits for such a quest', () => {
+    const hunts = Object.keys(rareHuntsOf(content.quests!, content.zones));
+    expect(hunts.length).toBeGreaterThan(0);
+    // Contracts are drawn from the whole board: one of them could not just be left out.
+    expect(hunts.every((id) => id.startsWith('quest.'))).toBe(true);
+    for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
+      expect(quests).toHaveLength(content.quests!.quests.length - hunts.length);
+      for (const id of hunts) expect(JSON.stringify(quests)).not.toContain(id);
+    }
+  });
+
+  it('knows what stands in the way of players: people, stones, things of quests', () => {
+    const [reeve] = zone.npcs;
+    const [stone] = zone.waystones ?? [];
+    const thing = content.quests?.objects[0]?.points[0];
+    const random = seededRandom(3);
+    for (const at of [reeve, stone, thing]) {
+      expect(world.isInTheWay({ x: at!.x + 2, z: at!.z })).toBe(true);
+    }
+    // Room enough to rest in every settlement.
+    for (const town of world.towns) {
+      const spots = Array.from({ length: 40 }, () => world.near(town, 24, random, 4));
+      expect(spots.filter((at) => at && !world.isInTheWay(at)).length).toBeGreaterThan(8);
+    }
+  });
+
+  it('has places to walk to and people to talk to in reach of a beginner', () => {
+    const spawn = world.grid.spawn;
+    const near = (at: { x: number; z: number }) => distance(at, spawn) <= rules.trip_m;
+    expect(
+      world.places.filter((p) => near(p) && world.safe(p.region, 1)).length,
+    ).toBeGreaterThanOrEqual(5);
+    expect(world.people.filter((p) => near(p) && p.trader).length).toBeGreaterThanOrEqual(1);
+    expect(world.towns.every((town) => town.town !== null && town.region !== null)).toBe(true);
+  });
+
+  const log = (more: Partial<QuestLogMessage> = {}): QuestLogMessage => ({
+    available: true,
+    day: '2026-12-23',
+    resetInS: 1000,
+    acceptedToday: 0,
+    active: [],
+    done: [],
+    doneToday: [],
+    ...more,
+  });
+  const own = { ...world.grid.spawn, level: 1, classId: 'class.warden' };
+  const bag = new Map<string, InventoryItemView>();
+  const entry = (questId: string, stage = 0, counts: Record<string, number> = {}) => ({
+    questId,
+    period: '',
+    stage,
+    counts,
+  });
+
+  it('starts the story, follows it and hands it in', () => {
+    const first = questSteps(world, log(), bag, own);
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.every((step) => step.kind === 'visit')).toBe(true);
+    const quest = content.quests!.quests.find(
+      (q) => q.min_level === 1 && q.stages[0]?.objectives[0]?.kind === 'talk',
+    )!;
+    const [objective] = quest.stages[0]!.objectives;
+    const running = questSteps(world, log({ active: [entry(quest.id)] }), bag, own);
+    expect(running[0]).toMatchObject({
+      kind: 'talk',
+      person: { npcId: objective?.kind === 'talk' ? objective.npc : '' },
+    });
+    const done = { active: [entry(quest.id, 0, { [objective!.id]: 1 })] };
+    expect(questSteps(world, log(done), bag, own)[0]).toMatchObject({
+      kind: 'visit',
+      person: { npcId: quest.turn_in ?? quest.giver },
+    });
+    expect(questSteps(world, log({ ...done, available: false }), bag, own)).toEqual([]);
+    expect(questSteps(world, null, bag, own)).toEqual([]);
+  });
+
+  it('hunts what a quest asks for and keeps what it has to bring', () => {
+    const kill = content.quests!.quests.find((q) => q.stages[0]?.objectives[0]?.kind === 'kill')!;
+    const [step] = questSteps(world, log({ active: [entry(kill.id)] }), bag, own);
+    expect(step?.kind).toBe('hunt');
+    if (step?.kind === 'hunt') expect(step.only?.size).toBeGreaterThan(0);
+    const deliver = content.quests!.quests.find((q) =>
+      q.stages.flatMap((s) => s.objectives).some((o) => o.kind === 'deliver'),
+    )!;
+    expect(wantedItems(log({ active: [entry(deliver.id)] }), world).size).toBeGreaterThan(0);
+    expect(wantedItems(null, world).size).toBe(0);
+  });
+
+  it('keeps the quest log like the messages say', () => {
+    const one = withEntry(log(), 'quest.a', entry('quest.a'));
+    expect(one.active).toHaveLength(1);
+    expect(withEntry(one, 'quest.a', entry('quest.a', 1)).active).toEqual([entry('quest.a', 1)]);
+    expect(withEntry(one, 'quest.a', null).active).toEqual([]);
+  });
+
+  it('wears the better piece its class and level allow, and drinks the weakest draught', () => {
+    const weapons = Object.values(content.items)
+      .filter(
+        (i) => i.slot === 'right_hand' && i.classes?.includes('class.warden') && i.req_level <= 6,
+      )
+      .sort((a, b) => a.price - b.price);
+    const [weak, strong] = [weapons[0]!, weapons.at(-1)!];
+    const row = (slot: string, itemId: string): [string, InventoryItemView] => [
+      slot,
+      { slot, itemId, instanceId: `i-${itemId}`, qty: 1 },
+    ];
+    const worn = new Map([row('equip:right_hand', weak.id), row('bag:0', strong.id)]);
+    expect(betterPiece(worn, content.items, 6, 'class.warden')).toBe(`i-${strong.id}`);
+    expect(betterPiece(worn, content.items, 1, 'class.warden')).toBeNull();
+    expect(betterPiece(worn, content.items, 6, 'class.rune_mage')).toBeNull();
+    const draughts = Object.values(content.items)
+      .filter((i) => i.use?.kind === 'restore_hp')
+      .sort((a, b) => a.price - b.price);
+    const carried = new Map(draughts.map((d, i) => row(`bag:${i}`, d.id)).reverse());
+    expect(draught(carried, content.items, cap)).toBe(`i-${draughts[0]!.id}`);
+    expect(draught(new Map(), content.items, cap)).toBeNull();
+  });
+
+  describe('load test', () => {
+    const anchor = { x: 80, z: 90 };
+    const gathered = { mode: 'load', count: 50, place: 'gathered', anchor } as const;
+    const radius = content.bots!.load.gather_radius_m;
+
+    it('gathered bots walk only within the radius around the character', () => {
+      const random = seededRandom(3);
+      for (let i = 0; i < 300; i++) {
+        const to = loadDestination(gathered, radius, world.grid, random);
+        expect(to && distance(to, anchor)).toBeLessThanOrEqual(radius + 0.02);
+      }
+      expect(loadDestination({ ...gathered, place: 'spread' }, radius, world.grid, random)).toBe(
+        null,
+      );
+      expect(loadDestination({ ...gathered, anchor: null }, radius, world.grid, random)).toBe(null);
+      expect(loadDestination(null, radius, world.grid, random)).toBe(null);
+    });
+
+    it('and visit only people beside it', () => {
+      const people = { zone: [...world.people] };
+      for (const p of peopleInReach(people, gathered, radius).zone ?? []) {
+        expect(distance(p, anchor)).toBeLessThanOrEqual(radius + 6);
+      }
+      expect(peopleInReach(people, { ...gathered, place: 'spread' }, radius)).toBe(people);
+    });
+  });
+});

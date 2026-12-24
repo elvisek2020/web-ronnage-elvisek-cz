@@ -92,6 +92,9 @@
  * M6.1 (quests.ts, ADR 0051) adds C->S `quest_accept`, `quest_turn_in`, `quest_abandon`, `quest_use` and
  * S->C `quest_log`, `quest_update`, `quest_completed`, `quest_rejected`, `quest_use_state`: additive.
  * M4.16 adds S->C `skill_approach` (skills.ts) and `server_perf` (server-perf.ts): additive.
+ * M4.19 (ADR 0064, ADR 0065) adds the GM commands `bots_*`, S->C `gm_bots` and `gm_bots_reports` (bots.ts),
+ * optional fields of `gm_who` and `server_perf`, the social reject reason `bot` and the last field `bot` of
+ * the player state (Schema reflection: an older client ignores it): additive.
  */
 export const PROTOCOL_VERSION = 11;
 

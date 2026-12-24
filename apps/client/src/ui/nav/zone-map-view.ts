@@ -54,7 +54,7 @@ export interface ZoneMapView {
   destroy(): void;
 }
 
-type LegendShape = 'self' | 'player' | 'mob' | 'aggressive' | 'town' | 'unexplored';
+type LegendShape = 'self' | 'player' | 'bot' | 'mob' | 'aggressive' | 'town' | 'unexplored';
 
 /** M4.15: how long the answer to a refused map click stays (ms), like the HUD notices. */
 export const MAP_NOTICE_MS = 3_500;
@@ -121,6 +121,7 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     { className: 'nav-map__legend' },
     legendItem('self', t('ui.nav.map_legend_self')),
     legendItem('player', t('ui.nav.map_legend_player')),
+    legendItem('bot', t('ui.bots.map_legend')), // M4.19
     legendItem('mob', t('ui.nav.map_legend_mob')),
     el('li', { className: 'nav-map__cons' }, el('ul', {}, ...CON_BANDS.map(conChip))),
     legendItem('aggressive', t('ui.target.aggressive')),

@@ -39,6 +39,11 @@ export interface SpawnPayload {
    * `presence.player_entered.inventory`.
    */
   inventory?: SpawnInventory | null;
+  /**
+   * M4.19 (ADR 0064): the character is a bot of the server. It plays by the same rules, but its deeds
+   * never count in a town invasion (`events`), so real players keep their part of the reward.
+   */
+  bot?: boolean;
 }
 
 /** M5: = `InventorySnapshot` of @ronnage/shared (slot keys not checked here, see `inventory`). */

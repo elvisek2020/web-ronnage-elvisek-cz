@@ -526,6 +526,24 @@ describe('events: contribution', () => {
     expect(contributionOf(world.sim.world, 'char-z')).toBeNull();
   });
 
+  it('M4.19: bots of the server never contribute, so they take nothing from the players', () => {
+    const world = running();
+    const player = spawnPlayer(world, 'char-a', QUIET);
+    const bot = spawnPlayer(world, 'char-bot', { x: QUIET.x + 3, z: QUIET.z, bot: true });
+    const [m1, m2] = eventMobs(world);
+    const ctx = contextOf(world.sim);
+    applyDamage(ctx, m1 ?? 0, 15, bot);
+    applyDamage(ctx, m1 ?? 0, 5, player);
+    // HP a bot lost to the raid is no healing to earn points with, and it earns none by healing.
+    applyDamage(ctx, bot, 20, m2 ?? 0);
+    applyHeal(ctx, bot, 20, player);
+    applyDamage(ctx, player, 10, m2 ?? 0);
+    applyHeal(ctx, player, 10, bot);
+    expect(contributionsOf(world.sim.world)).toEqual([
+      { characterId: 'char-a', points: 5, share: 1, eligible: true },
+    ]);
+  });
+
   it('counts heal_weight × healing only up to the HP lost to event mobs (self-heals included)', () => {
     const world = running();
     const fighter = spawnPlayer(world, 'char-a', QUIET);

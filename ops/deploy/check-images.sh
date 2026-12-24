@@ -26,4 +26,13 @@ server=$(docker compose run --rm --no-deps -T --entrypoint node server -e '
 printf '%s' "$client" | grep -Eqx '[0-9a-f]{16}' || fail 'the client image has no valid content hash'
 printf '%s' "$server" | grep -Eqx '[0-9a-f]{16}' || fail 'the server image has no valid content hash'
 [ "$client" = "$server" ] || fail "different content: client $client, server $server"
-echo "check-images: client and server have the same content ($client)"
+
+# M4.19: the opt-in service `bots` carries the content too; only checked when its profile is on.
+if docker compose config --services </dev/null | grep -qx bots; then
+  bots=$(docker compose run --rm --no-deps -T --entrypoint node bots -e '
+    const bytes = require("node:fs").readFileSync("content/dist/content.bundle.json");
+    console.log(require("node:crypto").createHash("sha256").update(bytes).digest("hex").slice(0, 16));
+  ' </dev/null) || fail 'the content of the bots image could not be read'
+  [ "$bots" = "$server" ] || fail "different content: bots $bots, server $server"
+fi
+echo "check-images: all images have the same content ($client)"

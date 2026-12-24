@@ -10,7 +10,7 @@ import { despawnCommand, spawnCommand } from './commands';
 import { Player } from './components';
 
 export { Player } from './components';
-export { findPlayerEntity } from './queries';
+export { findPlayerEntity, isBot } from './queries';
 export {
   PRESENCE_COMMANDS,
   PRESENCE_ERRORS,

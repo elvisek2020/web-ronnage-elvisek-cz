@@ -28,6 +28,7 @@ import { InterpolationBuffer, type Pose } from './interpolation';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { FadeIns } from './fade-in';
 import { lerpAngle, smoothingFactor } from './smoothing';
+import { botSign } from '../ui/bot-sign';
 import { sittingLabelKey } from '../ui/rest-model';
 import '../ui/styles/rest.css';
 
@@ -37,6 +38,8 @@ const NAMEPLATE_GAP = 0.3;
 const PLATE_CLEAR_RADIUS_M = 1;
 /** Picking radius of a player figure (m). */
 const PICK_RADIUS = 0.5;
+/** M4.19: a click beside a bot goes to the ground: a crowd of them must not get in the way. */
+const BOT_PICK_REACH_M = 0.7;
 /** Picking volume reaches this far above the head top (m). */
 const PICK_HEAD_MARGIN = 0.03;
 
@@ -225,9 +228,10 @@ export class PlayerFigures {
   }
 
   /** Every figure except the own one (it cannot be selected by clicking). */
-  *pickCandidates(): Iterable<PickCandidate> {
+  *pickCandidates(who: 'players' | 'bots' = 'players'): Iterable<PickCandidate> {
     for (const [id, f] of this.figures) {
-      if (id === this.selfId) continue;
+      const isBot = f.last.bot === true;
+      if (id === this.selfId || isBot !== (who === 'bots')) continue;
       yield {
         id,
         x: f.x,
@@ -235,6 +239,7 @@ export class PlayerFigures {
         z: f.z,
         radius: PICK_RADIUS,
         height: f.character.height + PICK_HEAD_MARGIN,
+        ...(isBot ? { reachM: BOT_PICK_REACH_M } : {}),
       };
     }
   }
@@ -395,6 +400,11 @@ export class PlayerFigures {
     const nameplate = document.createElement('div');
     nameplate.className = 'nameplate nameplate--player';
     nameplate.append(statusText, nameText, levelText);
+    if (player.bot) {
+      // M4.19: an honest sign, a bot of the server never looks like a player.
+      nameplate.classList.add('nameplate--bot');
+      nameplate.append(botSign(this.t));
+    }
     const label = new CSS2DObject(nameplate);
     label.position.y = character.height + NAMEPLATE_GAP;
     label.center.set(0.5, 1);

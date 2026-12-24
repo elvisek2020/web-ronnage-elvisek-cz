@@ -494,7 +494,7 @@
 }
 
 /* M4.16 „Monitor výkonu“ (ui/perf-monitor): height of its plate with the 6 px gap to the chat. Four rows,
-   five with the server tick of staff; 11 real px of text also at a small interface size. */
+   six with the two server lines of staff; 11 real px of text also at a small interface size. */
 .screen--world:has(> .perf:not([hidden])) {
   --perf-font: max(11px, calc(11px / var(--ui-scale, 1)));
   --perf-row: calc(var(--perf-font) * 1.5);
@@ -502,7 +502,7 @@
 }
 
 .screen--world:has(> .perf[data-staff='on']:not([hidden])) {
-  --perf-h: calc(5 * var(--perf-row) + 14px);
+  --perf-h: calc(6 * var(--perf-row) + 14px);
 }
 
 /* A dialogue or the shop covers the chat and leaves only its input line under the window: the plate gives

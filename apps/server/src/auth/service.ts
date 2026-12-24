@@ -100,7 +100,8 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
 
     async login(email, password) {
       const account = await accounts.findByEmail(email);
-      if (!account) {
+      // M4.19 (ADR 0064): nobody signs in as a bot of the server; the answer looks like an unknown e-mail.
+      if (!account || account.kind === 'bot') {
         await passwords.verifyDummy(password);
         return { ok: false, error: 'invalid_credentials' };
       }
@@ -147,7 +148,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       }
 
       const account = await accounts.findById(row.accountId);
-      if (!account) {
+      if (!account || account.kind === 'bot') {
         await sessions.revokeFamily(row.familyId, now);
         return expired;
       }

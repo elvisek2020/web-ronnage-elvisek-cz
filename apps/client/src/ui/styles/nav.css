@@ -603,6 +603,15 @@
   background: #5aa8f0;
 }
 
+/* M4.19: smaller and grey-green like the sign of a bot. */
+.nav-map__swatch--bot {
+  width: 0.55em;
+  height: 0.55em;
+  margin: 0 0.175em;
+  transform: rotate(45deg);
+  background: #b9c7b4;
+}
+
 .nav-map__swatch--mob {
   border-radius: 50%;
 }

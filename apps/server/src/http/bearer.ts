@@ -11,12 +11,15 @@ export function authenticatedAccountId(res: Response): string {
   return accountId;
 }
 
-/** `Authorization: Bearer <access token>` → `res.locals.accountId`, else `401 unauthorized`. */
+/**
+ * `Authorization: Bearer <access token>` → `res.locals.accountId`, else `401 unauthorized`. M4.19 (ADR 0064):
+ * the token of a bot is good for the zone room only.
+ */
 export function requireBearer(tokens: AccessTokenVerifier): RequestHandler {
   return async (req: Request, res: Response, next) => {
     const match = BEARER_PATTERN.exec(req.get('authorization') ?? '');
     const claims = match?.[1] ? await tokens.verify(match[1]) : null;
-    if (!claims) return sendError(res, 'unauthorized');
+    if (!claims || claims.bot) return sendError(res, 'unauthorized');
     res.locals.accountId = claims.accountId;
     next();
   };

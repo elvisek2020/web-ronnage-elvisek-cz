@@ -6,6 +6,8 @@
 #   Monitoring:  add --profile observability
 #   Backups:     add --profile backup (or COMPOSE_PROFILES=backup in .env): service `backup`, a
 #                pg_dump -Fc every 6 h with rotation (P1, ADR 0020, ops/backup/README.md)
+#   Bots:        add --profile bots and set BOTS_SERVICE_TOKEN in .env: service `bots`, the server's own bots
+#                (M4.19, ADR 0064), switched in the game („Správa hry“, tab „Boti“)
 #   Desktop app: add --profile downloads: service `downloads`, the packages of the app for macOS and
 #                Windows under /download/ (ADR 0054, docs/modules/desktop.md)
 #
@@ -19,6 +21,8 @@
 #   ronnage_net    client <-> server only (game port 2567)
 #   ronnage_obs    server metrics + Prometheus, Loki, Grafana (the client is not on it)
 #   ronnage_downloads client <-> the opt-in downloads service only (profile `downloads`)
+#   ronnage_bots   server <-> the opt-in bots service only (internal API :9465, never the client)
+#   ronnage_bots_entry client <-> the opt-in bots service only (the bots play through nginx)
 #   ronnage_db     server <-> postgres only (+ the opt-in backup service, profile `backup`)
 #   ronnage_egress server only, outbound SMTP for the verification e-mails (M4.1, ADR 0011)
 # All but ronnage_egress are internal (no route out). ronnage_egress is the only network with a
@@ -159,6 +163,11 @@ services:
       # content/events.yaml; EVENTS_SCHEDULE_ENABLED=false keeps only GM/CLI starts and boosts.
       EVENTS_POLL_INTERVAL_S: ${EVENTS_POLL_INTERVAL_S:-5}
       EVENTS_SCHEDULE_ENABLED: ${EVENTS_SCHEDULE_ENABLED:-true}
+      # Bots of the server (M4.19, ADR 0064): without the token the feature does not exist and nothing
+      # listens on BOTS_API_PORT. The host name resolves only on ronnage_bots.
+      BOTS_SERVICE_TOKEN: ${BOTS_SERVICE_TOKEN:-}
+      BOTS_API_PORT: 9465
+      BOTS_API_HOST: server-bots
       # CONTENT_BUNDLE: default is baked into the image (see apps/server/Dockerfile).
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -185,6 +194,8 @@ services:
       ronnage_net: {}
       ronnage_obs:
         aliases: [server-metrics]
+      ronnage_bots:
+        aliases: [server-bots]
       # Outbound SMTP only (M4.1); nothing listens on this network.
       ronnage_egress: {}
 
@@ -216,6 +227,7 @@ services:
       - ronnage_net
       - ronnage_proxy
       - ronnage_downloads
+      - ronnage_bots_entry
 
   # --- observability profile ------------------------------------------------------------
 
@@ -379,6 +391,55 @@ services:
     networks:
       - ronnage_downloads
 
+  # --- bots profile (M4.19, ADR 0064) -----------------------------------------------------
+  # Off unless started with --profile bots or COMPOSE_PROFILES=bots; needs the same BOTS_SERVICE_TOKEN as
+  # the server. Holds no state, may be stopped any time: the game does not depend on it. Built from the
+  # same commit as the server and the client (content hash). Both networks are internal: no way out.
+  bots:
+    <<: *hardening
+    profiles: [bots]
+    build:
+      context: .
+      dockerfile: apps/bots/Dockerfile
+    container_name: 215-ronnage-bots
+    hostname: bots
+    user: '1000:1000'
+    init: true
+    stop_grace_period: 15s
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      BOTS_SERVICE_TOKEN: ${BOTS_SERVICE_TOKEN:-}
+      BOTS_API_URL: http://server-bots:9465
+      # Like a browser: through nginx with its matchmaking limit, never straight to the server.
+      BOTS_GAME_URL: http://client:8080
+      BOTS_HEALTH_PORT: 9466
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    mem_limit: 512m
+    pids_limit: 100
+    # The bots share the host with the server they load: never more than one core, and the server first.
+    cpus: 1
+    cpu_shares: 256
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:9466/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      client:
+        condition: service_healthy
+    networks:
+      - ronnage_bots
+      - ronnage_bots_entry
+
 volumes:
   postgres_data:
     name: ronnage_postgres_data
@@ -406,6 +467,12 @@ networks:
     internal: true
   ronnage_downloads:
     name: ronnage_downloads
+    internal: true
+  ronnage_bots:
+    name: ronnage_bots
+    internal: true
+  ronnage_bots_entry:
+    name: ronnage_bots_entry
     internal: true
   # Not internal on purpose: the server's route out to the SMTP relay (M4.1, ADR 0011 §7).
   ronnage_egress:

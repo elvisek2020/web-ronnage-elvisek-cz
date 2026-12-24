@@ -153,7 +153,8 @@ export function createPasswordResetService(deps: PasswordResetServiceDeps): Pass
     const email = normalizeEmail(raw);
     if (!isEmailFormat(email)) return 'invalid_email';
     const account = await accounts.findByEmail(email);
-    if (!account) return 'unknown_account';
+    // M4.19 (ADR 0064): a bot of the server has no password and no mailbox.
+    if (!account || account.kind === 'bot') return 'unknown_account';
     const nowMs = now();
     if (account.bannedUntil !== null && account.bannedUntil.getTime() > nowMs) return 'banned';
 

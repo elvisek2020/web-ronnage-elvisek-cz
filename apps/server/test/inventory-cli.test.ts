@@ -22,7 +22,7 @@ import {
   type InventoryCliDeps,
 } from '../src/cli/inventory-command';
 import type {
-  EconomyFlow,
+  EconomyData,
   EconomyItem,
   InventoryAdminRepository,
   InventoryCharacterRef,
@@ -81,7 +81,8 @@ const LEDGER: LedgerRecord[] = [
 ];
 
 /** 1000 in and 400 out, 100 of both undone by buy-backs: (400 - 100) / (1000 - 100). */
-const ECONOMY: { flows: EconomyFlow[]; items: EconomyItem[] } = {
+const ECONOMY: EconomyData = {
+  bots: null,
   flows: [
     { reason: 'loot', in: 600, out: 0, transactions: 90 },
     { reason: 'shop_buy', in: 0, out: 300, transactions: 4 },
@@ -383,8 +384,25 @@ describe('economy and ledger --reason (M6)', () => {
     });
   });
 
+  it('money of the bots is one line of its own and in no other number (M4.19)', async () => {
+    const plain = (await run(['economy'])).out;
+    expect(plain).not.toContain('Bots');
+    const bots = { in: 4200, out: 1700 };
+    const { admin } = fakeAdmin({ economy: () => Promise.resolve({ ...ECONOMY, bots }) });
+    const line = 'Bots of the server (not counted above): in 4200, out 1700\n';
+    expect((await run(['economy'], admin)).out).toBe(`${plain}\n${line}`);
+    expect(JSON.parse((await run(['economy', '--json'], admin)).out)).toMatchObject({
+      in: 1000,
+      bots,
+    });
+    const only = fakeAdmin({ economy: () => Promise.resolve({ flows: [], items: [], bots }) });
+    expect((await run(['economy'], only.admin)).out).toContain(`no money moved.\n${line}`);
+  });
+
   it('an empty range has no ratio; the lists hold at most ten items', async () => {
-    const empty = fakeAdmin({ economy: () => Promise.resolve({ flows: [], items: [] }) });
+    const empty = fakeAdmin({
+      economy: () => Promise.resolve({ flows: [], items: [], bots: null }),
+    });
     expect((await run(['economy'], empty.admin)).out).toBe(
       'Economy since 2026-12-16T12:00Z: no money moved.\n',
     );
@@ -394,7 +412,7 @@ describe('economy and ledger --reason (M6)', () => {
       qty: i,
       transactions: 1,
     }));
-    const report = economyReportOf(new Date(NOW), { flows: [], items: many });
+    const report = economyReportOf(new Date(NOW), { flows: [], items: many, bots: null });
     expect(report.sinkRatio).toBeNull();
     expect(report.bought).toHaveLength(10);
     expect(report.bought[0]?.itemId).toBe('item.x13');

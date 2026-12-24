@@ -43,6 +43,7 @@ interface FakeAccount {
   role: AccountRole;
   bannedUntil: Date | null;
   sessionsRevoked: boolean;
+  bot?: boolean;
 }
 
 /** A small in-memory admin repository with just enough semantics for the CLI. */
@@ -101,7 +102,14 @@ function fakeRepository() {
   };
 
   const repo: ModerationAdminRepository = {
-    joinProfile: notUsed,
+    joinProfile(accountId, now) {
+      const account = accounts.get(accountId);
+      return Promise.resolve(
+        account
+          ? { ...status(account, now), blocks: [], kind: account.bot ? 'bot' : 'player' }
+          : null,
+      );
+    },
     roleOf(accountId) {
       maybeFail();
       return Promise.resolve(accounts.get(accountId)?.role ?? null);
@@ -619,6 +627,17 @@ describe('runModerationCli', () => {
     });
     const byEmail = await run('role', `email:${EMAIL}`, 'admin');
     expect(byEmail.err).toBe('No account matches the given e-mail address.\n');
+  });
+
+  it('role: never for a bot of the server (M4.19)', async () => {
+    const { fake, run } = setup();
+    const bot = fake.addPlayer('Brodyslav');
+    bot.bot = true;
+    const refused = await run('role', 'Brodyslav', 'admin');
+    expect(refused).toMatchObject({ code: EXIT_ERROR, out: '' });
+    expect(refused.err).toContain('is a bot of the server');
+    expect(bot.role).toBe('player');
+    expect(fake.audit).toEqual([]);
   });
 
   it('sanctions: status and history table, newest first', async () => {

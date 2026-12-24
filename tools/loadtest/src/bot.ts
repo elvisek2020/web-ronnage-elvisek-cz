@@ -11,7 +11,8 @@
  * known damage skill on its auto-attack target through SkillController. M6: with `--shop` the bot
  * talks to the nearest trader and trades about once a minute through ShopController. M6.1: with `--quests`
  * it visits a quest giver about once a minute through QuestController. `start` never throws:
- * failures end up in `report`.
+ * failures end up in `report`. M4.19: how the bot gets its access token and character is the caller's
+ * business (`BotConfig.login`): `accountLogin` of the load tool, the internal API in `apps/bots`.
  */
 import { Client, type Room } from '@colyseus/sdk';
 import {
@@ -27,8 +28,10 @@ import {
   type CombatEventsMessage,
   type CombatRejectedMessage,
   type CooldownsMessage,
+  type DiedMessage,
   type EffectsMessage,
   type ErrorMessage,
+  type HazardStateMessage,
   type InventoryDeltaMessage,
   type InventoryMessage,
   type InventoryRejectedMessage,
@@ -59,10 +62,11 @@ import {
   type ZoneStateView,
 } from '@ronnage/protocol';
 import { SteerPredictor, type CollisionGrid } from '@ronnage/shared';
-import { BotFailure, type BotApi } from './api';
+import { BotFailure } from './failure';
 import { ChatController, emptyChatCounters } from './chat';
 import { CombatController, type VisibleMob } from './combat';
 import { GATHER_RADIUS_M, GatherController, type GatherPlan } from './gather';
+import { hurtsAt, StepOff, type HurtingGround } from './hazards';
 import { emptyLootCounters, LootController } from './loot';
 import { pickFarTarget, pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
@@ -71,19 +75,16 @@ import { ShopController, type ShopWorld } from './shop';
 import { SkillController, type SkillInfo } from './skills';
 import { isWallViolation, STEER_TIMING, SteerController, steerSpeedLimit } from './steer';
 import type { BotReport, VisibilitySample } from './summary';
-import { verifyBotEmail } from './verify';
 import { emptyWalkCounters, WalkController } from './walk';
 import { SpreadRoute, spreadPicker, type SpreadRegion } from './world-routes';
 
 export interface BotConfig {
   index: number;
   label: string;
-  email: string;
-  password: string;
-  characterName: string;
-  classId: string;
-  /** M4.3: appearance of a newly created character (random valid choice from `/api/meta`). */
-  appearance?: Readonly<Record<string, string>>;
+  /** M4.19: access token and character for the join; a `BotFailure` ends up in the report. */
+  login: () => Promise<{ accessToken: string; characterId: string }>;
+  /** M4.19: join option `contentHash` (`apps/bots` always sends it). */
+  contentHash?: string;
   baseUrl: string;
   wanderRadiusM: number;
   /** `--attack`: attack the nearest visible mob now and then (M3). */
@@ -127,12 +128,29 @@ export interface BotConfig {
   /** M6.1 `--quests` share: quests and people for this questing bot; undefined = it takes none. */
   questWorld?: QuestWorld;
   random: Random;
-  api: BotApi;
   /**
-   * M4.1: mail sink to confirm an unverified account through; set only when the server requires
-   * e-mail verification (meta.emailVerification.required).
+   * M4.19: next destination of this clicking bot instead of wandering (it wins over `--far`); null =
+   * wander from here.
    */
-  mailSinkUrl?: string;
+  destination?: (from: Point) => Point | null;
+  /**
+   * M4.19: asked in every step of a living bot: a point = drop everything and run there, 'wait' = it is on
+   * its way, null = live as usual.
+   */
+  recall?: (own: Point) => Point | 'wait' | null;
+  /** M4.19: rare creatures are for people (`MobState.rare`); the load tool attacks them like any other. */
+  leaveRare?: boolean;
+  /**
+   * M4.18 + M4.19: ground that hurts in a zone: this clicking bot walks off it at once and attacks nothing that
+   * stands on it; undefined = it does not mind (the load tool).
+   */
+  hazardsFor?: (zoneId: string) => HurtingGround | null;
+  /** M4.19: the character died; `hazard` = of burning ground. */
+  onDied?: (hazard: string | null) => void;
+  /** M4.19: the connection ended without `stop()`; `error` is the code of the last `error` message. */
+  onLost?: (error: number | null) => void;
+  /** M4.19: false = a dropped connection ends at once, the caller starts a new bot (default: the SDK tries). */
+  reconnect?: boolean;
   /** Navigation grid of a zone (throws when the bundle does not know it). */
   gridFor: (zoneId: string) => BotGrid;
   /** M4.6: collision grid of a zone for the wall assertion of steering bots. */
@@ -145,6 +163,8 @@ export const BOT_TICK_MS = 250;
 const JOIN_TIMEOUT_MS = 10_000;
 const READY_TIMEOUT_MS = 5_000;
 const LEAVE_TIMEOUT_MS = 5_000;
+/** Numbers of the walks that are not the walker's: a recall, a step off burning ground. */
+const RECALL_SEQ = 0x4000_0000;
 
 /**
  * Every S→C message type and whether the bot uses it (`handled`: an own `onMessage` in `listen`)
@@ -232,9 +252,11 @@ export const BOT_SERVER_MESSAGES = {
   quest_use_state: 'ignored',
   skill_approach: 'handled', // M4.16
   server_perf: 'ignored',
-  // M4.18: burning ground (the numbers come as `combat_events`) and rare hunts (bots have none).
-  hazard_state: 'ignored',
+  // M4.18: burning ground (StepOff of bots with `hazardsFor`) and rare hunts (bots have none).
+  hazard_state: 'handled',
   rare_sighting: 'ignored',
+  gm_bots: 'ignored', // M4.19
+  gm_bots_reports: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -298,6 +320,13 @@ export class Bot {
   private lastInventory: InventoryMessage | undefined;
   private zoneId = '';
   private stopping = false;
+  /** M4.19: code of the last `error` message. */
+  private lastError: number | null = null;
+  /** M4.19: close code or HTTP status of a refused join (`report.failure` is the text). */
+  failureCode: number | string | null = null;
+  private recalls = 0;
+  /** M4.19: only with `hazardsFor`. */
+  private readonly stepOff = new StepOff();
 
   constructor(private readonly config: BotConfig) {
     this.runOn = config.run;
@@ -335,22 +364,7 @@ export class Bot {
   async start(): Promise<void> {
     const { config } = this;
     try {
-      const { accessToken, emailVerified } = await config.api.session(
-        config.email,
-        config.password,
-      );
-      if (!emailVerified && config.mailSinkUrl !== undefined) {
-        await verifyBotEmail(config.email, accessToken, {
-          api: config.api,
-          sinkUrl: config.mailSinkUrl,
-        });
-      }
-      const character = await config.api.character(
-        accessToken,
-        config.characterName,
-        config.classId,
-        config.appearance,
-      );
+      const { accessToken, characterId } = await config.login();
       if (this.stopping) return;
       const client = new Client(`${config.baseUrl}${COLYSEUS_PATH_PREFIX}`);
       let room: Room;
@@ -359,15 +373,18 @@ export class Bot {
           client.joinOrCreate(ZONE_ROOM_NAME, {
             protocolVersion: PROTOCOL_VERSION,
             accessToken,
-            characterId: character.id,
+            characterId,
+            ...(config.contentHash === undefined ? {} : { contentHash: config.contentHash }),
           }),
           JOIN_TIMEOUT_MS,
           'join',
         );
       } catch (error) {
+        this.failureCode = (error as { code?: number | string } | null)?.code ?? null;
         throw new BotFailure(describeJoinError(error));
       }
       this.room = room;
+      if (config.reconnect === false) room.reconnection.enabled = false;
       this.listen(room);
       if (this.stopping) {
         await this.leaveRoom();
@@ -375,6 +392,7 @@ export class Bot {
       }
       const { zoneId } = await this.ready();
       const grid = config.gridFor(zoneId);
+      if (!config.steer) this.stepOff.ground = config.hazardsFor?.(zoneId) ?? null;
       const far = config.farTargets?.(zoneId);
       const plan = config.steer ? undefined : config.gatherFor?.(zoneId);
       const gatherer = plan && new GatherController(plan);
@@ -383,12 +401,13 @@ export class Bot {
         this.report.gather = gatherer.counters;
       }
       const wander = (from: Point) =>
-        plan && gatherer
+        config.destination?.(from) ??
+        (plan && gatherer
           ? (gatherer.next(from) ??
             pickWalkTarget(grid, plan.at, config.random, { radiusM: GATHER_RADIUS_M }))
           : far
             ? pickFarTarget(far, from, config.random)
-            : pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM });
+            : pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM }));
       // M6.2 `--spread`: the road to the bot's region first, then the usual wandering.
       if (config.spreadRegion !== undefined && !config.steer) {
         this.spread = new SpreadRoute(config.spreadRegion);
@@ -493,13 +512,17 @@ export class Bot {
         this.walker?.forgetGoal();
       }
     });
+    room.onMessage('hazard_state', (message: HazardStateMessage) =>
+      this.stepOff.onState(message.hazard),
+    );
     room.onMessage('travel_state', (message: TravelStateMessage) => {
       if (message.to === null && message.reason !== undefined) this.gatherer?.onEnded(Date.now());
     });
     room.onMessage('travel_rejected', (message: TravelRejectedMessage) => {
       this.gatherer?.onRejected(Date.now(), message.reason);
     });
-    room.onMessage('died', () => {
+    room.onMessage('died', (message: DiedMessage) => {
+      this.config.onDied?.(message.hazard ?? null);
       this.spread?.restart();
       this.walker?.forgetGoal();
       this.shopper?.abort(Date.now());
@@ -617,6 +640,7 @@ export class Bot {
           (this.report.chat.rejected[message.reason] ?? 0) + 1;
     });
     room.onMessage('error', (message: ErrorMessage) => {
+      this.lastError = message.code;
       const key = String(message.code);
       this.report.errors[key] = (this.report.errors[key] ?? 0) + 1;
     });
@@ -625,8 +649,10 @@ export class Bot {
       this.report.drops++;
     });
     room.onLeave(() => {
-      if (!this.stopping) this.report.unexpectedLeave = true;
+      const lost = !this.stopping;
+      if (lost) this.report.unexpectedLeave = true;
       this.clearTimer();
+      if (lost) this.config.onLost?.(this.lastError);
     });
   }
 
@@ -661,9 +687,12 @@ export class Bot {
 
   private mobs(): VisibleMob[] {
     const list: VisibleMob[] = [];
-    this.state?.mobs?.forEach((mob) =>
-      list.push({ id: mob.id, x: mob.x, z: mob.z, dead: mob.dead }),
-    );
+    const hazards = this.stepOff.ground;
+    this.state?.mobs?.forEach(({ id, x, z, dead, rare }) => {
+      if (rare && this.config.leaveRare === true) return;
+      if (hazards && hurtsAt(hazards, x, z)) return;
+      list.push({ id, x, z, dead });
+    });
     return list;
   }
 
@@ -677,6 +706,23 @@ export class Bot {
     if (line) room.send('chat', { channel: 'say', text: line });
     // M4.15: the state patch of a death may arrive before `died`.
     if (own?.dead) this.walker.forgetGoal();
+    // M4.19: off burning ground first. Then the crowd that moved on: nothing else before the bot is back in it.
+    const alive = own && !own.dead ? own : null;
+    const elsewhere = alive && (this.stepOff.tick(now, alive) ?? this.config.recall?.(alive));
+    if (elsewhere) {
+      if (elsewhere === 'wait') return;
+      this.shopper?.abort(now);
+      this.quester?.abort(now);
+      this.walker.forgetGoal();
+      // Far from the numbers of the walker: its answers stay its own.
+      room.send('move_to', {
+        x: elsewhere.x,
+        z: elsewhere.z,
+        seq: RECALL_SEQ + ++this.recalls,
+        run: true,
+      });
+      return;
+    }
     // M6: a shopping trip comes before fights, loot and wandering (never starts during a fight).
     if (this.shopper && own) {
       const free =

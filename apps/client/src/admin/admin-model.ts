@@ -19,6 +19,7 @@ import {
   ACCOUNT_ROLES,
   ADMIN_LIMITS,
   ADMIN_QUIET_GM_COMMANDS,
+  BOTS_QUIET_GM_COMMANDS,
   CHAT_LIMITS,
   ChatTextSchema,
   MAINTENANCE_LIMITS,
@@ -62,13 +63,14 @@ export function maintenanceAllowed(role: AccountRole | null | undefined): boolea
   return role === 'admin';
 }
 
-/** Tabs of the panel in display order (M4.15: „Super režim“ right after „Hráči“). */
+/** Tabs of the panel in display order (M4.15: „Super režim“ right after „Hráči“; M4.19: „Boti“). */
 export const ADMIN_TABS = [
   'players',
   'super',
   'bugs',
   'announce',
   'events',
+  'bots',
   'maintenance',
 ] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
@@ -102,6 +104,7 @@ function toWhoEntry(value: unknown): GmWhoEntry | null {
     role: role as AccountRole,
     mutedUntil: mutedUntil,
     dead,
+    ...(value.bot === true ? { bot: true } : {}), // M4.19
   };
 }
 
@@ -115,7 +118,8 @@ export function toGmWho(value: unknown): GmWhoMessage | null {
     const entry = toWhoEntry(raw);
     if (entry) players.push(entry);
   }
-  return { zoneId, total, truncated, players };
+  const bots = isCount(value.bots) && value.bots > 0 ? { bots: value.bots } : {}; // M4.19
+  return { zoneId, total, truncated, players, ...bots };
 }
 
 /** One translated status of a row. */
@@ -197,6 +201,7 @@ export function rowActions(
 ): AdminRowAction[] {
   if (!isStaffRole(viewer.role)) return [];
   if (isOwnRow(entry, viewer.ownName)) return ['give'];
+  if (entry.bot) return ['teleport_to', 'summon']; // M4.19: nobody to sanction or to give to
   if (!isLowerRole(entry.role, viewer.role)) return ['teleport_to', 'give'];
   return [
     'teleport_to',
@@ -275,6 +280,7 @@ export function rowSlots(
   const tools = ADMIN_TOOL_SLOTS.map((action): AdminSlot => {
     if (actions.includes(action)) return { action, enabled: true };
     if (own) return { action, enabled: false, reasonKey: 'ui.admin.slots.own_hint' };
+    if (entry.bot) return { action, enabled: false, reasonKey: 'ui.bots.target_hint' }; // M4.19
     return {
       action,
       enabled: false,
@@ -285,9 +291,13 @@ export function rowSlots(
   return { sanctions, tools };
 }
 
-/** Rows sorted like the server (name, case-insensitive, Czech collation). */
+/** Rows sorted like the server (name, case-insensitive, Czech collation; M4.19: bots last). */
 export function sortWhoRows(players: readonly GmWhoEntry[]): GmWhoEntry[] {
-  return [...players].sort((a, b) => a.name.localeCompare(b.name, 'cs', { sensitivity: 'base' }));
+  return [...players].sort(
+    (a, b) =>
+      Number(a.bot ?? false) - Number(b.bot ?? false) ||
+      a.name.localeCompare(b.name, 'cs', { sensitivity: 'base' }),
+  );
 }
 
 // --- input parsing --------------------------------------------------------------------------
@@ -361,8 +371,14 @@ export function invasionsOf(catalog: AdminCatalog | null): AdminCatalog['invasio
  * failures are shown in the panel.
  */
 export function isQuietCommand(cmd: string): boolean {
-  return ADMIN_QUIET_GM_COMMANDS.includes(cmd);
+  return QUIET_COMMANDS.has(cmd);
 }
+
+/** M4.19 with the read-only commands of the tab „Boti“. */
+const QUIET_COMMANDS: ReadonlySet<string> = new Set([
+  ...ADMIN_QUIET_GM_COMMANDS,
+  ...BOTS_QUIET_GM_COMMANDS,
+]);
 
 /**
  * The panel's `gm_result` parser = `toGmResult`, which keeps the one alternative success key of
@@ -391,7 +407,14 @@ export class AdminCommandQueue {
       const key = JSON.stringify(payload);
       if (this.queue.some((queued) => JSON.stringify(queued) === key)) return;
     }
-    this.queue.push(payload);
+    // M4.19: „Zastavit test“ works at once, before everything else that waits.
+    if (payload.cmd === 'bots_stop') this.queue.unshift(payload);
+    else this.queue.push(payload);
+  }
+
+  /** M4.19: forgets the waiting commands of this name (a newer one replaces them). */
+  drop(cmd: GmCommandName): void {
+    this.queue.splice(0, this.queue.length, ...this.queue.filter((entry) => entry.cmd !== cmd));
   }
 
   /** The next command if its slot has come (it then counts as sent), else null. */

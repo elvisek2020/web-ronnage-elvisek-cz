@@ -31,19 +31,22 @@ export function createAccessTokenService(options: AccessTokenOptions): AccessTok
   }
   const key = new TextEncoder().encode(secret);
 
+  async function sign(accountId: string, lifetimeS: number, claims: { bot?: true }) {
+    const nowS = Math.floor(now() / 1000);
+    const token = await new SignJWT(claims)
+      .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+      .setSubject(accountId)
+      .setIssuer(ACCESS_TOKEN_ISSUER)
+      .setAudience(ACCESS_TOKEN_AUDIENCE)
+      .setIssuedAt(nowS)
+      .setExpirationTime(nowS + lifetimeS)
+      .sign(key);
+    return { token, expiresInS: lifetimeS };
+  }
+
   return {
-    async issue(accountId) {
-      const nowS = Math.floor(now() / 1000);
-      const token = await new SignJWT({})
-        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-        .setSubject(accountId)
-        .setIssuer(ACCESS_TOKEN_ISSUER)
-        .setAudience(ACCESS_TOKEN_AUDIENCE)
-        .setIssuedAt(nowS)
-        .setExpirationTime(nowS + ttlS)
-        .sign(key);
-      return { token, expiresInS: ttlS };
-    },
+    issue: (accountId) => sign(accountId, ttlS, {}),
+    issueBot: (accountId, botTtlS) => sign(accountId, botTtlS, { bot: true }),
 
     async verify(token): Promise<AccessClaims | null> {
       if (typeof token !== 'string' || token.length === 0 || token.length > MAX_TOKEN_LENGTH) {
@@ -60,7 +63,11 @@ export function createAccessTokenService(options: AccessTokenOptions): AccessTok
         });
         if (typeof payload.sub !== 'string' || payload.sub.length === 0) return null;
         if (typeof payload.exp !== 'number') return null;
-        return { accountId: payload.sub, expiresAtMs: payload.exp * 1000 };
+        return {
+          accountId: payload.sub,
+          expiresAtMs: payload.exp * 1000,
+          ...(payload.bot === undefined ? {} : { bot: true }),
+        };
       } catch {
         return null;
       }

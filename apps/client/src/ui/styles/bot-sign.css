@@ -1,0 +1,66 @@
+/* M4.19 (docs/milestones/M4.19.md §6): the sign of a bot of the server (ui/bot-sign.ts) on its name plate
+   (render/players.ts) and in the target frame (ui/combat-hud.ts): the same grey-green everywhere. */
+
+.bot-sign {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  overflow: visible;
+  fill: none;
+  stroke: #b9c7b4;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bot-sign > circle {
+  fill: #b9c7b4;
+  stroke: none;
+}
+
+/* Left of the name, in the room of the plate itself (the declutter measures it with the plate). */
+.nameplate--bot {
+  padding-left: 21px;
+  color: #d3dbcf;
+}
+
+.nameplate--bot > .bot-sign {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  margin-top: -6px;
+}
+
+.target__line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.target__line[hidden],
+.target__bot[hidden],
+.target__bot-hint[hidden] {
+  display: none;
+}
+
+.target__line > .target__of {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target__bot {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  color: #d3dbcf;
+  font-size: 12px;
+}
+
+.target__bot-hint {
+  color: var(--hud-muted);
+}

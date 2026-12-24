@@ -5,6 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type {
+  AccountKind,
   AccountRecord,
   AccountRepository,
   EmailVerificationRepository,
@@ -37,6 +38,8 @@ export interface MemoryAccountRepository extends AccountRepository {
    * reset repository calls).
    */
   setPasswordHash(id: string, passwordHash: string): void;
+  /** M4.19: marks an existing account as one of the server's bots (what the memory bot repository calls). */
+  setKind(id: string, kind: AccountKind): void;
 }
 
 export function createMemoryAccountRepository(
@@ -66,6 +69,7 @@ export function createMemoryAccountRepository(
         createdAt: new Date(now()),
         emailVerifiedAt: null,
         credentialsEpoch: 0,
+        kind: 'player',
       };
       byId.set(record.id, record);
       byEmail.set(key, record.id);
@@ -85,6 +89,11 @@ export function createMemoryAccountRepository(
       const record = byId.get(id);
       if (!record) throw new Error(`unknown account ${id}`);
       byId.set(id, { ...record, passwordHash, credentialsEpoch: record.credentialsEpoch + 1 });
+    },
+    setKind(id, kind) {
+      const record = byId.get(id);
+      if (!record) throw new Error(`unknown account ${id}`);
+      byId.set(id, { ...record, kind });
     },
   };
 }

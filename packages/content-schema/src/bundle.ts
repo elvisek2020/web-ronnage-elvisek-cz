@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppearanceCatalogSchema } from './appearance';
 import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
+import { BotsContentSchema } from './bots';
 import { EventsContentSchema } from './events';
 import { ZoneMapSchema } from './maps';
 import { ModerationSchema } from './moderation';
@@ -73,6 +74,7 @@ import { VisualsSchema } from './visuals';
  * and `balance.shop`; 21 more `ITEM_ICONS`; required sound `coins` and the optional quest sounds of
  * M6.1; optional character clips `npc_*`; `MAX_ZONE_EXTENT_M` 2048. M6.1 (optional part `quests`)
  * and M6.3 build on it without another bump while it is unreleased.
+ * M4.19 (ADR 0064) added the optional part `bots` (content/bots.yaml), additive: no format bump.
  */
 export const CONTENT_FORMAT_VERSION = 13;
 
@@ -146,6 +148,8 @@ export const ContentBundleSchema = z.strictObject({
    * absent without content/quests/rules.yaml (the sim module `quests` then does nothing).
    */
   quests: QuestsContentSchema.optional(),
+  /** M4.19 (ADR 0064): bots of the server from content/bots.yaml; absent = the feature is off. */
+  bots: BotsContentSchema.optional(),
   /** Character customisation catalog from content/appearance.yaml (M4.3, server + client). */
   appearance: AppearanceCatalogSchema,
   /** Licence manifest of shipped files from content/assets.yaml (M4.3; client credits, tools). */

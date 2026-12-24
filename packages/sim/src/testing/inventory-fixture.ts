@@ -289,6 +289,8 @@ export function spawnPlayer(
      * an extra step), for scenarios that exercise the manual pickup. Default: on (no component).
      */
     autoLoot?: boolean;
+    /** M4.19: a bot of the server. */
+    bot?: boolean;
   } = {},
 ): EntityId {
   const payload: SpawnPayload = {
@@ -299,6 +301,7 @@ export function spawnPlayer(
     position: { x: options.x ?? 50, z: options.z ?? 50, heading: 0 },
     ...(options.level ? { progress: { level: options.level, xp: 0, sp: 0 } } : {}),
     ...(options.inventory ? { inventory: options.inventory } : {}),
+    ...(options.bot ? { bot: true } : {}),
   };
   world.sim.enqueue({ type: PRESENCE_COMMANDS.spawn, actor: null, payload });
   const report = world.sim.step();
