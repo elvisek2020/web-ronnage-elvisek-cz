@@ -17,7 +17,7 @@ env:
 
 jobs:
   check:
-    name: Typecheck, lint, test, build
+    name: Typecheck, lint, build, simulation
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -64,13 +64,6 @@ jobs:
       - name: Asset manifest
         run: pnpm assets:check
 
-      # M6.2: client tests check the rock relief against the real compiled map (content/dist).
-      - name: Content bundle for tests
-        run: pnpm content:build
-
-      - name: Test
-        run: pnpm test
-
       # desktop/ is outside of the workspace (ADR 0054); its tests need no installed package.
       - name: Test the desktop shell
         working-directory: desktop
@@ -96,6 +89,38 @@ jobs:
       # M6.5: chests of characters and accounts, also with lost answers (nothing made or lost, ledger = things).
       - name: Headless simulation (chest scenario, M6.5)
         run: pnpm --filter @ronnage/sim-runner run start -- --scenario chest
+
+  # The rest of `pnpm test`. One job took 37 to 40 minutes on the two cores of a runner and was cut off at the limit;
+  # the server project runs whole in `db-tests`, there with a database.
+  tests:
+    name: Tests ${{ matrix.part }}/2
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        part: [1, 2]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # M6.2: tests check the real compiled map and content (content/dist).
+      - name: Content bundle for tests
+        run: pnpm content:build
+
+      - name: Test
+        run: pnpm vitest run --project '!server' --shard=${{ matrix.part }}/2
 
   db-tests:
     name: Server tests with PostgreSQL
@@ -134,6 +159,10 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # The only run of the server project, so with everything its tests can look at.
+      - name: Content bundle for tests
+        run: pnpm content:build
 
       - name: Server tests (with DATABASE_URL)
         run: pnpm --filter @ronnage/server test
