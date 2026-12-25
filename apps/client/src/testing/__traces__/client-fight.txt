@@ -1,0 +1,404 @@
+=== attacks: at most four a second, the newest wins
+> key KeyE (attack without a target)
+  = windows: -; target: -
+> key KeyT (who attacks me)
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key Tab (the next one)
+  send target {"entityId":21}
+  world.setTarget(21)
+  the key is taken
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key Tab (and the next one)
+  send target {"entityId":22}
+  world.setTarget(22)
+  the key is taken
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click another one
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> click the first one again
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> 300 ms pass
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
+  = windows: -; target: 21
+> server auto_attack {"target":21}
+  audio.setAutoAttacking(true)
+  hud attack and sit: attack
+  = windows: -; target: 21
+> click the same creature
+  = windows: -; target: 21
+> server combat_rejected {"action":"attack","reason":"out_of_range","i18nKey":"error.sit_stand_first"}
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: 21
+> server combat_rejected {"action":"attack","reason":"target_dead","i18nKey":"error.target_dead"}
+  notice error.target_dead
+  hud toast: error.target_dead
+  = windows: -; target: 21
+> click another one
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> click and back
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click and there
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key Escape (before the waiting attack goes out)
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> click one
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":3}
+  world.expectPath(3)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click two
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> 400 ms pass
+  send attack {"entityId":22,"seq":4}
+  world.expectPath(4)
+  http PUT /api/settings tracking
+  = windows: -; target: 22
+> click one
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click two
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> 400 ms pass
+  send attack {"entityId":22,"seq":5}
+  world.expectPath(5)
+  = windows: -; target: 22
+
+=== a creature is chosen first and attacked by the second click
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click the same
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  = windows: -; target: 21
+
+=== blows
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> server run_state {"run":true,"locked":true}
+  key in the world: no totem names (fight)
+  hud run: ui.run.locked
+  = windows: -; target: 21
+> server: blows of one tick
+  audio.combatEvents(4 events, self 7)
+  world.showSwing(21, 7, false)
+  world.showFloatingText(7, "4", "taken")
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  world.showSwing(7, 21, false)
+  world.showSkillImpact(21, "physical")
+  world.showFloatingText(21, "ui.combat.crit(20)", "crit")
+  world.showFloatingText(7, "ui.skills.float_heal(9)", "heal")
+  world.showBurn(7)
+  the edge of the picture flares
+  world.showFloatingText(7, "−3", "taken")
+  world.upsert mob 21 {hpPct:40,targetId:7}
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(40,100) ui.target.of_target_self
+  = windows: -; target: 21
+> server: the last blow
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.showFloatingText(7, "ui.progress.xp_gain(12)", "xp")
+  world.showFloatingText(7, "ui.progress.sp_gain(1)", "xp")
+  notice ui.progress.level_up
+  audio.levelUp()
+  world.showLevelUp(7)
+  world.showFloatingText(7, "ui.progress.level_up(6)", "level")
+  world.setViewerLevel(6, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert mob 21 {hpPct:0,dead:true}
+  world.upsert player 8 {level:6}
+  world.showLevelUp(8)
+  world.showFloatingText(8, "ui.progress.level_up_other(Player8,6)", "level")
+  hud toast: ui.progress.level_up(6)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  hud status: ui.connected Trace ui.status_box.level(6) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  chat: ui.chat.journal_xp_sp(12,1)
+  chat: ui.chat.journal_level_up(6)
+  = windows: -; target: 21
+> 400 ms pass
+  notice ui.skills.learned
+  hud toast: ui.skills.learned(skill.battle_cry.name)
+  = windows: -; target: 21
+> server: the body is gone
+  world.remove mob 21
+  world.setTarget(null)
+  hud target: -
+  = windows: -; target: -
+> server: another one falls, the new level still shows
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(7, 22, false)
+  world.showFloatingText(22, "30", "damage")
+  = windows: -; target: -
+> 6000 ms pass
+  http PUT /api/settings tracking
+  hud toast: -
+  hud area: -
+  = windows: -; target: -
+> server: another one falls, no new level
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(7, 22, false)
+  world.showFloatingText(22, "30", "damage")
+  notice ui.combat.you_killed
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  = windows: -; target: -
+
+=== skills that do not go out
+> key Digit1 (no target)
+  notice error.skill_no_target
+  hud toast: error.skill_no_target
+  = windows: -; target: -
+> right click a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> key Digit1 (a friend is no enemy)
+  notice error.skill_invalid_target
+  hud toast: error.skill_invalid_target
+  = windows: -; target: 8
+> key Digit4 (but can be helped)
+  send skill_use {"skillId":"skill.ward_rune","targetId":8}
+  = windows: -; target: 8
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> 300 ms pass
+  = windows: -; target: 21
+> key Digit1
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":1}
+  = windows: -; target: 21
+> key Digit2 (faster than four a second)
+  = windows: -; target: 21
+> server cooldowns {"gcdMs":1000,"gcdTotalMs":1000,"entries":[{"skillId":"skill.heavy_blow","remainingMs":6000,"totalMs":6000}]}
+  = windows: -; target: 21
+> 300 ms pass
+  = windows: -; target: 21
+> key Digit1 (recharging)
+  notice error.skill_cooldown
+  hud toast: error.skill_cooldown
+  = windows: -; target: 21
+> key Digit3 (the global one)
+  notice error.skill_cooldown
+  = windows: -; target: 21
+> 1000 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: 21
+> key Digit2 (a cast)
+  send skill_use {"skillId":"skill.spark_rune","targetId":21,"seq":2}
+  = windows: -; target: 21
+> server cast {"skillId":"skill.spark_rune","targetId":21,"castMs":1500}
+  = windows: -; target: 21
+> key Digit3 (while casting)
+  notice error.skill_casting
+  hud toast: error.skill_casting
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow cooldown | 2: skill.spark_rune | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.cast.casting(skill.spark_rune.name) ui.cast.remaining(1.5)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> server cast_end {"skillId":"skill.spark_rune","result":"interrupted","reason":"moved"}
+  = windows: -; target: 21
+> server skill_rejected {"skillId":"skill.spark_rune","reason":"no_mana","i18nKey":"error.skill_no_mana","seq":2}
+  notice error.skill_no_mana
+  hud toast: error.skill_no_mana
+  = windows: -; target: 21
+> server: the creature dies
+  world.upsert mob 21 {hpPct:0,dead:true}
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  = windows: -; target: 21
+> key Digit2 (a dead target)
+  notice error.target_dead
+  hud toast: error.target_dead
+  = windows: -; target: 21
+
+=== the walk to a skill, replaced and refused
+> right click a far creature
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key Digit1
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":1}
+  = windows: -; target: 22
+> server skill_approach {"approach":{"skillId":"skill.heavy_blow","targetId":22,"seq":1}}
+  world.expectPath(1)
+  = windows: -; target: 22
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,59,59]}
+  world.followPath([30,40,59,59], 9, 1, false, null)
+  = windows: -; target: 22
+> 300 ms pass
+  = windows: -; target: 22
+> key Digit1 (again on the way)
+  = windows: -; target: 22
+> click the ground
+  send move_to {"x":50,"z":80,"seq":2,"run":true}
+  world.moveIntent(50, 80, 2)
+  = windows: -; target: 22
+> server skill_approach {"approach":{"skillId":"skill.heavy_blow","targetId":22,"seq":1}}
+  = windows: -; target: 22
+> server skill_approach {"approach":null}
+  = windows: -; target: 22
+> 300 ms pass
+  = windows: -; target: 22
+> key Digit1
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":3}
+  = windows: -; target: 22
+> server skill_rejected {"skillId":"skill.heavy_blow","reason":"out_of_range","i18nKey":"error.sit_stand_first","seq":3}
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: 22
+
+=== the bar and the bag
+> key Digit6 (the best draught)
+  send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
+  = windows: -; target: -
+> server inventory_delta {"revision":2,"reason":"use","upserted":[{"slot":"bag:0","itemId":"item.draught","instanceId":"00000000-0000-4000-8000-000000000001","qty":2}],"removed":[]}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  chat: ui.loot.journal_used(item.draught.name)
+  = windows: -; target: -
+> key Digit5 (a draught of the bar, too early)
+  notice error.inventory.cooldown
+  hud toast: error.inventory.cooldown(10)
+  = windows: -; target: -
+> key Digit7 (none left)
+  notice ui.hotbar_item.none_left
+  hud toast: ui.hotbar_item.none_left
+  = windows: -; target: -
+> key Digit8 (an empty place)
+  = windows: -; target: -
+> key KeyK (skill book)
+  hud buttons: skills
+  = windows: skills; target: -
+> button .skill-book__add
+  audio.ui("click")
+  send hotbar_set {"slot":7,"entry":{"type":"skill","id":"skill.heavy_blow"}}
+  = windows: skills; target: -
+> right click on the first place of the bar
+  send hotbar_set {"slot":0,"entry":null}
+  = windows: skills; target: -
+> 400 ms pass
+  = windows: skills; target: -
+> server hotbar_rejected {"slot":0,"reason":"unavailable","i18nKey":"error.hotbar_unavailable"}
+  notice error.hotbar_unavailable
+  hud toast: error.hotbar_unavailable
+  = windows: skills; target: -
+> 400 ms pass
+  = windows: skills; target: -
+> click a drop
+  send loot_pickup {"lootId":31,"seq":1}
+  world.expectPath(1)
+  = windows: skills; target: -
+> server loot_rejected {"lootId":31,"reason":"not_owner","i18nKey":"error.loot.not_owner"}
+  notice error.loot.not_owner
+  hud toast: error.loot.not_owner
+  = windows: skills; target: -
+> server: it is picked up
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("click")
+  world.remove drop 31
+  hud gained: ui.loot.toast_item(item.pelt.name)
+  chat: ui.loot.journal_item(item.pelt.name)
+  = windows: skills; target: -
+
+=== words of the chat that are intents
+> chat /assist Player8
+  the key is taken
+  chat: ui.skills.assist_help
+  = windows: -; target: -
+> chat /assist Nobody
+  the key is taken
+  chat: ui.skills.assist_not_found(Nobody)
+  = windows: -; target: -
+> chat /sednout
+  the key is taken
+  send sit {"sit":true}
+  = windows: -; target: -
+> chat ahoj
+  the key is taken
+  send chat {"channel":"say","text":"ahoj"}
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> the chat takes the keys
+  world.setCameraFollow({heading:3.142,forward:false})
+  = windows: -; target: -
+> 300 ms pass
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  = windows: -; target: -
+> key Escape (in the text)
+  the key is taken
+  = windows: -; target: -

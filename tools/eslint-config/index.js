@@ -37,6 +37,16 @@ export const SIM_RESTRICTED_PROPERTIES = [
 ];
 
 /**
+ * M4.20 (docs/milestones/M4.20.md §4): the two files every feature used to grow. A step that makes one shorter lowers
+ * its number here in the same commit (`ratchet.test.js` asks for it); nobody raises one. A feature that does not fit
+ * needs a hook of the host, not more lines.
+ */
+export const LINE_RATCHET = {
+  'apps/client/src/app.ts': 4208,
+  'apps/server/src/rooms/ZoneRoom.ts': 3229,
+};
+
+/**
  * @param {{ rootDir: string }} options
  */
 export function createConfig({ rootDir }) {
@@ -105,6 +115,10 @@ export function createConfig({ rootDir }) {
       files: ['tools/**/src/cli.ts'],
       rules: { 'no-console': 'off' },
     },
+    ...Object.entries(LINE_RATCHET).map(([file, max]) => ({
+      files: [file],
+      rules: { 'max-lines': ['error', { max, skipBlankLines: false, skipComments: false }] },
+    })),
     prettier,
   );
 }

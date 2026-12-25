@@ -1,0 +1,94 @@
+=== answers to a click that another one replaced
+> click the ground
+  send move_to {"x":50,"z":80,"seq":1,"run":true}
+  world.moveIntent(50, 80, 1)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> click the ground elsewhere
+  send move_to {"x":20,"z":60,"seq":2,"run":true}
+  world.moveIntent(20, 60, 2)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,50,80]}
+  = windows: -; target: -
+> server move_rejected {"seq":1,"reason":"blocked","i18nKey":"error.move_blocked"}
+  = windows: -; target: -
+> server path {"seq":2,"tick":1,"speed":9,"points":[30,40,20,60]}
+  world.followPath([30,40,20,60], 9, 2, false, null)
+  = windows: -; target: -
+> server move_rejected {"seq":2,"reason":"blocked","i18nKey":"error.move_blocked"}
+  world.rejectMove(2)
+  world.showDestination(20, 60)
+  notice error.move_blocked
+  hud toast: error.move_blocked
+  = windows: -; target: -
+
+=== a skill in reach leaves the walk before it in charge
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click the ground
+  send move_to {"x":50,"z":80,"seq":1,"run":true}
+  world.moveIntent(50, 80, 1)
+  = windows: -; target: 21
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":2}
+  = windows: -; target: 21
+> server path {"seq":2,"tick":1,"speed":9,"points":[30,40,50,80]}
+  = windows: -; target: 21
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,50,80]}
+  world.followPath([30,40,50,80], 9, 1, false, null)
+  = windows: -; target: 21
+> server move_rejected {"seq":2,"reason":"blocked","i18nKey":"error.move_blocked"}
+  = windows: -; target: 21
+> server move_rejected {"seq":1,"reason":"blocked","i18nKey":"error.move_blocked"}
+  world.rejectMove(1)
+  world.showDestination(50, 80)
+  notice error.move_blocked
+  hud toast: error.move_blocked
+  = windows: -; target: 21
+
+=== a talk is refused after the next click, then one that is the newest
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> click the ground
+  send move_to {"x":50,"z":80,"seq":2,"run":true}
+  world.moveIntent(50, 80, 2)
+  = windows: -; target: -
+> server npc_rejected {"npcId":"npc.smith","reason":"too_far","i18nKey":"error.npc.too_far","seq":1}
+  notice error.npc.too_far
+  hud toast: error.npc.too_far
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":3}
+  world.expectPath(3)
+  = windows: -; target: -
+> server npc_rejected {"npcId":"npc.smith","reason":"too_far","i18nKey":"error.npc.too_far","seq":3}
+  world.rejectMove(3)
+  notice error.npc.too_far
+  = windows: -; target: -
+
+=== a walk carries the run, so nobody says it again
+> key KeyR (walk)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: -
+> key KeyR (run: it waits for its turn)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_on
+  hud toast: ui.run.always_on
+  = windows: -; target: -
+> click the ground
+  send move_to {"x":50,"z":80,"seq":1,"run":true}
+  world.moveIntent(50, 80, 1)
+  = windows: -; target: -
+> 700 ms pass
+  = windows: -; target: -

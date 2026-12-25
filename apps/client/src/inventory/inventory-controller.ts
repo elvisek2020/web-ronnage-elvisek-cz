@@ -32,12 +32,13 @@ import {
   type JournalEntry,
 } from '../chat/journal';
 import type { ErrorBuffer } from '../diagnostics/error-buffer';
+import type { MoveIntentSource } from '../host/intents';
 import type { MessageParams, Translate } from '../i18n/translator';
 import type { LootSnapshot } from '../net/zone-state';
 import { catalogItem, currencyAmountText, itemDisplayName } from './item-catalog';
 import { InventoryModel, type InventoryEntry } from './inventory-model';
 import type { MutationBudget } from './mutation-budget';
-import { InventoryNet, type InventorySend, type MoveIntentSource } from './inventory-net';
+import { InventoryNet, type InventorySend } from './inventory-net';
 import { isMoney, LootModel, rarityColor } from './loot-model';
 
 /** Where the ground drops are drawn (`WorldView`; null without WebGL). */

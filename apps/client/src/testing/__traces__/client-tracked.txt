@@ -1,0 +1,150 @@
+=== seven quests are tracked, the eighth one has to wait
+> server quest_update {"change":"accepted","questId":"quest.errand1","entry":{"questId":"quest.errand1","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 2 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.errand2","entry":{"questId":"quest.errand2","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 3 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.errand3","entry":{"questId":"quest.errand3","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 4 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.errand4","entry":{"questId":"quest.errand4","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 5 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.errand5","entry":{"questId":"quest.errand5","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 6 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.errand6","entry":{"questId":"quest.errand6","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 7 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.errand7","entry":{"questId":"quest.errand7","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  = windows: -; target: -
+> key KeyJ (quests)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud buttons: quests
+  = windows: quests; target: -
+> button .quest-window .rl-tab:not([aria-selected="true"])
+  audio.ui("click")
+  = windows: quests; target: -
+> button [data-row="quest.errand7"]
+  = windows: quests; target: -
+> button .jr-foot [data-focus="track"]
+  audio.ui("click")
+  notice ui.quests.track_full
+  hud toast: ui.quests.track_full
+  = windows: quests; target: -
+> the first errand is taken off the tracker
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 6 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: quests; target: -
+> button .jr-foot [data-focus="track"]
+  audio.ui("click")
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 7 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand7.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> button .quest-tracker [data-quest="quest.errand7"]
+  audio.ui("click")
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  hud tracker: ui.quests.title quest.errand7.name 7 J quest.errand7.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud buttons: quests
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> server quest_update {"change":"progress","questId":"quest.errand3","entry":{"questId":"quest.errand3","period":"","stage":0,"counts":{"a":2}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "ready")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("quest_progress")
+  hud tracker: ui.quests.title ui.quests.turn_in(npc.smith.name) ui.quests.distance(35) 7 J quest.errand3.name ui.quests.turn_in(npc.smith.name) quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand7.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  hud gained: ui.quests.kill(mob.wolf.name) ui.quests.count(2,2) | ui.quests.ready_row(npc.smith.name)
+  = windows: -; target: -
+> 2100 ms pass (the choice goes to the account)
+  http PUT /api/settings tracking
+  = windows: -; target: -
+
+=== a new browser tracks the first seven of eight
+> look at the tracked quests
+  reads: ui.quests.title quest.errand1.name 7 J quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand7.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
+  = windows: -; target: -

@@ -7,11 +7,12 @@
 import type { NpcGuideEntry } from '@ronnage/content-schema';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
-import { npcPickId, type NpcMark } from '../npc/contracts';
+import type { NpcMark } from '../npc/contracts';
 import { roleIcon } from '../ui/nav/role-icons';
 import { LABEL_UNDER_HUD_CLASS, type OwnedNameplateRef } from './nameplate-declutter';
 import { PlateMark } from './quest-marks';
 import '../ui/styles/npc-plate.css';
+import { PICK_IDS } from './pick-ids';
 
 /** Seen from above the plate leaves this much around the feet free (m, as for players). */
 const PLATE_CLEAR_RADIUS_M = 1;
@@ -75,7 +76,7 @@ export class NpcPlate {
     this.label.center.set(0.5, 1);
     this.label.visible = false;
     this.ref = {
-      id: npcPickId(index),
+      id: PICK_IDS.person.id(index),
       object: this.label,
       element: this.element,
       extraLeftPx: 0,

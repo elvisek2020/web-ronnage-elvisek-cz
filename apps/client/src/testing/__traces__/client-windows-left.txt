@@ -1,0 +1,290 @@
+=== Esc in the count of the shop closes the shop, not in the chat
+> the chat is being written
+  = windows: shop; target: -
+> key Escape (in the chat)
+  the key is taken
+  = windows: shop; target: -
+> the count is being written
+  = windows: shop; target: -
+> key Escape (in the count)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== the world is left with this open: character
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  figure.window.dispose()
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  hud room left of a window: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== the world is left with this open: skills
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== the world is left with this open: quests
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  audio.ui("menu_close")
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud area: -
+  hud tracker: -
+  hud scrim: -
+  hud chat: -
+  hud status: -
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== the world is left with this open: dialogue
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud area: -
+  hud tracker: -
+  hud scrim: -
+  hud chat: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+
+=== the world is left with this open: shop
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud area: -
+  hud tracker: -
+  hud scrim: -
+  hud chat: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+
+=== the world is left with this open: fame
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  audio.ui("menu_close")
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud area: -
+  hud tracker: -
+  hud scrim: -
+  hud chat: -
+  hud status: -
+  hud run: -
+  hud room left of a window: -
+  = windows: -; target: -

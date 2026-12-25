@@ -2,7 +2,7 @@
  * Drizzle implementation of BotRepository (M4.19, ADR 0064). Semantics are documented on the interface in
  * bots/types.ts.
  */
-import { and, asc, desc, eq, isNotNull, isNull, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray } from 'drizzle-orm';
 import { BOTS_LIMITS, type GmBotsReport } from '@ronnage/protocol';
 import { BOT_PASSWORD_HASH, type BotRepository } from '../bots/types';
 import type { Db } from './db';
@@ -81,6 +81,35 @@ export function createBotRepository(db: Db): BotRepository {
         // The failed INSERT rolled everything back, the account included.
         if (isUniqueViolation(error, NAME_UNIQUE_INDEX)) return { ok: false, reason: 'name_taken' };
         if (isUniqueViolation(error, SLOT_PRIMARY_KEY)) return { ok: false, reason: 'slot_taken' };
+        throw error;
+      }
+    },
+
+    async rename({ slot, accountId, characterId, name }, to) {
+      if (!isUuid(characterId)) return 'gone';
+      const itsBot = db
+        .select({ id: botProfile.characterId })
+        .from(botProfile)
+        .innerJoin(account, and(eq(account.id, botProfile.accountId), eq(account.kind, 'bot')))
+        .where(and(eq(botProfile.slot, slot), eq(botProfile.accountId, accountId)));
+      try {
+        const rows = await db
+          .update(character)
+          // Not `updated_at`: it says when the character was played last. Not `version`: no state changes.
+          .set({ name: to.name, nameKey: to.nameKey })
+          .where(
+            and(
+              eq(character.id, characterId),
+              eq(character.accountId, accountId),
+              eq(character.name, name),
+              isNull(character.deletedAt),
+              inArray(character.id, itsBot),
+            ),
+          )
+          .returning({ id: character.id });
+        return rows.length > 0 ? 'renamed' : 'gone';
+      } catch (error) {
+        if (isUniqueViolation(error, NAME_UNIQUE_INDEX)) return 'name_taken';
         throw error;
       }
     },

@@ -1,0 +1,235 @@
+=== the walk to a totem and the reading
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":1,"run":true}
+  world.moveIntent(39.329, 21.342, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,39.1,21.2]}
+  world.followPath([30,40,39.1,21.2], 9, 1, false, null)
+  = windows: -; target: -
+> the character stands half way
+  world.upsert player 7 {x:35,z:30}
+  audio.setSelfPosition(35, 30)
+  = windows: -; target: -
+> the character stands beside it
+  world.upsert player 7 {x:39.1,z:21.2}
+  audio.setSelfPosition(39.1, 21.2)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+> 700 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: fame; target: -
+> click the same totem
+  = windows: fame; target: -
+> button .fame-window .rl-tab:not([aria-selected="true"])
+  audio.ui("click")
+  = windows: fame; target: -
+> the character stands a few steps away
+  world.upsert player 7 {x:37,z:24}
+  audio.setSelfPosition(37, 24)
+  = windows: fame; target: -
+> the character stands too far
+  world.upsert player 7 {x:32,z:27}
+  audio.setSelfPosition(32, 27)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== a rock lies where one would stop at the totem
+> click the totem beside the smith
+  send move_to {"x":63,"z":23,"seq":1,"run":true}
+  world.moveIntent(63, 23, 1)
+  = windows: -; target: -
+
+=== the server does not give the list
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> key KeyF
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  the key is taken
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+> key KeyF (the key is free while it is read)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: fame; target: -
+
+=== in a fight
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> server run_state {"run":true,"locked":true}
+  key in the world: no totem names (fight)
+  hud run: ui.run.locked
+  = windows: -; target: -
+> click the totem
+  notice ui.fame.in_combat
+  hud toast: ui.fame.in_combat
+  = windows: -; target: -
+> key KeyF
+  notice ui.fame.in_combat
+  the key is taken
+  = windows: -; target: -
+> server: a drop lies near
+  world.upsert drop 41 {id:41,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:48,z:21,ownerId:7,isProtected:true,expiring:false}
+  = windows: -; target: -
+> key KeyF
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+
+=== on the way when the fight starts
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":1,"run":true}
+  world.moveIntent(39.329, 21.342, 1)
+  = windows: -; target: -
+> server run_state {"run":true,"locked":true}
+  key in the world: no totem names (fight)
+  hud run: ui.run.locked
+  = windows: -; target: -
+> the character stands beside it
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  notice ui.fame.in_combat
+  hud toast: ui.fame.in_combat
+  = windows: -; target: -
+
+=== a skill makes the character walk while it is read
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> right click a far creature
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":1}
+  = windows: -; target: 22
+> click the totem
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: 22
+> server skill_approach {"approach":{"skillId":"skill.heavy_blow","targetId":22,"seq":1}}
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  world.expectPath(1)
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: 22
+
+=== blows while it is read
+> server combat_events {"tick":1,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false,"heal":true},{"src":7,"dst":21,"dmg":4,"crit":false,"miss":false,"killed":false,"periodic":true}]}
+  audio.combatEvents(1 events, self 7)
+  world.showFloatingText(7, "ui.skills.float_heal(4)", "heal")
+  world.showFloatingText(21, "4", "dot")
+  = windows: fame; target: -
+> server combat_events {"tick":2,"events":[{"src":7,"dst":21,"dmg":4,"crit":false,"miss":false,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "4", "damage")
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> 700 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> server combat_events {"tick":3,"events":[{"src":0,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false,"hazard":"ember"}]}
+  audio.combatEvents(1 events, self 7)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  notice ui.fame.interrupted
+  world.showBurn(7)
+  the edge of the picture flares
+  world.showFloatingText(7, "−4", "taken")
+  key in the world: totem 0
+  hud toast: ui.fame.interrupted
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== staff that cannot be hurt reads on
+> server super_state {"speed":false,"health":true,"oneHit":false,"speedFactor":1}
+  hud super: on
+  = windows: -; target: -
+> server combat_events {"tick":2,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, false)
+  world.showFloatingText(7, "4", "taken")
+  = windows: fame; target: -
+
+=== who comes running stops first
+> server: it runs past
+  world.upsert player 7 {x:39,z:21.5,moving:true}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> key KeyF
+  send stop {"seq":1}
+  world.stopMove(1)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  the key is taken
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -

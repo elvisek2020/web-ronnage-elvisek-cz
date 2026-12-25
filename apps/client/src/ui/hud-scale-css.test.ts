@@ -453,6 +453,16 @@ describe('HUD sizes under the UI scale', () => {
     );
   });
 
+  it('keeps the title and the buttons of a shell panel still, only the body scrolls', () => {
+    const shell = css('./styles/shell.css');
+    expect(rule(shell, '.overlay__dialog:has(> .shell-panel--fixed)')).toContain(
+      'overflow: hidden;',
+    );
+    const body = rule(shell, '.shell-panel--fixed .shell-panel__body');
+    expect(body).toContain('min-height: 0;');
+    expect(body).toContain('overflow-y: auto;');
+  });
+
   it('fits every overlay dialog into the window at every UI scale', () => {
     const dialogs: [string, string][] = [
       ['./styles/shell.css', '.overlay__dialog'],
@@ -467,13 +477,15 @@ describe('HUD sizes under the UI scale', () => {
     ];
     for (const [file, selector] of dialogs) {
       const units = flat(rule(css(file), selector)).match(
-        /\d+(?:vw|vh)\b(?: \/ var\(--ui-scale, 1\))?/g,
+        /\d+(?:vw|d?vh)\b(?: \/ var\(--ui-scale, 1\))?/g,
       );
       expect(units?.length, `${file} ${selector}`).toBeGreaterThan(0);
       for (const unit of units ?? []) {
         expect(unit, `${file} ${selector}`).toContain('/ var(--ui-scale, 1)');
       }
     }
+    // `vh` would count what the bars of a tablet browser cover.
+    expect(rule(css('./styles/shell.css'), '.overlay__dialog')).toContain('max-height: min(88dvh');
     // A wide players table scrolls in its tab, the header with „Zavřít“ keeps its width.
     expect(rule(css('./admin/admin.css'), '.admin')).toContain(
       'grid-template-columns: minmax(0, 1fr);',

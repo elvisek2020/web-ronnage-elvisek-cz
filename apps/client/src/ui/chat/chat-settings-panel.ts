@@ -9,6 +9,7 @@ import { CHAT_FONT_SIZES, type ChatSettingsStore } from '../../chat/chat-setting
 import type { Translate } from '../../i18n/translator';
 import { button, el } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
+import { fixedShellPanel } from '../shell-panel';
 
 export interface ChatSettingsPanelOptions {
   t: Translate;
@@ -104,10 +105,9 @@ export function openChatSettings(options: ChatSettingsPanelOptions): OverlayHand
     () => handle?.close(),
     'button button--primary',
   );
-  const content = el(
-    'section',
-    { className: 'shell-panel chat-settings' },
-    el('h2', { className: 'shell-panel__title', text: t('ui.chat.settings_title') }),
+  const body = el(
+    'div',
+    {},
     fontSize,
     el('div', { className: 'chat-settings__toggles' }, bubbles.label, profanity.label),
     el(
@@ -122,6 +122,12 @@ export function openChatSettings(options: ChatSettingsPanelOptions): OverlayHand
       blockedEmpty,
       blockedList,
     ),
+  );
+  const content = fixedShellPanel(
+    'chat-settings',
+    body,
+    el('h2', { className: 'shell-panel__title', text: t('ui.chat.settings_title') }),
+    body,
     el('div', { className: 'shell-panel__actions' }, close),
   );
 

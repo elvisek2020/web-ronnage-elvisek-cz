@@ -77,7 +77,8 @@ import {
   readHeightPng,
   type MapLabelRef,
 } from './maps';
-import { checkEvents, isValidTimeZone } from './events';
+import { checkBots } from './bots';
+import { checkEvents } from './events';
 import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
 import { checkNpcs } from './npcs';
@@ -320,8 +321,15 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     );
   }
   // M4.19 (docs/milestones/M4.19.md §5).
-  if (bots && !isValidTimeZone(bots.value.timezone)) {
-    issues.push(issueAt(bots.source, ['timezone'], `unknown time zone ${bots.value.timezone}`));
+  if (bots) {
+    issues.push(
+      ...checkBots({
+        bots,
+        balance: balance?.value,
+        filter: moderation?.value.filter,
+        catalogs: [...catalogs.values()].map(({ catalog }) => catalog),
+      }),
+    );
   }
   // M4.3 (docs/milestones/M4.3.md §4.3, §5.4).
   if (assets) issues.push(...(await checkAssetManifest({ contentDir, assets })));

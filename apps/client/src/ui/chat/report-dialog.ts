@@ -9,6 +9,7 @@ import type { ChatController } from '../../chat/chat-controller';
 import type { Translate } from '../../i18n/translator';
 import { button, el } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
+import { fixedShellPanel } from '../shell-panel';
 
 export interface ReportDialogOptions {
   t: Translate;
@@ -92,9 +93,9 @@ export function openReportDialog(options: ReportDialogOptions): OverlayHandle {
   }
   refresh();
 
-  const form = el(
-    'form',
-    { className: 'form chat-report__form', attrs: { novalidate: '' } },
+  const fields = el(
+    'div',
+    { className: 'form' },
     categories,
     el(
       'div',
@@ -112,6 +113,11 @@ export function openReportDialog(options: ReportDialogOptions): OverlayHandle {
       text: t('ui.moderation.report_note_hint'),
       attrs: { id: `${id}-hint` },
     }),
+  );
+  const form = el(
+    'form',
+    { className: 'form chat-report__form', attrs: { novalidate: '' } },
+    fields,
     el('div', { className: 'shell-panel__actions' }, cancel, submit),
   );
   form.addEventListener('submit', (event) => {
@@ -122,9 +128,9 @@ export function openReportDialog(options: ReportDialogOptions): OverlayHandle {
     handle?.close();
   });
 
-  const content = el(
-    'section',
-    { className: 'shell-panel chat-report' },
+  const content = fixedShellPanel(
+    'chat-report',
+    fields,
     el('h2', {
       className: 'shell-panel__title',
       text: t('ui.moderation.report_title', { name }),

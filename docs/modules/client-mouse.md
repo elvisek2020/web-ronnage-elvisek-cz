@@ -100,7 +100,7 @@ nikdy neútočí). Kořist je v `classify` druh
 `loot` a `WorldView.pick` zahrnuje dropy, které vlastní postava smí sebrat (přednost před
 mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectHit`), levý klik na ně dává záměr `pickup`
 (`docs/modules/client-inventory.md`). Lidé mají druh `npc` a id výběru `-1000 − index`
-(`npcPickId`), které nikdy nejde na server; totem síně slávy má `-300 − index` a otevře okno ([client-fame.md](client-fame.md)).
+(tabulka `render/pick-ids.ts`), které nikdy nejde na server; totem síně slávy má `-300 − index` a otevře okno ([client-fame.md](client-fame.md)).
 
 ## Sezení
 
@@ -109,7 +109,7 @@ mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectH
   a `/vstat` (jen vstát), řádek nápovědy `ui.rest.chat_help`.
 - **`App.requestSit(desired)`** (`toggleSit` = opak posledního `sit_state`): jen živá postava ve
   světě se spojením; stisky do 500 ms od posledního odeslání se zahodí (`SitPressGate`, server
-  dovolí 2/s). Před sednutím klient uvolní řízení klávesami (`takeOverFromKeys`), aby heartbeat
+  dovolí 2/s). Před sednutím klient uvolní řízení klávesami (`releaseKeys`, druh záměru `sit_down`), aby heartbeat
   nedržel mrtvý záměr. Po odeslání `sit {sit: false}` nastaví `standPending` (do příštího
   `sit_state`).
 - **Nejdřív vstaň (M4.9, §5.3):** vsedě postava nechodí, hráč musí nejdřív vstát (`V`, tlačítko,

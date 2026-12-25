@@ -1,0 +1,3502 @@
+/**
+ * M4.20, step R2 (docs/milestones/M4.20.md): the client trace. The real client (`main.ts`: App, HUD, windows, keys,
+ * connection) runs in Node against a page, a server, a world and a sound that only write down what happens
+ * (`fake-browser.ts`, `fake-room.ts`, `recorder.ts`). Every scene is a list of actions of a player or the server; the
+ * files in `__traces__` say what the client did after each. A step of the rebuild must not change a line.
+ *
+ * It proves the order of messages, intents and windows. It does not see layout, CSS, dragging, drawing (canvas and
+ * WebGL) and the numbers of the combat HUD: those need the walk by hand.
+ *
+ * A changed file is reviewed line by line (`vitest -u` writes it, `CI=true` never does).
+ */
+import { readFileSync } from 'node:fs';
+import { openCollisionGrid } from '@ronnage/shared';
+import type { CombatEventMessage, ServerMessages, SteerAckMessage } from '@ronnage/protocol';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Tutorial, ZoneScene } from '@ronnage/content-schema';
+import type { GameAudio } from '../audio';
+import type * as Features from '../features';
+import { NPC_TALK } from '../features/npc/public';
+import type { ClientFeature } from '../host/context';
+import type { MessageParams } from '../i18n/translator';
+import type { CharacterPreviewOptions } from '../render/character-preview';
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_STORAGE_KEY,
+  SETTINGS_VERSION,
+} from '../settings/settings-schema';
+import type * as AtlasPaint from '../ui/atlas/atlas-paint';
+import {
+  closePage,
+  dispatch,
+  openPage,
+  settle,
+  type Page,
+  type TraceElement,
+} from './fake-browser';
+import {
+  CHARACTER,
+  ERRANDS,
+  FAME,
+  FakeServer,
+  GUIDE,
+  INVENTORY,
+  ITEMS,
+  META,
+  NPCS,
+  QUESTS,
+  SCENE,
+  SELF,
+  SESSION,
+  SKILLS,
+  WELCOME,
+  ZONE,
+  bagItem,
+  drop,
+  mob,
+  player,
+  questEntry,
+  questLog,
+  sdkDouble,
+  type FakeRoom,
+} from './fake-room';
+import {
+  ApiDouble,
+  HudReader,
+  Trace,
+  createAudioDouble,
+  createPreviewDouble,
+  barWords,
+  createWorldDouble,
+  words,
+  type WorldDouble,
+} from './recorder';
+
+/** What the replaced modules reach for; every page puts its own things in. */
+const seam: { server: FakeServer; trace: Trace; world: WorldDouble; audio: GameAudio } = vi.hoisted(
+  () => ({}) as never,
+);
+
+vi.mock('@colyseus/sdk', () => sdkDouble(() => seam.server));
+vi.mock('../render', () => ({
+  WorldView: class {
+    constructor() {
+      return seam.world.view;
+    }
+  },
+}));
+vi.mock('../audio', async (original) => ({
+  ...(await original<object>()),
+  createGameAudio: () => seam.audio,
+}));
+/** Texts are their keys and parameters, so no wording is in a trace. */
+vi.mock('../i18n', () => {
+  const t = (key: string, params?: MessageParams) =>
+    params ? `${key}(${Object.values(params).join(',')})` : key;
+  return { t, LOCALE: 'cs', i18nKeys: () => [], createTranslator: () => t };
+});
+vi.mock('../render/character-preview', async (original) => ({
+  ...(await original<object>()),
+  createCharacterPreview: (options: CharacterPreviewOptions) =>
+    createPreviewDouble(seam.trace, options),
+}));
+vi.mock('../render/zone-scenes', () => ({ loadZoneScene: () => Promise.resolve(SCENE) }));
+vi.mock('../render/zone-collision', () => {
+  const grid = () => {
+    const open = openCollisionGrid(200, 200);
+    // A rock where one would stop at the totem beside the smith.
+    for (let z = 46; z < 49; z++)
+      for (let x = 122; x < 125; x++) open.blocked[z * open.cols + x] = 1;
+    return Promise.resolve(open);
+  };
+  return {
+    loadZoneCollision: grid,
+    loadMapCollision: grid,
+    preloadZoneCollision: () => Promise.resolve(),
+  };
+});
+/** The atlas opens and works, only its paper stays white: painting it is slow and nobody looks. */
+vi.mock('../ui/atlas/atlas-paint', async (original) => ({
+  ...(await original<typeof AtlasPaint>()),
+  createAtlasPainter: ({
+    width_m: width,
+    depth_m: height,
+  }: ZoneScene): AtlasPaint.AtlasPainter => ({
+    raster: { width, height, pxPerM: 1, data: new Uint8ClampedArray(width * height * 4) },
+    rowsDone: height,
+    done: true,
+    step: () => true,
+  }),
+}));
+vi.mock('../quests/quest-catalog', () => ({ loadQuestCatalog: () => Promise.resolve(QUESTS) }));
+
+/** A Wednesday noon; the client must not care. */
+const NOON = new Date('2026-12-23T11:00:00Z');
+/** One frame of the page (ms). */
+const FRAME_MS = 50;
+
+const KEYS: Readonly<Record<string, string>> = {
+  Escape: 'Escape',
+  Enter: 'Enter',
+  Space: ' ',
+  Tab: 'Tab',
+  F10: 'F10',
+  Equal: '=',
+  ShiftLeft: 'Shift',
+};
+const keyOf = (code: string) =>
+  KEYS[code] ??
+  (code.startsWith('Arrow') ? code : code.replace(/^(?:Key|Digit)/u, '').toLowerCase());
+
+/** The left button of a mouse, held. */
+const MOUSE = { isPrimary: true, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1 };
+
+interface At {
+  readonly x: number;
+  readonly z: number;
+}
+/** Places of the small world. */
+const MEADOW = { x: 30, z: 40 };
+/** At the totem of the town, and at the known waystone a few steps from it (still in sight of the totem). */
+const SQUARE = { x: 39, z: 21.5 };
+const STONE = { x: 38, z: 23 };
+const REEVE = { x: 20, z: 20 };
+const SMITH = { x: 60, z: 20 };
+const TOTEM = { x: 40, z: 20 };
+const HERB = { x: 100, z: 20 };
+const HERB2 = { x: 120, z: 20 };
+/** Creatures: one a step away, one that has to be walked to. */
+const WOLF = 21;
+const FAR_WOLF = 22;
+const FRIEND = 8;
+const DROP = 31;
+
+/** One step of the guide per thing the app tells it. */
+const step = (id: string, trigger: Tutorial['steps'][number]['trigger']) => ({
+  id,
+  title_key: `guide.${id}`,
+  text_key: `guide.${id}.text`,
+  keys: {},
+  trigger,
+});
+const FIRST_STEPS: Tutorial = {
+  version: 1,
+  auto_start_max_level: 5,
+  steps: [
+    step('move', { type: 'move', distance_m: 1 }),
+    step('run', { type: 'run', distance_m: 1 }),
+    step('target', { type: 'target' }),
+    step('attack', { type: 'auto_attack' }),
+    step('map', { type: 'open_panel', panel: 'map' }),
+    step('character', { type: 'open_panel', panel: 'character' }),
+    step('talk', { type: 'talk' }),
+  ],
+};
+
+/** Who comes into the world. */
+interface Visit {
+  readonly role?: 'player' | 'gm';
+  /** Known waystones, both by default. */
+  readonly stones?: string[];
+  /** The first-steps guide runs. */
+  readonly guide?: boolean;
+  /** Query of the address. */
+  readonly search?: string;
+  /** Settings as the browser kept them. */
+  readonly settings?: object;
+  /** The chat shows the diary (Deník) instead of everything. */
+  readonly diary?: boolean;
+  /** Running quests at the entry, „Bylinky“ (`quest.herbs`) by default. */
+  readonly quests?: readonly string[];
+  /** Other records of the browser. */
+  readonly records?: Readonly<Record<string, string>>;
+}
+
+/** One browser with the client in it. */
+class Play {
+  /** Time after every action: 0 = the next one comes at once. The HUD measures itself every 200 ms. */
+  beatMs = 0;
+  private readonly hud: HudReader;
+  private readonly drawn = new Set<string>();
+  private readonly soundListeners = new Set<unknown>();
+  readonly page: Page;
+  readonly server: FakeServer;
+  readonly world: WorldDouble;
+  readonly api: ApiDouble;
+
+  constructor(
+    readonly trace: Trace,
+    title: string,
+    { guide, search, settings, records }: Visit = {},
+  ) {
+    trace.scene(title);
+    trace.muted = false;
+    this.page = openPage({
+      now: NOON,
+      ...(search === undefined ? {} : { search }),
+      stored: {
+        ...records,
+        ...(settings === undefined ? {} : { [SETTINGS_STORAGE_KEY]: JSON.stringify(settings) }),
+      },
+      hooks: {
+        data: (name, value) => {
+          if (name === 'notice') this.trace.log(`notice ${value}`);
+        },
+        drawnText: (text) => void this.drawn.add(text),
+        animated: (className) => {
+          if (className.includes('hazard-edge')) this.trace.log('the edge of the picture flares');
+        },
+      },
+    });
+    this.server = new FakeServer((line) => trace.log(line));
+    this.world = createWorldDouble(trace);
+    this.api = new ApiDouble(trace, {
+      'GET /api/meta': META,
+      'POST /api/auth/refresh': SESSION,
+      'POST /api/auth/login': SESSION,
+      'POST /api/auth/logout': undefined,
+      'GET /api/characters': { characters: [CHARACTER], maxCharacters: 3 },
+      'GET /api/settings': { sections: [] },
+      'PUT /api/settings': { sections: [] },
+      'GET /api/hall-of-fame': FAME,
+    });
+    Object.assign(seam, {
+      server: this.server,
+      trace,
+      world: this.world,
+      audio: createAudioDouble(trace, this.soundListeners),
+    });
+    const globals = {
+      fetch: this.api.fetch,
+      __APP_VERSION__: 'client',
+      __CONTENT_HASH__: 'content',
+      __AUDIO_MANIFEST__: null,
+      __RENDER_CATALOG__: null,
+      __WORLD_GUIDE__: GUIDE,
+      __SKILL_CATALOG__: SKILLS,
+      __ITEM_CATALOG__: ITEMS,
+      __NPC_GUIDE__: NPCS,
+      __TUTORIAL__: guide ? FIRST_STEPS : null,
+      __CHAT_FILTER__: null,
+      __GM_CONTEXT_MUTE_MINUTES__: 15,
+      __ADMIN_CATALOG__: {
+        invasions: [],
+        xpBoostMaxFactor: 3,
+        mutePresetsMinutes: [15],
+        banPresetsDays: [1],
+        maintenancePresetsMinutes: [10],
+        superSpeedFactor: 3,
+      },
+    };
+    for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
+    this.hud = new HudReader(trace, this.page.hud, this.world, this.drawn);
+  }
+
+  get room(): FakeRoom {
+    return this.server.room;
+  }
+
+  // --- time ---
+
+  private async quiet(): Promise<void> {
+    await settle();
+    await settle();
+  }
+
+  /** Lets `ms` pass, frame by frame. */
+  private async run(ms: number): Promise<void> {
+    for (let left = ms; left > 0; left -= FRAME_MS) {
+      vi.advanceTimersByTime(Math.min(FRAME_MS, left));
+      await this.quiet();
+      this.frame();
+    }
+  }
+
+  /** A hidden tab draws nothing. */
+  private frame(): void {
+    if (document.hidden) return;
+    this.page.frame();
+    this.world.frame();
+  }
+
+  /** One action of the scene: what happens, a frame, then what the player sees. */
+  async act(text: string, run: () => void = () => undefined): Promise<void> {
+    this.trace.action(text);
+    run();
+    await this.quiet();
+    this.frame();
+    await this.quiet();
+    if (this.beatMs > 0) {
+      vi.advanceTimersByTime(this.beatMs);
+      await this.quiet();
+      this.frame();
+    }
+    this.hud.read();
+  }
+
+  async wait(ms: number, why = ''): Promise<void> {
+    this.trace.action(`${ms} ms pass${why && ` (${why})`}`);
+    await this.run(ms);
+    this.hud.read();
+  }
+
+  /** Runs `part` without writing it down. */
+  async quietly(part: () => Promise<void>): Promise<void> {
+    const before = this.trace.muted;
+    this.trace.muted = true;
+    await part();
+    this.trace.muted = before;
+  }
+
+  /** What is bound and what still runs: a world that was left must leave nothing behind. */
+  async leftovers(): Promise<void> {
+    await this.act('listeners and timers of the page', () => {
+      const { window: onWindow, document: onDocument } = this.page.bound();
+      this.trace.log(`window: ${onWindow.join(' ')}`);
+      this.trace.log(`document: ${onDocument.join(' ')}`);
+      this.trace.log(`timers: ${vi.getTimerCount()}, frames: ${this.page.waitingFrames}`);
+      this.trace.log(`listeners of the sound: ${this.soundListeners.size}`);
+    });
+  }
+
+  /** Reads what no line follows by itself: the words of a part of the page. */
+  async look(what: string, selector: string): Promise<void> {
+    await this.act(`look at ${what}`, () => {
+      const part = this.page.hud.querySelector<TraceElement>(selector);
+      const off = part?.classList.contains('hud__info--off') ? ' (off)' : '';
+      this.trace.log(`reads: ${words(part ?? undefined) || '-'}${off}`);
+      const chosen = part?.querySelectorAll('[aria-selected="true"], [aria-pressed="true"]') ?? [];
+      if (chosen.length > 0) this.trace.log(`chosen: ${chosen.map(words).join(' | ')}`);
+    });
+  }
+  /** The bar, the numbers above it and the buttons beside it. */
+  async lookAtBar(): Promise<void> {
+    await this.act('look at the bar', () => {
+      const { hud } = this.page;
+      this.trace.log(`bar: ${barWords(hud.querySelectorAll('.action-slot'))}`);
+      this.trace.log(`numbers: ${words(hud.querySelector('.vitals') ?? undefined)}`);
+      this.trace.log(`cast: ${words(hud.querySelector('.cast-bar--own') ?? undefined) || '-'}`);
+      this.trace.log(`buttons: ${hud.querySelectorAll('.hud-menu').map(words).join(' ')}`);
+    });
+  }
+
+  // --- the player ---
+
+  private get focused(): TraceElement {
+    return document.activeElement as unknown as TraceElement;
+  }
+
+  private keyDown(code: string, repeat = false): void {
+    const key = keyOf(code);
+    const at = this.focused;
+    const event = dispatch(at, 'keydown', { code, key, repeat, isComposing: false });
+    // Neither the browser nor (for Esc) anybody after the handler gets it.
+    if (event.defaultPrevented) this.trace.log('the key is taken');
+    // What a browser does with Enter and Space on a button by itself.
+    if (!event.defaultPrevented && !repeat && (key === 'Enter' || key === ' ')) {
+      if (at.tagName === 'BUTTON' && !at.disabled) dispatch(at, 'click', { detail: 0 });
+    }
+  }
+
+  async press(code: string, why = ''): Promise<void> {
+    await this.act(`key ${code}${why && ` (${why})`}`, () => {
+      this.keyDown(code);
+      dispatch(this.focused, 'keyup', { code, key: keyOf(code) });
+    });
+  }
+  async hold(code: string): Promise<void> {
+    await this.act(`hold ${code}`, () => this.keyDown(code));
+  }
+  async release(code: string): Promise<void> {
+    await this.act(`let go of ${code}`, () =>
+      dispatch(this.focused, 'keyup', { code, key: keyOf(code) }),
+    );
+  }
+
+  async click(what: string, at: At): Promise<void> {
+    await this.act(`click ${what}`, () => this.mouse(at, 0));
+  }
+  async rightClick(what: string, at: At): Promise<void> {
+    await this.act(`right click ${what}`, () => this.mouse(at, 2));
+  }
+  private mouse(at: At, button: 0 | 2): void {
+    const pointer = { button, pointerId: 1, ...this.world.screen(at) };
+    dispatch(this.page.canvas, 'pointerdown', pointer);
+    dispatch(this.page.canvas, 'pointerup', pointer);
+  }
+
+  /** What a finger does to the world, in points of the screen from the place `at`. */
+  finger(
+    type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+    at: At,
+    { id = 1, dx = 0, dy = 0 }: { id?: number; dx?: number; dy?: number } = {},
+  ): void {
+    const { clientX, clientY } = this.world.screen(at);
+    dispatch(this.page.canvas, type, {
+      pointerType: 'touch',
+      pointerId: id,
+      isPrimary: id === 1,
+      button: type === 'pointermove' ? -1 : 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+      clientX: clientX + dx,
+      clientY: clientY + dy,
+    });
+  }
+  async tap(what: string, at: At): Promise<void> {
+    await this.act(`tap ${what}`, () => {
+      this.finger('pointerdown', at);
+      this.finger('pointermove', at, { dx: 3, dy: 2 });
+      this.finger('pointerup', at, { dx: 3, dy: 2 });
+    });
+  }
+
+  /** A drag of the left button from a part of the page; `under` = what lies where it is let go. */
+  lift(selector: string): void {
+    dispatch(this.element(selector), 'pointerdown', { ...MOUSE, clientX: 500, clientY: 850 });
+    this.carry(600, 400);
+  }
+  carry(clientX: number, clientY: number, under: string | null = null): void {
+    this.page.under = under === null ? null : this.element(under);
+    dispatch('window', 'pointermove', { ...MOUSE, clientX, clientY });
+  }
+  letGo(clientX: number, clientY: number, under: string | null = null): void {
+    this.carry(clientX, clientY, under);
+    dispatch('window', 'pointerup', { ...MOUSE, buttons: 0, clientX, clientY });
+  }
+
+  private element(selector: string): TraceElement {
+    const found = this.page.hud.querySelector<TraceElement>(selector);
+    if (!found) throw new Error(`no ${selector} on the page`);
+    return found;
+  }
+  async button(selector: string): Promise<void> {
+    await this.act(`button ${selector}`, () => this.element(selector).click());
+  }
+  /** An item of the game menu by its text key. */
+  menuItem(key: string): void {
+    this.labelled('.menu-item__label', key);
+  }
+  /** A button of the notice „the connection is over“. */
+  noticeButton(index: number): void {
+    const button = this.page.hud.querySelectorAll('.hud__notice-actions button')[index];
+    if (!button) throw new Error(`no button ${index} in the notice`);
+    button.click();
+  }
+  /** A row of the talk by its text key. */
+  row(key: string): void {
+    this.labelled('.rl-choice__label', key);
+  }
+  /** A button anywhere on the page by the start of its text. */
+  textButton(key: string): void {
+    const button = this.page.hud
+      .querySelectorAll('button')
+      .find((node) => !node.isHiddenDeep && words(node).startsWith(key));
+    if (!button) throw new Error(`no button ${key}`);
+    button.click();
+  }
+  private chatTab(key: string): void {
+    this.labelled('.chat__tab-label', key);
+  }
+  /** Clicks the button around the label with this text. */
+  private labelled(selector: string, key: string): void {
+    const labels = this.page.hud.querySelectorAll(selector);
+    const label = labels.find(({ textContent }) => textContent === key);
+    if (!label?.parent) throw new Error(`no ${selector} ${key}`);
+    label.parent.click();
+  }
+  /** A waystone in the list of the atlas by its name. */
+  stone(key: string): void {
+    const row = this.page.hud
+      .querySelectorAll('.world-atlas__stone')
+      .find(({ textContent }) => textContent.includes(key));
+    const go = row?.querySelector('button');
+    if (!go) throw new Error(`no stone ${key}`);
+    go.click();
+  }
+  /** A click in the middle of something that asks where it was hit. */
+  clickOn(selector: string): void {
+    const at = this.element(selector);
+    const { left, top, width, height } = at.getBoundingClientRect();
+    dispatch(at, 'click', { button: 0, clientX: left + width / 2, clientY: top + height / 2 });
+  }
+  doubleClick(selector: string): void {
+    const at = this.element(selector);
+    at.click();
+    dispatch(at, 'click', { button: 0, detail: 2 });
+  }
+  /** „Na lištu“ of the last skill in the open book. */
+  addFromBook(): void {
+    this.page.hud.querySelectorAll('.skill-book__add').at(-1)?.click();
+  }
+  context(selector: string): void {
+    dispatch(this.element(selector), 'contextmenu', { button: 2 });
+  }
+  write(selector: string, text: string): void {
+    const at = this.element(selector);
+    at.value = text;
+    dispatch(at, 'input');
+  }
+  /** The slider is let go. */
+  changed(selector: string): void {
+    dispatch(this.element(selector), 'change');
+  }
+  focus(selector: string): void {
+    this.element(selector).focus();
+  }
+  focusChat(): void {
+    this.focus('.chat__input');
+  }
+  async chat(text: string): Promise<void> {
+    await this.act(`chat ${text}`, () => {
+      this.keyDown('Enter');
+      const input = this.element('.chat__input');
+      input.focus();
+      input.value = text;
+      dispatch(input, 'input');
+      dispatch(input, 'keydown', { code: 'Enter', key: 'Enter' });
+      this.focused.blur();
+    });
+  }
+  /** A click into the open atlas, `x`/`z` metres from the own character. */
+  async clickAtlas(dx: number, dy: number): Promise<void> {
+    await this.act(`click the atlas at ${dx}/${dy} px from the middle`, () => {
+      const at = this.element('.world-atlas__viewport');
+      const box = at.getBoundingClientRect();
+      const pointer = {
+        button: 0,
+        pointerId: 1,
+        clientX: box.left + box.width / 2 + dx,
+        clientY: box.top + box.height / 2 + dy,
+      };
+      dispatch(at, 'pointerdown', pointer);
+      dispatch(at, 'pointerup', pointer);
+    });
+  }
+
+  // --- the server ---
+
+  async say<K extends keyof ServerMessages>(type: K, payload: ServerMessages[K]): Promise<void> {
+    await this.act(`server ${type} ${JSON.stringify(payload)}`, () =>
+      this.room.emit(type, payload),
+    );
+  }
+  /** Several messages of one step of the server: nothing happens between them. */
+  async sayAll(why: string, run: (room: FakeRoom) => void): Promise<void> {
+    await this.act(`server: ${why}`, () => run(this.room));
+  }
+  /** The own character stands there now, in the state and in the picture. */
+  async stand(where: string, at: At): Promise<void> {
+    await this.act(`the character stands ${where}`, () => this.put(at));
+  }
+  private put({ x, z }: At): void {
+    this.world.pose = { x, z, heading: 0 };
+    this.room.state.change('players', SELF, { x, z });
+  }
+
+  /** Newest `seq` that went out, for answers of the server. */
+  get seq(): number {
+    return this.trace.lastSeq;
+  }
+  /** The server plans the way of the newest intent. */
+  async path(to: At, over: Partial<ServerMessages['path']> = {}): Promise<void> {
+    const from = this.world.pose ?? MEADOW;
+    await this.say('path', {
+      seq: this.seq,
+      tick: 1,
+      speed: 9,
+      points: [from.x, from.z, to.x, to.z],
+      ...over,
+    });
+  }
+
+  // --- beginnings ---
+
+  async load(): Promise<void> {
+    vi.resetModules();
+    this.trace.action('the page is opened');
+    await import('../main');
+    await this.quiet();
+    this.frame();
+    this.hud.read();
+  }
+
+  /** Everything the server says after `self`, in its order. */
+  owner(room: FakeRoom, over: Visit = {}): void {
+    room.emit('run_state', { run: true, locked: false });
+    room.emit('sit_state', { sitting: false, regenFactor: 1 });
+    room.emit('vitals', { hp: 90, maxHp: 100, mp: 40, maxMp: 50 });
+    room.emit('progress', { level: 5, xp: 10, xpToNext: 100, sp: 0 });
+    room.emit('inventory', INVENTORY);
+    room.emit('skills', { known: SKILLS.classes[CHARACTER.classId] ?? [] });
+    room.emit('cooldowns', { gcdMs: 0, gcdTotalMs: 0, entries: [] });
+    room.emit('hotbar', {
+      slots: [
+        { type: 'skill', id: 'skill.heavy_blow' },
+        { type: 'skill', id: 'skill.spark_rune' },
+        { type: 'skill', id: 'skill.iron_skin' },
+        { type: 'skill', id: 'skill.ward_rune' },
+        { type: 'item', id: 'item.draught' },
+        { type: 'draught', id: 'healing' },
+        { type: 'item', id: 'item.gone' },
+        null,
+        null,
+        null,
+      ],
+    });
+    room.emit('chat_status', { role: over.role ?? 'player', mutedUntil: null });
+    room.emit('discoveries', { waystones: over.stones ?? ['near', 'far'], landmarks: [] });
+    room.emit('travel_state', { to: null, castMs: 0, remainingMs: 0, cooldownMs: 0 });
+    const quests = over.quests ?? ['quest.herbs'];
+    room.emit('quest_log', questLog({ active: quests.map((id) => questEntry(id)) }));
+  }
+
+  /** Who is around: two creatures, a friend, a drop far enough not to be „at hand“. */
+  crowd(room: FakeRoom): void {
+    room.state.add('mobs', mob(WOLF));
+    room.state.add('mobs', mob(FAR_WOLF, { x: 60, z: 60, targetId: SELF }));
+    room.state.add('players', player(FRIEND, { x: 34, z: 44, targetId: WOLF }));
+    room.state.add('loot', drop(DROP, { x: 80, z: 60 }));
+  }
+
+  async lobby(): Promise<void> {
+    await this.load();
+    await this.button('[data-item="continue"]');
+  }
+
+  async arrive(over: Visit = {}): Promise<void> {
+    const { room } = this;
+    await this.sayAll('welcome and self', () => {
+      room.emit('welcome', WELCOME);
+      room.emit('self', { entityId: SELF });
+      this.owner(room, over);
+      room.state.add('players', player(SELF));
+      this.world.pose = { ...MEADOW, heading: 0 };
+      room.state.count(2, 3);
+      this.crowd(room);
+    });
+    await this.act('the picture is complete', () => this.world.built());
+  }
+
+  /** In the world, everything before it not written down. */
+  async enter(over: Visit = {}): Promise<this> {
+    await this.quietly(async () => {
+      await this.lobby();
+      await this.button('[data-testid="lobby-enter"]');
+      await this.arrive(over);
+      // The sending gates of the entry are over; nothing to see in between.
+      vi.advanceTimersByTime(1000);
+      await this.act('a second later');
+      if (over.diary) await this.act('the diary', () => this.chatTab('ui.chat.tab_journal'));
+    });
+    return this;
+  }
+}
+
+// --- parts used by several scenes -------------------------------------------------------------------------
+
+const blow = (over: Partial<CombatEventMessage>): CombatEventMessage => ({
+  src: WOLF,
+  dst: SELF,
+  dmg: 4,
+  crit: false,
+  miss: false,
+  killed: false,
+  ...over,
+});
+/** Held by a web: no step. */
+const webbed: ServerMessages['effects']['list'][number] = {
+  skillId: 'skill.weaver_web',
+  kind: 'debuff',
+  remainingMs: 60_000,
+  totalMs: 60_000,
+  root: true,
+};
+const STATS: ServerMessages['stats'] = {
+  level: 5,
+  attributes: { str: 11, dex: 12, con: 13, int: 14, wis: 15, will: 16 },
+  maxHp: 100,
+  maxMp: 50,
+  patk: 21,
+  pdef: 22,
+  matk: 23,
+  mdef: 24,
+  atkSpeed: 1.25,
+  critChance: 0.05,
+  attackRange: 2,
+};
+const steerAck = (seq: number, over: Partial<SteerAckMessage>): SteerAckMessage => ({
+  seq,
+  steps: 1,
+  tick: 5,
+  x: MEADOW.x,
+  z: MEADOW.z,
+  active: true,
+  ...over,
+});
+const greeting = (npcId: string): ServerMessages['npc_dialogue'] => ({
+  npcId,
+  node: 'start',
+  textKey: `npc_text.${npcId}.start`,
+  options: [
+    ...(npcId === 'npc.smith'
+      ? [{ id: 'trade', kind: 'shop' as const, textKey: 'npc_text.trade' }]
+      : []),
+    { id: 'ask', kind: 'goto', textKey: 'npc_text.ask' },
+    { id: 'bye', kind: 'end', textKey: 'npc_text.bye' },
+  ],
+});
+const wares = (price = 40): ServerMessages['shop_open'] => ({
+  npcId: 'npc.smith',
+  shopId: 'shop.smith',
+  nameKey: 'shop.smith.name',
+  offers: [
+    { itemId: 'item.draught', price },
+    { itemId: 'item.club', price: 100 },
+  ],
+  buyback: [],
+});
+
+/** How every large window is opened by the player and the server. */
+const OPEN: Readonly<Record<string, (play: Play) => Promise<void>>> = {
+  character: (play) => play.press('KeyC', 'character'),
+  skills: (play) => play.press('KeyK', 'skill book'),
+  quests: (play) => play.press('KeyJ', 'quests'),
+  async dialogue(play) {
+    await play.click('the reeve', REEVE);
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+  },
+  async shop(play) {
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.say('shop_open', wares());
+  },
+  fame: (play) => play.click('the totem', TOTEM),
+  map: (play) => play.press('KeyM', 'map'),
+  menu: (play) => play.button('[data-testid="hud-menu-button"]'),
+};
+const WINDOWS = Object.keys(OPEN);
+const openWindow = async (play: Play, id: string) => {
+  await OPEN[id]?.(play);
+};
+
+/** The player's own intents, each with what the server says at once. */
+const INTENTS: Readonly<Record<string, (play: Play) => Promise<void>>> = {
+  walk: (play) => play.click('the ground', { x: 50, z: 80 }),
+  stop: (play) => play.press('KeyX', 'stop'),
+  async steer(play) {
+    await play.hold('KeyW');
+    await play.wait(450);
+    await play.release('KeyW');
+  },
+  attack: (play) => play.click('a creature', { x: 32, z: 40 }),
+  async 'attack by key'(play) {
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.press('KeyE', 'attack');
+  },
+  async 'skill at hand'(play) {
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.press('Digit1', 'skill on an enemy');
+  },
+  async 'skill from afar'(play) {
+    await play.rightClick('a far creature', { x: 60, z: 60 });
+    await play.press('Digit1', 'skill on an enemy');
+    await play.sayAll('it walks there first', (room) => {
+      const { seq } = play;
+      room.emit('skill_approach', {
+        approach: { skillId: 'skill.heavy_blow', targetId: FAR_WOLF, seq },
+      });
+      room.emit('path', { seq, tick: 1, speed: 9, points: [30, 40, 59, 59] });
+    });
+  },
+  async cast(play) {
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.press('Digit2', 'skill with a cast');
+    await play.say('cast', { skillId: 'skill.spark_rune', targetId: WOLF, castMs: 1500 });
+  },
+  'skill on oneself': (play) => play.press('Digit3', 'skill on oneself'),
+  sit: (play) => play.press('KeyV', 'sit or stand'),
+  async talk(play) {
+    await play.click('the smith', SMITH);
+    await play.path(SMITH);
+  },
+  'use an object': (play) => play.click('the second herb', HERB2),
+  'pick up': (play) => play.click('a drop', { x: 80, z: 60 }),
+  'read the hall': (play) => play.click('the totem', TOTEM),
+  async travel(play) {
+    await play.stand('at the waystone', STONE);
+    await play.wait(300);
+    await play.button('.travel-panel__go');
+  },
+  'use a draught': (play) => play.press('Digit5', 'draught'),
+  'select only': (play) => play.rightClick('a friend', { x: 34, z: 44 }),
+  'clear the target': async (play) => {
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.press('Escape');
+  },
+};
+
+/** The way to a place farther than one leg; the server names both ends. */
+const longWalk = async (play: Play) => {
+  await play.click('the ground far away', { x: 190, z: 190 });
+  await play.path({ x: 90, z: 90 }, { route: { x: 190, z: 190, remainingM: 220 } });
+  walkSeq = play.seq;
+};
+let walkSeq = 0;
+/** The marker on the ground moves to the end of the leg, if there still is a walk. */
+const walkEnds = (play: Play) =>
+  play.say('route_ended', { seq: walkSeq, reason: 'combat', i18nKey: 'notice.route.combat' });
+
+/** What was going on before an intent, and what shows whether it still does. */
+interface Before {
+  readonly begin: (play: Play) => Promise<void>;
+  readonly proof: (play: Play) => Promise<void>;
+}
+const BEFORE: Readonly<Record<string, Before>> = {
+  'on the way to a person': {
+    begin: async (play) => {
+      await play.click('the reeve', REEVE);
+      await play.path(REEVE);
+    },
+    proof: () => Promise.resolve(),
+  },
+  'on the way to a herb': {
+    begin: (play) => play.click('a herb', HERB),
+    proof: (play) => play.stand('at the herb', HERB),
+  },
+  'on the way to a totem': {
+    begin: (play) => play.click('the totem', TOTEM),
+    proof: (play) => play.stand('at the totem', SQUARE),
+  },
+  'on a long walk': { begin: longWalk, proof: walkEnds },
+  // After an attack or a pickup a character that stands does not go on, even before its first step.
+  'on a long walk, no step taken yet': {
+    begin: longWalk,
+    proof: async (play) => {
+      await play.sayAll('it stands', (room) =>
+        room.state.change('players', SELF, { moving: false }),
+      );
+      await walkEnds(play);
+    },
+  },
+  'in a fight': {
+    begin: async (play) => {
+      await play.click('a creature', { x: 32, z: 40 });
+      await play.say('auto_attack', { target: WOLF });
+      await play.wait(300);
+    },
+    proof: async (play) => {
+      await play.wait(300);
+      await play.click('the same creature', { x: 32, z: 40 });
+    },
+  },
+  'with a key held': {
+    begin: (play) => play.hold('KeyW'),
+    proof: async (play) => {
+      await play.wait(450);
+      await play.release('KeyW');
+    },
+  },
+  'reading the hall of fame': {
+    begin: async (play) => {
+      await play.stand('at the totem', SQUARE);
+      await play.click('the totem', TOTEM);
+    },
+    proof: () => Promise.resolve(),
+  },
+};
+
+// --- scenes -----------------------------------------------------------------------------------------------
+
+describe('client trace (M4.20)', () => {
+  afterEach(() => closePage());
+
+  const file = (name: string, scenes: (trace: Trace) => Promise<void>) => {
+    it(name, async () => {
+      const trace = new Trace();
+      await scenes(trace);
+      closePage();
+      trace.muted = false;
+      await expect(trace.text()).toMatchFileSnapshot(`./__traces__/client-${name}.txt`);
+    });
+  };
+  /** A fresh page in the world. */
+  const world = async (trace: Trace, title: string, over: Visit = {}) => {
+    closePage();
+    return new Play(trace, title, over).enter(over);
+  };
+
+  file('entry', async (trace) => {
+    const play = new Play(trace, 'from the title screen into the world and back');
+    await play.lobby();
+    await play.leftovers();
+    await play.button('[data-testid="lobby-enter"]');
+    const { room } = play;
+    await play.say('welcome', WELCOME);
+    await play.say('self', { entityId: SELF });
+    await play.sayAll('everything about the own character', () => play.owner(room));
+    await play.sayAll('the state', () => {
+      room.state.add('players', player(SELF));
+      play.world.pose = { ...MEADOW, heading: 0 };
+      room.state.count(2, 3);
+      play.crowd(room);
+    });
+    await play.press('KeyC', 'behind the loading screen');
+    await play.click('the ground behind the loading screen', { x: 50, z: 80 });
+    await play.act('the picture is complete', () => play.world.built());
+    await play.wait(300);
+    await play.press('Escape');
+    await play.leftovers();
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    await play.wait(3000, 'short timers run out');
+    await play.leftovers();
+    await play.button('[data-testid="lobby-enter"]');
+    await play.arrive();
+    await play.press('Escape');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    await play.button('[data-testid="lobby-title"]');
+    await play.button('[data-item="logout"]');
+    await play.button('[data-testid="logout-confirm"]');
+
+    closePage();
+    const late = new Play(trace, 'the server does not answer, then it has another protocol');
+    late.api.once.set('GET /api/meta', [
+      null,
+      { status: 200, body: { ...META, protocolVersion: META.protocolVersion + 1 } },
+    ]);
+    await late.load();
+    await late.wait(1000, 'the retry');
+
+    closePage();
+    const unknown = new Play(trace, 'nobody is signed in');
+    unknown.api.once.set('POST /api/auth/refresh', [
+      { status: 401, body: { error: { code: 'unauthorized', i18nKey: 'error.unauthorized' } } },
+    ]);
+    await unknown.load();
+    await unknown.button('[data-item="play"]');
+    await unknown.press('Escape');
+
+    closePage();
+    const slow = new Play(trace, 'leaving before the world is there');
+    await slow.quietly(() => slow.lobby());
+    await slow.button('[data-testid="lobby-enter"]');
+    await slow.sayAll('welcome only', (now) => now.emit('welcome', WELCOME));
+    await slow.wait(16_000, 'the picture never comes');
+    await slow.act('it gives up waiting', () => slow.world.built());
+
+    closePage();
+    const back = new Play(trace, 'back from the loading screen while the server still thinks');
+    await back.quietly(() => back.lobby());
+    back.server.slow = true;
+    await back.quietly(() => back.button('[data-testid="lobby-enter"]'));
+    await back.wait(16_000);
+    await back.look('the loading screen', '.world-loading');
+    await back.act('„Zpět“', () => back.textButton('ui.world_loading.back'));
+    await back.act('the server lets it in after all', () => back.server.answer());
+    await back.wait(3000);
+
+    closePage();
+    const refused = new Play(trace, 'the server cannot be reached at the first entry');
+    await refused.quietly(() => refused.lobby());
+    refused.server.refusals.push(4500);
+    await refused.button('[data-testid="lobby-enter"]');
+    await refused.look('the loading screen', '.world-loading');
+    await refused.wait(1000, 'the next try');
+    await refused.look('the loading screen', '.world-loading');
+
+    closePage();
+    const taken = new Play(trace, 'the character is played somewhere else at the first entry');
+    await taken.quietly(() => taken.lobby());
+    taken.server.refusals.push(4006);
+    await taken.button('[data-testid="lobby-enter"]');
+    await taken.act('„Vstoupit znovu“', () => taken.noticeButton(0));
+    await taken.arrive();
+    await taken.wait(400);
+  });
+
+  file('intents', async (trace) => {
+    for (const [name, intent] of Object.entries(INTENTS)) {
+      await intent(await world(trace, `standing: ${name}`));
+    }
+    for (const [name, intent] of Object.entries(INTENTS)) {
+      const play = await world(trace, `sitting: ${name}`);
+      await play.quietly(() => play.say('sit_state', { sitting: true, regenFactor: 3 }));
+      await intent(play);
+    }
+
+    let play = await world(trace, 'the character sits down and stands up again');
+    await play.press('KeyV', 'sit');
+    await play.say('sit_state', { sitting: true, regenFactor: 3, reason: 'command' });
+    await play.click('the ground', { x: 50, z: 80 });
+    await play.click('the ground again at once', { x: 52, z: 80 });
+    await play.say('move_rejected', {
+      seq: play.seq,
+      reason: 'immobile',
+      i18nKey: 'error.sit_stand_first',
+    });
+    await play.wait(3000);
+    await play.press('KeyV', 'stand up');
+    await play.click('the ground before the answer', { x: 50, z: 80 });
+    await play.say('sit_state', { sitting: false, regenFactor: 1, reason: 'command' });
+    await play.press('KeyV', 'sit');
+    await play.say('sit_rejected', { reason: 'in_combat', i18nKey: 'error.sit_in_combat' });
+
+    play = await world(trace, 'the keys and the mouse');
+    await play.hold('KeyW');
+    await play.wait(400);
+    await play.say('steer_ack', steerAck(play.seq, {}));
+    await play.press('KeyR', 'walk instead of run, under way');
+    await play.wait(400);
+    await play.click('the ground, the key is still held', { x: 50, z: 80 });
+    await play.wait(400);
+    await play.release('KeyW');
+    await play.hold('KeyD');
+    await play.say('steer_ack', steerAck(play.seq, { active: false, ended: 'expired' }));
+    await play.wait(200);
+    await play.say('effects', {
+      entity: SELF,
+      list: [
+        {
+          skillId: 'skill.weaver_web',
+          kind: 'debuff',
+          remainingMs: 2000,
+          totalMs: 2500,
+          root: true,
+        },
+      ],
+      moveFactor: 1,
+    });
+    await play.say('steer_ack', steerAck(play.seq, { active: false, ended: 'immobile' }));
+    await play.wait(200);
+    await play.say('effects', { entity: SELF, list: [], moveFactor: 0.5 });
+    await play.wait(200);
+    await play.release('KeyD');
+    await play.press('KeyR', 'run again');
+    await play.press('KeyR', 'and not');
+    await play.wait(1000);
+
+    play = await world(trace, 'walk and run in a hurry, then a click');
+    await play.press('KeyR', 'walk');
+    await play.press('KeyR', 'run');
+    await play.click('the ground', { x: 50, z: 80 });
+    await play.press('KeyR', 'walk');
+    await play.click('the ground', { x: 52, z: 80 });
+    await play.wait(1000);
+    await play.press('KeyR', 'run');
+    await play.hold('KeyW');
+    await play.wait(1000);
+    await play.release('KeyW');
+
+    play = await world(trace, 'answers to the walks');
+    await play.click('the ground', { x: 50, z: 80 });
+    const first = play.seq;
+    await play.click('another place', { x: 60, z: 90 });
+    await play.path({ x: 50, z: 80 }, { seq: first });
+    await play.path({ x: 60, z: 90 }, { partial: true });
+    await play.path({ x: 60, z: 90 }, { retimed: true, speed: 5 });
+    await play.click('a long way', { x: 190, z: 190 });
+    await play.path({ x: 90, z: 90 }, { route: { x: 190, z: 190, remainingM: 200 } });
+    await play.path({ x: 190, z: 190 }, { extended: true });
+    await play.click('a rock', { x: 5, z: 190 });
+    await play.say('move_rejected', {
+      seq: play.seq,
+      reason: 'blocked',
+      i18nKey: 'error.move_blocked',
+    });
+    await play.click('four times', { x: 61, z: 91 });
+    await play.click('in a', { x: 62, z: 92 });
+    await play.click('row', { x: 63, z: 93 });
+    await play.wait(300);
+  });
+
+  file('intents-crossed', async (trace) => {
+    for (const [before, { begin, proof }] of Object.entries(BEFORE)) {
+      for (const [name, intent] of Object.entries(INTENTS)) {
+        const play = await world(trace, `${before}, then: ${name}`);
+        await play.quietly(() => begin(play));
+        await intent(play);
+        await proof(play);
+      }
+    }
+  });
+
+  file('windows', async (trace) => {
+    for (const under of WINDOWS) {
+      for (const over of WINDOWS) {
+        const play = await world(trace, `${under}, then ${over}`);
+        play.beatMs = 250;
+        await play.quietly(async () => {
+          await play.stand('at the totem', SQUARE);
+          await openWindow(play, under);
+        });
+        await openWindow(play, over);
+        await play.press('Escape');
+        await play.press('Escape');
+      }
+    }
+  });
+
+  file('windows-escape', async (trace) => {
+    for (const id of WINDOWS) {
+      const play = await world(trace, `Esc with a target and ${id}`);
+      await play.quietly(async () => {
+        await play.rightClick('a creature', { x: 32, z: 40 });
+        await play.stand('at the totem', SQUARE);
+        await openWindow(play, id);
+      });
+      for (let press = 0; press < 3; press++) await play.press('Escape');
+    }
+    let play = await world(trace, 'Esc inside the shop');
+    await play.quietly(async () => {
+      await play.rightClick('a creature', { x: 32, z: 40 });
+      await openWindow(play, 'shop');
+      await play.say('shop_open', wares(400));
+    });
+    await play.button('[data-testid="sale-open"]');
+    await play.press('Escape', 'the sale list');
+    await play.act('a double click on something dear', () =>
+      play.doubleClick('.shop-row[data-row="item.draught"]'),
+    );
+    await play.press('Escape', 'the question');
+    await play.press('Escape', 'the shop');
+    await play.press('Escape', 'the target');
+    await play.press('Escape', 'the menu');
+
+    for (const [id, page, key] of [
+      ['quests', '.quest-window', 'Enter'],
+      ['fame', '.fame-window', 'Enter'],
+      ['dialogue', '.npc-dialogue', 'Digit1'],
+      ['shop', '.shop-window', 'Enter'],
+    ] as const) {
+      play = await world(trace, `the keys of ${id} rest under the menu`);
+      await play.quietly(async () => {
+        await play.stand('at the totem', SQUARE);
+        await openWindow(play, id);
+      });
+      await play.button('[data-testid="hud-menu-button"]');
+      await play.press(key, 'under the menu');
+      await play.look('the window', page);
+      await play.press('ArrowRight');
+      await play.look('the window', page);
+      await play.press('Tab', 'it steps through the window, it takes no target');
+    }
+
+    play = await world(trace, 'Esc through everything at once');
+    await play.quietly(() => play.rightClick('a creature', { x: 32, z: 40 }));
+    await play.press('KeyC', 'character');
+    await play.press('KeyM', 'map');
+    await play.button('[data-testid="hud-menu-button"]');
+    await play.act('„Nastavení“', () => play.menuItem('ui.menu.settings'));
+    for (let press = 0; press < 5; press++) await play.press('Escape');
+  });
+
+  /** What closes a window, and what does not. */
+  const CLOSERS: Readonly<Record<string, (play: Play) => Promise<void>>> = {
+    'a blow': (play) => play.say('combat_events', { tick: 9, events: [blow({ miss: true })] }),
+    'death, told by the message': (play) => play.say('died', { killerId: WOLF }),
+    'death, seen in the state': (play) =>
+      play.sayAll('the state says dead', (room) =>
+        room.state.change('players', SELF, { dead: true, hpPct: 0 }),
+      ),
+    'another self in the same room': (play) => play.say('self', { entityId: SELF }),
+    'a drop of the connection and its return': async (play) => {
+      await play.act('the socket drops', () => play.room.drop());
+      await play.act('it comes back', () => play.room.reconnect());
+    },
+    'a new room': async (play) => {
+      await play.act('the connection is over', () => play.room.close());
+      await play.wait(1000, 'it joins again');
+    },
+    'walking away': (play) => play.stand('far away', { x: 90, z: 90 }),
+    'the way out of the world': async (play) => {
+      await play.act('the page goes away', () => dispatch('window', 'pagehide'));
+      await play.act('and comes back', () => dispatch('window', 'pageshow', { persisted: true }));
+    },
+  };
+  file('windows-closed', async (trace) => {
+    for (const id of WINDOWS) {
+      for (const [why, close] of Object.entries(CLOSERS)) {
+        const play = await world(trace, `${id}: ${why}`);
+        play.beatMs = 250;
+        await play.quietly(async () => {
+          await play.stand('at the totem', SQUARE);
+          await openWindow(play, id);
+        });
+        await close(play);
+      }
+    }
+    for (const [id, cross] of Object.entries({
+      character: '.character-window__close',
+      skills: '.skill-book__close',
+      quests: '.quest-window .rl-close',
+      dialogue: '.npc-dialogue .rl-close',
+      shop: '.shop-window .rl-close',
+      fame: '.fame-window .rl-close',
+    })) {
+      const play = await world(trace, `${id}: its cross`);
+      play.beatMs = 250;
+      await play.quietly(async () => {
+        await play.stand('at the totem', SQUARE);
+        await openWindow(play, id);
+      });
+      await play.button(cross);
+    }
+  });
+
+  file('death', async (trace) => {
+    const back = async (play: Play) => {
+      await play.button('.hud__death button');
+      await play.sayAll('it stands in the town again', (room) => {
+        room.state.change('players', SELF, { dead: false, hpPct: 100, x: 37, z: 27 });
+        play.world.pose = { x: 37, z: 27, heading: 0 };
+      });
+      await play.act('the figure is drawn elsewhere', () => play.world.jumped());
+      await play.act('that place is built', () => play.world.built());
+      await play.wait(400);
+    };
+    const dead = (play: Play) =>
+      play.sayAll('the state says dead', (room) =>
+        room.state.change('players', SELF, { dead: true, hpPct: 0 }),
+      );
+
+    let play = await world(trace, 'the message first, the state after it', { diary: true });
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.say('auto_attack', { target: WOLF });
+    await play.say('died', { killerId: WOLF, killerNameKey: 'mob.wolf.name' });
+    await dead(play);
+    await play.say('auto_attack', { target: null, reason: 'attacker_died' });
+    await play.click('the ground', { x: 50, z: 80 });
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.press('Digit3', 'skill');
+    await play.press('KeyC', 'character: it can be read');
+    await play.press('KeyJ', 'quests');
+    await play.press('Escape');
+    await play.press('Escape');
+    await play.press('Escape');
+    await back(play);
+    await play.click('the ground', { x: 50, z: 80 });
+
+    play = await world(trace, 'the state first, the message after it');
+    await dead(play);
+    await play.say('died', { killerId: FRIEND, killerName: 'Player8' });
+    await back(play);
+
+    play = await world(trace, 'on a long walk with the open map');
+    await play.click('the ground far away', { x: 190, z: 190 });
+    await play.path({ x: 90, z: 90 }, { route: { x: 190, z: 190, remainingM: 220 } });
+    await play.press('KeyM', 'map');
+    await play.say('died', { killerId: null });
+    await play.press('KeyM', 'map again');
+    await dead(play);
+    await play.say('move_rejected', {
+      seq: play.seq,
+      reason: 'immobile',
+      i18nKey: 'error.move_immobile',
+    });
+
+    play = await world(trace, 'an attack waits for its turn');
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.click('another one at once', { x: 60, z: 60 });
+    await play.say('died', { killerId: WOLF });
+    await play.sayAll('it stands up again at once', (room) =>
+      room.state.change('players', SELF, { hpPct: 100 }),
+    );
+    await play.wait(600);
+
+    play = await world(trace, 'a key is held, a spell is cast');
+    await play.hold('KeyW');
+    await play.say('cast', { skillId: 'skill.spark_rune', targetId: WOLF, castMs: 1500 });
+    await play.say('died', { killerId: WOLF });
+    await play.wait(600);
+    await play.release('KeyW');
+    await back(play);
+    await play.press('Digit3', 'nothing is cast any more');
+    await play.wait(600);
+
+    play = await world(trace, 'on the way to a skill');
+    await play.rightClick('a far creature', { x: 60, z: 60 });
+    await play.press('Digit1', 'skill on an enemy');
+    await play.say('skill_approach', {
+      approach: { skillId: 'skill.heavy_blow', targetId: FAR_WOLF, seq: play.seq },
+    });
+    await play.wait(300);
+    await play.lookAtBar();
+    await play.say('died', { killerId: WOLF });
+    await play.wait(300);
+    await play.lookAtBar();
+
+    play = await world(trace, 'the second death does not repeat the words of the first');
+    await play.press('KeyC', 'character');
+    await play.say('died', { killerId: WOLF, killerNameKey: 'mob.wolf.name' });
+    await dead(play);
+    await play.look('the question', '.hud__death');
+    await play.press('KeyC', 'character');
+    await play.look('the character window', '.character-window__bag');
+    await back(play);
+    await play.look('the character window', '.character-window__bag');
+    await dead(play);
+    await play.look('the question', '.hud__death');
+  });
+
+  file('connection', async (trace) => {
+    let play = await world(trace, 'the connection is lost and a new room lets the character in');
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.click('the reeve', REEVE);
+    await play.hold('KeyW');
+    await play.act('the socket drops', () => play.room.drop());
+    await play.click('the ground meanwhile', { x: 50, z: 80 });
+    await play.act('the connection is over', () => play.room.close());
+    const old = play.room;
+    await play.click('the ground meanwhile', { x: 50, z: 80 });
+    await play.wait(1000, 'it joins again');
+    await play.act('a late word of the old room', () => {
+      old.emit('self', { entityId: 99 });
+      old.emit('died', { killerId: null });
+      old.emit('discovery_found', { kind: 'waystone', id: 'far', xp: 0 });
+      old.emit('chat_status', { role: 'gm', mutedUntil: null });
+      old.emit('npc_dialogue', greeting('npc.reeve'));
+      old.emit('gm_result', { cmd: 'who', ok: false, i18nKey: 'ui.gm.result.error' });
+      old.state.change('players', FRIEND, { x: 35 });
+      old.state.remove('mobs', WOLF);
+      old.state.remove('loot', DROP);
+      old.state.count(8, 9);
+    });
+    await play.arrive();
+    await play.wait(300);
+    await play.release('KeyW');
+
+    play = await world(trace, 'the server cannot be reached for a while');
+    play.server.refusals.push(4500, 4500);
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1000);
+    await play.wait(2000);
+    await play.wait(4000);
+    await play.press('Escape');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+
+    play = await world(trace, 'the wait for the next try starts short again');
+    play.server.refusals.push(4500, 4500);
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(7000);
+    await play.act('it is over again', () => play.room.close());
+    await play.wait(1000);
+
+    play = await world(trace, 'a new room knows nothing of the fight in the old one');
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.say('auto_attack', { target: WOLF });
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1000);
+    await play.arrive();
+    await play.click('the same creature', { x: 32, z: 40 });
+
+    play = await world(trace, 'the server thinks long about the way back in');
+    play.server.slow = true;
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1000);
+    await play.act('it lets it in', () => play.server.answer());
+    await play.arrive();
+
+    play = await world(trace, 'the character is played somewhere else');
+    await play.press('KeyM', 'map');
+    await play.sayAll('error 4006', (room) =>
+      room.emit('error', { code: 4006, i18nKey: 'error.kicked_duplicate_login' }),
+    );
+    await play.act('„Vstoupit znovu“', () => play.noticeButton(0));
+    await play.arrive();
+    await play.sayAll('error 4006 again', (room) =>
+      room.emit('error', { code: 4006, i18nKey: 'error.kicked_duplicate_login' }),
+    );
+    await play.act('back to the characters', () => play.noticeButton(1));
+
+    play = await world(trace, 'a kick');
+    await play.sayAll('error 4009', (room) =>
+      room.emit('error', { code: 4009, i18nKey: 'error.kicked' }),
+    );
+    play = await world(trace, 'a ban');
+    await play.sayAll('error 4008', (room) =>
+      room.emit('error', { code: 4008, i18nKey: 'error.banned' }),
+    );
+    for (const [why, code] of [
+      ['another version of the content', 4001],
+      ['the character is gone', 4005],
+      ['the e-mail is not confirmed', 4007],
+      ['the token is refused, also a new one', 4004],
+    ] as const) {
+      play = await world(trace, `the way back in is refused: ${why}`);
+      play.server.refusals.push(code, code);
+      await play.act('the connection is over', () => play.room.close());
+      await play.wait(1000);
+    }
+
+    play = await world(trace, 'the session is over, also for a new token');
+    await play.press('KeyC', 'character');
+    play.api.once.set('POST /api/auth/refresh', [
+      { status: 401, body: { error: { code: 'unauthorized', i18nKey: 'error.unauthorized' } } },
+    ]);
+    play.server.refusals.push(4004);
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1000);
+
+    play = await world(trace, 'the session is lost in the world: seen when the character leaves');
+    const gone = { error: { code: 'unauthorized', i18nKey: 'error.unauthorized' } };
+    play.api.once.set('GET /api/hall-of-fame', [{ status: 401, body: gone }]);
+    play.api.once.set('POST /api/auth/refresh', [{ status: 401, body: gone }]);
+    await play.stand('at the totem', SQUARE);
+    await play.click('the totem', TOTEM);
+    await play.press('Escape');
+    await play.press('Escape');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+
+    play = await world(trace, 'another self in the middle of everything');
+    await play.quietly(async () => {
+      await play.click('the second herb', HERB2);
+      await play.hold('KeyW');
+    });
+    await play.sayAll('a cast, an object in use', (room) => {
+      room.emit('cast', { skillId: 'skill.spark_rune', targetId: WOLF, castMs: 60_000 });
+      room.emit('quest_use_state', { objectId: 'herb', castMs: 60_000, remainingMs: 60_000 });
+    });
+    await play.wait(300);
+    await play.lookAtBar();
+    await play.say('self', { entityId: SELF });
+    await play.wait(300);
+    await play.lookAtBar();
+    await play.press('Digit3', 'nothing is cast any more');
+    await play.release('KeyW');
+    await play.click('the totem', TOTEM);
+    await play.say('self', { entityId: SELF });
+    await play.stand('at the totem', SQUARE);
+
+    play = await world(trace, 'maintenance');
+    await play.say('server_notice', {
+      kind: 'scheduled',
+      i18nKey: 'notice.maintenance.scheduled',
+      params: { minutes: 1 },
+      shutdownAt: NOON.getTime() + 61_000,
+      remainingMs: 60_000,
+      reason: 'update',
+    });
+    await play.say('server_notice', {
+      kind: 'scheduled',
+      i18nKey: 'notice.maintenance.scheduled',
+      params: { minutes: 1 },
+      shutdownAt: NOON.getTime() + 61_000,
+      remainingMs: 59_000,
+      reason: 'update',
+    });
+    await play.press('KeyC', 'character');
+    await play.sayAll('it closes now', (room) => {
+      room.emit('server_notice', { kind: 'closing', i18nKey: 'notice.maintenance.closing' });
+      room.emit('error', { code: 4010, i18nKey: 'error.maintenance' });
+      room.close();
+    });
+    play.server.refusals.push(4010);
+    await play.wait(16_000, 'still closed');
+    play.server.refusals.push(4500, 4500);
+    await play.wait(32_000, 'the server is not even there');
+    await play.button('.maintenance-screen__actions .button--primary');
+    await play.arrive();
+    await play.wait(1000);
+    await play.sayAll('it closes again', (room) => {
+      room.emit('error', { code: 4010, i18nKey: 'error.maintenance' });
+      room.drop();
+    });
+    await play.button('.maintenance-screen__actions .button:not(.button--primary)');
+    await play.wait(16_000, 'nobody waits for it any more');
+
+    play = await world(trace, 'the tab is hidden, the page is left and found again');
+    await play.act('hidden', () => play.page.setHidden(true));
+    await play.act('visible', () => play.page.setHidden(false));
+    await play.act('the page goes away', () => dispatch('window', 'pagehide'));
+    await play.click('the ground meanwhile', { x: 50, z: 80 });
+    await play.act('and comes back', () => dispatch('window', 'pageshow', { persisted: true }));
+    await play.arrive();
+    await play.act('shown once more', () => dispatch('window', 'pageshow', { persisted: true }));
+
+    play = await world(trace, 'the server says that the page is too old');
+    await play.sayAll('error 4001 and the end', (room) => {
+      room.emit('error', { code: 4001, i18nKey: 'error.outdated_client' });
+      room.close();
+    });
+    await play.wait(20_000, 'it does not try again');
+
+    play = await world(trace, 'a new room forgets what was under way in the old one', {
+      role: 'gm',
+    });
+    play.beatMs = 250;
+    await play.quietly(async () => {
+      await play.rightClick('a far creature', { x: 60, z: 60 });
+      await play.press('Digit1', 'skill on an enemy');
+    });
+    await play.sayAll('much of everything', (room) => {
+      const { seq } = play;
+      const approach = { skillId: 'skill.heavy_blow', targetId: FAR_WOLF, seq };
+      room.emit('skill_approach', { approach });
+      room.emit('run_state', { run: true, locked: true });
+      room.emit('sit_state', { sitting: true, regenFactor: 3 });
+      room.emit('super_state', { speed: true, health: true, oneHit: false, speedFactor: 3 });
+      room.emit('auto_attack', { target: FAR_WOLF });
+      room.emit('effects', { entity: SELF, list: [webbed], moveFactor: 0.5 });
+      room.emit('effects', { entity: FAR_WOLF, list: [webbed] });
+      room.emit('cooldowns', {
+        gcdMs: 0,
+        gcdTotalMs: 0,
+        entries: [{ skillId: 'skill.iron_skin', remainingMs: 60_000, totalMs: 60_000 }],
+      });
+      room.state.change('mobs', FAR_WOLF, { casting: 'skill.spark_rune', castMs: 5000 });
+    });
+    await play.lookAtBar();
+    await play.act('the connection is over', () => play.room.close());
+    await play.lookAtBar();
+    await play.wait(1000, 'it joins again');
+    await play.act('the server only says who it is', () => {
+      const { room } = play;
+      room.emit('welcome', WELCOME);
+      room.emit('self', { entityId: SELF });
+      room.state.add('players', player(SELF));
+      play.world.pose = { ...MEADOW, heading: 0 };
+      room.state.add('mobs', mob(FAR_WOLF, { x: 60, z: 60 }));
+    });
+    await play.act('the picture is complete', () => play.world.built());
+    await play.lookAtBar();
+    await play.click('the creature: nobody attacks it yet', { x: 60, z: 60 });
+    await play.click('the ground: nobody sits', { x: 50, z: 80 });
+    await play.hold('KeyW');
+    await play.wait(300);
+    await play.release('KeyW');
+    await play.rightClick('the creature that was cast and rooted', { x: 60, z: 60 });
+    await play.press('Digit1', 'skill on an enemy');
+    await play.press('F10', 'the role is not known yet');
+    await play.wait(700);
+
+    play = await world(trace, 'a new room while something waits for its turn');
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.click('another one at once', { x: 60, z: 60 });
+    await play.press('KeyR', 'walk');
+    await play.press('KeyR', 'and run');
+    await play.press('KeyR', 'and walk');
+    await play.press('KeyV', 'sit');
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1000, 'it joins again');
+    await play.arrive();
+    await play.press('KeyV', 'sit at once again');
+    await play.click('the creature of before', { x: 32, z: 40 });
+    await play.wait(1000);
+  });
+
+  /** A world that was left hears and sends nothing any more, whatever was under way. */
+  file('leaving', async (trace) => {
+    const leave = async (play: Play) => {
+      await play.button('[data-testid="hud-menu-button"]');
+      await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    };
+    const play = await world(trace, 'leaving in the middle of everything', {
+      role: 'gm',
+      guide: true,
+    });
+    const { room } = play;
+    await play.quietly(async () => {
+      await play.press('Escape');
+      await play.act('„Nastavení“', () => play.menuItem('ui.menu.settings'));
+      await play.button('[data-testid="settings-tab-interface"]');
+      await play.button('[data-testid="setting-monitor"]');
+      await play.press('Escape');
+      await play.press('Escape');
+    });
+    await play.sayAll('things that take time', () => {
+      room.emit('hazard_state', { hazard: 'ember' });
+      room.emit('event_state', {
+        id: 'event.raid',
+        kind: 'invasion',
+        nameKey: 'event.raid.name',
+        phase: 'announced',
+        wave: 0,
+        waves: 2,
+        remainingMs: 60_000,
+      });
+      room.emit('server_notice', {
+        kind: 'scheduled',
+        i18nKey: 'notice.maintenance.scheduled',
+        params: { minutes: 1 },
+        shutdownAt: NOON.getTime() + 61_000,
+        remainingMs: 60_000,
+      });
+      room.emit('super_state', { speed: true, health: false, oneHit: false, speedFactor: 3 });
+      room.emit('inventory_delta', {
+        revision: 2,
+        reason: 'loot',
+        upserted: [bagItem('bag:1', 'item.pelt', 2, 6)],
+        removed: [],
+        gained: [{ itemId: 'item.pelt', qty: 1 }],
+      });
+    });
+    await play.press('KeyM', 'map of staff');
+    await play.press('KeyM', 'map');
+    await play.press('KeyC', 'character');
+    for (const place of [1, 2, 3, 4, 5, 6]) {
+      await play.act(`right click on place ${place} of the bar`, () =>
+        play.context(`[data-slot="${place}"]`),
+      );
+    }
+    await play.press('KeyR', 'walk');
+    await play.press('KeyR', 'and run');
+    await play.press('KeyR', 'and walk');
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.click('another one at once', { x: 60, z: 60 });
+    await leave(play);
+    await play.leftovers();
+    await play.act('a late word of the old room', () => {
+      room.emit('vitals', { hp: 1, maxHp: 100, mp: 1, maxMp: 50 });
+      room.emit('npc_dialogue', greeting('npc.reeve'));
+      room.emit('system_msg', { i18nKey: 'notice.event.success', params: { name: 'event' } });
+      room.state.change('players', FRIEND, { x: 35 });
+      room.state.remove('mobs', WOLF);
+    });
+    await play.wait(3000, 'nothing is sent');
+    await play.leftovers();
+    await play.button('[data-testid="lobby-enter"]');
+    await play.arrive();
+    await play.wait(1000);
+    await play.lookAtBar();
+    await leave(play);
+    await play.wait(3000);
+    await play.leftovers();
+    await play.button('[data-testid="lobby-title"]');
+    await play.button('[data-item="settings"]');
+    await play.button('[data-testid="settings-tab-interface"]');
+    await play.button('[data-testid="setting-minimapRotate"]');
+  });
+
+  /** What the mouse does with the HUD, and the numbers no other scene looks at. */
+  file('hud', async (trace) => {
+    let play = await world(trace, 'the buttons beside the bar and the small map');
+    play.beatMs = 250;
+    await play.lookAtBar();
+    await play.button('[data-testid="basic-attack"]');
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.button('[data-testid="basic-attack"]');
+    await play.button('[data-testid="basic-sit"]');
+    await play.button('[data-slot="3"]');
+    for (const id of ['character', 'skills', 'quests', 'character', 'character']) {
+      await play.button(`[data-testid="hud-menu-${id}"]`);
+    }
+    await play.button('[data-testid="hud-menu-map"]');
+    await play.press('Escape');
+    await play.act('click the small map', () => play.clickOn('.nav-minimap__canvas'));
+    await play.press('KeyM', 'map');
+
+    play = await world(trace, 'the numbers of the character');
+    play.beatMs = 250;
+    await play.say('vitals', { hp: 20, maxHp: 100, mp: 1, maxMp: 50 });
+    await play.lookAtBar();
+    await play.press('KeyC', 'character');
+    await play.say('stats', STATS);
+    await play.look('the character window', '.character-window__stats');
+    await play.say('progress', { level: 6, xp: 30, xpToNext: 120, sp: 4 });
+    await play.look('the character window', '.character-window__stats');
+    await play.look('the line of experience', '.xpbar');
+    await play.lookAtBar();
+
+    play = await world(trace, 'the bar and the skill book follow the server');
+    play.beatMs = 250;
+    await play.press('KeyK', 'skill book');
+    await play.look('the skill book', '.hud__skills');
+    await play.say('cooldowns', {
+      gcdMs: 0,
+      gcdTotalMs: 0,
+      entries: [{ skillId: 'skill.iron_skin', remainingMs: 20_000, totalMs: 20_000 }],
+    });
+    await play.lookAtBar();
+    await play.say('skills', { known: ['skill.heavy_blow', 'skill.battle_cry'] });
+    await play.lookAtBar();
+    await play.press('Digit4', 'a skill that is not learned');
+    await play.look('the skill book', '.hud__skills');
+    await play.say('progress', { level: 2, xp: 0, xpToNext: 50, sp: 0 });
+    await play.lookAtBar();
+    await play.look('the skill book', '.hud__skills');
+    await play.say('hotbar', {
+      slots: [
+        { type: 'skill', id: 'skill.battle_cry' },
+        { type: 'action', id: 'attack' },
+        { type: 'action', id: 'sit' },
+        ...new Array<null>(7).fill(null),
+      ],
+    });
+    await play.lookAtBar();
+    await play.look('the skill book', '.hud__skills');
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.press('Digit2', 'attack from the bar');
+    await play.press('Digit3', 'sit from the bar');
+    await play.say('hotbar', {
+      slots: [null, ...new Array<null>(8).fill(null), { type: 'item', id: 'item.draught' }],
+    });
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'loot',
+      upserted: [bagItem('bag:0', 'item.draught', 1, 9)],
+      removed: [],
+    });
+    await play.lookAtBar();
+    play.beatMs = 0;
+    for (const press of [1, 2, 3, 4, 5, 6]) {
+      await play.act(`„Na lištu“, ${press}`, () => play.addFromBook());
+    }
+    await play.wait(1000, 'the rest goes out');
+    await play.say('hotbar_rejected', {
+      slot: 1,
+      reason: 'unavailable',
+      i18nKey: 'error.hotbar_unavailable',
+    });
+    await play.lookAtBar();
+    for (const press of [1, 2, 3, 4, 5]) {
+      await play.act(`„Na lištu“ until the bar is full, ${press}`, () => play.addFromBook());
+      await play.wait(300);
+    }
+
+    play = await world(trace, 'the server refuses the bag');
+    play.beatMs = 250;
+    await play.press('Digit5', 'a draught');
+    await play.say('inventory_rejected', {
+      action: 'use',
+      reason: 'cooldown',
+      i18nKey: 'error.inventory.cooldown',
+      params: { seconds: 5 },
+    });
+    await play.press('Digit5', 'too early');
+    await play.lookAtBar();
+    await play.say('self', { entityId: SELF });
+    await play.press('Digit5', 'after another self');
+
+    play = await world(trace, 'things of the bag');
+    await play.press('KeyI', 'bag');
+    const cell = (place: number) =>
+      play.act(`click place ${place} of the bag`, () =>
+        play.clickOn(`[data-testid="character-window"] .inv-slot[data-slot="bag:${place}"]`),
+      );
+    await cell(0);
+    await play.act('„Na lištu“', () => play.textButton('ui.hotbar_item.to_bar'));
+    await play.act('„Použít“', () => play.textButton('ui.inventory.action_use'));
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'use',
+      upserted: [bagItem('bag:0', 'item.draught', 1, 2)],
+      removed: [],
+    });
+    await cell(1);
+    await play.act('„Zničit“', () => play.textButton('ui.inventory.action_destroy'));
+    await play.press('Escape', 'the question');
+    await play.rightClick('a drop', { x: 80, z: 60 });
+    await play.wait(400);
+    await play.act('click the name of the drop', () => play.world.clickDropName(DROP));
+    await play.click('a friend', { x: 34, z: 44 });
+
+    play = await world(trace, 'the monitor of performance', { role: 'gm' });
+    await play.quietly(async () => {
+      await play.button('[data-testid="hud-menu-button"]');
+      await play.act('„Nastavení“', () => play.menuItem('ui.menu.settings'));
+      await play.button('[data-testid="settings-tab-interface"]');
+      await play.button('[data-testid="setting-monitor"]');
+      await play.press('Escape');
+      await play.press('Escape');
+    });
+    await play.say('server_perf', {
+      tickMs: 3,
+      tickMaxMs: 9,
+      budgetMs: 100,
+      players: 2,
+      mobs: 50,
+    });
+    await play.wait(1000);
+    await play.look('the monitor', '.perf');
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1000);
+    await play.look('the monitor', '.perf');
+
+    play = await world(trace, 'who comes, casts and goes');
+    await play.rightClick('a friend', { x: 34, z: 44 });
+    await play.sayAll('the friend casts', (room) =>
+      room.state.change('players', FRIEND, { casting: 'skill.spark_rune', castMs: 1500 }),
+    );
+    await play.sayAll('and does something else', (room) =>
+      room.state.change('players', FRIEND, { casting: '', castMs: 0, hpPct: 50 }),
+    );
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.sayAll('it casts too, and is held by a web', (room) => {
+      room.state.change('mobs', WOLF, {
+        casting: 'skill.spark_rune',
+        castMs: 5000,
+        targetId: FRIEND,
+      });
+      room.emit('effects', { entity: WOLF, list: [webbed] });
+    });
+    await play.look('the target', '.hud__target');
+    await play.rightClick('a friend', { x: 34, z: 44 });
+    await play.sayAll('the friend is out of sight', (room) => room.state.remove('players', FRIEND));
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.look('the target', '.hud__target');
+    await play.sayAll('one more comes', (room) =>
+      room.state.add('players', player(12, { name: 'Friend', x: 36, z: 46, targetId: FAR_WOLF })),
+    );
+    await play.chat('/assist Friend');
+    await play.sayAll('its creature turns away', (room) =>
+      room.state.change('mobs', FAR_WOLF, { targetId: 12 }),
+    );
+    await play.press('KeyT', 'nobody attacks me');
+
+    play = await world(trace, 'the speed changes while a key is held');
+    await play.hold('KeyW');
+    await play.wait(200);
+    await play.say('run_state', { run: true, locked: true });
+    await play.say('effects', { entity: SELF, list: [], moveFactor: 0.5 });
+    await play.say('steer_ack', steerAck(play.seq, { active: false, ended: 'immobile' }));
+    await play.say('effects', { entity: SELF, list: [webbed], moveFactor: 1 });
+    await play.say('effects', { entity: SELF, list: [], moveFactor: 1 });
+    await play.wait(200);
+    await play.say('move_rejected', {
+      seq: play.seq,
+      reason: 'immobile',
+      i18nKey: 'error.move_immobile',
+    });
+    await play.wait(400);
+    await play.press('KeyE', 'the key is still held');
+    await play.release('KeyW');
+
+    play = await world(trace, 'refusals on a long walk leave its marker');
+    await longWalk(play);
+    await play.wait(300);
+    await play.click('a rock', { x: 5, z: 190 });
+    await play.say('move_rejected', {
+      seq: play.seq,
+      reason: 'blocked',
+      i18nKey: 'error.move_blocked',
+    });
+    await play.click('the smith', SMITH);
+    await play.say('npc_rejected', {
+      npcId: 'npc.smith',
+      reason: 'too_far',
+      i18nKey: 'error.npc.too_far',
+      seq: play.seq,
+    });
+    await play.wait(3000);
+    await play.say('loot_rejected', {
+      lootId: DROP,
+      reason: 'out_of_range',
+      i18nKey: 'error.sit_stand_first',
+    });
+    await play.say('sit_state', { sitting: false, regenFactor: 1, reason: 'attacked' });
+    await play.press('KeyM', 'map');
+    await walkEnds(play);
+    await play.press('KeyM', 'map');
+    await play.stand('at its end', { x: 190, z: 190 });
+    await walkEnds(play);
+
+    play = await world(trace, 'other keys change every hint', { role: 'gm', guide: true });
+    await play.press('KeyK', 'skill book');
+    await play.quietly(async () => {
+      await play.button('[data-testid="hud-menu-button"]');
+      await play.act('„Nastavení“', () => play.menuItem('ui.menu.settings'));
+      await play.button('[data-testid="settings-tab-controls"]');
+    });
+    await play.button('[data-testid="keys-classic"]');
+    await play.lookAtBar();
+    await play.look('the skill book', '.hud__skills');
+    await play.look('the guide', '.tutorial-panel');
+    await play.look('the tracked quests', '.quest-tracker');
+    await play.quietly(() => play.button('[data-testid="settings-tab-interface"]'));
+    await play.button('[data-testid="setting-showStatus"]');
+    await play.press('Escape');
+    await play.press('Escape');
+    await play.hold('ShiftLeft');
+    await play.wait(400);
+    await play.release('ShiftLeft');
+    await play.wait(400);
+    await play.press('Equal', 'the small map nearer');
+    await play.press('KeyM', 'map');
+    await play.say('super_state', { speed: true, health: false, oneHit: false, speedFactor: 3 });
+    await play.press('KeyM', 'map');
+    await play.button('[data-testid="hud-super"]');
+    await play.look('the test mode', '.admin-super');
+  });
+
+  /** Esc, a window, death and a new room end a drag; only letting go changes the bar. */
+  file('drag', async (trace) => {
+    const slot = (place: number) => `[data-slot="${place}"]`;
+    let play = await world(trace, 'from place to place and off the bar');
+    await play.act('lift the first place', () => play.lift(slot(1)));
+    await play.act('let it go on the third', () => play.letGo(520, 850, slot(3)));
+    await play.wait(600);
+    await play.lookAtBar();
+    await play.act('lift the second place', () => play.lift(slot(2)));
+    await play.act('let it go in the world', () => play.letGo(600, 300));
+    await play.wait(600);
+    await play.lookAtBar();
+    for (const [what, end] of Object.entries<(now: Play) => Promise<void>>({
+      Esc: (now) => now.press('Escape'),
+      'the map': (now) => now.press('KeyM'),
+      'death, told by the message': (now) => now.say('died', { killerId: WOLF }),
+      'death, seen in the state': (now) =>
+        now.sayAll('the state says dead', (room) =>
+          room.state.change('players', SELF, { dead: true, hpPct: 0 }),
+        ),
+      'the end of the connection': (now) =>
+        now.act('the connection is over', () => now.room.close()),
+    })) {
+      play = await world(trace, `a drag is ended by ${what}`);
+      await play.press('KeyC', 'character');
+      await play.rightClick('a creature', { x: 32, z: 40 });
+      await play.act('lift the first place', () => play.lift(slot(1)));
+      await end(play);
+      if (what === 'the end of the connection') await play.wait(1000, 'it joins again');
+      await play.act('let it go in the world', () => play.letGo(600, 300));
+      await play.wait(600);
+    }
+  });
+
+  file('fight', async (trace) => {
+    let play = await world(trace, 'attacks: at most four a second, the newest wins');
+    await play.press('KeyE', 'attack without a target');
+    await play.press('KeyT', 'who attacks me');
+    await play.press('Tab', 'the next one');
+    await play.press('Tab', 'and the next one');
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.click('another one', { x: 60, z: 60 });
+    await play.click('the first one again', { x: 32, z: 40 });
+    await play.wait(300);
+    await play.say('auto_attack', { target: WOLF });
+    await play.click('the same creature', { x: 32, z: 40 });
+    await play.say('combat_rejected', {
+      action: 'attack',
+      reason: 'out_of_range',
+      i18nKey: 'error.sit_stand_first',
+    });
+    await play.say('combat_rejected', {
+      action: 'attack',
+      reason: 'target_dead',
+      i18nKey: 'error.target_dead',
+    });
+    await play.click('another one', { x: 60, z: 60 });
+    await play.click('and back', { x: 32, z: 40 });
+    await play.click('and there', { x: 60, z: 60 });
+    await play.press('Escape', 'before the waiting attack goes out');
+    await play.wait(300);
+
+    await play.click('one', { x: 32, z: 40 });
+    await play.click('two', { x: 60, z: 60 });
+    await play.wait(400);
+    await play.click('one', { x: 32, z: 40 });
+    await play.click('two', { x: 60, z: 60 });
+    await play.wait(400);
+
+    play = await world(trace, 'a creature is chosen first and attacked by the second click', {
+      settings: {
+        version: SETTINGS_VERSION,
+        controls: { ...DEFAULT_SETTINGS.controls, clickAttack: 'second_click' },
+      },
+    });
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.click('the same', { x: 32, z: 40 });
+
+    play = await world(trace, 'blows', { diary: true });
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.say('run_state', { run: true, locked: true });
+    await play.sayAll('blows of one tick', (room) => {
+      room.emit('combat_events', {
+        tick: 10,
+        events: [
+          blow({}),
+          blow({ miss: true, dmg: 0 }),
+          blow({ src: SELF, dst: WOLF, crit: true, dmg: 20, skill: 'skill.heavy_blow' }),
+          blow({ src: SELF, dst: SELF, dmg: 9, heal: true, periodic: true }),
+          blow({ src: 0, dmg: 3, hazard: 'ember' }),
+        ],
+      });
+      room.state.change('mobs', WOLF, { hpPct: 40, targetId: SELF });
+    });
+    await play.sayAll('the last blow', (room) => {
+      room.emit('combat_events', {
+        tick: 11,
+        events: [blow({ src: SELF, dst: WOLF, dmg: 30, killed: true })],
+      });
+      room.emit('xp_gain', { xp: 12, sp: 1, source: WOLF });
+      room.emit('level_up', { level: 6 });
+      room.emit('progress', { level: 6, xp: 2, xpToNext: 120, sp: 1 });
+      room.emit('skills', {
+        known: [...(SKILLS.classes[CHARACTER.classId] ?? []), 'skill.battle_cry'],
+      });
+      room.state.change('mobs', WOLF, { hpPct: 0, dead: true });
+      room.state.change('players', FRIEND, { level: 6 });
+    });
+    await play.wait(400);
+    await play.sayAll('the body is gone', (room) => room.state.remove('mobs', WOLF));
+    const falls = (room: FakeRoom) =>
+      room.emit('combat_events', {
+        tick: 90,
+        events: [blow({ src: SELF, dst: FAR_WOLF, dmg: 30, killed: true })],
+      });
+    await play.sayAll('another one falls, the new level still shows', falls);
+    await play.wait(6000);
+    await play.sayAll('another one falls, no new level', falls);
+
+    play = await world(trace, 'skills that do not go out');
+    await play.press('Digit1', 'no target');
+    await play.rightClick('a friend', { x: 34, z: 44 });
+    await play.press('Digit1', 'a friend is no enemy');
+    await play.press('Digit4', 'but can be helped');
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.wait(300);
+    await play.press('Digit1');
+    await play.press('Digit2', 'faster than four a second');
+    await play.say('cooldowns', {
+      gcdMs: 1000,
+      gcdTotalMs: 1000,
+      entries: [{ skillId: 'skill.heavy_blow', remainingMs: 6000, totalMs: 6000 }],
+    });
+    await play.wait(300);
+    await play.press('Digit1', 'recharging');
+    await play.press('Digit3', 'the global one');
+    await play.wait(1000);
+    await play.press('Digit2', 'a cast');
+    await play.say('cast', { skillId: 'skill.spark_rune', targetId: WOLF, castMs: 1500 });
+    await play.press('Digit3', 'while casting');
+    await play.lookAtBar();
+    await play.say('cast_end', {
+      skillId: 'skill.spark_rune',
+      result: 'interrupted',
+      reason: 'moved',
+    });
+    await play.say('skill_rejected', {
+      skillId: 'skill.spark_rune',
+      reason: 'no_mana',
+      i18nKey: 'error.skill_no_mana',
+      seq: play.seq,
+    });
+    await play.sayAll('the creature dies', (room) =>
+      room.state.change('mobs', WOLF, { hpPct: 0, dead: true }),
+    );
+    await play.press('Digit2', 'a dead target');
+
+    play = await world(trace, 'the walk to a skill, replaced and refused');
+    await play.rightClick('a far creature', { x: 60, z: 60 });
+    await play.press('Digit1');
+    const { seq } = play;
+    const approach = { skillId: 'skill.heavy_blow', targetId: FAR_WOLF, seq };
+    await play.say('skill_approach', { approach });
+    await play.path({ x: 59, z: 59 });
+    await play.wait(300);
+    await play.press('Digit1', 'again on the way');
+    await play.click('the ground', { x: 50, z: 80 });
+    await play.say('skill_approach', { approach });
+    await play.say('skill_approach', { approach: null });
+    await play.wait(300);
+    await play.press('Digit1');
+    await play.say('skill_rejected', {
+      skillId: 'skill.heavy_blow',
+      reason: 'out_of_range',
+      i18nKey: 'error.sit_stand_first',
+      seq: play.seq,
+    });
+
+    play = await world(trace, 'the bar and the bag', { diary: true });
+    await play.press('Digit6', 'the best draught');
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'use',
+      upserted: [bagItem('bag:0', 'item.draught', 1, 2)],
+      removed: [],
+    });
+    await play.press('Digit5', 'a draught of the bar, too early');
+    await play.press('Digit7', 'none left');
+    await play.press('Digit8', 'an empty place');
+    await play.press('KeyK', 'skill book');
+    await play.button('.skill-book__add');
+    await play.act('right click on the first place of the bar', () => play.context('.action-slot'));
+    await play.wait(400);
+    await play.say('hotbar_rejected', {
+      slot: 0,
+      reason: 'unavailable',
+      i18nKey: 'error.hotbar_unavailable',
+    });
+    await play.wait(400);
+    await play.click('a drop', { x: 80, z: 60 });
+    await play.say('loot_rejected', {
+      lootId: DROP,
+      reason: 'not_owner',
+      i18nKey: 'error.loot.not_owner',
+    });
+    await play.sayAll('it is picked up', (room) => {
+      room.emit('inventory_delta', {
+        revision: 3,
+        reason: 'loot',
+        upserted: [bagItem('bag:1', 'item.pelt', 2, 6)],
+        removed: [],
+        gained: [{ itemId: 'item.pelt', qty: 1 }],
+      });
+      room.state.remove('loot', DROP);
+    });
+
+    play = await world(trace, 'words of the chat that are intents');
+    await play.chat('/assist Player8');
+    await play.chat('/assist Nobody');
+    await play.chat('/sednout');
+    await play.chat('ahoj');
+    await play.hold('KeyW');
+    await play.act('the chat takes the keys', () => {
+      play.focusChat();
+    });
+    await play.wait(300);
+    await play.press('Escape', 'in the text');
+  });
+
+  file('people', async (trace) => {
+    for (const [where, at] of [
+      ['between everything', { x: 90, z: 40 }],
+      ['near the reeve', { x: 21, z: 23 }],
+      ['at the totem', SQUARE],
+      ['at the herb', { x: 100, z: 21 }],
+      ['where the label of the herb shows', { x: 100, z: 30 }],
+      ['at the drop', { x: 80, z: 58 }],
+      ['between the smith and a totem', { x: 62, z: 21.5 }],
+      ['between a herb and a totem', { x: 101, z: 22 }],
+      ['where the label of the herb is nearer than the totem', { x: 98.5, z: 23.2 }],
+      ['where the totem is nearer than the label of the herb', { x: 101.5, z: 27.5 }],
+    ] as const) {
+      const play = await world(trace, `who gets the key F: ${where}`);
+      await play.stand(where, at);
+      await play.press('KeyF');
+    }
+    let play = await world(trace, 'who gets the key F: an object beside the smith');
+    await play.say('quest_log', questLog({ active: [questEntry('quest.well')] }));
+    await play.stand('between them', { x: 58, z: 21 });
+    await play.press('KeyF');
+
+    play = await world(trace, 'who gets the key F: a drop beside the reeve');
+    await play.stand('near the reeve', { x: 21, z: 23 });
+    await play.sayAll('a drop falls', (room) => room.state.add('loot', drop(41, { x: 20, z: 24 })));
+    await play.press('Space');
+    await play.sayAll('it belongs to the friend now', (room) =>
+      room.state.change('loot', 41, { ownerId: FRIEND }),
+    );
+    await play.press('Space');
+
+    play = await world(trace, 'the walk to a person and the talk');
+    await play.click('the reeve', REEVE);
+    await play.path(REEVE);
+    await play.stand('at the reeve', { x: 21, z: 21 });
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await play.press('Digit2', 'a question');
+    await play.say('npc_dialogue', {
+      npcId: 'npc.reeve',
+      node: 'answer',
+      textKey: 'npc_text.answer',
+      options: [{ id: 'bye', kind: 'end', textKey: 'npc_text.bye' }],
+    });
+    await play.click('the smith while he talks', SMITH);
+    await play.say('npc_rejected', {
+      npcId: 'npc.smith',
+      reason: 'too_far',
+      i18nKey: 'error.npc.too_far',
+      seq: play.seq,
+    });
+    await play.press('Digit1', 'goodbye');
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await play.say('npc_closed', { npcId: 'npc.reeve', reason: 'ended' });
+    await play.click('the reeve', REEVE);
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await play.say('npc_closed', { npcId: 'npc.reeve', reason: 'attacked' });
+    await play.say('sit_state', { sitting: true, regenFactor: 3 });
+    await play.click('the smith', SMITH);
+    await play.say('npc_rejected', {
+      npcId: 'npc.smith',
+      reason: 'sitting',
+      i18nKey: 'error.sit_stand_first',
+      seq: play.seq,
+    });
+
+    play = await world(trace, 'trades', { diary: true });
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.act('the row of the shop', () => play.row('npc_text.trade'));
+    await play.say('shop_open', wares());
+    await play.press('KeyF', 'does nothing in a shop');
+    await play.button('.shop-row[data-row="item.draught"]');
+    await play.button('.shop-window .rl-btn--primary');
+    await play.press('Enter', 'while the trade runs');
+    await play.sayAll('the price is another one', (room) => {
+      room.emit('shop_rejected', {
+        action: 'buy',
+        reason: 'price_changed',
+        i18nKey: 'error.shop.price_changed',
+      });
+      room.emit('shop_open', wares(44));
+    });
+    await play.wait(600);
+    await play.button('.shop-window .rl-btn--primary');
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'shop_buy',
+      upserted: [bagItem('bag:0', 'item.draught', 1, 4)],
+      removed: [],
+      currency: 456,
+      gained: [{ itemId: 'item.draught', qty: 1 }],
+    });
+    await play.wait(600);
+    await play.press('KeyI', 'the bag of the shop');
+    await play.button('.shop-cell[data-index="1"]');
+    await play.button('.shop-window .rl-btn--primary');
+    await play.sayAll('sold', (room) => {
+      room.emit('inventory_delta', {
+        revision: 3,
+        reason: 'shop_sell',
+        upserted: [],
+        removed: ['bag:1'],
+        currency: 486,
+      });
+      room.emit('shop_buyback_list', {
+        npcId: 'npc.smith',
+        entries: [{ entryId: '1-0', itemId: 'item.pelt', qty: 5, price: 30 }],
+      });
+    });
+    await play.wait(600);
+    await play.look('the shop', '.shop-window');
+    await play.press('Escape');
+    await play.say('npc_closed', { npcId: 'npc.smith', reason: 'ended' });
+
+    play = await world(trace, 'a new weapon is put on in the shop, and refused');
+    await play.quietly(async () => {
+      await openWindow(play, 'shop');
+      await play.say('shop_open', { ...wares(), offers: [{ itemId: 'item.axe', price: 100 }] });
+    });
+    await play.button('.shop-row[data-row="item.axe"]');
+    await play.button('.shop-window .rl-btn--primary');
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'shop_buy',
+      upserted: [bagItem('bag:2', 'item.axe', 9)],
+      removed: [],
+      currency: 400,
+      gained: [{ itemId: 'item.axe', qty: 1 }],
+    });
+    await play.wait(600);
+    await play.look('the shop', '.shop-deal');
+    await play.press('Enter');
+    await play.say('inventory_rejected', {
+      action: 'equip',
+      reason: 'level_too_low',
+      i18nKey: 'error.inventory.level_too_low',
+      params: { level: 9 },
+    });
+    await play.look('the shop', '.shop-deal');
+
+    play = await world(trace, 'a refused trade and a blow in the shop');
+    await play.quietly(() => openWindow(play, 'shop'));
+    await play.button('.shop-row[data-row="item.club"]');
+    await play.button('.shop-window .rl-btn--primary');
+    await play.say('shop_rejected', {
+      action: 'buy',
+      reason: 'not_enough_gold',
+      i18nKey: 'error.shop.not_enough_gold',
+      params: { missing: 5 },
+    });
+    await play.say('npc_closed', { npcId: 'npc.smith', reason: 'attacked' });
+  });
+
+  file('quests', async (trace) => {
+    let play = await world(
+      trace,
+      'an object is used, the quest is handed in and the next one comes',
+      { diary: true },
+    );
+    await play.click('a herb', HERB);
+    await play.path(HERB);
+    await play.stand('at the herb', { x: 99, z: 20 });
+    await play.say('quest_use_state', { objectId: 'herb', castMs: 2000, remainingMs: 2000 });
+    await play.lookAtBar();
+    await play.click('the herb while it is used', HERB);
+    await play.sayAll('done', (room) => {
+      room.emit('quest_use_state', {
+        objectId: null,
+        castMs: 0,
+        remainingMs: 0,
+        reason: 'done',
+      });
+      room.emit('quest_update', {
+        change: 'progress',
+        questId: 'quest.herbs',
+        entry: questEntry('quest.herbs', { counts: { a: 1 }, points: { a: [0] } }),
+      });
+    });
+    await play.wait(700);
+    await play.sayAll('the second one', (room) =>
+      room.emit('quest_update', {
+        change: 'progress',
+        questId: 'quest.herbs',
+        entry: questEntry('quest.herbs', { counts: { a: 2 }, points: { a: [0, 1] } }),
+      }),
+    );
+    await play.lookAtBar();
+    await play.stand('at the reeve', { x: 21, z: 21 });
+    await play.click('the reeve', REEVE);
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await play.press('Digit1', 'the quest');
+    await play.press('Enter', 'hand it in');
+    await play.press('Enter', 'once more at once');
+    await play.sayAll('the answers of the hand-in', (room) => {
+      room.emit('inventory_delta', {
+        revision: 2,
+        reason: 'quest_reward',
+        upserted: [bagItem('bag:0', 'item.draught', 1, 5)],
+        removed: [],
+        currency: 510,
+        gained: [
+          { itemId: 'currency.gold', qty: 10 },
+          { itemId: 'item.draught', qty: 2 },
+        ],
+      });
+      room.emit('level_up', { level: 6 });
+      room.emit('progress', { level: 6, xp: 5, xpToNext: 120, sp: 5 });
+      room.emit('skills', {
+        known: [...(SKILLS.classes[CHARACTER.classId] ?? []), 'skill.battle_cry'],
+      });
+      room.emit('quest_completed', {
+        questId: 'quest.herbs',
+        period: '',
+        xp: 100,
+        sp: 5,
+        currency: 10,
+        items: [{ itemId: 'item.draught', qty: 2 }],
+        next: 'quest.wolves',
+      });
+      // Whatever comes behind it must find the quest handed in.
+      room.emit('auto_attack', { target: null });
+    });
+    await play.wait(600);
+    await play.press('Enter', 'take the next one');
+    await play.say('quest_update', {
+      change: 'accepted',
+      questId: 'quest.wolves',
+      entry: questEntry('quest.wolves'),
+    });
+    await play.press('Escape');
+    await play.press('Escape');
+    await play.wait(6000, 'the wreath goes');
+
+    play = await world(trace, 'the hand-in is refused, the log closes and opens');
+    await play.sayAll('ready', (room) =>
+      room.emit('quest_update', {
+        change: 'progress',
+        questId: 'quest.herbs',
+        entry: questEntry('quest.herbs', { counts: { a: 2 }, points: { a: [0, 1] } }),
+      }),
+    );
+    await play.click('the reeve', REEVE);
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await play.press('Digit1', 'the quest');
+    await play.press('Enter', 'hand it in');
+    await play.say('quest_rejected', {
+      action: 'turn_in',
+      reason: 'busy',
+      i18nKey: 'error.quest_busy',
+      questId: 'quest.herbs',
+    });
+    await play.say('quest_log', questLog({ available: false }));
+    await play.say('quest_log', questLog({ done: ['quest.herbs'] }));
+
+    play = await world(trace, 'the window of the quests');
+    await play.press('KeyJ', 'quests');
+    await play.button('.jr-foot .rl-link');
+    await play.press('Escape', 'the question');
+    await play.button('.jr-foot .rl-link');
+    await play.button('.jr-foot .rl-btn--danger');
+    await play.say('quest_update', { change: 'abandoned', questId: 'quest.herbs', entry: null });
+    await play.press('Escape', 'the window');
+    await play.say('quest_rejected', {
+      action: 'use',
+      reason: 'sitting',
+      i18nKey: 'error.sit_stand_first',
+    });
+    await play.say('quest_rejected', {
+      action: 'use',
+      reason: 'in_combat',
+      i18nKey: 'error.quest_in_combat',
+    });
+
+    play = await world(trace, 'from the quests to the map, and a full bag');
+    await play.press('KeyJ', 'quests');
+    await play.act('„Ukázat na mapě“', () => play.textButton('ui.quests.show_on_map'));
+    await play.press('KeyM', 'map');
+    await play.sayAll('ready', (room) =>
+      room.emit('quest_update', {
+        change: 'progress',
+        questId: 'quest.herbs',
+        entry: questEntry('quest.herbs', { counts: { a: 2 }, points: { a: [0, 1] } }),
+      }),
+    );
+    await play.click('the reeve', REEVE);
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await play.press('Digit1', 'the quest');
+    await play.press('Enter', 'hand it in');
+    await play.say('quest_rejected', {
+      action: 'turn_in',
+      reason: 'bag_full',
+      i18nKey: 'error.quest_bag_full',
+      questId: 'quest.herbs',
+    });
+    await play.act('„Otevřít batoh“', () => play.textButton('ui.quests.open_bag'));
+
+    play = await world(trace, 'the hunt for a rare creature', { diary: true });
+    await play.say('quest_log', questLog({ active: [questEntry('quest.stag')] }));
+    await play.say('rare_sighting', { mobId: 'mob.stag', entity: 77, at: { x: 150, z: 100 } });
+    await play.say('rare_sighting', { mobId: 'mob.stag', entity: 77, at: { x: 140, z: 100 } });
+    await play.say('rare_sighting', { mobId: 'mob.stag', entity: 77, at: null });
+  });
+
+  file('fame', async (trace) => {
+    let play = await world(trace, 'the walk to a totem and the reading');
+    await play.click('the totem', TOTEM);
+    await play.path({ x: 39.1, z: 21.2 });
+    await play.stand('half way', { x: 35, z: 30 });
+    await play.stand('beside it', { x: 39.1, z: 21.2 });
+    await play.wait(700);
+    await play.click('the same totem', TOTEM);
+    await play.button('.fame-window .rl-tab:not([aria-selected="true"])');
+    await play.stand('a few steps away', { x: 37, z: 24 });
+    await play.stand('too far', { x: 32, z: 27 });
+
+    play = await world(trace, 'a rock lies where one would stop at the totem');
+    await play.click('the totem beside the smith', { x: 63, z: 23 });
+
+    play = await world(trace, 'the server does not give the list');
+    play.api.once.set('GET /api/hall-of-fame', [{ status: 500, body: null }]);
+    await play.stand('at the totem', SQUARE);
+    await play.press('KeyF');
+    await play.press('KeyF', 'the key is free while it is read');
+
+    play = await world(trace, 'in a fight');
+    await play.stand('at the totem', SQUARE);
+    await play.say('run_state', { run: true, locked: true });
+    await play.click('the totem', TOTEM);
+    await play.press('KeyF');
+    await play.sayAll('a drop lies near', (room) =>
+      room.state.add('loot', drop(41, { x: 48, z: 21 })),
+    );
+    await play.press('KeyF');
+
+    play = await world(trace, 'on the way when the fight starts');
+    await play.click('the totem', TOTEM);
+    await play.say('run_state', { run: true, locked: true });
+    await play.stand('beside it', SQUARE);
+
+    play = await world(trace, 'a skill makes the character walk while it is read');
+    await play.stand('at the totem', SQUARE);
+    await play.rightClick('a far creature', { x: 60, z: 60 });
+    await play.press('Digit1', 'skill on an enemy');
+    await play.click('the totem', TOTEM);
+    await play.say('skill_approach', {
+      approach: { skillId: 'skill.heavy_blow', targetId: FAR_WOLF, seq: play.seq },
+    });
+
+    play = await world(trace, 'blows while it is read');
+    const read = async () => {
+      await play.stand('at the totem', SQUARE);
+      await play.click('the totem', TOTEM);
+    };
+    await play.quietly(read);
+    await play.say('combat_events', {
+      tick: 1,
+      events: [blow({ dst: SELF, heal: true }), blow({ src: SELF, dst: WOLF, periodic: true })],
+    });
+    await play.say('combat_events', { tick: 2, events: [blow({ src: SELF, dst: WOLF })] });
+    await play.wait(700);
+    await play.quietly(read);
+    await play.say('combat_events', { tick: 3, events: [blow({ src: 0, hazard: 'ember' })] });
+
+    play = await world(trace, 'staff that cannot be hurt reads on', { role: 'gm' });
+    await play.say('super_state', { speed: false, health: true, oneHit: false, speedFactor: 1 });
+    await play.quietly(read);
+    await play.say('combat_events', { tick: 2, events: [blow({})] });
+
+    play = await world(trace, 'who comes running stops first');
+    await play.sayAll('it runs past', (room) => {
+      room.state.change('players', SELF, { ...SQUARE, moving: true });
+      play.world.pose = { ...SQUARE, heading: 0 };
+    });
+    await play.press('KeyF');
+  });
+
+  file('staff', async (trace) => {
+    const everybody: ServerMessages['gm_map'] = {
+      zoneId: ZONE,
+      entries: [
+        { id: FRIEND, name: 'Player8', level: 5, x: 34, z: 44 },
+        { id: 9, name: 'Player9', level: 7, x: 70, z: 60 },
+        { id: 10, name: 'Bot10', level: 3, x: 20, z: 70, bot: true },
+      ],
+    };
+    let play = await world(trace, 'everybody on the atlas', { role: 'gm' });
+    await play.press('KeyM', 'map');
+    await play.say('gm_map', everybody);
+    await play.wait(300);
+    await play.wait(6500, 'the list stops coming');
+    await play.press('KeyM', 'map');
+    await play.press('KeyM', 'map at once again');
+    await play.wait(1000);
+    await play.say('gm_result', {
+      cmd: 'map_watch',
+      ok: false,
+      reason: 'map_unavailable',
+      i18nKey: 'ui.gm.result.map_unavailable',
+    });
+    await play.press('Escape');
+
+    play = await world(trace, 'a new connection and a lost role with the open atlas', {
+      role: 'gm',
+    });
+    await play.press('KeyM', 'map');
+    await play.wait(300);
+    await play.say('self', { entityId: SELF });
+    await play.say('chat_status', { role: 'gm', mutedUntil: null });
+    await play.wait(1000);
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1000);
+    await play.arrive({ role: 'gm' });
+    await play.wait(1000);
+    await play.say('chat_status', { role: 'player', mutedUntil: null });
+    await play.say('gm_map', everybody);
+    await play.wait(300);
+
+    play = await world(trace, 'the jump ends what was under way', { role: 'gm' });
+    await play.click('the totem', TOTEM);
+    await play.path(SQUARE);
+    await play.say('gm_result', { cmd: 'travel', ok: true, i18nKey: 'ui.gm.result.travel' });
+    await play.stand('at the totem', SQUARE);
+
+    play = await world(trace, 'the jump ends a fight and a long walk', { role: 'gm' });
+    await longWalk(play);
+    await play.wait(300);
+    await play.click('a creature', { x: 32, z: 40 });
+    await play.click('another one at once', { x: 60, z: 60 });
+    await play.say('gm_result', { cmd: 'travel', ok: true, i18nKey: 'ui.gm.result.travel' });
+    await play.wait(400);
+    await play.sayAll('it stands', (room) => room.state.change('players', SELF, { moving: false }));
+    await walkEnds(play);
+
+    play = await world(trace, 'the role comes while the menu is open');
+    await play.button('[data-testid="hud-menu-button"]');
+    await play.look('the menu', '.overlay--menu');
+    await play.say('chat_status', { role: 'gm', mutedUntil: null });
+    await play.look('the menu', '.overlay--menu');
+    await play.press('Escape');
+    await play.chat('/gm super rychlost');
+    await play.say('super_state', { speed: true, health: false, oneHit: false, speedFactor: 3 });
+    await play.chat('/gm super rychlost');
+
+    play = await world(trace, 'a player opens the atlas');
+    await play.press('KeyM', 'map');
+    await play.wait(300);
+    await play.clickAtlas(100, 60);
+    await play.press('KeyM', 'map');
+    await play.press('F10', 'the panel of staff');
+
+    play = await world(trace, 'the panel, the test mode and the walk by the atlas', { role: 'gm' });
+    await play.press('F10', 'the panel of staff');
+    await play.say('gm_who', {
+      zoneId: ZONE,
+      total: 1,
+      truncated: false,
+      players: [
+        {
+          entityId: 9,
+          name: 'Player9',
+          level: 7,
+          classId: CHARACTER.classId,
+          areaKey: 'area.trace.town',
+          role: 'player',
+          mutedUntil: null,
+          dead: false,
+        },
+      ],
+    });
+    await play.press('F10', 'the panel of staff');
+    await play.press('Escape');
+    await play.act('„Správa hry“ in the menu', () => play.menuItem('ui.admin.menu_item'));
+    await play.press('Escape');
+    await play.press('Escape');
+    await play.hold('KeyW');
+    await play.say('super_state', { speed: true, health: false, oneHit: false, speedFactor: 3 });
+    await play.release('KeyW');
+    await play.press('KeyM', 'map');
+    await play.wait(300);
+    await play.clickAtlas(100, 60);
+    await play.clickAtlas(110, 60);
+    await play.wait(300);
+    await play.say('move_rejected', {
+      seq: play.seq,
+      reason: 'blocked',
+      i18nKey: 'error.move_blocked',
+    });
+    await play.act('a stone in the list', () => play.stone('waystone.far'));
+    await play.sayAll('the jump', (room) => {
+      room.emit('gm_result', { cmd: 'travel', ok: true, i18nKey: 'ui.gm.result.travel' });
+      room.state.change('players', SELF, { x: 178, z: 60 });
+      play.world.pose = { x: 178, z: 60, heading: 0 };
+    });
+    await play.act('the figure is drawn elsewhere', () => play.world.jumped());
+    await play.act('that place is built', () => play.world.built());
+    await play.wait(400);
+    await play.press('F10', 'the panel of staff');
+    await play.say('chat_status', { role: 'player', mutedUntil: null });
+  });
+
+  file('areas', async (trace) => {
+    let play = await world(trace, 'the trip from stone to stone', {
+      stones: ['near'],
+      diary: true,
+    });
+    await play.say('discovery_found', { kind: 'waystone', id: 'far', xp: 0 });
+    await play.stand('at the waystone', STONE);
+    await play.wait(300);
+    await play.wait(6000, 'the discovery goes');
+    await play.button('.travel-panel__go');
+    await play.say('travel_state', { to: 'far', castMs: 4000, remainingMs: 4000, cooldownMs: 0 });
+    await play.wait(3900);
+    await play.sayAll('arrived', (room) => {
+      room.emit('travel_state', {
+        to: null,
+        castMs: 0,
+        remainingMs: 0,
+        cooldownMs: 60_000,
+        reason: 'arrived',
+      });
+      room.state.change('players', SELF, { x: 178, z: 60 });
+      play.world.pose = { x: 178, z: 60, heading: 0 };
+      play.world.jumped();
+    });
+    await play.act('that place is built', () => play.world.built());
+    await play.wait(400);
+    await play.button('.travel-panel__go');
+    await play.say('travel_rejected', {
+      reason: 'cooldown',
+      i18nKey: 'error.travel_cooldown',
+      params: { seconds: 59 },
+    });
+
+    play = await world(trace, 'the trip is interrupted, and one from the atlas');
+    await play.quietly(async () => {
+      await play.stand('at the waystone', STONE);
+      await play.wait(300);
+    });
+    await play.button('.travel-panel__go');
+    await play.say('travel_state', { to: 'far', castMs: 4000, remainingMs: 4000, cooldownMs: 0 });
+    await play.say('travel_state', {
+      to: null,
+      castMs: 0,
+      remainingMs: 0,
+      cooldownMs: 0,
+      reason: 'attacked',
+    });
+    await play.press('KeyM', 'map');
+    await play.act('a stone in the list', () => play.stone('waystone.far'));
+    await play.say('travel_state', { to: 'far', castMs: 4000, remainingMs: 4000, cooldownMs: 0 });
+    await play.wait(3900, 'the veil falls');
+    await play.say('travel_state', {
+      to: null,
+      castMs: 0,
+      remainingMs: 0,
+      cooldownMs: 0,
+      reason: 'attacked',
+    });
+    await play.wait(2000, 'and is taken away');
+
+    play = await world(trace, 'a hidden place with a view', { diary: true });
+    await play.stand('under the arch', { x: 175, z: 175 });
+    await play.say('discovery_found', { kind: 'landmark', id: 'arch', xp: 30 });
+    await play.wait(1000);
+    await play.press('KeyX', 'any key ends the view');
+
+    play = await world(trace, 'ground that burns', { diary: true });
+    await play.say('hazard_state', { hazard: 'ember' });
+    await play.say('combat_events', { tick: 3, events: [blow({ src: 0, hazard: 'ember' })] });
+    await play.say('hazard_state', { hazard: null });
+    await play.say('hazard_state', { hazard: 'ember' });
+    await play.say('died', { killerId: null, hazard: 'ember' });
+    await play.sayAll('the state says dead', (room) =>
+      room.state.change('players', SELF, { dead: true, hpPct: 0 }),
+    );
+
+    play = await world(trace, 'an invasion and more experience', { diary: true });
+    const raid = { id: 'event.raid', kind: 'invasion', nameKey: 'event.raid.name' } as const;
+    await play.say('event_state', {
+      ...raid,
+      phase: 'announced',
+      wave: 0,
+      waves: 2,
+      remainingMs: 60_000,
+    });
+    await play.say('event_state', { ...raid, phase: 'running', wave: 1, waves: 2, mobsLeft: 5 });
+    await play.say('event_progress', { id: 'event.raid', share: 0.25, eligible: true });
+    await play.say('system_msg', {
+      i18nKey: 'notice.event.success',
+      params: { name: 'event.raid.name' },
+    });
+    await play.say('event_state', { ...raid, phase: 'success', outcome: 'success' });
+    await play.say('event_reward', {
+      id: 'event.raid',
+      nameKey: 'event.raid.name',
+      xp: 40,
+      sp: 2,
+      currency: 5,
+      items: [{ itemId: 'item.draught', qty: 1 }],
+    });
+    await play.say('event_state', { ...raid, phase: 'ended', outcome: 'success' });
+    await play.say('event_state', {
+      id: 'xp_boost',
+      kind: 'xp_boost',
+      nameKey: 'event.xp_boost.name',
+      phase: 'running',
+      xpFactor: 2,
+      xpSource: 'schedule',
+    });
+    await play.say('hazard_state', { hazard: 'ember' });
+    await play.act('the connection is over', () => play.room.close());
+  });
+
+  file('settings', async (trace) => {
+    let play = await world(trace, 'settings changed in the world', { role: 'gm' });
+    await play.stand('near the reeve', { x: 21, z: 23 });
+    await play.press('Escape');
+    await play.act('„Nastavení“', () => play.menuItem('ui.menu.settings'));
+    await play.button('[data-testid="settings-tab-controls"]');
+    await play.button('[data-testid="setting-auto-loot"]');
+    await play.button('[data-testid="setting-auto-loot"]');
+    await play.button('[data-testid="setting-auto-loot"]');
+    await play.button('[data-testid="setting-auto-loot"]');
+    await play.wait(1000, 'the last word goes out');
+    await play.button('[data-testid="setting-auto-loot"]');
+    await play.button('[data-testid="keys-classic"]');
+    await play.button('[data-testid="settings-tab-interface"]');
+    await play.button('[data-testid="setting-monitor"]');
+    await play.press('Escape');
+    await play.press('Escape');
+    await play.wait(1000);
+    await play.press('KeyF', 'of the old keys');
+    await play.press('KeyG', 'of the classic ones');
+    await play.press('F10', 'the panel of staff');
+    await play.press('F10', 'the panel of staff');
+    await play.wait(300);
+    await play.stand('at the totem', SQUARE);
+    await play.wait(300);
+
+    closePage();
+    const old = new Play(trace, 'a player of an older release is told what has changed', {
+      settings: { version: 2, controls: { alwaysRun: false, bindings: { stop: ['KeyS', null] } } },
+    });
+    await old.quietly(async () => {
+      await old.lobby();
+      await old.button('[data-testid="lobby-enter"]');
+    });
+    await old.arrive();
+    await old.wait(300);
+
+    play = await world(trace, 'own keys become the common ones', {
+      settings: {
+        version: SETTINGS_VERSION,
+        controls: {
+          ...DEFAULT_SETTINGS.controls,
+          bindings: {
+            ...DEFAULT_SETTINGS.controls.bindings,
+            character: ['KeyL', null],
+            skill_book: ['KeyO', null],
+            quest_journal: ['KeyP', null],
+            hotbar_1: ['KeyZ', null],
+          },
+        },
+        interface: { ...DEFAULT_SETTINGS.interface, showStatus: false },
+      },
+    });
+    await play.lookAtBar();
+    await play.look('the box of the status', '.hud__info');
+    await play.look('the tracked quests', '.quest-tracker');
+    await play.press('KeyP', 'quests');
+    await play.press('KeyO', 'skill book');
+    await play.button('[data-testid="hud-menu-button"]');
+    await play.act('„Nastavení“', () => play.menuItem('ui.menu.settings'));
+    await play.button('[data-testid="settings-tab-controls"]');
+    await play.button('[data-testid="keys-default"]');
+    await play.act('„Přepsat“', () => play.textButton('ui.keys.overwrite'));
+    await play.lookAtBar();
+    await play.look('the tracked quests', '.quest-tracker');
+
+    play = await world(trace, 'the camera and the mouse');
+    await play.act('the right button drags', () => {
+      const at = play.world.screen(MEADOW);
+      dispatch(play.page.canvas, 'pointerdown', { button: 2, buttons: 2, pointerId: 1, ...at });
+      for (const target of [play.page.canvas, 'window'] as const) {
+        dispatch(target, 'pointermove', {
+          button: -1,
+          buttons: 2,
+          pointerId: 1,
+          movementX: 40,
+          movementY: 20,
+          clientX: at.clientX + 40,
+          clientY: at.clientY + 20,
+        });
+      }
+    });
+    await play.act('it is let go', () =>
+      dispatch(play.page.canvas, 'pointerup', {
+        button: 2,
+        pointerId: 1,
+        clientX: 40,
+        clientY: 20,
+      }),
+    );
+    await play.hold('ArrowLeft');
+    await play.release('ArrowLeft');
+    await play.hold('ArrowUp');
+    await play.release('ArrowUp');
+
+    play = await world(trace, 'the report of a fault');
+    await play.stand('near the reeve', { x: 21, z: 23 });
+    await play.press('Escape');
+    await play.act('„Zpětná vazba“', () => play.menuItem('ui.bug_report.menu_item'));
+    play.api.once.set('POST /api/bug-report', [
+      { status: 201, body: { id: '00000000-0000-4000-8000-0000000000b1' } },
+    ]);
+    await play.act('the text', () => play.write('.overlay textarea', 'Something is wrong here.'));
+    await play.button('.overlay--center button[type="submit"]');
+    await play.press('Escape');
+    await play.press('Escape');
+
+    play = await world(trace, 'the guide of the first steps', { guide: true });
+    await play.hold('KeyW');
+    await play.stand('a step further', { x: 30, z: 39 });
+    await play.stand('two steps further', { x: 30, z: 37.5 });
+    await play.release('KeyW');
+    await play.wait(3000);
+    await play.press('Tab', 'a target');
+    await play.wait(3000);
+    await play.press('KeyE', 'attack');
+    await play.say('auto_attack', { target: WOLF });
+    await play.wait(3000);
+    await play.press('KeyM', 'map');
+    await play.press('KeyM', 'map');
+    await play.wait(3000);
+    await play.press('KeyC', 'character');
+    await play.wait(3000);
+    await play.click('the reeve', REEVE);
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await play.wait(3000);
+    await play.button('[data-testid="hud-menu-button"]');
+    await play.act('„Nastavení“', () => play.menuItem('ui.menu.settings'));
+    await play.button('[data-testid="settings-tab-controls"]');
+    await play.act('„Spustit průvodce znovu“', () => play.textButton('ui.tutorial.restart'));
+  });
+
+  /** Release 20261224.1900: signing out asks first, the lobby knows who was played last, two more parts of the account. */
+  file('account', async (trace) => {
+    const cards = async (play: Play) => {
+      await play.look('the characters', '.lobby-list');
+    };
+    const out = new Play(trace, 'signing out asks first');
+    await out.quietly(() => out.lobby());
+    await out.button('[data-testid="lobby-title"]');
+    await out.button('[data-item="logout"]');
+    await out.press('Escape', 'the question');
+    await out.button('[data-item="logout"]');
+    await out.press('Enter', 'on the button that has the focus');
+    await out.button('[data-item="logout"]');
+    await out.button('[data-testid="logout-confirm"]');
+    await out.look('the title', '.title');
+    await out.wait(3000, 'short timers run out');
+    await out.leftovers();
+
+    closePage();
+    const unconfirmed = new Play(trace, 'signing out before the e-mail is confirmed');
+    unconfirmed.api.once.set('POST /api/auth/refresh', [
+      {
+        status: 200,
+        body: { ...SESSION, account: { ...SESSION.account, emailVerified: false } },
+      },
+    ]);
+    await unconfirmed.lobby();
+    await unconfirmed.act('„Odhlásit se“', () => unconfirmed.textButton('ui.auth.logout'));
+    await unconfirmed.button('[data-testid="logout-cancel"]');
+    await unconfirmed.act('„Odhlásit se“', () => unconfirmed.textButton('ui.auth.logout'));
+    await unconfirmed.button('[data-testid="logout-confirm"]');
+
+    closePage();
+    const lobby = new Play(trace, 'the lobby begins with the character played last');
+    const one = (index: number, lastPlayedAt?: string) => ({
+      ...CHARACTER,
+      id: CHARACTER.id.replace(/1$/u, String(index)),
+      name: `Trace${index}`,
+      ...(lastPlayedAt === undefined ? {} : { lastPlayedAt }),
+    });
+    const played = '2026-12-20T10:00:00.000Z';
+    const list = [one(1, '2026-12-01T10:00:00.000Z'), one(2, played), one(3)];
+    const answer = { status: 200, body: { characters: list, maxCharacters: 3 } };
+    lobby.api.once.set('GET /api/characters', [answer, answer, answer]);
+    await lobby.lobby();
+    await cards(lobby);
+    await lobby.act('the third card', () => lobby.clickOn('[id="lobby-character-2"]'));
+    await lobby.button('[data-testid="lobby-title"]');
+    await lobby.button('[data-item="continue"]');
+    await cards(lobby);
+    await lobby.button('[data-testid="lobby-enter"]');
+    await lobby.arrive();
+    await lobby.press('Escape');
+    await lobby.act('„Opustit svět“', () => lobby.menuItem('ui.menu.leave'));
+    await cards(lobby);
+
+    closePage();
+    const home = new Play(trace, 'volumes, the size and the monitor come from the account');
+    const { audio } = DEFAULT_SETTINGS;
+    const size = () => {
+      const { style } = document.documentElement;
+      trace.log(`size of the interface: ${style.getPropertyValue('--ui-scale')}`);
+    };
+    home.api.kept = [
+      {
+        section: 'audio',
+        format: 1,
+        ageMs: 60_000,
+        data: { ...audio, music: { volume: 15, muted: true } },
+      },
+      { section: 'display', format: 1, ageMs: 60_000, data: { uiScale: 1.2, monitor: true } },
+    ];
+    await home.lobby();
+    await home.act('how large everything is', size);
+    await home.button('[data-testid="lobby-enter"]');
+    await home.arrive();
+    await home.press('Escape');
+    await home.act('„Nastavení“', () => home.menuItem('ui.menu.settings'));
+    const music = '.settings__row--music .settings__range';
+    const scale = '[data-testid="settings-panel-interface"] .settings__range';
+    for (const volume of ['30', '45', '60']) {
+      await home.act(`the music to ${volume}`, () => home.write(music, volume));
+      await home.wait(500);
+    }
+    await home.wait(1000, 'the slider still waits');
+    await home.wait(600, 'and goes out once');
+    await home.button('[data-testid="settings-tab-interface"]');
+    await home.act('the size of the interface', () => {
+      home.write(scale, '0.9');
+      home.changed(scale);
+      size();
+    });
+    await home.button('[data-testid="setting-monitor"]');
+    await home.wait(2100, 'both go out together');
+    const { length: before } = home.api.asked;
+    await home.quietly(async () => {
+      for (let volume = 0; volume < 24; volume++) {
+        await home.act('on and on', () => home.write(music, String(volume)));
+        await home.wait(500);
+      }
+    });
+    await home.act('a slider that never rested for twelve seconds', () => {
+      for (const request of home.api.asked.slice(before)) trace.log(`went out: ${request}`);
+    });
+
+    closePage();
+    const old = new Play(trace, 'volumes of this browser from before belong to who signs in', {
+      settings: {
+        ...DEFAULT_SETTINGS,
+        audio: { ...audio, master: { volume: 25, muted: false } },
+        interface: { ...DEFAULT_SETTINGS.interface, showLocation: true },
+      },
+    });
+    old.api.kept = [];
+    await old.lobby();
+    await old.wait(2100);
+
+    closePage();
+    const other = new Play(trace, 'also when somebody else was signed in here last', {
+      settings: {
+        ...DEFAULT_SETTINGS,
+        audio: { ...audio, master: { volume: 25, muted: false } },
+        camera: { ...DEFAULT_SETTINGS.camera, autoFollow: false },
+      },
+      records: {
+        'ronnage.sync.v1': JSON.stringify({
+          v: 1,
+          owner: '00000000-0000-4000-8000-0000000000a2',
+          sections: { camera: { changedAt: NOON.getTime() - 1000, dirty: false } },
+          parked: {},
+        }),
+      },
+    });
+    other.api.kept = [];
+    await other.lobby();
+  });
+
+  /** Release 20261224.1900: fingers on the world. */
+  file('touch', async (trace) => {
+    let play = await world(trace, 'a tap is a left click');
+    await play.tap('the ground', { x: 50, z: 80 });
+    await play.tap('a creature', { x: 32, z: 40 });
+    await play.tap('a friend', { x: 34, z: 44 });
+    await play.tap('a drop', { x: 80, z: 60 });
+    await play.tap('the reeve', REEVE);
+    await play.act('a finger comes down', () => play.finger('pointerdown', MEADOW));
+    await play.act('and is lifted', () => play.finger('pointerup', MEADOW));
+    await play.wait(300);
+
+    play = await world(trace, 'what is no tap');
+    await play.act('one finger is dragged over the ground', () => {
+      play.finger('pointerdown', MEADOW);
+      play.finger('pointermove', MEADOW, { dx: 60, dy: 20 });
+      play.finger('pointerup', MEADOW, { dx: 60, dy: 20 });
+    });
+    await play.act('the browser takes the finger away', () => {
+      play.finger('pointerdown', MEADOW);
+      play.finger('pointercancel', MEADOW);
+    });
+    await play.act('a finger comes down', () => play.finger('pointerdown', MEADOW));
+    await play.press('KeyM', 'map');
+    await play.act('it is lifted over the open map', () => play.finger('pointerup', MEADOW));
+    await play.press('KeyM', 'map');
+    await play.tap('the ground', { x: 50, z: 80 });
+
+    play = await world(trace, 'two fingers turn and tilt the camera');
+    const second = { x: 60, z: 40 };
+    await play.act('the first finger', () => play.finger('pointerdown', MEADOW));
+    await play.act('the second one', () => play.finger('pointerdown', second, { id: 2 }));
+    await play.act('both are dragged', () => {
+      play.finger('pointermove', MEADOW, { dx: 40, dy: 10 });
+      play.finger('pointermove', second, { id: 2, dx: 40, dy: 10 });
+    });
+    await play.act('the second one is lifted', () => play.finger('pointerup', second, { id: 2 }));
+    await play.act('the first one goes on and is lifted', () => {
+      play.finger('pointermove', MEADOW, { dx: 80, dy: 10 });
+      play.finger('pointerup', MEADOW, { dx: 80, dy: 10 });
+    });
+    await play.tap('the ground', { x: 50, z: 80 });
+    await play.wait(300);
+    await play.act('two fingers tap', () => {
+      play.finger('pointerdown', MEADOW);
+      play.finger('pointerdown', second, { id: 2 });
+      play.finger('pointerup', MEADOW);
+      play.finger('pointerup', second, { id: 2 });
+    });
+    await play.wait(300);
+    await play.hold('KeyW');
+    await play.act('two fingers while a key is held', () => {
+      play.finger('pointerdown', MEADOW);
+      play.finger('pointerdown', second, { id: 2 });
+      play.finger('pointermove', MEADOW, { dx: 40 });
+    });
+    await play.release('KeyW');
+  });
+
+  /** Release 20261224.1900: up to seven tracked quests. */
+  file('tracked', async (trace) => {
+    let play = await world(trace, 'seven quests are tracked, the eighth one has to wait');
+    const [first = '', ...others] = ERRANDS;
+    const last = others.at(-1) ?? '';
+    for (const id of ERRANDS) {
+      await play.say('quest_update', { change: 'accepted', questId: id, entry: questEntry(id) });
+    }
+    await play.press('KeyJ', 'quests');
+    await play.button('.quest-window .rl-tab:not([aria-selected="true"])');
+    await play.button(`[data-row="${last}"]`);
+    await play.button('.jr-foot [data-focus="track"]');
+    await play.act('the first errand is taken off the tracker', () =>
+      play.context(`.quest-tracker [data-quest="${first}"]`),
+    );
+    await play.button('.jr-foot [data-focus="track"]');
+    await play.press('Escape');
+    await play.button(`.quest-tracker [data-quest="${last}"]`);
+    await play.press('Escape');
+    await play.say('quest_update', {
+      change: 'progress',
+      questId: 'quest.errand3',
+      entry: questEntry('quest.errand3', { counts: { a: 2 } }),
+    });
+    await play.wait(2100, 'the choice goes to the account');
+
+    play = await world(trace, 'a new browser tracks the first seven of eight', {
+      quests: [...ERRANDS, 'quest.herbs'],
+    });
+    await play.look('the tracked quests', '.quest-tracker');
+  });
+
+  /** Two rules of the windows no other scene asks for (step R6b). */
+  file('windows-left', async (trace) => {
+    let play = await world(trace, 'Esc in the count of the shop closes the shop, not in the chat');
+    await play.quietly(async () => {
+      await openWindow(play, 'shop');
+      await play.button('.shop-row[data-row="item.draught"]');
+    });
+    await play.act('the chat is being written', () => play.focusChat());
+    await play.press('Escape', 'in the chat');
+    await play.act('the count is being written', () => play.focus('.deal-qty__step input'));
+    await play.press('Escape', 'in the count');
+
+    for (const id of ['character', 'skills', 'quests', 'dialogue', 'shop', 'fame']) {
+      play = await world(trace, `the world is left with this open: ${id}`);
+      await play.quietly(async () => {
+        await play.stand('at the totem', SQUARE);
+        await openWindow(play, id);
+        await play.button('[data-testid="hud-menu-button"]');
+      });
+      await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    }
+  });
+
+  /** What the features keep of a room and of a frame, and what they lend (steps R6c and R6d): no other scene asks. */
+  file('features', async (trace) => {
+    let play = await world(trace, 'a trip under way ends with its room');
+    await play.stand('at the waystone', STONE);
+    await play.wait(300);
+    await play.say('travel_state', { to: 'far', castMs: 4000, remainingMs: 4000, cooldownMs: 0 });
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1500);
+    await play.arrive();
+    await play.wait(300);
+
+    play = await world(trace, 'the character dies while the tab is hidden, a new room wakes it', {
+      diary: true,
+    });
+    await play.stand('at the waystone', STONE);
+    await play.wait(300);
+    await play.act('hidden', () => play.page.setHidden(true));
+    await play.sayAll('it dies', (room) => {
+      room.emit('died', { killerId: WOLF });
+      room.state.change('players', SELF, { dead: true, hpPct: 0 });
+    });
+    await play.act('the connection is over', () => play.room.close());
+    await play.wait(1500);
+    await play.arrive();
+    await play.stand('at the waystone where it wakes up', STONE);
+    await play.act('visible', () => play.page.setHidden(false));
+    await play.wait(300);
+
+    play = await world(trace, 'the chip of burning ground stays before every new effect');
+    const row = () =>
+      play.act('look at the own effects', () => {
+        const chips =
+          play.page.hud.querySelector<TraceElement>('.effect-row--self')?.children ?? [];
+        trace.log(chips.map(({ className }) => className).join(' | '));
+      });
+    await play.say('hazard_state', { hazard: 'ember' });
+    await play.say('effects', { entity: SELF, list: [webbed] });
+    await play.wait(300);
+    await row();
+    await play.say('hazard_state', { hazard: null });
+    await row();
+
+    play = await world(trace, 'a totem reached after the death is not read');
+    await play.click('the totem', TOTEM);
+    await play.path(SQUARE);
+    await play.say('died', { killerId: WOLF });
+    await play.sayAll('the state says dead', (room) =>
+      room.state.change('players', SELF, { dead: true, hpPct: 0 }),
+    );
+    await play.stand('at the totem', SQUARE);
+
+    play = await world(trace, 'the open shop follows the own level');
+    await play.quietly(() => openWindow(play, 'dialogue'));
+    const ware = () =>
+      play.act('look at the halberd', () => {
+        const row = '.shop-row[data-row="item.halberd"]';
+        trace.log(play.page.hud.querySelector<TraceElement>(row)?.className ?? 'none');
+      });
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.say('shop_open', { ...wares(), offers: [{ itemId: 'item.halberd', price: 90 }] });
+    await ware();
+    await play.say('progress', { level: 6, xp: 0, xpToNext: 100, sp: 0 });
+    await ware();
+
+    play = await world(trace, 'the panel of staff shows the invasion of the banner', {
+      role: 'gm',
+    });
+    await play.press('F10', 'the panel of staff');
+    await play.act('„Události“', () => play.textButton('ui.admin.tab_events'));
+    await play.look('the events', '.admin');
+    await play.say('event_state', {
+      id: 'event.raid',
+      kind: 'invasion',
+      nameKey: 'event.raid.name',
+      phase: 'announced',
+      wave: 0,
+      waves: 2,
+      remainingMs: 60_000,
+    });
+    await play.look('the events', '.admin');
+
+    play = await world(
+      trace,
+      'a jump of staff takes no number, other answers to staff end nothing',
+      {
+        role: 'gm',
+      },
+    );
+    await play.click('the totem', TOTEM);
+    await play.path(SQUARE);
+    await play.say('gm_result', { cmd: 'announce', ok: true, i18nKey: 'ui.gm.result.announce' });
+    await play.stand('at the totem', SQUARE);
+    await play.say('gm_result', { cmd: 'travel', ok: true, i18nKey: 'ui.gm.result.travel' });
+    await play.click('the ground', { x: 50, z: 80 });
+
+    play = await world(trace, 'the veil waits for the last moment of a cast');
+    await play.say('travel_state', { to: 'far', castMs: 4000, remainingMs: 600, cooldownMs: 0 });
+    await play.wait(300);
+    await play.wait(250);
+
+    play = await world(trace, 'the panel of the stones, the map has no key', {
+      quests: ['quest.wolves'],
+      settings: {
+        ...DEFAULT_SETTINGS,
+        version: SETTINGS_VERSION,
+        controls: {
+          ...DEFAULT_SETTINGS.controls,
+          bindings: { ...DEFAULT_SETTINGS.controls.bindings, map: [null, null] },
+        },
+      },
+    });
+    await play.stand('at the waystone', STONE);
+    await play.wait(300);
+    await play.act('look at the right column', () => {
+      const column = play.page.hud.querySelector<TraceElement>('.hud__right');
+      trace.log((column?.children ?? []).map(({ className }) => className).join(' | '));
+      const mark = column?.querySelector('.travel-panel__quest');
+      trace.log(`mark: ${mark?.getAttribute('aria-label') ?? '-'}`);
+    });
+    await play.look('the button of the map', '.travel-panel__map');
+    await play.button('.travel-panel__map');
+
+    play = await world(
+      trace,
+      'a second self keeps the invasion and the chip, the state of death too',
+    );
+    await play.say('hazard_state', { hazard: 'ember' });
+    await play.say('event_state', {
+      id: 'event.raid',
+      kind: 'invasion',
+      nameKey: 'event.raid.name',
+      phase: 'running',
+      wave: 1,
+      waves: 2,
+      mobsLeft: 5,
+      remainingMs: 60_000,
+    });
+    await play.say('self', { entityId: SELF });
+    await play.sayAll('the state says dead', (room) =>
+      room.state.change('players', SELF, { dead: true, hpPct: 0 }),
+    );
+
+    play = await world(
+      trace,
+      'a totem is read while the state still says that the character walks',
+    );
+    await play.click('the totem', TOTEM);
+    await play.path(SQUARE);
+    await play.sayAll('it walks', (room) => room.state.change('players', SELF, { moving: true }));
+    await play.stand('at the totem', SQUARE);
+
+    play = await world(trace, 'the merchant marks what a quest needs', { quests: ['quest.pelts'] });
+    await play.quietly(() => openWindow(play, 'shop'));
+    await play.act('look at the bag', () => {
+      const cells = play.page.hud.querySelectorAll('.shop-cell');
+      trace.log(
+        cells.map((cell) => (cell.querySelector('.shop-cell__need') ? 'quest' : '-')).join(' '),
+      );
+    });
+  });
+
+  /** Which answers of the server still count (step R6b, second pair of eyes): the newest intent decides. */
+  file('answers', async (trace) => {
+    const refused = (play: Play, seq: number) =>
+      play.say('move_rejected', { seq, reason: 'blocked', i18nKey: 'error.move_blocked' });
+
+    let play = await world(trace, 'answers to a click that another one replaced');
+    await play.click('the ground', { x: 50, z: 80 });
+    const first = play.seq;
+    await play.wait(300);
+    await play.click('the ground elsewhere', { x: 20, z: 60 });
+    await play.path({ x: 50, z: 80 }, { seq: first });
+    await refused(play, first);
+    await play.path({ x: 20, z: 60 });
+    await refused(play, play.seq);
+
+    play = await world(trace, 'a skill in reach leaves the walk before it in charge');
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.click('the ground', { x: 50, z: 80 });
+    const walk = play.seq;
+    await play.press('Digit1', 'skill on an enemy');
+    await play.path({ x: 50, z: 80 });
+    await play.path({ x: 50, z: 80 }, { seq: walk });
+    await refused(play, play.seq);
+    await refused(play, walk);
+
+    play = await world(
+      trace,
+      'a talk is refused after the next click, then one that is the newest',
+    );
+    await play.click('the smith', SMITH);
+    const talk = play.seq;
+    await play.click('the ground', { x: 50, z: 80 });
+    const tooFar = { npcId: 'npc.smith', reason: 'too_far', i18nKey: 'error.npc.too_far' } as const;
+    await play.say('npc_rejected', { ...tooFar, seq: talk });
+    await play.click('the smith', SMITH);
+    await play.say('npc_rejected', { ...tooFar, seq: play.seq });
+
+    play = await world(trace, 'a walk carries the run, so nobody says it again');
+    await play.press('KeyR', 'walk');
+    await play.press('KeyR', 'run: it waits for its turn');
+    await play.click('the ground', { x: 50, z: 80 });
+    await play.wait(700);
+  });
+
+  it('every message of the server has somebody who listens', async () => {
+    const play = await new Play(new Trace(), 'messages').enter();
+    const list = new URL(
+      '../../../../packages/protocol/src/__golden__/server-messages.txt',
+      import.meta.url,
+    );
+    const names = readFileSync(list, 'utf8').match(/^[a-z_]+/gmu) ?? [];
+    expect(names.length).toBeGreaterThan(60);
+    expect(names.filter((name) => !play.room.heard(name))).toEqual([]);
+    closePage();
+  });
+
+  it('a feature beside the talk (voices) hears who is near, one greeting and every end', async () => {
+    const heard: string[] = [];
+    const what = () => heard.splice(0);
+    const voices: ClientFeature = {
+      id: 'voices',
+      after: ['npc'],
+      create(ctx) {
+        const talk = ctx.use(NPC_TALK);
+        talk.onNear((npcId) => heard.push(`near ${npcId}`));
+        talk.onGreeting((npcId, textKey) => heard.push(`${npcId} ${textKey}`));
+        talk.onEnd(() => heard.push('end'));
+        return {};
+      },
+    };
+    vi.doMock('../features', async (original) => ({
+      CLIENT_FEATURES: [...(await original<typeof Features>()).CLIENT_FEATURES, voices],
+    }));
+    const reeve = 'npc.reeve npc_text.npc.reeve.start';
+    const smith = 'npc.smith npc_text.npc.smith.start';
+    try {
+      const play = await new Play(new Trace(), 'voices').enter();
+      expect(what()).toEqual([]);
+      await play.stand('13 m from the reeve', { x: 20, z: 33 });
+      expect(what()).toEqual(['near npc.reeve']);
+      await play.stand('one step further', { x: 20, z: 34 });
+      await play.stand('away', MEADOW);
+      expect(what()).toEqual(['near null']);
+
+      await openWindow(play, 'dialogue');
+      expect(what()).toEqual([reeve]);
+      await play.say('npc_dialogue', { ...greeting('npc.reeve'), node: 'more', textKey: 'more' });
+      expect(what()).toEqual([]);
+      await play.press('Escape');
+      expect(what()).toEqual(['end']);
+
+      // The shop belongs to the talk before it, and so does its end.
+      await openWindow(play, 'shop');
+      expect(what()).toEqual([smith]);
+      await play.press('Escape');
+      expect(what()).toEqual(['end']);
+
+      const ends: Readonly<Record<string, () => Promise<void>>> = {
+        'the talk goes on with somebody else': () =>
+          play.say('npc_dialogue', greeting('npc.smith')),
+        'another window': () => play.press('KeyC'),
+        'the server': () => play.say('npc_closed', { npcId: 'npc.reeve', reason: 'attacked' }),
+        'a new self': () => play.say('self', { entityId: SELF }),
+        'the end of the room': () => play.act('it is over', () => play.room.close()),
+      };
+      for (const [why, end] of Object.entries(ends)) {
+        await openWindow(play, 'dialogue');
+        what();
+        await end();
+        expect([why, ...what()].slice(0, 2)).toEqual([why, 'end']);
+      }
+      await play.wait(1500);
+      await play.arrive();
+      await openWindow(play, 'dialogue');
+      what();
+      await play.say('died', { killerId: WOLF });
+      expect(what()).toEqual(['end']);
+      await play.act('alive', () => play.room.state.change('players', SELF, { dead: false }));
+
+      await openWindow(play, 'dialogue');
+      await play.button('[data-testid="hud-menu-button"]');
+      what();
+      await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+      expect(what()).toEqual(['end']);
+    } finally {
+      vi.doUnmock('../features');
+      closePage();
+    }
+  });
+
+  it('a thing of a new feature stands in the world (chest): map, frames, click, names, the way out', async () => {
+    const seen: string[] = [];
+    const what = () => seen.splice(0);
+    const CHEST = { id: -100, x: 24, z: 44 };
+    const volume = { ...CHEST, y: 0, radius: 0.5, height: 0.8 };
+    let frames = 0;
+    const chests: ClientFeature = {
+      id: 'chests',
+      create({ world }) {
+        const layer = world!.addLayer(() => ({
+          id: 'chests',
+          picks: { rank: 'object' as const, candidates: () => [volume], setHovered: () => {} },
+          update: ({ self }) => void (frames += self ? 1 : 0),
+          setScene: (scene) => void seen.push(`map ${scene?.id}`),
+          setPlatesHidden: (hidden) => void seen.push(`names ${hidden ? 'hidden' : 'shown'}`),
+          leave: () => void seen.push('leave'),
+          dispose: () => void seen.push('dispose'),
+        }));
+        return {
+          picks: { owns: (id) => id === CHEST.id, interact: (id) => void seen.push(`use ${id}`) },
+          dispose: () => world!.removeLayer(layer),
+        };
+      },
+    };
+    vi.doMock('../features', async (original) => ({
+      CLIENT_FEATURES: [...(await original<typeof Features>()).CLIENT_FEATURES, chests],
+    }));
+    try {
+      const trace = new Trace();
+      const play = await new Play(trace, 'chests').enter();
+      expect(what()[0]).toBe('map map.trace');
+      expect(frames).toBeGreaterThan(0);
+      const sent = () => trace.text().match(/^ {2}send /gmu)?.length ?? 0;
+      const before = sent();
+      await play.click('the chest', CHEST);
+      expect(what()).toEqual(['use -100']);
+      expect(sent()).toBe(before);
+      await play.press('KeyJ', 'quests');
+      expect(what()).toEqual(['names hidden']);
+      await play.press('Escape');
+      expect(what()).toEqual(['names shown']);
+      await play.button('[data-testid="hud-menu-button"]');
+      await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+      expect(what()).toEqual(['dispose']);
+    } finally {
+      vi.doUnmock('../features');
+      closePage();
+    }
+  });
+
+  /** Only a switch of developers. The messages of the features wait here like the rest (difference 3 of M4.20). */
+  file('lag', async (trace) => {
+    const play = await world(trace, '?lag=200: half of it on every message', {
+      search: '?lag=200',
+    });
+    await play.sayAll('one message of every area', (room) => {
+      room.emit('vitals', { hp: 50, maxHp: 100, mp: 40, maxMp: 50 });
+      room.emit('hazard_state', { hazard: 'ember' });
+      room.emit('discovery_found', { kind: 'landmark', id: 'arch', xp: 30 });
+      room.emit('system_msg', { i18nKey: 'notice.event.success', params: { name: 'event' } });
+      room.emit('chat_status', { role: 'gm', mutedUntil: null });
+      room.emit('npc_dialogue', greeting('npc.reeve'));
+    });
+    await play.wait(50);
+    await play.wait(100);
+  });
+});

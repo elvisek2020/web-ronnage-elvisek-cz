@@ -8,6 +8,7 @@
  */
 import type { Translate } from '../i18n/translator';
 import { button, el, type Screen } from './dom';
+import { fixedShellPanel } from './shell-panel';
 
 /** Story paragraphs, in order. */
 export const ABOUT_STORY_KEYS = ['ui.about.story_1', 'ui.about.story_2'] as const;
@@ -95,18 +96,16 @@ export interface AboutPanelOptions {
 export function createAboutPanel(options: AboutPanelOptions): Screen {
   const model = aboutPanelModel(options.t, options.version);
   const close = button(model.close, options.close, 'button button--primary');
-  // M4.8.1: the panel is taller than a small window now (story + authors). Focusing the close
-  // button at the bottom would open it scrolled to the end, so the title takes the initial focus
-  // (programmatic only, tabindex -1); Tab reaches the close button, Esc closes.
+  // M4.8.1: the title takes the initial focus (programmatic only, tabindex -1); Tab reaches the
+  // links and the close button, Esc closes.
   const title = el('h2', {
     className: 'shell-panel__title about__title',
     text: model.title,
     attrs: { tabindex: '-1', 'data-autofocus': '' },
   });
-  const element = el(
-    'section',
-    { className: 'shell-panel about' },
-    title,
+  const body = el(
+    'div',
+    {},
     ...model.story.map((text) => el('p', { className: 'about__text', text })),
     el('h3', { className: 'shell-panel__heading', text: model.authorsTitle }),
     el(
@@ -130,7 +129,7 @@ export function createAboutPanel(options: AboutPanelOptions): Screen {
     el('p', { className: 'shell-panel__muted about__version', text: model.version }),
     options.desktopLine,
     el('p', { className: 'about__ps', text: model.ps }),
-    el('div', { className: 'shell-panel__actions' }, close),
   );
-  return { element };
+  const actions = el('div', { className: 'shell-panel__actions' }, close);
+  return { element: fixedShellPanel('about', body, title, body, actions) };
 }

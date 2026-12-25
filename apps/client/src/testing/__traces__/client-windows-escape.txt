@@ -1,0 +1,332 @@
+=== Esc with a target and character
+> key Escape
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc with a target and skills
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc with a target and quests
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc with a target and dialogue
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc with a target and shop
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc with a target and fame
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc with a target and map
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  hud buttons: -
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc with a target and menu
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== Esc inside the shop
+> button [data-testid="sale-open"]
+  audio.ui("click")
+  hud in a window: sale list
+  = windows: shop; target: 21
+> key Escape (the sale list)
+  the key is taken
+  hud in a window: -
+  = windows: shop; target: 21
+> a double click on something dear
+  hud in a window: question of the shop
+  = windows: shop; target: 21
+> key Escape (the question)
+  the key is taken
+  hud in a window: -
+  = windows: shop; target: 21
+> key Escape (the shop)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: 21
+> key Escape (the target)
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape (the menu)
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+
+=== the keys of quests rest under the menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  key in the world: -
+  = windows: quests, menu; target: -
+> key Enter (under the menu)
+  audio.ui("menu_close")
+  key in the world: totem 0
+  = windows: quests; target: -
+> look at the window
+  reads: ui.quests.title ui.quests.chapter(1) · quest_chapter.one.name · ui.quests.chapter_progress(0,2) quest_chapter.one.name ui.quests.tab.main 1 ui.quests.tab.side ui.quests.tab.contracts ui.quests.tab.done quest.herbs.name ui.quests.progress(quest.herbs.name,0,2) quest.wolves.name ui.quests.state.next ui.quests.kind.main · ui.quests.chapter(1) · ui.quests.level(1) quest.herbs.name ui.quests.from(ui.quests.offered_by(npc.reeve.name,area.trace.town)) ui.quests.objectives quest.herbs.name ui.quests.count(0,2) area.trace.wood · ui.quests.distance(60) ui.quests.dir.east quest.herbs.offer ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.quests.show_on_map ui.quests.untrack ui.quests.abandon
+  chosen: quest_chapter.one.name | ui.quests.tab.main 1 | quest.herbs.name ui.quests.progress(quest.herbs.name,0,2) | ui.quests.untrack
+  = windows: quests; target: -
+> key ArrowRight
+  the key is taken
+  = windows: quests; target: -
+> look at the window
+  reads: ui.quests.title ui.quests.chapter(1) · quest_chapter.one.name · ui.quests.chapter_progress(0,2) quest_chapter.one.name ui.quests.tab.main 1 ui.quests.tab.side ui.quests.tab.contracts ui.quests.tab.done quest.herbs.name ui.quests.progress(quest.herbs.name,0,2) quest.wolves.name ui.quests.state.next ui.quests.kind.main · ui.quests.chapter(1) · ui.quests.level(1) quest.herbs.name ui.quests.from(ui.quests.offered_by(npc.reeve.name,area.trace.town)) ui.quests.objectives quest.herbs.name ui.quests.count(0,2) area.trace.wood · ui.quests.distance(60) ui.quests.dir.east quest.herbs.offer ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.quests.show_on_map ui.quests.untrack ui.quests.abandon
+  chosen: quest_chapter.one.name | ui.quests.tab.main 1 | quest.herbs.name ui.quests.progress(quest.herbs.name,0,2) | ui.quests.untrack
+  = windows: quests; target: -
+> key Tab (it steps through the window, it takes no target)
+  the key is taken
+  = windows: quests; target: -
+
+=== the keys of fame rest under the menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: fame, menu; target: -
+> key Enter (under the menu)
+  audio.ui("menu_close")
+  = windows: fame; target: -
+> look at the window
+  reads: ui.fame.title ui.fame.intro ui.fame.tab_level ui.fame.tab_quests ui.fame.tab_discoveries 1 ui.fame.rank(1) Trace class.trace.name, ui.fame.own ui.fame.xp_value(20) ui.fame.level_value(5) ui.fame.alone ui.fame.updated
+  chosen: ui.fame.tab_level
+  = windows: fame; target: -
+> key ArrowRight
+  the key is taken
+  = windows: fame; target: -
+> look at the window
+  reads: ui.fame.title ui.fame.intro ui.fame.tab_level ui.fame.tab_quests ui.fame.tab_discoveries 1 ui.fame.rank(1) Trace class.trace.name, ui.fame.own ui.fame.level(5) ui.fame.quests_value(3) ui.fame.alone ui.fame.updated
+  chosen: ui.fame.tab_quests
+  = windows: fame; target: -
+> key Tab (it steps through the window, it takes no target)
+  the key is taken
+  = windows: fame; target: -
+
+=== the keys of dialogue rest under the menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: dialogue, menu; target: -
+> key Digit1 (under the menu)
+  = windows: dialogue, menu; target: -
+> look at the window
+  reads: npc.reeve.name npc.reeve.role npc_text.npc.reeve.start ui.npc.group.story 1 quest.herbs.name ui.quests.tag.active F ui.npc.group.ask 2 npc_text.ask F ui.keybind.key.escape npc_text.bye F npc_text.npc.reeve.start
+  = windows: dialogue, menu; target: -
+> key ArrowRight
+  = windows: dialogue, menu; target: -
+> look at the window
+  reads: npc.reeve.name npc.reeve.role npc_text.npc.reeve.start ui.npc.group.story 1 quest.herbs.name ui.quests.tag.active F ui.npc.group.ask 2 npc_text.ask F ui.keybind.key.escape npc_text.bye F npc_text.npc.reeve.start
+  = windows: dialogue, menu; target: -
+> key Tab (it steps through the window, it takes no target)
+  = windows: dialogue, menu; target: -
+
+=== the keys of shop rest under the menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: shop, menu; target: -
+> key Enter (under the menu)
+  audio.ui("menu_close")
+  = windows: shop; target: -
+> look at the window
+  reads: npc.smith.name npc.smith.role „npc_text.npc.smith.start“ ui.shop.purse 500 ui.shop.tab_buy ui.shop.tab_buyback ui.shop.tab_bag 2/40 ui.shop.group_now item.draught.name ui.inventory.use_hp(60) ui.shop.owned(3) 40 item.club.name ui.shop.worn 100 ui.shop.empty_pick ui.shop.empty_pick_hint ui.shop.bag ui.inventory.slots_used(2,40) ui.shop.prices 3 30 5 30 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.sale.open 30 ↑ ↓ ui.shop.hint_move ← → ui.shop.hint_side ui.keybind.key.enter ui.shop.hint_trade ui.keybind.key.enter ui.sale.key_enter Alt ui.shop.hint_prices ui.keybind.key.escape ui.shop.hint_back ui.keybind.key.escape ui.sale.key_back ui.shop.hint_dbl ui.sale.key_click ui.shop.sell_hint
+  chosen: ui.shop.tab_buy
+  = windows: shop; target: -
+> key ArrowRight
+  the key is taken
+  = windows: shop; target: -
+> look at the window
+  reads: npc.smith.name npc.smith.role „ui.shop.quip.sell“ ui.shop.purse 500 ui.shop.tab_buy ui.shop.tab_buyback ui.shop.tab_bag 2/40 ui.shop.group_now item.draught.name ui.inventory.use_hp(60) ui.shop.owned(3) 40 item.club.name ui.shop.worn 100 ui.shop.deed_sell item.draught.name ui.inventory.rarity.common · ui.inventory.type.consumable ui.inventory.use_hp(60) − + 1× ui.shop.qty_all(3) ui.shop.in_purse 500 ui.shop.gain_n(3,10) + 30 ui.shop.will_have 530 ui.keybind.key.enter ui.shop.sell_n(3) 30 ui.shop.bag ui.inventory.slots_used(2,40) ui.shop.prices 3 30 5 30 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.sale.open 30 ↑ ↓ ui.shop.hint_move ← → ui.shop.hint_side ui.keybind.key.enter ui.shop.hint_trade ui.keybind.key.enter ui.sale.key_enter Alt ui.shop.hint_prices ui.keybind.key.escape ui.shop.hint_back ui.keybind.key.escape ui.sale.key_back ui.shop.hint_dbl ui.sale.key_click ui.shop.sell_hint
+  chosen: ui.shop.tab_buy | ui.shop.qty_all(3) | 3 30
+  = windows: shop; target: -
+> key Tab (it steps through the window, it takes no target)
+  the key is taken
+  = windows: shop; target: -
+
+=== Esc through everything at once
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: 21
+> key KeyM (map)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud buttons: character map
+  = windows: character, map; target: 21
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  hud buttons: character
+  = windows: character, menu; target: 21
+> „Nastavení“
+  audio.ui("click")
+  = windows: character, menu, panel ui.settings.title; target: 21
+> key Escape
+  the key is taken
+  = windows: character, menu; target: 21
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: character; target: 21
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -

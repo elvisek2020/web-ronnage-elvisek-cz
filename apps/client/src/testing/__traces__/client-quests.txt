@@ -1,0 +1,369 @@
+=== an object is used, the quest is handed in and the next one comes
+> click a herb
+  send move_to {"x":100,"z":20,"seq":1,"run":true}
+  world.moveIntent(100, 20, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,100,20]}
+  world.followPath([30,40,100,20], 9, 1, false, null)
+  = windows: -; target: -
+> the character stands at the herb
+  world.upsert player 7 {x:99,z:20}
+  audio.setSelfPosition(99, 20)
+  send quest_use {"objectId":"herb"}
+  key in the world: herb 0
+  = windows: -; target: -
+> server quest_use_state {"objectId":"herb","castMs":2000,"remainingMs":2000}
+  world.setUsing(true, {x:100,z:20})
+  objects.setActive("herb", {x:99,z:20,heading:0})
+  key in the world: totem 3
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: quest.herbs.name ui.cast.remaining(2)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> click the herb while it is used
+  = windows: -; target: -
+> server: done
+  objects.used("herb", 0, 1000)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 1)
+  world.setBeacon(false)
+  audio.ui("quest_progress")
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(21) J quest.herbs.name quest.herbs.name ui.quests.count(1,2)
+  hud gained: quest.herbs.name ui.quests.count(1,2)
+  = windows: -; target: -
+> 700 ms pass
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: -
+> server: the second one
+  people.setMarker("npc.reeve", "ready")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.distance(80) J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
+  hud gained: quest.herbs.name ui.quests.count(2,2) | ui.quests.ready_row(npc.reeve.name)
+  chat: ui.quests.log_ready(quest.herbs.name)
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J 1 ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> the character stands at the reeve
+  world.upsert player 7 {x:21,z:21}
+  audio.setSelfPosition(21, 21)
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> key Digit1 (the quest)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> key Enter (hand it in)
+  audio.ui("click")
+  send quest_turn_in {"npcId":"npc.reeve","questId":"quest.herbs"}
+  = windows: dialogue; target: -
+> key Enter (once more at once)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> server: the answers of the hand-in
+  people.setMarker("npc.reeve", "ready")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  notice ui.progress.level_up
+  audio.levelUp()
+  world.showLevelUp(7)
+  world.showFloatingText(7, "ui.progress.level_up(6)", "level")
+  world.setViewerLevel(6, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "ready")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  people.gesture("npc.reeve", "yes")
+  world.setOwnPlateHidden(true)
+  audio.ui("quest_complete")
+  world.celebrate()
+  audio.setAutoAttacking(false)
+  hud toast: ui.progress.level_up(6)
+  hud area: -
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.here J quest.wolves.name ui.quests.talk(npc.reeve.name)
+  hud moment: ui.quests.completed quest.herbs.name ui.progress.level_up(6) +100 ui.quests.xp_word +10 ui.quests.gold_word(10) 2 item.draught.name
+  hud status: ui.connected Trace ui.status_box.level(6) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  chat: ui.loot.journal_currency(currency.gold.amount(10))
+  chat: ui.loot.journal_item_qty(item.draught.name,2)
+  chat: ui.chat.journal_level_up(6)
+  chat: ui.quests.log_complete(quest.herbs.name)
+  = windows: dialogue; target: -
+> 600 ms pass
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (take the next one)
+  audio.ui("click")
+  send quest_accept {"npcId":"npc.reeve","questId":"quest.wolves"}
+  = windows: dialogue; target: -
+> server quest_update {"change":"accepted","questId":"quest.wolves","entry":{"questId":"quest.wolves","period":"","stage":0,"counts":{}}}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({"mob.wolf"})
+  objects.setObjects()
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  people.gesture("npc.reeve", "yes")
+  hud tracker: ui.quests.title ui.quests.kill(mob.wolf.name) ui.quests.distance(115) J quest.wolves.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,3)
+  chat: ui.quests.log_accept(quest.wolves.name)
+  = windows: dialogue; target: -
+> key Escape
+  the key is taken
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: npc.reeve F
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> 6000 ms pass (the wreath goes)
+  world.setLabelOccluders([])
+  http PUT /api/settings tracking
+  world.setOwnPlateHidden(false)
+  notice ui.skills.learned
+  hud toast: ui.skills.learned(skill.battle_cry.name)
+  hud area: area.trace.town ui.nav.area_safe
+  hud moment: -
+  hud gained: -
+  = windows: -; target: -
+
+=== the hand-in is refused, the log closes and opens
+> server: ready
+  people.setMarker("npc.reeve", "ready")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  audio.ui("quest_progress")
+  hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.distance(22) J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
+  hud gained: quest.herbs.name ui.quests.count(2,2) | ui.quests.ready_row(npc.reeve.name)
+  = windows: -; target: -
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> key Digit1 (the quest)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> key Enter (hand it in)
+  audio.ui("click")
+  send quest_turn_in {"npcId":"npc.reeve","questId":"quest.herbs"}
+  = windows: dialogue; target: -
+> server quest_rejected {"action":"turn_in","reason":"busy","i18nKey":"error.quest_busy","questId":"quest.herbs"}
+  = windows: dialogue; target: -
+> server quest_log {"available":false,"day":"2026-12-23","resetInS":3600,"acceptedToday":0,"active":[],"done":[],"doneToday":[]}
+  = windows: dialogue; target: -
+> server quest_log {"available":true,"day":"2026-12-23","resetInS":3600,"acceptedToday":0,"active":[],"done":["quest.herbs"],"doneToday":[]}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  people.gesture("npc.reeve", "yes")
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(22) J quest.wolves.name ui.quests.talk(npc.reeve.name)
+  = windows: dialogue; target: -
+
+=== the window of the quests
+> key KeyJ (quests)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud buttons: quests
+  = windows: quests; target: -
+> button .jr-foot .rl-link
+  audio.ui("click")
+  hud in a window: question of the quests
+  = windows: quests; target: -
+> key Escape (the question)
+  the key is taken
+  hud in a window: -
+  = windows: quests; target: -
+> button .jr-foot .rl-link
+  audio.ui("click")
+  hud in a window: question of the quests
+  = windows: quests; target: -
+> button .jr-foot .rl-btn--danger
+  audio.ui("click")
+  send quest_abandon {"questId":"quest.herbs"}
+  = windows: quests; target: -
+> server quest_update {"change":"abandoned","questId":"quest.herbs","entry":null}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(22) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  hud in a window: -
+  = windows: quests; target: -
+> key Escape (the window)
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> server quest_rejected {"action":"use","reason":"sitting","i18nKey":"error.sit_stand_first"}
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+> server quest_rejected {"action":"use","reason":"in_combat","i18nKey":"error.quest_in_combat"}
+  notice error.quest_in_combat
+  hud toast: error.quest_in_combat
+  = windows: -; target: -
+
+=== from the quests to the map, and a full bag
+> key KeyJ (quests)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud buttons: quests
+  = windows: quests; target: -
+> „Ukázat na mapě“
+  audio.ui("click")
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  hud scrim: -
+  hud chat: -
+  hud buttons: map
+  = windows: map; target: -
+> key KeyM (map)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> server: ready
+  people.setMarker("npc.reeve", "ready")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  audio.ui("quest_progress")
+  hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.distance(22) J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
+  hud gained: quest.herbs.name ui.quests.count(2,2) | ui.quests.ready_row(npc.reeve.name)
+  = windows: -; target: -
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> key Digit1 (the quest)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> key Enter (hand it in)
+  audio.ui("click")
+  send quest_turn_in {"npcId":"npc.reeve","questId":"quest.herbs"}
+  = windows: dialogue; target: -
+> server quest_rejected {"action":"turn_in","reason":"bag_full","i18nKey":"error.quest_bag_full","questId":"quest.herbs"}
+  = windows: dialogue; target: -
+> „Otevřít batoh“
+  audio.ui("click")
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+
+=== the hunt for a rare creature
+> server quest_log {"available":true,"day":"2026-12-23","resetInS":3600,"acceptedToday":0,"active":[{"questId":"quest.stag","period":"","stage":0,"counts":{}}],"done":[],"doneToday":[]}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "active")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(22) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: -
+> server rare_sighting {"mobId":"mob.stag","entity":77,"at":{"x":150,"z":100}}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "active")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  notice ui.rare_hunt.sighted
+  audio.levelUp()
+  hud toast: ui.rare_hunt.sighted(mob.stag.name)
+  chat: ui.rare_hunt.sighted(mob.stag.name)
+  = windows: -; target: -
+> server rare_sighting {"mobId":"mob.stag","entity":77,"at":{"x":140,"z":100}}
+  = windows: -; target: -
+> server rare_sighting {"mobId":"mob.stag","entity":77,"at":null}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "active")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  = windows: -; target: -

@@ -17,12 +17,7 @@ import {
   type Scene,
 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import {
-  QUEST_OBJECT_PICK_ID_COUNT,
-  questObjectPickId,
-  type OpenQuestObject,
-  type QuestObjectRef,
-} from '../quests/contracts';
+import type { OpenQuestObject, QuestObjectRef } from '../quests/contracts';
 import type { PickCandidate } from '../util/targeting';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { registerNightLight } from './atmosphere';
@@ -39,6 +34,7 @@ import {
   type QuestShape,
 } from './quest-models';
 import '../ui/styles/quest-marks.css';
+import { PICK_IDS } from './pick-ids';
 
 /** Points farther than this are not there (m), with a margin before a shown one goes. */
 export const OBJECT_VIEW_M = 60;
@@ -169,8 +165,8 @@ export class QuestObjects {
     this.material = material;
     this.time = time;
     this.group.name = 'quest-objects';
-    this.spot = new Spot(-1);
-    this.hoverSpot = new Spot(-2);
+    this.spot = new Spot(0);
+    this.hoverSpot = new Spot(1);
     // Never drawn: `WorldView` compiles the shader of the objects with it before the world opens.
     this.sample = new Mesh(questModelGeometry('rune_glow', 0), material);
     this.sample.receiveShadow = true;
@@ -415,7 +411,7 @@ export class QuestObjects {
     const point: Shown = {
       ...wanted,
       root,
-      pickId: questObjectPickId(this.nextPick),
+      pickId: PICK_IDS.questObject.id(this.nextPick),
       y,
       at,
       normal,
@@ -427,7 +423,7 @@ export class QuestObjects {
       lit: false,
       darken: null,
     };
-    this.nextPick = (this.nextPick + 1) % QUEST_OBJECT_PICK_ID_COUNT;
+    this.nextPick = (this.nextPick + 1) % PICK_IDS.questObject.count;
     this.shown.set(point.key, point);
     this.dirty = true;
     this.build(point);
@@ -575,8 +571,8 @@ class Spot {
     this.label.center.set(0.5, 1);
     this.label.visible = false;
     this.ref = {
-      // Below every pick id: the plate itself is one for all points.
-      id: questObjectPickId(QUEST_OBJECT_PICK_ID_COUNT) + index,
+      // The plate itself is one for all points.
+      id: PICK_IDS.questPlate.id(index),
       object: this.label,
       element: this.element,
       extraLeftPx: 0,

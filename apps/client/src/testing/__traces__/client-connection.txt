@@ -1,0 +1,1334 @@
+=== the connection is lost and a new room lets the character in
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":2}
+  world.expectPath(2)
+  = windows: -; target: 21
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":3,"run":true}
+  world.steerIntent(3, 32768, 9)
+  = windows: -; target: 21
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: 21
+> click the ground meanwhile
+  send steer {"angle":null,"seq":4,"run":true}
+  world.steerIntent(4, null, 9)
+  send move_to {"x":50,"z":80,"seq":5,"run":true}
+  world.moveIntent(50, 80, 5)
+  world.setCameraFollow(null)
+  = windows: -; target: 21
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud target: -
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> click the ground meanwhile
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  http PUT /api/settings tracking
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> a late word of the old room
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":6,"run":true}
+  world.steerIntent(6, 32768, 9)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> 300 ms pass
+  send steer {"angle":32768,"seq":6,"run":true}
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":7,"run":true}
+  world.steerIntent(7, null, 9)
+  = windows: -; target: -
+
+=== the server cannot be reached for a while
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  http PUT /api/settings tracking
+  hud notice: error.server_error
+  = windows: -; target: -
+> 2000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  = windows: -; target: -
+> 4000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room2 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud tracker: -
+  hud status: -
+  = windows: -; target: -
+
+=== the wait for the next try starts short again
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 7000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> it is over again
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+
+=== a new room knows nothing of the fight in the old one
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> server auto_attack {"target":21}
+  audio.setAutoAttacking(true)
+  hud attack and sit: attack
+  = windows: -; target: 21
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud target: -
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud attack and sit: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  http PUT /api/settings tracking
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> click the same creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+
+=== the server thinks long about the way back in
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  http PUT /api/settings tracking
+  hud notice: -
+  hud status: ui.connecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> it lets it in
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+
+=== the character is played somewhere else
+> key KeyM (map)
+  hud buttons: map
+  = windows: map; target: -
+> server: error 4006
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.uncover()
+  room1 leave consented=true
+  hud notice: error.kicked_duplicate_login ui.world.rejoin ui.world.back_to_characters
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: map; target: -
+> „Vstoupit znovu“
+  audio.ui("click")
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: map; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: map; target: -
+> the picture is complete
+  = windows: map; target: -
+> server: error 4006 again
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.uncover()
+  room2 leave consented=true
+  hud notice: error.kicked_duplicate_login ui.world.rejoin ui.world.back_to_characters
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: map; target: -
+> back to the characters
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud notice: -
+  hud tracker: -
+  hud status: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== a kick
+> server: error 4009
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  room1 leave consented=true
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud message: error.kicked
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+
+=== a ban
+> server: error 4008
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/logout
+  room1 leave consented=true
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  hud message: error.banned
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+
+=== the way back in is refused: another version of the content
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.uncover()
+  http PUT /api/settings tracking
+  hud notice: error.outdated_client
+  = windows: -; target: -
+
+=== the way back in is refused: the character is gone
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud message: error.character_not_found
+  hud notice: -
+  hud tracker: -
+  hud status: -
+  = windows: -; target: -
+
+=== the way back in is refused: the e-mail is not confirmed
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("title")
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--center screen--shell
+  hud message: error.email_not_verified
+  hud notice: -
+  hud tracker: -
+  hud status: -
+  = windows: -; target: -
+
+=== the way back in is refused: the token is refused, also a new one
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  http POST /api/auth/refresh
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/logout
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  hud message: error.unauthorized
+  hud notice: -
+  hud tracker: -
+  hud status: -
+  = windows: -; target: -
+
+=== the session is over, also for a new token
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+> 1000 ms pass
+  world.setViewShift({x:0,y:0}, false)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  http POST /api/auth/refresh
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  hud message: error.unauthorized
+  hud notice: -
+  hud tracker: -
+  hud status: -
+  hud room left of a window: -
+  = windows: -; target: -
+
+=== the session is lost in the world: seen when the character leaves
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> click the totem
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  http POST /api/auth/refresh
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  hud message: error.unauthorized
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  hud room left of a window: -
+  = windows: -; target: -
+
+=== another self in the middle of everything
+> server: a cast, an object in use
+  world.setUsing(true, {x:100,z:20})
+  objects.setActive("herb", {x:30,z:40,heading:0})
+  = windows: -; target: -
+> 300 ms pass
+  send steer {"angle":32768,"seq":2,"run":true}
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin off | 4: skill.ward_rune off | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.cast.casting(skill.spark_rune.name) ui.cast.remaining(59.7)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  send steer {"angle":32768,"seq":3,"run":true}
+  world.steerIntent(3, 32768, 9)
+  = windows: -; target: -
+> 300 ms pass
+  send steer {"angle":32768,"seq":3,"run":true}
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> key Digit3 (nothing is cast any more)
+  send skill_use {"skillId":"skill.iron_skin"}
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":4,"run":true}
+  world.steerIntent(4, null, 9)
+  = windows: -; target: -
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":5,"run":true}
+  world.moveIntent(39.329, 21.342, 5)
+  = windows: -; target: -
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  = windows: -; target: -
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+
+=== maintenance
+> server server_notice {"kind":"scheduled","i18nKey":"notice.maintenance.scheduled","params":{"minutes":1},"shutdownAt":1798023661000,"remainingMs":60000,"reason":"update"}
+  hud maintenance: banner ui.maintenance.banner_minutes(1)
+  chat: notice.maintenance.scheduled_minutes(1)
+  chat: notice.maintenance.reason.update
+  = windows: -; target: -
+> server server_notice {"kind":"scheduled","i18nKey":"notice.maintenance.scheduled","params":{"minutes":1},"shutdownAt":1798023661000,"remainingMs":59000,"reason":"update"}
+  hud maintenance: banner ui.maintenance.banner_seconds(59)
+  chat: notice.maintenance.scheduled_seconds(59)
+  = windows: -; target: -
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> server: it closes now
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud maintenance: screen
+  hud area: -
+  hud status: ui.maintenance.screen_title Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud buttons: -
+  chat: notice.maintenance.closing
+  = windows: -; target: -
+> 16000 ms pass (still closed)
+  world.setViewShift({x:0,y:0}, false)
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  = windows: -; target: -
+> 32000 ms pass (the server is not even there)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  = windows: -; target: -
+> button .maintenance-screen__actions .button--primary
+  audio.ui("click")
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> 1000 ms pass
+  hud maintenance: -
+  = windows: -; target: -
+> server: it closes again
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room2 leave consented=true
+  hud maintenance: screen
+  hud status: ui.maintenance.screen_title Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> button .maintenance-screen__actions .button:not(.button--primary)
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud maintenance: -
+  hud tracker: -
+  hud status: -
+  hud room left of a window: -
+  = windows: -; target: -
+> 16000 ms pass (nobody waits for it any more)
+  = windows: -; target: -
+
+=== the tab is hidden, the page is left and found again
+> hidden
+  http PUT /api/settings tracking
+  http PUT /api/settings fog
+  = windows: -; target: -
+> visible
+  = windows: -; target: -
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  hud area: -
+  hud run: -
+  = windows: -; target: -
+> click the ground meanwhile
+  = windows: -; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> shown once more
+  = windows: -; target: -
+
+=== the server says that the page is too old
+> server: error 4001 and the end
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.uncover()
+  hud notice: error.outdated_client
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 20000 ms pass (it does not try again)
+  http PUT /api/settings tracking
+  = windows: -; target: -
+
+=== a new room forgets what was under way in the old one
+> server: much of everything
+  world.expectPath(1)
+  audio.setAutoAttacking(true)
+  world.setRooted(7, true)
+  world.setRooted(22, true)
+  world.upsert mob 22 {casting:"skill.spark_rune",castMs:5000}
+  world.setCasting(22, "arcane")
+  key in the world: no totem names (fight)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(4.8) ui.buffs.remaining_s(60)
+  hud run: ui.run.locked
+  hud attack and sit: attack sit
+  hud super: on
+  = windows: -; target: 22
+> look at the bar
+  bar: 1: skill.heavy_blow approach | 2: skill.spark_rune | 3: skill.iron_skin cooldown | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.skill_approach.bar(skill.heavy_blow.name)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_active V ui.hud_menu.tooltip(ui.basics.stand,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  http PUT /api/settings tracking
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(4.5) ui.buffs.remaining_s(60)
+  = windows: -; target: 22
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.setRooted(7, false)
+  world.setRooted(22, false)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  key in the world: -
+  hud notice: error.server_unavailable
+  hud target: -
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud attack and sit: -
+  hud super: -
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.draught.healing x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> the server only says who it is
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(0)
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.draught.healing x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> click the creature: nobody attacks it yet
+  send target {"entityId":22}
+  world.setTarget(22)
+  send attack {"entityId":22,"seq":2}
+  world.expectPath(2)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 22
+> click the ground: nobody sits
+  send move_to {"x":50,"z":80,"seq":3,"run":true}
+  world.moveIntent(50, 80, 3)
+  = windows: -; target: 22
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":4,"run":true}
+  world.steerIntent(4, 32768, 9)
+  send steer {"angle":32768,"seq":4,"run":true}
+  = windows: -; target: 22
+> 300 ms pass
+  send steer {"angle":32768,"seq":4,"run":true}
+  = windows: -; target: 22
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":5,"run":true}
+  world.steerIntent(5, null, 9)
+  = windows: -; target: 22
+> right click the creature that was cast and rooted
+  = windows: -; target: 22
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":6}
+  = windows: -; target: 22
+> key F10 (the role is not known yet)
+  send gm_command {"cmd":"who"}
+  the key is taken
+  = windows: panel ui.admin.title; target: 22
+> 700 ms pass
+  send gm_command {"cmd":"bug_reports_list","status":"new","limit":25}
+  = windows: panel ui.admin.title; target: 22
+
+=== a new room while something waits for its turn
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click another one at once
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key KeyR (walk)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: 22
+> key KeyR (and run)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_on
+  hud toast: ui.run.always_on
+  = windows: -; target: 22
+> key KeyR (and walk)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: 22
+> key KeyV (sit)
+  send sit {"sit":true}
+  = windows: -; target: 22
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud target: -
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":false}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> key KeyV (sit at once again)
+  send sit {"sit":true}
+  = windows: -; target: -
+> click the creature of before
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> 1000 ms pass
+  http PUT /api/settings controls, tracking
+  = windows: -; target: 21

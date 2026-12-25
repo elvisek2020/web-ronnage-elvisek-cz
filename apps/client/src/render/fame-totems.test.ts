@@ -4,7 +4,6 @@ import type { MapProp, ZoneScene } from '@ronnage/content-schema';
 import { collisionGridFromRuns } from '@ronnage/shared';
 import { Scene, Vector3, type BufferGeometry, type Object3D } from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { totemPickId, totemsOf } from '../fame/totems';
 import { qualityProfile } from '../settings/quality';
 import { installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
 import { NAMEPLATE_MAX_DISTANCE_M, pickEntity } from '../util/targeting';
@@ -12,6 +11,7 @@ import { createFameTotems, totemGeometry, TOTEM_TOP_M } from './fame-totems';
 import type { NameplateRef } from './nameplate-declutter';
 import { DEFAULT_PROP_SIZE } from './props';
 import { TotemPlates } from './totem-plates';
+import { PICK_IDS } from './pick-ids';
 
 const PROP: MapProp = { model: 'fame_totem', x: 74, z: 143, rot: -2.16, scale: 1 };
 const BUNDLE_URL = new URL('../../../../content/dist/content.bundle.json', import.meta.url);
@@ -117,6 +117,9 @@ describe('the drawn totem', () => {
 describe('TotemPlates', () => {
   let scene: Scene;
   let plates: TotemPlates;
+  /** What the hall of fame says now. */
+  let atHand: number | null;
+  let fighting: boolean;
   const SECOND = { ...PROP, x: 90 };
   const element = (index: number) =>
     (scene.getObjectByName(`fame-totem:${index}`) as unknown as { element: FakeElement }).element;
@@ -128,83 +131,91 @@ describe('TotemPlates', () => {
   beforeEach(() => {
     installFakeDocument();
     scene = new Scene();
-    plates = new TotemPlates(scene, (key) => key);
-    plates.setTotems(totemsOf([PROP, SECOND]));
+    atHand = null;
+    fighting = false;
+    plates = new TotemPlates(
+      { scene, t: (key) => key },
+      {
+        atHand: () => (atHand === null ? null : (plates.totems[atHand] ?? null)),
+        fighting: () => fighting,
+      },
+    );
+    plates.setScene({ props: [PROP, SECOND] });
   });
   afterEach(() => void delete (globalThis as { document?: unknown }).document);
 
+  /** One frame with the own character at `self`. */
+  const frame = (self: { x: number; z: number } | null, key: string | null = 'F') =>
+    plates.update({ heightAt: () => 0, self, keyText: () => key });
+
   it('show within the nameplate distance, the key only at the one it opens', () => {
     const self = { x: PROP.x, z: PROP.z };
-    plates.setRules({ atHand: () => plates.totems[0] ?? null, fighting: () => false });
-    plates.update(
-      () => 0,
-      self,
-      () => 'F',
-    );
-    expect(shown()).toEqual([totemPickId(0), totemPickId(1)]);
+    atHand = 0;
+    frame(self);
+    expect(shown()).toEqual([PICK_IDS.totem.id(0), PICK_IDS.totem.id(1)]);
     expect(element(0).textContent).toContain('F');
     expect(element(0).textContent).toContain('ui.fame.title');
     expect(element(1).textContent).not.toContain('F');
-    plates.update(
-      () => 0,
-      { x: PROP.x - NAMEPLATE_MAX_DISTANCE_M, z: PROP.z },
-      () => 'F',
-    );
-    expect(shown()).toEqual([totemPickId(0)]);
-    plates.update(
-      () => 0,
-      null,
-      () => 'F',
-    );
+    frame({ x: PROP.x - NAMEPLATE_MAX_DISTANCE_M, z: PROP.z });
+    expect(shown()).toEqual([PICK_IDS.totem.id(0)]);
+    frame(null);
     expect(shown()).toEqual([]);
     plates.setPlatesHidden(true);
-    plates.update(
-      () => 0,
-      self,
-      () => 'F',
-    );
+    frame(self);
     expect(shown()).toEqual([]);
   });
 
   it('no name lies over a fight or beside a window, the post keeps its click', () => {
-    let fighting = true;
     const self = { x: PROP.x - 2, z: PROP.z };
-    const frame = () =>
-      plates.update(
-        () => 0,
-        self,
-        () => 'F',
-      );
     const hit = () =>
-      pickEntity({ x: 60, y: 1.5, z: PROP.z }, { x: 1, y: 0, z: 0 }, plates.pickCandidates());
-    plates.setRules({ atHand: () => plates.totems[0] ?? null, fighting: () => fighting });
-    frame();
+      pickEntity({ x: 60, y: 1.5, z: PROP.z }, { x: 1, y: 0, z: 0 }, plates.picks.candidates());
+    atHand = 0;
+    fighting = true;
+    frame(self);
     expect(shown()).toEqual([]);
-    expect(plates.plateAt(0, 0)).toBeNull();
-    expect(hit()).toBe(totemPickId(0));
+    expect(plates.picks.plateAt?.(0, 0)).toBeNull();
+    expect(hit()).toBe(PICK_IDS.totem.id(0));
     fighting = false;
-    frame();
-    expect(shown()).toContain(totemPickId(0));
+    frame(self);
+    expect(shown()).toContain(PICK_IDS.totem.id(0));
     plates.setPlatesHidden(true);
-    frame();
+    frame(self);
     expect(shown()).toEqual([]);
-    expect(hit()).toBe(totemPickId(0));
+    expect(hit()).toBe(PICK_IDS.totem.id(0));
   });
 
   it('are hit on the post, not beside it, and only near by', () => {
     const at = (y: number, dz: number) =>
-      pickEntity({ x: 60, y, z: PROP.z + dz }, { x: 1, y: 0, z: 0 }, plates.pickCandidates());
+      pickEntity({ x: 60, y, z: PROP.z + dz }, { x: 1, y: 0, z: 0 }, plates.picks.candidates());
     expect(at(1.5, 0)).toBeNull();
-    plates.update(
-      () => 0,
-      { x: 70, z: 143 },
-      () => null,
-    );
-    for (const y of [0.4, 1.5, 2.5, 3.4]) expect(at(y, 0), `${y}`).toBe(totemPickId(0));
+    frame({ x: 70, z: 143 }, null);
+    for (const y of [0.4, 1.5, 2.5, 3.4]) expect(at(y, 0), `${y}`).toBe(PICK_IDS.totem.id(0));
     expect(at(1.5, 0.8)).toBeNull();
     expect(at(4.8, 0)).toBeNull();
-    plates.hide();
+    plates.leave();
     expect(at(1.5, 0)).toBeNull();
+  });
+
+  it('take a click only after everything of the game, and light up under the pointer', () => {
+    expect(plates.picks.rank).toBe('last');
+    const lit = () =>
+      [0, 1].filter((index) => element(index).classList.contains('npc-plate--hover'));
+    plates.picks.setHovered(PICK_IDS.totem.id(1));
+    expect(lit()).toEqual([1]);
+    // Somebody else's thing: a person.
+    plates.picks.setHovered(PICK_IDS.person.id(1));
+    expect(lit()).toEqual([]);
+  });
+
+  it('go with the map they belong to', () => {
+    plates.setScene({ props: [SECOND] });
+    expect(plates.totems).toEqual([{ index: 0, x: SECOND.x, z: SECOND.z }]);
+    expect(scene.children).toHaveLength(1);
+    plates.setScene(null);
+    expect(scene.children).toHaveLength(0);
+    plates.setScene({ props: [PROP] });
+    plates.dispose();
+    expect(scene.children).toHaveLength(0);
   });
 });
 

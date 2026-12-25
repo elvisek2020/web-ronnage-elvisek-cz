@@ -22,6 +22,7 @@ import {
 } from './bug-report-model';
 import { button, el, errorBox, showError } from './dom';
 import type { OverlayHandle, OverlayHost } from './overlay';
+import { fixedShellPanel } from './shell-panel';
 
 /** Where the player was when the dialog opened (nulls outside the world). */
 export interface BugReportWorldContext {
@@ -112,9 +113,10 @@ export function openBugReportDialog(options: BugReportDialogOptions): OverlayHan
   });
   const cancel = button(t('ui.bug_report.cancel'), close, 'button button--ghost');
 
-  const form = el(
-    'form',
-    { className: 'form bug-report__form', attrs: { novalidate: '' } },
+  const fields = el(
+    'div',
+    { className: 'form' },
+    el('p', { className: 'bug-report__intro', text: t('ui.bug_report.intro') }),
     el(
       'div',
       { className: 'field' },
@@ -140,6 +142,11 @@ export function openBugReportDialog(options: BugReportDialogOptions): OverlayHan
     options.performance
       ? el('p', { className: 'panel__note', text: t('ui.monitor.attached') })
       : null,
+  );
+  const form = el(
+    'form',
+    { className: 'form bug-report__form', attrs: { novalidate: '' } },
+    fields,
     error,
     el('div', { className: 'shell-panel__actions bug-report__actions' }, cancel, submit),
   );
@@ -157,9 +164,7 @@ export function openBugReportDialog(options: BugReportDialogOptions): OverlayHan
 
   const body = el('div', { className: 'bug-report__body' }, form);
 
-  const intro = el('p', { className: 'bug-report__intro', text: t('ui.bug_report.intro') });
   const showSent = (response: BugReportResponse) => {
-    intro.hidden = true;
     const closeButton = button(t('ui.bug_report.close'), close, 'button button--primary');
     body.replaceChildren(
       el('p', {
@@ -207,11 +212,10 @@ export function openBugReportDialog(options: BugReportDialogOptions): OverlayHan
     );
   });
 
-  const element = el(
-    'section',
-    { className: 'shell-panel bug-report' },
+  const element = fixedShellPanel(
+    'bug-report',
+    fields,
     el('h2', { className: 'shell-panel__title', text: t('ui.bug_report.title') }),
-    intro,
     body,
   );
 

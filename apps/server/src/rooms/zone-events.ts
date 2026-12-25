@@ -1,9 +1,9 @@
 /**
  * M5.1 zone room adapter for events (ADR 0033, docs/milestones/M5.1.md §7.1): town invasions and
- * the XP boost. Keeps `ZoneRoom` thin, like `ZoneInventory` and `ZoneMaintenance`: the room
- * constructs it in onCreate, calls `subscribe()` after its own sim subscriptions, `start()` at the
- * end of onCreate, `handleTickReport` / `afterStep` after every sim step, `sendJoinState` after
- * every `self`, `drain` on a maintenance drain or SIGTERM and `dispose` on disposal.
+ * the XP boost. `features/events/feature.ts` puts it behind the host of the room
+ * (docs/modules/host.md): `subscribe()` after the room's own sim subscriptions, then `start()`,
+ * `handleTickReport` / `afterStep` after every sim step, `sendJoinState` after every `self`,
+ * `drain` on a maintenance drain or SIGTERM and `dispose` on disposal.
  *
  * The sim owns the rules (waves, contribution, rewards); this adapter only
  * - reads the calendar (the sim has none): the effective XP factor (manual override ?? scheduled
@@ -81,7 +81,7 @@ export interface EventsBinding {
   readonly client: EventsClient;
 }
 
-/** What the zone room provides (implemented in ZoneRoom.ts). */
+/** What the room provides (features/events/feature.ts). */
 export interface ZoneEventsHost {
   /** Sends to every connected client of the room (not AOI-filtered). */
   broadcast<T extends keyof ServerMessages>(type: T, message: ServerMessages[T]): void;
@@ -265,7 +265,7 @@ export class ZoneEvents {
   }
 
   /**
-   * End of onCreate: closes invasion runs a previous process left open (`aborted`), restores an
+   * After `subscribe`: closes invasion runs a previous process left open (`aborted`), restores an
    * unexpired manual boost, applies the effective factor and starts the poll.
    */
   async start(): Promise<void> {

@@ -1,0 +1,674 @@
+=== the buttons beside the bar and the small map
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> button [data-testid="basic-attack"]
+  audio.ui("click")
+  = windows: -; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> button [data-testid="basic-attack"]
+  audio.ui("click")
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  http PUT /api/settings tracking
+  = windows: -; target: 21
+> button [data-testid="basic-sit"]
+  audio.ui("click")
+  send sit {"sit":true}
+  = windows: -; target: 21
+> button [data-slot="3"]
+  audio.ui("click")
+  send skill_use {"skillId":"skill.iron_skin"}
+  = windows: -; target: 21
+> button [data-testid="hud-menu-character"]
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: 21
+> button [data-testid="hud-menu-skills"]
+  audio.ui("click")
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud buttons: skills
+  = windows: skills; target: 21
+> button [data-testid="hud-menu-quests"]
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 300px
+  hud buttons: quests
+  = windows: quests; target: 21
+> button [data-testid="hud-menu-character"]
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  figure.window.setActive(true)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: 21
+> button [data-testid="hud-menu-character"]
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: 21
+> button [data-testid="hud-menu-map"]
+  audio.ui("click")
+  hud buttons: map
+  = windows: map; target: 21
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: -; target: 21
+> click the small map
+  hud buttons: map
+  = windows: map; target: 21
+> key KeyM (map)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: 21
+
+=== the numbers of the character
+> server vitals {"hp":20,"maxHp":100,"mp":1,"maxMp":50}
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow no-mana off | 2: skill.spark_rune no-mana off | 3: skill.iron_skin no-mana | 4: skill.ward_rune no-mana | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(20,100) ui.hud_level.short 5 ui.combat.bar_value(1,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> server stats {"level":5,"attributes":{"str":11,"dex":12,"con":13,"int":14,"wis":15,"will":16},"maxHp":100,"maxMp":50,"patk":21,"pdef":22,"matk":23,"mdef":24,"atkSpeed":1.25,"critChance":0.05,"attackRange":2}
+  http PUT /api/settings tracking
+  = windows: character; target: -
+> look at the character window
+  reads: ui.stats.section_attributes ui.stats.attr.str 11 ui.stats.attr.dex 12 ui.stats.attr.con 13 ui.stats.attr.int 14 ui.stats.attr.wis 15 ui.stats.attr.will 16 ui.stats.section_combat ui.stats.max_hp 100 ui.stats.max_mp 50 ui.stats.patk 21 ui.stats.pdef 22 ui.stats.matk 23 ui.stats.mdef 24 ui.stats.atk_speed ui.character_window.atk_speed_value(1.25) ui.character_window.crit ui.stats.crit_value(0.05) ui.stats.attack_range ui.stats.attack_range_value(2) ui.character_window.xp ui.character_window.xp_value(0.1) ui.stats.sp 0
+  = windows: character; target: -
+> server progress {"level":6,"xp":30,"xpToNext":120,"sp":4}
+  world.setViewerLevel(6, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud status: ui.connected Trace ui.status_box.level(6) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: character; target: -
+> look at the character window
+  reads: ui.stats.section_attributes ui.stats.attr.str 11 ui.stats.attr.dex 12 ui.stats.attr.con 13 ui.stats.attr.int 14 ui.stats.attr.wis 15 ui.stats.attr.will 16 ui.stats.section_combat ui.stats.max_hp 100 ui.stats.max_mp 50 ui.stats.patk 21 ui.stats.pdef 22 ui.stats.matk 23 ui.stats.mdef 24 ui.stats.atk_speed ui.character_window.atk_speed_value(1.25) ui.character_window.crit ui.stats.crit_value(0.05) ui.stats.attack_range ui.stats.attack_range_value(2) ui.character_window.xp ui.character_window.xp_value(0.25) ui.stats.sp 4
+  = windows: character; target: -
+> look at the line of experience
+  reads: ui.progress.xp_bar(30,120,0.25)
+  = windows: character; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow no-mana off | 2: skill.spark_rune no-mana off | 3: skill.iron_skin no-mana | 4: skill.ward_rune no-mana | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(20,100) ui.hud_level.short 6 ui.combat.bar_value(1,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: character; target: -
+
+=== the bar and the skill book follow the server
+> key KeyK (skill book)
+  hud buttons: skills
+  = windows: skills; target: -
+> look at the skill book
+  reads: ui.skills.book_title ui.skills.book_hint ui.skills.book_actions ui.basics.attack ui.basics.book_attack(E) ui.action_bar.slot_sit ui.basics.book_sit(V) ui.skills.book_skills skill.heavy_blow.name ui.skills.level_required(1) ui.skills.mp_cost(6) ui.skills.cooldown(6) ui.skills.instant ui.skills.range(2.5) ui.skills.target_enemy skill.heavy_blow.desc ui.skills.on_slots(1) ui.skills.add_to_bar skill.spark_rune.name ui.skills.level_required(1) ui.skills.mp_cost(8) ui.skills.cooldown(2) ui.skills.cast_time(1.5) ui.skills.range(18) ui.skills.target_enemy skill.spark_rune.desc ui.skills.on_slots(2) ui.skills.add_to_bar skill.iron_skin.name ui.skills.level_required(1) ui.skills.mp_cost(8) ui.skills.cooldown(20) ui.skills.instant ui.skills.target_self skill.iron_skin.desc ui.skills.on_slots(3) ui.skills.add_to_bar skill.ward_rune.name ui.skills.level_required(1) ui.skills.mp_cost(10) ui.skills.cooldown(20) ui.skills.instant ui.skills.range(18) ui.skills.target_ally skill.ward_rune.desc ui.skills.on_slots(4) ui.skills.add_to_bar ui.draught.book ui.draught.healing ui.draught.hint ui.skills.on_slots(6) ui.skills.add_to_bar
+  = windows: skills; target: -
+> server cooldowns {"gcdMs":0,"gcdTotalMs":0,"entries":[{"skillId":"skill.iron_skin","remainingMs":20000,"totalMs":20000}]}
+  = windows: skills; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin cooldown | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  http PUT /api/settings tracking
+  = windows: skills; target: -
+> server skills {"known":["skill.heavy_blow","skill.battle_cry"]}
+  notice ui.skills.learned
+  hud toast: ui.skills.learned(skill.battle_cry.name)
+  = windows: skills; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune locked off | 3: skill.iron_skin locked off | 4: skill.ward_rune locked off | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: skills; target: -
+> key Digit4 (a skill that is not learned)
+  notice error.skill_level
+  hud toast: error.skill_level
+  = windows: skills; target: -
+> look at the skill book
+  reads: ui.skills.book_title ui.skills.book_hint ui.skills.book_actions ui.basics.attack ui.basics.book_attack(E) ui.action_bar.slot_sit ui.basics.book_sit(V) ui.skills.book_skills skill.heavy_blow.name ui.skills.level_required(1) ui.skills.mp_cost(6) ui.skills.cooldown(6) ui.skills.instant ui.skills.range(2.5) ui.skills.target_enemy skill.heavy_blow.desc ui.skills.on_slots(1) ui.skills.add_to_bar skill.spark_rune.name ui.skills.locked(1) ui.skills.mp_cost(8) ui.skills.cooldown(2) ui.skills.cast_time(1.5) ui.skills.range(18) ui.skills.target_enemy skill.spark_rune.desc ui.skills.on_slots(2) ui.skills.add_to_bar skill.iron_skin.name ui.skills.locked(1) ui.skills.mp_cost(8) ui.skills.cooldown(20) ui.skills.instant ui.skills.target_self skill.iron_skin.desc ui.skills.on_slots(3) ui.skills.add_to_bar skill.ward_rune.name ui.skills.locked(1) ui.skills.mp_cost(10) ui.skills.cooldown(20) ui.skills.instant ui.skills.range(18) ui.skills.target_ally skill.ward_rune.desc ui.skills.on_slots(4) ui.skills.add_to_bar ui.draught.book ui.draught.healing ui.draught.hint ui.skills.on_slots(6) ui.skills.add_to_bar
+  = windows: skills; target: -
+> server progress {"level":2,"xp":0,"xpToNext":50,"sp":0}
+  world.setViewerLevel(2, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  hud status: ui.connected Trace ui.status_box.level(2) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: skills; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune locked off | 3: skill.iron_skin locked off | 4: skill.ward_rune locked off | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 2 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  hud area: -
+  = windows: skills; target: -
+> look at the skill book
+  reads: ui.skills.book_title ui.skills.book_hint ui.skills.book_actions ui.basics.attack ui.basics.book_attack(E) ui.action_bar.slot_sit ui.basics.book_sit(V) ui.skills.book_skills skill.heavy_blow.name ui.skills.level_required(1) ui.skills.mp_cost(6) ui.skills.cooldown(6) ui.skills.instant ui.skills.range(2.5) ui.skills.target_enemy skill.heavy_blow.desc ui.skills.on_slots(1) ui.skills.add_to_bar skill.spark_rune.name ui.skills.locked(1) ui.skills.mp_cost(8) ui.skills.cooldown(2) ui.skills.cast_time(1.5) ui.skills.range(18) ui.skills.target_enemy skill.spark_rune.desc ui.skills.on_slots(2) ui.skills.add_to_bar skill.iron_skin.name ui.skills.locked(1) ui.skills.mp_cost(8) ui.skills.cooldown(20) ui.skills.instant ui.skills.target_self skill.iron_skin.desc ui.skills.on_slots(3) ui.skills.add_to_bar skill.ward_rune.name ui.skills.locked(1) ui.skills.mp_cost(10) ui.skills.cooldown(20) ui.skills.instant ui.skills.range(18) ui.skills.target_ally skill.ward_rune.desc ui.skills.on_slots(4) ui.skills.add_to_bar ui.draught.book ui.draught.healing ui.draught.hint ui.skills.on_slots(6) ui.skills.add_to_bar
+  = windows: skills; target: -
+> server hotbar {"slots":[{"type":"skill","id":"skill.battle_cry"},{"type":"action","id":"attack"},{"type":"action","id":"sit"},null,null,null,null,null,null,null]}
+  = windows: skills; target: -
+> look at the bar
+  bar: 1: skill.battle_cry | 2: ui.action_bar.slot_attack off | 3: ui.action_bar.slot_sit | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 2 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: skills; target: -
+> look at the skill book
+  reads: ui.skills.book_title ui.skills.book_hint ui.skills.book_actions ui.basics.attack ui.basics.book_attack(E) ui.action_bar.slot_sit ui.basics.book_sit(V) ui.skills.book_skills skill.heavy_blow.name ui.skills.level_required(1) ui.skills.mp_cost(6) ui.skills.cooldown(6) ui.skills.instant ui.skills.range(2.5) ui.skills.target_enemy skill.heavy_blow.desc ui.skills.add_to_bar skill.spark_rune.name ui.skills.locked(1) ui.skills.mp_cost(8) ui.skills.cooldown(2) ui.skills.cast_time(1.5) ui.skills.range(18) ui.skills.target_enemy skill.spark_rune.desc ui.skills.add_to_bar skill.iron_skin.name ui.skills.locked(1) ui.skills.mp_cost(8) ui.skills.cooldown(20) ui.skills.instant ui.skills.target_self skill.iron_skin.desc ui.skills.add_to_bar skill.ward_rune.name ui.skills.locked(1) ui.skills.mp_cost(10) ui.skills.cooldown(20) ui.skills.instant ui.skills.range(18) ui.skills.target_ally skill.ward_rune.desc ui.skills.add_to_bar ui.draught.book ui.draught.healing ui.draught.hint ui.skills.add_to_bar
+  = windows: skills; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: skills; target: 21
+> key Digit2 (attack from the bar)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud toast: -
+  = windows: skills; target: 21
+> key Digit3 (sit from the bar)
+  send sit {"sit":true}
+  = windows: skills; target: 21
+> server hotbar {"slots":[null,null,null,null,null,null,null,null,null,{"type":"item","id":"item.draught"}]}
+  = windows: skills; target: 21
+> server inventory_delta {"revision":2,"reason":"loot","upserted":[{"slot":"bag:0","itemId":"item.draught","instanceId":"00000000-0000-4000-8000-000000000001","qty":9}],"removed":[]}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  = windows: skills; target: 21
+> look at the bar
+  bar: 1: ui.action_bar.slot_empty off | 2: ui.action_bar.slot_empty off | 3: ui.action_bar.slot_empty off | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: item.draught x9
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 2 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: skills; target: 21
+> „Na lištu“, 1
+  audio.ui("click")
+  send hotbar_set {"slot":0,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“, 2
+  audio.ui("click")
+  send hotbar_set {"slot":1,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“, 3
+  audio.ui("click")
+  send hotbar_set {"slot":2,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“, 4
+  audio.ui("click")
+  send hotbar_set {"slot":3,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“, 5
+  audio.ui("click")
+  = windows: skills; target: 21
+> „Na lištu“, 6
+  audio.ui("click")
+  = windows: skills; target: 21
+> 1000 ms pass (the rest goes out)
+  send hotbar_set {"slot":4,"entry":{"type":"draught","id":"healing"}}
+  send hotbar_set {"slot":5,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> server hotbar_rejected {"slot":1,"reason":"unavailable","i18nKey":"error.hotbar_unavailable"}
+  notice error.hotbar_unavailable
+  hud toast: error.hotbar_unavailable
+  = windows: skills; target: 21
+> look at the bar
+  bar: 1: ui.draught.healing x9 | 2: ui.action_bar.slot_empty off | 3: ui.draught.healing x9 | 4: ui.draught.healing x9 | 5: ui.draught.healing x9 | 6: ui.draught.healing x9 | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: item.draught x9
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 2 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: skills; target: 21
+> „Na lištu“ until the bar is full, 1
+  audio.ui("click")
+  = windows: skills; target: 21
+> 300 ms pass
+  send hotbar_set {"slot":1,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“ until the bar is full, 2
+  audio.ui("click")
+  = windows: skills; target: 21
+> 300 ms pass
+  send hotbar_set {"slot":6,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“ until the bar is full, 3
+  audio.ui("click")
+  = windows: skills; target: 21
+> 300 ms pass
+  send hotbar_set {"slot":7,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“ until the bar is full, 4
+  audio.ui("click")
+  = windows: skills; target: 21
+> 300 ms pass
+  send hotbar_set {"slot":8,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: 21
+> „Na lištu“ until the bar is full, 5
+  audio.ui("click")
+  notice ui.hotbar_item.bar_full
+  hud toast: ui.hotbar_item.bar_full
+  = windows: skills; target: 21
+> 300 ms pass
+  = windows: skills; target: 21
+
+=== the server refuses the bag
+> key Digit5 (a draught)
+  send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
+  = windows: -; target: -
+> server inventory_rejected {"action":"use","reason":"cooldown","i18nKey":"error.inventory.cooldown","params":{"seconds":5}}
+  notice error.inventory.cooldown
+  hud toast: error.inventory.cooldown(5)
+  = windows: -; target: -
+> key Digit5 (too early)
+  notice error.inventory.cooldown
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 cooldown | 6: ui.draught.healing x3 cooldown | 7: ui.action_bar.slot_empty x0 cooldown off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: -; target: -
+> key Digit5 (after another self)
+  send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
+  = windows: -; target: -
+
+=== things of the bag
+> key KeyI (bag)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  the key is taken
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> click place 0 of the bag
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character; target: -
+> „Na lištu“
+  send hotbar_set {"slot":7,"entry":{"type":"item","id":"item.draught"}}
+  = windows: character; target: -
+> „Použít“
+  send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character; target: -
+> server inventory_delta {"revision":2,"reason":"use","upserted":[{"slot":"bag:0","itemId":"item.draught","instanceId":"00000000-0000-4000-8000-000000000001","qty":2}],"removed":[]}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character; target: -
+> click place 1 of the bag
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character; target: -
+> „Zničit“
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character, menu; target: -
+> key Escape (the question)
+  the key is taken
+  = windows: character; target: -
+> right click a drop
+  send loot_pickup {"lootId":31,"seq":1}
+  world.expectPath(1)
+  = windows: character; target: -
+> 400 ms pass
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  = windows: character; target: -
+> click the name of the drop
+  send loot_pickup {"lootId":31,"seq":2}
+  world.expectPath(2)
+  = windows: character; target: -
+> click a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: character; target: 8
+
+=== the monitor of performance
+> server server_perf {"tickMs":3,"tickMaxMs":9,"budgetMs":100,"players":2,"mobs":50}
+  = windows: -; target: -
+> 1000 ms pass
+  world.renderStats()
+  = windows: -; target: -
+> look at the monitor
+  reads: ui.monitor.fps ui.monitor.unknown ui.monitor.frame ui.monitor.unknown ui.monitor.ping ui.monitor.ping_value(40) ui.monitor.jitter(0) ui.monitor.picture ui.monitor.picture_value(0,0) ui.settings.quality_high() ui.monitor.draw ui.monitor.draw_value(0) ui.monitor.triangles(0) · ui.monitor.textures(0) ui.monitor.around ui.monitor.around_value(1,2,2) ui.monitor.copy ui.monitor.tick ui.monitor.tick_value(3) ui.monitor.tick_max(9,100) ui.monitor.server ui.monitor.unknown
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.renderStats()
+  http PUT /api/settings display {uiScale:1,monitor:true}, tracking, fog
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> look at the monitor
+  reads: ui.monitor.fps ui.monitor.unknown ui.monitor.frame ui.monitor.unknown ui.monitor.ping ui.monitor.ping_value(40) ui.monitor.jitter(0) ui.monitor.picture ui.monitor.picture_value(0,0) ui.settings.quality_high() ui.monitor.draw ui.monitor.draw_value(0) ui.monitor.triangles(0) · ui.monitor.textures(0) ui.monitor.around ui.monitor.unknown ui.monitor.copy ui.monitor.tick ui.monitor.unknown ui.monitor.server ui.monitor.unknown
+  = windows: -; target: -
+
+=== who comes, casts and goes
+> right click a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> server: the friend casts
+  world.upsert player 8 {casting:"skill.spark_rune",castMs:1500}
+  world.setCasting(8, "arcane")
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name) ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(1.5)
+  = windows: -; target: 8
+> server: and does something else
+  world.upsert player 8 {hpPct:50,casting:"",castMs:0}
+  world.setCasting(8, null)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(50,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> server: it casts too, and is held by a web
+  world.upsert mob 21 {targetId:8,casting:"skill.spark_rune",castMs:5000}
+  world.setCasting(21, "arcane")
+  world.setRooted(21, true)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target(Player8) ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(5)
+  = windows: -; target: 21
+> look at the target
+  reads: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target(Player8) ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(5)
+  = windows: -; target: 21
+> right click a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  world.setRooted(21, false)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(50,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> server: the friend is out of sight
+  world.remove player 8
+  world.setTarget(null)
+  hud target: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(0)
+  = windows: -; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_unknown ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(5)
+  = windows: -; target: 21
+> look at the target
+  reads: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_unknown ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(5)
+  = windows: -; target: 21
+> server: one more comes
+  world.upsert player 12 {id:12,name:"Friend",classId:"class.trace",x:36,z:46,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:22}
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: 21
+> chat /assist Friend
+  the key is taken
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> server: its creature turns away
+  world.upsert mob 22 {targetId:12}
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target(Friend)
+  = windows: -; target: 22
+> key KeyT (nobody attacks me)
+  notice ui.skills.target_attacker_none
+  hud toast: ui.skills.target_attacker_none
+  = windows: -; target: 22
+
+=== the speed changes while a key is held
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 200 ms pass
+  send steer {"angle":32768,"seq":1,"run":true}
+  = windows: -; target: -
+> server run_state {"run":true,"locked":true}
+  world.steerSpeed(5)
+  key in the world: no totem names (fight)
+  hud run: ui.run.locked
+  = windows: -; target: -
+> server effects {"entity":7,"list":[],"moveFactor":0.5}
+  world.steerSpeed(2.5)
+  = windows: -; target: -
+> server steer_ack {"seq":1,"steps":1,"tick":5,"x":30,"z":40,"active":false,"ended":"immobile"}
+  world.steerAck({seq:1,steps:1,tick:5,x:30,z:40,active:false,ended:"immobile"})
+  world.setCameraFollow(null)
+  = windows: -; target: -
+> server effects {"entity":7,"list":[{"skillId":"skill.weaver_web","kind":"debuff","remainingMs":60000,"totalMs":60000,"root":true}],"moveFactor":1}
+  world.setRooted(7, true)
+  = windows: -; target: -
+> server effects {"entity":7,"list":[],"moveFactor":1}
+  world.setRooted(7, false)
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":2,"run":true}
+  world.steerIntent(2, 32768, 5)
+  = windows: -; target: -
+> 200 ms pass
+  send steer {"angle":32768,"seq":2,"run":true}
+  = windows: -; target: -
+> server move_rejected {"seq":2,"reason":"immobile","i18nKey":"error.move_immobile"}
+  world.rejectMove(2)
+  notice error.move_immobile
+  world.setCameraFollow(null)
+  hud toast: error.move_immobile
+  = windows: -; target: -
+> 400 ms pass
+  = windows: -; target: -
+> key KeyE (the key is still held)
+  = windows: -; target: -
+> let go of KeyW
+  = windows: -; target: -
+
+=== refusals on a long walk leave its marker
+> click the ground far away
+  send move_to {"x":190,"z":190,"seq":1,"run":true}
+  world.moveIntent(190, 190, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,90,90],"route":{"x":190,"z":190,"remainingM":220}}
+  world.followPath([30,40,90,90], 9, 1, false, {x:190,z:190,remainingM:220})
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> click a rock
+  send move_to {"x":5,"z":190,"seq":2,"run":true}
+  world.moveIntent(5, 190, 2)
+  = windows: -; target: -
+> server move_rejected {"seq":2,"reason":"blocked","i18nKey":"error.move_blocked"}
+  world.rejectMove(2)
+  world.showDestination(190, 190)
+  notice error.move_blocked
+  hud toast: error.move_blocked
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":3}
+  world.expectPath(3)
+  = windows: -; target: -
+> server npc_rejected {"npcId":"npc.smith","reason":"too_far","i18nKey":"error.npc.too_far","seq":3}
+  world.rejectMove(3)
+  world.showDestination(190, 190)
+  notice error.npc.too_far
+  hud toast: error.npc.too_far
+  = windows: -; target: -
+> 3000 ms pass
+  http PUT /api/settings tracking
+  hud toast: -
+  hud area: -
+  = windows: -; target: -
+> server loot_rejected {"lootId":31,"reason":"out_of_range","i18nKey":"error.sit_stand_first"}
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+> server sit_state {"sitting":false,"regenFactor":1,"reason":"attacked"}
+  notice ui.rest.stood_up_attacked
+  hud toast: ui.rest.stood_up_attacked
+  = windows: -; target: -
+> key KeyM (map)
+  hud buttons: map
+  = windows: map; target: -
+> server route_ended {"seq":1,"reason":"combat","i18nKey":"notice.route.combat"}
+  world.showDestination(90, 90)
+  notice notice.route.combat
+  hud toast: notice.route.combat
+  hud note on the map: notice.route.combat
+  = windows: map; target: -
+> key KeyM (map)
+  the key is taken
+  hud note on the map: -
+  hud buttons: -
+  = windows: -; target: -
+> the character stands at its end
+  world.upsert player 7 {x:190,z:190}
+  audio.setSelfPosition(190, 190)
+  = windows: -; target: -
+> server route_ended {"seq":1,"reason":"combat","i18nKey":"notice.route.combat"}
+  = windows: -; target: -
+
+=== other keys change every hint
+> key KeyK (skill book)
+  hud buttons: skills
+  = windows: skills; target: -
+> button [data-testid="keys-classic"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  = windows: skills, menu, panel ui.settings.title; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: F ui.hud_menu.tooltip(ui.basics.attack,F) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: skills, menu, panel ui.settings.title; target: -
+> look at the skill book
+  reads: ui.skills.book_title ui.skills.book_hint ui.skills.book_actions ui.basics.attack ui.basics.book_attack(F) ui.action_bar.slot_sit ui.basics.book_sit(V) ui.skills.book_skills skill.heavy_blow.name ui.skills.level_required(1) ui.skills.mp_cost(6) ui.skills.cooldown(6) ui.skills.instant ui.skills.range(2.5) ui.skills.target_enemy skill.heavy_blow.desc ui.skills.on_slots(1) ui.skills.add_to_bar skill.spark_rune.name ui.skills.level_required(1) ui.skills.mp_cost(8) ui.skills.cooldown(2) ui.skills.cast_time(1.5) ui.skills.range(18) ui.skills.target_enemy skill.spark_rune.desc ui.skills.on_slots(2) ui.skills.add_to_bar skill.iron_skin.name ui.skills.level_required(1) ui.skills.mp_cost(8) ui.skills.cooldown(20) ui.skills.instant ui.skills.target_self skill.iron_skin.desc ui.skills.on_slots(3) ui.skills.add_to_bar skill.ward_rune.name ui.skills.level_required(1) ui.skills.mp_cost(10) ui.skills.cooldown(20) ui.skills.instant ui.skills.range(18) ui.skills.target_ally skill.ward_rune.desc ui.skills.on_slots(4) ui.skills.add_to_bar ui.draught.book ui.draught.healing ui.draught.hint ui.skills.on_slots(6) ui.skills.add_to_bar
+  = windows: skills, menu, panel ui.settings.title; target: -
+> look at the guide
+  reads: ui.tutorial.title ui.tutorial.progress(1,7) guide.move guide.move.text(instant,no)
+  = windows: skills, menu, panel ui.settings.title; target: -
+> look at the tracked quests
+  reads: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: skills, menu, panel ui.settings.title; target: -
+> button [data-testid="setting-showStatus"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1) (off)
+  = windows: skills, menu, panel ui.settings.title; target: -
+> key Escape
+  the key is taken
+  = windows: skills, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: skills; target: -
+> hold ShiftLeft
+  = windows: skills; target: -
+> 400 ms pass
+  send set_run {"run":true}
+  = windows: skills; target: -
+> let go of ShiftLeft
+  = windows: skills; target: -
+> 400 ms pass
+  send set_run {"run":false}
+  = windows: skills; target: -
+> key Equal (the small map nearer)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  the key is taken
+  = windows: skills; target: -
+> key KeyM (map)
+  send gm_command {"cmd":"map_watch","on":true}
+  hud buttons: skills map
+  = windows: skills, map; target: -
+> server super_state {"speed":true,"health":false,"oneHit":false,"speedFactor":3}
+  hud super: on
+  = windows: skills, map; target: -
+> key KeyM (map)
+  the key is taken
+  hud buttons: skills
+  = windows: skills; target: -
+> button [data-testid="hud-super"]
+  audio.ui("click")
+  send gm_command {"cmd":"who"}
+  = windows: skills, panel ui.admin.title; target: -
+> look at the test mode
+  reads: ui.admin.super.intro ui.admin.super.active ui.admin.super.all_off ui.admin.super.speed(3) ui.admin.super.speed_hint ui.admin.super.health ui.admin.super.health_hint ui.admin.super.one_hit ui.admin.super.one_hit_hint
+  = windows: skills, panel ui.admin.title; target: -

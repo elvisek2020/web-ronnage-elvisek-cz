@@ -25,7 +25,7 @@ export interface GroundPoint {
 /** The people of the zone in the 3D world, addressed by content id. Unknown ids are ignored. */
 export interface NpcLayer {
   /**
-   * Pick volumes with the ids of `npcPickId`, for the existing hit order of `WorldView.pick` (a
+   * Pick volumes with the ids of `PICK_IDS.person`, for the existing hit order of `WorldView.pick` (a
    * nearer mob, player or drop wins).
    */
   pickCandidates(): Iterable<PickCandidate>;
@@ -49,19 +49,6 @@ export interface NpcLayer {
    * (`visibility`, the nodes stay).
    */
   setPlatesHidden(hidden: boolean): void;
-}
-
-/**
- * Pick ids of people next to the positive entity ids: `-1000 - index` in `NpcGuide.zones[zone]`
- * (the waystone labels use -1 … -n in the declutter).
- */
-export const NPC_PICK_ID_BASE = -1000;
-export function npcPickId(index: number): number {
-  return NPC_PICK_ID_BASE - index;
-}
-/** Index in the guide of a pick id, null for any other entity id. */
-export function npcIndexOfPickId(id: number): number | null {
-  return Number.isInteger(id) && id <= NPC_PICK_ID_BASE ? NPC_PICK_ID_BASE - id : null;
 }
 
 // --- extension points of the windows for M6.1 (W5) ------------------------------------------------

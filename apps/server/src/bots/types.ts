@@ -38,6 +38,9 @@ export interface BotProfile {
   readonly classId: string;
 }
 
+/** Display form and uniqueness key of a name (`validateCharacterName`). */
+export type BotName = Pick<NewCharacterInput, 'name' | 'nameKey'>;
+
 export interface NewBotInput {
   readonly slot: number;
   /** `bot-<uuid>@bots.invalid`. */
@@ -78,6 +81,12 @@ export interface BotRepository {
     | { readonly ok: true; readonly profile: BotProfile }
     | { readonly ok: false; readonly reason: 'name_taken' | 'slot_taken' }
   >;
+  /**
+   * Gives the character of a bot another name and changes nothing else. Only while it still has the name of
+   * `profile`, lives and belongs to a bot account with this slot, otherwise `gone`; `name_taken`: a living
+   * character has the name (the unique index decides). Only for a bot that cannot be in the world.
+   */
+  rename(profile: BotProfile, to: BotName): Promise<'renamed' | 'name_taken' | 'gone'>;
   /** Null = never set. */
   life(): Promise<BotsLifeWish | null>;
   saveLife(wish: BotsLifeWish, by: string, now: Date): Promise<void>;
@@ -128,7 +137,10 @@ export interface BotsAnchor {
 }
 
 export interface BotsDirector {
-  /** Reads the wish and the slots and closes a run the last process left open. Never rejects. */
+  /**
+   * Reads the wish and the slots, gives bots without a written name one, and closes a run the last process
+   * left open. Never rejects.
+   */
   start(): Promise<void>;
   /** Shutdown: a running load test ends as `closed`; resolves when it is stored. */
   stop(): Promise<void>;

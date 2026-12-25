@@ -112,7 +112,7 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   delta, celé `inventory`, `inventory_rejected` nebo po `BUSY_TIMEOUT_MS` (4 s, zpráva zahozená
   rate limitem nemá odpověď). Sbírání kořisti busy nepoužívá.
 - **`seq` sbírání.** `pickupAt` / `pickupNearest` berou `seq` ze sdíleného čítače záměrů pohybu
-  (`App.moveSeq`, `nextMoveSeq`), stejně jako `attack`: přibližovací `path` se stejným `seq` postava
+  (`OwnIntents.approach`, [client-host.md](client-host.md)), stejně jako `attack`: přibližovací `path` se stejným `seq` postava
   následuje, starší odpovědi se zahazují. Před odesláním převezme řízení od kláves WASD.
 - **Klávesy.** `pickup` a `inventory` jsou v registru (výchozí G a I). Vydání s M7 zvedá
   nastavení jednou na `version` 5 pro M5 i M7: migrace v4 → v5 dá nejdřív těmto akcím jejich
@@ -175,13 +175,13 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   je jeden sloupec. Vyšší obsah se posouvá uvnitř okna. Místa výbavy mají čtyři společné řádky: hlava | –,
   tělo | nohy, ruce | chodidla, pravá | levá ruka. Bojové hodnoty jsou ve třech skupinách, pruh
   zkušeností leží hned pod řádkem „Zkušenosti“.
-- **Vlastní postava vedle okna:** `App.syncViewShift` předá obdélník okna do `viewShiftFor`; když okno
+- **Vlastní postava vedle okna:** `HostWindows.arrange` ([client-host.md](client-host.md)) předá obdélník okna do `viewShiftFor`; když okno
   zakrývá střed obrazovky, obraz světa se plynule posune (`WorldView.setViewShift({x, y})`): vlevo, když stačí
   10 % šířky, jinak nahoru do volného pruhu nad oknem (1280 × 720, 1024 × 768); bez místa nad oknem
   (měřítko 1,4 na 1280 × 720) zůstává. S obrazem nahoře (`hud__character-slot--raised`) stojí hlášky
   vpravo vedle postavy, ne na ní.
 - **Oznámení o kořisti s otevřeným oknem** stojí na jeho horní hraně (`--character-window-h` z
-  `App.syncViewShift`) a nad ním ve vrstvách: vpravo od středu, s obrazem nahoře vlevo od postavy. Bez
+  `ui/window-stage.ts`) a nad ním ve vrstvách: vpravo od středu, s obrazem nahoře vlevo od postavy. Bez
   místa nad oknem zakryjí nejvýš řádek s názvem, nikdy postavu ani předměty.
 - **Řádek akcí** pod batohem má stálou výšku: bez výběru ukazuje nápovědu `ui.character_window.hint`,
   u předmětu nad úroveň nebo pro jiné povolání vypnuté „Nasadit“ a na řádku se jménem vpravo

@@ -3,6 +3,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { BOTS_LIMITS, type GmBotsReport } from '@ronnage/protocol';
+import { characterNameKey } from '@ronnage/shared';
 import {
   BOT_PASSWORD_HASH,
   type BotsLifeWish,
@@ -11,12 +12,13 @@ import {
   type NewLoadRun,
 } from '../bots/types';
 import type { CharacterRepository } from '../characters/types';
-import type { MemoryAccountRepository } from './memory';
+import type { MemoryAccountRepository, MemoryCharacterRepository } from './memory';
 
 export interface MemoryBotOptions {
   /** Where the accounts and characters of new bots go; absent = ids only. */
   readonly accounts?: Pick<MemoryAccountRepository, 'create' | 'setKind' | 'setEmailVerifiedAt'>;
-  readonly characters?: Pick<CharacterRepository, 'create'>;
+  readonly characters?: Pick<CharacterRepository, 'create'> &
+    Partial<Pick<MemoryCharacterRepository, 'rename'>>;
 }
 
 export interface MemoryBotRepository extends BotRepository {
@@ -85,6 +87,26 @@ export function createMemoryBotRepository(options: MemoryBotOptions = {}): Memor
         const profile: BotProfile = { slot, accountId, characterId, name, classId };
         slots.set(slot, profile);
         return { ok: true, profile } as const;
+      }),
+
+    rename: (profile, to) =>
+      answer(() => {
+        const stored = slots.get(profile.slot);
+        if (
+          stored?.characterId !== profile.characterId ||
+          stored.accountId !== profile.accountId ||
+          stored.name !== profile.name
+        ) {
+          return 'gone';
+        }
+        const before = characterNameKey(stored.name);
+        if (to.nameKey !== before && takenNames.has(to.nameKey)) return 'name_taken';
+        const outcome = options.characters?.rename?.(profile.characterId, to) ?? 'renamed';
+        if (outcome !== 'renamed') return outcome;
+        takenNames.delete(before);
+        takenNames.add(to.nameKey);
+        slots.set(stored.slot, { ...stored, name: to.name });
+        return outcome;
       }),
 
     life: () => answer(() => (life ? structuredClone(life.wish) : null)),

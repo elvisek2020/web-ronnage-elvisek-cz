@@ -1,0 +1,1739 @@
+=== character, then character
+> key KeyC (character)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  http PUT /api/settings tracking, fog
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  = windows: -; target: -
+
+=== character, then skills
+> key KeyK (skill book)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud buttons: skills
+  = windows: skills; target: -
+> key Escape
+  the key is taken
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== character, then quests
+> key KeyJ (quests)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:0}, false)
+  audio.ui("menu_open")
+  the key is taken
+  world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 300px
+  hud buttons: quests
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== character, then dialogue
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: character; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  key in the world: -
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  hud buttons: -
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== character, then shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: character; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  key in the world: -
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  hud buttons: -
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== character, then fame
+> click the totem
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  key in the world: -
+  world.setLabelOccluders([])
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  hud buttons: -
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== character, then map
+> key KeyM (map)
+  key in the world: -
+  hud buttons: character map
+  = windows: character, map; target: -
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud buttons: character
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+
+=== character, then menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  key in the world: -
+  = windows: character, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+
+=== skills, then character
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== skills, then skills
+> key KeyK (skill book)
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  http PUT /api/settings tracking, fog
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  = windows: -; target: -
+
+=== skills, then quests
+> key KeyJ (quests)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 300px
+  hud buttons: quests
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== skills, then dialogue
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: skills; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  key in the world: -
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  hud buttons: -
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== skills, then shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: skills; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  key in the world: -
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  hud buttons: -
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== skills, then fame
+> click the totem
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  hud buttons: -
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== skills, then map
+> key KeyM (map)
+  key in the world: -
+  hud buttons: skills map
+  = windows: skills, map; target: -
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud buttons: skills
+  = windows: skills; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+
+=== skills, then menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  key in the world: -
+  = windows: skills, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: skills; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+
+=== quests, then character
+> key KeyC (character)
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== quests, then skills
+> key KeyK (skill book)
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: skills
+  = windows: skills; target: -
+> key Escape
+  the key is taken
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== quests, then quests
+> key KeyJ (quests)
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  http PUT /api/settings tracking, fog
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  = windows: -; target: -
+
+=== quests, then dialogue
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: quests; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  key in the world: -
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  hud buttons: -
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== quests, then shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: quests; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  key in the world: -
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  hud buttons: -
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== quests, then fame
+> click the totem
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:260}, false)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  key in the world: -
+  world.setLabelOccluders([])
+  hud room left of a window: 240px raised
+  hud buttons: -
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== quests, then map
+> key KeyM (map)
+  key in the world: -
+  hud buttons: quests map
+  = windows: quests, map; target: -
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud buttons: quests
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== quests, then menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  key in the world: -
+  = windows: quests, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== dialogue, then character
+> key KeyC (character)
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== dialogue, then skills
+> key KeyK (skill book)
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  hud buttons: skills
+  = windows: skills; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== dialogue, then quests
+> key KeyJ (quests)
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 300px
+  hud buttons: quests
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== dialogue, then dialogue
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":2}
+  world.expectPath(2)
+  http PUT /api/settings tracking
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== dialogue, then shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  http PUT /api/settings tracking
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  people.setTalking("npc.reeve", false)
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== dialogue, then fame
+> click the totem
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:260}, false)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud scrim: is-on
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== dialogue, then map
+> key KeyM (map)
+  http PUT /api/settings tracking
+  hud buttons: map
+  = windows: dialogue, map; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== dialogue, then menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  http PUT /api/settings tracking, fog
+  = windows: dialogue, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== shop, then character
+> key KeyC (character)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  key in the world: totem 0
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== shop, then skills
+> key KeyK (skill book)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: skills
+  = windows: skills; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== shop, then quests
+> key KeyJ (quests)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
+  hud room left of a window: 300px
+  hud buttons: quests
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== shop, then dialogue
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":2}
+  world.expectPath(2)
+  = windows: shop; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  world.setViewShift({x:0,y:548}, false)
+  people.setTalking("npc.smith", false)
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== shop, then shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: shop; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  world.setViewShift({x:0,y:548}, false)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== shop, then fame
+> click the totem
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:260}, false)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  world.setLabelOccluders([])
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== shop, then map
+> key KeyM (map)
+  hud buttons: map
+  = windows: shop, map; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== shop, then menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: shop, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== fame, then character
+> key KeyC (character)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  key in the world: totem 0
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== fame, then skills
+> key KeyK (skill book)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  hud buttons: skills
+  = windows: skills; target: -
+> key Escape
+  the key is taken
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== fame, then quests
+> key KeyJ (quests)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
+  hud room left of a window: 300px
+  hud buttons: quests
+  = windows: quests; target: -
+> key Escape
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  the key is taken
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== fame, then dialogue
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: fame; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== fame, then shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: fame; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== fame, then fame
+> click the totem
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== fame, then map
+> key KeyM (map)
+  hud buttons: map
+  = windows: fame, map; target: -
+> key Escape
+  the key is taken
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== fame, then menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: fame, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  http PUT /api/settings tracking, fog
+  = windows: fame; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== map, then character
+> key KeyC (character)
+  = windows: map; target: -
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== map, then skills
+> key KeyK (skill book)
+  = windows: map; target: -
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== map, then quests
+> key KeyJ (quests)
+  = windows: map; target: -
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== map, then dialogue
+> click the reeve
+  = windows: map; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  = windows: dialogue, map; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== map, then shop
+> click the smith
+  = windows: map; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  http PUT /api/settings tracking
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  = windows: dialogue, map; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop, map; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== map, then fame
+> click the totem
+  = windows: map; target: -
+> key Escape
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== map, then map
+> key KeyM (map)
+  the key is taken
+  key in the world: totem 0
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  http PUT /api/settings tracking, fog
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  = windows: -; target: -
+
+=== map, then menu
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  hud buttons: -
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== menu, then character
+> key KeyC (character)
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== menu, then skills
+> key KeyK (skill book)
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== menu, then quests
+> key KeyJ (quests)
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== menu, then dialogue
+> click the reeve
+  = windows: menu; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  http PUT /api/settings tracking, fog
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  = windows: dialogue, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: dialogue; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== menu, then shop
+> click the smith
+  = windows: menu; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  http PUT /api/settings tracking, fog
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud chat: chat--covered
+  hud room left of a window: 320px raised
+  = windows: dialogue, menu; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud scrim: is-on
+  hud room left of a window: 260px
+  = windows: shop, menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== menu, then fame
+> click the totem
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== menu, then map
+> key KeyM (map)
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+
+=== menu, then menu
+> button [data-testid="hud-menu-button"]
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: totem 0
+  http PUT /api/settings tracking, fog
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -

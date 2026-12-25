@@ -103,7 +103,7 @@ Dovednost na nepřítele mimo dosah postavu k cíli dovede a pak ji použije, st
 server ([skills.md](skills.md), dodatek ADR 0031); klient jen ukazuje.
 
 - `skill_use` na nepřítele nese vždy `seq` ze společného čítače pohybu. V dosahu ale nikoho nehýbe, proto do
-  `skill_approach` rozhoduje o cestách dál předchozí záměr (`DecidingSeq` v `util/intents.ts`): odpověď na klik
+  `skill_approach` rozhoduje o cestách dál předchozí záměr (`DecidingSeq`, druh `skill` v `host/intents.ts`): odpověď na klik
   do země těsně před dovedností se neztratí.
 - `skill_approach {approach}` s nejnovějším `seq` (`App.skillApproachChanged`): postava půjde po `path` s tímto
   `seq`, čekající útok a cesta k postavě nebo věci končí a držené klávesy pohybu odpočívají, dokud je hráč

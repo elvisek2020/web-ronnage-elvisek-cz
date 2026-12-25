@@ -8,7 +8,8 @@ import { Scene, type Object3D } from 'three';
 import { installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
 import { NAMEPLATE_MAX_DISTANCE_M } from '../util/targeting';
 import type { NameplateRef } from './nameplate-declutter';
-import { WAYSTONE_LABEL_Y_M, WaystoneLabels, waystoneLabelId } from './waystone-labels';
+import { WAYSTONE_LABEL_Y_M, WaystoneLabels } from './waystone-labels';
+import { PICK_IDS } from './pick-ids';
 
 const STONES: WorldGuideWaystone[] = [
   { id: 'home', nameKey: 'waystone.home.name', x: 70, z: 128, knownByDefault: true },
@@ -40,7 +41,7 @@ describe('WaystoneLabels', () => {
 
   it('shows a label within the nameplate distance of the own character only', () => {
     labels.update(heightAt, { x: 70 + NAMEPLATE_MAX_DISTANCE_M, z: 128 });
-    expect(shown().map((plate) => plate.id)).toEqual([waystoneLabelId(0)]);
+    expect(shown().map((plate) => plate.id)).toEqual([PICK_IDS.waystoneLabel.id(0)]);
     expect(object('home').position.toArray()).toEqual([70, 7 + WAYSTONE_LABEL_Y_M, 128]);
     labels.update(heightAt, { x: 70 + NAMEPLATE_MAX_DISTANCE_M + 1, z: 128 });
     expect(shown()).toEqual([]);
@@ -79,7 +80,7 @@ describe('WaystoneLabels', () => {
   });
 
   it('uses negative declutter ids, one per stone, never an entity id', () => {
-    const ids = STONES.map((_, index) => waystoneLabelId(index));
+    const ids = STONES.map((_, index) => PICK_IDS.waystoneLabel.id(index));
     expect(ids).toEqual([-1, -2]);
     expect(new Set(ids).size).toBe(ids.length);
   });

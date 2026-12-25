@@ -1,10 +1,9 @@
 /** ADR 0065: the totems of the hall of fame: when the key and a click open the window, the walk and leaving. */
 import type { CollisionGrid } from '@ronnage/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { npcIndexOfPickId } from '../npc/contracts';
-import { questObjectOfPickId } from '../quests/contracts';
 import { BESIDE_M, besideTotem, readingEnds, TOTEM_RANGES, TotemVisit } from './totem-visit';
-import { nearestTotem, totemOfPickId, totemPickId, totemsOf } from './totems';
+import { nearestTotem, totemsOf } from './totems';
+import { PICK_IDS } from '../render/pick-ids';
 
 const TOTEMS = [
   { index: 0, x: 74, z: 143 },
@@ -72,13 +71,14 @@ describe('totems of the map', () => {
       ]),
     ).toEqual(TOTEMS);
     for (const { index } of TOTEMS) {
-      const id = totemPickId(index);
-      expect(totemOfPickId(id)).toBe(index);
-      expect(questObjectOfPickId(id)).toBeNull();
-      expect(npcIndexOfPickId(id)).toBeNull();
+      const id = PICK_IDS.totem.id(index);
+      expect(PICK_IDS.totem.indexOf(id)).toBe(index);
+      expect(PICK_IDS.questObject.indexOf(id)).toBeNull();
+      expect(PICK_IDS.person.indexOf(id)).toBeNull();
     }
     // Entities, the labels of the waystones, quest objects and people.
-    for (const id of [7, -1, -15, -500, -902, -1000]) expect(totemOfPickId(id), `${id}`).toBeNull();
+    for (const id of [7, -1, -15, -500, -902, -1000])
+      expect(PICK_IDS.totem.indexOf(id), `${id}`).toBeNull();
   });
 
   it('knows the nearest one within a radius', () => {

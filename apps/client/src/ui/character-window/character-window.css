@@ -41,7 +41,7 @@
 
 /* „Získáno: …“ stands on the upper edge of the window, right of the own character (beside it when the
    picture moved left), never on the figure or the items. Without room above (a big UI scale) it
-   covers at most the title row. `--character-window-h`: `App.syncViewShift`. */
+   covers at most the title row. `--character-window-h`: `ui/window-stage.ts`. */
 .screen--world:has(.character-window:not([hidden])) .loot-toasts {
   bottom: min(
     calc(

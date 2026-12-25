@@ -1,0 +1,308 @@
+=== everybody on the atlas
+> key KeyM (map)
+  send gm_command {"cmd":"map_watch","on":true}
+  hud buttons: map
+  = windows: map; target: -
+> server gm_map {"zoneId":"zone.trace","entries":[{"id":8,"name":"Player8","level":5,"x":34,"z":44},{"id":9,"name":"Player9","level":7,"x":70,"z":60},{"id":10,"name":"Bot10","level":3,"x":20,"z":70,"bot":true}]}
+  = windows: map; target: -
+> 300 ms pass
+  hud characters on the atlas: Player8 Player9
+  = windows: map; target: -
+> 6500 ms pass (the list stops coming)
+  http PUT /api/settings tracking
+  send gm_command {"cmd":"map_watch","on":true}
+  hud area: -
+  = windows: map; target: -
+> key KeyM (map)
+  send gm_command {"cmd":"map_watch","on":false}
+  the key is taken
+  hud buttons: -
+  hud characters on the atlas: -
+  = windows: -; target: -
+> key KeyM (map at once again)
+  hud buttons: map
+  = windows: map; target: -
+> 1000 ms pass
+  send gm_command {"cmd":"map_watch","on":true}
+  = windows: map; target: -
+> server gm_result {"cmd":"map_watch","ok":false,"reason":"map_unavailable","i18nKey":"ui.gm.result.map_unavailable"}
+  hud note on the map: ui.gm.result.map_unavailable
+  = windows: map; target: -
+> key Escape
+  the key is taken
+  hud note on the map: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== a new connection and a lost role with the open atlas
+> key KeyM (map)
+  send gm_command {"cmd":"map_watch","on":true}
+  hud buttons: map
+  = windows: map; target: -
+> 300 ms pass
+  = windows: map; target: -
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: map; target: -
+> server chat_status {"role":"gm","mutedUntil":null}
+  = windows: map; target: -
+> 1000 ms pass
+  send gm_command {"cmd":"map_watch","on":true}
+  http PUT /api/settings tracking
+  = windows: map; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: map; target: -
+> 1000 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: map; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  send gm_command {"cmd":"map_watch","on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: map; target: -
+> the picture is complete
+  = windows: map; target: -
+> 1000 ms pass
+  = windows: map; target: -
+> server chat_status {"role":"player","mutedUntil":null}
+  = windows: map; target: -
+> server gm_map {"zoneId":"zone.trace","entries":[{"id":8,"name":"Player8","level":5,"x":34,"z":44},{"id":9,"name":"Player9","level":7,"x":70,"z":60},{"id":10,"name":"Bot10","level":3,"x":20,"z":70,"bot":true}]}
+  = windows: map; target: -
+> 300 ms pass
+  = windows: map; target: -
+
+=== the jump ends what was under way
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":1,"run":true}
+  world.moveIntent(39.329, 21.342, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,39,21.5]}
+  world.followPath([30,40,39,21.5], 9, 1, false, null)
+  = windows: -; target: -
+> server gm_result {"cmd":"travel","ok":true,"i18nKey":"ui.gm.result.travel"}
+  chat: ui.gm.result.travelled
+  = windows: -; target: -
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+
+=== the jump ends a fight and a long walk
+> click the ground far away
+  send move_to {"x":190,"z":190,"seq":1,"run":true}
+  world.moveIntent(190, 190, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,90,90],"route":{"x":190,"z":190,"remainingM":220}}
+  world.followPath([30,40,90,90], 9, 1, false, {x:190,z:190,remainingM:220})
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click another one at once
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> server gm_result {"cmd":"travel","ok":true,"i18nKey":"ui.gm.result.travel"}
+  chat: ui.gm.result.travelled
+  = windows: -; target: 22
+> 400 ms pass
+  = windows: -; target: 22
+> server: it stands
+  world.upsert player 7 {}
+  audio.setSelfPosition(30, 40)
+  = windows: -; target: 22
+> server route_ended {"seq":1,"reason":"combat","i18nKey":"notice.route.combat"}
+  = windows: -; target: 22
+
+=== the role comes while the menu is open
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: menu; target: -
+> look at the menu
+  reads: ui.menu.title ui.menu.resume ui.menu.settings ui.bug_report.menu_item ui.menu.leave
+  = windows: menu; target: -
+> server chat_status {"role":"gm","mutedUntil":null}
+  = windows: menu; target: -
+> look at the menu
+  reads: ui.menu.title ui.menu.resume ui.menu.settings ui.admin.menu_item ui.bug_report.menu_item ui.menu.leave
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: -; target: -
+> chat /gm super rychlost
+  the key is taken
+  send gm_command {"cmd":"super_mode","speed":true}
+  = windows: -; target: -
+> server super_state {"speed":true,"health":false,"oneHit":false,"speedFactor":3}
+  hud super: on
+  = windows: -; target: -
+> chat /gm super rychlost
+  the key is taken
+  send gm_command {"cmd":"super_mode","speed":false}
+  = windows: -; target: -
+
+=== a player opens the atlas
+> key KeyM (map)
+  hud buttons: map
+  = windows: map; target: -
+> 300 ms pass
+  = windows: map; target: -
+> click the atlas at 100/60 px from the middle
+  = windows: map; target: -
+> key KeyM (map)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> key F10 (the panel of staff)
+  = windows: -; target: -
+
+=== the panel, the test mode and the walk by the atlas
+> key F10 (the panel of staff)
+  send gm_command {"cmd":"who"}
+  the key is taken
+  = windows: panel ui.admin.title; target: -
+> server gm_who {"zoneId":"zone.trace","total":1,"truncated":false,"players":[{"entityId":9,"name":"Player9","level":7,"classId":"class.trace","areaKey":"area.trace.town","role":"player","mutedUntil":null,"dead":false}]}
+  = windows: panel ui.admin.title; target: -
+> key F10 (the panel of staff)
+  the key is taken
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „Správa hry“ in the menu
+  audio.ui("click")
+  = windows: menu, panel ui.admin.title; target: -
+> key Escape
+  the key is taken
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> server super_state {"speed":true,"health":false,"oneHit":false,"speedFactor":3}
+  world.steerSpeed(27)
+  hud super: on
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow({heading:3.142,forward:false})
+  = windows: -; target: -
+> key KeyM (map)
+  send gm_command {"cmd":"map_watch","on":true}
+  hud buttons: map
+  = windows: map; target: -
+> 300 ms pass
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 27)
+  = windows: map; target: -
+> click the atlas at 100/60 px from the middle
+  send move_to {"x":125.641,"z":115.385,"seq":3,"run":true}
+  world.moveIntent(125.641, 115.385, 3)
+  = windows: map; target: -
+> click the atlas at 110/60 px from the middle
+  = windows: map; target: -
+> 300 ms pass
+  send gm_command {"cmd":"bug_reports_list","status":"new","limit":25}
+  = windows: map; target: -
+> server move_rejected {"seq":3,"reason":"blocked","i18nKey":"error.move_blocked"}
+  world.rejectMove(3)
+  notice error.move_blocked
+  hud toast: error.move_blocked
+  hud note on the map: error.move_blocked
+  = windows: map; target: -
+> a stone in the list
+  audio.ui("click")
+  send gm_command {"cmd":"travel","zoneId":"zone.trace","waystone":"far"}
+  = windows: map; target: -
+> server: the jump
+  send gm_command {"cmd":"map_watch","on":false}
+  world.upsert player 7 {x:178,z:60}
+  audio.setSelfPosition(178, 60)
+  hud note on the map: -
+  hud buttons: -
+  chat: ui.gm.result.travelled
+  = windows: -; target: -
+> the figure is drawn elsewhere
+  world.cover(4)
+  hud loading: veil
+  = windows: -; target: -
+> that place is built
+  = windows: -; target: -
+> 400 ms pass
+  http PUT /api/settings tracking, fog
+  hud loading: -
+  hud travel: panel ui.travel.panel_title · waystone.far: waystone.near
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> key F10 (the panel of staff)
+  the key is taken
+  = windows: panel ui.admin.title; target: -
+> server chat_status {"role":"player","mutedUntil":null}
+  hud super: -
+  = windows: -; target: -

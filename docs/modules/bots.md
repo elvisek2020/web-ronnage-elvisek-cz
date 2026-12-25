@@ -19,7 +19,7 @@
 | `src/bots/types.ts`          | kontrakty: `BotRepository`, `BotsDirector`                             |
 | `src/bots/director.ts`       | plán: oživení, zátěžový test, poslední slovo služby                    |
 | `src/bots/load-recorder.ts`  | měření jednoho kroku testu (`StepRecorder`) a pojistka (`LoadGuard`)   |
-| `src/bots/roster.ts`         | kdo je bot dané pozice: jméno, povolání, vzhled (`roster.seed`)        |
+| `src/bots/roster.ts`         | kdo je bot dané pozice: jméno (`roster.names`), povolání, vzhled       |
 | `src/bots/api-server.ts`     | vnitřní rozhraní na `BOTS_API_PORT`                                    |
 | `src/bots/process-meter.ts`  | procesor a paměť procesu („Monitor výkonu“ i zátěžový test)            |
 | `src/rooms/zone-bots.ts`     | místnost: přítomnost, strop, propouštění, rozmístění, záložka „Boti“   |
@@ -39,8 +39,23 @@
   domů po jednom. Po „Zastavit“ a při každé změně, které se týká zátěžového testu, platí jen plán.
 - **Hodiny** jsou celé hodiny v pásmu `timezone` z `content/bots.yaml`, `from > to` znamená přes půlnoc, `to: 24` do půlnoci.
 - **Pozice** dostane účet a postavu při první žádosti o token, zakládá se vždy jedna najednou. Obsazené jméno = další jméno téže
-  pozice. `roster.ts` skládá jména s krokem `NAME_STEP`, aby se sousedé nerýmovali,
-  a jména proti pravopisu („Hyčyka“) přeskočí. `roster.seed` po nasazení neměň: noví boti by dostali jiná jména.
+  pozice. Vzhled plyne z `roster.seed`; po nasazení ho neměň, noví boti by vypadali jinak.
+
+### Jména
+
+- **Psaný seznam** `roster.names` v `content/bots.yaml` (nepovinný): 84 jmen, jaká si volí hráči. Pozice n má n-té jméno, od 51. jsou
+  náhradní pro ty, jejichž jméno už má hráč (`writtenBotNames`). Teprve když jsou obsazená i náhradní, skládá se jméno ze semínka:
+  s krokem `NAME_STEP`, aby se sousedé nerýmovali, a bez jmen proti pravopisu („Hyčyka“).
+- **`content:check`** (`tools/content-build/src/bots.ts`) pustí jen jméno, které by si mohl dát hráč (délka, písmena, vyhrazená jména),
+  bez slov z filtru chatu, a odmítne dvojníky (stejné nebo o jedno písmeno jiné, bez háčků a čárek) i slova ze jmen lidí, tvorů, míst
+  a obchodů hry. Že jméno není z cizí hry, knihy nebo filmu a nepatří skutečnému člověku, hlídá ten, kdo ho píše.
+- **Přejmenování při startu:** bot, jehož jméno v seznamu není, dostane nové, když ředitel čte pozice, tedy dřív, než ho tenhle proces zná
+  a než by ho `admits` pustil do hry. Bot ve světě se proto nikdy nepřejmenuje. Kdo jméno ze seznamu má (kterékoli), zůstane, další start
+  tedy nic nemění. Jsou-li obsazená všechna, nechá si staré a zkusí to příští start; stejně po chybě databáze.
+- `BotRepository.rename` mění jen `name` a `name_key` živé postavy s účtem druhu `bot` na své pozici, nikdy postavu hráče. Vzhled, úroveň,
+  věci, `version` i `updated_at` (= kdy se naposledy hrálo) zůstávají. O souběhu rozhoduje unikátní index jmen (`name_taken` → další jméno).
+- Do logu jde jeden řádek `bots: names from the list` s počty `changed` a `kept`, bez jmen.
+- Vyškrtnutí jména ze seznamu přejmenuje při dalším startu bota, který ho má. Nová jména přidávej na konec.
 
 ### Zátěžový test
 
@@ -89,6 +104,7 @@ v invazi. Technické metriky (`ronnage_msgs_in_total`, transakce inventáře, d�
 `moderation role` bota odmítne, databáze také (`account_bot_ck`).
 
 Testy: `test/bots-*.test.ts` (plán, měření, rozhraní, repozitáře, identita), `zone-bots.test.ts`, `zone-room-bots*.test.ts`;
+jména `bots.test.ts` v `tools/content-build`.
 `bots-repository.db.test.ts` maže tabulky botů, potřebuje proto databázi jen pro testy.
 
 ## Služba

@@ -1,0 +1,1076 @@
+=== character: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  = windows: character; target: -
+
+=== character: death, told by the message
+> server died {"killerId":21}
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  audio.died()
+  key in the world: -
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud death: ui.death.killed
+  hud buttons: -
+  = windows: -; target: -
+
+=== character: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  key in the world: -
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud death: ui.death.killed
+  hud buttons: -
+  = windows: -; target: -
+
+=== character: another self in the same room
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: character; target: -
+
+=== character: a drop of the connection and its return
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: character; target: -
+> it comes back
+  http PUT /api/settings tracking
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: character; target: -
+
+=== character: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  key in the world: -
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+
+=== character: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  key in the world: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: character; target: -
+
+=== character: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  http PUT /api/settings tracking
+  key in the world: -
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud area: -
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: -; target: -
+
+=== skills: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  = windows: skills; target: -
+
+=== skills: death, told by the message
+> server died {"killerId":21}
+  audio.died()
+  key in the world: -
+  hud death: ui.death.killed
+  = windows: skills; target: -
+
+=== skills: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: -
+  hud death: ui.death.killed
+  = windows: skills; target: -
+
+=== skills: another self in the same room
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: skills; target: -
+
+=== skills: a drop of the connection and its return
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: skills; target: -
+> it comes back
+  http PUT /api/settings tracking
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: skills; target: -
+
+=== skills: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  key in the world: -
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: skills; target: -
+> 1000 ms pass (it joins again)
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: skills; target: -
+
+=== skills: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  key in the world: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: skills; target: -
+
+=== skills: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  http PUT /api/settings tracking
+  key in the world: -
+  hud area: -
+  hud run: -
+  = windows: skills; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: skills; target: -
+
+=== quests: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  = windows: quests; target: -
+
+=== quests: death, told by the message
+> server died {"killerId":21}
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  audio.died()
+  key in the world: -
+  world.setLabelOccluders([])
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== quests: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  key in the world: -
+  world.setLabelOccluders([])
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== quests: another self in the same room
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: quests; target: -
+
+=== quests: a drop of the connection and its return
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: quests; target: -
+> it comes back
+  http PUT /api/settings tracking
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: quests; target: -
+
+=== quests: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  key in the world: -
+  world.setLabelOccluders([])
+  hud notice: error.server_unavailable
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+
+=== quests: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  key in the world: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: quests; target: -
+
+=== quests: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  http PUT /api/settings tracking
+  key in the world: -
+  world.setLabelOccluders([])
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: -; target: -
+
+=== dialogue: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  http PUT /api/settings tracking
+  = windows: dialogue; target: -
+
+=== dialogue: death, told by the message
+> server died {"killerId":21}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  audio.died()
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== dialogue: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== dialogue: another self in the same room
+> server self {"entityId":7}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== dialogue: a drop of the connection and its return
+> the socket drops
+  http PUT /api/settings tracking
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: dialogue; target: -
+> it comes back
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: dialogue; target: -
+
+=== dialogue: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud notice: error.server_unavailable
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+
+=== dialogue: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  http PUT /api/settings tracking
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: dialogue; target: -
+
+=== dialogue: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud run: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: -; target: -
+
+=== shop: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  = windows: shop; target: -
+
+=== shop: death, told by the message
+> server died {"killerId":21}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  audio.died()
+  world.setLabelOccluders([])
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== shop: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setLabelOccluders([])
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== shop: another self in the same room
+> server self {"entityId":7}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== shop: a drop of the connection and its return
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: shop; target: -
+> it comes back
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: shop; target: -
+
+=== shop: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.setLabelOccluders([])
+  hud notice: error.server_unavailable
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+
+=== shop: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: shop; target: -
+
+=== shop: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  world.setLabelOccluders([])
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud run: -
+  = windows: -; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: -; target: -
+
+=== fame: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  notice ui.fame.interrupted
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  key in the world: totem 0
+  hud toast: ui.fame.interrupted
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== fame: death, told by the message
+> server died {"killerId":21}
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  audio.died()
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== fame: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  hud death: ui.death.killed
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== fame: another self in the same room
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== fame: a drop of the connection and its return
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: fame; target: -
+> it comes back
+  http PUT /api/settings tracking
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: fame; target: -
+
+=== fame: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+
+=== fame: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+
+=== fame: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  http PUT /api/settings tracking
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud run: -
+  hud room left of a window: 240px
+  = windows: -; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: -; target: -
+
+=== map: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  = windows: map; target: -
+
+=== map: death, told by the message
+> server died {"killerId":21}
+  audio.died()
+  hud death: ui.death.killed
+  hud buttons: -
+  = windows: -; target: -
+
+=== map: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  hud death: ui.death.killed
+  hud buttons: -
+  = windows: -; target: -
+
+=== map: another self in the same room
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: map; target: -
+
+=== map: a drop of the connection and its return
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: map; target: -
+> it comes back
+  http PUT /api/settings tracking
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: map; target: -
+
+=== map: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: map; target: -
+> 1000 ms pass (it joins again)
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: map; target: -
+
+=== map: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: map; target: -
+
+=== map: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  http PUT /api/settings tracking
+  hud area: -
+  hud run: -
+  = windows: map; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: map; target: -
+
+=== menu: a blow
+> server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "ui.combat.miss", "miss")
+  = windows: menu; target: -
+
+=== menu: death, told by the message
+> server died {"killerId":21}
+  audio.died()
+  hud death: ui.death.killed
+  = windows: menu; target: -
+
+=== menu: death, seen in the state
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(39, 21.5)
+  hud death: ui.death.killed
+  = windows: menu; target: -
+
+=== menu: another self in the same room
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(39, 21.5)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: menu; target: -
+
+=== menu: a drop of the connection and its return
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: menu; target: -
+> it comes back
+  http PUT /api/settings tracking, fog
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: menu; target: -
+
+=== menu: a new room
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: menu; target: -
+> 1000 ms pass (it joins again)
+  http PUT /api/settings tracking, fog
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: menu; target: -
+
+=== menu: walking away
+> the character stands far away
+  world.upsert player 7 {x:90,z:90}
+  audio.setSelfPosition(90, 90)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: menu; target: -
+
+=== menu: the way out of the world
+> the page goes away
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  http PUT /api/settings tracking, fog
+  hud area: -
+  hud run: -
+  = windows: menu; target: -
+> and comes back
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  = windows: menu; target: -
+
+=== character: its cross
+> button .character-window__close
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  world.setLabelOccluders([])
+  hud buttons: -
+  = windows: -; target: -
+
+=== skills: its cross
+> button .skill-book__close
+  audio.ui("click")
+  hud buttons: -
+  = windows: -; target: -
+
+=== quests: its cross
+> button .quest-window .rl-close
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud buttons: -
+  = windows: -; target: -
+
+=== dialogue: its cross
+> button .npc-dialogue .rl-close
+  send npc_close {}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  key in the world: totem 0
+  http PUT /api/settings tracking
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 320px
+  = windows: -; target: -
+
+=== shop: its cross
+> button .shop-window .rl-close
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  key in the world: totem 0
+  world.setLabelOccluders([])
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== fame: its cross
+> button .fame-window .rl-close
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  world.setViewShift({x:0,y:0}, false)
+  key in the world: totem 0
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 240px
+  = windows: -; target: -

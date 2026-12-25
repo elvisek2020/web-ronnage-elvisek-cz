@@ -16,10 +16,8 @@ import { bakedItemCatalog } from '../inventory/item-catalog';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
 import { inPicture, type CoverRect, type TabCandidate, type TabView } from '../util/tab-target';
-import { pickEntity, pickHit, preferObjectHit, totemTakesClick } from '../util/targeting';
-import { npcIndexOfPickId } from '../npc/contracts';
-import { questObjectOfPickId, type QuestObjectRef } from '../quests/contracts';
-import { totemOfPickId, totemsOf } from '../fame/totems';
+import { lastTakesClick, pickEntity, pickHit, preferObjectHit } from '../util/targeting';
+import type { QuestObjectRef } from '../quests/contracts';
 import { bakedNpcGuide, npcsOfZone } from '../npc/npc-guide';
 import { bakedWorldGuide, zoneGuideOf } from '../world-guide';
 import {
@@ -56,6 +54,7 @@ import {
 } from './nameplate-declutter';
 import { NpcFigures, type NpcGate } from './npcs';
 import { PersonHover } from './person-hover';
+import { PICK_IDS } from './pick-ids';
 import { PlayerFigures, SELF_RING_M } from './players';
 import { QuestObjects } from './quest-objects';
 import { SelectionRing } from './selection';
@@ -64,10 +63,10 @@ import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
 import { SelfGaze } from './self-gaze';
 import { SelfMotion } from './self-motion';
 import { SkillEffects } from './skill-fx';
-import { TotemPlates } from './totem-plates';
 import { Townsfolk } from './townsfolk';
 import { WaystoneLabels } from './waystone-labels';
 import { setWorldCover } from './world-cover';
+import { WorldLayers, type CreateLayer, type WorldLayer } from './world-layer';
 import { SelfPlace, WorldReadiness, type ReadinessOutcome } from './world-readiness';
 import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scene';
 import { SEE_POINTS } from './world/see-through';
@@ -130,8 +129,8 @@ export class WorldView {
   /** M6.1: objects of the running quests; the app drives them through `quest-world.ts`. */
   readonly questObjects: QuestObjects;
   private questSpot: (() => QuestObjectRef | null) | null = null;
-  /** Names above the totems of the hall of fame; the app opens the window there (`fame/totem-visit.ts`). */
-  readonly totems: TotemPlates;
+  /** M4.20: what the features draw themselves (`addLayer`). */
+  private readonly layers: WorldLayers;
   /** M6.3: the market people without names (render/townsfolk.ts). */
   private readonly townsfolk: Townsfolk;
   private readonly npcGuide = bakedNpcGuide();
@@ -220,7 +219,12 @@ export class WorldView {
       reducedMotion:
         typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
-    this.totems = new TotemPlates(this.world.scene, t);
+    this.layers = new WorldLayers({
+      scene: this.world.scene,
+      t,
+      container,
+      quality: () => this.quality,
+    });
     this.townsfolk = new Townsfolk(this.world.scene, { quality: this.quality });
     this.personHover = new PersonHover(container);
     this.floating = new FloatingTexts(this.world.scene);
@@ -249,6 +253,23 @@ export class WorldView {
 
   get camera(): Camera {
     return this.view.camera;
+  }
+
+  // --- M4.20 layers of the features (docs/modules/client-host.md) --------------------------------
+
+  /** Things of a feature in the world, until `removeLayer` (its `dispose`). */
+  addLayer<T extends WorldLayer>(create: CreateLayer<T>): T {
+    return this.layers.add(create);
+  }
+
+  removeLayer(layer: WorldLayer): void {
+    this.layers.remove(layer);
+  }
+
+  /** A window hides the names of people and layers beside it. A talk hides its own (`setTalk`). */
+  setPlatesHidden(hidden: boolean): void {
+    this.npcs.setPlatesHidden(hidden);
+    this.layers.setPlatesHidden(hidden);
   }
 
   // --- M4.16 „Monitor výkonu“ (ui/perf-monitor) ------------------------------------------------
@@ -383,6 +404,7 @@ export class WorldView {
         this.world.loadingNear(x, z, READY_PROPS_M) +
         this.npcs.loadingNear(x, z, READY_PROPS_M) +
         this.questObjects.loadingNear(x, z, READY_PROPS_M) +
+        this.layers.loadingNear(x, z, READY_PROPS_M) +
         this.townsfolk.loadingNear(x, z, READY_PROPS_M),
       figure: this.players.selfBodyShown(),
     });
@@ -477,7 +499,7 @@ export class WorldView {
   setZoneScene(scene: ZoneScene | null, collision?: CollisionGrid | null): void {
     this.world.setZoneScene(scene, collision);
     this.townsfolk.setProps(scene?.props ?? []);
-    this.totems.setTotems(totemsOf(scene?.props ?? []));
+    this.layers.setScene(scene, collision ?? null);
   }
 
   upsertPlayer(player: PlayerSnapshot): void {
@@ -561,20 +583,24 @@ export class WorldView {
       ...this.npcs.pickCandidates(),
     ]);
     const loot = pickHit(origin, direction, this.loot.pickCandidates({ mineOnly: true }));
-    const object = pickHit(origin, direction, this.questObjects.pickCandidates()); // M6.1
+    // M6.1: objects of quests, and the things of features that stand like them.
+    const object = pickHit(origin, direction, [
+      ...this.questObjects.pickCandidates(),
+      ...this.layers.candidates('object'),
+    ]);
     const isCorpse = (id: number) => this.mobs.snapshot(id)?.dead === true;
     const isPlayer = (id: number) => this.players.snapshot(id) !== null;
     const hit = preferObjectHit(object, entity, loot, isCorpse, isPlayer);
-    // A totem of the hall of fame counts only where nothing of the game is, its post or its plate.
-    const totem = pickHit(origin, direction, this.totems.pickCandidates());
-    if (totem && totemTakesClick(totem, hit, entity, isCorpse, isPlayer)) return totem.id;
+    // What only stands there (a totem) counts only where nothing of the game is, itself or its plate.
+    const last = pickHit(origin, direction, this.layers.candidates('last'));
+    if (last && lastTakesClick(last, hit, entity, isCorpse, isPlayer)) return last.id;
     // M6: the plates of the people stand over the canvas; one counts where nothing else is hit.
     // M4.19: a bot of the server comes last, it never takes a click meant for what is behind or beside it.
     return (
       hit ??
       this.plateUnder(ndcX, ndcY) ??
-      totem?.id ??
-      this.totemPlateUnder(ndcX, ndcY) ??
+      last?.id ??
+      this.layers.plateAt('last', ...this.clientPoint(ndcX, ndcY)) ??
       pickEntity(origin, direction, this.players.pickCandidates('bots'))
     );
   }
@@ -584,14 +610,14 @@ export class WorldView {
     return [box.left + ((ndcX + 1) / 2) * box.width, box.top + ((1 - ndcY) / 2) * box.height];
   }
 
-  private totemPlateUnder(ndcX: number, ndcY: number): number | null {
-    return this.totems.plateAt(...this.clientPoint(ndcX, ndcY));
-  }
-
-  /** The person or (M6.1) quest object whose plate is at a point in normalised device coordinates. */
+  /** The person or object (M6.1) whose plate is at a point in normalised device coordinates. */
   private plateUnder(ndcX: number, ndcY: number): number | null {
     const [x, y] = this.clientPoint(ndcX, ndcY);
-    return this.npcs.pickIdOf(this.npcs.plateAt(x, y)) ?? this.questObjects.plateAt(x, y);
+    return (
+      this.npcs.pickIdOf(this.npcs.plateAt(x, y)) ??
+      this.questObjects.plateAt(x, y) ??
+      this.layers.plateAt('object', x, y)
+    );
   }
 
   // --- M6 people (docs/milestones/M6.md §11) ---------------------------------------------------
@@ -612,13 +638,12 @@ export class WorldView {
     if (at === null) return;
     const hit =
       at === 'none' || this.npcGate?.enabled() !== true ? null : this.pick(at.ndcX, at.ndcY);
-    const person = this.npcs.idAt(hit === null ? null : npcIndexOfPickId(hit));
-    this.npcs.setHovered(person);
-    const object = hit !== null && questObjectOfPickId(hit) !== null ? hit : null;
-    this.questObjects.setHovered(object);
-    const totem = hit !== null && totemOfPickId(hit) !== null ? hit : null;
-    this.totems.setHovered(totem);
-    this.personHover.show(person !== null || object !== null || totem !== null);
+    // Everything that can be used has an id below zero (`PICK_IDS`); creatures and players do not light up.
+    const thing = hit !== null && hit < 0 ? hit : null;
+    this.npcs.setHovered(this.npcs.idAt(thing === null ? null : PICK_IDS.person.indexOf(thing)));
+    this.questObjects.setHovered(thing);
+    this.layers.setHovered(thing);
+    this.personHover.show(thing !== null);
   }
 
   /**
@@ -701,7 +726,7 @@ export class WorldView {
     if (this.selfId !== null) this.skillFx.setCasting(this.selfId, on ? USING_VFX : null);
   }
 
-  /** The own figure looks at the totem it reads (null = done, the look stays) until it walks away or is turned. */
+  /** The own figure looks at what it reads (null = done, the look stays) until it walks away or is turned. */
   lookAt(at: { x: number; z: number } | null): void {
     this.gaze.work(at);
   }
@@ -900,7 +925,7 @@ export class WorldView {
     this.waystoneLabels.hide();
     this.npcs.leave();
     this.questObjects.leave();
-    this.totems.hide();
+    this.layers.leave();
     this.setTalk(null);
     this.floating.clear();
     this.chatBubbles?.clear();
@@ -933,6 +958,7 @@ export class WorldView {
     this.mobs.setModels(quality.models);
     this.npcs.setQuality(quality);
     this.questObjects.setModels(quality.models);
+    this.layers.applyQuality(quality);
     this.townsfolk.setQuality(quality);
     this.skillFx.setMinimal(!quality.models);
     this.burns.setMinimal(!quality.models);
@@ -954,7 +980,7 @@ export class WorldView {
     this.waystoneLabels.dispose();
     this.npcs.clear();
     this.questObjects.dispose();
-    this.totems.dispose();
+    this.layers.dispose();
     this.townsfolk.clear();
     this.personHover.dispose();
     if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
@@ -1020,7 +1046,7 @@ export class WorldView {
     if (npcId !== null) this.self.settle();
     this.players.setQuiet(npcId !== null);
     this.questObjects.setPlatesHidden(npcId !== null);
-    this.totems.setPlatesHidden(npcId !== null);
+    this.layers.setPlatesHidden(npcId !== null);
     this.rig.setCloseUp(npcId !== null);
   }
 
@@ -1070,7 +1096,7 @@ export class WorldView {
     this.waystoneLabels.collectLabels(plates);
     this.npcs.collectPlates(plates);
     this.questObjects.collectPlates(plates);
-    this.totems.collectPlates(plates);
+    this.layers.collectPlates(plates);
     const own = this.selfId === null ? null : this.players.position(this.selfId);
     this.declutter.setOwnFigure(
       own && { x: own.x, y: own.y, z: own.z, heightM: own.top, ringM: SELF_RING_M },
@@ -1104,8 +1130,8 @@ export class WorldView {
     return this.npcGate?.objectKey?.() ?? null;
   };
 
-  /** Text of the key at the totem it would open now (bound once). */
-  private readonly totemKey = (): string | null => this.npcGate?.objectKey?.() ?? null;
+  /** Text of the key for a thing of a layer (bound once). */
+  private readonly keyText = (): string | null => this.npcGate?.objectKey?.() ?? null;
 
   /** M7: drawn position of a visible mob or player (bound once). */
   private readonly fxPositionOf = (id: number) =>
@@ -1179,7 +1205,14 @@ export class WorldView {
       hasSelf ? this.selfPosition : null,
       this.objectKey,
     );
-    this.totems.update(heightAt, hasSelf ? this.selfPosition : null, this.totemKey);
+    this.layers.update({
+      dtS,
+      nowMs: now,
+      heightAt,
+      self: hasSelf ? this.selfPosition : null,
+      focus: hasSelf ? this.selfPosition : this.home,
+      keyText: this.keyText,
+    });
     this.townsfolk.update(
       dtS,
       now,

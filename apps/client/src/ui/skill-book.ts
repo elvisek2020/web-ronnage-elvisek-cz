@@ -2,8 +2,8 @@
  * M7 (docs/milestones/M7.md §9.5): the skill book panel (key K, `skill_book`). A non-modal HUD
  * panel like the character window (the world keeps running and the action bar stays reachable).
  * Entries drag onto the action bar; "Na lištu" puts one into the first empty slot (no mouse
- * needed). Esc closes it (`ui/escape.ts` order: overlay → menu → skill book → character
- * window → target; M4.14: the two windows close each other).
+ * needed). Esc closes it like every window of the host (docs/modules/client-host.md); it and the other large
+ * windows are never open together.
  *
  * M4.9 (docs/milestones/M4.9.md §5.6): a wide layout instead of the narrow single list. The basic
  * actions (attack, sit) are one compact row of chips at the top; the class skills follow as

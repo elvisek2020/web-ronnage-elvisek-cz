@@ -16,7 +16,7 @@
  * (`interact`: talks to a person (M6), picks up a ground drop (M5), otherwise selects), sitting
  * (`sit` key, HUD button, `/sednout` → `sit {sit}`; the posture comes from `sit_state`, never
  * predicted).
- * M5: inventory and loot (`InventoryController`: pickup on `G` / label click,
+ * M5: inventory and loot (`InventoryController`: pickup on `F` / label click,
  * loot toasts and Deník lines, ground drops in the view; docs/modules/client-inventory.md).
  * M7 (docs/milestones/M7.md §9, ADR 0031/0032): skills (`skill_use` from the configurable action
  * bar, keys 1–5), the server-side hotbar (`hotbar_set`, drag from the skill book `K`, right click
@@ -26,12 +26,11 @@
  * settings change, usable items on the action bar (`item_use` of the first bag stack, the shared
  * item cooldown, „Na lištu“ / drag from the inventory) and the staff-only admin menu „Správa hry“
  * (Esc menu item, F10; `ui/admin/admin-menu.ts`).
- * M6 (docs/milestones/M6.md §12, ADR 0049): people (`NpcWorld`: click, right click or `G` →
- * `npc_interact`), the dialogue and trade windows (`ui/npc` `createNpcWindows`), exclusive with the
- * character window and the skill book. Both close on `self`, death and leaving.
  * M6.1 (docs/milestones/M6.1.md §9, ADR 0051): quests: `ui/quests` `createQuestsUi` (store, dialogue
  * pages, tracker, window „Úkoly“ on `J`, completion moments) and `render/quest-world.ts` (marks, objects).
- * The window is one more of the exclusive ones.
+ * M4.20 (docs/modules/client-host.md, ADR 0082): what an own intent ends, which windows make way for which, what `Esc`
+ * closes and what `F` takes is said by the features to the host (`host/`), never listed here. People and shops, travel,
+ * events, burning ground and the hall of fame live in `features/`; `enterWorld` gives them what they need.
  * Wires the API client, the session, the zone connection, the 3D view and the overlay screens.
  * The client only renders and sends intents; every rule is checked again by the server.
  */
@@ -56,12 +55,10 @@ import {
   type SkillRejectedMessage,
   type SkillsMessage,
   type DiedMessage,
-  type HazardStateMessage,
   type RareSightingMessage,
   type LevelUpMessage,
   type MetaResponse,
   type PutAccountSettingsRequest,
-  type NpcRejectedMessage,
   type RunStateMessage,
   type SitRejectedMessage,
   type SitStateMessage,
@@ -70,15 +67,40 @@ import {
   type XpGainMessage,
   type ZoneInfo,
 } from '@ronnage/protocol';
-import type { CollisionGrid } from '@ronnage/shared';
+import { resolveFeatures, TokenMap, type CollisionGrid } from '@ronnage/shared';
 import { ApiError, isApiError, type ApiClient } from './api';
 import { createNullGameAudio, type GameAudio } from './audio';
 import type { ErrorBuffer } from './diagnostics/error-buffer';
+import { endsWalk, OwnIntents } from './host/intents'; // M4.20
+import { startFeatures, type ClientFeature, type CoreContext } from './host/context';
+import { KEY_ORDER, oneWindow } from './host/parts';
+import {
+  BAG,
+  CLASS_COLORS,
+  DROPS,
+  FIRST_STEPS,
+  MAP,
+  PEOPLE,
+  QUEST_GUIDE,
+  STAFF_COMMANDS,
+  VEIL,
+} from './host/tokens';
+import { reportLater, type WorldHost } from './host/world-host';
+import { CLIENT_FEATURES } from './features';
+import { EVENTS } from './features/events/public';
+import { BURNS } from './features/hazards/public';
+import { OPEN_SHOP, QUESTS_IN_TALK } from './features/npc/public';
+import { TRAVEL } from './features/travel/public';
 import type { MessageParams, Translate } from './i18n/translator'; // M4.11: MessageParams
 import type { ClickedEntity } from './input/click-intent';
 import type { EscapeKeyContext } from './input/escape-key';
 import { MAX_MOVES_PER_SECOND } from './input/pointer';
-import { HOTBAR_KEY_ACTIONS, primaryKeyText, type KeyBindings } from './input/keymap';
+import {
+  HOTBAR_KEY_ACTIONS,
+  primaryKeyText,
+  type KeyActionId,
+  type KeyBindings,
+} from './input/keymap';
 import { keysNoticeLines } from './input/keys-notice'; // M4.16
 import { AttackIntentSender } from './input/attack-intent';
 import { RunIntentSender } from './input/run-intent';
@@ -108,7 +130,7 @@ import {
 } from './skills/skill-state';
 import { skillKnown } from './ui/action-bar';
 import type { SkillHudSource } from './ui/combat-hud';
-import type { HudMenuItemId } from './ui/hud-menu'; // M4.11
+import { HUD_MENU_ITEMS, type HudMenuItemId } from './ui/hud-menu'; // M4.11
 import { collectHudOccluders } from './ui/hud-occluders'; // M4.11 polish
 import type { DragPayload } from './ui/drag';
 import { dropMessages, hotbarPayload } from './ui/hotbar-drag';
@@ -119,8 +141,6 @@ import {
   type CharacterWindow,
   type CharacterWindowSection,
 } from './ui/character-window';
-import { viewShiftFor } from './ui/character-window/character-window-model';
-import { talkShift } from './npc/talk-view';
 import type { Buyer } from './shop/shop-model';
 import { createCharacterPreview, type CharacterPreviewSubject } from './render/character-preview';
 import { equippedGearOf } from './render/figures/appearance-render';
@@ -157,7 +177,7 @@ import {
   type TutorialStorage,
 } from './ui/tutorial';
 import { mobConBand, resolveTargetOf } from './ui/target-model';
-import { DecidingSeq, isOlderSeq, nearbyCount, nextMoveSeq } from './util/intents';
+import { nearbyCount } from './util/intents';
 import { TabCycle } from './util/tab-target';
 import { LeaveGate } from './util/leave-gate';
 import { readResetLink, type ResetLink } from './util/reset-link';
@@ -203,7 +223,6 @@ import type { Fullscreen, InstallHint } from './ui/fullscreen'; // M4.16
 import { createChatUi, type ChatUi } from './ui/chat';
 // M5: inventory, equipment and ground loot.
 import { InventoryController } from './inventory/inventory-controller';
-import type { MoveIntentSource } from './inventory/inventory-net';
 import { bakedItemCatalog, itemDisplayName } from './inventory/item-catalog';
 import { createLootToasts, destroyDialogOpener, type LootToasts } from './ui/inventory';
 import { resetLinkProblem } from './ui/reset-model';
@@ -218,8 +237,6 @@ import {
 } from './ui/maintenance-model';
 import { createMaintenanceNote } from './ui/maintenance-note';
 import { createMaintenanceScreen, type MaintenanceScreen } from './ui/maintenance-screen';
-// M5.1: events lite (invasion banner, reward card, XP ×N badge).
-import { createEventHud, type EventHud } from './ui/event-hud';
 // M4.10: auto loot, items on the action bar, the admin menu.
 import { AutoLootSender } from './inventory/auto-loot';
 import { ItemCooldown } from './inventory/item-cooldown';
@@ -228,18 +245,14 @@ import { isStaffRole } from './admin/admin-model';
 import { mapRights } from './admin/map-rights';
 import { StaffMap } from './admin/staff-map';
 import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
-import { createFameHud, type FameHud } from './ui/fame/fame-hud'; // M4.19
-import { readingEnds, TOTEM_RANGES, TotemVisit } from './fame/totem-visit';
-import { totemOfPickId, type FameTotem } from './fame/totems';
+import { createWindowStage } from './ui/window-stage'; // M4.20
 import {
   draughtItemId,
   firstStackOf,
   hotbarEntryOfItem,
   ITEM_COOLDOWN_KEY,
 } from './ui/hotbar-item-slot';
-import { waystoneTravelPayload } from './net/world-messages'; // M6.2
 import { zoneGuideOf } from './world-guide'; // M4.15
-import { createWorldTravel, type WorldTravel } from './ui/travel'; // M6.2
 import { createSoundButton, type SoundButton } from './ui/sound-button'; // M4.15
 // M4.15: loading screen, quiet prefetch, veil of a jump to another place.
 import {
@@ -250,7 +263,7 @@ import {
 } from './render/assets/preload';
 import { RELOCATE_MAX_S } from './render/world-readiness';
 import { prefetchArt } from './ui/art-icon';
-import { AREA_FADE_MS, createWorldLoading, type WorldLoading } from './ui/world-loading';
+import { createWorldLoading, type WorldLoading } from './ui/world-loading';
 import type { LoadingShares } from './ui/world-loading-model';
 import { RouteTarget } from './route-target'; // M4.15
 import { createSuperBadge, type SuperBadge } from './ui/super-badge'; // M4.15
@@ -260,9 +273,8 @@ import { mapWalkPoint } from './npc/map-walk';
 import { bakedNpcGuide, npcsOfZone } from './npc/npc-guide';
 import { attachNpcWorld, type NpcWorld } from './render/npc-world';
 import { InventoryModel } from './inventory/inventory-model';
-import { createNpcWindows, type NpcWindowsLayer } from './ui/npc';
 // M6.1: quests.
-import type { QuestWorld } from './quests/contracts';
+import type { QuestObjectRef, QuestWorld } from './quests/contracts';
 import { loadQuestCatalog } from './quests/quest-catalog';
 import { QuestLogStore } from './quests/quest-store';
 import { QuestWords } from './quests/quest-text';
@@ -271,7 +283,6 @@ import { QuestUseCast } from './quests/use-cast';
 import { attachQuestWorld } from './render/quest-world';
 import { createAreaBannerView } from './ui/nav/area-banner-view';
 import { questGoals } from './ui/nav/quest-map';
-import { createHazardHud, type HazardHud } from './ui/hazard-hud'; // M4.18
 import { openLogoutDialog } from './ui/logout-dialog';
 import { createQuestsUi, type QuestsUi } from './ui/quests/quests-ui';
 
@@ -358,8 +369,6 @@ interface ActiveWorld {
   killedBy: string | null;
   /** M4.18: whole sentence of the death screen, undefined = the killer's name. */
   deathLine: string | undefined;
-  /** M4.18: ground that hurts: chip and edge of the screen. */
-  hazard: HazardHud;
   /** `performance.now()` of the last level-up notice: the kill notice of that tick must not hide it. */
   levelUpNoticeAt: number | null;
   /** M4.5: compass, minimap, zone map and area banner of this world visit. */
@@ -400,8 +409,6 @@ interface ActiveWorld {
   /** M5: inventory, equipment and ground loot of this world visit. */
   inventory: InventoryController;
   lootToasts: LootToasts;
-  /** M5.1: invasion banner, reward card and XP boost badge of this world visit. */
-  events: EventHud;
   /** M7: skills, hotbar, cooldowns, own cast and effects of this world visit. */
   skills: SkillClientState;
   /** M7: the skill book panel (K). */
@@ -425,8 +432,6 @@ interface ActiveWorld {
   /** M4.10: the staff-only admin menu „Správa hry“ of this world visit. */
   admin: AdminMenu;
   staffMap: StaffMap;
-  /** M6.2: waystones, discoveries and the travel UI of this world visit (ui/travel). */
-  travel: WorldTravel; // M6.2
   /** M4.15: the loading screen and the veil of this visit, and what the screen waits for. */
   loading: WorldLoading;
   preload: LoadTracker | null;
@@ -443,15 +448,13 @@ interface ActiveWorld {
   /** M4.15: the staff test mode as the server last said it, and its HUD badge. */
   superState: SuperStateMessage;
   superBadge: SuperBadge;
-  /** M6: conversation, trades and their two windows. */
-  npc: NpcWindowsLayer;
   /** M6.1: quests: store, window, tracker; the part in the 3D world; the channel at an object. */
   quests: QuestsUi;
   questWorld: QuestWorld;
   questCast: QuestUseCast;
-  /** ADR 0065: the window „Síň slávy“ and the way to the totems that open it. */
-  fame: FameHud;
-  totems: TotemVisit;
+  /** M4.20: the features of this visit (docs/modules/client-host.md) and what they provide. */
+  host: WorldHost;
+  services: TokenMap;
 }
 
 const LOADING: FormError = { i18nKey: 'ui.loading' };
@@ -470,16 +473,12 @@ const VEIL_GUARD_MS = 800;
 const LEAVE_WAIT_MS = 2000;
 /** M4.16: longest wait for the settings of the account before a world is built from the local copy (ms). */
 const ACCOUNT_SETTINGS_WAIT_MS = 1500;
-/** ADR 0065: a window that begins left of this (local px) lies over the narrowest chat (chat.css). */
-const CHAT_ROOM_PX = 252;
 /** M7: a local cooldown this close to its end does not block a `skill_use` (ms). */
 const SKILL_READY_SLACK_MS = 150;
 /** M7: client side of the `skill_use` rate limit (server: 5/s). */
 const SKILL_SENDS_PER_SECOND = 4;
 /** M4.16: this much (m) over the range of a skill the character surely walks first. */
 const SKILL_WALK_SLACK_M = 1.5;
-/** ADR 0065: a drop this near (m, like `balance.loot.nearest_radius_m`) and the key at a totem in a fight stays a pickup. */
-const FIGHT_LOOT_M = 12;
 /** M4.16: people this near (m) count as „around“ in „Monitor výkonu“ (about the area of interest). */
 const PEOPLE_NEARBY_M = 48;
 /** M7: a cast bar from the state stays full this long after its end before it hides (ms). */
@@ -501,10 +500,16 @@ export class App {
   private retryAttempt = 0;
   /** The consented leave of the last world connection (M4.2 §7.2). */
   private readonly leaveGate = new LeaveGate(LEAVE_WAIT_MS);
-  /** `seq` of the newest movement intent (click or stop); answers to older ones are ignored. */
-  private moveSeq = 0;
-  /** M4.16: which intent decides after a `skill_use` that may not walk. */
-  private readonly deciding = new DecidingSeq();
+  /** M4.20: every own intent goes through this table; the features hear of it from the host. */
+  private readonly intents = new OwnIntents({
+    alive: () => this.aliveWorld() !== null,
+    releaseKeys: () => this.releaseKeys(),
+    restKeys: () => this.steer.suppressUntilKeysChange(),
+    endAttack: () => this.attackIntent.superseded(),
+    route: () => this.active?.route ?? null,
+    told: (kind) => this.active?.host.otherIntent(kind),
+    expectPath: (seq) => this.deps.world?.expectPath(seq),
+  });
   /** Verify link opened with the page; handled once after meta + restore (M4.1). */
   private pendingVerify: VerifyLink | null = null;
   /** P1: reset link opened with the page; handled once after meta (like `pendingVerify`). */
@@ -594,17 +599,8 @@ export class App {
     this.npcWorld = attachNpcWorld({
       world: deps.world,
       enabled: () => this.inWorld && this.aliveWorld() !== null,
-      windowOpen: () =>
-        this.active !== null &&
-        (this.active.npc.controller.view !== 'none' || this.active.fame.isOpen),
-      talk: (npcId) => this.active?.npc.controller.talk(npcId),
-      pickup: () => this.aliveWorld()?.inventory.pickupNearest(),
-      pickupKey: () => {
-        const { bindings } = this.settings.get().controls;
-        return bindings.pickup.some((code) => code !== null)
-          ? primaryKeyText(bindings, 'pickup', deps.t)
-          : '';
-      },
+      windowOpen: () => this.active !== null && this.active.host.windows.takesKey,
+      pickupKey: () => this.keyText('pickup') ?? '',
     });
     // M4.5: "always run" and the key bindings apply at once in the world.
     let previous = this.settings.get();
@@ -629,7 +625,7 @@ export class App {
         // M7: slot key hints (M4.9: 1–9, 0) and the skill book key of the empty slot hint.
         active.hud.combat.setSkillContext(this.slotKeyContext(next.controls.bindings));
         active.hud.hudMenu.setKeys(next.controls.bindings); // M4.11: window button tooltips
-        active.quests.setKey(this.questKey(next.controls.bindings)); // M6.1
+        active.quests.setKey(this.keyText('quest_journal')); // M6.1
         this.refreshSkillBook(active); // M4.18: it names the keys of attack and sit
       }
       if (
@@ -838,43 +834,23 @@ export class App {
       screen: this.screen,
       overlayOpen: this.deps.hud.overlays.depth > (this.menu ? 1 : 0),
       menuOpen: this.menu !== null,
-      characterOpen: active?.characterWindow.isOpen === true,
-      skillBookOpen: active?.skillBook.shown === true,
-      shopLayer: active?.npc.shopLayer ?? null,
-      dialogueOpen: active?.npc.dialogueOpen === true,
-      questLayer: active?.quests.asking ? 'question' : active?.quests.isOpen ? 'window' : null, // M6.1
-      fameOpen: active?.fame.isOpen === true,
+      parts: active?.host.escapes ?? [],
       hasTarget:
         active !== null && !active.dead && active.targetId !== null && active.connection.connected,
       // The count field of the shop is part of its window.
-      textEntry: context.textEntry === true && active?.npc.hasFocus !== true,
+      textEntry: context.textEntry === true && active?.host.windows.hasFocus !== true,
       authPending: this.screen === 'auth' && this.authPendingNav === this.nav,
     });
+    if (typeof action === 'object') {
+      action.run();
+      return true;
+    }
     switch (action) {
       case 'close_overlay':
         this.deps.hud.overlays.closeTop();
         return true;
       case 'close_menu':
         this.menu?.close();
-        return true;
-      case 'close_question':
-      case 'close_sale_list':
-      case 'close_shop':
-      case 'close_dialogue':
-        active?.npc.escape();
-        return true;
-      case 'close_quest_question': // M6.1
-      case 'close_quests':
-        active?.quests.escape();
-        return true;
-      case 'close_fame':
-        active?.fame.close();
-        return true;
-      case 'close_skill_book':
-        this.toggleSkillBook();
-        return true;
-      case 'close_character':
-        this.closeCharacterWindow();
         return true;
       case 'clear_target':
         this.clearTarget();
@@ -942,59 +918,6 @@ export class App {
     });
   }
 
-  /**
-   * ADR 0065: „Síň slávy“ opens at a totem, by the rules of a talk (docs/modules/npc.md): not in a fight, and a
-   * character that did not come here for it stops first.
-   */
-  private openHallOfFame(active: ActiveWorld, totem: FameTotem, walked: boolean): void {
-    if (this.active !== active || active.dead) return;
-    if (active.runState?.locked === true) {
-      active.hud.showNotice('ui.fame.in_combat');
-      return;
-    }
-    const self = active.selfId === null ? undefined : active.players.get(active.selfId);
-    if (!walked && (self?.moving || this.attackIntent.attacking)) this.stopMoving();
-    active.fame.open();
-    this.deps.world?.lookAt(totem);
-  }
-
-  /** The window came or went: the other large windows make way, the plates in the world too. */
-  private fameWindowChanged(active: ActiveWorld, open: boolean): void {
-    if (open) {
-      active.npc.controller.close();
-      active.quests.close();
-      active.characterWindow.close();
-      active.skillBook.hide();
-    } else this.deps.world?.lookAt(null);
-    active.npc.scrim.classList.toggle('is-on', open);
-    this.hideWorldPlates(open);
-    // Beside the window the chat stays; in a small room its list would look out from behind it.
-    active.chat.setCovered(open && (active.fame.windowLeft ?? CHAT_ROOM_PX) < CHAT_ROOM_PX);
-    this.syncHudMenu(active);
-    this.syncViewShift(active);
-  }
-
-  /** „Úkoly“ or the hall of fame is open: no names of people and totems beside it. A talk hides its own (`setTalk`). */
-  private hideWorldPlates(hidden: boolean): void {
-    this.npcWorld.layer.setPlatesHidden(hidden);
-    this.deps.world?.totems.setPlatesHidden(hidden);
-  }
-
-  /** The player did something else: the walk to a person (M6) or to an object (M6.1) is over. */
-  private otherIntent(active: ActiveWorld): void {
-    active.npc.controller.otherIntent();
-    active.questWorld.cancelIntent();
-    active.totems.cancelIntent();
-  }
-
-  /** M4.17: the jump of staff to a stone leaves every walk and attack of before behind, like an ordinary trip. */
-  private endOwnIntents(active: ActiveWorld | null): void {
-    if (!active) return;
-    this.attackIntent.superseded();
-    active.route.other();
-    this.otherIntent(active);
-  }
-
   /** The joined world while the own character is alive (movement and combat input allowed). */
   private aliveWorld(): ActiveWorld | null {
     const active = this.active;
@@ -1045,39 +968,18 @@ export class App {
     const id = entityId ?? active.targetId;
     if (id === null) return;
     if (id !== active.targetId) this.selectTarget(id);
-    this.takeOverFromKeys(active);
+    this.releaseKeys();
     const now = this.attackIntent.offer(id, performance.now());
     if (now !== null) this.sendAttack(active, now);
     this.scheduleAttack();
   }
 
   private sendAttack(active: ActiveWorld, id: number): void {
-    const seq = nextMoveSeq(this.moveSeq);
-    if (!active.connection.send('attack', { entityId: id, seq })) return;
-    this.attackIntent.markSent(id);
-    active.route.other(); // M4.15: refused or in reach = the walk goes on until the server ends it
-    this.otherIntent(active); // M6
-    active.fame.close();
-    this.moveSeq = seq;
-    this.deps.world?.expectPath(seq);
-  }
-
-  /**
-   * M6.2 `waystone_travel {to, seq}` (ADR 0040): a movement intent like `attack` (the `seq` orders
-   * it against `move_to` / `steer` / `stop`, which cancel the channel on the server).
-   */
-  private sendWaystoneTravel(to: string): boolean {
-    const active = this.aliveWorld();
-    if (!active) return false;
-    this.takeOverFromKeys(active);
-    const seq = nextMoveSeq(this.moveSeq);
-    if (!active.connection.send('waystone_travel', waystoneTravelPayload(to, seq))) return false;
-    this.attackIntent.superseded();
-    active.route.other(); // M4.15
-    this.otherIntent(active); // M6
-    active.fame.close();
-    this.moveSeq = seq;
-    return true;
+    const { connection } = active;
+    const sent = this.intents.start('attack', (seq) =>
+      connection.send('attack', { entityId: id, seq }),
+    );
+    if (sent !== null) this.attackIntent.markSent(id);
   }
 
   /** Sends the pending (throttled) attack when it is due, if its target is still selected. */
@@ -1103,31 +1005,16 @@ export class App {
 
   /**
    * M4.8: right click without dragging on an entity (`rightClickIntent`): the client entry point of
-   * interactions. A person (M6; the left click ends here too) → `npc_interact`, a ground drop (M5) →
-   * pickup; the server walks there first when needed. Anything else is only selected, never attacked.
+   * interactions. A thing of a feature (a person, a quest object, a totem; the left click ends here too), a ground
+   * drop (M5) → pickup; the server walks there first when needed. Anything else is only selected, never attacked.
    */
   interact(entityId: number): void {
     const active = this.aliveWorld();
     if (!active) return;
-    if (this.npcWorld.interact(entityId)) return;
-    const object = active.questWorld.refOfPickId(entityId); // M6.1
-    if (object) {
-      active.questWorld.interact(object);
-      return;
-    }
-    const totem = this.totemOf(entityId);
-    if (totem) {
-      active.totems.interact(totem);
-      return;
-    }
-    if (active.inventory.loot.has(entityId)) this.pickupAt(entityId);
+    const thing = active.host.picked(entityId);
+    if (thing) thing.interact(entityId);
+    else if (active.inventory.loot.has(entityId)) this.pickupAt(entityId);
     else this.selectTarget(entityId);
-  }
-
-  /** The totem of the hall of fame behind a pick id. */
-  private totemOf(entityId: number): FameTotem | null {
-    const index = totemOfPickId(entityId);
-    return this.deps.world?.totems.totems.find((totem) => totem.index === index) ?? null;
   }
 
   /**
@@ -1138,12 +1025,8 @@ export class App {
   classifyEntity(entityId: number): ClickedEntity | null {
     const active = this.active;
     if (!active) return null;
-    const person = this.npcWorld.classify(entityId);
-    if (person) return person;
-    // M6.1: an object of a quest is used like a person is talked to: either button.
-    if (active.questWorld.refOfPickId(entityId)) return { id: entityId, kind: 'npc', dead: false };
-    // So does a totem of the hall of fame.
-    if (this.totemOf(entityId)) return { id: entityId, kind: 'npc', dead: false };
+    // People, objects of quests, totems: used with either button.
+    if (active.host.picked(entityId)) return { id: entityId, kind: 'npc', dead: false };
     // M5 §10.6: a ground drop (`state.loot`); its id never collides with a mob or player.
     if (active.inventory.loot.has(entityId)) return { id: entityId, kind: 'loot', dead: false };
     const mob = active.mobs.get(entityId);
@@ -1177,14 +1060,13 @@ export class App {
     if (!active || !active.connection.connected || active.selfId === null) return;
     const sit = desired ?? sitRequest(active.sitState).sit;
     if (!this.sitGate.accept(performance.now())) return;
-    // Sitting down stops the movement on the server: release held movement keys first so no
+    // Sitting down stops the movement on the server: held movement keys are released first so no
     // steering heartbeat keeps a dead intent alive (a new key press stands up, ADR 0025 §8).
-    if (sit) this.takeOverFromKeys(active);
-    if (!active.connection.send('sit', { sit })) return;
-    this.otherIntent(active); // M6
-    if (sit) this.attackIntent.superseded();
+    const sent = this.intents.start(sit ? 'sit_down' : 'stand_up', () =>
+      active.connection.send('sit', { sit }),
+    );
     // M4.9: from now on a click or a held key is a valid "stand up, then walk" sequence.
-    else if (active.sitState?.sitting === true) active.standPending = true;
+    if (sent !== null && !sit && active.sitState?.sitting === true) active.standPending = true;
   }
 
   /**
@@ -1196,18 +1078,17 @@ export class App {
     const active = this.screen === 'world' ? this.active : null;
     if (!active || this.overlayOpen) return;
     // M6: the shop has the bag itself; otherwise the talk ends.
-    if (from === 'bag' && active.npc.focusBag()) return;
-    active.npc.controller.close();
-    active.quests.close(); // M6.1
-    active.fame.close();
-    const { characterWindow, skillBook } = active;
-    const opened =
-      from === 'button' ? characterWindow.toggleWindow() : characterWindow.toggle(from);
-    if (opened) skillBook.hide();
-    // Also when the key only moved to the other part of a window that was open already.
-    if (characterWindow.isOpen) active.tutorial?.panelOpened('character');
-    this.syncViewShift(active);
-    this.syncHudMenu(active); // M4.11
+    if (from === 'bag' && active.services.find(OPEN_SHOP)?.focusBag()) return;
+    const { characterWindow } = active;
+    const { windows } = active.host;
+    windows.makeWay('character');
+    if (from === 'button') characterWindow.toggleWindow();
+    else characterWindow.toggle(from);
+    if (characterWindow.isOpen) {
+      // Also when the key only moved to the other part of a window that was open already.
+      active.tutorial?.panelOpened('character');
+      windows.opened('character');
+    } else windows.closed('character');
   }
 
   /** Esc, × of the window. */
@@ -1215,8 +1096,7 @@ export class App {
     const active = this.active;
     if (!active) return;
     active.characterWindow.close();
-    this.syncViewShift(active);
-    this.syncHudMenu(active); // M4.11
+    active.host.windows.closed('character');
   }
 
   /** M6: the own character as merchants and quest rewards see it. */
@@ -1250,31 +1130,13 @@ export class App {
   }
 
   /**
-   * `F`, Space: an own drop nearby → pickup (the server walks there first), an object of a quest in reach
-   * (M6.1), else talk to a person (M6), else a totem of the hall of fame or an object of a quest whose label
-   * shows, whichever is nearer.
+   * `F`, Space: an own drop nearby → pickup (the server walks there first), else what the features offer
+   * (`KEY_ORDER`): an object of a quest in reach (M6.1), a person (M6), a totem of the hall of fame or an object of a
+   * quest whose label shows, whichever is nearer. Else the server looks for a drop farther away.
    */
   pickupOrTalk(): void {
-    const questWorld = this.inWorld ? this.aliveWorld()?.questWorld : undefined;
-    const object = questWorld?.nearest() ?? null;
-    if (object) questWorld?.interact(object);
-    else {
-      this.npcWorld.pickupOrTalk(() => {
-        const totems = this.inWorld ? this.aliveWorld()?.totems : undefined;
-        const totem = totems?.atHand() ?? null;
-        if (totem) {
-          totems?.interact(totem);
-          return true;
-        }
-        if (totems?.refusedInFight() === true) {
-          this.active?.hud.showNotice('ui.fame.in_combat');
-          return true;
-        }
-        const inSight = questWorld?.inSight() ?? null;
-        if (inSight) questWorld?.interact(inSight);
-        return inSight !== null;
-      });
-    }
+    if (this.inWorld && this.aliveWorld()?.host.takeKey() === true) return;
+    this.aliveWorld()?.inventory.pickupNearest();
   }
 
   /** M5: picks up one drop (loot label click and the M4.8 right-click `interact` on a drop). */
@@ -1415,7 +1277,7 @@ export class App {
       if (
         approach?.skillId === skillId &&
         approach.targetId === targetId &&
-        approach.seq === this.moveSeq
+        approach.seq === this.intents.latest
       )
         return;
       const self = active.players.get(active.selfId);
@@ -1435,18 +1297,17 @@ export class App {
       return;
     }
     if (now - active.lastSkillUseMs < 1000 / SKILL_SENDS_PER_SECOND) return;
-    if (entry.castTimeS > 0) this.takeOverFromKeys(active);
+    if (entry.castTimeS > 0) this.releaseKeys();
     if (entry.target !== 'enemy' || targetId === undefined) {
       const payload = targetId === undefined ? { skillId } : { skillId, targetId };
       if (active.connection.send('skill_use', payload)) active.lastSkillUseMs = now;
       return;
     }
-    const seq = nextMoveSeq(this.moveSeq);
-    if (!active.connection.send('skill_use', { skillId, targetId, seq })) return;
-    active.lastSkillUseMs = now;
-    active.fame.close(); // like `attack`: nobody reads through a skill on an enemy
-    this.deciding.skill(this.moveSeq);
-    this.moveSeq = seq;
+    const enemy = targetId;
+    const sent = this.intents.start('skill', (seq) =>
+      active.connection.send('skill_use', { skillId, targetId: enemy, seq }),
+    );
+    if (sent !== null) active.lastSkillUseMs = now;
   }
 
   /**
@@ -1454,30 +1315,21 @@ export class App {
    * next), or that is over. An answer from before a newer intent of the player is ignored.
    */
   private skillApproachChanged(active: ActiveWorld, { approach }: SkillApproachMessage): void {
-    if (approach && isOlderSeq(approach.seq, this.moveSeq)) return;
+    if (approach && this.intents.isOld(approach.seq)) return;
     active.skills.approach = approach;
-    if (!approach) return;
-    this.deciding.walks(approach.seq);
-    this.attackIntent.superseded();
-    active.route.other();
-    this.otherIntent(active);
-    active.fame.close(); // a skill on an enemy
-    this.steer.suppressUntilKeysChange();
-    this.deps.world?.expectPath(approach.seq);
+    if (approach) this.intents.began('skill_walk', approach.seq);
   }
 
   /** `K`: opens or closes the skill book (also while dead: it is only information). */
   toggleSkillBook(): void {
     const active = this.screen === 'world' ? this.active : null;
     if (!active) return;
-    active.npc.controller.close(); // M6
-    active.quests.close(); // M6.1
-    active.fame.close();
+    const { windows } = active.host;
+    windows.makeWay('skills');
     if (active.skillBook.toggle()) {
-      active.characterWindow.close(); // M4.14: both are large, only one is open
       this.refreshSkillBook(active);
-    }
-    this.syncHudMenu(active); // M4.11
+      windows.opened('skills');
+    } else windows.closed('skills');
   }
 
   /**
@@ -1508,25 +1360,11 @@ export class App {
     active.quests.toggle(true);
   }
 
-  /** M6.1: „Úkoly“ came or went: the other large windows make way. */
-  private questWindowChanged(active: ActiveWorld, open: boolean): void {
-    if (open) {
-      active.npc.controller.close();
-      active.characterWindow.close();
-      active.skillBook.hide();
-      active.fame.close();
-    }
-    active.npc.scrim.classList.toggle('is-on', open);
-    this.hideWorldPlates(open);
-    active.chat.setCovered(open);
-    this.syncHudMenu(active);
-    this.syncViewShift(active);
-  }
-
-  /** Text of the key bound to „Úkoly“, null = none. */
-  private questKey(bindings: KeyBindings): string | null {
-    return bindings.quest_journal.some((code) => code !== null)
-      ? primaryKeyText(bindings, 'quest_journal', this.deps.t)
+  /** Text of the key bound to an action, null = none. */
+  private keyText(action: KeyActionId): string | null {
+    const { bindings } = this.settings.get().controls;
+    return bindings[action].some((code) => code !== null)
+      ? primaryKeyText(bindings, action, this.deps.t)
       : null;
   }
 
@@ -1537,11 +1375,8 @@ export class App {
    */
   private syncHudMenu(active: ActiveWorld): void {
     const menu = active.hud.hudMenu;
-    menu.setOpen('character', active.characterWindow.isOpen);
-    menu.setOpen('skills', active.skillBook.shown);
-    menu.setOpen('quests', active.quests.isOpen); // M6.1
+    for (const id of HUD_MENU_ITEMS) menu.setOpen(id, active.host.windows.isOpen(id));
     menu.setReadyQuests(active.quests.readyCount);
-    menu.setOpen('map', active.nav.mapOpen);
     const bag = active.inventory.model;
     menu.setBagFill(bag.loaded ? { used: bag.usedBagSlots, total: bag.bagSlots } : null);
   }
@@ -1600,17 +1435,14 @@ export class App {
       this.showStandFirst(active);
       return false;
     }
-    this.takeOverFromKeys(active);
-    const seq = nextMoveSeq(this.moveSeq);
     // M4.5: every move carries the effective run state (the server sets the intent first).
     const run = this.effectiveRun();
-    if (!active.connection.send('move_to', { x, z, seq, run })) return false;
-    this.attackIntent.superseded();
+    const sent = this.intents.start('walk', (seq) =>
+      active.connection.send('move_to', { x, z, seq, run }),
+    );
+    if (sent === null) return false;
     this.runIntent.markSent(run);
-    this.moveSeq = seq;
-    active.route.intend(seq); // M4.15
-    this.otherIntent(active); // M6
-    this.deps.world?.moveIntent(x, z, seq);
+    this.deps.world?.moveIntent(x, z, sent);
     return true;
   }
 
@@ -1634,16 +1466,9 @@ export class App {
 
   /** `X` (M4.6, was `S`): stop where the character stands. */
   stopMoving(): void {
-    const active = this.aliveWorld();
-    if (!active) return;
-    this.takeOverFromKeys(active);
-    const seq = nextMoveSeq(this.moveSeq);
-    if (!active.connection.send('stop', { seq })) return;
-    this.attackIntent.superseded();
-    active.route.cancel(); // M4.15
-    this.otherIntent(active); // M6
-    this.moveSeq = seq;
-    this.deps.world?.stopMove(seq);
+    const connection = this.active?.connection;
+    const sent = this.intents.start('stop', (seq) => connection?.send('stop', { seq }) === true);
+    if (sent !== null) this.deps.world?.stopMove(sent);
   }
 
   /** M4.4: title screen; Hrát/Pokračovat leads to the login or to the account (verify, lobby). */
@@ -2191,7 +2016,7 @@ export class App {
       creatureAt: (id) => own()?.mobs.get(id) ?? null, // M4.18: a rare creature in sight
     });
     let announceArea: QuestsUi['announceArea'] = () => {};
-    let announceDiscovery: QuestsUi['announceDiscovery'] = () => {};
+    const services = new TokenMap();
     // ADR 0062: everybody of the zone while staff have the atlas open.
     const staffMap = new StaffMap({
       send: (payload) => connection.send('gm_command', payload),
@@ -2207,8 +2032,8 @@ export class App {
       openMap: () => this.toggleMap(), // M4.17: click on the minimap
       storage: this.deps.navStorage ?? null,
       characterId: character.id,
-      onTravel: (id) => this.active?.travel.travelTo(id), // M6.2: atlas click on a stone
-      onJump: (id) => this.active?.travel.jumpTo(id), // M4.17: the same for staff
+      onTravel: (id) => services.find(TRAVEL)?.travelTo(id), // M6.2: atlas click on a stone
+      onJump: (id) => services.find(TRAVEL)?.jumpTo(id), // M4.17: the same for staff
       staffMap,
       // M6.1: marks and targets on the maps; the area banner shares its lane with finished quests.
       quests: questStore,
@@ -2236,30 +2061,6 @@ export class App {
       superState: () => own()?.superState ?? SUPER_STATE_OFF, // M4.15 `/gm super`
     });
     worldHud.mountChat(chat.element);
-    // M6.2: waystones, discoveries and fast travel (net/world-messages.ts, ui/travel). ↓
-    const travel = createWorldTravel({
-      t,
-      host: worldHud.element,
-      column: worldHud.rightColumn, // M6.1
-      guide: this.deps.worldGuide ?? null,
-      send: (to) => this.sendWaystoneTravel(to),
-      sendStaff: (payload) => chat.controller.gm(payload), // M4.17
-      onStaffJump: () => this.endOwnIntents(own()),
-      notice: (key, params) => worldHud.showNotice(key, params),
-      journal: (entry) => chat.controller.addJournal(entry),
-      nav: navHud,
-      openMap: () => this.toggleMap(),
-      announceDiscovery: (name) => announceDiscovery(name), // M6.1: one lane for all moments
-      questGoal: (from) => questGoals(questStore, from).next, // M6.1
-      selfPose: () => world?.selfPose() ?? null,
-      mapKey: () => primaryKeyText(this.settings.get().controls.bindings, 'map', t),
-      effects: {
-        awaken: (id) => world?.playWaystoneAwakening(id),
-        vista: (yaw, tilt, distance, seconds) => world?.rig.playVista(yaw, tilt, distance, seconds),
-        chime: () => this.audio.levelUp(),
-        discovered: (ids) => world?.setDiscoveredWaystoneIds(ids),
-      },
-    }); // M6.2 ↑
     // P1.2: maintenance countdown banner, chat Systém lines and the "Probíhá údržba" screen.
     const maintenanceBanner = createMaintenanceBanner({ t, host: worldHud.element });
     const maintenanceScreen = createMaintenanceScreen({
@@ -2274,30 +2075,15 @@ export class App {
     // M5: inventory, loot toasts and ground drops.
     const lootToasts = createLootToasts();
     worldHud.mountLootToasts(lootToasts.element);
-    // M6: a talk is such an intent too (`npc_interact`).
-    const movement: MoveIntentSource = {
-      next: () => {
-        const active = this.aliveWorld();
-        if (!active) return null;
-        this.takeOverFromKeys(active);
-        return nextMoveSeq(this.moveSeq);
-      },
-      commit: (seq) => {
-        this.active?.route.other(); // M4.15: a drop in reach is picked up while walking
-        if (this.active) this.otherIntent(this.active);
-        this.moveSeq = seq;
-        this.deps.world?.expectPath(seq);
-      },
-    };
     const budget = new MutationBudget(); // M6: bag changes and trades share it
     const inventory = new InventoryController({
       t,
       catalog: this.itemCatalog,
       send: (type, payload) => connection.send(type, payload),
-      movement,
+      movement: this.intents.approach,
       budget,
       model: bag, // M6.1
-      onRejected: (message) => npcWindows.onInventoryRejected(message),
+      onRejected: (message) => services.find(OPEN_SHOP)?.refused(message) === true,
       notice: (key, params) => worldHud.showNotice(key, params),
       toast: (text, color) => lootToasts.show(text, color),
       journal: (entry) => chat.controller.addJournal(entry),
@@ -2388,22 +2174,18 @@ export class App {
       host: worldHud.element,
       areaBanner,
       discoveryBanner: {
-        show: () => travel.showDiscovery(),
-        hide: () => travel.hideDiscovery(),
+        show: () => services.find(TRAVEL)?.showDiscovery(),
+        hide: () => services.find(TRAVEL)?.hideDiscovery(),
       },
       laneBusy: (busy) => world?.setOwnPlateHidden(busy),
-      windowChanged: (open) => {
-        const active = own();
-        if (active) this.questWindowChanged(active, open);
-      },
+      windowChanged: (open) =>
+        open ? host.windows.opened('quests') : host.windows.closed('quests'),
       keysEnabled: () => this.inWorld && own() !== null,
       canOpen: () => own()?.dead === false,
     });
     announceArea = (title, subtitle) => quests.announceArea(title, subtitle);
-    announceDiscovery = (name) => quests.announceDiscovery(name);
-    worldHud.mountTracker(quests.tracker);
     worldHud.mountMoments(quests.moments);
-    quests.setKey(this.questKey(settings.controls.bindings));
+    quests.setKey(this.keyText('quest_journal'));
     void loadQuestCatalog().then((loaded) => {
       if (this.active?.quests === quests) questStore.setCatalog(loaded);
     });
@@ -2413,103 +2195,130 @@ export class App {
       moveTo: (x, z) => this.moveTo(x, z),
       sendUse: (objectId) => connection.send('quest_use', { objectId }),
     }); // M6.1 ↑
-    // ADR 0065: „Síň slávy“ opens at the totems of the settlements, in the same layer.
-    const fame = createFameHud({
-      t,
+    // M4.20: what the features need, then the parts of the HUD that are still wired here.
+    services
+      .set(MAP, { toggle: () => this.toggleMap() })
+      .set(VEIL, { close: () => this.closeVeil() })
+      .set(STAFF_COMMANDS, { send: (payload) => chat.controller.gm(payload) })
+      .set(QUEST_GUIDE, {
+        announceDiscovery: (name) => quests.announceDiscovery(name),
+        goalFrom: (from) => questGoals(questStore, from).next,
+      })
+      .set(DROPS, { near: (from, radiusM) => inventory.loot.near(from, radiusM) })
+      .set(BAG, {
+        model: inventory.model,
+        net: inventory.net,
+        budget,
+        buyer: () => this.buyer(character, own()),
+      })
+      .set(PEOPLE, this.npcWorld)
+      .set(FIRST_STEPS, { talked: () => tutorial?.talked() })
+      .set(QUESTS_IN_TALK, quests)
+      .set(CLASS_COLORS, {
+        of: (classId) => this.meta?.classes.find(({ id }) => id === classId)?.color,
+      });
+    const forgetObject = () => {
+      questCast.reset();
+      questWorld.reset();
+    };
+    const parts: readonly ClientFeature[] = [
+      {
+        id: 'quests',
+        after: ['npc'],
+        create: () => {
+          const offer = (ref: QuestObjectRef | null) =>
+            ref && { take: () => questWorld.interact(ref), at: ref };
+          return {
+            ...quests.part,
+            picks: {
+              owns: (pickId) => questWorld.refOfPickId(pickId) !== null,
+              interact: (pickId) => offer(questWorld.refOfPickId(pickId))?.take(),
+            },
+            keys: [
+              { order: KEY_ORDER.object, offer: () => offer(questWorld.nearest()) },
+              { order: KEY_ORDER.in_sight, offer: () => offer(questWorld.inSight()) },
+            ],
+            otherIntent: (kind) => {
+              if (endsWalk(kind)) questWorld.cancelIntent();
+            },
+            selfReady: forgetObject,
+            roomChanged: () => {
+              quests.roomChanged();
+              forgetObject();
+            },
+            died: () => quests.close(),
+            levelChanged: (level) => quests.setLevel(level),
+          };
+        },
+      },
+      {
+        id: 'skills',
+        create: () =>
+          oneWindow(
+            {
+              id: 'skills',
+              group: 'large',
+              isOpen: () => skillBook.shown,
+              close: () => skillBook.hide(),
+            },
+            () => this.toggleSkillBook(),
+          ),
+      },
+      {
+        id: 'character',
+        create: () =>
+          oneWindow(
+            {
+              id: 'character',
+              group: 'large',
+              isOpen: () => characterWindow.isOpen,
+              close: () => characterWindow.close(),
+              rect: () => characterWindow.rect(),
+              left: () => characterWindow.left,
+            },
+            () => this.closeCharacterWindow(),
+          ),
+      },
+      {
+        // An overlay of its own: it stands over the others.
+        id: 'map',
+        create: () => ({
+          windows: [
+            {
+              id: 'map',
+              group: 'none',
+              isOpen: () => navHud.mapOpen,
+              close: () => {
+                if (navHud.mapOpen) this.toggleMap();
+              },
+            },
+          ],
+        }),
+      },
+    ];
+    const stage = createWindowStage({
+      hud: worldHud,
       slot: characterWindow.element,
-      load: () =>
-        this.session.withAccessToken((token) => this.deps.api.hallOfFame(token, character.id)),
-      classColor: (classId) => this.meta?.classes.find(({ id }) => id === classId)?.color,
-      sounds: {
-        open: () => this.audio.ui('menu_open'),
-        close: () => this.audio.ui('menu_close'),
-      },
-      changed: (open) => {
+      toastsAbove: () => characterWindow.height,
+      chat,
+      world,
+      changed: () => {
         const active = own();
-        if (active) this.fameWindowChanged(active, open);
+        if (active) this.syncHudMenu(active);
       },
-      keysEnabled: () => this.inWorld && own() !== null,
     });
-    const totems = new TotemVisit({
-      ranges: npcGuide?.rules ?? TOTEM_RANGES,
-      totems: () => world?.totems.totems ?? [],
-      self: () => world?.selfPose() ?? null,
-      grid: () => this.mapGrid,
-      keyFree: () => world?.questKeyFree() === true,
-      fighting: () => own()?.runState?.locked === true,
-      taken: () => world?.questObjectAtHand() === true || this.npcWorld.personAtHand(),
-      objectInSight: () => questWorld.inSight(),
-      dropNear: () => {
-        const self = world?.selfPose();
-        return !!self && inventory.loot.near(self, FIGHT_LOOT_M);
-      },
-      moveTo: (x, z) => this.moveTo(x, z),
-      open: (totem, walked) => {
-        const active = own();
-        if (active) this.openHallOfFame(active, totem, walked);
-      },
-      isOpen: () => fame.isOpen,
-      close: () => fame.close(),
-    });
-    world?.totems.setRules({
-      atHand: () => (own() ? totems.atHand() : null),
-      fighting: () => own()?.runState?.locked === true,
-    });
-    // M6: dialogue and trade share the layer of the character window (ADR 0049).
-    const npcWindows = createNpcWindows({
-      t,
+    const core: CoreContext = {
+      ...this.coreContext(character, own),
+      hud: worldHud,
       slot: characterWindow.element,
-      guide: bakedNpcGuide(),
-      catalog: this.itemCatalog,
-      model: inventory.model,
-      inventory: inventory.net,
-      budget,
-      send: (type, payload) => connection.send(type, payload),
-      movement,
-      world: this.npcWorld,
-      buyer: () => this.buyer(character, own()),
+      nav: navHud,
       notice: (key, params) => worldHud.showNotice(key, params),
-      sounds: {
-        open: () => this.audio.ui('menu_open'),
-        close: () => this.audio.ui('menu_close'),
-        coins: () => this.audio.ui('coins'),
-      },
-      viewChanged: (view) => {
-        const active = own();
-        if (!active) return;
-        if (view !== 'none') {
-          active.tutorial?.talked(); // M4.16
-          active.characterWindow.close();
-          active.skillBook.hide();
-          active.quests.close(); // M6.1
-          active.fame.close();
-          npcWindows.scrim.classList.add('is-on');
-        }
-        this.syncHudMenu(active);
-        this.syncViewShift(active);
-        active.chat.setCovered(view !== 'none');
-      },
-      keysEnabled: () => this.inWorld && own() !== null,
-      confirms: (code) => this.settings.get().controls.bindings.pickup.includes(code), // M4.16
-      confirmKey: () => {
-        const { bindings } = this.settings.get().controls;
-        return bindings.pickup.some((code) => code !== null)
-          ? primaryKeyText(bindings, 'pickup', t)
-          : null;
-      },
-      extension: quests.extension, // M6.1
-      needed: quests.needed,
-    });
-    worldHud.mountScrim(npcWindows.scrim);
-    // M5.1: invasion banner + reward card below the compass, XP ×N badge in the XP bar.
-    const events = createEventHud({
-      t,
-      catalog: this.itemCatalog,
-      host: worldHud.element,
       journal: (entry) => chat.controller.addJournal(entry),
-    });
-    worldHud.mountEvents(...events.elements);
-    worldHud.progress.mountBoostBadge(events.badge);
+      send: (type, payload) => connection.send(type, payload),
+    };
+    const features = resolveFeatures([...CLIENT_FEATURES, ...parts]);
+    const host = startFeatures(features, core, services, stage, reportLater);
+    worldHud.mountTracker(quests.tracker); // under the panel of the waystones
     /** M4.19: `state.playerCount` (players without bots), null = not known. */
     let zonePlayers: number | null = null;
     // M4.10: the admin menu (staff only; the role comes with `chat_status`).
@@ -2521,7 +2330,7 @@ export class App {
       catalog: bakedAdminCatalog(),
       items: this.itemCatalog,
       quickMuteMinutes: bakedContextMuteMinutes(),
-      events: events.store,
+      events: services.find(EVENTS),
       players: () => zonePlayers, // M4.19
       announce: (i18nKey, params, panelOpen) => {
         chat.controller.notice(i18nKey, params);
@@ -2579,7 +2388,7 @@ export class App {
         worldHud.setZone(message.zone.nameKey);
         this.audio.setZone(message.zone, null);
         navHud.setZone(message.zone, null);
-        travel.setZone(message.zone); // M6.2
+        host.zoneChanged(message.zone);
         this.showZoneScene(navToken, message.zone, world, navHud);
       },
       onSelf: (entityId) => {
@@ -2592,11 +2401,7 @@ export class App {
           // M7 review fix: a cast that ended during a drop sent no `cast_end` we could receive;
           // a still running one comes back right after `self` (`cast`).
           active.skills.resyncOwner();
-          active.npc.controller.reset(); // M6: the server has no conversation of ours any more
-          active.questCast.reset(); // M6.1: nor a running channel
-          active.questWorld.reset();
-          active.totems.cancelIntent();
-          active.fame.close();
+          active.host.selfReady();
         }
         staffMap.entered();
         this.steer.reset();
@@ -2617,7 +2422,7 @@ export class App {
       onPath: (message) => {
         // M4.15 (ADR 0048): the destination of a long walk; its next legs go on under the same seq.
         const destination = own()?.route.path(message) ?? null;
-        own()?.npc.controller.path(message.seq); // M6
+        if (own()) host.hear('path', message);
         if (message.extended === true) {
           world?.extendPath(message.points, message.speed, message.seq, destination);
           return;
@@ -2631,7 +2436,7 @@ export class App {
           return;
         }
         // Answers to superseded clicks are dropped; the newest intent decides.
-        if (!this.deciding.decides(message.seq, this.moveSeq)) return;
+        if (!this.intents.decides(message.seq)) return;
         const partial = message.partial === true;
         world?.followPath(
           message.points,
@@ -2644,7 +2449,7 @@ export class App {
         if (partial && own()) worldHud.showNotice('ui.world.partial_path');
       },
       onMoveRejected: (message) => {
-        if (!this.deciding.decides(message.seq, this.moveSeq)) return;
+        if (!this.intents.decides(message.seq)) return;
         world?.rejectMove(message.seq);
         // M4.9: refused because the character sits: the hint with the sit key (gated).
         const active = own();
@@ -2713,8 +2518,7 @@ export class App {
           // M7: locks on the bar and in the skill book (until `skills` arrives).
           worldHud.combat.setSkillContext({ level: message.level });
           this.refreshSkillBook(active);
-          active.npc.refresh(); // M6: what can be worn
-          active.quests.setLevel(message.level); // M6.1
+          active.host.levelChanged(message.level);
         }
         characterWindow.setProgress(message); // M4.14 (after the new level is known)
       },
@@ -2787,7 +2591,7 @@ export class App {
         if (!own()) return;
         itemCooldown.onDelta(message, performance.now());
         inventory.onInventoryDelta(message);
-        npcWindows.onInventoryDelta(message); // M6: after the bag is up to date
+        host.hear('inventory_delta', message);
       },
       onInventoryRejected: (message) => {
         if (!own()) return;
@@ -2800,26 +2604,6 @@ export class App {
         // M4.9: a pickup out of range while seated (the approach would need walking).
         if (message.i18nKey === SIT_STAND_FIRST_KEY) this.showStandFirst(active);
         else inventory.onLootRejected(message);
-      },
-      // M6: people and shops.
-      onNpcDialogue: (message) => {
-        if (own()) npcWindows.controller.onDialogue(message);
-      },
-      onNpcClosed: (message) => {
-        if (own()) npcWindows.controller.onClosed(message);
-      },
-      onNpcRejected: (message) => {
-        const active = own();
-        if (active) this.npcRejected(active, message);
-      },
-      onShopOpen: (message) => {
-        if (own()) npcWindows.controller.onShopOpen(message);
-      },
-      onShopBuybackList: (message) => {
-        if (own()) npcWindows.controller.onBuybackList(message);
-      },
-      onShopRejected: (message) => {
-        if (own()) npcWindows.onShopRejected(message);
       },
       // M6.1: quests.
       onQuestLog: (message) => {
@@ -2847,25 +2631,12 @@ export class App {
         questCast.apply(message, object?.label ?? '', performance.now());
         questWorld.onUseState(message);
       },
-      // M4.18: rare hunts and ground that hurts.
+      // M4.18: rare hunts.
       onRareSighting: (message) => {
         const active = own();
         if (active) this.rareSighted(active, message);
       },
-      onHazardState: (message) => {
-        const active = own();
-        if (active) this.hazardChanged(active, message);
-      },
-      // M5.1: events lite.
-      onEventState: (message) => {
-        if (own()) events.state(message);
-      },
-      onEventProgress: (message) => {
-        if (own()) events.progress(message);
-      },
-      onEventReward: (message) => {
-        if (own()) events.reward(message);
-      },
+      routes: host.routes,
       onRoom: (room) => {
         chat.setRoom(room);
         // M4.10: `gm_who` / `gm_result` of the admin menu; auto loot is sent again after `self`.
@@ -2873,7 +2644,6 @@ export class App {
         staffMap.setRoom(room);
         this.autoLoot.reset();
         this.clearAutoLootTimer();
-        travel.setRoom(room); // M6.2
         unwatch?.();
         unwatch = null;
         world?.clearPlayers();
@@ -2889,7 +2659,6 @@ export class App {
           active.steerSeq = null;
           active.runState = null;
           active.lastPose = null;
-          active.hazard.set(null); // M4.18: told again after `self` while it burns
           // M4.15: no walk and no test mode until the new room says so.
           active.route.cancel();
           this.superStateChanged(active, SUPER_STATE_OFF);
@@ -2910,15 +2679,8 @@ export class App {
         // M5: the new room sends the full inventory after `self` and its own drops.
         characterWindow.close(); // M4.14
         worldHud.drag.cancel(); // M4.16
-        npcWindows.controller.reset(); // M6 (a maintenance drain sends no `npc_closed`)
-        quests.roomChanged(); // M6.1
-        questCast.reset();
-        questWorld.reset();
-        totems.cancelIntent();
-        fame.close();
+        host.roomChanged(room !== null);
         inventory.roomChanged();
-        // M5.1: the new room sends the active events again after `self`.
-        events.reset();
         // M4.5: a new room knows nothing of the run intent; the pill waits for `run_state`.
         this.runIntent.reset();
         this.clearRunTimer();
@@ -2995,11 +2757,6 @@ export class App {
       dead: false,
       killedBy: null,
       deathLine: undefined,
-      hazard: createHazardHud({
-        t,
-        host: worldHud.element,
-        guide: this.deps.worldGuide ?? null,
-      }),
       levelUpNoticeAt: null,
       nav: navHud,
       level: null,
@@ -3020,7 +2777,6 @@ export class App {
       maintenanceScreen,
       inventory,
       lootToasts,
-      events,
       skills,
       skillBook,
       characterWindow,
@@ -3031,7 +2787,6 @@ export class App {
       itemCooldown,
       admin,
       staffMap,
-      travel, // M6.2
       loading, // M4.15
       preload: null,
       joining: false,
@@ -3041,17 +2796,79 @@ export class App {
       route: new RouteTarget(), // M4.15
       superState: SUPER_STATE_OFF,
       superBadge,
-      npc: npcWindows, // M6
       quests, // M6.1
       questWorld,
       questCast,
-      fame,
-      totems,
+      host,
+      services,
     };
     worldHud.combat.setSkillSource(this.skillHudSource(this.active));
     this.refreshSkillBook(this.active);
     monitor.setOn(this.settings.get().interface.monitor); // M4.16
     void this.openWorld(navToken, this.active); // M4.15: loads first, then connects
+  }
+
+  /** What a feature may ask of the app and of the own character (M4.20); `enterWorld` adds the parts of the HUD. */
+  private coreContext(
+    character: CharacterSummary,
+    own: () => ActiveWorld | null,
+  ): Omit<CoreContext, 'hud' | 'slot' | 'nav' | 'notice' | 'journal' | 'send'> {
+    const { t, world } = this.deps;
+    const state = () => {
+      const active = own();
+      return active?.selfId == null ? null : (active.players.get(active.selfId) ?? null);
+    };
+    return {
+      t,
+      character,
+      me: {
+        get id() {
+          return own()?.selfId ?? null;
+        },
+        get level() {
+          return own()?.level ?? character.level;
+        },
+        get dead() {
+          return own()?.dead === true;
+        },
+        get zoneId() {
+          return own()?.zoneId ?? character.zoneId;
+        },
+        get fighting() {
+          return own()?.runState?.locked === true;
+        },
+        get unhurt() {
+          return own()?.superState.health === true;
+        },
+        pose: () => world?.selfPose() ?? null,
+      },
+      intents: this.intents,
+      walk: {
+        to: (x, z) => this.moveTo(x, z),
+        halt: () => {
+          if (state()?.moving || this.attackIntent.attacking) this.stopMoving();
+        },
+        refused: (seq) => {
+          if (!this.intents.decides(seq)) return;
+          world?.rejectMove(seq);
+          const goal = own()?.route.destination;
+          if (goal) world?.showDestination(goal.x, goal.z);
+        },
+        standFirst: () => {
+          const active = own();
+          if (active) this.showStandFirst(active);
+        },
+        grid: () => this.mapGrid,
+      },
+      world,
+      audio: this.audio,
+      settings: this.settings,
+      items: this.itemCatalog,
+      guide: this.deps.worldGuide ?? null,
+      ready: () => this.inWorld && own() !== null,
+      keyText: (action) => this.keyText(action),
+      api: (call) => this.session.withAccessToken((token) => call(this.deps.api, token)),
+    };
   }
 
   // --- M4.15: loading screen, veil (docs/milestones/M4.15.md §5) -------------------------------
@@ -3204,12 +3021,10 @@ export class App {
     );
   }
 
-  /** The last moment of an own waystone cast: the veil closes before the jump arrives. */
-  private syncTravelVeil(active: ActiveWorld): void {
-    const channel = active.travel.model?.channel;
-    if (!channel || active.loading.veiled || active.loading.entering) return;
-    const leftMs = channel.endsAt - performance.now();
-    if (leftMs < 0 || leftMs > AREA_FADE_MS) return;
+  /** The character will stand somewhere else in a moment (the last of an own cast at a waystone). */
+  private closeVeil(): void {
+    const { active } = this;
+    if (!active || active.loading.veiled || active.loading.entering) return;
     active.loading.showArea(true);
     this.dropVeil(active, ++this.veil, VEIL_GUARD_MS);
   }
@@ -3237,7 +3052,6 @@ export class App {
       this.syncHudMenu(this.active); // M4.11
       this.syncLabelOccluders(this.active);
       this.questFrame(this.active); // M6.1
-      this.syncTravelVeil(this.active); // M4.15
       // M4.16: a window opened over the HUD (M, F10): letting go over it must not take anything off the bar.
       const { drag } = this.active.hud;
       if (drag.current && this.deps.hud.overlays.depth > 0) drag.cancel();
@@ -3253,14 +3067,13 @@ export class App {
   /** `performance.now()` of the previous frame for the quests in the world. */
   private questFrameAt: number | null = null;
 
-  /** M6.1: arrows and distances of the tracker, objects and the walk to them. */
+  /** Objects of quests and the walk to them, the features, then arrows and distances of the tracker (M6.1). */
   private questFrame(active: ActiveWorld): void {
     const now = performance.now();
     active.questWorld.update(Math.min(0.25, (now - (this.questFrameAt ?? now)) / 1000));
     this.questFrameAt = now;
-    active.totems.update();
+    active.host.frame(now);
     active.quests.tick(now);
-    active.hazard.update(); // M4.18
   }
 
   /** Last time the HUD rectangles for the label fade were read (`performance.now()` ms). */
@@ -3278,51 +3091,7 @@ export class App {
     this.occludersReadAt = now;
     const root = active.hud.element.closest('.hud') ?? active.hud.element;
     world.setLabelOccluders(collectHudOccluders(root));
-    this.syncViewShift(active); // M4.14: the window may have moved (resize, waystone panel)
-  }
-
-  /** M4.14: an open window over the middle: the picture moves the own figure out of it. */
-  private syncViewShift(active: ActiveWorld): void {
-    // M6: above the dialogue stand the two who talk, not only the own figure.
-    const talk = active.npc.dialogueRect();
-    const pair = talk && (this.deps.world?.talkBox() ?? null);
-    const shift =
-      talk && pair
-        ? talkShift(pair, talk.top, window.innerWidth)
-        : viewShiftFor(
-            active.characterWindow.rect() ?? active.fame.rect() ?? talk,
-            window.innerWidth,
-            window.innerHeight,
-          );
-    active.npc.lightPair(
-      talk && pair
-        ? {
-            x: (pair.left + pair.right) / 2 - shift.x,
-            y: (pair.top + pair.bottom) / 2 - shift.y,
-          }
-        : null,
-    );
-    // The figure stands where the notices are: they go beside it (character-window.css).
-    active.characterWindow.element.classList.toggle('hud__character-slot--raised', shift.y > 0);
-    // The loot toasts stand on the window's upper edge (character-window.css).
-    const height = `${active.characterWindow.height}px`;
-    const { style } = active.hud.element;
-    if (style.getPropertyValue('--character-window-h') !== height) {
-      style.setProperty('--character-window-h', height);
-    }
-    // The chat ends left of the window (chat.css).
-    const left =
-      active.characterWindow.left ??
-      active.npc.windowLeft ??
-      active.quests.windowLeft ??
-      active.fame.windowLeft;
-    if (left !== null && style.getPropertyValue('--character-window-left') !== `${left}px`) {
-      style.setProperty('--character-window-left', `${left}px`);
-    }
-    this.deps.world?.setViewShift(
-      shift,
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
-    );
+    active.host.windows.arrange(); // M4.14: the window may have moved (resize, waystone panel)
   }
 
   private pollSteer(): void {
@@ -3363,14 +3132,11 @@ export class App {
       }
       return;
     }
-    const seq = nextMoveSeq(this.moveSeq);
-    if (!active.connection.send('steer', { angle: send.angle, seq, run: send.run })) return;
-    // A new steering intent cancels the auto-attack on the server (M4.6).
-    this.attackIntent.superseded();
-    // Shared counter with move_to/stop/attack: answers to older clicks are dropped from now on.
-    this.moveSeq = seq;
-    active.route.cancel(); // M4.15
-    this.otherIntent(active); // M6
+    const { angle, run } = send;
+    const seq = this.intents.start('steer', (next) =>
+      active.connection.send('steer', { angle, seq: next, run }),
+    );
+    if (seq === null) return;
     active.steerSeq = seq;
     active.steerRun = send.run;
     this.runIntent.markSent(send.run);
@@ -3382,13 +3148,15 @@ export class App {
    * first (same tick on the server, so the new intent never races a live one), then ignore the
    * keys until the held set changes.
    */
-  private takeOverFromKeys(active: ActiveWorld): void {
-    if (this.steer.steering) {
-      const seq = nextMoveSeq(this.moveSeq);
+  private releaseKeys(): void {
+    const { active } = this;
+    if (active && this.steer.steering) {
       const run = this.effectiveRun();
-      if (active.connection.send('steer', { angle: null, seq, run })) {
+      const seq = this.intents.take((next) =>
+        active.connection.send('steer', { angle: null, seq: next, run }),
+      );
+      if (seq !== null) {
         this.attackIntent.superseded();
-        this.moveSeq = seq;
         active.steerSeq = seq;
         active.steerRun = run;
         this.runIntent.markSent(run);
@@ -3782,10 +3550,7 @@ export class App {
 
   private castStarted(active: ActiveWorld, message: CastMessage): void {
     active.skills.startCast(message, performance.now());
-    if (message.castMs > 0) {
-      active.route.cancel(); // M4.15: casting stops the walk
-      this.otherIntent(active); // M6: also the walk to a person or an object
-    }
+    if (message.castMs > 0) this.intents.began('cast');
   }
 
   private castEnded(active: ActiveWorld, message: CastEndMessage): void {
@@ -3865,18 +3630,6 @@ export class App {
     const notice = standFirstNotice(bound ? primaryKeyText(bindings, 'sit', this.deps.t) : null);
     active.hud.showNotice(notice.key, notice.params);
     active.nav.showMapNotice(this.deps.t(notice.key, notice.params)); // M4.15
-  }
-
-  /** M6: talking was refused; seated and too far = the hint with the sit key. */
-  private npcRejected(active: ActiveWorld, message: NpcRejectedMessage): void {
-    if (message.seq !== undefined && this.deciding.decides(message.seq, this.moveSeq)) {
-      this.deps.world?.rejectMove(message.seq);
-      // The server walks nowhere: the walk before the click goes on, and so does its marker.
-      const goal = active.route.destination;
-      if (goal) this.deps.world?.showDestination(goal.x, goal.z);
-    }
-    active.npc.controller.onRejected(message, message.i18nKey !== SIT_STAND_FIRST_KEY);
-    if (message.i18nKey === SIT_STAND_FIRST_KEY) this.showStandFirst(active);
   }
 
   /** M4.8: a refused `sit` (dead, in combat, invalid): the text from the protocol table. */
@@ -4057,12 +3810,10 @@ export class App {
     this.audio.setSelfPosition(self.x, self.z);
     active.route.self(self); // M4.15: arrived?
     active.chat.ownDeadChanged(self.dead);
-    active.travel.setDead(self.dead); // M6.2
+    active.host.selfChanged(self);
     if (self.dead && !active.dead) {
       active.dead = true;
-      active.npc.controller.reset(); // M6
-      active.quests.close(); // M6.1
-      active.fame.close();
+      active.host.died();
       this.closeMapOnDeath(active);
       active.characterWindow.setDead(true); // M4.14
       active.hud.drag.cancel(); // M4.16
@@ -4083,11 +3834,6 @@ export class App {
     if (active.nav.mapOpen) this.toggleMap();
   }
 
-  /** M4.18 (docs/milestones/M4.18.md §2.6): the own character burns on some ground, or no longer does. */
-  private hazardChanged(active: ActiveWorld, message: HazardStateMessage): void {
-    active.hazard.set(message.hazard);
-  }
-
   /** M4.18 (docs/milestones/M4.18.md §4): the rare mob of a hunt appeared, moved on or is gone. */
   private rareSighted(active: ActiveWorld, message: RareSightingMessage): void {
     // Told again after every log and whenever it moves: announced once per creature.
@@ -4105,10 +3851,9 @@ export class App {
     const killer = message.killerNameKey
       ? this.deps.t(message.killerNameKey)
       : (message.killerName ?? null);
+    const first = !active.dead;
     active.dead = true;
-    active.npc.controller.reset(); // M6
-    active.quests.close(); // M6.1
-    active.fame.close();
+    if (first) active.host.died();
     active.characterWindow.setDead(true); // M4.14
     active.hud.drag.cancel(); // M4.16
     active.killedBy = killer;
@@ -4120,7 +3865,7 @@ export class App {
     active.rootRestart = 'none';
     active.route.cancel(); // M4.15
     this.closeMapOnDeath(active);
-    active.hazard.set(null); // M4.18
+    active.host.hear('died', message);
     // The ground has a sentence of its own.
     active.deathLine = message.hazard && this.deps.t(`hazard.${message.hazard}.death`);
     active.hud.combat.showDeath(killer, active.deathLine);
@@ -4178,14 +3923,14 @@ export class App {
         (id) => active.players.get(id) ?? active.mobs.get(id) ?? null,
       );
     }
-    this.readingInterrupted(active, message);
+    active.host.hear('combat_events', message);
     for (const event of message.events) {
       // M7: over-time ticks and heals are no swings; skill hits and heals burst in the skill's
       // VFX colour.
       if (event.hazard !== undefined) {
         // M4.18: the ground burns; nobody swung.
         world?.showBurn(event.dst);
-        if (event.dst === active.selfId) active.hazard.burned();
+        if (event.dst === active.selfId) active.services.find(BURNS)?.burned();
       } else if (event.heal !== true && event.periodic !== true) {
         world?.showSwing(event.src, event.dst, event.miss);
       }
@@ -4206,15 +3951,6 @@ export class App {
         }
       }
     }
-  }
-
-  /** ADR 0065: a blow on the character, also a miss, or its own on somebody closes the hall of fame like a talk. */
-  private readingInterrupted(active: ActiveWorld, { events }: CombatEventsMessage): void {
-    if (!active.fame.isOpen) return;
-    const end = readingEnds(events, active.selfId, active.superState.health);
-    if (end === null) return;
-    active.fame.close();
-    if (end === 'attacked') active.hud.showNotice('ui.fame.interrupted');
   }
 
   /**
@@ -4373,6 +4109,7 @@ export class App {
     const active = this.active;
     if (!active) return;
     this.active = null;
+    active.host.windows.leave(); // M4.20
     // M4.15
     active.loading.destroy();
     active.stopPrefetch?.();
@@ -4399,18 +4136,13 @@ export class App {
     active.maintenanceBanner.destroy();
     active.maintenanceScreen.destroy();
     active.questWorld.dispose(); // M6.1
-    this.deps.world?.totems.setRules(null);
-    active.fame.destroy();
-    active.npc.destroy(); // M6
+    active.host.dispose();
     active.quests.destroy(); // M6.1
-    active.hazard.destroy(); // M4.18
     this.npcWorld.reset();
     // M5: window (M4.14), toasts and drops of this visit.
     active.characterWindow.destroy();
     active.inventory.destroy();
     active.lootToasts.clear();
-    active.events.destroy();
-    active.travel.destroy(); // M6.2
     this.deps.world?.setLootClick(null);
     this.deps.world?.clearLoot();
     active.monitor.destroy(); // M4.16

@@ -41,3 +41,15 @@ ostrém serveru by to znamenalo padesát účtů se známým heslem nebo zadní 
 - Třetí image ze stejného commitu (otisk obsahu); `check-images.sh` ho kontroluje, když je profil `bots` zapnutý.
 - Boti zapisují do účetní knihy, která se nemaže: 50 botů po 15 hodin denně je asi 2 MB za den.
 - Zátěžový test běží na stejném stroji jako server. Služba má proto nejvýš jedno jádro a nižší přednost.
+
+## Dodatek 2026-12-24: jména z psaného seznamu
+
+Jména skládaná ze semínka („Slizaner“, „Zdekrobor“) zněla divně a boty prozrazovala dřív než značka. Vlastník chtěl jména, jaká si volí hráči.
+
+- **Seznam patří do obsahu** (`roster.names` v `content/bots.yaml`, nepovinné pole, formát obsahu se nemění) a platí pro něj stejná pravidla
+  jako pro jména hráčů. Semínko zůstává pro vzhled a jako záloha, když jsou jména obsazená.
+- **Stávající boti se přejmenují sami při startu serveru**, než je proces pustí do hry. Migrace ani ruční příkaz nejsou potřeba, opakovaný start
+  nic nemění. Hráč má přednost: jméno živé postavy hráče bot nikdy nedostane a postava hráče se nikdy nezmění.
+- **Botů se to jinak netýká:** značka, šedozelená barva na mapě, vynechání ze statistik a síně slávy i odpověď na šepot platí dál. Lepší jméno
+  nemá nikoho přesvědčit, že mluví s člověkem.
+- Zamítnuto: jména generovaná z větší sady slabik (znějí pořád stejně) a migrace SQL (neznala by obsah a jména by byla na dvou místech).

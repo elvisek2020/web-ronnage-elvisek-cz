@@ -74,7 +74,7 @@ zbývající moby každé vlny, body podle `characterId`, množinu bojujících 
 | `events.xp_boost_changed` | `{factor, previous, source}`                                                                                   | změna účinného násobku                                                                                                                                              |
 
 Server z nich dělá `event_state`, systémové zprávy, `event_reward` a zápisy do `event_run`
-(`apps/server/src/rooms/zone-events.ts`).
+(`apps/server/src/rooms/zone-events.ts`, k místnosti ho připojuje `src/features/events`, [host.md](host.md)).
 
 ## Systémy
 

@@ -18,20 +18,20 @@ i násobek posílá server, klient je jen ukazuje. Hráč se do události nepři
 
 ## Soubory
 
-| Oblast            | Soubor (`apps/client/src/`)                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kontrola zpráv    | `net/event-messages.ts` – `toEventState`, `toEventProgress`, `toEventReward` (Zod schémata protokolu + soulad druhu a polí), zapojené v `net/connection.ts` |
-| Stav              | `events/event-store.ts` – `EventStore` (stav podle druhu, čas přijetí, vlastní podíl, poslední odměna), `deadlineOf`, `remainingOf`                         |
-| Model (bez DOM)   | `ui/event-banner-model.ts` – `eventBannerView`, `xpBoostBadgeView`, `formatClock`, `EVENT_UI_KEYS`                                                          |
-| Texty odměny      | `events/event-reward.ts` – `eventRewardText` (karta), `chat/journal.ts` – `journalOfEventReward`, `eventSystemParams`, `journalOfEventSystem`               |
-| Pruh              | `ui/event-banner.ts` – `createEventBanner` (časovač 1 s, atribut `data-event-banner` na obrazovce světa)                                                    |
-| Odznak            | `ui/xp-boost-badge.ts` – `createXpBoostBadge` (pilulka v liště zkušeností, tooltip)                                                                         |
-| Celek             | `ui/event-hud.ts` – `createEventHud` (obchod + pruh + karta odměny + odznak + Deník), jedna instance na návštěvu světa                                      |
-| Styly             | `ui/styles/events.css` (importuje ho `event-banner.ts`): pruh, karta, skládání s pruhem údržby, odznak, jmenovky útočníků                                   |
-| Jmenovky          | `render/mobs.ts` – `MobSnapshot.eventMob` → třída `nameplate--event`, značka ⚔, barva `eventMobColor`                                                       |
-| Chat a GM příkazy | `chat/chat-controller.ts`, `chat/chat-net.ts`, `chat/slash-commands.ts` ([client-chat.md](client-chat.md))                                                  |
-| Zapojení          | `app.ts` (`enterWorld`: `createEventHud`, `mountEvents`, `mountBoostBadge`, tři zprávy, `reset` v `onRoom`, `destroy` v `teardownWorld`)                    |
-| Kořist            | `inventory/inventory-controller.ts` – `inventory_delta` s důvodem `event_reward` bez obecného oznámení kořisti (řádky Deníku „Získáno“ zůstávají)           |
+| Oblast            | Soubor (`apps/client/src/`)                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kontrola zpráv    | `net/event-messages.ts` – `toEventState`, `toEventProgress`, `toEventReward` (Zod schémata protokolu + soulad druhu a polí)                        |
+| Stav              | `events/event-store.ts` – `EventStore` (stav podle druhu, čas přijetí, vlastní podíl, poslední odměna), `deadlineOf`, `remainingOf`                |
+| Model (bez DOM)   | `ui/event-banner-model.ts` – `eventBannerView`, `xpBoostBadgeView`, `formatClock`, `EVENT_UI_KEYS`                                                 |
+| Texty odměny      | `events/event-reward.ts` – `eventRewardText` (karta), `chat/journal.ts` – `journalOfEventReward`, `eventSystemParams`, `journalOfEventSystem`      |
+| Pruh              | `ui/event-banner.ts` – `createEventBanner` (časovač 1 s, atribut `data-event-banner` na obrazovce světa)                                           |
+| Odznak            | `ui/xp-boost-badge.ts` – `createXpBoostBadge` (pilulka v liště zkušeností, tooltip)                                                                |
+| Celek             | `ui/event-hud.ts` – `createEventHud` (obchod + pruh + karta odměny + odznak + Deník), jedna instance na návštěvu světa                             |
+| Styly             | `ui/styles/events.css` (importuje ho `event-banner.ts`): pruh, karta, skládání s pruhem údržby, odznak, jmenovky útočníků                          |
+| Jmenovky          | `render/mobs.ts` – `MobSnapshot.eventMob` → třída `nameplate--event`, značka ⚔, barva `eventMobColor`                                              |
+| Chat a GM příkazy | `chat/chat-controller.ts`, `chat/chat-net.ts`, `chat/slash-commands.ts` ([client-chat.md](client-chat.md))                                         |
+| Zapojení          | `features/events/feature.ts` (M4.20, [client-host.md](client-host.md)): tři zprávy, nová místnost, odchod; stav pro panel správy je token `EVENTS` |
+| Kořist            | `inventory/inventory-controller.ts` – `inventory_delta` s důvodem `event_reward` bez obecného oznámení kořisti (řádky Deníku „Získáno“ zůstávají)  |
 
 Všechna rozhodnutí jsou v čistých modulech a testují se ve Vitestu v prostředí node:
 `net/event-messages.test.ts`, `events/event-store.test.ts`, `ui/event-banner-model.test.ts`

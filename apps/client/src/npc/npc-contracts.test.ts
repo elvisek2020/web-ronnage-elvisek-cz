@@ -1,15 +1,18 @@
 import type { NpcGuide } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { RenderCatalog } from '../render/assets/catalog';
-import { NO_DIALOGUE_EXTENSION, NO_NEEDED_ITEMS, npcIndexOfPickId, npcPickId } from './contracts';
+import { NO_DIALOGUE_EXTENSION, NO_NEEDED_ITEMS } from './contracts';
 import { bakedNpcGuide, npcsOfZone } from './npc-guide';
 import { npcPortraitUrl, portraitAssetId } from './portraits';
+import { PICK_IDS } from '../render/pick-ids';
 
 describe('NPC contracts of the client (M6)', () => {
   it('maps the people of a zone to pick ids below every entity and waystone id', () => {
-    expect([0, 1, 27].map(npcPickId)).toEqual([-1000, -1001, -1027]);
-    expect([-1000, -1027].map(npcIndexOfPickId)).toEqual([0, 27]);
-    expect([5, 0, -1, -12, -999, -1000.5].map(npcIndexOfPickId)).toEqual(Array(6).fill(null));
+    expect([0, 1, 27].map(PICK_IDS.person.id)).toEqual([-1000, -1001, -1027]);
+    expect([-1000, -1027].map(PICK_IDS.person.indexOf)).toEqual([0, 27]);
+    expect([5, 0, -1, -12, -999, -1000.5].map(PICK_IDS.person.indexOf)).toEqual(
+      Array(6).fill(null),
+    );
   });
 
   it('has no quests by default', () => {

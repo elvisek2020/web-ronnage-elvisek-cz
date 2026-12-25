@@ -1,0 +1,10 @@
+0 id uint32
+1 itemId string
+2 nameKey string
+3 rarity string
+4 qty uint32
+5 x {quantized:{min:0,max:2048,bits:16,wrap:false,wire:uint16,range:2048,span:65535}}
+6 z {quantized:{min:0,max:2048,bits:16,wrap:false,wire:uint16,range:2048,span:65535}}
+7 ownerId uint32
+8 isProtected boolean
+9 expiring boolean

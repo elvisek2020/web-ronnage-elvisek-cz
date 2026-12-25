@@ -40,7 +40,7 @@
 }
 
 /* M4.13 + M4.14: the 480 px high chat stands beside the character window, so it ends 8 px left of
-   it (12 px left margin; `--character-window-left`: `App.syncViewShift`). `--chat-w` stays, so the
+   it (12 px left margin; `--character-window-left`: `ui/window-stage.ts`). `--chat-w` stays, so the
    action bar does not move. Below 232 px of room the window covers the chat's edge instead. */
 .screen--world:has(.character-window:not([hidden])) .chat:not(.chat--collapsed) {
   width: min(var(--chat-w, 400px), max(232px, calc(var(--character-window-left, 100vw) - 20px)));
@@ -558,10 +558,8 @@ button.chat__name:focus-visible {
 }
 
 .chat-settings__blocked {
-  max-height: 14em;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 

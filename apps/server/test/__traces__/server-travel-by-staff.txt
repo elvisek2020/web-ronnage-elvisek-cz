@@ -1,0 +1,213 @@
+travel-by-staff: staff jump to a stone, summon a player, and the role is taken away
+
+=== Spravce joins
+db moderation.joinProfile "<account of Spravce>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Spravce>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "gm"}
+db characters.findOwned "<account of Spravce>" "<Spravce>"
+db characters.findOwned -> {accountId: "<account of Spravce>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Spravce>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, nam…
+db inventory.load "<Spravce>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Spravce>"
+db hotbars.load -> []
+db discoveries.load "<Spravce>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Spravce>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Spravce.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Spravce>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Spravce", position: {heading: 0.5, x: 50, z: 30}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 80, z: 60}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Spravce.1 < self {entityId: 3}
+Spravce.1 < chat_status {mutedUntil: null, role: "gm"}
+Spravce.1 < block_list {entries: [], max: 100}
+Spravce.1 < super_state {health: false, oneHit: false, speed: false, speedFactor: 1}
+Spravce.1 < system_msg {i18nKey: "system.welcome"}
+Spravce.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Spravce.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Spravce.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 4, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 4, unpaid: []}
+Alfa.1 < self {entityId: 4}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Spravce.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Spravce.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Spravce.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Spravce.1 < run_state {locked: false, run: false}
+Alfa.1 < run_state {locked: false, run: false}
+Spravce.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Spravce.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Spravce.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Spravce.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Spravce.1 < effects {entity: 3, list: [], moveFactor: 1}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 4, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Spravce", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 50.001, z: 30}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 80.001, z: 60.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 2, playerCount: 2}
+view Spravce.1 +players 3, +players 4, +mobs 1
+view Alfa.1 +players 3, +players 4, +mobs 1, +mobs 2
+
+--- step 2
+Spravce.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Spravce.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > attack {entityId: 1, seq: 1}
+cmd combat.attack 4 {entityId: 1, seq: 1}
+
+--- step 4
+Alfa.1 < auto_attack {target: 1}
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < effects {entity: 1, list: []}
+Spravce.1 < combat_events {events: [{crit: false, dmg: 19, dst: 1, killed: false, miss: false, src: 4}], tick: 4}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 1, killed: false, miss: false, src: 4}], tick: 4}
+state players 4 {heading: 1.571, targetId: 1}
+state mobs 1 {targetId: 4}
+
+--- step 5
+Alfa.1 < vitals {hp: 99, maxHp: 100, maxMp: 50, mp: 50}
+Spravce.1 < combat_events {events: [{crit: false, dmg: 1, dst: 4, killed: false, miss: false, src: 1}], tick: 5}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 1, dst: 4, killed: false, miss: false, src: 1}], tick: 5}
+state players 4 {hpPct: 99}
+state mobs 1 {heading: 4.712}
+
+=== Spravce.1 > gm_command {cmd: "travel", waystone: "far", zoneId: "zone.test_meadow"}
+db moderation.staffStatusOf "<account of Spravce>" T+0.6s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "travel", params: {waystone: "far", zoneId: "zone.test_meadow"}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+0.6s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "travel", createdAt: T+0.6s, id: 1, params: {waystone: "far", zoneId: "zone.test_meadow"}, r…
+cmd combat.target 3 {entityId: null}
+cmd travel.jump - {entity: 3, to: "far"}
+
+--- step 7
+Spravce.1 < gm_result {cmd: "travel", i18nKey: "ui.gm.result.travelled", ok: true, params: {name: "waystone.trace.far"}}
+state players 3 {x: 18.407, z: 79.22}
+view Spravce.1 +mobs 2, -players 4, -mobs 1
+view Alfa.1 -players 3
+
+--- step 10
+Spravce.1 < xp_gain {source: null, sp: 0, xp: 30}
+Spravce.1 < progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+db discoveries.add "<Spravce>" "zone.test_meadow" [{kind: "waystone", refId: "far"}, {kind: "landmark", refId: "hollow"}]
+db discoveries.add -> undefined
+Spravce.1 < discovery_found {id: "far", kind: "waystone", xp: 0}
+Spravce.1 < discovery_found {id: "hollow", kind: "landmark", xp: 30}
+
+=== Spravce.1 > gm_command {cmd: "summon", target: "Alfa"}
+db moderation.staffStatusOf "<account of Spravce>" T+1.2s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.roleOf "<account of Alfa>"
+db moderation.roleOf -> "player"
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "summon", params: {target: "Alfa"}, result: "ok", source: "game", targetAccountId: "<account of Alfa>", targetLabel: "Alfa"} T+1.2s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "summon", createdAt: T+1.2s, id: 2, params: {target: "Alfa"}, result: "ok", source: "game", …
+cmd combat.target 4 {entityId: null}
+cmd gm.teleport - {entity: 4, x: 18.413, z: 79.217}
+
+--- step 13
+Alfa.1 < auto_attack {reason: "command", target: null}
+Alfa.1 < system_msg {i18nKey: "system.teleported"}
+Spravce.1 < gm_result {cmd: "summon", i18nKey: "ui.gm.result.summoned", ok: true, params: {name: "Alfa"}}
+state players 4 {targetId: 0, x: 18.407, z: 79.22}
+state mobs 1 {targetId: 0}
+view Spravce.1 +players 4
+view Alfa.1 +players 3, -mobs 1
+
+--- step 15
+Alfa.1 < xp_gain {source: null, sp: 0, xp: 30}
+Alfa.1 < progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+db discoveries.add "<Alfa>" "zone.test_meadow" [{kind: "waystone", refId: "far"}, {kind: "landmark", refId: "hollow"}]
+db discoveries.add -> undefined
+Alfa.1 < discovery_found {id: "far", kind: "waystone", xp: 0}
+Alfa.1 < discovery_found {id: "hollow", kind: "landmark", xp: 30}
+
+=== Spravce.1 > gm_command {cmd: "maintenance_announce", inS: 60}
+db moderation.staffStatusOf "<account of Spravce>" T+1.8s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: false, command: "maintenance_announce", params: {inS: 60}, result: "admin_only", source: "game", targetAccountId: null, targetLabel: null} T+1.8s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: false, command: "maintenance_announce", createdAt: T+1.8s, id: 3, params: {inS: 60}, result: "admin_only", …
+Spravce.1 < gm_result {cmd: "maintenance_announce", i18nKey: "ui.gm.result.admin_only", ok: false, reason: "admin_only"}
+
+--- step 20
+Spravce.1 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
+
+=== Spravce.1 > gm_command {cmd: "who"}
+db moderation.staffStatusOf "<account of Spravce>" T+2.4s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "player"}
+Spravce.1 < chat_status {mutedUntil: null, role: "player"}
+log warn gm command refused
+Spravce.1 < gm_result {cmd: "who", i18nKey: "ui.gm.result.forbidden", ok: false, reason: "forbidden"}
+
+=== stored
+Spravce {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 50, xp: 0, z: 30}
+Spravce has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Spravce knows [{kind: "landmark", refId: "hollow"}, {kind: "waystone", refId: "far"}]
+Alfa {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 80, xp: 0, z: 60}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Alfa knows [{kind: "landmark", refId: "hollow"}, {kind: "waystone", refId: "far"}]
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 27
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 10
+ronnage_aoi_events_total {kind: "left"} 4
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 2
+ronnage_combat_events_total {kind: "hit"} 2
+ronnage_discoveries_total {kind: "landmark"} 2
+ronnage_discoveries_total {kind: "waystone"} 2
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 4
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_gm_commands_total {cmd: "maintenance_announce", result: "admin_only"} 1
+ronnage_gm_commands_total {cmd: "summon", result: "ok"} 1
+ronnage_gm_commands_total {cmd: "travel", result: "ok"} 1
+ronnage_gm_commands_total {cmd: "who", result: "forbidden"} 1
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 5
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 27
+ronnage_run_lockouts_total {} 1
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 27
+ronnage_xp_awarded_total {} 60
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 2

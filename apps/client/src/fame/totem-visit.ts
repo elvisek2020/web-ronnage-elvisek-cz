@@ -6,6 +6,7 @@
  */
 import type { CollisionGrid } from '@ronnage/shared';
 import type { CombatEventMessage } from '@ronnage/protocol';
+import type { IntentKind } from '../host/intents';
 import { QuestUseIntent } from '../input/quest-use-intent';
 import type { GroundPoint } from '../npc/contracts';
 import { mapWalkPoint } from '../npc/map-walk';
@@ -43,6 +44,14 @@ export interface TotemVisitDeps {
   isOpen(): boolean;
   close(): void;
 }
+
+/** Own intents that close the window at once: a fight and a journey. Whoever only walks a few steps reads on. */
+export const ENDS_READING: ReadonlySet<IntentKind> = new Set([
+  'attack',
+  'skill',
+  'skill_walk',
+  'travel',
+]);
 
 const metres = (a: GroundPoint, b: GroundPoint) => Math.hypot(a.x - b.x, a.z - b.z);
 

@@ -25,9 +25,6 @@ import {
   type CombatRejectedMessage,
   type DiedMessage,
   type ErrorMessage,
-  type EventProgressMessage,
-  type EventRewardMessage,
-  type EventStateMessage,
   type InventoryDeltaMessage,
   type InventoryMessage,
   type InventoryRejectedMessage,
@@ -35,14 +32,10 @@ import {
   type LootRejectedMessage,
   type LevelUpMessage,
   type MoveRejectedMessage,
-  type NpcClosedMessage,
-  type NpcDialogueMessage,
-  type NpcRejectedMessage,
   type QuestCompletedMessage,
   type QuestLogMessage,
   type QuestRejectedMessage,
   type QuestUpdateMessage,
-  type HazardStateMessage,
   type RareSightingMessage,
   type QuestUseStateMessage,
   type PathMessage,
@@ -51,9 +44,6 @@ import {
   type RunStateMessage,
   type SelfMessage,
   type ServerNoticeMessage,
-  type ShopBuybackListMessage,
-  type ShopOpenMessage,
-  type ShopRejectedMessage,
   type SitRejectedMessage,
   type SitStateMessage,
   type StatsMessage,
@@ -64,7 +54,7 @@ import {
   type XpGainMessage,
   parseServerNotice,
 } from '@ronnage/protocol';
-import { toHazardState } from './hazard-messages';
+import type { RawRoutes } from '../host/messages';
 import {
   isVitalsMessage,
   toAutoAttack,
@@ -73,7 +63,6 @@ import {
   toDied,
 } from './combat-messages';
 import { SERVER_UNAVAILABLE_KEY, errorCodeOf, errorKeyForCode } from './errors';
-import { toEventProgress, toEventReward, toEventState } from './event-messages';
 import {
   toInventory,
   toInventoryDelta,
@@ -81,14 +70,6 @@ import {
   toLootRejected,
 } from './inventory-messages';
 import { withSimulatedLag } from './lag';
-import {
-  toNpcClosed,
-  toNpcDialogue,
-  toNpcRejected,
-  toShopBuybackList,
-  toShopOpen,
-  toShopRejected,
-} from './npc-messages';
 // M6.1: quests.
 import {
   toQuestCompleted,
@@ -251,24 +232,10 @@ export interface ConnectionOptions {
   /** M7 (ADR 0032): the whole server-side hotbar / a refused `hotbar_set`. */
   onHotbar?: (message: HotbarMessage) => void;
   onHotbarRejected?: (message: HotbarRejectedMessage) => void;
-  /** M5.1 (ADR 0033): invasion / XP boost state of the zone (on change and after `self`). */
-  onEventState?: (message: EventStateMessage) => void;
-  /** M5.1: own contribution to the running invasion (owner only, throttled by the server). */
-  onEventProgress?: (message: EventProgressMessage) => void;
-  /** M5.1: the own reward of a successful invasion (owner only, once per run). */
-  onEventReward?: (message: EventRewardMessage) => void;
   /** M4.15 (ADR 0048): the server gave up the rest of a long walk (combat, no next leg). */
   onRouteEnded?: (message: RouteEndedMessage) => void;
   /** M4.15: the staff test mode of the own character (after `self` for staff, on every change). */
   onSuperState?: (message: SuperStateMessage) => void;
-  /** M6 (ADR 0049): the current node of the own conversation / it ended / it could not start. */
-  onNpcDialogue?: (message: NpcDialogueMessage) => void;
-  onNpcClosed?: (message: NpcClosedMessage) => void;
-  onNpcRejected?: (message: NpcRejectedMessage) => void;
-  /** M6 (ADR 0050): goods of the open shop / the buy-back list / a refused trade. */
-  onShopOpen?: (message: ShopOpenMessage) => void;
-  onShopBuybackList?: (message: ShopBuybackListMessage) => void;
-  onShopRejected?: (message: ShopRejectedMessage) => void;
   /** M6.1: quests. */
   onQuestLog?: (message: QuestLogMessage) => void;
   onQuestUpdate?: (message: QuestUpdateMessage) => void;
@@ -277,8 +244,8 @@ export interface ConnectionOptions {
   onQuestUseState?: (message: QuestUseStateMessage) => void;
   /** M4.18: the rare mob of a running hunt appeared, moved on or is gone. */
   onRareSighting?: (message: RareSightingMessage) => void;
-  /** M4.18: the own character burns on some ground, or no longer does. */
-  onHazardState?: (message: HazardStateMessage) => void;
+  /** M4.20: messages the features read themselves (`WorldHost.routes`): `onRoom` has listened to the room before. */
+  routes?: RawRoutes;
   /**
    * M4.6 dev-only latency simulation (`?lag=<ms>`, `net/lag.ts`): simulated round trip in ms; every
    * outgoing `send` and every incoming room message is delayed by half of it. 0/absent = off.
@@ -542,6 +509,11 @@ export class ZoneConnection {
     const transport = lag > 0 ? withSimulatedLag(room, lag) : room;
     this.watch(room, transport);
     this.setRoom(room, transport);
+    for (const [type, hear] of this.options.routes ?? []) {
+      transport.onMessage(type, (message: unknown) => {
+        if (this.room === room) hear(message);
+      });
+    }
     this.options.onStatus({ kind: 'connected', serverVersion: this.serverVersion });
   }
 
@@ -679,29 +651,17 @@ export class ZoneConnection {
     relay('effects', toEffects, this.options.onEffects);
     relay('hotbar', toHotbar, this.options.onHotbar);
     relay('hotbar_rejected', toHotbarRejected, this.options.onHotbarRejected);
-    // M5.1 (protocol v9): events lite.
-    relay('event_state', toEventState, this.options.onEventState);
-    relay('event_progress', toEventProgress, this.options.onEventProgress);
-    relay('event_reward', toEventReward, this.options.onEventReward);
     // M4.15 (protocol v10): long walks and the staff test mode.
     relay('route_ended', toRouteEnded, this.options.onRouteEnded);
     relay('super_state', toSuperState, this.options.onSuperState);
-    // M6 (protocol v11): people, dialogue, shops.
-    relay('npc_dialogue', toNpcDialogue, this.options.onNpcDialogue);
-    relay('npc_closed', toNpcClosed, this.options.onNpcClosed);
-    relay('npc_rejected', toNpcRejected, this.options.onNpcRejected);
-    relay('shop_open', toShopOpen, this.options.onShopOpen);
-    relay('shop_buyback_list', toShopBuybackList, this.options.onShopBuybackList);
-    relay('shop_rejected', toShopRejected, this.options.onShopRejected);
     // M6.1: quests.
     relay('quest_log', toQuestLog, this.options.onQuestLog);
     relay('quest_update', toQuestUpdate, this.options.onQuestUpdate);
     relay('quest_completed', toQuestCompleted, this.options.onQuestCompleted);
     relay('quest_rejected', toQuestRejected, this.options.onQuestRejected);
     relay('quest_use_state', toQuestUseState, this.options.onQuestUseState);
-    // M4.18: rare hunts and ground that hurts.
+    // M4.18: rare hunts.
     relay('rare_sighting', toRareSighting, this.options.onRareSighting);
-    relay('hazard_state', toHazardState, this.options.onHazardState);
     // Not lagged (M4.6): the reason of a close must be known before the (undelayed) leave.
     room.onMessage('error', (message: ErrorMessage) => {
       // Rate-limit and invalid-message errors are answers to single messages, not the reason the

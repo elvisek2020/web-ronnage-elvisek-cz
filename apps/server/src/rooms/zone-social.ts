@@ -354,18 +354,12 @@ export interface ZoneSocialDeps {
   readonly moderationPollEnabled?: boolean;
 }
 
-type SocialMessage = Extract<
-  ParseResult,
-  { ok: true; type: 'chat' | 'gm_command' | 'block' | 'unblock' | 'report_player' }
->;
+/** Message types the room hands to `ZoneSocial`. */
+export const SOCIAL_MESSAGES = ['chat', 'gm_command', 'block', 'unblock', 'report_player'] as const;
 
-const SOCIAL_TYPES: ReadonlySet<string> = new Set([
-  'chat',
-  'gm_command',
-  'block',
-  'unblock',
-  'report_player',
-]);
+type SocialMessage = Extract<ParseResult, { ok: true; type: (typeof SOCIAL_MESSAGES)[number] }>;
+
+const SOCIAL_TYPES: ReadonlySet<string> = new Set(SOCIAL_MESSAGES);
 
 /** True for the message types the room hands to `ZoneSocial` (never to the sim). */
 export function isSocialMessage(

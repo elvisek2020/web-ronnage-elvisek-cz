@@ -26,7 +26,7 @@ import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { BOT_PLAN_MODES } from '../metrics/bot-metrics';
 import { LoadGuard, PROCESS_METERS, type StepMeters, StepRecorder } from './load-recorder';
-import { newBotInput } from './roster';
+import { hasWrittenName, newBotInput, writtenBotNames } from './roster';
 import type {
   BotProfile,
   BotRepository,
@@ -69,7 +69,6 @@ const ERROR_BUCKET_MS = 60_000;
 const MAX_REASONS = 20;
 const SENT_REASONS = 5;
 const RETRY_MS = 10_000;
-const NAME_ATTEMPTS = 20;
 
 interface LoadStep {
   readonly place: BotsLoadPlace;
@@ -341,21 +340,65 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
     bySlot.set(profile.slot, profile);
     slots.set(profile.characterId, profile.slot);
   };
+  /** Tries the written names in order; null = every one of them is taken. */
+  async function renamed(profile: BotProfile): Promise<BotProfile | null> {
+    for (const to of writtenBotNames(deps.content, rules.roster, profile.slot)) {
+      const outcome = await repository.rename(profile, to);
+      if (outcome === 'renamed') return { ...profile, name: to.name };
+      if (outcome === 'gone') return null;
+    }
+    return null;
+  }
+  /**
+   * Reads the slots. A bot this process does not know yet cannot be in the world (`admits` refuses it), so
+   * one without a written name gets it here, before it is remembered. A bot that has one is left alone, so
+   * nothing happens at the next start. A failure costs nobody the bot: it keeps its name until then.
+   */
   const readProfiles = async (): Promise<void> => {
-    for (const profile of await repository.profiles()) remember(profile);
+    let changed = 0;
+    let kept = 0;
+    let failure: unknown = null;
+    for (const profile of await repository.profiles()) {
+      if (bySlot.has(profile.slot)) continue;
+      let known = profile;
+      if (rules.roster.names && !hasWrittenName(rules.roster, profile.name)) {
+        try {
+          const next = failure === null ? await renamed(profile) : null;
+          if (next) {
+            known = next;
+            changed++;
+          } else kept++;
+        } catch (err) {
+          failure = err;
+          kept++;
+        }
+      }
+      remember(known);
+    }
+    if (failure !== null) {
+      log.error({ err: loggableError(failure), changed, kept }, 'bots: renaming failed');
+    } else if (changed + kept > 0) {
+      log.info({ changed, kept }, 'bots: names from the list');
+    }
   };
 
-  /** One creation at a time; a slot that was read or created meanwhile is only returned. */
+  /** One creation or reading of the slots at a time; a slot known meanwhile is only returned. */
   let creations: Promise<unknown> = Promise.resolve();
+  const inCreations = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = creations.then(task);
+    creations = run.catch(() => {});
+    return run;
+  };
   function profileOf(slot: number): Promise<BotProfile> {
     const known = bySlot.get(slot);
     if (known) return Promise.resolve(known);
-    const run = creations.then(async () => {
-      for (let attempt = 0; attempt < NAME_ATTEMPTS; attempt++) {
+    return inCreations(async () => {
+      for (let attempt = 0; ; attempt++) {
         const ready = bySlot.get(slot);
         if (ready) return ready;
-        const input = newBotInput(deps.content, rules.roster.seed, slot, attempt);
-        if (!input) continue;
+        const input = newBotInput(deps.content, rules.roster, slot, attempt);
+        if (input === null) throw new Error(`bots: no free name for slot ${slot}`);
+        if (input === 'skip') continue;
         const created = await repository.create(input, new Date(now()));
         if (created.ok) {
           remember(created.profile);
@@ -365,10 +408,7 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
         // Written by a start that could not read it back: the database knows the slot, we do not.
         if (created.reason === 'slot_taken') await readProfiles();
       }
-      throw new Error(`bots: no free name for slot ${slot}`);
     });
-    creations = run.catch(() => {});
-    return run;
   }
 
   /** Changes of the wish by staff in order: only the last one counts. */
@@ -385,7 +425,7 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
           metrics.bots.loadRuns.inc({ outcome: 'restart' });
           log.warn('bots: a load test was running when the server ended');
         }
-        await readProfiles();
+        await inCreations(readProfiles);
         const stored = await repository.life();
         // Somebody may have decided while the database was away.
         if (stored && wishes === 0) life = stored;

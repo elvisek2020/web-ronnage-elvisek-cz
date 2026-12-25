@@ -1,0 +1,478 @@
+=== signing out asks first
+> button [data-testid="lobby-title"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  figure.lobby.dispose()
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="logout"]
+  audio.ui("click")
+  = windows: panel ui.title.logout_title; target: -
+> key Escape (the question)
+  the key is taken
+  = windows: -; target: -
+> button [data-item="logout"]
+  audio.ui("click")
+  = windows: panel ui.title.logout_title; target: -
+> key Enter (on the button that has the focus)
+  audio.ui("click")
+  = windows: -; target: -
+> button [data-item="logout"]
+  audio.ui("click")
+  = windows: panel ui.title.logout_title; target: -
+> button [data-testid="logout-confirm"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/logout
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  = windows: -; target: -
+> look at the title
+  reads: ui.title.wordmark ui.title.tagline ui.title.play ui.title.settings ui.title.about ui.title.hint_navigate_keys ui.title.hint_navigate ui.title.hint_confirm_keys ui.title.hint_confirm ui.title.hint_back_keys ui.title.hint_back ui.news.button
+  chosen: 
+  = windows: -; target: -
+> 3000 ms pass (short timers run out)
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 0, frames: 0
+  listeners of the sound: 1
+  = windows: -; target: -
+
+=== signing out before the e-mail is confirmed
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/settings
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="continue"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  hud screen: screen screen--center screen--shell
+  = windows: -; target: -
+> „Odhlásit se“
+  audio.ui("click")
+  = windows: panel ui.title.logout_title; target: -
+> button [data-testid="logout-cancel"]
+  audio.ui("click")
+  = windows: -; target: -
+> „Odhlásit se“
+  audio.ui("click")
+  = windows: panel ui.title.logout_title; target: -
+> button [data-testid="logout-confirm"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http POST /api/auth/logout
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+
+=== the lobby begins with the character played last
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/settings
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="continue"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace2)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> look at the characters
+  reads: Trace1 ui.lobby_card.meta(class.trace.name,5) Trace2 ui.lobby_card.meta(class.trace.name,5) Trace3 ui.lobby_card.meta(class.trace.name,5)
+  chosen: Trace2 ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+> the third card
+  audio.ui("click")
+  figure.lobby.faceFront()
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace3)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  = windows: -; target: -
+> button [data-testid="lobby-title"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  figure.lobby.dispose()
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="continue"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace3)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> look at the characters
+  reads: Trace1 ui.lobby_card.meta(class.trace.name,5) Trace2 ui.lobby_card.meta(class.trace.name,5) Trace3 ui.lobby_card.meta(class.trace.name,5)
+  chosen: Trace3 ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  totems.setRules(rules)
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c3","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.setCameraFollow(null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud screen: screen screen--world
+  hud loading: entry
+  hud status: ui.connected Trace3
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setDiscoveredWaystoneIds({})
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud tracker: ui.quests.title J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud status: ui.connected Trace3 ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  hud area: area.trace.town ui.nav.area_safe
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace3)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud loading: -
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+> look at the characters
+  reads: Trace1 ui.lobby_card.meta(class.trace.name,5) Trace2 ui.lobby_card.meta(class.trace.name,5) Trace3 ui.lobby_card.meta(class.trace.name,5)
+  chosen: Trace3 ui.lobby_card.meta(class.trace.name,5)
+  = windows: -; target: -
+
+=== volumes, the size and the monitor come from the account
+> the page is opened
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/settings
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:15,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:15,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="continue"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> how large everything is
+  size of the interface: 1.2
+  = windows: -; target: -
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  totems.setRules(rules)
+  world.setFrameMeter(fn)
+  world.renderStats()
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.setCameraFollow(null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.setLabelOccluders([])
+  world.setViewShift({x:0,y:0}, false)
+  hud screen: screen screen--world
+  hud loading: entry
+  hud status: ui.connected Trace
+  hud monitor: on
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setDiscoveredWaystoneIds({})
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud tracker: ui.quests.title J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  hud area: area.trace.town ui.nav.area_safe
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „Nastavení“
+  audio.ui("click")
+  = windows: menu, panel ui.settings.title; target: -
+> the music to 30
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:30,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: menu, panel ui.settings.title; target: -
+> 500 ms pass
+  hud loading: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: menu, panel ui.settings.title; target: -
+> the music to 45
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:45,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: menu, panel ui.settings.title; target: -
+> 500 ms pass
+  world.renderStats()
+  = windows: menu, panel ui.settings.title; target: -
+> the music to 60
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: menu, panel ui.settings.title; target: -
+> 500 ms pass
+  = windows: menu, panel ui.settings.title; target: -
+> 1000 ms pass (the slider still waits)
+  world.renderStats()
+  = windows: menu, panel ui.settings.title; target: -
+> 600 ms pass (and goes out once)
+  world.renderStats()
+  http PUT /api/settings audio {master:{volume:80,muted:false},music:{volume:60,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}}, tracking, fog
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="settings-tab-interface"]
+  audio.ui("click")
+  = windows: menu, panel ui.settings.title; target: -
+> the size of the interface
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  size of the interface: 0.9
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="setting-monitor"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  world.setFrameMeter(null)
+  hud monitor: -
+  = windows: menu, panel ui.settings.title; target: -
+> 2100 ms pass (both go out together)
+  http PUT /api/settings display {uiScale:0.9,monitor:false}
+  hud area: -
+  = windows: menu, panel ui.settings.title; target: -
+> a slider that never rested for twelve seconds
+  went out: PUT /api/settings audio {master:{volume:80,muted:false},music:{volume:19,muted:true},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}}
+  = windows: menu, panel ui.settings.title; target: -
+
+=== volumes of this browser from before belong to who signs in
+> the page is opened
+  audio.setVolumes({master:{volume:25,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.setCameraFollowEnabled(true)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/settings
+  http PUT /api/settings audio {master:{volume:25,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}}
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="continue"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  = windows: -; target: -
+> 2100 ms pass
+  = windows: -; target: -
+
+=== also when somebody else was signed in here last
+> the page is opened
+  audio.setVolumes({master:{volume:25,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.setCameraFollowEnabled(false)
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http POST /api/auth/refresh
+  audio.setVolumes({master:{volume:25,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  world.setCameraFollowEnabled(true)
+  world.setClassColors([{id:"class.trace",nameKey:"class.trace.name",descriptionKey:"class.trace.desc",color:"#aa7744",appearanceDefaults:{}}])
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  http GET /api/settings
+  http PUT /api/settings audio {master:{volume:25,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}}
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="continue"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  hud screen: screen screen--lobby
+  = windows: -; target: -

@@ -44,6 +44,8 @@ describe('HUD rectangles for the world label fade (M4.11 polish)', () => {
       '.quest-complete',
       '.discovery-toast--in',
       '.nav-banner--visible',
+      // M4.20: a new window sets the attribute.
+      '[data-hud-solid]',
     ]) {
       expect(HUD_OCCLUDER_SELECTOR).toContain(piece);
     }

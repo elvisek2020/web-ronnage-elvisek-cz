@@ -3,8 +3,101 @@
 timezone: Europe/Prague
 
 roster:
-  # Names and looks follow from the seed; a change concerns only bots that do not exist yet.
+  # Looks follow from the seed (and names, when the list below is used up); a change concerns only bots that
+  # do not exist yet.
   seed: cesta
+  # Names like players choose them: own invention, nothing from games, books or films, no real persons. The rules
+  # of players' names, bad words, look-alikes and names of the game's world are checked by content:check.
+  # The first 50 belong to the slots in this order (it follows the looks of the seed: a beard gets no Eliška).
+  # A bot whose name is not in the list is renamed at the next start of the server, so taking one out renames
+  # that bot; add new names at the end.
+  names:
+    - Knedlík
+    - Domča
+    - Pepík
+    - Medvědobij
+    - Ježour
+    - Stínoběh
+    - Eliška
+    - Hrdinka
+    - Kocour
+    - Ponožka
+    - Luky
+    - Hromohlas
+    - Lenochod
+    - Nezlomka
+    - Verča
+    - Rudobrad
+    - Bramborák
+    - Houbař
+    - Kafíčko
+    - Šárinka
+    - Ocelomil
+    - Vichřice
+    - Kačka
+    - Štítonoš
+    - Kubík
+    - Dobrodruh
+    - Půlnočnice
+    - Barča
+    - Strašpytel
+    - Vašík
+    - Severka
+    - Sojka
+    - Zívalka
+    - Šupito
+    - Mečislav
+    - Kedlubna
+    - Vltavín
+    - Anďa
+    - Rošťák
+    - Vařečka
+    - Zbyňa
+    - Ohnivka
+    - Ríša
+    - Jezevčík
+    - Bublifuk
+    - Škubánek
+    - Mrazoun
+    - Kolohnát
+    - Zmatkář
+    - Simča
+    # Spare ones, for a slot whose own name a player already has. Slot n tries the one in place n % 34 first, so
+    # women's names stand where neither slot has a beard.
+    - Ředkvička
+    - Dája
+    - Vážka
+    - Neposeda
+    - Skořice
+    - Buchtička
+    - Blýskavka
+    - Rytířka
+    - Péťa
+    - Cvrkot
+    - Ostříž
+    - Vrtichvost
+    - Hupsík
+    - Duhovlas
+    - Surikata
+    - Drobeček
+    - Polštářek
+    - Levandule
+    - Honzík
+    - Mývalka
+    - Rysáček
+    - Tulačka
+    - Jolča
+    - Jiskřenka
+    - Pařanka
+    - Okurčák
+    - Ostružinka
+    - Malinka
+    - Mňouk
+    - Ledovka
+    - Šampionka
+    - Zapomněnka
+    - Temnovlad
+    - Lízátko
 
 life:
   defaults:

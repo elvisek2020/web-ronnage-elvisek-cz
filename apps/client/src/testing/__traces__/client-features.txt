@@ -1,0 +1,366 @@
+=== a trip under way ends with its room
+> the character stands at the waystone
+  world.upsert player 7 {x:38,z:23}
+  audio.setSelfPosition(38, 23)
+  key in the world: totem 0
+  = windows: -; target: -
+> 300 ms pass
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  hud travel: channel
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  key in the world: -
+  hud notice: error.server_unavailable
+  hud travel: -
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1500 ms pass
+  http PUT /api/settings tracking
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> 300 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+
+=== the character dies while the tab is hidden, a new room wakes it
+> the character stands at the waystone
+  world.upsert player 7 {x:38,z:23}
+  audio.setSelfPosition(38, 23)
+  key in the world: totem 0
+  = windows: -; target: -
+> 300 ms pass
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> hidden
+  http PUT /api/settings tracking
+  http PUT /api/settings fog
+  = windows: -; target: -
+> server: it dies
+  audio.died()
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(38, 23)
+  hud death: ui.death.killed
+  hud travel: -
+  chat: ui.chat.journal_died_unknown
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1500 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud death: -
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> the character stands at the waystone where it wakes up
+  world.upsert player 7 {x:38,z:23}
+  audio.setSelfPosition(38, 23)
+  = windows: -; target: -
+> visible
+  = windows: -; target: -
+> 300 ms pass
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  chat: ui.travel.respawn_at(waystone.near)
+  = windows: -; target: -
+
+=== the chip of burning ground stays before every new effect
+> server hazard_state {"hazard":"ember"}
+  hud hazard: chip + edge + ui.hazard.alert
+  = windows: -; target: -
+> server effects {"entity":7,"list":[{"skillId":"skill.weaver_web","kind":"debuff","remainingMs":60000,"totalMs":60000,"root":true}]}
+  world.setRooted(7, true)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> look at the own effects
+  effect-icon effect-icon--harmful effect-icon--hazard | effect-icon effect-icon--harmful effect-icon--debuff effect-icon--root
+  = windows: -; target: -
+> server hazard_state {"hazard":null}
+  hud hazard: -
+  = windows: -; target: -
+> look at the own effects
+  effect-icon effect-icon--harmful effect-icon--debuff effect-icon--root
+  = windows: -; target: -
+
+=== a totem reached after the death is not read
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":1,"run":true}
+  world.moveIntent(39.329, 21.342, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,39,21.5]}
+  world.followPath([30,40,39,21.5], 9, 1, false, null)
+  = windows: -; target: -
+> server died {"killerId":21}
+  audio.died()
+  hud death: ui.death.killed
+  = windows: -; target: -
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  = windows: -; target: -
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  = windows: -; target: -
+
+=== the open shop follows the own level
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  people.setTalking("npc.reeve", false)
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.halberd","price":90}],"buyback":[]}
+  = windows: shop; target: -
+> look at the halberd
+  shop-row is-low
+  = windows: shop; target: -
+> server progress {"level":6,"xp":0,"xpToNext":100,"sp":0}
+  world.setViewerLevel(6, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  hud status: ui.connected Trace ui.status_box.level(6) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: shop; target: -
+> look at the halberd
+  shop-row
+  = windows: shop; target: -
+
+=== the panel of staff shows the invasion of the banner
+> key F10 (the panel of staff)
+  send gm_command {"cmd":"who"}
+  the key is taken
+  = windows: panel ui.admin.title; target: -
+> „Události“
+  audio.ui("click")
+  = windows: panel ui.admin.title; target: -
+> look at the events
+  reads: ui.admin.title ui.admin.close ui.admin.tab_players ui.admin.super.tab ui.admin.bugs.tab ui.admin.tab_announce ui.admin.tab_events ui.admin.tab_bots ui.admin.tab_maintenance ui.admin.events_invasions ui.admin.events_stop ui.admin.events_state_none ui.admin.events_none ui.admin.events_xp_label ui.admin.events_xp_none ui.admin.form.xp_factor(3) ui.admin.events_xp_set ui.admin.events_xp_off ui.admin.events_xp_hint(3)
+  chosen: ui.admin.tab_events | ui.admin.bugs.filter_new | ui.admin.duration.minutes(10)
+  = windows: panel ui.admin.title; target: -
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"announced","wave":0,"waves":2,"remainingMs":60000}
+  hud event: ui.events.banner_label | event.raid.name
+  = windows: panel ui.admin.title; target: -
+> look at the events
+  reads: ui.admin.title ui.admin.close ui.admin.tab_players ui.admin.super.tab ui.admin.bugs.tab ui.admin.tab_announce ui.admin.tab_events ui.admin.tab_bots ui.admin.tab_maintenance ui.admin.events_invasions ui.admin.events_stop ui.admin.events_state(event.raid.name) ui.admin.events_none ui.admin.events_xp_label ui.admin.events_xp_none ui.admin.form.xp_factor(3) ui.admin.events_xp_set ui.admin.events_xp_off ui.admin.events_xp_hint(3)
+  chosen: ui.admin.tab_events | ui.admin.bugs.filter_new | ui.admin.duration.minutes(10)
+  = windows: panel ui.admin.title; target: -
+
+=== a jump of staff takes no number, other answers to staff end nothing
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":1,"run":true}
+  world.moveIntent(39.329, 21.342, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,39,21.5]}
+  world.followPath([30,40,39,21.5], 9, 1, false, null)
+  = windows: -; target: -
+> server gm_result {"cmd":"announce","ok":true,"i18nKey":"ui.gm.result.announce"}
+  chat: ui.gm.result.announced
+  = windows: -; target: -
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+> server gm_result {"cmd":"travel","ok":true,"i18nKey":"ui.gm.result.travel"}
+  chat: ui.gm.result.travelled
+  = windows: fame; target: -
+> click the ground
+  send move_to {"x":50,"z":80,"seq":2,"run":true}
+  world.moveIntent(50, 80, 2)
+  = windows: fame; target: -
+
+=== the veil waits for the last moment of a cast
+> server travel_state {"to":"far","castMs":4000,"remainingMs":600,"cooldownMs":0}
+  hud travel: channel
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> 250 ms pass
+  hud loading: veil
+  = windows: -; target: -
+
+=== the panel of the stones, the map has no key
+> the character stands at the waystone
+  world.upsert player 7 {x:38,z:23}
+  audio.setSelfPosition(38, 23)
+  key in the world: totem 0
+  = windows: -; target: -
+> 300 ms pass
+  hud travel: panel ui.travel.panel_title · waystone.near: 
+  hud tracker: ui.quests.title ui.quests.kill(mob.wolf.name) ui.quests.distance(100) J quest.wolves.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,3)
+  = windows: -; target: -
+> look at the right column
+  travel-slot
+  mark: ui.quests.nearest_stone(ui.quests.kill(mob.wolf.name))
+  = windows: -; target: -
+> look at the button of the map
+  reads: ui.travel.open_map(ui.keybind.unbound)
+  = windows: -; target: -
+> button .travel-panel__map
+  audio.ui("click")
+  key in the world: -
+  hud buttons: map
+  = windows: map; target: -
+
+=== a second self keeps the invasion and the chip, the state of death too
+> server hazard_state {"hazard":"ember"}
+  hud hazard: chip + edge + ui.hazard.alert
+  = windows: -; target: -
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"running","wave":1,"waves":2,"mobsLeft":5,"remainingMs":60000}
+  hud event: ui.events.banner_label | event.raid.name
+  = windows: -; target: -
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: -; target: -
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  hud death: ui.death.killed
+  = windows: -; target: -
+
+=== a totem is read while the state still says that the character walks
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":1,"run":true}
+  world.moveIntent(39.329, 21.342, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,39,21.5]}
+  world.followPath([30,40,39,21.5], 9, 1, false, null)
+  = windows: -; target: -
+> server: it walks
+  world.upsert player 7 {moving:true}
+  audio.setSelfPosition(30, 40)
+  = windows: -; target: -
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+
+=== the merchant marks what a quest needs
+> look at the bag
+  - quest - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+  = windows: shop; target: -

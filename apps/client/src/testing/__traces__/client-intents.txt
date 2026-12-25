@@ -1,0 +1,545 @@
+=== standing: walk
+> click the ground
+  send move_to {"x":50,"z":80,"seq":1,"run":true}
+  world.moveIntent(50, 80, 1)
+  = windows: -; target: -
+
+=== standing: stop
+> key KeyX (stop)
+  send stop {"seq":1}
+  world.stopMove(1)
+  = windows: -; target: -
+
+=== standing: steer
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 450 ms pass
+  send steer {"angle":32768,"seq":1,"run":true}
+  send steer {"angle":32768,"seq":1,"run":true}
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  = windows: -; target: -
+
+=== standing: attack
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+
+=== standing: attack by key
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key KeyE (attack)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  = windows: -; target: 21
+
+=== standing: skill at hand
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":1}
+  = windows: -; target: 21
+
+=== standing: skill from afar
+> right click a far creature
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":1}
+  = windows: -; target: 22
+> server: it walks there first
+  world.expectPath(1)
+  world.followPath([30,40,59,59], 9, 1, false, null)
+  = windows: -; target: 22
+
+=== standing: cast
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key Digit2 (skill with a cast)
+  send skill_use {"skillId":"skill.spark_rune","targetId":21,"seq":1}
+  = windows: -; target: 21
+> server cast {"skillId":"skill.spark_rune","targetId":21,"castMs":1500}
+  = windows: -; target: 21
+
+=== standing: skill on oneself
+> key Digit3 (skill on oneself)
+  send skill_use {"skillId":"skill.iron_skin"}
+  = windows: -; target: -
+
+=== standing: sit
+> key KeyV (sit or stand)
+  send sit {"sit":true}
+  = windows: -; target: -
+
+=== standing: talk
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,60,20]}
+  people.setWalkingTo("npc.smith")
+  world.followPath([30,40,60,20], 9, 1, false, null)
+  = windows: -; target: -
+
+=== standing: use an object
+> click the second herb
+  send move_to {"x":120,"z":20,"seq":1,"run":true}
+  world.moveIntent(120, 20, 1)
+  = windows: -; target: -
+
+=== standing: pick up
+> click a drop
+  send loot_pickup {"lootId":31,"seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+
+=== standing: read the hall
+> click the totem
+  send move_to {"x":39.329,"z":21.342,"seq":1,"run":true}
+  world.moveIntent(39.329, 21.342, 1)
+  = windows: -; target: -
+
+=== standing: travel
+> the character stands at the waystone
+  world.upsert player 7 {x:38,z:23}
+  audio.setSelfPosition(38, 23)
+  key in the world: totem 0
+  = windows: -; target: -
+> 300 ms pass
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> button .travel-panel__go
+  audio.ui("click")
+  send waystone_travel {"to":"far","seq":1}
+  = windows: -; target: -
+
+=== standing: use a draught
+> key Digit5 (draught)
+  send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
+  = windows: -; target: -
+
+=== standing: select only
+> right click a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+
+=== standing: clear the target
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+
+=== sitting: walk
+> click the ground
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+
+=== sitting: stop
+> key KeyX (stop)
+  send stop {"seq":1}
+  world.stopMove(1)
+  = windows: -; target: -
+
+=== sitting: steer
+> hold KeyW
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+> 450 ms pass
+  = windows: -; target: -
+> let go of KeyW
+  = windows: -; target: -
+
+=== sitting: attack
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+
+=== sitting: attack by key
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key KeyE (attack)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  = windows: -; target: 21
+
+=== sitting: skill at hand
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":1}
+  = windows: -; target: 21
+
+=== sitting: skill from afar
+> right click a far creature
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":1}
+  = windows: -; target: 22
+> server: it walks there first
+  world.expectPath(1)
+  world.followPath([30,40,59,59], 9, 1, false, null)
+  = windows: -; target: 22
+
+=== sitting: cast
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key Digit2 (skill with a cast)
+  send skill_use {"skillId":"skill.spark_rune","targetId":21,"seq":1}
+  = windows: -; target: 21
+> server cast {"skillId":"skill.spark_rune","targetId":21,"castMs":1500}
+  = windows: -; target: 21
+
+=== sitting: skill on oneself
+> key Digit3 (skill on oneself)
+  send skill_use {"skillId":"skill.iron_skin"}
+  = windows: -; target: -
+
+=== sitting: sit
+> key KeyV (sit or stand)
+  send sit {"sit":false}
+  = windows: -; target: -
+
+=== sitting: talk
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,60,20]}
+  people.setWalkingTo("npc.smith")
+  world.followPath([30,40,60,20], 9, 1, false, null)
+  = windows: -; target: -
+
+=== sitting: use an object
+> click the second herb
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+
+=== sitting: pick up
+> click a drop
+  send loot_pickup {"lootId":31,"seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+
+=== sitting: read the hall
+> click the totem
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+
+=== sitting: travel
+> the character stands at the waystone
+  world.upsert player 7 {x:38,z:23}
+  audio.setSelfPosition(38, 23)
+  key in the world: totem 0
+  = windows: -; target: -
+> 300 ms pass
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> button .travel-panel__go
+  audio.ui("click")
+  send waystone_travel {"to":"far","seq":1}
+  = windows: -; target: -
+
+=== sitting: use a draught
+> key Digit5 (draught)
+  send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
+  = windows: -; target: -
+
+=== sitting: select only
+> right click a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+
+=== sitting: clear the target
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key Escape
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+
+=== the character sits down and stands up again
+> key KeyV (sit)
+  send sit {"sit":true}
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3,"reason":"command"}
+  hud attack and sit: sit
+  = windows: -; target: -
+> click the ground
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+> click the ground again at once
+  = windows: -; target: -
+> server move_rejected {"seq":0,"reason":"immobile","i18nKey":"error.sit_stand_first"}
+  world.rejectMove(0)
+  = windows: -; target: -
+> 3000 ms pass
+  http PUT /api/settings tracking
+  hud toast: -
+  hud area: -
+  = windows: -; target: -
+> key KeyV (stand up)
+  send sit {"sit":false}
+  = windows: -; target: -
+> click the ground before the answer
+  send move_to {"x":50,"z":80,"seq":1,"run":true}
+  world.moveIntent(50, 80, 1)
+  = windows: -; target: -
+> server sit_state {"sitting":false,"regenFactor":1,"reason":"command"}
+  hud attack and sit: -
+  = windows: -; target: -
+> key KeyV (sit)
+  = windows: -; target: -
+> server sit_rejected {"reason":"in_combat","i18nKey":"error.sit_in_combat"}
+  notice error.sit_in_combat
+  hud toast: error.sit_in_combat
+  = windows: -; target: -
+
+=== the keys and the mouse
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 400 ms pass
+  send steer {"angle":32768,"seq":1,"run":true}
+  send steer {"angle":32768,"seq":1,"run":true}
+  = windows: -; target: -
+> server steer_ack {"seq":1,"steps":1,"tick":5,"x":30,"z":40,"active":true}
+  world.steerAck({seq:1,steps:1,tick:5,x:30,z:40,active:true})
+  = windows: -; target: -
+> key KeyR (walk instead of run, under way)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send steer {"angle":32768,"seq":2,"run":false}
+  world.steerIntent(2, 32768, 5)
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: -
+> 400 ms pass
+  send steer {"angle":32768,"seq":2,"run":false}
+  send steer {"angle":32768,"seq":2,"run":false}
+  = windows: -; target: -
+> click the ground, the key is still held
+  send steer {"angle":null,"seq":3,"run":false}
+  world.steerIntent(3, null, 5)
+  send move_to {"x":50,"z":80,"seq":4,"run":false}
+  world.moveIntent(50, 80, 4)
+  world.setCameraFollow(null)
+  = windows: -; target: -
+> 400 ms pass
+  = windows: -; target: -
+> let go of KeyW
+  = windows: -; target: -
+> hold KeyD
+  world.setCameraFollow({heading:1.571,forward:false})
+  send steer {"angle":16384,"seq":5,"run":false}
+  world.steerIntent(5, 16384, 5)
+  = windows: -; target: -
+> server steer_ack {"seq":5,"steps":1,"tick":5,"x":30,"z":40,"active":false,"ended":"expired"}
+  world.steerAck({seq:5,steps:1,tick:5,x:30,z:40,active:false,ended:"expired"})
+  world.setCameraFollow(null)
+  = windows: -; target: -
+> 200 ms pass
+  world.setCameraFollow({heading:1.571,forward:false})
+  send steer {"angle":16384,"seq":6,"run":false}
+  world.steerIntent(6, 16384, 5)
+  = windows: -; target: -
+> server effects {"entity":7,"list":[{"skillId":"skill.weaver_web","kind":"debuff","remainingMs":2000,"totalMs":2500,"root":true}],"moveFactor":1}
+  world.setRooted(7, true)
+  = windows: -; target: -
+> server steer_ack {"seq":6,"steps":1,"tick":5,"x":30,"z":40,"active":false,"ended":"immobile"}
+  world.steerAck({seq:6,steps:1,tick:5,x:30,z:40,active:false,ended:"immobile"})
+  world.setCameraFollow(null)
+  = windows: -; target: -
+> 200 ms pass
+  = windows: -; target: -
+> server effects {"entity":7,"list":[],"moveFactor":0.5}
+  world.setRooted(7, false)
+  world.setCameraFollow({heading:1.571,forward:false})
+  send steer {"angle":16384,"seq":7,"run":false}
+  world.steerIntent(7, 16384, 2.5)
+  = windows: -; target: -
+> 200 ms pass
+  send steer {"angle":16384,"seq":7,"run":false}
+  = windows: -; target: -
+> let go of KeyD
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":8,"run":false}
+  world.steerIntent(8, null, 2.5)
+  = windows: -; target: -
+> key KeyR (run again)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":true}
+  notice ui.run.always_on
+  hud toast: ui.run.always_on
+  = windows: -; target: -
+> key KeyR (and not)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: -
+> 1000 ms pass
+  send set_run {"run":false}
+  hud area: -
+  = windows: -; target: -
+
+=== walk and run in a hurry, then a click
+> key KeyR (walk)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: -
+> key KeyR (run)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_on
+  hud toast: ui.run.always_on
+  = windows: -; target: -
+> click the ground
+  send move_to {"x":50,"z":80,"seq":1,"run":true}
+  world.moveIntent(50, 80, 1)
+  = windows: -; target: -
+> key KeyR (walk)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: -
+> click the ground
+  = windows: -; target: -
+> 1000 ms pass
+  send move_to {"x":52,"z":80,"seq":2,"run":false}
+  world.moveIntent(52, 80, 2)
+  = windows: -; target: -
+> key KeyR (run)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":true}
+  notice ui.run.always_on
+  hud toast: ui.run.always_on
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":3,"run":true}
+  world.steerIntent(3, 32768, 9)
+  = windows: -; target: -
+> 1000 ms pass
+  send steer {"angle":32768,"seq":3,"run":true}
+  send steer {"angle":32768,"seq":3,"run":true}
+  send steer {"angle":32768,"seq":3,"run":true}
+  send steer {"angle":32768,"seq":3,"run":true}
+  send steer {"angle":32768,"seq":3,"run":true}
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":4,"run":true}
+  world.steerIntent(4, null, 9)
+  = windows: -; target: -
+
+=== answers to the walks
+> click the ground
+  send move_to {"x":50,"z":80,"seq":1,"run":true}
+  world.moveIntent(50, 80, 1)
+  = windows: -; target: -
+> click another place
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,50,80]}
+  world.followPath([30,40,50,80], 9, 1, false, null)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,60,90],"partial":true}
+  world.followPath([30,40,60,90], 9, 1, true, null)
+  notice ui.world.partial_path
+  hud toast: ui.world.partial_path
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":5,"points":[30,40,60,90],"retimed":true}
+  world.retimePath([30,40,60,90], 5, 1)
+  = windows: -; target: -
+> click a long way
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,90,90],"route":{"x":190,"z":190,"remainingM":200}}
+  world.followPath([30,40,90,90], 9, 1, false, {x:190,z:190,remainingM:200})
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,190,190],"extended":true}
+  world.extendPath([30,40,190,190], 9, 1, null)
+  = windows: -; target: -
+> click a rock
+  = windows: -; target: -
+> server move_rejected {"seq":1,"reason":"blocked","i18nKey":"error.move_blocked"}
+  world.rejectMove(1)
+  notice error.move_blocked
+  hud toast: error.move_blocked
+  = windows: -; target: -
+> click four times
+  = windows: -; target: -
+> click in a
+  = windows: -; target: -
+> click row
+  = windows: -; target: -
+> 300 ms pass
+  send move_to {"x":63,"z":93,"seq":2,"run":true}
+  world.moveIntent(63, 93, 2)
+  = windows: -; target: -

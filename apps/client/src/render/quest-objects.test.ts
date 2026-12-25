@@ -3,7 +3,6 @@ import { QUEST_OBJECT_MODELS } from '@ronnage/content-schema';
 import { Mesh, Scene, type BufferAttribute, type Object3D } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenQuestObject } from '../quests/contracts';
-import { questObjectPickId } from '../quests/contracts';
 import { entry, logOf, testStore } from '../quests/quest-fixture';
 import { installFakeDocument } from '../ui/admin/test-dom';
 import type { AssetRegistry } from './assets/asset-registry';
@@ -21,6 +20,7 @@ import { MAX_SHOWN, QuestObjects } from './quest-objects';
 import { attachQuestWorld, QUEST_MOMENTS, type QuestWorldHost } from './quest-world';
 import { markScale, MARK_FAR_SCALE } from './quest-marks';
 import { nearestWanted, WANTED_SHOWN } from './mobs';
+import { PICK_IDS } from './pick-ids';
 
 const NO_FILES: AssetRegistry = {
   model: () => Promise.reject(new Error('none')),
@@ -144,13 +144,13 @@ describe('QuestObjects', () => {
     step();
     expect(meshes()).toHaveLength(2);
     expect([...objects.pickCandidates()].map(({ id }) => id)).toEqual([
-      questObjectPickId(0),
-      questObjectPickId(1),
+      PICK_IDS.questObject.id(0),
+      PICK_IDS.questObject.id(1),
     ]);
     expect(objects.nearest(self, 3)).toEqual({ objectId: 'wild_thyme', index: 0, x: 10, z: 10 });
     expect(objects.nearest({ x: 15, z: 10 }, 3)).toBeNull();
-    expect(objects.refOf(questObjectPickId(1))?.index).toBe(1);
-    expect(objects.refOf(questObjectPickId(7))).toBeNull();
+    expect(objects.refOf(PICK_IDS.questObject.id(1))?.index).toBe(1);
+    expect(objects.refOf(PICK_IDS.questObject.id(7))).toBeNull();
     expect(objects.stats()).toEqual({ points: 2, drawCalls: 4 });
   });
 
@@ -226,7 +226,7 @@ describe('QuestObjects', () => {
     const { objects, step } = setup();
     objects.setObjects([thing({ objectId: 'pier_lantern', model: 'lantern' })]);
     step();
-    const own = [...objects.pickCandidates()].filter(({ id }) => id === questObjectPickId(0));
+    const own = [...objects.pickCandidates()].filter(({ id }) => id === PICK_IDS.questObject.id(0));
     expect(own).toHaveLength(2);
     for (const { radius, height } of own) expect(Math.max(radius, height / 2)).toBeLessThan(0.7);
     const top = Math.max(...own.map(({ y, height }) => y + height));

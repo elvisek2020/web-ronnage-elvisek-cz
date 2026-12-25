@@ -1,0 +1,115 @@
+maintenance-waits-audit: the zone closes while moderation.appendAudit is under way
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "admin"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 140, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 5, mp: 70, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 57, z: 51}, progress: {level: 5, sp: 0, xp: 0}, vitals: {hp: 140, mp: 70}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "admin"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < super_state {health: false, oneHit: false, speed: false, speedFactor: 1}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 70}
+Alfa.1 < progress {level: 5, sp: 0, xp: 0, xpToNext: 2500}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 5, matk: 0, maxHp: 140, maxMp: 70, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow", "skill.test_late"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 5, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 57.001, z: 51.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 1, playerCount: 1}
+view Alfa.1 +players 3, +mobs 1, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > gm_command {cmd: "super_mode", speed: true}
+db moderation.staffStatusOf "<account of Alfa>" T+0.3s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "admin"}
+db moderation.appendAudit {actorAccountId: "<account of Alfa>", actorLabel: "gm:Alfa", actorRole: "admin", applied: true, command: "super_mode", params: {health: false, oneHit: false, speed: true}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+0.3s
+db moderation.appendAudit -> {actorAccountId: "<account of Alfa>", actorLabel: "gm:Alfa", actorRole: "admin", applied: true, command: "super_mode", createdAt: T+0.3s, id: 1, params: {health: false, oneHit: false, speed: true}, re…
+cmd gm.super - {entity: 3, health: false, oneHit: false, speedFactor: 3}
+
+--- step 4
+Alfa.1 < super_state {health: false, oneHit: false, speed: true, speedFactor: 3}
+Alfa.1 < gm_result {cmd: "super_mode", i18nKey: "ui.gm.result.super_changed", ok: true, params: {health: "off", oneHit: "off", speed: "on"}}
+
+=== maintenance in 0.1 s
+
+--- step 12
+Alfa.1 < server_notice {i18nKey: "notice.maintenance.closing", kind: "closing", reason: "update", shutdownAt: T+1.2s}
+bots are told: closed true
+cmd travel.cancel - {entity: 3}
+cmd npc.cancel - {entity: 3}
+cmd quests.cancel_use - {entity: 3}
+cmd gm.super - {entity: 3, health: false, oneHit: false, speedFactor: 1}
+db moderation.appendAudit {actorAccountId: "<account of Alfa>", actorLabel: "gm:Alfa", actorRole: "admin", applied: true, command: "super_mode", params: {by: "left", health: false, oneHit: false, speed: false}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+1.2s
+cmd presence.despawn - {characterId: "<Alfa>", reason: "shutdown"}
+
+--- step 13
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: 0.5, hp: 140, leftWorld: true, level: 5, mp: 70, sp: 0, x: 57, xp: 0, z: 51, zoneId: "zone.test_meadow"}
+db characters.saveState -> {ok: true, version: 2}
+state zone {characterCount: 0, playerCount: 0}
+state - players 3
+view Alfa.1 -players 3
+
+=== the database answers: moderation.appendAudit
+db moderation.appendAudit -> {actorAccountId: "<account of Alfa>", actorLabel: "gm:Alfa", actorRole: "admin", applied: true, command: "super_mode", createdAt: T+1.2s, id: 2, params: {by: "left", health: false, oneHit: false, spee…
+Alfa.1 < error {code: 4010, i18nKey: "error.maintenance"}
+Alfa.1 closed by the server 4000
+view Alfa.1 -mobs 1, -mobs 2
+
+=== stored
+Alfa {hp: 140, level: 5, mp: 70, sp: 0, version: 2, x: 57, xp: 0, z: 51}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 18
+ronnage_aoi_cells {zone: "zone.test_meadow"} 2
+ronnage_aoi_events_total {kind: "entered"} 3
+ronnage_bots_mode {mode: "off"} 1
+ronnage_character_saves_total {result: "ok", trigger: "shutdown"} 1
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 2
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_gm_commands_total {cmd: "super_mode", result: "ok"} 1
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_maintenance_drain_duration_ms {} 1
+ronnage_maintenance_notices_total {kind: "closing"} 1
+ronnage_maintenance_state {} 2
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 1
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 18
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 18
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 1

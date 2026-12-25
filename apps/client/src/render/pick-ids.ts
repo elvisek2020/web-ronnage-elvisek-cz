@@ -1,0 +1,35 @@
+/**
+ * M4.20 (docs/modules/client-host.md): the numbers below zero. Entities of the server are positive; whatever the client
+ * draws itself and a click, a hover or the layout of the plates has to name takes its id from a range of its own here.
+ * An id has one owner (`golden-pick-ids.test.ts`) and never goes to the server.
+ * Free: -100 … -299 (planned for the chests of M6.5) and -903 … -999.
+ */
+export interface PickIds {
+  /** Id of the thing at `index` (from 0). */
+  readonly id: (index: number) => number;
+  /** Index behind an id, null when it belongs to somebody else. */
+  readonly indexOf: (id: number) => number | null;
+  readonly count: number;
+}
+
+const range = (first: number, count: number): PickIds => ({
+  id: (index) => first - index,
+  indexOf: (id) => {
+    const index = first - id;
+    return Number.isInteger(index) && index >= 0 && index < count ? index : null;
+  },
+  count,
+});
+
+export const PICK_IDS = {
+  /** The name above a waystone; only laid out, never picked. */
+  waystoneLabel: range(-1, 99),
+  /** Order of the totems in the map (`fame/totems.ts`). */
+  totem: range(-300, 200),
+  /** Running number of the shown points, begins again at the end (`quest-objects.ts`). */
+  questObject: range(-500, 400),
+  /** The two plates of the quest objects (one at hand, one under the pointer); only laid out. */
+  questPlate: range(-901, 2),
+  /** Order of the people in the guide (`npc/npc-guide.ts`). */
+  person: range(-1000, Number.POSITIVE_INFINITY),
+} as const satisfies Readonly<Record<string, PickIds>>;

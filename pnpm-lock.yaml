@@ -462,6 +462,9 @@ importers:
       '@ronnage/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@ronnage/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       yaml:
         specifier: ^2.9.1
         version: 2.9.1

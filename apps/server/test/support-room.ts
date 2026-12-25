@@ -173,6 +173,7 @@ export class FakeCharacters implements CharacterRepository {
       xp,
       sp,
       version,
+      lastPlayedAt: new Date(),
     });
     if (this.quests) markMemoryQuestXp(this.quests, record.id, update.questXp ?? []);
     return Promise.resolve({ ok: true, version });

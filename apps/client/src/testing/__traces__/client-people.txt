@@ -1,0 +1,403 @@
+=== who gets the key F: between everything
+> the character stands between everything
+  world.upsert player 7 {x:90}
+  audio.setSelfPosition(90, 40)
+  = windows: -; target: -
+> key KeyF
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: near the reeve
+> the character stands near the reeve
+  world.upsert player 7 {x:21,z:23}
+  audio.setSelfPosition(21, 23)
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> key KeyF
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: at the totem
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> key KeyF
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  world.setViewShift({x:0,y:260}, false)
+  audio.ui("menu_open")
+  world.lookAt({index:0,x:40,z:20})
+  the key is taken
+  http GET /api/hall-of-fame?character=00000000-0000-4000-8000-0000000000c1
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud room left of a window: 240px raised
+  = windows: fame; target: -
+
+=== who gets the key F: at the herb
+> the character stands at the herb
+  world.upsert player 7 {x:100,z:21}
+  audio.setSelfPosition(100, 21)
+  key in the world: herb 0
+  = windows: -; target: -
+> key KeyF
+  send quest_use {"objectId":"herb"}
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: where the label of the herb shows
+> the character stands where the label of the herb shows
+  world.upsert player 7 {x:100,z:30}
+  audio.setSelfPosition(100, 30)
+  = windows: -; target: -
+> key KeyF
+  send move_to {"x":100,"z":20,"seq":1,"run":true}
+  world.moveIntent(100, 20, 1)
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: at the drop
+> the character stands at the drop
+  world.upsert player 7 {x:80,z:58}
+  audio.setSelfPosition(80, 58)
+  = windows: -; target: -
+> key KeyF
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: between the smith and a totem
+> the character stands between the smith and a totem
+  world.upsert player 7 {x:62,z:21.5}
+  audio.setSelfPosition(62, 21.5)
+  key in the world: npc.smith F
+  = windows: -; target: -
+> key KeyF
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: between a herb and a totem
+> the character stands between a herb and a totem
+  world.upsert player 7 {x:101,z:22}
+  audio.setSelfPosition(101, 22)
+  key in the world: herb 0
+  = windows: -; target: -
+> key KeyF
+  send quest_use {"objectId":"herb"}
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: where the label of the herb is nearer than the totem
+> the character stands where the label of the herb is nearer than the totem
+  world.upsert player 7 {x:98.5,z:23.2}
+  audio.setSelfPosition(98.5, 23.2)
+  = windows: -; target: -
+> key KeyF
+  send move_to {"x":100,"z":20,"seq":1,"run":true}
+  world.moveIntent(100, 20, 1)
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: where the totem is nearer than the label of the herb
+> the character stands where the totem is nearer than the label of the herb
+  world.upsert player 7 {x:101.5,z:27.5}
+  audio.setSelfPosition(101.5, 27.5)
+  key in the world: totem 3
+  = windows: -; target: -
+> key KeyF
+  send move_to {"x":101.788,"z":25.485,"seq":1,"run":true}
+  world.moveIntent(101.788, 25.485, 1)
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: an object beside the smith
+> server quest_log {"available":true,"day":"2026-12-23","resetInS":3600,"acceptedToday":0,"active":[{"questId":"quest.well","period":"","stage":0,"counts":{}}],"done":[],"doneToday":[]}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(well 0)
+  world.setBeacon(false)
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(22) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  = windows: -; target: -
+> the character stands between them
+  world.upsert player 7 {x:58,z:21}
+  audio.setSelfPosition(58, 21)
+  key in the world: well 0
+  = windows: -; target: -
+> key KeyF
+  send quest_use {"objectId":"well"}
+  the key is taken
+  = windows: -; target: -
+
+=== who gets the key F: a drop beside the reeve
+> the character stands near the reeve
+  world.upsert player 7 {x:21,z:23}
+  audio.setSelfPosition(21, 23)
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> server: a drop falls
+  world.upsert drop 41 {id:41,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:20,z:24,ownerId:7,isProtected:true,expiring:false}
+  key in the world: -
+  = windows: -; target: -
+> key Space
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> server: it belongs to the friend now
+  world.upsert drop 41 {ownerId:8}
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> key Space
+  send npc_interact {"npcId":"npc.reeve","seq":2}
+  world.expectPath(2)
+  the key is taken
+  = windows: -; target: -
+
+=== the walk to a person and the talk
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,20,20]}
+  people.setWalkingTo("npc.reeve")
+  world.followPath([30,40,20,20], 9, 1, false, null)
+  = windows: -; target: -
+> the character stands at the reeve
+  world.upsert player 7 {x:21,z:21}
+  audio.setSelfPosition(21, 21)
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  people.setWalkingTo(null)
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> key Digit2 (a question)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.reeve","node":"start","option":"ask"}
+  the key is taken
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"answer","textKey":"npc_text.answer","options":[{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  = windows: dialogue; target: -
+> click the smith while he talks
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: dialogue; target: -
+> server npc_rejected {"npcId":"npc.smith","reason":"too_far","i18nKey":"error.npc.too_far","seq":2}
+  world.rejectMove(2)
+  notice error.npc.too_far
+  hud toast: error.npc.too_far
+  = windows: dialogue; target: -
+> key Digit1 (goodbye)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  = windows: dialogue; target: -
+> server npc_closed {"npcId":"npc.reeve","reason":"ended"}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  key in the world: npc.reeve F
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":3}
+  world.expectPath(3)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> server npc_closed {"npcId":"npc.reeve","reason":"attacked"}
+  people.setTalking("npc.reeve", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  notice ui.npc.interrupted
+  key in the world: npc.reeve F
+  hud toast: ui.npc.interrupted
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3}
+  hud attack and sit: sit
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":4}
+  world.expectPath(4)
+  = windows: -; target: -
+> server npc_rejected {"npcId":"npc.smith","reason":"sitting","i18nKey":"error.sit_stand_first","seq":4}
+  world.rejectMove(4)
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+
+=== trades
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> the row of the shop
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"trade"}
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  = windows: shop; target: -
+> key KeyF (does nothing in a shop)
+  the key is taken
+  = windows: shop; target: -
+> button .shop-row[data-row="item.draught"]
+  = windows: shop; target: -
+> button .shop-window .rl-btn--primary
+  audio.ui("click")
+  send shop_buy {"npcId":"npc.smith","itemId":"item.draught","qty":1,"total":40}
+  = windows: shop; target: -
+> key Enter (while the trade runs)
+  the key is taken
+  = windows: shop; target: -
+> server: the price is another one
+  = windows: shop; target: -
+> 600 ms pass
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> button .shop-window .rl-btn--primary
+  audio.ui("click")
+  send shop_buy {"npcId":"npc.smith","itemId":"item.draught","qty":1,"total":44}
+  = windows: shop; target: -
+> server inventory_delta {"revision":2,"reason":"shop_buy","upserted":[{"slot":"bag:0","itemId":"item.draught","instanceId":"00000000-0000-4000-8000-000000000001","qty":4}],"removed":[],"currency":456,"gained":[{"itemId":"item.draught","qty":1}]}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("coins")
+  people.gesture("npc.smith", "yes")
+  chat: ui.shop.journal_buy(item.draught.name,currency.gold.amount(44))
+  = windows: shop; target: -
+> 600 ms pass
+  http PUT /api/settings tracking
+  = windows: shop; target: -
+> key KeyI (the bag of the shop)
+  the key is taken
+  = windows: shop; target: -
+> button .shop-cell[data-index="1"]
+  = windows: shop; target: -
+> button .shop-window .rl-btn--primary
+  audio.ui("click")
+  send shop_sell {"npcId":"npc.smith","lines":[{"instanceId":"00000000-0000-4000-8000-000000000002","qty":5}],"total":30}
+  = windows: shop; target: -
+> server: sold
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("coins")
+  people.gesture("npc.smith", "yes")
+  chat: ui.shop.journal_sell(ui.loot.label_qty(item.pelt.name,5),currency.gold.amount(30))
+  = windows: shop; target: -
+> 600 ms pass
+  = windows: shop; target: -
+> look at the shop
+  reads: npc.smith.name npc.smith.role „ui.shop.quip.sold“ ui.shop.purse 486 ui.shop.tab_buy ui.shop.tab_buyback 1 ui.shop.tab_bag 1/40 ui.shop.group_now item.draught.name ui.inventory.use_hp(60) ui.shop.owned(4) 44 item.club.name ui.shop.worn 100 5 item.pelt.name ui.shop.sold_for 30 ui.shop.take_back 30 ui.shop.why_back ui.shop.stamp_got ui.shop.bag ui.inventory.slots_used(1,40) ui.shop.prices 4 40 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.sale.open ↑ ↓ ui.shop.hint_move ← → ui.shop.hint_side ui.keybind.key.enter ui.shop.hint_trade ui.keybind.key.enter ui.sale.key_enter Alt ui.shop.hint_prices ui.keybind.key.escape ui.shop.hint_back ui.keybind.key.escape ui.sale.key_back ui.shop.hint_dbl ui.sale.key_click ui.shop.sell_hint
+  chosen: ui.shop.tab_buy
+  = windows: shop; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> server npc_closed {"npcId":"npc.smith","reason":"ended"}
+  = windows: -; target: -
+
+=== a new weapon is put on in the shop, and refused
+> button .shop-row[data-row="item.axe"]
+  = windows: shop; target: -
+> button .shop-window .rl-btn--primary
+  audio.ui("click")
+  send shop_buy {"npcId":"npc.smith","itemId":"item.axe","qty":1,"total":100}
+  = windows: shop; target: -
+> server inventory_delta {"revision":2,"reason":"shop_buy","upserted":[{"slot":"bag:2","itemId":"item.axe","instanceId":"00000000-0000-4000-8000-000000000009","qty":1}],"removed":[],"currency":400,"gained":[{"itemId":"item.axe","qty":1}]}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("coins")
+  people.gesture("npc.smith", "yes")
+  = windows: shop; target: -
+> 600 ms pass
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud room left of a window: 260px
+  = windows: shop; target: -
+> look at the shop
+  reads: ui.shop.deed_buy item.axe.name ui.inventory.rarity.common · ui.inventory.type.weapon ui.shop.replaces(item.club.name) ui.shop.now ui.shop.after ui.inventory.stat.patk 8 9 1 ui.shop.in_purse 500 ui.shop.price − 100 ui.shop.left 400 ui.keybind.key.enter ui.shop.equip_now ui.shop.keep_in_bag ui.shop.stamp_paid
+  chosen:  | ui.shop.qty_max(1)
+  = windows: shop; target: -
+> key Enter
+  send item_equip {"instanceId":"00000000-0000-4000-8000-000000000009"}
+  the key is taken
+  = windows: shop; target: -
+> server inventory_rejected {"action":"equip","reason":"level_too_low","i18nKey":"error.inventory.level_too_low","params":{"level":9}}
+  = windows: shop; target: -
+> look at the shop
+  reads: ui.shop.deed_buy item.axe.name ui.inventory.rarity.common · ui.inventory.type.weapon ui.shop.replaces(item.club.name) ui.shop.now ui.shop.after ui.inventory.stat.patk 8 9 1 ui.shop.in_purse 500 ui.shop.price − 100 ui.shop.left 400 error.inventory.level_too_low(9) ui.keybind.key.enter ui.shop.equip_now ui.shop.keep_in_bag ui.shop.stamp_paid
+  chosen:  | ui.shop.qty_max(1)
+  = windows: shop; target: -
+
+=== a refused trade and a blow in the shop
+> button .shop-row[data-row="item.club"]
+  = windows: shop; target: -
+> button .shop-window .rl-btn--primary
+  audio.ui("click")
+  = windows: shop; target: -
+> server shop_rejected {"action":"buy","reason":"not_enough_gold","i18nKey":"error.shop.not_enough_gold","params":{"missing":5}}
+  = windows: shop; target: -
+> server npc_closed {"npcId":"npc.smith","reason":"attacked"}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  notice ui.npc.interrupted
+  hud toast: ui.npc.interrupted
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -

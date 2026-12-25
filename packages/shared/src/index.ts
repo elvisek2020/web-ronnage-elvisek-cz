@@ -19,3 +19,5 @@ export * from './event-reward';
 export * from './hazards';
 export * from './draughts';
 export * from './bot-identity';
+// M4.20 (ADR 0082)
+export * from './features';

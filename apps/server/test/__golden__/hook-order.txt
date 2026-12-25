@@ -1,0 +1,20 @@
+subscribe: inventory events world npc quests hazards
+stageJoin: world quests
+spawned: world quests
+joinState spawn: events world quests hazards
+joinState takeover: inventory events world quests hazards
+joinState reconnect: inventory events world quests hazards
+release drop: hazards
+release takeover: world npc quests
+release reconnect: npc
+release linger: hazards world npc quests
+release drain: world npc quests
+left: quests
+report: inventory events world npc quests
+afterStep: inventory events world quests
+autosave: world quests
+closing maintenance: events
+closing shutdown: events
+before the last step of a shutdown: inventory
+settle: quests inventory events world
+dispose: inventory events world quests

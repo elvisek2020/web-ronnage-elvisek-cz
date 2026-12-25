@@ -79,6 +79,66 @@ describe.skipIf(!url)('BotRepository on PostgreSQL', () => {
     expect(await repo.profiles()).toEqual([]);
   });
 
+  it('renames only the living character of a bot and changes nothing but the name', async () => {
+    await empty();
+    const { db } = database;
+    const repo = createBotRepository(db);
+    const run = seed();
+    const created = await repo.create(botInput(5, run), new Date());
+    if (!created.ok) throw new Error('not created');
+    const { profile } = created;
+    const row = async (id: string) =>
+      (await db.select().from(character).where(eq(character.id, id)))[0];
+    const { name, nameKey } = botInput(5, run, 1).character;
+    const free = botInput(5, run, 2).character;
+
+    // A living player has the name: the index refuses it, whatever the case of the letters.
+    const [owner] = await db
+      .insert(account)
+      .values({ email: `rename-${run}@example.test`, passwordHash: 'x' })
+      .returning({ id: account.id });
+    if (!owner) throw new Error('no account');
+    try {
+      const { appearance, ...look } = botInput(5, run, 1).character;
+      const [player] = await db
+        .insert(character)
+        .values({ ...look, appearance: { ...appearance }, accountId: owner.id })
+        .returning();
+      if (!player) throw new Error('no character');
+      const before = await row(profile.characterId);
+      expect(await repo.rename(profile, { name: name.toUpperCase(), nameKey })).toBe('name_taken');
+      expect(await row(profile.characterId)).toEqual(before);
+
+      // A player's character is out of reach, even if the slot claimed it.
+      const claimed = { ...profile, accountId: owner.id, characterId: player.id, name };
+      expect(await repo.rename(claimed, free)).toBe('gone');
+      expect(await repo.rename({ ...claimed, accountId: profile.accountId }, free)).toBe('gone');
+      expect(await row(player.id)).toEqual(player);
+
+      // The name of a deleted character is free. Level, things, version and the last visit stay.
+      await db.update(character).set({ deletedAt: new Date() }).where(eq(character.id, player.id));
+      expect(await repo.rename(profile, { name, nameKey })).toBe('renamed');
+      expect(await row(profile.characterId)).toEqual({ ...before, name, nameKey });
+      expect(await repo.rename(profile, free)).toBe('gone');
+    } finally {
+      await db.delete(account).where(eq(account.id, owner.id));
+    }
+  });
+
+  it('two starts at once: one name goes to one bot', async () => {
+    await empty();
+    const repo = createBotRepository(database.db);
+    const run = seed();
+    const bots = await Promise.all(
+      [1, 2].map((slot) => repo.create(botInput(slot, run), new Date())),
+    );
+    const to = botInput(3, run).character;
+    const outcomes = await Promise.all(
+      bots.map(async (bot) => (bot.ok ? repo.rename(bot.profile, to) : 'not created')),
+    );
+    expect(outcomes.sort()).toEqual(['name_taken', 'renamed']);
+  });
+
   it('economy: money of bots only in its own line', async () => {
     await empty();
     const { db } = database;

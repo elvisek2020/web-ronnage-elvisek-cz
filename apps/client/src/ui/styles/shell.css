@@ -693,12 +693,13 @@
   background: rgb(3 5 7 / 55%);
 }
 
+/* dvh: what the bars of a tablet browser leave free, vh would reach under them. */
 .overlay__dialog {
   position: relative;
   align-self: center;
   justify-self: center;
   width: min(92vw / var(--ui-scale, 1), 40em);
-  max-height: min(88vh / var(--ui-scale, 1), 60em);
+  max-height: min(88dvh / var(--ui-scale, 1), 60em);
   padding: 1.4em 1.6em;
   overflow-y: auto;
   border: 1px solid var(--shell-edge);
@@ -779,6 +780,85 @@
   gap: 0.6em;
   justify-content: flex-end;
   margin-top: 1.4em;
+}
+
+/* The title and the buttons stand still, the body between them scrolls (shell-panel.ts). */
+.overlay__dialog:has(> .shell-panel--fixed) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.shell-panel--fixed,
+.shell-panel--fixed :has(.shell-panel__body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The padding keeps focus rings from being cut and the bar off the text. */
+.shell-panel--fixed .shell-panel__body {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -0.9em 0 -6px;
+  padding: 2px 0.9em 2px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 28px 0 32px; /* what comes into view stays clear of the fades */
+}
+
+/* --- scrolling boxes (settings, shell panels) ---------------------------------------------- */
+
+/* M4.15: what does not fit is announced: a thin bar that is always drawn (macOS hides its own) and a
+   fade on the edge that has more (`data-more`, shell-panel.ts). */
+:is(.settings__panels, .shell-panel__body)::-webkit-scrollbar {
+  width: 8px;
+}
+
+:is(.settings__panels, .shell-panel__body)::-webkit-scrollbar-track {
+  border-radius: 4px;
+  background: rgb(255 255 255 / 5%);
+}
+
+:is(.settings__panels, .shell-panel__body)::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: rgb(217 180 90 / 55%);
+}
+
+:is(.settings__panels, .shell-panel__body)::-webkit-scrollbar-thumb:hover {
+  background: rgb(217 180 90 / 80%);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  :is(.settings__panels, .shell-panel__body) {
+    scrollbar-color: rgb(217 180 90 / 55%) rgb(255 255 255 / 5%);
+    scrollbar-width: thin;
+  }
+}
+
+:is(.settings__panels, .shell-panel__body)[data-more] {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+
+  /* The second layer keeps the scrollbar column out of the fade. */
+  mask:
+    linear-gradient(
+        180deg,
+        transparent 0,
+        #000 var(--fade-top),
+        #000 calc(100% - var(--fade-bottom)),
+        transparent 100%
+      )
+      left / calc(100% - 8px) 100% no-repeat,
+    linear-gradient(#000, #000) right / 8px 100% no-repeat;
+}
+
+:is(.settings__panels, .shell-panel__body)[data-more~='up'] {
+  --fade-top: 28px;
+}
+
+:is(.settings__panels, .shell-panel__body)[data-more~='down'] {
+  --fade-bottom: 32px;
 }
 
 /* M4.8.1: the title holds the initial focus (about-panel.ts) without a focus ring. */

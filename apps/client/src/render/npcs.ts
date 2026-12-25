@@ -14,7 +14,7 @@ import type { NpcGuideEntry } from '@ronnage/content-schema';
 import type { CollisionGrid } from '@ronnage/shared';
 import { Group, MathUtils, Vector3, type Mesh, type Scene } from 'three';
 import type { Translate } from '../i18n/translator';
-import { npcPickId, type GroundPoint, type NpcLayer, type NpcMark } from '../npc/contracts';
+import type { GroundPoint, NpcLayer, NpcMark } from '../npc/contracts';
 import { nameplateVisible, type PickCandidate } from '../util/targeting';
 import type { AssetRegistry } from './assets/asset-registry';
 import { sharedAssetRegistry } from './assets/asset-registry';
@@ -35,6 +35,7 @@ import { NpcPlate } from './npc-plates';
 import type { RenderQuality } from './render-quality';
 import { angleDelta, lerpAngle, smoothingFactor } from './smoothing';
 import { worldCovered } from './world-cover';
+import { PICK_IDS } from './pick-ids';
 
 /** Figures on `medium`. */
 const MEDIUM_PEOPLE = 8;
@@ -300,7 +301,7 @@ export class NpcFigures implements NpcLayer {
     for (const { index, at, root, figure } of this.people) {
       if (!figure) continue;
       yield {
-        id: npcPickId(index),
+        id: PICK_IDS.person.id(index),
         x: at.x,
         y: root.position.y,
         z: at.z,
@@ -382,7 +383,7 @@ export class NpcFigures implements NpcLayer {
   /** Pick id of a person, null for nobody. */
   pickIdOf(npcId: string | null): number | null {
     const person = npcId === null ? undefined : this.byId.get(npcId);
-    return person ? npcPickId(person.index) : null;
+    return person ? PICK_IDS.person.id(person.index) : null;
   }
 
   /** The person whose drawn plate is under a client point (plates are over the canvas). */

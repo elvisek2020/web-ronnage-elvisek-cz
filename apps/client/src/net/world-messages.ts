@@ -4,9 +4,6 @@
  * `travel_rejected`) and the C→S `waystone_travel`. Shape checks never trust the wire beyond the
  * protocol contract: unknown reasons fall back, texts always come from the protocol table, ids
  * must look like content ids, numbers must be finite and sane. Null = ignore the message.
- *
- * Kept outside `connection.ts` (owned by the earlier milestones) so the parallel M4.9 / M4.10
- * merge cleanly: `watchWorldMessages` subscribes on the room the app gets from `onRoom`.
  */
 import {
   DISCOVERY_KINDS,
@@ -129,46 +126,6 @@ export function toTravelRejected(value: unknown): TravelRejectedMessage | null {
   const { seq } = message;
   if (typeof seq === 'number' && Number.isInteger(seq) && seq >= 0) rejected.seq = seq;
   return rejected;
-}
-
-/** The room subset the travel messages need (Colyseus room or a test fake). */
-export interface WorldMessageRoom {
-  onMessage<T>(type: string, callback: (payload: T) => void): unknown;
-}
-
-export interface WorldMessageHandlers {
-  discoveries(message: DiscoveriesMessage): void;
-  discoveryFound(message: DiscoveryFoundMessage): void;
-  travelState(message: TravelStateMessage): void;
-  travelRejected(message: TravelRejectedMessage): void;
-}
-
-/**
- * Subscribes the four M6.2 owner messages on `room`. Returns a stop function: after it (a new
- * room, leaving the world) late messages of this room are ignored.
- */
-export function watchWorldMessages(
-  room: WorldMessageRoom,
-  handlers: WorldMessageHandlers,
-): () => void {
-  let live = true;
-  const relay = <T>(
-    type: string,
-    parse: (value: unknown) => T | null,
-    handle: (message: T) => void,
-  ) =>
-    room.onMessage(type, (payload: unknown) => {
-      if (!live) return;
-      const parsed = parse(payload);
-      if (parsed) handle(parsed);
-    });
-  relay('discoveries', toDiscoveries, (m) => handlers.discoveries(m));
-  relay('discovery_found', toDiscoveryFound, (m) => handlers.discoveryFound(m));
-  relay('travel_state', toTravelState, (m) => handlers.travelState(m));
-  relay('travel_rejected', toTravelRejected, (m) => handlers.travelRejected(m));
-  return () => {
-    live = false;
-  };
 }
 
 /** The `waystone_travel` payload (`seq` from the movement intent counter, ADR 0040). */

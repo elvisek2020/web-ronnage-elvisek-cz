@@ -1,8 +1,9 @@
 /** M4.19: the in-memory BotRepository against the shared cases, and who the bots are (bots/roster.ts). */
 import { BOTS_LIMITS } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
-import { newBotInput } from '../src/bots/roster';
-import { createMemoryBotRepository } from '../src/persistence';
+import { hasWrittenName, newBotInput, writtenBotNames } from '../src/bots/roster';
+import type { NewBotInput } from '../src/bots/types';
+import { createMemoryBotRepository, createMemoryCharacterRepository } from '../src/persistence';
 import { describeBotRepository } from './bots-repository-cases';
 import { RICH_APPEARANCE, testContent, withRichAppearance } from './fixtures';
 
@@ -14,8 +15,11 @@ describe('newBotInput', () => {
   const content = withRichAppearance(testContent());
   const all = (attempt: number) =>
     Array.from({ length: BOTS_LIMITS.maxBots }, (_, slot) =>
-      newBotInput(content, 'cesta', slot, attempt),
+      usable(newBotInput(content, { seed: 'cesta' }, slot, attempt)),
     );
+  function usable(input: NewBotInput | 'skip' | null): NewBotInput | null {
+    return input === 'skip' ? null : input;
+  }
 
   it('gives every slot its own name, also after a taken one, and always the same', () => {
     const names = [all(0), all(1), all(2)].flat().flatMap((i) => i?.character.nameKey ?? []);
@@ -49,5 +53,57 @@ describe('newBotInput', () => {
       1,
     );
     expect(new Set(inputs.map((input) => input.email)).size).toBe(inputs.length);
+  });
+
+  it('takes the written names first: its own, then the spare ones, then the seed', () => {
+    const own = Array.from({ length: BOTS_LIMITS.maxBots }, (_, i) => `Bot${letters(i)}`);
+    const roster = { seed: 'cesta', names: [...own, 'Mrkvous', 'Bubla', 'Šupin'] };
+    const names = (slot: number) =>
+      Array.from({ length: 5 }, (_, attempt) => newBotInput(content, roster, slot, attempt)).map(
+        (input) => (input === 'skip' ? 'skip' : input?.character.name),
+      );
+    expect(names(0).slice(0, 4)).toEqual([own[0], 'Mrkvous', 'Bubla', 'Šupin']);
+    expect(names(1).slice(0, 4)).toEqual([own[1], 'Bubla', 'Šupin', 'Mrkvous']);
+    const seeded = newBotInput(content, { seed: 'cesta' }, 1, 0);
+    expect(names(1)[4]).toBe(seeded === 'skip' ? 'skip' : seeded?.character.name);
+    // The look belongs to the slot, whatever the name.
+    const written = usable(newBotInput(content, roster, 1, 0));
+    const other = usable(newBotInput(content, roster, 1, 1));
+    expect(written?.character.appearance).toEqual(other?.character.appearance);
+    // A list shorter than the slots: the rest go straight to the seed. It ends some day.
+    expect(writtenBotNames(content, { seed: 'cesta', names: ['Bubla'] }, 7)).toEqual([]);
+    expect(newBotInput(content, roster, 0, 1000)).toBeNull();
+    expect(hasWrittenName(roster, 'ŠUPIN')).toBe(true);
+    expect(hasWrittenName(roster, 'Supin')).toBe(false);
+  });
+});
+
+/** 0 → aa, 1 → ab, …: names have no digits. */
+function letters(index: number): string {
+  return String.fromCharCode(97 + Math.floor(index / 26), 97 + (index % 26));
+}
+
+describe('memory BotRepository over the characters', () => {
+  it('renames the character itself, keeps all it has and never takes the name of a player', async () => {
+    const characters = createMemoryCharacterRepository();
+    const repo = createMemoryBotRepository({ characters });
+    const bot = newBotInput(testContent(), { seed: 'test', names: ['Knedla'] }, 0, 0);
+    if (!bot || bot === 'skip') throw new Error('no usable name');
+    const player = await characters.create(
+      { ...bot.character, accountId: 'player', name: 'Houba', nameKey: 'houba' },
+      1,
+    );
+    const created = await repo.create(bot, new Date(0));
+    if (!created.ok || !player.ok) throw new Error('not created');
+    const { profile } = created;
+    const before = await characters.findOwned(profile.accountId, profile.characterId);
+
+    expect(await repo.rename(profile, { name: 'HOUBA', nameKey: 'houba' })).toBe('name_taken');
+    expect(await repo.rename(profile, { name: 'Mrkvous', nameKey: 'mrkvous' })).toBe('renamed');
+    expect(await characters.findOwned(profile.accountId, profile.characterId)).toEqual({
+      ...before,
+      name: 'Mrkvous',
+    });
+    expect(await characters.findOwned('player', player.character.id)).toEqual(player.character);
   });
 });

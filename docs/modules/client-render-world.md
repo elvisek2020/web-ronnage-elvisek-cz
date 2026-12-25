@@ -51,14 +51,14 @@ nízká kvalita zůstává levná (ploché barvy, procedurální modely).
 Specifikace: [M4.15](../milestones/M4.15.md) §5. Hráč nesmí vidět rozestavěný svět ani procedurální
 náhrady, dokud se skutečné modely načítají.
 
-| Část                     | Soubor (`apps/client/src/`)                                                                        |
-| ------------------------ | -------------------------------------------------------------------------------------------------- |
-| Obrazovka a clona        | `ui/world-loading.ts`, `ui/world-loading-model.ts` (fáze a váhy), `ui/styles/world-loading.css`    |
-| Co se stahuje kdy        | `render/assets/preload.ts` (`preloadFirstEntry`, `prefetchWorldWhenIdle`, `prefetchQuietly`)       |
-| Kdy je svět hotový       | `render/world-readiness.ts` (`WorldReadiness`, `SelfPlace`), `WorldView.cover` / `uncover`         |
-| Zakrytý svět             | `render/world-cover.ts` (fáze `none` / `build` / `draw`)                                           |
-| Prolnutí pozdních modelů | `render/entity-fx.ts` `fadeIn` (postavy), `render/world/look-fade.ts` (rekvizity)                  |
-| Zapojení                 | `app.ts` (`openWorld`, `prepareScene`, `coverWorld`, `worldOpened`, `relocated`, `syncTravelVeil`) |
+| Část                     | Soubor (`apps/client/src/`)                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| Obrazovka a clona        | `ui/world-loading.ts`, `ui/world-loading-model.ts` (fáze a váhy), `ui/styles/world-loading.css` |
+| Co se stahuje kdy        | `render/assets/preload.ts` (`preloadFirstEntry`, `prefetchWorldWhenIdle`, `prefetchQuietly`)    |
+| Kdy je svět hotový       | `render/world-readiness.ts` (`WorldReadiness`, `SelfPlace`), `WorldView.cover` / `uncover`      |
+| Zakrytý svět             | `render/world-cover.ts` (fáze `none` / `build` / `draw`)                                        |
+| Prolnutí pozdních modelů | `render/entity-fx.ts` `fadeIn` (postavy), `render/world/look-fade.ts` (rekvizity)               |
+| Zapojení                 | `app.ts` (`openWorld`, `prepareScene`, `coverWorld`, `worldOpened`, `relocated`, `closeVeil`)   |
 
 **Vstup do světa**
 
@@ -440,7 +440,8 @@ seznam úkolů na chvíli zavřený (rychlý návrat), nechá poslední obraz st
   je vidět (`inSight`, 12 m, postava k němu dojde), nebo totem síně slávy do 5 m, je-li blíž ([client-fame.md](client-fame.md)) → ostatní kořist.
 - **Výběr myší** (`preferObjectHit` v `util/targeting.ts`): živý tvor, člověk i vlastní kořist u předmětu mají přednost
   (klik v boji nesmí postavu odvést), mrtvola nikdy, jiný hráč jen když je blíž; předmět vyhraje, když stojí aspoň 5 m před nimi. Vysoká úzká věc má
-  dva malé objemy nad sebou místo jednoho širokého. Totem síně slávy bere klik až po tom všem (`totemTakesClick`).
+  dva malé objemy nad sebou místo jednoho širokého. Věc funkce (`WorldLayer`, [client-host.md](client-host.md#vrstva-3d-světa)) se řadí
+  k předmětům úkolů, nebo až za všechno (`lastTakesClick`, totem síně slávy).
 - **Použitý je bod, ne celý předmět** (`used(předmět, bod, čas)`): po posledním potřebném kusu nadbytečné body jen zmizí, bez
   jisker a bez rozsvícení.
 - **Konec kanálu se může ztratit** (výpadek spojení): `QuestWorld.reset()` volá aplikace po každém `self` a v nové místnosti,

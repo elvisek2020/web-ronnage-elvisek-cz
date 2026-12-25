@@ -32,6 +32,12 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
   v jednom souboru; ICU MessageFormat, čeština
   má tři plurálové tvary `one`/`few`/`other`).
 - **Klient** (`apps/client`) jen renderuje a posílá záměry. Neimportuje `@ronnage/sim` ani server.
+- **Funkce se připojují k hostiteli** (M4.20, ADR 0082), na serveru i v klientovi ve složce `apps/<app>/src/features/<id>/`:
+  `feature.ts` ji zapojuje, `public.ts` je jediné, co smí vidět ostatní, seznam je v `features/index.ts`. `ZoneRoom.ts`, `app.ts`,
+  `net/connection.ts` ani `render/world-view.ts` se kvůli nové funkci **neotevírají**. Když to bez nich nejde, chybí háček (potřebují ho dvě
+  funkce) nebo token (stačí jedna). Hostitel žádnou funkci nezná jménem. Strop řádků `LINE_RATCHET` obou souborů jen klesá.
+- **Nikdy nevyjmenovávej ostatní:** co ukončí vlastní záměr, které okno ustoupí, co zavře `Esc` a co vezme `F`, řekne funkce hostiteli sama;
+  příčiny v `release` se naopak vypisují vždy.
 - Pohyb předmětů a měny jen přes InventoryService v DB transakci + ledger.
 - **Assety** (ADR 0014): do repa jen výstup `tools/asset-pipeline` (`apps/client/public/game/`)
   se záznamem v `content/assets.yaml` (licence jen `CC0-1.0`/`OFL-1.1`, vlastní dílo `LicenseRef-RonnAge` s `own: true`, důkaz v `content/licenses/`).
@@ -45,6 +51,15 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
 Postupuj podle `docs/modules/_template.md`: zkopíruj `packages/sim/src/modules/_template`,
 přidej schémata (protocol, content-schema), zaregistruj modul v
 `packages/sim/src/modules/registry.ts`, napiš testy a `docs/modules/<id>.md`.
+
+Mimo simulaci přidej podle potřeby dvě složky a po jednom řádku do obou `features/index.ts`:
+
+- **server** `apps/server/src/features/<id>/feature.ts` (`defineServerFeature`: zprávy klienta, načtení při vstupu, stav po `self`, `release`,
+  zápisy při vypnutí), návod a háčky v `docs/modules/host.md`. V `after` má aspoň `inventory`.
+- **klient** `apps/client/src/features/<id>/feature.ts` (`defineClientFeature`: zprávy serveru, okna, `Esc`, klik, `F`, vrstva 3D světa), návod
+  v `docs/modules/client-host.md`. Id výběru dostane rozsah v `render/pick-ids.ts`.
+
+Každá nová funkce má vlastní scénu v záznamu serveru i klienta; řádky jiných oblastí se v nich nesmějí změnit.
 
 Příkazy se zpracují před první fází ticku; příkaz zařazený během kroku čeká na další tick. Systémy běží
 podle fáze, `order`, pořadí modulů (`dependsOn`, shoda podle id). Současné pořadí, na kterém moduly
@@ -78,6 +93,13 @@ Základ:
 - `pnpm content:check` / `pnpm content:build` – validace YAML a referencí / zápis
   `content/dist/content.bundle.json`.
 - `pnpm test` – Vitest (projekty: `pnpm vitest run --project sim` apod.).
+- **Záznamy a zlaté seznamy** (M4.20, jak je číst: `docs/milestones/M4.20.md` §3), porovnání, které nic nezapíše:
+  `CI=true pnpm vitest run --project server zone-trace golden --maxWorkers=2` (co celá místnost pošle, zařadí a uloží),
+  `CI=true pnpm vitest run --project client app-trace golden --maxWorkers=2` (skutečný klient bez obrazu, asi 1,9 GB paměti),
+  `CI=true pnpm vitest run golden` (všechny seznamy: zprávy, metriky, pole Schema, pořadí háčků, povrchy, id výběru).
+  Červený záznam je změněné chování, ne starý soubor: nejdřív důvod pro **každý** řádek, teprve pak `-u`, nikdy naslepo.
+- `node tools/coupling/count.mjs <základ> [vlastní globy…]` – kolik míst v cizích souborech funkce otevřela (při každém sloučení, cíl v `app.ts`
+  a `ZoneRoom.ts` je 0).
 - `pnpm build` – content bundle + build serveru (tsup) a klienta (Vite).
 - `pnpm db:generate` / `pnpm db:migrate` – Drizzle migrace (`apps/server/drizzle`, commitují se).
 - `pnpm map:generate` – deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá
@@ -173,8 +195,8 @@ Pravidla změn:
 
 ### Připojení a protokol
 
-Před změnou čti: ADR 0005, 0006, 0007, `docs/CONTRACTS.md` („Integration constants“),
-`docs/modules/presence.md`, `aoi.md`, `spatial.md`.
+Před změnou čti: ADR 0005, 0006, 0007, 0082 (hostitel funkcí), `docs/CONTRACTS.md` („Integration constants“),
+`docs/modules/presence.md`, `aoi.md`, `spatial.md`, `host.md` (háčky místnosti, kdo vlastní kterou zprávu), `client-host.md`.
 
 - Room `zone` je singleton (ADR 0006 §7), join options `{protocolVersion, accessToken, characterId,
 resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v pořadí: nesoulad verze 4001, chybné
@@ -221,8 +243,8 @@ aggressive, targetId, rare, casting, castMs, eventMob`. `targetId` = cíl auto-�
 ### Pohyb, běh a sezení
 
 Před změnou čti: ADR 0007, 0008, 0012, 0016 (běh), 0022 (WASD), 0025 (sezení a dodatek M4.9),
-`docs/modules/movement.md`, `locomotion.md`, `rest.md`, `client-steer.md`, `client-mouse.md`;
-milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
+`docs/modules/movement.md`, `locomotion.md`, `rest.md`, `client-steer.md`, `client-mouse.md`,
+`client-host.md` (tabulka vlastních záměrů); milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
 
 **Cesty (`move_to`)**
 
@@ -445,8 +467,8 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   (`NeededItems`), do soupisu nejde, vzácné věci jen ručně a s otázkou.
 - **Klient** (`apps/client/src/{npc,shop}`, `ui/{npc,shop,ledger}`, `render/npcs.ts`): mluvit = levý i pravý klik
   na postavu nebo jmenovku a `F` nebo mezerník (akce `pickup`, jen když do 6 m neleží vlastní kořist). Id výběru je `-1000 − index`
-  a nikdy nejde na server. Každé místo v `app.ts`, které pošle jiný vlastní záměr, volá i
-  `active.npc.controller.otherIntent()`; `self`, nová místnost a smrt `controller.reset()`.
+  a nikdy nejde na server. Zapojení drží `features/npc/feature.ts`; vlastní záměr hráče jde vždy přes `intents.start(druh, …)`
+  (`host/intents.ts`), cestu k postavě pak ukončí hostitel. Rozhovor slyší jiná funkce přes token `NPC_TALK`.
 - Rozhovor, obchod, Úkoly, síň slávy, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
   cestovního kamene je pod nimi skrytý. V rozhovoru platí `1`–`9` a `0` pro řádky (skupiny v pořadí `DIALOGUE_GROUPS`: příběh, vedlejší úkoly, zakázky, obchod, otázky; odevzdání první ve své skupině), v obchodu zůstávají liště; `I`
   v obchodu dá fokus do batohu. `F` a mezerník v rozhovoru a u úkolu stisknou řádek jako `Enter` (ne podržené, ne
@@ -554,7 +576,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 - Věnec za splněný úkol, kapitola a název oblasti sdílí jednu frontu (`moment-queue.ts`), nikdy dva naráz. Novou úroveň
   z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Odměna `quest_reward` nemá řádek „Získáno“.
 - Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `F` (akce `pickup`) bere vlastní kořist → předmět úkolu
-  na dosah → člověka → totem síně slávy (5 m) nebo předmět s viditelným popiskem (12 m), co je blíž → ostatní kořist. Vlastní jiný záměr hráče volá i `questWorld.cancelIntent()`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
+  na dosah → člověka → totem síně slávy (5 m) nebo předmět s viditelným popiskem (12 m), co je blíž → ostatní kořist. Pořadí je `KEY_ORDER` (`host/parts.ts`), v boji u totemu platí výjimka z `client-fame.md`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
 
 ### Svět a cestování
 
@@ -724,12 +746,14 @@ Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bo
   chráněnou kořist, nikdy nemluví. Každé pravidlo ustupování má test (`mind.test.ts`), nové přidej také.
 - Vzácného tvora nikdy nenapadne žádný bot (ani v zátěžovém testu) a úkol s honem nevezme (`src/rare.ts`). Ze žhavé země boti do vteřiny
   sejdou a cíl na ní nemají (`StepOff`, `hurtingGroundOf` v `tools/loadtest/src/hazards.ts`; `pnpm loadtest` se nemění).
-- `roster.seed` v `content/bots.yaml` se po nasazení nemění (jména botů). Zpráva o testu má vždy řádek kroku, který zastavila pojistka.
+- Jména botů jsou psaný seznam `roster.names` v `content/bots.yaml` (pravidla jako jména hráčů, hlídá `content:check`); bota s jiným jménem
+  přejmenuje start serveru. `roster.seed` (vzhled, záložní jména) se po nasazení nemění. Zpráva o testu má vždy řádek kroku, který zastavila pojistka.
 - Hráči nesmí překážet: klik na něj platí až po všem ostatním, na mapách je menší a šedozelený, bez nápisu o nové úrovni.
 - Síň slávy: `GET /api/hall-of-fame` (jen s ověřeným e-mailem), jeden dotaz nejvýš za 60 s, nikdy účet ani e-mail. Okno se otevírá jen u **totemu**
   (`fame_totem`, rekvizita mapy, právě jeden v každé oblasti `town`: `FAME_TOTEMS` v `tools/map-gen/src/totems.ts`, poslední krok generátoru), v herní nabídce není.
   Je to věc klienta bez zprávy serveru: dosah, klávesa i zavření platí jako u rozhovoru (`fame/totem-visit.ts`), id výběru `−300 − index` nikdy nejde na server.
-  Totem nikdy nebere klik ani `F` boji, kořisti, lidem a předmětům úkolů. Každé místo v `app.ts`, které zavírá `active.quests.close()`, zavírá i `active.fame.close()`.
+  Totem nikdy nebere klik ani `F` boji, kořisti, lidem a předmětům úkolů. Zapojení: `features/fame/feature.ts`,
+  jmenovky jsou vrstva 3D světa `totems`.
 
 ### Události (invaze a násobek XP)
 
@@ -873,8 +897,8 @@ M4.11.
 
 ### Klient a HUD
 
-Před změnou čti: ADR 0013, 0016, 0022, 0025, 0043, 0047, `docs/modules/client-shell.md` (obrazovky, `Esc`,
-nastavení, zvuk, vykreslování), `client-hud.md` (rozložení, tokeny šířek), `client-nav.md`,
+Před změnou čti: ADR 0013, 0016, 0022, 0025, 0043, 0047, 0082, `docs/modules/client-shell.md` (obrazovky, `Esc`,
+nastavení, zvuk, vykreslování), `client-host.md` (funkce, okna, záměry, `F`, vrstvy 3D světa), `client-hud.md` (rozložení, tokeny šířek), `client-nav.md`,
 `client-mouse.md`, `client-tutorial.md` a `client-<oblast>.md`; milníky M4.4, M4.5, M4.8, M4.9, M4.11,
 M4.13, M4.14.
 
@@ -891,6 +915,7 @@ M4.13, M4.14.
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
   tažení → horní překryv → herní nabídku → otázku a soupis v obchodu → obchod i s rozhovorem → rozhovor →
   otázku „Zahodit úkol?“ → okno Úkoly → síň slávy → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
+  Kroky oken si okna přinášejí sama (`EscapePart`, `ESCAPE_ORDER`), `ui/escape.ts` žádné nezná.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`, ADR 0055): WASD pohyb, `X` stop, `R` běh nebo chůze, `V` sednout,
@@ -920,6 +945,9 @@ M4.13, M4.14.
 - Lobby má dvě obrazovky kolem jednoho náhledu postavy (`ui/lobby/select-view.ts`, `create-view.ts`). Otevře se s naposledy hranou postavou
   (`lastPlayedAt` ze serveru, `initialSelection`).
 - Odhlásit se jde jen z úvodní obrazovky a obrazovky neověřeného e-mailu, vždy s otázkou (`ui/logout-dialog.ts`); herní nabídka má jen „Opustit svět“.
+- **Velké okno** (`WindowPart` se skupinou `large`) hlásí hostiteli `opened`/`closed` a o sobě řekne, co dělá kolem sebe: ztmaví svět, skryje
+  jmenovky, zakryje chat, posune obraz. Žádné okno nezavírá jiné jménem. Co v HUD zakrývá jmenovky světa, má atribut `data-hud-solid`.
+- Stav, na kterém záleží, ber ze zprávy nebo ze `selfChanged`, nikdy z `frame`: skrytá karta žádný snímek nekreslí.
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
   (`ShellPanel` = `settings|about`, `openShellPanel(kind, context, variant, {tab?})`), samostatný panel
   Ovládání není. Nastavení, „Správa hry“ i „Zpětná vazba“ se z herní nabídky otevírají **nad ní**
@@ -1025,12 +1053,14 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 ### Provoz
 
 Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup/README.md`,
-`docs/CONTRACTS.md` („Server config“, „Compose“).
+`docs/CONTRACTS.md` („Server config“, „Compose“), `docs/modules/host.md` (start nanečisto, úložiště, čekání při vypnutí).
 
 - Konfigurace z env validovaná Zodem v `apps/server/src/config.ts`; výchozí hodnoty v `.env.example`
   a v README (env tabulka). Nová proměnná = config, `.env.example`, compose i env tabulka.
 - Repozitáře mají Drizzle i paměťovou implementaci (`persistence/<x>.ts`, `memory-<x>.ts` pro testy);
-  změna rozhraní nebo chování patří do obou.
+  změna rozhraní nebo chování patří do obou. Úložiště funkce má token v `rooms/host/tokens.ts` a řádek `.set(…)` v `src/index.ts`. Start ukončí
+  chyba funkce i zpráva bez jediného vlastníka (zkouška nanečisto před `listen`), v produkci i chybějící úložiště (`requireStores`).
+- Údržba i SIGTERM čekají na jeden seznam zápisů (`ZoneRoom.writesSettled`); nový zápis funkce patří do `settle` nebo `settleBeforeSaves`.
 - Spojení s DB ztracené uprostřed transakce smí shodit jen tu transakci: `createDatabase` má posluchač `error` na
   každém klientovi poolu (jinak výpadek PostgreSQL ukončí proces).
 - `GET /health` → `{status, version, db}`, při výpadku DB 503. `/metrics` jen na interním listeneru
@@ -1062,7 +1092,7 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
 
 ## Workflow
 
-- Před změnou modulu si přečti `docs/modules/<id>.md` a relevantní ADR.
+- Před změnou modulu si přečti `docs/modules/<id>.md` a relevantní ADR, před novou funkcí mimo simulaci `docs/modules/host.md` a `client-host.md`.
 - Malé kroky: jeden milník = více PR, každý PR s testy. Testy jsou deterministické (seed, `ManualClock`).
 - Před commitem: `pnpm check` (minimálně `pnpm content:build && pnpm test && pnpm content:check && pnpm lint:boundaries`;
   bez čerstvého `content/dist` se testy nad skutečnou mapou přeskočí nebo čtou starou).

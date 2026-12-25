@@ -1,9 +1,9 @@
 /**
  * M5 zone room adapter for loot, inventory and equipment (docs/milestones/M5.md §6.3–§6.5,
- * ADR 0027, ADR 0028). Keeps `ZoneRoom` thin, like `ZoneSocial`: the room calls
- * `loadJoinInventory` in onAuth, `subscribe` once in onCreate (after its own sim subscriptions),
- * `sendFull` after `self` on takeover and reconnection, `handleTickReport` / `afterStep` after
- * every sim step and `drain` on disposal.
+ * ADR 0027, ADR 0028). The room calls `loadJoinInventory` in onAuth and `drain` on disposal;
+ * `features/inventory/feature.ts` puts the rest behind its host (docs/modules/host.md): `subscribe`
+ * once (after the room's own sim subscriptions), `sendFull` after `self` on takeover and
+ * reconnection, `handleTickReport` / `afterStep` after every sim step.
  *
  * The database decides first, the sim applies second: `inventory.mutation_requested` → ONE
  * InventoryService transaction (`repository.apply`, never awaited inside the tick) → the system

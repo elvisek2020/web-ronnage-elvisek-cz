@@ -6,7 +6,7 @@
 import type { MapProp } from '@ronnage/content-schema';
 
 export interface FameTotem {
-  /** Order in the map; the pick id counts from it. */
+  /** Order in the map, and in the pick ids (`PICK_IDS.totem`). */
   readonly index: number;
   readonly x: number;
   readonly z: number;
@@ -16,21 +16,6 @@ export function totemsOf(props: readonly MapProp[]): FameTotem[] {
   return props
     .filter(({ model }) => model === 'fame_totem')
     .map(({ x, z }, index) => ({ index, x, z }));
-}
-
-/**
- * Pick and label ids: `-300 - index`, between the labels of the waystones (-1 …) and the quest objects (-500 …,
- * `quests/contracts.ts`). Never sent to the server.
- */
-const TOTEM_PICK_ID_BASE = -300;
-const TOTEM_PICK_ID_COUNT = 200;
-
-export const totemPickId = (index: number): number => TOTEM_PICK_ID_BASE - index;
-
-/** Index of a pick id, null for any other id. */
-export function totemOfPickId(id: number): number | null {
-  const index = TOTEM_PICK_ID_BASE - id;
-  return Number.isInteger(index) && index >= 0 && index < TOTEM_PICK_ID_COUNT ? index : null;
 }
 
 /** The nearest totem within `radiusM`, null = none. */

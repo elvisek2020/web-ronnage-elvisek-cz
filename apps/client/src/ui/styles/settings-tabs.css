@@ -5,7 +5,8 @@
  *
  * Tab column | panels; below 620 px panel width (container query, keep in sync with
  * NARROW_PANEL_PX in settings-panel.ts) a horizontal strip above the panels. The dialog has one
- * fixed height for all tabs, so switching tabs never makes it jump; only the panels scroll.
+ * fixed height for all tabs, so switching tabs never makes it jump; only the panels scroll
+ * (their bar and the fade: „scrolling boxes“ in shell.css).
  * A tab is a stack of cards or two columns of them (`settings-layout.ts`, from 1000 px panel width).
  */
 
@@ -15,7 +16,7 @@
   display: flex;
   flex-direction: column;
   width: min(1460px, 92vw / var(--ui-scale, 1));
-  height: min(700px, 86vh / var(--ui-scale, 1));
+  height: min(700px, 86dvh / var(--ui-scale, 1));
   max-height: none;
   overflow: hidden;
 }
@@ -33,7 +34,7 @@
     justify-self: end;
     /* 100 px above and below: clear of the round toggles in the top-right corner. */
     width: min(1460px, calc(100vw / var(--ui-scale, 1) - 28em - 10vw / var(--ui-scale, 1)));
-    height: min(700px, calc(100vh / var(--ui-scale, 1) - 200px));
+    height: min(700px, calc(100dvh / var(--ui-scale, 1) - 200px));
     margin-right: clamp(32px, 5vw / var(--ui-scale, 1), 120px);
   }
 }
@@ -149,58 +150,6 @@
   padding: 0 0.6rem 0.25rem 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-/* M4.15: what does not fit is announced: a thin bar that is always drawn (macOS hides its own) and a
-   fade on the edge that has more (`data-more`, settings-panel.ts). */
-.settings__panels::-webkit-scrollbar {
-  width: 8px;
-}
-
-.settings__panels::-webkit-scrollbar-track {
-  border-radius: 4px;
-  background: rgb(255 255 255 / 5%);
-}
-
-.settings__panels::-webkit-scrollbar-thumb {
-  border-radius: 4px;
-  background: rgb(217 180 90 / 55%);
-}
-
-.settings__panels::-webkit-scrollbar-thumb:hover {
-  background: rgb(217 180 90 / 80%);
-}
-
-@supports not selector(::-webkit-scrollbar) {
-  .settings__panels {
-    scrollbar-color: rgb(217 180 90 / 55%) rgb(255 255 255 / 5%);
-    scrollbar-width: thin;
-  }
-}
-
-.settings__panels[data-more] {
-  --fade-top: 0px;
-  --fade-bottom: 0px;
-
-  /* The second layer keeps the scrollbar column out of the fade. */
-  mask:
-    linear-gradient(
-        180deg,
-        transparent 0,
-        #000 var(--fade-top),
-        #000 calc(100% - var(--fade-bottom)),
-        transparent 100%
-      )
-      left / calc(100% - 8px) 100% no-repeat,
-    linear-gradient(#000, #000) right / 8px 100% no-repeat;
-}
-
-.settings__panels[data-more~='up'] {
-  --fade-top: 28px;
-}
-
-.settings__panels[data-more~='down'] {
-  --fade-bottom: 32px;
 }
 
 .settings__tabpanel {

@@ -32,10 +32,11 @@ import type { SettingsStore } from '../../settings/settings-store';
 import { button, el, type Screen } from '../dom';
 import type { Fullscreen, InstallHint } from '../fullscreen';
 import { icon, type IconName } from '../icons';
+import { watchScrollEdges } from '../shell-panel';
 import { createSoundButton } from '../sound-button';
 import { createControlsSection, createInterfaceSection } from './controls-section';
 import { createFullscreenRow } from './fullscreen-row';
-import { createKeyOverview, settingsCard, settingsColumns, scrollEdges } from './settings-layout';
+import { createKeyOverview, settingsCard, settingsColumns } from './settings-layout';
 import {
   SETTINGS_TABS,
   SETTINGS_TABS_LABEL_KEY,
@@ -556,20 +557,8 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     resize.observe(element);
   }
 
-  // M4.15: which edge of the scrolling content has more (settings-tabs.css fades it).
-  const markEdges = () => {
-    const { scrollTop, scrollHeight, clientHeight } = panelsBox;
-    const more = scrollEdges(scrollTop, scrollHeight, clientHeight);
-    if (more === '') panelsBox.removeAttribute('data-more');
-    else panelsBox.setAttribute('data-more', more);
-  };
-  panelsBox.addEventListener('scroll', markEdges, { passive: true });
-  let edges: ResizeObserver | null = null;
-  if (typeof ResizeObserver !== 'undefined') {
-    edges = new ResizeObserver(markEdges);
-    // A hidden panel has no size, so switching the tab is seen too.
-    for (const box of [panelsBox, ...tabPanels.values()]) edges.observe(box);
-  }
+  // M4.15: a hidden panel has no size, so switching the tab is seen too.
+  const stopEdges = watchScrollEdges(panelsBox, tabPanels.values());
 
   const render = (settings: ClientSettings) => {
     const model = settingsPanelModel(settings, store.loaded);
@@ -612,7 +601,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       fullscreenRow?.destroy();
       sound.destroy();
       resize?.disconnect();
-      edges?.disconnect();
+      stopEdges();
       controlsSection.destroy();
       interfaceSection.destroy();
     },

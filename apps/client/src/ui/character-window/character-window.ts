@@ -48,7 +48,7 @@ import {
 import type { CharacterPreviewSubject } from '../../render/character-preview';
 import { timerFraction, type Timer } from '../../skills/skill-state';
 import { itemArt } from '../art-icon';
-import { el } from '../dom';
+import { el, leftInHud } from '../dom';
 import type { DragLayer, DragPayload } from '../drag';
 import { icon } from '../icons';
 import { createTooltipHost } from '../inventory/item-tooltip';
@@ -586,9 +586,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       return state.open ? panel.offsetHeight : 0;
     },
     get left() {
-      if (!state.open) return null;
-      const { left, width } = panel.getBoundingClientRect();
-      return width > 0 ? Math.round((left * panel.offsetWidth) / width) : null;
+      return state.open ? leftInHud(panel) : null;
     },
     toggle: (section) => apply(toggleSection(state, section), true),
     toggleWindow: () => apply(toggleWindow(state), true),

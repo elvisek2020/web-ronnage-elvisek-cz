@@ -1,0 +1,188 @@
+=== the trip from stone to stone
+> server discovery_found {"kind":"waystone","id":"far","xp":0}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  world.setOwnPlateHidden(true)
+  world.playWaystoneAwakening("far")
+  audio.levelUp()
+  hud discovery: ui.discovery.toast_title waystone.far ui.discovery.waystone(waystone.far)
+  hud area: -
+  chat: ui.discovery.journal_waystone(waystone.far)
+  = windows: -; target: -
+> the character stands at the waystone
+  world.upsert player 7 {x:38,z:23}
+  audio.setSelfPosition(38, 23)
+  key in the world: totem 0
+  = windows: -; target: -
+> 300 ms pass
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> 6000 ms pass (the discovery goes)
+  http PUT /api/settings tracking
+  world.setOwnPlateHidden(false)
+  hud discovery: -
+  = windows: -; target: -
+> button .travel-panel__go
+  audio.ui("click")
+  send waystone_travel {"to":"far","seq":1}
+  = windows: -; target: -
+> server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  hud travel: channel
+  = windows: -; target: -
+> 3900 ms pass
+  hud loading: veil
+  = windows: -; target: -
+> server: arrived
+  world.upsert player 7 {x:178,z:60}
+  audio.setSelfPosition(178, 60)
+  world.cover(4)
+  key in the world: -
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  = windows: -; target: -
+> that place is built
+  = windows: -; target: -
+> 400 ms pass
+  hud loading: -
+  hud travel: panel ui.travel.panel_title · waystone.far: waystone.near
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> button .travel-panel__go
+  = windows: -; target: -
+> server travel_rejected {"reason":"cooldown","i18nKey":"error.travel_cooldown","params":{"seconds":59}}
+  notice error.travel_cooldown
+  hud toast: error.travel_cooldown(59)
+  = windows: -; target: -
+
+=== the trip is interrupted, and one from the atlas
+> button .travel-panel__go
+  audio.ui("click")
+  send waystone_travel {"to":"far","seq":1}
+  = windows: -; target: -
+> server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  hud travel: channel
+  = windows: -; target: -
+> server travel_state {"to":null,"castMs":0,"remainingMs":0,"cooldownMs":0,"reason":"attacked"}
+  notice ui.travel.interrupted
+  hud toast: ui.travel.interrupted
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  = windows: -; target: -
+> key KeyM (map)
+  key in the world: -
+  hud buttons: map
+  = windows: map; target: -
+> a stone in the list
+  audio.ui("click")
+  send waystone_travel {"to":"far","seq":2}
+  = windows: map; target: -
+> server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  key in the world: totem 0
+  hud travel: channel
+  hud buttons: -
+  = windows: -; target: -
+> 3900 ms pass (the veil falls)
+  http PUT /api/settings tracking
+  hud toast: -
+  hud loading: veil
+  hud area: -
+  = windows: -; target: -
+> server travel_state {"to":null,"castMs":0,"remainingMs":0,"cooldownMs":0,"reason":"attacked"}
+  notice ui.travel.interrupted
+  hud toast: ui.travel.interrupted
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  = windows: -; target: -
+> 2000 ms pass (and is taken away)
+  hud loading: -
+  = windows: -; target: -
+
+=== a hidden place with a view
+> the character stands under the arch
+  world.upsert player 7 {x:175,z:175}
+  audio.setSelfPosition(175, 175)
+  = windows: -; target: -
+> server discovery_found {"kind":"landmark","id":"arch","xp":30}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  world.setOwnPlateHidden(true)
+  rig.playVista(30, 10, 30, 6)
+  hud discovery: ui.discovery.toast_title area.trace.arch ui.discovery.landmark_xp(area.trace.arch,30)
+  hud area: -
+  chat: ui.discovery.journal_landmark(area.trace.arch)
+  = windows: -; target: -
+> 1000 ms pass
+  http PUT /api/settings tracking
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(165) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> key KeyX (any key ends the view)
+  send stop {"seq":1}
+  world.stopMove(1)
+  = windows: -; target: -
+
+=== ground that burns
+> server hazard_state {"hazard":"ember"}
+  hud hazard: chip + edge + ui.hazard.alert
+  = windows: -; target: -
+> server combat_events {"tick":3,"events":[{"src":0,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false,"hazard":"ember"}]}
+  audio.combatEvents(1 events, self 7)
+  world.showBurn(7)
+  the edge of the picture flares
+  world.showFloatingText(7, "−4", "taken")
+  = windows: -; target: -
+> server hazard_state {"hazard":null}
+  hud hazard: -
+  = windows: -; target: -
+> server hazard_state {"hazard":"ember"}
+  hud hazard: chip + edge + ui.hazard.alert
+  = windows: -; target: -
+> server died {"killerId":null,"hazard":"ember"}
+  audio.died()
+  hud death: hazard.ember.death
+  hud hazard: -
+  chat: hazard.ember.journal
+  = windows: -; target: -
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  = windows: -; target: -
+
+=== an invasion and more experience
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"announced","wave":0,"waves":2,"remainingMs":60000}
+  hud event: ui.events.banner_label | event.raid.name
+  = windows: -; target: -
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"running","wave":1,"waves":2,"mobsLeft":5}
+  = windows: -; target: -
+> server event_progress {"id":"event.raid","share":0.25,"eligible":true}
+  hud event: ui.events.banner_label | event.raid.name | ui.events.contribution_eligible
+  = windows: -; target: -
+> server system_msg {"i18nKey":"notice.event.success","params":{"name":"event.raid.name"}}
+  chat: notice.event.success(event.raid.name)
+  = windows: -; target: -
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"success","outcome":"success"}
+  = windows: -; target: -
+> server event_reward {"id":"event.raid","nameKey":"event.raid.name","xp":40,"sp":2,"currency":5,"items":[{"itemId":"item.draught","qty":1}]}
+  hud reward: ui.events.reward_title event.raid.name ui.events.reward_xp(40,2) , currency.gold.amount(5) item.draught.name
+  chat: ui.events.journal_reward(event.raid.name,ui.events.reward_xp(40,2), currency.gold.amount(5), item.draught.name)
+  = windows: -; target: -
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"ended","outcome":"success"}
+  hud event: -
+  = windows: -; target: -
+> server event_state {"id":"xp_boost","kind":"xp_boost","nameKey":"event.xp_boost.name","phase":"running","xpFactor":2,"xpSource":"schedule"}
+  hud event: ui.events.xp_badge(2)
+  = windows: -; target: -
+> server hazard_state {"hazard":"ember"}
+  hud hazard: chip + edge + ui.hazard.alert
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud event: -
+  hud hazard: -
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -

@@ -14,6 +14,7 @@ import type {
 } from '@ronnage/protocol';
 import { objectiveState, runningMark } from '@ronnage/shared';
 import type { JournalEntry } from '../../chat/journal';
+import { ESCAPE_ORDER, type ClientFeaturePart } from '../../host/parts';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import type { InventoryModel } from '../../inventory/inventory-model';
 import type { InventorySend } from '../../inventory/inventory-net';
@@ -29,6 +30,7 @@ import { QuestNet } from '../../quests/quest-net';
 import type { QuestLogStore } from '../../quests/quest-store';
 import type { Buyer } from '../../shop/shop-model';
 import { zoneGuideOf } from '../../world-guide';
+import { leftInHud } from '../dom';
 import { bindShort, bindWindowKeys, h, questMark, setVars } from '../ledger';
 import type { AreaBannerView } from '../nav/area-banner-view';
 import { createCompletionView } from './completion';
@@ -73,7 +75,7 @@ export interface QuestsUiOptions {
   discoveryBanner?: { show(): void; hide(): void } | null;
   /** A banner stands over the character: the own name goes meanwhile. */
   laneBusy?: (busy: boolean) => void;
-  /** The window opened or closed (exclusive windows, HUD buttons, view). */
+  /** The window opened or closed. */
   windowChanged: (open: boolean) => void;
   /** The keys belong to the window (nothing modal lies above it). */
   keysEnabled: () => boolean;
@@ -92,16 +94,12 @@ export interface QuestsUi {
   readonly tracker: HTMLElement;
   readonly moments: HTMLElement;
   readonly isOpen: boolean;
-  /** „Zahodit úkol?“ is asked (for the `Esc` order). */
-  readonly asking: boolean;
+  /** The window for the host (M4.20). */
+  readonly part: ClientFeaturePart;
   /** Opens or closes the window; true = open now. */
   toggle(takeFocus: boolean): boolean;
   open(questId: string | null, takeFocus: boolean): void;
   close(): void;
-  /** `Esc`: the question, then the window. */
-  escape(): void;
-  /** Left edge of the open window in local px, null = closed. */
-  readonly windowLeft: number | null;
   readonly readyCount: number;
   setKey(text: string | null): void;
   setLevel(level: number): void;
@@ -346,8 +344,27 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
     get isOpen() {
       return view !== null;
     },
-    get asking() {
-      return view?.asking === true;
+    part: {
+      windows: [
+        {
+          id: 'quests',
+          group: 'large',
+          isOpen: () => view !== null,
+          close,
+          left: () => leftInHud(view?.element),
+          dims: true,
+          hidesPlates: true,
+          coversChat: 'always',
+        },
+      ],
+      escape: [
+        {
+          order: ESCAPE_ORDER.question, // „Zahodit úkol?“
+          active: () => view?.asking === true,
+          run: () => view?.closeQuestion(),
+        },
+        { order: ESCAPE_ORDER.window, active: () => view !== null, run: close },
+      ],
     },
     toggle(takeFocus) {
       if (view) close();
@@ -356,15 +373,6 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
     },
     open,
     close,
-    escape() {
-      if (view?.asking) view.closeQuestion();
-      else close();
-    },
-    get windowLeft() {
-      if (!view) return null;
-      const { left, width } = view.element.getBoundingClientRect();
-      return width > 0 ? Math.round((left * view.element.offsetWidth) / width) : null;
-    },
     get readyCount() {
       return store.readyCount;
     },

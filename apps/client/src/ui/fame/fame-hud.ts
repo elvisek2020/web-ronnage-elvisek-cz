@@ -1,9 +1,11 @@
 /**
  * The hall of fame in the world (docs/modules/client-fame.md): its window opens at a totem, in the slot of the
  * character window like the talk, the shop and „Úkoly“, so the world runs on and its keys stay with the player. Who
- * opens and closes it is the app (`fame/totem-visit.ts`, `App.openHallOfFame`). Closed it costs nothing.
+ * opens and closes it is the feature (`features/fame/feature.ts`, `fame/totem-visit.ts`). Closed it costs nothing.
  */
+import { oneWindow, type ClientFeaturePart } from '../../host/parts';
 import { isTextEntry } from '../../input/escape-key';
+import { leftInHud } from '../dom';
 import { bindWindowKeys } from '../ledger';
 import { createFameWindow, type FameWindow, type FameWindowOptions } from './fame-window';
 
@@ -11,7 +13,7 @@ export interface FameHudOptions extends Omit<FameWindowOptions, 'close'> {
   /** Layer the window stands in (`.hud__character-slot`). */
   slot: HTMLElement;
   sounds: { open(): void; close(): void };
-  /** The window opened or closed (exclusive windows, view, plates). */
+  /** The window opened or closed. */
   changed: (open: boolean) => void;
   /** The keys belong to the window (nothing modal lies above it). */
   keysEnabled: () => boolean;
@@ -25,10 +27,8 @@ export interface FameHud {
   open(): void;
   /** `Esc`, ×, leaving, a blow, another window: nothing happens without a window. */
   close(): void;
-  /** Left edge of the open window in local px, null = closed. */
-  readonly windowLeft: number | null;
-  /** Rectangle of the open window in client px, null = closed. */
-  rect(): DOMRect | null;
+  /** The window for the host (M4.20). */
+  readonly part: ClientFeaturePart;
   destroy(): void;
 }
 
@@ -73,12 +73,19 @@ export function createFameHud(options: FameHudOptions): FameHud {
       if (takeFocus) opened.focus();
     },
     close,
-    get windowLeft() {
-      if (!view) return null;
-      const { left, width } = view.element.getBoundingClientRect();
-      return width > 0 ? Math.round((left * view.element.offsetWidth) / width) : null;
-    },
-    rect: () => view?.element.getBoundingClientRect() ?? null,
+    part: oneWindow({
+      id: 'fame',
+      group: 'large',
+      isOpen: () => view !== null,
+      close,
+      rect: () => view?.element.getBoundingClientRect() ?? null,
+      left: () => leftInHud(view?.element),
+      dims: true,
+      hidesPlates: true,
+      // Beside the window the chat stays; in a small room its list would look out from behind it.
+      coversChat: 'when_narrow',
+      takesKey: true,
+    }),
     destroy() {
       close();
       unbindKeys();

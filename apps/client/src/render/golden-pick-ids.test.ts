@@ -1,0 +1,76 @@
+import { existsSync, readFileSync } from 'node:fs';
+import type { MapProp } from '@ronnage/content-schema';
+import { expect, it } from 'vitest';
+import { totemsOf } from '../fame/totems';
+import { PICK_IDS } from './pick-ids';
+
+/**
+ * Golden list of M4.20 (docs/milestones/M4.20.md §3): which negative id belongs to what. Entities of the server are
+ * positive; everything the client draws itself shares the numbers below zero (`pick-ids.ts`), and a click must find one
+ * owner. Free: -100 … -299 (planned for the chests of M6.5) and -903 … -999; -901 and -902 are the two plates of the
+ * quest objects, which are never picked. Nobody asks whose label of a waystone an id is, so the list names only the first:
+ * 15 stones today, room for 99, content allows 256. Write anew: `pnpm vitest run --project client golden -u`.
+ */
+
+/** What can be picked. */
+const OWNERS = [
+  ['totem', PICK_IDS.totem.indexOf],
+  ['quest object', PICK_IDS.questObject.indexOf],
+  ['person', PICK_IDS.person.indexOf],
+] as const;
+
+it('every negative id has at most one owner, in the known ranges', async () => {
+  const ranges: { owner: string; from: number; to: number }[] = [];
+  for (let id = -1; id >= -2000; id--) {
+    const owners = OWNERS.filter(([, indexOf]) => indexOf(id) !== null).map(([owner]) => owner);
+    expect(owners.length, `id ${id}: ${owners.join(', ')}`).toBeLessThanOrEqual(1);
+    const [owner] = owners;
+    if (owner === undefined) continue;
+    const last = ranges.at(-1);
+    if (last?.owner === owner && last.to === id + 1) last.to = id;
+    else ranges.push({ owner, from: id, to: id });
+  }
+  const lines = [
+    `waystone label ${PICK_IDS.waystoneLabel.id(0)} and below, one per stone`,
+    ...ranges.map(({ owner, from, to }) =>
+      `${owner} ${from} … ${to === -2000 ? '' : to}`.trimEnd(),
+    ),
+  ];
+  await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./__golden__/pick-ids.txt');
+});
+
+it('the first id of each area is the one its index function reads back', () => {
+  expect(PICK_IDS.totem.indexOf(PICK_IDS.totem.id(0))).toBe(0);
+  expect(PICK_IDS.questObject.indexOf(PICK_IDS.questObject.id(0))).toBe(0);
+  expect(
+    PICK_IDS.questObject.indexOf(PICK_IDS.questObject.id(PICK_IDS.questObject.count - 1)),
+  ).toBe(PICK_IDS.questObject.count - 1);
+  expect(PICK_IDS.person.indexOf(PICK_IDS.person.id(0))).toBe(0);
+});
+
+it('no two ranges of the table meet, the labels and the plates included', () => {
+  for (let id = 1; id >= -2000; id--) {
+    const owners = Object.entries(PICK_IDS)
+      .filter(([, { indexOf }]) => indexOf(id) !== null)
+      .map(([owner]) => owner);
+    expect(owners.length, `id ${id}: ${owners.join(', ')}`).toBeLessThanOrEqual(id < 0 ? 1 : 0);
+  }
+  for (const { id, indexOf, count } of Object.values(PICK_IDS)) {
+    expect([indexOf(id(0)), indexOf(id(1)), indexOf(id(0) - 0.5)]).toEqual([0, 1, null]);
+    if (Number.isFinite(count))
+      expect([indexOf(id(count - 1)), indexOf(id(count))]).toEqual([count - 1, null]);
+  }
+});
+
+const BUNDLE_URL = new URL('../../../../content/dist/content.bundle.json', import.meta.url);
+
+it.skipIf(!existsSync(BUNDLE_URL))('the real zones have room for their stones and totems', () => {
+  const { zones, maps } = JSON.parse(readFileSync(BUNDLE_URL, 'utf8')) as {
+    zones: Record<string, { waystones?: unknown[] }>;
+    maps: Record<string, { props: MapProp[] }>;
+  };
+  for (const { waystones = [] } of Object.values(zones))
+    expect(waystones.length).toBeLessThanOrEqual(PICK_IDS.waystoneLabel.count);
+  for (const { props } of Object.values(maps))
+    expect(totemsOf(props).length).toBeLessThanOrEqual(PICK_IDS.totem.count);
+});

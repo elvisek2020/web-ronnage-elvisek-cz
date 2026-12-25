@@ -14,17 +14,13 @@ import type { Translate } from '../i18n/translator';
 import { nameplateVisible } from '../util/targeting';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { DEFAULT_PROP_SIZE } from './props';
+import { PICK_IDS } from './pick-ids';
 
 /** Gap between the stone's top and the label (m), the gap of a player nameplate. */
 const LABEL_GAP_M = 0.3;
 
 /** Height of the label's anchor above the ground (m). */
 export const WAYSTONE_LABEL_Y_M = DEFAULT_PROP_SIZE.waystone.height + LABEL_GAP_M;
-
-/** Declutter id of the stone at `index`: negative, entity ids are positive. */
-export function waystoneLabelId(index: number): number {
-  return -1 - index;
-}
 
 interface StoneLabel {
   stone: WorldGuideWaystone;
@@ -114,7 +110,13 @@ export class WaystoneLabels {
       label,
       element,
       kind,
-      plate: { id: waystoneLabelId(index), object: label, element, extraLeftPx: 0, sizeKey: 0 },
+      plate: {
+        id: PICK_IDS.waystoneLabel.id(index),
+        object: label,
+        element,
+        extraLeftPx: 0,
+        sizeKey: 0,
+      },
       known: null,
     };
     this.writeState(entry);

@@ -1,7 +1,7 @@
 /**
  * M6.1 quests (ADR 0051, docs/milestones/M6.1.md §7): the room adapter of the sim module `quests`,
  * modelled on ZoneWorld (zone-world.ts). The four client messages map 1:1 to sim commands
- * (commands.ts); this adapter
+ * (src/features/quests); this adapter
  *
  * - loads the stored log in onAuth (`loadJoinQuests`; any failure = a closed log, never a join
  *   error) and queues `quests.restore` for the spawned entity. A character that comes back within the
@@ -97,7 +97,7 @@ export interface QuestClient {
   send<T extends keyof ServerMessages>(type: T, message: ServerMessages[T]): void;
 }
 
-/** What the zone room provides (implemented in ZoneRoom.ts). */
+/** What the room provides (features/quests/feature.ts). */
 export interface ZoneQuestsHost {
   /**
    * Sends to the current (non-lingering, not reconnecting) binding of a player entity; false when
@@ -193,24 +193,19 @@ const contractsSince = (day: QuestDay): string => questDayBefore(day.day, CONTRA
  * log stays closed until a reload on autosave succeeds) and a log line.
  */
 export async function loadJoinQuests(
-  deps: {
-    readonly quests?: QuestRepository;
-    readonly content: ContentBundle;
-    readonly metrics: ServerMetrics;
-    readonly logger: Logger;
-  },
+  { content, metrics, log }: Pick<ZoneQuestsDeps, 'content' | 'metrics' | 'log'>,
+  repository: QuestRepository | null,
   characterId: string,
   nowMs = Date.now(),
 ): Promise<StoredQuestLog | null> {
-  const { quests: repository, content } = deps;
   if (!repository || !content.quests) return EMPTY_QUEST_LOG;
   try {
     return await repository.load(characterId, {
       contractsSince: contractsSince(questDay(nowMs, content.quests.rules.daily)),
     });
   } catch (err) {
-    deps.metrics.quests.storeErrors.inc({ op: 'load' });
-    deps.logger.error(
+    metrics.quests.storeErrors.inc({ op: 'load' });
+    log.error(
       { err: loggableError(err), characterId },
       'zone join: loading the quests failed, the log stays closed until a reload succeeds',
     );
@@ -275,7 +270,7 @@ export class ZoneQuests {
     });
   }
 
-  /** Subscribes to the sim events and opens the contract day (call once in onCreate). */
+  /** Subscribes to the sim events and opens the contract day (once per room). */
   subscribe(): void {
     if (!this.enabled) return;
     const { sim, metrics } = this.deps;

@@ -31,7 +31,7 @@ const CLEARED_ROOM_PX = 24;
  * the guide card, the vitals row, the action bar and its window buttons, the cast bar, the XP bar,
  * the run pill, „Monitor výkonu“ (M4.16), the version label, the event and maintenance banners and the waystone panel
  * (M6.2), the dialogue and trade windows (M6), the window „Úkoly“, the tracked quests and the lane of
- * finished ones (M6.1), the area banner (M6.3).
+ * finished ones (M6.1), the area banner (M6.3) and whatever says so itself with `data-hud-solid` (M4.20).
  */
 export const HUD_OCCLUDER_SELECTOR = [
   '.hud__panel:not(.hud__info--off)',
@@ -60,6 +60,8 @@ export const HUD_OCCLUDER_SELECTOR = [
   '.quest-complete',
   '.discovery-toast--in',
   '.nav-banner--visible',
+  // M4.20: a new window or panel sets the attribute, this list stays closed.
+  '[data-hud-solid]',
 ].join(', ');
 
 /** Do two rectangles overlap (shared edges do not count)? */

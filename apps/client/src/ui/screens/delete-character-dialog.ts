@@ -21,6 +21,7 @@ import { button, el, errorBox, showError } from '../dom';
 import { errorOf } from '../forms';
 import { DELETE_DIALOG_HINT_KEYS, deleteDialogHint, deleteDialogState } from '../lobby-model';
 import type { OverlayHandle, OverlayHost } from '../overlay';
+import { fixedShellPanel } from '../shell-panel';
 
 export interface DeleteCharacterDialogOptions {
   t: Translate;
@@ -98,9 +99,25 @@ export function openDeleteCharacterDialog(options: DeleteCharacterDialogOptions)
   const cancel = button(t('ui.character_delete.cancel'), close, 'button button--ghost');
   cancel.setAttribute('data-testid', 'delete-cancel');
 
-  const form = el(
-    'form',
-    { className: 'form delete-dialog__form', attrs: { novalidate: '' } },
+  const fields = el(
+    'div',
+    { className: 'form' },
+    el(
+      'div',
+      { className: 'delete-dialog__subject' },
+      el('strong', { className: 'delete-dialog__subject-name', text: character.name }),
+      el('span', {
+        className: 'delete-dialog__subject-meta',
+        text: [options.classLabel ?? null, t('ui.characters.level', { level: character.level })]
+          .filter((part): part is string => part !== null && part !== '')
+          .join(' · '),
+      }),
+    ),
+    el(
+      'p',
+      { className: 'delete-dialog__warning' },
+      ...sentenceWithName(t, 'ui.character_delete.warning', character.name),
+    ),
     el(
       'p',
       { className: 'delete-dialog__prompt', attrs: { id: `${id}-prompt` } },
@@ -116,6 +133,11 @@ export function openDeleteCharacterDialog(options: DeleteCharacterDialogOptions)
       }),
       input,
     ),
+  );
+  const form = el(
+    'form',
+    { className: 'form delete-dialog__form', attrs: { novalidate: '' } },
+    fields,
     messages,
     el('div', { className: 'shell-panel__actions delete-dialog__actions' }, cancel, submit),
   );
@@ -195,31 +217,13 @@ export function openDeleteCharacterDialog(options: DeleteCharacterDialogOptions)
 
   refresh();
 
-  const element = el(
-    'section',
-    {
-      className: 'shell-panel delete-dialog',
-      attrs: { 'data-testid': 'delete-dialog' },
-    },
+  const element = fixedShellPanel(
+    'delete-dialog',
+    fields,
     el('h2', { className: 'shell-panel__title', text: t('ui.character_delete.title') }),
-    el(
-      'div',
-      { className: 'delete-dialog__subject' },
-      el('strong', { className: 'delete-dialog__subject-name', text: character.name }),
-      el('span', {
-        className: 'delete-dialog__subject-meta',
-        text: [options.classLabel ?? null, t('ui.characters.level', { level: character.level })]
-          .filter((part): part is string => part !== null && part !== '')
-          .join(' · '),
-      }),
-    ),
-    el(
-      'p',
-      { className: 'delete-dialog__warning' },
-      ...sentenceWithName(t, 'ui.character_delete.warning', character.name),
-    ),
     form,
   );
+  element.setAttribute('data-testid', 'delete-dialog');
 
   handle = options.overlays.open({
     content: element,

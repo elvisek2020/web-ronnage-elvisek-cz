@@ -1,0 +1,94 @@
+=== a tap is a left click
+> tap the ground
+  send move_to {"x":50.417,"z":80.444,"seq":1,"run":true}
+  world.moveIntent(50.417, 80.444, 1)
+  = windows: -; target: -
+> tap a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> tap a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> tap a drop
+  send loot_pickup {"lootId":31,"seq":3}
+  world.expectPath(3)
+  = windows: -; target: 8
+> tap the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":4}
+  world.expectPath(4)
+  = windows: -; target: 8
+> a finger comes down
+  = windows: -; target: 8
+> and is lifted
+  = windows: -; target: 8
+> 300 ms pass
+  send move_to {"x":30,"z":40,"seq":5,"run":true}
+  world.moveIntent(30, 40, 5)
+  = windows: -; target: 8
+
+=== what is no tap
+> one finger is dragged over the ground
+  = windows: -; target: -
+> the browser takes the finger away
+  = windows: -; target: -
+> a finger comes down
+  = windows: -; target: -
+> key KeyM (map)
+  hud buttons: map
+  = windows: map; target: -
+> it is lifted over the open map
+  = windows: map; target: -
+> key KeyM (map)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> tap the ground
+  send move_to {"x":50.417,"z":80.444,"seq":1,"run":true}
+  world.moveIntent(50.417, 80.444, 1)
+  = windows: -; target: -
+
+=== two fingers turn and tilt the camera
+> the first finger
+  = windows: -; target: -
+> the second one
+  the camera is turned (yaw, pitch, by the mouse): 0 0 true
+  = windows: -; target: -
+> both are dragged
+  rig.rotateByPixels(20)
+  rig.tiltByPixels(5)
+  rig.rotateByPixels(20)
+  rig.tiltByPixels(5)
+  = windows: -; target: -
+> the second one is lifted
+  the camera is turned (yaw, pitch, by the mouse): 0 0 false
+  = windows: -; target: -
+> the first one goes on and is lifted
+  = windows: -; target: -
+> tap the ground
+  send move_to {"x":50.417,"z":80.444,"seq":1,"run":true}
+  world.moveIntent(50.417, 80.444, 1)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> two fingers tap
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":2,"run":true}
+  world.steerIntent(2, 32768, 9)
+  = windows: -; target: -
+> two fingers while a key is held
+  rig.rotateByPixels(20)
+  the camera is turned (yaw, pitch, by the mouse): 0 0 true
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow({heading:3.142,forward:false})
+  = windows: -; target: -

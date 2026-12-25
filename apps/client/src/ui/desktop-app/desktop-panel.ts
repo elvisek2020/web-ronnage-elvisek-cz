@@ -9,6 +9,7 @@ import type { DesktopRelease } from '../../desktop/release';
 import type { Translate } from '../../i18n/translator';
 import { button, el } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
+import { fixedShellPanel } from '../shell-panel';
 import { packageModels, type PackageModel } from './desktop-model';
 import './desktop.css';
 
@@ -59,23 +60,24 @@ export function openDesktopPanel(options: DesktopPanelOptions): OverlayHandle {
   });
   const close = button(t('ui.desktop.close'), () => handle?.close());
   close.tabIndex = 0; // like the links: Tab in Safari reaches only what says so
-  const element = el(
-    'section',
-    { className: 'shell-panel desktop-app' },
+  const packages = el(
+    'ul',
+    { className: 'desktop-app__packages' },
+    ...packageModels(release, options.system, t).map((item, index) =>
+      packageRow(item, index === 0, t, () => {
+        firstStart.textContent = item.firstStart;
+      }),
+    ),
+  );
+  const element = fixedShellPanel(
+    'desktop-app',
+    packages,
     el('h2', {
       className: 'shell-panel__title desktop-app__title',
       text: title,
       attrs: { tabindex: '-1', 'data-autofocus': '' },
     }),
-    el(
-      'ul',
-      { className: 'desktop-app__packages' },
-      ...packageModels(release, options.system, t).map((item, index) =>
-        packageRow(item, index === 0, t, () => {
-          firstStart.textContent = item.firstStart;
-        }),
-      ),
-    ),
+    packages,
     firstStart,
     el(
       'div',

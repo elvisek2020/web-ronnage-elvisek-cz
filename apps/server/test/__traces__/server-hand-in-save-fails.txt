@@ -1,0 +1,136 @@
+hand-in-save-fails: the save with the XP of a hand-in fails: the next one still says that this XP is inside
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [{counts: {}, period: "", points: {}, questId: "quest.test_talk", stage: 0}], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 57, z: 51}, progress: {level: 1, sp: 0, xp: 70}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [{counts: {}, period: "", points: {}, questId: "quest.test_talk", stage: 0}], done: [], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 1, sp: 0, xp: 70, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 57.001, z: 51.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 1, playerCount: 1}
+view Alfa.1 +players 3, +mobs 1, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [{counts: {}, period: "", questId: "quest.test_talk", stage: 0}], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > npc_interact {npcId: "npc.test_keeper", seq: 1}
+cmd npc.interact 3 {npcId: "npc.test_keeper", seq: 1}
+
+--- step 4
+Alfa.1 < npc_dialogue {node: "hello", npcId: "npc.test_keeper", options: [{id: "bye", kind: "end", textKey: "npc_text.test.bye"}], textKey: "npc_text.test.hello"}
+Alfa.1 < quest_update {change: "progress", entry: {counts: {a: 1}, period: "", questId: "quest.test_talk", stage: 0}, questId: "quest.test_talk"}
+state players 3 {heading: 0.785}
+
+=== Alfa.1 > npc_interact {npcId: "npc.test_trader", seq: 1}
+cmd npc.interact 3 {npcId: "npc.test_trader", seq: 1}
+
+--- step 8
+Alfa.1 < npc_closed {npcId: "npc.test_keeper", reason: "ended"}
+Alfa.1 < npc_dialogue {node: "first", npcId: "npc.test_trader", options: [{id: "shop", kind: "shop", textKey: "npc_text.test.shop"}, {id: "news", kind: "goto", textKey: "npc_text.test.q_news"}, {id: "bye", kind: "end", textKey: "npc_text.test.bye"}], textKey: "npc_text.test.first"}
+state players 3 {heading: 2.356}
+
+=== Alfa.1 > quest_turn_in {npcId: "npc.test_trader", questId: "quest.test_talk"}
+cmd quests.turn_in 3 {npcId: "npc.test_trader", questId: "quest.test_talk"}
+
+--- step 12
+db inventory.apply {characterId: "<Alfa>", expectedRevision: 1, ops: [{itemId: "item.trade_draught", op: "create", qty: 2, slot: "bag:2"}, {delta: 5, op: "currency"}], quest: {period: "", questId: "quest.test_talk", sp: 3, xp: 40}, reason: "quest_reward", sourceRef: "quest:quest.test_talk"}
+
+=== the database answers: inventory.apply
+db inventory.apply -> {created: [{instanceId: "#5", opIndex: 0}], ok: true, revision: 2, txId: "#6"}
+cmd inventory.commit - {created: [{instanceId: "#5", opIndex: 0}], mutationId: 1, ok: true, revision: 2}
+
+--- step 14
+Alfa.1 < level_up {level: 2}
+Alfa.1 < xp_gain {source: null, sp: 3, xp: 40}
+Alfa.1 < inventory_delta {currency: 5, gained: [{itemId: "currency.test_coin", qty: 5}, {itemId: "item.trade_draught", qty: 2}], reason: "quest_reward", removed: [], revision: 2, upserted: [{instanceId: "#5", itemId: "item.trade_draught", qty: 2, slot: "bag:2"}]}
+Alfa.1 < quest_completed {currency: 5, items: [{itemId: "item.trade_draught", qty: 2}], next: "quest.test_hunt", period: "", questId: "quest.test_talk", sp: 3, xp: 40}
+Alfa.1 < vitals {hp: 110, maxHp: 110, maxMp: 55, mp: 55}
+Alfa.1 < progress {level: 2, sp: 3, xp: 10, xpToNext: 400}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 2, matk: 0, maxHp: 110, maxMp: 55, mdef: 0, patk: 19, pdef: 13}
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: 2.356, hp: 110, leftWorld: false, level: 2, mp: 55, questXp: [{period: "", questId: "quest.test_talk"}], sp: 3, x: 57, xp: 10, z: 51, zoneId: "zone.test_meadow"}
+db characters.saveState -> Error("database unavailable")
+log error character save failed: database unavailable
+state players 3 {level: 2}
+
+=== autosave
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: 2.356, hp: 110, leftWorld: false, level: 2, mp: 55, questXp: [{period: "", questId: "quest.test_talk"}], sp: 3, x: 57, xp: 10, z: 51, zoneId: "zone.test_meadow"}
+db characters.saveState -> Error("database unavailable")
+log error character save failed: database unavailable
+
+=== autosave
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: 2.356, hp: 110, leftWorld: false, level: 2, mp: 55, questXp: [{period: "", questId: "quest.test_talk"}], sp: 3, x: 57, xp: 10, z: 51, zoneId: "zone.test_meadow"}
+db characters.saveState -> {ok: true, version: 2}
+
+=== stored
+Alfa {hp: 110, level: 2, mp: 55, sp: 3, version: 2, x: 57, xp: 10, z: 51}
+Alfa has 5 gold, revision 2, bag:0 item.test_draught 1, bag:1 item.test_axe 1, bag:2 item.trade_draught 2, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Alfa did [{period: "", questId: "quest.test_talk", sp: 3, xp: 40, xpApplied: true}]
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 23
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 3
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 1
+ronnage_character_saves_total {result: "error", trigger: "autosave"} 1
+ronnage_character_saves_total {result: "error", trigger: "quest"} 1
+ronnage_character_saves_total {result: "ok", trigger: "autosave"} 1
+ronnage_currency_flow_total {direction: "in", reason: "quest_reward"} 5
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 3
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_inventory_tx_duration_ms {reason: "quest_reward"} 1
+ronnage_inventory_tx_total {reason: "quest_reward", result: "ok"} 1
+ronnage_level_ups_total {} 1
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_main_quest_total {quest: "quest.test_talk"} 1
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 3
+ronnage_npc_dialogues_total {npc: "npc.test_keeper"} 1
+ronnage_npc_dialogues_total {npc: "npc.test_trader"} 1
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 23
+ronnage_quest_xp_total {category: "main"} 40
+ronnage_quests_completed_total {category: "main"} 1
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 23
+ronnage_xp_awarded_total {} 40
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 1

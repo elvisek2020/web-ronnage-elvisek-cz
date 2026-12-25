@@ -1,0 +1,297 @@
+travel: a stone is found, a channel is interrupted, taken over, finished and cools down
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 24, z: 66}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 24, z: 66.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 1, playerCount: 1}
+view Alfa.1 +players 3, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > move_to {seq: 1, x: 20, z: 80}
+cmd movement.move_to 3 {seq: 1, x: 20, z: 80}
+
+--- step 3
+Alfa.1 < path {points: [24, 66, 20, 80], seq: 1, speed: 5, tick: 3}
+state players 3 {heading: 6.005, moving: true, x: 23.875, z: 66.47}
+
+--- step 4
+state players 3 {x: 23.719, z: 66.97}
+
+--- step 5
+state players 3 {x: 23.594, z: 67.439}
+
+--- step 6
+state players 3 {x: 23.438, z: 67.939}
+
+--- step 7
+state players 3 {x: 23.313, z: 68.407}
+
+--- step 8
+state players 3 {x: 23.188, z: 68.876}
+
+--- step 9
+state players 3 {x: 23.032, z: 69.376}
+
+--- step 10
+state players 3 {x: 22.907, z: 69.845}
+
+--- step 11
+state players 3 {x: 22.75, z: 70.314}
+
+--- step 12
+state players 3 {x: 22.625, z: 70.814}
+
+--- step 13
+state players 3 {x: 22.5, z: 71.282}
+
+--- step 14
+state players 3 {x: 22.344, z: 71.782}
+
+--- step 15
+Alfa.1 < xp_gain {source: null, sp: 0, xp: 30}
+Alfa.1 < progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+db discoveries.add "<Alfa>" "zone.test_meadow" [{kind: "waystone", refId: "far"}, {kind: "landmark", refId: "hollow"}]
+db discoveries.add -> Error("database unavailable")
+log error storing discoveries failed, retrying on the next autosave: database unavailable
+Alfa.1 < discovery_found {id: "far", kind: "waystone", xp: 0}
+Alfa.1 < discovery_found {id: "hollow", kind: "landmark", xp: 30}
+state players 3 {x: 22.219, z: 72.251}
+
+--- step 16
+state players 3 {x: 22.063, z: 72.72}
+
+--- step 17
+state players 3 {x: 21.938, z: 73.22}
+
+--- step 18
+state players 3 {x: 21.813, z: 73.689}
+
+--- step 19
+state players 3 {x: 21.657, z: 74.157}
+
+--- step 20
+state players 3 {x: 21.532, z: 74.657}
+
+--- step 21
+state players 3 {x: 21.375, z: 75.126}
+
+--- step 22
+state players 3 {x: 21.25, z: 75.626}
+
+--- step 23
+state players 3 {x: 21.125, z: 76.095}
+
+--- step 24
+state players 3 {x: 20.969, z: 76.564}
+
+--- step 25
+state players 3 {x: 20.844, z: 77.064}
+
+--- step 26
+state players 3 {x: 20.688, z: 77.532}
+
+--- step 27
+state players 3 {x: 20.563, z: 78.032}
+
+--- step 28
+state players 3 {x: 20.438, z: 78.501}
+
+--- step 29
+state players 3 {x: 20.282, z: 78.97}
+
+--- step 30
+state players 3 {x: 20.157, z: 79.47}
+
+--- step 31
+state players 3 {x: 20.032, z: 79.939}
+
+--- step 32
+state players 3 {moving: false, x: 20, z: 80.001}
+
+=== autosave
+db discoveries.add "<Alfa>" "zone.test_meadow" [{kind: "waystone", refId: "far"}, {kind: "landmark", refId: "hollow"}]
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: -0.278, hp: 100, leftWorld: false, level: 1, mp: 50, sp: 0, x: 20, xp: 30, z: 80, zoneId: "zone.test_meadow"}
+db discoveries.add -> undefined
+db characters.saveState -> {ok: true, version: 2}
+
+=== Alfa.1 > waystone_travel {seq: 2, to: "home"}
+cmd travel.start 3 {to: "home"}
+
+--- step 39
+Alfa.1 < travel_state {castMs: 2000, cooldownMs: 0, remainingMs: 2000, to: "home"}
+
+=== Alfa.1 > move_to {seq: 3, x: 21, z: 80}
+cmd movement.move_to 3 {seq: 3, x: 21, z: 80}
+
+--- step 44
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, reason: "moved", remainingMs: 0, to: null}
+Alfa.1 < path {points: [20, 80, 21, 80], seq: 3, speed: 5, tick: 44}
+state players 3 {heading: 1.571, moving: true, x: 20.5}
+
+--- step 45
+state players 3 {moving: false, x: 21}
+
+=== Alfa.1 > waystone_travel {seq: 4, to: "home"}
+cmd travel.start 3 {to: "home"}
+
+--- step 52
+Alfa.1 < travel_state {castMs: 2000, cooldownMs: 0, remainingMs: 2000, to: "home"}
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+5.6s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: -0.278, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: T+3.8s, level: 1, mp: 50, name…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> [{kind: "landmark", refId: "hollow"}, {kind: "waystone", refId: "far"}]
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Alfa.2 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+Alfa.1 < error {code: 4006, i18nKey: "error.kicked_duplicate_login"}
+Alfa.1 closed by the server 4000
+Alfa.2 < self {entityId: 3}
+Alfa.2 < chat_status {mutedUntil: null, role: "player"}
+Alfa.2 < block_list {entries: [], max: 100}
+Alfa.2 < system_msg {i18nKey: "system.welcome"}
+cmd travel.cancel - {entity: 3}
+cmd npc.cancel - {entity: 3}
+cmd quests.cancel_use - {entity: 3}
+Alfa.2 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+Alfa.2 < discoveries {landmarks: ["hollow"], waystones: ["far", "home"]}
+Alfa.2 < travel_state {castMs: 2000, cooldownMs: 0, remainingMs: 1600, to: "home"}
+Alfa.2 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57595}
+Alfa.2 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+cmd combat.target 3 {entityId: null}
+cmd movement.steer_reset 3 {}
+cmd movement.stop 3 {}
+view Alfa.1 -players 3, -mobs 2
+view Alfa.2 +players 3, +mobs 2
+
+--- step 57
+Alfa.2 < travel_state {castMs: 0, cooldownMs: 0, reason: "cancelled", remainingMs: 0, to: null}
+Alfa.2 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.2 < progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+Alfa.2 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.2 < run_state {locked: false, run: false}
+Alfa.2 < sit_state {regenFactor: 3, sitting: false}
+Alfa.2 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.2 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.2 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.2 < effects {entity: 3, list: [], moveFactor: 1}
+
+=== Alfa.2 > waystone_travel {seq: 1, to: "home"}
+cmd travel.start 3 {to: "home"}
+
+--- step 60
+Alfa.2 < travel_state {castMs: 2000, cooldownMs: 0, remainingMs: 2000, to: "home"}
+
+--- step 80
+Alfa.2 < travel_state {castMs: 0, cooldownMs: 10000, reason: "arrived", remainingMs: 0, to: null}
+state players 3 {x: 48.407, z: 29.219}
+view Alfa.2 +mobs 1, -mobs 2
+
+=== Alfa.2 > waystone_travel {seq: 2, to: "far"}
+cmd travel.start 3 {to: "far"}
+
+=== Alfa.2 > waystone_travel {seq: 2, to: "far"}
+Alfa.2 < error {code: 4003, i18nKey: "error.rate_limited"}
+
+--- step 83
+cmd refused travel.start: cooldown
+Alfa.2 < travel_rejected {i18nKey: "error.travel_cooldown", params: {seconds: 10}, reason: "cooldown", seq: 2}
+
+=== Alfa.2 > waystone_travel {seq: 3, to: "nowhere"}
+cmd travel.start 3 {to: "nowhere"}
+
+--- step 95
+cmd refused travel.start: unknown
+Alfa.2 < travel_rejected {i18nKey: "error.travel_unknown", reason: "unknown", seq: 3}
+
+=== stored
+Alfa {hp: 100, level: 1, mp: 50, sp: 0, version: 2, x: 20, xp: 30, z: 80}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Alfa knows [{kind: "landmark", refId: "hollow"}, {kind: "waystone", refId: "far"}]
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 96
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 3
+ronnage_aoi_events_total {kind: "left"} 1
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 1
+ronnage_character_saves_total {result: "ok", trigger: "autosave"} 1
+ronnage_discoveries_total {kind: "landmark"} 1
+ronnage_discoveries_total {kind: "waystone"} 1
+ronnage_discovery_write_failures_total {} 1
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 3
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 8
+ronnage_msgs_rate_limited_total {} 1
+ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 2
+ronnage_path_search_nodes {zone: "zone.test_meadow"} 2
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 96
+ronnage_path_searches_total {result: "ok"} 2
+ronnage_path_window_cells {zone: "zone.test_meadow"} 2
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 96
+ronnage_waystone_rejects_total {reason: "cooldown"} 1
+ronnage_waystone_rejects_total {reason: "unknown"} 1
+ronnage_waystone_travels_total {result: "arrived"} 1
+ronnage_waystone_travels_total {result: "interrupted"} 2
+ronnage_waystone_travels_total {result: "rejected"} 2
+ronnage_xp_awarded_total {} 30
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_duplicate_kicks_total {} 1
+ronnage_zone_joins_total {result: "ok"} 2

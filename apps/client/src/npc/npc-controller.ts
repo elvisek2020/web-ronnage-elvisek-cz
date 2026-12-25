@@ -19,8 +19,9 @@ import type {
   ShopBuybackListMessage,
   ShopOpenMessage,
 } from '@ronnage/protocol';
+import type { MoveIntentSource } from '../host/intents';
 import type { MessageParams } from '../i18n/translator';
-import type { InventorySend, MoveIntentSource } from '../inventory/inventory-net';
+import type { InventorySend } from '../inventory/inventory-net';
 import { isOlderSeq } from '../util/intents';
 import type { NpcLayer } from './contracts';
 import { heardKey } from './dialogue-model';
@@ -49,6 +50,10 @@ export interface NpcControllerOptions {
   notice: (i18nKey: string, params?: MessageParams) => void;
   /** The view changed (exclusive windows, sounds, HUD buttons). */
   viewChanged: (view: NpcView, before: NpcView) => void;
+  /** Once per conversation, after its window is there: the text of its first node. */
+  began?: (npcId: string, textKey: string) => void;
+  /** It is over, whatever ended it, also because somebody else talks now. */
+  ended?: () => void;
   now?: () => number;
 }
 
@@ -146,7 +151,8 @@ export class NpcController {
 
   onDialogue(message: NpcDialogueMessage): void {
     if (this.closing === message.npcId) return;
-    const first = this.view === 'none' || this.dialogue?.npcId !== message.npcId;
+    const before = this.npcId;
+    const first = before !== message.npcId;
     if (this.walk?.npcId === message.npcId) this.setWalk(null);
     this.dialogue = message;
     this.choseAtMs = null;
@@ -154,6 +160,8 @@ export class NpcController {
     this.setView('dialogue');
     this.options.windows.showDialogue(message);
     this.options.world.conversation(message.npcId);
+    if (first && before !== null) this.options.ended?.();
+    if (first) this.options.began?.(message.npcId, message.textKey);
   }
 
   onClosed(message: NpcClosedMessage): void {
@@ -195,6 +203,7 @@ export class NpcController {
     this.options.windows.hide();
     this.options.world.conversation(null);
     this.setView('none');
+    this.options.ended?.();
   }
 
   private setView(view: NpcView): void {

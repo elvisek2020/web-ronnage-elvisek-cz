@@ -22,8 +22,12 @@ import {
   type JoinCredentials,
   type RoomLike,
 } from './connection';
+import { on, type MessageRoutes } from '../host/messages';
+import { WorldHost } from '../host/world-host';
 import { SIT_STAND_FIRST_KEY, standFirstNotice } from '../ui/rest-model';
 import { SERVER_UNAVAILABLE_KEY } from './errors';
+import { toEventProgress, toEventReward, toEventState } from './event-messages';
+import { toDiscoveries, toDiscoveryFound, toTravelRejected, toTravelState } from './world-messages';
 
 type Handler = (payload: unknown) => void;
 type CodeHandler = (code: number) => void;
@@ -122,6 +126,10 @@ function setup(
     onSelf,
   };
 }
+
+/** What the host of the features gives to the connection. */
+const routesOf = (messages: MessageRoutes) =>
+  new WorldHost([{ id: 'feature', part: { messages } }], {} as never, vi.fn()).routes;
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -864,7 +872,13 @@ describe('ZoneConnection running and ping (M4.5)', () => {
   it('M5.1: forwards event_state, event_progress and event_reward after their checks', async () => {
     const room = new FakeRoom();
     const handlers = { onEventState: vi.fn(), onEventProgress: vi.fn(), onEventReward: vi.fn() };
-    const { connection } = setup([room], handlers);
+    const { connection } = setup([room], {
+      routes: routesOf({
+        event_state: on(toEventState, handlers.onEventState),
+        event_progress: on(toEventProgress, handlers.onEventProgress),
+        event_reward: on(toEventReward, handlers.onEventReward),
+      }),
+    });
     connection.start();
     await flush();
 
@@ -897,6 +911,38 @@ describe('ZoneConnection running and ping (M4.5)', () => {
       [{ id: 'event.gate_drill', share: 0.5, eligible: true }],
     ]);
     expect(handlers.onEventReward.mock.calls).toEqual([[reward]]);
+  });
+
+  it('M4.20: messages of a feature: heard after the listeners of the app, and only of the current room', async () => {
+    const [room, next] = [new FakeRoom(), new FakeRoom()];
+    const seen: string[] = [];
+    const { connection } = setup([room, next], {
+      onRoom: (joined) => {
+        if (joined) seen.push((joined as FakeRoom).messages.has('travel_state') ? 'late' : 'room');
+      },
+      routes: routesOf({
+        discoveries: on(toDiscoveries, (m) => seen.push(`d:${m.waystones.join(',')}`)),
+        discovery_found: on(toDiscoveryFound, (m) => seen.push(`f:${m.id}`)),
+        travel_state: on(toTravelState, (m) => seen.push(`s:${m.to ?? '-'}`)),
+        travel_rejected: on(toTravelRejected, (m) => seen.push(`r:${m.reason}`)),
+      }),
+    });
+    connection.start();
+    await flush();
+    room.emit('discoveries', { waystones: ['lipovec'], landmarks: [] });
+    room.emit('discovery_found', { kind: 'waystone', id: 'navrsi', xp: 0 });
+    room.emit('discovery_found', { kind: 'bogus' });
+    room.emit('travel_state', { to: null, castMs: 0, remainingMs: 0, cooldownMs: 0 });
+    room.emit('travel_rejected', { reason: 'busy' });
+    const all = ['room', 'd:lipovec', 'f:navrsi', 's:-', 'r:busy'];
+    expect(seen).toEqual(all);
+    room.leaveHandler(1006);
+    room.emit('travel_rejected', { reason: 'busy' });
+    expect(seen).toEqual(all);
+    await vi.advanceTimersByTimeAsync(2_000);
+    room.emit('travel_rejected', { reason: 'busy' });
+    next.emit('travel_rejected', { reason: 'busy' });
+    expect(seen).toEqual([...all, 'room', 'r:busy']);
   });
 
   it('M7: sends skill_use and hotbar_set after validating them', async () => {

@@ -97,7 +97,7 @@
   transition: opacity 0.2s;
   pointer-events: none;
 }
-/* The two who talk stand in the light (`NpcWindowsLayer.lightPair`). */
+/* The two who talk stand in the light (`picture` of the window, `ui/window-stage.ts`). */
 .rl-scrim.is-lit {
   background: radial-gradient(
     ellipse 62% 78% at var(--lit-x, 50%) var(--lit-y, 30%),

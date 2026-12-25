@@ -196,6 +196,11 @@ export interface MemoryCharacterRepository extends CharacterRepository {
   lastSeenAt(characterId: string): Date | null;
   /** M4.11 test helper: `deleted_at` of a character (null = live or unknown). */
   deletedAt(characterId: string): Date | null;
+  /** What `BotRepository.rename` does to the character of a bot; players have no such method. */
+  rename(
+    characterId: string,
+    to: { readonly name: string; readonly nameKey: string },
+  ): 'renamed' | 'name_taken' | 'gone';
 }
 
 /**
@@ -326,6 +331,17 @@ export function createMemoryCharacterRepository(
     },
     deletedAt(characterId) {
       return byId.get(characterId)?.deletedAt ?? null;
+    },
+    rename(characterId, { name, nameKey }) {
+      const stored = byId.get(characterId);
+      if (!stored || stored.deletedAt !== null) return 'gone';
+      for (const [id, other] of byId) {
+        if (id !== characterId && other.deletedAt === null && other.nameKey === nameKey) {
+          return 'name_taken';
+        }
+      }
+      byId.set(characterId, { ...stored, nameKey, record: { ...stored.record, name } });
+      return 'renamed';
     },
   };
 }

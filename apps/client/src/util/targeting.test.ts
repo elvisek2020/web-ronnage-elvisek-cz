@@ -7,7 +7,7 @@ import {
   pickHit,
   preferLootHit,
   preferObjectHit,
-  totemTakesClick,
+  lastTakesClick,
   type PickCandidate,
 } from './targeting';
 
@@ -95,23 +95,23 @@ describe('pickHit / preferLootHit (M5 §10.6)', () => {
   });
 });
 
-describe('totemTakesClick', () => {
+describe('lastTakesClick', () => {
   it('never takes a click from what lives, lies there or is asked for', () => {
     const totem = { id: -300, t: 10 };
     const entity = { id: 7, t: 12 };
     const yes = () => true;
     const no = () => false;
     // Nothing else is hit: the plates of the people come first, that is not decided here.
-    expect(totemTakesClick(totem, null, null, no, no)).toBe(false);
-    expect(totemTakesClick(null, 7, entity, yes, yes)).toBe(false);
+    expect(lastTakesClick(totem, null, null, no, no)).toBe(false);
+    expect(lastTakesClick(null, 7, entity, yes, yes)).toBe(false);
     // A creature or a person behind it, a drop, a quest object.
-    expect(totemTakesClick(totem, 7, entity, no, no)).toBe(false);
-    expect(totemTakesClick(totem, 30, entity, no, no)).toBe(false);
-    expect(totemTakesClick(totem, -500, null, no, no)).toBe(false);
+    expect(lastTakesClick(totem, 7, entity, no, no)).toBe(false);
+    expect(lastTakesClick(totem, 30, entity, no, no)).toBe(false);
+    expect(lastTakesClick(totem, -500, null, no, no)).toBe(false);
     // A corpse, and a player who stands behind it.
-    expect(totemTakesClick(totem, 7, { id: 7, t: 8 }, yes, no)).toBe(true);
-    expect(totemTakesClick(totem, 7, entity, no, yes)).toBe(true);
-    expect(totemTakesClick(totem, 7, { id: 7, t: 8 }, no, yes)).toBe(false);
+    expect(lastTakesClick(totem, 7, { id: 7, t: 8 }, yes, no)).toBe(true);
+    expect(lastTakesClick(totem, 7, entity, no, yes)).toBe(true);
+    expect(lastTakesClick(totem, 7, { id: 7, t: 8 }, no, yes)).toBe(false);
   });
 });
 

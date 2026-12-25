@@ -75,7 +75,7 @@ export interface WorldClient {
   send<T extends keyof ServerMessages>(type: T, message: ServerMessages[T]): void;
 }
 
-/** What the zone room provides (implemented in ZoneRoom.ts). */
+/** What the room provides (features/world/feature.ts). */
 export interface ZoneWorldHost {
   /**
    * Sends to the current (non-lingering, not reconnecting) binding of a player entity; false when
@@ -129,7 +129,7 @@ export function travelRejectedMessage(
  * `ZoneWorld.restoreOnSpawn`) and a log line.
  */
 export async function loadJoinDiscoveries(
-  repository: DiscoveryRepository | undefined,
+  repository: DiscoveryRepository | null,
   character: CharacterRecord,
   zoneId: string,
   log: Logger,

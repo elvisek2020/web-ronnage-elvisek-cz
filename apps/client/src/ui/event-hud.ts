@@ -1,7 +1,7 @@
 /**
  * M5.1 events lite in the world HUD (docs/milestones/M5.1.md §8, docs/modules/client-events.md):
  * glues the event store to the banner under the compass, the reward card below it, the `XP ×N`
- * badge in the XP bar and the Deník. One instance per world visit; `app.ts` feeds it the three
+ * badge in the XP bar and the Deník. One instance per world visit; `features/events` feeds it the three
  * validated S->C messages and resets it on a new room.
  */
 import type { ItemCatalog } from '@ronnage/content-schema';

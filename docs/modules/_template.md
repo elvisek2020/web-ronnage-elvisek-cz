@@ -62,9 +62,28 @@ Změna payloadu existující události = nová událost (nová verze), nikdy tic
 3. Potřebuje-li modul obsah, přidej schéma do `packages/content-schema`, ukázkový YAML do
    `content/` a texty do `content/i18n/cs.yaml`.
 4. Zaregistruj modul v `packages/sim/src/modules/registry.ts` (`GAME_MODULES`) a deklaruj `dependsOn`.
-5. Napiš testy scénářů a ověř:
+5. Má-li modul co říct hráči nebo ukládat, připoj ho k místnosti jako funkci serveru
+   (`apps/server/src/features/<id>/feature.ts`, [host.md](host.md)). `ZoneRoom.ts` se kvůli tomu neotevírá.
+6. Má-li ho hráč vidět nebo ovládat, přidej funkci klienta (`apps/client/src/features/<id>/feature.ts`: zprávy, okno, `Esc`, klik, `F`,
+   vrstva 3D světa, [client-host.md](client-host.md)). `app.ts`, `net/connection.ts` ani `render/world-view.ts` se kvůli tomu neotevírají.
+   Celý postup pro obě strany je v [host.md](host.md#celá-funkce-na-obou-stranách).
+7. Napiš testy scénářů a scény do záznamu serveru i klienta a ověř:
    `pnpm test && pnpm content:check && pnpm lint:boundaries`.
-6. Vyplň tento dokument jako `docs/modules/<id>.md`.
+8. Vyplň tento dokument jako `docs/modules/<id>.md`. Doplň části Server a Klient níž, když je funkce má.
+
+## Server a klient
+
+Jen když má modul funkci mimo simulaci:
+
+| Otázka                                            | Server (`RoomFeature`)                | Klient (`ClientFeaturePart`)                 |
+| ------------------------------------------------- | ------------------------------------- | -------------------------------------------- |
+| Které zprávy vlastní                              | `commands`, `messages`                | `messages`, `hears`                          |
+| Co se stane po vstupu, převzetí a návratu spojení | `joinState`                           | `selfReady`                                  |
+| Co skončí a kvůli čemu                            | `release` (vyjmenované příčiny)       | `roomChanged`, `died`, `dispose`             |
+| Který jiný záměr hráče ji ukončí                  | rozhoduje simulace                    | `otherIntent`                                |
+| Co se ukládá a kdo na to při vypnutí čeká         | `load`, `settle`, `settleBeforeSaves` | –                                            |
+| Okno, `Esc`, klik, `F`, věc ve světě (rozsah id)  | –                                     | `windows`, `escape`, `picks`, `keys`, vrstva |
+| Tokeny, které dává a bere                         | `rooms/host/tokens.ts`, `public.ts`   | `host/tokens.ts`, `public.ts`                |
 
 **Zakázáno:** importovat interní soubory jiného modulu (jen jeho `index.ts`), sahat ze sim
 na DB, síť nebo souborový systém, měnit existující události bez nové verze.

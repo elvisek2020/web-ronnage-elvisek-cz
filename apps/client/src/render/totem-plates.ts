@@ -1,11 +1,13 @@
 /**
  * The name above a totem of the hall of fame (docs/modules/client-fame.md): one plate per totem of the zone in the
  * look of the plates of the people (`npc-plates.ts`), shown within the nameplate distance of the own character, with
- * the pill of the key on the one the key would open now. Picking and hovering like the quest objects.
+ * the pill of the key on the one the key would open now. Layer `totems` of the 3D world (`world-layer.ts`), added by
+ * `features/fame`; the carved posts belong to the map (`fame-totems.ts`).
  */
+import type { ZoneScene } from '@ronnage/content-schema';
 import type { Scene } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { totemPickId, type FameTotem } from '../fame/totems';
+import { totemsOf, type FameTotem } from '../fame/totems';
 import type { Translate } from '../i18n/translator';
 import { icon } from '../ui/icons';
 import '../ui/styles/npc-plate.css';
@@ -16,6 +18,8 @@ import {
   type NameplateRef,
   type OwnedNameplateRef,
 } from './nameplate-declutter';
+import { PICK_IDS } from './pick-ids';
+import type { LayerContext, LayerFrame, LayerPicks, WorldLayer } from './world-layer';
 
 /** Gap between the leaf on top and the name (m). */
 const GAP_M = 0.2;
@@ -40,7 +44,7 @@ interface Plate {
   near: boolean;
 }
 
-/** What the plates need from the app every frame. */
+/** What the plates ask the hall of fame every frame. */
 export interface TotemKeyRules {
   /** The totem the key would open now (`TotemVisit.atHand`). */
   atHand(): FameTotem | null;
@@ -55,42 +59,43 @@ const part = (tag: 'div' | 'span' | 'kbd', className: string, ...nodes: (Element
   return node;
 };
 
-export class TotemPlates {
+export class TotemPlates implements WorldLayer {
+  readonly id = 'totems';
+  readonly picks: LayerPicks = {
+    rank: 'last',
+    candidates: () => this.candidates(),
+    plateAt: (clientX, clientY) => this.plateAt(clientX, clientY),
+    setHovered: (pickId) => this.setHovered(pickId),
+  };
+  private readonly scene: Scene;
+  private readonly t: Translate;
   private plates: Plate[] = [];
   private hidden = false;
   private hovered: number | null = null;
-  private rules: TotemKeyRules | null = null;
 
   constructor(
-    private readonly scene: Scene,
-    private readonly t: Translate,
-  ) {}
+    { scene, t }: Pick<LayerContext, 'scene' | 't'>,
+    readonly rules: TotemKeyRules,
+  ) {
+    this.scene = scene;
+    this.t = t;
+  }
 
   get totems(): readonly FameTotem[] {
     return this.plates.map(({ totem }) => totem);
   }
 
-  setTotems(totems: readonly FameTotem[]): void {
+  setScene(scene: Pick<ZoneScene, 'props'> | null): void {
     this.dispose();
-    this.plates = totems.map((totem) => this.create(totem));
+    this.plates = totemsOf(scene?.props ?? []).map((totem) => this.create(totem));
   }
 
-  setRules(rules: TotemKeyRules | null): void {
-    this.rules = rules;
-  }
-
-  /** A dialogue, a shop, „Úkoly“ or the hall of fame itself is open. */
   setPlatesHidden(hidden: boolean): void {
     this.hidden = hidden;
   }
 
-  /** Every frame; `keyText` = text of the key when nothing of the player's own is nearer, null = no pill. */
-  update(
-    heightAt: (x: number, z: number) => number,
-    self: { readonly x: number; readonly z: number } | null,
-    keyText: () => string | null,
-  ): void {
-    const named = !this.hidden && this.rules?.fighting() !== true;
+  update({ heightAt, self, keyText }: Pick<LayerFrame, 'heightAt' | 'self' | 'keyText'>): void {
+    const named = !this.hidden && !this.rules.fighting();
     let shown = false;
     for (const plate of this.plates) {
       const { totem, label } = plate;
@@ -102,7 +107,7 @@ export class TotemPlates {
       label.position.set(totem.x, plate.y + TOTEM_TOP_M + GAP_M, totem.z);
       shown ||= label.visible;
     }
-    const at = shown ? (this.rules?.atHand() ?? null) : null;
+    const at = shown ? this.rules.atHand() : null;
     const key = at ? keyText() : null;
     for (const plate of this.plates)
       this.setKey(plate, plate.totem.index === at?.index ? key : null);
@@ -112,12 +117,12 @@ export class TotemPlates {
     for (const { label, ref } of this.plates) if (label.visible) out.push(ref);
   }
 
-  *pickCandidates(): Iterable<PickCandidate> {
+  private *candidates(): Iterable<PickCandidate> {
     for (const { totem, near, y } of this.plates) {
       if (!near) continue;
       for (let i = 0; i < PICK.parts; i++) {
         yield {
-          id: totemPickId(totem.index),
+          id: PICK_IDS.totem.id(totem.index),
           x: totem.x,
           y: y + i * PICK.step,
           z: totem.z,
@@ -129,27 +134,25 @@ export class TotemPlates {
     }
   }
 
-  /** Pick id of the totem whose drawn plate is under a client point. */
-  plateAt(clientX: number, clientY: number): number | null {
+  private plateAt(clientX: number, clientY: number): number | null {
     for (const { label, element, totem } of this.plates) {
       if (!label.visible || !element.isConnected) continue;
       if (element.classList.contains(LABEL_UNDER_HUD_CLASS)) continue;
       const { left, right, top, bottom } = element.getBoundingClientRect();
       if (clientX >= left && clientX <= right && clientY >= top && clientY <= bottom)
-        return totemPickId(totem.index);
+        return PICK_IDS.totem.id(totem.index);
     }
     return null;
   }
 
-  setHovered(pickId: number | null): void {
+  private setHovered(pickId: number | null): void {
     if (pickId === this.hovered) return;
     this.hovered = pickId;
     for (const { totem, element } of this.plates)
-      element.classList.toggle('npc-plate--hover', totemPickId(totem.index) === pickId);
+      element.classList.toggle('npc-plate--hover', PICK_IDS.totem.id(totem.index) === pickId);
   }
 
-  /** The world is left: no plate stays on the page. */
-  hide(): void {
+  leave(): void {
     this.setHovered(null);
     for (const plate of this.plates) {
       plate.near = false;
@@ -217,7 +220,7 @@ export class TotemPlates {
       keycap,
       pill,
       ref: {
-        id: totemPickId(totem.index),
+        id: PICK_IDS.totem.id(totem.index),
         object: label,
         element,
         extraLeftPx: 0,

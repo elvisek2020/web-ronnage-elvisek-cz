@@ -1,0 +1,374 @@
+=== settings changed in the world
+> the character stands near the reeve
+  world.upsert player 7 {x:21,z:23}
+  audio.setSelfPosition(21, 23)
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+> „Nastavení“
+  audio.ui("click")
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="settings-tab-controls"]
+  audio.ui("click")
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="setting-auto-loot"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_auto_loot {"on":false}
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="setting-auto-loot"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="setting-auto-loot"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="setting-auto-loot"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: menu, panel ui.settings.title; target: -
+> 1000 ms pass (the last word goes out)
+  send set_auto_loot {"on":true}
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(80) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="setting-auto-loot"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="keys-classic"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="settings-tab-interface"]
+  audio.ui("click")
+  = windows: menu, panel ui.settings.title; target: -
+> button [data-testid="setting-monitor"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  world.setFrameMeter(fn)
+  world.renderStats()
+  hud monitor: on
+  = windows: menu, panel ui.settings.title; target: -
+> key Escape
+  the key is taken
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: npc.reeve G
+  = windows: -; target: -
+> 1000 ms pass
+  send set_auto_loot {"on":false}
+  world.renderStats()
+  = windows: -; target: -
+> key KeyF (of the old keys)
+  = windows: -; target: -
+> key KeyG (of the classic ones)
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> key F10 (the panel of staff)
+  send gm_command {"cmd":"who"}
+  the key is taken
+  key in the world: -
+  = windows: panel ui.admin.title; target: -
+> key F10 (the panel of staff)
+  the key is taken
+  key in the world: npc.reeve G
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> the character stands at the totem
+  world.upsert player 7 {x:39,z:21.5}
+  audio.setSelfPosition(39, 21.5)
+  key in the world: totem 0
+  = windows: -; target: -
+> 300 ms pass
+  send gm_command {"cmd":"bug_reports_list","status":"new","limit":25}
+  hud area: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+
+=== a player of an older release is told what has changed
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setDiscoveredWaystoneIds({})
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud tracker: ui.quests.title J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  notice ui.steer.stop_moved
+  notice ui.keys.notice
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  hud toast: ui.keys.notice
+  hud area: area.trace.town ui.nav.area_safe
+  chat: ui.keys.changed_talk(Fui.keys.orui.keybind.key.space,G)
+  chat: ui.keys.changed_attack(E,F)
+  chat: ui.keys.changed_camera(ui.keybind.key.arrow_leftui.keys.andui.keybind.key.arrow_right,Qui.keys.andE)
+  chat: ui.keys.changed_run(idle,R)
+  chat: ui.keys.changed_bag(B,I)
+  chat: ui.keys.changed_back
+  = windows: -; target: -
+> 300 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+
+=== own keys become the common ones
+> look at the bar
+  bar: Z: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label L 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,L, I) ui.hud_menu.skills O ui.hud_menu.tooltip(ui.hud_menu.skills,O) ui.hud_menu.quests P ui.hud_menu.tooltip(ui.hud_menu.quests,P) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the box of the status
+  reads: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1) (off)
+  = windows: -; target: -
+> look at the tracked quests
+  reads: ui.quests.title quest.herbs.name ui.quests.distance(75) P quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> key KeyP (quests)
+  people.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud buttons: quests
+  = windows: quests; target: -
+> key KeyO (skill book)
+  audio.ui("menu_close")
+  people.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  hud scrim: -
+  hud chat: -
+  hud buttons: skills
+  = windows: skills; target: -
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: skills, menu; target: -
+> „Nastavení“
+  audio.ui("click")
+  = windows: skills, menu, panel ui.settings.title; target: -
+> button [data-testid="settings-tab-controls"]
+  audio.ui("click")
+  = windows: skills, menu, panel ui.settings.title; target: -
+> button [data-testid="keys-default"]
+  audio.ui("click")
+  = windows: skills, menu, panel ui.settings.title; target: -
+> „Přepsat“
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: skills, menu, panel ui.settings.title; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: skills, menu, panel ui.settings.title; target: -
+> look at the tracked quests
+  reads: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: skills, menu, panel ui.settings.title; target: -
+
+=== the camera and the mouse
+> the right button drags
+  rig.rotateByPixels(40)
+  rig.tiltByPixels(20)
+  the camera is turned (yaw, pitch, by the mouse): 0 0 true
+  = windows: -; target: -
+> it is let go
+  the camera is turned (yaw, pitch, by the mouse): 0 0 false
+  = windows: -; target: -
+> hold ArrowLeft
+  the key is taken
+  the camera is turned (yaw, pitch, by the mouse): 1 0 true
+  = windows: -; target: -
+> let go of ArrowLeft
+  the camera is turned (yaw, pitch, by the mouse): 0 0 false
+  = windows: -; target: -
+> hold ArrowUp
+  the key is taken
+  the camera is turned (yaw, pitch, by the mouse): 0 -1 false
+  = windows: -; target: -
+> let go of ArrowUp
+  the camera is turned (yaw, pitch, by the mouse): 0 0 false
+  = windows: -; target: -
+
+=== the report of a fault
+> the character stands near the reeve
+  world.upsert player 7 {x:21,z:23}
+  audio.setSelfPosition(21, 23)
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  key in the world: -
+  = windows: menu; target: -
+> „Zpětná vazba“
+  audio.ui("click")
+  = windows: menu, panel ui.bug_report.title; target: -
+> the text
+  = windows: menu, panel ui.bug_report.title; target: -
+> button .overlay--center button[type="submit"]
+  audio.ui("click")
+  http POST /api/bug-report {description:"Something is wrong here.",context:{clientVersion:"client",characterId:"00000000-0000-4000-8000-0000000000c1",zoneId:"zone.trace",position:{x:21,z:23},errors:[],viewport:{width:1440,height:900}}}
+  hud message: ui.bug_report.sent(00000000)
+  = windows: menu, panel ui.bug_report.title; target: -
+> key Escape
+  the key is taken
+  hud message: -
+  = windows: menu; target: -
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: npc.reeve F
+  = windows: -; target: -
+
+=== the guide of the first steps
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> the character stands a step further
+  world.upsert player 7 {z:39}
+  audio.setSelfPosition(30, 39)
+  hud guide: guide.run
+  = windows: -; target: -
+> the character stands two steps further
+  world.upsert player 7 {z:37.5}
+  audio.setSelfPosition(30, 37.5)
+  hud guide: guide.target
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow({heading:3.142,forward:false})
+  = windows: -; target: -
+> 3000 ms pass
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  http PUT /api/settings tutorial, tracking
+  hud area: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> key Tab (a target)
+  send target {"entityId":22}
+  world.setTarget(22)
+  the key is taken
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  hud guide: guide.attack
+  = windows: -; target: 22
+> 3000 ms pass
+  = windows: -; target: 22
+> key KeyE (attack)
+  send attack {"entityId":22,"seq":3}
+  world.expectPath(3)
+  = windows: -; target: 22
+> server auto_attack {"target":21}
+  audio.setAutoAttacking(true)
+  hud guide: guide.map
+  hud attack and sit: attack
+  = windows: -; target: 22
+> 3000 ms pass
+  = windows: -; target: 22
+> key KeyM (map)
+  hud guide: guide.character
+  hud buttons: map
+  = windows: map; target: 22
+> key KeyM (map)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: 22
+> 3000 ms pass
+  = windows: -; target: 22
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud guide: guide.talk
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: 22
+> 3000 ms pass
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  = windows: character; target: 22
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":4}
+  world.expectPath(4)
+  = windows: character; target: 22
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud guide: ui.tutorial.done_title
+  hud buttons: -
+  = windows: dialogue; target: 22
+> 3000 ms pass
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: 22
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: dialogue, menu; target: 22
+> „Nastavení“
+  audio.ui("click")
+  = windows: dialogue, menu, panel ui.settings.title; target: 22
+> button [data-testid="settings-tab-controls"]
+  audio.ui("click")
+  = windows: dialogue, menu, panel ui.settings.title; target: 22
+> „Spustit průvodce znovu“
+  audio.ui("click")
+  hud guide: guide.move
+  = windows: dialogue, menu, panel ui.settings.title; target: 22

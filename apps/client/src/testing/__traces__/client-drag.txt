@@ -1,0 +1,204 @@
+=== from place to place and off the bar
+> lift the first place
+  hud in the hand: 1
+  = windows: -; target: -
+> let it go on the third
+  send hotbar_set {"slot":2,"entry":{"type":"skill","id":"skill.heavy_blow"}}
+  send hotbar_set {"slot":0,"entry":{"type":"skill","id":"skill.iron_skin"}}
+  hud in the hand: -
+  = windows: -; target: -
+> 600 ms pass
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.iron_skin | 2: skill.spark_rune off | 3: skill.heavy_blow off | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> lift the second place
+  hud in the hand: 2
+  = windows: -; target: -
+> let it go in the world
+  send hotbar_set {"slot":1,"entry":null}
+  hud in the hand: -
+  = windows: -; target: -
+> 600 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.iron_skin | 2: ui.action_bar.slot_empty off | 3: skill.heavy_blow off | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+
+=== a drag is ended by Esc
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: character; target: 21
+> lift the first place
+  hud in the hand: 1
+  = windows: character; target: 21
+> key Escape
+  the key is taken
+  hud in the hand: -
+  = windows: character; target: 21
+> let it go in the world
+  = windows: character; target: 21
+> 600 ms pass
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  = windows: character; target: 21
+
+=== a drag is ended by the map
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: character; target: 21
+> lift the first place
+  hud in the hand: 1
+  = windows: character; target: 21
+> key KeyM
+  hud in the hand: -
+  hud buttons: character map
+  = windows: character, map; target: 21
+> let it go in the world
+  = windows: character, map; target: 21
+> 600 ms pass
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  = windows: character, map; target: 21
+
+=== a drag is ended by death, told by the message
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: character; target: 21
+> lift the first place
+  hud in the hand: 1
+  = windows: character; target: 21
+> server died {"killerId":21}
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  audio.died()
+  hud death: ui.death.killed
+  hud in the hand: -
+  hud buttons: -
+  = windows: -; target: 21
+> let it go in the world
+  = windows: -; target: 21
+> 600 ms pass
+  world.setViewShift({x:0,y:0}, false)
+  = windows: -; target: 21
+
+=== a drag is ended by death, seen in the state
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: character; target: 21
+> lift the first place
+  hud in the hand: 1
+  = windows: character; target: 21
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  hud death: ui.death.killed
+  hud in the hand: -
+  hud buttons: -
+  = windows: -; target: 21
+> let it go in the world
+  = windows: -; target: 21
+> 600 ms pass
+  world.setViewShift({x:0,y:0}, false)
+  = windows: -; target: 21
+
+=== a drag is ended by the end of the connection
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: character; target: 21
+> lift the first place
+  hud in the hand: 1
+  = windows: character; target: 21
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud target: -
+  hud area: -
+  hud in the hand: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud buttons: -
+  = windows: -; target: -
+> 1000 ms pass (it joins again)
+  world.setViewShift({x:0,y:0}, false)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  http PUT /api/settings tracking
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> let it go in the world
+  = windows: -; target: -
+> 600 ms pass
+  = windows: -; target: -

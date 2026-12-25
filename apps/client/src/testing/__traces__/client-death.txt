@@ -1,0 +1,316 @@
+=== the message first, the state after it
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> server auto_attack {"target":21}
+  audio.setAutoAttacking(true)
+  hud attack and sit: attack
+  = windows: -; target: 21
+> server died {"killerId":21,"killerNameKey":"mob.wolf.name"}
+  audio.died()
+  hud death: ui.death.killed_by(mob.wolf.name)
+  hud attack and sit: -
+  chat: ui.chat.journal_died(mob.wolf.name)
+  = windows: -; target: 21
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  = windows: -; target: 21
+> server auto_attack {"target":null,"reason":"attacker_died"}
+  audio.setAutoAttacking(false)
+  = windows: -; target: 21
+> click the ground
+  = windows: -; target: 21
+> click a creature
+  = windows: -; target: 21
+> key Digit3 (skill)
+  = windows: -; target: 21
+> key KeyC (character: it can be read)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: 21
+> key KeyJ (quests)
+  the key is taken
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character; target: 21
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: 21
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: 21
+> key Escape
+  audio.ui("menu_close")
+  the key is taken
+  = windows: -; target: 21
+> button .hud__death button
+  audio.ui("click")
+  send respawn {}
+  = windows: -; target: 21
+> server: it stands in the town again
+  world.upsert player 7 {x:37,z:27,hpPct:100,dead:false}
+  audio.setSelfPosition(37, 27)
+  hud death: -
+  chat: ui.chat.journal_respawned
+  = windows: -; target: 21
+> the figure is drawn elsewhere
+  world.cover(4)
+  hud loading: veil
+  = windows: -; target: 21
+> that place is built
+  = windows: -; target: 21
+> 400 ms pass
+  hud loading: -
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(65) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  chat: ui.travel.respawn_at(waystone.near)
+  = windows: -; target: 21
+> click the ground
+  send move_to {"x":50,"z":80,"seq":2,"run":true}
+  world.moveIntent(50, 80, 2)
+  = windows: -; target: 21
+
+=== the state first, the message after it
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  hud death: ui.death.killed
+  = windows: -; target: -
+> server died {"killerId":8,"killerName":"Player8"}
+  audio.died()
+  hud death: ui.death.killed_by(Player8)
+  = windows: -; target: -
+> button .hud__death button
+  audio.ui("click")
+  send respawn {}
+  = windows: -; target: -
+> server: it stands in the town again
+  world.upsert player 7 {x:37,z:27,hpPct:100,dead:false}
+  audio.setSelfPosition(37, 27)
+  hud death: -
+  = windows: -; target: -
+> the figure is drawn elsewhere
+  world.cover(4)
+  hud loading: veil
+  = windows: -; target: -
+> that place is built
+  = windows: -; target: -
+> 400 ms pass
+  hud loading: -
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(65) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+
+=== on a long walk with the open map
+> click the ground far away
+  send move_to {"x":190,"z":190,"seq":1,"run":true}
+  world.moveIntent(190, 190, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,90,90],"route":{"x":190,"z":190,"remainingM":220}}
+  world.followPath([30,40,90,90], 9, 1, false, {x:190,z:190,remainingM:220})
+  = windows: -; target: -
+> key KeyM (map)
+  hud buttons: map
+  = windows: map; target: -
+> server died {"killerId":null}
+  audio.died()
+  hud death: ui.death.killed
+  hud buttons: -
+  = windows: -; target: -
+> key KeyM (map again)
+  hud buttons: map
+  = windows: map; target: -
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  = windows: map; target: -
+> server move_rejected {"seq":1,"reason":"immobile","i18nKey":"error.move_immobile"}
+  world.rejectMove(1)
+  notice error.move_immobile
+  hud toast: error.move_immobile
+  hud note on the map: error.move_immobile
+  = windows: map; target: -
+
+=== an attack waits for its turn
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> click another one at once
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> server died {"killerId":21}
+  audio.died()
+  hud death: ui.death.killed
+  = windows: -; target: 22
+> server: it stands up again at once
+  world.upsert player 7 {}
+  audio.setSelfPosition(30, 40)
+  hud death: -
+  = windows: -; target: 22
+> 600 ms pass
+  = windows: -; target: 22
+
+=== a key is held, a spell is cast
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> server cast {"skillId":"skill.spark_rune","targetId":21,"castMs":1500}
+  = windows: -; target: -
+> server died {"killerId":21}
+  audio.died()
+  world.setCameraFollow({heading:3.142,forward:false})
+  hud death: ui.death.killed
+  = windows: -; target: -
+> 600 ms pass
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  = windows: -; target: -
+> let go of KeyW
+  = windows: -; target: -
+> button .hud__death button
+  audio.ui("click")
+  send respawn {}
+  = windows: -; target: -
+> server: it stands in the town again
+  world.upsert player 7 {x:37,z:27}
+  audio.setSelfPosition(37, 27)
+  hud death: -
+  = windows: -; target: -
+> the figure is drawn elsewhere
+  world.cover(4)
+  hud loading: veil
+  = windows: -; target: -
+> that place is built
+  = windows: -; target: -
+> 400 ms pass
+  http PUT /api/settings tracking
+  hud loading: -
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(65) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> key Digit3 (nothing is cast any more)
+  send skill_use {"skillId":"skill.iron_skin"}
+  = windows: -; target: -
+> 600 ms pass
+  = windows: -; target: -
+
+=== on the way to a skill
+> right click a far creature
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> key Digit1 (skill on an enemy)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":1}
+  = windows: -; target: 22
+> server skill_approach {"approach":{"skillId":"skill.heavy_blow","targetId":22,"seq":1}}
+  world.expectPath(1)
+  = windows: -; target: 22
+> 300 ms pass
+  = windows: -; target: 22
+> look at the bar
+  bar: 1: skill.heavy_blow approach | 2: skill.spark_rune | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.skill_approach.bar(skill.heavy_blow.name)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 22
+> server died {"killerId":21}
+  audio.died()
+  hud death: ui.death.killed
+  = windows: -; target: 22
+> 300 ms pass
+  = windows: -; target: 22
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin off | 4: skill.ward_rune off | 5: item.draught x3 off | 6: ui.draught.healing x3 off | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.disabled_dead V ui.hud_menu.tooltip(ui.basics.sit,V) ui.action_bar.disabled_dead ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 22
+
+=== the second death does not repeat the words of the first
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> server died {"killerId":21,"killerNameKey":"mob.wolf.name"}
+  audio.ui("menu_close")
+  audio.died()
+  hud death: ui.death.killed_by(mob.wolf.name)
+  hud buttons: -
+  = windows: -; target: -
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  = windows: -; target: -
+> look at the question
+  reads: ui.death.title ui.death.killed_by(mob.wolf.name) ui.death.hint ui.death.respawn
+  = windows: -; target: -
+> key KeyC (character)
+  audio.ui("menu_open")
+  hud buttons: character
+  = windows: character; target: -
+> look at the character window
+  reads: ui.inventory.bag ui.inventory.slots_used(2,40) currency.gold.amount(500) 3 5 ui.character_window.dead
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character; target: -
+> button .hud__death button
+  audio.ui("click")
+  send respawn {}
+  = windows: character; target: -
+> server: it stands in the town again
+  world.upsert player 7 {x:37,z:27,hpPct:100,dead:false}
+  audio.setSelfPosition(37, 27)
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  hud death: -
+  = windows: character; target: -
+> the figure is drawn elsewhere
+  world.cover(4)
+  hud loading: veil
+  = windows: character; target: -
+> that place is built
+  = windows: character; target: -
+> 400 ms pass
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  hud loading: -
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(65) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: character; target: -
+> look at the character window
+  reads: ui.inventory.bag ui.inventory.slots_used(2,40) currency.gold.amount(500) 3 5 ui.character_window.hint
+  = windows: character; target: -
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(37, 27)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  hud death: ui.death.killed
+  hud travel: -
+  hud buttons: -
+  = windows: -; target: -
+> look at the question
+  reads: ui.death.title ui.death.killed ui.death.hint ui.death.respawn
+  = windows: -; target: -

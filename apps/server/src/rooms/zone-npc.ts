@@ -1,7 +1,7 @@
 /**
  * M6 people, dialogue and shops (ADR 0049, ADR 0050, docs/milestones/M6.md §8.2, §10): the room
  * adapter of the sim modules `npc` and `shop`, like ZoneWorld (zone-world.ts). The six client
- * messages map 1:1 to sim commands (commands.ts); this adapter
+ * messages map 1:1 to sim commands (src/features/npc); this adapter
  *
  * - turns sim events into the owner's messages: `npc.dialogue` → `npc_dialogue`, `npc.shop_opened` →
  *   `shop_open`, `npc.closed` → `npc_closed`, `npc.approach_failed` and refused `npc.*` commands →
@@ -58,7 +58,7 @@ const SHOP_REASONS_MATCH: Same<keyof typeof SHOP_ERRORS, ShopRejectReason> = tru
 const SHOP_ACTIONS_MATCH: Same<ShopTradeKind, ShopAction> = true;
 void [CLOSE_REASONS_MATCH, SHOP_REASONS_MATCH, SHOP_ACTIONS_MATCH];
 
-/** What the zone room provides (implemented in ZoneRoom.ts). */
+/** What the room provides (features/npc/feature.ts). */
 export interface ZoneNpcHost {
   /**
    * Sends to the current (non-lingering, not reconnecting) binding of a player entity; false when
@@ -133,7 +133,7 @@ export class ZoneNpc {
     private readonly host: ZoneNpcHost,
   ) {}
 
-  /** Subscribes to the sim events (call once in onCreate). */
+  /** Subscribes to the sim events (once per room). */
   subscribe(): void {
     const { bus } = this.deps.sim;
     const on = <K extends keyof SimEvents>(type: K, handler: (event: SimEvents[K]) => void) =>

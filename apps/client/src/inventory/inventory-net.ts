@@ -9,11 +9,12 @@
  *   (a mirrored token bucket): a request beyond it is not sent, so the server never drops one and
  *   leaves the model busy until its timeout.
  * - `pickupAt(entityId)` / `pickupNearest()` carry a `seq` from the shared movement intent counter
- *   (`util/intents.ts` `nextMoveSeq`, owned by the app like `attack`): when the drop is out of reach
+ *   (`host/intents.ts`, the same as of `attack`): when the drop is out of reach
  *   the server walks the character there first and its approach `path` echoes this `seq`.
  *   These are the hooks of the M4.8 right-click `interact` (docs/modules/client-inventory.md).
  */
 import { type ClientMessage, type ClientMessageType, type EquipSlotName } from '@ronnage/protocol';
+import type { MoveIntentSource } from '../host/intents';
 import type { InventoryModel } from './inventory-model';
 import { MutationBudget } from './mutation-budget';
 
@@ -22,16 +23,6 @@ export type InventorySend = <K extends ClientMessageType>(
   type: K,
   payload: ClientMessage<K>,
 ) => boolean;
-
-/**
- * The app's movement intent counter: `next()` takes over from the steering keys and returns the
- * next `seq` (not yet committed); `commit(seq)` makes it the newest intent after a successful send
- * (the approach `path` with that `seq` is then followed).
- */
-export interface MoveIntentSource {
-  next(): number | null;
-  commit(seq: number): void;
-}
 
 export interface InventoryNetOptions {
   send: InventorySend;

@@ -6,14 +6,10 @@
  */
 import { QuestUseIntent } from '../input/quest-use-intent';
 import type { NpcMark } from '../npc/contracts';
-import {
-  questObjectOfPickId,
-  type AttachQuestWorld,
-  type QuestObjectRef,
-  type QuestWorld,
-} from '../quests/contracts';
+import type { AttachQuestWorld, QuestObjectRef, QuestWorld } from '../quests/contracts';
 import { LABEL_VIEW_M } from './quest-objects';
 import type { WorldView } from './world-view';
+import { PICK_IDS } from './pick-ids';
 
 /** Reach before the catalog is there (nothing can be used then anyway). */
 const DEFAULT_REACH_M = 3;
@@ -193,7 +189,7 @@ export const attachQuestWorld: AttachQuestWorld<QuestWorldHost | null> = (world,
     },
     nearest: atHand,
     inSight: () => within(LABEL_VIEW_M),
-    refOfPickId: (id) => (questObjectOfPickId(id) === null ? null : objects.refOf(id)),
+    refOfPickId: (id) => (PICK_IDS.questObject.indexOf(id) === null ? null : objects.refOf(id)),
     interact(ref) {
       const self = deps.self();
       if (!self || using === ref.objectId) return;

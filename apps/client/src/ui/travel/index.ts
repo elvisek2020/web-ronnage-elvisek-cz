@@ -1,18 +1,24 @@
 /**
  * M6.2 waystones and discoveries in the world HUD (docs/milestones/M6.2.md §12.2,
- * docs/modules/client-travel.md). One controller per world visit: it subscribes the four M6.2
- * owner messages on every room (`net/world-messages.ts`), keeps `TravelModel` current, feeds the
+ * docs/modules/client-travel.md). One controller per world visit: it gets the four M6.2 owner
+ * messages (`net/world-messages.ts`), keeps `TravelModel` current, feeds the
  * nav HUD (atlas discoveries, the stone the character stands at), shows the travel panel, the
  * channel bar, notices, toasts and Deník lines, and calls the render effects (waystone awakening
- * by W3, the vista camera move by W4) when the app provides them. The app wires it with a few
- * `// M6.2` lines; it sends `waystone_travel` through `send`.
+ * by W3, the vista camera move by W4) when they are provided. `features/travel/feature.ts` wires it
+ * (M4.20); it sends `waystone_travel` through `send`.
  */
 import type { WorldGuide } from '@ronnage/content-schema';
-import type { GmCommandPayload, ZoneInfo } from '@ronnage/protocol';
-import { toAdminGmResult } from '../../admin/admin-model';
+import type {
+  DiscoveriesMessage,
+  DiscoveryFoundMessage,
+  GmCommandPayload,
+  GmResultMessage,
+  TravelRejectedMessage,
+  TravelStateMessage,
+  ZoneInfo,
+} from '@ronnage/protocol';
 import type { JournalEntry } from '../../chat/journal';
 import type { MessageParams, Translate } from '../../i18n/translator';
-import { watchWorldMessages, type WorldMessageRoom } from '../../net/world-messages';
 import { zoneGuideOf } from '../../world-guide';
 import { isRegionArea } from '../nav/area-tracker';
 import type { QuestGoal } from '../nav/quest-map';
@@ -91,8 +97,14 @@ export interface WorldTravelOptions {
 export interface WorldTravel {
   /** `welcome`: the zone (its guide: stones, respawn points, areas). */
   setZone(zone: ZoneInfo): void;
-  /** `onRoom`: subscribe the M6.2 messages of the new room (null = gone). */
-  setRoom(room: WorldMessageRoom | null): void;
+  /** A new room or none: nothing runs, `discoveries` and `travel_state` come again after its `self`. */
+  roomChanged(): void;
+  discoveries(message: DiscoveriesMessage): void;
+  discoveryFound(message: DiscoveryFoundMessage): void;
+  travelState(message: TravelStateMessage): void;
+  travelRejected(message: TravelRejectedMessage): void;
+  /** M4.17: the answer to `jumpTo` (the chat writes it down, too); other commands are none of ours. */
+  staffResult(result: GmResultMessage): void;
   /** Panel button / atlas click: travel to a known stone. */
   travelTo(stoneId: string): void;
   /** M4.17: atlas click of staff: jump to any stone (the server checks role, zone and stone). */
@@ -114,7 +126,6 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
     options.now ?? (() => (typeof performance === 'undefined' ? Date.now() : performance.now()));
   let model: TravelModel | null = null;
   let zone: ZoneInfo | null = null;
-  let stopWatch: (() => void) | null = null;
   let active = true;
   let destroyed = false;
   let dead = false;
@@ -225,27 +236,34 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
     options.sendStaff?.({ cmd: 'travel', zoneId: zone.id, waystone: stoneId });
   }
 
-  /** M4.17: the answer to `jumpTo` (the chat writes it down, too). */
-  const staffResult = (payload: unknown) => {
-    const result = toAdminGmResult(payload);
-    if (!result || result.cmd !== 'travel') return;
-    if (!result.ok) {
-      options.nav.showMapNotice(t(result.i18nKey, result.params));
-      return;
-    }
-    options.onStaffJump?.();
-    if (options.nav.mapOpen) options.nav.toggleMap();
-    ui.flash();
-  };
-
-  const handlers = {
-    discoveries: (message: Parameters<TravelModel['applyDiscoveries']>[0]) => {
+  return {
+    setZone(next) {
+      if (zone?.id === next.id && model) {
+        zone = next;
+        return;
+      }
+      zone = next;
+      model = new TravelModel(
+        zoneGuideOf(options.guide, next.id),
+        t,
+        options.guide?.travel?.waystoneUseRadiusM ?? 0,
+      );
+      ui.showChannel(null);
+      pushDiscoveries();
+      tick();
+    },
+    roomChanged() {
+      model?.resetRoom();
+      ui.showChannel(null);
+      ui.showPanel(null);
+    },
+    discoveries(message) {
       if (!model) return;
       model.applyDiscoveries(message);
       pushDiscoveries();
       tick();
     },
-    discoveryFound: (message: Parameters<TravelModel['found']>[0]) => {
+    discoveryFound(message) {
       if (!model) return;
       const shown = model.found(message);
       pushDiscoveries(true);
@@ -273,7 +291,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       }
       tick();
     },
-    travelState: (message: Parameters<TravelModel['applyTravelState']>[0]) => {
+    travelState(message) {
       if (!model) return;
       const change = model.applyTravelState(message, now());
       const channel = model.channel;
@@ -298,44 +316,19 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       }
       refreshPanel();
     },
-    travelRejected: (message: Parameters<TravelModel['rejected']>[0]) => {
+    travelRejected(message) {
       if (!model) return;
       say(model.rejected(message));
     },
-  };
-
-  return {
-    setZone(next) {
-      if (zone?.id === next.id && model) {
-        zone = next;
+    staffResult(result) {
+      if (result.cmd !== 'travel') return;
+      if (!result.ok) {
+        options.nav.showMapNotice(t(result.i18nKey, result.params));
         return;
       }
-      zone = next;
-      model = new TravelModel(
-        zoneGuideOf(options.guide, next.id),
-        t,
-        options.guide?.travel?.waystoneUseRadiusM ?? 0,
-      );
-      ui.showChannel(null);
-      pushDiscoveries();
-      tick();
-    },
-    setRoom(room) {
-      stopWatch?.();
-      stopWatch = null;
-      model?.resetRoom();
-      ui.showChannel(null);
-      ui.showPanel(null);
-      if (!room || destroyed) return;
-      const stopWorld = watchWorldMessages(room, handlers);
-      let live = true;
-      room.onMessage('gm_result', (payload: unknown) => {
-        if (live) staffResult(payload);
-      });
-      stopWatch = () => {
-        live = false;
-        stopWorld();
-      };
+      options.onStaffJump?.();
+      if (options.nav.mapOpen) options.nav.toggleMap();
+      ui.flash();
     },
     travelTo,
     jumpTo,
@@ -363,8 +356,6 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       if (destroyed) return;
       destroyed = true;
       clearInterval(timer);
-      stopWatch?.();
-      stopWatch = null;
       ui.destroy();
     },
   };

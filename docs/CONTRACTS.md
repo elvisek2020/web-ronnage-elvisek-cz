@@ -959,8 +959,8 @@ Applied at runtime (`WorldView.applyQuality`, `RenderView.setQuality`) except `a
 - `ScreenName` gains `'title'` (default after boot; a pending M4.1 verify link still wins).
 - Esc (`input/escape-key.ts`, one capture-phase listener; it always calls the handler and
   passes `textEntry`) → `escapeAction(state)` (`ui/escape.ts`): close the top overlay → close the
-  game menu → close the character panel → clear the target → open the menu (world); `auth` →
-  back to title. In a text field only "close the top overlay" and "auth → title" apply, world
+  game menu → the steps of the open windows (`WorldHost.escapes`, M4.20, docs/modules/client-host.md) →
+  clear the target → open the menu (world); `auth` → back to title. In a text field only "close the top overlay" and "auth → title" apply, world
   actions do not. While a login/registration request is in flight (`authPending`) Esc does not
   leave `auth` and the "Hlavní nabídka" button ("Zpět" before M4.9) is disabled; the request's continuation also checks the
   navigation token, so a late result never navigates away from another screen. While the
@@ -2079,7 +2079,7 @@ shutdownAt}`, default `null` for an older server). Built per request from the pr
   `MAINTENANCE_DRAIN_TIMEOUT_S` (20 s), then `error 4010` + close CONSENTED to every client. The
   process stays up with a closed zone. With M5 the same bounded wait also covers every in-flight
   inventory transaction (`ZoneInventory.drain()`, together with `saver.settle()` after the final
-  step), so `error 4010` goes out only once each started pickup, equip, use or destroy has
+  step; since M4.20 every write of the zone, `ZoneRoom.writesSettled`), so `error 4010` goes out only once each started pickup, equip, use or destroy has
   committed or failed in the DB (test `zone-room-maintenance-inventory.test.ts`). Ground loot is
   in memory only (ADR 0028): drops lying in the zone at the drain stay there while the zone is
   closed and are lost with the process restart; an unclaimed drop is never written anywhere.
@@ -2734,7 +2734,7 @@ server_restart`), an unexpired manual boost restored, an expired one closed. A r
   ledger reason `event_reward` and the claim key `event:<roomInstanceId>:<runId>:<characterId>`
   in `loot_claim` (same transaction), so a repeated attempt answers `already_claimed` (exactly
   once, also across reconnects). XP comes through `grantXp` after the commit.
-- Room hooks (`ZoneRoom.ts`): construct after `ZoneInventory`, `subscribe()` after the room's own
+- Room hooks (since M4.20 `features/events/feature.ts`): `subscribe()` after the room's own
   handlers (sets `MobState.eventMob` on `events.mob_spawned`), `handleTickReport` + `afterStep` in
   `step()`, `sendJoinState(client, characterId)` after every `self`, `drain()` in the maintenance
   drain and `onBeforeShutdown`, `settled()` with the final saves, `dispose()`. `ZoneSocialHost.events`
@@ -3022,7 +3022,7 @@ auto: true}` once.
 
 ### Server (`apps/server`)
 
-`rooms/commands.ts` maps `set_auto_loot`; `rooms/zone-inventory.ts` sets `LootState.expiring` on
+`set_auto_loot` is a command of the feature `inventory` (M4.20); `rooms/zone-inventory.ts` sets `LootState.expiring` on
 `loot.expiring`, sends `loot_rejected {…, auto: true}` (reasons `inventory_full`, `failed`,
 `claimed`), maps `inventory.intent_rejected` to `inventory_rejected` (same action/reason/params
 mapping as a refused command of the tick report), counts
@@ -3150,7 +3150,7 @@ Designer contracts are in code; the full spec is [docs/milestones/M6.2.md](miles
     changes.
 - **Server (W2, `apps/server/src/rooms/zone-world.ts`, `ZoneWorld`):** onAuth loads the rows
   (`loadJoinDiscoveries`, any failure → `null` = unknown, never a join error;
-  `ZoneAuth.discoveries`; `null` restores with `discovery.restore {unknown: true}`, which pauses the
+  since M4.20 `ZoneAuth.loaded.world`; `null` restores with `discovery.restore {unknown: true}`, which pauses the
   scan so no discovery pays XP twice, and every autosave retries the load until it succeeds); the room
   stages them at `spawn` and queues `discovery.restore` (staged rows ∪ rows of the character whose
   insert is still pending or failed) from `player_entered`; `discoveries` goes out when that
@@ -3163,8 +3163,8 @@ Designer contracts are in code; the full spec is [docs/milestones/M6.2.md](miles
   the insert settled (also after a failure: the discovery is real for the session; failed rows stay
   in memory and every autosave retries them until stored). `travel.cancel` is queued on takeover,
   combat-logout linger start and maintenance drain. A teleport needs no extra message (the owner
-  snaps on the position jump like after `gm.teleported`). `ZoneRoomDeps.discoveries` (pg in
-  index.ts, one in-memory repository per `defineZoneRoom` otherwise). Metrics
+  snaps on the position jump like after `gm.teleported`). `DISCOVERY_STORE` (M4.20, pg in
+  index.ts, one in-memory repository per `defineZoneRoom` outside production). Metrics
   (`metrics/world-metrics.ts`, `ServerMetrics.world`): `ronnage_discoveries_total{kind}`,
   `ronnage_waystone_travels_total{result arrived|interrupted|rejected}`,
   `ronnage_waystone_rejects_total{reason}`, `ronnage_respawn_points_total{point}`,
@@ -3670,11 +3670,11 @@ Specification: `docs/milestones/M6.md` (section „Step 0 result“ first), wind
 
 ### Client (`apps/client/src/npc/contracts.ts`, frozen)
 
-- `NpcLayer`, `NpcMark`, `npcPickId` (−1000 − index), `DialogueExtension`, `DialogueHost`, `DialogueRow`, `NeededItems` with the empty defaults of M6; `npcPortraitUrl(npcId)` (`npc/portraits.ts`, asset `asset.portrait_<name>`).
-- World (`render/npcs.ts`, `render/npc-world.ts` `attachNpcWorld`): left and right click, the plate and the key `pickup` all end in `talk(npcId)`; pick ids never reach the server. `NpcGuideLook` also has
+- `NpcLayer`, `NpcMark`, pick ids −1000 − index (since M4.20 `PICK_IDS.person` in `render/pick-ids.ts`), `DialogueExtension`, `DialogueHost`, `DialogueRow`, `NeededItems` with the empty defaults of M6; `npcPortraitUrl(npcId)` (`npc/portraits.ts`, asset `asset.portrait_<name>`).
+- World (`render/npcs.ts`, `render/npc-world.ts` `attachNpcWorld`): left and right click, the plate and the key `pickup` all end in `NpcController.talk(npcId)` (`personOf`, `atHand`, since M4.20 asked by `features/npc`); pick ids never reach the server. `NpcGuideLook` also has
   `legs` and `wear` (optional in `NpcLookSchema`, the format stays 13). `loadingNear` holds the loading screen of M4.15 for bodies and workplaces within 60 m.
 - Windows (`ui/npc` `createNpcWindows`, shared parts `ui/ledger`): `NpcController` (view, walk, `otherIntent`, `reset`), `ShopNet` (one request at a time, ends with the delta of its own reason, 8 s without an answer),
-  `MutationBudget` (one mirror of `INVENTORY_MUTATION_RATE_LIMIT` for bag and trade). Hooks of M6.1: `createNpcWindows({extension, needed})`.
+  `MutationBudget` (one mirror of `INVENTORY_MUTATION_RATE_LIMIT` for bag and trade). Hooks of M6.1: the token `QUESTS_IN_TALK` (`{extension, needed}`); wired by `features/npc/feature.ts` since M4.20.
 
 ## M6.1 contracts: quests and daily contracts (protocol v11 and content v13 unchanged, DB migration 0015, settings v6)
 
@@ -3698,7 +3698,7 @@ Specification: `docs/milestones/M6.1.md` (section „Step 0 result“ first). Ad
   `ronnage_main_quest_total{quest}`, `ronnage_quest_xp_repaid_total`, `ronnage_quest_store_errors_total{op}`. Grafana row „Úkoly (M6.1)“ (panels 90–96).
 - **Tools:** sim-runner scenario `quests` (invariants `quest_log_valid`, `quest_use_still`, `quest_turn_in_bounded`, `quest_paid_once`; exit 1 when fewer than 90 % finish chapter 1); E2E `quest` (in `game` and `all` right before `maintenance`; CLIs `quests`, `inventory`,
   `moderation`; `RONNAGE_E2E_QUESTS_CMD`, default derived from the inventory command); load test `--quests <share>`.
-- **Client** (`docs/modules/client-quests.md`): interfaces between windows and world in `apps/client/src/quests/contracts.ts` (`QuestStore`, `QuestWorld`, `AttachQuestWorld`, `AtlasThumbnail`); quest object pick ids −500 − n
+- **Client** (`docs/modules/client-quests.md`): interfaces between windows and world in `apps/client/src/quests/contracts.ts` (`QuestStore`, `QuestWorld`, `AttachQuestWorld`, `AtlasThumbnail`); quest object pick ids −500 − n (`PICK_IDS.questObject`)
   (`questWorld.refOfPickId`). `createQuestsUi` (`ui/quests`) and `attachQuestWorld` (`render/quest-world.ts`) are the two entry points of `app.ts`. `DialogueHost.closePage(say?)`, `DialogueHost.refresh()` and `DialogueExtension.attach?()`
   extend the hooks of M6. Key action `quest_journal` (`KeyJ`, only when free; settings stay v6), storage `ronnage.quests.v1.<characterId>`. `NavHud.showOnMap(point)` and `NavHud.atlasThumbnail()`; a click on a map goes through `mapWalkPoint`
   (`npc/map-walk.ts`): beside a person or anything solid instead of into it. Optional sounds `quest_accept|progress|complete|chapter`.
@@ -3836,7 +3836,7 @@ Spec [docs/milestones/M4.19.md](milestones/M4.19.md), decisions ADR 0064 (bots),
   `server_perf.{cpuPct, rssMb, bots}`, `social_result` reason `bot`; `playerCount` and `ronnage_ccu` are without bots. `state.characterCount` (added 24 December, last field) counts everybody and is what the status panel shows.
 - **Join:** result `bot_refused` (4009) when the plan does not want the bot; at most `BOTS_LIMITS.maxBots` 50.
 - **Sim:** `presence.spawn.bot` → `Player.bot`, `isBot(world, entity)`; `events` gives bots no points; `loot`: a player with any share owns the drop before every bot.
-- **Content (optional part):** `bots` (content/bots.yaml: `timezone`, `roster.seed`, `life`, `load {steps, settle_s, gather_radius_m, guard}`).
+- **Content (optional part):** `bots` (content/bots.yaml: `timezone`, `roster {seed, names?}`, `life`, `load {steps, settle_s, gather_radius_m, guard}`).
 - **DB 0017:** `account.kind`, `bot_profile` (slot 0–49), `bot_control` (one row), `bot_load_run` (one open, 10 kept).
 - **HTTP:** `GET /api/hall-of-fame?character=<uuid>` (Bearer, verified e-mail, 20 per minute and account), `src/hall-of-fame.ts`.
 - **Service:** `apps/bots`, image `…-bots` from the same commit, compose profile `bots`, networks `ronnage_bots` (server) and
@@ -3878,6 +3878,41 @@ Spec `docs/milestones/M6.4.md`, ADRs 0080 and 0081.
 - **Audit:** one row per opening, written before the first list; `on: false` writes none and counts at once.
 - **Server:** `rooms/zone-staff-map.ts`; `SocialStaffMap` of `ZoneSocialHost`. A watcher that left, came back over a new connection or lost the role is dropped.
 - **Client:** `admin/staff-map.ts` (`StaffMap`), `MapRights.characters`, `WorldAtlas.setCharacters`, settings `interface.showMapBots` (additive, per device, default on).
+
+## M4.20 contracts: hosts of features on both sides (nothing on the wire: protocol v11, content v13, database and settings v7 unchanged)
+
+Spec `docs/milestones/M4.20.md`, ADR 0082, how to add a feature: `docs/modules/host.md` (server, both sides together), `docs/modules/client-host.md` (client).
+`resolveFeatures` (order: `after`, then id), `ServiceToken` and `TokenMap` are shared (`@ronnage/shared`, `features.ts`).
+
+### Server
+
+- **Feature** = `apps/server/src/features/<id>/feature.ts`, `defineServerFeature({id, after?, stores?, commands?, load?, room})`, registered in `features/index.ts`.
+  Today `inventory` → `events` → `world` → `npc` → `quests` → `hazards`; the adapters stay in `rooms/zone-<id>.ts`.
+- **Host** (`rooms/host/`): `RoomHost` with 14 hooks (`RoomFeature`), `RoomContext`, tokens (`INVENTORY`, `EVENTS_RUNNER`,
+  `PROGRESS_SAVES`, `STORES`, `EVENTS_SETTINGS`), `loadJoin`, `rehearse`. It imports no feature. A feature that throws at run time is logged and the others go on.
+- **`ZoneRoomDeps`** (extends `ZoneFeatureDeps`, `rooms/zone-features.ts`) += `stores?: TokenMap` (`EVENT_STORE`, `DISCOVERY_STORE`, `QUEST_STORE`; the names `events`, `discoveries`, `quests` stay
+  for fixtures, the same store twice is an error) and `requireStores?` (production: a missing store ends the start). `ZoneAuth.discoveries` and `.quests` → `ZoneAuth.loaded` (by feature id, `null` = failed).
+- **Messages:** each of the 34 has one owner. `MESSAGE_COMMANDS` = commands of the room + `commands` of the features, `ROOM_MESSAGES` = those of the room.
+- **Start:** `defineZoneRoom` throws when a feature fails, a store is missing or a message has no or two owners.
+- **End:** maintenance and shutdown wait for the same writes (`ZoneRoom.writesSettled`), so 4010 also comes after the history of the events and the audit of the super mode.
+
+### Client
+
+- **Feature** = `apps/client/src/features/<id>/feature.ts`, `defineClientFeature({id, after?, create(ctx)})`, registered in `features/index.ts`; tokens and types for others in
+  `public.ts`. Today `events`, `npc` (talk and shop), `fame`, `hazards`, `travel`; `App.enterWorld` still wires `quests`, `skills`, `character`, `map` in the same shape.
+- **Host** (`host/`): `WorldHost`, one per visit of the world. `ClientFeaturePart` = `messages` (`on(parse, handle)`, one reader each), `hears` (`path`, `combat_events`, `died`,
+  `inventory_delta`, passed on by the core), `windows`, `escape`, `picks`, `keys` and the hooks `otherIntent`, `selfReady`, `roomChanged`, `zoneChanged`, `died`, `selfChanged`,
+  `levelChanged`, `frame`, `dispose`. `ZoneConnection` takes `routes` instead of a callback per message.
+- **Own intents:** `OwnIntents.start(kind, send)` owns `seq`; what each of the 12 kinds ends is `INTENT_RULES`.
+- **Windows:** `opened`/`closed` of a `WindowPart`; two of the group `large` are never open together. A new element that hides names of the world has `data-hud-solid`.
+- **3D world:** `WorldView.addLayer(create)`, `removeLayer(layer)`, `WorldLayer` (`render/world-layer.ts`). Ids below zero only from `PICK_IDS` (`render/pick-ids.ts`), never on the wire.
+- **Tokens:** of the core `BAG`, `PEOPLE`, `MAP`, `VEIL`, `STAFF_COMMANDS`, `DROPS`, `CLASS_COLORS`, `FIRST_STEPS`, `QUEST_GUIDE`, `QUESTS_IN_TALK`; of features `NPC_TALK`, `OPEN_SHOP`, `TRAVEL`,
+  `EVENTS`, `BURNS`.
+
+### Tools
+
+- **Golden lists** `__golden__/`, **traces** `apps/server/test/__traces__/` (84 scenes) and `apps/client/src/testing/__traces__/` (25 files), `LINE_RATCHET` (`tools/eslint-config`),
+  `node tools/coupling/count.mjs <base>`.
 
 ## Small release before M4.20 (no migration, protocol, content and settings versions unchanged)
 

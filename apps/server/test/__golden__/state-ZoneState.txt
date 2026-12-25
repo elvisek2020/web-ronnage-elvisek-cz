@@ -1,0 +1,7 @@
+0 zoneId string
+1 tick uint32
+2 playerCount uint16
+3 players {map:PlayerState} view
+4 mobs {map:MobState} view
+5 loot {map:LootState} view
+6 characterCount uint16

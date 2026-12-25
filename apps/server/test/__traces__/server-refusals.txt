@@ -1,0 +1,163 @@
+refusals: one step refuses something of every part of the room: their answers keep their order
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "gm"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 57, z: 51}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "gm"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < super_state {health: false, oneHit: false, speed: false, speedFactor: 1}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 57.001, z: 51.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 1, playerCount: 1}
+view Alfa.1 +players 3, +mobs 1, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > quest_abandon {questId: "quest.test_hunt"}
+cmd quests.abandon 3 {questId: "quest.test_hunt"}
+
+=== Alfa.1 > npc_interact {npcId: "npc.nobody", seq: 1}
+cmd npc.interact 3 {npcId: "npc.nobody", seq: 1}
+
+=== Alfa.1 > waystone_travel {seq: 2, to: "nowhere"}
+cmd travel.start 3 {to: "nowhere"}
+
+=== Alfa.1 > gm_command {cmd: "event_start", eventId: "event.test_drill"}
+db moderation.staffStatusOf "<account of Alfa>" T+0.3s
+
+=== Alfa.1 > loot_pickup {lootId: 999, seq: 3}
+cmd loot.pickup 3 {lootId: 999, seq: 3}
+
+=== Alfa.1 > item_use {instanceId: "#5"}
+cmd inventory.use 3 {instanceId: "#5"}
+
+=== Alfa.1 > skill_use {seq: 4, skillId: "skill.test_late"}
+cmd skills.use 3 {seq: 4, skillId: "skill.test_late"}
+
+=== Alfa.1 > attack {entityId: 999, seq: 5}
+cmd combat.attack 3 {entityId: 999, seq: 5}
+
+=== Alfa.1 > move_to {seq: 6, x: 99999, z: 0}
+cmd movement.move_to 3 {seq: 6, x: 99999, z: 0}
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Alfa>", actorLabel: "gm:Alfa", actorRole: "gm", applied: true, command: "event_start", params: {eventId: "event.test_drill"}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+0.3s
+db moderation.appendAudit -> {actorAccountId: "<account of Alfa>", actorLabel: "gm:Alfa", actorRole: "gm", applied: true, command: "event_start", createdAt: T+0.3s, id: 1, params: {eventId: "event.test_drill"}, result: "ok", sour…
+cmd events.start - {eventId: "event.test_drill"}
+
+--- step 4
+cmd refused quests.abandon: not_active
+cmd refused npc.interact: not_found
+cmd refused travel.start: unknown
+cmd refused loot.pickup: not_found
+cmd refused inventory.use: not_found
+cmd refused skills.use: level_too_low
+cmd refused combat.attack: not_found
+cmd refused movement.move_to: out_of_bounds
+Alfa.1 < move_rejected {i18nKey: "error.move_out_of_bounds", reason: "out_of_bounds", seq: 6}
+Alfa.1 < combat_rejected {action: "attack", i18nKey: "error.target_not_found", reason: "not_found"}
+Alfa.1 < skill_rejected {i18nKey: "error.skill_level", reason: "level_too_low", seq: 4, skillId: "skill.test_late"}
+Alfa.1 < loot_rejected {i18nKey: "error.loot.not_found", lootId: 999, reason: "not_found"}
+Alfa.1 < inventory_rejected {action: "use", i18nKey: "error.inventory.not_found", reason: "not_found"}
+Alfa.1 < event_state {endsAt: T+1.4s, id: "event.test_drill", kind: "invasion", nameKey: "event.test_drill.name", phase: "announced", remainingMs: 1000, wave: 0, waves: 1}
+Alfa.1 < system_msg {i18nKey: "notice.event.announced", params: {name: "event.test_drill.name", seconds: 1}}
+Alfa.1 < travel_rejected {i18nKey: "error.travel_unknown", reason: "unknown", seq: 2}
+Alfa.1 < npc_rejected {i18nKey: "error.invalid_message", npcId: "npc.nobody", reason: "not_found", seq: 1}
+Alfa.1 < quest_rejected {action: "abandon", i18nKey: "error.quest_not_active", questId: "quest.test_hunt", reason: "not_active"}
+Alfa.1 < gm_result {cmd: "event_start", i18nKey: "ui.gm.result.event_started", ok: true, params: {event: "event.test_drill.name"}}
+db events.startRun {endsAt: T+121.4s, eventId: "event.test_drill", kind: "invasion", startedBy: "gm:Alfa", zoneId: "zone.test_meadow"} T+0.4s
+db events.startRun -> {ok: true, run: {contributors: null, endedAt: null, endedBy: null, endsAt: T+121.4s, eventId: "event.test_drill", id: "#6", kind: "invasion", outcome: null, rewarded: null, startedAt: T+0.4s, startedB…
+
+=== Alfa.1 > sit {sit: true}
+cmd rest.sit 3 {sit: true}
+
+--- step 7
+Alfa.1 < sit_state {reason: "command", regenFactor: 3, sitting: true}
+state players 3 {sitting: true}
+
+=== Alfa.1 > sit {sit: true}
+cmd rest.sit 3 {sit: true}
+
+=== Alfa.1 > move_to {seq: 7, x: 50, z: 50}
+cmd movement.move_to 3 {seq: 7, x: 50, z: 50}
+
+=== Alfa.1 > nonsense {}
+Alfa.1 < error {code: 4002, i18nKey: "error.invalid_message"}
+
+--- step 8
+cmd refused movement.move_to: held
+Alfa.1 < move_rejected {i18nKey: "error.sit_stand_first", reason: "immobile", seq: 7}
+
+=== stored
+Alfa {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 57, xp: 0, z: 51}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 10
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 3
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 1
+ronnage_combat_rejected_total {reason: "not_found"} 1
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 3
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_events_started_total {event: "event.test_drill", source: "gm"} 1
+ronnage_gm_commands_total {cmd: "event_start", result: "ok"} 1
+ronnage_inventory_rejected_total {action: "use", reason: "not_found"} 1
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_loot_rejected_total {reason: "not_found"} 1
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 13
+ronnage_msgs_invalid_total {} 1
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 10
+ronnage_path_searches_total {result: "immobile"} 1
+ronnage_path_searches_total {result: "out_of_bounds"} 1
+ronnage_quest_rejected_total {action: "abandon", reason: "not_active"} 1
+ronnage_sit_requests_total {result: "ok"} 2
+ronnage_skill_uses_total {result: "level_too_low", skill: "skill.test_late"} 1
+ronnage_stand_first_refusals_total {intent: "move"} 1
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 10
+ronnage_waystone_rejects_total {reason: "unknown"} 1
+ronnage_waystone_travels_total {result: "rejected"} 1
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 1

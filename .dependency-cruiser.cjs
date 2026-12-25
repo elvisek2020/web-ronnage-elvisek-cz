@@ -28,6 +28,9 @@ const IO_LIBS = npm([
   'yaml',
 ]);
 
+// Features of the two hosts (M4.20, ADR 0082): apps/<app>/src/features/<id>/{feature,public}.ts and one index.ts each.
+const FEATURES = '^apps/(client|server)/src/features/';
+
 module.exports = {
   forbidden: [
     {
@@ -165,6 +168,56 @@ module.exports = {
         'apps/bots shares behaviours with the load tool through tools/loadtest/src/kit.ts only: no accounts, passwords or mail sink (ADR 0064).',
       from: { path: '^apps/bots/' },
       to: { path: '^tools/', pathNot: '^tools/loadtest/src/kit\\.ts$' },
+    },
+
+    // --- features and hosts (M4.20, ADR 0082) ---------------------------------------
+    {
+      name: 'feature-only-through-public',
+      severity: 'error',
+      comment:
+        'A feature sees another one only through its public.ts (tokens and types), so each can change or go alone.',
+      from: { path: '^apps/(client|server)/src/features/([^/]+)/' },
+      to: {
+        path: '^apps/$1/src/features/[^/]+/',
+        pathNot: ['^apps/$1/src/features/$2/', '^apps/$1/src/features/[^/]+/public\\.ts$'],
+      },
+    },
+    {
+      name: 'only-the-index-imports-a-feature',
+      severity: 'error',
+      comment:
+        'Code outside the features takes them from features/index.ts and their tokens from public.ts, never a file inside.',
+      from: { path: '^apps/(client|server)/src/', pathNot: FEATURES },
+      to: {
+        path: '^apps/$1/src/features/[^/]+/',
+        pathNot: ['^apps/$1/src/features/[^/]+/public\\.ts$'],
+      },
+    },
+    {
+      name: 'feature-index-only-registers',
+      severity: 'error',
+      comment:
+        'features/index.ts is the list of features: it imports feature.ts files and the host.',
+      from: { path: '^apps/(client|server)/src/features/index\\.ts$' },
+      to: {
+        path: '^apps/$1/src/features/[^/]+/',
+        pathNot: ['^apps/$1/src/features/[^/]+/feature\\.ts$'],
+      },
+    },
+    {
+      name: 'host-names-no-feature',
+      severity: 'error',
+      comment:
+        'The host knows hooks, not features: not even a public.ts. A special case in the host is a missing hook.',
+      from: { path: '^apps/client/src/host/|^apps/server/src/rooms/host/' },
+      to: { path: FEATURES },
+    },
+    {
+      name: 'features-live-in-one-place',
+      severity: 'error',
+      comment: 'A second features folder would slip past the four rules above.',
+      from: {},
+      to: { path: '^apps/(client|server)/src/.+/features/' },
     },
 
     // --- generated output and data -----------------------------------------------

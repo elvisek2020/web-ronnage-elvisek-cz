@@ -13,10 +13,8 @@
 Čtyři S→C zprávy vlastníka postavy a C→S záměr; kontrola tvaru (`toDiscoveries`,
 `toDiscoveryFound`, `toTravelState`, `toTravelRejected`) nikdy nevěří drátu víc než kontraktu
 `packages/protocol/src/travel.ts`: id jen jako id obsahu, čísla konečná a rozumná, neznámý důvod
-zamítnutí → `invalid`, text vždy z tabulky protokolu `TRAVEL_REJECT_REASONS`. Odběr
-`watchWorldMessages(room, handlers)` je mimo `net/connection.ts` (patří dřívějším milníkům; kvůli
-sloučení s M4.9 a M4.10): aplikace ho volá v `onRoom` přes `WorldTravel.setRoom(room)`, při nové
-místnosti se starý odběr umlčí.
+zamítnutí → `invalid`, text vždy z tabulky protokolu `TRAVEL_REJECT_REASONS`. Odebírá je
+`features/travel/feature.ts` přes hostitele ([client-host.md](client-host.md), M4.20), i `gm_result` na cestu správce.
 
 | Zpráva                | Co klient udělá                                                                                                      |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +22,7 @@ místnosti se starý odběr umlčí.
 | `discovery_found`     | nový kámen nebo místo: oznámení „Objev“, řádek Deníku, u kamene efekt probuzení a zvuk, u vyhlídky pohyb kamery      |
 | `travel_state`        | `to` = sesílání (pruh, závoj), konec `arrived` = záblesk + „Jsi u kamene …“, jiný konec za sesílání = „přerušila se“ |
 | `travel_rejected`     | upozornění `error.travel_*` (u `cooldown` se sekundami)                                                              |
-| C→S `waystone_travel` | `app.ts` `sendWaystoneTravel(to)`: nový `seq` z čítače pohybových záměrů (jako `attack`), převezme řízení klávesami  |
+| C→S `waystone_travel` | záměr `travel` ([client-host.md](client-host.md)): nový `seq` jako `attack`, převezme řízení klávesami               |
 
 **Přesun správce (M4.17, [ADR 0062](../adr/0062-staff-travel.md)):** `jumpTo(id)` pošle `gm_command travel` se zónou z `welcome`
 (volba `sendStaff`). `gm_result` na `travel`: úspěch zavře mapu, zableskne a ukončí vlastní záměry jako běžná cesta (chůze
@@ -71,7 +69,7 @@ u klávesy), `selfPose()`, `mapKey()` a nepovinné `effects`:
 | `discovered(ids)`           | `WorldView.setDiscoveredWaystoneIds(ids)` po každé změně objevů: paprsky známých kamenů jsou tyrkysové a (M4.13) popisek kamene změní stav |
 
 Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.playVista`. Metody `WorldTravel`: `setZone(zone)` (po `welcome`),
-`setRoom(room)`, `travelTo(id)` (panel, atlas), `setDead(dead)` (z vlastního `dead`), `setActive`,
+`roomChanged()`, jedna metoda na každou zprávu, `travelTo(id)` (panel, atlas), `jumpTo(id)` (správci), `setDead(dead)`, `setActive`,
 `model`, `destroy()`.
 
 ## Prvky HUD (`travel-ui.ts`, `travel.css`)
@@ -144,16 +142,15 @@ z `DEFAULT_PROP_SIZE.waystone`), stejná mezera jako u jmenovky postavy.
 - **Rozestup:** účastní se `NameplateDeclutter` se zápornými id (−1 − pořadí kamene, id entit jsou
   kladná) a prioritou `other`; pod prvky HUD zmizí jako ostatní popisky.
 
-## Napojení v `app.ts` (řádky `// M6.2`)
+## Napojení (`features/travel/feature.ts`, M4.20)
 
-Import, pole `travel` v `ActiveWorld`, vytvoření po chatu (blok `// M6.2 ↓ … ↑`), `onTravel` pro
-orientační HUD, `travel.setZone` v `onWelcome`, `travel.setRoom` v `onRoom`,
-`active.travel.setDead` v `selfChanged`, `active.travel.destroy()` při odchodu ze světa a metoda
-`sendWaystoneTravel`.
+Funkce `travel`: vytvoří `createWorldTravel`, předá mu zprávy, `welcome` (`zoneChanged`), novou místnost a stav vlastní
+postavy (`selfChanged`). Smrt a oživení bere jen z něj: zpráva `died` může přijít o chvíli dřív a ve skryté záložce se žádný snímek nekreslí. Posledních `AREA_FADE_MS` sesílání zavře závoj (token `VEIL`). Token `TRAVEL`
+(`public.ts`) používá atlas (klik na kámen) a fronta oznámení (na řadě je objev).
 
 ## Testy
 
-`net/world-messages.test.ts` (tvary, záložní důvody, odběr a jeho umlčení, schéma záměru),
+`net/world-messages.test.ts` (tvary, záložní důvody, schéma záměru), `net/connection.test.ts` (odběr funkce a jeho umlčení),
 `ui/travel/travel-model.test.ts` (objevy a jejich prezentace, sesílání a příchod, přerušení,
 zamítnutí, kámen u postavy, předkontrola, řádek o oživení). E2E `pnpm e2e -- world` ověřuje celý
 tok proti serveru (objevy, cestu, nabíjení, objevy po novém přihlášení). M4.13:

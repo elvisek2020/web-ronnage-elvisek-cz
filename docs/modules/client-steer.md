@@ -70,7 +70,7 @@ cos yaw) · d`), světový směr jako `PlayerState.heading` (0 = +Z, π/2 = +X).
   (`STEER_CHANGES_PER_SECOND`, server dovolí 20 `steer`/s), vyhrává poslední. Dokud poslední
   záměr má úhel, každých 200 ms (`STEER_HEARTBEAT_MS`) se opakuje se stejným `seq` (heartbeat).
 - Každá změna dostane nový `seq` ze společného čítače s `move_to`/`stop`/`attack`
-  (`nextMoveSeq(moveSeq)`), takže odpovědi na starší kliky klient zahodí. Heartbeat posílá stejný
+  (`OwnIntents`, [client-host.md](client-host.md)), takže odpovědi na starší kliky klient zahodí. Heartbeat posílá stejný
   `seq` a stejná data.
 - `enabled` = ve světě, spojeno, bez nabídky a překryvu, živá postava se známým `self`. Jinak se
   chová jako puštěné klávesy: jednou `null`, pak nic.
@@ -182,7 +182,7 @@ a 27 m/s: nikdy pod 90 % rychlosti, žádný skok), `net/route-super-messages.te
 - Kolize kamery se zdmi a skákání nejsou (mimo rozsah M4.6). Schéma myši (levé tlačítko útočí,
   pravé interaguje) přidal M4.8, viz [client-mouse.md](client-mouse.md).
 - M4.8: sezení zastaví řízení klávesami na serveru; klient před odesláním `sit {sit: true}`
-  uvolní držené klávesy (`takeOverFromKeys`), nová klávesa postavu zvedne a rozejde.
+  uvolní držené klávesy (`releaseKeys`), nová klávesa postavu zvedne a rozejde.
 - Na přechodu mezi záměry může server udělat o krok víc nebo méně než klient (zpráva dorazí těsně
   před tickem nebo po něm); projeví se jako krátká plynulá korekce (ADR 0022 §5).
 - Ostatní hráči vidí řízenou postavu přes běžnou interpolaci `PlayerState` (asi 120 ms zpět).

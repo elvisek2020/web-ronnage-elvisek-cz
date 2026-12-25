@@ -19,6 +19,7 @@ const projects = [
   { name: 'client', dir: 'apps/client' },
   { name: 'bots', dir: 'apps/bots' },
   { name: 'eslint-config', dir: 'tools/eslint-config' },
+  { name: 'coupling', dir: 'tools/coupling' },
 ] as const;
 
 /** M6.1: tests of the client read the real quest catalog (null without `pnpm content:build`). */

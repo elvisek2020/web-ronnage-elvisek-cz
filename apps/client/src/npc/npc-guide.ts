@@ -11,7 +11,7 @@ export function bakedNpcGuide(): NpcGuide | null {
   return typeof __NPC_GUIDE__ === 'undefined' ? null : __NPC_GUIDE__;
 }
 
-/** The people of one zone in content order (the index is the pick id, `npcPickId`). */
+/** The people of one zone in content order (the index is the pick id, `PICK_IDS.person`). */
 export function npcsOfZone(guide: NpcGuide | null, zoneId: string): readonly NpcGuideEntry[] {
   return guide && Object.hasOwn(guide.zones, zoneId) ? (guide.zones[zoneId] ?? []) : [];
 }

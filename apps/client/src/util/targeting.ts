@@ -114,19 +114,19 @@ export function preferObjectHit(
 }
 
 /**
- * A totem of the hall of fame (`fame/totems.ts`) against what the click hits without it (`hit`, one of `entity`, a drop
- * or a quest object): it only stands there, so it never takes a click meant for a living creature, a person, a drop or
- * an object. It counts before a corpse, and before another player who stands behind it.
+ * A thing that only stands there (rank `last` of `render/world-layer.ts`: a totem of the hall of fame) against what the
+ * click hits without it (`hit`, one of `entity`, a drop or an object): it never takes a click meant for a living
+ * creature, a person, a drop or an object. It counts before a corpse, and before another player who stands behind it.
  */
-export function totemTakesClick(
-  totem: PickHit | null,
+export function lastTakesClick(
+  thing: PickHit | null,
   hit: number | null,
   entity: PickHit | null,
   isDeadMob: (id: number) => boolean,
   isPlayer: (id: number) => boolean,
 ): boolean {
-  if (totem === null || hit === null || entity?.id !== hit) return false;
-  return isDeadMob(hit) || (isPlayer(hit) && totem.t <= entity.t);
+  if (thing === null || hit === null || entity?.id !== hit) return false;
+  return isDeadMob(hit) || (isPlayer(hit) && thing.t <= entity.t);
 }
 
 /** Nameplates farther than this from the camera focus are hidden (m). */

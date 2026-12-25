@@ -121,6 +121,9 @@ export class FakeElement {
   get id(): string {
     return this.attributes.get('id') ?? '';
   }
+  set id(value: string) {
+    this.setAttribute('id', value);
+  }
 
   get value(): string {
     if (this.tagName === 'SELECT') {

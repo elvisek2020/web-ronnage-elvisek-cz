@@ -100,7 +100,7 @@ svět ─Herní nabídka: Opustit svět─▶ lobby
   když server má platný `/download/latest.json`; nabídka se kvůli ní neposune. Adresa `/#download`
   otevře panel, nebo jednou řekne, proč to tady nejde. Podrobnosti v [desktop.md](desktop.md).
 - **Novinky** (tlačítko v pravém dolním rohu úvodní obrazovky těsně nad verzí, `ShellPanel` `news`, `ui/news-panel.ts`): co přineslo každé
-  vydání, nejnovější rozbalené. Texty jsou `content/i18n/cs.news.yaml`, blok `news.v<datum>_<čas>` s `title` a `l1`–`l8`; klient vydání najde
+  vydání. Rozbalené je nejvýš jedno, na začátku nejnovější; otevřením dalšího se předchozí sbalí a řádek otevíraného zůstane vidět. Texty jsou `content/i18n/cs.news.yaml`, blok `news.v<datum>_<čas>` s `title` a `l1`–`l8`; klient vydání najde
   v katalogu sám (`news/news-model.ts`). **Každé vydání potřebuje svůj blok**, jinak neprojde `news.test.ts` v content-build.
 - M4.9: přihlášenému hráči ukazuje úvodní obrazovka „Přihlášený účet: …“ dole, vystředěný pod
   tlačítky nabídky
@@ -403,12 +403,18 @@ bundle, testy) klient vypadá jako v M4.3.
 - `openOverlay({element, label, onClose})` otevře panel jako `role=dialog` s `aria-modal`,
   přesune fokus dovnitř (`[data-autofocus]` nebo první ovládací prvek), drží `Tab` uvnitř,
   zbytek označí `inert` a po zavření vrátí fokus. Překryvy tvoří zásobník (panel v herní nabídce).
+- **Nadpis a tlačítka panelu jsou vždy vidět, posouvá se jen obsah mezi nimi.** Novinky, O hře, Zpětná vazba, Stáhnout aplikaci,
+  nastavení chatu, nahlášení a smazání postavy proto staví `fixedShellPanel` (`ui/shell-panel.ts`): tělo dostane `.shell-panel__body`
+  s tenkým posuvníkem a prolnutím okrajů (`watchScrollEdges`, stejné jako v Nastavení), hláška o chybě stojí mimo něj u tlačítek.
+  Šipky, `PageUp`, `PageDown`, `Home`, `End` a mezerník posouvají tělo i s fokusem na nadpisu nebo tlačítku. Nový panel, který se
+  nemusí vejít do nízkého okna nebo při velikosti rozhraní 1,4, stav stejně. Výška překryvu je v `dvh`, ne `vh`: počítá jen to, co
+  nechají volné lišty prohlížeče na tabletu.
 - Jediný posluchač `Esc` (`input/escape-key.ts`, `keydown` na `window` v capture fázi, bez
   modifikátorů; v textovém poli předá `textEntry`) volá `App.escape()`, které podle čisté funkce
   `escapeAction` provede první platné: zavřít horní překryv → (ve světě) zavřít herní nabídku →
   (M6) otázka na listu obchodu → soupis k prodeji → z obchodu zpět k rozhovoru → konec rozhovoru
   ([client-npc.md](client-npc.md)) → okno Úkoly (nejdřív jeho otázka) → síň slávy u totemu ([client-fame.md](client-fame.md)) → (M7) zavřít knihu dovedností (`K`) → zavřít okno postavy (`C`, `I`) → zrušit cíl → otevřít herní
-  nabídku; na přihlášení zpět na úvodní
+  nabídku; kroky oken si od M4.20 říkají okna sama (`EscapePart`, [client-host.md](client-host.md)); na přihlášení zpět na úvodní
   obrazovku. M4.10: nabídka „Správa hry“ ([client-admin.md](client-admin.md)) je překryv, takže ji
   `Esc` zavře jako první (`escape.test.ts`). V textovém poli platí jen zavření překryvu a návrat z přihlášení, herní akce ne.
   Během rozpracovaného přihlášení nebo registrace (`authPending`) `Esc` přihlášení neopustí
@@ -578,7 +584,7 @@ characters, creatures, buildings, textures, music, sounds, fonts (každý řáde
 `ABOUT_CONTACTS` na autora hry (LinkedIn, GitHub; nové okno, aplikace je předá prohlížeči),
 nadpis `ui.credits.title` a věta `ui.credits.intro`, pak vystředěná verze `ui.about.version`
 a pod ní s mezerou jednoho řádku věnování `ui.about.ps`; počáteční fokus má nadpis (`tabindex=-1`,
-`data-autofocus`), aby se panel na malém okně neotevřel odrolovaný na konec; `Tab` vede na Zavřít.
+`data-autofocus`), `Tab` vede na odkazy a na Zavřít, které zůstává vidět (viz „Překryvy a `Esc`“).
 Texty skládá čistá funkce `aboutPanelModel(t, version)` (bez DOM). Seznam balíčků a odkaz na
 `/CREDITS.md` zmizely (M4.8.1); soubor se dál doručuje a hlídají ho `assets:check` a E2E `look`.
 Klíče `ui.about.text`, `ui.about.credits_text`, `ui.credits.line` a `ui.credits.file_hint` jsou
@@ -635,7 +641,7 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   rozsah, vrací všechny záložky; klávesy mají vlastní „Výchozí klávesy“ – a Zavřít) je společná.
   **Co se nevejde (M4.15):** panel má vždy viditelný tenký posuvník a na okraji, za kterým je další obsah,
   se prolíná do ztracena (`scrollEdges`, `data-more`). `Enter` a `Esc` jsou v přehledech klávesy jako ostatní.
-  **Rozměry a rozvržení (M4.15):** okno má `min(1460px, 92vw)` × `min(700px, 86vh)` (děleno
+  **Rozměry a rozvržení (M4.15):** okno má `min(1460px, 92vw)` × `min(700px, 86dvh)` (děleno
   `--ui-scale`), pro všechny záložky stejně, takže při přepnutí neskáče; posouvají se jen panely.
   Na úvodní obrazovce (varianta `side`) nechává od šířky 1500 px místo hlavní nabídce a 100 px nahoře
   a dole (kulatá tlačítka vpravo nahoře), pod 1500 px nabídku zakryje a kulatá tlačítka se skryjí.
@@ -788,8 +794,8 @@ nezvyšuje (změnu zapiš do `docs/CONTRACTS.md`).
    fokus). Uvolni prostředky v `destroy()`.
 2. Přidej jméno do `ScreenName` v `app.ts`, prezentaci (pozadí, hudba, kreslení světa) do
    `screenPresentation` s testem a navigaci do `App`.
-3. Panel přes celou obrazovku otevírej přes `openOverlay`; pokud má reagovat na `Esc`, doplň
-   stav do `escapeAction` (a test). Sdílený panel úvodní obrazovky a herní nabídky přidej do
+3. Panel přes celou obrazovku otevírej přes `openOverlay`; `Esc` ho zavře sám. Okno ve
+   světě, které není překryv, dá hostiteli `WindowPart` a krok `Esc` ([client-host.md](client-host.md)). Sdílený panel úvodní obrazovky a herní nabídky přidej do
    `ShellPanel` a `openShellPanel` v `ui/game-menu.ts`.
 4. Texty jen přes i18n klíče v nových blocích `cs.yaml` (česky, genderově neutrálně, tři
    plurálové tvary), styly ve vlastním souboru `ui/styles/*.css` s tokeny z `hud.css`
@@ -821,6 +827,7 @@ posunutých jmenovek s kolísající výškou, plynulý posun, opakované použi
 s vlastníkem, bublina zvedne cizí jmenovku, návrat skrytých, čekání na velikost, dva kolísající
 moby nad postavou se neprohazují, horní okraj, nová bublina bez velikosti, nové měření po změně
 `sizeKey`, šířka značky agresivity, žádné odkazy mezi snímky).
+`shell-panel` (Novinky: nejvýš jedno otevřené vydání, tlačítko mimo posouvaný seznam, klávesy posouvání).
 M4.8.1: `about-panel` (pořadí textů, žádné zrušené klíče, klíče v `cs.yaml`, řádky autorů
 z katalogu), `combat-hud` (od M4.9 runové krystaly místo koulí, lišta akcí, model nízkých životů, styl útoku podle třídy),
 `chat-collapse`, `anim-state` (strop 1,8).

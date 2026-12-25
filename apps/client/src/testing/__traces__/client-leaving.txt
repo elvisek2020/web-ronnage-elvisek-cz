@@ -1,0 +1,297 @@
+=== leaving in the middle of everything
+> server: things that take time
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  audio.ui("click")
+  hud maintenance: banner ui.maintenance.banner_minutes(1)
+  hud event: ui.events.banner_label | event.raid.name
+  hud hazard: chip + edge + ui.hazard.alert
+  hud gained: ui.loot.toast_item(item.pelt.name)
+  hud super: on
+  chat: notice.maintenance.scheduled_minutes(1)
+  = windows: -; target: -
+> key KeyM (map of staff)
+  send gm_command {"cmd":"map_watch","on":true}
+  hud buttons: map
+  = windows: map; target: -
+> key KeyM (map)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> key KeyC (character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> right click on place 1 of the bar
+  send hotbar_set {"slot":0,"entry":null}
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  = windows: character; target: -
+> right click on place 2 of the bar
+  send hotbar_set {"slot":1,"entry":null}
+  = windows: character; target: -
+> right click on place 3 of the bar
+  send hotbar_set {"slot":2,"entry":null}
+  = windows: character; target: -
+> right click on place 4 of the bar
+  send hotbar_set {"slot":3,"entry":null}
+  = windows: character; target: -
+> right click on place 5 of the bar
+  = windows: character; target: -
+> right click on place 6 of the bar
+  = windows: character; target: -
+> key KeyR (walk)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: character; target: -
+> key KeyR (and run)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_on
+  hud toast: ui.run.always_on
+  = windows: character; target: -
+> key KeyR (and walk)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: character; target: -
+> click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: character; target: 21
+> click another one at once
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: character; target: 22
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: character, menu; target: 22
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  figure.window.dispose()
+  world.setLootClick(null)
+  world.clearLoot()
+  world.setFrameMeter(null)
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings controls, display {uiScale:1,monitor:true}, tutorial, tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings controls, display {uiScale:1,monitor:true}, tutorial, tracking, fog
+  hud screen: screen screen--lobby
+  hud toast: -
+  hud target: -
+  hud maintenance: -
+  hud event: -
+  hud hazard: -
+  hud area: -
+  hud tracker: -
+  hud gained: -
+  hud guide: -
+  hud status: -
+  hud run: -
+  hud room left of a window: -
+  hud monitor: -
+  hud super: -
+  hud buttons: -
+  = windows: -; target: 22
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 4, frames: 0
+  listeners of the sound: 0
+  = windows: -; target: 22
+> a late word of the old room
+  = windows: -; target: 22
+> 3000 ms pass (nothing is sent)
+  = windows: -; target: 22
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 2, frames: 0
+  listeners of the sound: 0
+  = windows: -; target: 22
+> button [data-testid="lobby-enter"]
+  audio.ui("click")
+  world.setRendering(true)
+  audio.setScreen("world")
+  figure.lobby.dispose()
+  world.clearPlayers()
+  world.setChatBubbles(true)
+  world.setLootClick(fn)
+  world.setQuestSpot(fn)
+  totems.setRules(rules)
+  world.setFrameMeter(fn)
+  world.renderStats()
+  world.cover()
+  world.setHome(40, 40)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.setViewShift({x:0,y:0}, false)
+  hud screen: screen screen--world
+  hud loading: entry
+  hud status: ui.connected Trace
+  hud monitor: on
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setDiscoveredWaystoneIds({})
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":false}
+  send set_auto_loot {"on":true}
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud tracker: ui.quests.title J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  hud area: area.trace.town ui.nav.area_safe
+  hud guide: guide.move
+  = windows: -; target: -
+> 1000 ms pass
+  world.renderStats()
+  hud loading: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.setFrameMeter(null)
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room2 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings controls, display {uiScale:1,monitor:true}, tutorial, tracking, fog
+  hud screen: screen screen--lobby
+  hud area: -
+  hud tracker: -
+  hud guide: -
+  hud status: -
+  hud run: -
+  hud monitor: -
+  = windows: -; target: -
+> 3000 ms pass
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 2, frames: 0
+  listeners of the sound: 0
+  = windows: -; target: -
+> button [data-testid="lobby-title"]
+  audio.ui("click")
+  world.setRendering(false)
+  audio.setScreen("title")
+  http GET /api/meta
+  figure.lobby.dispose()
+  hud screen: screen screen--shell title
+  = windows: -; target: -
+> button [data-item="settings"]
+  audio.ui("click")
+  = windows: side panel ui.settings.title; target: -
+> button [data-testid="settings-tab-interface"]
+  audio.ui("click")
+  = windows: side panel ui.settings.title; target: -
+> button [data-testid="setting-minimapRotate"]
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  world.applyQuality(<quality full>)
+  = windows: side panel ui.settings.title; target: -

@@ -1,0 +1,17 @@
+/** M4.20 (ADR 0082): every feature of the zone room. The order here means nothing (`after` decides). */
+import type { ServerFeature } from '../rooms/host/room-host';
+import { eventsFeature } from './events/feature';
+import { hazardsFeature } from './hazards/feature';
+import { inventoryFeature } from './inventory/feature';
+import { npcFeature } from './npc/feature';
+import { questsFeature } from './quests/feature';
+import { worldFeature } from './world/feature';
+
+export const SERVER_FEATURES: readonly ServerFeature[] = [
+  eventsFeature,
+  hazardsFeature,
+  inventoryFeature,
+  npcFeature,
+  questsFeature,
+  worldFeature,
+];

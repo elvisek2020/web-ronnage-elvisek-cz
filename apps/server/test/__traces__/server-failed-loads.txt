@@ -1,0 +1,213 @@
+failed-loads: nothing the stores refuse stops a join; the autosave reads and writes it again
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 140, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 5, mp: 70, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> Error("database unavailable")
+log error zone join: loading the hotbar failed, using the default bar: database unavailable
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> Error("database unavailable")
+log error zone join: loading the discoveries failed, scan paused until a reload succeeds: database unavailable
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> Error("database unavailable")
+log error zone join: loading the quests failed, the log stays closed until a reload succeeds: database unavailable
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 50, z: 78}, progress: {level: 5, sp: 0, xp: 0}, vitals: {hp: 140, mp: 70}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], unknown: true, waystones: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: false, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 70}
+Alfa.1 < progress {level: 5, sp: 0, xp: 0, xpToNext: 2500}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 5, matk: 0, maxHp: 140, maxMp: 70, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow", "skill.test_late"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> Error("database unavailable")
+log warn loading the quests failed, retrying on the next autosave: database unavailable
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 5, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 50.001, z: 78.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 1, playerCount: 1}
+view Alfa.1 +players 3, +mobs 1, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+
+=== Alfa.1 > quest_abandon {questId: "quest.test_hunt"}
+cmd quests.abandon 3 {questId: "quest.test_hunt"}
+
+--- step 4
+cmd refused quests.abandon: unavailable
+Alfa.1 < quest_rejected {action: "abandon", i18nKey: "error.quest_unavailable", questId: "quest.test_hunt", reason: "unavailable"}
+
+=== autosave
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> Error("database unavailable")
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 1, heading: 0.5, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 0, x: 50, xp: 0, z: 78, zoneId: "zone.test_meadow"}
+log warn reloading the discoveries failed, retrying on the next autosave: database unavailable
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db characters.saveState -> {ok: true, version: 2}
+db quests.load -> {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], contractsDone: [], done: [], unpaid: []}
+cmd quests.restore - {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], done: [], doneToday: [], entity: 3, unpaid: []}
+
+--- step 6
+Alfa.1 < quest_log {acceptedToday: 0, active: [{counts: {}, period: "", questId: "quest.test_hunt", stage: 0}], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== autosave
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> [{kind: "waystone", refId: "far"}]
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 2, heading: 0.5, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 0, x: 50, xp: 0, z: 78, zoneId: "zone.test_meadow"}
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: ["far"]}
+db characters.saveState -> {ok: true, version: 3}
+
+--- step 8
+Alfa.1 < discoveries {landmarks: [], waystones: ["far", "home"]}
+
+=== Alfa.1 > attack {entityId: 2, seq: 1}
+cmd combat.attack 3 {entityId: 2, seq: 1}
+
+--- step 10
+Alfa.1 < auto_attack {target: 2}
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < effects {entity: 2, list: []}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 2, killed: false, miss: false, src: 3}], tick: 10}
+state players 3 {heading: 0, targetId: 2}
+state mobs 2 {hpPct: 24, targetId: 3}
+
+--- step 11
+Alfa.1 < vitals {hp: 139, maxHp: 140, maxMp: 70, mp: 70}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 1, dst: 3, killed: false, miss: false, src: 2}], tick: 11}
+state mobs 2 {heading: 3.142}
+
+--- step 20
+Alfa.1 < auto_attack {reason: "target_died", target: null}
+Alfa.1 < xp_gain {source: 2, sp: 0, xp: 5}
+Alfa.1 < quest_update {change: "progress", entry: {counts: {a: 1}, period: "", questId: "quest.test_hunt", stage: 0}, questId: "quest.test_hunt"}
+Alfa.1 < progress {level: 5, sp: 0, xp: 5, xpToNext: 2500}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 19, dst: 2, killed: true, miss: false, src: 3}], tick: 20}
+db inventory.apply {characterId: "<Alfa>", expectedRevision: 1, lootKey: "#5:4", ops: [{itemId: "item.test_hide", op: "create", qty: 2, slot: "bag:2"}], reason: "loot"}
+db inventory.apply -> {created: [{instanceId: "#6", opIndex: 0}], ok: true, revision: 2, txId: "#7"}
+cmd inventory.commit - {created: [{instanceId: "#6", opIndex: 0}], mutationId: 1, ok: true, revision: 2}
+state mobs 2 {dead: true, hpPct: 0, targetId: 0}
+state + loot 4 {expiring: false, id: 4, isProtected: true, itemId: "item.test_hide", nameKey: "item.test_hide.name", ownerId: 3, qty: 2, rarity: "common", x: 50.626, z: 80.001}
+view Alfa.1 +loot 4
+
+--- step 21
+Alfa.1 < inventory_delta {gained: [{itemId: "item.test_hide", qty: 2}], reason: "loot", removed: [], revision: 2, upserted: [{instanceId: "#6", itemId: "item.test_hide", qty: 2, slot: "bag:2"}]}
+state - loot 4
+view Alfa.1 -loot 4
+
+--- step 30
+state players 3 {targetId: 0}
+state - mobs 2
+view Alfa.1 -mobs 2
+
+--- step 43
+Alfa.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 70}
+
+--- step 60
+Alfa.1 < run_state {locked: false, run: false}
+
+--- step 70
+db quests.saveActive "<Alfa>" {insert: [], remove: [], update: [{counts: {a: 1}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}]}
+db quests.saveActive -> Error("database unavailable")
+log error storing quest progress failed, retrying on the next autosave: database unavailable
+
+=== autosave
+db quests.saveActive "<Alfa>" {insert: [], remove: [], update: [{counts: {a: 1}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}]}
+db quests.saveActive -> undefined
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 3, heading: 0, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 0, x: 50, xp: 5, z: 78, zoneId: "zone.test_meadow"}
+db characters.saveState -> Error("database unavailable")
+log error character save failed: database unavailable
+
+=== autosave
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 3, heading: 0, hp: 140, leftWorld: false, level: 5, mp: 70, sp: 0, x: 50, xp: 5, z: 78, zoneId: "zone.test_meadow"}
+db characters.saveState -> {ok: true, version: 4}
+
+=== Alfa.1 leaves
+cmd presence.despawn - {characterId: "<Alfa>", reason: "leave"}
+Alfa.1 closed by the server 4000
+view Alfa.1 -players 3, -mobs 1
+
+--- step 77
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 4, heading: 0, hp: 140, leftWorld: true, level: 5, mp: 70, sp: 0, x: 50, xp: 5, z: 78, zoneId: "zone.test_meadow"}
+db characters.saveState -> Error("database unavailable")
+log warn character save failed, trying again
+state zone {characterCount: 0, playerCount: 0}
+state - players 3
+
+--- step 79
+db characters.saveState {characterId: "<Alfa>", expectedVersion: 4, heading: 0, hp: 140, leftWorld: true, level: 5, mp: 70, sp: 0, x: 50, xp: 5, z: 78, zoneId: "zone.test_meadow"}
+db characters.saveState -> {ok: true, version: 5}
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+8.1s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0, hp: 140, id: "<Alfa>", karma: 0, lastPlayedAt: T+7.9s, level: 5, mp: 70, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> Error("database unavailable")
+log error zone join: loading the inventory failed: database unavailable
+join of Alfa refused 4500 error.server_error
+
+=== stored
+Alfa {hp: 140, level: 5, mp: 70, sp: 0, version: 5, x: 50, xp: 5, z: 78}
+Alfa has 0 gold, revision 2, bag:0 item.test_draught 1, bag:1 item.test_axe 1, bag:2 item.test_hide 2, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Alfa does [{counts: {a: 1}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}]
+Alfa knows [{kind: "waystone", refId: "far"}]
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 82
+ronnage_aoi_cells {zone: "zone.test_meadow"} 1
+ronnage_aoi_events_total {kind: "entered"} 4
+ronnage_bots_mode {mode: "off"} 1
+ronnage_character_saves_total {result: "error", trigger: "autosave"} 1
+ronnage_character_saves_total {result: "ok", trigger: "autosave"} 3
+ronnage_character_saves_total {result: "ok", trigger: "leave"} 1
+ronnage_combat_events_total {kind: "hit"} 3
+ronnage_deaths_total {kind: "mob"} 1
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 1
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_inventory_tx_duration_ms {reason: "loot"} 1
+ronnage_inventory_tx_total {reason: "loot", result: "ok"} 1
+ronnage_loot_dropped_total {kind: "item", rarity: "common"} 1
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_loot_pickups_total {mode: "auto"} 1
+ronnage_loot_removed_total {reason: "picked_up"} 1
+ronnage_mobs_alive {zone: "zone.test_meadow"} 1
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 2
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 82
+ronnage_quest_rejected_total {action: "abandon", reason: "unavailable"} 1
+ronnage_quest_store_errors_total {op: "load"} 2
+ronnage_quest_store_errors_total {op: "save"} 1
+ronnage_run_lockouts_total {} 1
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 82
+ronnage_xp_awarded_total {} 5
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "error"} 1
+ronnage_zone_joins_total {result: "ok"} 1

@@ -1,0 +1,371 @@
+dropped-meanwhile: what happens to a player whose network is gone: a talk begins, a journey ends, places are found
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0.5, x: 44, z: 45}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== Beta joins
+db moderation.joinProfile "<account of Beta>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Beta>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Beta>" "<Beta>"
+db characters.findOwned -> {accountId: "<account of Beta>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Beta>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Be…
+db inventory.load "<Beta>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<Beta>"
+db hotbars.load -> []
+db discoveries.load "<Beta>" "zone.test_meadow"
+db discoveries.load -> [{kind: "waystone", refId: "far"}]
+db quests.load "<Beta>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Beta.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Beta>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Beta", position: {heading: 0.5, x: 50, z: 30}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+=== Cyril joins
+db moderation.joinProfile "<account of Cyril>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Cyril>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Cyril>" "<Cyril>"
+db characters.findOwned -> {accountId: "<account of Cyril>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Cyril>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "…
+db inventory.load "<Cyril>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.tes…
+db hotbars.load "<Cyril>"
+db hotbars.load -> []
+db discoveries.load "<Cyril>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Cyril>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Cyril.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Cyril>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Cyril", position: {heading: 0.5, x: 31, z: 72}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 4, landmarks: [], waystones: ["far"]}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 4, unpaid: []}
+Beta.1 < self {entityId: 4}
+Beta.1 < chat_status {mutedUntil: null, role: "player"}
+Beta.1 < block_list {entries: [], max: 100}
+Beta.1 < system_msg {i18nKey: "system.welcome"}
+Beta.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Beta.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+Beta.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 5, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 5, unpaid: []}
+Cyril.1 < self {entityId: 5}
+Cyril.1 < chat_status {mutedUntil: null, role: "player"}
+Cyril.1 < block_list {entries: [], max: 100}
+Cyril.1 < system_msg {i18nKey: "system.welcome"}
+Cyril.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Cyril.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 5}
+Cyril.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Beta.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Cyril.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Beta.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Cyril.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Cyril.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Beta.1 < run_state {locked: false, run: false}
+Cyril.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Beta.1 < sit_state {regenFactor: 3, sitting: false}
+Cyril.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+Beta.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Beta.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Beta.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Beta.1 < effects {entity: 4, list: [], moveFactor: 1}
+Cyril.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Cyril.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Cyril.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Cyril.1 < effects {entity: 5, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 44.001, z: 45.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 50.001, z: 30}
+state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 1, moving: false, name: "Cyril", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 31, z: 72.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 3, playerCount: 3}
+view Alfa.1 +players 3, +players 4, +players 5, +mobs 1, +mobs 2
+view Beta.1 +players 3, +players 4, +mobs 1
+view Cyril.1 +players 3, +players 5, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Beta.1 < discoveries {landmarks: [], waystones: ["far", "home"]}
+Cyril.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Beta.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Cyril.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > npc_interact {npcId: "npc.test_trader", seq: 1}
+cmd npc.interact 3 {npcId: "npc.test_trader", seq: 1}
+
+=== Beta.1 > waystone_travel {seq: 1, to: "far"}
+cmd travel.start 4 {to: "far"}
+
+=== Cyril.1 > move_to {seq: 1, x: 24, z: 76}
+cmd movement.move_to 5 {seq: 1, x: 24, z: 76}
+
+--- step 4
+Alfa.1 < path {points: [44, 45, 58, 50], seq: 1, speed: 5, tick: 4}
+Beta.1 < travel_state {castMs: 2000, cooldownMs: 0, remainingMs: 2000, to: "far"}
+Cyril.1 < path {points: [31, 72, 24, 76], seq: 1, speed: 5, tick: 4}
+state players 3 {heading: 1.228, moving: true, x: 44.469, z: 45.157}
+state players 5 {heading: 5.232, moving: true, x: 30.563, z: 72.251}
+
+=== Alfa.1 loses the connection
+cmd hazards.shelter - {away: true, entity: 3}
+view Alfa.1 -players 3, -players 4, -players 5, -mobs 1, -mobs 2
+
+=== Cyril.1 loses the connection
+cmd hazards.shelter - {away: true, entity: 5}
+view Cyril.1 -players 3, -players 5, -mobs 2
+
+--- step 5
+state players 3 {x: 44.938, z: 45.344}
+state players 5 {x: 30.125, z: 72.501}
+
+--- step 6
+state players 3 {x: 45.407, z: 45.501}
+state players 5 {x: 29.688, z: 72.751}
+
+--- step 7
+state players 3 {x: 45.876, z: 45.688}
+state players 5 {x: 29.25, z: 73.001}
+
+--- step 8
+state players 3 {x: 46.344, z: 45.844}
+state players 5 {x: 28.844, z: 73.251}
+
+--- step 9
+state players 3 {x: 46.813, z: 46.001}
+state players 5 {x: 28.407, z: 73.501}
+
+=== Beta.1 loses the connection
+cmd hazards.shelter - {away: true, entity: 4}
+view Beta.1 -players 3, -players 4, -mobs 1
+
+--- step 10
+Cyril.1 < LOST xp_gain {source: null, sp: 0, xp: 30}
+Cyril.1 < LOST progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+db discoveries.add "<Cyril>" "zone.test_meadow" [{kind: "landmark", refId: "hollow"}]
+db discoveries.add -> undefined
+state players 3 {x: 47.282, z: 46.188}
+state players 5 {x: 27.969, z: 73.751}
+
+--- step 11
+state players 3 {x: 47.782, z: 46.344}
+state players 5 {x: 27.532, z: 73.97}
+
+--- step 12
+state players 3 {x: 48.251, z: 46.501}
+state players 5 {x: 27.094, z: 74.22}
+
+--- step 13
+state players 3 {x: 48.719, z: 46.688}
+state players 5 {x: 26.657, z: 74.47}
+
+--- step 14
+state players 3 {x: 49.188, z: 46.844}
+state players 5 {x: 26.219, z: 74.72}
+
+--- step 15
+db discoveries.add "<Cyril>" "zone.test_meadow" [{kind: "waystone", refId: "far"}]
+db discoveries.add -> undefined
+state players 3 {x: 49.657, z: 47.032}
+state players 5 {x: 25.782, z: 74.97}
+
+--- step 16
+state players 3 {x: 50.126, z: 47.188}
+state players 5 {x: 25.344, z: 75.22}
+
+--- step 17
+state players 3 {x: 50.595, z: 47.344}
+state players 5 {x: 24.938, z: 75.47}
+
+--- step 18
+state players 3 {x: 51.063, z: 47.532}
+state players 5 {x: 24.5, z: 75.72}
+
+--- step 19
+state players 3 {x: 51.532, z: 47.688}
+state players 5 {x: 24.063, z: 75.97}
+
+--- step 20
+state players 3 {x: 52.001, z: 47.844}
+state players 5 {moving: false, x: 24, z: 76.001}
+
+--- step 21
+state players 3 {x: 52.47, z: 48.032}
+
+--- step 22
+state players 3 {x: 52.938, z: 48.188}
+
+--- step 23
+state players 3 {x: 53.407, z: 48.376}
+
+--- step 24
+state players 3 {x: 53.876, z: 48.532}
+state players 4 {x: 20.344, z: 76.032}
+
+--- step 25
+Beta.1 < LOST xp_gain {source: null, sp: 0, xp: 30}
+Beta.1 < LOST progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+db discoveries.add "<Beta>" "zone.test_meadow" [{kind: "landmark", refId: "hollow"}]
+db discoveries.add -> undefined
+state players 3 {x: 54.345, z: 48.688}
+
+--- step 26
+state players 3 {x: 54.845, z: 48.876}
+
+--- step 27
+state players 3 {x: 55.313, z: 49.032}
+
+--- step 28
+state players 3 {moving: false, x: 55.782, z: 49.22}
+
+=== Alfa.1 is back
+Alfa.2 < self {entityId: 3}
+cmd movement.steer_reset 3 {}
+cmd npc.cancel - {entity: 3}
+Alfa.2 < chat_status {mutedUntil: null, role: "player"}
+Alfa.2 < block_list {entries: [], max: 100}
+Alfa.2 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+Alfa.2 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.2 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.2 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57598}
+Alfa.2 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.2 < auto_attack {target: null}
+view Alfa.2 +players 3, +players 4, +players 5, +mobs 1, +mobs 2
+
+=== Beta.1 is back
+Beta.2 < self {entityId: 4}
+cmd movement.steer_reset 4 {}
+cmd npc.cancel - {entity: 4}
+Beta.2 < chat_status {mutedUntil: null, role: "player"}
+Beta.2 < block_list {entries: [], max: 100}
+Beta.2 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+Beta.2 < discoveries {landmarks: ["hollow"], waystones: ["far", "home"]}
+Beta.2 < travel_state {castMs: 0, cooldownMs: 9500, remainingMs: 0, to: null}
+Beta.2 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57598}
+Beta.2 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+Beta.2 < auto_attack {target: null}
+view Beta.2 +players 3, +players 4, +players 5, +mobs 2
+
+=== Cyril.1 is back
+Cyril.2 < self {entityId: 5}
+cmd movement.steer_reset 5 {}
+cmd npc.cancel - {entity: 5}
+Cyril.2 < chat_status {mutedUntil: null, role: "player"}
+Cyril.2 < block_list {entries: [], max: 100}
+Cyril.2 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+Cyril.2 < discoveries {landmarks: ["hollow"], waystones: ["far", "home"]}
+Cyril.2 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Cyril.2 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57598}
+Cyril.2 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 5}
+Cyril.2 < auto_attack {target: null}
+view Cyril.2 +players 3, +players 4, +players 5, +mobs 2
+
+--- step 30
+Alfa.2 < npc_closed {npcId: "npc.test_trader", reason: "cancelled"}
+Alfa.2 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Beta.2 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Cyril.2 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.2 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.2 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Beta.2 < progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+Beta.2 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Cyril.2 < progress {level: 1, sp: 0, xp: 30, xpToNext: 100}
+Cyril.2 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.2 < run_state {locked: false, run: false}
+Beta.2 < run_state {locked: false, run: false}
+Cyril.2 < run_state {locked: false, run: false}
+Alfa.2 < sit_state {regenFactor: 3, sitting: false}
+Beta.2 < sit_state {regenFactor: 3, sitting: false}
+Cyril.2 < sit_state {regenFactor: 3, sitting: false}
+Alfa.2 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.2 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Alfa.2 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.2 < effects {entity: 3, list: [], moveFactor: 1}
+Beta.2 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Beta.2 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Beta.2 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Beta.2 < effects {entity: 4, list: [], moveFactor: 1}
+Cyril.2 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Cyril.2 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Cyril.2 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Cyril.2 < effects {entity: 5, list: [], moveFactor: 1}
+
+=== stored
+Alfa {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 44, xp: 0, z: 45}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Beta {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 50, xp: 0, z: 30}
+Beta has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Beta knows [{kind: "landmark", refId: "hollow"}, {kind: "waystone", refId: "far"}]
+Cyril {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 31, xp: 0, z: 72}
+Cyril has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Cyril knows [{kind: "landmark", refId: "hollow"}, {kind: "waystone", refId: "far"}]
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 32
+ronnage_aoi_cells {zone: "zone.test_meadow"} 4
+ronnage_aoi_events_total {kind: "entered"} 14
+ronnage_aoi_events_total {kind: "left"} 1
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 3
+ronnage_discoveries_total {kind: "landmark"} 2
+ronnage_discoveries_total {kind: "waystone"} 1
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 5
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 3
+ronnage_npc_dialogues_total {npc: "npc.test_trader"} 1
+ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 2
+ronnage_path_search_nodes {zone: "zone.test_meadow"} 2
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 32
+ronnage_path_searches_total {result: "ok"} 1
+ronnage_path_window_cells {zone: "zone.test_meadow"} 2
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 32
+ronnage_waystone_travels_total {result: "arrived"} 1
+ronnage_xp_awarded_total {} 60
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 3
+ronnage_zone_reconnects_total {} 3

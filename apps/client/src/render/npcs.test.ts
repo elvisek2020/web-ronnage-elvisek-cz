@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NpcGuideEntry } from '@ronnage/content-schema';
 import { Scene, type Object3D } from 'three';
-import { npcPickId } from '../npc/contracts';
 import { installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
 import { MIN_PICK_RADIUS_M, pickHit } from '../util/targeting';
 import type { AssetRegistry } from './assets/asset-registry';
@@ -35,6 +34,7 @@ import {
 import { PASSING_ROOM_M, TALK_ROOM_M } from './npc-space';
 import { DEFAULT_RENDER_QUALITY } from './render-quality';
 import type { WorldView } from './world-view';
+import { PICK_IDS } from './pick-ids';
 
 const person = (id: string, x: number, z: number, heading = 0): NpcGuideEntry => ({
   id: `npc.${id}`,
@@ -115,10 +115,13 @@ describe('people of the world', () => {
 
   it('gives near people a figure and a pick volume and drops far ones', () => {
     step({ x: 10, z: 12 });
-    expect([...people.pickCandidates()].map(({ id }) => id)).toEqual([npcPickId(0), npcPickId(1)]);
+    expect([...people.pickCandidates()].map(({ id }) => id)).toEqual([
+      PICK_IDS.person.id(0),
+      PICK_IDS.person.id(1),
+    ]);
     expect(people.stats().figures).toBe(2);
     step({ x: 300, z: 12 });
-    expect([...people.pickCandidates()].map(({ id }) => id)).toEqual([npcPickId(2)]);
+    expect([...people.pickCandidates()].map(({ id }) => id)).toEqual([PICK_IDS.person.id(2)]);
   });
 
   it('keeps the loading screen up until near bodies and workplaces are there or have failed', async () => {
@@ -175,7 +178,7 @@ describe('people of the world', () => {
       { x: 0, y: -0.02, z: -1 },
     ] as const;
     expect(pickHit(...ray, [...people.pickCandidates(), mob])?.id).toBe(7);
-    expect(pickHit(...ray, people.pickCandidates())?.id).toBe(npcPickId(0));
+    expect(pickHit(...ray, people.pickCandidates())?.id).toBe(PICK_IDS.person.id(0));
   });
 
   it('finds the nearest person, ties by content order', () => {
@@ -185,14 +188,14 @@ describe('people of the world', () => {
     expect(people.positionOf('npc.bozena')).toEqual({ x: 14, z: 10 });
     expect(people.positionOf('npc.nobody')).toBeNull();
     expect([people.idAt(1), people.idAt(9), people.idAt(null)]).toEqual(['npc.bozena', null, null]);
-    expect(people.pickIdOf('npc.jarmil')).toBe(npcPickId(2));
+    expect(people.pickIdOf('npc.jarmil')).toBe(PICK_IDS.person.id(2));
   });
 
   it('shows plates within 40 m of the own character, none while a window is open', () => {
     step(null);
     expect(shown()).toEqual([]);
     step({ x: 10, z: 12 });
-    expect(shown()).toEqual([npcPickId(0), npcPickId(1)]);
+    expect(shown()).toEqual([PICK_IDS.person.id(0), PICK_IDS.person.id(1)]);
     people.setPlatesHidden(true);
     step({ x: 10, z: 12 });
     expect(shown()).toEqual([]);
@@ -297,7 +300,7 @@ describe('people of the world', () => {
     people.setMarker('npc.radim', 'main');
     const far = () => text('jarmil').className.includes('npc-plate--far');
     step({ x: 250, z: 10 });
-    expect(shown()).toEqual([npcPickId(2)]);
+    expect(shown()).toEqual([PICK_IDS.person.id(2)]);
     expect(far()).toBe(true);
     step({ x: 235, z: 10 });
     expect(shown()).toEqual([]);
@@ -312,7 +315,7 @@ describe('people of the world', () => {
     people.setMarker('npc.radim', 'side');
     people.setPeople([...PEOPLE]);
     step({ x: 60, z: 10 });
-    expect(shown()).toEqual([npcPickId(0)]);
+    expect(shown()).toEqual([PICK_IDS.person.id(0)]);
   });
 
   it('leaves nothing in the scene', () => {
@@ -327,8 +330,6 @@ describe('people of the world', () => {
     ) => {
       const state = { drop: false, window: false, enabled: true, object: false, ...options };
       const at = { x: 11, z: 10, heading: 0 };
-      const talk = vi.fn();
-      const pickup = vi.fn();
       const world = attachNpcWorld({
         world: {
           npcs: people,
@@ -343,52 +344,34 @@ describe('people of the world', () => {
         >,
         enabled: () => state.enabled,
         windowOpen: () => state.window,
-        talk,
-        pickup,
         pickupKey: () => 'G',
       });
-      return { world, talk, pickup, at, state };
+      return { world, at, state };
     };
 
-    it('G: something else between a person and the plain pickup (a quest object in sight)', () => {
-      const { world, talk, pickup, at } = setup();
-      const otherwise = vi.fn(() => true);
-      world.pickupOrTalk(otherwise);
-      expect(talk).toHaveBeenCalledTimes(1);
-      expect(otherwise).not.toHaveBeenCalled();
-      at.x = 100;
-      world.pickupOrTalk(otherwise);
-      expect(otherwise).toHaveBeenCalledTimes(1);
-      expect(pickup).not.toHaveBeenCalled();
-      otherwise.mockReturnValue(false);
-      world.pickupOrTalk(otherwise);
-      expect(pickup).toHaveBeenCalledTimes(1);
+    it('knows the people behind the pick ids, and only them', () => {
+      const { world } = setup();
+      expect(world.personOf(PICK_IDS.person.id(1))).toBe('npc.bozena');
+      expect([5, -1, PICK_IDS.person.id(99)].map((id) => world.personOf(id))).toEqual([
+        null,
+        null,
+        null,
+      ]);
     });
 
-    it('classifies and talks to people only', () => {
-      const { world, talk } = setup();
-      expect(world.classify(npcPickId(1))).toEqual({ id: npcPickId(1), kind: 'npc', dead: false });
-      expect([5, -1, npcPickId(99)].map((id) => world.classify(id))).toEqual([null, null, null]);
-      expect(world.interact(npcPickId(1))).toBe(true);
-      expect(world.interact(5)).toBe(false);
-      expect(talk.mock.calls).toEqual([['npc.bozena']]);
-    });
-
-    it('G: own drop, then person, then a drop farther away', () => {
-      const { world, talk, pickup, at, state } = setup({ drop: true });
-      world.pickupOrTalk();
-      expect(pickup).toHaveBeenCalledTimes(1);
-      state.drop = false;
-      world.pickupOrTalk();
-      expect(talk).toHaveBeenLastCalledWith('npc.radim');
-      state.window = true;
-      world.pickupOrTalk();
-      expect(pickup).toHaveBeenCalledTimes(2);
-      state.window = false;
+    it('G: an own drop, a window or a quest object keeps the key from the person at hand', () => {
+      const { world, at, state } = setup();
+      expect(world.atHand()).toBe('npc.radim');
+      for (const nearer of ['drop', 'window', 'object'] as const) {
+        state[nearer] = true;
+        expect(world.atHand()).toBeNull();
+        state[nearer] = false;
+      }
+      state.enabled = false;
+      expect(world.atHand()).toBeNull();
+      state.enabled = true;
       at.x = 100;
-      world.pickupOrTalk();
-      expect(pickup).toHaveBeenCalledTimes(3);
-      expect(talk).toHaveBeenCalledTimes(1);
+      expect(world.atHand()).toBeNull();
     });
 
     it('shows no talk pill while the key uses a quest object (M6.1)', () => {
@@ -414,19 +397,15 @@ describe('people of the world', () => {
     });
 
     it('answers "nobody" without WebGL', () => {
-      const pickup = vi.fn();
       const world = attachNpcWorld({
         world: null,
         enabled: () => true,
         windowOpen: () => false,
-        talk: vi.fn(),
-        pickup,
         pickupKey: () => 'G',
       });
-      expect(world.classify(npcPickId(0))).toBeNull();
+      expect(world.personOf(PICK_IDS.person.id(0))).toBeNull();
       world.conversation('npc.radim');
-      world.pickupOrTalk();
-      expect(pickup).toHaveBeenCalled();
+      expect(world.atHand()).toBeNull();
     });
   });
 });

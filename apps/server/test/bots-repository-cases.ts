@@ -40,8 +40,9 @@ const RUN: NewLoadRun = {
 export function botInput(slot: number, seed: string, choice = 0): NewBotInput {
   let left = choice;
   for (let attempt = 0; attempt < 100; attempt++) {
-    const input = newBotInput(testContent(), seed, slot, attempt);
-    if (input && left-- === 0) return input;
+    const input = newBotInput(testContent(), { seed }, slot, attempt);
+    if (input === null) break;
+    if (input !== 'skip' && left-- === 0) return input;
   }
   throw new Error('no usable name');
 }
@@ -80,6 +81,30 @@ export function describeBotRepository(
         reason: 'name_taken',
       });
       expect(await repo.profiles()).toHaveLength(2);
+    });
+
+    it('gives a bot another name once, never one that is taken', async () => {
+      const own = botInput(3, seed);
+      const other = botInput(4, seed);
+      const created = await repo.create(own, AT);
+      const neighbour = await repo.create(other, AT);
+      if (!created.ok || !neighbour.ok) throw new Error('not created');
+      const { name, nameKey } = botInput(3, seed, 1).character;
+      const { character } = other;
+
+      const taken = { name: character.name.toUpperCase(), nameKey: character.nameKey };
+      expect(await repo.rename(created.profile, taken)).toBe('name_taken');
+      expect(await repo.rename(created.profile, { name, nameKey })).toBe('renamed');
+      const renamed = { ...created.profile, name };
+      expect(await repo.profiles()).toEqual([renamed, neighbour.profile]);
+      // Whoever still knows the old name changes nothing, nor does somebody else's slot.
+      expect(await repo.rename(created.profile, own.character)).toBe('gone');
+      expect(await repo.rename({ ...renamed, slot: 4 }, own.character)).toBe('gone');
+      const { accountId } = neighbour.profile;
+      expect(await repo.rename({ ...renamed, accountId }, own.character)).toBe('gone');
+      expect(await repo.profiles()).toEqual([renamed, neighbour.profile]);
+      // The old name is free again.
+      expect(await repo.rename(neighbour.profile, own.character)).toBe('renamed');
     });
 
     it('keeps the standing wish, the last one wins', async () => {

@@ -1,14 +1,16 @@
 /**
- * M4.19 (ADR 0064, docs/milestones/M4.19.md §2 D3): who the bot of a slot is: name, class and look follow
- * from `roster.seed` of content/bots.yaml, so a slot is the same traveller on every fresh database.
+ * M4.19 (ADR 0064, docs/milestones/M4.19.md §2 D3): who the bot of a slot is. The name comes from the
+ * written list `roster.names` of content/bots.yaml, class and look (and names when the list is used up)
+ * follow from `roster.seed`, so a slot is the same traveller on every fresh database.
  */
 import { randomUUID } from 'node:crypto';
-import type { ContentBundle } from '@ronnage/content-schema';
+import type { BotsContent, ContentBundle } from '@ronnage/content-schema';
 import { BOTS_LIMITS } from '@ronnage/protocol';
 import {
   appearanceRulesOf,
   botCharacterName,
   botClassId,
+  characterNameKey,
   characterNameRules,
   derivePlayerStats,
   hashText,
@@ -17,7 +19,7 @@ import {
   validateAppearance,
   validateCharacterName,
 } from '@ronnage/shared';
-import { BOT_EMAIL_DOMAIN, type NewBotInput } from './types';
+import { BOT_EMAIL_DOMAIN, type BotName, type NewBotInput } from './types';
 
 /**
  * Neighbouring indices of `botCharacterName` differ in the first sound only („Brodyslav“, „Drodyslav“, …).
@@ -28,19 +30,58 @@ const NAME_STEP = 97_561;
 /** Czech never writes a soft „i“ after a hard consonant or „y“ after a soft one („Hyčyka“, „Chitybor“). */
 const MISSPELT = /(?:h|k|r|d|t|n)i|[čj]y/i;
 
+/** Names from the seed that are tried after the written ones. */
+const SEED_ATTEMPTS = 20;
+
+function nameOf(content: ContentBundle, text: string): BotName | null {
+  const name = validateCharacterName(text, characterNameRules(content.balance.character));
+  return name.ok ? { name: name.name, nameKey: name.key } : null;
+}
+
+/**
+ * The written names a slot may take, in order: its own, then the spare ones (each slot starts at another
+ * one). Never the own name of another slot, so one taken name does not push all the others on.
+ */
+export function writtenBotNames(
+  content: ContentBundle,
+  roster: BotsContent['roster'],
+  slot: number,
+): BotName[] {
+  const names = roster.names ?? [];
+  const spare = names.slice(BOTS_LIMITS.maxBots);
+  const start = slot % Math.max(1, spare.length);
+  return [...names.slice(slot, slot + 1), ...spare.slice(start), ...spare.slice(0, start)].flatMap(
+    (text) => nameOf(content, text) ?? [],
+  );
+}
+
+/** The bot already has a written name, whichever slot it belongs to. */
+export function hasWrittenName(roster: BotsContent['roster'], name: string): boolean {
+  const key = characterNameKey(name);
+  return (roster.names ?? []).some((written) => characterNameKey(written) === key);
+}
+
 /**
  * The account and the character of `slot`. `attempt` 0, 1, … gives another name (the one before was
- * taken); null = this name breaks the rules of names or of spelling, try the next one.
+ * taken): the written ones, then `SEED_ATTEMPTS` from the seed. `skip` = this name breaks the rules of names
+ * or of spelling, try the next one; null = there are no more.
  */
 export function newBotInput(
   content: ContentBundle,
-  seed: string,
+  roster: BotsContent['roster'],
   slot: number,
   attempt: number,
-): NewBotInput | null {
-  const text = botCharacterName(seed, (slot + attempt * BOTS_LIMITS.maxBots) * NAME_STEP);
-  const name = validateCharacterName(text, characterNameRules(content.balance.character));
-  if (!name.ok || MISSPELT.test(text)) return null;
+): NewBotInput | 'skip' | null {
+  const { seed } = roster;
+  const written = writtenBotNames(content, roster, slot);
+  let name = written[attempt] ?? null;
+  if (!name) {
+    const next = attempt - written.length;
+    if (next >= SEED_ATTEMPTS) return null;
+    const text = botCharacterName(seed, (slot + next * BOTS_LIMITS.maxBots) * NAME_STEP);
+    name = MISSPELT.test(text) ? null : nameOf(content, text);
+    if (!name) return 'skip';
+  }
 
   const classId = botClassId(Object.keys(content.classes), slot);
   const characterClass = content.classes[classId];
@@ -65,8 +106,7 @@ export function newBotInput(
     slot,
     email: `bot-${randomUUID()}@${BOT_EMAIL_DOMAIN}`,
     character: {
-      name: name.name,
-      nameKey: name.key,
+      ...name,
       classId,
       zoneId: zone.id,
       x: zone.spawn_point.x,

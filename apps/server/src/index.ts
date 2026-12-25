@@ -48,6 +48,7 @@ import {
 } from './persistence';
 import { inventoryRulesOf } from './inventory';
 import { createLootClaimRepository } from './persistence/inventory';
+import { DISCOVERY_STORE, EVENT_STORE, QUEST_STORE, TokenMap } from './rooms/host/tokens';
 import { APP_VERSION } from './version';
 
 async function main(config: Config, log: Logger): Promise<void> {
@@ -177,6 +178,8 @@ async function main(config: Config, log: Logger): Promise<void> {
     // M6 (M6.md §8.1): clients built from other content are refused in production, logged in dev.
     contentHash,
     enforceContentHash: config.NODE_ENV === 'production',
+    // M4.20 (ADR 0082): production never plays from memory, a missing store ends the start.
+    requireStores: config.NODE_ENV === 'production',
     modules: GAME_MODULES,
     tickRateHz: config.TICK_RATE_HZ,
     serverVersion: APP_VERSION,
@@ -211,12 +214,14 @@ async function main(config: Config, log: Logger): Promise<void> {
     inventory,
     // M7 (ADR 0032): action bars in `character_hotbar`.
     hotbars: createHotbarRepository(database.db),
-    // M6.2 (ADR 0040): discoveries in `character_discovery`.
-    discoveries: createDiscoveryRepository(database.db),
-    quests, // M6.1
+    // Stores of the features (src/features), one line each.
+    stores: new TokenMap()
+      // M6.2 (ADR 0040): discoveries in `character_discovery`.
+      .set(DISCOVERY_STORE, createDiscoveryRepository(database.db))
+      .set(QUEST_STORE, quests) // M6.1
+      // M5.1 (ADR 0033): event runs, manual XP boosts and the `events` CLI request queue.
+      .set(EVENT_STORE, createEventRepository(database.db)),
     ...(bots ? { bots } : {}), // M4.19
-    // M5.1 (ADR 0033): event runs, manual XP boosts and the `events` CLI request queue.
-    events: createEventRepository(database.db),
     eventsPollIntervalS: config.EVENTS_POLL_INTERVAL_S,
     eventsScheduleEnabled: config.EVENTS_SCHEDULE_ENABLED,
     pingDb: () => database.ping(),

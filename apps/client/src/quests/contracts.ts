@@ -137,7 +137,7 @@ export interface QuestWorld {
   nearest(): QuestObjectRef | null;
   /** The same as far as its label shows: `G` walks there when nobody and nothing is nearer. */
   inSight(): QuestObjectRef | null;
-  /** The object behind a pick id of `questObjectPickId`, null when it is gone. */
+  /** The object behind a pick id (`PICK_IDS.questObject`), null when it is gone. */
   refOfPickId(id: number): QuestObjectRef | null;
   /** Click or `G`: uses it at once within reach, else walks there first and then sends `quest_use`. */
   interact(ref: QuestObjectRef): void;
@@ -156,21 +156,6 @@ export interface QuestWorld {
 
 /** Signature of `attachQuestWorld` in `render/quest-world.ts`; `Host` = the parts of `WorldView` it needs. */
 export type AttachQuestWorld<Host> = (host: Host, deps: QuestWorldDeps) => QuestWorld;
-
-/**
- * Pick ids of the drawn object points for the existing hit order of `WorldView.pick`: `-500 - n`, between
- * the waystone labels (-1 …) and the people (`NPC_PICK_ID_BASE` -1000).
- */
-export const QUEST_OBJECT_PICK_ID_BASE = -500;
-export const QUEST_OBJECT_PICK_ID_COUNT = 400;
-export function questObjectPickId(n: number): number {
-  return QUEST_OBJECT_PICK_ID_BASE - n;
-}
-/** Running number of a pick id, null for any other entity id. */
-export function questObjectOfPickId(id: number): number | null {
-  const n = QUEST_OBJECT_PICK_ID_BASE - id;
-  return Number.isInteger(n) && n >= 0 && n < QUEST_OBJECT_PICK_ID_COUNT ? n : null;
-}
 
 // --- atlas picture (W5, `ui/atlas/atlas-thumbnail.ts`) ---------------------------------------------
 

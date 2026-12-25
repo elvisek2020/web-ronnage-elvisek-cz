@@ -1,17 +1,18 @@
 /**
  * M6 (docs/milestones/M6.md §12, docs/modules/client-npc.md): everything a conversation needs in one
  * world visit: the controller, the trades and the two windows in the shared slot of the HUD
- * (`.hud__character-slot`). The app hands in the server's messages, asks what is open and tells it
- * about other intents of the player.
+ * (`.hud__character-slot`). `features/npc/feature.ts` hands in the server's messages and wires it to the host.
  *
  * A window exists only while it is on screen: a closed one costs nothing.
  */
 import type { ItemCatalog, NpcGuide, NpcGuideEntry } from '@ronnage/content-schema';
 import type { InventoryDeltaMessage, InventoryRejectedMessage } from '@ronnage/protocol';
+import { endsWalk, type MoveIntentSource } from '../../host/intents';
+import { ESCAPE_ORDER, type ClientFeaturePart, type EscapePart } from '../../host/parts';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { isTextEntry } from '../../input/escape-key';
 import type { InventoryModel } from '../../inventory/inventory-model';
-import type { InventoryNet, InventorySend, MoveIntentSource } from '../../inventory/inventory-net';
+import type { InventoryNet, InventorySend } from '../../inventory/inventory-net';
 import type { MutationBudget } from '../../inventory/mutation-budget';
 import {
   NO_DIALOGUE_EXTENSION,
@@ -21,10 +22,12 @@ import {
   type NpcLayer,
 } from '../../npc/contracts';
 import { NpcController, type NpcView } from '../../npc/npc-controller';
+import { talkShift, type Box } from '../../npc/talk-view';
 import type { ShopLayer } from '../../shop/shop-desk';
 import type { Buyer } from '../../shop/shop-model';
 import { ShopNet, type ShopOutcome } from '../../shop/shop-net';
-import { bindWindowKeys, gradients, h, setVars, type KeyUse } from '../ledger';
+import { leftInHud } from '../dom';
+import { bindWindowKeys, type KeyUse } from '../ledger';
 import { createShopWindow, type ShopWindow } from '../shop';
 import { createDialogueWindow, type DialogueWindow } from './dialogue-window';
 
@@ -44,6 +47,8 @@ export interface NpcWindowsOptions {
     readonly layer: Pick<NpcLayer, 'setWalkingTo' | 'gesture'>;
     conversation(npcId: string | null): void;
   };
+  /** Where the two who talk are drawn (client px), null = nobody is seen. */
+  talkBox: () => Box | null;
   buyer: () => Buyer;
   notice: (i18nKey: string, params?: MessageParams) => void;
   sounds: { open(): void; close(): void; coins(): void };
@@ -55,32 +60,21 @@ export interface NpcWindowsOptions {
   confirms: (code: string) => boolean;
   /** M4.16: name of that key, null = none is bound. */
   confirmKey: () => string | null;
-  /** M6.1: quests in the dialogue and needed things in the shop. */
-  extension?: DialogueExtension;
-  needed?: NeededItems;
+  /** A conversation began, with the text of its first node, or is over (`NpcController`). */
+  began: (npcId: string, textKey: string) => void;
+  ended: () => void;
+  /** M6.1: quests in the dialogue and needed things in the shop, asked for when a window opens; null = none. */
+  quests: () => { extension: DialogueExtension; needed: NeededItems } | null;
   /** Window for the key listener (tests: a fake target). */
   keyTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 }
 
 export interface NpcWindowsLayer {
   readonly controller: NpcController;
-  /** Dims the world behind an open window; the HUD puts it under every widget. */
-  readonly scrim: HTMLElement;
-  /** For the `Esc` order (`ui/escape.ts`). */
-  readonly dialogueOpen: boolean;
-  readonly shopLayer: ShopLayer | null;
-  /** The focus is in the open window (its count field is no chat). */
-  readonly hasFocus: boolean;
-  /** `Esc`: a step back inside, then out of the shop or the talk. */
-  escape(): void;
+  /** M4.20: the talk and the shop are one window for the host. */
+  readonly part: ClientFeaturePart;
   /** Key `I`: the focus moves into the bag of the open shop; false = no shop. */
   focusBag(): boolean;
-  /** Rectangle of the dialogue in client px, null = none (the picture moves above it). */
-  dialogueRect(): DOMRect | null;
-  /** Left edge of the open window in local px (inside the HUD zoom), null = none. */
-  readonly windowLeft: number | null;
-  /** The dark behind the dialogue leaves a lit place around this point (client px); null = none. */
-  lightPair(at: { x: number; y: number } | null): void;
   onInventoryDelta(message: InventoryDeltaMessage): void;
   /** True = shown on the leaf. */
   onInventoryRejected(message: InventoryRejectedMessage): boolean;
@@ -98,8 +92,6 @@ const DEFAULT_SHOP_RULES: NpcGuide['shop'] = {
 
 export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
   const { t, slot, guide, catalog, model, world } = options;
-  const extension = options.extension ?? NO_DIALOGUE_EXTENSION;
-  const needed = options.needed ?? NO_NEEDED_ITEMS;
   const rules = guide?.shop ?? DEFAULT_SHOP_RULES;
   const people = new Map<string, NpcGuideEntry>(
     Object.values(guide?.zones ?? {}).flatMap((zone) => zone.map((entry) => [entry.id, entry])),
@@ -152,7 +144,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
           const window = createDialogueWindow({
             t,
             person: personOf(message.npcId),
-            extension,
+            extension: options.quests()?.extension ?? NO_DIALOGUE_EXTENSION,
             heard: controller.heard,
             choose: (optionId) => controller.choose(optionId),
             close: () => controller.close(),
@@ -177,7 +169,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
             greeting: merchantLine(message.npcId),
             catalog,
             model,
-            needed,
+            needed: options.quests()?.needed ?? NO_NEEDED_ITEMS,
             buyer: options.buyer,
             start: (request) => net.start(message.npcId, request),
             busy: () => net.busy,
@@ -205,14 +197,13 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
       },
     },
     viewChanged(view, before) {
-      scrim.classList.toggle('is-on', view !== 'none');
       if (before === 'none') options.sounds.open();
       else if (view === 'none') options.sounds.close();
       options.viewChanged(view);
     },
+    began: options.began,
+    ended: options.ended,
   });
-
-  const scrim = h('span', 'rl-scrim', { 'aria-hidden': true }, gradients());
 
   /** „Again“ line of the merchant by the content's convention, else the words of this talk. */
   function merchantLine(npcId: string): string {
@@ -256,45 +247,73 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
   };
   const unbindKeys = bindWindowKeys(options.keyTarget ?? window, { current: openWindow });
 
+  const reset = () => controller.reset();
+
+  const dialogueRect = () =>
+    controller.view === 'dialogue' && dialogue
+      ? dialogue.window.element.getBoundingClientRect()
+      : null;
+
+  /** `Esc`: a step back inside, then out of the shop (M4.16: and the talk with it) or the talk. */
+  function escape(): void {
+    if (shop) {
+      if (!shop.escape()) controller.close();
+    } else if (dialogue && !dialogue.window.escape()) controller.close();
+  }
+  const inShop = (order: number, layer: ShopLayer): EscapePart => ({
+    order,
+    active: () => shop?.layer === layer,
+    run: escape,
+  });
+
   return {
     controller,
-    scrim,
-    get dialogueOpen() {
-      return controller.view === 'dialogue';
-    },
-    get shopLayer() {
-      return shop?.layer ?? null;
-    },
-    get hasFocus() {
-      const element = shop?.element ?? dialogue?.window.element;
-      return element?.contains(document.activeElement) === true;
-    },
-    escape() {
-      if (shop) {
-        if (!shop.escape()) controller.close(); // M4.16: the shop and the talk with it
-      } else if (dialogue && !dialogue.window.escape()) controller.close();
+    part: {
+      windows: [
+        {
+          id: 'npc',
+          group: 'large',
+          isOpen: () => controller.view !== 'none',
+          close: () => controller.close(),
+          rect: dialogueRect,
+          left: () =>
+            leftInHud(
+              shop?.element ?? (controller.view === 'dialogue' ? dialogue?.window.element : null),
+            ),
+          // Above the dialogue stand the two who talk, not only the own figure, and in the light.
+          picture() {
+            const rect = dialogueRect();
+            const pair = rect && options.talkBox();
+            if (!pair) return null;
+            const shift = talkShift(pair, rect.top, window.innerWidth);
+            const x = (pair.left + pair.right) / 2 - shift.x;
+            return { shift, lit: { x, y: (pair.top + pair.bottom) / 2 - shift.y } };
+          },
+          dims: true,
+          coversChat: 'always',
+          takesKey: true,
+          // The count field of the shop.
+          hasFocus: () =>
+            (shop?.element ?? dialogue?.window.element)?.contains(document.activeElement) === true,
+        },
+      ],
+      escape: [
+        inShop(ESCAPE_ORDER.question, 'question'),
+        inShop(ESCAPE_ORDER.inside, 'sale_list'),
+        inShop(ESCAPE_ORDER.window, 'window'),
+        { order: ESCAPE_ORDER.window, active: () => controller.view === 'dialogue', run: escape },
+      ],
+      otherIntent: (kind) => {
+        if (endsWalk(kind)) controller.otherIntent();
+      },
+      // The server has no conversation of ours any more (a maintenance drain sends no `npc_closed`).
+      selfReady: reset,
+      roomChanged: reset,
+      died: reset,
     },
     focusBag() {
       shop?.focusBag();
       return shop !== null;
-    },
-    dialogueRect: () =>
-      controller.view === 'dialogue' && dialogue
-        ? dialogue.window.element.getBoundingClientRect()
-        : null,
-    get windowLeft() {
-      const element = shop?.element ?? (controller.view === 'dialogue' && dialogue?.window.element);
-      if (!element) return null;
-      const { left, width } = element.getBoundingClientRect();
-      return width > 0 ? Math.round((left * element.offsetWidth) / width) : null;
-    },
-    lightPair(at) {
-      scrim.classList.toggle('is-lit', at !== null);
-      if (!at) return;
-      setVars(scrim, {
-        '--lit-x': `${((at.x / window.innerWidth) * 100).toFixed(1)}%`,
-        '--lit-y': `${((at.y / window.innerHeight) * 100).toFixed(1)}%`,
-      });
     },
     onInventoryDelta: (message) => net.onDelta(message),
     onInventoryRejected: (message) => net.onInventoryRejected(message),
@@ -303,7 +322,6 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
     destroy() {
       controller.reset();
       unbindKeys();
-      scrim.remove();
     },
   };
 }

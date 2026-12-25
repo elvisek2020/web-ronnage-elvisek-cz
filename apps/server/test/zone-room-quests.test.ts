@@ -408,14 +408,11 @@ describe('daily contracts', () => {
     await eventually(() => expect(db.store.active.get(a.character.id)?.size).toBe(2));
 
     // 04:00: a new day without a reload; yesterday's contracts stay active.
-    const room = (
-      harness.colyseus.getRoomById(a.room.roomId) as unknown as {
-        quests: { day: { endsAtMs: number }; deps: { now: () => number } };
-      }
-    ).quests;
-    const nextDay = questDay(room.day.endsAtMs, QUEST_CONTENT.quests!.rules.daily);
-    const at = room.day.endsAtMs;
-    room.deps.now = () => at;
+    const room = harness.colyseus.getRoomById(a.room.roomId) as unknown as { now: () => number };
+    const { daily } = QUEST_CONTENT.quests!.rules;
+    const at = questDay(room.now(), daily).endsAtMs;
+    const nextDay = questDay(at, daily);
+    room.now = () => at;
     await eventually(() => expect(lastLog(a)?.day).toBe(nextDay.day), 8000);
     expect(lastLog(a)).toMatchObject({ acceptedToday: 0, doneToday: [] });
     expect(lastLog(a)?.active.map((entry) => entry.period)).toEqual([day, day]);

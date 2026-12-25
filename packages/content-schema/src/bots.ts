@@ -129,8 +129,14 @@ export const BotsContentSchema = z.strictObject({
   /** IANA name; `hours` of the life are in it. */
   timezone: z.string().min(1),
   roster: z.strictObject({
-    /** Names and looks of the bots follow from it: change it and only NEW bots are different. */
+    /** Looks of the bots, and names after `names`, follow from it: only NEW bots are different after a change. */
     seed: z.string().min(1).max(32),
+    /**
+     * Written names, the one of slot n in place n, the ones after the last slot are spare. A bot with
+     * another name gets one of them at the next start of the server. content-build checks them like
+     * names of players (`checkBotNames`). Optional: without it every name comes from the seed.
+     */
+    names: z.array(z.string().min(1).max(32)).min(1).max(200).optional(),
   }),
   life: BotsLifeSchema,
   load: BotsLoadSchema,

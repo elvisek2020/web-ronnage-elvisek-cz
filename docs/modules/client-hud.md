@@ -262,7 +262,7 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
     při nedostatku místa ustoupí první (nejméně 118 px, s cílem a nápisy 74 px); karta průvodce
     nad ním drží až 190 px obsahu, teprve pak se smrskne i ona.
   - Otevřené okno postavy (M4.14): chat drží výšku a zúží se, aby končil 8 px vlevo od okna
-    (`--character-window-left` v místních px z `App.syncViewShift`, pravidlo v `chat.css`), nejméně
+    (`--character-window-left` v místních px z `ui/window-stage.ts`, pravidlo v `chat.css`), nejméně
     na 232 px; pod tím (okna užší než asi 1024 px, 1280 × 720 při měřítku 1,4) okno zakryje jeho
     okraj. Token `--chat-w` se nemění, takže se lišta akcí nepohne.
   - Okno do 720 px: dosavadní šířka i výška (174 px).

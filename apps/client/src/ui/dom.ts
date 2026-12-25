@@ -69,3 +69,10 @@ export function button(
   if (type === 'button') element.addEventListener('click', onClick);
   return element;
 }
+
+/** Left edge of an element in local px, inside the zoom of the HUD; null = it is not on screen. */
+export function leftInHud(element: HTMLElement | null | undefined): number | null {
+  if (!element) return null;
+  const { left, width } = element.getBoundingClientRect();
+  return width > 0 ? Math.round((left * element.offsetWidth) / width) : null;
+}

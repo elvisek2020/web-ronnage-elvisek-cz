@@ -93,14 +93,16 @@ oznámení hned po `welcome` (`noticeForJoin`).
 2. **Drain** (`drainForMaintenance`, nikdy nehází): každou postavu despawne s důvodem `shutdown`
    (lingerující postavě vynuluje linger, čekající obnovení spojení odmítne stejně jako
    `kickMember`), počká na další krok simulace (ten spustí `presence.player_left` a uložení
-   s triggerem `shutdown`) a na `saver.settle()`, obojí nejvýš `MAINTENANCE_DRAIN_TIMEOUT_S`
-   (výchozí 20 s, při překročení `warn`). Teprve potom každému klientovi pošle `error` 4010
+   s triggerem `shutdown`) a na všechny rozběhnuté zápisy (`ZoneRoom.writesSettled`: postavy, úkoly,
+   inventář, objevy, historie událostí, lišty, audit super režimu; [host.md](host.md)), dohromady
+   nejvýš `MAINTENANCE_DRAIN_TIMEOUT_S` (výchozí 20 s, při překročení `warn`). Teprve potom každému klientovi pošle `error` 4010
    a zavře spojení. Během drainu a v zavřené zóně `onDrop` nepovolí obnovení spojení a `onLeave`
    despawnuje hned (žádný linger). Držení bariéry ukládání uvolňuje běžná cesta `onPlayerLeft`.
    Doba drainu jde do `ronnage_maintenance_drain_duration_ms`.
 3. **SIGTERM:** `onBeforeShutdown` pošle každému (kromě klientů už zavřených drainem)
    `server_notice {restarting}` a `error` 4010, pak Colyseus zavře spojení. `onDispose` despawne
-   zbylé postavy, provede poslední krok a počká na uložení nejvýš `MAINTENANCE_DRAIN_TIMEOUT_S`
+   zbylé postavy, vyprázdní inventář, provede poslední krok a počká na tytéž zápisy jako drain,
+   dohromady nejvýš `MAINTENANCE_DRAIN_TIMEOUT_S`
    (pod `stop_grace_period: 30s` v compose), pak telemetrie zapíše teplotní mapu (před zavřením
    poolu DB v `index.ts`) a room se odhlásí od monitoru. `gracefullyShutdown` se vrátí až po
    uložení; test `shutdown-save.db.test.ts` to ověřuje proti PostgreSQL.

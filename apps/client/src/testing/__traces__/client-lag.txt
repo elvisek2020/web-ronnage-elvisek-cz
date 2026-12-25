@@ -1,0 +1,20 @@
+=== ?lag=200: half of it on every message
+> server: one message of every area
+  chat: ui.chat.prefix_system notice.event.success(event)
+  = windows: -; target: -
+> 50 ms pass
+  = windows: -; target: -
+> 100 ms pass
+  world.setDiscoveredWaystoneIds({"far","near"})
+  world.setOwnPlateHidden(true)
+  rig.playVista(30, 10, 30, 6)
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  hud hazard: chip + edge + ui.hazard.alert
+  hud discovery: ui.discovery.toast_title area.trace.arch ui.discovery.landmark_xp(area.trace.arch,30)
+  hud area: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -

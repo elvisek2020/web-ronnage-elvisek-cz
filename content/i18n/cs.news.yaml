@@ -8,6 +8,11 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_0430:
+    title: Pocestní s novými jmény a hra uvnitř přestavěná
+    l1: Pocestní dostali nová jména, vypadají jako od hráčů.
+    l2: Okna Novinky, O hře a Zpětná vazba drží stejnou velikost a při čtení neposkakují.
+    l3: Hra je uvnitř přestavěná, aby šly nové věci přidávat rychleji. Na hraní se nic nemění. Když ti něco přijde jinak než včera, napiš to do Zpětné vazby.
   v20261224_1900:
     title: Tvoje připomínky z hraní
     l1: Boj končí dřív. Jakmile padne poslední soupeř, za vteřinu a půl jde znovu běžet, sednout si i cestovat.

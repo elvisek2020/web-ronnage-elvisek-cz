@@ -5,7 +5,6 @@ import {
   toDiscoveryFound,
   toTravelRejected,
   toTravelState,
-  watchWorldMessages,
   waystoneTravelPayload,
 } from './world-messages';
 
@@ -101,38 +100,6 @@ describe('travel_rejected', () => {
     });
     expect(toTravelRejected({ reason: 'cooldown' })?.params).toEqual({ seconds: 0 });
     expect(toTravelRejected('x')).toBeNull();
-  });
-});
-
-describe('watchWorldMessages', () => {
-  it('relays parsed messages until stopped', () => {
-    const listeners = new Map<string, (payload: unknown) => void>();
-    const room = {
-      onMessage<T>(type: string, callback: (payload: T) => void) {
-        listeners.set(type, callback as (payload: unknown) => void);
-      },
-    };
-    const seen: string[] = [];
-    const stop = watchWorldMessages(room, {
-      discoveries: (m) => seen.push(`d:${m.waystones.join(',')}`),
-      discoveryFound: (m) => seen.push(`f:${m.id}`),
-      travelState: (m) => seen.push(`s:${m.to ?? '-'}`),
-      travelRejected: (m) => seen.push(`r:${m.reason}`),
-    });
-    expect([...listeners.keys()].sort()).toEqual([
-      'discoveries',
-      'discovery_found',
-      'travel_rejected',
-      'travel_state',
-    ]);
-    listeners.get('discoveries')?.({ waystones: ['lipovec'], landmarks: [] });
-    listeners.get('discovery_found')?.({ kind: 'waystone', id: 'navrsi', xp: 0 });
-    listeners.get('discovery_found')?.({ kind: 'bogus' });
-    listeners.get('travel_state')?.({ to: null, castMs: 0, remainingMs: 0, cooldownMs: 0 });
-    listeners.get('travel_rejected')?.({ reason: 'busy' });
-    stop();
-    listeners.get('travel_rejected')?.({ reason: 'busy' });
-    expect(seen).toEqual(['d:lipovec', 'f:navrsi', 's:-', 'r:busy']);
   });
 });
 

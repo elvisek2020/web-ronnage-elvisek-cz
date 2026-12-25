@@ -7,7 +7,7 @@ import { BOTS_LIMITS, PROTOCOL_VERSION } from '@ronnage/protocol';
 import type { BotsSyncRequest } from '@ronnage/protocol/bots-service';
 import { characterNameKey } from '@ronnage/shared';
 import { pino } from 'pino';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANCHOR_AWAY_MS,
   createBotsDirector,
@@ -35,7 +35,10 @@ let director: BotsDirector;
 let changes: string[];
 let loopP99Ms: number;
 
-async function newDirector(rules: BotsContent = TEST_BOTS): Promise<BotsDirector> {
+async function newDirector(
+  rules: BotsContent = TEST_BOTS,
+  logger = pino({ level: 'silent' }),
+): Promise<BotsDirector> {
   const created = createBotsDirector({
     repository,
     tokens: {
@@ -48,7 +51,7 @@ async function newDirector(rules: BotsContent = TEST_BOTS): Promise<BotsDirector
     serverVersion: '20261223.2000',
     budgetMs: 100,
     metrics,
-    logger: pino({ level: 'silent' }),
+    logger,
     now: () => nowMs,
     meters: {
       loop: () => ({ read: () => ({ p99Ms: loopP99Ms, maxMs: loopP99Ms }), stop: () => {} }),
@@ -316,6 +319,112 @@ describe('slots', () => {
     await other.setLife(wish({ count: 2 }), 'gm:A');
     const second = await other.session(0);
     expect(second.ok && first.ok && second.session.name !== first.session.name).toBe(true);
+  });
+
+  describe('with written names', () => {
+    const spare = ['Mrkvous', 'Bubla', 'Šupin'];
+    const own = Array.from(
+      { length: BOTS_LIMITS.maxBots },
+      (_, i) => `Bot${String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26))}`,
+    );
+    const rules = (names: string[]): BotsContent => ({
+      ...TEST_BOTS,
+      roster: { ...TEST_BOTS.roster, names },
+    });
+    const written = rules([...own, ...spare]);
+    const names = async () => (await repository.profiles()).map((profile) => profile.name);
+    const COUNT = 4;
+    /** Bots of the time before the list, with names from the seed. */
+    async function oldBots() {
+      await director.setLife(wish({ count: COUNT }), 'gm:A');
+      for (let slot = 0; slot < COUNT; slot++) await director.session(slot);
+      return repository.profiles();
+    }
+
+    it('renames the old bots at the start, once, and nothing else about them', async () => {
+      const before = await oldBots();
+      // A player has the name of slot 2, so that bot gets a spare one.
+      repository.takenNames.add(characterNameKey(own[2]!));
+      const rename = vi.spyOn(repository, 'rename');
+      director = await newDirector(written);
+      const expected = [own[0], own[1], 'Šupin', own[3]];
+      expect(await repository.profiles()).toEqual(
+        before.map((profile, slot) => ({ ...profile, name: expected[slot] })),
+      );
+      const session = await director.session(1);
+      expect(session.ok && session.session).toMatchObject({
+        name: own[1],
+        characterId: before[1]?.characterId,
+      });
+
+      rename.mockClear();
+      // The name of slot 2 is free again: no reason for a second change.
+      repository.takenNames.delete(characterNameKey(own[2]!));
+      director = await newDirector(written);
+      expect(rename).not.toHaveBeenCalled();
+      expect(await names()).toEqual(expected);
+    });
+
+    it('says how many in one line and names nobody', async () => {
+      const before = await oldBots();
+      const lines: string[] = [];
+      await newDirector(written, pino({ level: 'info' }, { write: (line) => lines.push(line) }));
+      const said = lines.filter((line) => line.includes('names from the list'));
+      expect(said).toHaveLength(1);
+      expect(JSON.parse(said[0]!)).toMatchObject({ changed: COUNT, kept: 0 });
+      for (const name of [...own.slice(0, COUNT), ...before.map((profile) => profile.name)]) {
+        expect(lines.join('')).not.toContain(name);
+      }
+    });
+
+    it('leaves a bot its old name when all written ones are taken, and tries at the next start', async () => {
+      const before = await oldBots();
+      for (const name of [own[1]!, ...spare]) repository.takenNames.add(characterNameKey(name));
+      await newDirector(written);
+      expect(await names()).toEqual([own[0], before[1]?.name, own[2], own[3]]);
+      repository.takenNames.delete(characterNameKey('Bubla'));
+      await newDirector(written);
+      expect(await names()).toEqual([own[0], 'Bubla', own[2], own[3]]);
+    });
+
+    it('starts with the old names when the database refuses, later with the new ones', async () => {
+      const before = await oldBots();
+      const rename = vi.spyOn(repository, 'rename').mockRejectedValue(new Error('gone away'));
+      director = await newDirector(written);
+      expect(rename).toHaveBeenCalledTimes(1);
+      expect(director.slotOf(before[3]!.characterId)).toBe(3);
+      rename.mockRestore();
+      await newDirector(written);
+      expect(await names()).toEqual(own.slice(0, COUNT));
+    });
+
+    it('never renames a bot that may already be in the world', async () => {
+      const before = await oldBots();
+      repository.failing = true;
+      // The start cannot read the slots and tries again later.
+      const late = await newDirector(written);
+      repository.failing = false;
+      await late.setLife(wish({ count: COUNT }), 'gm:A');
+      // The first session reads them, which renames everybody before anybody gets a token.
+      const rename = vi.spyOn(repository, 'rename');
+      const session = await late.session(1);
+      expect(session.ok && session.session).toMatchObject({
+        name: own[1],
+        characterId: before[1]?.characterId,
+      });
+      expect(rename).toHaveBeenCalledTimes(COUNT);
+      nowMs += 10_000;
+      late.plan();
+      await settled();
+      expect(rename).toHaveBeenCalledTimes(COUNT);
+      expect(await names()).toEqual(own.slice(0, COUNT));
+    });
+
+    it('does nothing without a list', async () => {
+      const before = await oldBots();
+      await newDirector();
+      expect(await repository.profiles()).toEqual(before);
+    });
   });
 
   it('are refused outside the plan, while the zone is closed and to an outdated service', async () => {

@@ -1,0 +1,13 @@
+valley
+glades
+heath
+lake
+marsh
+dusk_forest
+alder_wood
+highland
+barrow_vale
+ash_waste
+harbor_vale
+salt_flats
+crow_cliffs

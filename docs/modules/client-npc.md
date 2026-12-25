@@ -28,7 +28,8 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 | `npc/talk-view.ts`             | kam se posune obraz, aby oba stáli nad oknem (čisté)                                                                                                       |
 | `shop/bag-grid.ts`             | šipky v batohu s mezerami (čisté)                                                                                                                          |
 | `inventory/mutation-budget.ts` | zrcadlo `INVENTORY_MUTATION_RATE_LIMIT`, společné pro batoh a obchod                                                                                       |
-| `ui/npc/npc-windows.ts`        | spojení všeho pro jednu návštěvu světa (`createNpcWindows`), volá ho `app.ts`                                                                              |
+| `ui/npc/npc-windows.ts`        | spojení všeho pro jednu návštěvu světa (`createNpcWindows`), volá ho funkce níž                                                                            |
+| `features/npc/feature.ts`      | připojení k hostiteli ([client-host.md](client-host.md), M4.20): zprávy, klik, `F`; `public.ts` = co smí vidět jiné funkce                                 |
 | `ui/npc/dialogue-window.ts`    | okno rozhovoru                                                                                                                                             |
 | `ui/shop/*`                    | okno obchodu: `goods-column` (zboží, zpětný odkup), `deed` (list), `sale-list` (soupis), `bag-column` (batoh, „Máš na sobě“), `shop-window` (myš, klávesy) |
 
@@ -38,7 +39,7 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
   do `npc_dialogue`, `npc_rejected`, `path` s novějším `seq` nebo **jakéhokoli** jiného záměru hráče
   (`otherIntent`: chůze, řízení, stop, útok, sesílání, sezení, cesta kamenem, sbírání). `path` se starším
   `seq` (odpověď na dřívější klik, další úsek dlouhé cesty) cestu k postavě neruší (`isOlderSeq`).
-- Odmítnutý `npc_interact` nechá běžet i předchozí chůzi: `App.npcRejected` vrátí její značku na zem.
+- Odmítnutý `npc_interact` nechá běžet i předchozí chůzi: `walk.refused(seq)` hostitele vrátí její značku na zem.
 - Odmítnutý `npc_interact` **nechá otevřený** rozhovor s někým jiným; `npc_closed` zavře jen okno té
   postavy, kterou jmenuje.
 - Zavření je okamžité (`npc_close`); odpovědi, které byly ještě na cestě, se do `npc_closed` ignorují.
@@ -47,9 +48,9 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 - Oba rozhovory zavře `self`, vlastní smrt, nová místnost i odchod (`reset`; drain údržby `npc_closed`
   neposílá). Jen po `attacked` přijde oznámení „Rozhovor přerušil útok.“
 - Dokud je otevřený rozhovor, obraz světa se posune tak, aby **oba**, kdo mluví, stáli nohama nad oknem
-  a uprostřed (`npc/talk-view.ts` `talkShift` nad obdélníkem `WorldView.talkBox`, `App.syncViewShift`).
+  a uprostřed (`npc/talk-view.ts` `talkShift` nad obdélníkem `WorldView.talkBox`, `picture` okna v `npc-windows.ts`, [client-host.md](client-host.md)).
   Kamera se o 14 % přiblíží (`CameraRig.setCloseUp`, přiblížení hráče se nemění), ztmavení kolem dvojice
-  nechá světlo (`lightPair`), jmenovky hráčů i lidí zmizí a vlastní kroužek zesvětlá (`WorldView.setTalk`).
+  nechá světlo (`.rl-scrim.is-lit`), jmenovky hráčů i lidí zmizí a vlastní kroužek zesvětlá (`WorldView.setTalk`).
 - **Odstup (M6.3):** rozhovor začne do 2,5 m od postavy. Kdo stojí blíž, tomu nakreslená postava ustoupí na 1,45 m
   (`render/npc-space.ts`). `WorldView.setTalk` navíc ukončí vlastní chůzi (`SelfMotion.settle`): cestu, kterou server
   utnul během prvního ticku, klient dřív došel až k jejímu konci, tedy do člověka, a zůstal tam.
@@ -163,17 +164,28 @@ Druhá půlka dvojkliku na tlačítko listu se zahodí, když mu první dala jin
 zlaté tlačítko stránky úkolu nebo první odpověď. Nikdy z držené klávesy a nejdřív 250 ms po tom, co se uzel nebo
 stránka ukázaly, takže stisk, který rozhovor otevřel, zároveň neodpoví. V obchodě `F` nedělá nic.
 
-Rozhovor, obchod, Úkoly, síň slávy ([client-fame.md](client-fame.md)), okno Postava a kniha dovedností se navzájem vylučují; WASD a klik do světa fungují pořád.
+Rozhovor, obchod, Úkoly, síň slávy ([client-fame.md](client-fame.md)), okno Postava a kniha dovedností se navzájem vylučují (skupina `large`, [client-host.md](client-host.md)); WASD a klik do světa fungují pořád.
 Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro stránky úkolů (`DialogueHost.focus`).
 
 ## Přípojky pro M6.1
 
-`createNpcWindows({ extension, needed })`, výchozí `NO_DIALOGUE_EXTENSION` a `NO_NEEDED_ITEMS`:
+Token `QUESTS_IN_TALK` (`features/npc/public.ts`, `{ extension, needed }`), na který se okno zeptá při otevření; bez něj platí `NO_DIALOGUE_EXTENSION`
+a `NO_NEEDED_ITEMS`:
 
 - `DialogueExtension.rows(npcId)` přidá řádky do skupin `story`, `side` a `contracts`; `open(id, host)` smí ukázat stránku ve
   stejném rámu (`host.openPage(element, keys)`; klávesy dostává stránka první, `Esc` ji zavře).
 - `NeededItems.questFor(itemId)`: odznak v batohu a otázka před prodejem jedné věci; `pieces` (kolik kusů rozdělané úkoly ještě chtějí)
   a `asked` (chce ji vůbec nějaký úkol hry) pro soupis.
+
+## Přípojka pro hlasy a další funkce (`NPC_TALK`, M4.20)
+
+| Odběr                        | Kdy                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `onGreeting(npcId, textKey)` | jednou za rozhovor, až jeho okno stojí: kdo mluví a text prvního uzlu                                                                      |
+| `onEnd()`                    | konec, ať ho způsobí cokoli: `Esc`, ×, jiné okno, jiný člověk, `npc_closed`, `self`, smrt, nová místnost, odchod. Obchod k rozhovoru patří |
+| `onNear(npcId)`              | nejbližší člověk do 14 m (`NEAR_M`, jako portréty) je jiný, `null` = nikdo. Bez posluchače se nic nepočítá                                 |
+
+Každý vrací funkci, která odběr ukončí; chyba posluchače rozhovor nezastaví. Kdo je používá, má `after: ['npc']`.
 
 ## Testy
 

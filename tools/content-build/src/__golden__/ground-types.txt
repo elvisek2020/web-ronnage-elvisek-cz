@@ -1,0 +1,17 @@
+grass
+forest
+dirt
+cobble
+water
+rock
+bridge
+ford
+sand
+mud
+heath
+boardwalk
+ash
+ember
+snow
+field
+salt
