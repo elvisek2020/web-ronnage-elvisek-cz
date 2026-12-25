@@ -459,7 +459,8 @@ export function tileFragmentCode(
     // Round 4: 0.65 (was 0.5): the wet shore band (terrain-tiles `shoreWetness`) reads at
     // gameplay distance.
     // M6.4: a crust of salt lies dry on wet mud.
-    'terrainWet = clamp(max(vMisc.z * 0.65 * (1.0 - terrainDry), wWetness * (1.0 - terrainSnow)), 0.0, 1.0);',
+    'terrainGloss = vMisc.z * 0.65 * (1.0 - terrainDry);',
+    'terrainWet = clamp(max(terrainGloss, wWetness * (1.0 - terrainSnow)), 0.0, 1.0);',
     'terrainAlbedo *= mix(1.0, 0.58, terrainWet);',
     // M4.17: the floor of the cauldron is charred, the more the nearer to its middle (`TERRAIN_CRATER`).
     'if (uCrater.z > 0.0) {',
@@ -472,6 +473,7 @@ export function tileFragmentCode(
       ? [
           'terrainAlbedo = mix(terrainAlbedo, vec3(0.1, 0.125, 0.15), terrainPuddle * 0.88);',
           'terrainWet = max(terrainWet, terrainPuddle);',
+          'terrainMirror = terrainPuddle;',
         ]
       : []),
     'diffuseColor.rgb *= terrainAlbedo;',
@@ -561,6 +563,11 @@ const EMBER_GLSL = [
   '}',
 ].join('\n');
 
+/** Share of the sun or the moon a pool of rain gives back; the rest of the ground is only darker. */
+const RAIN_GLINT = 0.12;
+/** The same for wet mud and the band of a shore: its ground and the small pools on it. */
+const MUD_SHINE = { ground: 0.05, pool: 0.14 } as const;
+
 /** Cloud shadows and the wet / snow sun sheen (after `#include <lights_fragment_end>`). */
 const LIGHTS_GLSL = [
   // The sun's diffuse light is already cloud-shadowed by W4's fog chunk; the sheen follows it.
@@ -573,7 +580,19 @@ const LIGHTS_GLSL = [
   `  terrainSpec *= mix(1.0, 0.45 * smoothstep(0.8, 0.97, normalize(vTerrainNormal).y), ${southAt('vTerrainWorld.z')});`,
   // M6.4: down to the coast one looks into the sun: the mud of the alder wood lay there like patches of cream.
   `  terrainSpec *= mix(1.0, 0.14, ${southAt('vTerrainWorld.z + 190.0')});`,
-  '  reflectedLight.directDiffuse += wSunColor * terrainSpec * (terrainWet * 0.5 + terrainSnow * 0.18) * terrainCloud;',
+  // Grass, earth and mud drink the water up; only small flat pools between them glint, in the rain and on the mud of a marsh or
+  // a shore. One mirror over the whole meadow showed the net of the terrain and a white field under the moon.
+  '  float pools = 0.0;',
+  '  if (wWetness + terrainGloss > 0.01) {',
+  '    pools = wNoise(vTerrainWorld.xz * 0.6) * 0.55 + wNoise(vTerrainWorld.xz * 2.3 + 5.0) * 0.3 + wNoise(vTerrainWorld.xz * 9.0) * 0.15;',
+  '    pools = smoothstep(0.58, 0.8, pools) * smoothstep(0.94, 0.99, normalize(vTerrainNormal).y);',
+  '  }',
+  `  float mudShine = terrainGloss * mix(${f(MUD_SHINE.ground)}, ${f(MUD_SHINE.pool)}, pools);`,
+  '  reflectedLight.directDiffuse += wSunColor * terrainSpec * (terrainMirror * 0.5 + mudShine + terrainSnow * 0.18) * terrainCloud;',
+  '  float rainSpec = pow(max(terrainH.y, 0.0), 160.0) * pools * wWetness * (1.0 - terrainSnow);',
+  // The coast has puddles of its own on the paving (M6.3); there the pools are only a hint.
+  `  rainSpec *= mix(1.0, 0.35, ${southAt('vTerrainWorld.z')});`,
+  `  reflectedLight.directDiffuse += wSunColor * rainSpec * ${f(RAIN_GLINT)} * terrainCloud;`,
   '}',
 ].join('\n');
 
@@ -692,7 +711,7 @@ export function createTileMaterial(
       )
       .replace(
         '#include <map_fragment>',
-        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nfloat terrainDry = 0.0;\nfloat terrainFilm = 0.0;\nvec3 terrainBump = vec3(0.0);\n{\n${code}\n}`,
+        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nfloat terrainDry = 0.0;\nfloat terrainFilm = 0.0;\nfloat terrainGloss = 0.0;\nfloat terrainMirror = 0.0;\nvec3 terrainBump = vec3(0.0);\n{\n${code}\n}`,
       )
       // Round 2: the rock bump bends the shading normal (view space).
       .replace(

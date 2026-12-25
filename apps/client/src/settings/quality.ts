@@ -7,7 +7,8 @@ import {
   usesCanvasAntialias,
   type RenderQuality,
 } from '../render/render-quality';
-import { QUALITY_PRESETS, type QualityPreset } from './settings-schema';
+import { clientSystem } from '../desktop/client-system';
+import { DEFAULT_SETTINGS, QUALITY_PRESETS, type QualityPreset } from './settings-schema';
 
 /** Preset → renderer values (spec §4.3 table; `high` = the renderer before M4.4). */
 export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQuality>>> =
@@ -105,6 +106,19 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
     }),
     high: Object.freeze({ ...DEFAULT_RENDER_QUALITY }),
   });
+
+/**
+ * What a device starts on when nobody has chosen there: „Střední“ on a tablet or a phone (the owner's decision,
+ * his iPad draws 60 fps with it and 40 with „Vysoká“), the default everywhere else. A notebook with a touch
+ * screen is a computer.
+ */
+export function firstQuality(client: { userAgent: string; maxTouchPoints: number }): QualityPreset {
+  const tablet =
+    client.maxTouchPoints > 1 &&
+    clientSystem(client).kind === 'other' &&
+    !/X11|CrOS|Windows/.test(client.userAgent);
+  return tablet ? 'medium' : DEFAULT_SETTINGS.graphics.quality;
+}
 
 export function qualityProfile(preset: QualityPreset): RenderQuality {
   return QUALITY_PROFILES[preset];

@@ -5,7 +5,13 @@ import {
   type RenderQuality,
 } from '../render/render-quality';
 import { sameRenderQuality } from '../render/renderer';
-import { QUALITY_PROFILES, needsReload, nextQualityPreset, qualityProfile } from './quality';
+import {
+  QUALITY_PROFILES,
+  firstQuality,
+  needsReload,
+  nextQualityPreset,
+  qualityProfile,
+} from './quality';
 import { QUALITY_PRESETS } from './settings-schema';
 
 const NUMERIC: ReadonlyArray<keyof RenderQuality> = [
@@ -211,5 +217,33 @@ describe('sameRenderQuality', () => {
     expect(
       sameRenderQuality(qualityProfile('low'), { ...qualityProfile('low'), fogFar: 101 }),
     ).toBe(false);
+  });
+});
+
+describe('firstQuality', () => {
+  const MAC =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  const of = (userAgent: string, maxTouchPoints: number) =>
+    firstQuality({ userAgent, maxTouchPoints });
+
+  it('is medium on an iPad, in Safari and in its icon, and on other tablets and phones', () => {
+    expect(of(`${MAC} Version/27.3 Safari/605.1.15`, 5)).toBe('medium');
+    // The icon leaves the browser out of its name.
+    expect(of(MAC, 5)).toBe('medium');
+    expect(of('Mozilla/5.0 (Linux; Android 16; Tab) Chrome/150.0.0.0 Safari/537.36', 5)).toBe(
+      'medium',
+    );
+  });
+
+  it('stays what it was on computers, with a touch screen or without', () => {
+    expect(of(`${MAC} Version/27.3 Safari/605.1.15`, 0)).toBe('high');
+    for (const system of ['Windows NT 10.0; Win64; x64', 'X11; Linux x86_64', 'X11; CrOS x86_64']) {
+      for (const touch of [0, 1, 10]) {
+        expect(of(`Mozilla/5.0 (${system}) Chrome/150.0.0.0 Safari/537.36`, touch)).toBe('high');
+      }
+    }
+    expect(of(`${MAC} RonnAge/1.0.0 Chrome/150.0.0.0 Electron/45.8.2 Safari/537.36`, 0)).toBe(
+      'high',
+    );
   });
 });

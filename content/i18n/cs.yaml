@@ -201,6 +201,8 @@ ui.title:
   play: Hrát
   continue: Pokračovat
   signed_in_as: 'Přihlášený účet: {email}'
+  # Under the menu at the first start from the icon on the home screen of an iPad.
+  icon_sign_in: Hra na ploše má vlastní přihlášení. Stačí jednou a v prohlížeči zůstane všechno, jak je.
   settings: Nastavení
   about: O hře
   logout: Odhlásit se

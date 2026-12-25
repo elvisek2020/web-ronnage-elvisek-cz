@@ -157,7 +157,8 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   stružky podél vlastní vodorovné osy stěny (bez švu promítání), teple a chladně zbarvené
   minerály, ztmavené pukliny z `fwidth(N)` (ne na cestách), sníh nad 90 m (výš i na strmějších svazích) a na povrchu `snow`,
   žhnoucí pukliny na `ember` (emisivní, pulzují, chytá je bloom na vysoké kvalitě; viz „Žhavé praskliny“), mokro z deště
-  (`uWetness`) a u vody ztmaví a dostane sluneční odlesk. Stíny mraků přidává W4 globálně ve fog
+  (`uWetness`) a u vody ztmaví. Naplno zrcadlí jen kaluž na dlažbě (`terrainMirror`); v dešti, na bahně a na břehu se lesknou jen malé loužičky (`RAIN_GLINT`, `MUD_SHINE`), nikdy celá plocha:
+  pod měsícem by z ní bylo bílé pole a byla by vidět síť terénu. Stíny mraků přidává W4 globálně ve fog
   chunku, terén je znovu nenásobí.
 - `low`: ploché barvy vrcholů s plochým stínováním (vzhled před M4.3), vzdálená síť jen barvy.
 

@@ -13,6 +13,7 @@ export const SHELL_I18N_KEYS = [
   'ui.title.play',
   'ui.title.continue',
   'ui.title.signed_in_as',
+  'ui.title.icon_sign_in',
   'ui.title.settings',
   // M4.11: ui.title.controls went with the title menu's "Ovládání" item.
   'ui.title.about',

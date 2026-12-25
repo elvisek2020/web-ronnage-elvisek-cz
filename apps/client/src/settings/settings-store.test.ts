@@ -313,6 +313,39 @@ describe('createSettingsStore', () => {
     expect(storage.writes).toHaveLength(2);
   });
 
+  it('an iPad starts on its own first quality, and another setting stores that one', () => {
+    const storage = new MemoryStorage();
+    const store = createSettingsStore({ storage, firstQuality: 'medium' });
+    expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, graphics: { quality: 'medium' } });
+    expect(storage.writes).toEqual([]);
+    store.set({ ...store.get(), interface: { ...store.get().interface, showCompass: false } });
+    const raw = storage.data.get(SETTINGS_STORAGE_KEY) ?? null;
+    expect(parseStoredSettings(raw).graphics.quality).toBe('medium');
+    store.set({ ...store.get(), graphics: { quality: 'high' } });
+    expect(createSettingsStore({ storage, firstQuality: 'medium' }).get().graphics.quality).toBe(
+      'high',
+    );
+    store.reset();
+    expect(store.get().graphics.quality).toBe('medium');
+  });
+
+  it('a record without a readable quality, also from another tab, falls back to the first one', () => {
+    const storage = new MemoryStorage();
+    const record = { version: SETTINGS_VERSION, graphics: { quality: 'ultra' } };
+    storage.data.set(SETTINGS_STORAGE_KEY, JSON.stringify(record));
+    const store = createSettingsStore({ storage, firstQuality: 'medium' });
+    expect(store.get().graphics.quality).toBe('medium');
+    storage.data.set(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ ...record, interface: { showCompass: false } }),
+    );
+    store.reread();
+    expect(store.get()).toMatchObject({
+      graphics: { quality: 'medium' },
+      interface: { showCompass: false },
+    });
+  });
+
   it('allows unsubscribing from inside a listener', () => {
     const store = createSettingsStore({ storage: null });
     const second = vi.fn();

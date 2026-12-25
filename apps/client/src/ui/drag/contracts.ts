@@ -25,9 +25,11 @@ export interface DragPayload {
 export interface DragSource {
   /**
    * What makes a finger lift the thing (mouse and pen always `DRAG_START_PX` of travel): `move` (default) =
-   * `FINGER_DRAG_START_PX` of travel, `hold` = a rest of `HOLD_MS`; there a slip or a flick lifts nothing.
+   * `FINGER_DRAG_START_PX` of travel, `aside` = the same but only to the side, up and down belongs to the list the
+   * thing lies in (its CSS says `touch-action: pan-y`), `hold` = a rest of `HOLD_MS`; there a slip or a flick lifts
+   * nothing. Read at every press.
    */
-  readonly finger?: 'move' | 'hold';
+  readonly finger?: 'move' | 'aside' | 'hold';
   /** Read when the pointer has moved far enough; null = nothing to drag (the press stays a click). */
   payload(): DragPayload | null;
   /** The picture that follows the pointer (a copy, never the source itself). */

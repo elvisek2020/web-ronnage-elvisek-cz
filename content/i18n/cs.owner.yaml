@@ -66,8 +66,7 @@ ui.monitor:
   app: 'aplikace {version} (Chromium {chromium})'
   attached: Ke zprávě se přiloží i měření z monitoru výkonu.
 ui.account_settings:
-  # Footer of the settings window.
-  note: Nastavení patří k účtu a platí na všech zařízeních. V tomto zařízení zůstává jen kvalita grafiky a celá obrazovka.
+  # Footer of the settings window, only while the account is out of reach.
   offline: Uložit k účtu se teď nedaří, hra to zkusí znovu.
 ui.fullscreen:
   setting: Celá obrazovka

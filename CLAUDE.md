@@ -542,7 +542,8 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
   vstupu.
 - **Přetahování v HUD jen přes `ui/drag`** (pointer události, jedna vrstva `WorldHud.drag` pro lištu, knihu i batoh),
   nikdy HTML5 `draggable`: `preventDefault` na `mousedown` slotu ho vypne a Safari při něm nepošle puštění kláves.
-  Puštění dál než 24 px od lišty pozici vyprázdní, `Esc` tažení zruší. Změny lišty posílá `skills/hotbar-outbox.ts`
+  Puštění dál než 24 px od lišty pozici vyprázdní, `Esc` tažení zruší. V posuvné mřížce prst zvedá jen do strany (`finger: 'aside'`),
+  od zvednutí se ruší `touchmove`. Změny lišty posílá `skills/hotbar-outbox.ts`
   tempem serveru.
 - Předmět na liště jen s `use`; použití = běžné `item_use` prvního stohu šablony v batohu (vybírá
   klient), 0 kusů = šedá, položka zůstane.
@@ -861,6 +862,8 @@ M4.11.
 `POST /api/auth/password-reset/{request,confirm}`, `GET /api/meta`, `GET|POST /api/characters`,
 `DELETE /api/characters/:characterId`, `POST /api/bug-report`, `GET|PUT /api/settings`.
 
+- Ikona na ploše iPadu dostane od Safari kopii refresh cookie a **nikdy ji nepoužije**, jednou se přihlásí sama (`session/icon-sign-in.ts`);
+  jinak by detekce reuse odhlásila obě.
 - Access token (JWT, 15 min) jen v paměti klienta, refresh token v cookie `ronnage_rt` (httpOnly,
   SameSite=Strict, rotace + detekce reuse). Refresh a logout vyžadují hlavičku `x-ronnage-csrf: 1`,
   trasy s Bearer tokenem ne.
@@ -968,6 +971,8 @@ M4.13, M4.14.
 - Odhlásit se jde jen z úvodní obrazovky a obrazovky neověřeného e-mailu, vždy s otázkou (`ui/logout-dialog.ts`); herní nabídka má jen „Opustit svět“.
 - **Velké okno** (`WindowPart` se skupinou `large`) hlásí hostiteli `opened`/`closed` a o sobě řekne, co dělá kolem sebe: ztmaví svět, skryje
   jmenovky, zakryje chat, posune obraz. Žádné okno nezavírá jiné jménem. Co v HUD zakrývá jmenovky světa, má atribut `data-hud-solid`.
+- **Prsty a Safari** (`input/browser-gestures.ts`, `client-shell.md`): označování textu a zvětšení stránky dvěma prsty jsou vypnuté. Nikdy
+  neposlouchej `gesturestart`/`gesturechange` na `document` ani `body`: Safari pak ztrácí kliknutí rychlých ťuknutí.
 - Stav, na kterém záleží, ber ze zprávy nebo ze `selfChanged`, nikdy z `frame`: skrytá karta žádný snímek nekreslí.
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
   (`ShellPanel` = `settings|about`, `openShellPanel(kind, context, variant, {tab?})`), samostatný panel
@@ -1035,6 +1040,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - Rozpočet: vše ≤ 40 MB, první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
+- První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
 - Kvalita `low|medium|high` (`settings/quality.ts`, přepínače v `RenderQuality`) se celá mění za běhu;
   obnovit stránku by potřeboval jen antialias plátna (`usesCanvasAntialias`), který dnes žádná předvolba
   nepoužívá (hrany od `medium` vyhlazuje post-processing). `low` = procedurální postavy a rekvizity, terén

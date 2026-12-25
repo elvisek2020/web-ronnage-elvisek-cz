@@ -89,6 +89,9 @@ export function createThingGrid(options: ThingGridOptions): ThingGrid {
       'data-index': index,
     });
     const unbindSource = drag.source(node, {
+      get finger() {
+        return element.classList.contains('is-long') ? 'aside' : 'move';
+      },
       payload() {
         const entry = options.at(slot);
         return entry && !node.classList.contains('is-waiting') ? options.payload(entry) : null;

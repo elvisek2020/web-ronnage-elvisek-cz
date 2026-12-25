@@ -43,7 +43,6 @@ ui.monitor.browser: x
 ui.monitor.window: x
 ui.monitor.app: x
 ui.monitor.attached: x
-ui.account_settings.note: x
 ui.account_settings.offline: x
 ui.fullscreen.setting: x
 ui.fullscreen.hint_locked: x

@@ -58,7 +58,7 @@ platí kopie v prohlížeči.
    naposled (`SectionMeta.base`), a čeká. Neměnil-li ji od té doby nikdo jiný (tolerance 30 s), odejde jako běžná
    změna; jinak vyhraje účet a průvodci se sjednotí (`mergeGuide`: splněné kdekoli je splněné, znovu spuštěný vyhraje).
 
-Stav (`off | synced | saving | offline`) ukazuje patička Nastavení.
+Stav (`off | synced | saving | offline`) ukazuje patička Nastavení, jen když se neukládá k účtu (`off`, `offline`).
 
 ### Části `audio` a `display`
 

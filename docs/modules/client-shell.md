@@ -67,6 +67,7 @@ a obrazovku nové postavy se vzhledem; vzhled sám je jediná změna protokolu (
 | Přenastavení (M4.5)       | `ui/settings/controls-section.ts` (Ovládání, Rozhraní), `ui/settings/settings-model.ts` (stavový automat zachytávání), `input/key-capture.ts`                                   |
 | HUD (M4.5)                | `ui/screens/world-hud.ts` (`mountNav`, běh, odezva, nápověda), `ui/target-model.ts`, `ui/combat-hud.ts`, `ui/styles/controls.css`                                               |
 | Bojový HUD (M4.8.1, M4.9) | `ui/combat-hud.ts`, `ui/vital-gauge.ts`, `ui/action-bar.ts`, `ui/styles/gauges.css` – viz [client-hud.md](client-hud.md)                                                        |
+| Prsty, ikona na ploše     | `input/browser-gestures.ts` (`keepPageStill`), `session/icon-sign-in.ts` (`createApiClient`), `public/site.webmanifest`                                                         |
 | Styly                     | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css` (+ M4.11 `settings-tabs.css` z `settings-panel.ts`), `lobby.css`                                          |
 | Assety (M4.3)             | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                                         |
 | Postavy a moby            | `render/figures/` (`appearance-render`, `character-figure`, `creature-figure`, `anim-state`, `animator`, `figure-lod`), `players.ts`, `mobs.ts`                                 |
@@ -120,6 +121,46 @@ svět ─Herní nabídka: Opustit svět─▶ lobby
   pod `apps/client/public/`. Klient je zkusí načíst jako `Image`; chybějící soubor (i SPA
   fallback, který vrátí `index.html`) skončí chybou a zůstane CSS gradient, resp. textové logo
   `ui.title.wordmark`. URL se skládají z `import.meta.env.BASE_URL`.
+
+## Prsty a prohlížeč
+
+Safari na iPadu dělá se stránkou věci, které hra nepotřebuje. Změřeno v Safari 27.3 v simulátoru iPadu nad vydáním 20261225.1100
+a znovu po opravě. Na počítači bez dotykové obrazovky se nic z toho nezapne.
+
+- **Podržení prstu** označilo text nebo jméno tlačítka, nad světem ukázalo prázdnou lupu a obraz zmodral. Na `body` proto platí
+  `user-select: none` a `-webkit-touch-callout: none` (`ui/hud.css`), jen pro `(pointer: coarse)`. Pole pro psaní mají `text`.
+- **Dva prsty na panelu** zvětšily celou stránku až třikrát a zůstalo to tak. `keepPageStill` (`input/browser-gestures.ts`, volá ho
+  `main.ts`) ruší `touchmove`, když se dotýká víc než jeden prst. Samotné `touch-action: none` na stránce nestačí. Kamera dvěma prsty
+  i posouvání seznamu jedním prstem fungují dál.
+- **Nikdy neposlouchej `gesturestart` ani `gesturechange` na `document` nebo `body`**, i když se to běžně radí: Safari pak ztrácí
+  kliknutí rychlých ťuknutí, i když posluchač nic nedělá.
+- **Po psaní** mohla stránka zůstat posunutá nahoru. Stránka nikdy není vyšší než okno, takže se vrací na `scrollTo(0, 0)`, když pole ztratí
+  fokus (ne když ho jen předá dalšímu poli) a když se změní `visualViewport` a nikdo nepíše. Pole, které zmizí i s oknem, totiž `focusout` nepošle.
+  Stránku zvětšenou systémem nebo trackpadem nechá být.
+- Dokud je klávesnice nahoře, posouvá hru Safari samo a horní půlka není vidět. To řeší až další krok dotykového ovládání.
+
+Tažení věcí prstem popisuje [client-hud.md](client-hud.md) „Přetahování“, ťuknutí do světa [client-mouse.md](client-mouse.md).
+
+## Ikona na ploše
+
+Safari → Sdílet → Zobrazit další → Přidat na plochu udělá z hry ikonu s vlastním oknem. `site.webmanifest` má `id`, `start_url` a `scope` `/`:
+bez `start_url` by ikona napořád otevírala adresu, ze které vznikla, třeba odkaz z e-mailu. Ikony přidané dřív si drží starou adresu.
+
+Ikona má vlastní úložiště, na začátku prázdné, ale **cookies jí Safari zkopíruje, tedy i obnovovací token**. Kdo z těch dvou token obnoví
+první, udělá z druhého opakované použití a server zruší celou rodinu ([ADR 0005](../adr/0005-auth-sessions.md)): odhlásí se ikona i Safari.
+`createApiClient` (`session/icon-sign-in.ts`) proto v ikoně (`navigator.standalone`) dá aplikaci `IconApiClient`, který zkopírovaný token nikdy
+nepoužije:
+
+- dokud se v ikoně nikdo nepřihlásil, `refresh` skončí bez dotazu na server chybou `icon_sign_in` a úvodní obrazovka ukáže
+  „Hra na ploše má vlastní přihlášení…“ (`ui.title.icon_sign_in`) s tlačítkem Hrát;
+- přihlášení založí ikoně vlastní rodinu, přepíše zkopírovanou cookie a uloží značku `ronnage.icon.v1`; od té doby se vše chová jako jinde
+  a Safari zůstane přihlášené svým;
+- ikona přidaná před touto změnou značku nemá, takže se jednou zeptá také.
+
+**Známá mez:** „Přidat do Docku“ v Safari na Macu nejspíš kopíruje cookies stejně. Neměřeno, proto tam zůstává obyčejný `ApiClient`; nejdřív změř cookies, úložiště a
+`navigator.standalone` ve skutečné aplikaci v Docku. Podle `display-mode` se rozhodovat nedá, aplikace z Chromu sdílí přihlášení s prohlížečem.
+
+Pravidla relací na serveru se nezměnila.
 
 ## Lobby a náhled postavy
 
@@ -596,13 +637,16 @@ smazané, `RenderCatalog.packs` také.
   `parseStoredSettings` (nikdy nespadne, zachrání platné hodnoty, zbytek výchozí, novější verze →
   výchozí). `set()` validuje Zodem, uloží a oznámí odběratelům, `reset()` vrátí výchozí,
   `loaded` je stav při načtení stránky (podle něj se hlásí „projeví se po obnovení stránky“).
+- **První kvalita** na zařízení, kde ji nikdo nevybral: iPad a jiné tablety a telefony „Střední“, počítače „Vysoká“, i ty s dotykovou
+  obrazovkou (`firstQuality` v `settings/quality.ts`, `main.ts` ji dá storu). Uložená volba se nikdy nemění, „Obnovit vše na výchozí“ se vrací na
+  první kvalitu zařízení.
 - `main.ts` odebírá změny: hlasitosti → `audio.setVolumes`, kvalita → `world.applyQuality`,
   kamera → `scaleDragPixels`/`scaleYawDirection`/`scaleTiltPixels` (náklon jen citlivost, bez obrácení)
   před rigem kamery.
 - **Co jde s hráčem (M4.16):** všechno kromě kvality grafiky, celé obrazovky a botů na mapě správců patří k účtu:
   [client-account-settings.md](client-account-settings.md). `main.ts` proto dává modulům `synced.storage` místo
-  `localStorage`. Patička okna říká, co kam patří, bez přihlášení že jen do prohlížeče, a při výpadku, že
-  se uložení zkouší znovu.
+  `localStorage`. Patička okna mlčí, dokud se ukládá k účtu; bez
+  přihlášení řekne, že jen do prohlížeče, a při výpadku, že to hra zkusí znovu. Přepíná jen samotný přepínač, klik na text vedle něj nedělá nic (`ui/settings/switch-row.ts`).
 - **Celá obrazovka (M4.16):** přepínač v Grafice není uložené nastavení, ukazuje skutečnost
   (`ui/fullscreen.ts`, `ui/settings/fullscreen-row.ts`; pravidla v [desktop.md](desktop.md)). Kde to prohlížeč umí
   (`navigator.keyboard.lock`), zůstane `Esc` hře, jinak celou obrazovku ukončí; nápověda to říká. Když je na celé
@@ -854,6 +898,8 @@ neztlumí), `game-menu` (nabídka zůstává pod dialogy, změna role), `setting
 (`keyOverviewModel`), `heading-font-css` (rodina nadpisů je registrovaná a přednačtená). Zvuk se navíc
 ověřil v systémovém WebKitu a v Chrome, šířky nadpisů při 1024, 1280 a 1920 px a měřítku 0,8 / 1 / 1,3.
 Vzhled a WebGL se ověřují v prohlížeči podle M4.4.md §14.2 a M4.3.md §13.2.
+Dotyk: `browser-gestures` (dva prsty, návrat stránky po psaní, označování v `hud.css`), `icon-sign-in` (token ze Safari se nepoužije, manifest),
+`quality` a `settings-store` (první kvalita). Skutečné Safari iPadu ukáže jen simulátor nebo iPad.
 
 ## Omezení
 

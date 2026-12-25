@@ -22,7 +22,7 @@
  * (`settings-layout.ts`), the quality presets are cards with a description, Zvuk shows the state of
  * the sound with the shared sound button, Kamera and Rozhraní list their keys read-only.
  * M4.16 (docs/milestones/M4.16.md §8, §9): „Celá obrazovka“ and how to install the game in Grafika; the footer
- * says whether the settings follow the account.
+ * says when the settings do not reach the account.
  */
 import type { AccountSettings } from '../../account-settings/contracts';
 import type { GameAudio } from '../../audio/types';
@@ -46,6 +46,7 @@ import {
   tabKeyTarget,
   type SettingsTabId,
 } from './settings-tabs';
+import { createSwitchRow } from './switch-row';
 import '../styles/settings-tabs.css';
 import { canRestartTutorial, restartTutorialFromSettings } from './tutorial-restart';
 import {
@@ -148,12 +149,6 @@ function rangeInput(id: string, spec: RangeSpec): HTMLInputElement {
   });
 }
 
-function checkbox(className: string, text: string, attrs: Record<string, string> = {}) {
-  const input = el('input', { className: 'settings__checkbox', attrs: { type: 'checkbox' } });
-  const label = el('span', { className: 'settings__toggle-text', text, attrs });
-  return { input, element: el('label', { className }, input, label) };
-}
-
 function setRangeValue(input: HTMLInputElement, value: number): void {
   const text = String(value);
   if (input.value !== text) input.value = text;
@@ -180,9 +175,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     );
     range.addEventListener('change', released);
     const value = el('span', { className: 'settings__value', attrs: { 'aria-hidden': 'true' } });
-    const mute = checkbox('settings__toggle settings__toggle--mute', t('ui.settings.mute'), {
-      id: muteTextId,
-    });
+    const mute = createSwitchRow(t('ui.settings.mute'), 'settings__toggle--mute', muteTextId);
     // "Hudba Ztlumit": the row label gives the checkbox its context for screen readers.
     mute.input.setAttribute('aria-labelledby', `${labelId} ${muteTextId}`);
     mute.input.addEventListener('change', () =>
@@ -256,7 +249,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     attrs: { role: 'status' },
   });
   const monitorHintId = `${id}-monitor-hint`;
-  const monitor = checkbox('settings__toggle', t('ui.monitor.setting'));
+  const monitor = createSwitchRow(t('ui.monitor.setting'));
   monitor.input.setAttribute('data-testid', 'setting-monitor');
   monitor.input.setAttribute('aria-describedby', monitorHintId);
   monitor.input.addEventListener('change', () =>
@@ -314,11 +307,11 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     className: 'settings__value',
     attrs: { 'aria-hidden': 'true' },
   });
-  const invert = checkbox('settings__toggle', t('ui.settings.camera_invert'));
+  const invert = createSwitchRow(t('ui.settings.camera_invert'));
   invert.input.addEventListener('change', () => update((s) => withInvert(s, invert.input.checked)));
   // M4.6: the camera eases behind the character while it moves forward with the keys.
   const autoFollowHintId = `${id}-auto-follow-hint`;
-  const autoFollow = checkbox('settings__toggle', t('ui.steer.auto_follow'));
+  const autoFollow = createSwitchRow(t('ui.steer.auto_follow'));
   autoFollow.input.setAttribute('aria-describedby', autoFollowHintId);
   autoFollow.input.addEventListener('change', () =>
     update((s) => withAutoFollow(s, autoFollow.input.checked)),
@@ -510,13 +503,13 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
   const storedNote = el('p', { className: 'settings__stored', attrs: { role: 'status' } });
   const renderStoredNote = () => {
     const state = options.accountSettings?.state ?? 'off';
-    storedNote.textContent = t(
+    // While everything reaches the account there is nothing to say.
+    storedNote.textContent =
       state === 'off'
-        ? 'ui.settings.stored_note'
+        ? t('ui.settings.stored_note')
         : state === 'offline'
-          ? 'ui.account_settings.offline'
-          : 'ui.account_settings.note',
-    );
+          ? t('ui.account_settings.offline')
+          : '';
   };
   renderStoredNote();
   const offState = options.accountSettings?.onState(renderStoredNote);

@@ -30,6 +30,7 @@ import type { SettingsStore } from '../../settings/settings-store';
 import { isFixedKey } from '../controls-model';
 import { button, el } from '../dom';
 import { settingsCard, settingsColumns } from './settings-layout';
+import { createRadioRow, createSwitchRow } from './switch-row';
 import {
   CLICK_ATTACK_OPTIONS,
   IDLE,
@@ -83,17 +84,6 @@ export interface ControlsSettingsSection extends SettingsSection {
   placeGuide(guide: HTMLElement): void;
 }
 
-function toggle(text: string) {
-  const input = el('input', { className: 'settings__checkbox', attrs: { type: 'checkbox' } });
-  const element = el(
-    'label',
-    { className: 'settings__toggle' },
-    input,
-    el('span', { className: 'settings__toggle-text', text }),
-  );
-  return { input, element };
-}
-
 const slotId = (ref: SlotRef) => `${ref.action}:${ref.slot}`;
 
 /** "Ovládání": always run + key bindings. */
@@ -105,13 +95,13 @@ export function createControlsSection(
   const update = (change: (current: ClientSettings) => ClientSettings) =>
     store.set(change(store.get()));
 
-  const alwaysRun = toggle(t('ui.interface.always_run'));
+  const alwaysRun = createSwitchRow(t('ui.interface.always_run'));
   alwaysRun.input.addEventListener('change', () =>
     update((s) => withAlwaysRun(s, alwaysRun.input.checked)),
   );
 
   // M4.10: automatic loot pickup (server side; the client sends `set_auto_loot` after `self`).
-  const autoLoot = toggle(t('ui.auto_loot.setting'));
+  const autoLoot = createSwitchRow(t('ui.auto_loot.setting'));
   autoLoot.input.setAttribute('data-testid', 'setting-auto-loot');
   autoLoot.input.addEventListener('change', () =>
     update((s) => withAutoLoot(s, autoLoot.input.checked)),
@@ -126,19 +116,10 @@ export function createControlsSection(
   // M4.8: left click on a creature attacks at once or on the second click.
   const clickAttackName = `${idPrefix}-click-attack`;
   const clickAttackInputs = CLICK_ATTACK_OPTIONS.map(({ mode, labelKey }) => {
-    const input = el('input', {
-      className: 'settings__radio',
-      attrs: { type: 'radio', name: clickAttackName, value: mode },
-    });
+    const { input, element } = createRadioRow(t(labelKey), clickAttackName, mode);
     input.addEventListener('change', () => {
       if (input.checked) update((s) => withClickAttack(s, mode));
     });
-    const element = el(
-      'label',
-      { className: 'settings__toggle' },
-      input,
-      el('span', { className: 'settings__toggle-text', text: t(labelKey) }),
-    );
     return { mode, input, element };
   });
   const clickAttack = el(
@@ -528,7 +509,7 @@ export function createInterfaceSection(
 
   const toggles = new Map<InterfaceToggle, HTMLInputElement>();
   const toggleElements = INTERFACE_TOGGLES.flatMap(({ toggle: id, labelKey, hintKey }) => {
-    const view = toggle(t(labelKey));
+    const view = createSwitchRow(t(labelKey));
     view.input.setAttribute('data-testid', `setting-${id}`);
     view.input.addEventListener('change', () =>
       update((s) => withInterfaceToggle(s, id, view.input.checked)),

@@ -22,6 +22,9 @@ import {
   type DropTarget,
 } from './contracts';
 
+/** Not passive: a listener on the window would otherwise not be allowed to cancel `touchmove`. */
+const CAPTURE = { capture: true, passive: false };
+
 /** How long (ms) the click of a lifted finger may take: Safari on an iPad sends it 10 to 25 ms after `pointerup`. */
 const LATE_CLICK_MS = 500;
 
@@ -42,6 +45,8 @@ interface Press {
   readonly y: number;
   /** Travel that starts the drag, null = only the rest of a finger does. */
   readonly startPx: number | null;
+  /** Up and down scrolls the list under the finger, only to the side lifts. */
+  readonly aside: boolean;
   /** `timeStamp` of the press. */
   readonly atMs: number;
   /** `over`: the drag ended while the button is still down; its release and click are swallowed. */
@@ -94,13 +99,20 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
       },
     ],
     ['selectstart', (event) => event.preventDefault()],
+    [
+      // Safari takes a finger back for the list under it (`touch-action: pan-y`) even after it has lifted a thing.
+      'touchmove',
+      (event) => {
+        if (press && press.phase !== 'armed' && event.cancelable) event.preventDefault();
+      },
+    ],
   ];
 
   function arm(next: Press): void {
     if (press) release();
     press = next;
     if (next.startPx === null) hold = setTimeout(rested, HOLD_MS);
-    for (const [type, listener] of listeners) view.addEventListener(type, listener, true);
+    for (const [type, listener] of listeners) view.addEventListener(type, listener, CAPTURE);
   }
 
   function release(): void {
@@ -168,11 +180,12 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
         return;
       }
     }
-    const travel = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+    const [dx, dy] = [event.clientX - press.x, event.clientY - press.y];
+    const travel = Math.hypot(dx, dy);
     if (press.phase === 'armed') {
       if (travel < (press.startPx ?? HOLD_TRAVEL_PX)) return;
-      if (press.startPx === null) {
-        // It slipped before it had rested: a tap or nothing, as the browser decides.
+      if (press.startPx === null || (press.aside && Math.abs(dx) <= Math.abs(dy))) {
+        // It slipped before it had rested, or it scrolls: a tap or nothing, as the browser decides.
         release();
         return;
       }
@@ -285,11 +298,11 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
         // Ctrl + click is the right button of a Mac.
         if (!event.isPrimary || event.button !== 0 || event.ctrlKey) return;
         const { pointerId, clientX: x, clientY: y, timeStamp: atMs } = event;
+        const finger = event.pointerType === 'touch' ? (source.finger ?? 'move') : null;
         let startPx: number | null = DRAG_START_PX;
-        if (event.pointerType === 'touch') {
-          startPx = source.finger === 'hold' ? null : FINGER_DRAG_START_PX;
-        }
-        arm({ element, source, pointerId, x, y, startPx, atMs, phase: 'armed' });
+        if (finger) startPx = finger === 'hold' ? null : FINGER_DRAG_START_PX;
+        const aside = finger === 'aside';
+        arm({ element, source, pointerId, x, y, startPx, aside, atMs, phase: 'armed' });
       };
       const noNative = (event: Event) => event.preventDefault();
       element.classList.add('drag-source');

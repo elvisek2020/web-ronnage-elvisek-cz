@@ -35,6 +35,12 @@ function setup() {
   const host = new FakeElement('section');
   Object.defineProperty(host, 'ownerDocument', { value: { documentElement: page } });
   const view = new EventTarget();
+  const touchListeners: unknown[] = [];
+  const listen = view.addEventListener.bind(view);
+  view.addEventListener = (type, listener, options) => {
+    if (type === 'touchmove') touchListeners.push(options);
+    listen(type, listener, options);
+  };
   const boxes: [FakeElement, Box][] = [];
   const drag = createDragLayer({
     t: (key) => key,
@@ -88,6 +94,20 @@ function setup() {
   place(bag, BAG);
   boxes.push([bag, BAG]);
 
+  /** A place of the open chest: its grid is higher than the window, or fits (`aside.fits`). */
+  const shelf = new FakeElement('button');
+  const aside = { fits: false };
+  drag.source(shelf as unknown as HTMLElement, {
+    get finger() {
+      return aside.fits ? 'move' : 'aside';
+    },
+    payload: () => ({ entry: null, fromChest: 'chest:3' }),
+    picture: () => new FakeElement('div') as unknown as HTMLElement,
+    started: () => log.push('lifted'),
+    ended: () => log.push('ended'),
+  });
+  place(shelf, BAG);
+
   const pointer = (type: string, x: number, y: number, buttons: number) => ({
     pointerId: 1,
     pointerType: type,
@@ -116,6 +136,8 @@ function setup() {
     log,
     slot,
     bag,
+    shelf,
+    aside,
     ghost: () => host.querySelector('.drag-ghost'),
     now,
     wait,
@@ -125,6 +147,14 @@ function setup() {
       on.dispatch('pointerdown', { ...pointer(kind, x, y, 1), timeStamp: now.ms });
     },
     move: (x: number, y: number) => fire('pointermove', pointer(kind, x, y, 1)),
+    /** The same movement as the browser asks about it: true = the page may scroll with this finger. */
+    mayScroll: (cancelable = true) => {
+      const event = new Event('touchmove', { cancelable });
+      view.dispatchEvent(event);
+      return !event.defaultPrevented;
+    },
+    /** Options of the `touchmove` listeners now on the window. */
+    touchListeners,
     /** Lifts it; the browser sends the click of a press that stayed on `on`, Safari on an iPad only `lateMs` later. */
     up(x: number, y: number, on?: FakeElement, lateMs = 0) {
       fire('pointerup', pointer(kind, x, y, 0));
@@ -334,6 +364,34 @@ describe('a finger in the bag', () => {
     expect(s.log).toEqual(['lifted', 'drop bag:3 on 1', 'ended']);
   });
 
+  it('from the moment it carries something the list under it may not scroll any more', () => {
+    const s = setup();
+    s.down(s.bag, 320, 320);
+    s.move(320 + FINGER_DRAG_START_PX - 1, 320);
+    // Nothing lifted: up and down still belongs to the list.
+    expect(s.mayScroll()).toBe(true);
+    s.move(320 + FINGER_DRAG_START_PX, 320);
+    expect(s.mayScroll()).toBe(false);
+    s.move(340, 180);
+    expect(s.mayScroll()).toBe(false);
+    // Closed window: the rest of the same touch moves nothing either.
+    s.drag.cancel();
+    expect(s.mayScroll()).toBe(false);
+    s.up(340, 180);
+    expect(s.mayScroll()).toBe(true);
+    // A passive listener could not cancel it.
+    expect(s.touchListeners).toEqual([{ capture: true, passive: false }]);
+  });
+
+  it('a tap and a scroll that the browser has taken over are left alone', () => {
+    const s = setup();
+    s.down(s.bag, 320, 320);
+    expect(s.mayScroll()).toBe(true);
+    s.move(320 + FINGER_DRAG_START_PX, 320);
+    expect(s.mayScroll(false)).toBe(true);
+    s.up(332, 320);
+  });
+
   it('a long press neither puts it on nor drinks it', () => {
     const s = setup();
     s.down(s.bag, 320, 320);
@@ -341,6 +399,55 @@ describe('a finger in the bag', () => {
     expect(s.menu(s.bag, 'touch')).toBe(true);
     s.up(320, 320);
     expect(s.log).toEqual([]);
+  });
+});
+
+describe('a finger in a list that scrolls', () => {
+  it('up and down scrolls and never lifts, also when it wanders to the side later', () => {
+    const s = setup();
+    s.down(s.shelf, 320, 320);
+    s.move(323, 320 - FINGER_DRAG_START_PX);
+    expect(s.mayScroll()).toBe(true);
+    s.move(323, 240);
+    s.move(420, 240);
+    expect(s.mayScroll()).toBe(true);
+    s.up(420, 240);
+    expect(s.log).toEqual([]);
+    // Neither more to the side nor more up: the list wins.
+    s.down(s.shelf, 320, 320);
+    s.move(332, 332);
+    expect(s.drag.current).toBeNull();
+    s.up(332, 332);
+  });
+
+  it('to the side it lifts and then goes every way', () => {
+    const s = setup();
+    s.down(s.shelf, 320, 320);
+    s.move(320 - FINGER_DRAG_START_PX, 324);
+    expect(s.drag.current).toEqual({ entry: null, fromChest: 'chest:3' });
+    expect(s.mayScroll()).toBe(false);
+    s.move(300, 180);
+    expect(s.drag.current).not.toBeNull();
+    s.up(300, 180);
+    expect(s.log).toEqual(['lifted', 'ended']);
+  });
+
+  it('a list that fits lifts every way; it is asked at every press', () => {
+    const s = setup();
+    s.aside.fits = true;
+    s.down(s.shelf, 320, 320);
+    s.move(320, 320 - FINGER_DRAG_START_PX);
+    expect(s.drag.current).not.toBeNull();
+    s.up(320, 300);
+  });
+
+  it('a mouse lifts up and down, too', () => {
+    const s = setup();
+    s.as('mouse');
+    s.down(s.shelf, 320, 320);
+    s.move(320, 320 - DRAG_START_PX);
+    expect(s.drag.current).not.toBeNull();
+    s.up(320, 300);
   });
 });
 

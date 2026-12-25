@@ -74,3 +74,6 @@ komunita je malá (100–300 CCU) a běží jeden proces serveru.
   potřeba sdílené úložiště (Redis).
 - Nová závislost s nativní binárkou (`@node-rs/argon2`): v Docker image se instaluje varianta
   pro musl. Při potížích je čistá WASM alternativa `hash-wasm` (pomalejší).
+- Dodatek 25. 12. 2026: Safari na iPadu zkopíruje do ikony na ploše i cookie `ronnage_rt`, takže by dvě místa měla jeden token a detekce
+  reuse by odhlásila obě. Pravidla výše zůstávají, kopii nepoužije klient: ikona se jednou přihlásí sama
+  (`session/icon-sign-in.ts`, [client-shell.md](../modules/client-shell.md) „Ikona na ploše“).

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { distance } from './movement';
@@ -57,5 +57,32 @@ describe('walkers of the scenario shop', () => {
     expect(at(kveta, 6.05, { delayMs: 0.1 * HOUR_MS })).toMatchObject({ stop: 'lipovec' });
     const held = { delayMs: 0, heldAtMs: MIDNIGHT + 12.1 * HOUR_MS };
     expect(walkerPlace(kveta, MIDNIGHT + 13 * HOUR_MS, held)).toEqual(noon);
+  });
+
+  // A click is heard from 40 m and the scenario goes to 28: a straight line was 38 m beside the road of the patrol.
+  const bundle = fileURLToPath(
+    new URL('../../../content/dist/content.bundle.json', import.meta.url),
+  );
+  it.skipIf(!existsSync(bundle))('are reckoned near their real road the whole day', () => {
+    type Leg = { depart_ms: number; arrive_ms: number; path: [x: number, z: number][] };
+    const { walks } = JSON.parse(readFileSync(bundle, 'utf8')) as {
+      walks: Record<string, { legs: Leg[] }>;
+    };
+    for (const plan of [kveta, slavek] as WalkerPlan[]) {
+      let farthest = 0;
+      for (const { depart_ms, arrive_ms, path } of walks[plan.npcId]!.legs) {
+        const points = path.map(([x, z]) => ({ x, z }));
+        const metres = points.slice(1).map((point, i) => distance(points[i]!, point));
+        const whole = metres.reduce((sum, m) => sum + m, 0);
+        let gone = 0;
+        points.forEach((point, i) => {
+          gone += i === 0 ? 0 : metres[i - 1]!;
+          const ms = depart_ms + ((arrive_ms - depart_ms) * gone) / whole;
+          const place = walkerPlace(plan, MIDNIGHT + ms, { delayMs: 0 });
+          farthest = Math.max(farthest, distance(place, point));
+        });
+      }
+      expect(farthest, plan.npcId).toBeLessThan(15);
+    }
   });
 });

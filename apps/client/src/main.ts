@@ -21,13 +21,13 @@ import './ui/styles/ops.css';
 import './ui/styles/tutorial.css';
 import { createAccountSettings } from './account-settings/account-settings';
 import { createSyncedStorage } from './account-settings/synced-storage';
-import { ApiClient } from './api';
 import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';
 import { createChatSettingsStore } from './chat/chat-settings';
 import { clientSystem } from './desktop/client-system';
 import { i18nKeys, LOCALE, t } from './i18n';
 import { newsReleases } from './news/news-model';
+import { createApiClient } from './session/icon-sign-in';
 import {
   bindWheelZoom,
   bindWorldInput,
@@ -35,6 +35,7 @@ import {
   isTypingTarget,
   trackKeyboardFocus,
 } from './input';
+import { keepPageStill } from './input/browser-gestures';
 import { bindEscapeKey } from './input/escape-key';
 import { bindAdminKeys } from './input/admin-keys';
 import { bindInventoryKeys } from './input/inventory-keys';
@@ -42,6 +43,7 @@ import { colyseusEndpoint, simulatedLagFromSearch } from './net';
 import { WorldView } from './render';
 import {
   createSettingsStore,
+  firstQuality,
   qualityProfile,
   scaleDragPixels,
   scaleTiltPixels,
@@ -68,6 +70,7 @@ function browserStorage(): Storage | null {
   }
 }
 
+keepPageStill({ document, window, touchPoints: navigator.maxTouchPoints });
 document.documentElement.lang = LOCALE;
 document.title = t('app.title');
 
@@ -76,7 +79,7 @@ document.title = t('app.title');
 const synced = createSyncedStorage(browserStorage());
 const { storage } = synced;
 dropMapPins(storage); // M4.18: the map pin is gone
-const settings = createSettingsStore({ storage });
+const settings = createSettingsStore({ storage, firstQuality: firstQuality(navigator) });
 const chatSettings = createChatSettingsStore({ storage });
 
 /** M4.5: HUD scale (`.hud { zoom: var(--ui-scale) }` in hud.css; CSSOM, not an inline attribute). */
@@ -115,7 +118,7 @@ const system = clientSystem(navigator); // ADR 0054
 const app = new App({
   t,
   hud,
-  api: new ApiClient(),
+  api: createApiClient(navigator, storage),
   world,
   endpoint: colyseusEndpoint(window.location.origin),
   location: window.location,

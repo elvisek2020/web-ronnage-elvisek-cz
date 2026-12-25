@@ -210,7 +210,13 @@ export async function runBotsScenario(options: E2eOptions): Promise<void> {
     );
     await gmOk(zone, { cmd: 'bots_stop', what: 'all' });
     await waitFor('nobody left', STOP_MS, () => now()?.online === 0 || undefined, describe);
-    check(seenBots(joined).count === 0, 'a bot is still in sight');
+    // The number comes with a message, the figures leave with the next step of the state.
+    await waitFor(
+      'no bot in sight',
+      SERVICE_MS,
+      () => seenBots(admin).count === 0 || undefined,
+      describe,
+    );
     check(zone.errors.length === 0, `errors ${JSON.stringify(zone.errors)}`);
   } finally {
     if (joined && joined.zone.leftWith === undefined) {

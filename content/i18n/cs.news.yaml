@@ -8,6 +8,14 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_1200:
+    title: Déšť bez zrcadel a hladší hra na iPadu
+    l1: Mokrá zem už není jedno velké zrcadlo. V dešti a na bahně se lesknou jen malé loužičky.
+    l2: Na iPadu se stránka nezvětší, když se panelu dotkneš dvěma prsty, a podržení prstu už neoznačí obraz.
+    l3: V dlouhé truhle na iPadu prst nahoru a dolů posouvá, do strany vezme věc a už ji nepustí.
+    l4: Nová hra na iPadu začíná na střední kvalitě a běží plynuleji. Kdo má Vysokou, přepne si ji v Nastavení, Grafika.
+    l5: Ikona hry na ploše iPadu má vlastní přihlášení. Stačí jednou a prohlížeč tě pak neodhlásí.
+    l6: V Nastavení se přepíná jen samotným přepínačem. Klik na text vedle už nic nezmění.
   v20261225_1100:
     title: Truhly, zbroj na postavě a lidé na cestách
     l1: V každé osadě někdo hlídá truhlu. Klikni na ni, nebo v rozhovoru otevři záložku Úschova, klávesa 4.

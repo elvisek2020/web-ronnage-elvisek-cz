@@ -96,6 +96,8 @@ export interface SettingsStoreOptions {
   storage: SettingsStorage | null;
   /** Defaults to `SETTINGS_STORAGE_KEY`. */
   key?: string;
+  /** Quality of a device nobody has chosen one on (`firstQuality` in quality.ts); a stored choice always wins. */
+  firstQuality?: QualityPreset;
   /**
    * Debug log for storage failures, called at most once per kind. Defaults to `console.debug`
    * (tests pass a spy).
@@ -123,7 +125,7 @@ export interface SettingsStore {
    * something changed; never writes. A missing, broken or newer record changes nothing.
    */
   reread(): void;
-  /** Back to `DEFAULT_SETTINGS` (persisted, subscribers notified). */
+  /** Back to `DEFAULT_SETTINGS` with the `firstQuality` of the device (persisted, subscribers notified). */
   reset(): void;
   /** Called after every change (not immediately on subscribe). Returns an unsubscribe function. */
   subscribe(listener: (settings: ClientSettings) => void): () => void;
@@ -197,12 +199,9 @@ function isQualityPreset(value: unknown): value is QualityPreset {
   return typeof value === 'string' && (QUALITY_PRESETS as readonly string[]).includes(value);
 }
 
-function salvageGraphics(value: unknown): GraphicsSettings {
-  const fallback = DEFAULT_SETTINGS.graphics;
+function salvageGraphics(value: unknown, firstQuality: QualityPreset): GraphicsSettings {
   const source = isRecord(value) ? value : {};
-  return {
-    quality: isQualityPreset(source.quality) ? source.quality : fallback.quality,
-  };
+  return { quality: isQualityPreset(source.quality) ? source.quality : firstQuality };
 }
 
 function salvageCamera(value: unknown): CameraSettings {
@@ -605,8 +604,8 @@ function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
   };
 }
 
-function defaults(): ClientSettings {
-  return structuredClone(DEFAULT_SETTINGS);
+function defaults(firstQuality: QualityPreset): ClientSettings {
+  return { ...structuredClone(DEFAULT_SETTINGS), graphics: { quality: firstQuality } };
 }
 
 /**
@@ -616,16 +615,25 @@ function defaults(): ClientSettings {
  * `ClientSettingsSchema` (failure → defaults). Never throws. M4.5 v2: a v1 record has no
  * `controls`/`interface` sections, so the salvage gives it their defaults (the v1 → v2 migration).
  */
-export function parseStoredSettings(raw: string | null): ClientSettings {
-  return loadStoredSettings(raw).settings;
+export function parseStoredSettings(
+  raw: string | null,
+  firstQuality?: QualityPreset,
+): ClientSettings {
+  return loadStoredSettings(raw, firstQuality).settings;
 }
 
 /** M4.6: `parseStoredSettings` plus what the migration of an older record changed. */
-export function loadStoredSettings(raw: string | null): {
+export function loadStoredSettings(
+  raw: string | null,
+  firstQuality: QualityPreset = DEFAULT_SETTINGS.graphics.quality,
+): {
   settings: ClientSettings;
   migration: SettingsMigration;
 } {
-  const fresh = () => ({ settings: defaults(), migration: { stopMoved: false, toV7: false } });
+  const fresh = () => ({
+    settings: defaults(firstQuality),
+    migration: { stopMoved: false, toV7: false },
+  });
   if (raw === null) return fresh();
   let data: unknown;
   try {
@@ -646,7 +654,7 @@ export function loadStoredSettings(raw: string | null): {
   const salvaged = ClientSettingsSchema.safeParse({
     version: SETTINGS_VERSION,
     audio: salvageAudio(data.audio),
-    graphics: salvageGraphics(data.graphics),
+    graphics: salvageGraphics(data.graphics, firstQuality),
     camera: salvageCamera(data.camera),
     controls: controls.controls,
     interface: salvageInterface(
@@ -700,10 +708,12 @@ function withChanges(base: ClientSettings, from: ClientSettings, to: ClientSetti
 }
 
 /** A record of this version; anything else is nothing to follow or to build on. */
-function currentRecord(raw: string | null): ClientSettings | null {
+function currentRecord(raw: string | null, firstQuality: QualityPreset): ClientSettings | null {
   try {
     const data: unknown = JSON.parse(raw ?? 'null');
-    return isRecord(data) && data.version === SETTINGS_VERSION ? parseStoredSettings(raw) : null;
+    return isRecord(data) && data.version === SETTINGS_VERSION
+      ? parseStoredSettings(raw, firstQuality)
+      : null;
   } catch {
     return null;
   }
@@ -717,6 +727,7 @@ function defaultLog(message: string, _kind: StorageFailureKind, error: unknown):
 export function createSettingsStore(options: SettingsStoreOptions): SettingsStore {
   const key = options.key ?? SETTINGS_STORAGE_KEY;
   const storage = options.storage;
+  const firstQuality = options.firstQuality ?? DEFAULT_SETTINGS.graphics.quality;
   const log = options.log ?? defaultLog;
   const logged = new Set<StorageFailureKind>();
   const fail = (kind: StorageFailureKind, error: unknown) => {
@@ -746,7 +757,7 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     }
   };
 
-  const initial = loadStoredSettings(seen);
+  const initial = loadStoredSettings(seen, firstQuality);
   let current = deepFreeze(initial.settings);
   const loaded = current;
   const migration = Object.freeze({ ...initial.migration });
@@ -764,7 +775,7 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     const parsed = ClientSettingsSchema.parse(next);
     if (deepEqual(parsed, current)) return;
     const stored = read();
-    const other = stored === seen ? null : currentRecord(stored);
+    const other = stored === seen ? null : currentRecord(stored, firstQuality);
     const merged = other && ClientSettingsSchema.safeParse(withChanges(other, current, parsed));
     current = deepFreeze(merged?.success ? merged.data : parsed);
     write(current);
@@ -779,14 +790,14 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     reread() {
       const stored = read();
       if (stored === seen) return;
-      const other = currentRecord(stored);
+      const other = currentRecord(stored, firstQuality);
       if (!other) return;
       seen = stored;
       if (deepEqual(other, current)) return;
       current = deepFreeze(other);
       notify();
     },
-    reset: () => set(DEFAULT_SETTINGS),
+    reset: () => set(defaults(firstQuality)),
     subscribe(listener) {
       listeners.add(listener);
       return () => {

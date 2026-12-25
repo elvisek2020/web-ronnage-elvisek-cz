@@ -52,7 +52,6 @@ export const OWNER_I18N_KEYS = [
   'ui.monitor.window',
   'ui.monitor.app',
   'ui.monitor.attached',
-  'ui.account_settings.note',
   'ui.account_settings.offline',
   'ui.fullscreen.setting',
   'ui.fullscreen.hint_locked',

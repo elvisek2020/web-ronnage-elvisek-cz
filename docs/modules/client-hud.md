@@ -398,6 +398,10 @@ by navíc spolklo puštění kláves chůze a „pustit mimo“ by nešlo odliš
     prstem. Dřív se nezvedne nic: ťuknutí, i když o pár px ujede, dovednost použije, švihnutí neudělá nic. Prst zvednutý po podržení na
     místě také neudělá nic, ani když se u kraje slotu o pár px zachvěje. Důvod: prst, který při boji ujel nahoru, dřív dovednost z lišty natrvalo odebral.
   - `move` (výchozí: batoh, kniha dovedností): tažení začne po 12 px (`FINGER_DRAG_START_PX`), bez čekání.
+  - `aside` (mřížka truhly vyšší než okno, `touch-action: pan-y`): totéž, ale jen do strany. Pohyb nahoru nebo dolů patří seznamu a tenhle
+    dotyk už nic nezvedne. Zdroj se ptá při každém stisku, protože mřížka se do okna může zase vejít.
+  - Od chvíle, kdy prst něco nese, vrstva ruší `touchmove`. Safari by jinak prst vzalo zpátky seznamu pod ním i po zvednutí věci:
+    20 px do strany, pak nahoru, a tažení skončilo (`pointercancel`).
   - Klik po tažení prstem přijde v Safari na iPadu až 10–25 ms po `pointerup` (myš ho pošle hned). Vrstva na něj čeká do dalšího
     stisku, nejdéle 0,5 s (`LATE_CLICK_MS`), jinak by podržený slot při zvednutí prstu dovednost použil.
   - Na zaseknuté stránce může časovač přijít dřív než to, co prst stihl udělat; rozhoduje proto čas události, ne časovač.

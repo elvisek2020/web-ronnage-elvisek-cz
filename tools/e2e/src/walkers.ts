@@ -1,7 +1,7 @@
 /**
  * M6.5 (ADR 0085, docs/milestones/M6.5.md §3.12): two people of the content who walk, and where they are. This tool speaks only
- * the protocol, so it reckons from the timetable and what the server says (`walkers`), straight from stop to stop: near enough
- * to go there, never the exact place. Pure; walkers.test.ts compares the numbers with content/.
+ * the protocol, so it reckons from the timetable and what the server says (`walkers`), along the bends of its road: near enough
+ * to go there and be heard, never the exact place. Pure; walkers.test.ts compares the numbers with content/.
  */
 import type { WalkerEntry } from '@ronnage/protocol';
 import { distance, type Point } from './movement';
@@ -18,6 +18,8 @@ export interface WalkerPlan {
   detour: number;
   /** The first one is where the day begins and ends. */
   stops: readonly [WalkerStop, WalkerStop];
+  /** Bends of its road between the stops, when the straight line leaves it by more than a few metres. */
+  bends?: readonly Point[];
   /** Hours of the game day at which it leaves, to and fro. */
   departs: readonly number[];
 }
@@ -46,6 +48,13 @@ export const WALKER_CONTENT = {
       { id: 'sedlo', x: 791, z: 405, waystone: 'sedlo' },
       { id: 'camp', x: 819, z: 742, waystone: 'hlaska' },
     ],
+    // Around the foot of the hills, 38 m from the straight line; the way back is a few metres beside it.
+    bends: [
+      { x: 791, z: 495 },
+      { x: 848, z: 597 },
+      { x: 848, z: 660 },
+      { x: 826, z: 730 },
+    ],
     departs: [0, 3, 6, 9, 12, 15, 18, 21],
   },
   shop: 'shop.kveta_bags',
@@ -62,9 +71,24 @@ export interface WalkerPlace extends Point {
   near: WalkerStop;
 }
 
+/** The point at a share of a broken line. */
+function along(points: readonly Point[], share: number): Point {
+  const lengths = points.slice(1).map((point, i) => distance(points[i]!, point));
+  let left = share * lengths.reduce((sum, length) => sum + length, 0);
+  for (const [i, length] of lengths.entries()) {
+    const [a, b] = [points[i]!, points[i + 1]!];
+    if (left <= length || i === lengths.length - 1) {
+      const k = length === 0 ? 0 : Math.min(left / length, 1);
+      return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+    }
+    left -= length;
+  }
+  return points[0]!;
+}
+
 /** Where it is at `worldMs`; `entry` = what the server said last. */
 export function walkerPlace(
-  { speedMps, detour, stops, departs }: WalkerPlan,
+  { speedMps, detour, stops, bends = [], departs }: WalkerPlan,
   worldMs: number,
   entry: Pick<WalkerEntry, 'delayMs' | 'heldAtMs'>,
 ): WalkerPlace {
@@ -87,8 +111,7 @@ export function walkerPlace(
   }
   const share = sinceS / walkS;
   return {
-    x: from.x + (to.x - from.x) * share,
-    z: from.z + (to.z - from.z) * share,
+    ...along([stops[0], ...bends, stops[1]], from === stops[0] ? share : 1 - share),
     stop: null,
     leftS: walkS - sinceS,
     near: share < 0.5 ? from : to,

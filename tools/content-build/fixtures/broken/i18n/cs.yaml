@@ -162,6 +162,7 @@ ui.title.menu_label: x
 ui.title.play: x
 ui.title.continue: x
 ui.title.signed_in_as: x
+ui.title.icon_sign_in: x
 ui.title.settings: x
 ui.title.controls: x
 ui.title.about: x

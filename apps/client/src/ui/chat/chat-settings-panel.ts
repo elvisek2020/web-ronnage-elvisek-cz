@@ -9,6 +9,7 @@ import { CHAT_FONT_SIZES, type ChatSettingsStore } from '../../chat/chat-setting
 import type { Translate } from '../../i18n/translator';
 import { button, el } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
+import { createSwitchRow } from '../settings/switch-row';
 import { fixedShellPanel } from '../shell-panel';
 
 export interface ChatSettingsPanelOptions {
@@ -23,16 +24,10 @@ export interface ChatSettingsPanelOptions {
 let panelCounter = 0;
 
 function toggle(text: string, checked: boolean, onChange: (checked: boolean) => void) {
-  const input = el('input', { className: 'settings__checkbox', attrs: { type: 'checkbox' } });
+  const { input, element } = createSwitchRow(text);
   input.checked = checked;
   input.addEventListener('change', () => onChange(input.checked));
-  const label = el(
-    'label',
-    { className: 'settings__toggle' },
-    input,
-    el('span', { className: 'settings__toggle-text', text }),
-  );
-  return { input, label };
+  return { input, element };
 }
 
 export function openChatSettings(options: ChatSettingsPanelOptions): OverlayHandle {
@@ -109,7 +104,7 @@ export function openChatSettings(options: ChatSettingsPanelOptions): OverlayHand
     'div',
     {},
     fontSize,
-    el('div', { className: 'chat-settings__toggles' }, bubbles.label, profanity.label),
+    el('div', { className: 'chat-settings__toggles' }, bubbles.element, profanity.element),
     el(
       'div',
       { className: 'chat-settings__group' },

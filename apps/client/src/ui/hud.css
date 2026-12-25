@@ -37,6 +37,23 @@ body {
   color: var(--hud-fg);
 }
 
+/* Fingers belong to the game: else a hold selects texts, shows the magnifier over a blue world and opens Safari's menu of a picture. */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* The number of a sent message is there to be copied. */
+  input,
+  textarea,
+  .bug-report__sent {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
 #viewport {
   position: fixed;
   inset: 0;

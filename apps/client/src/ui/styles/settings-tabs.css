@@ -273,7 +273,7 @@
   line-height: 1.45;
 }
 
-/* A checkbox row: the label on the left, a switch on the right; the whole row is the target. */
+/* A checkbox row: the text on the left, a switch on the right; only the switch is the target (`switch-row.ts`). */
 .settings--tabbed .settings__toggle {
   display: flex;
   gap: 1rem;
@@ -317,6 +317,35 @@
   background: var(--hud-muted);
   transform: translateY(-50%);
   content: '';
+}
+
+/* Room around the switch that still hits it: 44 px for a finger, never the text. */
+.settings--tabbed .settings__checkbox::after,
+.settings--tabbed .settings__toggle > .settings__radio::after {
+  position: absolute;
+  inset: -0.7rem -0.4rem;
+  content: '';
+}
+
+/* One of two under each other: drawn by hand, so the room around it hits it in every browser. */
+.settings--tabbed .settings__toggle > .settings__radio {
+  position: relative;
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 1px solid rgb(233 228 216 / 45%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 35%);
+  appearance: none;
+}
+
+.settings--tabbed .settings__toggle > .settings__radio:checked {
+  border-color: var(--hud-accent);
+  background: radial-gradient(
+    circle,
+    var(--shell-gold, var(--hud-accent)) 0 42%,
+    rgb(0 0 0 / 35%) 48%
+  );
 }
 
 .settings--tabbed .settings__checkbox:checked {
