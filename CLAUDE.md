@@ -952,6 +952,9 @@ M4.13, M4.14.
   stránku nikdy neposune.
 - `Tab` (`util/tab-target.ts`, čistá funkce): útočník v obraze, pak ostatní v obraze podle vzdálenosti a směru pohledu,
   mimo obraz nebo pod okny jen když v obraze nikdo není; další stisk do 3 s jde dál, později začíná znovu.
+- **Další útočník** (`features/combat/next-target.ts`, `controls.nextAttacker`, `client-mouse.md`): když padne vlastní cíl, klient vybere dalšího tvora, který útočí
+  na postavu, a pokračuje v útoku. Nikdy toho, kdo na ni neútočí, a nikdy k němu neběží (útok až do 4 m za dosahem); s klávesami pohybu a po konci boje jen výběr;
+  každý vlastní záměr a `Esc` to ruší, kořist na dosah ne.
 - Myš (čistá funkce `input/click-intent.ts`): levé na zem = `move_to`; na živého moba = výběr + `attack`
   hned (`controls.clickAttack` `instant`) nebo až druhým kliknutím; na mrtvého moba a jiného hráče jen
   výběr; na kořist `pickup` (cizí chráněný drop se přeskočí, klik projde na zem); na NPC rozhovor, na předmět úkolu jeho použití. Krátké pravé =
@@ -1048,6 +1051,9 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters,wardrobe}.yaml`.
   Post-processing jen z three addons. three r187 nemá `PCFSoftShadowMap` (`soft` = PCF s poloměrem z YAML).
 - Vzhled přidává jen klient, nikdy nemění herní geometrii: kolize a cesty patří mapě (viz Svět).
+- **Efekty akcí** (`client-effects.md`): knihovna `render/fx/` kreslí všechny rány, kouzla a okamžiky nejvýš třemi voláními, čísla a podoby jsou v
+  `content/visuals/effects.yaml`. Nový efekt = podoba v YAML, nikdy vlastní mesh ani světlo; nová dovednost hraje podobu své rodiny (`vfx`), vlastní řádek ve
+  `skills` hlídá test. Co se stalo, řekne světu funkce `effects`, co se zahraje, ví jen `action-effects.ts`.
 - Kotvín (M6.3, ADR 0053, `client-town.md`, `client-town-life.md`): budovy, hradby a nábřeží staví procedurální
   stavebnice `render/town/` (jeden materiál, části města po 48 m), drobné rekvizity a světla `town-life.ts`;
   ostatní rekvizity dál `prop-layer.ts`, model bez kusu do 0,75 × `landmarkViewM` od kamery se nekreslí.
@@ -1063,7 +1069,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
   `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `walks` (počítá content-build), `visuals.environment`,
-  `visuals.atmosphere`, `balance.world` (bez něj je cestování vypnuté), `balance.chest` a `balance.ai.dormancy`.
+  `visuals.atmosphere`, `visuals.effects`, `balance.world` (bez něj je cestování vypnuté), `balance.chest` a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
   při buildu.

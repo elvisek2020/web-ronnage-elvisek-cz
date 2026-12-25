@@ -167,10 +167,11 @@ export class CreatureFigure {
     else this.proceduralFx.lunge(nowMs);
   }
 
-  hit(nowMs: number): void {
-    this.proceduralFx.flash(nowMs);
+  /** `landsMs` = when the picture of the blow reaches the body: then it glows. */
+  hit(nowMs: number, landsMs = nowMs): void {
+    this.proceduralFx.flash(landsMs);
     if (this.instance) {
-      this.instance.fx.flash(nowMs);
+      this.instance.fx.flash(landsMs);
       this.instance.animator.hit(nowMs);
     }
   }

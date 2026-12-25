@@ -1,21 +1,29 @@
-/** Selection ring under the current target (M3 §7): a flat torus, red for mobs, gold for players. */
-import { Mesh, MeshBasicMaterial, TorusGeometry, type Scene } from 'three';
+/** Selection ring under the current target (M3 §7): a thin line with four notches, red for mobs, gold for players. */
+import { Mesh, MeshBasicMaterial, RingGeometry, type Scene } from 'three';
+import { softRing } from './soft-ring';
 
 const RING_Y = 0.1;
 const MOB_COLOR = 0xe0483e;
 const PLAYER_COLOR = 0xf4dc8a;
+/** The line lies at 1, so the scale is the radius. */
+const RING = { inner: 0.76, outer: 1.12, line: 1, notches: 4 } as const;
+/** One turn of the notches (s). */
+const TURN_S = 14;
 
 export class SelectionRing {
-  private readonly material = new MeshBasicMaterial({
-    color: MOB_COLOR,
-    transparent: true,
-    opacity: 0.9,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
-  });
-  private readonly mesh = new Mesh(new TorusGeometry(1, 0.06, 4, 32), this.material);
+  private readonly material = softRing(
+    new MeshBasicMaterial({
+      color: MOB_COLOR,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
+    RING,
+  );
+  private readonly mesh = new Mesh(new RingGeometry(RING.inner, RING.outer, 48), this.material);
   private pulse = 0;
 
   constructor(scene: Scene) {
@@ -40,6 +48,7 @@ export class SelectionRing {
     this.material.color.setHex(kind === 'mob' ? MOB_COLOR : PLAYER_COLOR);
     this.mesh.position.set(at.x, at.y + RING_Y, at.z);
     this.mesh.scale.setScalar(radius);
+    this.mesh.rotation.z = (this.mesh.rotation.z + (dtS / TURN_S) * Math.PI * 2) % (Math.PI * 2);
     this.mesh.visible = true;
   }
 }

@@ -185,7 +185,7 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   barvu paprsků (null = všechny objevené, výchozí a režim fotografie). `playWaystoneAwakening(id)`
   (volá ho W5 při objevu) najde kámen podle id ve world guide: jeho paprsek zezelená do tyrkysové,
   na 4 s se rozšíří a rozzáří (bloom na vysoké kvalitě) a pak se usadí; zároveň spustí výtrysk
-  atmosféry `Atmosphere.playAwakening` (W4). `setDiscoveredWaystoneIds(ids)` je totéž co
+  atmosféry `Atmosphere.playAwakening` (W4) a písmo kolem kamene (`awaken` v [client-effects.md](client-effects.md)). `setDiscoveredWaystoneIds(ids)` je totéž co
   `setDiscoveredWaystones` podle id kamenů (volá ho cestování po každé zprávě `discoveries`).
 - Konstruktor `WorldView` předá kameře `CameraRig.setGround(heightAt)` (kamera míří na terén
   a nezanoří se pod něj) a `main.ts` předá vstupu `groundHeight` (klik trefí svah).
@@ -328,8 +328,8 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   bloudící čáry v pruhu až 6 m kolem buněk. `low` kreslí tentýž pás barvou. Žádné volání navíc.
 - `crackGlow` v TypeScriptu je stejný vzorec jako GLSL (`crackGlowGlsl`), kdo mění jeden, mění oba. Test nad skutečnou mapou: střed každé
   buňky svítí a nic nesvítí dál než 0,8 m od buňky.
-- **Popálení** (`combat_events` s `hazard`): `WorldView.showBurn` → `burn-fx.ts`, jiskry a obláček kouře u nohou každé postavy na dohled, dva
-  instancované meshe pro všechny dohromady, na `low` nic. Číslo „−35“ je červené u vlastní postavy, jinak malé. V HUD viz
+- **Popálení** (`combat_events` s `hazard`): `WorldView.showBurn` → podoba `burn` ([client-effects.md](client-effects.md)), jiskry a obláček kouře u nohou
+  každé postavy na dohled, na `low` jen pár jisker. Číslo „−35“ je červené u vlastní postavy, jinak malé. V HUD viz
   [client-hud.md](client-hud.md).
 
 ### Lesy a svahy po M4.17
@@ -484,8 +484,8 @@ seznam úkolů na chvíli zavřený (rychlý návrat), nechá poslední obraz st
   kolečko pohled plynule vrátí (`CameraRig.endVista`), s omezeným pohybem se nepřehraje.
 - **Maják** na Černé Hlásce hoří tyrkysově, jakmile má postava za sebou `quest.black_watch`
   (`Landmarks.setBeacon`), i na `low`.
-- **Splnění:** zlatý a tyrkysový kruh u vlastní postavy (`LevelUpEffects.celebrate`); nová úroveň ve stejnou
-  chvíli přijde až po nich, ať dorazí dřív, nebo později.
+- **Splnění:** zlaté a tyrkysové písmo u vlastní postavy (`WorldView.celebrate`, [client-effects.md](client-effects.md)); nová
+  úroveň ve stejnou chvíli přijde až po něm, ať dorazí dřív, nebo později. Přijetí úkolu a každý krok mají menší znamení.
 - **Hledaní tvorové** (`MobFigures.setWanted`): nejvýš 12 nejbližších má vlevo od jména tyrkysový kosočtverec.
 
 ## Rekvizity M6.2

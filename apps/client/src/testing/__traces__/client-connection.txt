@@ -1128,7 +1128,9 @@
   world.expectPath(1)
   audio.setAutoAttacking(true)
   world.setRooted(7, true)
+  world.showEffects({entity:7,list:[{skillId:"skill.weaver_web",kind:"debuff",remainingMs:60000,totalMs:60000,root:true}],moveFactor:0.5})
   world.setRooted(22, true)
+  world.showEffects({entity:22,list:[{skillId:"skill.weaver_web",kind:"debuff",remainingMs:60000,totalMs:60000,root:true}]})
   world.upsert mob 22 {casting:"skill.spark_rune",castMs:5000}
   world.setCasting(22, "arcane")
   key in the world: no totem names (fight)

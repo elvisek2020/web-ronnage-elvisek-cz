@@ -52,6 +52,9 @@ export const travelFeature = defineClientFeature({
     });
     ctx.provide(TRAVEL, travel);
 
+    /** A stone is called now: both shine in the world. */
+    let calling = false;
+
     /** The last moment of an own cast: the veil closes before the jump arrives. */
     const closeVeil = (nowMs: number) => {
       const channel = travel.model?.channel;
@@ -63,11 +66,21 @@ export const travelFeature = defineClientFeature({
       messages: {
         discoveries: on(toDiscoveries, (message) => travel.discoveries(message)),
         discovery_found: on(toDiscoveryFound, (message) => travel.discoveryFound(message)),
-        travel_state: on(toTravelState, (message) => travel.travelState(message)),
+        travel_state: on(toTravelState, (message) => {
+          travel.travelState(message);
+          const calls = message.to !== null;
+          // The message also comes after every `self` and only for its cooldown.
+          if (calls || calling) world?.setTravelling(calls ? message.castMs : null);
+          calling = calls;
+        }),
         travel_rejected: on(toTravelRejected, (message) => travel.travelRejected(message)),
         gm_result: on(toAdminGmResult, (message) => travel.staffResult(message)),
       },
-      roomChanged: () => travel.roomChanged(),
+      roomChanged: () => {
+        travel.roomChanged();
+        // The world was cleared with the old room.
+        calling = false;
+      },
       zoneChanged: (zone) => travel.setZone(zone),
       // By the state, not by `died` or a frame: „you wake at …“ follows also a death nobody saw drawn.
       selfChanged: ({ dead }) => travel.setDead(dead),

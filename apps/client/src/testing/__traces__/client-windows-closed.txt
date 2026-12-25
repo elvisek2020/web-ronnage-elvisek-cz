@@ -1,6 +1,7 @@
 === character: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   world.showSwing(21, 7, true)
   world.showFloatingText(7, "ui.combat.miss", "miss")
   = windows: character; target: -
@@ -127,6 +128,7 @@
 === skills: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   world.showSwing(21, 7, true)
   world.showFloatingText(7, "ui.combat.miss", "miss")
   = windows: skills; target: -
@@ -233,6 +235,7 @@
 === quests: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   world.showSwing(21, 7, true)
   world.showFloatingText(7, "ui.combat.miss", "miss")
   = windows: quests; target: -
@@ -371,6 +374,7 @@
 === dialogue: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   world.showSwing(21, 7, true)
   world.showFloatingText(7, "ui.combat.miss", "miss")
   http PUT /api/settings tracking
@@ -523,6 +527,7 @@
 === shop: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   world.showSwing(21, 7, true)
   world.showFloatingText(7, "ui.combat.miss", "miss")
   = windows: shop; target: -
@@ -657,6 +662,7 @@
 === fame: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
@@ -825,6 +831,7 @@
 === map: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   world.showSwing(21, 7, true)
   world.showFloatingText(7, "ui.combat.miss", "miss")
   = windows: map; target: -
@@ -928,6 +935,7 @@
 === menu: a blow
 > server combat_events {"tick":9,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":true,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:true,killed:false}])
   world.showSwing(21, 7, true)
   world.showFloatingText(7, "ui.combat.miss", "miss")
   = windows: menu; target: -

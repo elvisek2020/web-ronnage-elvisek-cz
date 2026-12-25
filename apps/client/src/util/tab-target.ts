@@ -84,9 +84,29 @@ export function tabOrder(candidates: Iterable<TabCandidate>, view: TabView): num
     .map(({ id }) => id);
 }
 
+/** Who attacks the own character, in the order of `tabOrder`; `without` = dead already, whatever the state says. */
+export function attackerOrder(
+  candidates: Iterable<TabCandidate>,
+  view: TabView,
+  without: { has(id: number): boolean },
+): number[] {
+  return tabOrder(
+    [...candidates].filter(({ id, attacksMe }) => attacksMe && !without.has(id)),
+    view,
+  );
+}
+
+/** Tab pressed this soon (ms) after the game has chosen the next attacker itself was meant for just that one. */
+export const TAB_PICKED_MS = 600;
+/** The answer to the attack on him is surely here by then (ms). */
+const PICK_LATE_MS = 2000;
+
 /** The presses of one player: which creatures this round has already shown. */
 export class TabCycle {
   private lastMs = Number.NEGATIVE_INFINITY;
+  /** Chosen for the player (`features/combat/next-target.ts`), until his next press. */
+  private pick: { readonly id: number; readonly atMs: number } | null = null;
+  private pickedAtMs = Number.NEGATIVE_INFINITY;
   private readonly shown = new Set<number>();
 
   /**
@@ -100,8 +120,14 @@ export class TabCycle {
     current: number | null,
     nowMs: number,
   ): number | null {
+    const { pick } = this;
+    this.pick = null;
     if (nowMs - this.lastMs > TAB_CYCLE_MS) this.shown.clear();
     this.lastMs = nowMs;
+    if (pick && pick.id === current && nowMs - pick.atMs < TAB_PICKED_MS) {
+      this.shown.add(current);
+      return current;
+    }
     if (current !== null) this.shown.add(current);
     const order = tabOrder(candidates, view);
     let id = order.find((entry) => !this.shown.has(entry));
@@ -114,8 +140,21 @@ export class TabCycle {
     return id;
   }
 
+  /** The game has selected `id` itself. */
+  picked(id: number, nowMs: number): void {
+    this.pick = { id, atMs: nowMs };
+    this.pickedAtMs = nowMs;
+  }
+
+  /** The server refuses an attack because its target is dead: the game had begun it itself, a moment too late. */
+  missed({ reason }: { readonly reason: string }, nowMs = performance.now()): boolean {
+    return reason === 'target_dead' && nowMs - this.pickedAtMs < PICK_LATE_MS;
+  }
+
   /** New world visit. */
   reset(): void {
+    this.pick = null;
+    this.pickedAtMs = Number.NEGATIVE_INFINITY;
     this.shown.clear();
     this.lastMs = Number.NEGATIVE_INFINITY;
   }

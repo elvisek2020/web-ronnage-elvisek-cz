@@ -18,6 +18,7 @@ export * from './appearance';
 export * from './assets';
 export * from './visuals';
 export * from './wardrobe'; // M6.5
+export * from './effects';
 export * from './bundle';
 export * from './server-i18n';
 export * from './guide';

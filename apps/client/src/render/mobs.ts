@@ -302,9 +302,9 @@ export class MobFigures {
   }
 
   /** The mob was hit (combat event `dst`, not a miss). */
-  hit(id: number, nowMs: number): boolean {
+  hit(id: number, nowMs: number, landsMs = nowMs): boolean {
     const figure = this.figures.get(id);
-    figure?.creature.hit(nowMs);
+    figure?.creature.hit(nowMs, landsMs);
     return figure !== undefined;
   }
 

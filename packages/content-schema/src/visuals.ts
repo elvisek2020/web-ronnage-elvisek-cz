@@ -14,6 +14,7 @@ import { AtmosphereSchema } from './atmosphere';
 import { GROUND_TYPES, PROP_MODELS } from './maps';
 import { NPC_IDLES, NpcLookSchema } from './npcs';
 import { MOB_MODELS } from './schemas';
+import { EffectsVisualsSchema } from './effects';
 import { WardrobeSchema } from './wardrobe';
 
 /**
@@ -449,5 +450,7 @@ export const VisualsSchema = z.strictObject({
    * Absent, or without the class of a character = the outfit of its class.
    */
   wardrobe: WardrobeSchema.optional(),
+  /** Looks of the actions from content/visuals/effects.yaml, optional like `environment`: absent = none is drawn. */
+  effects: EffectsVisualsSchema.optional(),
 });
 export type Visuals = z.output<typeof VisualsSchema>;

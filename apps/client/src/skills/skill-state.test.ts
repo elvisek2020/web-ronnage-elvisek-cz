@@ -88,6 +88,25 @@ describe('SkillClientState', () => {
     expect(skills.castBarAt(3600)).toBeNull();
   });
 
+  it('knows a cast for a friend, also while the server has not answered yet', () => {
+    const skills = state();
+    expect(skills.helping(1000)).toBe(false);
+    skills.aidAskedMs = 1000;
+    expect(skills.helping(1300)).toBe(true);
+    skills.startCast({ skillId: 'skill.mending_rune', targetId: 5, castMs: 1000 }, 1300);
+    expect(skills.helping(2200)).toBe(true);
+    skills.endCast({ skillId: 'skill.mending_rune', result: 'completed' }, 2300);
+    expect(skills.helping(2300)).toBe(false);
+    // Refused: over soon, and a cast on an enemy is no help.
+    skills.aidAskedMs = 3000;
+    expect(skills.helping(4000)).toBe(false);
+    skills.startCast({ skillId: 'skill.spark_rune', targetId: 5, castMs: 1500 }, 5000);
+    expect(skills.helping(5100)).toBe(false);
+    skills.aidAskedMs = 6000;
+    skills.resetRoom();
+    expect(skills.helping(6000)).toBe(false);
+  });
+
   it('drops the own cast on `self` (reconnection) and after a lost cast_end', () => {
     const skills = state();
     skills.startCast({ skillId: 'skill.spark_rune', targetId: 5, castMs: 1500 }, 1000);

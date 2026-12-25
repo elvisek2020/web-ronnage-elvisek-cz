@@ -4028,3 +4028,11 @@ entity, at: {x, z} | null}` (a new `entity` = the announcement; every 5 s after 
 - **Client:** `giveAttackItsKey` (no version); account section `pins` is accepted by the
   server for older clients, but neither read nor sent any more; `ronnage.mappin.v1.*` is deleted at start.
 - **Tools:** E2E scenario `wilds` (cracks and a whole rare hunt, in `game` and `all`), `settings` step 4b, `shop` step 8b.
+
+## Looks of the actions (client only; protocol v11, content v13 and settings v7 unchanged)
+
+- **Content (optional):** `content/visuals/effects.yaml` → `ContentBundle.visuals.effects` (`EffectsVisualsSchema`): `pool`, `few_motes`,
+  `flight`, `palettes`, `looks` (layers `mark | motes | ribbon | light`), `families` (every `vfx`), `skills`, `moments` (every name of
+  `FX_MOMENTS`). `checkEffects`: every name leads somewhere, no look is left over. Absent = nothing is drawn.
+- **Client:** `render/fx/` (`FxStage.play | fly | begin | end | zone`), feature `effects` (hears `combat_events`, reads `effects` and
+  `quest_update` after the core). Details: [client-effects.md](modules/client-effects.md).

@@ -76,6 +76,8 @@ const GLOW: Readonly<Record<string, number>> = {
  * (tests); the real value is `ItemCatalog.loot.expiryWarningS` (balance.yaml).
  */
 const FALLBACK_EXPIRY_WARNING_S = 5;
+/** The warning is seen this much late at the most (s). */
+const EXPIRED_SLACK_S = 0.4;
 /** Pick volume of a drop (m). */
 const PICK_RADIUS = 0.35;
 const PICK_HEIGHT = 0.5;
@@ -140,6 +142,7 @@ export class LootFigures {
   private readonly unbindKeys: () => void;
   private readonly catalog: ItemCatalog | null;
   private readonly markers: LootMarkers;
+  private readonly warmUp = new Group();
   private quality: LootMarkerQuality;
   /** Frame clock (s): blink phase and expiry fades. */
   private timeS = 0;
@@ -156,6 +159,11 @@ export class LootFigures {
     this.warningS = options.catalog?.loot.expiryWarningS ?? FALLBACK_EXPIRY_WARNING_S;
     this.nearRadiusM = options.catalog?.loot.labelRadiusM ?? 0;
     this.markers = new LootMarkers((rarity) => rarityColor(this.catalog, rarity));
+    // Never seen: their shaders are made behind the loading screen, not when the first creature of a fight falls.
+    this.warmUp.visible = false;
+    this.warmUp.add(this.markers.beam('common', 'normal'), this.markers.ring('common', 'normal'));
+    for (const mesh of this.warmUp.children) mesh.name = 'loot-warm-up';
+    scene.add(this.warmUp);
     const target =
       options.keyTarget === undefined
         ? typeof window === 'undefined'
@@ -171,6 +179,16 @@ export class LootFigures {
 
   has(id: number): boolean {
     return this.figures.has(id);
+  }
+
+  snapshot(id: number): LootSnapshot | null {
+    return this.figures.get(id)?.last ?? null;
+  }
+
+  /** Its warning has run out: when it goes now, nobody took it. */
+  expired(id: number): boolean {
+    const since = this.figures.get(id)?.expiringSinceS ?? null;
+    return since !== null && this.timeS - since >= this.warningS - EXPIRED_SLACK_S;
   }
 
   /** M4.10: the marker quality now (tests). */
@@ -269,6 +287,7 @@ export class LootFigures {
 
   dispose(): void {
     this.clear();
+    this.warmUp.removeFromParent();
     this.unbindKeys();
     for (const set of this.materials.values()) set.body.dispose();
     this.materials.clear();

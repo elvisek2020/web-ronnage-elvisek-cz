@@ -1,7 +1,9 @@
-import type { AutoAttackMessage } from '@ronnage/protocol';
-import { beforeEach, expect, it, vi } from 'vitest';
+import type { AutoAttackMessage, CombatEventMessage } from '@ronnage/protocol';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
+import { AIM, type Aim } from '../../host/tokens';
+import type { TabCandidate } from '../../util/tab-target';
 import { combatFeature } from './feature';
 
 const WOLF = 21;
@@ -12,15 +14,50 @@ let mobs: Map<number, { dead: boolean }>;
 let notice: ReturnType<typeof vi.fn>;
 let part: ClientFeaturePart;
 let now: number;
+/** For the next attacker. */
+let around: TabCandidate[];
+let target: number | null;
+let sent: string[];
+const controls = { nextAttacker: true };
+const SELF = 7;
+const me = { id: SELF, dead: false, fighting: true, pose: () => ({ x: 0, z: 0, heading: 0 }) };
+const aim: Aim = {
+  target: () => target,
+  steering: () => false,
+  helping: () => false,
+  select(id) {
+    target = id;
+    sent.push(`target ${id}`);
+  },
+  attack: (id) => void sent.push(`attack ${id}`),
+};
 
 beforeEach(() => {
   mobs = new Map([WOLF, MOLE].map((id) => [id, { dead: false }]));
   notice = vi.fn();
   now = 1000;
+  around = [];
+  target = null;
+  sent = [];
+  controls.nextAttacker = true;
+  me.dead = false;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   part = combatFeature.create({
     notice,
-    world: { mobSnapshot: (id: number) => mobs.get(id) ?? null },
+    me,
+    use: (token: unknown) => (token === AIM ? aim : undefined),
+    settings: { get: () => ({ controls }) },
+    hud: { element: { closest: () => null, querySelectorAll: () => [] } },
+    world: {
+      mobSnapshot(id: number) {
+        const seen = around.find((mob) => mob.id === id);
+        return seen ? { ...seen, targetId: seen.attacksMe ? SELF : 0 } : (mobs.get(id) ?? null);
+      },
+      tabView: () => ({
+        candidates: around,
+        view: { self: { x: 0, z: 0 }, forward: { x: 0, z: 1 } },
+      }),
+    },
   } as unknown as WorldContext);
   return () => vi.restoreAllMocks();
 });
@@ -116,4 +153,117 @@ it('says it also after a second attack on the same target, which the server does
   expect(notice).not.toHaveBeenCalled();
   pass(1000);
   expect(notice.mock.calls).toEqual([[TEXT]]);
+});
+
+describe('the next attacker', () => {
+  const creature = (id: number, over: Partial<TabCandidate> = {}): TabCandidate => ({
+    id,
+    x: 0,
+    z: 5,
+    dead: false,
+    attacksMe: true,
+    visible: true,
+    ...over,
+  });
+  const falls = (...ids: number[]) =>
+    part.hears?.combat_events?.({
+      tick: 1,
+      events: ids.map((dst): CombatEventMessage => ({
+        src: 0,
+        dst,
+        dmg: 9,
+        crit: false,
+        miss: false,
+        killed: true,
+      })),
+    });
+  const fightsWolf = () => {
+    target = WOLF;
+    part.otherIntent?.('attack');
+    say({ target: WOLF });
+  };
+
+  it('is the one Tab would take among those who attack the character', () => {
+    around = [
+      creature(WOLF),
+      creature(MOLE, { attacksMe: false, z: 1 }),
+      creature(31, { visible: false, z: 2 }),
+      creature(32, { z: 9 }),
+      creature(33, { z: 4 }),
+      creature(34, { dead: true, z: 1 }),
+      creature(35, { z: 60 }),
+    ];
+    fightsWolf();
+    falls(WOLF);
+    expect(sent).toEqual(['target 33', 'attack 33']);
+  });
+
+  it('is waited for while he is farther than a step beyond the reach of the character', () => {
+    const range = (attackRange: number) =>
+      (part.messages?.stats?.handle as (message: { attackRange: number }) => void)({ attackRange });
+    around = [creature(31, { z: 12 })];
+    range(1.8);
+    fightsWolf();
+    falls(WOLF);
+    pass(200);
+    expect(sent).toEqual(['target 31']);
+    // He turned to somebody else on the way and comes back.
+    around = [creature(31, { z: 5, attacksMe: false })];
+    pass(200);
+    expect(sent).toEqual(['target 31']);
+    around = [creature(31, { z: 5 })];
+    pass(200);
+    expect(sent).toEqual(['target 31', 'attack 31']);
+
+    // A mage reaches him from here.
+    sent = [];
+    range(10);
+    around = [creature(32, { z: 12 })];
+    part.otherIntent?.('attack');
+    mobs.set(31, { dead: true });
+    falls(31);
+    expect(sent).toEqual(['target 32', 'attack 32']);
+  });
+
+  it('is one out of the picture when nobody else attacks', () => {
+    around = [creature(MOLE, { attacksMe: false }), creature(31, { visible: false, z: 3 })];
+    fightsWolf();
+    falls(WOLF);
+    expect(sent).toEqual(['target 31', 'attack 31']);
+  });
+
+  it('is nobody without the switch, for a dead character, in another room and after `self`', () => {
+    const quiet = (change: () => void, back = () => {}) => {
+      around = [creature(MOLE)];
+      fightsWolf();
+      change();
+      falls(WOLF);
+      pass(6000);
+      back();
+      around = [];
+    };
+    quiet(
+      () => (controls.nextAttacker = false),
+      () => (controls.nextAttacker = true),
+    );
+    quiet(
+      () => (me.dead = true),
+      () => (me.dead = false),
+    );
+    expect(sent).toEqual([]);
+    for (const end of [
+      () => part.died?.(),
+      () => part.roomChanged?.(true),
+      () => part.selfReady?.(),
+    ]) {
+      fightsWolf();
+      falls(WOLF);
+      pass(200);
+      end();
+      around = [creature(MOLE)];
+      pass(6000);
+      around = [];
+    }
+    expect(sent).toEqual([]);
+  });
 });

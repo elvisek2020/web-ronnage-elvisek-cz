@@ -1,0 +1,261 @@
+=== one after the other
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  send target {"entityId":23}
+  world.setTarget(23)
+  send attack {"entityId":23,"seq":2}
+  world.expectPath(2)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud attack and sit: -
+  = windows: -; target: 23
+> key Tab (out of habit: he stays)
+  the key is taken
+  = windows: -; target: 23
+> server combat_rejected {"action":"attack","reason":"target_dead","i18nKey":"error.target_dead"}
+  = windows: -; target: 23
+> server: 23 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  send target {"entityId":22}
+  world.setTarget(22)
+  world.showStrikes([{src:8,dst:23,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(8, 23, false)
+  world.showFloatingText(23, "30", "damage")
+  world.upsert mob 23 {hpPct:0,dead:true,targetId:0}
+  = windows: -; target: 22
+> 300 ms pass
+  = windows: -; target: 22
+> key KeyF (the loot)
+  send loot_pickup_nearest {"seq":3}
+  world.expectPath(3)
+  the key is taken
+  = windows: -; target: 22
+> 1200 ms pass
+  hud area: -
+  = windows: -; target: 22
+> server: the far one arrives
+  world.upsert mob 22 {x:33,z:42}
+  send attack {"entityId":22,"seq":4}
+  world.expectPath(4)
+  = windows: -; target: 22
+> 100 ms pass
+  = windows: -; target: 22
+> server auto_attack {"target":22}
+  audio.setAutoAttacking(true)
+  hud attack and sit: attack
+  = windows: -; target: 22
+> server: 22 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:0,dst:22,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(0, 22, false)
+  world.showFloatingText(22, "30", "damage")
+  world.upsert mob 22 {hpPct:0,dead:true,targetId:0}
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  hud attack and sit: -
+  = windows: -; target: 22
+> 6000 ms pass
+  hud toast: -
+  = windows: -; target: 22
+
+=== two at once
+> server: 21 and 23 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(2 events, self 7)
+  send target {"entityId":22}
+  world.setTarget(22)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true},{src:7,dst:23,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.showSwing(7, 23, false)
+  world.showFloatingText(23, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  world.upsert mob 23 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud attack and sit: -
+  = windows: -; target: 22
+
+=== the keys lead away: only selected
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":2,"run":true}
+  world.steerIntent(2, 32768, 5)
+  = windows: -; target: 21
+> 300 ms pass
+  send steer {"angle":32768,"seq":2,"run":true}
+  = windows: -; target: 21
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  send target {"entityId":23}
+  world.setTarget(23)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud attack and sit: -
+  = windows: -; target: 23
+> 300 ms pass
+  send steer {"angle":32768,"seq":2,"run":true}
+  send steer {"angle":32768,"seq":2,"run":true}
+  = windows: -; target: 23
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":3,"run":true}
+  world.steerIntent(3, null, 5)
+  = windows: -; target: 23
+
+=== the player walks away
+> click the ground
+  send move_to {"x":50,"z":80,"seq":2,"run":true}
+  world.moveIntent(50, 80, 2)
+  = windows: -; target: 21
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  hud attack and sit: -
+  = windows: -; target: 21
+> 1000 ms pass
+  = windows: -; target: 21
+
+=== Esc before it
+> key Escape (clear the target)
+  send target {"entityId":null}
+  world.setTarget(null)
+  the key is taken
+  hud target: -
+  = windows: -; target: -
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud attack and sit: -
+  = windows: -; target: -
+> 1000 ms pass
+  = windows: -; target: -
+
+=== nobody attacks, then somebody comes after the fight
+> server: the others go home
+  world.upsert mob 23 {targetId:0}
+  world.upsert mob 22 {targetId:0}
+  = windows: -; target: 21
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  hud attack and sit: -
+  = windows: -; target: 21
+> 1500 ms pass
+  hud area: -
+  = windows: -; target: 21
+> server run_state {"run":true,"locked":false}
+  key in the world: -
+  hud run: ui.run.running
+  = windows: -; target: 21
+> 500 ms pass
+  = windows: -; target: 21
+> server: one comes back
+  world.upsert mob 23 {targetId:7}
+  = windows: -; target: 21
+> 500 ms pass
+  send target {"entityId":23}
+  world.setTarget(23)
+  hud toast: -
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 23
+> key KeyE (attack)
+  send attack {"entityId":23,"seq":2}
+  world.expectPath(2)
+  = windows: -; target: 23
+
+=== a cast for a friend is finished first
+> key Digit4 (help)
+  send skill_use {"skillId":"skill.ward_rune"}
+  = windows: -; target: 21
+> server cast {"skillId":"skill.ward_rune","targetId":7,"castMs":1000}
+  = windows: -; target: 21
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  send target {"entityId":23}
+  world.setTarget(23)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud attack and sit: -
+  = windows: -; target: 23
+> 700 ms pass
+  = windows: -; target: 23
+> server cast_end {"skillId":"skill.ward_rune","result":"completed"}
+  send attack {"entityId":23,"seq":2}
+  world.expectPath(2)
+  = windows: -; target: 23
+> 100 ms pass
+  = windows: -; target: 23
+
+=== the character dies
+> server died {"killerId":23,"killerNameKey":"mob.wolf.name"}
+  audio.died()
+  hud death: ui.death.killed_by(mob.wolf.name)
+  hud attack and sit: -
+  = windows: -; target: 21
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  = windows: -; target: 21
+> 1000 ms pass
+  = windows: -; target: 21
+
+=== the switch is off
+> server: 21 dies
+  audio.setAutoAttacking(false)
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 21, false)
+  world.showFloatingText(21, "30", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 21 {hpPct:0,dead:true,targetId:0}
+  hud toast: ui.combat.you_killed(mob.wolf.name)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.target_dead
+  hud attack and sit: -
+  = windows: -; target: 21
+> 1000 ms pass
+  = windows: -; target: 21

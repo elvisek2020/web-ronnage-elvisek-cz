@@ -22,6 +22,7 @@ import { createFog, encodeFog, revealAround, type FogGrid } from '../ui/nav/fog'
 import { fogStorageKey } from '../ui/nav/nav-storage';
 import {
   withAutoLoot,
+  withNextAttacker,
   withInvert,
   withMonitor,
   withMuted,
@@ -723,6 +724,32 @@ describe('settings that follow the player', () => {
       expect(server.saves.flat()).toEqual([
         expect.objectContaining({ section: 'view', format: 2, data: { ...data, hideHead: true } }),
       ]);
+    });
+
+    it('controls from before the switch for the next attacker leave it as it is here, a change sends the new format', async () => {
+      const at = Date.now() - DAY;
+      const { nextAttacker: _next, ...before } = DEFAULT_SETTINGS.controls;
+      const data = { ...before, alwaysRun: false };
+      server.rows(ANNA).set('controls', { format: 1, at, data });
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      const { settings } = mac;
+      expect(settings.get().controls).toMatchObject({ alwaysRun: false, nextAttacker: true });
+      settings.set(withNextAttacker(settings.get(), false));
+      await later(2000);
+      expect(server.saves.flat()).toEqual([
+        expect.objectContaining({
+          section: 'controls',
+          format: 2,
+          data: { ...data, nextAttacker: false },
+        }),
+      ]);
+      const other = browser(server).open();
+      await other.signIn(ANNA);
+      expect(other.settings.get().controls).toMatchObject({
+        alwaysRun: false,
+        nextAttacker: false,
+      });
     });
 
     it('a server of the release before refuses them, everything else is stored', async () => {

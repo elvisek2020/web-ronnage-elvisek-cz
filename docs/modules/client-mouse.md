@@ -96,6 +96,48 @@ nenašel cestu: `features/combat` řekne `error.target_unreachable`, nejvýš je
 po útoku na jiného tvora i po obyčejných koncích (smrt cíle, vlastní smrt, zmizelý cíl). Útok, který už je na cestě, počká 1 s:
 začátek na jiném tvorovi větu zruší, druhý útok na téhož server nepotvrzuje.
 
+## Další útočník (`features/combat/next-target.ts`)
+
+Padne-li vlastní cíl (ranou, dovedností, jedem nebo cizí ranou) a na postavu útočí někdo další, klient ho sám vybere, a když hráč
+s předchozím cílem bojoval, pokračuje v útoku. Je to totéž, jako kdyby stiskl `Tab` a klávesu útoku: odejde nejvýš jedno `target` a jedno
+`attack` (stejnou cestou přes `App.selectTarget` a `App.attack`, tedy i přes omezovač), rozhoduje dál server. Server po smrti cíle nikoho sám nevybírá.
+Přepínač „Po zabití přejít na dalšího útočníka“ v Nastavení → Ovládání (`controls.nextAttacker`, výchozí zapnuto) jde s hráčem v účtu.
+
+**Kdo:** jen živý tvor, jehož `MobState.targetId` je vlastní postava, v pořadí klávesy `Tab` (`attackerOrder`: útočníci v obraze podle vzdálenosti
+a směru pohledu, mimo obraz jen když v obraze žádný není, do 40 m). Kdo na postavu neútočí, se nikdy nevybere, ani vzácný nebo silný. Tvorové, kteří padli
+ve stejném ticku, se vynechají, i když je stav ještě hlásí živé.
+
+| Co hráč dělal, když cíl padl                                               | Co se stane                        |
+| -------------------------------------------------------------------------- | ---------------------------------- |
+| útočil na něj, nebo na něj použil dovednost                                | výběr a útok, až je útočník blízko |
+| totéž, ale drží klávesy pohybu                                             | jen výběr                          |
+| po útoku uhnul klávesami a stojí, nebo měl cíl jen vybraný                 | jen výběr                          |
+| právě sesílá na sebe nebo na spojence                                      | výběr hned, útok až po dokončení   |
+| šel jinam kliknutím, zastavil, sedl si, cestuje, jde ke kořisti či člověku | nic, dokud znovu nezaútočí         |
+| zrušil výběr (`Esc`) nebo má vybraného někoho jiného                       | nic                                |
+
+- **Proč klávesy pohybu výběr neruší:** kdo před tvory ustupuje (hlavně runový mág), potřebuje pro další dovednost cíl. Útok by mu ale klávesy pustil
+  a postavu zastavil, proto odejde jen `target`.
+- **Postava k útočníkovi neběží.** Útok odejde, až je útočník nejvýš `STEP_M` (4 m) za dosahem postavy (`attackRange` ze zprávy `stats`), do té doby je jen
+  vybraný. Běh naproti by ji odvedl z bezpečného místa (do žhavé země, mezi další tvory, runového mága z jeho odstupu) a tvora, který to cestou vzdá,
+  by pronásledovala až domů. Útok čeká, jen dokud trvá týž boj, a neodejde na tvora, který mezitím útočí na někoho jiného.
+- **Vybraný spoluhráč nebo bot**, který padne, výběr nemění: další útočník nahrazuje jen tvora.
+- **`Esc`** ukončí boj i pro tohle pravidlo: kdo si pak téhož tvora jen znovu vybere, na dalšího sám nezaútočí.
+- **Když v tu chvíli nikdo neútočí**, hlídá se ještě 5 s (`COMING_MS`). Dokud podle serveru trvá týž boj (`me.fighting` = zámek běhu, po poslední ráně 1,5 s),
+  platí tabulka výš: přivolaný člen smečky a leknuté zvíře, které se vrací, patří k témuž boji. **Potom se útočník už jen vybere** a útok začne klávesou `E`:
+  postava, která stojí po boji, nesmí začít další sama, a hráč, který odešel od počítače, nemá bojovat dál. Hlídání ukončí každý vlastní záměr, `Esc`, jiný cíl
+  a po boji i klávesy pohybu.
+- **Kořist na dosah** (`F` hned po zabití) boj neruší, vzdálenější ano, a co z toho nastalo, ví jen server: ukončí útok (`auto_attack` s důvodem `command`)
+  a pošle `path`. Klient proto po stisku `F` nejvýš 1 s (`PICKUP_MS`) nikoho nevybírá ani nezačíná útok; přijde-li mezitím `path`, vzdá to.
+- Vlastní smrt, jiná místnost a `self` všechno zapomenou.
+- **Padne-li vybraný dřív, než samočinný útok dojde na server**, odmítnutí „Cíl už je mrtvý.“ se hráči neukáže (`TabCycle.missed`): o útok nežádal.
+- **`Tab` ze zvyku:** stisk do 0,6 s po samočinném výběru vybraného nechá (`TabCycle.picked`), jinak by přeskočil na druhého útočníka.
+
+Rozhodnutí je čistá funkce `nextStep`, průběh drží `NextTarget`. Výběr, útok a stav kláves dává jádro tokenem `AIM`. Testy: `next-target.test.ts` (tabulka případů),
+`feature.test.ts`, `util/tab-target.test.ts`, záznam `client-next-attacker.txt`.
+
+## Nastavení útoku kliknutím
+
 Nastavení `controls.clickAttack` (nastavení v4, panel Nastavení → Ovládání → „Útok levým
 tlačítkem“, `ui.mouse.click_attack*`) přepíná oba režimy. Text řádku „Útok kliknutím“ v seznamu
 ovládání se řídí režimem (`fixedControlKeysKey` v `ui/controls-model.ts`,

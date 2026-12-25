@@ -259,7 +259,7 @@ const settingsCodec = (stores: SectionStores, name: SettingsSection): SectionCod
       }
       stores.settings.set({ ...current, audio });
     } else {
-      const fields = ['alwaysRun', 'clickAttack', 'autoLoot'];
+      const fields = ['alwaysRun', 'clickAttack', 'autoLoot', 'nextAttacker'];
       const controls = overlay(ControlsSettingsSchema.shape, fields, data, current.controls);
       stores.settings.set({
         ...current,

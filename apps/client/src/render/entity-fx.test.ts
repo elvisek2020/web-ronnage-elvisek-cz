@@ -1,4 +1,4 @@
-import { Group, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial } from 'three';
+import { Color, Group, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FADE_S, FALL_S, FLASH_S, LUNGE_S } from './combat-fx';
 import { EntityFx } from './entity-fx';
@@ -10,9 +10,15 @@ describe('EntityFx', () => {
     const basic = new MeshBasicMaterial();
     const fx = new EntityFx(new Group(), [lambert, standard, basic], false);
     fx.flash(0);
+    fx.apply(0);
+    expect(lambert.emissive.r).toBeGreaterThan(0.2);
+    const own = new Color(0x220000).r;
+    expect(standard.emissive.r).toBeGreaterThan(own + 0.2);
+    const atOnce = lambert.emissive.r;
     fx.apply(FLASH_S * 500);
-    expect(lambert.emissive.r).toBeGreaterThan(0.5);
-    expect(standard.emissive.g).toBeGreaterThan(0.5);
+    // It goes out, and it is warm: never a white silhouette.
+    expect(lambert.emissive.r).toBeLessThan(atOnce);
+    expect(lambert.emissive.b).toBeLessThan(lambert.emissive.r);
     fx.apply(FLASH_S * 1000 + 1);
     expect(lambert.emissive.getHex()).toBe(0);
     expect(standard.emissive.getHex()).toBe(0x220000);

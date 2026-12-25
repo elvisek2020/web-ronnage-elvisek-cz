@@ -75,6 +75,7 @@ import { WorldClock } from './host/clock';
 import { startFeatures, type ClientFeature, type CoreContext } from './host/context';
 import { KEY_ORDER, oneWindow } from './host/parts';
 import {
+  AIM,
   BAG,
   CLASS_COLORS,
   DROPS,
@@ -1288,7 +1289,9 @@ export class App {
     if (entry.castTimeS > 0) this.releaseKeys();
     if (entry.target !== 'enemy' || targetId === undefined) {
       const payload = targetId === undefined ? { skillId } : { skillId, targetId };
-      if (active.connection.send('skill_use', payload)) active.lastSkillUseMs = now;
+      if (!active.connection.send('skill_use', payload)) return;
+      active.lastSkillUseMs = now;
+      if (entry.castTimeS > 0) skills.aidAskedMs = now;
       return;
     }
     const enemy = targetId;
@@ -1397,11 +1400,9 @@ export class App {
       name,
       (id) => active.mobs.has(id) || active.players.has(id),
     );
-    if ('targetId' in result) {
-      this.selectTarget(result.targetId);
-      return null;
-    }
-    return result;
+    if (!('targetId' in result)) return result;
+    this.selectTarget(result.targetId);
+    return null;
   }
 
   /** Death overlay button: back to town. */
@@ -2208,6 +2209,16 @@ export class App {
         buyer: () => this.buyer(character, own()),
       })
       .set(PEOPLE, this.npcWorld)
+      .set(AIM, {
+        target: () => own()?.targetId ?? null,
+        steering: () => this.steer.steering,
+        helping: () => skills.helping(performance.now()),
+        select: (id) => {
+          this.selectTarget(id);
+          this.tabCycle.picked(id, performance.now());
+        },
+        attack: (id) => this.attack(id),
+      })
       .set(WORLD_CLOCK, this.clock)
       .set(FIRST_STEPS, { talked: () => tutorial?.talked() })
       .set(QUESTS_IN_TALK, quests)
@@ -2496,9 +2507,9 @@ export class App {
       onCombatRejected: (message) => {
         const active = own();
         if (!active) return;
-        // M4.9: an attack out of reach while seated (the approach would need walking).
         if (message.i18nKey === SIT_STAND_FIRST_KEY) this.showStandFirst(active);
-        else worldHud.showNotice(message.i18nKey);
+        // Nobody has asked for an attack of the game itself (`AIM`).
+        else if (!this.tabCycle.missed(message)) worldHud.showNotice(message.i18nKey);
       },
       onDied: (message) => {
         const active = own();
@@ -3712,8 +3723,14 @@ export class App {
     const mob = id === null ? undefined : active.mobs.get(id);
     const player = id === null || mob ? undefined : active.players.get(id);
     const frame = active.hud.combat;
+    const { t } = this.deps;
+    const names = {
+      selfId: active.selfId,
+      playerName: (other: number) => active.players.get(other)?.name,
+      mobNameKey: (other: number) => active.mobs.get(other)?.nameKey,
+    };
+    const targetOf = (of: { targetId: number }) => resolveTargetOf(of.targetId, names, t);
     if (mob) {
-      const { t } = this.deps;
       frame.setTarget({
         name: t(mob.nameKey),
         level: mob.level,
@@ -3722,18 +3739,9 @@ export class App {
         kind: 'mob',
         con: mobConBand(this.viewerLevel(active), mob.level, this.deps.worldGuide?.conBands),
         aggressive: mob.aggressive,
-        targetOf: resolveTargetOf(
-          mob.targetId,
-          {
-            selfId: active.selfId,
-            playerName: (other) => active.players.get(other)?.name,
-            mobNameKey: (other) => active.mobs.get(other)?.nameKey,
-          },
-          t,
-        ),
+        targetOf: targetOf(mob),
       });
     } else if (player) {
-      const { t } = this.deps;
       frame.setTarget({
         name: player.name,
         level: player.level,
@@ -3743,16 +3751,7 @@ export class App {
         con: null,
         aggressive: false,
         bot: player.bot === true, // M4.19
-        // M7: target of target for players too (`PlayerState.targetId`).
-        targetOf: resolveTargetOf(
-          player.targetId,
-          {
-            selfId: active.selfId,
-            playerName: (other) => active.players.get(other)?.name,
-            mobNameKey: (other) => active.mobs.get(other)?.nameKey,
-          },
-          t,
-        ),
+        targetOf: targetOf(player), // M7: target of target for players too
       });
     } else {
       frame.setTarget(null);

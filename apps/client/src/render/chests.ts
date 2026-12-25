@@ -185,6 +185,12 @@ export class Chests implements WorldLayer {
     return index === null ? null : (this.chests[index]?.keeperId ?? null);
   }
 
+  /** Where the chest of a keeper stands and where its front looks, null = he has none. */
+  placeOf(keeperId: string): { x: number; z: number; heading: number } | null {
+    const chest = this.chests.find((one) => one.keeperId === keeperId);
+    return chest ? { x: chest.x, z: chest.z, heading: chest.mesh.rotation.y } : null;
+  }
+
   applyQuality(quality: RenderQuality): void {
     this.quality = quality;
     this.dress();

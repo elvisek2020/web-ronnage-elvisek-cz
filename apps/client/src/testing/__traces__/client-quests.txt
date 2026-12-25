@@ -35,6 +35,7 @@
   objects.setObjects(herb 1)
   world.setBeacon(false)
   audio.ui("quest_progress")
+  world.showOwnMoment("quest_count")
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(21) J quest.herbs.name quest.herbs.name ui.quests.count(1,2)
   hud gained: quest.herbs.name ui.quests.count(1,2)
   = windows: -; target: -
@@ -47,6 +48,7 @@
   world.setWantedMobs({})
   objects.setObjects()
   world.setBeacon(false)
+  world.showOwnMoment("quest_count")
   hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.distance(80) J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
   hud gained: quest.herbs.name ui.quests.count(2,2) | ui.quests.ready_row(npc.reeve.name)
   chat: ui.quests.log_ready(quest.herbs.name)
@@ -145,6 +147,7 @@
   world.setBeacon(false)
   audio.ui("quest_accept")
   people.gesture("npc.reeve", "yes")
+  world.showOwnMoment("quest_accepted")
   hud tracker: ui.quests.title ui.quests.kill(mob.wolf.name) ui.quests.distance(115) J quest.wolves.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,3)
   chat: ui.quests.log_accept(quest.wolves.name)
   = windows: dialogue; target: -
@@ -182,6 +185,7 @@
   objects.setObjects()
   world.setBeacon(false)
   audio.ui("quest_progress")
+  world.showOwnMoment("quest_count")
   hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.distance(22) J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
   hud gained: quest.herbs.name ui.quests.count(2,2) | ui.quests.ready_row(npc.reeve.name)
   = windows: -; target: -
@@ -313,6 +317,7 @@
   objects.setObjects()
   world.setBeacon(false)
   audio.ui("quest_progress")
+  world.showOwnMoment("quest_count")
   hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.distance(22) J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
   hud gained: quest.herbs.name ui.quests.count(2,2) | ui.quests.ready_row(npc.reeve.name)
   = windows: -; target: -

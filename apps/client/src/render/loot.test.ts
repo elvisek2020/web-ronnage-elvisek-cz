@@ -149,6 +149,18 @@ describe('LootFigures markers (M4.10)', () => {
     figures.dispose();
   });
 
+  it('knows a drop whose time is over from one that somebody takes', () => {
+    const figures = new LootFigures(new Scene(), (key) => key, { catalog: null, keyTarget: null });
+    figures.upsert(drop(1));
+    figures.upsert(drop(1, { expiring: true }));
+    figures.update(1, () => 0, null);
+    expect(figures.expired(1)).toBe(false);
+    figures.update(3.8, () => 0, null);
+    expect(figures.expired(1)).toBe(true);
+    expect(figures.expired(2)).toBe(false);
+    figures.dispose();
+  });
+
   it('dims another player’s protected drop and blinks an expiring one', () => {
     const figures = new LootFigures(new Scene(), (key) => key, { catalog, keyTarget: null });
     figures.setSelf(SELF);

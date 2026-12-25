@@ -309,6 +309,7 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
           ? source.clickAttack
           : fallback.clickAttack,
       autoLoot: m410.autoLoot,
+      nextAttacker: salvageBoolean(source.nextAttacker, fallback.nextAttacker),
       keysNotice,
     },
     stopMoved,

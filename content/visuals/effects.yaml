@@ -1,0 +1,428 @@
+# Looks of the actions (docs/modules/client-effects.md; client only, presentation numbers, never game rules).
+#
+# One language for the whole world: runes that write themselves, light that lies on the ground, and a few motes with a motion
+# of their own. The warden strikes with steel and earth (warm light, dust, chips, plates of a shield), the rune mage writes in
+# the turquoise of the stones and throws fire. Restrained: nothing big stands in front of a creature, light goes out within a
+# second.
+#
+# A look = a palette and 1-8 layers: `mark` (on the ground), `motes`, `ribbon`, `light` (a real one, borrowed from the lamps of
+# the night). `rich: true` = not on `low`. Metres are those of a person, bigger bodies get more. `solid` = how much a layer
+# covers what is behind it: pure light (0) drowns in bright grass. A look that lasts (cast, channel, aura) keeps its `hold`
+# layers and plays those with `every_s` again and again.
+
+pool: { motes: 1536, marks: 80, ribbons: 96 }
+# On `low` and for who wants less motion.
+few_motes: 0.35
+# `contact_s`: the weapon of the attack clip is in front of the body then.
+flight: { speed_mps: 42, max_s: 0.24, contact_s: 0.16 }
+
+palettes:
+  steel: { light: '#fff1d2', deep: '#ffa94a', matter: '#8a7355' }
+  earth: { light: '#ffe2a6', deep: '#ff8a2e', matter: '#6e5a43' }
+  guard: { light: '#fff0c2', deep: '#e2a03c', matter: '#83796a' }
+  rune: { light: '#d2fff6', deep: '#1fd0bd', matter: '#5a7672' }
+  fire: { light: '#ffeeb8', deep: '#ff6a1f', matter: '#4a3a32' }
+  frost: { light: '#eefcff', deep: '#58b8ff', matter: '#b4cfdf' }
+  life: { light: '#f3ffc4', deep: '#6fd04a', matter: '#5f7a45' }
+  venom: { light: '#e2ff8c', deep: '#7db51c', matter: '#55602a' }
+  silk: { light: '#fbfdf6', deep: '#b9c9bb', matter: '#8d948a' }
+  claw: { light: '#ffe9da', deep: '#f0573a', matter: '#6e4a3c' }
+  beacon: { light: '#fff6cf', deep: '#ffba38', matter: '#8f7a50' }
+  ash: { light: '#ffd09a', deep: '#e2451a', matter: '#3b3431' }
+  soul: { light: '#eafcff', deep: '#6fb4c4', matter: '#6b645a' }
+  death: { light: '#dfeaf2', deep: '#5d7f9c', matter: '#4c4844' }
+
+# One layer a line reads like a table.
+# prettier-ignore
+looks:
+  # --- plain blows ------------------------------------------------------------------------------
+  strike:
+    palette: steel
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 1.4, width_m: 0.75, sweep_deg: 165, tilt_deg: 44, life_s: 0.28, delay_s: 0.11, strength: 0.7, solid: 0.35 }
+  claws:
+    palette: claw
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 0.85, width_m: 0.3, sweep_deg: -95, tilt_deg: 38, height_m: 0.24, count: 3, life_s: 0.26, delay_s: 0.1, strength: 0.75, solid: 0.45 }
+  bolt:
+    palette: rune
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.34, height_m: 0.12, out_s: 0.12, strength: 1.1, solid: 0.45 }
+      - { as: motes, draw: glint, count: 1, from: hand, size_m: [0.55, 0.2], life_s: [0.16, 0.2] }
+  bolt_hit:
+    palette: rune
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [0.9, 0.4], life_s: [0.16, 0.2], solid: 0.2 }
+      - { as: motes, draw: spark, tint: deep, count: 9, spread_m: [0, 0.1], speed_mps: [1.6, 3.6], up_mps: [0.6, 2.8], gravity: 7, drag: 1.7, size_m: [0.05, 0.02], life_s: [0.25, 0.45], strength: 1.5, solid: 0.6 }
+      - { as: motes, draw: rune, tint: deep, count: 1, spread_m: [0.1, 0.2], up_mps: [0.6, 0.9], size_m: [0.13, 0.1], life_s: [0.5, 0.6], strength: 1.3, solid: 0.6, rich: true }
+  hit:
+    palette: steel
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [0.75, 0.4], life_s: [0.14, 0.18], strength: 0.9, solid: 0.2 }
+      - { as: motes, draw: spark, tint: deep, count: 9, spread_m: [0, 0.1], speed_mps: [1.6, 3.6], up_mps: [0.8, 3], gravity: 9, drag: 1.5, size_m: [0.05, 0.02], life_s: [0.22, 0.42], strength: 1.4, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 3, from: ground, spread_m: [0.1, 0.4], speed_mps: [0.3, 0.8], up_mps: [0.2, 0.5], drag: 2, size_m: [0.18, 0.5], life_s: [0.4, 0.6], strength: 0.8, solid: 0.6, rich: true }
+  crit:
+    palette: earth
+    layers:
+      - { as: mark, draw: wave, radius_m: 1.7, life_s: 0.42, strength: 0.8, solid: 0.4 }
+      - { as: motes, draw: glint, count: 2, size_m: [1.2, 0.5], life_s: [0.2, 0.26], strength: 1.1, solid: 0.3 }
+      - { as: motes, draw: spark, tint: deep, count: 18, spread_m: [0, 0.12], speed_mps: [2.4, 5.4], up_mps: [1.2, 4.2], gravity: 10, drag: 1.4, size_m: [0.07, 0.02], life_s: [0.28, 0.56], strength: 1.7, solid: 0.6 }
+      - { as: light, intensity: 5, height_m: 1, life_s: 0.28 }
+
+  # --- the warden: steel and earth ----------------------------------------------------------------
+  heavy_swing:
+    palette: earth
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 1.75, width_m: 1.15, sweep_deg: 195, tilt_deg: 56, life_s: 0.38, delay_s: 0.09, strength: 1, solid: 0.4 }
+      - { as: ribbon, draw: slash, radius_m: 1.35, width_m: 0.4, sweep_deg: 175, tilt_deg: 50, life_s: 0.44, delay_s: 0.13, strength: 0.6, solid: 0.3, rich: true }
+  heavy_hit:
+    palette: earth
+    layers:
+      - { as: mark, draw: cracks, radius_m: 1.65, life_s: 1.5, out_s: 0.7, strength: 1.2, solid: 0.3 }
+      - { as: mark, draw: wave, radius_m: 2.1, life_s: 0.45, strength: 0.7, solid: 0.4, rich: true }
+      - { as: motes, draw: spark, tint: deep, count: 16, spread_m: [0, 0.15], speed_mps: [2.2, 5], up_mps: [1.4, 4.4], gravity: 11, drag: 1.3, size_m: [0.07, 0.02], life_s: [0.3, 0.6], strength: 1.6, solid: 0.6 }
+      - { as: motes, draw: chip, tint: matter, count: 9, from: ground, spread_m: [0.2, 0.6], speed_mps: [1, 2.6], up_mps: [2.2, 4.4], gravity: 12, size_m: [0.07, 0.06], life_s: [0.6, 1], solid: 1, rich: true }
+      - { as: motes, draw: smoke, tint: matter, count: 7, from: ground, spread_m: [0.2, 0.7], speed_mps: [0.8, 1.8], up_mps: [0.3, 0.8], drag: 2.4, size_m: [0.3, 0.95], life_s: [0.6, 1.1], strength: 0.9, solid: 0.7, rich: true }
+      - { as: light, intensity: 8, height_m: 0.8, life_s: 0.35 }
+  low_swing:
+    palette: steel
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 1.6, width_m: 0.55, sweep_deg: 200, tilt_deg: 9, life_s: 0.32, delay_s: 0.1, strength: 0.9, solid: 0.35 }
+  hamstring_hit:
+    palette: claw
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 0.8, width_m: 0.22, sweep_deg: 130, tilt_deg: 6, height_m: 0.2, count: 2, life_s: 0.3, solid: 0.5 }
+      - { as: motes, draw: spark, tint: deep, count: 8, from: ground, spread_m: [0.1, 0.4], speed_mps: [1.6, 3], up_mps: [0.8, 1.8], gravity: 9, drag: 1.5, size_m: [0.05, 0.02], life_s: [0.22, 0.4], strength: 1.3, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 5, from: ground, spread_m: [0.2, 0.5], speed_mps: [0.5, 1.2], up_mps: [0.1, 0.4], drag: 2.4, size_m: [0.2, 0.6], life_s: [0.5, 0.8], solid: 0.65, rich: true }
+  iron_skin:
+    palette: guard
+    layers:
+      - { as: mark, draw: plates, radius_m: 1.25, life_s: 1.5, out_s: 0.6, write_s: 0.35, strength: 0.95, solid: 0.5 }
+      - { as: motes, draw: shell, count: 1, size_m: [1.0, 1.15], life_s: [0.9, 0.9], strength: 0.8, solid: 0.3, follow: true }
+      - { as: motes, draw: chip, tint: matter, count: 12, way: in, from: body, spread_m: [1.2, 1.7], up_mps: [-0.7, 0.8], swirl_dps: 150, size_m: [0.11, 0.08], life_s: [0.4, 0.65], solid: 1, follow: true, rich: true }
+      - { as: motes, draw: glint, count: 4, spread_m: [0.25, 0.5], up_mps: [-0.4, 0.8], size_m: [0.6, 0.3], life_s: [0.25, 0.4], delay_s: 0.45, solid: 0.2, follow: true }
+  iron_aura:
+    palette: guard
+    layers:
+      - { as: motes, draw: glint, count: 1, spread_m: [0.2, 0.45], up_mps: [-0.6, 0.9], size_m: [0.42, 0.2], life_s: [0.4, 0.5], every_s: 1.5, solid: 0.2, follow: true, rich: true }
+  battle_cry:
+    palette: earth
+    layers:
+      - { as: mark, draw: wave, radius_m: 6.5, life_s: 0.75, strength: 0.75, solid: 0.35 }
+      - { as: mark, draw: wave, radius_m: 4.4, life_s: 0.7, delay_s: 0.16, strength: 0.5, solid: 0.3, rich: true }
+      - { as: mark, draw: plates, radius_m: 1.25, life_s: 1.4, out_s: 0.6, write_s: 0.3, strength: 0.8, solid: 0.45 }
+      - { as: motes, draw: smoke, tint: matter, count: 12, from: ground, spread_m: [0.5, 0.9], speed_mps: [3, 5.5], up_mps: [0.2, 0.7], drag: 2.2, size_m: [0.3, 1], life_s: [0.6, 1], solid: 0.65, rich: true }
+      - { as: ribbon, draw: helix, radius_m: 0.75, width_m: 0.2, height_m: 1.9, sweep_deg: 420, count: 2, life_s: 0.8, strength: 0.7, solid: 0.35, follow: true, rich: true }
+      - { as: light, intensity: 6, height_m: 1.4, life_s: 0.45 }
+  second_wind:
+    palette: life
+    layers:
+      - { as: mark, draw: swirl, radius_m: 1.35, life_s: 1.5, out_s: 0.6, spin_dps: 130, strength: 0.8, solid: 0.45 }
+      - { as: ribbon, draw: helix, radius_m: 0.7, width_m: 0.19, height_m: 1.9, sweep_deg: 460, count: 2, life_s: 1.05, strength: 0.75, solid: 0.4, follow: true }
+      - { as: motes, draw: leaf, tint: deep, count: 9, from: ground, spread_m: [0.4, 0.9], up_mps: [0.7, 1.7], swirl_dps: 150, size_m: [0.13, 0.09], life_s: [0.8, 1.3], strength: 1, solid: 0.9, follow: true, rich: true }
+
+  # --- the rune mage: turquoise writing and fire --------------------------------------------------
+  rune_cast:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.3, hold: true, write_s: cast, out_s: 0.35, spin_dps: 24, strength: 0.95, solid: 0.5 }
+      - { as: motes, draw: glow, tint: deep, count: 3, way: in, from: hand, spread_m: [0.7, 1.2], up_mps: [-0.7, 0.7], swirl_dps: 220, size_m: [0.05, 0.12], life_s: [0.45, 0.7], every_s: 0.11, strength: 1.5, solid: 0.6 }
+      - { as: motes, draw: rune, tint: deep, count: 1, from: ground, spread_m: [0.6, 1.1], up_mps: [0.7, 1.2], swirl_dps: 60, size_m: [0.11, 0.08], life_s: [0.7, 1], every_s: 0.24, strength: 1, solid: 0.6, rich: true }
+  spark_fly:
+    palette: rune
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.5, height_m: 0.25, out_s: 0.16, strength: 1.2, solid: 0.5 }
+      - { as: ribbon, draw: bolt, radius_m: 0.24, width_m: 0.16, height_m: 0.25, sweep_deg: 900, count: 2, out_s: 0.2, strength: 1, solid: 0.4, rich: true }
+      - { as: motes, draw: glint, count: 1, from: hand, size_m: [1.1, 0.4], life_s: [0.18, 0.22], solid: 0.2 }
+      - { as: light, intensity: 6, height_m: 1, life_s: 0.35, delay_s: 0.16 }
+  spark_hit:
+    palette: rune
+    layers:
+      - { as: mark, draw: flash, radius_m: 1.5, life_s: 0.45, strength: 0.7, solid: 0.35 }
+      - { as: motes, draw: glint, count: 2, size_m: [1.5, 0.6], life_s: [0.18, 0.26], solid: 0.25 }
+      - { as: motes, draw: spark, tint: deep, count: 14, spread_m: [0, 0.12], speed_mps: [2, 4.8], up_mps: [0.4, 3.2], gravity: 6, drag: 2, size_m: [0.06, 0.02], life_s: [0.3, 0.6], strength: 1.6, solid: 0.6 }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 4, spread_m: [0.1, 0.3], speed_mps: [0.7, 1.4], up_mps: [0.3, 1.3], drag: 1.6, size_m: [0.14, 0.1], life_s: [0.5, 0.8], solid: 0.6, rich: true }
+  burst_cast:
+    palette: fire
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.55, hold: true, write_s: cast, out_s: 0.3, spin_dps: 34, strength: 1, solid: 0.55 }
+      - { as: motes, draw: glow, tint: deep, count: 4, way: in, from: hand, spread_m: [0.9, 1.6], up_mps: [-0.9, 0.9], swirl_dps: 260, size_m: [0.06, 0.16], life_s: [0.5, 0.8], every_s: 0.1, strength: 1.7, solid: 0.55 }
+      - { as: motes, draw: spark, tint: deep, count: 2, from: ground, spread_m: [0.7, 1.4], up_mps: [1.2, 2.4], swirl_dps: 70, size_m: [0.05, 0.02], life_s: [0.5, 0.9], every_s: 0.12, strength: 1.5, solid: 0.5, rich: true }
+  burst_fly:
+    palette: fire
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.95, height_m: 0.5, out_s: 0.2, strength: 1.35, solid: 0.55 }
+      - { as: ribbon, draw: bolt, radius_m: 0.4, width_m: 0.24, height_m: 0.5, sweep_deg: 720, count: 2, out_s: 0.26, strength: 1.1, solid: 0.45, rich: true }
+      - { as: motes, draw: glint, count: 1, from: hand, size_m: [1.7, 0.6], life_s: [0.2, 0.24], solid: 0.3 }
+  burst_hit:
+    palette: fire
+    layers:
+      - { as: mark, draw: flash, radius_m: 2.7, life_s: 0.6, strength: 0.7, solid: 0.4 }
+      - { as: mark, draw: wave, radius_m: 3.1, life_s: 0.55, strength: 1, solid: 0.45 }
+      - { as: mark, draw: cracks, radius_m: 1.9, life_s: 1.9, out_s: 0.8, strength: 1.3, solid: 0.3, rich: true }
+      - { as: motes, draw: glint, count: 2, size_m: [1.8, 0.8], life_s: [0.18, 0.26], strength: 0.85, solid: 0.3 }
+      - { as: motes, draw: spark, tint: deep, count: 26, spread_m: [0, 0.2], speed_mps: [2.5, 6.5], up_mps: [1, 5.5], gravity: 9, drag: 1.6, size_m: [0.08, 0.02], life_s: [0.4, 0.9], strength: 1.9, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 7, spread_m: [0.1, 0.5], speed_mps: [0.6, 1.5], up_mps: [0.7, 1.7], drag: 2, size_m: [0.35, 1], life_s: [0.6, 1.1], delay_s: 0.08, strength: 0.8, solid: 0.65, rich: true }
+      - { as: motes, draw: glow, tint: deep, count: 4, spread_m: [0, 0.3], speed_mps: [0.3, 0.8], up_mps: [0.3, 1], size_m: [0.6, 1], life_s: [0.22, 0.34], strength: 1, solid: 0.3 }
+      - { as: light, intensity: 12, height_m: 1.2, life_s: 0.55 }
+  frost_fly:
+    palette: frost
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.4, height_m: 0.15, out_s: 0.18, strength: 1.1, solid: 0.55 }
+      - { as: motes, draw: glint, count: 1, from: hand, size_m: [1, 0.4], life_s: [0.18, 0.22], solid: 0.3 }
+  frost_hit:
+    palette: frost
+    layers:
+      - { as: mark, draw: frost, radius_m: 1.7, life_s: 2.4, out_s: 0.9, strength: 0.9, solid: 0.55 }
+      - { as: motes, draw: chip, count: 10, spread_m: [0.1, 0.3], speed_mps: [1.2, 3], up_mps: [1.2, 3.2], gravity: 9, size_m: [0.08, 0.05], life_s: [0.5, 0.9], strength: 0.9, solid: 0.9 }
+      - { as: motes, draw: smoke, count: 6, from: ground, spread_m: [0.2, 0.7], speed_mps: [0.4, 1.1], up_mps: [0.1, 0.4], drag: 1.6, size_m: [0.35, 1], life_s: [0.7, 1.2], strength: 0.45, solid: 0.6, rich: true }
+      - { as: light, intensity: 5, height_m: 0.8, life_s: 0.4 }
+  frost_aura:
+    palette: frost
+    layers:
+      - { as: motes, draw: glint, count: 2, from: ground, spread_m: [0.3, 0.7], up_mps: [0.2, 0.6], size_m: [0.22, 0.12], life_s: [0.5, 0.8], every_s: 0.55, solid: 0.4, follow: true, rich: true }
+  ward:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.4, life_s: 1.7, out_s: 0.6, write_s: 0.55, spin_dps: 30, strength: 0.95, solid: 0.5 }
+      - { as: motes, draw: shell, tint: deep, count: 1, size_m: [1.12, 1.22], life_s: [1.15, 1.15], delay_s: 0.15, strength: 1.2, solid: 0.4, follow: true }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 8, spread_m: [0.95, 1.05], up_mps: [0.1, 0.25], swirl_dps: 130, size_m: [0.14, 0.13], life_s: [1.1, 1.4], delay_s: 0.2, solid: 0.6, follow: true }
+  ward_aura:
+    palette: rune
+    layers:
+      - { as: motes, draw: rune, tint: deep, count: 1, spread_m: [0.85, 0.95], up_mps: [0, 0.1], swirl_dps: 110, size_m: [0.11, 0.11], life_s: [2.4, 2.8], every_s: 0.95, strength: 0.85, solid: 0.5, follow: true, rich: true }
+  mending_cast:
+    palette: life
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.3, hold: true, write_s: cast, out_s: 0.4, spin_dps: 24, strength: 0.85, solid: 0.5 }
+      - { as: motes, draw: glow, tint: deep, count: 2, way: in, from: body, spread_m: [0.8, 1.3], up_mps: [-0.8, 0.8], swirl_dps: 160, size_m: [0.05, 0.12], life_s: [0.5, 0.75], every_s: 0.12, strength: 1.5, solid: 0.6 }
+  mending:
+    palette: life
+    layers:
+      - { as: mark, draw: swirl, radius_m: 1.5, life_s: 1.6, out_s: 0.6, spin_dps: 110, strength: 0.9, solid: 0.5 }
+      - { as: ribbon, draw: helix, radius_m: 0.72, width_m: 0.2, height_m: 2, sweep_deg: 480, count: 2, life_s: 1.15, strength: 0.85, solid: 0.45, follow: true }
+      - { as: motes, draw: leaf, tint: deep, count: 10, from: ground, spread_m: [0.4, 1], up_mps: [0.7, 1.8], swirl_dps: 130, size_m: [0.14, 0.1], life_s: [0.9, 1.5], solid: 0.9, follow: true, rich: true }
+      - { as: motes, draw: glint, count: 4, from: body, spread_m: [0.2, 0.5], up_mps: [0.2, 1.1], size_m: [0.5, 0.25], life_s: [0.35, 0.6], delay_s: 0.2, solid: 0.25, follow: true }
+      - { as: light, intensity: 4, height_m: 1.2, life_s: 0.7 }
+  heal_tick:
+    palette: life
+    layers:
+      - { as: motes, draw: leaf, tint: deep, count: 3, spread_m: [0.3, 0.5], up_mps: [0.6, 1.1], swirl_dps: 100, size_m: [0.11, 0.08], life_s: [0.6, 0.9], solid: 0.9, follow: true }
+      - { as: motes, draw: glow, count: 3, spread_m: [0.2, 0.5], up_mps: [0.5, 1], size_m: [0.1, 0.05], life_s: [0.5, 0.8], strength: 1.2, solid: 0.5, follow: true, rich: true }
+
+  # --- creatures ----------------------------------------------------------------------------------
+  venom_hit:
+    palette: venom
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 0.8, width_m: 0.24, sweep_deg: -80, tilt_deg: 60, height_m: 0.16, count: 2, life_s: 0.24, solid: 0.55 }
+      - { as: motes, draw: glow, tint: deep, count: 10, spread_m: [0, 0.15], speed_mps: [0.9, 2.2], up_mps: [0.6, 2.2], gravity: 8, size_m: [0.1, 0.05], life_s: [0.4, 0.7], strength: 1.2, solid: 1 }
+      - { as: mark, draw: flash, tint: deep, radius_m: 1, life_s: 0.7, strength: 0.5, solid: 0.6 }
+  venom_tick:
+    palette: venom
+    layers:
+      - { as: motes, draw: glow, tint: deep, count: 5, spread_m: [0.1, 0.35], speed_mps: [0.1, 0.4], up_mps: [0.3, 0.9], gravity: 3, size_m: [0.1, 0.04], life_s: [0.5, 0.8], solid: 1, follow: true }
+      - { as: motes, draw: smoke, tint: deep, count: 2, spread_m: [0.1, 0.3], up_mps: [0.4, 0.7], size_m: [0.2, 0.55], life_s: [0.6, 0.9], strength: 0.35, solid: 0.6, follow: true, rich: true }
+  web_fly:
+    palette: silk
+    layers:
+      - { as: ribbon, draw: bolt, radius_m: 0.1, width_m: 0.2, height_m: 0.5, sweep_deg: 300, count: 3, out_s: 0.35, strength: 0.6, solid: 0.9 }
+  web:
+    palette: silk
+    layers:
+      - { as: mark, draw: web, radius_m: 1.45, hold: true, write_s: 0.25, out_s: 0.5, strength: 0.7, solid: 0.75 }
+  web_hit:
+    palette: silk
+    layers:
+      - { as: motes, draw: smoke, count: 5, from: ground, spread_m: [0.2, 0.7], speed_mps: [0.3, 0.9], up_mps: [0.2, 0.7], drag: 2, size_m: [0.2, 0.6], life_s: [0.4, 0.7], strength: 0.45, solid: 0.6 }
+  shell:
+    palette: guard
+    layers:
+      - { as: mark, draw: plates, radius_m: 1.2, life_s: 1.3, out_s: 0.6, write_s: 0.3, strength: 0.8, solid: 0.5 }
+      - { as: motes, draw: chip, tint: matter, count: 8, way: in, from: body, spread_m: [0.9, 1.3], up_mps: [-0.2, 0.8], swirl_dps: 120, size_m: [0.1, 0.07], life_s: [0.4, 0.6], solid: 1, follow: true, rich: true }
+      - { as: motes, draw: glint, count: 3, spread_m: [0.2, 0.5], up_mps: [0, 0.6], size_m: [0.5, 0.25], life_s: [0.25, 0.4], delay_s: 0.4, solid: 0.2, follow: true }
+
+  # --- what happens to the character ------------------------------------------------------------------
+  burn:
+    palette: fire
+    layers:
+      - { as: motes, draw: spark, tint: deep, count: 10, from: ground, spread_m: [0.2, 0.5], speed_mps: [0.3, 0.9], up_mps: [1.8, 3.4], gravity: 5, size_m: [0.06, 0.02], life_s: [0.35, 0.6], strength: 1.8, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 3, from: ground, spread_m: [0.2, 0.4], up_mps: [0.8, 1.4], size_m: [0.25, 0.7], life_s: [0.5, 0.8], solid: 0.65, rich: true }
+      - { as: mark, draw: flash, radius_m: 0.9, life_s: 0.4, strength: 0.7, solid: 0.35 }
+  using:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.1, hold: true, write_s: 0.9, out_s: 0.35, spin_dps: 18, strength: 0.7, solid: 0.45 }
+      - { as: motes, draw: glow, tint: deep, count: 2, way: in, from: hand, spread_m: [0.6, 1], up_mps: [-0.6, 0.5], swirl_dps: 150, size_m: [0.04, 0.1], life_s: [0.5, 0.8], every_s: 0.16, strength: 1.4, solid: 0.6 }
+  level_up:
+    palette: beacon
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.75, life_s: 2, out_s: 0.7, write_s: 0.5, spin_dps: 26, strength: 1.05, solid: 0.5 }
+      - { as: mark, draw: wave, radius_m: 3.4, life_s: 0.8, delay_s: 0.45, strength: 0.8, solid: 0.35 }
+      - { as: ribbon, draw: pillar, width_m: 2.1, height_m: 6, life_s: 1.7, out_s: 1, delay_s: 0.35, strength: 0.75, solid: 0.12, follow: true }
+      - { as: ribbon, draw: helix, radius_m: 0.95, width_m: 0.2, height_m: 2.6, sweep_deg: 620, count: 2, life_s: 1.3, delay_s: 0.3, solid: 0.4, follow: true, rich: true }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 8, from: ground, spread_m: [0.7, 1.3], up_mps: [0.9, 1.9], swirl_dps: 70, size_m: [0.15, 0.1], life_s: [1, 1.6], delay_s: 0.4, solid: 0.55, follow: true }
+      - { as: motes, draw: glow, tint: deep, count: 18, from: ground, spread_m: [0.3, 1.4], up_mps: [0.8, 2.6], swirl_dps: 50, size_m: [0.12, 0.04], life_s: [0.9, 1.7], delay_s: 0.4, strength: 1.6, solid: 0.5, follow: true, rich: true }
+      - { as: light, intensity: 10, height_m: 1.6, life_s: 1.3, delay_s: 0.35 }
+  quest_done:
+    palette: beacon
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.5, life_s: 1.7, out_s: 0.6, write_s: 0.45, spin_dps: -26, strength: 0.9, solid: 0.5 }
+      - { as: ribbon, draw: helix, radius_m: 0.85, width_m: 0.19, height_m: 2.3, sweep_deg: 520, count: 2, life_s: 1.1, delay_s: 0.15, solid: 0.4, follow: true }
+      - { as: motes, draw: glow, tint: deep, count: 14, from: ground, spread_m: [0.3, 1.1], up_mps: [0.9, 2.2], swirl_dps: 60, size_m: [0.11, 0.04], life_s: [0.8, 1.4], delay_s: 0.2, strength: 1.5, solid: 0.5, follow: true, rich: true }
+      - { as: light, intensity: 6, height_m: 1.4, life_s: 0.9, delay_s: 0.2 }
+  quest_done_second:
+    palette: rune
+    layers:
+      - { as: mark, draw: wave, radius_m: 2.9, life_s: 0.8, delay_s: 0.25, strength: 0.75, solid: 0.35 }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 7, from: ground, spread_m: [0.6, 1.1], up_mps: [0.9, 1.7], swirl_dps: -70, size_m: [0.14, 0.09], life_s: [0.9, 1.4], delay_s: 0.2, solid: 0.55, follow: true }
+  quest_accepted:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.1, life_s: 1.3, out_s: 0.55, write_s: 0.4, spin_dps: 20, strength: 0.75, solid: 0.45 }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 5, from: body, spread_m: [0.5, 0.8], up_mps: [0.4, 1], swirl_dps: 80, size_m: [0.13, 0.09], life_s: [0.8, 1.2], delay_s: 0.15, solid: 0.55, follow: true }
+  quest_step:
+    palette: rune
+    layers:
+      - { as: mark, draw: wave, radius_m: 1.7, life_s: 0.6, strength: 0.7, solid: 0.35 }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 4, from: body, spread_m: [0.4, 0.7], up_mps: [0.6, 1.2], swirl_dps: 80, size_m: [0.13, 0.09], life_s: [0.7, 1], solid: 0.55, follow: true }
+      - { as: motes, draw: glint, count: 1, from: head, size_m: [0.8, 0.4], life_s: [0.35, 0.4], solid: 0.25, follow: true }
+  quest_count:
+    palette: rune
+    layers:
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 1, from: head, up_mps: [0.5, 0.6], size_m: [0.17, 0.13], life_s: [0.8, 0.9], solid: 0.55, follow: true }
+
+  # --- the stones ------------------------------------------------------------------------------------
+  travel:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.7, hold: true, write_s: cast, out_s: 0.3, spin_dps: 30, strength: 1, solid: 0.5 }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 1, from: ground, spread_m: [0.9, 1.5], up_mps: [0.9, 1.6], swirl_dps: 80, size_m: [0.15, 0.1], life_s: [1, 1.5], every_s: 0.16, solid: 0.55 }
+      - { as: motes, draw: glow, tint: deep, count: 3, from: ground, spread_m: [0.4, 1.6], up_mps: [1, 2.4], swirl_dps: 60, size_m: [0.1, 0.03], life_s: [0.8, 1.4], every_s: 0.12, strength: 1.5, solid: 0.5, rich: true }
+      - { as: ribbon, draw: helix, radius_m: 0.95, width_m: 0.16, height_m: 2.4, sweep_deg: 540, life_s: 1.3, every_s: 0.75, strength: 0.7, solid: 0.4, rich: true }
+  travel_stone:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 2.1, hold: true, write_s: cast, out_s: 0.6, spin_dps: -16, strength: 0.85, solid: 0.45 }
+      - { as: ribbon, draw: pillar, width_m: 1.5, height_m: 9, hold: true, out_s: 0.6, strength: 0.55, solid: 0.1 }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 1, from: ground, spread_m: [0.7, 1], up_mps: [1.2, 1.9], swirl_dps: 70, size_m: [0.17, 0.12], life_s: [1.6, 2.2], every_s: 0.24, solid: 0.55, rich: true }
+  arrive:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.8, life_s: 1.7, out_s: 1.1, delay_s: 0.15, strength: 1, solid: 0.5 }
+      - { as: mark, draw: wave, radius_m: 3.6, life_s: 0.75, delay_s: 0.15, strength: 0.85, solid: 0.35 }
+      - { as: ribbon, draw: pillar, width_m: 2.2, height_m: 7, life_s: 1.1, out_s: 0.9, delay_s: 0.1, strength: 0.8, solid: 0.12 }
+      - { as: motes, draw: glow, tint: deep, count: 22, from: ground, spread_m: [0.2, 0.7], speed_mps: [0.8, 2.6], up_mps: [0.6, 2.8], gravity: 1.5, drag: 1.6, size_m: [0.13, 0.04], life_s: [0.8, 1.6], delay_s: 0.15, strength: 1.6, solid: 0.5 }
+      - { as: light, intensity: 11, height_m: 1.6, life_s: 1, delay_s: 0.15 }
+  awaken:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 3.4, life_s: 4.2, out_s: 1.4, write_s: 1.3, spin_dps: 12, strength: 1.1, solid: 0.5 }
+      - { as: mark, draw: runes, radius_m: 1.9, life_s: 3.8, out_s: 1.2, write_s: 0.9, delay_s: 0.3, spin_dps: -20, strength: 0.9, solid: 0.45, rich: true }
+      - { as: motes, draw: rune, tint: deep, strength: 1.5, count: 16, from: ground, spread_m: [0.9, 1.8], up_mps: [1, 2.8], swirl_dps: 80, size_m: [0.26, 0.17], life_s: [2, 3.2], delay_s: 0.9, solid: 0.55 }
+      - { as: light, intensity: 16, height_m: 2.6, life_s: 3, delay_s: 0.8 }
+
+  # --- things -----------------------------------------------------------------------------------------
+  drop:
+    palette: beacon
+    layers:
+      - { as: mark, draw: flash, radius_m: 0.95, life_s: 0.6, strength: 0.7, solid: 0.35 }
+      - { as: motes, draw: glint, count: 1, from: body, size_m: [0.9, 0.35], life_s: [0.35, 0.45], solid: 0.25 }
+      - { as: motes, draw: spark, tint: deep, count: 7, from: ground, spread_m: [0, 0.15], speed_mps: [0.7, 1.5], up_mps: [1.8, 3], gravity: 9, size_m: [0.05, 0.02], life_s: [0.4, 0.65], strength: 1.4, solid: 0.6 }
+  pickup:
+    palette: beacon
+    layers:
+      - { as: ribbon, draw: bolt, radius_m: 0.18, width_m: 0.2, height_m: 0.6, sweep_deg: 260, count: 2, out_s: 0.22, strength: 1.1, solid: 0.45 }
+      - { as: motes, draw: glow, count: 5, from: ground, spread_m: [0.05, 0.3], up_mps: [0.5, 1.4], size_m: [0.1, 0.03], life_s: [0.3, 0.55], strength: 1.4, solid: 0.5 }
+  picked:
+    palette: beacon
+    layers:
+      - { as: motes, draw: glint, count: 1, from: body, size_m: [0.75, 0.3], life_s: [0.25, 0.3], solid: 0.25, follow: true }
+  chest_open:
+    palette: beacon
+    layers:
+      - { as: mark, draw: flash, radius_m: 1.6, life_s: 1.1, strength: 0.7, solid: 0.3 }
+      - { as: ribbon, draw: pillar, width_m: 1.2, height_m: 2.4, life_s: 1.2, out_s: 0.8, strength: 0.7, solid: 0.12 }
+      - { as: motes, draw: glow, tint: deep, count: 12, from: head, spread_m: [0, 0.45], speed_mps: [0, 0.3], up_mps: [0.5, 1.4], swirl_dps: 40, size_m: [0.1, 0.03], life_s: [0.8, 1.5], strength: 1.5, solid: 0.5 }
+      - { as: motes, draw: glint, count: 3, from: head, spread_m: [0.1, 0.5], up_mps: [0.1, 0.6], size_m: [0.45, 0.2], life_s: [0.4, 0.7], solid: 0.25 }
+
+  # --- death and return --------------------------------------------------------------------------------
+  mob_death:
+    palette: soul
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 7, from: ground, spread_m: [0.2, 0.7], speed_mps: [0.4, 1.1], up_mps: [0.1, 0.4], drag: 2, size_m: [0.3, 0.9], life_s: [0.6, 1.1], delay_s: 0.35, strength: 0.9, solid: 0.65, rich: true }
+      - { as: motes, draw: glow, tint: deep, count: 12, from: ground, spread_m: [0.1, 0.6], up_mps: [0.5, 1.5], swirl_dps: 60, size_m: [0.13, 0.03], life_s: [0.9, 1.8], delay_s: 0.45, strength: 1.4, solid: 0.55 }
+  player_death:
+    palette: death
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.4, life_s: 2.6, out_s: 1.6, write_s: 0.8, delay_s: 0.4, spin_dps: -8, strength: 0.6, solid: 0.55 }
+      - { as: motes, draw: glow, tint: deep, count: 14, from: ground, spread_m: [0.1, 0.7], up_mps: [0.4, 1.3], swirl_dps: 45, size_m: [0.12, 0.03], life_s: [1.2, 2.4], delay_s: 0.6, strength: 1.3, solid: 0.5 }
+      - { as: motes, draw: smoke, tint: matter, count: 5, from: ground, spread_m: [0.2, 0.6], speed_mps: [0.4, 0.9], up_mps: [0.1, 0.3], drag: 2, size_m: [0.3, 0.8], life_s: [0.6, 1], delay_s: 0.45, solid: 0.65, rich: true }
+  revive:
+    palette: beacon
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.7, life_s: 2, out_s: 0.8, write_s: 0.4, delay_s: 0.15, spin_dps: 22, strength: 1, solid: 0.5 }
+      - { as: ribbon, draw: pillar, width_m: 2, height_m: 6, life_s: 1.6, out_s: 1.1, delay_s: 0.15, strength: 0.8, solid: 0.12 }
+      - { as: ribbon, draw: helix, radius_m: 0.85, width_m: 0.19, height_m: 2.2, sweep_deg: 520, count: 2, life_s: 1.2, delay_s: 0.25, solid: 0.4, follow: true, rich: true }
+      - { as: motes, draw: glow, tint: deep, count: 16, way: in, from: body, spread_m: [1.4, 2.4], up_mps: [-0.8, 1.6], swirl_dps: 120, size_m: [0.05, 0.13], life_s: [0.6, 1.1], delay_s: 0.1, strength: 1.6, solid: 0.5 }
+      - { as: light, intensity: 10, height_m: 1.5, life_s: 1.2, delay_s: 0.2 }
+
+  # --- invasion -----------------------------------------------------------------------------------------
+  raider_comes:
+    palette: ash
+    layers:
+      - { as: mark, draw: cracks, radius_m: 1.5, life_s: 2, out_s: 0.9, strength: 1.3, solid: 0.3 }
+      - { as: ribbon, draw: pillar, tint: deep, width_m: 1.1, height_m: 3.4, life_s: 0.9, out_s: 0.7, strength: 0.7, solid: 0.15, rich: true }
+      - { as: motes, draw: smoke, tint: matter, count: 7, from: ground, spread_m: [0.2, 0.7], speed_mps: [0.4, 1.2], up_mps: [0.5, 1.3], drag: 1.6, size_m: [0.4, 1.1], life_s: [0.7, 1.3], solid: 0.75 }
+      - { as: motes, draw: spark, tint: deep, count: 9, from: ground, spread_m: [0.1, 0.6], speed_mps: [0.4, 1.4], up_mps: [1.6, 3.4], gravity: 4, size_m: [0.06, 0.02], life_s: [0.5, 0.9], strength: 1.6, solid: 0.6, rich: true }
+
+families:
+  physical: { release: strike, hit: hit }
+  arcane:
+    { cast: rune_cast, fly: spark_fly, hit: spark_hit, gain: ward, heal: mending, tick: heal_tick }
+  frost: { cast: rune_cast, fly: frost_fly, hit: frost_hit }
+  nature: { cast: mending_cast, hit: venom_hit, heal: mending, gain: second_wind, tick: heal_tick }
+  guard: { cast: rune_cast, hit: hit, heal: mending, gain: iron_skin }
+
+skills:
+  skill.heavy_blow: { release: heavy_swing, hit: heavy_hit }
+  skill.hamstring: { release: low_swing, hit: hamstring_hit }
+  skill.iron_skin: { gain: iron_skin, aura: iron_aura }
+  skill.battle_cry: { gain: battle_cry }
+  skill.second_wind: { gain: second_wind }
+  skill.spark_rune: { cast: rune_cast, fly: spark_fly, hit: spark_hit }
+  skill.frost_rune: { fly: frost_fly, hit: frost_hit, aura: frost_aura }
+  skill.ward_rune: { gain: ward, aura: ward_aura }
+  skill.mending_rune: { cast: mending_cast, heal: mending }
+  skill.rune_burst: { cast: burst_cast, fly: burst_fly, hit: burst_hit }
+  skill.venom_bite: { hit: venom_hit, tick: venom_tick }
+  skill.weaver_web: { release: web_hit, fly: web_fly, hit: web_hit }
+  skill.shell_harden: { hit: hit, gain: shell }
+
+moments:
+  strike: strike
+  claws: claws
+  bolt: bolt
+  bolt_hit: bolt_hit
+  hit: hit
+  crit: crit
+  rooted: web
+  burn: burn
+  using: using
+  level_up: level_up
+  quest_done: quest_done
+  quest_done_second: quest_done_second
+  quest_accepted: quest_accepted
+  quest_step: quest_step
+  quest_count: quest_count
+  travel: travel
+  travel_stone: travel_stone
+  arrive: arrive
+  awaken: awaken
+  drop: drop
+  pickup: pickup
+  picked: picked
+  chest_open: chest_open
+  mob_death: mob_death
+  player_death: player_death
+  revive: revive
+  raider_comes: raider_comes

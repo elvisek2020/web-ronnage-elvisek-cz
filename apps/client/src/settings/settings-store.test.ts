@@ -134,6 +134,15 @@ describe('parseStoredSettings', () => {
     expect(parseStoredSettings(JSON.stringify(hidden)).interface.hideHead).toBe(true);
   });
 
+  it('gives a record from before it the switch for the next attacker, on, and keeps the rest', () => {
+    const { nextAttacker: _next, ...controls } = { ...DEFAULT_SETTINGS.controls, autoLoot: false };
+    const load = (record: object) =>
+      parseStoredSettings(JSON.stringify({ ...DEFAULT_SETTINGS, controls: record })).controls;
+    expect(load(controls)).toEqual({ ...controls, nextAttacker: true });
+    expect(load({ ...controls, nextAttacker: false }).nextAttacker).toBe(false);
+    expect(load({ ...controls, nextAttacker: 'no' }).nextAttacker).toBe(true);
+  });
+
   it('salvages when the version is missing and fills missing sections', () => {
     const raw = JSON.stringify({ graphics: { quality: 'medium' } });
     expect(parseStoredSettings(raw)).toEqual({

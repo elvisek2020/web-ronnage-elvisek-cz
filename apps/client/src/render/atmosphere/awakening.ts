@@ -1,7 +1,8 @@
 /**
  * M6.2 waystone awakening (docs/milestones/M6.2.md §10.4, bible §11 "probuzení kamene"): a short
  * burst of turquoise light when the own character discovers a waystone - a column of light that
- * shoots up and fades, a ring sweeping over the ground and sparks spiralling up. Purely visual,
+ * shoots up and fades (soft at its sides, never a tube), a wave sweeping over the ground and sparks
+ * spiralling up; the writing round the stone comes from `render/fx` (moment `awaken`). Purely visual,
  * additive and HDR on the composer path (it blooms on `high`). Three draw calls while it plays,
  * none otherwise. `WorldView.playWaystoneAwakening` (W3) calls `Atmosphere.playAwakening`.
  */
@@ -10,12 +11,12 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  CircleGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
   Mesh,
   Points,
-  RingGeometry,
   ShaderMaterial,
   type IUniform,
 } from 'three';
@@ -28,9 +29,14 @@ const COLOR = new Color('#56f0de');
 
 const BEAM_VERTEX = /* glsl */ `
 varying vec2 vUv;
+varying vec3 vSide;
+varying vec3 vView;
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+  vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+  vSide = normalMatrix * vec3( position.x, 0.0, position.z );
+  vView = mv.xyz;
+  gl_Position = projectionMatrix * mv;
 }
 `;
 
@@ -39,13 +45,17 @@ uniform vec3 uColor;
 uniform float uProgress;
 uniform float uTime;
 varying vec2 vUv;
+varying vec3 vSide;
+varying vec3 vView;
 void main() {
+  // Bright where one looks through the middle of it, nothing at its sides.
+  float core = pow( abs( dot( normalize( vSide ), normalize( vView ) ) ), 4.0 );
   // Shoots up in the first 25 %, then fades; bright core near the ground, flowing streaks.
   float rise = smoothstep( 0.0, 0.25, uProgress );
   float fade = 1.0 - smoothstep( 0.45, 1.0, uProgress );
   float top = step( vUv.y, rise );
-  float streak = 0.65 + 0.35 * sin( vUv.y * 40.0 - uTime * 14.0 + vUv.x * 31.4 );
-  float a = top * fade * ( 1.0 - vUv.y ) * streak;
+  float streak = 0.6 + 0.25 * sin( vUv.y * 46.0 - uTime * 9.0 + vUv.x * 25.1327 ) + 0.15 * sin( vUv.y * 90.0 - uTime * 13.0 + vUv.x * 62.8319 );
+  float a = core * top * fade * pow( 1.0 - vUv.y, 1.6 ) * streak * 0.5;
   gl_FragColor = vec4( uColor * a, 1.0 );
   #include <colorspace_fragment>
 }
@@ -56,8 +66,11 @@ uniform vec3 uColor;
 uniform float uProgress;
 varying vec2 vUv;
 void main() {
-  float fade = 1.0 - smoothstep( 0.2, 0.75, uProgress );
-  gl_FragColor = vec4( uColor * fade, 1.0 );
+  float fade = 1.0 - smoothstep( 0.1, 0.75, uProgress );
+  float r = length( vUv - 0.5 ) * 2.0;
+  float crest = smoothstep( 0.9, 0.975, r ) * ( 1.0 - smoothstep( 0.985, 1.0, r ) );
+  float behind = smoothstep( 0.35, 0.98, r ) * step( r, 0.99 );
+  gl_FragColor = vec4( uColor * fade * ( 0.34 * crest + 0.07 * behind * behind ), 1.0 );
   #include <colorspace_fragment>
 }
 `;
@@ -84,8 +97,9 @@ uniform vec3 uColor;
 varying float vAlpha;
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
-  float a = exp( -dot( p, p ) * 4.0 ) * vAlpha;
-  gl_FragColor = vec4( uColor * a * 2.0, 1.0 );
+  float r = dot( p, p );
+  float a = ( exp( - r * 26.0 ) + 0.2 * ( exp( - r * 4.0 ) - 0.018 ) ) * vAlpha;
+  gl_FragColor = vec4( uColor * max( a, 0.0 ), 1.0 );
   #include <colorspace_fragment>
 }
 `;
@@ -133,7 +147,7 @@ export function createWaystoneAwakening(): WaystoneAwakening {
   const beam = new Mesh(beamGeometry, beamMaterial);
   beam.frustumCulled = false;
 
-  const ringGeometry = new RingGeometry(0.85, 1, 64);
+  const ringGeometry = new CircleGeometry(1, 64);
   ringGeometry.rotateX(-Math.PI / 2);
   const ringMaterial = new ShaderMaterial({
     name: 'awakening:ring',

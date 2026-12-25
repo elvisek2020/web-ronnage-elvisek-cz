@@ -2,6 +2,7 @@
 import type { ClientFeature } from '../host/context';
 import { chestFeature } from './chest/feature';
 import { combatFeature } from './combat/feature';
+import { effectsFeature } from './effects/feature';
 import { eventsFeature } from './events/feature';
 import { fameFeature } from './fame/feature';
 import { hazardsFeature } from './hazards/feature';
@@ -14,6 +15,7 @@ import { walkersFeature } from './walkers/feature';
 export const CLIENT_FEATURES: readonly ClientFeature[] = [
   chestFeature,
   combatFeature,
+  effectsFeature,
   eventsFeature,
   fameFeature,
   hazardsFeature,

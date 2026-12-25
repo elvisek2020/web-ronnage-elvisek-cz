@@ -19,6 +19,7 @@ import {
   Vector3,
 } from 'three';
 import type { RenderQuality } from './render-quality';
+import { softRing } from './soft-ring';
 
 /** What the drop markers take from the graphics preset. */
 export interface LootMarkerQuality {
@@ -97,9 +98,10 @@ export function expiryLabelOpacity(elapsedS: number, warningS: number, timeS: nu
 
 // Shared geometries (page lifetime). The beam is a unit-tall open cone standing on y = 0 (scaled to
 // the rarity height); the ring lies flat just above the ground.
-const BEAM_GEOMETRY = new CylinderGeometry(0.05, 0.17, 1, 10, 1, true).translate(0, 0.5, 0);
-const RING_OUTER_M = 0.44;
-const RING_GEOMETRY = new RingGeometry(0.3, RING_OUTER_M, 28).rotateX(-Math.PI / 2);
+const BEAM_GEOMETRY = new CylinderGeometry(0.1, 0.22, 1, 12, 1, true).translate(0, 0.5, 0);
+const RING_OUTER_M = 0.5;
+const RING = { inner: 0.2, outer: RING_OUTER_M, line: 0.4 } as const;
+const RING_GEOMETRY = new RingGeometry(RING.inner, RING_OUTER_M, 40).rotateX(-Math.PI / 2);
 /** Ring height above the terrain (m): avoids z-fighting with the ground. */
 const RING_Y = 0.03;
 
@@ -121,6 +123,37 @@ export function layRingOnGround(
     .set(heightAt(x - r, z) - heightAt(x + r, z), 2 * r, heightAt(x, z - r) - heightAt(x, z + r))
     .normalize();
   ring.quaternion.setFromUnitVectors(UP, groundNormal);
+}
+
+/** Light instead of a coloured cone: bright in the middle, soft at its sides, gone at the top. */
+function softBeam(material: MeshBasicMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vBeamAt;\nvarying vec3 vBeamSide;',
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vBeamAt = vec3( mvPosition.xyz );
+        vBeamSide = vec3( normalMatrix * normalize( vec3( position.x, 0.0, position.z ) ) );
+        vBeamHigh = position.y;`,
+      )
+      .replace('varying vec3 vBeamSide;', 'varying vec3 vBeamSide;\nvarying float vBeamHigh;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vBeamAt;\nvarying vec3 vBeamSide;\nvarying float vBeamHigh;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float beamFacing = abs( dot( normalize( vBeamSide ), normalize( vBeamAt ) ) );
+        diffuseColor.a *= pow( beamFacing, 2.6 ) * pow( 1.0 - vBeamHigh, 1.5 ) * ( 1.0 + 2.2 * exp( - vBeamHigh * 9.0 ) ) * 1.5;`,
+      );
+  };
+  material.customProgramCacheKey = () => 'loot-beam';
 }
 
 type MarkerKind = 'beam' | 'ring';
@@ -196,6 +229,8 @@ export class LootMarkers {
           ? { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }
           : {}),
       });
+      if (kind === 'ring') softRing(material, RING);
+      else softBeam(material);
       material.userData.baseOpacity = base;
       this.materials.set(key, material);
     }

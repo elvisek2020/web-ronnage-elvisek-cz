@@ -25,7 +25,8 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `ui/window-stage.ts` | provedení v HUD: ztmavení (`.rl-scrim`), místo pro chat a oznámení, posun obrazu                              |
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
-Funkce ve složkách (`features/<id>/`): `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (proč útok skončil sám), `events`, `fame`, `hazards`,
+Funkce ve složkách (`features/<id>/`): `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (další útočník po smrti cíle, proč útok skončil sám),
+`effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `fame`, `hazards`,
 `look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
 a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zatím sám skládá části
 `quests`, `skills`, `character` a `map`: stejný tvar `ClientFeature`, jen bez vlastní složky. Co funkce kreslí ve 3D světě, je její
@@ -69,7 +70,7 @@ a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zat�
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → quests → fame → hazards → look → map → skills →
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → effects → quests → fame → hazards → look → map → skills →
 travel → voices → walkers. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
@@ -93,6 +94,7 @@ se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo
 | `MAP`, `VEIL`, `STAFF_COMMANDS`, `DROPS`, `CLASS_COLORS`, `FIRST_STEPS` | jádro         | přepnutí mapy, závoj před skokem, příkazy správců, kořist kolem, barvy tříd, průvodce |
 | `QUEST_GUIDE`, `QUESTS_IN_TALK`                                         | jádro (úkoly) | fronta oznámení a cíl úkolů pro cestování; stránky úkolů a potřebné věci pro rozhovor |
 | `WORLD_CLOCK`                                                           | jádro         | `sync(časServeru, Date.now() při příchodu)`: posune `ctx.clock` i oblohu; jen walkers |
+| `AIM`                                                                   | jádro         | cíl vlastní postavy, drží-li hráč klávesy pohybu, výběr a útok; jen combat            |
 | `NPC_TALK`                                                              | npc           | kdo je do 14 m, začátek a konec rozhovoru, okno jako jeho host (viz níž)              |
 | `WALKERS`                                                               | walkers       | kde je člověk, který chodí; ptají se úkoly, klik do mapy a monitor výkonu             |
 | `OPEN_SHOP`                                                             | npc           | odmítnutá změna batohu patří obchodu, `I` dá fokus do jeho batohu                     |
@@ -234,7 +236,7 @@ dispose: () => layer && world?.removeLayer(layer),
 | Háček                    | Kdy                                                                 | Kdo ho má dnes                                               |
 | ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                                |
-| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy, look                                  |
+| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy, look, combat                          |
 | `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel, look |
 | `zoneChanged(zóna)`      | `welcome`                                                           | travel, chest                                                |
 | `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat                                |

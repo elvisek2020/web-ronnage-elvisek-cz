@@ -17,7 +17,7 @@ import type {
   SkillApproachMessage,
 } from '@ronnage/protocol';
 import { composeSpeedMps } from '@ronnage/shared';
-import { defaultHotbar, hotbarSlotsOf } from './catalog';
+import { defaultHotbar, hotbarSlotsOf, skillOf } from './catalog';
 import { HotbarOutbox, type HotbarSet } from './hotbar-outbox';
 
 /** A running timer at some moment: what is left and the full length (ms). */
@@ -56,6 +56,8 @@ export const CAST_INTERRUPTED_SHOW_MS = 900;
  * skills for the rest of the visit. The server's `cast_end` normally arrives within one tick.
  */
 export const CAST_STALE_SLACK_MS = 2000;
+/** The answer to a cast for oneself or a friend (`cast` or a refusal) is surely here after this long (ms). */
+const AID_ANSWER_MS = 1000;
 
 /**
  * §9.10: the speed the steering prediction uses, composed in the server's order by the shared
@@ -100,6 +102,8 @@ export class SkillClientState {
   /** The own cast (null = none), and a recently interrupted one for the "Přerušeno" flash. */
   cast: OwnCast | null = null;
   interrupted: { skillId: string; atMs: number } | null = null;
+  /** When a cast for oneself or a friend was asked for (`skill_use` went out). */
+  aidAskedMs = Number.NEGATIVE_INFINITY;
   /** Own `effects.moveFactor` (1 = none). */
   moveFactor = 1;
   private gcd: Anchored | null = null;
@@ -130,6 +134,7 @@ export class SkillClientState {
     this.approach = null;
     this.cast = null;
     this.interrupted = null;
+    this.aidAskedMs = Number.NEGATIVE_INFINITY;
     this.moveFactor = 1;
     this.gcd = null;
     this.cooldowns.clear();
@@ -231,8 +236,16 @@ export class SkillClientState {
     return this.cast;
   }
 
+  /** A cast for oneself or a friend runs or is on its way to the server: an attack would break it off. */
+  helping(nowMs: number): boolean {
+    const cast = this.castAt(nowMs);
+    if (!cast) return nowMs - this.aidAskedMs < AID_ANSWER_MS;
+    return skillOf(this.catalog, cast.skillId)?.target !== 'enemy';
+  }
+
   startCast(message: CastMessage, nowMs: number): void {
     this.approach = null;
+    this.aidAskedMs = Number.NEGATIVE_INFINITY;
     this.cast = {
       skillId: message.skillId,
       targetId: message.targetId,

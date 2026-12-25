@@ -182,7 +182,8 @@ vodě a maják popisuje [client-town-life.md](client-town-life.md).
 ## Probuzení cestovního kamene
 
 `Atmosphere.playAwakening(x, y, z, holdAtS?)` přehraje 3,6 s dlouhý tyrkysový záblesk: sloup
-světla vystřelí vzhůru a vybledne, po zemi se rozběhne kruh a vzhůru se točí jiskry. Aditivní,
+světla (po stranách měkký, ne trubka) vystřelí vzhůru a vybledne, po zemi se rozběhne vlna a vzhůru se točí jiskry; písmo kolem
+kamene přidá `render/fx` ([client-effects.md](client-effects.md)). Aditivní,
 s composerem v HDR (na vysoké kvalitě kvete), tři kreslicí volání jen během efektu. Volá ho
 `WorldView.playWaystoneAwakening` (W3) při objevu kamene; režim fotografie ho ukáže parametrem
 `awaken=<s>` (zastavený v daném čase). Výchozí atmosféra bez YAML ho nemá (no-op).

@@ -1,0 +1,3 @@
+# The required keys of cs.combat.yaml; none of them is part of the broken cases.
+ui.next_attacker.setting: x
+ui.next_attacker.setting_hint: x

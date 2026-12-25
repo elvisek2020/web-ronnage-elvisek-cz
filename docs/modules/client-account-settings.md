@@ -80,6 +80,11 @@ neznámou část přeskočí a svoje části synchronizuje dál, s vyšším for
 otevřená stránka staršího vydání je nechá být. Záznam bez těchto polí nechá hodnoty zařízení, výchozí jsou `false` a 85 %.
 Odložený záznam jiného hráče ze stejného prohlížeče (`parked`) si místo nich vezme výchozí hodnoty, nikdy volbu toho, kdo hrál před ním.
 
+### Formát 2 u `controls`
+
+`controls` má navíc `nextAttacker` (další útočník po zabití, [client-mouse.md](client-mouse.md#další-útočník-featurescombatnext-targetts)), výchozí zapnuto.
+Platí totéž: starší stránka záznam nechá být a záznam bez pole nechá hodnotu zařízení.
+
 ## Jak přidat pole nebo část
 
 - **Nové pole** v `controls`, `camera`, `view` nebo `chat`, nebo nová akce klávesy: zvyš číslo v `SECTION_FORMATS`.

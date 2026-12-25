@@ -63,6 +63,7 @@ import { WILDS_I18N_KEYS } from './wilds-i18n-keys';
 // M6.5
 import { ARMOUR_I18N_KEYS } from './armour-i18n-keys';
 import { CHEST_I18N_KEYS } from './chest-i18n-keys';
+import { COMBAT_I18N_KEYS } from './combat-i18n-keys';
 import { PEOPLE_I18N_KEYS } from './people-i18n-keys';
 import { VOICE_I18N_KEYS } from './voice-i18n-keys';
 
@@ -228,6 +229,7 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...ARMOUR_I18N_KEYS,
     ...PEOPLE_I18N_KEYS,
     ...VOICE_I18N_KEYS,
+    ...COMBAT_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

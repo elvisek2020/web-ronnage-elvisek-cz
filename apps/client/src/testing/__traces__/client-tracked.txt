@@ -6,6 +6,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 2 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
   = windows: -; target: -
 > server quest_update {"change":"accepted","questId":"quest.errand2","entry":{"questId":"quest.errand2","period":"","stage":0,"counts":{}}}
@@ -15,6 +16,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 3 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
   = windows: -; target: -
 > server quest_update {"change":"accepted","questId":"quest.errand3","entry":{"questId":"quest.errand3","period":"","stage":0,"counts":{}}}
@@ -24,6 +26,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 4 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
   = windows: -; target: -
 > server quest_update {"change":"accepted","questId":"quest.errand4","entry":{"questId":"quest.errand4","period":"","stage":0,"counts":{}}}
@@ -33,6 +36,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 5 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
   = windows: -; target: -
 > server quest_update {"change":"accepted","questId":"quest.errand5","entry":{"questId":"quest.errand5","period":"","stage":0,"counts":{}}}
@@ -42,6 +46,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 6 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
   = windows: -; target: -
 > server quest_update {"change":"accepted","questId":"quest.errand6","entry":{"questId":"quest.errand6","period":"","stage":0,"counts":{}}}
@@ -51,6 +56,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) 7 J quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand1.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
   = windows: -; target: -
 > server quest_update {"change":"accepted","questId":"quest.errand7","entry":{"questId":"quest.errand7","period":"","stage":0,"counts":{}}}
@@ -60,6 +66,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
   = windows: -; target: -
 > key KeyJ (quests)
   people.setPlatesHidden(true)
@@ -141,6 +148,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   audio.ui("quest_progress")
+  world.showOwnMoment("quest_count")
   hud tracker: ui.quests.title ui.quests.turn_in(npc.smith.name) ui.quests.distance(35) 7 J quest.errand3.name ui.quests.turn_in(npc.smith.name) quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand7.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
   hud gained: ui.quests.kill(mob.wolf.name) ui.quests.count(2,2) | ui.quests.ready_row(npc.smith.name)
   = windows: -; target: -

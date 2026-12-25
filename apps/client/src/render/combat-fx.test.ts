@@ -7,7 +7,7 @@ import {
   LUNGE_M,
   LUNGE_S,
   deathPose,
-  flashActive,
+  flashLevel,
   floatState,
   floatingTextFor,
   lungeOffset,
@@ -84,8 +84,10 @@ describe('lunge, flash and death timing', () => {
   });
 
   it('flashes briefly', () => {
-    expect(flashActive(0)).toBe(true);
-    expect(flashActive(FLASH_S)).toBe(false);
+    expect(flashLevel(0)).toBe(1);
+    expect(flashLevel(FLASH_S / 2)).toBeCloseTo(0.25);
+    expect(flashLevel(FLASH_S)).toBe(0);
+    expect(flashLevel(-0.1)).toBe(0);
   });
 
   it('falls on the side, then fades corpses but not players', () => {

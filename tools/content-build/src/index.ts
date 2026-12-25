@@ -31,6 +31,7 @@ import {
   BalanceSchema,
   CharacterVisualsSchema,
   CONTENT_COLLECTIONS,
+  EffectsVisualsSchema,
   EnvironmentVisualsSchema,
   BotsContentSchema,
   EventsContentSchema,
@@ -92,6 +93,7 @@ import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './que
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
+import { checkEffects } from './effects';
 import { checkWardrobe } from './wardrobe'; // M6.5
 import { checkWilds } from './wilds'; // M4.18
 import { checkWorldIds } from './world-ids'; // M4.17
@@ -171,6 +173,8 @@ const ENVIRONMENT_VISUALS_FILE = 'visuals/environment.yaml';
 const ATMOSPHERE_VISUALS_FILE = 'visuals/atmosphere.yaml';
 /** M6.5: optional clothes of the players. */
 const WARDROBE_VISUALS_FILE = 'visuals/wardrobe.yaml';
+/** Optional looks of the actions (docs/modules/client-effects.md). */
+const EFFECTS_VISUALS_FILE = 'visuals/effects.yaml';
 /** M4.6: first-steps guide (required, client only). */
 const TUTORIAL_FILE = 'tutorial.yaml';
 
@@ -224,6 +228,12 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     contentDir,
     WARDROBE_VISUALS_FILE,
     WardrobeSchema,
+    issues,
+  );
+  const effects = await loadOptionalSingle(
+    contentDir,
+    EFFECTS_VISUALS_FILE,
+    EffectsVisualsSchema,
     issues,
   );
   const tutorial = await loadSingle(contentDir, TUTORIAL_FILE, TutorialSchema, issues);
@@ -409,6 +419,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       }),
     );
   }
+  if (effects) issues.push(...checkEffects(effects, loaded.skills));
   const extraI18nSources: Loaded<unknown>[] = [
     appearance,
     characterVisuals,
@@ -484,6 +495,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       ...(environmentVisuals ? { environment: environmentVisuals.value } : {}),
       ...(atmosphereVisuals ? { atmosphere: atmosphereVisuals.value } : {}),
       ...(wardrobe ? { wardrobe: wardrobe.value } : {}),
+      ...(effects ? { effects: effects.value } : {}),
     },
     tutorial: tutorial.value,
     i18n,

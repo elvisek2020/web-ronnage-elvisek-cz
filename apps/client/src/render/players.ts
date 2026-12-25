@@ -29,6 +29,7 @@ import { piecesOfWorn, withoutHead } from './figures/wardrobe/pieces';
 import { InterpolationBuffer, type Pose } from './interpolation';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { FadeIns } from './fade-in';
+import { softRing } from './soft-ring';
 import { lerpAngle, smoothingFactor } from './smoothing';
 import { botSign } from '../ui/bot-sign';
 import { sittingLabelKey } from '../ui/rest-model';
@@ -56,17 +57,21 @@ const RING_QUIET_OPACITY = 0.28;
 
 /** Outer edge of the ring under the own character (m). */
 export const SELF_RING_M = 0.92;
-const ringGeometry = new RingGeometry(0.72, SELF_RING_M, 28);
-const ringMaterial = new MeshBasicMaterial({
-  color: 0xf4dc8a,
-  transparent: true,
-  opacity: RING_OPACITY,
-  depthWrite: false,
-  // Stays visible on bumpy ground (cosmetic heights vary within the ring's radius).
-  polygonOffset: true,
-  polygonOffsetFactor: -4,
-  polygonOffsetUnits: -4,
-});
+const SELF_RING_INNER_M = 0.62;
+const ringGeometry = new RingGeometry(SELF_RING_INNER_M, SELF_RING_M, 48);
+const ringMaterial = softRing(
+  new MeshBasicMaterial({
+    color: 0xf4dc8a,
+    transparent: true,
+    opacity: RING_OPACITY,
+    depthWrite: false,
+    // Stays visible on bumpy ground (cosmetic heights vary within the ring's radius).
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  }),
+  { inner: SELF_RING_INNER_M, outer: SELF_RING_M, line: 0.82 },
+);
 
 interface Figure {
   root: Group;
@@ -204,9 +209,9 @@ export class PlayerFigures {
   }
 
   /** The figure was hit (combat event `dst`, not a miss): flash and hit clip. */
-  hit(id: number, nowMs: number): boolean {
+  hit(id: number, nowMs: number, landsMs = nowMs): boolean {
     const figure = this.figures.get(id);
-    figure?.character.hit(nowMs);
+    figure?.character.hit(nowMs, landsMs);
     return figure !== undefined;
   }
 
@@ -254,6 +259,30 @@ export class PlayerFigures {
 
   private plateShown(id: number): boolean {
     return !this.quiet && !(this.ownPlateHidden && id === this.selfId);
+  }
+
+  /** Its class fights with spells (`attack_anim: cast`). */
+  shoots(id: number): boolean {
+    const classId = this.figures.get(id)?.last.classId;
+    const classes = this.catalog?.classes ?? {};
+    return (
+      classId !== undefined &&
+      Object.hasOwn(classes, classId) &&
+      classes[classId]!.attack_anim === 'cast'
+    );
+  }
+
+  /** The living figure nearest to a point, within `radiusM`. */
+  nearest(x: number, z: number, radiusM: number): ReturnType<PlayerFigures['position']> {
+    let best: number | null = null;
+    let bestM = radiusM;
+    for (const [id, f] of this.figures) {
+      const metres = Math.hypot(f.x - x, f.z - z);
+      if (f.last.dead || metres > bestM) continue;
+      best = id;
+      bestM = metres;
+    }
+    return best === null ? null : this.position(best);
   }
 
   /** Every figure except the own one (it cannot be selected by clicking). */

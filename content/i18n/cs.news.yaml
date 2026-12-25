@@ -8,6 +8,13 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_1630:
+    title: Nové efekty a boj, který jde dál
+    l1: Kouzla a údery vypadají jinak. Runy se píšou na zem, střely letí k cíli a po těžké ráně praskne půda.
+    l2: Cestovní kámen se při cestě rozsvítí i s postavou. Nová úroveň, úkoly, kořist a truhly mají vlastní světlo.
+    l3: Mág střílí i obyčejným útokem. Dřív u něj nebylo vidět nic.
+    l4: Když tvůj cíl padne a útočí na tebe někdo další, hra ho sama zaměří a boj pokračuje.
+    l5: Přechod na dalšího útočníka jde vypnout v Nastavení, Ovládání.
   v20261225_1330:
     title: Dvě opravy pro iPad
     l1: Po ťuknutí do chatu jde na iPadu dál chodit, útočit i mluvit s lidmi. Dřív pomohlo až nové načtení hry.

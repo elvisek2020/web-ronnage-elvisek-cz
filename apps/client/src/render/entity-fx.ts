@@ -8,13 +8,13 @@
  * fade remain here.
  */
 import { Color, type Material, type Object3D } from 'three';
-import { FLASH_S, LUNGE_S, deathPose, flashActive, lungeOffset } from './combat-fx';
+import { LUNGE_S, deathPose, flashLevel, lungeOffset } from './combat-fx';
 
 /** M4.15: a model that arrives after its figure is on screen fades in over this time (s). */
 export const MODEL_FADE_IN_S = 0.25;
 
-const FLASH_LEVEL = 0.75;
-const FLASH_COLOR = new Color().setScalar(FLASH_LEVEL);
+/** Added to the body's own light at the moment of the blow. */
+const FLASH_COLOR = new Color(0.26, 0.14, 0.06);
 
 export interface EntityFxOptions {
   /** Fade out after falling (mob corpses). */
@@ -118,14 +118,16 @@ export class EntityFx {
       this.body.position.z = lungeS < LUNGE_S ? lungeOffset(lungeS) : 0;
     }
 
-    const flashS = (nowMs - this.flashAtMs) / 1000;
-    const flashing = flashS < FLASH_S && flashActive(flashS);
-    if (flashing !== this.flashing) {
-      this.flashing = flashing;
+    const flash = flashLevel((nowMs - this.flashAtMs) / 1000);
+    if (flash > 0 || this.flashing) {
+      this.flashing = flash > 0;
       for (const [material, original] of this.originals) {
         const emissive = emissiveOf(material);
         if (!emissive || !original.emissive) continue;
-        emissive.copy(flashing ? FLASH_COLOR : original.emissive);
+        emissive.copy(original.emissive);
+        emissive.r += FLASH_COLOR.r * flash;
+        emissive.g += FLASH_COLOR.g * flash;
+        emissive.b += FLASH_COLOR.b * flash;
       }
     }
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   TAB_CYCLE_MS,
+  TAB_PICKED_MS,
   TabCycle,
+  attackerOrder,
   inPicture,
   tabOrder,
   type TabCandidate,
@@ -50,6 +52,18 @@ describe('tabOrder', () => {
     expect(tabOrder(mobs, VIEW)).toEqual([4]);
     expect(tabOrder([], VIEW)).toEqual([]);
   });
+});
+
+it('attackerOrder: only who attacks me, those in the picture first, at any place in it', () => {
+  const mobs = [mob(1, 0, 3), mob(2, 0, 12), mob(3, 0, 9), mob(4, 0, -2)];
+  for (const m of mobs) m.attacksMe = m.id !== 1;
+  const behind = mobs[3];
+  if (behind) behind.visible = false;
+  const order = (...fallen: number[]) => attackerOrder(mobs, VIEW, new Set(fallen));
+  expect(order()).toEqual([3, 2]);
+  // Behind the camera when those in the picture have just died.
+  expect(order(3, 2)).toEqual([4]);
+  expect(order(3, 2, 4)).toEqual([]);
 });
 
 describe('inPicture', () => {
@@ -109,6 +123,30 @@ describe('TabCycle', () => {
     const third = mobs[2];
     if (third) third.attacksMe = true;
     expect(cycle.next(mobs, VIEW, 1, 300)).toBe(3);
+  });
+
+  it('a press right after the game has chosen the next attacker keeps him, the next one goes on', () => {
+    const cycle = new TabCycle();
+    const mobs = [mob(1, 0, 3), mob(2, 0, 6), mob(3, 0, 9)];
+    cycle.picked(2, 1000);
+    expect(cycle.next(mobs, VIEW, 2, 1000 + TAB_PICKED_MS - 1)).toBe(2);
+    expect(cycle.next(mobs, VIEW, 2, 1000 + TAB_PICKED_MS)).toBe(1);
+    // Somebody else is selected by now, or the press comes later: it is meant as ever.
+    cycle.picked(2, 9000);
+    expect(cycle.next(mobs, VIEW, 3, 9100)).toBe(1);
+    cycle.picked(2, 19_000);
+    expect(cycle.next(mobs, VIEW, 2, 19_000 + TAB_PICKED_MS)).toBe(1);
+  });
+
+  it('knows an attack of the game itself that came too late, for a moment', () => {
+    const cycle = new TabCycle();
+    const [dead, far] = [{ reason: 'target_dead' }, { reason: 'out_of_range' }];
+    expect(cycle.missed(dead, 0)).toBe(false);
+    cycle.picked(2, 1000);
+    cycle.next([mob(2, 0, 3)], VIEW, 2, 1100);
+    expect(cycle.missed(dead, 1500)).toBe(true);
+    expect(cycle.missed(far, 1500)).toBe(false);
+    expect(cycle.missed(dead, 3100)).toBe(false);
   });
 
   it('with one creature it stays on it, with none it selects nothing', () => {

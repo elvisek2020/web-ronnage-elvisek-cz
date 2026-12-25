@@ -20,7 +20,8 @@ export type SyncedSectionName = Exclude<SettingsSectionName, 'pins'>;
 
 /** Versions of `data` this client writes and understands. */
 export const SECTION_FORMATS: Readonly<Record<SyncedSectionName, number>> = {
-  controls: 1,
+  // 2: `nextAttacker`.
+  controls: 2,
   camera: 1,
   // 2 (M6.5): `hideHead`.
   view: 2,

@@ -48,6 +48,7 @@ import {
   withAutoLoot,
   withBindings,
   withClickAttack,
+  withNextAttacker,
   withInterfaceToggle,
   withKeySet,
   withUiScale,
@@ -112,6 +113,13 @@ export function createControlsSection(
     text: autoLootRadius === null ? '' : t('ui.auto_loot.setting_hint', { radius: autoLootRadius }),
   });
   autoLootHint.hidden = autoLootRadius === null;
+
+  // The next attacker after a kill (`features/combat/next-target.ts`).
+  const nextAttacker = createSwitchRow(t('ui.next_attacker.setting'));
+  nextAttacker.input.setAttribute('data-testid', 'setting-next-attacker');
+  nextAttacker.input.addEventListener('change', () =>
+    update((s) => withNextAttacker(s, nextAttacker.input.checked)),
+  );
 
   // M4.8: left click on a creature attacks at once or on the second click.
   const clickAttackName = `${idPrefix}-click-attack`;
@@ -409,6 +417,11 @@ export function createControlsSection(
           alwaysRunHint,
           autoLoot.element,
           autoLootHint,
+          nextAttacker.element,
+          el('p', {
+            className: 'settings__hint settings__hint--toggle',
+            text: t('ui.next_attacker.setting_hint'),
+          }),
         ]),
         settingsCard(t('ui.mouse.click_attack'), [clickAttack]),
         guideSlot,
@@ -440,6 +453,7 @@ export function createControlsSection(
     render(settings) {
       alwaysRun.input.checked = settings.controls.alwaysRun;
       autoLoot.input.checked = settings.controls.autoLoot;
+      nextAttacker.input.checked = settings.controls.nextAttacker;
       for (const option of clickAttackInputs) {
         option.input.checked = option.mode === settings.controls.clickAttack;
       }

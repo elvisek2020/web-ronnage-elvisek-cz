@@ -202,6 +202,11 @@ export function withAutoLoot(settings: ClientSettings, autoLoot: boolean): Clien
   return { ...settings, controls: { ...settings.controls, autoLoot } };
 }
 
+/** „Po zabití přejít na dalšího útočníka“ (`controls.nextAttacker`). */
+export function withNextAttacker(settings: ClientSettings, nextAttacker: boolean): ClientSettings {
+  return { ...settings, controls: { ...settings.controls, nextAttacker } };
+}
+
 /** M4.8: what a left click on a creature does. */
 export function withClickAttack(
   settings: ClientSettings,

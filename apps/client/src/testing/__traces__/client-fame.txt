@@ -169,11 +169,13 @@
 === blows while it is read
 > server combat_events {"tick":1,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false,"heal":true},{"src":7,"dst":21,"dmg":4,"crit":false,"miss":false,"killed":false,"periodic":true}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:false,killed:false,heal:true},{src:7,dst:21,dmg:4,crit:false,miss:false,killed:false,periodic:true}])
   world.showFloatingText(7, "ui.skills.float_heal(4)", "heal")
   world.showFloatingText(21, "4", "dot")
   = windows: fame; target: -
 > server combat_events {"tick":2,"events":[{"src":7,"dst":21,"dmg":4,"crit":false,"miss":false,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:4,crit:false,miss:false,killed:false}])
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
@@ -192,6 +194,7 @@
   = windows: -; target: -
 > server combat_events {"tick":3,"events":[{"src":0,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false,"hazard":"ember"}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:0,dst:7,dmg:4,crit:false,miss:false,killed:false,hazard:"ember"}])
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
@@ -215,6 +218,7 @@
   = windows: -; target: -
 > server combat_events {"tick":2,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:false,killed:false}])
   world.showSwing(21, 7, false)
   world.showFloatingText(7, "4", "taken")
   = windows: fame; target: -

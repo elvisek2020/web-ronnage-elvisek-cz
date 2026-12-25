@@ -406,6 +406,7 @@
   = windows: -; target: -
 > server effects {"entity":7,"list":[{"skillId":"skill.weaver_web","kind":"debuff","remainingMs":2000,"totalMs":2500,"root":true}],"moveFactor":1}
   world.setRooted(7, true)
+  world.showEffects({entity:7,list:[{skillId:"skill.weaver_web",kind:"debuff",remainingMs:2000,totalMs:2500,root:true}],moveFactor:1})
   = windows: -; target: -
 > server steer_ack {"seq":6,"steps":1,"tick":5,"x":30,"z":40,"active":false,"ended":"immobile"}
   world.steerAck({seq:6,steps:1,tick:5,x:30,z:40,active:false,ended:"immobile"})
@@ -415,6 +416,7 @@
   = windows: -; target: -
 > server effects {"entity":7,"list":[],"moveFactor":0.5}
   world.setRooted(7, false)
+  world.showEffects({entity:7,list:[],moveFactor:0.5})
   world.setCameraFollow({heading:1.571,forward:false})
   send steer {"angle":16384,"seq":7,"run":false}
   world.steerIntent(7, 16384, 2.5)

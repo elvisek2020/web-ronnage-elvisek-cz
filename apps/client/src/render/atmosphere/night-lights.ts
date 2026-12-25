@@ -106,6 +106,18 @@ let level = 0;
 /** Brightness of the night lights as they were drawn last, 0 = day, 1 = full night (M6.5: who takes a lantern along). */
 export const nightLightLevel = (): number => level;
 
+/**
+ * Lamps lent for a moment to the effects of a fight (`render/fx`): while one shines (`intensity` above 0, by day too) it takes the
+ * place of the pool's farthest light, so the number of lights and with it the shaders never change.
+ */
+export const FLASH_LIGHTS: readonly {
+  x: number;
+  y: number;
+  z: number;
+  readonly color: Color;
+  intensity: number;
+}[] = [0, 1].map(() => ({ x: 0, y: 0, z: 0, color: new Color(), intensity: 0 }));
+
 /** Currently registered sources (tests, debug). */
 export function nightLightSources(): ReadonlySet<NightLightSource> {
   return sources;
@@ -315,6 +327,15 @@ export function createNightLightPool(): NightLightPool {
         const flicker = 0.9 + 0.1 * Math.sin(timeS * (6.3 + i) + i * 1.7);
         light.intensity = source.intensity * lights * flicker;
       });
+      let last = pool.length - 1;
+      for (const flash of FLASH_LIGHTS) {
+        const light = flash.intensity > 0 ? pool[last] : undefined;
+        if (!light) continue;
+        last -= 1;
+        light.position.set(flash.x, flash.y, flash.z);
+        light.color.copy(flash.color);
+        light.intensity = flash.intensity;
+      }
     },
     setPixelScale(scale) {
       glowUniforms.uPixelScale!.value = scale;

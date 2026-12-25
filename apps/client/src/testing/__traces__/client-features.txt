@@ -9,6 +9,7 @@
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(60) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
   = windows: -; target: -
 > server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  world.setTravelling(4000)
   hud travel: channel
   = windows: -; target: -
 > the connection is over
@@ -170,6 +171,7 @@
   = windows: -; target: -
 > server effects {"entity":7,"list":[{"skillId":"skill.weaver_web","kind":"debuff","remainingMs":60000,"totalMs":60000,"root":true}]}
   world.setRooted(7, true)
+  world.showEffects({entity:7,list:[{skillId:"skill.weaver_web",kind:"debuff",remainingMs:60000,totalMs:60000,root:true}]})
   = windows: -; target: -
 > 300 ms pass
   = windows: -; target: -
@@ -284,6 +286,7 @@
 
 === the veil waits for the last moment of a cast
 > server travel_state {"to":"far","castMs":4000,"remainingMs":600,"cooldownMs":0}
+  world.setTravelling(4000)
   hud travel: channel
   = windows: -; target: -
 > 300 ms pass

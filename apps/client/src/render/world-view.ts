@@ -8,12 +8,20 @@
  * collision grid) and reconciled with `steer_ack`; a per-frame hook lets the app poll the keys
  * before the figure moves; the camera eases behind a figure steered forward (`camera-follow.ts`).
  */
-import type { ConBandRules, WorldGuideWaystone, ZoneScene } from '@ronnage/content-schema';
+import type {
+  ConBandRules,
+  FxMoment,
+  WorldGuideWaystone,
+  ZoneScene,
+} from '@ronnage/content-schema';
+import type { CombatEventMessage, EffectsMessage } from '@ronnage/protocol';
 import type { CollisionGrid, SteerAckSample, SteerReconcileResult } from '@ronnage/shared';
-import { Frustum, Matrix4, Raycaster, Sphere, Vector2, Vector3, type Camera } from 'three';
+import { Color, Frustum, Matrix4, Raycaster, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
+import { rarityColor } from '../inventory/loot-model';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
+import { bakedSkillCatalog } from '../skills/catalog';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
 import { inPicture, type CoverRect, type TabCandidate, type TabView } from '../util/tab-target';
 import {
@@ -33,7 +41,6 @@ import {
 } from './camera-follow';
 import { CameraRig } from './camera-rig';
 import { arrivalViewAt } from './arrival-view';
-import { BurnEffects } from './burn-fx';
 import { ChatBubbles } from './chat-bubbles';
 import { setSharedTextureMaxPx } from './assets/asset-registry';
 import { renderCatalog } from './assets/catalog';
@@ -46,8 +53,8 @@ import {
   type LodEntry,
 } from './figures/figure-lod';
 import { FloatingTexts } from './floating-text';
+import { ActionEffects } from './fx';
 import { LABEL_PRIORITY } from './label-layout';
-import { LevelUpEffects } from './level-up-fx';
 import { LootFigures } from './loot';
 import { lootMarkerQuality } from './loot-beams';
 import { MobFigures, type Foe } from './mobs';
@@ -68,7 +75,6 @@ import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
 import { SelfGaze } from './self-gaze';
 import { SelfMotion } from './self-motion';
-import { SkillEffects } from './skill-fx';
 import { Townsfolk } from './townsfolk';
 import { WaystoneLabels } from './waystone-labels';
 import { setWorldCover } from './world-cover';
@@ -83,8 +89,8 @@ const CAMERA_FOLLOW_RATE = 6;
 const LOD_INTERVAL_S = 0.25;
 /** M4.15: props this close must have their final look before the loading screen goes away (m). */
 const READY_PROPS_M = 60;
-/** M6.1: glow of the own character at a quest object. */
-const USING_VFX = 'frost';
+/** The stone a character calls stands this near (m). */
+const CALLED_STONE_M = 8;
 const NO_WAYSTONES: readonly WorldGuideWaystone[] = [];
 /** M6: reach of the talk key in a build without the people guide (nobody is there then). */
 const NO_PROMPT_M = 0;
@@ -149,11 +155,8 @@ export class WorldView {
   private readonly plateBuffer: NameplateRef[] = [];
   /** Frame time of the current frame (the declutter eases shifts with it). */
   private frameDtS = 0;
-  private readonly levelUps: LevelUpEffects;
-  /** M7: cast glows, impact bursts and root rings. */
-  private readonly skillFx: SkillEffects;
-  /** M4.18: sparks at the feet on ground that hurts. */
-  private readonly burns: BurnEffects;
+  /** Looks of the actions (docs/modules/client-effects.md), null in a build without them. */
+  private readonly actions: ActionEffects | null;
   private readonly ring: SelectionRing;
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
@@ -166,6 +169,7 @@ export class WorldView {
   private readonly self = new SelfMotion();
   private readonly view: RenderView;
   private readonly selfPosition = new Vector3();
+  private readonly lootColor = new Color();
   /** Camera position of the current frame (M4.3.1 `WorldScene.updateView`). */
   private readonly cameraPosition = new Vector3();
   /** Where the camera rests when there is no own figure (spawn point of the zone). */
@@ -222,10 +226,11 @@ export class WorldView {
       quality: this.quality,
       promptRangeM: this.npcGuide?.rules.promptRangeM ?? NO_PROMPT_M,
     });
+    const calm =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.questObjects = new QuestObjects(this.world.scene, {
       models: this.quality.models,
-      reducedMotion:
-        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+      reducedMotion: calm,
     });
     this.layers = new WorldLayers({
       scene: this.world.scene,
@@ -236,11 +241,28 @@ export class WorldView {
     this.townsfolk = new Townsfolk(this.world.scene, { quality: this.quality });
     this.personHover = new PersonHover(container);
     this.floating = new FloatingTexts(this.world.scene);
-    this.levelUps = new LevelUpEffects(this.world.scene);
-    this.skillFx = new SkillEffects(this.world.scene);
-    this.skillFx.setMinimal(!this.quality.models);
-    this.burns = new BurnEffects(this.world.scene);
-    this.burns.setMinimal(!this.quality.models);
+    const looks = renderCatalog()?.visuals.effects;
+    this.actions = looks
+      ? new ActionEffects(
+          this.world.scene,
+          looks,
+          {
+            bodyOf: this.fxPositionOf,
+            heightAt: (x, z) => this.world.heightAt(x, z),
+            headingOf: (id) => this.snapshotOf(id)?.heading ?? 0,
+            isCreature: (id) => this.mobs.snapshot(id) !== null,
+            shoots: (id) => this.players.shoots(id),
+            familyOf: (skillId) => bakedSkillCatalog()?.skills[skillId]?.vfx ?? '',
+            castOf: (id) => {
+              const { casting = '', castMs = 0 } = this.snapshotOf(id) ?? {};
+              return casting === '' ? null : { skillId: casting, castMs };
+            },
+            playerNear: (x, z, radiusM) => this.players.nearest(x, z, radiusM),
+          },
+          { calm },
+        )
+      : null;
+    this.actions?.setQuality(this.quality);
     this.ring = new SelectionRing(this.world.scene);
     this.marker = new MoveMarker(this.world.scene);
     this.view = startRenderer(
@@ -440,6 +462,17 @@ export class WorldView {
    */
   playWaystoneAwakening(waystoneId: string): void {
     this.world.playWaystoneAwakening(waystoneId);
+    const stone = this.stones.find(({ id }) => id === waystoneId);
+    if (stone) this.actions?.atPlace('awaken', stone.x, stone.z);
+  }
+
+  /** The own character calls a stone (`castMs` = the whole call), null = it is over, however it ended. */
+  setTravelling(castMs: number | null): void {
+    if (this.selfId === null) return;
+    const at = this.players.position(this.selfId);
+    const stone =
+      at && this.stones.find(({ x, z }) => Math.hypot(x - at.x, z - at.z) <= CALLED_STONE_M);
+    this.actions?.travelling(this.selfId, castMs, stone ?? null);
   }
 
   /**
@@ -516,33 +549,52 @@ export class WorldView {
   }
 
   upsertPlayer(player: PlayerSnapshot): void {
+    const wasDead = this.players.snapshot(player.id)?.dead;
     this.players.upsert(player, performance.now());
     if (player.id === this.selfId) this.self.authoritative(player);
+    if (wasDead === undefined || wasDead === player.dead) return;
+    if (player.dead) this.actions?.died(player.id, false);
+    else if (player.id === this.selfId) this.actions?.arrived(player.id, true);
+    else this.actions?.moment('revive', player.id);
   }
 
   removePlayer(id: number): void {
     this.players.remove(id);
-    this.skillFx.forget(id);
+    this.actions?.forget(id);
     if (id === this.selfId) this.forgetSelf();
   }
 
   upsertMob(mob: MobSnapshot): void {
+    const before = this.mobs.snapshot(mob.id);
     this.mobs.upsert(mob, performance.now());
+    if (before === null && mob.eventMob && !mob.dead) {
+      this.actions?.atPlace('raider_comes', mob.x, mob.z);
+    }
+    if (before?.dead === false && mob.dead) this.actions?.died(mob.id, true);
   }
 
   removeMob(id: number): void {
     this.mobs.remove(id);
-    this.skillFx.forget(id);
+    this.actions?.forget(id);
   }
 
   // --- M5 ground loot (docs/milestones/M5.md §10.1) -------------------------------------------
 
   upsertLoot(loot: LootSnapshot): void {
+    if (!this.loot.has(loot.id)) this.actions?.dropped(loot.x, loot.z, this.colorOf(loot));
     this.loot.upsert(loot);
   }
 
   removeLoot(id: number): void {
+    const loot = this.loot.snapshot(id);
+    // One whose time is over goes to nobody.
+    const expired = this.loot.expired(id);
     this.loot.remove(id);
+    if (loot && !expired) this.actions?.taken(loot.x, loot.z, this.colorOf(loot));
+  }
+
+  private colorOf({ rarity }: LootSnapshot): Color {
+    return this.lootColor.set(rarityColor(bakedItemCatalog(), rarity));
   }
 
   clearLoot(): void {
@@ -690,8 +742,9 @@ export class WorldView {
   showSwing(src: number, dst: number, miss: boolean): void {
     const now = performance.now();
     if (!this.mobs.attack(src, now)) this.players.attack(src, now);
+    const landsMs = now + (this.actions?.swing(src, dst, miss) ?? 0) * 1000;
     if (miss) return;
-    if (!this.mobs.hit(dst, now)) this.players.hit(dst, now);
+    if (!this.mobs.hit(dst, now, landsMs)) this.players.hit(dst, now, landsMs);
   }
 
   /** Floats an already translated text above an entity (no-op when it is not visible). */
@@ -701,10 +754,9 @@ export class WorldView {
     this.floating.spawn(entityId, at.x, at.y + at.top + 0.3, at.z, text, kind, performance.now());
   }
 
-  /** Level-up ring and particles at a visible player (no-op when it is not visible; M4). */
+  /** A visible player reached a new level (M4). */
   showLevelUp(entityId: number): void {
-    const at = this.players.position(entityId);
-    if (at) this.levelUps.spawn(at.x, at.y, at.z, performance.now());
+    this.actions?.levelUp(entityId);
   }
 
   // --- M6.1 quests (docs/milestones/M6.1.md §9.6) ----------------------------------------------
@@ -745,7 +797,7 @@ export class WorldView {
    */
   setUsing(on: boolean, at: { x: number; z: number } | null = null): void {
     this.gaze.work(on ? at : null);
-    if (this.selfId !== null) this.skillFx.setCasting(this.selfId, on ? USING_VFX : null);
+    if (this.selfId !== null) this.actions?.using(this.selfId, on);
   }
 
   /** The own figure looks at what it reads (null = done, the look stays) until it walks away or is turned. */
@@ -763,32 +815,51 @@ export class WorldView {
     this.world.callStones();
   }
 
-  /** The rings of a completed quest at the own character; a level-up of the same moment follows. */
+  /** A completed quest at the own character; a level-up of the same moment follows. */
   celebrate(): void {
-    const at = this.selfId === null ? null : this.players.position(this.selfId);
-    if (at) this.levelUps.celebrate(at.x, at.y, at.z, performance.now());
+    if (this.selfId !== null) this.actions?.questDone(this.selfId);
   }
 
-  // --- M7 skill effects (docs/milestones/M7.md §9.8) -----------------------------------------
+  // --- looks of the actions (docs/modules/client-effects.md) ------------------------------------
 
-  /** Cast glow of an entity (VFX family of the skill), null ends it. */
+  /** The blows of one `combat_events`, before `showSwing` and `showSkillImpact` are told of each. */
+  showStrikes(events: readonly CombatEventMessage[]): void {
+    this.actions?.strikes(events);
+  }
+
+  /** Effects of the own character or the target: what began shines up, what lasts keeps a quiet sign. */
+  showEffects(message: EffectsMessage): void {
+    this.actions?.effects(message);
+  }
+
+  /** A moment of the own character. */
+  showOwnMoment(moment: FxMoment): void {
+    if (this.selfId !== null) this.actions?.moment(moment, this.selfId);
+  }
+
+  /** A moment at a place without a body (a chest opens). */
+  showMomentAt(moment: FxMoment, x: number, z: number, heading = 0): void {
+    this.actions?.atPlace(moment, x, z, heading);
+  }
+
+  /** M7: an entity casts (VFX family of the skill), null ends it. */
   setCasting(entityId: number, vfx: string | null): void {
-    this.skillFx.setCasting(entityId, vfx);
+    this.actions?.cast(entityId, vfx);
   }
 
-  /** Impact burst of a skill hit or heal at a visible entity. */
+  /** A skill hits or heals a visible entity. */
   showSkillImpact(entityId: number, vfx: string): void {
-    this.skillFx.impact(entityId, vfx, performance.now());
+    this.actions?.impact(entityId, vfx);
   }
 
   /** M4.18: the ground burns a visible character. */
   showBurn(entityId: number): void {
-    this.burns.spawn(entityId, performance.now());
+    this.actions?.moment('burn', entityId);
   }
 
-  /** Root ring under an entity (own character, target) while it is rooted. */
+  /** An entity (own character, target) is rooted or free again. */
   setRooted(entityId: number, rooted: boolean): void {
-    this.skillFx.setRooted(entityId, rooted);
+    this.actions?.rooted(entityId, rooted);
   }
 
   // --- M4.7 chat bubbles (docs/milestones/M4.7.md §10.6): created on first use. ---------------
@@ -951,9 +1022,7 @@ export class WorldView {
     this.setTalk(null);
     this.floating.clear();
     this.chatBubbles?.clear();
-    this.levelUps.clear();
-    this.skillFx.clear();
-    this.burns.clear();
+    this.actions?.clear();
     this.declutter.reset();
     this.setTarget(null);
     this.selfId = null;
@@ -982,8 +1051,7 @@ export class WorldView {
     this.questObjects.setModels(quality.models);
     this.layers.applyQuality(quality);
     this.townsfolk.setQuality(quality);
-    this.skillFx.setMinimal(!quality.models);
-    this.burns.setMinimal(!quality.models);
+    this.actions?.setQuality(quality);
     this.loot.setQuality(lootMarkerQuality(quality));
     this.lodTimerS = LOD_INTERVAL_S;
     this.world.setQuality(quality);
@@ -1005,6 +1073,7 @@ export class WorldView {
     this.layers.dispose();
     this.townsfolk.clear();
     this.personHover.dispose();
+    this.actions?.dispose();
     if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
   }
 
@@ -1159,6 +1228,10 @@ export class WorldView {
   private readonly fxPositionOf = (id: number) =>
     this.mobs.position(id) ?? this.players.position(id);
 
+  private snapshotOf(id: number): PlayerSnapshot | MobSnapshot | null {
+    return this.mobs.snapshot(id) ?? this.players.snapshot(id);
+  }
+
   private readonly bubbleOf = (id: number): BubbleRef | null =>
     this.chatBubbles?.anchorOf(id) ?? null;
 
@@ -1207,6 +1280,7 @@ export class WorldView {
       const entered = this.place.known === null;
       const moved = this.place.moveTo(this.selfPosition.x, this.selfPosition.z);
       if (entered || moved) this.wakeCamera();
+      if (moved && this.selfId !== null) this.actions?.arrived(this.selfId, false);
       if (moved && this.readiness === null) this.relocatedHook?.();
     }
     this.mobs.update(dtS, now, heightAt, hasSelf ? this.selfPosition : null);
@@ -1251,9 +1325,7 @@ export class WorldView {
     }
     this.floating.update(now);
     this.chatBubbles?.update(now, (id) => this.players.position(id));
-    this.levelUps.update(now);
-    this.skillFx.update(now, this.fxPositionOf);
-    this.burns.update(now, this.fxPositionOf);
+    this.actions?.update(now, this.readiness !== null);
     const target = this.targetId;
     const mobAt = target === null ? null : this.mobs.position(target);
     const at = mobAt ?? (target === null ? null : this.players.position(target));

@@ -4,6 +4,7 @@
  * or rejection.
  */
 import { Group, Mesh, MeshBasicMaterial, RingGeometry, type Scene } from 'three';
+import { softRing } from './soft-ring';
 
 /** Height of the marker above the sampled terrain height. */
 const MARKER_LIFT_M = 0.12;
@@ -11,6 +12,8 @@ const MARKER_LIFT_M = 0.12;
 const PULSE_PERIOD_S = 0.9;
 const PULSE_MIN_SCALE = 0.35;
 const PULSE_MAX_SCALE = 1.25;
+const RING = { inner: 0.3, outer: 0.6, line: 0.5, notches: 3 } as const;
+const PULSE = { inner: 0.7, outer: 1, line: 0.92 } as const;
 
 /** Pulse scale and opacity at `phase` in [0, 1) (pure; the ring grows and fades out). */
 export function pulseAt(phase: number): { scale: number; opacity: number } {
@@ -28,7 +31,7 @@ export class MoveMarker {
   private phase = 0;
 
   constructor(scene: Scene) {
-    const ringMaterial = new MeshBasicMaterial({
+    const line = new MeshBasicMaterial({
       color: 0xf4dc8a,
       transparent: true,
       opacity: 0.9,
@@ -38,9 +41,9 @@ export class MoveMarker {
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
     });
-    this.pulseMaterial = ringMaterial.clone();
-    const ring = new Mesh(new RingGeometry(0.42, 0.55, 24), ringMaterial);
-    this.pulse = new Mesh(new RingGeometry(0.85, 1, 32), this.pulseMaterial);
+    this.pulseMaterial = softRing(line.clone(), PULSE);
+    const ring = new Mesh(new RingGeometry(RING.inner, RING.outer, 40), softRing(line, RING));
+    this.pulse = new Mesh(new RingGeometry(PULSE.inner, PULSE.outer, 40), this.pulseMaterial);
     for (const mesh of [ring, this.pulse]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.renderOrder = 2;

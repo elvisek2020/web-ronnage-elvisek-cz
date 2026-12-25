@@ -131,6 +131,7 @@
   = windows: -; target: 21
 > server: blows of one tick
   audio.combatEvents(4 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:4,crit:false,miss:false,killed:false},{src:21,dst:7,dmg:0,crit:false,miss:true,killed:false},{src:7,dst:21,dmg:20,crit:true,miss:false,killed:false,skill:"skill.heavy_blow"},{src:7,dst:7,dmg:9,crit:false,miss:false,killed:false,heal:true,periodic:true},{src:0,dst:7,dmg:3,crit:false,miss:false,killed:false,hazard:"ember"}])
   world.showSwing(21, 7, false)
   world.showFloatingText(7, "4", "taken")
   world.showSwing(21, 7, true)
@@ -147,6 +148,7 @@
   = windows: -; target: 21
 > server: the last blow
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:30,crit:false,miss:false,killed:true}])
   world.showSwing(7, 21, false)
   world.showFloatingText(21, "30", "damage")
   notice ui.combat.you_killed
@@ -183,6 +185,7 @@
   = windows: -; target: -
 > server: another one falls, the new level still shows
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:22,dmg:30,crit:false,miss:false,killed:true}])
   world.showSwing(7, 22, false)
   world.showFloatingText(22, "30", "damage")
   = windows: -; target: -
@@ -193,6 +196,7 @@
   = windows: -; target: -
 > server: another one falls, no new level
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:22,dmg:30,crit:false,miss:false,killed:true}])
   world.showSwing(7, 22, false)
   world.showFloatingText(22, "30", "damage")
   notice ui.combat.you_killed

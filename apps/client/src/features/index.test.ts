@@ -16,6 +16,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'events',
     'npc',
     'chest',
+    'effects',
     'quests',
     'fame',
     'hazards',

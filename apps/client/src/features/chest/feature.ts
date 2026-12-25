@@ -87,7 +87,11 @@ export const chestFeature = defineClientFeature({
     return {
       messages: {
         chest_open: on(toChestOpen, (message) => {
-          if (talk.showView('chest', message.npcId)) window?.it.open(message, window.takeFocus);
+          const opens = window === null;
+          if (!talk.showView('chest', message.npcId)) return;
+          window?.it.open(message, window.takeFocus);
+          const at = opens && layer?.placeOf(message.npcId);
+          if (at) ctx.world?.showMomentAt('chest_open', at.x, at.z, at.heading);
         }),
         chest_delta: on(toChestDelta, (message) => void window?.it.delta(message)),
         chest_rejected: on(toChestRejected, rejected),

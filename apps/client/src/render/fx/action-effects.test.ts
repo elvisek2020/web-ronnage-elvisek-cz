@@ -1,0 +1,291 @@
+import type { CombatEventMessage } from '@ronnage/protocol';
+import { Color, Scene } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { qualityProfile } from '../../settings/quality';
+import { ActionEffects, justBegan, type ActionWorld } from './action-effects';
+import { looksFixture, person } from './fx-fixture';
+import type { ReadyLook } from './looks';
+
+const ME = 1;
+const FRIEND = 2;
+const WOLF = 100;
+const FAR_WOLF = 101;
+const MAGE = 3;
+
+/** Every look has its own name here, so the test reads what was played. */
+const named = (() => {
+  const { looks, moments, families } = looksFixture();
+  const layer = [{ as: 'mark', draw: 'flash', radius_m: 1 }];
+  const own = (names: readonly string[]) =>
+    Object.fromEntries(names.map((name) => [name, { palette: 'one', layers: layer }]));
+  return looksFixture({
+    looks: {
+      ...looks,
+      ...own([...Object.keys(moments), 'arc_hit', 'arc_fly', 'arc_cast', 'arc_heal', 'arc_tick']),
+      ...own(['ward_gain', 'ward_aura', 'phys_release', 'phys_hit']),
+    },
+    moments: Object.fromEntries(Object.keys(moments).map((name) => [name, name])),
+    families: {
+      ...families,
+      physical: { release: 'phys_release', hit: 'phys_hit' },
+      arcane: {
+        cast: 'arc_cast',
+        fly: 'arc_fly',
+        hit: 'arc_hit',
+        heal: 'arc_heal',
+        tick: 'arc_tick',
+      },
+    },
+    skills: { 'skill.ward': { gain: 'ward_gain', aura: 'ward_aura' } },
+  });
+})();
+
+const blow = (over: Partial<CombatEventMessage>): CombatEventMessage => ({
+  src: ME,
+  dst: WOLF,
+  dmg: 5,
+  crit: false,
+  miss: false,
+  killed: false,
+  ...over,
+});
+
+let nowMs = 0;
+let effects: ActionEffects;
+let log: string[];
+
+beforeEach(() => {
+  nowMs = 1000;
+  log = [];
+  const world: ActionWorld = {
+    bodyOf: (id) =>
+      ({
+        [ME]: person(),
+        [FRIEND]: person(3),
+        [MAGE]: person(-1),
+        [WOLF]: person(2),
+        [FAR_WOLF]: person(9),
+      })[id] ?? null,
+    heightAt: () => 0,
+    headingOf: () => 0,
+    isCreature: (id) => id >= WOLF,
+    shoots: (id) => id === MAGE,
+    familyOf: (skillId) => (skillId === 'skill.blow' ? 'physical' : 'arcane'),
+    castOf: () => ({ skillId: 'skill.spark', castMs: 1500 }),
+    playerNear: (x) => (x < 5 ? person() : null),
+  };
+  effects = new ActionEffects(new Scene(), named, world, { now: () => nowMs });
+  effects.setQuality(qualityProfile('medium'));
+  const { stage } = effects;
+  const say = (verb: string, look: ReadyLook | null, delayS = 0) => {
+    if (look) log.push(`${verb} ${look.id}${delayS > 0 ? ` +${Math.round(delayS * 1000)}` : ''}`);
+  };
+  const play = stage.play.bind(stage);
+  const fly = stage.fly.bind(stage);
+  const begin = stage.begin.bind(stage);
+  const end = stage.end.bind(stage);
+  vi.spyOn(stage, 'play').mockImplementation((look, body, at, options) => {
+    say('play', look, options?.delayS);
+    play(look, body, at, options);
+  });
+  vi.spyOn(stage, 'fly').mockImplementation((look, ...rest) => {
+    say('fly', look);
+    return fly(look, ...rest);
+  });
+  vi.spyOn(stage, 'begin').mockImplementation((key, look, ...rest) => {
+    if (!stage.has(key)) say(`begin ${key}`, look);
+    begin(key, look, ...rest);
+  });
+  vi.spyOn(stage, 'end').mockImplementation((key, at) => {
+    if (stage.has(key)) log.push(`end ${key}`);
+    end(key, at);
+  });
+});
+
+afterEach(() => effects.dispose());
+
+/** As the app tells one `combat_events`. */
+function told(...events: CombatEventMessage[]): string[] {
+  effects.strikes(events);
+  for (const event of events) {
+    if (event.heal !== true && event.periodic !== true)
+      effects.swing(event.src, event.dst, event.miss);
+    if (event.skill !== undefined && !event.miss && event.periodic !== true)
+      effects.impact(event.dst, event.skill === 'skill.blow' ? 'physical' : 'arcane');
+  }
+  return log.splice(0);
+}
+
+describe('ActionEffects', () => {
+  it('a weapon swings, claws tear, a mage lets a bolt fly; a miss leaves no mark', () => {
+    expect(told(blow({}))).toEqual(['play strike', 'play hit +100']);
+    expect(told(blow({ crit: true }))).toEqual(['play strike', 'play crit +100']);
+    expect(told(blow({ miss: true }))).toEqual(['play strike']);
+    expect(told(blow({ src: WOLF, dst: ME }))).toEqual(['play claws', 'play hit +100']);
+    expect(told(blow({ src: WOLF, dst: ME, miss: true }))).toEqual([]);
+    expect(told(blow({ src: MAGE, dst: FAR_WOLF }))).toEqual(['fly bolt', 'play bolt_hit +250']);
+    expect(told(blow({ src: MAGE, dst: FAR_WOLF, miss: true }))).toEqual(['fly bolt']);
+  });
+
+  it('distance changes nobody: a mage at arm’s length shoots, a weapon that lags behind a runner swings', () => {
+    expect(told(blow({ src: MAGE, dst: ME, crit: true }))).toEqual([
+      'fly bolt',
+      'play bolt_hit +100',
+      'play crit +100',
+    ]);
+    expect(told(blow({ dst: FAR_WOLF }))).toEqual(['play strike', 'play hit +100']);
+    expect(told(blow({ src: FAR_WOLF, dst: ME }))).toEqual(['play claws', 'play hit +100']);
+  });
+
+  it('a blow and a skill of one tick are told apart', () => {
+    expect(told(blow({ crit: true }), blow({ skill: 'skill.blow' }))).toEqual([
+      'play strike',
+      'play crit +100',
+      'play phys_release',
+      'play phys_hit +100',
+    ]);
+  });
+
+  it('a skill lands when its bolt is there', () => {
+    expect(told(blow({ dst: FAR_WOLF, skill: 'skill.spark' }))).toEqual([
+      'fly arc_fly',
+      'play arc_hit +225',
+    ]);
+    // Beside the target it is short, never skipped.
+    expect(told(blow({ skill: 'skill.spark' }))).toEqual(['fly arc_fly', 'play arc_hit +100']);
+  });
+
+  it('two blows of one message keep their own targets and strength', () => {
+    expect(
+      told(
+        blow({ skill: 'skill.spark', crit: true }),
+        blow({ src: WOLF, dst: ME }),
+        blow({ src: FRIEND, dst: WOLF, skill: 'skill.spark' }),
+      ),
+    ).toEqual([
+      'fly arc_fly',
+      'play arc_hit +100',
+      'play crit +100',
+      'play claws',
+      'play hit +100',
+      'fly arc_fly',
+      'play arc_hit +100',
+    ]);
+  });
+
+  it('healing and poison have looks of their own', () => {
+    expect(told(blow({ dst: FRIEND, skill: 'skill.mend', heal: true }))).toEqual([
+      'fly arc_fly',
+      'play arc_heal +100',
+    ]);
+    expect(told(blow({ dst: ME, skill: 'skill.mend', heal: true, periodic: true }))).toEqual([
+      'play arc_tick',
+    ]);
+  });
+
+  it('nobody in sight, nothing to draw; a blow from out of sight leaves only its mark', () => {
+    expect(told(blow({ src: 555 }))).toEqual(['play hit']);
+    expect(told(blow({ dst: 555, skill: 'skill.spark' }))).toEqual([]);
+  });
+
+  it('a cast lasts from its beginning to its end', () => {
+    effects.cast(ME, 'arcane');
+    effects.cast(ME, 'arcane');
+    effects.cast(ME, null);
+    expect(log).toEqual(['begin cast:1 arc_cast', 'end cast:1']);
+  });
+
+  it('an effect shines up once when it begins and keeps a quiet sign until it is gone', () => {
+    const ward = { skillId: 'skill.ward', kind: 'buff' as const, totalMs: 30_000 };
+    effects.effects({ entity: ME, list: [{ ...ward, remainingMs: 30_000 }] });
+    expect(log.splice(0)).toEqual(['play ward_gain', 'begin aura:1:skill.ward ward_aura']);
+    // The list comes again because something else changed.
+    nowMs += 200;
+    effects.effects({ entity: ME, list: [{ ...ward, remainingMs: 29_800 }] });
+    nowMs += 5000;
+    effects.effects({ entity: ME, list: [{ ...ward, remainingMs: 24_800 }] });
+    expect(log).toEqual([]);
+    // Cast again.
+    effects.effects({ entity: ME, list: [{ ...ward, remainingMs: 30_000 }] });
+    effects.effects({ entity: ME, list: [] });
+    expect(log).toEqual(['play ward_gain', 'end aura:1:skill.ward']);
+  });
+
+  it('a target that has worn an effect for long does not light up when it is chosen', () => {
+    expect(justBegan({ remainingMs: 5000, totalMs: 30_000 })).toBe(false);
+    expect(justBegan({ remainingMs: 29_900, totalMs: 30_000 })).toBe(true);
+  });
+
+  it('the level a quest brought plays after the celebration, any other at once', () => {
+    effects.levelUp(ME);
+    effects.questDone(ME);
+    expect(log.splice(0)).toEqual(['play quest_done', 'play quest_done_second +180']);
+    nowMs += 1000;
+    effects.update(nowMs, false);
+    expect(log).toEqual([]);
+    nowMs += 200;
+    effects.update(nowMs, false);
+    expect(log.splice(0)).toEqual(['play level_up']);
+    nowMs += 10_000;
+    effects.levelUp(FRIEND);
+    nowMs += 250;
+    effects.update(nowMs, false);
+    expect(log).toEqual(['play level_up']);
+  });
+
+  it('an arrival waits until the world is seen, a revival is not an arrival as well', () => {
+    effects.arrived(ME, true);
+    effects.arrived(ME, false);
+    effects.update(nowMs, true);
+    expect(log).toEqual([]);
+    effects.update((nowMs += 900), false);
+    effects.update((nowMs += 16), false);
+    expect(log.splice(0)).toEqual(['play revive']);
+    // The veil stood too long: nobody knows any more what it belongs to.
+    effects.arrived(ME, false);
+    effects.update((nowMs += 10_000), false);
+    expect(log).toEqual([]);
+  });
+
+  it('a call of a stone lights both, the traveller and the stone', () => {
+    effects.travelling(ME, 4000, { x: 1, z: 1 });
+    effects.travelling(ME, null, null);
+    expect(log).toEqual([
+      'begin travel travel',
+      'begin travel:stone travel_stone',
+      'end travel:stone',
+      'end travel',
+    ]);
+  });
+
+  it('only a drop that fell just now shines up; whoever takes one gets its light', () => {
+    const color = new Color('#ff00ff');
+    effects.dropped(2, 0, color);
+    effects.died(WOLF, true);
+    effects.dropped(2, 1, color);
+    expect(log.splice(0)).toEqual(['play mob_death', 'play drop']);
+    effects.taken(2, 1, color);
+    // It vanished on its own, nobody stands there.
+    effects.taken(20, 1, color);
+    expect(log[0]).toBe('fly pickup');
+    expect(log).toHaveLength(2);
+  });
+
+  it('nothing goes on around the dead', () => {
+    effects.cast(WOLF, 'arcane');
+    effects.rooted(WOLF, true);
+    effects.died(WOLF, true);
+    expect(effects.stage.counts.lasting).toBe(0);
+  });
+
+  it('who leaves the view takes everything along', () => {
+    effects.cast(WOLF, 'arcane');
+    effects.rooted(WOLF, true);
+    effects.effects({
+      entity: WOLF,
+      list: [{ skillId: 'skill.ward', kind: 'buff', remainingMs: 9, totalMs: 9000 }],
+    });
+    effects.forget(WOLF);
+    expect(effects.stage.counts.lasting).toBe(0);
+  });
+});

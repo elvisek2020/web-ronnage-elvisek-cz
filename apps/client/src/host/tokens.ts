@@ -57,3 +57,17 @@ export const WORLD_CLOCK = serviceToken<Pick<WorldClock, 'sync'>>('app.world_clo
 
 /** The first-steps guide waits for a talk. */
 export const FIRST_STEPS = serviceToken<{ talked(): void }>('app.first_steps');
+
+/** What the own character aims at (`features/combat/next-target.ts`). */
+export interface Aim {
+  target(): number | null;
+  /** The movement keys lead the character (as the server knows it). */
+  steering(): boolean;
+  /** He casts something for himself or a friend: an attack would break it off. */
+  helping(): boolean;
+  /** `target`, not chosen by the player himself. */
+  select(id: number): void;
+  /** `attack`, like the key. */
+  attack(id: number): void;
+}
+export const AIM = serviceToken<Aim>('app.aim');

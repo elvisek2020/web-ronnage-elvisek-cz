@@ -138,6 +138,11 @@ export const ControlsSettingsSchema = z.strictObject({
    */
   autoLoot: z.boolean(),
   /**
+   * When the own target dies, the next creature that attacks the character is selected, and attacked when the player
+   * attacked (`features/combat/next-target.ts`). Added inside v7 like `interface.showStatus`.
+   */
+  nextAttacker: z.boolean(),
+  /**
    * M4.16 (settings v7): what the migration changed for this player and he has not been told yet; the
    * first world visit shows the notice and clears it (`App.showKeysNotice`).
    */
@@ -218,6 +223,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     alwaysRun: true,
     clickAttack: 'instant',
     autoLoot: true,
+    nextAttacker: true,
     keysNotice: [],
   },
   interface: {

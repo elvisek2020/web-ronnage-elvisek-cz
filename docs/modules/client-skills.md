@@ -30,7 +30,7 @@ které server posílá relativně (`remainingMs`).
 | Kniha dovedností       | `ui/skill-book.ts` (panel), `ui/skill-book-model.ts` (čistý model, `firstEmptySlot`, M4.9 `skillCardText`, `slotsText`)                                                                     |
 | Lišta, přetahování     | `ui/action-bar.ts`, `ui/drag/`, `ui/hotbar-drag.ts`, `skills/hotbar-outbox.ts` (viz [client-hud.md](client-hud.md))                                                                         |
 | Lišty sesílání, účinky | `ui/skill-hud.ts`, napojení v `ui/combat-hud.ts` (`SkillHudSource`)                                                                                                                         |
-| Efekty ve 3D           | `render/skill-fx.ts` – `SkillEffects` (záře sesílání, záblesk zásahu, kruh znehybnění), `WorldView.setCasting/showSkillImpact/setRooted`                                                    |
+| Efekty ve 3D           | `render/fx/` – samostatná kapitola [client-effects.md](client-effects.md); `WorldView.setCasting/showSkillImpact/setRooted/showEffects`                                                     |
 | Plovoucí čísla         | `render/combat-fx.ts` (`floatingTextFor`: zelené `+N` u uzdravení, menší čísla tiků), styly v `ui/hud.css`                                                                                  |
 | Klávesy, nastavení     | `input/keymap.ts` (`hotbar_1`…`hotbar_10`, `target_attacker`, `skill_book`), `settings/settings-store.ts` (`migrateBindingsToV5`, M4.9 `migrateBindingsToV6`)                               |
 | Chat                   | `chat/slash-commands.ts` (`/assist`), `chat/chat-controller.ts` (volba `assist`)                                                                                                            |
@@ -159,11 +159,7 @@ server ([skills.md](skills.md), dodatek ADR 0031); klient jen ukazuje.
 
 ## Efekty ve 3D a čísla
 
-- Záře sesílání (barevný pulzující prstenec kolem postavy) u každé entity, která podle stavu
-  sesílá; záblesk zásahu (rozpínající se kruh a jiskry) u zásahu dovedností a uzdravení v barvě
-  rodiny (`physical`, `arcane`, `frost`, `nature`, `guard`); kruh na zemi pod znehybněnou vlastní
-  postavou nebo cílem. Kvalita `low` kreslí jen kruhy bez jisker. Vše procedurální, nic se
-  nestahuje.
+- Sesílání, zásah, léčení, účinky a pavučina ve 3D světě: co kdy hraje, říká [client-effects.md](client-effects.md).
 - `combat_events`: zásah dovedností má `skill` (výpad útočníka a čísla jako u útoku, kritický zásah
   stejným stylem), uzdravení `heal: true` (zelené `+N`, `ui.skills.float_heal`, bez výpadu a bez
   zvuku), tiky poškození/léčení v čase `periodic: true` (menší čísla, bez výpadu). Zvuky jen
@@ -179,6 +175,8 @@ server ([skills.md](skills.md), dodatek ADR 0031); klient jen ukazuje.
   tedy platí dvojnásobek). Mimo obraz se vybírá, jen když v obraze nikdo není; útočníka odkudkoli najde `T`.
   Další stisk do 3 s jde na dalšího podle pořadí v tu chvíli, takže pohyb tvorů nikoho nepřeskočí ani
   nezopakuje; po pauze začíná zase u nejlepšího. Tvor za kopcem nebo za domem se počítá jako viditelný.
+- **Po smrti cíle** vybere dalšího útočníka klient sám a pokračuje v útoku ([client-mouse.md](client-mouse.md#další-útočník-featurescombatnext-targetts)).
+  Útok by přerušil sesílání na sebe nebo na spojence, proto na ně čeká (`SkillClientState.helping`: běží, nebo o ně hráč před chvílí požádal).
 - `/assist Jméno` (nápověda `ui.skills.assist_help` v `/help`): vezme `targetId` viditelného hráče
   (jméno bez ohledu na velikost písmen) a vybere ho jako cíl (`target`); hráč není poblíž →
   `assist_not_found`, nemá viditelný cíl → `assist_no_target`. Bez jména se ukáže nápověda a text
@@ -215,7 +213,7 @@ desetinná čárka „0,9 s“); content-build holé `{seconds}` v těchto bloc�
 (předávání a odesílání), `skills/catalog.test.ts`, `skills/skill-state.test.ts`,
 `skills/skill-text.test.ts`, `skills/assist.test.ts`, `ui/skill-book-model.test.ts` (M4.9 karty: řádek údajů, zamčená karta, tooltip, 10 slotů),
 `ui/action-bar.test.ts`, `ui/hotbar-drag.test.ts`, `ui/icons.test.ts`, `ui/escape.test.ts`,
-`render/skill-fx.test.ts`, `render/combat-fx.test.ts`, `input/keymap.test.ts` (10 kláves lišty),
+`render/fx/*.test.ts`, `render/combat-fx.test.ts`, `input/keymap.test.ts` (10 kláves lišty),
 `settings/settings-store.test.ts` (migrace v4 → v5, M4.9 v5 → v6: volné klávesy, obsazená
 klávesa nechá slot prázdný, v4 → v6 projde všemi kroky, novější verze = výchozí),
 `ui/controls-model.test.ts` (10 řádků pozic lišty), `ui/hud-scale-css.test.ts` (šířka, poloha

@@ -7,8 +7,8 @@ import type { CombatEventMessage } from '@ronnage/protocol';
 /** Duration of the attack lunge (s) and how far the attacker leans forward (m). */
 export const LUNGE_S = 0.25;
 export const LUNGE_M = 0.3;
-/** Duration of the hit flash (s). */
-export const FLASH_S = 0.12;
+/** Duration of the hit flash (s): a warm glow that is brightest at once and goes out, never a white silhouette. */
+export const FLASH_S = 0.22;
 /** Death: falling on the side (s), then fading out (s). */
 export const FALL_S = 0.4;
 export const FADE_S = 1.5;
@@ -22,9 +22,11 @@ export function lungeOffset(elapsedS: number): number {
   return Math.sin((elapsedS / LUNGE_S) * Math.PI) * LUNGE_M;
 }
 
-/** True while the hit flash of a swing `elapsedS` ago is visible. */
-export function flashActive(elapsedS: number): boolean {
-  return elapsedS >= 0 && elapsedS < FLASH_S;
+/** Strength (1 → 0) of the hit flash of a swing `elapsedS` ago. */
+export function flashLevel(elapsedS: number): number {
+  if (!(elapsedS >= 0) || elapsedS >= FLASH_S) return 0;
+  const left = 1 - elapsedS / FLASH_S;
+  return left * left;
 }
 
 export interface DeathPose {

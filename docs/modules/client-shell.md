@@ -669,7 +669,7 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
 - **Záložky (M4.11, ADR 0043; obsah M4.15):** sloupec záložek vlevo – Grafika (tři karty kvality
   s popisem, poznámka o obnovení stránky, celá obrazovka s návodem k instalaci, monitor výkonu), Zvuk (stav zvuku s tlačítkem, šest hlasitostí se
   ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy, skrytá přilba (M6.5)
-  | klávesy oken jen ke čtení), Ovládání (Vždy běžet, Automaticky sbírat kořist, Útok levým
+  | klávesy oken jen ke čtení), Ovládání (Vždy běžet, Automaticky sbírat kořist, Po zabití přejít na dalšího útočníka, Útok levým
   tlačítkem, Průvodce prvními kroky | Výchozí a Původní klávesy, tabulka kláves, pevné ovládání) a Kamera
   (citlivost, obrácení, dotáčení | klávesy kamery jen ke čtení).
   `ui/settings/settings-tabs.ts` je čistý modul: pořadí a popisky (`SETTINGS_TABS`,

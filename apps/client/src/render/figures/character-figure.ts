@@ -476,9 +476,10 @@ export class CharacterFigure {
     else this.proceduralFx.lunge(nowMs);
   }
 
-  hit(nowMs: number): void {
-    this.proceduralFx.flash(nowMs);
-    this.modelFx?.flash(nowMs);
+  /** `landsMs` = when the picture of the blow reaches the body: then it glows. */
+  hit(nowMs: number, landsMs = nowMs): void {
+    this.proceduralFx.flash(landsMs);
+    this.modelFx?.flash(landsMs);
     this.animator?.hit(nowMs);
   }
 

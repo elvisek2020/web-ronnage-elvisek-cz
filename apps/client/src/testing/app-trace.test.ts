@@ -2076,7 +2076,14 @@ describe('client trace (M4.20)', () => {
     await play.click('a creature', { x: 32, z: 40 });
     await play.click('the same', { x: 32, z: 40 });
 
-    play = await world(trace, 'blows', { diary: true });
+    play = await world(trace, 'blows', {
+      diary: true,
+      // With the switch on the wolf that attacks the character would be next („next-attacker“).
+      settings: {
+        version: SETTINGS_VERSION,
+        controls: { ...DEFAULT_SETTINGS.controls, nextAttacker: false },
+      },
+    });
     await play.rightClick('a creature', { x: 32, z: 40 });
     await play.say('run_state', { run: true, locked: true });
     await play.sayAll('blows of one tick', (room) => {
@@ -2244,6 +2251,116 @@ describe('client trace (M4.20)', () => {
     await play.wait(600);
     await play.press('KeyE', 'and once more');
     await noWay(WOLF);
+  });
+
+  /** The own target dies and somebody else attacks the character (`features/combat/next-target.ts`). */
+  file('next-attacker', async (trace) => {
+    const THIRD = 23;
+    /** One tick of the server: who dies, then the state. */
+    const dies = (play: Play, ids: readonly number[], src = SELF) =>
+      play.sayAll(`${ids.join(' and ')} dies`, (room) => {
+        room.emit('auto_attack', { target: null, reason: 'target_died' });
+        room.emit('combat_events', {
+          tick: 20,
+          events: ids.map((dst) => blow({ src, dst, dmg: 30, killed: true })),
+        });
+        for (const id of ids) {
+          room.state.change('mobs', id, { hpPct: 0, dead: true, targetId: 0 });
+        }
+      });
+    /** Three wolves around the character, the first one attacked by the player. */
+    const fight = async (title: string, over: Visit = {}) => {
+      const play = await world(trace, title, over);
+      await play.quietly(async () => {
+        await play.sayAll('they come', (room) => {
+          room.state.change('mobs', WOLF, { targetId: SELF });
+          room.state.add('mobs', mob(THIRD, { x: 33, z: 41, targetId: SELF }));
+          room.emit('run_state', { run: true, locked: true });
+        });
+        await play.click('a creature', { x: 32, z: 40 });
+        await play.say('auto_attack', { target: WOLF });
+        await play.wait(1000);
+      });
+      return play;
+    };
+
+    let play = await fight('one after the other');
+    await dies(play, [WOLF]);
+    await play.press('Tab', 'out of habit: he stays');
+    // The attack on him was still on its way: the player has not asked for it and hears no reason.
+    await play.say('combat_rejected', {
+      action: 'attack',
+      reason: 'target_dead',
+      i18nKey: 'error.target_dead',
+    });
+    await dies(play, [THIRD], FRIEND);
+    await play.wait(300);
+    // Nobody runs to him; the key for the loot meanwhile changes nothing.
+    await play.press('KeyF', 'the loot');
+    await play.wait(1200);
+    await play.sayAll('the far one arrives', (room) =>
+      room.state.change('mobs', FAR_WOLF, { x: 33, z: 42 }),
+    );
+    await play.wait(100);
+    await play.say('auto_attack', { target: FAR_WOLF });
+    await dies(play, [FAR_WOLF], 0);
+    await play.wait(6000);
+
+    play = await fight('two at once');
+    await dies(play, [WOLF, THIRD]);
+
+    play = await fight('the keys lead away: only selected');
+    await play.hold('KeyW');
+    await play.wait(300);
+    await dies(play, [WOLF]);
+    await play.wait(300);
+    await play.release('KeyW');
+
+    play = await fight('the player walks away');
+    await play.click('the ground', { x: 50, z: 80 });
+    await dies(play, [WOLF]);
+    await play.wait(1000);
+
+    play = await fight('Esc before it');
+    await play.press('Escape', 'clear the target');
+    await dies(play, [WOLF]);
+    await play.wait(1000);
+
+    play = await fight('nobody attacks, then somebody comes after the fight');
+    await play.sayAll('the others go home', (room) => {
+      for (const id of [THIRD, FAR_WOLF]) room.state.change('mobs', id, { targetId: 0 });
+    });
+    await dies(play, [WOLF]);
+    await play.wait(1500);
+    await play.say('run_state', { run: true, locked: false });
+    await play.wait(500);
+    await play.sayAll('one comes back', (room) =>
+      room.state.change('mobs', THIRD, { targetId: SELF }),
+    );
+    await play.wait(500);
+    await play.press('KeyE', 'attack');
+
+    play = await fight('a cast for a friend is finished first');
+    await play.press('Digit4', 'help');
+    await play.say('cast', { skillId: 'skill.ward_rune', targetId: SELF, castMs: 1000 });
+    await dies(play, [WOLF]);
+    await play.wait(700);
+    await play.say('cast_end', { skillId: 'skill.ward_rune', result: 'completed' });
+    await play.wait(100);
+
+    play = await fight('the character dies');
+    await play.say('died', { killerId: THIRD, killerNameKey: 'mob.wolf.name' });
+    await dies(play, [WOLF]);
+    await play.wait(1000);
+
+    play = await fight('the switch is off', {
+      settings: {
+        version: SETTINGS_VERSION,
+        controls: { ...DEFAULT_SETTINGS.controls, nextAttacker: false },
+      },
+    });
+    await dies(play, [WOLF]);
+    await play.wait(1000);
   });
 
   file('people', async (trace) => {

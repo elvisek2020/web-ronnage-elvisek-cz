@@ -1,0 +1,6 @@
+# The fight of the player as the client helps him with it. The loader merges this file with cs.yaml.
+# Required keys: tools/content-build/src/combat-i18n-keys.ts. Informal, gender-neutral.
+ui.next_attacker:
+  # Switch in Nastavení → Ovládání (`controls.nextAttacker`).
+  setting: Po zabití přejít na dalšího útočníka
+  setting_hint: Když tvůj cíl padne a útočí na tebe někdo další, hra ho zaměří a boj pokračuje. Při chůzi klávesami a krátce po boji ho jen zaměří. Tvorů, kteří na tebe neútočí, si nevšímá.

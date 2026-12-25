@@ -27,12 +27,14 @@
   send waystone_travel {"to":"far","seq":1}
   = windows: -; target: -
 > server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  world.setTravelling(4000)
   hud travel: channel
   = windows: -; target: -
 > 3900 ms pass
   hud loading: veil
   = windows: -; target: -
 > server: arrived
+  world.setTravelling(null)
   world.upsert player 7 {x:178,z:60}
   audio.setSelfPosition(178, 60)
   world.cover(4)
@@ -60,10 +62,12 @@
   send waystone_travel {"to":"far","seq":1}
   = windows: -; target: -
 > server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  world.setTravelling(4000)
   hud travel: channel
   = windows: -; target: -
 > server travel_state {"to":null,"castMs":0,"remainingMs":0,"cooldownMs":0,"reason":"attacked"}
   notice ui.travel.interrupted
+  world.setTravelling(null)
   hud toast: ui.travel.interrupted
   hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
   = windows: -; target: -
@@ -76,6 +80,7 @@
   send waystone_travel {"to":"far","seq":2}
   = windows: map; target: -
 > server travel_state {"to":"far","castMs":4000,"remainingMs":4000,"cooldownMs":0}
+  world.setTravelling(4000)
   key in the world: totem 0
   hud travel: channel
   hud buttons: -
@@ -88,6 +93,7 @@
   = windows: -; target: -
 > server travel_state {"to":null,"castMs":0,"remainingMs":0,"cooldownMs":0,"reason":"attacked"}
   notice ui.travel.interrupted
+  world.setTravelling(null)
   hud toast: ui.travel.interrupted
   hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
   = windows: -; target: -
@@ -123,6 +129,7 @@
   = windows: -; target: -
 > server combat_events {"tick":3,"events":[{"src":0,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false,"hazard":"ember"}]}
   audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:0,dst:7,dmg:4,crit:false,miss:false,killed:false,hazard:"ember"}])
   world.showBurn(7)
   the edge of the picture flares
   world.showFloatingText(7, "−4", "taken")
