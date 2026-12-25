@@ -2,9 +2,11 @@
  * M6.1: the pages of the dialogue against lost, late and missed answers (order of the messages after a
  * lost answer: docs/modules/client-quests.md). Fake document, a host like the one of the window.
  */
+import type { ItemCatalog } from '@ronnage/content-schema';
 import type { QuestCompletedMessage } from '@ronnage/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InventoryModel } from '../../inventory/inventory-model';
+import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
 import { MutationBudget } from '../../inventory/mutation-budget';
 import type { DialogueHost } from '../../npc/contracts';
 import { CLOSED, entry, logOf, spell, testStore } from '../../quests/quest-fixture';
@@ -23,7 +25,7 @@ const completed = (questId: string, over: Partial<QuestCompletedMessage> = {}) =
   ...over,
 });
 
-function setup(npcId: string) {
+function setup(npcId: string, items: ItemCatalog | null = null) {
   const { store } = testStore();
   const body = new FakeElement('body');
   const frame = new FakeElement('div');
@@ -62,7 +64,7 @@ function setup(npcId: string) {
     t: spell,
     store,
     net,
-    items: null,
+    items,
     model: new InventoryModel(),
     buyer: () => ({ classId: 'class.warden', level: 3, gold: 0 }) as never,
     self: () => null,
@@ -215,6 +217,24 @@ describe('quest pages left during a request', () => {
     page.net.onRejected(refusal('bag_full', 'quest.hello'));
     expect(page.notice).toHaveBeenCalledExactlyOnceWith('error.quest_bag_full', undefined);
   });
+});
+
+it('the arrows walk the pieces of a reward, the focus goes along (M4.20: 1–3 are the tabs)', () => {
+  const page = setup('npc.guard', TEST_ITEM_CATALOG);
+  const ready = entry('quest.wolves', { stage: 1, counts: { a: 1, b: 3, c: 2 } });
+  page.store.applyLog(logOf({ active: [ready], done: ['quest.hello'] }));
+  Object.assign(FakeElement.prototype, { scrollIntoView() {} });
+  page.dialogue.open('quest.wolves', page.host);
+  const walk = ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowUp'].map((code) => {
+    expect(page.key(code)).toBe(true);
+    const card = document.activeElement as HTMLElement | null;
+    expect(card?.getAttribute('aria-checked')).toBe('true');
+    return card?.dataset.id;
+  });
+  const [club, cap] = ['item.test_club', 'item.test_cap'];
+  expect(walk).toEqual([club, cap, club, cap, club]);
+  expect(page.key('Digit2')).toBe(false);
+  delete (FakeElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
 });
 
 it('a page never takes the focus from a text the player is writing', () => {

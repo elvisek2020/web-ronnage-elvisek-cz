@@ -349,7 +349,9 @@ export class ChatController {
     });
     on('xp_gain', toXpGain, (message) => this.journal(journalOfXpGain(message)));
     on('level_up', toLevelUp, (message) => this.journal(journalOfLevelUp(message)));
-    on('died', toDied, (message) => this.journal(journalOfDeath(message, this.t)));
+    on('died', toDied, (message) => {
+      if (this.respawn.isNewDeath()) this.journal(journalOfDeath(message, this.t));
+    });
   }
 
   /**

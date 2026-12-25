@@ -22,7 +22,7 @@ import {
   stallGoods,
 } from './npc-kits';
 import { attachNpcWorld } from './npc-world';
-import { LABEL_UNDER_HUD_CLASS } from './nameplate-declutter';
+import { LABEL_NO_ROOM_CLASS, LABEL_UNDER_HUD_CLASS } from './nameplate-declutter';
 import {
   chooseFigures,
   LANTERN_PLACES,
@@ -158,7 +158,7 @@ describe('people of the world', () => {
     slow.clear();
   });
 
-  it('a plate that is faded under the HUD takes no click', () => {
+  it('a plate that is not drawn, under the HUD or without room, takes no click', () => {
     step({ x: 10, z: 12 });
     const element = text('radim') as FakeElement & Partial<HTMLElement>;
     Object.assign(element, {
@@ -166,8 +166,12 @@ describe('people of the world', () => {
       getBoundingClientRect: () => ({ left: 0, right: 100, top: 0, bottom: 30 }),
     });
     expect(people.plateAt(50, 10)).toBe('npc.radim');
-    element.classList.add(LABEL_UNDER_HUD_CLASS);
-    expect(people.plateAt(50, 10)).toBeNull();
+    for (const gone of [LABEL_UNDER_HUD_CLASS, LABEL_NO_ROOM_CLASS]) {
+      element.classList.add(gone);
+      expect(people.plateAt(50, 10)).toBeNull();
+      element.classList.remove(gone);
+    }
+    expect(people.plateAt(50, 10)).toBe('npc.radim');
   });
 
   it('lets a nearer mob win the click (hit order of WorldView.pick)', () => {

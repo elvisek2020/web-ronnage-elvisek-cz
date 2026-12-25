@@ -255,12 +255,14 @@
 > key Digit1 (under the menu)
   = windows: dialogue, menu; target: -
 > look at the window
-  reads: npc.reeve.name npc.reeve.role npc_text.npc.reeve.start ui.npc.group.story 1 quest.herbs.name ui.quests.tag.active F ui.npc.group.ask 2 npc_text.ask F ui.keybind.key.escape npc_text.bye F npc_text.npc.reeve.start
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role npc_text.npc.reeve.start npc_text.ask F npc_text.npc.reeve.start
+  chosen: 3 ui.npc.tab.ask
   = windows: dialogue, menu; target: -
 > key ArrowRight
   = windows: dialogue, menu; target: -
 > look at the window
-  reads: npc.reeve.name npc.reeve.role npc_text.npc.reeve.start ui.npc.group.story 1 quest.herbs.name ui.quests.tag.active F ui.npc.group.ask 2 npc_text.ask F ui.keybind.key.escape npc_text.bye F npc_text.npc.reeve.start
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role npc_text.npc.reeve.start npc_text.ask F npc_text.npc.reeve.start
+  chosen: 3 ui.npc.tab.ask
   = windows: dialogue, menu; target: -
 > key Tab (it steps through the window, it takes no target)
   = windows: dialogue, menu; target: -

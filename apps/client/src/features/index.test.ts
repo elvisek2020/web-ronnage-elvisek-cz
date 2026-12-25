@@ -12,6 +12,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
   ];
   expect(resolveFeatures([...CLIENT_FEATURES, ...wired]).map(({ id }) => id)).toEqual([
     'character',
+    'combat',
     'events',
     'npc',
     'quests',

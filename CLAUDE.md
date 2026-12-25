@@ -470,9 +470,9 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   a nikdy nejde na server. Zapojení drží `features/npc/feature.ts`; vlastní záměr hráče jde vždy přes `intents.start(druh, …)`
   (`host/intents.ts`), cestu k postavě pak ukončí hostitel. Rozhovor slyší jiná funkce přes token `NPC_TALK`.
 - Rozhovor, obchod, Úkoly, síň slávy, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
-  cestovního kamene je pod nimi skrytý. V rozhovoru platí `1`–`9` a `0` pro řádky (skupiny v pořadí `DIALOGUE_GROUPS`: příběh, vedlejší úkoly, zakázky, obchod, otázky; odevzdání první ve své skupině), v obchodu zůstávají liště; `I`
-  v obchodu dá fokus do batohu. `F` a mezerník v rozhovoru a u úkolu stisknou řádek jako `Enter` (ne podržené, ne
-  do 250 ms po novém uzlu), v obchodu `F` nedělá nic. `Esc` i `×` v obchodu zavřou obchod i rozhovor. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
+  cestovního kamene je pod nimi skrytý. V rozhovoru jsou `1`–`3` vždy záložky „Úkoly“, „Obchod“, „Zeptat se“ (i nad stránkou úkolu a odpovědí; jen obraz skupin `DIALOGUE_GROUPS`, server o nich neví), řádky čísla nemají; v obchodu čísla zůstávají liště a `I`
+  dá fokus do batohu. Šipky hýbou světlem, `F` a mezerník stisknou řádek se světlem nebo zlaté tlačítko úkolu jako `Enter` (ne podržené, ne
+  do 250 ms po novém uzlu, stránce nebo záložce; tatáž pojistka platí i pro klik a prst), v obchodu `F` nedělá nic. `Esc` i `×` v obchodu zavřou obchod i rozhovor. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
   queries, žádný druhý WebGL kontext: v oblouku je malovaný portrét). Vypnuté tlačítko okna je `aria-disabled`
   (`setOff`), nikdy `disabled`: fokus by spadl na stránku a další `Enter` by obchodoval.
 - Fakta pro podmínky rozhovoru dodává `registerDialogueFacts(world, provider)`; `first_visit` je jen
@@ -1043,7 +1043,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Třída: `attributes` (vlastní neutrální názvy Síla, Obratnost, Odolnost, Intelekt, Moudrost, Vůle),
   `combat`, `growth`, `appearance {…, attack_anim: melee|cast, defaults}`, `skills`. Předmět: `rarity`, `icon`,
   `visual`, `classes`, `req_level`, `stats`, `use`.
-- content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Klíč musí
+- content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Odmítá i `<…>` v textu (klient by místo něj ukázal klíč). Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
 - Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
 - Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
@@ -1062,7 +1062,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   chyba funkce i zpráva bez jediného vlastníka (zkouška nanečisto před `listen`), v produkci i chybějící úložiště (`requireStores`).
 - Údržba i SIGTERM čekají na jeden seznam zápisů (`ZoneRoom.writesSettled`); nový zápis funkce patří do `settle` nebo `settleBeforeSaves`.
 - Spojení s DB ztracené uprostřed transakce smí shodit jen tu transakci: `createDatabase` má posluchač `error` na
-  každém klientovi poolu (jinak výpadek PostgreSQL ukončí proces).
+  každém klientovi poolu (jinak výpadek PostgreSQL ukončí proces). Do poolu se spojení vrací, jen když transakce opravdu skončila
+  (`transactionsOf`), jinak se zavře: vlastní `drizzle` nad poolem to nesmí obejít.
 - `GET /health` → `{status, version, db}`, při výpadku DB 503. `/metrics` jen na interním listeneru
   `METRICS_PORT` 9464 (v compose jen v síti `ronnage_obs`), nikdy přes veřejný vstup.
 - Kontejner serveru běží vždy v produkčním režimu: `JWT_SECRET` (min. 32 znaků) je povinný (dev override

@@ -22,7 +22,7 @@ import type { PickCandidate } from '../util/targeting';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { registerNightLight } from './atmosphere';
 import { FADE_IN_S, fadeInProgress } from './fade-in';
-import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
+import { isPlateShown, type NameplateRef, type OwnedNameplateRef } from './nameplate-declutter';
 import { GLOW_OUT_S, QuestGlow, type GlowSource } from './quest-glow';
 import {
   QUEST_SHAPE_LOOKS,
@@ -607,6 +607,7 @@ class Spot {
 
   contains(clientX: number, clientY: number): boolean {
     if (!this.label.visible || !this.element.isConnected) return false;
+    if (!isPlateShown(this.element)) return false;
     const { left, right, top, bottom } = this.element.getBoundingClientRect();
     return clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
   }

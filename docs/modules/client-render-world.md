@@ -403,6 +403,9 @@ rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
   nebo pod nohy, celá aspoň 12 px uvnitř obrazovky a mimo ostatní jmenovky. Zmizí, jen když HUD zakryje
   samotnou postavu; jmenovka s výzvou zůstane vždycky. Uhne i vlastní postavě s kroužkem (`setOwnFigure`).
   Jmenovka schovaná pod HUD nebere klik ani kurzor.
+- **Žádné dvě jmenovky neleží přes sebe** (`NameplateDeclutter.hideCovered`): po všech posunech se porovnají konečná místa všech
+  jmenovek i popisků a z dvojice zmizí ta méně důležitá (`label--no-room`, aspoň 0,4 s, bez kliku). Pořadí: výzva s klávesou → vlastní jméno →
+  vybraný cíl → kdo mluví → ostatní → boti; při shodě zůstane ta, která už je vidět, pak bližší.
 - **Pracoviště** (`look`, ne kolize): vysoké kusy stojí na straně dál od výchozí kamery (`kitPieces` podle
   natočení zrcadlí), nic nestojí před postavou. Kusy bez textury se sloučí do jednoho meshe; kus, jehož místo je
   v mapě neprůchozí, se vynechá. Na `low` nejsou, postavy jsou procedurální. Zboží je větší než ve

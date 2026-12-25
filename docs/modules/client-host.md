@@ -24,7 +24,7 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `ui/window-stage.ts` | provedení v HUD: ztmavení (`.rl-scrim`), místo pro chat a oznámení, posun obrazu                              |
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
-Funkce ve složkách (`features/<id>/`): `events`, `fame`, `hazards`, `npc` (rozhovor a obchod), `travel`. `App.enterWorld` zatím sám skládá části
+Funkce ve složkách (`features/<id>/`): `combat` (proč útok skončil sám), `events`, `fame`, `hazards`, `npc` (rozhovor a obchod), `travel`. `App.enterWorld` zatím sám skládá části
 `quests`, `skills`, `character` a `map`: stejný tvar `ClientFeature`, jen bez vlastní složky. Co funkce kreslí ve 3D světě, je její
 [vrstva](#vrstva-3d-světa) (`render/world-layer.ts`).
 
@@ -53,7 +53,7 @@ Funkce ve složkách (`features/<id>/`): `events`, `fame`, `hazards`, `npc` (roz
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → events → npc → quests → fame → hazards → map → skills → travel.
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → quests → fame → hazards → map → skills → travel.
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
 
@@ -187,17 +187,17 @@ dispose: () => layer && world?.removeLayer(layer),
 
 ## Ostatní háčky
 
-| Háček                    | Kdy                                                                 | Kdo ho má dnes                                 |
-| ------------------------ | ------------------------------------------------------------------- | ---------------------------------------------- |
-| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy                          |
-| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy                          |
-| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, events, hazards, travel |
-| `zoneChanged(zóna)`      | `welcome`                                                           | travel                                         |
-| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy                          |
-| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                |
-| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly                                     |
-| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, hazards, travel                |
-| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                            |
+| Háček                    | Kdy                                                                 | Kdo ho má dnes                                         |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------ |
+| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                          |
+| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy                                  |
+| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel |
+| `zoneChanged(zóna)`      | `welcome`                                                           | travel                                                 |
+| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat                          |
+| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                        |
+| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly                                             |
+| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, combat, hazards, travel                |
+| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                                    |
 
 - **Stav, na kterém záleží, nikdy neber z `frame`:** skrytá karta nic nekreslí a funkce by o něj přišla. `frame` je jen pro to, co je vidět.
 - Chyba v jednom háčku ostatní nezastaví. Jde cestou každé nezachycené chyby (`reportLater`): do konzole a do hlášení chyb, v testu test shodí.

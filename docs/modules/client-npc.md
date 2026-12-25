@@ -20,7 +20,7 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `net/npc-messages.ts`          | kontrola tvaru šesti zpráv S→C, stropy z `NPC_LIMITS`, texty odmítnutí jen z tabulek protokolu                                                             |
 | `npc/npc-controller.ts`        | stav rozhovoru: cesta k postavě, otevřené okno, volba, zavření, „už víš“                                                                                   |
-| `npc/dialogue-model.ts`        | skupiny, pořadí a čísla řádků, hustota seznamu, ikony rolí (čisté)                                                                                         |
+| `npc/dialogue-model.ts`        | co je na které záložce, odznak, kde se začíná, světlo, čísla záložek, ikony rolí (čisté)                                                                   |
 | `npc/contracts.ts`             | rozhraní světa (`NpcLayer`) a přípojky úkolů M6.1                                                                                                          |
 | `shop/shop-model.ts`           | čistá pravidla: porovnání, skupiny zboží, co se otevře vybrané, list (`dealOf`), otázky, soupis k prodeji                                                  |
 | `shop/shop-desk.ts`            | stav okna obchodu bez DOM: výběr, počet, otázka, právě koupené a prodané                                                                                   |
@@ -30,7 +30,8 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 | `inventory/mutation-budget.ts` | zrcadlo `INVENTORY_MUTATION_RATE_LIMIT`, společné pro batoh a obchod                                                                                       |
 | `ui/npc/npc-windows.ts`        | spojení všeho pro jednu návštěvu světa (`createNpcWindows`), volá ho funkce níž                                                                            |
 | `features/npc/feature.ts`      | připojení k hostiteli ([client-host.md](client-host.md), M4.20): zprávy, klik, `F`; `public.ts` = co smí vidět jiné funkce                                 |
-| `ui/npc/dialogue-window.ts`    | okno rozhovoru                                                                                                                                             |
+| `ui/npc/dialogue-window.ts`    | okno rozhovoru: list, řádky, světlo, klávesy, stránka úkolu                                                                                                |
+| `ui/npc/talk-tabs.ts`          | sloupec záložek a „Odejít“                                                                                                                                 |
 | `ui/shop/*`                    | okno obchodu: `goods-column` (zboží, zpětný odkup), `deed` (list), `sale-list` (soupis), `bag-column` (batoh, „Máš na sobě“), `shop-window` (myš, klávesy) |
 
 ## Rozhovor
@@ -54,27 +55,44 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 - **Odstup (M6.3):** rozhovor začne do 2,5 m od postavy. Kdo stojí blíž, tomu nakreslená postava ustoupí na 1,45 m
   (`render/npc-space.ts`). `WorldView.setTalk` navíc ukončí vlastní chůzi (`SelfMotion.settle`): cestu, kterou server
   utnul během prvního ticku, klient dřív došel až k jejímu konci, tedy do člověka, a zůstal tam.
-- **Výška okna (M6.3)** se řídí obsahem: 70–100 % `--dh` (1180 × 484 px na velké obrazovce, jinak 880 × 372; dlouhý seznam víc, viz níže), stojí dole na lištách a roste nahoru. Portrét
-  je stejně vysoký jako okno. Stránka úkolu (`data-page="extension"`) má vždy plnou výšku.
+- **Velikost okna (M4.20):** šířka 880 px (velká místnost 1120), výška podle obsahu od `--min-h` do `--dh`, stránka úkolu má vždy `--page-h`.
+  Okno stojí dole na lištách, roste nahoru a záložky visí na jeho spodní hraně, takže se pod prstem nehnou. Ve střední a velké místnosti zůstává nad
+  seznamem místo pro dvojici, která mluví.
 - Chat za oknem schová seznam i záložky, zůstane řádek pro psaní s počtem nových zpráv
   ([client-chat.md](client-chat.md)).
 
-### Seznam ve skupinách (M4.17)
+### Záložky (M4.20)
 
-- Pořadí je pevné (`DIALOGUE_GROUPS`): **Příběh → Vedlejší úkoly → Zakázky dne → Obchod → Zeptat se**, pod nimi za linkou
-  odchod (`Esc`), který se s řádky neposouvá. Prázdná skupina se nekreslí, jediná skupina nemá nadpis. Uvnitř skupiny úkolů je první to, co jde odevzdat.
-  Nadpisy jsou `ui.npc.group.*` (`cs.atlas.yaml`).
-- Čísla `1`–`9` a `0` (desátý řádek) běží přes všechny skupiny a přeskočí řádek „Od úrovně N“; **obchod už nemá stálou klávesu**.
-  Šipky, `Home` a `End` procházejí všechny řádky, nadpis fokus nikdy nedostane.
-- Fokus začíná na prvním řádku k odevzdání, ať je v kterékoli skupině, jinak na prvním řádku (`leading` v `dialogue-window.ts`).
-- Zlatý podklad má jen příběh. Pod nadpisem „Obchod“ už řádek nenese štítek „Obchod“, nová zakázka místo „Zakázka dne“ ukazuje úroveň.
-- Rozložení počítá `talkList`: `few` (řádky + nadpisy ≤ 5, na velké obrazovce vyšší řádky), jinak `dense`.
-  `is-dense` zvedne `--dh` na 508 px (až pod kompas, velká obrazovka 660 px, úzká místnost beze změny; stránka úkolu zůstává na `--page-h`), řádky mají 28 px a list s řečí je jen
-  tak vysoký jako text; zbytek se posouvá pod měkkým okrajem a vedle šipky stojí, kolik řádků ještě je (`ui.npc.more`, `countBelow`). `scroll-padding` drží zaměřený řádek mimo okraj a prvnímu ve skupině nechá vidět i nadpis.
-- Čtečky: skupina je `role="group"` se jménem nadpisu, uvnitř seznam.
+Vlevo pod portrétem jsou u každého člověka stejné tři záložky se stejnými klávesami a pod nimi „Odejít“, vpravo jen obsah té vybrané. Server
+ani drát o nich nevědí: jsou to obraz skupin `DIALOGUE_GROUPS` (`TAB_OF_GROUP`). Proč záložky: [ADR 0049](../adr/0049-npcs-dialogue.md), dodatek.
 
-Řádky úkolů dodává přípojka M6.1 ([client-quests.md](client-quests.md)): `rows` (každý řádek nese `group`), `open`, `attach` a stránka
-v témže rámu (`DialogueHost`).
+| Záložka       | Klávesa | Obsah                                                                                                                                           |
+| ------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Úkoly**     | `1`     | „K odevzdání“, „K převzetí“ (příběh, vedlejší, zakázky; druh říká značka a slovo vpravo), pod nimi šedě rozdělané a zamčené („Od úrovně 8: …“)  |
+| **Obchod**    | `2`     | stisk nebo klik obchod rovnou otevře; když na záložce rozhovor začne, je tu jedno velké „Otevřít obchod“. Víc obchodů u jednoho člověka = řádky |
+| **Zeptat se** | `3`     | otázky; odpověď stojí na listu i se svou otázkou, otázky zůstanou pod ní                                                                        |
+| Odejít        | `Esc`   | konec; dokud je otevřená stránka úkolu, vede `Esc` o krok zpět a jeho klávesa stojí tam                                                         |
+
+- **Odznak** na „Úkoly“ = kolik věcí tu jde udělat teď (odevzdat a převzít). Šedé řádky se nepočítají a nejsou to tlačítka.
+- **Začátek** (`openingTab`): první záložka, na které jde něco stisknout; jinak „Úkoly“ s šedými řádky.
+- **Prázdná záložka** drží své místo a je `aria-disabled` (nikdy `disabled`). Její klávesa nedělá nic, klik nebo ťuknutí řekne dole proč (`ui.npc.none.*`).
+  Vybraná záložka zůstane vybraná, i když z ní zmizí poslední úkol.
+- **Světlo:** jeden řádek svítí a nese klávesu akce `pickup` (`confirmKey`, bez přiřazené klávesy `Enter`). Začíná na prvním úkolu k odevzdání, u otázek na první, kterou
+  hráč ještě nepoložil. Šipky, `Home` a `End` s ním hýbou, na šedý řádek nikdy nepřijde. Kde je světlo, tam je i fokus; dokud má fokus jiné tlačítko okna (`Tab`), řádek nesvítí.
+- **`1`, `2`, `3` platí v celém rozhovoru**, i nad stránkou úkolu a nad odpovědí: vrátí se k pozdravu (věta `.again`) a na svou záložku. Ostatní čísla nedělají nic a k liště akcí se nedostanou.
+- **Stejný uzel znovu** (něco se změnilo) nechá záložku, světlo i otevřenou stránku. Odpověď na otázku, od které hráč mezitím odešel jinam, ho zpátky nepřetáhne.
+  Otázka stisknutá dřív, než přišla odpověď na předchozí, se neodešle (`choose` vrátí `false`) a svůj text nad cizí odpověď nedá. Pozdrav (`.first`, `.again`, `.after`) není nikdy odpověď.
+  Uzel, o který si nikdo neřekl (nový začátek rozhovoru), začíná jako nové okno.
+- **Prst:** záložky, řádky i tlačítka stránky mají aspoň 48 px obrazovky při každé velikosti rozhraní (`--tap` = 48 px / `--ui-scale`).
+- **Dlouhý seznam** se posouvá pod měkkým okrajem a vedle šipky stojí, kolik řádků ještě je (`ui.npc.more`).
+- **Místnosti:** do 700 místních px jsou záložky v řadě nad obsahem, bez kláves, portrét je malý vedle jména a okno má celou šířku (drží od 360 px).
+  Pod 330 px výšky portrét zmizí a list úkolu se posouvá celý, pod 250 px stojí jméno a záložky v jednom řádku.
+- **Čtečky:** `tablist`, `tab`, `tabpanel`; `Tab` se zastaví na vybrané záložce, „Odejít“, světle a ×. Na záložce s fokusem šipky přecházejí mezi záložkami, otevře ji až stisk
+  (jinak by šipka otevřela obchod). Číslo záložky čtečka slyší jako klávesu (`aria-keyshortcuts`), ne jako část jména.
+- **Pravidlo pro obsah:** odpověď nese stejné volby jako uzel, ve kterém otázka stála, protože k pozdravu se okno vrací bez serveru. Hlídá `talk-content.test.ts`.
+
+Řádky úkolů dodává přípojka M6.1 ([client-quests.md](client-quests.md)): `rows` (`group` = pořadí a zlatý podklad příběhu, `place` = `hand_in`, `take`, `running`, `locked`),
+`open`, `attach` a stránka vpravo od záložek (`DialogueHost`). Stránka patří k „Úkoly“ a po jejím konci se okno vrátí tam.
 
 ## Obchod
 
@@ -145,11 +163,11 @@ limit dovolí (mezera 350 ms mezi obchody a společný kbelík s batohem).
 | pravé tlačítko       | –                     | v batohu prodá, na zboží jen vybere, v soupisu přidá                   |
 | Ctrl / Cmd + klik    | –                     | věc do soupisu a z něj                                                 |
 | `Shift + Enter`      | –                     | totéž pro věc s fokusem                                                |
-| `1`–`9`, `0`         | řádek                 | nechává liště akcí                                                     |
-| `Enter`              | zaměřený řádek        | zlaté tlačítko, na jiném tlačítku to tlačítko; v soupisu na věci přidá |
+| `1`, `2`, `3`        | záložka               | nechává liště akcí                                                     |
+| `Enter`              | řádek se světlem      | zlaté tlačítko, na jiném tlačítku to tlačítko; v soupisu na věci přidá |
 | `F`, mezerník        | jako `Enter`          | `F` nic, mezerník jen tlačítko s fokusem                               |
 | `↑` `↓`              | mezi řádky            | výběr                                                                  |
-| `←` `→`              | –                     | zboží ↔ batoh, v batohu po věcech; na záložce další záložka            |
+| `←` `→`              | odměna na výběr       | zboží ↔ batoh, v batohu po věcech; na záložce další záložka            |
 | `+` `−`              | –                     | počet (na české klávesnici horní řada číslic zůstává liště)            |
 | `Alt`                | –                     | výkupní ceny                                                           |
 | `Tab`, `Home`, `End` | pohyb                 | pohyb                                                                  |
@@ -160,9 +178,15 @@ Dokud obchod čeká na odpověď, šipky výběrem ani fokusem nehnou: `Enter` p
 Druhá půlka dvojkliku na tlačítko listu se zahodí, když mu první dala jiný význam (otázka, „Nasadit“,
 „Koupit a nasadit“); opakovaný nákup téhož dál funguje.
 
-**`F` a mezerník v rozhovoru (M4.16):** řádek s fokusem ukazuje vpravo klávesu akce `pickup` (`confirmKey`). Klávesy této akce (`confirms`) stisknou tlačítko nebo řádek s fokusem, jinak
-zlaté tlačítko stránky úkolu nebo první odpověď. Nikdy z držené klávesy a nejdřív 250 ms po tom, co se uzel nebo
-stránka ukázaly, takže stisk, který rozhovor otevřel, zároveň neodpoví. V obchodě `F` nedělá nic.
+**`F` a mezerník v rozhovoru (M4.16):** klávesy akce `pickup` (`confirms`) stisknou tlačítko nebo řádek s fokusem, jinak
+zlaté tlačítko stránky úkolu nebo řádek se světlem. Nikdy z držené klávesy. V obchodě `F` nedělá nic.
+
+**Pojistka 250 ms (M4.20, `CONFIRM_AFTER_MS`):** řádek ani tlačítko stránky nejde stisknout dřív než 250 ms po tom, co se ukázal uzel, stránka nebo záložka,
+nebo co se změnil seznam řádků. Platí pro klávesu, `Enter`, myš i prst (jeden posluchač `click` na panelu): stisk, který rozhovor otevřel, zároveň neodpoví
+a druhá půlka dvojťuknutí na úkol ho nepřijme. Záložky, „Odejít“ a × pojistku nemají.
+
+**Dvojklik a dvojí `Enter` na „Obchod“:** druhá půlka už potká nové okno. Kliky se v obchodu počítají až od prvního, který v nich začal
+(`dropRestOfClick`), a `Enter` v obchodu platí 250 ms po otevření. Jinak by koupil věc, na které se obchod otevřel.
 
 Rozhovor, obchod, Úkoly, síň slávy ([client-fame.md](client-fame.md)), okno Postava a kniha dovedností se navzájem vylučují (skupina `large`, [client-host.md](client-host.md)); WASD a klik do světa fungují pořád.
 Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro stránky úkolů (`DialogueHost.focus`).
@@ -172,8 +196,8 @@ Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro strá
 Token `QUESTS_IN_TALK` (`features/npc/public.ts`, `{ extension, needed }`), na který se okno zeptá při otevření; bez něj platí `NO_DIALOGUE_EXTENSION`
 a `NO_NEEDED_ITEMS`:
 
-- `DialogueExtension.rows(npcId)` přidá řádky do skupin `story`, `side` a `contracts`; `open(id, host)` smí ukázat stránku ve
-  stejném rámu (`host.openPage(element, keys)`; klávesy dostává stránka první, `Esc` ji zavře).
+- `DialogueExtension.rows(npcId)` dodá úkoly pro záložku „Úkoly“; `open(id, host)` smí ukázat stránku vpravo od záložek
+  (`host.openPage(element, keys)`; klávesy dostává stránka první, čísla ale nikdy, `Esc` ji zavře).
 - `NeededItems.questFor(itemId)`: odznak v batohu a otázka před prodejem jedné věci; `pieces` (kolik kusů rozdělané úkoly ještě chtějí)
   a `asked` (chce ji vůbec nějaký úkol hry) pro soupis.
 
@@ -190,6 +214,8 @@ Každý vrací funkci, která odběr ukončí; chyba posluchače rozhovor nezast
 ## Testy
 
 `net/npc-messages.test.ts`, `npc/{npc-controller,dialogue-model,talk-view}.test.ts`,
-`ui/npc/dialogue-window.test.ts` (skupiny, klávesy, fokus nad falešným DOM),
+`ui/npc/dialogue-window.test.ts` (záložky, světlo, klávesy, odpovědi, stránka nad falešným DOM),
+`ui/npc/talk-content.test.ts` (všichni lidé a uzly skutečného obsahu a náhodné rozhovory proti pomalému serveru, potřebuje `pnpm content:build`), záznam `testing/__traces__/client-talk.txt`
+(skutečný klient),
 `shop/{shop-model,shop-desk,shop-net,bag-grid}.test.ts`, `inventory/{mutation-budget,inventory-controller}.test.ts`
 a `ui/escape.test.ts` (pořadí `Esc`). Serverová cesta: E2E `pnpm e2e -- shop`.

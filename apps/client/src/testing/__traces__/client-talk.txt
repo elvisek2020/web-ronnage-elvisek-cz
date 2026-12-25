@@ -1,0 +1,479 @@
+=== somebody with something to hand in, and a held F
+> the character stands at the reeve
+  world.upsert player 7 {x:21,z:21}
+  audio.setSelfPosition(21, 21)
+  key in the world: npc.reeve F
+  = windows: -; target: -
+> hold KeyF
+  send npc_interact {"npcId":"npc.reeve","seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role npc_text.npc.reeve.start ui.npc.list.hand_in quest.herbs.name ui.quests.tag.ready F npc_text.npc.reeve.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> F is still held
+  the key is taken
+  = windows: dialogue; target: -
+> let go of KeyF
+  = windows: dialogue; target: -
+> key KeyF (too early after the node)
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.here J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> F is held again
+  the key is taken
+  = windows: dialogue; target: -
+> key KeyF (the lit row)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.keybind.key.enter ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+
+=== the tab keys from the paper of a quest
+> key Digit1
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (the paper)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> key Digit3 („Zeptat se“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role npc_text.npc.reeve.start npc_text.ask F npc_text.npc.reeve.start
+  chosen: 3 ui.npc.tab.ask
+  = windows: dialogue; target: -
+> key Digit1
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  = windows: dialogue; target: -
+> key Enter (the paper)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> key Digit1 („Úkoly“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role npc_text.npc.reeve.start ui.npc.list.hand_in quest.herbs.name ui.quests.tag.ready F npc_text.npc.reeve.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> key Digit1
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  = windows: dialogue; target: -
+> key Enter (the paper)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> key Digit2 (he has no shop)
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.keybind.key.enter ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> key Digit1
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  http PUT /api/settings tracking
+  = windows: dialogue; target: -
+> key Enter (the paper)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> key Digit4 (no tab, and not the action bar)
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.keybind.key.enter ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+
+=== the shop from the paper of a quest
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.stag.name quest.stag.offer ui.quests.kill(mob.stag.name) ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) ui.keybind.key.enter ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> key Digit2 („Obchod“)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"trade"}
+  the key is taken
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  hud scrim: is-on
+  hud room left of a window: 320px
+  = windows: shop; target: -
+
+=== a double tap on a quest does not take it
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> a tap at once
+  audio.ui("click")
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> a double tap
+  audio.ui("click")
+  audio.ui("click")
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.stag.name quest.stag.offer ui.quests.kill(mob.stag.name) ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) ui.keybind.key.enter ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> key Enter (at once)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  = windows: dialogue; target: -
+> a tap
+  audio.ui("click")
+  send quest_accept {"npcId":"npc.smith","questId":"quest.stag"}
+  = windows: dialogue; target: -
+
+=== the next question before the answer
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"},{"id":"news","kind":"goto","textKey":"npc_text.news"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> key Digit3 („Zeptat se“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (a question)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"ask"}
+  = windows: dialogue; target: -
+> key ArrowDown
+  the key is taken
+  = windows: dialogue; target: -
+> key Enter (the other one)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"},{"id":"news","kind":"goto","textKey":"npc_text.news"}]}
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"answer","textKey":"npc_text.answer","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"},{"id":"news","kind":"goto","textKey":"npc_text.news"}]}
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.ask npc_text.answer npc_text.ask ui.npc.heard F npc_text.news F npc_text.answer
+  chosen: 3 ui.npc.tab.ask
+  = windows: dialogue; target: -
+
+=== somebody with only a shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start ui.npc.open_shop ui.npc.open_shop_note F npc_text.npc.smith.start
+  chosen: 2 ui.npc.tab.shop
+  = windows: dialogue; target: -
+> key Digit3 (nothing to ask)
+  the key is taken
+  = windows: dialogue; target: -
+> a tap on „Zeptat se“
+  audio.ui("click")
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start ui.npc.open_shop ui.npc.open_shop_note F ui.npc.none.ask npc_text.npc.smith.start
+  chosen: 2 ui.npc.tab.shop
+  = windows: dialogue; target: -
+> 300 ms pass
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key KeyF (the one big button)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"trade"}
+  the key is taken
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  hud scrim: is-on
+  hud room left of a window: 320px
+  = windows: shop; target: -
+
+=== somebody with only questions
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start npc_text.ask F npc_text.npc.smith.start
+  chosen: 3 ui.npc.tab.ask
+  = windows: dialogue; target: -
+> key Digit1 (no quest)
+  the key is taken
+  = windows: dialogue; target: -
+> key Digit2 (no shop)
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (the question)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"ask"}
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"answer","textKey":"npc_text.answer","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.ask npc_text.answer npc_text.ask ui.npc.heard F npc_text.answer
+  chosen: 3 ui.npc.tab.ask
+  = windows: dialogue; target: -
+> key Digit3 (back to the greeting)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start npc_text.ask ui.npc.heard F npc_text.npc.smith.start
+  chosen: 3 ui.npc.tab.ask
+  = windows: dialogue; target: -
+
+=== the same node is sent again
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> key Digit3 („Zeptat se“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 7 ui.npc.waiting(7) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start npc_text.ask F npc_text.npc.smith.start
+  chosen: 3 ui.npc.tab.ask
+  = windows: dialogue; target: -
+> key Digit1 („Úkoly“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> key ArrowDown (the light goes to the second quest)
+  the key is taken
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (the second quest)
+  audio.ui("click")
+  = windows: dialogue; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 7 ui.npc.waiting(7) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.errand2.name quest.errand2.offer ui.quests.kill(mob.wolf.name) 2× ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) ui.keybind.key.enter ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
+  chosen: 1 ui.npc.tab.quests 7 ui.npc.waiting(7)
+  = windows: dialogue; target: -
+
+=== the talk ends on „Zeptat se“: a blow
+> server npc_closed {"npcId":"npc.smith","reason":"attacked"}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  notice ui.npc.interrupted
+  hud toast: ui.npc.interrupted
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at the tabs: it begins on „Úkoly“ again
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+
+=== the talk ends on „Zeptat se“: the key Esc
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at the tabs: it begins on „Úkoly“ again
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+
+=== the talk ends on „Zeptat se“: „Odejít“
+> button .npc-dialogue .dlg-tab--leave
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at the tabs: it begins on „Úkoly“ again
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+
+=== the talk ends on „Zeptat se“: another window
+> key KeyC
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud scrim: -
+  hud chat: -
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: character; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud buttons: -
+  = windows: dialogue; target: -
+> look at the tabs: it begins on „Úkoly“ again
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -

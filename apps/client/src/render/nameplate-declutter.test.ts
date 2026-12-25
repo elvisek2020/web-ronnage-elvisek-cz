@@ -489,6 +489,148 @@ describe('NameplateDeclutter', () => {
     expect(declutter.underHud(-300)).toBe(true);
   });
 
+  it('the plate of a post between two windows hides, it does not go to their lower edge', () => {
+    const declutter = new NameplateDeclutter();
+    const post: NameplateRef = {
+      ...plate(-300, 0),
+      slide: { bodyM: 2, keep: false, widthM: 0.4 },
+    };
+    const feet = ((1 - new Vector3(0, 0, 0).project(camera()).y) / 2) * HEIGHT;
+    // The post itself shows between them, its plate has room only far below.
+    const bottom = feet + 200;
+    declutter.setOccluders([
+      { left: 0, top: 0, right: WIDTH / 2 - 25, bottom },
+      { left: WIDTH / 2 + 25, top: 0, right: WIDTH, bottom },
+    ]);
+    run(declutter, [post], 90);
+    expect(declutter.underHud(-300)).toBe(true);
+    expect(post.element.style.translate).toBe('');
+    declutter.setOccluders([]);
+    run(declutter, [post], 2);
+    expect(declutter.underHud(-300)).toBe(false);
+  });
+
+  describe('no two plates lie over each other: the less important one hides', () => {
+    const person = (id: number, x: number, keep = false): NameplateRef => ({
+      ...plate(id, x),
+      slide: { bodyM: 2, keep },
+    });
+    /** Where a plate is drawn, null = it is not. */
+    const drawn = (declutter: NameplateDeclutter, { id, object, element }: NameplateRef) => {
+      if (declutter.underHud(id) || declutter.noRoom(id)) return null;
+      const at = new Vector3().setFromMatrixPosition(object.matrixWorld).project(camera());
+      const [x = 0, y = 0] = (element.style.translate || '0')
+        .split(' ')
+        .map((v) => Number.parseFloat(v));
+      const left = ((at.x + 1) / 2) * WIDTH - element.offsetWidth / 2 + x;
+      const bottom = ((1 - at.y) / 2) * HEIGHT + y;
+      return {
+        left,
+        right: left + element.offsetWidth,
+        top: bottom - element.offsetHeight,
+        bottom,
+      };
+    };
+    const lying = (declutter: NameplateDeclutter, plates: readonly NameplateRef[]) => {
+      const boxes = plates.flatMap((ref) => drawn(declutter, ref) ?? []);
+      return boxes.filter((a, i) =>
+        boxes.slice(i + 1).some((b) => {
+          const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          return wide > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        }),
+      ).length;
+    };
+
+    it('a prompt that has nowhere else to go wins over the name it lands on', () => {
+      const declutter = new NameplateDeclutter();
+      // 1280 × 720 with the character window open: a strip of the square is left, the guard is behind the window
+      // and her prompt goes to the own character, over the innkeeper who stands there.
+      const guard = person(-1001, 4, true);
+      const innkeeper = person(-1002, -0.5);
+      const own = { x: 0, y: 0, z: 0, heightM: 1.8, ringM: 0.9 };
+      const strip = { left: WIDTH / 2 - 75, right: WIDTH / 2 + 45 };
+      const windows = [
+        { left: 0, top: 0, right: strip.left, bottom: HEIGHT },
+        { left: strip.right, top: 0, right: WIDTH, bottom: HEIGHT },
+        { left: 0, top: 0, right: WIDTH, bottom: HEIGHT / 2 - 115 },
+        { left: 0, top: HEIGHT / 2 + 25, right: WIDTH, bottom: HEIGHT },
+      ];
+      declutter.setOwnFigure(own);
+      declutter.setOccluders(windows);
+      run(declutter, [innkeeper, guard], 90);
+      expect(lying(declutter, [innkeeper, guard])).toBe(0);
+      expect(declutter.noRoom(-1001)).toBe(false);
+      expect(declutter.noRoom(-1002)).toBe(true);
+      // The window closed: both are named again, each at home.
+      declutter.setOccluders([]);
+      declutter.setOwnFigure(null);
+      // (`run` counts its time from zero: past the end of the shortest time a name stays hidden.)
+      run(declutter, [innkeeper, guard], 130);
+      expect([guard, innkeeper].map(({ id }) => declutter.noRoom(id))).toEqual([false, false]);
+    });
+
+    it('a name beside the place of a moved plate stays while the slot of that plate changes', () => {
+      const declutter = new NameplateDeclutter();
+      const guard = person(-1001, 0);
+      const y = (z: number, up: number) =>
+        ((1 - new Vector3(0, up, z).project(camera()).y) / 2) * HEIGHT;
+      // The window ends right under her head: her plate stands under her feet.
+      declutter.setOccluders([{ left: 0, top: 0, right: WIDTH, bottom: y(0, 2) + 4 }]);
+      run(declutter, [guard], 30);
+      expect(drawn(declutter, guard)?.top).toBeCloseTo(y(0, 0) + 5, 0);
+      // A wolf whose name ends right above it.
+      let z = 0;
+      while (y(z, 1) < y(0, 0) + 2) z += 0.01;
+      const wolf = { ...plate(4, 0), object: anchor(0, 1, z) };
+      // Under the window a creature takes the slot over her head.
+      const boar = plate(5, 0);
+      const rank = (id: number) => (id === 5 ? LABEL_PRIORITY.target : LABEL_PRIORITY.other);
+      for (let i = 30; i < 90; i++) {
+        declutter.update(
+          camera(),
+          WIDTH,
+          HEIGHT,
+          DT,
+          i * 16,
+          [guard, wolf, boar],
+          rank,
+          () => null,
+        );
+        expect(
+          [-1001, 4].map((id) => declutter.noRoom(id)),
+          `frame ${i}`,
+        ).toEqual([false, false]);
+      }
+      expect(declutter.targetOf(-1001)).toBeGreaterThan(20);
+    });
+
+    it('wherever people, creatures and the window stand, and the names that stay do not blink', () => {
+      const seen: number[] = [];
+      for (let round = 0; round < 60; round++) {
+        const at = (i: number) => (((round * 37 + i * 53) % 100) / 100) * 9 - 4.5;
+        const people = [0, 1, 2, 3].map((i) => person(-1001 - i, at(i), i === round % 5));
+        const creatures = [4, 5].map((i) => plate(i, at(i)));
+        const plates = [...people, ...creatures];
+        const declutter = new NameplateDeclutter();
+        declutter.setOwnFigure({ x: at(6), y: 0, z: 1, heightM: 1.8, ringM: 0.9 });
+        declutter.setOccluders([
+          { left: 420 + (round % 7) * 20, top: 0, right: WIDTH, bottom: HEIGHT },
+          { left: 0, top: 0, right: 300 - (round % 11) * 20, bottom: HEIGHT },
+          { left: 0, top: 0, right: WIDTH, bottom: 170 + (round % 3) * 10 },
+        ]);
+        const rank = (id: number) => (id === 4 ? LABEL_PRIORITY.target : LABEL_PRIORITY.other);
+        const named = new Set<string>();
+        for (let i = 0; i < 200; i++) {
+          declutter.update(camera(), WIDTH, HEIGHT, DT, i * 16, plates, rank, () => null);
+          if (i >= 60) named.add(plates.map(({ id }) => Number(declutter.noRoom(id))).join(''));
+        }
+        expect(named.size, `round ${round}`).toBe(1);
+        seen.push(lying(declutter, plates));
+      }
+      expect(seen).toEqual(seen.map(() => 0));
+    });
+  });
+
   it('the prompt stands beside the own character, not on it, and never goes away (M6)', () => {
     const declutter = new NameplateDeclutter();
     const talk: NameplateRef = { ...plate(-1001, 0), slide: { bodyM: 2, keep: true } };

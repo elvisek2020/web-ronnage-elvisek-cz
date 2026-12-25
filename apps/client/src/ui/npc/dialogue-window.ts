@@ -1,11 +1,11 @@
 /**
- * M6 (docs/milestones/M6-UI.md §8, docs/modules/client-npc.md): the dialogue window: portrait in the
- * arch, the spoken words on the leaf, the answers as numbered rows. Drawing and keys only; what is
- * shown comes from `NpcController`, the order of the rows from `npc/dialogue-model.ts`.
+ * M6 (docs/milestones/M6-UI.md §8, docs/modules/client-npc.md): the dialogue window. M4.20: under the portrait in
+ * the arch the same three tabs at every person (`talk-tabs.ts`), right of them the spoken words on the leaf and the
+ * rows of the chosen tab, or a page of the extension (quest offer, hand-in) in place of both. Drawing and keys only:
+ * the node comes from `NpcController`, what stands in a tab and which row is lit from `npc/dialogue-model.ts`.
  *
- * The hook of M6.1: rows of a `DialogueExtension` stand in their groups (M4.17: story, side quests,
- * contracts, before the shop and the questions), and `DialogueHost.openPage` puts its page (quest offer,
- * hand-in) into the same frame.
+ * The number keys are the tabs in the whole conversation. The lit row is the one the focus is on, or would go to; it
+ * carries the key that presses it.
  */
 // The shared parts first: this sheet builds on them.
 import '../ledger/ledger.css';
@@ -14,8 +14,23 @@ import type { NpcGuideEntry } from '@ronnage/content-schema';
 import type { NpcDialogueMessage } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { keyText } from '../../input/keymap';
-import type { DialogueExtension, DialogueHost } from '../../npc/contracts';
-import { talkList, talkRows, type TalkGroup, type TalkRow } from '../../npc/dialogue-model';
+import type { DialogueExtension, DialogueHost, DialogueRow } from '../../npc/contracts';
+import {
+  isEmpty,
+  keptRow,
+  leadingRow,
+  openingTab,
+  rowsOf,
+  stepRow,
+  tabOfDigit,
+  talkView,
+  waitingCount,
+  type TalkRow,
+  type TalkSection,
+  type TalkTab,
+  type TalkView,
+  type TalkWords,
+} from '../../npc/dialogue-model';
 import {
   bindShort,
   closeButton,
@@ -32,21 +47,28 @@ import {
   questMark,
   scrollFade,
   setKids,
-  setOff,
   setText,
   setVars,
   stepFocus,
-  type Kid,
   type KeyUse,
 } from '../ledger';
+import { createTalkTabs } from './talk-tabs';
 
 /** All words of a text are readable after this long (ms). */
 const WORDS_MS = 600;
 const WORD_STEP_MS = 40;
 /** `npc_text.<person>.first`: the words of the first meeting (`.again` = every later one). */
 const FIRST_WORDS = /\.first$/;
-/** M4.16: a node must have been on screen this long before F or Space answers (ms): not the same press. */
-const CONFIRM_AFTER_MS = 250;
+/** Words a talk begins with; everything else a person says is an answer. */
+const GREETING = /\.(?:first|again|after)$/;
+/**
+ * M4.16, M4.20: a row or a button must have been on screen this long before a key, a click or a tap presses it (ms):
+ * not the press that brought it there, nor the second half of a double tap.
+ */
+export const CONFIRM_AFTER_MS = 250;
+/** How far an arrow moves the text of a page that is longer than its leaf (px). */
+const SCROLL_PX = 60;
+const PANEL_ID = 'dlg-panel';
 const ENTER = { key: 'Enter', code: 'Enter' } as KeyboardEvent;
 
 export interface DialogueWindowOptions {
@@ -54,25 +76,22 @@ export interface DialogueWindowOptions {
   person: Pick<NpcGuideEntry, 'id' | 'nameKey' | 'role' | 'roleKey'>;
   extension: DialogueExtension;
   heard: ReadonlySet<string>;
-  /** A row of the node was picked (option id). */
-  choose: (optionId: string) => void;
+  /** A question or the shop was picked (option id of the node); false = not sent, an answer is still out. */
+  choose: (optionId: string) => boolean;
   close: () => void;
   /** False while the player writes a text elsewhere (chat): the window leaves the focus there. */
   mayFocus: () => boolean;
   /** M4.16: this key is bound to „Promluvit / sebrat / použít“: it answers like `Enter`. */
   confirms: (code: string) => boolean;
-  /** M4.16: name of that key, shown at the end of the focused row; null = none is bound. */
+  /** M4.16: name of that key, shown at the end of the lit row; null = none is bound (`Enter` always answers). */
   confirmKey?: () => string | null;
   /** `performance.now` (tests: a fake clock). */
   now?: () => number;
 }
 
-/** Height of the shade with the chevron over the last row (px, npc-dialogue.css). */
-const CUE_PX = 16;
-
 export interface DialogueWindow {
   readonly element: HTMLElement;
-  /** Shows a node (also the kept one after the shop). */
+  /** Shows a node. The same one again (something changed) leaves the tab, the light and an open page. */
   show(dialogue: NpcDialogueMessage, takeFocus: boolean): void;
   key(event: KeyboardEvent): KeyUse;
   /** `Esc`: an open page of the extension first; false = nothing to close inside. */
@@ -81,7 +100,7 @@ export interface DialogueWindow {
   destroy(): void;
 }
 
-const wordsOf = (text: TalkRow['text'], t: Translate): string =>
+const wordsOf = (text: TalkWords, t: Translate): string =>
   bindShort('key' in text ? t(text.key) : text.words);
 
 /** The spoken text, every word in its own span so that they can appear one after the other. */
@@ -104,214 +123,385 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   const name = bindShort(t(person.nameKey));
   const root = frame('npc-dialogue', t('ui.npc.title', { name }));
   root.dataset.testid = 'npc-dialogue';
-  const body = h('div', 'dlg-body');
   const live = h('p', 'rl-sr', { 'aria-live': 'polite' });
+  /** Right of the tabs: the leaf and the rows, or a page. */
+  const panel = h('div', 'dlg-panel', { role: 'tabpanel', id: PANEL_ID });
+  const tooSoon = () => now() - shownAtMs < CONFIRM_AFTER_MS;
+  panel.addEventListener('click', (event) => tooSoon() && event.stopImmediatePropagation(), {
+    capture: true,
+  });
+  const list = h('div', 'dlg-choices');
+  const fade = scrollFade(list);
+  /** Why a tab has nothing, after a press on it. */
+  const why = h('p', 'dlg-why', { role: 'status' });
+  const tabs = createTalkTabs({
+    t,
+    panelId: PANEL_ID,
+    press: pick,
+    leave: options.close,
+  });
   root.append(
-    niche(person, 'rl-niche--talk'),
     h(
-      'header',
-      'dlg-head',
+      'div',
+      'dlg-side',
       {},
-      h('div', '', {}, h('h2', 'rl-title', {}, name), pennant(person, t)),
-      closeButton(t('ui.npc.close'), options.close),
+      h('div', 'dlg-face', {}, niche(person, 'rl-niche--talk')),
+      tabs.element,
     ),
-    body,
+    h(
+      'div',
+      'dlg-main',
+      {},
+      h('header', 'dlg-head', {}, h('h2', 'rl-title', {}, name), pennant(person, t)),
+      panel,
+      why,
+    ),
+    closeButton(t('ui.npc.close'), options.close),
     live,
   );
 
   let shown: NpcDialogueMessage | null = null;
-  /** Back from a page (an offer, a finished quest): nobody introduces themselves twice. */
+  /** The node the conversation began with: the tabs go back to its words. */
+  let start = { node: '', textKey: '' };
+  let view: TalkView = talkView({ npcId: person.id, options: [] }, [], options.heard);
+  let tab: TalkTab = 'quests';
+  /** Id of the lit row, null = the tab has none. */
+  let lit: string | null = null;
+  let rows: { id: string; button: HTMLButtonElement }[] = [];
+  /** On the leaf; `question` = the words are the answer to it. */
+  let said: { text: string; question: string | null } = { text: '', question: null };
+  /**
+   * A question on its way to the server; `wanted` false = the player went elsewhere before the answer came, and `door`
+   * = the shop he pressed meanwhile: nothing else is sent before the answer, so it opens with it.
+   */
+  let asked: { id: string; question: string; wanted: boolean; door: string | null } | null = null;
+  let page: { keys: (event: KeyboardEvent) => boolean } | null = null;
+  let shownAtMs = 0;
+  let leafText = '';
+  let model = '';
+
+  // --- drawing ----------------------------------------------------------------------------------------
+
+  /** The key at the end of a row; seen on the lit one only (npc-dialogue.css). */
+  const confirmCap = (): HTMLElement =>
+    h(
+      'span',
+      'rl-choice__confirm',
+      { 'aria-hidden': true },
+      keyCap(options.confirmKey?.() ?? keyText('Enter', t)),
+    );
+
+  function rowView(row: TalkRow): HTMLButtonElement {
+    const button = h(
+      'button',
+      `rl-choice rl-choice--${row.group}`,
+      { type: 'button', 'data-row': row.id, 'data-mark': row.mark },
+      h(
+        'span',
+        'rl-choice__icon',
+        {},
+        row.mark === null
+          ? lineIcon(row.group === 'shop' ? 'purse' : 'speech')
+          : questMark(row.mark),
+      ),
+      h('span', 'rl-choice__label', {}, wordsOf(row.text, t)),
+      row.state && h('span', 'rl-choice__note', {}, wordsOf(row.state, t)),
+      confirmCap(),
+    );
+    button.classList.toggle('is-heard', row.heard);
+    button.addEventListener('click', () => {
+      light(row.id);
+      // Safari leaves the focus where it was; the light and the focus stay on one row.
+      if (options.mayFocus()) focusOn(button, false);
+      if (tab === 'quests') extension.open(row.id, host);
+      else {
+        const question = tab === 'ask' ? { id: row.id, question: wordsOf(row.text, t) } : null;
+        const sent = options.choose(row.id);
+        // Another question is still out: its answer must not stand under this one.
+        if (question && (sent || asked?.id === row.id)) {
+          asked = { ...question, wanted: true, door: null };
+        }
+      }
+    });
+    return button;
+  }
+
+  const sectionView = ({ title, rows: own }: TalkSection): HTMLElement => {
+    const heading = title === null ? null : t(title);
+    return h(
+      'section',
+      'dlg-group',
+      { 'aria-label': heading },
+      heading !== null && h('h3', 'dlg-group__title', {}, h('span', '', {}, heading)),
+      h(
+        'ol',
+        'dlg-group__rows',
+        {},
+        own.map((row) => {
+          const button = rowView(row);
+          rows.push({ id: row.id, button });
+          return h('li', '', {}, button);
+        }),
+      ),
+    );
+  };
+
+  /** „Rozdělané: Cesta patří lidem“: a line, no button. */
+  const greyLine = ({ state, text, mark }: DialogueRow): HTMLElement =>
+    h(
+      'li',
+      'dlg-grey__line',
+      {},
+      mark && questMark(mark, true),
+      h('span', '', {}, state !== null && `${bindShort(state)}: `, h('b', '', {}, bindShort(text))),
+    );
+
+  /** How many lines wait under the shade of `scrollFade` and below it, said beside its chevron. */
+  function countBelow(): void {
+    const cue = list.lastChild as HTMLElement | null;
+    if (!cue || !(list.clientHeight > 0)) return;
+    const edge = cue.getBoundingClientRect().top;
+    const below = [...list.querySelectorAll('.rl-choice, .dlg-grey__line')].filter((line) => {
+      const { top, bottom } = line.getBoundingClientRect();
+      return (top + bottom) / 2 > edge;
+    });
+    cue.dataset.more = below.length > 0 ? t('ui.npc.more', { count: below.length }) : '';
+  }
+  list.addEventListener('scroll', countBelow, { passive: true });
+
+  /** Now, and once the window is laid out: only then the rows have their places. */
+  function measure(): void {
+    const run = () => {
+      fade();
+      countBelow();
+    };
+    run();
+    globalThis.requestAnimationFrame?.(run);
+  }
+
+  /** The leaf with what the person says; the same words are not said again. */
+  function drawLeaf(): HTMLElement {
+    const { text, question } = said;
+    const eyebrow = question !== null && h('p', 'rl-eyebrow', {}, question);
+    return paper('dlg-paper dlg-paper--say', eyebrow, spoken(text));
+  }
+
+  /** Everything as it is now; only what changed is built again. */
+  function draw(): void {
+    if (!shown) return;
+    view = talkView(shown, extension.rows(person.id), options.heard);
+    tabs.set({ selected: tab, empty: (one) => isEmpty(view[one]), waiting: waitingCount(view) });
+    panel.setAttribute('aria-labelledby', tabs.idOf(tab));
+    root.dataset.tab = tab;
+    if (page) return;
+    const leaf = JSON.stringify(said);
+    if (leaf !== leafText || list.parentElement !== panel) {
+      leafText = leaf;
+      setText(live, said.text);
+      setKids(panel, drawLeaf(), list);
+    }
+    lit = keptRow(view[tab], lit);
+    const key = JSON.stringify([tab, view[tab]]);
+    if (key !== model) {
+      const focused = rows.some(({ button }) => button === document.activeElement);
+      const before = rows.map(({ id }) => id).join();
+      model = key;
+      rows = [];
+      const { sections, grey } = view[tab];
+      setKids(
+        list,
+        sections.map(sectionView),
+        grey.length > 0 && h('ul', 'dlg-grey', {}, grey.map(greyLine)),
+        isEmpty(view[tab]) && h('p', 'dlg-grey dlg-grey--none', {}, t(`ui.npc.none.${tab}`)),
+      );
+      // Another row may lie under the finger or the light now.
+      if (rows.map(({ id }) => id).join() !== before) shownAtMs = now();
+      list.scrollTop = 0;
+      if (focused) focusLit(false);
+    }
+    light(lit);
+    measure();
+  }
+
+  // --- the light and the focus --------------------------------------------------------------------------
+
+  /** Lights a row; while another control of the window has the focus, none carries the key. */
+  function light(id: string | null): void {
+    lit = id;
+    const { activeElement } = document;
+    const elsewhere = pressesButton(root) && !rows.some(({ button }) => button === activeElement);
+    for (const row of rows) {
+      row.button.classList.toggle('is-lit', row.id === id && !elsewhere);
+      row.button.tabIndex = row.id === id ? 0 : -1;
+    }
+  }
+  const relight = () => {
+    const on = rows.find(({ button }) => button === document.activeElement);
+    light(on ? on.id : lit);
+  };
+  root.addEventListener('focusin', relight);
+  root.addEventListener('focusout', relight);
+
+  /** The focus goes to the lit row; without one to the window, so that no old button keeps the keys. */
+  function focusLit(ring = true): void {
+    const button = rows.find(({ id }) => id === lit)?.button;
+    if (button) focusOn(button, ring);
+    else focusOn(root, false);
+    // The first and the last row bring what stands above and below them.
+    if (button && lit === stepRow(view[tab], null, 'last')) {
+      list.querySelector('.dlg-grey')?.scrollIntoView({ block: 'nearest' });
+    }
+    button?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function moveLight(step: -1 | 1 | 'first' | 'last'): void {
+    light(stepRow(view[tab], lit, step));
+    focusLit();
+  }
+
+  // --- where the player is --------------------------------------------------------------------------------
+
+  /** Nobody introduces themselves twice. */
   const greetingAgain = (): string => {
-    const key = shown?.textKey ?? '';
+    const key = start.textKey;
     const again = key.replace(FIRST_WORDS, '.again');
     const text = t(again);
     return text === again ? t(key) : text;
   };
-  let rows: HTMLButtonElement[] = [];
-  let digits: HTMLButtonElement[] = [];
-  let page: { keys: (event: KeyboardEvent) => boolean } | null = null;
-  let shownAtMs = 0;
+
+  const say = (text: string, question: string | null = null) => {
+    said = { text: bindShort(text), question };
+  };
+
+  /** Another node, page or tab: the reason of an empty tab goes, a question still out is not waited for. */
+  function turn(): void {
+    setText(why, '');
+    if (asked) Object.assign(asked, { wanted: false, door: null });
+  }
+
+  function dropPage(): void {
+    page = null;
+    delete root.dataset.page;
+  }
+
+  /** From a page or an answer back to the greeting. */
+  function toStart(words?: string): void {
+    if (page || said.question !== null || words !== undefined) say(words ?? greetingAgain());
+    dropPage();
+  }
+
+  /** The chosen tab stays one also when its last quest is gone. */
+  const isGrey = (one: TalkTab): boolean => one !== tab && isEmpty(view[one]);
+
+  /** A tab was pressed. */
+  function pick(to: TalkTab): void {
+    if (isGrey(to)) {
+      setText(why, t(`ui.npc.none.${to}`));
+      measure();
+      return;
+    }
+    turn();
+    toStart();
+    if (to !== tab) lit = null;
+    tab = to;
+    shownAtMs = now();
+    draw();
+    if (options.mayFocus()) focusLit();
+    // „Obchod“ opens it at once; only several shops have to be told apart.
+    const [door, ...others] = to === 'shop' ? rowsOf(view.shop) : [];
+    if (!door || others.length > 0) return;
+    if (!options.choose(door.id) && asked) asked.door = door.id;
+  }
 
   const host: DialogueHost = {
     openPage(element, keys) {
+      turn();
       page = { keys };
+      // Also over an answer: the words of a quest belong to „Úkoly“, and so does the way back.
+      tab = 'quests';
       shownAtMs = now();
+      model = '';
       rows = [];
-      digits = [];
-      setKids(body, element);
+      setKids(panel, element);
       root.dataset.page = 'extension';
+      draw();
       if (!element.contains(document.activeElement)) host.focus(root);
     },
-    closePage(say) {
-      if (page || say !== undefined) drawGreeting(options.mayFocus(), say ?? greetingAgain());
+    closePage(words) {
+      if (!page && words === undefined) return;
+      turn();
+      toStart(words);
+      tab = 'quests';
+      shownAtMs = now();
+      draw();
+      if (options.mayFocus()) focusLit();
     },
-    refresh() {
-      if (!page) refreshRows();
-    },
+    refresh: draw,
     leave: options.close,
     focus(element) {
       if (options.mayFocus()) focusOn(element, false);
     },
   };
 
-  /** Seen on the focused row only (npc-dialogue.css). */
-  function confirmCap(): HTMLElement | null {
-    const label = options.confirmKey?.() ?? null;
-    if (label === null) return null;
-    return h('span', 'rl-choice__confirm', { 'aria-hidden': 'true' }, keyCap(label));
-  }
-
-  /** `headed`: the heading above says „Obchod“ already. */
-  function rowView(row: TalkRow, headed: boolean): HTMLButtonElement {
-    const note = headed && row.kind === 'shop' ? null : row.state;
-    const sign =
-      row.mark !== null
-        ? questMark(row.mark)
-        : lineIcon(row.kind === 'shop' ? 'purse' : row.kind === 'leave' ? 'leave' : 'speech');
-    const cap =
-      row.kind === 'leave'
-        ? keyCap(keyText('Escape', t))
-        : row.digit === null
-          ? h('span', 'rl-choice__nokey')
-          : keyCap(String(row.digit % 10));
-    const button = h(
-      'button',
-      `rl-choice rl-choice--${row.kind}`,
-      { type: 'button', 'data-row': row.id, 'data-mark': row.mark },
-      cap,
-      h('span', 'rl-choice__icon', {}, sign),
-      h('span', 'rl-choice__label', {}, wordsOf(row.text, t)),
-      note && h('span', 'rl-choice__note', {}, wordsOf(note, t)),
-      confirmCap(),
-    );
-    button.classList.toggle('is-strong', row.strong);
-    button.classList.toggle('is-heard', row.heard);
-    if (!row.enabled) setOff(button, true);
-    button.addEventListener('click', () => {
-      if (!row.enabled) return;
-      if (row.kind === 'leave') options.close();
-      else if (row.kind === 'extension') extension.open(row.id, host);
-      else options.choose(row.id);
-    });
-    return button;
-  }
-
-  let model = '';
-  let choices: HTMLElement | null = null;
-  /** Leaving stands under the list and never scrolls away (M4.17). */
-  const leave = h('div', 'dlg-leave');
-  let fade = () => {};
-
-  /** How many answers wait below the edge of the list, said beside the chevron of `scrollFade`. */
-  function countBelow(): void {
-    const cue = choices?.lastChild as HTMLElement | null;
-    if (!choices || !cue || !(choices.clientHeight > 0)) return;
-    const edge = choices.getBoundingClientRect().bottom - CUE_PX;
-    const below = rows
-      .slice(0, -1)
-      .filter(
-        (row) => (row.getBoundingClientRect().top + row.getBoundingClientRect().bottom) / 2 > edge,
-      );
-    cue.dataset.more = below.length > 0 ? t('ui.npc.more', { count: below.length }) : '';
-  }
-
-  /** The rows of one group under their heading (M4.17). */
-  function groupView({ group, rows: own }: TalkGroup, headed: boolean, kids: Kid[]): HTMLElement {
-    const title = t(`ui.npc.group.${group}`);
-    return h(
-      'div',
-      `dlg-group dlg-group--${group}`,
-      { role: 'group', 'aria-label': title, 'data-rows': own.length },
-      headed &&
-        h(
-          'h3',
-          'dlg-group__title',
-          {},
-          group === 'story' && questMark('main', true),
-          h('span', '', {}, title),
-        ),
-      h('ol', 'dlg-group__rows', {}, kids),
-    );
-  }
-
-  /** Fills the list with the rows of now; false = nothing changed. */
-  function drawRows(): boolean {
-    if (!shown || !choices) return false;
-    const next = talkRows(shown, extension.rows(person.id), options.heard);
-    const key = JSON.stringify(next);
-    if (key === model) return false;
-    model = key;
-    const { groups, headed, size } = talkList(next);
-    rows = next.map((row) => rowView(row, headed));
-    digits = rows.filter((_, index) => next[index]?.digit != null);
-    const viewOf = (row: TalkRow) => rows[next.indexOf(row)];
-    setKids(
-      choices,
-      groups.map((group) =>
-        groupView(
-          group,
-          headed,
-          group.rows.map((row) => h('li', '', {}, viewOf(row))),
-        ),
-      ),
-    );
-    setKids(leave, rows.at(-1));
-    choices.dataset.size = size;
-    root.classList.toggle('is-dense', size === 'dense');
-    fade();
-    countBelow();
-    return true;
-  }
-
-  /** M4.17: where the focus starts: something to hand in, whatever its group, else the first row. */
-  const leading = (): HTMLButtonElement | undefined =>
-    digits.find((row) => row.dataset.mark === 'ready') ?? digits[0] ?? rows[0];
-
-  /** The focus stays on its row, or goes to the leading one when that is gone. */
-  function refreshRows(): void {
-    const focused = rows.find((row) => row === document.activeElement);
-    if (!drawRows() || !focused) return;
-    focusOn(rows.find((row) => row.dataset.row === focused.dataset.row) ?? leading(), false);
-  }
-
-  function drawGreeting(takeFocus: boolean, say?: string): void {
-    if (!shown) return;
-    page = null;
+  function show(dialogue: NpcDialogueMessage, takeFocus: boolean): void {
+    const before = shown?.node;
+    // A greeting is no answer; behind the same one again it may still be on its way.
+    const same = dialogue.node === start.node;
+    const question = same || GREETING.test(dialogue.textKey) ? null : asked;
+    if (!same) asked = null;
+    shown = dialogue;
+    root.dataset.node = dialogue.node;
+    if (question?.wanted) {
+      say(t(dialogue.textKey), question.question);
+      draw();
+      light(leadingRow(view.ask));
+    } else if (!question && dialogue.node !== before) {
+      start = dialogue;
+      say(t(dialogue.textKey));
+      dropPage();
+      tab = openingTab(talkView(dialogue, extension.rows(person.id), options.heard));
+      lit = null;
+      draw();
+    } else {
+      draw();
+      if (question?.door) options.choose(question.door);
+      return;
+    }
+    setText(why, '');
     shownAtMs = now();
-    delete root.dataset.page;
-    root.dataset.node = shown.node;
-    model = '';
-    choices = h('div', 'dlg-choices');
-    fade = scrollFade(choices);
-    choices.addEventListener('scroll', countBelow, { passive: true });
-    const text = bindShort(say ?? t(shown.textKey));
-    setText(live, text);
-    setKids(body, paper('dlg-paper dlg-paper--say', spoken(text)), choices, leave);
-    drawRows();
-    // The rows have their places only after the window is laid out.
-    globalThis.requestAnimationFrame?.(countBelow);
-    if (takeFocus) focusRow(leading());
+    if (takeFocus) focusLit();
   }
 
-  function focusRow(row: HTMLButtonElement | undefined): void {
-    focusOn(row);
-    row?.scrollIntoView({ block: 'nearest' });
-  }
+  // --- keys -----------------------------------------------------------------------------------------------
 
-  function moveRow(step: number | 'first' | 'last'): void {
-    const at = rows.findIndex((row) => row === document.activeElement);
-    const index = step === 'first' ? 0 : step === 'last' ? rows.length - 1 : at < 0 ? 0 : at + step;
-    focusRow(rows[(index + rows.length) % rows.length]);
-  }
+  /** A button of the window that is no part of an open page has the focus: a tab, „Odejít“, ×. */
+  const beside = (): boolean => pressesButton(root) && !panel.contains(document.activeElement);
 
-  /** M4.16: the focused button or row, else the gold button of the page or the first answer. */
+  /** M4.16: the focused button or row, else the gold button of the page or the lit row. */
   function confirm(): void {
     const { activeElement } = document;
     // A card of a reward is only a choice, as for `Enter`.
     if (pressesButton(root) && !activeElement?.matches('[role="radio"]')) {
       (activeElement as HTMLElement).click();
     } else if (page) page.keys(ENTER);
-    else leading()?.click();
+    else rows.find(({ id }) => id === lit)?.button.click();
+  }
+
+  /** Arrows, `Home` and `End`. */
+  function move(event: KeyboardEvent): KeyUse {
+    const back = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
+    const step = event.key === 'Home' ? 'first' : event.key === 'End' ? 'last' : back ? -1 : 1;
+    const sideways = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+    if (tabs.hasFocus()) tabs.step(step);
+    else if (page) {
+      if (typeof step === 'number' && !sideways) {
+        // The text on the leaf, or in a low room the whole leaf (quest-page.css).
+        for (const part of panel.querySelectorAll('.rl-scroll, .rl-paper__body')) {
+          part.scrollBy({ top: step * SCROLL_PX });
+        }
+      }
+    } else if (!sideways) moveLight(step);
+    return 'used';
   }
 
   const detach = extension.attach?.(person.id, host);
@@ -319,52 +509,42 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   return {
     element: root,
     destroy: () => detach?.(),
-    show(dialogue, takeFocus) {
-      shown = dialogue;
-      drawGreeting(takeFocus);
-    },
+    show,
     escape() {
       if (!page) return false;
-      drawGreeting(true, greetingAgain());
+      host.closePage();
       return true;
     },
     key(event) {
-      if (page?.keys(event) === true) return 'used';
+      const digit = digitOf(event.code);
+      if (digit !== null) {
+        const to = tabOfDigit(digit);
+        // Never the action bar, also for a number without a tab; the key of a grey tab does nothing.
+        if (to !== null && !event.repeat && !isGrey(to)) tabs.press(to);
+        return 'used';
+      }
+      if (!beside() && page?.keys(event) === true) return 'used';
       if (event.key === 'Tab') {
         stepFocus(root, event.shiftKey);
         return 'used';
       }
-      const digit = digitOf(event.code);
-      if (digit !== null) {
-        // Never the action bar, also for a number without a row.
-        if (!event.repeat) digits[(digit + 9) % 10]?.click();
-        return 'used';
-      }
       if (options.confirms(event.code)) {
-        if (!event.repeat && now() - shownAtMs >= CONFIRM_AFTER_MS) confirm();
+        if (!event.repeat && !tooSoon()) confirm();
         return 'used';
       }
       switch (event.key) {
         case 'ArrowDown':
-          moveRow(1);
-          return 'used';
         case 'ArrowUp':
-          moveRow(-1);
-          return 'used';
-        case 'Home':
-          moveRow('first');
-          return 'used';
-        case 'End':
-          moveRow('last');
-          return 'used';
         case 'ArrowLeft':
         case 'ArrowRight':
-          return 'used';
+        case 'Home':
+        case 'End':
+          return move(event);
         case 'Enter':
         case ' ':
           if (pressesButton(root)) return 'native';
-          // Nothing focused (a mouse press on the frame): Enter takes the leading answer.
-          if (event.key === 'Enter') leading()?.click();
+          // Nothing focused (a mouse press on the frame): Enter takes the lit answer.
+          if (event.key === 'Enter' && !page) confirm();
           return event.key === 'Enter' ? 'used' : 'pass';
         default:
           return 'pass';

@@ -54,41 +54,44 @@ export interface NpcLayer {
 // --- extension points of the windows for M6.1 (W5) ------------------------------------------------
 
 /**
- * M4.17 (docs/milestones/M4.17.md §D): the groups of the list of a person, in the order on screen. Each
- * has the heading `ui.npc.group.<id>`; an empty one is not drawn. The goodbye stands under all of them.
+ * M4.17 (docs/milestones/M4.17.md §D): the groups of what a person offers, in their order. M4.20: the window
+ * shows them as tabs (`TAB_OF_GROUP` of `npc/dialogue-model.ts`).
  */
 export const DIALOGUE_GROUPS = ['story', 'side', 'contracts', 'shop', 'ask'] as const;
 export type DialogueGroup = (typeof DIALOGUE_GROUPS)[number];
 /** Groups of the quests; `story` is the main one (gold). */
 export type QuestGroup = Extract<DialogueGroup, 'story' | 'side' | 'contracts'>;
 
-/** A row an extension adds to the greeting. */
+/**
+ * M4.20: what can be done with a quest at this person. The first two are rows to press, a running and a locked
+ * one („Od úrovně 8“) are grey lines that only say so.
+ */
+export type QuestPlace = 'hand_in' | 'take' | 'running' | 'locked';
+
+/** A quest an extension adds to the tab „Úkoly“. */
 export interface DialogueRow {
-  /** M4.17: where the row stands; rows of one group keep the order of the extension. */
+  /** M4.17: rows of one place stand in the order of the groups, inside a group in that of the extension. */
   group: QuestGroup;
+  place: QuestPlace;
   /** Unique within the extension; handed back to `open`. */
   id: string;
   /** Localised words of the row. */
   text: string;
-  /** Localised state at the right end („Odevzdat“, „Nový úkol · úr. 5“), null = none. */
+  /** Localised state: at the right end of a row („Odevzdat“), before the name in a grey line; null = none. */
   state: string | null;
   mark: NpcMark | null;
-  /** Bold on a gold ground (ready and new quests). */
-  strong: boolean;
-  /** False = dashed, without a number, not usable (`soon`). */
-  enabled: boolean;
 }
 
 /** The dialogue window as an extension page sees it. */
 export interface DialogueHost {
   /**
-   * Shows `element` as the body of the window in place of the greeting (same frame, same size).
-   * `keys` gets every key press of the window first; true = handled. `Esc` closes the page.
+   * Shows `element` right of the tabs in place of the greeting and the rows. `keys` gets the key presses of the
+   * window first, but never the numbers, which are the tabs (M4.20); true = handled. `Esc` closes the page.
    */
   openPage(element: HTMLElement, keys: (event: KeyboardEvent) => boolean): void;
   /**
-   * Back to the greeting with fresh rows (no-op without a page). M6.1: `say` = localised words the
-   * person says instead of the greeting (works without a page, too).
+   * Back to the greeting and the tab „Úkoly“ with fresh rows (no-op without a page). M6.1: `say` = localised
+   * words the person says instead of the greeting (works without a page, too).
    */
   closePage(say?: string): void;
   /** M6.1: the rows of the extension changed; a page or the focus stays as it is. */

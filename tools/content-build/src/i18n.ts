@@ -125,6 +125,7 @@ const CLIENT_I18N_KEYS = [
   'ui.combat.crit',
   'ui.combat.attack',
   'ui.combat.target_dead',
+  'error.target_unreachable',
   'ui.combat.you_killed',
   'ui.death.title',
   'ui.death.killed_by',
@@ -271,19 +272,31 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const TAG_ERROR = 'text in "<…>" is a tag for the client (write the character as "\'<\'")';
 const ICU_ERROR_MESSAGES: Record<string, string> = {
   MISSING_OTHER_CLAUSE: 'plural/select argument must have an "other" branch',
   EXPECT_ARGUMENT_CLOSING_BRACE: 'unclosed "{"',
+  INVALID_TAG: TAG_ERROR,
+  UNCLOSED_TAG: TAG_ERROR,
+  UNMATCHED_CLOSING_TAG: TAG_ERROR,
 };
 
+const hasTag = (elements: readonly MessageFormatElement[]): boolean =>
+  elements.some(
+    (element) =>
+      element.type === TYPE.tag ||
+      ((element.type === TYPE.plural || element.type === TYPE.select) &&
+        Object.values(element.options).some((option) => hasTag(option.value))),
+  );
+
 /**
- * Validate an ICU MessageFormat string with the same parser intl-messageformat uses at runtime
- * (plural/select must have an `other` branch). Returns an error message or undefined.
+ * Validate an ICU MessageFormat string with the same parser and the same rules intl-messageformat uses in the client
+ * (plural/select must have an `other` branch). The client formats plain texts, so a tag, broken or whole, makes it
+ * print the raw key. Returns an error message or undefined.
  */
 export function checkIcuMessage(message: string): string | undefined {
   try {
-    parse(message, { requiresOtherClause: true, ignoreTag: true });
-    return undefined;
+    return hasTag(parse(message, { requiresOtherClause: true })) ? TAG_ERROR : undefined;
   } catch (error) {
     const kind = error instanceof Error ? error.message : String(error);
     return ICU_ERROR_MESSAGES[kind] ?? `invalid ICU message (${kind})`;

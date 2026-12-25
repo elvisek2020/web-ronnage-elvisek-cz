@@ -240,6 +240,53 @@ describe('ChatController: incoming messages', () => {
     ]);
     expect(controller.model.linesOf('all')).toHaveLength(0);
   });
+
+  it('writes one death once, however often the server tells it, and the next one again', () => {
+    const wolf = { killerId: 9, killerNameKey: 'mob.grey_wolf.name' };
+    const died = 'ui.chat.journal_died';
+    const respawned = 'ui.chat.journal_respawned';
+    const { controller, room } = setup();
+    controller.ownDeadChanged(false);
+    room.emit('died', wolf);
+    // Lost right after the message: `self` still finds the old state, which knows of no death.
+    controller.ownDeadChanged(false);
+    room.emit('died', wolf);
+    controller.ownDeadChanged(true);
+    // The connection was lost for a moment: the server says it again (`ZoneRoom.resendDied`).
+    room.emit('died', wolf);
+    controller.ownDeadChanged(true);
+    // The same in another room, before and after its state.
+    const next = new FakeRoom();
+    controller.setRoom(next);
+    next.emit('died', wolf);
+    controller.ownDeadChanged(true);
+    next.emit('died', wolf);
+    expect(linesOf(controller, 'journal')).toEqual([died]);
+    controller.ownDeadChanged(false);
+    next.emit('died', wolf);
+    controller.ownDeadChanged(true);
+    expect(linesOf(controller, 'journal')).toEqual([died, respawned, died]);
+    // Whoever left dead comes back alive in a new room: no respawn to see, but the next death is another one.
+    const later = new FakeRoom();
+    controller.setRoom(later);
+    controller.ownDeadChanged(false);
+    later.emit('died', wolf);
+    expect(linesOf(controller, 'journal')).toEqual([died, respawned, died, died]);
+  });
+
+  it('a page loaded anew by a dead character tells that death once, then the next one', () => {
+    const { controller, room } = setup();
+    controller.ownDeadChanged(true);
+    room.emit('died', { killerId: null });
+    controller.ownDeadChanged(false);
+    room.emit('died', { killerId: null });
+    room.emit('died', { killerId: null });
+    expect(linesOf(controller, 'journal')).toEqual([
+      'ui.chat.journal_died_unknown',
+      'ui.chat.journal_respawned',
+      'ui.chat.journal_died_unknown',
+    ]);
+  });
 });
 
 describe('ChatController: input', () => {

@@ -13,11 +13,7 @@ import { icon } from '../ui/icons';
 import '../ui/styles/npc-plate.css';
 import { nameplateVisible, type PickCandidate } from '../util/targeting';
 import { TOTEM_TOP_M } from './fame-totems';
-import {
-  LABEL_UNDER_HUD_CLASS,
-  type NameplateRef,
-  type OwnedNameplateRef,
-} from './nameplate-declutter';
+import { isPlateShown, type NameplateRef, type OwnedNameplateRef } from './nameplate-declutter';
 import { PICK_IDS } from './pick-ids';
 import type { LayerContext, LayerFrame, LayerPicks, WorldLayer } from './world-layer';
 
@@ -136,8 +132,7 @@ export class TotemPlates implements WorldLayer {
 
   private plateAt(clientX: number, clientY: number): number | null {
     for (const { label, element, totem } of this.plates) {
-      if (!label.visible || !element.isConnected) continue;
-      if (element.classList.contains(LABEL_UNDER_HUD_CLASS)) continue;
+      if (!label.visible || !element.isConnected || !isPlateShown(element)) continue;
       const { left, right, top, bottom } = element.getBoundingClientRect();
       if (clientX >= left && clientX <= right && clientY >= top && clientY <= bottom)
         return PICK_IDS.totem.id(totem.index);

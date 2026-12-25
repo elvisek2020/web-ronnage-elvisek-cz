@@ -7,13 +7,25 @@ ui.atlas.jump:
 # Without {name}: the chat shows the parameter as the raw key of the stone.
 ui.gm.result.travelled: Přesun ke kameni se povedl.
 ui.gm.result.travel_unavailable: Přesun ke kameni se teď nepovedl. Zkus to znovu ve světě.
-# Headings of the groups in the list of a person, in this order.
-ui.npc.group:
-  story: Příběh
-  side: Vedlejší úkoly
-  contracts: Zakázky dne
+# M4.20: the tabs of a conversation, the same three at everybody (keys 1–3), and the way out under them.
+ui.npc.tabs: Co tu jde dělat
+ui.npc.tab:
+  quests: Úkoly
   shop: Obchod
   ask: Zeptat se
+  leave: Odejít
+# Read out with the number on „Úkoly“.
+ui.npc.waiting: '{count, plural, one {na vyřízení čeká # věc} few {na vyřízení čekají # věci} other {na vyřízení čeká # věcí}}'
+ui.npc.list:
+  hand_in: K odevzdání
+  take: K převzetí
+# Why a tab has nothing.
+ui.npc.none:
+  quests: Teď tu pro tebe žádný úkol není.
+  shop: Tady se neobchoduje.
+  ask: Tady se teď není na co ptát.
+ui.npc.open_shop: Otevřít obchod
+ui.npc.open_shop_note: Nákup, prodej i zpětný odkup
 # Beside the arrow under a long list.
 ui.npc.more: '{count, plural, one {ještě # řádek} few {ještě # řádky} other {ještě # řádků}}'
 # M4.18 (docs/milestones/M4.18.md §9): the legend in three groups, the level colours as one strip. Required keys:

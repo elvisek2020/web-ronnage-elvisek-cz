@@ -60,14 +60,27 @@ export function journalOfDeath(message: DiedMessage, t: Translate): JournalEntry
     : { i18nKey: 'ui.chat.journal_died_unknown' };
 }
 
-/** Watches the own `dead` flag; a change from dead to alive is a respawn. */
+/** Watches the own `dead` flag; a change from dead to alive is a respawn. Also which death is in the Deník already. */
 export class RespawnTracker {
   private dead: boolean | null = null;
+  private told = false;
+
+  /**
+   * `died` arrived: is it another death? The server says the same one again after every reconnection and takeover
+   * (`ZoneRoom.resendDied`), so it counts until the state shows a respawn, or a living character in another room.
+   */
+  isNewDeath(): boolean {
+    const fresh = !this.told;
+    this.told = true;
+    return fresh;
+  }
 
   /** Returns the respawn entry when the character came back to life. */
   update(dead: boolean): JournalEntry | null {
     const wasDead = this.dead;
     this.dead = dead;
+    // An alive flag after an alive one is a state older than the message.
+    if (!dead && wasDead !== false) this.told = false;
     return wasDead === true && !dead ? { i18nKey: 'ui.chat.journal_respawned' } : null;
   }
 

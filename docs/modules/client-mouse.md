@@ -85,6 +85,11 @@ neposílá, pokud mezitím neodešel žádný vlastní pohybový záměr (`move_
 zrušení cíle `Esc`, sednutí); ty potvrzení zapomenou a čekající útok zahodí. Výběr cíle (`target`)
 jde dál hned při kliku.
 
+Když útok skončí sám (`auto_attack` s důvodem `target_lost`) a cíl je po 250 ms pořád živý a na dohled, server k němu
+nenašel cestu: `features/combat` řekne `error.target_unreachable`, nejvýš jednou za 5 s. Mlčí po každém vlastním záměru, který útok ukončí,
+po útoku na jiného tvora i po obyčejných koncích (smrt cíle, vlastní smrt, zmizelý cíl). Útok, který už je na cestě, počká 1 s:
+začátek na jiném tvorovi větu zruší, druhý útok na téhož server nepotvrzuje.
+
 Nastavení `controls.clickAttack` (nastavení v4, panel Nastavení → Ovládání → „Útok levým
 tlačítkem“, `ui.mouse.click_attack*`) přepíná oba režimy. Text řádku „Útok kliknutím“ v seznamu
 ovládání se řídí režimem (`fixedControlKeysKey` v `ui/controls-model.ts`,

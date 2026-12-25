@@ -505,6 +505,7 @@ export class TraceElement extends FakeElement {
 
   scrollIntoView(): void {}
   scrollTo(): void {}
+  scrollBy(): void {}
   select(): void {}
   setSelectionRange(): void {}
   setPointerCapture(): void {}

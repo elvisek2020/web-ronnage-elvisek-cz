@@ -19,7 +19,6 @@ export const NPC_I18N_KEYS = [
   'ui.npc.option.shop_food',
   'ui.npc.option.shop_goods',
   'ui.npc.option.bye',
-  'ui.npc.tag.shop',
   'ui.npc.key_back',
   'ui.shop.tab_buy',
   'ui.shop.tab_buyback',

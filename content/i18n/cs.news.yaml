@@ -8,6 +8,15 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_0800:
+    title: Přehlednější rozhovor s lidmi
+    l1: Každý člověk má vlevo stejné tři záložky. Úkoly jsou na 1, Obchod na 2, Zeptat se na 3 a odejít jde klávesou Esc.
+    l2: V Úkolech je nahoře to, co jde odevzdat, pod tím nové úkoly. Rozdělané a zamčené jsou jen šedé řádky dole.
+    l3: Číslo u záložky ukazuje, kolik úkolů tu na tebe čeká. Klávesa 2 otevře obchod rovnou.
+    l4: Řádky už nemají čísla. Vybírá se šipkami a potvrzuje klávesou, kterou mluvíš s lidmi (obvykle F), mezerníkem nebo Enterem.
+    l5: Když se k tvorovi nedá dojít, hra to řekne. Dřív útok jen tiše skončil.
+    l6: Jména se už nepřekrývají a jméno totemu neodskočí od totemu.
+    l7: Po výpadku spojení se smrt nezapíše do Deníku dvakrát.
   v20261225_0430:
     title: Pocestní s novými jmény a hra uvnitř přestavěná
     l1: Pocestní dostali nová jména, vypadají jako od hráčů.

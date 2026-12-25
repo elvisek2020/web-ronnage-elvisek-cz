@@ -1,7 +1,7 @@
 /**
  * M6.1 (docs/milestones/M6-UI.md §8 U10): the quest rows of a person in the dialogue. M4.17 (M4.17.md
  * §D): in the groups story, side quests, contracts; inside a group ready first, then new, running, soon.
- * Pure.
+ * M4.20: `PLACE` says what can be done with one here. Pure.
  */
 import {
   contractAvailability,
@@ -12,7 +12,7 @@ import {
   type QuestMarkKind,
   type QuestTask,
 } from '@ronnage/shared';
-import { DIALOGUE_GROUPS, type QuestGroup } from '../npc/contracts';
+import { DIALOGUE_GROUPS, type QuestGroup, type QuestPlace } from '../npc/contracts';
 import type { QuestLogStore } from './quest-store';
 
 /** The group of a task kind. */
@@ -41,9 +41,17 @@ const ORDER: readonly QuestRowKind[] = [
   'daily',
   'soon',
 ];
-const RUNNING: ReadonlySet<QuestRowKind> = new Set(['main_run', 'active', 'daily_run']);
-/** The quest of the row runs and is not finished: the person has a word about it. */
-export const isRunningRow = ({ kind }: Pick<QuestRow, 'kind'>): boolean => RUNNING.has(kind);
+/** M4.20: to hand in, to take, or only a grey line of the window. */
+export const PLACE = {
+  ready: 'hand_in',
+  main: 'take',
+  side: 'take',
+  daily: 'take',
+  main_run: 'running',
+  active: 'running',
+  daily_run: 'running',
+  soon: 'locked',
+} as const satisfies Record<QuestRowKind, QuestPlace>;
 
 export function questRows(
   npcId: string,

@@ -119,7 +119,8 @@ Sim semantics are documented in the JSDoc of `packages/sim/src/core/*.ts`. In sh
 
 Content conventions: the file name is the id suffix (`mobs/thornback_boar.yaml` → `mob.thornback_boar`),
 i18n YAML may be nested (flattened to dotted keys), every `*_key` must exist in each locale, ICU
-messages are parsed with the same parser intl-messageformat uses (plural/select need `other`).
+messages are parsed with the same parser and rules intl-messageformat uses in the client (plural/select need `other`;
+no `<tag>`: the client would print the raw key, write the character as `'<'`).
 
 ## Integration constants (all agents)
 
@@ -3806,8 +3807,9 @@ Spec `docs/milestones/M4.17.md`, ADRs 0060–0063.
   `WorldAtlas.setRights`; `atlasClickAction(click, zone, rights)` with the kinds `select` and `jump`; `App.moveFromMap` refuses without `walk`.
 - **Fog:** `NavModel.fog` / `fogVersion` = the own steps, stored; `NavModel.shownFog` / `shownVersion` = drawn, with the regions of the known stones
   (`ui/nav/known-regions.ts`). Whatever stores or syncs the fog reads the first pair only.
-- **Dialogue:** `DIALOGUE_GROUPS` (`story`, `side`, `contracts`, `shop`, `ask`) and `group` of every row (`npc/contracts.ts`); `talkList` decides headings,
-  density and the row `Enter` takes.
+- **Dialogue:** `DIALOGUE_GROUPS` (`story`, `side`, `contracts`, `shop`, `ask`) and `group` of every row (`npc/contracts.ts`). M4.20: shown as tabs
+  (`TAB_OF_GROUP`, `talkView` in `npc/dialogue-model.ts`); a `DialogueRow` says with `place` (`hand_in`, `take`, `running`, `locked`) whether it can be pressed. The wire is
+  the same.
 - **Scatter (`@ronnage/shared`):** `GROVE_FILL` 0.24, `SCATTER_THIN` (= `WORLD_MOB_AREAS` + 4 m, keep 0.45), `SCATTER_THIN_CIRCLES` (= round spawns of the
   zone north of z 1024, test), `nearMobs`, `standDensity` (stands of the two dark woods, never within 12 m of mobs), `SCATTER_DENSE`. It shapes
   collision: a change needs a new map, and server and client from one commit. `craterCrack` / `CRATER` (`crater.ts`): the cracks of Popelný kotel

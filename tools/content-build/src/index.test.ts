@@ -413,6 +413,8 @@ describe('buildContent', () => {
 });
 
 describe('i18n helpers', () => {
+  const TAG = 'text in "<…>" is a tag for the client (write the character as "\'<\'")';
+
   it('flattens nested catalogs to dotted keys', () => {
     expect(flattenCatalog({ ui: { a: 'A', b: { c: 'C' } }, 'x.y': 'XY' })).toEqual([
       { key: 'ui.a', value: 'A', yamlPath: ['ui', 'a'] },
@@ -431,6 +433,11 @@ describe('i18n helpers', () => {
       '{count, plural, one {# hráč} one {# hráči} other {#}}',
       'invalid ICU message (DUPLICATE_PLURAL_ARGUMENT_SELECTOR)',
     ],
+    // The client reads `<…>` as a tag and prints the raw key instead of the text.
+    ['/gm super <rychlost|vse> [on|off]', TAG],
+    ['Napiš <b>jméno</b>', TAG],
+    ['{count, plural, one {# <i>hráč</i>} other {#}}', TAG],
+    ["/gm '<'co'>' a 3 < 4", undefined],
   ])('checkIcuMessage(%j)', (message, error) => {
     expect(checkIcuMessage(message)).toBe(error);
   });

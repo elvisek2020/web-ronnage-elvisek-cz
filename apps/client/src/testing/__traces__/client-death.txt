@@ -314,3 +314,55 @@
 > look at the question
   reads: ui.death.title ui.death.killed ui.death.hint ui.death.respawn
   = windows: -; target: -
+
+=== told again after a lost connection it is the same death
+> server died {"killerId":21,"killerNameKey":"mob.wolf.name"}
+  audio.died()
+  hud death: ui.death.killed_by(mob.wolf.name)
+  chat: ui.chat.journal_died(mob.wolf.name)
+  = windows: -; target: -
+> server: the state says dead
+  world.upsert player 7 {hpPct:0,dead:true}
+  audio.setSelfPosition(30, 40)
+  = windows: -; target: -
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: it comes back
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  audio.died()
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> button .hud__death button
+  audio.ui("click")
+  send respawn {}
+  = windows: -; target: -
+> server: it stands in the town again
+  world.upsert player 7 {x:37,z:27,hpPct:100,dead:false}
+  audio.setSelfPosition(37, 27)
+  hud death: -
+  chat: ui.chat.journal_respawned
+  = windows: -; target: -
+> the figure is drawn elsewhere
+  world.cover(4)
+  hud loading: veil
+  = windows: -; target: -
+> that place is built
+  = windows: -; target: -
+> 400 ms pass
+  hud loading: -
+  hud travel: panel ui.travel.panel_title · waystone.near: waystone.far
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(65) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  chat: ui.travel.respawn_at(waystone.near)
+  = windows: -; target: -
+> server died {"killerId":21,"killerNameKey":"mob.wolf.name"}
+  audio.died()
+  hud death: ui.death.killed_by(mob.wolf.name)
+  chat: ui.chat.journal_died(mob.wolf.name)
+  = windows: -; target: -

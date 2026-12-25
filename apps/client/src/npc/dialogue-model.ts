@@ -1,131 +1,163 @@
 /**
- * M6 (docs/milestones/M6-UI.md §8): the rows of the dialogue window. Pure. M4.17 (M4.17.md §D, replaces
- * U9 „the shop is key 1“): in groups, story, side quests, contracts of the day, shop, questions
- * (`DIALOGUE_GROUPS`), then leaving (`Esc`). The numbers run through all groups.
+ * M4.20 (docs/modules/client-npc.md, ADR 0049): what the dialogue window shows. Pure. The same three tabs at every
+ * person, „Úkoly“, „Obchod“ and „Zeptat se“ (keys 1, 2, 3), are only a picture of the groups of M4.17: the server
+ * sends its nodes and options as ever, the quests come from an extension. A tab holds rows to press, one of them
+ * lit, and grey lines that only say something.
  */
 import type { NpcRole } from '@ronnage/content-schema';
 import type { NpcDialogueMessage } from '@ronnage/protocol';
-import { DIALOGUE_GROUPS, type DialogueGroup, type DialogueRow, type NpcMark } from './contracts';
+import {
+  DIALOGUE_GROUPS,
+  type DialogueGroup,
+  type DialogueRow,
+  type NpcMark,
+  type QuestPlace,
+} from './contracts';
 
-/** Rows with a key: 1–9, then 0 for the tenth. */
-export const MAX_NUMBERED_ROWS = 10;
+/** In the order on screen; the key of a tab is its place, 1–3. */
+export const TALK_TABS = ['quests', 'shop', 'ask'] as const;
+export type TalkTab = (typeof TALK_TABS)[number];
+
+export const TAB_OF_GROUP = {
+  story: 'quests',
+  side: 'quests',
+  contracts: 'quests',
+  shop: 'shop',
+  ask: 'ask',
+} as const satisfies Record<DialogueGroup, TalkTab>;
+
+/** An i18n key, or words an extension translated already. */
+export type TalkWords = { key: string } | { words: string };
 
 export interface TalkRow {
-  /** M4.17: the group whose heading stands above the first row of it, null = leaving. */
-  group: DialogueGroup | null;
-  kind: 'shop' | 'extension' | 'talk' | 'leave';
+  group: DialogueGroup;
   /** Option id of the node, or the row id of the extension. */
   id: string;
-  /** Key of the row, 1–10 (10 = the key 0), null = none (`Esc`, not usable or too many rows). */
-  digit: number | null;
-  /** Translated already for extension rows, else an i18n key. */
-  text: { key: string } | { words: string };
-  /** Words at the right end; `key` = i18n key. */
-  state: { key: string } | { words: string } | null;
+  text: TalkWords;
+  /** Words at the right end. */
+  state: TalkWords | null;
   mark: NpcMark | null;
-  strong: boolean;
-  enabled: boolean;
+  /** A question asked before („už víš“). */
   heard: boolean;
 }
+
+export interface TalkSection {
+  /** i18n key of the heading, null = none. */
+  title: string | null;
+  rows: TalkRow[];
+}
+
+export interface TalkTabView {
+  /** Only those with a row. */
+  sections: TalkSection[];
+  /** Running quests, then locked ones: no buttons. */
+  grey: DialogueRow[];
+}
+export type TalkView = Record<TalkTab, TalkTabView>;
 
 /** Remembers a question across nodes and conversations of this visit. */
 export const heardKey = (npcId: string, optionId: string): string => `${npcId}:${optionId}`;
 
-export function talkRows(
-  dialogue: Pick<NpcDialogueMessage, 'npcId' | 'options'>,
+const section = (title: string | null, rows: TalkRow[]): TalkSection[] =>
+  rows.length > 0 ? [{ title, rows }] : [];
+
+export function talkView(
+  { npcId, options }: Pick<NpcDialogueMessage, 'npcId' | 'options'>,
   extension: readonly DialogueRow[],
   heard: ReadonlySet<string>,
-): TalkRow[] {
-  const { npcId, options } = dialogue;
-  const plain = { mark: null, strong: false, enabled: true, heard: false, state: null };
-  const of = (kind: 'shop' | 'goto' | 'end') => options.filter((option) => option.kind === kind);
-  const rows: Omit<TalkRow, 'digit'>[] = [
-    ...of('shop').map(({ id, textKey }) => ({
+): TalkView {
+  const plain = { mark: null, state: null, heard: false };
+  const of = (kind: 'shop' | 'goto') => options.filter((option) => option.kind === kind);
+  // Stable: inside a group the order of the extension stays.
+  const quests = [...extension].sort(
+    (a, b) => DIALOGUE_GROUPS.indexOf(a.group) - DIALOGUE_GROUPS.indexOf(b.group),
+  );
+  const at = (place: QuestPlace) => quests.filter((row) => row.place === place);
+  const questRows = (place: QuestPlace): TalkRow[] =>
+    at(place).map(({ group, id, text, state, mark }) => ({
       ...plain,
-      kind: 'shop' as const,
-      group: 'shop' as const,
-      id,
-      text: { key: textKey },
-      state: { key: 'ui.npc.tag.shop' },
-      strong: true,
-    })),
-    ...extension.map((row) => ({
-      ...plain,
-      kind: 'extension' as const,
-      group: row.group,
-      id: row.id,
-      text: { words: row.text },
-      state: row.state === null ? null : { words: row.state },
-      mark: row.mark,
-      strong: row.strong,
-      enabled: row.enabled,
-    })),
-    ...of('goto').map(({ id, textKey }) => {
-      const known = heard.has(heardKey(npcId, id));
-      return {
-        ...plain,
-        kind: 'talk' as const,
-        group: 'ask' as const,
-        id,
-        text: { key: textKey },
-        state: known ? { key: 'ui.npc.heard' } : null,
-        heard: known,
-      };
-    }),
-  ];
-  const place = ({ group }: Pick<TalkRow, 'group'>) =>
-    group === null ? DIALOGUE_GROUPS.length : DIALOGUE_GROUPS.indexOf(group);
-  rows.sort((a, b) => place(a) - place(b)); // stable: the order inside a group stays
-  // A node without `end` can still be left.
-  const [end] = of('end');
-  rows.push({
-    ...plain,
-    kind: 'leave',
-    group: null,
-    id: end?.id ?? '',
-    text: { key: end?.textKey ?? 'ui.npc.option.bye' },
-  });
-  let digit = 0;
-  return rows.map((row) => ({
-    ...row,
-    digit: row.kind !== 'leave' && row.enabled && digit < MAX_NUMBERED_ROWS ? (digit += 1) : null,
-  }));
+      ...{ group, id, mark, text: { words: text } },
+      state: state === null ? null : { words: state },
+    }));
+  const shops = of('shop');
+  return {
+    quests: {
+      sections: [
+        ...section('ui.npc.list.hand_in', questRows('hand_in')),
+        ...section('ui.npc.list.take', questRows('take')),
+      ],
+      grey: [...at('running'), ...at('locked')],
+    },
+    shop: {
+      sections: section(
+        null,
+        shops.map(({ id, textKey }) =>
+          // One shop is „Otevřít obchod“ at everybody; only several need the words that tell them apart.
+          shops.length === 1
+            ? {
+                ...{ ...plain, group: 'shop', id, text: { key: 'ui.npc.open_shop' } },
+                state: { key: 'ui.npc.open_shop_note' },
+              }
+            : { ...plain, group: 'shop', id, text: { key: textKey } },
+        ),
+      ),
+      grey: [],
+    },
+    ask: {
+      sections: section(
+        null,
+        of('goto').map(({ id, textKey }) => {
+          const known = heard.has(heardKey(npcId, id));
+          return {
+            ...{ ...plain, group: 'ask', id, text: { key: textKey }, heard: known },
+            state: known ? { key: 'ui.npc.heard' } : null,
+          };
+        }),
+      ),
+      grey: [],
+    },
+  };
 }
 
-/**
- * Up to so many lines (rows and headings) grow to fill the plate of a large room; more make the list dense: a
- * higher window, tighter rows.
- */
-const FEW_LINES = 5;
+export const rowsOf = ({ sections }: TalkTabView): TalkRow[] =>
+  sections.flatMap(({ rows }) => rows);
 
-export interface TalkGroup {
-  group: DialogueGroup;
-  rows: TalkRow[];
+/** The person has nothing for this tab. */
+export const isEmpty = (tab: TalkTabView): boolean =>
+  tab.sections.length === 0 && tab.grey.length === 0;
+
+/** Badge of „Úkoly“: how many things can be done here now. */
+export const waitingCount = (view: TalkView): number => rowsOf(view.quests).length;
+
+/** The tab a conversation begins on: the first one with something to do, else the grey lines of the quests. */
+export const openingTab = (view: TalkView): TalkTab =>
+  TALK_TABS.find((tab) => rowsOf(view[tab]).length > 0) ?? 'quests';
+
+/** The row that is lit first: something to hand in, then to take; a question nobody asked yet. */
+export function leadingRow(tab: TalkTabView): string | null {
+  const rows = rowsOf(tab);
+  return (rows.find((row) => !row.heard) ?? rows[0])?.id ?? null;
 }
 
-export interface TalkList {
-  /** Only groups with a row, in their order; leaving is not in them. */
-  groups: TalkGroup[];
-  /** One group alone needs no heading. */
-  headed: boolean;
-  /** How much room the list needs. */
-  size: 'few' | 'dense';
+/** The light stays on its row as long as the tab has it. */
+export const keptRow = (tab: TalkTabView, lit: string | null): string | null =>
+  rowsOf(tab).some(({ id }) => id === lit) ? lit : leadingRow(tab);
+
+/** Arrows, `Home` and `End`: the next row to press, round the ends. */
+export function stepRow(
+  tab: TalkTabView,
+  lit: string | null,
+  step: -1 | 1 | 'first' | 'last',
+): string | null {
+  const rows = rowsOf(tab);
+  const at = rows.findIndex(({ id }) => id === lit);
+  const next = typeof step === 'number' && at >= 0 ? (at + step + rows.length) % rows.length : 0;
+  const to = step === 'last' ? -1 : next;
+  return rows.at(to)?.id ?? null;
 }
 
-/** M4.17: how the rows of `talkRows` stand in the window. */
-export function talkList(rows: readonly TalkRow[]): TalkList {
-  const groups: TalkGroup[] = [];
-  for (const row of rows) {
-    if (row.group === null) continue;
-    const last = groups.at(-1);
-    if (last?.group === row.group) last.rows.push(row);
-    else groups.push({ group: row.group, rows: [row] });
-  }
-  const headed = groups.length > 1;
-  const lines = rows.length + (headed ? groups.length : 0);
-  const size = lines <= FEW_LINES ? 'few' : 'dense';
-  return { groups, headed, size };
-}
+/** The number keys of the whole conversation, null = that number is no tab. */
+export const tabOfDigit = (digit: number): TalkTab | null => TALK_TABS[digit - 1] ?? null;
 
 /** Cloth class and line icon of a role (M6-UI.md §3, §4). */
 export const ROLE_ICONS = {

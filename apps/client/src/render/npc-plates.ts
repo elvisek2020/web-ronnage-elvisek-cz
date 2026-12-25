@@ -9,7 +9,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
 import type { NpcMark } from '../npc/contracts';
 import { roleIcon } from '../ui/nav/role-icons';
-import { LABEL_UNDER_HUD_CLASS, type OwnedNameplateRef } from './nameplate-declutter';
+import { isPlateShown, type OwnedNameplateRef } from './nameplate-declutter';
 import { PlateMark } from './quest-marks';
 import '../ui/styles/npc-plate.css';
 import { PICK_IDS } from './pick-ids';
@@ -146,10 +146,10 @@ export class NpcPlate {
     this.element.classList.toggle('npc-plate--hover', on);
   }
 
-  /** The pointer (client px) is on the plate as drawn now; one faded under the HUD is not drawn. */
+  /** The pointer (client px) is on the plate as drawn now. */
   contains(clientX: number, clientY: number): boolean {
     if (!this.label.visible || !this.element.isConnected) return false;
-    if (this.element.classList.contains(LABEL_UNDER_HUD_CLASS)) return false;
+    if (!isPlateShown(this.element)) return false;
     const box = this.element.getBoundingClientRect();
     return (
       clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom

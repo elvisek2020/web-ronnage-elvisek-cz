@@ -75,9 +75,18 @@
   hud scrim: is-on
   hud chat: chat--covered
   = windows: dialogue; target: -
-> key Digit1 (the quest)
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  http PUT /api/settings tracking
+  hud tracker: ui.quests.title ui.quests.turn_in(npc.reeve.name) ui.quests.here J quest.herbs.name ui.quests.turn_in(npc.reeve.name)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (the quest)
   audio.ui("click")
-  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
   = windows: dialogue; target: -
 > key Enter (hand it in)
   audio.ui("click")
@@ -123,10 +132,6 @@
   chat: ui.quests.log_complete(quest.herbs.name)
   = windows: dialogue; target: -
 > 600 ms pass
-  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
-  world.setViewShift({x:0,y:98}, false)
-  hud scrim: is-on is-lit
-  hud room left of a window: 320px raised
   = windows: dialogue; target: -
 > key Enter (take the next one)
   audio.ui("click")
@@ -161,7 +166,6 @@
   = windows: -; target: -
 > 6000 ms pass (the wreath goes)
   world.setLabelOccluders([])
-  http PUT /api/settings tracking
   world.setOwnPlateHidden(false)
   notice ui.skills.learned
   hud toast: ui.skills.learned(skill.battle_cry.name)
@@ -193,9 +197,16 @@
   hud scrim: is-on
   hud chat: chat--covered
   = windows: dialogue; target: -
-> key Digit1 (the quest)
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (the quest)
   audio.ui("click")
-  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
   = windows: dialogue; target: -
 > key Enter (hand it in)
   audio.ui("click")
@@ -313,9 +324,16 @@
   hud scrim: is-on
   hud chat: chat--covered
   = windows: dialogue; target: -
-> key Digit1 (the quest)
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (the quest)
   audio.ui("click")
-  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
   = windows: dialogue; target: -
 > key Enter (hand it in)
   audio.ui("click")
@@ -330,6 +348,7 @@
   people.setPlatesHidden(false)
   world.setTalk(null)
   audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
   audio.ui("menu_open")
   world.setViewShift({x:100,y:0}, false)
   hud scrim: -

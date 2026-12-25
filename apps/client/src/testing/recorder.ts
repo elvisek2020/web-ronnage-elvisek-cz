@@ -287,6 +287,7 @@ export function createWorldDouble(trace: Trace): WorldDouble {
     readyBuilt: true,
     heightAt: () => 0,
     selfPose: () => double.pose,
+    mobSnapshot: (id) => mobs.get(id) ?? null,
     ownDropNear: (x, z) =>
       [...loot.values()].some(
         (entry) => isMine(entry) && metres(entry, { x, z }) <= (ITEMS.loot?.labelRadiusM ?? 6),

@@ -36,6 +36,10 @@
  * M6: a plate with `slide` (people one can talk to) does not fade under the HUD, it moves to the nearest
  * free place (label-slide.ts); it fades only with the figure itself. The own character with its ring is
  * in the way too: the prompt comes up exactly when the player stands close.
+ *
+ * M4.20: the layout knows nothing of these moves and stops climbing at the top edge, so at the end the places of all
+ * plates are compared (`hideCovered`): of two that would lie over each other the less important one is hidden like a
+ * name in a crowd.
  */
 import { MathUtils, Matrix4, Object3D, Vector3, type Camera } from 'three';
 import {
@@ -54,8 +58,12 @@ export const MEASURE_INTERVAL_MS = 500;
 /** Class of a label (and its bubble) drawn under a HUD piece (faded by hud.css). */
 export const LABEL_UNDER_HUD_CLASS = 'label--under-hud';
 
-/** Class of a plate in a crowd that has no free place now (faded by hud.css). */
+/** Class of a plate that has no free place now, in a crowd or under a more important one (faded by hud.css). */
 export const LABEL_NO_ROOM_CLASS = 'label--no-room';
+
+/** Is the plate `element` drawn, so that a click may land on it? */
+export const isPlateShown = ({ classList }: HTMLElement): boolean =>
+  !classList.contains(LABEL_UNDER_HUD_CLASS) && !classList.contains(LABEL_NO_ROOM_CLASS);
 /** How far a plate of a crowd climbs over its neighbours (px): two rows of names. */
 export const CROWD_CLIMB_PX = 72;
 /** A hidden plate of a crowd stands in line behind the shown ones within this height (px) … */
@@ -144,7 +152,7 @@ interface ShiftState {
   bubbleWritten: string;
   /** The label carries `LABEL_UNDER_HUD_CLASS` (written only on a change). */
   under: boolean;
-  /** No free place in the crowd in the latest layout; hidden (class) until `hiddenUntilMs` at least. */
+  /** No free place in the crowd in the latest layout; `hidden` (class, also of a covered plate) until `hiddenUntilMs`. */
   noRoom: boolean;
   hidden: boolean;
   hiddenUntilMs: number;
@@ -179,6 +187,9 @@ interface Entry {
   lift: number;
   /** M6: the figure of a `slide` plate on the screen. */
   body: Rect | null;
+  state: ShiftState | null;
+  /** For `byImportance`. */
+  rank: number;
 }
 
 /** M6: the own character for `setOwnFigure`: feet (m), height and the radius of the ring. */
@@ -198,6 +209,23 @@ const SLIDE_RATE = 14;
 const CHEST_SHARE = 0.35;
 /** M6.1: gap between the head of the own character and a prompt that found its place there (px). */
 const OWN_GAP_PX = 8;
+
+/** Two plates closer than this do not lie over each other (px): easing and rounding. */
+const TOUCH_PX = 1;
+/** For `hideCovered`: what the key does now comes first, somebody who speaks before the silent ones. */
+const PROMPT_RANK = LABEL_PRIORITY.self + 1;
+const SPEAKER_RANK = (LABEL_PRIORITY.other + LABEL_PRIORITY.target) / 2;
+
+const lieOver = (a: Rect, b: Rect): boolean =>
+  Math.min(a.right, b.right) - Math.max(a.left, b.left) > TOUCH_PX &&
+  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > TOUCH_PX;
+
+/** Importance, then who is shown already (nothing blinks), then the nearer one, as in label-layout.ts. */
+const byImportance = (a: Entry, b: Entry): number =>
+  b.rank - a.rank ||
+  Number(a.state?.hidden) - Number(b.state?.hidden) ||
+  b.rect.bottom - a.rect.bottom ||
+  a.rect.id - b.rect.id;
 
 /** M6: a plate at its place above the head. */
 const HOME: Offset = { x: 0, y: 0 };
@@ -247,6 +275,8 @@ export class NameplateDeclutter {
   private readonly entries: Entry[] = [];
   private readonly rects: Box[] = [];
   private readonly targets = new Map<number, number>();
+  /** Scratch of `hideCovered`. */
+  private readonly shown: Entry[] = [];
   private occluders: readonly LabelOccluder[] = [];
   private own: OwnFigure | null = null;
   /** The HUD and the own character: what a `slide` plate keeps off in this frame. */
@@ -272,7 +302,7 @@ export class NameplateDeclutter {
     this.own = own;
   }
 
-  /** Whether a plate of a crowd is hidden for want of room (tests, debug). */
+  /** Whether a plate is hidden for want of room (tests, debug). */
   noRoom(id: number): boolean {
     return this.states.get(id)?.hidden ?? false;
   }
@@ -413,14 +443,9 @@ export class NameplateDeclutter {
         state.noRoom = noRoom;
       }
       state.frame = frame;
-      if (state.noRoom) state.hiddenUntilMs = nowMs + HIDDEN_MIN_MS;
-      const hidden = nowMs < state.hiddenUntilMs;
+      entry.state = state;
       // A plate that comes back appears at its place, it does not climb there.
       state.current = state.hidden ? state.target : easeShift(state.current, state.target, dtS);
-      if (hidden !== state.hidden) {
-        state.hidden = hidden;
-        state.element.classList.toggle(LABEL_NO_ROOM_CLASS, hidden);
-      }
       const rect = entry.rect;
       let under: boolean;
       if (ref.slide && entry.body) {
@@ -473,11 +498,13 @@ export class NameplateDeclutter {
       }
       if (state.bubble) state.bubble.classList.toggle(LABEL_UNDER_HUD_CLASS, under);
     }
+    this.hideCovered(nowMs);
     // Drop the references the reused entries hold (removed figures can be collected).
     for (let i = 0; i < this.entryCount; i++) {
       const entry = this.entries[i] as Entry;
       entry.ref = null;
       entry.bubble = null;
+      entry.state = null;
     }
     this.rects.length = 0;
     for (const [id, state] of this.states) {
@@ -492,6 +519,49 @@ export class NameplateDeclutter {
     for (const state of this.states.values()) this.release(state);
     this.states.clear();
     this.heldLastFrame = false;
+  }
+
+  /**
+   * Hides the plates without a place of their own: no room in the crowd (`noRoom`), or a more important plate lies
+   * there. Places, not what is drawn on the way to them; the boxes of this frame are used up here.
+   */
+  private hideCovered(nowMs: number): void {
+    const { shown } = this;
+    shown.length = 0;
+    for (let i = 0; i < this.entryCount; i++) {
+      const entry = this.entries[i] as Entry;
+      const { ref, rect, bubble } = entry;
+      const state = entry.state as ShiftState;
+      if (state.noRoom) state.hiddenUntilMs = nowMs + HIDDEN_MIN_MS;
+      else if (!state.under) {
+        rect.left += state.goal.x;
+        rect.right += state.goal.x;
+        // A move out from under a window starts from where the plate is drawn, not from its slot.
+        const lift = state.goal.x === 0 && state.goal.y === 0 ? state.target : state.current;
+        rect.top += state.goal.y - lift;
+        rect.bottom += state.goal.y - lift;
+        entry.rank = ref?.slide?.keep
+          ? PROMPT_RANK
+          : Math.max(rect.priority, bubble ? SPEAKER_RANK : rect.priority);
+        shown.push(entry);
+      }
+    }
+    shown.sort(byImportance);
+    let kept = 0;
+    for (const entry of shown) {
+      let free = true;
+      for (let i = 0; i < kept && free; i++) free = !lieOver((shown[i] as Entry).rect, entry.rect);
+      if (free) shown[kept++] = entry;
+      else (entry.state as ShiftState).hiddenUntilMs = nowMs + HIDDEN_MIN_MS;
+    }
+    shown.length = 0;
+    for (let i = 0; i < this.entryCount; i++) {
+      const state = (this.entries[i] as Entry).state as ShiftState;
+      const hidden = nowMs < state.hiddenUntilMs;
+      if (hidden === state.hidden) continue;
+      state.hidden = hidden;
+      state.element.classList.toggle(LABEL_NO_ROOM_CLASS, hidden);
+    }
   }
 
   private nextEntry(ref: NameplateRef, bubble: BubbleRef | null): Entry {
@@ -512,6 +582,8 @@ export class NameplateDeclutter {
         },
         lift: 0,
         body: null,
+        state: null,
+        rank: 0,
       };
       this.entries.push(entry);
     } else {

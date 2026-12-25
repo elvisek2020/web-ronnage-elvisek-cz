@@ -1,8 +1,8 @@
 /**
  * M6.1 (docs/milestones/M6-UI.md §8, M6.1.md §9.2, docs/modules/client-quests.md): the quests in the
- * dialogue window as a `DialogueExtension` of M6: rows in three groups (M4.17: story, side quests,
- * contracts), and three pages in the same frame: offer, hand-in (with the choice of a reward) and what a
- * person says about a running quest or when a „talk“ goal is done, with the next step under it. Every
+ * dialogue window as a `DialogueExtension` of M6: the rows of the tab „Úkoly“ (M4.20; story, side quests and
+ * contracts), and three pages right of the tabs: offer, hand-in (with the choice of a reward) and what a
+ * person says about a quest just taken or when a „talk“ goal is done, with the next step under it. Every
  * click waits for the server's answer; nothing is shown in advance. An open page also follows the store:
  * when the answer got lost or came late, the offer of a running and the hand-in of a finished quest go
  * away by themselves.
@@ -16,14 +16,13 @@ import { keyText } from '../../input/keymap';
 import type { InventoryModel } from '../../inventory/inventory-model';
 import { catalogItem } from '../../inventory/item-catalog';
 import type { DialogueExtension, DialogueHost, DialogueRow } from '../../npc/contracts';
-import { isRunningRow, questRows, type QuestRow } from '../../quests/dialogue-rows';
+import { PLACE, questRows, type QuestRow } from '../../quests/dialogue-rows';
 import type { QuestNet, QuestOutcome, QuestRequest } from '../../quests/quest-net';
 import { HAND_IN, type QuestLogStore } from '../../quests/quest-store';
 import { rewardViewOf } from '../../quests/reward-view';
 import { compareWithWorn, isTooHigh, wornFor, type Buyer } from '../../shop/shop-model';
 import {
   bindShort,
-  digitOf,
   focusOn,
   h,
   keyCap,
@@ -95,19 +94,22 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
 
   // --- rows -----------------------------------------------------------------------------------------
 
+  /** What kind of quest it is and for which level. */
+  const offered = (kindKey: string, level: number): string =>
+    `${t(kindKey)} · ${t('ui.quests.tag.level', { level })}`;
   const stateOf = ({ kind, minLevel }: QuestRow): string => {
     switch (kind) {
       case 'ready':
         return t('ui.quests.tag.ready');
       case 'main':
       case 'side':
-        return `${t('ui.quests.tag.new')} · ${t('ui.quests.tag.level', { level: minLevel })}`;
+        return offered(`ui.quests.tab.${kind}`, minLevel);
+      case 'daily':
+        return offered('ui.quests.tag.daily', minLevel);
       case 'main_run':
       case 'active':
       case 'daily_run':
         return t('ui.quests.tag.active');
-      case 'daily':
-        return t('ui.quests.level', { level: minLevel }); // the heading says „Zakázky dne“
       case 'soon':
         return t('ui.quests.from_level', { level: minLevel });
     }
@@ -117,14 +119,13 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
     questRows(npcId, store).map((row) => ({
       id: row.questId,
       group: row.group,
+      place: PLACE[row.kind],
       text: words.name(row.questId),
       state: stateOf(row),
       mark: row.kind,
-      strong: row.kind === 'ready' || row.kind === 'main' || row.kind === 'side',
-      enabled: row.kind !== 'soon',
     }));
 
-  /** What the person says about a running quest. */
+  /** What the person says once a quest is taken. */
   const progressWords = (task: QuestTask): string =>
     words.text(task.id, task.kind === 'contract' ? 'summary' : 'progress');
 
@@ -132,9 +133,9 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
     const task = store.task(questId);
     const row = open && questRows(open.npcId, store).find((entry) => entry.questId === questId);
     if (!open || !task || !row) return;
-    if (row.kind === 'ready') showHandIn(open.npcId, host, task);
-    else if (isRunningRow(row)) showRunning(host, task, t('ui.quests.tag.active'));
-    else showOffer(open.npcId, host, task);
+    const place = PLACE[row.kind];
+    if (place === 'hand_in') showHandIn(open.npcId, host, task);
+    else if (place === 'take') showOffer(open.npcId, host, task);
   }
 
   // --- pages ----------------------------------------------------------------------------------------
@@ -288,7 +289,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
       done() {
         options.gesture(npcId);
         if (hasMore(npcId, task)) host.closePage(progressWords(task));
-        else showRunning(host, task, t('ui.quests.taken'));
+        else showTaken(host, task);
       },
       refused(outcome) {
         bar.gold.set({ text: t('ui.quests.accept') });
@@ -328,7 +329,9 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
         const on = card.dataset.id === id;
         card.setAttribute('aria-checked', String(on));
         card.tabIndex = on ? 0 : -1;
-        if (on) focusOn(card);
+        if (!on) continue;
+        focusOn(card);
+        card.scrollIntoView({ block: 'nearest' });
       }
       label();
     };
@@ -378,7 +381,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
     );
     const keys = [
       ...(choice.length > 0
-        ? [keyCap(`1–${choice.length}`), h('span', '', {}, t('ui.quests.choice_hint'))]
+        ? [keyCap('←'), keyCap('→'), h('span', '', {}, t('ui.quests.choice_hint'))]
         : []),
       ...escKeys(),
     ];
@@ -388,12 +391,6 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
     host.openPage(
       root,
       pageKeys(root, bar.gold.element, (event) => {
-        const digit = digitOf(event.code);
-        if (digit !== null) {
-          const id = choice[digit - 1];
-          if (id !== undefined && !event.repeat) pick(id);
-          return true;
-        }
         const step = CARD_STEPS[event.key];
         if (step === undefined || choice.length === 0) return false;
         const at = picked === null ? (step > 0 ? -1 : 0) : choice.indexOf(picked);
@@ -424,7 +421,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
     host.focus(cards[0] ?? bar.gold.element);
   }
 
-  /** One piece to pick: key, picture, name, how it compares with the worn one. */
+  /** One piece to pick: picture, name, how it compares with the worn one. */
   function pieceCard(itemId: string, index: number, pick: () => void): HTMLButtonElement {
     const item = items ? catalogItem(items, itemId) : undefined;
     const buyer = options.buyer();
@@ -458,7 +455,6 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
         'data-id': itemId,
         'data-ui-sound': 'off',
       },
-      keyCap(String(index + 1)),
       rewardSlot(itemId, 1, items),
       h('span', 'pick-card__text', {}, name, chip),
       h('span', 'pick-card__tick', { 'aria-hidden': true }, lineIcon('check')),
@@ -515,9 +511,9 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
       nextStep(task),
     );
 
-  /** Just taken or already running: where to go, and the gold button is the way out. */
-  function showRunning(host: DialogueHost, task: QuestTask, state: string): void {
-    const leafNode = heardPaper(task, state, progressWords(task));
+  /** Just taken: where to go, and the gold button is the way out. */
+  function showTaken(host: DialogueHost, task: QuestTask): void {
+    const leafNode = heardPaper(task, t('ui.quests.taken'), progressWords(task));
     const bar = actionBar(() => host.leave(), t('ui.shop.back_to_talk'), escKeys());
     bar.gold.set({ text: t('ui.quests.set_off') });
     const root = mount(host, leafNode, bar.element);

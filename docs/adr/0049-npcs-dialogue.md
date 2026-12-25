@@ -57,3 +57,18 @@ s ní musí i tak hlídat server, protože na něm visí obchod a později odmě
 - **Zamítnuto:** postavy jako moby bez útoku (provoz a tick za nic), strom rozhovoru v klientovi
   (obcházel by server), uložený stav „už jsme se viděli“ (tabulka kvůli jedné větě), živá 3D postava
   v okně (druhý WebGL kontext, nahradil ji portrét).
+
+## Dodatek 24. 12. 2026: záložky v okně rozhovoru (M4.20)
+
+Seznam se od M4.17 dělil na pět skupin s nadpisy a čísla řádků běžela přes všechny. S úkoly, zakázkami, obchodem a otázkami měl u některých lidí přes deset
+řádků, obchod měl pokaždé jiné číslo a hráč se v něm ztrácel.
+
+- **Rozhodnutí (majitel projektu, varianta B ze tří návrhů):** vlevo vždy stejné tři záložky „Úkoly“ `1`, „Obchod“ `2`, „Zeptat se“ `3` a „Odejít“ `Esc`, vpravo jen
+  obsah vybrané. Co člověk nemá, drží své místo zašedlé.
+- **Jedna klávesa, jeden význam:** `1`–`3` jsou záložky v celém rozhovoru, i nad stránkou úkolu a odpovědí. Řádky čísla nemají, vybírá se světlem (šipky) a `F`,
+  mezerníkem nebo `Enter`. Odměna se proto vybírá šipkami, ne čísly.
+- **Obchod není o stisk dál:** `2` ho otevře rovnou. Rozhovor sám do obchodu nikdy neskočí.
+- **Server se nemění** (bod 2 a 3): záložky jsou jen obraz skupin, uzly, volby i drát zůstaly. Protože každý uzel nese stejné řádky, vrací se klient k pozdravu bez zprávy serveru.
+- **Zamítnuto:** jedna velká karta „co teď“ se zbytkem v krátkém seznamu (příběh, vedlejší úkol a zakázku rozliší jen značka a u více věcí je z ní zase seznam), tři velké
+  dlaždice (název úkolu je vidět až po dalším stisku) a čísla na řádcích vedle záložek (stejná klávesa by jednou znamenala záložku a jednou řádek).
+- **Důsledek:** další služba (truhla, portál) je nová skupina a záložka, ne další řádek. Rozdělaný úkol je v rozhovoru jen šedý řádek, podrobnosti má okno Úkoly (`J`).

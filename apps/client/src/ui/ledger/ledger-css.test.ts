@@ -59,6 +59,24 @@ describe('sheets of the dialogue and trade windows', () => {
     expect(read('../fame/fame.css')).toContain('.rl-frame.fame-window {');
   });
 
+  /** M4.20: `--tap` is a finger at every size of the interface. */
+  it('a finger hits the tabs, the rows and the buttons of the talk', () => {
+    const block = (sheet: string, selector: string) =>
+      read(sheet).split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
+    const talk = '../npc/npc-dialogue.css';
+    expect(block(talk, '.rl-frame.npc-dialogue')).toContain(
+      '--tap: calc(48px / var(--ui-scale, 1));',
+    );
+    expect(read(talk).match(/--tap:/g)).toHaveLength(1);
+    for (const [sheet, selector] of [
+      [talk, '.dlg-tab'],
+      [talk, '.rl-choice'],
+      ['../quests/quest-page.css', '.dlg-actions .rl-btn'],
+    ] as const) {
+      expect(block(sheet, selector), selector).toContain('min-height: var(--tap);');
+    }
+  });
+
   it('no script writes markup or style attributes (CSP)', () => {
     for (const folder of ['.', '../npc', '../shop', '../quests', '../fame']) {
       const files = readdirSync(dir(folder)).filter((file) => /(?<!\.test)\.ts$/.test(file));

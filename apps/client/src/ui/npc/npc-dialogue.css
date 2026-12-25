@@ -1,84 +1,182 @@
 /*
- * M6 (docs/milestones/M6-UI.md §8): the dialogue window. One frame per room (greeting, offer
- * and hand-in of M6.1), standing on the vitals row. M6.3: the width is fixed, the height follows the words
- * between 70 % and 100 % of `--dh`, so a short talk leaves the two who talk in sight; it grows upwards and
- * the last answers stay where they are. Parts and tokens: ui/ledger/ledger.css.
+ * M6 (docs/milestones/M6-UI.md §8), M4.20 (docs/modules/client-npc.md): the dialogue window. Left the portrait in
+ * the arch and under it the tabs, right the leaf with the rows of the chosen tab, or a page of a quest. The width is
+ * fixed, the height follows what is to be said; the window stands on the vitals row and grows upwards, and the tabs
+ * hang on its lower edge, so they stay under the finger whatever comes above them. Parts and tokens:
+ * ui/ledger/ledger.css.
  */
 .rl-frame.npc-dialogue {
-  --nw: 196px;
-  --nh: calc(100% + 18px);
+  /* A finger needs 48 px of the screen, whatever the size of the interface. */
+  --tap: calc(48px / var(--ui-scale, 1));
+  --side: 196px;
+  --dh: min(516px, 100cqh - 120px);
+  --min-h: 372px;
+  --page-h: 412px;
   top: auto;
   bottom: 6px;
   width: 880px;
-  --dh: 372px;
   height: auto;
-  min-height: calc(var(--dh) * 0.7);
+  min-height: min(var(--min-h), var(--dh));
   max-height: var(--dh);
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-  padding-left: calc(var(--nw) + var(--pad) * 2 + 6px);
+  grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr);
+  column-gap: calc(var(--gap) * 1.4);
 }
-/* M4.17: many rows: a higher window (up to under the compass), the leaf only as high as its words. */
-.rl-frame.npc-dialogue.is-dense {
-  --dh: min(508px, 100cqh - 44px);
-  --page-h: 396px;
-}
-.is-dense .rl-niche--talk {
-  --fw: 200%;
-}
-.is-dense .dlg-paper--say .rl-paper__body {
-  min-height: 0;
-  padding: 0.9em 1.5em 0.5em;
-}
-.is-dense .dlg-text {
-  font-size: 1.08em;
-  line-height: 1.3;
-}
-.is-dense .dlg-body {
-  gap: calc(var(--gap) * 0.55);
-}
-.is-dense .dlg-choices {
-  --row-gap: 2px;
-}
-.is-dense .rl-choice {
-  min-height: 28px;
-}
-.is-dense .rl-choice .rl-key {
-  height: 20px;
-}
-.is-dense .dlg-choices > .rl-more {
-  height: 24px;
-  margin-top: calc(-24px - var(--row-gap));
-}
-/* A page of a quest keeps the whole height: its text and buttons change under the cursor. */
+/* A page of a quest keeps one height: its text and buttons change under the cursor. */
 .rl-frame.npc-dialogue[data-page='extension'] {
-  height: var(--page-h, var(--dh));
+  --dh: min(var(--page-h), 100cqh - 14px);
+  height: var(--dh);
+}
+
+/* --- left: the person and the tabs ------------------------------------------------------------------ */
+.dlg-side {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+  min-height: 0;
+  /* Clear of the corner of the frame. */
+  padding: 0 0 8px 6px;
+}
+/* The arch fills what the tabs leave and stands a little over the frame. */
+.dlg-face {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: -32px;
 }
 .rl-niche--talk {
-  bottom: 20px;
-  left: var(--pad);
-  --fw: 156%;
+  --nw: 100%;
+  --nh: 100%;
+  --fw: 108%;
+  inset: 0;
+}
+.rl-niche--talk .rl-niche__arch {
+  border-radius: 98px 98px 3px 3px;
+}
+.dlg-tabs {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+}
+.dlg-tabs__list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dlg-tab {
+  position: relative;
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0.2em 0.7em 0.2em 0.6em;
+  overflow: hidden;
+  border: 1px solid var(--rl-line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgb(44 45 46 / 80%), rgb(18 19 21 / 80%));
+  color: var(--rl-fg);
+  font: 700 1.1em / 1.1 var(--rl-text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.dlg-tab .rl-key {
+  min-width: 2em;
+}
+.dlg-tab__label {
+  flex: 1;
+  min-width: 0;
+}
+.dlg-tab__badge {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 1.7em;
+  padding: 0.18em 0.45em;
+  border-radius: 1em;
+  background: linear-gradient(180deg, #f6e1a4, #cba452);
+  color: #1b1305;
+  font: 700 0.9em / 1.2 var(--rl-text);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+}
+.dlg-tab__badge[hidden] {
+  display: none;
+}
+.dlg-tab:hover:not([aria-disabled='true']) {
+  border-color: var(--rl-gold);
+  color: #fff8e3;
+}
+.dlg-tab[aria-selected='true'] {
+  border-color: rgb(230 196 111 / 62%);
+  background: linear-gradient(90deg, rgb(230 190 100 / 34%), rgb(230 190 100 / 12%));
+  color: #ffe7a8;
+}
+/* The bronze bar that holds the chosen tab to the text beside it. */
+.dlg-tab[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, #8f7238, #f6dd9a 50%, #8f7238);
+}
+.dlg-tab[aria-disabled='true'] {
+  border-style: dashed;
+  background: none;
+  color: var(--rl-fg-3);
+  cursor: default;
+}
+.dlg-tab[aria-disabled='true'] .rl-key {
+  border-color: rgb(241 214 142 / 18%);
+  color: var(--rl-fg-3);
+}
+.dlg-tab--leave {
+  background: none;
+  color: var(--rl-fg-2);
+}
+.dlg-tab--leave .rl-icon {
+  color: var(--rl-fg-3);
+}
+/* On a page `Esc` goes one step back: its plate stands there. */
+[data-page='extension'] .dlg-tab--leave .rl-key {
+  display: none;
+}
+
+/* --- right: name, leaf, rows --------------------------------------------------------------------------- */
+.dlg-main {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.9);
+  min-width: 0;
+  min-height: 0;
 }
 .dlg-head {
   display: flex;
-  gap: 1em;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-.dlg-head > div {
-  display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 0.1em 0.9em;
   align-items: center;
   min-width: 0;
+  min-height: 34px;
+  padding-right: 44px;
 }
-.dlg-head .rl-close {
-  margin: -2px -2px 0 0;
+.npc-dialogue > .rl-close {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--pad) - 2px);
+  right: calc(var(--pad) - 2px);
 }
-.dlg-body[hidden] {
-  display: none;
-}
-.dlg-body {
+.dlg-panel {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: calc(var(--gap) * 0.9);
   min-height: 0;
@@ -87,57 +185,50 @@
   flex: none;
 }
 .dlg-paper--say .rl-paper__body {
+  gap: 0.25em;
   justify-content: center;
-  min-height: 5.6em;
-  padding: 1.25em 1.6em 1em;
+  min-height: 5.2em;
+  padding: 1.05em 1.6em 0.8em;
 }
 .dlg-text {
   margin: 0;
   font-size: 1.16em;
-  line-height: 1.36;
+  line-height: 1.34;
   text-wrap: pretty;
 }
 .dlg-choices {
-  --row-gap: 4px;
+  --row-gap: 5px;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--row-gap);
+  gap: calc(var(--row-gap) * 2);
   min-height: 0;
   margin: 0 -4px 0 0;
   padding: 2px 4px 2px 2px;
-  /* Keys and numbers: a row never stops under the cue, the first of a group brings its heading along. */
-  scroll-padding: calc(var(--group-h) + 8px) 0 28px;
+  /* Keys: a row never stops under the cue, the first of a section brings its heading along. */
+  scroll-padding: 34px 0 30px;
 }
-/* M4.17: the rows in groups, each under its heading; leaving stands apart under a rule and never scrolls. */
-.dlg-choices {
-  --group-h: 22px;
-}
-.dlg-choices > .dlg-group {
+.dlg-choices > :is(.dlg-group, .dlg-grey) {
   flex: none;
+}
+.dlg-choices > :nth-last-child(2) {
+  margin-bottom: 2px;
 }
 .dlg-group__title {
   display: flex;
-  gap: 0.45em;
+  gap: 0.6em;
   align-items: center;
-  height: var(--group-h);
-  margin: 0;
-  color: var(--rl-fg);
-  font: 700 1.04em / 1 var(--rl-text);
-  letter-spacing: 0.045em;
+  height: 24px;
+  margin: 0 0 2px;
+  color: var(--rl-bronze-hi);
+  font: 600 1.06em / 1 var(--rl-head);
+  letter-spacing: 0.02em;
 }
 .dlg-group__title::after {
   content: '';
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, var(--rl-line-2), transparent);
-}
-.dlg-group__title .qm {
-  width: 1.2em;
-  height: 1.2em;
-}
-.dlg-group + .dlg-group > .dlg-group__title {
-  margin-top: 1px;
 }
 .dlg-group__rows {
   display: flex;
@@ -147,18 +238,37 @@
   padding: 0;
   list-style: none;
 }
-.dlg-group--story .dlg-group__title {
-  color: #ffd76a;
-  font-size: 1.12em;
+.dlg-grey {
+  display: grid;
+  gap: 0.3em;
+  margin: 0;
+  padding: 0.1em 0.4em;
+  color: var(--rl-fg-3);
+  list-style: none;
 }
-.dlg-group--story .dlg-group__title::after {
-  background: linear-gradient(90deg, var(--rl-gold), transparent);
+.dlg-grey__line {
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+  line-height: 1.25;
 }
-.dlg-leave {
+.dlg-grey__line b {
+  color: var(--rl-fg-2);
+}
+.dlg-grey__line .qm {
+  width: 1.3em;
+  height: 1.3em;
+  opacity: 0.75;
+}
+.dlg-why {
   flex: none;
-  margin-top: -2px;
-  padding-top: 5px;
-  border-top: 1px solid var(--rl-line);
+  margin: 0;
+  color: var(--rl-fg-2);
+  font-weight: 700;
+}
+/* A live region stays in the page also without words, and then takes no room. */
+.dlg-why:empty {
+  margin-top: calc(var(--gap) * -0.9);
 }
 /* The cue takes exactly no room: the window is as high as its rows, a pixel less would scroll. */
 .dlg-choices > .rl-more {
@@ -167,7 +277,7 @@
   align-items: flex-end;
   justify-content: center;
   height: 34px;
-  margin-top: calc(-34px - var(--row-gap));
+  margin-top: calc(-34px - var(--row-gap) * 2);
   background: linear-gradient(0deg, #0b0c0d 45%, rgb(11 12 13 / 72%) 72%, transparent);
 }
 .dlg-choices > .rl-more::after {
@@ -175,38 +285,34 @@
   color: var(--rl-fg);
   font: 700 var(--fs-s) / 1 var(--rl-text);
 }
+
+/* --- a row to press -------------------------------------------------------------------------------------- */
 .rl-choice {
   display: flex;
   gap: 0.6em;
   align-items: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: 34px;
+  min-height: var(--tap);
   margin: 0;
-  padding: 0.1em 0.9em 0.1em 0.5em;
-  border: 1px solid var(--rl-line);
+  padding: 0.25em 0.8em 0.25em 0.6em;
+  border: 1px solid var(--rl-line-2);
   border-radius: 4px;
-  background: rgb(255 236 190 / 5%);
+  background: rgb(255 236 190 / 7%);
   color: var(--rl-fg);
-  font: 400 1.06em / 1.15 var(--rl-text);
+  font: 700 1.08em / 1.15 var(--rl-text);
   text-align: left;
   cursor: pointer;
   transition:
     background 0.12s,
     border-color 0.12s;
 }
-.rl-choice .rl-key {
-  min-width: 2.2em;
-}
-.rl-choice__nokey {
-  width: 1.85em;
-}
 .rl-choice__icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 1.7em;
-  height: 1.7em;
+  width: 1.8em;
+  height: 1.8em;
   color: var(--rl-gold);
 }
 .rl-choice__label {
@@ -216,100 +322,71 @@
 .rl-choice__note {
   flex: none;
   color: var(--rl-fg-2);
+  font-weight: 400;
   font-size: var(--fs-s);
 }
-/* M4.16: the key that talks also answers: on the focused row, which it would press. */
+/* Every row keeps the room of the key, so the words do not jump when the light moves. */
 .rl-choice__confirm {
-  display: none;
   flex: none;
+  visibility: hidden;
 }
-.rl-choice:focus:not([aria-disabled='true']) .rl-choice__confirm {
-  display: block;
+.rl-choice.is-lit .rl-choice__confirm {
+  visibility: visible;
 }
-.rl-choice.is-strong {
-  border-color: var(--rl-line-2);
-  background: linear-gradient(90deg, rgb(230 190 100 / 17%), rgb(230 190 100 / 5%));
-  font-weight: 700;
-}
-.rl-choice.is-strong .rl-choice__note {
-  color: var(--rl-gold);
-}
-/* Gold ground = the story, whatever its state; other bold rows stand on plain cream. */
-.dlg-group:not(.dlg-group--story) > * > * > .rl-choice.is-strong {
-  background: rgb(255 236 190 / 9%);
-}
-.dlg-group--story .rl-choice:not([aria-disabled='true']) {
+/* Gold ground = the story, whatever its state. */
+.rl-choice--story {
   border-color: rgb(230 196 111 / 60%);
   background: linear-gradient(90deg, rgb(230 190 100 / 27%), rgb(230 190 100 / 8%));
 }
 .rl-choice[data-mark='ready'] {
   box-shadow: inset 3px 0 0 #f1d68e;
 }
-.rl-choice--leave {
-  background: none;
+.rl-choice[data-mark='ready'] .rl-choice__note {
+  color: var(--rl-gold);
+  font-weight: 700;
 }
-.rl-choice--leave :is(.rl-choice__icon, .rl-choice__label) {
-  color: var(--rl-fg-2);
+.rl-choice--ask {
+  font-weight: 400;
 }
 .rl-choice.is-heard {
   color: var(--rl-fg-2);
 }
-.rl-choice[aria-disabled='true'] {
-  border-style: dashed;
-  background: none;
-  color: var(--rl-fg-3);
-  cursor: default;
+/* The one big button of „Obchod“. */
+.rl-choice--shop {
+  min-height: calc(var(--tap) * 1.35);
+  border: 2px solid rgb(230 196 111 / 75%);
+  background: linear-gradient(90deg, rgb(230 190 100 / 27%), rgb(230 190 100 / 8%));
+  font-size: 1.24em;
 }
-.dlg-choices .rl-choice:is(:hover, :focus-visible):not([aria-disabled='true']) {
+.rl-choice:is(:hover, .is-lit) {
   border-color: var(--rl-gold);
-  background: linear-gradient(90deg, rgb(230 190 100 / 32%), rgb(230 190 100 / 10%));
+  background: linear-gradient(90deg, rgb(230 190 100 / 34%), rgb(230 190 100 / 11%));
   color: #fff8e3;
 }
-.rl-choice:active:not([aria-disabled='true']) {
+.rl-choice:active {
   background: rgb(230 190 100 / 40%);
 }
 
 @container rl-room (min-width: 1500px) and (min-height: 780px) {
   .rl-frame.npc-dialogue {
-    --nw: 292px;
-    --nh: calc(100% + 40px);
+    --side: 256px;
+    --dh: min(660px, 100cqh - 40px);
+    --min-h: 470px;
+    --page-h: 530px;
     bottom: 12px;
-    width: 1180px;
-    --dh: 484px;
+    width: 1120px;
   }
-  .rl-niche--talk {
-    bottom: 28px;
-    --fw: 142%;
+  .dlg-side {
+    gap: 30px;
   }
-  .rl-choice {
-    min-height: 40px;
+  .dlg-face {
+    margin-top: -48px;
   }
-  .dlg-choices {
-    --row-gap: 6px;
-  }
-  .dlg-choices {
-    --group-h: 26px;
-  }
-  /* A few answers fill the plate. */
-  .dlg-choices[data-size='few'] {
-    --row-gap: 8px;
-  }
-  .dlg-choices[data-size='few'] .rl-choice {
-    min-height: 46px;
-  }
-  .rl-frame.npc-dialogue.is-dense {
-    --dh: min(660px, 100cqh - 60px);
-    --page-h: min(540px, 100cqh - 40px);
-  }
-  .is-dense .rl-choice {
-    min-height: 36px;
-  }
-  .is-dense .rl-niche--talk {
-    --fw: 172%;
+  .rl-niche--talk .rl-niche__arch {
+    border-radius: 128px 128px 3px 3px;
   }
   .dlg-paper--say .rl-paper__body {
-    min-height: 6em;
-    padding: 1.4em 2em 1.1em;
+    padding: 1.3em 2em 1em;
   }
   .dlg-text {
     font-size: 1.22em;
@@ -327,39 +404,40 @@
 }
 @container rl-room (max-width: 1000px) {
   .rl-frame.npc-dialogue {
-    --nw: 142px;
-    --nh: calc(100% - 22px);
+    --side: 164px;
+    --dh: min(480px, 100cqh - 14px);
+    --min-h: 336px;
+    --page-h: 400px;
     right: 204px;
     left: 6px;
     margin: 0;
     bottom: 4px;
-    --dh: min(352px, 100cqh - 14px);
-    padding-left: calc(var(--nw) + var(--pad) * 2 + 2px);
   }
-  .rl-frame.npc-dialogue.is-dense {
-    --dh: min(352px, 100cqh - 14px);
-    --page-h: var(--dh);
+  .dlg-side {
+    gap: 20px;
   }
-  .rl-niche--talk {
-    bottom: 16px;
-    --fw: 178%;
+  .dlg-face {
+    margin-top: -14px;
   }
-  .is-dense .rl-niche--talk {
-    --fw: 178%;
-  }
-  .rl-niche__badge {
+  .rl-niche--talk .rl-niche__badge {
     width: 28px;
     height: 28px;
     margin-left: -14px;
     bottom: -11px;
   }
-  .rl-niche__badge .rl-icon {
+  .rl-niche--talk .rl-niche__badge .rl-icon {
     width: 16px;
     height: 16px;
   }
+  .dlg-tab {
+    padding: 0.2em 0.5em;
+  }
+  .dlg-head .rl-title {
+    font-size: 1.55em;
+  }
   .dlg-paper--say .rl-paper__body {
-    min-height: 4.6em;
-    padding: 1em 1.1em 0.75em;
+    min-height: 4.4em;
+    padding: 0.95em 1.1em 0.7em;
   }
   .dlg-text {
     font-size: 1.08em;
@@ -367,7 +445,158 @@
   }
 }
 
-/* The words of the merchant come one after the other; they are all in the page from the start. */
+@container rl-room (max-width: 900px) {
+  .dlg-head .rl-title {
+    font-size: 1.38em;
+  }
+}
+/*
+ * A phone, or a finger on a slim window: the tabs are one row over the content, the person a small picture beside
+ * the name. The window takes the whole width, the minimap stands far above it.
+ */
+@container rl-room (max-width: 700px) {
+  .rl-frame.npc-dialogue {
+    --dh: min(560px, 100cqh - 14px);
+    --min-h: 380px;
+    --page-h: 560px;
+    right: 6px;
+    grid-template:
+      'face head' auto
+      'tabs tabs' auto
+      'panel panel' minmax(0, 1fr)
+      'why why' auto / 74px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .dlg-side,
+  .dlg-main {
+    display: contents;
+  }
+  .dlg-face {
+    grid-area: face;
+    height: 76px;
+    margin: 0 0 8px 6px;
+  }
+  .rl-niche--talk {
+    --fw: 150%;
+  }
+  .rl-niche--talk .rl-niche__arch {
+    border-radius: 34px 34px 3px 3px;
+  }
+  .rl-niche--talk .rl-niche__badge {
+    display: none;
+  }
+  .dlg-head {
+    grid-area: head;
+    align-content: center;
+  }
+  .dlg-head .rl-title {
+    font-size: 1.45em;
+    white-space: normal;
+  }
+  .dlg-tabs {
+    grid-area: tabs;
+  }
+  .dlg-panel {
+    grid-area: panel;
+  }
+  .dlg-why {
+    grid-area: why;
+  }
+  .rl-choice--shop .rl-choice__note {
+    display: none;
+  }
+}
+/* No room for the person: only the tabs stay in the column. */
+@container rl-room (max-height: 330px) and (min-width: 701px) {
+  .dlg-face,
+  .dlg-head .rl-pennant {
+    display: none;
+  }
+  .dlg-head .rl-title {
+    font-size: 1.35em;
+  }
+}
+/* A phone on its side: name and tabs share one row. */
+@container rl-room (max-height: 249px) and (min-width: 701px) {
+  .rl-frame.npc-dialogue {
+    grid-template:
+      'head tabs' auto
+      'panel panel' minmax(0, 1fr)
+      'why why' auto / minmax(0, 1fr) max-content;
+  }
+  .dlg-side,
+  .dlg-main {
+    display: contents;
+  }
+  .dlg-head {
+    grid-area: head;
+    padding: 0;
+  }
+  .dlg-head .rl-title {
+    font-size: 1.3em;
+  }
+  .dlg-tabs {
+    grid-area: tabs;
+    margin-right: 42px;
+  }
+  .dlg-panel {
+    grid-area: panel;
+  }
+  .dlg-paper--say .rl-paper__body {
+    min-height: 0;
+    padding-block: 0.6em 0.5em;
+  }
+  .dlg-paper--say .rl-clasp {
+    display: none;
+  }
+  .dlg-why {
+    grid-area: why;
+  }
+}
+/* The tabs in a row have no room for their keys, and a finger needs none. */
+@container rl-room (max-width: 700px) or (max-height: 249px) {
+  .dlg-tabs,
+  .dlg-tabs__list {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .dlg-tabs__list {
+    flex: 3;
+  }
+  .dlg-tab {
+    flex: 1 1 auto;
+    gap: 0.35em;
+    justify-content: center;
+    width: auto;
+    padding: 0.2em 0.45em;
+    font-size: 1.03em;
+  }
+  .dlg-tab--leave {
+    flex: 1;
+  }
+  .dlg-tab__label {
+    flex: none;
+  }
+  .dlg-tab > :is(.rl-key, .rl-icon) {
+    display: none;
+  }
+  .dlg-tab[aria-selected='true']::before {
+    inset: auto 0 0;
+    width: auto;
+    height: 4px;
+    background: linear-gradient(90deg, #8f7238, #f6dd9a 50%, #8f7238);
+  }
+}
+/* A phone with a large interface: „Odejít“ still has to be read. */
+@container rl-room (max-width: 340px) {
+  .dlg-tab {
+    gap: 0.25em;
+    padding-inline: 0.2em;
+    font-size: 0.92em;
+  }
+}
+
+/* The words of the person come one after the other; they are all in the page from the start. */
 @media (prefers-reduced-motion: no-preference) {
   .dlg-text__word {
     animation: dlg-word 0.18s ease-out calc(var(--i) * var(--step)) backwards;

@@ -232,7 +232,8 @@ otevření okna) proto schová seznam i záložky; zůstane řádek pro psaní s
   z drátu jen tam, kde ho tabulka pro daný důvod dovoluje (`chat.rejected.muted_permanent`).
 - Deník: `xp_gain` → `ui.chat.journal_xp` / `journal_xp_sp`, `level_up` → `journal_level_up`,
   `died` → `journal_died {killer}` (jméno moba přes `t(killerNameKey)` nebo jméno hráče) nebo
-  `journal_died_unknown`, smrt od země (M4.18) → `hazard.<id>.journal`, návrat do života → `journal_respawned`. Kořist přibude v M5.
+  `journal_died_unknown`, smrt od země (M4.18) → `hazard.<id>.journal`, návrat do života → `journal_respawned`. Server po každém obnovení
+  spojení a převzetí pošle `died` téže smrti znovu; řádek je jen jeden, další až po návratu do života (`RespawnTracker.isNewDeath`). Kořist přibude v M5.
 - M5.1 ([client-events.md](client-events.md)): oznámení událostí `notice.event.*` mají parametr
   `name` jako i18n klíč (`EVENT_SYSTEM_KEY_PARAMS`), controller ho před uložením řádku přeloží
   (`eventSystemParams`); `notice.event.success|failure|xp_boost_on|xp_boost_off` jdou navíc do

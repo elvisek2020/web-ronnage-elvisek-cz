@@ -62,6 +62,7 @@ nabídce i s klíčem `ui.fame.menu_item` zmizela, klávesu okno nemá.
   přidává `features/fame`. Id `−300 − index` (`PICK_IDS.totem`) nikdy nejde na server. Při rozhovoru, obchodu, Úkolech a otevřené síni slávy je skrytá
   (`hidesPlates` okna, `WorldView.setPlatesHidden` pro lidi i vrstvy naráz) a v boji také, aby neležela přes postavu; na sloup jde kliknout pořád. Když ji zakryje HUD, uhne nejdál těsně vedle
   úzkého sloupu (`slide.widthM` 0,8 m) nebo pod jeho patu, nikdy k cizímu stánku ani přes vlastní postavu; bez místa zmizí, jen výzva s klávesou zůstává vždy.
+  Pod spodní okraj okna, které sahá až pod patu sloupu, nejde nikdy (`freePlace`): bývá půl obrazovky daleko.
 - **Klik** levý i pravý, na sloup nebo na jmenovku. Do 2,5 m (`talkRangeM`) se okno otevře hned, z dálky postava dojde na 1,5 m obyčejným `move_to`
   a okno se otevře po příchodu; jakýkoli jiný vlastní záměr cestu zapomene (`TotemVisit.cancelIntent` přes `otherIntent` hostitele). Server o tom neví: okno jen čte veřejný seznam,
   není co hlídat. Kdo dojde nebo stiskne `F` v běhu, zastaví se jako u rozhovoru.

@@ -99,21 +99,22 @@ export class NpcController {
     this.setWalk({ npcId, seq, walking: false });
   }
 
-  /** A row of the shown node. */
-  choose(optionId: string): void {
+  /** A row of the shown node; false = nothing was sent (gone, or the last choice is not answered yet). */
+  choose(optionId: string): boolean {
     const { dialogue } = this;
     const option = dialogue?.options.find(({ id }) => id === optionId);
-    if (this.view !== 'dialogue' || !dialogue || !option) return;
+    if (this.view !== 'dialogue' || !dialogue || !option) return false;
     if (option.kind === 'end') {
       this.close();
-      return;
+      return true;
     }
     const now = this.now();
-    if (this.choseAtMs !== null && now - this.choseAtMs < CHOOSE_RETRY_MS) return;
+    if (this.choseAtMs !== null && now - this.choseAtMs < CHOOSE_RETRY_MS) return false;
     const { npcId, node } = dialogue;
-    if (!this.options.send('npc_choose', { npcId, node, option: optionId })) return;
+    if (!this.options.send('npc_choose', { npcId, node, option: optionId })) return false;
     this.choseAtMs = now;
     if (option.kind === 'goto') this.heard.add(heardKey(npcId, optionId));
+    return true;
   }
 
   /** `Esc`, ×, another window opens. */

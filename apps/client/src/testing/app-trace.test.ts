@@ -334,6 +334,10 @@ class Play {
     this.hud.read();
   }
 
+  /** What came on screen is no target at once (`CONFIRM_AFTER_MS` of the talk). */
+  read(): Promise<void> {
+    return this.wait(300, 'it is read');
+  }
   async wait(ms: number, why = ''): Promise<void> {
     this.trace.action(`${ms} ms pass${why && ` (${why})`}`);
     await this.run(ms);
@@ -406,6 +410,10 @@ class Play {
   }
   async hold(code: string): Promise<void> {
     await this.act(`hold ${code}`, () => this.keyDown(code));
+  }
+  /** What a browser sends while a key is held. */
+  repeat(code: string): void {
+    this.keyDown(code, true);
   }
   async release(code: string): Promise<void> {
     await this.act(`let go of ${code}`, () =>
@@ -482,9 +490,9 @@ class Play {
     if (!button) throw new Error(`no button ${index} in the notice`);
     button.click();
   }
-  /** A row of the talk by its text key. */
-  row(key: string): void {
-    this.labelled('.rl-choice__label', key);
+  /** A tab of the talk by its text key. */
+  tab(key: string): void {
+    this.labelled('.dlg-tab__label', key);
   }
   /** A button anywhere on the page by the start of its text. */
   textButton(key: string): void {
@@ -512,6 +520,9 @@ class Play {
     const go = row?.querySelector('button');
     if (!go) throw new Error(`no stone ${key}`);
     go.click();
+  }
+  tapOn(selector: string): void {
+    this.element(selector).click();
   }
   /** A click in the middle of something that asks where it was hit. */
   clickOn(selector: string): void {
@@ -1335,6 +1346,20 @@ describe('client trace (M4.20)', () => {
     await play.look('the character window', '.character-window__bag');
     await dead(play);
     await play.look('the question', '.hud__death');
+
+    play = await world(trace, 'told again after a lost connection it is the same death', {
+      diary: true,
+    });
+    await play.say('died', { killerId: WOLF, killerNameKey: 'mob.wolf.name' });
+    await dead(play);
+    await play.act('the socket drops', () => play.room.drop());
+    await play.sayAll('it comes back', (room) => {
+      room.reconnect();
+      room.emit('self', { entityId: SELF });
+      room.emit('died', { killerId: WOLF, killerNameKey: 'mob.wolf.name' });
+    });
+    await back(play);
+    await play.say('died', { killerId: WOLF, killerNameKey: 'mob.wolf.name' });
   });
 
   file('connection', async (trace) => {
@@ -2144,6 +2169,25 @@ describe('client trace (M4.20)', () => {
     });
     await play.wait(300);
     await play.press('Escape', 'in the text');
+
+    play = await world(trace, 'no way to the target: the attack ends and says why, once');
+    const noWay = async (id: number) => {
+      await play.say('auto_attack', { target: id });
+      await play.say('auto_attack', { target: null, reason: 'target_lost' });
+      await play.wait(600);
+    };
+    await play.click('a creature', { x: 32, z: 40 });
+    await noWay(WOLF);
+    await play.press('KeyE', 'attack again');
+    await noWay(WOLF);
+    await play.wait(6000);
+    await play.press('KeyE', 'attack once more');
+    await play.say('auto_attack', { target: WOLF });
+    await play.click('the ground', { x: 50, z: 80 });
+    await play.say('auto_attack', { target: null, reason: 'target_lost' });
+    await play.wait(600);
+    await play.press('KeyE', 'and once more');
+    await noWay(WOLF);
   });
 
   file('people', async (trace) => {
@@ -2182,7 +2226,9 @@ describe('client trace (M4.20)', () => {
     await play.path(REEVE);
     await play.stand('at the reeve', { x: 21, z: 21 });
     await play.say('npc_dialogue', greeting('npc.reeve'));
-    await play.press('Digit2', 'a question');
+    await play.press('Digit3', '„Zeptat se“');
+    await play.read();
+    await play.press('Enter', 'a question');
     await play.say('npc_dialogue', {
       npcId: 'npc.reeve',
       node: 'answer',
@@ -2196,7 +2242,7 @@ describe('client trace (M4.20)', () => {
       i18nKey: 'error.npc.too_far',
       seq: play.seq,
     });
-    await play.press('Digit1', 'goodbye');
+    await play.press('Digit1', '„Úkoly“ from the answer');
     await play.say('npc_dialogue', greeting('npc.reeve'));
     await play.say('npc_closed', { npcId: 'npc.reeve', reason: 'ended' });
     await play.click('the reeve', REEVE);
@@ -2214,7 +2260,7 @@ describe('client trace (M4.20)', () => {
     play = await world(trace, 'trades', { diary: true });
     await play.click('the smith', SMITH);
     await play.say('npc_dialogue', greeting('npc.smith'));
-    await play.act('the row of the shop', () => play.row('npc_text.trade'));
+    await play.press('Digit2', '„Obchod“');
     await play.say('shop_open', wares());
     await play.press('KeyF', 'does nothing in a shop');
     await play.button('.shop-row[data-row="item.draught"]');
@@ -2299,6 +2345,173 @@ describe('client trace (M4.20)', () => {
     await play.say('npc_closed', { npcId: 'npc.smith', reason: 'attacked' });
   });
 
+  file('talk', async (trace) => {
+    const ready = (play: Play) =>
+      play.sayAll('the herbs are picked', (room) =>
+        room.emit('quest_update', {
+          change: 'progress',
+          questId: 'quest.herbs',
+          entry: questEntry('quest.herbs', { counts: { a: 2 }, points: { a: [0, 1] } }),
+        }),
+      );
+    const see = (play: Play) => play.look('the window', '.npc-dialogue');
+    /** What the smith has beside the quests. */
+    const smith = (...kinds: readonly ('shop' | 'goto')[]) => {
+      const all = greeting('npc.smith');
+      return {
+        ...all,
+        options: all.options.filter(({ kind }) => kind === 'end' || kinds.includes(kind)),
+      };
+    };
+    const OWN_QUESTS = ['quest.stag', 'quest.well', 'quest.pelts'];
+    const NO_QUESTS = questLog({
+      done: [...OWN_QUESTS, ...Array.from({ length: 7 }, (_, at) => `quest.errand${at + 1}`)],
+    });
+
+    let play = await world(trace, 'somebody with something to hand in, and a held F');
+    await play.quietly(() => ready(play));
+    await play.stand('at the reeve', { x: 21, z: 21 });
+    await play.hold('KeyF');
+    await play.say('npc_dialogue', greeting('npc.reeve'));
+    await see(play);
+    await play.act('F is still held', () => play.repeat('KeyF'));
+    await play.release('KeyF');
+    await play.press('KeyF', 'too early after the node');
+    await play.wait(300);
+    await play.act('F is held again', () => play.repeat('KeyF'));
+    await play.press('KeyF', 'the lit row');
+    await see(play);
+
+    play = await world(trace, 'the tab keys from the paper of a quest');
+    await play.quietly(async () => {
+      await ready(play);
+      await play.click('the reeve', REEVE);
+      await play.say('npc_dialogue', greeting('npc.reeve'));
+    });
+    for (const [key, why] of [
+      ['Digit3', '„Zeptat se“'],
+      ['Digit1', '„Úkoly“'],
+      ['Digit2', 'he has no shop'],
+      ['Digit4', 'no tab, and not the action bar'],
+    ] as const) {
+      await play.press('Digit1');
+      await play.read();
+      await play.press('Enter', 'the paper');
+      await play.press(key, why);
+      await see(play);
+    }
+
+    play = await world(trace, 'the shop from the paper of a quest');
+    await play.quietly(async () => {
+      await play.click('the smith', SMITH);
+      await play.say('npc_dialogue', greeting('npc.smith'));
+      await play.read();
+      await play.press('Enter', 'the paper');
+    });
+    await see(play);
+    await play.press('Digit2', '„Obchod“');
+    await play.say('shop_open', wares());
+
+    play = await world(trace, 'a double tap on a quest does not take it');
+    const row = '.npc-dialogue .rl-choice';
+    const gold = '.npc-dialogue .rl-btn--primary';
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.act('a tap at once', () => play.tapOn(row));
+    await play.read();
+    await play.act('a double tap', () => {
+      play.tapOn(row);
+      play.tapOn(gold);
+    });
+    await see(play);
+    await play.press('Enter', 'at once');
+    await play.read();
+    await play.act('a tap', () => play.tapOn(gold));
+
+    play = await world(trace, 'the next question before the answer');
+    await play.click('the smith', SMITH);
+    const news = { id: 'news', kind: 'goto', textKey: 'npc_text.news' } as const;
+    const two = {
+      ...greeting('npc.smith'),
+      options: [...greeting('npc.smith').options, news],
+    };
+    await play.say('npc_dialogue', two);
+    await play.press('Digit3', '„Zeptat se“');
+    await play.read();
+    await play.press('Enter', 'a question');
+    await play.press('ArrowDown');
+    await play.press('Enter', 'the other one');
+    await play.say('npc_dialogue', two);
+    await play.say('npc_dialogue', { ...two, node: 'answer', textKey: 'npc_text.answer' });
+    await see(play);
+
+    play = await world(trace, 'somebody with only a shop');
+    await play.quietly(() => play.say('quest_log', NO_QUESTS));
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', smith('shop'));
+    await see(play);
+    await play.press('Digit3', 'nothing to ask');
+    await play.act('a tap on „Zeptat se“', () => play.tab('ui.npc.tab.ask'));
+    await see(play);
+    await play.wait(300);
+    await play.press('KeyF', 'the one big button');
+    await play.say('shop_open', wares());
+
+    play = await world(trace, 'somebody with only questions');
+    await play.quietly(() => play.say('quest_log', NO_QUESTS));
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', smith('goto'));
+    await see(play);
+    await play.press('Digit1', 'no quest');
+    await play.press('Digit2', 'no shop');
+    await play.read();
+    await play.press('Enter', 'the question');
+    await play.say('npc_dialogue', {
+      ...smith('goto'),
+      node: 'answer',
+      textKey: 'npc_text.answer',
+    });
+    await see(play);
+    await play.press('Digit3', 'back to the greeting');
+    await see(play);
+
+    play = await world(trace, 'the same node is sent again');
+    await play.quietly(() => play.say('quest_log', questLog({ done: OWN_QUESTS })));
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.press('Digit3', '„Zeptat se“');
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await see(play);
+    await play.press('Digit1', '„Úkoly“');
+    await play.press('ArrowDown', 'the light goes to the second quest');
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.read();
+    await play.press('Enter', 'the second quest');
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await see(play);
+
+    for (const [why, end] of Object.entries({
+      'a blow': () => play.say('npc_closed', { npcId: 'npc.smith', reason: 'attacked' }),
+      'the key Esc': () => play.press('Escape'),
+      '„Odejít“': () => play.button('.npc-dialogue .dlg-tab--leave'),
+      'another window': () => play.press('KeyC'),
+    } satisfies Record<string, () => Promise<void>>)) {
+      play = await world(trace, `the talk ends on „Zeptat se“: ${why}`);
+      const talk = async () => {
+        await play.click('the smith', SMITH);
+        await play.say('npc_dialogue', greeting('npc.smith'));
+      };
+      await play.quietly(async () => {
+        await talk();
+        await play.press('Digit3', '„Zeptat se“');
+      });
+      await end();
+      await play.quietly(() => play.say('npc_closed', { npcId: 'npc.smith', reason: 'ended' }));
+      await talk();
+      await play.look('the tabs: it begins on „Úkoly“ again', '.dlg-tabs');
+    }
+  });
+
   file('quests', async (trace) => {
     let play = await world(
       trace,
@@ -2336,7 +2549,9 @@ describe('client trace (M4.20)', () => {
     await play.stand('at the reeve', { x: 21, z: 21 });
     await play.click('the reeve', REEVE);
     await play.say('npc_dialogue', greeting('npc.reeve'));
-    await play.press('Digit1', 'the quest');
+    await play.read();
+    await play.press('Enter', 'the quest');
+    await play.read();
     await play.press('Enter', 'hand it in');
     await play.press('Enter', 'once more at once');
     await play.sayAll('the answers of the hand-in', (room) => {
@@ -2389,7 +2604,9 @@ describe('client trace (M4.20)', () => {
     );
     await play.click('the reeve', REEVE);
     await play.say('npc_dialogue', greeting('npc.reeve'));
-    await play.press('Digit1', 'the quest');
+    await play.read();
+    await play.press('Enter', 'the quest');
+    await play.read();
     await play.press('Enter', 'hand it in');
     await play.say('quest_rejected', {
       action: 'turn_in',
@@ -2432,7 +2649,9 @@ describe('client trace (M4.20)', () => {
     );
     await play.click('the reeve', REEVE);
     await play.say('npc_dialogue', greeting('npc.reeve'));
-    await play.press('Digit1', 'the quest');
+    await play.read();
+    await play.press('Enter', 'the quest');
+    await play.read();
     await play.press('Enter', 'hand it in');
     await play.say('quest_rejected', {
       action: 'turn_in',

@@ -81,8 +81,9 @@ export function freePlace(
       add(x, home.y);
       add(x, below, Math.abs(x) <= MAX_SLIDE_PX);
     }
-    // A tall thing: beside it right under the HUD piece, before its feet, where the player stands.
-    if (sideways < Infinity) {
+    // A tall thing: beside it right under the HUD piece, before its feet, where the player stands. A piece that
+    // reaches below its feet has no such place: its lower edge may be half a screen away.
+    if (sideways < Infinity && rect.bottom + GAP_PX < body.bottom) {
       const under = rect.bottom + GAP_PX - plate.top;
       add(body.right + GAP_PX - plate.left, under, true);
       add(body.left - GAP_PX - plate.right, under, true);

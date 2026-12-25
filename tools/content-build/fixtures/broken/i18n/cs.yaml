@@ -120,6 +120,7 @@ error.target_not_found: x
 error.target_out_of_range: x
 error.target_not_attackable: x
 error.target_dead: x
+error.target_unreachable: x
 error.you_are_dead: x
 error.not_dead: x
 ui.verify.title: x
@@ -1324,7 +1325,6 @@ ui.npc.option.shop_potions: x
 ui.npc.option.shop_food: x
 ui.npc.option.shop_goods: x
 ui.npc.option.bye: x
-ui.npc.tag.shop: x
 ui.npc.key_back: x
 ui.shop.tab_buy: x
 ui.shop.tab_buyback: x
@@ -1519,11 +1519,19 @@ ui.atlas.jump.title: x
 ui.atlas.jump.hint: x
 ui.gm.result.travelled: x
 ui.gm.result.travel_unavailable: x
-ui.npc.group.story: x
-ui.npc.group.side: x
-ui.npc.group.contracts: x
-ui.npc.group.shop: x
-ui.npc.group.ask: x
+ui.npc.tabs: x
+ui.npc.tab.quests: x
+ui.npc.tab.shop: x
+ui.npc.tab.ask: x
+ui.npc.tab.leave: x
+ui.npc.waiting: x
+ui.npc.list.hand_in: x
+ui.npc.list.take: x
+ui.npc.none.quests: x
+ui.npc.none.shop: x
+ui.npc.none.ask: x
+ui.npc.open_shop: x
+ui.npc.open_shop_note: x
 ui.npc.more: x
 # M4.18 (wilds-, basics-, trade-i18n-keys.ts)
 ui.hazard.hint: 'x'

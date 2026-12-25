@@ -144,6 +144,8 @@ error:
   move_immobile: Teď se nemůžeš pohnout.
   target_not_found: Tenhle cíl tu není.
   target_out_of_range: Cíl je příliš daleko.
+  # The auto-attack ended (`target_lost`) although the target is alive and in sight.
+  target_unreachable: K cíli se odtud nedá dojít. Zkus přijít blíž nebo z jiné strany.
   target_not_attackable: Na tohle nemůžeš zaútočit.
   target_dead: Cíl už je mrtvý.
   you_are_dead: Tvoje postava je mrtvá. Nejdřív se vrať do města.
@@ -1776,7 +1778,7 @@ ui.super_badge:
   health: zdraví a mana
   one_hit: jedna rána
   hint: Kliknutím otevřeš Správu hry.
-ui.gm.help_super: '/gm super <rychlost|zdravi|rana|vse> [on|off]: super režim pro zkoušení hry'
+ui.gm.help_super: '/gm super rychlost|zdravi|rana|vse [on|off] – super režim pro zkoušení hry'
 ui.gm.result.super_changed: 'Super režim: rychlost {speed, select, on {zapnutá} other {vypnutá}}, zdraví a mana {health, select, on {nekonečné} other {běžné}}, jedna rána {oneHit, select, on {zapnutá} other {vypnutá}}.'
 ui.gm.result.super_unavailable: Super režim jde zapnout jen postavě ve světě.
 notice.route:
@@ -1810,8 +1812,6 @@ ui.npc:
     shop_food: Co máš k jídlu?
     shop_goods: Ukaž mi zboží.
     bye: Měj se.
-  tag:
-    shop: Obchod
   key_back: zpět
 ui.shop:
   tab_buy: Zboží

@@ -1,7 +1,7 @@
 /*
  * M6.1 (docs/milestones/M6-UI.md §8): quest offer, hand-in and the words of a finished talk inside the
- * dialogue frame of M6 (ui/npc/npc-dialogue.css). The frame never changes its size: a long text
- * scrolls on the leaf, the buttons stay where they are.
+ * dialogue frame of M6 (ui/npc/npc-dialogue.css), right of its tabs (M4.20). A page has one size: a long
+ * text scrolls on the leaf, the buttons stay where they are.
  */
 .dlg-page {
   display: flex;
@@ -179,11 +179,6 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.pick-card .rl-key {
-  border-color: rgb(74 55 28 / 60%);
-  background: rgb(74 55 28 / 12%);
-  color: var(--rl-ink);
-}
 .pick-card__tick {
   position: absolute;
   top: -8px;
@@ -219,15 +214,10 @@
   padding: 0.4em 0.2em;
   text-align: center;
 }
-.dlg-pick--many .pick-card .rl-key {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-}
 .dlg-pick--many .pick-card__text {
   justify-items: center;
 }
-/* Three or more in a row: the arrow and the number say it, the word has no room. */
+/* Three or more in a row: the arrow and the amount say it, the word has no room. */
 .pick-card:nth-last-child(n + 3) .rl-better,
 .pick-card:nth-last-child(n + 3) ~ .pick-card .rl-better {
   display: none;
@@ -243,6 +233,10 @@
 }
 .dlg-actions [hidden] {
   display: none;
+}
+/* As high as a tab: `--tap` of npc-dialogue.css. */
+.dlg-actions .rl-btn {
+  min-height: var(--tap);
 }
 .dlg-actions .rl-btn--primary {
   min-width: 12em;
@@ -289,7 +283,7 @@
   }
   .dlg-paper--quest.has-pick .rl-paper__body {
     gap: 0.45em;
-    padding-block: 1.05em 0.6em;
+    padding-block: 1.05em 0.95em;
   }
 }
 @container rl-room (min-width: 1500px) and (min-height: 780px) {
@@ -352,11 +346,89 @@
   .pick-card {
     padding: 0.3em 0.45em;
   }
+  .pick-card .rl-better {
+    display: none;
+  }
   .pick-card .rl-slot {
     --slot: 34px;
   }
   .dlg-pick--many .pick-card__text b {
     font-size: 14px;
+  }
+}
+
+/* Three slim cards: the picture stands above the name. */
+@container rl-room (max-width: 900px) and (min-width: 701px) {
+  .dlg-pick:has(> :nth-child(3)) > .pick-card {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.2em;
+    text-align: center;
+  }
+  .dlg-pick:has(> :nth-child(3)) .pick-card__text {
+    justify-items: center;
+  }
+}
+/* No room for a part that stays: the whole leaf scrolls. */
+@container rl-room (max-height: 330px) {
+  .dlg-paper--quest .rl-paper__body {
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: #a5823f transparent;
+  }
+  .dlg-paper--quest .rl-paper__body > .dlg-quest__scroll {
+    flex: none;
+    overflow: visible;
+  }
+  .dlg-paper--quest .rl-more {
+    display: none;
+  }
+  .dlg-pick {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+/* A phone: the reward under the text, two pieces side by side. */
+@container rl-room (max-width: 700px) {
+  .dlg-quest,
+  .has-pick .dlg-quest {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8em;
+    min-height: 0;
+  }
+  .dlg-quest__side {
+    padding: 0.6em 0 0;
+    border-top: 1px solid var(--rl-ink-line);
+    border-left: 0;
+  }
+  .dlg-pick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dlg-pick--many .pick-card {
+    display: flex;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .dlg-pick--many .pick-card__text {
+    justify-items: start;
+  }
+  .dlg-actions {
+    flex-wrap: wrap;
+  }
+  .dlg-actions .rl-btn--primary {
+    flex: 1;
+    min-width: 0;
+  }
+  .dlg-actions .rl-btn .rl-key {
+    display: none;
+  }
+  /* The reason of a refusal has its own line; while there is none the buttons get its room. */
+  .dlg-actions__reason {
+    flex: 1 0 100%;
+    order: -1;
+  }
+  .dlg-actions__reason:empty {
+    position: absolute;
   }
 }
 

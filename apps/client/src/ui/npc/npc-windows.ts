@@ -29,7 +29,7 @@ import { ShopNet, type ShopOutcome } from '../../shop/shop-net';
 import { leftInHud } from '../dom';
 import { bindWindowKeys, type KeyUse } from '../ledger';
 import { createShopWindow, type ShopWindow } from '../shop';
-import { createDialogueWindow, type DialogueWindow } from './dialogue-window';
+import { CONFIRM_AFTER_MS, createDialogueWindow, type DialogueWindow } from './dialogue-window';
 
 export interface NpcWindowsOptions {
   t: Translate;
@@ -90,6 +90,22 @@ const DEFAULT_SHOP_RULES: NpcGuide['shop'] = {
   confirmPriceShare: 0.5,
 };
 
+/**
+ * A double click on „Obchod“: its second half lands on the window that came up in between, where it would
+ * buy the thing under the pointer. Clicks count here from the first one that began here.
+ */
+function dropRestOfClick(element: HTMLElement): void {
+  let began = false;
+  element.addEventListener(
+    'click',
+    (event) => {
+      if (!(event.detail > 1)) began = true;
+      else if (!began) event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
+}
+
 export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
   const { t, slot, guide, catalog, model, world } = options;
   const rules = guide?.shop ?? DEFAULT_SHOP_RULES;
@@ -98,6 +114,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
   );
   let dialogue: { npcId: string; window: DialogueWindow } | null = null;
   let shop: ShopWindow | null = null;
+  let shopSinceMs = 0;
 
   /** Somebody of a newer content still gets a window with the names by convention. */
   const personOf = (npcId: string) =>
@@ -138,8 +155,10 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
     windows: {
       showDialogue(message) {
         const takeFocus = mayFocus();
+        // From the shop only a new conversation leads back here (M4.16).
+        const again = shop === null && dialogue?.npcId === message.npcId;
         dropShop();
-        if (dialogue?.npcId !== message.npcId) {
+        if (!dialogue || !again) {
           dropDialogue();
           const window = createDialogueWindow({
             t,
@@ -181,6 +200,8 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
             },
             close: () => controller.close(),
           });
+          dropRestOfClick(shop.element);
+          shopSinceMs = performance.now();
           enter(shop.element);
           shop.open(message, true, takeFocus);
         } else shop.open(message, false, false);
@@ -239,6 +260,9 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
         element: desk.element,
         // M4.16: nobody buys by accident, and nobody talks to somebody else behind the shop.
         key(event) {
+          // The second of two quick presses on „Obchod“ would buy what the shop opened on.
+          const soon = performance.now() - shopSinceMs < CONFIRM_AFTER_MS;
+          if (soon && event.key === 'Enter') return 'used';
           const use = desk.key(event);
           return use === 'pass' && options.confirms(event.code) ? 'used' : use;
         },

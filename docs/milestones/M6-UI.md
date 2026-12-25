@@ -157,6 +157,11 @@ Prompt pill „G Promluvit“ right of the mark, only on the nearest NPC in `pro
 
 ## 8. Dialogue
 
+> **Changed in M4.20 (24 December 2026):** the numbered rows below are void. Under the portrait stand the same three tabs at every person, „Úkoly“ `1`, „Obchod“ `2`,
+> „Zeptat se“ `3`, and „Odejít“ `Esc`; right of them the leaf and the rows of the chosen tab, or a page of a quest. Rows have no numbers, one is lit and carries the key of
+> `pickup`; running and locked quests are grey lines. A row, a tab and a button of a page are at least 48 px of the screen high. Cards of a reward are picked with the arrows.
+> U8 (sizes), U9 and U10 (order of the rows) end with it. Binding now: [client-npc.md](../modules/client-npc.md) „Záložky“, reasons in ADR 0049. Offer, hand-in, texts and motion below still hold.
+
 Head: name, pennant, close. Greeting: leaf with the spoken text (min 5.6 em high), below it the numbered rows. Offer and hand-in: the leaf fills the body, buttons under it.
 
 - **Row** = key, icon or mark, words, state at the right („Obchod“, „Odevzdat“, „Nový úkol · úr. 5“, „Rozdělané“, „Zakázka dne“, „Od úrovně 6“, „už víš“). Full width, one column, ≥ 34 px. Shop, ready and new rows are bold with a gold ground; `soon` rows are dashed, without a number, not usable.
@@ -225,6 +230,9 @@ stackables instead „V batohu teď máš: N“; stepper − [n] + and 1×, 5×,
 `ui.quests.dir.*` has eight directions, computed on the client. New prices and counts always use `{x, number}` or a plural with `one`, `few`, `other`. Quips are neutral towards the player; NPCs speak in their own gender.
 
 ## 13. Keyboard and mouse
+
+> **Changed in M4.20:** in the dialogue `1`–`3` are the tabs, also over a page and an answer; other numbers do nothing. `↑` `↓` `Home` `End` move the light, `F`, Space and `Enter` press it,
+> `←` `→` pick a card of a reward.
 
 Only while the window is open and the focus is not in a text field. A used key is stopped, so it never reaches the hotbar, the camera or the chat. WASD is never taken: walking away works. A text field (quantity) keeps all keys except `Enter` and `Esc`.
 

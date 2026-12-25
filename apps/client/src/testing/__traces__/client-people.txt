@@ -188,10 +188,20 @@
   hud scrim: is-on
   hud chat: chat--covered
   = windows: dialogue; target: -
-> key Digit2 (a question)
+> key Digit3 („Zeptat se“)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(80) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Enter (a question)
   audio.ui("click")
   send npc_choose {"npcId":"npc.reeve","node":"start","option":"ask"}
-  the key is taken
   = windows: dialogue; target: -
 > server npc_dialogue {"npcId":"npc.reeve","node":"answer","textKey":"npc_text.answer","options":[{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
   = windows: dialogue; target: -
@@ -204,7 +214,7 @@
   notice error.npc.too_far
   hud toast: error.npc.too_far
   = windows: dialogue; target: -
-> key Digit1 (goodbye)
+> key Digit1 („Úkoly“ from the answer)
   audio.ui("click")
   the key is taken
   = windows: dialogue; target: -
@@ -215,9 +225,11 @@
   people.setPlatesHidden(false)
   world.setTalk(null)
   audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
   key in the world: npc.reeve F
   hud scrim: -
   hud chat: -
+  hud room left of a window: 320px
   = windows: -; target: -
 > click the reeve
   send npc_interact {"npcId":"npc.reeve","seq":3}
@@ -269,9 +281,10 @@
   hud scrim: is-on
   hud chat: chat--covered
   = windows: dialogue; target: -
-> the row of the shop
+> key Digit2 („Obchod“)
   audio.ui("click")
   send npc_choose {"npcId":"npc.smith","node":"start","option":"trade"}
+  the key is taken
   = windows: dialogue; target: -
 > server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
   = windows: shop; target: -
