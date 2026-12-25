@@ -26,11 +26,13 @@ export function isWritingField(target: EventTarget | null): boolean {
 
 export function keepPageStill({ document: doc, window: win, touchPoints }: TouchPage): void {
   if (touchPoints < 1) return;
-  // `touch-action: none` on the page is not enough: Safari zooms on a list all the same.
+  const zoomed = () => (win.visualViewport?.scale ?? 1) > 1.01;
+  // `touch-action: none` on the page is not enough: Safari zooms on a list all the same. A page that is zoomed already
+  // (by two fingers before the client was there, or in an older version: a reload keeps it) must go back the same way.
   doc.addEventListener(
     'touchmove',
     (event) => {
-      if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+      if (event.touches.length > 1 && event.cancelable && !zoomed()) event.preventDefault();
     },
     { capture: true, passive: false },
   );
@@ -38,7 +40,7 @@ export function keepPageStill({ document: doc, window: win, touchPoints }: Touch
   // The page is never taller than the window, so its place is always the top.
   const settle = () => {
     // Zoomed by the system or a trackpad: the top left corner is not what the player looks at.
-    if (win.visualViewport && win.visualViewport.scale > 1.01) return;
+    if (zoomed()) return;
     win.scrollTo(0, 0);
   };
   doc.addEventListener(

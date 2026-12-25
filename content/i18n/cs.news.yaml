@@ -8,6 +8,10 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_1330:
+    title: Dvě opravy pro iPad
+    l1: Po ťuknutí do chatu jde na iPadu dál chodit, útočit i mluvit s lidmi. Dřív pomohlo až nové načtení hry.
+    l2: Zvětšenou stránku jde na iPadu zase zmenšit dvěma prsty.
   v20261225_1200:
     title: Déšť bez zrcadel a hladší hra na iPadu
     l1: Mokrá zem už není jedno velké zrcadlo. V dešti a na bahně se lesknou jen malé loužičky.

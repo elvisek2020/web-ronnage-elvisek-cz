@@ -392,6 +392,8 @@ export function bindWorldInput(
     const canvas = canvasOf(event.target);
     if (event.pointerType === 'touch') {
       if (!canvas || !target.enabled()) return;
+      // The only finger on the glass: one still counted was never reported as lifted, and with it no tap would be a tap.
+      if (event.isPrimary) touch.clear();
       touch.down(event.pointerId, event.clientX, event.clientY);
       canvas.setPointerCapture(event.pointerId);
       return;
@@ -473,10 +475,20 @@ export function bindWorldInput(
     }
   };
 
+  // Safari obeys the capture only from the next movement on: a finger that did not move is lifted where it came down,
+  // on the chat and not on the canvas. What the viewport has heard is not counted any more here.
+  const onHudPointerUp = (event: PointerEvent) => {
+    if (touch.has(event.pointerId)) onPointerUp(event);
+  };
   // M4.13: the HUD is not inside `viewport`; a press on an empty area of it arrives at the window.
   // A right drag then goes on through the pointer capture of the canvas.
   const onHudPointerDown = (event: PointerEvent) => {
-    if (isWorldThrough(event.target)) onPointerDown(event);
+    if (!isWorldThrough(event.target)) return;
+    onPointerDown(event);
+    if (!touch.has(event.pointerId)) return;
+    // From the first finger on the chat on; a second call adds nothing.
+    window.addEventListener('pointerup', onHudPointerUp);
+    window.addEventListener('pointercancel', onHudPointerUp);
   };
   // Without the browser's own mouse action: a double click would select a word of the nearest line and
   // every press would focus the list. The focus still leaves a text field, as on the canvas.
@@ -615,6 +627,8 @@ export function bindWorldInput(
       viewport.removeEventListener('pointercancel', onPointerUp);
       viewport.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('pointerdown', onHudPointerDown);
+      window.removeEventListener('pointerup', onHudPointerUp);
+      window.removeEventListener('pointercancel', onHudPointerUp);
       window.removeEventListener('mousedown', onHudMouseDown);
       window.removeEventListener('contextmenu', onHudContextMenu);
       window.removeEventListener('keydown', onKeyDown);

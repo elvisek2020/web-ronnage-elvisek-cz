@@ -132,6 +132,8 @@ a znovu po opravě. Na počítači bez dotykové obrazovky se nic z toho nezapne
 - **Dva prsty na panelu** zvětšily celou stránku až třikrát a zůstalo to tak. `keepPageStill` (`input/browser-gestures.ts`, volá ho
   `main.ts`) ruší `touchmove`, když se dotýká víc než jeden prst. Samotné `touch-action: none` na stránce nestačí. Kamera dvěma prsty
   i posouvání seznamu jedním prstem fungují dál.
+  Stránku, která už zvětšená je, nechá prstům: jinak by ji nešlo vrátit. Stane se to, když někdo roztáhne prsty dřív, než se klient načte, nebo když
+  měl kartu zvětšenou ve starší verzi. Obnovení stránky zvětšení nezruší (změřeno, 3,2 × zůstalo).
 - **Nikdy neposlouchej `gesturestart` ani `gesturechange` na `document` nebo `body`**, i když se to běžně radí: Safari pak ztrácí
   kliknutí rychlých ťuknutí, i když posluchač nic nedělá.
 - **Po psaní** mohla stránka zůstat posunutá nahoru. Stránka nikdy není vyšší než okno, takže se vrací na `scrollTo(0, 0)`, když pole ztratí

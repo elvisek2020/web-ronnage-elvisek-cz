@@ -8,11 +8,14 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261225.1200** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261225.1330** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Opravuje
+dvě chyby na iPadu: po ťuknutí do chatu přestal svět poslouchat prsty a zvětšená stránka nešla zmenšit ([client-mouse.md](docs/modules/client-mouse.md)).
+
+Předchozí vydání **20261225.1200** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **opravy pro iPad** (stránka se nezvětší dvěma prsty, podržení prstu nic neoznačí, začíná se na střední kvalitě, ikona na ploše má vlastní
 přihlášení, [client-mouse.md](docs/modules/client-mouse.md)) a déšť, ve kterém se lesknou jen loužičky.
 
-Předchozí vydání **20261225.1100** (25. 12. 2026, protokol v11, obsah formátu 13, migrace `0018_m6_5_chests`) přineslo
+Vydání **20261225.1100** (25. 12. 2026, protokol v11, obsah formátu 13, migrace `0018_m6_5_chests`) přineslo
 **M6.5**: truhlu postavy a společnou truhlu účtu, zbroj vidět na postavě, stráže a lidi, kteří chodí po cestách, a namluvené pozdravy
 (viz [níže](#truhly-viditelná-zbroj-a-lidé-na-cestách-m65)). Zlaté tlačítko úkolu nese klávesu `F` a prst na iPadu už nesebere dovednost z lišty.
 
@@ -1395,6 +1398,9 @@ změny):
 - Tvorů v zóně přibylo o 288, střední doba tiku se 100 boty vzrostla asi o 1,7 ms. Paměť serveru roste asi o 30 MiB, limit kontejneru stačí.
 - **Návrat ke staršímu image:** s databází se nic nedělá. Postava uložená v nových krajích vstoupí v Lipovci, nové kameny a předměty
   (`item.brine_crystal`, `item.basalt_shard`) starší server nezná a po novém povýšení zase platí.
+
+**Před nasazením 20261225.1330** (dvě opravy prstů na iPadu; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná): stejný postup jako u 20261225.1200,
+nic navíc.
 
 **Před nasazením 20261225.1200** (opravy pro iPad, odlesky v dešti; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná):
 

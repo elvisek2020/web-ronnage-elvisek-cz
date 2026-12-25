@@ -65,6 +65,11 @@ textové pole ho naopak ztratí jako při kliknutí na plátno. Text na řádcí
 Prvek, jehož obsah se posouvá, prázdné místo nemá, takže myš i kolečko mu zůstávají. HUD neleží ve
 `#viewport`, proto tyto události poslouchá okno. Testy `input/pointer-mouse.test.ts`, `input/zoom.test.ts`.
 
+**Prst na chatu a na světě:** prázdnou plochou chatu ťuknutí projde do světa (`world-through.ts`). Safari ale `setPointerCapture` poslechne až při dalším
+pohybu: prst, který se nepohnul, zvedne na chatu, ne na plátně, a plátno se to nedozví. Dřív pak hra počítala, že na skle pořád leží, a **žádné další
+ťuknutí do světa už neplatilo až do obnovení stránky**. `pointer.ts` proto od prvního prstu na chatu poslouchá konec dotyku i na `window` a prst, který
+je na skle sám (`isPrimary`), zapomene všechny předchozí. Hlídá `pointer-mouse.test.ts`.
+
 **Cizí chráněná kořist** (M5 × M4.8): `WorldView.pick` nabízí jen dropy, které vlastní postava smí
 sebrat (`isMine`: nechráněné nebo chráněné pro ni, `LootFigures.pickCandidates({mineOnly: true})`).
 Klik na drop jiného hráče by skončil jen `loot_rejected not_owner` bez kroku, takže projde na zem

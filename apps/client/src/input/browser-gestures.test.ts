@@ -70,6 +70,14 @@ describe('two fingers', () => {
     expect(page.fingers(2, false)).toBe('free');
   });
 
+  it('may bring a zoomed page back, a reload does not', () => {
+    const page = setup();
+    page.visualViewport.scale = 3.2;
+    expect(page.fingers(2)).toBe('free');
+    page.visualViewport.scale = 1;
+    expect(page.fingers(2)).toBe('stopped');
+  });
+
   it('the listener may cancel, and nobody listens to the gestures of Safari', () => {
     const { bound } = setup();
     expect(bound).toContainEqual(['touchmove', { capture: true, passive: false }]);

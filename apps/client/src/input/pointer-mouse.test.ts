@@ -257,6 +257,50 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
       expect(calls.moveTo).not.toHaveBeenCalled();
     });
 
+    /** The chat lies over the world; its events arrive at the window, never at the viewport. */
+    const onChat = (type: string, pointerId: number, over: object = {}) =>
+      win.emit(type, {
+        type,
+        pointerType: 'touch',
+        button: 0,
+        pointerId,
+        isPrimary: true,
+        clientX: 400,
+        clientY: 300,
+        target: new FakeHudArea(400),
+        ...over,
+      });
+
+    it('a tap on the empty chat walks, although Safari lifts the finger there and not on the canvas', () => {
+      const calls = bind();
+      // A computer never gets this listener.
+      expect(win.listeners.has('pointerup')).toBe(false);
+      onChat('pointerdown', 5);
+      onChat('pointerup', 5);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+      // And the world still hears the next one.
+      scene.picked = MOB.id;
+      finger('pointerdown', 6, 400, 300);
+      finger('pointerup', 6, 400, 300);
+      expect(calls.attack).toHaveBeenCalledWith(MOB.id);
+    });
+
+    it('a finger the browser never lifted is forgotten with the next one that is alone', () => {
+      const calls = bind();
+      onChat('pointerdown', 5);
+      onChat('pointerdown', 6);
+      onChat('pointerup', 6);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+      // A second one beside it is still the camera.
+      onChat('pointerdown', 7);
+      onChat('pointerdown', 8, { isPrimary: false });
+      expect(input?.cameraRotating()).toBe(true);
+      onChat('pointercancel', 7);
+      onChat('pointercancel', 8, { isPrimary: false });
+      expect(input?.cameraRotating()).toBe(false);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+    });
+
     it('a touch the browser takes away does not click', () => {
       const calls = bind();
       finger('pointerdown', 5, 400, 300);
