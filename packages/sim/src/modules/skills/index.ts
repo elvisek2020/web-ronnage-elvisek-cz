@@ -10,20 +10,14 @@ import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { restoreCooldownsCommand, useSkillCommand } from './commands';
-import { Casting, SkillApproach, SkillCooldowns } from './components';
+import { Casting, SkillApproach, SkillCooldowns, StepAside } from './components';
+import { stepAsideSystem } from './step-aside';
 import { subscribeSkills } from './subscriptions';
-import { approachSystem, castSystem } from './systems';
+import { approachSystem, castSystem, trapsSystem } from './systems';
 
-export { Casting, SkillApproach, SkillCooldowns } from './components';
-export {
-  cancelCast,
-  castingOf,
-  cooldownsOf,
-  isSkillReady,
-  knownSkillsOf,
-  restoreCooldowns,
-  useSkill,
-} from './api';
+export { Casting, SkillApproach, SkillCooldowns, StepAside } from './components';
+export { attackAfterCast, cancelCast, castingOf } from './casts';
+export { cooldownsOf, isSkillReady, knownSkillsOf, restoreCooldowns, useSkill } from './api';
 export { skillApproachOf } from './approach';
 export {
   SKILLS_COMMANDS,
@@ -51,6 +45,7 @@ export const skillsModule: GameModule = {
     'effects',
     'spawn',
     'progression',
+    'marks',
   ],
   contentSchemas: {
     skills: z.record(z.string(), SkillSchema),
@@ -62,8 +57,8 @@ export const skillsModule: GameModule = {
       stats: BalanceSchema.shape.stats,
     }),
   },
-  components: [SkillCooldowns, Casting, SkillApproach],
+  components: [SkillCooldowns, Casting, SkillApproach, StepAside],
   commands: [useSkillCommand, restoreCooldownsCommand],
-  systems: [approachSystem, castSystem],
+  systems: [approachSystem, castSystem, trapsSystem, stepAsideSystem],
   subscribe: subscribeSkills,
 };

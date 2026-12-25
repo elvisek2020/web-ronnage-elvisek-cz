@@ -49,6 +49,7 @@ export {
   stopSteering,
   teleport,
 } from './api';
+export { dash, isDashing, type DashOptions } from './dash';
 export { avoidsGroundAt, isWalkingOffGround } from './ground';
 export { isMoveHeld, isMoving, speedFactorOf, steerStateOf, steerVelocityOf } from './queries';
 export {
@@ -59,6 +60,7 @@ export {
   searchWindow,
   smoothPath,
   STEP_COST,
+  straightReach,
   truncatePath,
   WINDOW_REQUIRED_CELLS,
   type AvoidedGround,

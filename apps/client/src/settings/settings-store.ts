@@ -41,6 +41,10 @@
  * turns on, and `controls.keysNotice` asks the app for one quiet notice. `interface.monitor` starts on
  * only for those who had switched the FPS counter on: the response was shown by default, so it says
  * nothing about what the player wants.
+ *
+ * Settings v8 (R2.1, docs/milestones/R2.md §6.3): `migrateBindingsToV8` gives the new action `hotbar_page` Shift, each of the
+ * two only when no other action uses it: who runs or walks with Shift keeps it, the switch on the bar works without a key.
+ * No notice.
  */
 import {
   CAMERA_SENSITIVITY_MAX,
@@ -274,6 +278,8 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
     ? M410_KEY_ACTIONS.filter((id) => !Object.hasOwn(stored, id))
     : [];
   for (const id of migrateM410) bindings[id] = [null, null];
+  // R2.1: the v8 action too (assigned by `migrateBindingsToV8` at the end).
+  if (!Object.hasOwn(stored, 'hotbar_page')) bindings.hotbar_page = [null, null];
   // M4.6: only a stored record that had bindings needs the v3 key migration (a v1 record without
   // `controls` already got the v3 defaults above).
   if (fromVersion < 3 && isRecord(source.bindings)) {
@@ -299,6 +305,8 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
     if (!keysNotice.includes('attack')) keysNotice.push('attack_key');
     keysNotice.push('camera');
   }
+  // R2.1 (settings v8): last, v7 may have taken Shift from the running.
+  migrateBindingsToV8(bindings, stored);
   return {
     controls: {
       bindings,
@@ -554,15 +562,31 @@ export function giveAttackItsKey(bindings: Record<KeyActionId, KeySlots>): boole
   return true;
 }
 
+/**
+ * R2.1 settings v7 → v8, in place: `hotbar_page` without a stored entry gets each Shift only when no other action uses it.
+ * Returns true when it got one.
+ */
+export function migrateBindingsToV8(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+): boolean {
+  return assignNewActionDefaults(
+    bindings,
+    stored,
+    'hotbar_page',
+    keyActionDef('hotbar_page').defaults,
+  );
+}
+
 /** A new action's default keys, each only when no other action uses that key (no conflict). */
 function assignNewActionDefaults(
   bindings: Record<KeyActionId, KeySlots>,
   stored: Readonly<Record<string, unknown>>,
   action: KeyActionId,
+  // M4.16: records without the action are older than v7: its old default first, v7 moves it.
+  def: KeySlots = preV7Defaults(action),
 ): boolean {
   if (Object.hasOwn(stored, action)) return false;
-  // M4.16: records without the action are older than v7: its old default first, v7 moves it.
-  const def = preV7Defaults(action);
   const slots: KeySlots = [null, null];
   let assigned = false;
   def.forEach((code, index) => {

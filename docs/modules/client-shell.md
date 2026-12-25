@@ -614,7 +614,8 @@ moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivi
   agresivitu a cíl cíle (`MobState.targetId`: vlastní postava → `ui.target.of_target_self`,
   viditelná entita → jméno, jinak `of_target_unknown`; čistá funkce `resolveTargetOf`).
 - Odezva: od M4.16 součást monitoru výkonu ([client-hud.md](client-hud.md)); Colyseus `room.ping` (protokolový
-  ping, ne zpráva místnosti) každé 2 s, jen když je zapnutý.
+  ping, ne zpráva místnosti) každé 2 s, jen když je zapnutý. Od R2.1 se cestou k serveru a zpět ptají i plochy na zemi (`fights/round-trip.ts`, po 5 s vždy);
+  SDK drží jen jednu odpověď, proto se o jeden ping na cestě dělí (`net/shared-ping.ts`).
 - Spodní nápověda ovládání (`.hud__hint`, M4.5–M4.8.1) od M4.9 není.
 - Velikost rozhraní: `main.ts` nastaví `--ui-scale` na `document.documentElement` (CSSOM, ne
   inline atribut) a `.hud { zoom: var(--ui-scale, 1) }`; plátno a jmenovky (CSS2D) se nemění.
@@ -795,7 +796,10 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   vlastní boj hraje vždy naplno. Cizí boj se navíc posouvá do stran podle natočení kamery
   (`listenerYaw` z `main.ts` = `world.rig.currentYaw`, ±0,8). Nejvýš `max_voices_per_sfx` hlasů
   jednoho zvuku najednou. Vlastní smrt hraje jen `player_death` (ne `death`). Krátký zvuk, jehož
-  soubor se teprve načítá, se zahodí (efekty se načítají hned po odemčení).
+  soubor se teprve načítá, se zahodí (efekty se načítají hned po odemčení, ty s `late: true` až `late_load_s` po vstupu do zóny).
+  R2.1: `skills` v `content/audio.yaml` říká, jak zní která dovednost: `hit` místo obyčejného zásahu (jednou za rozmach, i když zasáhne víc tvorů),
+  `lay` když se objeví její plocha nebo past, `land` když udeří, `gain` když se zavře vlastní štít (`GameAudio.skillSound`, na místě tlumené jako rána).
+  `cast_broken` hraje `soundAt`, ránu, kterou celou vzal štít, `absorb`.
   M6.1: `quest_accept|progress|complete|chapter`; `levelUp()` čeká na konec melodie splněného úkolu.
   UI: klik, najetí na velké položky nabídky, otevření a zavření nabídky; `level_up`,
   `player_death`.

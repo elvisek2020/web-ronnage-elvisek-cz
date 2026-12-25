@@ -3969,6 +3969,34 @@ Shared names:
 - **People who walk (P2–P5):** S→C `walkers {worldMs, list}` after every `self` and to everybody after a jump of the clock, `walker_state {worldMs, npcId, delayMs, heldAtMs}` to the zone, at most one a second and
   person. Content: `npc.carter_kveta` (`shop.kveta_bags`), `courier_bohous`, `salter_vilem`, `gatherer_tonka`, `patrol_slavek`, `quest.letter_without_address`, texts `route.<name>` and `npc_text.<name>.road`. E2E: `shop` step 8c. Details: [walkers.md](modules/walkers.md).
 
+## R2.1 contracts, base of the server half (protocol v11 additions, content v13 optional parts, DB migration 0019, settings v8)
+
+Spec [docs/milestones/R2.md](milestones/R2.md); §1 there says what is only a schema so far.
+
+- **Protocol (additive, `fights.ts`):** S→C `ground_mark`, `ground_mark_end` (feature `fights`), `shield_state` (feature `fights`); `combat_events[].absorbed?`, `.mark?: true`; `effects[].stagger?`;
+  `CAST_INTERRUPT_REASONS` + `interrupted`; `SKILL_PROTOCOL_LIMITS.maxHotbarSlots` 12 → **20**: `hotbar_set.slot` 0–19, `hotbar.slots` 20 entries, also without a question when new skills came.
+- **Content (optional):** `skill.ground`, `skill.interruptible`, `damage.area`, effects `interrupt`, `shield`, `cleanse`, `dash`, `balance.marks`, `balance.skills.stagger_immune_s`, `balance.skills.strong_root_factor`;
+  six skills (`shield_knock`, `sweep`, `firm_stance`, `hush_rune`, `snare_rune`, `rune_shield`), texts `cs.fights.yaml`, `SKILL_ICONS` + 6.
+  `balance.skills.hotbar_slots` **20** (`HOTBAR_PAGE_SLOTS` 10, `HOTBAR_SLOT_BOUNDS` 2–20). Skills of a class behind the fifth stand by level.
+- **Shared:** `defaultBar(skills, slots, known?)`, `FIRST_SKILLS` 5; `ground-marks.ts`: `insideMark`, `wayOut`, `worstWayOutM`, `fairWarnMs`, `walkBeforeHitM`, `PlacedMark`.
+- **Sim ([marks.md](modules/marks.md)):** module `marks` right behind `hazards`, `skills` depends on it. Marks and patches are entities with `Position` and `InZone`: `GroundMark`,
+  `HazardPatch`. Events `marks.ended`, `hazards.patch_ended`, `skills.hit.mark?`; `SKILLS_ERRORS.no_way_out` (creatures only); `Casting.mark?`; `attackAfterCast`;
+  `hazards`: `addPatch`, `endPatches`, `hurtingGroundIn`, `isShelteredFromMarks`, `HazardShelter.fights?`. Systems `marks.watch` and `marks.patches`, `update` 16. Invariant `mark_still`.
+- **Sim, step A2 ([skills.md](modules/skills.md)):** `skills`: `SKILLS_ERRORS.staggered`, `.too_close` (both `invalid` on the wire), system `skills.traps` (`update` 16); `effects`: `cleanse`, `isStaggered`,
+  `EffectSpec.stagger?`, `.immune?`, `StaggerGuard`; `vitals`: `Shield`, `setShield`, `shieldOf`, `soakOf`, `isFoughtOver`, event `vitals.shield_changed`, system `vitals.shield` (`post_update` −11); `movement`:
+  `dash`, `isDashing`, `straightReach`, `MovePath.dash?`; `marks`: `GroundMark.armsMs?`, `sprungTraps`, `endTraps`, result `over`. `absorbed?` in `vitals.damaged`, `combat.attack_resolved`, `skills.hit`, `effects.ticked`,
+  `hazards.burned`: their `dmg` / `amount` is what reached the health. `vitals.damaged` can come with `amount` 0. Shared: `shieldAmount`. Invariants `shield_non_negative`, `stagger_bounded`.
+- **Step A3 ([R2.md §2.1–2.3](milestones/R2.md)):** content: `stone_rain`, `ground_stomp`, `stone_ring`, `foreman_sweep`, `ash_furrow`, `ash_pillar`, `storm_charge` of six creatures (texts `cs.fights.yaml`). Sim: component
+  `StepAside`, system `skills.step_aside` (`update` 17); `marks.marksAround`, `combat.isInReach` exported. Wire: nothing new, `auto_attack {target}` also comes by itself after a step out of a mark.
+  Tools: `DuelOptions.dodge`, `PartyFight.dodge`, `dodge.ts`, `nextButton`.
+- **content:check:** a creature may cast a skill with `ground` or `interruptible`; the warning ≥ `fairWarnMs`; no slowing of players by creatures; root and mark never in one
+  creature; `ground` needs `balance.marks` and `balance.hazards`; `ground.leaves` never for a class; a trap never for a creature; `dash` not for a class before R2.2, along a mark only on a `line`.
+- **Bots:** `StepOff(ground, grid, random)`, `onMark`, `onMarkEnd` in the kit; a `Bot` without `hazardsFor` minds no marks.
+- **DB:** migration `0019_r2_hotbar_pages`: `character_hotbar_slot_ck` < 20, `character.skills_offered smallint not null default 5`. `HotbarRepository.load` → `{rows, offered}`,
+  `save(characterId, slots, offered)`; the transaction locks `character` first and never touches its `version`.
+- **Server:** feature `fights` (`features/fights/zone-marks.ts`), feature `bar` (token `HOTBAR_STORE`, out of `ZoneRoom.ts`), hooks `idle` and `ownerState` of the host ([host.md](modules/host.md)).
+- **Client until its half comes:** one page (`hotbarSlotsOf` cuts to `HOTBAR_PAGE_SLOTS`), feature `fights` drops the three messages.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).

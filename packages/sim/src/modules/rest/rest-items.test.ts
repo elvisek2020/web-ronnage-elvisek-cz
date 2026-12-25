@@ -30,6 +30,9 @@ import { Loot, LOOT_COMMANDS, LOOT_ERRORS, LootApproach, LootDeferred } from '..
 import { MOVEMENT_COMMANDS, MovePath } from '../movement';
 import { Position } from '../spatial';
 import { effectsModule } from '../effects';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { skillsModule } from '../skills';
 import { Mob, SPAWN_COMMANDS } from '../spawn';
 import { applyDamage, CombatStats, Health, regenFactorOf } from '../vitals';
@@ -40,7 +43,15 @@ const RABBIT = m5Mob('mob.test_rabbit', RICH_TABLE.id);
 /** The M5 world plus `rest` (and `effects` + `skills`, which `rest` depends on since M7); a rabbit with a rich drop table at (60, 50). */
 function restWorld(options: { delayTicks?: number } = {}): M5World {
   const sim = createTestSimulation({
-    modules: [...M5_MODULES, effectsModule, skillsModule, restModule],
+    modules: [
+      ...M5_MODULES,
+      effectsModule,
+      gmModule,
+      hazardsModule,
+      marksModule,
+      skillsModule,
+      restModule,
+    ],
     seed: 42,
     content: m5Content({
       mobs: [RABBIT],

@@ -16,6 +16,8 @@ import {
   type DiedMessage,
   type ErrorMessage,
   type EventStateMessage,
+  type GroundMarkEndMessage,
+  type GroundMarkMessage,
   type HazardStateMessage,
   type InventoryDeltaMessage,
   type InventoryItemView,
@@ -54,6 +56,7 @@ import {
   type Random,
   SHOP_TIMING,
   ShopController,
+  seededRandom,
   SkillController,
   type SkillInfo,
   StepOff,
@@ -132,7 +135,7 @@ export class LifeBot implements BotPlayer {
   private walkStatus: WalkStatus = 'none';
   private talk: TalkStatus = 'none';
   private invasion: string | null = null;
-  private readonly stepOff = new StepOff();
+  private readonly stepOff: StepOff;
   private seq = 0;
   private lastError: number | null = null;
   private stopping = false;
@@ -143,6 +146,7 @@ export class LifeBot implements BotPlayer {
     private readonly hooks: PlayerHooks,
   ) {
     this.skills = new SkillController(deps.skillCatalog);
+    this.stepOff = new StepOff(null, null, seededRandom(deps.slot));
   }
 
   get calm(): boolean {
@@ -192,6 +196,7 @@ export class LifeBot implements BotPlayer {
     const world = deps.worldOf(this.zoneId);
     this.world = world;
     this.stepOff.ground = world.hazards;
+    this.stepOff.grid = world.grid;
     this.mind = new LifeMind(
       {
         slot: deps.slot,
@@ -389,6 +394,8 @@ export class LifeBot implements BotPlayer {
       this.invasion = active ? message.id : null;
     });
     on<HazardStateMessage>('hazard_state', (message) => this.stepOff.onState(message.hazard));
+    on<GroundMarkMessage>('ground_mark', (message) => this.stepOff.onMark(now(), message));
+    on<GroundMarkEndMessage>('ground_mark_end', ({ id }) => this.stepOff.onMarkEnd(id));
     on<SkillsMessage>('skills', (message) => this.skills.onSkills(message.known));
     on<CooldownsMessage>('cooldowns', (message) => this.skills.onCooldowns(now(), message));
     on<SkillApproachMessage>('skill_approach', (message) => this.skills.onApproach(now(), message));
@@ -456,7 +463,7 @@ export class LifeBot implements BotPlayer {
     if (use) room.send('skill_use', { ...use, seq: ++this.seq });
   }
 
-  /** A reflex before every thought: off burning ground. True = nothing else now; the mind sees a broken walk. */
+  /** A reflex before every thought: out of a mark (R2.1), off burning ground. True = nothing else now; the mind sees a broken walk. */
   private leaveFire(
     own: { x: number; z: number; moving: boolean; sitting: boolean },
     nowMs: number,

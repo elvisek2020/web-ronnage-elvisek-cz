@@ -11,9 +11,21 @@
  */
 import { readFileSync } from 'node:fs';
 import { openCollisionGrid } from '@ronnage/shared';
-import type { CombatEventMessage, ServerMessages, SteerAckMessage } from '@ronnage/protocol';
+import type {
+  CombatEventMessage,
+  HotbarEntry,
+  ServerMessages,
+  SteerAckMessage,
+} from '@ronnage/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NpcGuideWalk, Tutorial, VoiceCatalog, ZoneScene } from '@ronnage/content-schema';
+import type {
+  FxGround,
+  NpcGuideWalk,
+  SkillCatalog,
+  Tutorial,
+  VoiceCatalog,
+  ZoneScene,
+} from '@ronnage/content-schema';
 import type { GameAudio } from '../audio';
 import type * as Features from '../features';
 import { NPC_TALK } from '../features/npc/public';
@@ -78,9 +90,14 @@ import {
 } from './recorder';
 
 /** What the replaced modules reach for; every page puts its own things in. */
-const seam: { server: FakeServer; trace: Trace; world: WorldDouble; audio: GameAudio } = vi.hoisted(
-  () => ({}) as never,
-);
+const seam: {
+  server: FakeServer;
+  trace: Trace;
+  world: WorldDouble;
+  audio: GameAudio;
+  /** R2.1: how marks on the ground look, null = they are not drawn. */
+  marks: FxGround | null;
+} = vi.hoisted(() => ({}) as never);
 
 vi.mock('@colyseus/sdk', () => sdkDouble(() => seam.server));
 vi.mock('../render', () => ({
@@ -120,6 +137,7 @@ vi.mock('../render/zone-collision', () => {
     preloadZoneCollision: () => Promise.resolve(),
   };
 });
+vi.mock('../render/ground-marks/look', () => ({ markLook: () => seam.marks }));
 /** The atlas opens and works, only its paper stays white: painting it is slow and nobody looks. */
 vi.mock('../ui/atlas/atlas-paint', async (original) => ({
   ...(await original<typeof AtlasPaint>()),
@@ -153,6 +171,8 @@ const keyOf = (code: string) =>
   KEYS[code] ??
   (code.startsWith('Arrow') ? code : code.replace(/^(?:Key|Digit)/u, '').toLowerCase());
 
+/** How long a finger that taps stays down; the clock of the scenes stands still meanwhile. */
+const TAP_MS = 60;
 /** The left button of a mouse, held. */
 const MOUSE = { isPrimary: true, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1 };
 
@@ -198,6 +218,65 @@ const FIRST_STEPS: Tutorial = {
   ],
 };
 
+/** R2.1: what an announced attack needs. */
+const BLOW = SKILLS.skills['skill.heavy_blow']!;
+const FIGHT_SKILLS: SkillCatalog = {
+  ...SKILLS,
+  skills: {
+    ...SKILLS.skills,
+    'skill.ring': { ...BLOW, id: 'skill.ring', castTimeS: 2, interruptible: true },
+    'skill.stomp': { ...BLOW, id: 'skill.stomp', castTimeS: 2 },
+    // The own blow on the first place of the bar breaks casts here.
+    'skill.heavy_blow': { ...BLOW, effects: [...BLOW.effects, { kind: 'interrupt', staggerS: 2 }] },
+    // And another one of the class gives a shield.
+    'skill.iron_skin': {
+      ...SKILLS.skills['skill.iron_skin']!,
+      effects: [{ kind: 'shield', power: 20, scaling: 1, stat: 'pdef', durationS: 8 }],
+    },
+  },
+};
+/** R2.1: a bar of two pages and a class with more skills than the first bar holds. */
+const PAGED_SKILLS: SkillCatalog = {
+  ...SKILLS,
+  hotbarSlots: 20,
+  skills: {
+    ...SKILLS.skills,
+    'skill.second_wind': { ...SKILLS.skills['skill.second_wind']!, levelRequired: 10 },
+    'skill.weaver_web': { ...SKILLS.skills['skill.weaver_web']!, levelRequired: 12 },
+  },
+  classes: {
+    [CHARACTER.classId]: [
+      ...(SKILLS.classes[CHARACTER.classId] ?? []),
+      'skill.battle_cry',
+      'skill.second_wind',
+      'skill.weaver_web',
+    ],
+  },
+};
+const MARK_LOOK: FxGround = {
+  enemy: { fill: '#ff0000', edge: '#ffff00' },
+  player: { fill: '#0000ff', edge: '#ffffff' },
+  patch: { fill: '#ff8800', edge: '#ffcc00', crust: '#000000' },
+  safe: { fill: '#00ffaa', edge: '#ffffff' },
+  apart_deg: 25,
+  open: 0.2,
+  filled: 0.5,
+  edge: 1,
+  edge_m: 0.1,
+  stripe_m: 1,
+  stripe_mps: 0.3,
+  unarmed: 0.4,
+  pulse_s: 2,
+  fade_s: 0.05,
+  after_s: 0.7,
+  broken_s: 0.35,
+  danger_s: 0.5,
+  danger_m: 0.5,
+  safe_m: 1,
+  night: 1,
+  net_m: 1,
+  lift_m: 0,
+};
 /** Who comes into the world. */
 interface Visit {
   readonly role?: 'player' | 'gm';
@@ -215,6 +294,10 @@ interface Visit {
   readonly quests?: readonly string[];
   /** M6.5: who of the people walks, by id. */
   readonly walks?: Readonly<Record<string, NpcGuideWalk>>;
+  /** R2.1: creatures and the class have the skills of a fight with marks, and the build has the look of a mark. */
+  readonly fights?: boolean;
+  /** R2.1: the action bar has two pages. */
+  readonly pages?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -234,7 +317,7 @@ class Play {
   constructor(
     readonly trace: Trace,
     title: string,
-    { guide, search, settings, records, walks = {} }: Visit = {},
+    { fights, pages, guide, search, settings, records, walks = {} }: Visit = {},
   ) {
     trace.scene(title);
     trace.muted = false;
@@ -276,7 +359,11 @@ class Play {
       trace,
       world: this.world,
       audio: createAudioDouble(trace, this.soundListeners),
+      marks: fights ? MARK_LOOK : null,
     });
+    let skills = SKILLS;
+    if (fights) skills = FIGHT_SKILLS;
+    else if (pages) skills = PAGED_SKILLS;
     const globals = {
       fetch: this.api.fetch,
       __APP_VERSION__: 'client',
@@ -284,7 +371,7 @@ class Play {
       __AUDIO_MANIFEST__: null,
       __RENDER_CATALOG__: null,
       __WORLD_GUIDE__: GUIDE,
-      __SKILL_CATALOG__: SKILLS,
+      __SKILL_CATALOG__: skills,
       __ITEM_CATALOG__: ITEMS,
       __NPC_GUIDE__: { ...NPCS, zones: { [ZONE]: people } },
       __TUTORIAL__: guide ? FIRST_STEPS : null,
@@ -401,10 +488,14 @@ class Play {
     return document.activeElement as unknown as TraceElement;
   }
 
+  /** Shift is down: every event of the browser says so. */
+  private shiftKey = false;
   private keyDown(code: string, repeat = false): void {
     const key = keyOf(code);
     const at = this.focused;
-    const event = dispatch(at, 'keydown', { code, key, repeat, isComposing: false });
+    if (code.startsWith('Shift')) this.shiftKey = true;
+    const { shiftKey } = this;
+    const event = dispatch(at, 'keydown', { code, key, repeat, shiftKey, isComposing: false });
     // Neither the browser nor (for Esc) anybody after the handler gets it.
     if (event.defaultPrevented) this.trace.log('the key is taken');
     // What a browser does with Enter and Space on a button by itself.
@@ -416,7 +507,7 @@ class Play {
   async press(code: string, why = ''): Promise<void> {
     await this.act(`key ${code}${why && ` (${why})`}`, () => {
       this.keyDown(code);
-      dispatch(this.focused, 'keyup', { code, key: keyOf(code) });
+      this.keyUp(code);
     });
   }
   async hold(code: string): Promise<void> {
@@ -427,9 +518,11 @@ class Play {
     this.keyDown(code, true);
   }
   async release(code: string): Promise<void> {
-    await this.act(`let go of ${code}`, () =>
-      dispatch(this.focused, 'keyup', { code, key: keyOf(code) }),
-    );
+    await this.act(`let go of ${code}`, () => this.keyUp(code));
+  }
+  private keyUp(code: string): void {
+    if (code.startsWith('Shift')) this.shiftKey = false;
+    dispatch(this.focused, 'keyup', { code, key: keyOf(code), shiftKey: this.shiftKey });
   }
 
   async click(what: string, at: At): Promise<void> {
@@ -3485,7 +3578,14 @@ describe('client trace (M4.20)', () => {
       const part = play.page.hud.querySelector<TraceElement>(selector);
       if (!part) throw new Error(`no ${selector} on the page`);
       const finger = { pointerType: 'touch', pointerId: id, isPrimary: id === 1 };
-      dispatch(part, type, { ...finger, button: 0, buttons: type === 'pointerup' ? 0 : 1, ...at });
+      const lifted = type === 'pointerup';
+      dispatch(part, type, {
+        ...finger,
+        button: 0,
+        buttons: lifted ? 0 : 1,
+        ...(lifted && { timeStamp: performance.now() + TAP_MS }),
+        ...at,
+      });
     };
     /** What Safari sends after a finger that was alone. */
     const click = (selector: string) => {
@@ -3662,6 +3762,391 @@ describe('client trace (M4.20)', () => {
     await sleep(play);
   });
 
+  /** R2.1 (docs/milestones/R2.md §6): marks on the ground, casts that can be broken, getting up and stepping aside. */
+  file('fights', async (trace) => {
+    const fights = { fights: true };
+    const mark = (over: Partial<ServerMessages['ground_mark']> = {}) =>
+      ({
+        id: 501,
+        source: WOLF,
+        skillId: 'skill.stomp',
+        side: 'mob',
+        shape: { kind: 'circle', r: 5 },
+        x: MEADOW.x,
+        z: MEADOW.z,
+        heading: 0,
+        remainingMs: 2000,
+        totalMs: 2000,
+        ...over,
+      }) satisfies ServerMessages['ground_mark'];
+
+    let play = await world(trace, 'marks fill, end and are told again', fights);
+    await play.say('ground_mark', mark());
+    await play.wait(1000);
+    await play.say('ground_mark', mark({ id: 502, shape: { kind: 'ring', inner: 5, r: 12 } }));
+    await play.say('ground_mark_end', { id: 502, result: 'cancelled' });
+    await play.wait(1000);
+    await play.sayAll('it lands and leaves burning ground', (room) => {
+      room.emit('ground_mark_end', { id: 501, result: 'landed' });
+      room.emit('combat_events', {
+        tick: 10,
+        events: [blow({ dmg: 30, skill: 'skill.stomp', mark: true })],
+      });
+      room.emit(
+        'ground_mark',
+        mark({ id: 503, hazard: 'ember', remainingMs: 4000, totalMs: 4000 }),
+      );
+    });
+    await play.say(
+      'ground_mark',
+      mark({ id: 504, source: SELF, side: 'player', armedInMs: 1000, remainingMs: 20_000 }),
+    );
+    await play.wait(1100, 'the trap is armed');
+    await play.sayAll('self again: everything that still lies there is told once more', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('ground_mark', mark({ id: 504, source: SELF, side: 'player', armedInMs: 0 }));
+    });
+    await play.wait(2400, 'nobody says that it is over');
+    await play.say('ground_mark', mark({ remainingMs: 1200 }));
+    await play.act('the connection is over', () => play.room.close(1006));
+
+    play = await world(trace, 'whoever sits in a mark gets up by the way out', fights);
+    const sits = async () => {
+      await play.press('KeyV', 'sit');
+      await play.say('sit_state', { sitting: true, regenFactor: 3, reason: 'command' });
+      await play.wait(1600);
+    };
+    await sits();
+    await play.click('the ground, nothing threatens', { x: 40, z: 40 });
+    await play.say('ground_mark', mark({ x: 60, z: 60 }));
+    await play.wait(1600);
+    await play.click('the ground, the mark is elsewhere', { x: 40, z: 40 });
+    await play.wait(300);
+    await play.say('ground_mark', mark({ id: 505, remainingMs: 3000, totalMs: 3000 }));
+    await play.click('the ground outside', { x: 40, z: 40 });
+    await play.say('sit_state', { sitting: false, regenFactor: 1, reason: 'command' });
+    await play.path({ x: 40, z: 40 });
+    await play.say('ground_mark_end', { id: 505, result: 'landed' });
+    await play.wait(300);
+    await sits();
+    await play.say('ground_mark', mark({ id: 506 }));
+    await play.hold('KeyD');
+    await play.wait(200);
+    await play.say('sit_state', { sitting: false, regenFactor: 1, reason: 'command' });
+    await play.release('KeyD');
+    await play.wait(300);
+    await sits();
+    await play.say('ground_mark', mark({ id: 507, hazard: 'ember' }));
+    await play.say('ground_mark', mark({ id: 508, side: 'player', source: FRIEND, armedInMs: 0 }));
+    await play.press('KeyD', 'burning ground');
+
+    play = await world(trace, 'the same with fingers', { ...fights, search: '?touch=1' });
+    await sits();
+    await play.tap('the ground, nothing threatens', { x: 40, z: 40 });
+    await play.wait(300);
+    await play.say('ground_mark', mark({ id: 509 }));
+    await play.tap('the ground outside', { x: 40, z: 40 });
+    await play.say('sit_state', { sitting: false, regenFactor: 1, reason: 'command' });
+    await play.wait(2400);
+    await sits();
+    await play.say('ground_mark', mark({ id: 510 }));
+    const thumb = (type: string, dy: number) =>
+      dispatch(play.page.canvas, type, {
+        pointerType: 'touch',
+        pointerId: 1,
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: 150,
+        clientY: 680 + dy,
+      });
+    await play.act('the stick', () => {
+      thumb('pointerdown', 0);
+      thumb('pointermove', -60);
+    });
+    await play.wait(200);
+    await play.act('is let go', () => thumb('pointerup', -60));
+
+    play = await world(trace, 'a cast that can be broken, and one that cannot', fights);
+    const castsOf = (casting: string) => (room: FakeRoom) =>
+      room.state.change('mobs', WOLF, { casting, castMs: casting ? 2000 : 0 });
+    const look = () => play.look('the target', '.hud__target');
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.sayAll('it casts what nothing breaks', castsOf('skill.stomp'));
+    await play.wait(300);
+    await look();
+    await play.sayAll('it has done', castsOf(''));
+    await play.wait(300);
+    await play.sayAll('it casts what an interrupt breaks', castsOf('skill.ring'));
+    await play.wait(300);
+    await play.press('Digit1', 'the interrupt');
+    await play.sayAll('it is struck and falters', (room) => {
+      room.emit('combat_events', {
+        tick: 20,
+        events: [blow({ src: SELF, dst: WOLF, dmg: 9, skill: 'skill.heavy_blow' })],
+      });
+      castsOf('')(room);
+      const slam = { skillId: 'skill.heavy_blow', kind: 'debuff', root: false } as const;
+      const times = { remainingMs: 2000, totalMs: 2000 };
+      room.emit('effects', { entity: WOLF, list: [{ ...slam, ...times, stagger: true }] });
+    });
+    await play.wait(200);
+    await look();
+    await play.wait(1000);
+    await look();
+    await play.say('shield_state', { shield: 30, remainingMs: 8000 });
+
+    play = await world(trace, 'an interrupt in vain, a shield that takes blows', fights);
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.sayAll('it casts what nothing breaks', castsOf('skill.stomp'));
+    await play.wait(300);
+    await play.say('combat_events', {
+      tick: 20,
+      events: [blow({ src: SELF, dst: WOLF, dmg: 9, skill: 'skill.heavy_blow' })],
+    });
+    await play.say('shield_state', { shield: 30, remainingMs: 8000 });
+    await play.sayAll('the shield takes the first blow whole and a part of the second', (room) => {
+      const events = [blow({ dmg: 0, absorbed: 20 }), blow({ dmg: 6, absorbed: 10 })];
+      room.emit('combat_events', { tick: 21, events });
+      room.emit('shield_state', { shield: 0, remainingMs: 0 });
+    });
+
+    // The guide waits for the first attack.
+    const done = ['move', 'run', 'target'];
+    const steps = JSON.stringify({ version: 1, done, dismissed: false });
+    play = await world(
+      trace,
+      'the server attacks again after a step aside: no news for the guide',
+      {
+        ...fights,
+        guide: true,
+        records: { [`ronnage.tutorial.v1.${CHARACTER.id}`]: steps },
+      },
+    );
+    const guide = () => play.look('the guide', '.tutorial-panel');
+    await play.say('ground_mark', mark());
+    await play.click('the ground outside', { x: 40, z: 40 });
+    await play.path({ x: 40, z: 40 });
+    await play.say('auto_attack', { target: null, reason: 'command' });
+    await play.wait(300);
+    await play.say('auto_attack', { target: WOLF });
+    await play.path({ x: 33, z: 40 });
+    await guide();
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.press('KeyE', 'attack');
+    await play.say('auto_attack', { target: WOLF });
+    await play.wait(300);
+    await guide();
+  });
+
+  /** R2.1 (docs/milestones/R2.md §6.3): twenty places on two pages. */
+  file('bar-pages', async (trace) => {
+    const pages = { pages: true };
+    const at = (id: string): HotbarEntry => ({ type: 'skill', id: `skill.${id}` });
+    const bar = (places: Readonly<Record<number, HotbarEntry>>) => ({
+      slots: Array.from({ length: 20 }, (_, place) => places[place] ?? null),
+    });
+    const FIRST = { 0: at('heavy_blow'), 1: at('spark_rune'), 2: at('iron_skin') };
+    const BOTH = { ...FIRST, 10: at('iron_skin'), 11: at('ward_rune') };
+    const look = async (play: Play) => {
+      await play.lookAtBar();
+      await play.act('look at the pages', () => {
+        const { hud } = play.page;
+        const button = hud.querySelector<TraceElement>('.bar-page');
+        const dots = hud.querySelectorAll('.bar-dot').map((dot) => dot.dataset.state);
+        const lit = hud.querySelectorAll('.action-slot--fresh').map((slot) => slot.dataset.slot);
+        const calls = ['calls', 'fresh'].filter((name) =>
+          button?.classList.contains(`bar-page--${name}`),
+        );
+        play.trace.log(`page ${button?.dataset.shown}: ${button?.title} ${calls.join(' ')}`);
+        play.trace.log(`dots: ${dots.join(' ')}; new: ${lit.join(' ') || '-'}`);
+      });
+    };
+    const turned = (play: Play) => play.page.hud.querySelector('.action-bar')?.dataset.page;
+    const page = (play: Play) =>
+      play.act('which page', () => play.trace.log(`page ${turned(play)}`));
+
+    let play = await world(trace, 'Shift shows the other page while it is down', pages);
+    await play.say('hotbar', bar(BOTH));
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await look(play);
+    await play.hold('ShiftLeft');
+    await look(play);
+    await play.press('Digit1', 'the first place of the second page');
+    await play.release('ShiftLeft');
+    await play.wait(1100);
+    await play.press('Digit1', 'the first place of the first page');
+    await play.press('Digit9', 'nothing lies there');
+
+    play = await world(trace, 'what lets the page go', pages);
+    await play.say('hotbar', bar(BOTH));
+    const ways: Record<string, (now: Play) => Promise<void>> = {
+      'the window is lost': (now) => now.act('blur', () => dispatch('window', 'blur')),
+      'the page is hidden': async (now) => {
+        await now.act('hidden', () => now.page.setHidden(true));
+        await now.act('shown', () => now.page.setHidden(false));
+      },
+      'the game menu': (now) => now.press('Escape', 'menu'),
+      'the map': (now) => now.press('KeyM', 'map'),
+      'the chat': (now) => now.act('into the chat', () => now.focusChat()),
+      'the connection': (now) => now.act('the connection is over', () => now.room.close(1006)),
+    };
+    for (const [what, end] of Object.entries(ways)) {
+      play = await world(trace, `held, then ${what}`, pages);
+      await play.say('hotbar', bar(BOTH));
+      await play.hold('ShiftLeft');
+      await page(play);
+      await end(play);
+      await play.wait(100);
+      await page(play);
+      play.repeat('ShiftLeft');
+      await page(play);
+      await play.release('ShiftLeft');
+      await page(play);
+    }
+
+    play = await world(trace, 'writing with Shift is writing', pages);
+    await play.say('hotbar', bar(BOTH));
+    await play.act('into the chat', () => play.focusChat());
+    await play.hold('ShiftLeft');
+    await page(play);
+    await play.press('Digit1', 'an exclamation mark');
+    await play.release('ShiftLeft');
+    await page(play);
+
+    play = await world(trace, 'the switch keeps its page, the keys follow', pages);
+    await play.say('hotbar', bar(BOTH));
+    await play.button('.bar-page');
+    await look(play);
+    await play.press('Digit1', 'the second page');
+    await play.hold('ShiftLeft');
+    await page(play);
+    await play.release('ShiftLeft');
+    await page(play);
+    await play.act('click the second place', () => play.tapOn('[data-slot="2"]'));
+    await play.say('died', { killerId: WOLF });
+    await page(play);
+    await play.button('.bar-page');
+    await page(play);
+
+    const slot = (key: number) => `[data-slot="${key}"]`;
+    play = await world(trace, 'a drag rests over the switch and turns the page', pages);
+    await play.say('hotbar', bar(FIRST));
+    await play.act('lift the third place', () => play.lift(slot(3)));
+    await play.act('over the switch', () => play.carry(900, 850, '.bar-page'));
+    await play.wait(300);
+    await page(play);
+    await play.wait(150);
+    await page(play);
+    await play.act('let it go on the first', () => play.letGo(500, 850, slot(1)));
+    await play.wait(300);
+    await look(play);
+    await play.wait(700, 'the page from before is back');
+    await look(play);
+    await play.say(
+      'hotbar',
+      bar({ 0: at('heavy_blow'), 1: at('spark_rune'), 10: at('iron_skin') }),
+    );
+    await play.act('lift the first place', () => play.lift(slot(1)));
+    await play.act('over the switch, not long enough', () => play.carry(900, 850, '.bar-page'));
+    await play.wait(100);
+    await play.act('let it go on the switch', () => play.letGo(900, 850, '.bar-page'));
+    await play.wait(1000);
+    await look(play);
+
+    play = await world(trace, 'the book and the bag: the first free place of both pages', pages);
+    const full = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, at('heavy_blow')]));
+    await play.say('hotbar', bar(full));
+    await play.press('KeyK', 'the book');
+    await play.act('„Na lištu“', () => play.addFromBook());
+    await look(play);
+    await play.look('the book', '.skill-book__group--draughts');
+
+    const known = [...(PAGED_SKILLS.classes[CHARACTER.classId] ?? [])];
+    play = await world(
+      trace,
+      'new skills come by themselves and are told once, with their place',
+      pages,
+    );
+    await play.say('hotbar', bar(BOTH));
+    await play.wait(4000, 'the name of the place is gone');
+    await play.say('skills', { known: known.slice(0, 6) });
+    await play.wait(100);
+    await play.say('hotbar', bar({ ...BOTH, 5: at('second_wind') }));
+    await look(play);
+    await play.press('Digit6', 'it is used: the light goes');
+    await look(play);
+    await play.sayAll('the next one lies on the other page', (room) => {
+      room.emit('hotbar', bar({ ...BOTH, 5: at('second_wind'), 12: at('weaver_web') }));
+      room.emit('skills', { known });
+    });
+    await play.wait(6000, 'the notice before it has been read');
+    await look(play);
+    await play.wait(13_000, 'the light goes by itself');
+    await look(play);
+
+    play = await world(trace, 'no place for it: told all the same', pages);
+    const all = Array.from({ length: 20 }, () => at('heavy_blow'));
+    await play.say('hotbar', { slots: all });
+    await play.wait(4000, 'the name of the place is gone');
+    await play.say('skills', { known });
+    await play.wait(2000);
+
+    play = await world(trace, 'two at once, only one finds a place', pages);
+    await play.say('hotbar', { slots: [...all.slice(0, 19), null] });
+    await play.wait(4000, 'the name of the place is gone');
+    await play.say('skills', { known });
+    await play.say('hotbar', { slots: [...all.slice(0, 19), at('second_wind')] });
+    await play.wait(2000);
+    await play.wait(6000);
+
+    play = await world(
+      trace,
+      'it lies where the player had put it, or the server could not store it',
+      pages,
+    );
+    await play.say('hotbar', bar({ ...FIRST, 6: at('second_wind') }));
+    await play.wait(4000, 'the name of the place is gone');
+    await play.say('skills', { known: known.slice(0, 6) });
+    await play.wait(2000);
+    await play.wait(6000);
+    await play.say('skills', { known });
+    await play.wait(2000);
+
+    play = await world(trace, 'own changes and answers are no news', pages);
+    await play.say('hotbar', bar(FIRST));
+    await play.press('KeyK', 'the book');
+    await play.act('„Na lištu“', () => play.addFromBook());
+    await play.say('hotbar', bar({ ...FIRST, 3: { type: 'draught', id: 'mana' } }));
+    await play.sayAll('the connection came back', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('hotbar', bar(BOTH));
+    });
+
+    const own = { ...DEFAULT_SETTINGS.controls.bindings };
+    play = await world(trace, 'without a key the switch is clicked', {
+      ...pages,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        version: SETTINGS_VERSION,
+        controls: { ...DEFAULT_SETTINGS.controls, bindings: { ...own, hotbar_page: [null, null] } },
+      },
+    });
+    await play.say('hotbar', bar(BOTH));
+    await play.hold('ShiftLeft');
+    await look(play);
+    await play.release('ShiftLeft');
+
+    play = await world(trace, 'with fingers', { ...pages, search: '?touch=1' });
+    await play.say('hotbar', bar(BOTH));
+    await play.button('.bar-page');
+    await look(play);
+    await play.act('a place under the finger', () => play.tapOn(slot(2)));
+    await play.button('.bar-page');
+    await page(play);
+    await play.leftovers();
+  });
+
   /** M6.7: the walking stick under the left thumb (`input/touch-stick.ts`). */
   file('touch-stick', async (trace) => {
     const tablet = { search: '?touch=1' };
@@ -3759,7 +4244,8 @@ describe('client trace (M4.20)', () => {
       if (!slot) throw new Error('no slot');
       const finger = { pointerType: 'touch', pointerId: 2, isPrimary: false, button: 0 };
       dispatch(slot, 'pointerdown', { ...finger, clientX: 0, clientY: 0 });
-      dispatch(slot, 'pointerup', { ...finger, clientX: 0, clientY: 0 });
+      const timeStamp = performance.now() + TAP_MS;
+      dispatch(slot, 'pointerup', { ...finger, timeStamp, clientX: 0, clientY: 0 });
     });
     await play.wait(100);
     await other('the reeve', REEVE);

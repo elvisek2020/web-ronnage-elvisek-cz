@@ -57,7 +57,8 @@ describe('order of the features', () => {
   it('of the real ones is one chain: a new feature cannot slip in between', () => {
     const chain = ['inventory', 'events', 'world', 'npc', 'quests', 'hazards'];
     // M6.5: behind the chain, among themselves by id.
-    const all = [...chain, 'chest', 'walkers', 'worn'];
+    // R2.1: `bar` left the room, where it was read before the discoveries: right behind `inventory`.
+    const all = ['inventory', 'bar', ...chain.slice(1), 'chest', 'fights', 'walkers', 'worn'];
     expect(ids(SERVER_FEATURES)).toEqual(all);
     expect(ids([...SERVER_FEATURES].reverse())).toEqual(all);
   });
@@ -216,6 +217,28 @@ describe('loads of a join', () => {
     expect(log).toEqual(['d starts', 'd ends', 'a starts', 'a ends']);
     expect(failures()).toEqual(['b load failed', 'e load failed']);
   });
+
+  it('wait for the writes of their own feature in the room that runs, whatever those end with', async () => {
+    const log: string[] = [];
+    const feature = (id: string, idle?: () => Promise<void>): ServerFeature => ({
+      ...part(id, idle ? { idle } : {}),
+      load: () => Promise.resolve(void log.push(`${id} reads`)),
+    });
+    const { host, failures } = hostOf([
+      feature('a', async () => {
+        for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
+        log.push('a is stored');
+      }),
+      feature('b', () => Promise.reject(new Error('boom'))),
+      feature('c'),
+    ]);
+    const { room } = surface();
+    const deps = { log: room.log } as FeatureLoadDeps;
+    const features = [feature('a'), feature('b'), feature('c')];
+    await loadJoin(features, deps, join, (id) => host.idle(id, 'c'));
+    expect(log).toEqual(['a is stored', 'a reads', 'b reads', 'c reads']);
+    expect(failures()).toEqual(['b idle failed']);
+  });
 });
 
 describe('hooks', () => {
@@ -285,13 +308,14 @@ describe('a feature that throws', () => {
       release: { on: ['drain'], run: BOOM },
       left: BOOM,
       report: BOOM,
+      ownerState: BOOM,
       afterStep: BOOM,
       autosave: BOOM,
       closing: BOOM,
       dispose: BOOM,
     });
     const names = ['stageJoin', 'spawned', 'joinState', 'release', 'left', 'report'] as const;
-    const more = ['afterStep', 'autosave', 'closing', 'dispose'] as const;
+    const more = ['ownerState', 'afterStep', 'autosave', 'closing', 'dispose'] as const;
     const reached: string[] = [];
     const note = (name: string) => () => void reached.push(name);
     const good = part('b', {
@@ -306,6 +330,8 @@ describe('a feature that throws', () => {
     host.release(MEMBER, 'drain');
     host.left('c', 7);
     host.report(REPORT);
+    host.ownerState(null);
+    host.ownerState(MEMBER);
     host.afterStep();
     host.autosave();
     host.closing('shutdown');

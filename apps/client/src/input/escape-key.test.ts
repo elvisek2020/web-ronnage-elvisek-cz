@@ -7,7 +7,6 @@ const ESC: EscapeKeyLike = {
   ctrlKey: false,
   metaKey: false,
   altKey: false,
-  shiftKey: false,
 };
 
 describe('isPlainEscape', () => {
@@ -20,9 +19,13 @@ describe('isPlainEscape', () => {
     expect(isPlainEscape({ ...ESC, ctrlKey: true })).toBe(false);
     expect(isPlainEscape({ ...ESC, metaKey: true })).toBe(false);
     expect(isPlainEscape({ ...ESC, altKey: true })).toBe(false);
-    expect(isPlainEscape({ ...ESC, shiftKey: true })).toBe(false);
     expect(isPlainEscape({ ...ESC, isComposing: true })).toBe(false);
   });
+});
+
+it('R2.1: Esc works beside a held Shift, which shows the other page of the bar', () => {
+  const beside = { ...ESC, shiftKey: true };
+  expect(isPlainEscape(beside)).toBe(true);
 });
 
 describe('isTextEntry', () => {

@@ -59,14 +59,14 @@ Kroky se plní **přísně v pořadí**: poslouchá jen aktuální krok (ten za 
 mapa během kroku pohybu krok mapy nesplní. Krok přidaný dodatečně doprostřed se tak nevrátí tomu, kdo je dál
 nebo má průvodce hotového.
 
-| Spouštěč      | Splní ho                                                                           |
-| ------------- | ---------------------------------------------------------------------------------- |
-| `move`        | součet vykresleného pohybu vlastní postavy (klávesy i klik) dosáhne `distance_m`   |
-| `run`         | totéž, ale počítá se jen pohyb, když server hlásí běh (`run_state.run && !locked`) |
-| `talk`        | otevřel se rozhovor s člověkem (M4.16)                                             |
-| `target`      | hráč vybral cíl (klik nebo `Tab`)                                                  |
-| `auto_attack` | server potvrdil auto-útok (`auto_attack.target` není `null`)                       |
-| `open_panel`  | hráč otevřel mapu světa (`map`) nebo okno postavy (`character`)                    |
+| Spouštěč      | Splní ho                                                                                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `move`        | součet vykresleného pohybu vlastní postavy (klávesy i klik) dosáhne `distance_m`                                                                                                                    |
+| `run`         | totéž, ale počítá se jen pohyb, když server hlásí běh (`run_state.run && !locked`)                                                                                                                  |
+| `talk`        | otevřel se rozhovor s člověkem (M4.16)                                                                                                                                                              |
+| `target`      | hráč vybral cíl (klik nebo `Tab`)                                                                                                                                                                   |
+| `auto_attack` | server potvrdil auto-útok po vlastním záměru `attack` nebo dovednosti; útok, na který server navázal sám po kroku z ohlášené plochy (R2.1), se nepočítá (`features/combat`, `FIRST_STEPS.attacked`) |
+| `open_panel`  | hráč otevřel mapu světa (`map`) nebo okno postavy (`character`)                                                                                                                                     |
 
 Okno postavy může od M4.14 zůstat otevřené z dřívějšího kroku. Pak jeho krok platí za splněný, jakmile na
 něj přijde řada (`panelOpen` v `TutorialSessionOptions`), i když klávesa jen přejde na druhou část okna.

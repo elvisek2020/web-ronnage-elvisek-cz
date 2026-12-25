@@ -14,6 +14,26 @@ describe('wheelSteps', () => {
   });
 });
 
+describe('bindWheelZoom beside a held Shift (R2.1)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('zooms: browsers turn the wheel into a sideways one then', () => {
+    vi.stubGlobal('window', new EventTarget());
+    const zoom = vi.fn();
+    const element = new EventTarget();
+    bindWheelZoom(element as HTMLElement, { zoom });
+    const wheel = (init: object) =>
+      element.dispatchEvent(
+        Object.assign(new Event('wheel', { cancelable: true }), { deltaMode: 0, ...init }),
+      );
+    wheel({ shiftKey: true, deltaX: 100, deltaY: 0 });
+    wheel({ shiftKey: true, deltaX: 0, deltaY: -100 });
+    // Two fingers on a trackpad move sideways: no zoom.
+    wheel({ shiftKey: false, deltaX: 100, deltaY: 0 });
+    expect(zoom.mock.calls).toEqual([[1], [-1], [0]]);
+  });
+});
+
 describe('bindWheelZoom over the HUD (M4.13)', () => {
   afterEach(() => vi.unstubAllGlobals());
 

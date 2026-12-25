@@ -1,0 +1,18 @@
+# R2.1: warden, level 12. A wide blow in front of him: only creatures that fight already, and the selected one.
+id: skill.sweep
+name_key: skill.sweep.name
+desc_key: skill.sweep.desc
+icon: sweep
+vfx: physical
+level_required: 12
+mp_cost: 10
+cooldown_s: 8
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - kind: damage
+    school: physical
+    power: 14
+    scaling: 0.9
+    area: { kind: cone, r: 3.5, deg: 140, max_targets: 4 }

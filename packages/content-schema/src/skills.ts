@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { I18nKey, NonNegative, NonNegativeInt, Positive, PositiveInt, SkillId } from './common';
+import { CircleShapeSchema, ConeShapeSchema, SkillGroundSchema } from './marks';
 
 /**
  * Own inline SVG icons of skills (drawn in apps/client/src/ui/icons.ts, never downloaded). A new
@@ -27,6 +28,13 @@ export const SKILL_ICONS = [
   'mending',
   'burst',
   'web',
+  // R2.1
+  'slam',
+  'sweep',
+  'stance',
+  'hush',
+  'snare',
+  'rune_shield',
 ] as const;
 export const SkillIconSchema = z.enum(SKILL_ICONS);
 export type SkillIcon = z.output<typeof SkillIconSchema>;
@@ -113,6 +121,14 @@ const Scaling = z.number().min(0).max(5);
 /** Longest buff/debuff (s). */
 const Duration = Positive.max(600);
 
+/** R2.1: whom a blow of a `self` skill reaches: around the caster, a cone along its view. */
+const MaxTargets = PositiveInt.max(10);
+export const DamageAreaSchema = z.discriminatedUnion('kind', [
+  CircleShapeSchema.extend({ max_targets: MaxTargets }),
+  ConeShapeSchema.extend({ max_targets: MaxTargets }),
+]);
+export type DamageArea = z.output<typeof DamageAreaSchema>;
+
 /** Instant damage: `(power + atk × scaling) × K / (K + def)`, rolls like an auto-attack. */
 export const DamageEffectSchema = z.strictObject({
   kind: z.literal('damage'),
@@ -120,6 +136,8 @@ export const DamageEffectSchema = z.strictObject({
   school: DamageSchoolSchema,
   power: NonNegative,
   scaling: Scaling,
+  /** R2.1: several enemies at once. Only those that fight already, and the selected target. */
+  area: DamageAreaSchema.optional(),
 });
 
 /** Instant heal: `(power + matk × scaling) × variance` (`skillHealAmount`), never crits. */
@@ -191,6 +209,56 @@ export const TauntEffectSchema = z.strictObject({
   max_targets: PositiveInt.max(10),
 });
 
+/**
+ * R2.1: ends an `interruptible` cast of the target, with its full cooldown, and staggers it: no walking, blows or skills for
+ * `stagger_s`. On any other target it does nothing.
+ */
+export const InterruptEffectSchema = z.strictObject({
+  kind: z.literal('interrupt'),
+  on: EffectOnSchema,
+  stagger_s: Positive.max(5),
+});
+
+/** R2.1: takes damage before the health does: `power + stat × scaling`. A new one replaces a weaker one. */
+export const ShieldEffectSchema = z.strictObject({
+  kind: z.literal('shield'),
+  on: EffectOnSchema,
+  power: NonNegative,
+  scaling: Scaling,
+  stat: z.enum(['pdef', 'matk']),
+  duration_s: Duration,
+});
+
+/** R2.1: takes roots and slowness off, and with `immune_s` keeps new ones away that long. */
+export const CleanseEffectSchema = z.strictObject({
+  kind: z.literal('cleanse'),
+  on: EffectOnSchema,
+  what: z
+    .array(z.enum(['root', 'slow']))
+    .min(1)
+    .max(2),
+  immune_s: Positive.max(30).optional(),
+});
+
+/**
+ * R2.1: the caster runs in one straight line, towards the target or along its own `line` on the ground, and stops
+ * `stop_m` before the end. `on` is ignored.
+ */
+export const DashEffectSchema = z
+  .strictObject({
+    kind: z.literal('dash'),
+    on: EffectOnSchema,
+    /** Nearer than this it is no use (m). */
+    min_m: NonNegative.max(40),
+    stop_m: NonNegative.max(10),
+    speed_mps: Positive.max(30),
+  })
+  .superRefine((effect, ctx) => {
+    if (effect.min_m < effect.stop_m) {
+      ctx.addIssue({ code: 'custom', path: ['min_m'], message: 'must be at least stop_m' });
+    }
+  });
+
 export const SkillEffectSchema = z.discriminatedUnion('kind', [
   DamageEffectSchema,
   HealEffectSchema,
@@ -199,6 +267,10 @@ export const SkillEffectSchema = z.discriminatedUnion('kind', [
   DotEffectSchema,
   HotEffectSchema,
   TauntEffectSchema,
+  InterruptEffectSchema,
+  ShieldEffectSchema,
+  CleanseEffectSchema,
+  DashEffectSchema,
 ]);
 export type SkillEffect = z.output<typeof SkillEffectSchema>;
 export type SkillEffectKind = SkillEffect['kind'];
@@ -208,9 +280,16 @@ export const HOSTILE_EFFECT_KINDS: ReadonlySet<SkillEffectKind> = new Set([
   'damage',
   'debuff',
   'dot',
+  'interrupt',
 ]);
 /** Effect kinds that help their recipient (need a `self`/`ally` target when `on: target`). */
-export const FRIENDLY_EFFECT_KINDS: ReadonlySet<SkillEffectKind> = new Set(['heal', 'buff', 'hot']);
+export const FRIENDLY_EFFECT_KINDS: ReadonlySet<SkillEffectKind> = new Set([
+  'heal',
+  'buff',
+  'hot',
+  'shield',
+  'cleanse',
+]);
 
 /** Longest cast time (s) and longest range (m) of a skill. */
 export const SKILL_LIMITS = { maxCastTimeS: 10, maxRangeM: 40, maxCooldownS: 3600 } as const;
@@ -234,6 +313,10 @@ export const SkillSchema = z
     /** Reach centre to centre (m) for `enemy`/`ally`; 0 for `self`. */
     range_m: NonNegative.max(SKILL_LIMITS.maxRangeM),
     target: SkillTargetSchema,
+    /** R2.1: the cast can be broken by an `interrupt` effect. Absent = it cannot. */
+    interruptible: z.boolean().optional(),
+    /** R2.1: the skill lands on a shape on the ground: every `on: target` effect hits all enemies inside. */
+    ground: SkillGroundSchema.optional(),
     /** Applied in list order; effects on a target that died earlier in the list are skipped. */
     effects: z.array(SkillEffectSchema).min(1).max(4),
   })
@@ -246,8 +329,36 @@ export const SkillSchema = z
     if (skill.target !== 'self' && skill.range_m <= 0) {
       issue(['range_m'], `an ${skill.target} skill needs range_m > 0`);
     }
+    const { ground } = skill;
+    if (skill.interruptible === true && skill.cast_time_s === 0) {
+      issue(['interruptible'], 'only a cast can be interrupted (cast_time_s > 0)');
+    }
+    if (ground?.at === 'target' && skill.target !== 'enemy') {
+      issue(['ground', 'at'], 'a mark at the target needs target: enemy');
+    }
+    if (ground && skill.cast_time_s > 0 === (ground.arm_s !== undefined)) {
+      issue(['ground'], 'a mark needs either a warning (cast_time_s) or arm_s of a trap');
+    }
     skill.effects.forEach((effect, i) => {
-      if (effect.kind === 'taunt' || effect.on === 'self') return;
+      if (effect.kind === 'dash' && skill.target !== 'enemy') {
+        issue(['effects', i, 'kind'], 'dash needs target: enemy');
+      }
+      if (effect.kind === 'dash' && ground && ground.shape.kind !== 'line') {
+        issue(['effects', i, 'kind'], 'dash runs along a line on the ground, not another shape');
+      }
+      if (effect.kind === 'damage' && effect.area && (skill.target !== 'self' || ground)) {
+        issue(['effects', i, 'area'], 'an area lies around the caster: target self, no ground');
+      }
+    });
+    skill.effects.forEach((effect, i) => {
+      if (effect.kind === 'taunt' || effect.kind === 'dash' || effect.on === 'self') return;
+      if (ground) {
+        if (FRIENDLY_EFFECT_KINDS.has(effect.kind)) {
+          issue(['effects', i, 'kind'], `${effect.kind} never lands on the enemies in a mark`);
+        }
+        return;
+      }
+      if (effect.kind === 'damage' && effect.area) return;
       const recipient = skill.target;
       if (HOSTILE_EFFECT_KINDS.has(effect.kind) && recipient !== 'enemy') {
         issue(['effects', i, 'kind'], `${effect.kind} on the target needs target: enemy`);
@@ -265,14 +376,15 @@ export const SkillSchema = z
 export type Skill = z.output<typeof SkillSchema>;
 
 /**
- * Bounds of `balance.skills.hotbar_slots` (review fix architecture-4). `min` 2 = the fixed actions
- * attack and sit; `max` 10 (M4.9, was 5) = the slot key actions the client ships (`hotbar_1`…
- * `hotbar_10` on 1–9 and 0 in apps/client/src/input/keymap.ts with labels
- * `ui.skills.action_hotbar_<n>`; a client test pins the two together). More slots need those key
- * actions and labels in code first; the protocol allows up to
- * `SKILL_PROTOCOL_LIMITS.maxHotbarSlots` (12) and the DB check `character_hotbar_slot_ck` slot < 12.
+ * Places of one page of the bar = the slot keys the client ships (`hotbar_1`…`hotbar_10` on 1–9 and 0 in
+ * apps/client/src/input/keymap.ts; a client test pins the two together). Place = page × 10 + key.
  */
-export const HOTBAR_SLOT_BOUNDS = { min: 2, max: 10 } as const;
+export const HOTBAR_PAGE_SLOTS = 10;
+/**
+ * Bounds of `balance.skills.hotbar_slots`: at most two pages (R2.1). More needs `SKILL_PROTOCOL_LIMITS.maxHotbarSlots`
+ * and the DB check `character_hotbar_slot_ck` (slot < 20) first.
+ */
+export const HOTBAR_SLOT_BOUNDS = { min: 2, max: 2 * HOTBAR_PAGE_SLOTS } as const;
 
 /**
  * M7 `balance.skills` (docs/milestones/M7.md §4.3). See content/balance.yaml for the meaning of
@@ -299,6 +411,13 @@ export const SkillRulesSchema = z.strictObject({
   max_effects_per_entity: PositiveInt.max(32),
   /** Chance per AI think that an engaged mob uses a ready skill. */
   mob_use_chance: z.number().min(0).max(1),
+  /** R2.1: after a stagger nobody can stagger the same creature again for this long (s). */
+  stagger_immune_s: NonNegative.max(60).optional(),
+  /**
+   * R2.1: strong creatures (`rank: rare`, `ai.leash_reset`) are not held by a root, it slows them to this share of their
+   * speed for the same time. Absent = it holds them like all others.
+   */
+  strong_root_factor: z.number().min(MODIFIER_FACTOR_BOUNDS.min).lt(1).optional(),
   /** Taking damage interrupts a cast (M7: false). */
   interrupt_on_damage: z.boolean(),
   /** Number of action bar slots (hotbar), `HOTBAR_SLOT_BOUNDS`. */

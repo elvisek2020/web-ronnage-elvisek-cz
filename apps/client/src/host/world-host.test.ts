@@ -27,6 +27,9 @@ function part(log: string[], id: string): ClientFeaturePart {
     zoneChanged: ({ id: zone }) => log.push(`${id} zoneChanged ${zone}`),
     died: () => log.push(`${id} died`),
     selfChanged: ({ dead }) => log.push(`${id} selfChanged ${dead}`),
+    bodyChanged: ({ id: body }) => log.push(`${id} bodyChanged ${body}`),
+    bodyGone: (body) => log.push(`${id} bodyGone ${body}`),
+    targetChanged: (body) => log.push(`${id} targetChanged ${body}`),
     frame: (nowMs) => log.push(`${id} frame ${nowMs}`),
     dispose: () => log.push(`${id} dispose`),
   };
@@ -50,6 +53,9 @@ describe('the features of one world visit (M4.20)', () => {
     host.zoneChanged({ id: 'zone.a' } as ZoneInfo);
     host.died();
     host.selfChanged({ dead: true } as PlayerSnapshot);
+    host.bodyChanged({ id: 3 } as PlayerSnapshot);
+    host.bodyGone(3);
+    host.targetChanged(null);
     host.frame(5);
     host.dispose();
     expect(log).toEqual([
@@ -65,6 +71,12 @@ describe('the features of one world visit (M4.20)', () => {
       'a died',
       'b selfChanged true',
       'a selfChanged true',
+      'b bodyChanged 3',
+      'a bodyChanged 3',
+      'b bodyGone 3',
+      'a bodyGone 3',
+      'b targetChanged null',
+      'a targetChanged null',
       'b frame 5',
       'a frame 5',
       // Whoever came last goes first.

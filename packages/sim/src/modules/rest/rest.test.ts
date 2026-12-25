@@ -40,6 +40,9 @@ import {
 } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { progressionModule } from '../progression';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { skillsModule } from '../skills';
 import { InZone, Position, spatialModule } from '../spatial';
 import { spawnModule } from '../spawn';
@@ -77,6 +80,9 @@ const MODULES = [
   spawnModule,
   progressionModule,
   skillsModule,
+  gmModule,
+  hazardsModule,
+  marksModule,
   locomotionModule,
   restModule,
 ];

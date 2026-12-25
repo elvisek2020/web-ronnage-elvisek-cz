@@ -14,6 +14,9 @@ import { inventoryModule } from '../modules/inventory';
 import { movementModule } from '../modules/movement';
 import { presenceModule } from '../modules/presence';
 import { progressionModule } from '../modules/progression';
+import { gmModule } from '../modules/gm';
+import { hazardsModule } from '../modules/hazards';
+import { marksModule } from '../modules/marks';
 import { skillsModule } from '../modules/skills';
 import { spatialModule } from '../modules/spatial';
 import { spawnModule } from '../modules/spawn';
@@ -33,6 +36,9 @@ export const EVENTS_MODULES: readonly GameModule[] = [
   effectsModule,
   progressionModule,
   skillsModule,
+  gmModule,
+  hazardsModule,
+  marksModule,
   aiModule,
   inventoryModule,
   eventsModule,

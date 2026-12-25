@@ -83,9 +83,10 @@ describe('SkillEffectSchema (union on kind)', () => {
   });
 
   it('classifies hostile and friendly kinds disjointly (taunt is neither)', () => {
-    expect([...HOSTILE_EFFECT_KINDS].sort()).toEqual(['damage', 'debuff', 'dot']);
-    expect([...FRIENDLY_EFFECT_KINDS].sort()).toEqual(['buff', 'heal', 'hot']);
+    expect([...HOSTILE_EFFECT_KINDS].sort()).toEqual(['damage', 'debuff', 'dot', 'interrupt']);
+    expect([...FRIENDLY_EFFECT_KINDS].sort()).toEqual(['buff', 'cleanse', 'heal', 'hot', 'shield']);
     expect(HOSTILE_EFFECT_KINDS.has('taunt')).toBe(false);
+    expect(HOSTILE_EFFECT_KINDS.has('dash')).toBe(false);
     expect(FRIENDLY_EFFECT_KINDS.has('taunt')).toBe(false);
   });
 });
@@ -236,9 +237,9 @@ describe('SkillRulesSchema', () => {
     expect(at({ max_effects_per_entity: 0 })).toBe(false);
     expect(at({ max_effects_per_entity: 33 })).toBe(false);
     expect(at({ hotbar_slots: 1 })).toBe(false);
-    // Review fix architecture-4: at most the client's slot keys (M4.9: HOTBAR_SLOT_BOUNDS.max = 10).
-    expect(at({ hotbar_slots: 11 })).toBe(false);
-    expect(at({ hotbar_slots: 10 })).toBe(true);
+    // R2.1: at most two pages of the client's slot keys.
+    expect(at({ hotbar_slots: 21 })).toBe(false);
+    expect(at({ hotbar_slots: 20 })).toBe(true);
     expect(at({ hotbar_slots: 5 })).toBe(true);
     expect(at({ interrupt_on_damage: 'no' })).toBe(false);
   });

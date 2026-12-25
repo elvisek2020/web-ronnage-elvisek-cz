@@ -134,7 +134,7 @@ describe('M7 skill message shape checks', () => {
       slots: [{ type: 'action', id: 'attack' }, null, { type: 'skill', id: 'skill.a' }, null, null],
     });
     expect(toHotbar({ slots: [] })).toBeNull();
-    expect(toHotbar({ slots: Array.from({ length: 13 }, () => null) })).toBeNull();
+    expect(toHotbar({ slots: Array.from({ length: 21 }, () => null) })).toBeNull();
     expect(toHotbar({})).toBeNull();
   });
 

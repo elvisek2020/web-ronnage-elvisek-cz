@@ -19,6 +19,7 @@ const validManifest = (): AudioManifest => ({
     max_voices_per_sfx: 4,
     town_padding_m: 4,
     town_fallback_radius_m: 30,
+    late_load_s: 6,
   },
   music: Object.fromEntries(
     MUSIC_CONTEXTS.map((id) => [id, loop(`music/${id}.ogg`)]),
@@ -115,5 +116,16 @@ describe('AudioManifestSchema', () => {
     const many = validManifest();
     many.sfx.hit.files = Array.from({ length: 9 }, (_, i) => `sfx/hit_${i}.ogg`);
     expect(issuesOf(many)).toEqual(['sfx.hit.files']);
+  });
+
+  it('R2.1: sounds of skills name sounds that are there', () => {
+    const { sweep: _sweep, ...sfx } = validManifest().sfx;
+    const skills = { 'skill.a': { hit: 'hit', land: 'sweep' } };
+    const manifest = { ...validManifest(), skills };
+    expect(issuesOf(manifest)).toEqual([]);
+    expect(issuesOf({ ...manifest, sfx })).toEqual(['skills.skill.a.land']);
+    expect(issuesOf({ ...manifest, skills: { 'skill.a': { hit: 'boom' } } })).toEqual([
+      'skills.skill.a.hit',
+    ]);
   });
 });

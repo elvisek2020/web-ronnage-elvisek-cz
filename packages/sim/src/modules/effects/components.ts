@@ -9,3 +9,9 @@ export interface ActiveEffects {
   list: ActiveEffect[];
 }
 export const ActiveEffects = defineComponent<ActiveEffects>('effects.active');
+
+/** R2.1: nobody can stagger the entity again before then (`balance.skills.stagger_immune_s` after the last one ended). */
+export interface StaggerGuard {
+  untilMs: number;
+}
+export const StaggerGuard = defineComponent<StaggerGuard>('effects.stagger_guard');

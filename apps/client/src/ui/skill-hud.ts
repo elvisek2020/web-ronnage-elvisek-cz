@@ -6,6 +6,8 @@
  *   inside the target frame. Icon from the skill catalog, remaining time, buff / debuff border
  *   colour plus shape (round = helpful, square = harmful) for colour-blind players, tooltip with
  *   name, kind and time.
+ * R2.1 (styles/fights.css): the bar of the target says whether an interrupt breaks the cast: gold with a notch in the middle,
+ * or grey with a lock. Shape first, then colour. A gold one that was broken falls apart at its notch.
  * The models are pure (`skills/skill-state.ts`); this module only renders them.
  */
 import type { SkillCatalog } from '@ronnage/content-schema';
@@ -14,6 +16,7 @@ import { skillOf } from '../skills/catalog';
 import type { EffectIconModel } from '../skills/skill-state';
 import { skillArt } from './art-icon';
 import { el } from './dom';
+import { icon } from './icons';
 
 /** What a cast bar shows (null hides it). */
 export interface CastBarView {
@@ -25,6 +28,10 @@ export interface CastBarView {
   label?: string;
   /** M4.16: the character still walks into range for this skill; the bar becomes the cast bar then. */
   walking?: true;
+  /** R2.1, target only: a skill with `interrupt` breaks it. */
+  interruptible?: boolean;
+  /** R2.1, target only: an own interrupt has just done nothing to it. */
+  held?: boolean;
 }
 
 export interface CastBar {
@@ -38,16 +45,17 @@ export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar 
   const art = el('span', { className: 'cast-bar__art', attrs: { 'aria-hidden': 'true' } });
   const label = el('span', { className: 'cast-bar__label' });
   const time = el('span', { className: 'cast-bar__time' });
+  // R2.1: the body of the bar with its notch, apart from the picture, which stands out of it.
+  const track = el('span', { className: 'cast-bar__track' }, fill);
+  const lock = el('span', { className: 'cast-bar__lock', attrs: { 'aria-hidden': 'true' } });
+  lock.append(icon('lock'));
   const element = el(
     'div',
     {
       className: `cast-bar cast-bar--${variant}`,
       attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' },
     },
-    fill,
-    art,
-    label,
-    time,
+    ...(variant === 'target' ? [track, art, label, time, lock] : [fill, art, label, time]),
   );
   element.hidden = true;
   let lastKey = '';
@@ -63,18 +71,29 @@ export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar 
       const name = entry ? t(entry.nameKey) : '';
       const own = view.label ?? '';
       const walking = view.walking === true;
-      const key = `${view.skillId}|${view.interrupted}|${walking}|${own}`;
+      const { interruptible } = view;
+      const held = view.held === true;
+      const key = `${view.skillId}|${view.interrupted}|${walking}|${own}|${interruptible}|${held}`;
       if (key !== lastKey) {
         lastKey = key;
         label.textContent = view.interrupted
           ? t('ui.cast.interrupted')
-          : own !== ''
-            ? own
-            : walking
-              ? t('ui.skill_approach.bar', { name })
-              : t(variant === 'own' ? 'ui.cast.casting' : 'ui.cast.target_casting', { name });
-        element.setAttribute('aria-label', label.textContent);
+          : held
+            ? t('ui.fights.cannot_break')
+            : own !== ''
+              ? own
+              : walking
+                ? t('ui.skill_approach.bar', { name })
+                : t(variant === 'own' ? 'ui.cast.casting' : 'ui.cast.target_casting', { name });
+        const breaks =
+          interruptible === undefined || view.interrupted || held
+            ? ''
+            : ` · ${t(interruptible ? 'ui.fights.can_break' : 'ui.fights.cannot_break')}`;
+        element.setAttribute('aria-label', label.textContent + breaks);
+        element.classList.toggle('cast-bar--gold', interruptible === true);
+        element.classList.toggle('cast-bar--grey', interruptible === false);
         element.classList.toggle('cast-bar--interrupted', view.interrupted);
+        element.classList.toggle('cast-bar--held', held);
         element.classList.toggle('cast-bar--quest', own !== '');
         element.classList.toggle('cast-bar--walking', walking);
         art.replaceChildren(...(entry ? [skillArt(view.skillId, entry.icon)] : []));
@@ -157,6 +176,7 @@ export function createEffectRow(t: Translate, variant: 'self' | 'target'): Effec
           entry ? t(entry.nameKey) : model.skillId,
           t(KIND_KEYS[model.kind]),
           ...(model.root ? [t('ui.buffs.rooted')] : []),
+          ...(model.stagger ? [t('ui.fights.staggered')] : []),
           remaining,
         ];
         const title = lines.join('\n');

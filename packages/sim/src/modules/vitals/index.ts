@@ -23,9 +23,11 @@ import {
   RegenFactor,
   RegenPause,
   RegenSources,
+  Shield,
   StatModifiers,
 } from './components';
 import { subscribeVitals } from './subscriptions';
+import { shieldSystem } from './shield';
 import { regenSystem } from './systems';
 
 export {
@@ -39,6 +41,7 @@ export {
   Mana,
   OneHit,
   RegenFactor,
+  Shield,
   StatModifiers,
   type FactionId,
   type GearBonusComponent,
@@ -72,11 +75,13 @@ export {
 } from './api';
 export {
   isFightOver,
+  isFoughtOver,
   isInCombat,
   markInCombat,
   registerFightSource,
   type FightSource,
 } from './fight';
+export { setShield, shieldOf, soakOf } from './shield';
 export { VITALS_COMMANDS, VITALS_ERRORS, type RespawnPayload, type VitalsError } from './types';
 
 export const vitalsModule: GameModule = {
@@ -110,8 +115,9 @@ export const vitalsModule: GameModule = {
     StatModifiers,
     Endless,
     OneHit,
+    Shield,
   ],
   commands: [respawnCommand],
-  systems: [regenSystem],
+  systems: [shieldSystem, regenSystem],
   subscribe: subscribeVitals,
 };

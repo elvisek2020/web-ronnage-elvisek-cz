@@ -9,16 +9,8 @@ import {
   SIT_STAND_FIRST_I18N_KEY,
   ZONE_ROOM_NAME,
   type AutoAttackMessage,
-  type CastEndMessage,
-  type CastMessage,
-  type CooldownsMessage,
   type EffectsMessage,
-  type HotbarMessage,
-  type HotbarRejectedMessage,
   type ServerPerfMessage,
-  type SkillApproachMessage,
-  type SkillRejectedMessage,
-  type SkillsMessage,
   type ClientMessage,
   type ClientMessageType,
   type CombatEventsMessage,
@@ -82,18 +74,9 @@ import {
 import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
 import { toSitRejected, toSitState } from './rest-messages';
 import { isPathRoute, toRouteEnded } from './route-messages';
-import {
-  toCast,
-  toCastEnd,
-  toCooldowns,
-  toEffects,
-  toHotbar,
-  toHotbarRejected,
-  toSkillApproach,
-  toSkillRejected,
-  toSkills,
-} from './skill-messages';
+import { toEffects } from './skill-messages';
 import { toServerPerf } from './perf-messages';
+import { SharedPing } from './shared-ping';
 import { toSteerAck } from './steer-messages';
 import { toSuperState } from './super-messages';
 
@@ -214,24 +197,10 @@ export interface ConnectionOptions {
   onInventoryRejected?: (message: InventoryRejectedMessage) => void;
   /** M5: a `loot_pickup*` intent was refused. */
   onLootRejected?: (message: LootRejectedMessage) => void;
-  /** M7: skills the own character knows now (spawn, takeover, reconnection, level-up). */
-  onSkills?: (message: SkillsMessage) => void;
-  /** M7: running cooldowns and the global cooldown (relative times). */
-  onCooldowns?: (message: CooldownsMessage) => void;
-  /** M7: a `skill_use` of this client was refused. */
-  onSkillRejected?: (message: SkillRejectedMessage) => void;
-  /** M4.16: the character walks into range for a skill, or that walk is over (`approach: null`). */
-  onSkillApproach?: (message: SkillApproachMessage) => void;
   /** M4.16: load of the server (staff only). */
   onServerPerf?: (message: ServerPerfMessage) => void;
-  /** M7: an own cast started / ended. */
-  onCast?: (message: CastMessage) => void;
-  onCastEnd?: (message: CastEndMessage) => void;
   /** M7: active effects of the own character or of its current target. */
   onEffects?: (message: EffectsMessage) => void;
-  /** M7 (ADR 0032): the whole server-side hotbar / a refused `hotbar_set`. */
-  onHotbar?: (message: HotbarMessage) => void;
-  onHotbarRejected?: (message: HotbarRejectedMessage) => void;
   /** M4.15 (ADR 0048): the server gave up the rest of a long walk (combat, no next leg). */
   onRouteEnded?: (message: RouteEndedMessage) => void;
   /** M4.15: the staff test mode of the own character (after `self` for staff, on every change). */
@@ -376,6 +345,8 @@ export class ZoneConnection {
   private room: RoomLike | null = null;
   /** M4.6: what messages go through: the room itself, or its lag-simulating wrapper. */
   private transport: (RoomLike & { dispose?: () => void }) | null = null;
+  /** R2.1: the monitor and the marks on the ground ask; null = the room cannot. */
+  private pings: SharedPing | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
   private stopped = true;
@@ -430,11 +401,10 @@ export class ZoneConnection {
    */
   ping(callback: (ms: number) => void): boolean {
     const room = this.room;
-    const transport = this.transport;
-    if (!room || !transport?.ping) return false;
-    transport.ping((ms) => {
+    if (!room || !this.pings) return false;
+    this.pings.ask((ms) => {
       if (this.room === room && Number.isFinite(ms) && ms >= 0) callback(ms);
-    });
+    }, performance.now());
     return true;
   }
 
@@ -631,7 +601,6 @@ export class ZoneConnection {
       const parsed = current() ? toLootRejected(message) : null;
       if (parsed) this.options.onLootRejected?.(parsed);
     });
-    // M7 (protocol v9): skills, casting, effects, hotbar.
     const relay = <T>(
       type: string,
       parse: (value: unknown) => T | null,
@@ -641,16 +610,8 @@ export class ZoneConnection {
         const parsed = current() ? parse(message) : null;
         if (parsed) handler?.(parsed);
       });
-    relay('skills', toSkills, this.options.onSkills);
-    relay('cooldowns', toCooldowns, this.options.onCooldowns);
-    relay('skill_rejected', toSkillRejected, this.options.onSkillRejected);
-    relay('skill_approach', toSkillApproach, this.options.onSkillApproach); // M4.16
     relay('server_perf', toServerPerf, this.options.onServerPerf);
-    relay('cast', toCast, this.options.onCast);
-    relay('cast_end', toCastEnd, this.options.onCastEnd);
     relay('effects', toEffects, this.options.onEffects);
-    relay('hotbar', toHotbar, this.options.onHotbar);
-    relay('hotbar_rejected', toHotbarRejected, this.options.onHotbarRejected);
     // M4.15 (protocol v10): long walks and the staff test mode.
     relay('route_ended', toRouteEnded, this.options.onRouteEnded);
     relay('super_state', toSuperState, this.options.onSuperState);
@@ -721,6 +682,7 @@ export class ZoneConnection {
     this.transport?.dispose?.();
     this.room = room;
     this.transport = transport;
+    this.pings = transport?.ping ? new SharedPing((answer) => transport.ping?.(answer)) : null;
     this.options.onRoom?.(room);
   }
 

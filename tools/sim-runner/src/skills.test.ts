@@ -5,15 +5,18 @@
  */
 import { resolve } from 'node:path';
 import { checkContent, formatIssues } from '@ronnage/content-build';
-import type { ContentBundle } from '@ronnage/content-schema';
+import type { ContentBundle, Skill } from '@ronnage/content-schema';
 import {
   ActiveEffects,
   Casting,
+  Dead,
   GAME_MODULES,
+  GroundMark,
   InZone,
   Mana,
   MovePath,
   Position,
+  Shield,
   SkillApproach,
   Steer,
   type ActiveEffect,
@@ -88,10 +91,130 @@ describe('createSkillInvariants', () => {
       'effects_capped',
       'cast_not_moving',
       'skill_approach_valid',
+      'mark_still',
+      'shield_non_negative',
+      'stagger_bounded',
     ]);
     expect(createSkillInvariants(real)[1]).not.toBe(a[1]);
     const ids = scenarioInvariants(testContent()).map((i) => i.id);
     for (const id of a.map((i) => i.id)) expect(ids).toContain(id);
+  });
+});
+
+describe('mark_still', () => {
+  it('flags a mark that moved, that nobody casts any more or that is overdue', () => {
+    const { sim, invariant } = setup();
+    const still = invariant('mark_still');
+    const check = (nowMs: number) => still.check(sim, { ...report(1), nowMs });
+    const [caster, mark] = [place(sim), place(sim)];
+    sim.world.add(mark, GroundMark, {
+      source: caster,
+      skillId: 'skill.stomp',
+      side: 'mob',
+      shape: { kind: 'circle', r: 3 },
+      heading: 0,
+      fromMs: 0,
+      landsMs: 2000,
+      spared: [],
+    });
+    const cast = {
+      skillId: 'skill.stomp',
+      target: caster,
+      startedMs: 0,
+      endsMs: 2000,
+      seq: 0,
+      resumeAttack: null,
+    };
+    sim.world.add(caster, Casting, { ...cast, mark });
+    expect(check(1900)).toBeNull();
+    expect(check(2000)).toContain('is over since 2000');
+    sim.world.add(caster, Casting, cast);
+    expect(check(100)).toContain(`without the cast of #${caster}`);
+    sim.world.add(caster, Casting, { ...cast, mark });
+    sim.world.add(mark, Position, { x: 1, z: 1.5, heading: 0 });
+    expect(check(100)).toContain('moved to (1.000, 1.500)');
+  });
+
+  it('a trap needs no cast, but a living owner', () => {
+    const { sim, invariant } = setup();
+    const still = invariant('mark_still');
+    const check = (nowMs: number) => still.check(sim, { ...report(1), nowMs });
+    const [owner, trap] = [place(sim), place(sim)];
+    sim.world.add(trap, GroundMark, {
+      source: owner,
+      skillId: 'skill.snare_rune',
+      side: 'player',
+      shape: { kind: 'circle', r: 2.5 },
+      heading: 0,
+      fromMs: 0,
+      armsMs: 1000,
+      landsMs: 21_000,
+      spared: [],
+    });
+    expect(check(20_900)).toBeNull();
+    expect(check(21_000)).toContain('is over since 21000');
+    sim.world.add(owner, Dead, { atMs: 0, killer: null });
+    expect(check(100)).toContain(`without its owner #${owner}`);
+  });
+});
+
+describe('shield_non_negative and stagger_bounded (R2.1)', () => {
+  it('flag an empty, broken, overdue shield and one of the dead', () => {
+    const { sim, invariant } = setup();
+    const check = (nowMs: number) =>
+      invariant('shield_non_negative').check(sim, { ...report(1), nowMs });
+    const bearer = place(sim);
+    const wear = (points: number) => sim.world.add(bearer, Shield, { points, untilMs: 1000 });
+    wear(12);
+    expect(check(900)).toBeNull();
+    expect(check(1000)).toBe(`shields: #${bearer}`);
+    for (const points of [0, -3, 1.5]) {
+      wear(points);
+      expect(check(900)).toBe(`shields: #${bearer}`);
+    }
+    wear(12);
+    sim.world.add(bearer, Dead, { atMs: 0, killer: null });
+    expect(check(900)).toBe(`shields: #${bearer}`);
+  });
+
+  it('flag whoever does anything while staggered, or is staggered again too soon', () => {
+    const { sim, invariant } = setup();
+    const bounded = invariant('stagger_bounded');
+    const mob = place(sim);
+    const stagger = (appliedAtMs: number): ActiveEffect => ({
+      skillId: 'skill.shield_knock',
+      index: 1,
+      kind: 'debuff',
+      source: null,
+      durationMs: 2000,
+      modifiers: [],
+      root: false,
+      stagger: true,
+      perTick: 0,
+      ticks: 0,
+      intervalMs: 0,
+      key: 'skill.shield_knock#1',
+      appliedAtMs,
+      expiresAtMs: appliedAtMs + 2000,
+      nextTickMs: Number.POSITIVE_INFINITY,
+      ticksLeft: 0,
+    });
+    const check = (nowMs: number, events: EmittedEvent[] = []) =>
+      bounded.check(sim, { ...report(1), nowMs, events });
+    const blow: EmittedEvent = {
+      type: 'combat.attack_resolved',
+      payload: { src: mob, dst: mob, dmg: 1, crit: false, miss: false, killed: false },
+    };
+    sim.world.add(mob, ActiveEffects, { list: [stagger(1000)] });
+    expect(check(1000, [blow])).toBeNull();
+    expect(check(1100, [blow])).toBe(`staggered: #${mob} strikes`);
+    sim.world.add(mob, MovePath, { waypoints: [], speed: 1, seq: 0 });
+    expect(check(1200)).toBe(`staggered: #${mob} walks`);
+    sim.world.remove(mob, MovePath);
+    sim.world.add(mob, ActiveEffects, { list: [stagger(11_000)] });
+    expect(check(11_000)).toBeNull();
+    sim.world.add(mob, ActiveEffects, { list: [stagger(20_900)] });
+    expect(check(20_900)).toBe(`staggered: #${mob} again after 7900 ms`);
   });
 });
 
@@ -340,13 +463,13 @@ describe('skills scenario helpers', () => {
 });
 
 describe('skills scenario on the real content', () => {
-  const run = (seed: number, walkers: number, ticks: number) => {
-    const scenario = createScenario('skills', { content: real, seed, walkers });
+  const run = (seed: number, walkers: number, ticks: number, content = real) => {
+    const scenario = createScenario('skills', { content, seed, walkers });
     const result = runSimulation({
       ticks,
       seed,
       tickMs: 100,
-      content: real,
+      content,
       modules: GAME_MODULES,
       invariants: [...DEFAULT_INVARIANTS, ...scenario.invariants],
       beforeTick: (sim, tick) => scenario.beforeTick(sim, tick),
@@ -381,5 +504,61 @@ describe('skills scenario on the real content', () => {
     const b = run(7, 4, 300);
     expect(a.result.digest).toBe(b.result.digest);
     expect(a.summary).toEqual(b.summary);
+  }, 60_000);
+
+  it('R2.1: with every skill of the classes against creatures that cast and run, no invariant breaks', () => {
+    const cast = { mp_cost: 0, target: 'enemy', cooldown_s: 6 } as const;
+    const template = real.skills['skill.venom_bite']!;
+    const damage = { kind: 'damage', on: 'target', school: 'physical', scaling: 0.5 } as const;
+    const own: Skill[] = [
+      {
+        ...template,
+        ...cast,
+        id: 'skill.test_smoke',
+        cast_time_s: 2,
+        range_m: 6,
+        interruptible: true,
+        effects: [{ ...damage, power: 5 }],
+      },
+      {
+        ...template,
+        ...cast,
+        id: 'skill.test_trample',
+        cast_time_s: 2,
+        range_m: 6,
+        ground: { shape: { kind: 'line', len: 10, w: 3 }, at: 'self' },
+        effects: [
+          { ...damage, power: 5 },
+          { kind: 'dash', on: 'target', min_m: 1, stop_m: 1, speed_mps: 18 },
+        ],
+      },
+    ];
+    const learned = Object.values(real.classes).flatMap(({ skills }) => skills);
+    const content: ContentBundle = {
+      ...real,
+      skills: {
+        ...real.skills,
+        ...Object.fromEntries(own.map((skill) => [skill.id, skill])),
+        ...Object.fromEntries(
+          learned.map((id) => [id, { ...real.skills[id]!, level_required: 1, mp_cost: 0 }]),
+        ),
+      },
+      mobs: Object.fromEntries(
+        Object.entries(real.mobs).map(([id, mob]) => [
+          id,
+          {
+            ...mob,
+            stats: { ...mob.stats, hp: mob.stats.hp * 6 },
+            skills: own.map((skill) => skill.id),
+          },
+        ]),
+      ),
+    };
+    const { result, summary } = run(42, 12, 900, content);
+    expect(result.violations).toEqual([]);
+    const skills = summary.skills as SkillStats;
+    for (const id of learned) expect(skills.uses[id] ?? 0, id).toBeGreaterThan(0);
+    for (const { id } of own) expect(skills.mobUses[id] ?? 0, id).toBeGreaterThan(0);
+    expect(skills.casts.interrupted['interrupted'] ?? 0).toBeGreaterThan(0);
   }, 60_000);
 });

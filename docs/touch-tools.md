@@ -61,7 +61,9 @@ víc prstů s vlastními časy. Do stránky vloží Vite `probe.js`, který hlá
 **Pasti:**
 
 - Simulátor se na konci vždy vypne. Po násilném ukončení ho vypne `xcrun simctl shutdown all`.
-- Druhý prst, který začne později, dostane od XCTest na začátku ještě jeden dotyk dlouhý 0 ms.
+- Druhý prst, který začne později, dostane od XCTest na začátku ještě jeden dotyk dlouhý 0 ms. Hra ho pozná a nic za něj nestiskne
+  (`second-finger.ts`), do té doby se přepínač stránek lišty pod druhým prstem obrátil dvakrát.
+- `timeStamp` dotyku někdy neplatí: i skutečné ťuknutí dostalo pro začátek a konec tentýž čas, stránka o nich přitom slyšela 80 až 100 ms po sobě.
 - Schování klávesnice jejím tlačítkem zapne simulátoru natrvalo automatické schovávání a dál se ukazuje jen malá lišta (kolem 70 px). `pad.mjs` ho při každém
   startu vypne. Kdo klávesnici schová uprostřed zkoušky, dostane lištu až do dalšího startu.
 - Když se zvedne první prst dřív než druhý, XCTest jejich čísla (`pointerId`) prohodí. Zkouška, která na tom stojí

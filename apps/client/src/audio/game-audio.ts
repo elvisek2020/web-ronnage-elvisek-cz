@@ -16,6 +16,7 @@ import {
   SFX_IDS,
   type AudioManifest,
   type SfxId,
+  type SkillSounds,
   type VoiceRules,
   type WorldGuide,
 } from '@ronnage/content-schema';
@@ -29,7 +30,7 @@ import {
 } from './engine';
 import { MusicDirector } from './music-director';
 import { createNullGameAudio } from './null-audio';
-import { LEVEL_UP_HOLD_MS, planCombatSfx, QUEST_MELODY_MS, uiSfx } from './sfx';
+import { LEVEL_UP_HOLD_MS, placed, planCombatSfx, QUEST_MELODY_MS, uiSfx } from './sfx';
 import { Speech } from './speech';
 import { townSpots } from './town-bounds';
 import type { GameAudio, Point2 } from './types';
@@ -139,10 +140,18 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
   const guide = options.guide === undefined ? bakedWorldGuide() : options.guide;
   const voices = options.voices === undefined ? bakedVoiceCatalog()?.rules : options.voices;
   const speech = voices ? new Speech(engine, voices, now) : null;
-  const sfxFiles = SFX_IDS.flatMap((id) => manifest.sfx[id]?.files ?? []);
+  const skillSounds: Readonly<Record<string, SkillSounds>> = manifest.skills ?? {};
+  const filesOf = (late: boolean) =>
+    SFX_IDS.flatMap((id) => {
+      const entry = manifest.sfx[id];
+      return entry && (entry.late === true) === late ? entry.files : [];
+    });
   let listener: Point2 | null = null;
   let cancelLinger: (() => void) | null = null;
   let cancelLoopRetry: (() => void) | null = null;
+  /** R2.1: the `late` sounds: not asked for, waiting for their time, or wanted. */
+  let late: 'no' | 'soon' | 'yes' = 'no';
+  let cancelLate: (() => void) | null = null;
   let disposed = false;
   /** M6.1: end of the melody of a completed quest, and the level-up that waits for it. */
   let melodyEndsAt = Number.NEGATIVE_INFINITY;
@@ -171,7 +180,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
   function unlock(): void {
     const first = !engine.running;
     if (!engine.start() || !first) return;
-    engine.preload(sfxFiles);
+    engine.preload(filesOf(false));
+    if (late === 'yes') engine.preload(filesOf(true));
     refresh();
   }
 
@@ -281,6 +291,24 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     }
   }
 
+  /** Sounds of the fights come once the world stands, not with what it needs to stand. */
+  function loadLate(): void {
+    if (late !== 'no') return;
+    late = 'soon';
+    cancelLate = schedule(() => {
+      cancelLate = null;
+      late = 'yes';
+      if (engine.running) engine.preload(filesOf(true));
+    }, rules.late_load_s * 1000);
+  }
+
+  function soundAt(id: SfxId, at: Point2 | null): void {
+    if (!at) return play(id, 1, null);
+    const listenerYaw = options.listenerYaw?.() ?? null;
+    const from = placed(at, { listener, listenerYaw, rules });
+    if (from) play(id, from.gain, from.pan);
+  }
+
   function play(id: SfxId, gain: number, pan: number | null): void {
     if (disposed) return;
     // The quest sounds of M6.1 are optional in the manifest: silent without an entry.
@@ -315,6 +343,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       const areas = zone.id === undefined ? [] : zoneGuideOf(guide, zone.id).areas;
       director.setTowns(townSpots(zone, scene, rules, areas));
       refresh();
+      loadLate();
     },
     setSelfPosition(x, z) {
       listener = { x, z };
@@ -332,12 +361,18 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
         listener,
         listenerYaw: options.listenerYaw?.() ?? null,
         rules,
+        skills: skillSounds,
       });
       for (const sound of plan.sounds) play(sound.id, sound.gain, sound.pan);
       if (plan.ownCombat) director.markOwnCombat(now());
       if (plan.ownKilled) director.died();
       if (plan.ownCombat || plan.ownKilled) refresh();
     },
+    skillSound(skillId, part, at) {
+      const sound = skillSounds[skillId]?.[part];
+      if (sound !== undefined) soundAt(sound, at);
+    },
+    soundAt,
     levelUp() {
       if (disposed || cancelLevelUp) return;
       const ring = () => {
@@ -374,6 +409,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       cancelLinger?.();
       cancelLinger = null;
       cancelLevelUp?.();
+      cancelLate?.();
       engine.dispose();
     },
   };

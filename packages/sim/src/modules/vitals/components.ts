@@ -163,3 +163,10 @@ export interface RegenPause {
   untilMs: number;
 }
 export const RegenPause = defineComponent<RegenPause>('vitals.regen_pause');
+
+/** R2.1: damage it still takes before the health does (integer > 0), until then. Written only by ./shield.ts, never persisted. */
+export interface Shield {
+  points: number;
+  untilMs: number;
+}
+export const Shield = defineComponent<Shield>('vitals.shield');

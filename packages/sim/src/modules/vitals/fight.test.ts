@@ -25,6 +25,9 @@ import { movementModule } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { progressionModule } from '../progression';
 import { REST_COMMANDS, restModule } from '../rest';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { skillsModule, useSkill } from '../skills';
 import { Position, spatialModule } from '../spatial';
 import { spawnMobAt, spawnModule } from '../spawn';
@@ -40,6 +43,9 @@ const MODULES = [
   spawnModule,
   progressionModule,
   skillsModule,
+  gmModule,
+  hazardsModule,
+  marksModule,
   aiModule,
   locomotionModule,
   restModule,

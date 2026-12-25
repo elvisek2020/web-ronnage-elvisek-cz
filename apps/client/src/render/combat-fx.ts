@@ -12,6 +12,8 @@ export const FLASH_S = 0.22;
 /** Death: falling on the side (s), then fading out (s). */
 export const FALL_S = 0.4;
 export const FADE_S = 1.5;
+/** R2.1: words are read, not glanced at (s). */
+export const FLOAT_WORD_S = 1.5;
 /** Floating numbers rise this far (m) while fading over their lifetime (s). */
 export const FLOAT_S = 1;
 export const FLOAT_RISE_M = 1.2;
@@ -53,7 +55,19 @@ export function deathPose(elapsedS: number, fade = true): DeathPose {
  * Floating text styles: M3 damage numbers, M4 XP/SP gains and level-up texts, M7 heals (green
  * `+N`) and damage-over-time ticks (smaller numbers).
  */
-export type FloatingKind = 'damage' | 'crit' | 'miss' | 'taken' | 'xp' | 'level' | 'heal' | 'dot';
+export type FloatingKind =
+  | 'damage'
+  | 'crit'
+  | 'miss'
+  | 'taken'
+  | 'xp'
+  | 'level'
+  | 'heal'
+  | 'dot'
+  /** R2.1: what a shield took; a cast that was broken; one that nothing breaks. */
+  | 'absorbed'
+  | 'broken'
+  | 'held';
 
 export interface FloatingTextSpec {
   /** i18n key and params of the text (plain numbers use `null` key: the number itself). */
@@ -93,6 +107,20 @@ export function floatingTextFor(
   return { i18nKey: null, plain: String(amount), kind: taken ? 'taken' : 'damage' };
 }
 
+/**
+ * R2.1: everything that floats for one event: the loss of health, and beside it what the shield took. A blow that reached no
+ * health is no miss and no zero.
+ */
+export function floatingTextsFor(
+  event: CombatEventMessage,
+  selfId: number | null,
+): FloatingTextSpec[] {
+  const absorbed = event.heal === true || event.miss ? 0 : Math.round(event.absorbed ?? 0);
+  if (absorbed <= 0) return [floatingTextFor(event, selfId)];
+  const taken: FloatingTextSpec = { i18nKey: null, plain: String(absorbed), kind: 'absorbed' };
+  return event.dmg > 0 ? [floatingTextFor(event, selfId), taken] : [taken];
+}
+
 export interface FloatState {
   /** Height above the anchor (m). */
   rise: number;
@@ -103,11 +131,11 @@ export interface FloatState {
 
 /**
  * Rise and opacity of a floating number `ageS` after it appeared. Numbers spawned in the same
- * frame for the same entity are stacked by `slot` (0, 1, 2, ...) so they do not overlap.
+ * frame for the same entity are stacked by `slot` (0, 1, 2, ...) so they do not overlap. `lifeS`: words stay longer.
  */
-export function floatState(ageS: number, slot = 0): FloatState {
-  if (!(ageS >= 0) || ageS >= FLOAT_S) return { rise: 0, opacity: 0, alive: false };
-  const t = ageS / FLOAT_S;
+export function floatState(ageS: number, slot = 0, lifeS = FLOAT_S): FloatState {
+  if (!(ageS >= 0) || ageS >= lifeS) return { rise: 0, opacity: 0, alive: false };
+  const t = ageS / lifeS;
   return {
     rise: FLOAT_RISE_M * (1 - (1 - t) * (1 - t)) + slot * 0.35,
     // Fully visible for the first half, then fade.

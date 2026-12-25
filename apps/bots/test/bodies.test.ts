@@ -100,6 +100,23 @@ describe.skipIf(!existsSync(BUNDLE))('bodies', () => {
     expect(isReachable(grid, to.x, to.z)).toBe(true);
     expect(Math.hypot(to.x - fire.x, to.z - fire.z)).toBeLessThan(10);
   };
+  const markAt = ({ x, z }: { x: number; z: number }) => ({
+    id: 77,
+    source: 9,
+    skillId: 'skill.stomp',
+    side: 'mob',
+    shape: { kind: 'circle', r: 3 },
+    x,
+    z,
+    heading: 0,
+    remainingMs: 2400,
+    totalMs: 2400,
+  });
+  const expectOut = (to: Record<string, unknown> | undefined, from: { x: number; z: number }) => {
+    const metres = Math.hypot(Number(to?.x) - from.x, Number(to?.z) - from.z);
+    expect(metres).toBeGreaterThan(3);
+    expect(metres).toBeLessThan(5);
+  };
   const mob = (id: number, more: Record<string, unknown> = {}) => ({
     id,
     templateId: 'mob.meadow_vole',
@@ -239,6 +256,24 @@ describe.skipIf(!existsSync(BUNDLE))('bodies', () => {
       await vi.advanceTimersByTimeAsync(2000);
       expect(steps().length).toBeGreaterThanOrEqual(2);
       expect(steps().length).toBeLessThanOrEqual(3);
+      await bot.stop();
+    });
+
+    it('leaves a mark on the ground before anything else and goes on when it is over', async () => {
+      const bot = lifeBot();
+      await start(bot);
+      const here = { x: 62, z: 140 };
+      room.state.players.set(String(SELF), own(here));
+      room.sent.length = 0;
+      room.hear('ground_mark', markAt(here));
+      await vi.advanceTimersByTimeAsync(1400);
+      expect(room.kinds()).toContain('move_to');
+      expectOut(steps().at(-1), here);
+      const out = steps().at(-1)!;
+      room.state.players.set(String(SELF), own({ x: out.x, z: out.z }));
+      room.sent.length = 0;
+      await vi.advanceTimersByTimeAsync(400);
+      expect(room.sent).toEqual([]);
       await bot.stop();
     });
 
@@ -402,6 +437,13 @@ describe.skipIf(!existsSync(BUNDLE))('bodies', () => {
       await start(plain);
       await vi.advanceTimersByTimeAsync(30_000);
       expect(room.kinds()).toContain('attack');
+      // R2.1: neither does it leave a mark.
+      const { x, z } = room.state.players.get(String(SELF)) as { x: number; z: number };
+      room.hear('auto_attack', { target: 9 });
+      room.sent.length = 0;
+      room.hear('ground_mark', markAt({ x, z }));
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(room.kinds()).not.toContain('move_to');
       await plain.stop();
     });
 
@@ -418,6 +460,21 @@ describe.skipIf(!existsSync(BUNDLE))('bodies', () => {
       await vi.advanceTimersByTimeAsync(1000);
       expect(room.kinds()).toEqual(['move_to']);
       expectStepOff(steps()[0]);
+      await bot.stop();
+    });
+
+    it('leaves a mark on the ground out of a fight, the load tool does not', async () => {
+      const bot = loadBot({ mode: 'load', count: 2, place: 'spread', anchor: null });
+      await start(bot);
+      room.state.mobs.set('9', mob(9));
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(room.kinds()).toContain('attack');
+      const { x, z } = room.state.players.get(String(SELF)) as { x: number; z: number };
+      room.sent.length = 0;
+      room.hear('ground_mark', markAt({ x, z }));
+      await vi.advanceTimersByTimeAsync(1400);
+      expect(room.kinds()).toEqual(['move_to']);
+      expectOut(steps()[0], { x, z });
       await bot.stop();
     });
 

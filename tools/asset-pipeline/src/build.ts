@@ -47,6 +47,7 @@ import {
   recipeSources,
   splitSource,
 } from './recipes';
+import { processSound } from './sounds';
 
 export interface BuildOptions {
   /** Only recipes whose id matches (all when absent). */
@@ -95,6 +96,8 @@ async function runRecipe(
       return processFont(source, p);
     case 'copy':
       return processCopy(source, p);
+    case 'sound':
+      return processSound(p, recipe.pack, resolve);
     case 'far_tree':
       return processFarTree(source, p);
     case 'planned':

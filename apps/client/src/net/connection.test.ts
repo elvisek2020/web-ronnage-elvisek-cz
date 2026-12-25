@@ -824,49 +824,16 @@ describe('ZoneConnection running and ping (M4.5)', () => {
     expect(room.send.mock.calls).toEqual([['sit', { sit: true }]]);
   });
 
-  it('M7: forwards the skill, cast, effect and hotbar messages after their shape checks', async () => {
+  it('M7: forwards the effects after their shape check', async () => {
     const room = new FakeRoom();
-    const handlers = {
-      onSkills: vi.fn(),
-      onCooldowns: vi.fn(),
-      onSkillRejected: vi.fn(),
-      onCast: vi.fn(),
-      onCastEnd: vi.fn(),
-      onEffects: vi.fn(),
-      onHotbar: vi.fn(),
-      onHotbarRejected: vi.fn(),
-    };
+    const handlers = { onEffects: vi.fn() };
     const { connection } = setup([room], handlers);
     connection.start();
     await flush();
 
-    room.emit('skills', { known: ['skill.a'] });
-    room.emit('skills', 'nope');
-    room.emit('cooldowns', { gcdMs: 500, gcdTotalMs: 1000, entries: [] });
-    room.emit('skill_rejected', { skillId: 'skill.a', reason: 'cooldown' });
-    room.emit('cast', { skillId: 'skill.a', targetId: 4, castMs: 1500 });
-    room.emit('cast', { skillId: 'skill.a', castMs: -1 });
-    room.emit('cast_end', { skillId: 'skill.a', result: 'completed' });
     room.emit('effects', { entity: 4, list: [] });
-    room.emit('hotbar', { slots: [null, { type: 'action', id: 'sit' }] });
-    room.emit('hotbar_rejected', { slot: 2, reason: 'unavailable' });
-
-    expect(handlers.onSkills.mock.calls).toEqual([[{ known: ['skill.a'] }]]);
-    expect(handlers.onCooldowns.mock.calls).toEqual([
-      [{ gcdMs: 500, gcdTotalMs: 1000, entries: [] }],
-    ]);
-    expect(handlers.onSkillRejected.mock.calls[0]?.[0]).toMatchObject({ reason: 'cooldown' });
-    expect(handlers.onCast.mock.calls).toEqual([
-      [{ skillId: 'skill.a', targetId: 4, castMs: 1500 }],
-    ]);
-    expect(handlers.onCastEnd).toHaveBeenCalledTimes(1);
+    room.emit('effects', 'nope');
     expect(handlers.onEffects.mock.calls).toEqual([[{ entity: 4, list: [] }]]);
-    expect(handlers.onHotbar.mock.calls).toEqual([
-      [{ slots: [null, { type: 'action', id: 'sit' }] }],
-    ]);
-    expect(handlers.onHotbarRejected.mock.calls).toEqual([
-      [{ slot: 2, reason: 'unavailable', i18nKey: 'error.hotbar_unavailable' }],
-    ]);
   });
 
   it('M5.1: forwards event_state, event_progress and event_reward after their checks', async () => {
@@ -982,6 +949,46 @@ describe('ZoneConnection running and ping (M4.5)', () => {
     await connection.stop();
     (answer as ((ms: number) => void) | null)?.(50);
     expect(samples).toEqual([42]);
+  });
+
+  it('two who ask at once share one ping: the SDK keeps one start and one answer (R2.1)', async () => {
+    // As `Room.ping` of @colyseus/sdk 0.18 does it.
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    let started = 0;
+    let waits: ((ms: number) => void) | undefined;
+    const pong = () => {
+      waits?.(now - started);
+      waits = undefined;
+    };
+    const room = Object.assign(new FakeRoom(), {
+      ping: (callback: (ms: number) => void) => {
+        started = now;
+        waits = callback;
+      },
+    });
+    const { connection } = setup([room]);
+    connection.start();
+    await flush();
+    const samples: [string, number][] = [];
+    const ask = (who: string) => connection.ping((ms) => samples.push([who, ms]));
+    ask('monitor');
+    now += 150;
+    ask('marks');
+    now += 50;
+    pong();
+    expect(samples).toEqual([
+      ['monitor', 200],
+      ['marks', 200],
+    ]);
+    // An answer that got lost with the socket does not end the measuring.
+    ask('marks');
+    now += 6000;
+    ask('marks');
+    now += 80;
+    pong();
+    expect(samples.slice(2)).toEqual([['marks', 80]]);
+    vi.restoreAllMocks();
   });
 
   it('cannot ping with a room that has no ping (test fakes, old SDK)', async () => {

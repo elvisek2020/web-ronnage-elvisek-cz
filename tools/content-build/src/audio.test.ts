@@ -1,9 +1,11 @@
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { parseContentBundle } from '@ronnage/content-schema';
+import { AudioManifestSchema, parseContentBundle } from '@ronnage/content-schema';
 import { afterEach, describe, expect, it } from 'vitest';
+import { checkAudio } from './audio';
 import { checkContent, formatIssues } from './index';
+import { loadYamlFile } from './yaml-file';
 
 const REAL_CONTENT = resolve(import.meta.dirname, '../../../content');
 
@@ -86,5 +88,20 @@ sfx:
     if (result.ok) throw new Error('expected content check to fail');
     expect(result.issues.every((issue) => issue.file === 'audio.yaml')).toBe(true);
     expect(result.issues[0]?.line).toEqual(expect.any(Number));
+  });
+
+  it('R2.1: every skill of a fight has its sounds, and a sound of a skill that is gone is refused', async () => {
+    const loaded = await loadYamlFile(join(REAL_CONTENT, 'audio.yaml'), 'audio.yaml');
+    if (!loaded.ok) throw new Error('audio.yaml');
+    const value = AudioManifestSchema.parse(loaded.yaml.data);
+    const skills = Object.keys(value.skills ?? {});
+    expect(skills).toHaveLength(13);
+    // Nobody waits for them at the entry.
+    for (const sounds of Object.values(value.skills ?? {}))
+      for (const id of Object.values(sounds)) expect(value.sfx[id]?.late, id).toBe(true);
+    const known = new Map(skills.slice(1).map((id) => [id, null]));
+    expect(checkAudio({ value, source: loaded.yaml }, known).map(({ message }) => message)).toEqual(
+      [`unknown skill ${skills[0]}`],
+    );
   });
 });

@@ -2,6 +2,7 @@ import { TUTORIAL_KEY_ACTIONS } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '../../i18n/translator';
 import { defaultBindings, KEY_ACTION_IDS } from '../../input/keymap';
+import { setSecondPageNeeded } from '../../skills/bar-pages';
 import { testTutorial } from './test-fixtures';
 import { stepKeyParams, stepSettingParams, tutorialPanelContent } from './tutorial-panel';
 
@@ -105,6 +106,29 @@ describe('tutorial panel content', () => {
         ?.text;
     expect(text(true)).toBe('Běží, R = chůze');
     expect(text(false)).toBe('Teď chodí, R = běh');
+  });
+
+  it('R2.1: the step at the buttons beside the bar tells of its second page, only to whom it is of use', () => {
+    const steps = testTutorial().steps;
+    const stepIndex = steps.findIndex(
+      ({ trigger }) => trigger.type === 'open_panel' && trigger.panel === 'character',
+    );
+    const text = (index = stepIndex) =>
+      tutorialPanelContent(
+        testTutorial(),
+        { kind: 'step', stepIndex: index },
+        null,
+        (key, params) => `${key}${key === 'ui.skillbar.guide' ? JSON.stringify(params) : ''}`,
+        defaultBindings(),
+      )?.text;
+    const plain = steps[stepIndex]?.text_key;
+    expect(text()).toBe(plain);
+    setSecondPageNeeded(true);
+    expect(text()).toBe(
+      `${plain} ui.skillbar.guide{"how":"key","page_key":"ui.keybind.key.shift"}`,
+    );
+    expect(text(0)).toBe(steps[0]?.text_key);
+    setSecondPageNeeded(false);
   });
 
   it('done message and hidden view', () => {

@@ -44,6 +44,8 @@ export const SKILLS_ERRORS = {
   dead: 'dead',
   /** A cast is already running. */
   casting: 'casting',
+  /** R2.1: staggered by an interrupt. */
+  staggered: 'staggered',
   /** The skill's cooldown or the global cooldown is running. */
   cooldown: 'cooldown',
   /** Not enough MP (players only). */
@@ -63,12 +65,16 @@ export const SKILLS_ERRORS = {
   out_of_range: 'out_of_range',
   /** M4.16: out of range while held in place (seated): stand up first. */
   held: 'held',
+  /** R2.1: a `dash` towards somebody nearer than its `min_m`. */
+  too_close: 'too_close',
+  /** R2.1: a creature lays no mark that somebody inside could not leave (`isFairMark`). Never for players. */
+  no_way_out: 'no_way_out',
 } as const;
 export type SkillsError = (typeof SKILLS_ERRORS)[keyof typeof SKILLS_ERRORS];
 
 /** Why a cast ended without effect (protocol `CAST_INTERRUPT_REASONS`). */
 export type CastEndReason =
-  'moved' | 'target_lost' | 'out_of_range' | 'no_mana' | 'died' | 'damaged';
+  'moved' | 'target_lost' | 'out_of_range' | 'no_mana' | 'died' | 'damaged' | 'interrupted';
 
 /** M4.16: how a walk into range ended. `refused` = with `error` (the client gets `skill_rejected`). */
 export type SkillApproachEnd = 'used' | 'cancelled' | 'refused';

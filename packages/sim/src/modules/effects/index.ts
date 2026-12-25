@@ -8,18 +8,20 @@ import { BalanceSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
-import { ActiveEffects } from './components';
+import { ActiveEffects, StaggerGuard } from './components';
 import { subscribeEffects } from './subscriptions';
 import { effectsSystem } from './systems';
 
-export { ActiveEffects } from './components';
+export { ActiveEffects, StaggerGuard } from './components';
 export {
   applyEffect,
+  cleanse,
   clearEffects,
   effectFactorsOf,
   effectKey,
   effectsOf,
   isRooted,
+  isStaggered,
   removeEffect,
 } from './api';
 export {
@@ -29,6 +31,7 @@ export {
   type ActiveEffectKind,
   type EffectRemoveReason,
   type EffectSpec,
+  type Hold,
 } from './types';
 
 export const effectsModule: GameModule = {
@@ -37,7 +40,7 @@ export const effectsModule: GameModule = {
   contentSchemas: {
     balance: z.looseObject({ skills: BalanceSchema.shape.skills }),
   },
-  components: [ActiveEffects],
+  components: [ActiveEffects, StaggerGuard],
   systems: [effectsSystem],
   subscribe: subscribeEffects,
 };

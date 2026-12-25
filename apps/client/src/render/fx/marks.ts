@@ -1,5 +1,6 @@
 /**
- * Marks: light, runes and cracks on the ground. A grid laid on the ground at twenty-five places, one draw call for all. The drawings of `ZONE` are announced attacks (R2 „Souboje a Popeláři“): an area that fills up.
+ * Marks: light, runes and cracks on the ground. A grid laid on the ground at twenty-five places, one draw call for all.
+ * Announced attacks are not among them, they have a layer of their own (`render/ground-marks`).
  */
 import { FX_MARKS } from '@ronnage/content-schema';
 import { PlaneGeometry, ShaderMaterial } from 'three';
@@ -7,13 +8,6 @@ import { FxPool } from './pool';
 import { FX_BLENDING, FX_HEAD, FX_RUNE, type FxUniforms } from './shared';
 
 export type MarkDraw = (typeof FX_MARKS)[number];
-
-/** Shape of an announced attack; metres and degrees, `heading` of the mark is its axis. */
-export type ZoneShape =
-  | { readonly kind: 'circle'; readonly r: number }
-  | { readonly kind: 'cone'; readonly r: number; readonly deg: number }
-  | { readonly kind: 'line'; readonly len: number; readonly w: number }
-  | { readonly kind: 'ring'; readonly inner: number; readonly r: number };
 
 export interface Mark {
   x: number;
@@ -25,7 +19,7 @@ export interface Mark {
   lifeS: number;
   outS: number;
   writeS: number;
-  draw: MarkDraw | 'zone';
+  draw: MarkDraw;
   /** Radians, 0 = +z like the heading of an entity. */
   heading: number;
   spin: number;
@@ -42,15 +36,13 @@ export interface Mark {
 
 /** Longer than any visit: a mark that waits for its `release`. */
 const HELD_S = 1e6;
-const ZONE = FX_MARKS.length;
-const ZONE_KINDS = { circle: 0, cone: 1, line: 2, ring: 3 } as const;
 /** The ground is asked at the crossings of a net of 5 x 5, the one in the middle is the place of the mark. */
 const NET = 5;
 const NET_HALF = (NET - 1) / 2;
 const NET_MIDDLE = (NET * NET - 1) / 2;
-/** First vec4 of the heights, four crossings in each; the shape of an announced attack comes after them. */
+/** First vec4 of the heights, four crossings in each. */
 const NET_AT = 5;
-const SHAPE_AT = NET_AT + (NET * NET - 1) / 4;
+const VECTORS = NET_AT + (NET * NET - 1) / 4;
 const NET_HEIGHTS = Array.from({ length: NET * NET }, (_, i) => {
   if (i === NET_MIDDLE) return '0.0';
   const at = i < NET_MIDDLE ? i : i - 1;
@@ -72,13 +64,11 @@ attribute vec4 i7;
 attribute vec4 i8;
 attribute vec4 i9;
 attribute vec4 i10;
-attribute vec4 i${SHAPE_AT}; // shape of an announced attack
 varying vec2 vAt;
 flat varying vec4 vLook; // drawing, seed, age, radius
 flat varying vec3 vRun; // written share, light, share of its life
 flat varying vec4 vLight;
 flat varying vec4 vDeep;
-flat varying vec4 vShape;
 void main() {
   float age = uTime - i1.x;
   if ( age < 0.0 || age >= i1.y ) {
@@ -107,7 +97,6 @@ void main() {
   vRun = vec3( written, left, min( age / i1.y, 1.0 ) );
   vLight = vec4( i2.rgb * i2.w * uGain, i2.w );
   vDeep = vec4( i3.rgb * i2.w * uGain, i3.w );
-  vShape = i${SHAPE_AT};
 }
 `;
 
@@ -119,7 +108,6 @@ flat varying vec4 vLook;
 flat varying vec3 vRun;
 flat varying vec4 vLight;
 flat varying vec4 vDeep;
-flat varying vec4 vShape;
 const float TURN = 6.2831853;
 // A thin line with a soft light around it.
 float line( float at, float middle, float width ) { return fxBand( at, middle, width ) + 0.28 * fxBand( at, middle, width * 5.0 ); }
@@ -127,7 +115,7 @@ void main() {
   vec2 p = vAt;
   float r = length( p );
   float kind = vLook.x;
-  if ( r >= 1.0 && kind < ${ZONE.toFixed(1)} - 0.5 ) discard;
+  if ( r >= 1.0 ) discard;
   float seed = vLook.y;
   float age = vLook.z;
   float written = vRun.x;
@@ -254,39 +242,12 @@ void main() {
     bright = max( spoke, thread * 0.75 ) * left;
     deep = 0.16 * ( 1.0 - r ) * grow * left;
     dark = bright * 0.3;
-  } else if ( kind < 7.5 ) { // swirl
+  } else { // swirl
     float arms = 0.5 + 0.5 * cos( angle * 3.0 - log( r + 0.08 ) * 5.0 + seed * 6.0 );
     float shape = pow( arms, 8.0 ) * ( 0.55 + 0.45 * fxNoise( p * 7.0 + seed * 8.0 ) ) * smoothstep( 0.02, 0.25, r ) * ( 1.0 - smoothstep( 0.55, 1.0, r ) );
     float on = smoothstep( 0.0, 0.2, share ) * left;
     bright = shape * shape * on * 0.4;
     deep = ( shape * 0.85 + 0.16 * ( 1.0 - smoothstep( 0.0, 1.0, r ) ) ) * on;
-  } else { // an announced attack: filled from its source outwards, stripes inside, a bright edge
-    vec2 m = p * vLook.w;
-    float inside; // metres from the edge
-    float filled; // 0-1 from the source
-    if ( vShape.x < 0.5 ) {
-      inside = vShape.y - length( m );
-      filled = length( m ) / vShape.y;
-    } else if ( vShape.x < 1.5 ) {
-      float side = ( vShape.z - abs( angle ) ) * length( m );
-      inside = min( vShape.y - length( m ), vShape.z < 1.57 ? sin( clamp( vShape.z - abs( angle ), -1.57, 1.57 ) ) * length( m ) : side );
-      filled = length( m ) / vShape.y;
-    } else if ( vShape.x < 2.5 ) {
-      inside = min( vShape.z - abs( m.x ), min( m.y, vShape.y - m.y ) );
-      filled = m.y / vShape.y;
-    } else {
-      inside = min( vShape.y - length( m ), length( m ) - vShape.z );
-      filled = ( length( m ) - vShape.z ) / ( vShape.y - vShape.z );
-    }
-    if ( inside < - 0.12 ) discard;
-    float body = smoothstep( 0.0, 0.05, inside );
-    float stripe = smoothstep( 0.32, 0.5, abs( fract( ( m.x + m.y ) * 0.9 - age * 0.25 ) - 0.5 ) );
-    float on = step( filled, written );
-    deep = body * ( 0.12 + 0.12 * stripe + on * ( 0.2 + 0.14 * stripe ) ) + 0.5 * exp( - inside * inside * 18.0 ) * body;
-    bright = fxBand( inside, 0.03, 0.045 ) + body * fxBand( filled, written, 0.03 );
-    float keep = min( age * 6.0, 1.0 ) * left;
-    bright *= keep;
-    deep *= keep;
   }
   float cover = clamp( dark + ( bright + deep ) * vDeep.a, 0.0, 1.0 );
   vec3 color = vLight.rgb * bright + vDeep.rgb * deep;
@@ -306,7 +267,7 @@ export class Marks {
   ) {
     this.pool = new FxPool(
       capacity,
-      SHAPE_AT + 1,
+      VECTORS,
       new PlaneGeometry(1, 1, 8, 8),
       new ShaderMaterial({
         name: 'fx:marks',
@@ -337,28 +298,15 @@ export class Marks {
   }
 
   /** The place it got, for `move` and `release`. */
-  add(m: Mark, nowS: number, shape?: ZoneShape): number {
+  add(m: Mark, nowS: number): number {
     const { pool } = this;
     const lifeS = Number.isFinite(m.lifeS) ? m.lifeS : HELD_S;
     const at = pool.take(nowS, m.bornS + lifeS);
     pool.set(at, 1, m.bornS, lifeS, m.outS, m.writeS);
     pool.set(at, 2, m.r, m.g, m.b, m.strength);
     pool.set(at, 3, m.r2, m.g2, m.b2, m.solid);
-    pool.set(at, 4, m.draw === 'zone' ? ZONE : FX_MARKS.indexOf(m.draw), m.seed, m.heading, m.spin);
+    pool.set(at, 4, FX_MARKS.indexOf(m.draw), m.seed, m.heading, m.spin);
     this.move(at, m.x, m.y, m.z, m.radiusM);
-    if (!shape) pool.set(at, SHAPE_AT, 0, 0, 0, 0);
-    else {
-      const reach = shape.kind === 'line' ? shape.len : shape.r;
-      const third =
-        shape.kind === 'cone'
-          ? (shape.deg * Math.PI) / 360
-          : shape.kind === 'line'
-            ? shape.w / 2
-            : shape.kind === 'ring'
-              ? shape.inner
-              : 0;
-      pool.set(at, SHAPE_AT, ZONE_KINDS[shape.kind], reach, third, 0);
-    }
     return at;
   }
 

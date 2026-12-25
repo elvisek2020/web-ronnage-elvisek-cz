@@ -184,12 +184,14 @@ export function castProjectionOf(cast: CastState | null): { casting: string; cas
 
 /**
  * Change detection of an entity's effects: sorted `key:expiresAtMs:appliedAtMs` (a refresh changes
- * the times, an expiry removes the key). Remaining times are not part of it: the client counts
- * them down itself.
+ * the times, an expiry removes the key, a cleanse may take only the root off). Remaining times are not part of it: the
+ * client counts them down itself.
  */
 export function effectsDigest(effects: readonly ActiveEffect[]): string {
   return effects
-    .map((effect) => `${effect.key}:${effect.expiresAtMs}:${effect.appliedAtMs}`)
+    .map(({ key, expiresAtMs, appliedAtMs, root }) =>
+      [key, expiresAtMs, appliedAtMs, ...(root ? ['root'] : [])].join(':'),
+    )
     .sort()
     .join('|');
 }
@@ -203,6 +205,7 @@ export function effectViewOf(effect: ActiveEffect, nowMs: number): EffectView {
     totalMs: effect.durationMs,
   };
   if (effect.root) view.root = true;
+  if (effect.stagger) view.stagger = true;
   return view;
 }
 
@@ -228,8 +231,18 @@ export function effectsMessageOf(
 
 /** `skills.hit` -> a `combat_events` entry with `skill` (same fields as a swing otherwise). */
 export function skillHitEventOf(event: SimEvents['skills.hit']): CombatEventMessage {
-  const { src, dst, skillId, dmg, crit, miss, killed } = event;
-  return { src, dst, skill: skillId, dmg, crit, miss, killed };
+  const { src, dst, skillId, dmg, crit, miss, killed, mark, absorbed } = event;
+  return {
+    src,
+    dst,
+    skill: skillId,
+    dmg,
+    crit,
+    miss,
+    killed,
+    ...(mark ? { mark } : {}),
+    ...(absorbed ? { absorbed } : {}),
+  };
 }
 
 /** `skills.healed` -> an entry with `heal: true` (`dmg` = HP restored). */
@@ -263,6 +276,7 @@ export function periodicEventOf(event: SimEvents['effects.ticked']): CombatEvent
     periodic: true,
   };
   if (event.kind === 'hot') entry.heal = true;
+  if (event.absorbed) entry.absorbed = event.absorbed;
   return entry;
 }
 

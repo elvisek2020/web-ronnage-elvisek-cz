@@ -206,3 +206,12 @@ export function periodicAmount(
   const raw = ((effect.power + atk * effect.scaling) * k) / (k + def);
   return Math.max(rules.combat.min_damage, Math.round(raw));
 }
+
+/** R2.1: how much damage a shield takes: round(power + max(0, stat) × scaling), at least 0. No rolls. */
+export function shieldAmount(
+  caster: { pdef: number; matk: number },
+  effect: { power: number; scaling: number; stat: 'pdef' | 'matk' },
+): number {
+  const points = Math.round(effect.power + Math.max(0, caster[effect.stat]) * effect.scaling);
+  return Number.isFinite(points) ? Math.max(0, points) : 0;
+}

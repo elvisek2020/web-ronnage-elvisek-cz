@@ -15,18 +15,19 @@ slavnost jsou zlaté, nájezd rudý. Nic velkého nestojí před tvorem, světlo
 
 ## Kdo co dělá
 
-| Soubor                               | Co v něm je                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `content/visuals/effects.yaml`       | všechna čísla: palety, podoby (`looks`), rodiny dovedností, dovednosti, okamžiky, velikost zásob |
-| `render/fx/action-effects.ts`        | `ActionEffects`: co se stalo → která podoba se zahraje. Jediné místo, které ví něco o hře        |
-| `render/fx/fx-stage.ts`              | `FxStage`: knihovna, `play`, `fly`, `begin`/`end`, `zone`                                        |
-| `render/fx/looks.ts`                 | podoby připravené k hraní, výběr podle dovednosti a rodiny, délka letu                           |
-| `render/fx/{marks,motes,ribbons}.ts` | tři shadery: značky na zemi, částice, stuhy; každý je jedno kreslicí volání                      |
-| `render/fx/pool.ts`                  | `FxPool`: místa v jedné vyrovnávací paměti, zapisuje se jen při začátku, pohyb počítá shader     |
-| `render/fx/runes.ts`                 | šestnáct vlastních znaků jako pole vzdáleností, textura vzniká v kódu                            |
-| `render/soft-ring.ts`                | tenké světlo místo plochého kruhu: vlastní postava, cíl, kořist, cíl cesty                       |
-| `render/atmosphere/night-lights.ts`  | `FLASH_LIGHTS`: dvě lampy noci půjčené na chvíli efektům                                         |
-| `features/effects/feature.ts`        | co jádro světu neříká: kdo koho čím udeřil, které účinky začaly, jak jde úkol                    |
+| Soubor                               | Co v něm je                                                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `content/visuals/effects.yaml`       | všechna čísla: palety, podoby (`looks`), rodiny dovedností, dovednosti, okamžiky, velikost zásob               |
+| `render/fx/action-effects.ts`        | `ActionEffects`: co se stalo → která podoba se zahraje. Jediné místo, které ví něco o hře                      |
+| `render/fx/fx-stage.ts`              | `FxStage`: knihovna, `play`, `fly`, `begin`/`end`, `zone`                                                      |
+| `render/fx/looks.ts`                 | podoby připravené k hraní, výběr podle dovednosti a rodiny, délka letu                                         |
+| `render/fx/{marks,motes,ribbons}.ts` | tři shadery: značky na zemi, částice, stuhy; každý je jedno kreslicí volání                                    |
+| `render/fx/pool.ts`                  | `FxPool`: místa v jedné vyrovnávací paměti, zapisuje se jen při začátku, pohyb počítá shader                   |
+| `render/ground-marks/`               | ohlášené útoky, pasti a žhavá místa na zemi: vlastní vrstva, jeden mesh na plochu ([níž](#plochy-na-zemi-r21)) |
+| `render/fx/runes.ts`                 | šestnáct vlastních znaků jako pole vzdáleností, textura vzniká v kódu                                          |
+| `render/soft-ring.ts`                | tenké světlo místo plochého kruhu: vlastní postava, cíl, kořist, cíl cesty                                     |
+| `render/atmosphere/night-lights.ts`  | `FLASH_LIGHTS`: dvě lampy noci půjčené na chvíli efektům                                                       |
+| `features/effects/feature.ts`        | co jádro světu neříká: kdo koho čím udeřil, které účinky začaly, jak jde úkol                                  |
 
 ## Podoba (`looks`)
 
@@ -34,6 +35,7 @@ Podoba = paleta (`light`, `deep`, `matter`) a 1–8 vrstev:
 
 - `mark` – na zemi: `flash`, `runes`, `plates`, `wave`, `cracks`, `frost`, `web`, `swirl`. Leží na terénu podle sítě 5 × 5 výšek.
 - `motes` – částice: `glow`, `spark`, `rune`, `smoke`, `chip`, `leaf`, `glint`, `shell`. `way: in` = sbíhají se do středu, `follow` = jdou s tělem.
+  `way: along` = rodí se podél čáry před sebou (`spread_m` od–do, `aside_m` do stran, `along_mps` jak rychle po ní běží).
 - `ribbon` – stuha: `slash` (oblouk zbraně, drápy), `bolt` (let k cíli), `helix` (stoupá kolem těla), `pillar` (sloup světla).
 - `light` – skutečné světlo, půjčené z lamp noci.
 
@@ -62,7 +64,13 @@ přesně po dobu sesílání. Metry platí pro člověka, větší tělo má efe
 | truhla správce             | otevřené okno → `showMomentAt`                                          | `chest_open`                                                         |
 | nájezdník přišel, popálení | nový tvor s `eventMob`; `showBurn`                                      | `raider_comes`, `burn`                                               |
 
-- **Pořadí:** `host.hear('combat_events')` běží před kreslením ran v `app.ts`, takže `ActionEffects` ví, čím kdo udeřil, dřív, než přijde `showSwing`.
+| plocha na zemi udeří (R2.1) | `ground_mark_end` `landed` → `showMomentAt('skill.…')` | `land` dovednosti na místě plochy, i když v ní nikdo nestál |
+| štít vzal ránu | `showStrikes` (`absorbed`) | `absorbed`, u každého v dohledu |
+
+- **Štít (R2.1)** server neposílá mezi účinky. Funkce `effects` ho k vlastním účinkům přidá sama (`FIGHTS.shield()`), takže má `gain` a `aura` jako
+  každé jiné posílení. Rána, kterou vzal celou, se kreslí jako minutá: tělo se nerozsvítí, svítí jen štít.
+- **Jeden rozmach, víc zasažených** (Rozmach): `release` hraje jednou, směrem do středu všech, které zasáhl.
+- **Pořadí:** rány kreslí funkce `strikes`, poslední z těch, které slyší `combat_events`, takže `ActionEffects` ví, čím kdo udeřil, dřív, než přijde `showSwing`.
 - **Kdo střílí:** rozhoduje třída (`attack_anim: cast`, `PlayerFigures.shoots`), nikdy vzdálenost: mág vedle tvora nemá čím seknout a strážce, který
   dobíhá prchajícího, nemá čím střelit. Dovednost letí, kdykoli má `fly`.
 - **Kdy rána dopadne:** `flight.contact_s` po začátku rozmachu (tehdy je zbraň v klipu před postavou, oblouky v YAML na to mají `delay_s`), střela
@@ -111,13 +119,39 @@ v [client-touch.md](client-touch.md#rychlost) („Rychlost“).
 - **Nová dovednost:** nic, hraje podobu své rodiny (`vfx`). Vlastní vzhled = řádek ve `skills` a případně nová podoba. Test hlídá, že každá
   dovednost obsahu svůj řádek má.
 - **Nový okamžik:** jméno do `FX_MOMENTS`, řádek v `moments`, volání `world.showOwnMoment(…)` nebo `showMomentAt(…)` z funkce.
-- **Oznámený útok na zemi (R2):** `FxStage.zone(tvar, místo, barvy, teď, za jak dlouho se naplní)`; tvary `circle`, `cone`, `line`, `ring`. Plní se od
-  zdroje, má pruhy a světlý okraj, nehýbe se a kreslí se i na `low`. Zatím ho nic nevolá.
+- **Nový ohlášený útok:** plochu nakreslí vrstva sama podle tvaru; dovednost potřebuje jen `cast` (co se děje kolem tvora), `land` (co přijde, přes celou plochu)
+  a malý `hit` (kdo v ní stál), v `content/audio.yaml` řádek ve `skills`.
 - **Nové kreslení** (další `draw`): větev ve shaderu a jméno v poli `FX_MARKS`, `FX_MOTES` nebo `FX_RIBBONS`; pořadí v poli je číslo větve.
 - Světlo samo na světlé dlažbě zmizí: písmo na zemi má proto pod sebou slabý stín (`dark`). Částice musí skončit dřív než její čtverec.
+- Obláček (`smoke`) k zemi řídne podle výšky (`vHigh`), jinak by ho země uťala rovnou čarou.
 - GLSL: `smoothstep` jen s rostoucími mezemi (opačné jsou podle normy nedefinované), pokles piš `1.0 - smoothstep(…)`.
 
+## Plochy na zemi (R2.1)
+
+`render/ground-marks/` ([R2 §6](../milestones/R2.md)): `layer.ts` (co tam leží a dohasíná), `net.ts` (síť po terénu), `material.ts` (vzhled), čísla `ground`
+v `effects.yaml`. Na zemi leží po bodech asi 0,7 m od sebe, síť 5 × 5 výšek ostatních značek by čtrnáctimetrovou čáru v kopci zakopala.
+
+**Jediné pravidlo: svítící okraj = ještě to platí.** Co udeřilo nebo bylo přerušeno, okraj nemá.
+
+| Co leží na zemi         | Jak se pozná bez barvy                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| ohlášený útok           | po okraji běží světlo, pruhy jdou ven (u čáry šipky), čelo výplně za sebou nechává žár, poslední pětina tepe           |
+| – stojím v něm          | okraj se rozšíří a tepe (`danger_s`, s omezeným pohybem jen svítí); prvních pět ploch postavy navíc „Uhni!“ nad lištou |
+| – kruh s volným středem | klidná tyrkysová čára kolem místa, kam rána nedosáhne                                                                  |
+| past                    | runový kruh, který se píše, dokud není natažená; pak otevřené čelisti a pomalý dech. Když sklapne, čelisti se zavřou   |
+| žhavé místo             | uhlíky v tmavé kůře jako v kotli, nic se nehýbe ven                                                                    |
+| udeřilo                 | záblesk přes celou plochu a 0,7 s spálená země, k tomu `land` dovednosti                                               |
+| přerušené, vypršelo     | rozpadne se, nebo zhasne                                                                                               |
+
+- Oranžová = nepřítel, barva třídy = hráč. Třída, jejíž odstín je blíž než `apart_deg` k oranžové (strážce), má náhradní barvu `player`.
+- Jedna plocha = jedno kreslicí volání, dohasínání je tentýž mesh. Na `low` je to stejné. Jen kreslí: kdo byl zasažený, říká server.
+- Mrtvou postavu okraj z plochy nevolá. Co udeřilo, když byla karta skrytá, po návratu už nezazáří.
+- **Změřeno** (1373 × 889, `medium`, Mac mini M4, deset bojujících, šest ploch naráz včetně kruhu 12 m): 6 volání, asi 0,2 ms grafiky za všechny (desetkrát
+  přes sebe, aby to bylo vidět), 0,015 ms výpočtu na snímek.
+
 ## Testy
+
+`render/ground-marks/layer.test.ts` (síť drží celý tvar, okraj pod nohama, past, dohasínání, barva strážce), scéna `client-fights`.
 
 `render/fx/pool.test.ts`, `fx-stage.test.ts` (tři volání, tisíc efektů nic nenechá, skrytá karta, kvalita, omezený pohyb, lampy, uvolnění),
 `action-effects.test.ts` (co se kdy zahraje), `features/effects/feature.test.ts`, `tools/content-build/src/effects.test.ts` (nad skutečným YAML).

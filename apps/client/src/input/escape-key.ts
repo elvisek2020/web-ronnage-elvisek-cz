@@ -24,18 +24,16 @@ export interface EscapeKeyLike {
   ctrlKey: boolean;
   metaKey: boolean;
   altKey: boolean;
-  shiftKey: boolean;
   isComposing?: boolean;
 }
 
-/** Escape without modifiers and outside an IME composition. */
+/** Escape without modifiers and outside an IME composition. Shift is a key of the game: it holds a page of the bar (R2.1). */
 export function isPlainEscape(event: EscapeKeyLike): boolean {
   return (
     event.key === 'Escape' &&
     !event.ctrlKey &&
     !event.metaKey &&
     !event.altKey &&
-    !event.shiftKey &&
     event.isComposing !== true
   );
 }

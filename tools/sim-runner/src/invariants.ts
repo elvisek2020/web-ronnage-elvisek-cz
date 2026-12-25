@@ -10,12 +10,15 @@ import {
   AutoAttack,
   Casting,
   Dead,
+  effectsOf,
   Inventory,
   inventorySnapshotOf,
   isInventoryBusy,
   Loot,
   pendingMutations,
   Experience,
+  GroundMark,
+  HazardPatch,
   Health,
   Immobile,
   InZone,
@@ -32,6 +35,7 @@ import {
   REST_HOLD,
   Run,
   runStateOf,
+  Shield,
   Sitting,
   SkillApproach,
   Steer,
@@ -915,6 +919,95 @@ function skillApproachValid(): Invariant {
   };
 }
 
+/**
+ * `mark_still` (R2.1, ADR 0088): a mark on the ground never moves, belongs to the running cast of its creature and is gone
+ * when its time is over; so is a burning patch.
+ */
+function markStill(): Invariant {
+  const seen = new Map<EntityId, { x: number; z: number }>();
+  return {
+    id: 'mark_still',
+    check({ world }, report) {
+      if (!registered(world, GroundMark)) return null;
+      const offenders: string[] = [];
+      for (const id of seen.keys()) if (!world.exists(id)) seen.delete(id);
+      for (const id of [...world.query(GroundMark), ...world.query(HazardPatch)]) {
+        const { x, z } = world.require(id, Position);
+        const first = seen.get(id) ?? { x, z };
+        seen.set(id, first);
+        if (first.x !== x || first.z !== z)
+          offenders.push(`#${id} moved to (${fmt(x)}, ${fmt(z)})`);
+        const mark = world.get(id, GroundMark);
+        // A trap waits by itself, but not without its owner.
+        if (mark?.armsMs !== undefined) {
+          const hasOwner = world.exists(mark.source) && !world.has(mark.source, Dead);
+          if (!hasOwner) offenders.push(`#${id} without its owner #${mark.source}`);
+        } else if (mark && world.get(mark.source, Casting)?.mark !== id) {
+          offenders.push(`#${id} without the cast of #${mark.source}`);
+        }
+        const untilMs = mark?.landsMs ?? world.get(id, HazardPatch)?.untilMs ?? 0;
+        if (untilMs <= report.nowMs) offenders.push(`#${id} is over since ${untilMs}`);
+      }
+      return offenders.length === 0 ? null : `marks on the ground: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** `shield_non_negative` (R2.1): a shield is a whole number above nothing, on somebody alive, and gone when its time is over. */
+function shieldNonNegative(): Invariant {
+  return {
+    id: 'shield_non_negative',
+    check({ world }, report) {
+      if (!registered(world, Shield)) return null;
+      const offenders = world.query(Shield).filter((entity) => {
+        const { points, untilMs } = world.require(entity, Shield);
+        const isWhole = Number.isInteger(points) && points > 0;
+        return !isWhole || world.has(entity, Dead) || untilMs <= report.nowMs;
+      });
+      return offenders.length === 0 ? null : `shields: ${listed(offenders.map((id) => `#${id}`))}`;
+    },
+  };
+}
+
+/**
+ * `stagger_bounded` (R2.1): whoever is staggered neither walks, casts nor strikes, and nobody is staggered again within
+ * `balance.skills.stagger_immune_s` after the last time.
+ */
+function staggerBounded(content: ContentBundle): Invariant {
+  const restMs = (content.balance.skills.stagger_immune_s ?? 0) * 1000;
+  /** Until when, and when it began, by entity. */
+  const last = new Map<EntityId, { fromMs: number; untilMs: number }>();
+  return {
+    id: 'stagger_bounded',
+    check({ world }, report) {
+      if (!registered(world, ActiveEffects)) return null;
+      const offenders: string[] = [];
+      const held = new Set<EntityId>();
+      for (const id of last.keys()) if (!world.exists(id)) last.delete(id);
+      for (const entity of world.query(ActiveEffects)) {
+        const stagger = effectsOf(world, entity).find((effect) => effect.stagger === true);
+        if (!stagger) continue;
+        held.add(entity);
+        const before = last.get(entity);
+        if (before && before.fromMs !== stagger.appliedAtMs) {
+          const restedMs = stagger.appliedAtMs - before.untilMs;
+          if (restedMs < restMs) offenders.push(`#${entity} again after ${restedMs} ms`);
+        }
+        last.set(entity, { fromMs: stagger.appliedAtMs, untilMs: stagger.expiresAtMs });
+        if (world.has(entity, MovePath)) offenders.push(`#${entity} walks`);
+        if (world.has(entity, Casting)) offenders.push(`#${entity} casts`);
+      }
+      for (const event of report.events) {
+        if (event.type !== 'combat.attack_resolved' || !held.has(event.payload.src)) continue;
+        const from = last.get(event.payload.src)?.fromMs ?? 0;
+        // A blow of the tick in which the stagger came may have been struck before it.
+        if (from < report.nowMs) offenders.push(`#${event.payload.src} strikes`);
+      }
+      return offenders.length === 0 ? null : `staggered: ${listed(offenders)}`;
+    },
+  };
+}
+
 /** Fresh instances of the skill invariants (docs/milestones/M7.md §7.4, M4.16.md §3). */
 export function createSkillInvariants(content: ContentBundle): Invariant[] {
   return [
@@ -923,6 +1016,9 @@ export function createSkillInvariants(content: ContentBundle): Invariant[] {
     effectsCapped(content),
     castNotMoving(),
     skillApproachValid(),
+    markStill(),
+    shieldNonNegative(),
+    staggerBounded(content),
   ];
 }
 

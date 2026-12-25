@@ -24,4 +24,4 @@ xp: 12034
 sp: 1003
 drop_table: drop.stoneback_colossus
 respawn_s: 600
-skills: [skill.shell_harden]
+skills: [skill.ground_stomp, skill.shell_harden]

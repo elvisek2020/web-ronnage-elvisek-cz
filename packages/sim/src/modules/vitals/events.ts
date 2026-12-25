@@ -2,7 +2,10 @@ import type { EntityId } from '../../core';
 
 declare module '../../core/events' {
   interface SimEvents {
-    /** `applyDamage` lowered HP (amount > 0). Emitted before `vitals.died` of the same hit. */
+    /**
+     * `applyDamage`: a blow arrived. `amount` = HP lost, 0 when the shield took everything (R2.1); it ends sitting, talking
+     * and travelling all the same. Emitted before `vitals.died` of the same hit.
+     */
     'vitals.damaged': {
       entity: EntityId;
       /** Attacker, null for environmental damage. */
@@ -12,7 +15,11 @@ declare module '../../core/events' {
       maxHp: number;
       /** M4.18: the ground did it: no fight, `source` null. */
       hazard?: string;
+      /** R2.1: what the shield took on top of `amount`. */
+      absorbed?: number;
     };
+    /** R2.1: a shield came, took a blow or is gone (`shieldOf` tells what is left). */
+    'vitals.shield_changed': { entity: EntityId };
     /** HP reached 0: `Dead` added, movement stopped and `Immobile` set. */
     'vitals.died': {
       entity: EntityId;

@@ -2,7 +2,7 @@
  * What happens in the game → which look of content/visuals/effects.yaml plays (docs/modules/client-effects.md). It only shows
  * what the server said; `WorldView` and the feature `effects` tell it. The stage draws, the numbers live in the YAML.
  */
-import type { EffectsVisuals, FxMoment } from '@ronnage/content-schema';
+import type { EffectsVisuals, FxMoment, FxNamedMoment } from '@ronnage/content-schema';
 import type { CombatEventMessage, EffectsMessage } from '@ronnage/protocol';
 import type { Color } from 'three';
 import { type Scene } from 'three';
@@ -66,6 +66,10 @@ export interface ActionEffectsOptions {
   readonly now?: () => number;
 }
 
+/** The skill whose mark strikes, null = a moment with a name. */
+const skillOfMoment = (moment: FxMoment): string | null =>
+  moment.startsWith('skill.') ? moment : null;
+
 /** A blow of the combat message on its way through `swing` and `impact`. */
 interface Blow {
   readonly event: CombatEventMessage;
@@ -121,6 +125,12 @@ export class ActionEffects {
         const blow = this.blows.find((one) => one.event === event)!;
         this.release(blow, this.world.bodyOf(event.src), this.world.bodyOf(event.dst));
       }
+      // R2.1: a shield took it, or a part of it.
+      if (event.absorbed !== undefined && event.absorbed > 0) {
+        const { contact_s } = this.looks.visuals.flight;
+        const swung = event.periodic !== true && event.hazard === undefined && event.mark !== true;
+        this.moment('absorbed', event.dst, swung ? contact_s : 0);
+      }
     }
   }
 
@@ -141,6 +151,8 @@ export class ActionEffects {
         event.periodic !== true,
     );
     if (blow) blow.swung = true;
+    // R2.1: it came out of the ground, there and then; the place itself shows it (`land`).
+    if (blow?.event.mark === true) return 0;
     if (!from) {
       // Whoever strikes stands out of sight: only the mark is seen (a skill has its own, `impact`).
       if (!miss && blow?.event.skill === undefined)
@@ -200,16 +212,38 @@ export class ActionEffects {
   private release(blow: Blow, from: Body | null, to: Body | null): void {
     const { skill = '', src } = blow.event;
     if (!from || !to || skill === '') return;
-    const heading = Math.atan2(to.x - from.x, to.z - from.z);
     const nowMs = this.now();
-    this.stage.play(this.skill(skill, 'release'), from, nowMs, {
-      heading,
-      entityId: src,
-    });
+    // R2.1: one swing that hits several bodies goes through the middle of them, once.
+    const swing = this.blows.filter(
+      ({ event }) =>
+        event.src === src &&
+        event.skill === skill &&
+        event.periodic !== true &&
+        event.heal === blow.event.heal &&
+        (event.heal !== true || event.dst !== src),
+    );
+    if (swing[0] === blow)
+      this.stage.play(this.skill(skill, 'release'), from, nowMs, {
+        heading: this.towards(from, swing),
+        entityId: src,
+      });
     const leastS = this.looks.visuals.flight.contact_s;
     const fly = this.skill(skill, 'fly');
     if (fly) blow.arrivesS = this.stage.fly(fly, from, to, nowMs, { entityId: src, leastS });
     else if (blow.event.heal !== true) blow.arrivesS = leastS;
+  }
+
+  /** The middle direction from a body to all who are struck. */
+  private towards(from: Body, blows: readonly Blow[]): number {
+    let [x, z] = [0, 0];
+    for (const { event } of blows) {
+      const to = this.world.bodyOf(event.dst);
+      if (!to) continue;
+      const metres = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+      x += (to.x - from.x) / metres;
+      z += (to.z - from.z) / metres;
+    }
+    return Math.atan2(x, z);
   }
 
   // --- what lasts ---------------------------------------------------------------------------------
@@ -291,7 +325,7 @@ export class ActionEffects {
   /** A look with a name at a body. */
   moment(moment: FxMoment, entityId: number, delayS = 0): void {
     this.at(entityId, (body) =>
-      this.stage.play(this.looks.moment(moment), body, this.now(), {
+      this.stage.play(this.lookOf(moment), body, this.now(), {
         entityId,
         delayS,
         heading: this.world.headingOf(entityId),
@@ -362,9 +396,9 @@ export class ActionEffects {
     this.stage.play(this.looks.moment('picked'), by, nowMs, { color, delayS });
   }
 
-  /** Something without a body of its own opens or wakes at a place. */
+  /** Something without a body of its own opens or wakes at a place, or a mark on the ground strikes there (R2.1). */
   atPlace(moment: FxMoment, x: number, z: number, heading = 0): void {
-    this.stage.play(this.looks.moment(moment), this.thing(x, z), this.now(), { heading });
+    this.stage.play(this.lookOf(moment), this.thing(x, z), this.now(), { heading });
   }
 
   /** Every frame, after the figures moved. `covered` = nobody sees the world. */
@@ -408,6 +442,13 @@ export class ActionEffects {
   dispose(): void {
     this.clear();
     this.stage.dispose();
+  }
+
+  private lookOf(moment: FxMoment) {
+    const skillId = skillOfMoment(moment);
+    return skillId === null
+      ? this.looks.moment(moment as FxNamedMoment)
+      : this.skill(skillId, 'land');
   }
 
   private skill(skillId: string, part: SkillPart, vfx = this.world.familyOf(skillId)) {

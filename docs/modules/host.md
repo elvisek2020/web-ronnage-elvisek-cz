@@ -23,12 +23,12 @@ pořadí.
 | `features/<id>/feature.ts` | připojení jedné funkce: vytvoří adaptér a řekne, který háček co volá                                                                |
 | `features/<id>/public.ts`  | jediné, co smí z funkce vidět jiná funkce (dnes žádná nepotřebuje, sdílené tokeny jsou v `host/tokens.ts`)                          |
 
-Dnešní funkce: `inventory` → `events` → `world` → `npc` → `quests` → `hazards` → `chest` (truhly, [chest.md](chest.md)) → `walkers` (lidé na cestách, [walkers.md](walkers.md)) → `worn`
+Dnešní funkce: `inventory` → `bar` (lišta akcí, [bar.md](bar.md)) → `events` → `world` → `npc` → `quests` → `hazards` → `chest` (truhly, [chest.md](chest.md)) → `fights` (plochy na zemi, [marks.md](marks.md)) → `walkers` (lidé na cestách, [walkers.md](walkers.md)) → `worn`
 (co je na postavě vidět, [client-armour.md](client-armour.md)). Pravidla a zprávy každé z nich drží dál její
-adaptér `rooms/zone-<id>.ts`, u tří posledních rovnou v její složce (`features/chest/zone-chest.ts`, `features/walkers/zone-walkers.ts`, `features/worn/zone-worn.ts`).
+adaptér `rooms/zone-<id>.ts`, u `bar` a čtyř posledních rovnou v její složce (`features/bar/zone-bar.ts`, `features/chest/zone-chest.ts`, `features/fights/zone-marks.ts`, `features/walkers/zone-walkers.ts`, `features/worn/zone-worn.ts`).
 
 **V místnosti záměrně zůstává** vstup a jeho kontroly, přítomnost, převzetí, bojové setrvání, `RecentLeave`, ukládání postavy a
-značky XP, projekce, pohyb, boj, dovednosti, lišta, chat, super režim, boti, telemetrie a údržba.
+značky XP, projekce, pohyb, boj, dovednosti, chat, super režim, boti, telemetrie a údržba.
 
 ## Pořadí
 
@@ -38,7 +38,7 @@ značky XP, projekce, pohyb, boj, dovednosti, lišta, chat, super režim, boti, 
   žhavou zemí se při bojovém setrvání řadí před zrušení cesty.
 - Výsledek drží `apps/server/test/__golden__/hook-order.txt`. Změněný řádek je změněné pořadí ve hře a potřebuje důvod.
 - **Nová funkce má v `after` aspoň `inventory`**, aby její zpráva šla až po `inventory_delta`, a `hazards`: dosavadní funkce jsou jeden řetěz a nové
-  stojí až za ním (`room-host.test.ts`).
+  stojí až za ním (`room-host.test.ts`). Výjimka je `bar`: není nová, z místnosti odešla v R2.1 a drží své staré místo.
 - **Pořadí funkcí neseřadí události modulu.** Modul simulace slyší `inventory.committed` dřív než místnost. Co z něj vydá za vlastní událost, dojde funkci
   ještě **před** `inventory_delta`. Taková zpráva se proto jen odloží a odešle z `report` (seznam zpětného odkupu, truhly).
 
@@ -46,42 +46,45 @@ značky XP, projekce, pohyb, boj, dovednosti, lišta, chat, super režim, boti, 
 
 Vedle `id`, `after` a `room(ctx)` má `ServerFeature` tři nepovinné části. Platí ještě před vznikem místnosti:
 
-| Část                | Co znamená                                                                               | Kdo ji má dnes                          |
-| ------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------- |
-| `stores`            | tokeny úložišť, o která si říká (`STORES`), i nepovinná přes `find`                      | inventory, events, world, quests, chest |
-| `commands`          | zprávy klienta, které jsou přesně jedním příkazem simulace: ověřená zpráva je jeho obsah | inventory, npc, quests, chest           |
-| `load(deps, vstup)` | co načíst při vstupu (`onAuth`) pro háček `stageJoin`; `null` = nepovedlo se             | world, quests                           |
+| Část                | Co znamená                                                                               | Kdo ji má dnes                               |
+| ------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `stores`            | tokeny úložišť, o která si říká (`STORES`), i nepovinná přes `find`                      | inventory, bar, events, world, quests, chest |
+| `commands`          | zprávy klienta, které jsou přesně jedním příkazem simulace: ověřená zpráva je jeho obsah | inventory, npc, quests, chest                |
+| `load(deps, vstup)` | co načíst při vstupu (`onAuth`) pro háček `stageJoin`; `null` = nepovedlo se             | bar, world, quests                           |
 
-**Načítání při vstupu** běží jedno po druhém v pořadí funkcí, až po všem, co smí vstup odmítnout, a po inventáři a liště. Chyba
+**Načítání při vstupu** běží jedno po druhém v pořadí funkcí, až po všem, co smí vstup odmítnout, a po inventáři. Před `load` funkce se počká na
+její háček `idle` v běžící místnosti (rychlý návrat nesmí číst dřív, než se uloží poslední změna). Chyba
 vstup nikdy neodmítne: zapíše se a `stageJoin` dostane `null`. Při převzetí postavy se načtená data zahodí.
 
 **Zpráva klienta má právě jednoho vlastníka**: funkci (`commands`, nebo `messages`, když si odpovídá sama), nebo místnost
-(`ROOM_MESSAGES` v `rooms/commands.ts`: pohyb, boj, dovednosti, sezení, chat a správa, lišta). `toCommands` skládá příkazy místnosti
+(`ROOM_MESSAGES` v `rooms/commands.ts`: pohyb, boj, dovednosti, sezení, chat a správa). `toCommands` skládá příkazy místnosti
 a funkcí do jedné tabulky. Dva vlastníci by zařadili příkaz dvakrát, zpráva bez vlastníka by se tiše ztratila; obojí ukončí start.
 
 ## Háčky
 
 Všechny jsou nepovinné. Funkce si vezme jen ty, které potřebuje.
 
-| Háček                                 | Kdy                                                                                                                 | Kdo ho má dnes                                        |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `messages`                            | Zpráva klienta, na kterou funkce odpovídá sama. Prošla limitem a Zodem a její postava stojí ve světě.               | world, worn                                           |
-| `subscribe()`                         | Jednou při vzniku místnosti, po jejích vlastních odběrech: záznam hráče i moba ve Schema už existuje.               | všichni                                               |
-| `stageJoin(postava, data, přečteno)`  | Před zařazením spawnu. `data` = co se načetlo při vstupu, `null` = načtení selhalo (vstup kvůli tomu nikdy nepadá). | world, quests                                         |
-| `spawned(postava, entita, returning)` | Entita vznikla, `self` ještě neodešlo. `returning` = před chvílí z místnosti odešla (`RecentLeave`).                | world, quests                                         |
-| `joinState(člen, příčina)`            | Hned po každém `self`: `spawn`, `takeover`, `reconnect`.                                                            | inventory, events, world, quests, hazards, walkers    |
-| `release {on, order?, run}`           | Má skončit, co pro postavu běží (cesta kamenem, rozhovor). Jen pro příčiny v `on`, viz níže.                        | world, npc, quests, hazards                           |
-| `left(postava, entita)`               | `presence.player_left`: entita ještě existuje, poslední snímek postavy ještě nevznikl.                              | quests, worn                                          |
-| `report(report)`                      | Po `sim.step()`, před projekcí a stavem vlastníka. Tady se odpovídá na odmítnuté příkazy.                           | inventory, events, world, npc, quests, chest, walkers |
-| `afterStep()`                         | Konec kroku, po projekci.                                                                                           | inventory, events, world, quests                      |
-| `autosave()`                          | Pravidelné ukládání, před ukládáním postav. Místo na opakování toho, co selhalo.                                    | world, quests                                         |
-| `closing(důvod)`                      | Zóna se zavírá (`maintenance`, `shutdown`), postavy v ní ještě jsou.                                                | events                                                |
-| `settleBeforeSaves()`                 | Zápisy, které musí skončit dřív, než se počká na poslední uložení postav.                                           | quests                                                |
-| `settle()`                            | Ostatní zápisy, na které zavření čeká. Volá se až po kroku, ve kterém postavy odešly.                               | inventory, events, world                              |
-| `dispose()`                           | Úplný konec: časovače, ukazatele zóny.                                                                              | inventory, events, world, quests, walkers             |
+| Háček                                 | Kdy                                                                                                                                                       | Kdo ho má dnes                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `messages`                            | Zpráva klienta, na kterou funkce odpovídá sama. Prošla limitem a Zodem a její postava stojí ve světě.                                                     | bar, world, worn                                                |
+| `subscribe()`                         | Jednou při vzniku místnosti, po jejích vlastních odběrech: záznam hráče i moba ve Schema už existuje.                                                     | všichni                                                         |
+| `idle(postava)`                       | Při vstupu, před `load` téže funkce: skončí, až nic pro tu postavu nezapisuje. Místnost ještě nemusí existovat, pak se nečeká.                            | bar                                                             |
+| `stageJoin(postava, data, přečteno)`  | Před zařazením spawnu. `data` = co se načetlo při vstupu, `null` = načtení selhalo (vstup kvůli tomu nikdy nepadá).                                       | world, quests                                                   |
+| `spawned(postava, entita, returning)` | Entita vznikla, `self` ještě neodešlo. `returning` = před chvílí z místnosti odešla (`RecentLeave`).                                                      | world, quests                                                   |
+| `joinState(člen, příčina)`            | Hned po každém `self`: `spawn`, `takeover`, `reconnect`.                                                                                                  | inventory, bar, events, world, quests, hazards, fights, walkers |
+| `release {on, order?, run}`           | Má skončit, co pro postavu běží (cesta kamenem, rozhovor). Jen pro příčiny v `on`, viz níže.                                                              | world, npc, quests, hazards                                     |
+| `left(postava, entita)`               | `presence.player_left`: entita ještě existuje, poslední snímek postavy ještě nevznikl.                                                                    | quests, worn                                                    |
+| `report(report)`                      | Po `sim.step()`, před projekcí a stavem vlastníka. Tady se odpovídá na odmítnuté příkazy.                                                                 | inventory, events, world, npc, quests, chest, walkers           |
+| `ownerState(člen)`                    | Po projekci každého kroku pro každou postavu, u které někdo sedí, mezi zprávami vlastníka (za `sit_state`, před `skills`): pošli, co dlužíš, obvykle nic. | bar                                                             |
+| `afterStep()`                         | Konec kroku, po projekci.                                                                                                                                 | inventory, events, world, quests, fights                        |
+| `autosave()`                          | Pravidelné ukládání, před ukládáním postav. Místo na opakování toho, co selhalo.                                                                          | world, quests                                                   |
+| `closing(důvod)`                      | Zóna se zavírá (`maintenance`, `shutdown`), postavy v ní ještě jsou.                                                                                      | events                                                          |
+| `settleBeforeSaves()`                 | Zápisy, které musí skončit dřív, než se počká na poslední uložení postav.                                                                                 | quests                                                          |
+| `settle()`                            | Ostatní zápisy, na které zavření čeká. Volá se až po kroku, ve kterém postavy odešly.                                                                     | inventory, events, world                                        |
+| `dispose()`                           | Úplný konec: časovače, ukazatele zóny.                                                                                                                    | inventory, events, world, quests, walkers                       |
 
 **Údržba i vypnutí čekají na jeden seznam zápisů** (`ZoneRoom.writesSettled`): `settleBeforeSaves` a po nich uložení postav, `settle`
-všech funkcí, lišty a audit super režimu, společně nejvýš `MAINTENANCE_DRAIN_TIMEOUT_S`. Vypnutí navíc vyprázdní inventář ještě
+všech funkcí a audit super režimu, společně nejvýš `MAINTENANCE_DRAIN_TIMEOUT_S`. Vypnutí navíc vyprázdní inventář ještě
 **před** posledním krokem (`ZoneRoom.onDispose`), protože potvrzené transakce použije až krok.
 
 ### Příčiny `release`
@@ -125,8 +128,7 @@ entita zmizí a zbytek patří do `left`.
   (`rehearse`): k simulaci, kterou nikdo nekrokuje, a k úložištím, metrikám a logu, které nic neudělají. Chyba v `room()` nebo
   `subscribe()`, chybějící token, neohlášené úložiště i zpráva bez jediného vlastníka tak ukončí proces a zůstane starý image. Se
   skutečným obsahem to trvá asi 55 ms.
-- **Úložiště:** s `requireStores` (`index.ts` v produkci) ukončí start i chybějící úložiště z `stores` některé funkce a chybějící úložiště
-  lišt. Jinde `defineZoneRoom` drží objevy, úkoly a lišty v paměti a běhy událostí se nezapisují. **Funkce si paměťovou náhradu
+- **Úložiště:** s `requireStores` (`index.ts` v produkci) ukončí start i chybějící úložiště z `stores` některé funkce. Jinde `defineZoneRoom` drží objevy, úkoly a lišty v paměti a běhy událostí se nezapisují. **Funkce si paměťovou náhradu
   nikdy nevybírá sama.**
 - **Za běhu** se chyba zapíše a ostatní pokračují, ve všech háčcích, zprávách i odběrech událostí simulace stejně:
   `<id> <háček> failed`, `<id> event handler failed`. Proto funkce odebírá události přes `ctx.sim.bus`: je to tatáž simulace, jen

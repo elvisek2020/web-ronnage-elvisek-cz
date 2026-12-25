@@ -8,10 +8,12 @@
  *   │ Choď klávesami W A S D, nebo klikni …   │
  *   └─────────────────────────────────────────┘
  */
-import type { Tutorial, TutorialSettingParam } from '@ronnage/content-schema';
+import type { Tutorial, TutorialSettingParam, TutorialStep } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText, type KeyBindings } from '../../input/keymap';
+import { pageKeyName } from '../../input/page-key';
 import type { ClickAttackMode } from '../../settings/settings-schema';
+import { secondPageNeeded } from '../../skills/bar-pages';
 import { el } from '../dom';
 import { icon } from '../icons';
 import { stepNumber, type TutorialProgress } from './tutorial-model';
@@ -58,6 +60,15 @@ export function stepSettingParams(
   return { click_attack: clickAttack, always_run: alwaysRun ? 'yes' : 'no' };
 }
 
+/** R2.1: the step at the buttons beside the bar, for a character with more skills than one page of it holds. */
+const tellsOfPages = ({ trigger }: TutorialStep) =>
+  secondPageNeeded() && trigger.type === 'open_panel' && trigger.panel === 'character';
+
+function secondPageText(bindings: KeyBindings, t: Translate): string {
+  const key = pageKeyName(bindings, t);
+  return t('ui.skillbar.guide', { how: key === null ? 'switch' : 'key', page_key: key ?? '' });
+}
+
 /** Texts of the panel for a view; null when the panel is hidden. */
 export function tutorialPanelContent(
   tutorial: Tutorial | null,
@@ -85,13 +96,14 @@ export function tutorialPanelContent(
   const number = progress
     ? stepNumber(tutorial, progress)
     : { step: view.stepIndex + 1, total: tutorial.steps.length };
+  const text = t(step.text_key, {
+    ...stepSettingParams(clickAttack, alwaysRun),
+    ...stepKeyParams(step.keys, bindings, t),
+  });
   return {
     title,
     heading: t(step.title_key),
-    text: t(step.text_key, {
-      ...stepSettingParams(clickAttack, alwaysRun),
-      ...stepKeyParams(step.keys, bindings, t),
-    }),
+    text: tellsOfPages(step) ? `${text} ${secondPageText(bindings, t)}` : text,
     progress: t('ui.tutorial.progress', number),
     dismiss: t('ui.tutorial.dismiss'),
     done: false,

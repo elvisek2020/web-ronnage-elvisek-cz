@@ -1,5 +1,7 @@
 import type { EventBus, SimContext } from '../../core';
+import { isStaggered } from '../effects';
 import { InZone, Position } from '../spatial';
+import { attackAfterCast, castingOf } from '../skills';
 import { Mob, mobTemplateOf } from '../spawn';
 import { isAlive } from '../vitals';
 import { Brain } from './components';
@@ -98,6 +100,8 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     // The scare comes after the fight-back, so a first big hit can engage and scare at once.
     const brain = world.require(entity, Brain);
     if (brain.state !== 'idle' && brain.state !== 'engaged') return;
+    // R2.1: nobody runs away from his own cast or staggered; the next think after it looks again.
+    if (castingOf(world, entity) || isStaggered(world, entity)) return;
     if (!shouldScare(ctx, entity, brain, template)) return;
     writeBrain(ctx, entity, startScare(ctx, entity, brain, template, attacker ?? brain.enemy));
   });
@@ -135,6 +139,12 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
   });
 
   bus.on('skills.taunted', ({ src, mob }) => {
+    // R2.1: only an `interrupt` breaks a cast. Whoever taunts in the middle of one is the enemy after it.
+    const brain = world.get(mob, Brain);
+    if (brain?.state === 'engaged' && attackAfterCast(ctx, mob, src)) {
+      writeBrain(ctx, mob, { ...brain, enemy: src });
+      return;
+    }
     engage(ctx, mob, src, ['idle', 'engaged', 'returning', 'fleeing']);
   });
 

@@ -5,13 +5,19 @@
  */
 import { type Link, scene, type Trace } from './support-trace';
 import {
+  AT_BRUTE,
   AT_DUMMY,
   AT_PREY,
   BETWEEN,
+  BRUTE,
+  CHANTER,
+  DUEL_SKILLS,
   DUMMY,
   PREY,
   RAIDER,
   TRACE_CONTENT,
+  withBrute,
+  withChanter,
   withPreyAt,
   withQuickEnd,
 } from './support-trace-world';
@@ -171,4 +177,89 @@ scene(
     await t.lobby(alfa);
   },
   QUICK,
+);
+
+const ARENA = { deps: { content: withBrute(TRACE_CONTENT) } };
+
+scene(
+  'marks',
+  'a blow announced on the ground: seen by whoever is there or comes, left by one, taken by the other, then its place burns; the next one ends with its creature',
+  async (t) => {
+    const a = await t.join(t.character('Alfa', AT_BRUTE));
+    const beta = t.character('Beta', { x: 20, z: 47 });
+    t.moderation.setRole(beta.accountId, 'gm');
+    const b = await t.join(beta);
+    // Out of sight for the whole scene.
+    await t.join(t.character('Dana', AT_DUMMY));
+    await t.step(2);
+    // Whoever has moved a step is no arrival any more.
+    t.say(a, 'move_to', { x: 20.8, z: 52, seq: 1 });
+    t.say(b, 'move_to', { x: 20, z: 48, seq: 1 });
+    await t.until(a, 'ground_mark');
+    await t.step(8);
+    t.say(b, 'move_to', { x: 16.5, z: 48.5, seq: 2 });
+    await t.join(t.character('Cyril', { x: 24, z: 60 }));
+    await t.until(a, 'ground_mark_end', 12);
+    t.say(a, 'move_to', { x: 18, z: 52.5, seq: 2 });
+    await t.step(12);
+    await t.until(a, 'ground_mark', 60);
+    await t.step(3);
+    // One blow of a tester breaks the cast.
+    t.say(b, 'gm_command', { cmd: 'super_mode', oneHit: true });
+    t.say(b, 'attack', { entityId: t.mob(BRUTE.id), seq: 3 });
+    await t.until(b, 'ground_mark_end', 12);
+    await t.step(2);
+  },
+  ARENA,
+);
+
+scene(
+  'marks-connection',
+  'a dropped client is not hit and hears of the mark again when it is back, so does another window',
+  async (t) => {
+    const alfa = t.character('Alfa', AT_BRUTE);
+    const a = await t.join(alfa);
+    await t.step(2);
+    t.say(a, 'move_to', { x: 20.8, z: 52, seq: 1 });
+    await t.until(a, 'ground_mark');
+    await t.step(3);
+    await t.drop(a);
+    await t.step(4);
+    await t.back(a);
+    await t.step(3);
+    await t.join(alfa);
+    await t.step(12);
+  },
+  ARENA,
+);
+
+scene(
+  'fight-skills',
+  'a spell broken by a blow and its creature staggered, a shield that takes blows over a dropped connection, a trap that holds and one nobody entered',
+  async (t) => {
+    const a = await t.join(t.character('Alfa', AT_BRUTE));
+    // Sees the marks, the spell and the blows, never the shield.
+    await t.join(t.character('Beta', { x: 20, z: 60 }));
+    await t.until(a, 'combat_events');
+    const chanter = t.mob(CHANTER.id);
+    t.say(a, 'target', { entityId: chanter });
+    await t.step(6);
+    t.say(a, 'skill_use', { skillId: DUEL_SKILLS.slam, targetId: chanter, seq: 1 });
+    await t.step(12);
+    t.say(a, 'skill_use', { skillId: DUEL_SKILLS.stance });
+    await t.until(a, 'shield_state');
+    await t.step(12);
+    await t.drop(a);
+    await t.step(3);
+    const back = await t.back(a);
+    await t.step(12);
+    t.say(back, 'skill_use', { skillId: DUEL_SKILLS.snare });
+    await t.until(back, 'ground_mark_end', 12);
+    await t.step(3);
+    t.say(back, 'move_to', { x: 40, z: 60, seq: 2 });
+    await t.step(30);
+    t.say(back, 'skill_use', { skillId: DUEL_SKILLS.snare });
+    await t.step(20);
+  },
+  { deps: { content: withChanter(TRACE_CONTENT) } },
 );

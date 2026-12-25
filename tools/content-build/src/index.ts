@@ -94,6 +94,7 @@ import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './que
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
+import { checkAudio } from './audio';
 import { checkEffects } from './effects';
 import { checkWardrobe } from './wardrobe'; // M6.5
 import { checkWilds } from './wilds'; // M4.18
@@ -421,6 +422,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     );
   }
   if (effects) issues.push(...checkEffects(effects, loaded.skills));
+  if (audio) issues.push(...checkAudio(audio, loaded.skills)); // R2.1
   const extraI18nSources: Loaded<unknown>[] = [
     appearance,
     characterVisuals,

@@ -153,6 +153,18 @@ describe('action bar M7 slots', () => {
     expect(slot({}, 2).approaching).toBe(false);
   });
 
+  it('an interrupt calls while there is something to break, not while it recharges (R2.1)', () => {
+    const calls = ['skill.heavy_blow'];
+    expect(slot({ calls }, 2).calls).toBe(true);
+    expect(slot({ calls }, 3).calls).toBe(false);
+    expect(slot({}, 2).calls).toBe(false);
+    expect(slot({ calls, dead: true }, 2).calls).toBe(false);
+    const cooldowns = { 'skill.heavy_blow': { remainingMs: 4200, totalMs: 6000 } };
+    expect(slot({ calls, cooldowns }, 2).calls).toBe(false);
+    // The global one is over in a moment.
+    expect(slot({ calls, gcd: { remainingMs: 250, totalMs: 1000 } }, 2).calls).toBe(true);
+  });
+
   it('names the key of the slot the attack sits on (M4.16)', () => {
     expect(slot({ attackKey: null }, 0).tooltip).toContainEqual({
       key: 'ui.action_bar.attack_hint',

@@ -1,0 +1,15 @@
+# R2.1: warden, level 10. A short blow that breaks a cast which says `interruptible` and staggers its caster.
+id: skill.shield_knock
+name_key: skill.shield_knock.name
+desc_key: skill.shield_knock.desc
+icon: slam
+vfx: physical
+level_required: 10
+mp_cost: 8
+cooldown_s: 12
+cast_time_s: 0
+range_m: 2.5
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 10, scaling: 0.7 }
+  - { kind: interrupt, stagger_s: 2 }

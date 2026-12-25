@@ -1,0 +1,15 @@
+# R2.1: rune mage, level 10. Breaks a cast which says `interruptible` from afar and staggers its caster.
+id: skill.hush_rune
+name_key: skill.hush_rune.name
+desc_key: skill.hush_rune.desc
+icon: hush
+vfx: arcane
+level_required: 10
+mp_cost: 10
+cooldown_s: 14
+cast_time_s: 0
+range_m: 18
+target: enemy
+effects:
+  - { kind: damage, school: magic, power: 10, scaling: 0.6 }
+  - { kind: interrupt, stagger_s: 2 }

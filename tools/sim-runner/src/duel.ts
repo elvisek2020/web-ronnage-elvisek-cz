@@ -5,6 +5,8 @@
  */
 import type { ContentBundle, Mob as MobTemplate, Zone } from '@ronnage/content-schema';
 import {
+  applyDamage,
+  autoAttackTargetOf,
   burningOn,
   castingOf,
   COMBAT_COMMANDS,
@@ -28,22 +30,36 @@ import {
   PRESENCE_COMMANDS,
   SKILLS_COMMANDS,
   SPAWN_COMMANDS,
+  type EntityId,
   type Point2,
   type Simulation,
 } from '@ronnage/sim';
-import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
+import { FIRST_SKILLS } from '@ronnage/shared';
+import { autoCommitInventory, contextOf, createTestSimulation } from '@ronnage/sim/testing';
+import { ANSWER_MS, Dodger, hostileMarks } from './dodge';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 
 const DRAUGHT = 'item.grand_healing_draught';
 const FIGHT_LIMIT_S = 180;
 
-interface Button {
+export interface Button {
   skill: string;
   on: 'self' | 'mob';
   /** Pressed only below this share of the own health. */
   below?: number;
+  /** R2.1: pressed only while at least this many enemies attack the player, */
+  foes?: number;
+  /** one of them within this distance (m), */
+  near?: number;
+  /** and with more than this share of the mana left: it is no bargain, only more damage; */
+  mana?: number;
+  /**
+   * never against a named rare creature. For what it does it costs more mana than the old five, and such a fight lasts as
+   * long as the mana does: against the ash lord a mage wins 9 of 50 with the old five and none when he presses all.
+   */
+  dear?: true;
 }
-/** What a careful player presses, most urgent first. */
+/** What a careful player presses, most urgent first; what the level does not know yet is left out (`buttonsOf`). */
 export const HANDS: Readonly<
   Record<string, { distance: number; drinkBelow: number; buttons: Button[] }>
 > = {
@@ -52,7 +68,10 @@ export const HANDS: Readonly<
     drinkBelow: 0.45,
     buttons: [
       { skill: 'skill.second_wind', on: 'self', below: 0.8 },
+      { skill: 'skill.firm_stance', on: 'self', below: 0.7 },
       { skill: 'skill.iron_skin', on: 'self' },
+      { skill: 'skill.sweep', on: 'self', foes: 2 },
+      { skill: 'skill.shield_knock', on: 'mob', mana: 0.4, dear: true },
       { skill: 'skill.hamstring', on: 'mob' },
       { skill: 'skill.battle_cry', on: 'self' },
       { skill: 'skill.heavy_blow', on: 'mob' },
@@ -63,13 +82,82 @@ export const HANDS: Readonly<
     drinkBelow: 0.45,
     buttons: [
       { skill: 'skill.mending_rune', on: 'self', below: 0.8 },
+      { skill: 'skill.rune_shield', on: 'self', below: 0.75, dear: true },
       { skill: 'skill.ward_rune', on: 'self' },
+      { skill: 'skill.snare_rune', on: 'self', foes: 2, near: 8 },
+      { skill: 'skill.hush_rune', on: 'mob', mana: 0.4, dear: true },
       { skill: 'skill.frost_rune', on: 'mob' },
       { skill: 'skill.rune_burst', on: 'mob' },
       { skill: 'skill.spark_rune', on: 'mob' },
     ],
   },
 };
+
+/** What the player of a fight knows when he looks for his next button. */
+export interface Hands {
+  sim: Simulation;
+  player: EntityId;
+  target: EntityId;
+  /** Template of the enemies. */
+  mob: MobTemplate;
+  buttons: readonly Button[];
+  /** Distances (m) to all who attack him. */
+  foes: readonly number[];
+  /** He reads casts: he breaks what can be broken and keeps his interrupt for it (but see `dear`: a mark he just leaves). */
+  reads: boolean;
+}
+
+/** The most urgent button that can be pressed now, undefined when none. */
+export function nextButton(hands: Hands): Button | undefined {
+  const { sim, player, target, mob, buttons, foes: attackers, reads } = hands;
+  const { world, content, clock } = sim;
+  if (castingOf(world, player)) return undefined;
+  const { hp, maxHp } = world.require(player, Health);
+  const { mp, maxMp } = world.require(player, Mana);
+  const isBreaker = ({ skill }: Button) =>
+    content.skills[skill]!.effects.some(({ kind }) => kind === 'interrupt');
+  const canBreak = (skill: string) => content.skills[skill]?.interruptible === true;
+  const ready = ({ skill, dear }: Button) =>
+    !(dear && mob.rank === 'rare') &&
+    mp >= content.skills[skill]!.mp_cost &&
+    isSkillReady(world, player, skill, clock.nowMs);
+  const cast = castingOf(world, target);
+  if (reads && cast && canBreak(cast.skillId) && clock.nowMs - cast.startedMs >= ANSWER_MS) {
+    const breaker = buttons.find((button) => isBreaker(button) && ready(button));
+    if (breaker) return breaker;
+  }
+  const [own, foe] = [world.require(player, Position), world.get(target, Position)];
+  const away = foe ? Math.hypot(own.x - foe.x, own.z - foe.z) : 0;
+  // A skill from too far walks there: not back into a mark.
+  const isMarked = reads && hostileMarks(world).length > 0;
+  const keepsBreaker = reads && mob.skills.some(canBreak);
+  return buttons.find((button) => {
+    const { below = 2, foes = 0, near = Infinity, mana = 0 } = button;
+    return (
+      hp / maxHp < below &&
+      mp / maxMp > mana &&
+      !(keepsBreaker && isBreaker(button)) &&
+      !(isMarked && button.on === 'mob' && away > content.skills[button.skill]!.range_m) &&
+      attackers.length >= foes &&
+      (foes === 0 || attackers.some((m) => m <= near)) &&
+      ready(button)
+    );
+  });
+}
+
+/** The buttons of a class at a level. `kit: 'old'` = only the five skills of before R2.1. */
+export function buttonsOf(
+  content: ContentBundle,
+  classId: string,
+  level: number,
+  kit: 'old' | 'new' = 'new',
+): Button[] {
+  const known = content.classes[classId]!.skills.slice(0, kit === 'old' ? FIRST_SKILLS : undefined);
+  return HANDS[classId]!.buttons.filter(
+    ({ skill }) =>
+      known.some((id) => id === skill) && content.skills[skill]!.level_required <= level,
+  );
+}
 
 export interface DuelOptions {
   content: ContentBundle;
@@ -91,6 +179,15 @@ export interface DuelOptions {
   stepsOffAfterMs?: number;
   /** How many of the mob fight together (default 1). */
   count?: number;
+  /** R2.1: the skills the player has on the bar (`buttonsOf`). */
+  kit?: 'old' | 'new';
+  /** R2.1: all of them attack from the first moment. */
+  pulled?: boolean;
+  /**
+   * R2.1: the share of marks on the ground the player leaves (`Dodger`, 0 to 1); he also interrupts what can be interrupted. Absent
+   * = stands still and reads nothing.
+   */
+  dodge?: number;
   /** M4.18: the player starts on the nearest ground that hurts, within 6 m of its usual place. */
   onHurtingGround?: boolean;
 }
@@ -102,6 +199,13 @@ export interface Duel {
   drank: boolean;
   /** Burns taken from the ground. */
   burns: number;
+  /** Mana left, 0 to 1. */
+  mpLeft: number;
+  /** Health all blows took from the player. */
+  taken: number;
+  /** Marks that landed, and how many of them hit him. */
+  marks: number;
+  marked: number;
 }
 
 /** The mob alone at its real place and a clear spot `distance` m from it. */
@@ -164,6 +268,23 @@ function besideTheGround(content: ContentBundle, zoneId: string, from: Point2): 
   return null;
 }
 
+/** An open spot well out of reach of somebody who is held, straight away from him or as nearly so as walls allow. */
+function awayFrom(
+  content: ContentBundle,
+  zoneId: string,
+  from: Point2,
+  foe: Point2,
+): Point2 | null {
+  const grid = navGridFor(content, zoneId);
+  const straight = Math.atan2(from.x - foe.x, from.z - foe.z);
+  for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+    const x = from.x + 9 * Math.sin(straight + turn);
+    const z = from.z + 9 * Math.cos(straight + turn);
+    if (nearestWalkable(grid, x, z, 0) && hasLineOfSight(grid, from, { x, z })) return { x, z };
+  }
+  return null;
+}
+
 export function duel(options: DuelOptions): Duel {
   const { content, classId, mob, level, seed, draughts = 1, stepsOffAfterMs } = options;
   const hand = HANDS[classId]!;
@@ -179,6 +300,7 @@ export function duel(options: DuelOptions): Duel {
   });
   autoCommitInventory(sim);
   const { world } = sim;
+  const buttons = buttonsOf(content, classId, level, options.kit);
   const tier = GEAR_TIERS.find(({ name }) => name === options.gear)!;
   const items = [
     ...tierSet(content, tier, classId as 'class.warden').map((item) => ({
@@ -187,7 +309,9 @@ export function duel(options: DuelOptions): Duel {
       itemId: item.id,
       qty: 1,
     })),
-    { slot: 'bag:0', instanceId: 'draught', itemId: DRAUGHT, qty: draughts },
+    ...(draughts > 0
+      ? [{ slot: 'bag:0', instanceId: 'draught', itemId: DRAUGHT, qty: draughts }]
+      : []),
   ];
   sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId: zone.id } });
   sim.enqueue({
@@ -207,11 +331,21 @@ export function duel(options: DuelOptions): Duel {
     if (!result.ok) throw new Error(`${command.type}: ${result.reason}`);
   }
   const player = findPlayerEntity(world, 'hero')!;
-  // It walked there: no shelter of an arrival.
-  if (options.onHurtingGround) world.remove(player, HazardShelter);
+  // He walked there: no shelter of an arrival, neither from the ground nor from marks.
+  world.remove(player, HazardShelter);
   const mobs = world.query(Mob);
   const standing = () => mobs.filter((mob) => world.exists(mob) && !world.has(mob, Dead));
+  const attackers = () => standing().filter((mob) => autoAttackTargetOf(world, mob) === player);
+  const distanceTo = (mob: EntityId) => {
+    const [a, b] = [world.require(player, Position), world.require(mob, Position)];
+    return Math.hypot(a.x - b.x, a.z - b.z);
+  };
+  if (options.pulled) for (const mob of mobs) applyDamage(contextOf(sim), mob, 1, player);
   let target = mobs[0]!;
+  const mpShare = () => {
+    const { mp, maxMp } = world.require(player, Mana);
+    return mp / maxMp;
+  };
   const startMs = sim.clock.nowMs;
   let left = draughts;
   let drinkAgainMs = 0;
@@ -222,6 +356,24 @@ export function duel(options: DuelOptions): Duel {
     burns += 1;
     burntAtMs = Math.min(burntAtMs, sim.clock.nowMs);
   });
+  let taken = 0;
+  let marks = 0;
+  let marked = 0;
+  sim.bus.on('vitals.damaged', ({ entity, amount }) => {
+    if (entity === player) taken += amount;
+  });
+  sim.bus.on('marks.ended', ({ source, result, hit }) => {
+    if (source === player || result !== 'landed') return;
+    marks += 1;
+    if (hit.includes(player)) marked += 1;
+  });
+  const dodger = options.dodge === undefined ? null : new Dodger(sim, player, options.dodge, seed);
+  // R2.1: whoever caught somebody in the own trap walks away from it before going on.
+  let isStepBackDue = false;
+  let steppingBackUntilMs = 0;
+  sim.bus.on('marks.ended', ({ source, result }) => {
+    isStepBackDue ||= source === player && result === 'landed';
+  });
   while (sim.clock.nowMs - startMs < FIGHT_LIMIT_S * 1000) {
     const { hp, maxHp } = world.require(player, Health);
     if (left > 0 && sim.clock.nowMs >= drinkAgainMs && hp / maxHp < hand.drinkBelow) {
@@ -229,6 +381,10 @@ export function duel(options: DuelOptions): Duel {
       drinkAgainMs = sim.clock.nowMs + 1000 * content.balance.inventory.use_cooldown_s + 200;
       const payload = { instanceId: 'draught' };
       sim.enqueue({ type: INVENTORY_COMMANDS.use, actor: player, payload });
+    }
+    if (dodger?.act()) {
+      sim.step();
+      continue;
     }
     const { nowMs } = sim.clock;
     if (stepsOffAfterMs !== undefined && nowMs - burntAtMs >= stepsOffAfterMs) {
@@ -253,15 +409,31 @@ export function duel(options: DuelOptions): Duel {
       sim.step();
       continue;
     }
-    const mp = world.require(player, Mana).mp;
-    const button = castingOf(world, player)
-      ? undefined
-      : hand.buttons.find(
-          ({ skill, below = 2 }) =>
-            hp / maxHp < below &&
-            mp >= content.skills[skill]!.mp_cost &&
-            isSkillReady(world, player, skill, sim.clock.nowMs),
-        );
+    if (isStepBackDue && !castingOf(world, player)) {
+      isStepBackDue = false;
+      const spot = awayFrom(
+        content,
+        zone.id,
+        world.require(player, Position),
+        world.require(target, Position),
+      );
+      if (spot) {
+        steppingBackUntilMs = nowMs + 2500;
+        sim.enqueue({
+          type: MOVEMENT_COMMANDS.moveTo,
+          actor: player,
+          payload: { ...spot, seq: 1 },
+        });
+        sim.step();
+        continue;
+      }
+    }
+    if (nowMs < steppingBackUntilMs && isMoving(world, player)) {
+      sim.step();
+      continue;
+    }
+    const foes = attackers().map(distanceTo);
+    const button = nextButton({ sim, player, target, mob, buttons, foes, reads: dodger !== null });
     if (button) {
       const targetId = button.on === 'self' ? player : target;
       const payload = { skillId: button.skill, targetId };
@@ -285,8 +457,22 @@ export function duel(options: DuelOptions): Duel {
         hpLeft: own.hp / own.maxHp,
         drank: left < draughts,
         burns,
+        mpLeft: mpShare(),
+        taken,
+        marks,
+        marked,
       };
     }
   }
-  return { won: false, seconds: FIGHT_LIMIT_S, hpLeft: 0, drank: left < draughts, burns };
+  return {
+    won: false,
+    seconds: FIGHT_LIMIT_S,
+    hpLeft: 0,
+    drank: left < draughts,
+    burns,
+    mpLeft: mpShare(),
+    taken,
+    marks,
+    marked,
+  };
 }

@@ -10,7 +10,7 @@ import type { FxMarkLayer, FxMotesLayer, FxRibbonLayer } from '@ronnage/content-
 import { FLASH_LIGHTS, nightLightLevel } from '../atmosphere/night-lights';
 import type { RenderQuality } from '../render-quality';
 import { flightSeconds, type Looks, type ReadyLayer, type ReadyLook } from './looks';
-import { Marks, type Mark, type ZoneShape } from './marks';
+import { Marks, type Mark } from './marks';
 import { Motes, type Mote } from './motes';
 import { Ribbons, type Ribbon } from './ribbons';
 import { createRuneTexture } from './runes';
@@ -238,40 +238,6 @@ export class FxStage {
     return this.lasting.has(key);
   }
 
-  /**
-   * An announced attack on the ground (R2): fills from its source outwards in `fillS` and stays until `lifeS`; it never moves.
-   * Drawn on every quality.
-   */
-  zone(
-    shape: ZoneShape,
-    at: { readonly x: number; readonly z: number; readonly heading: number },
-    colors: { readonly light: Color; readonly deep: Color },
-    nowMs: number,
-    fillS: number,
-    lifeS = fillS,
-  ): void {
-    const nowS = this.clock(nowMs);
-    const { x, z } = at;
-    const reach = shape.kind === 'line' ? shape.len : shape.r;
-    this.marks.add(
-      Object.assign(this.markTo(colors.light, colors.deep, 1, 0.55), {
-        x,
-        y: this.heightAt(x, z),
-        z,
-        radiusM: reach * 1.05,
-        bornS: nowS,
-        lifeS,
-        outS: 0.15,
-        writeS: fillS,
-        draw: 'zone' as const,
-        heading: at.heading,
-        spin: 0,
-      }),
-      nowS,
-      shape,
-    );
-  }
-
   /** Every frame. Costs nothing while nothing plays. */
   update(nowMs: number, bodyOf: BodyOf): void {
     if (!this.busy) return;
@@ -474,6 +440,7 @@ export class FxStage {
     mote.groundY = body.y - (carrier > 0 ? this.uniforms.uCarried.value[carrier]!.y : 0);
     mote.carrier = carrier;
     let endS = nowS;
+    const along = layer.way === 'along';
     for (let i = 0; i < count; i += 1) {
       const angle =
         layer.way === 'front'
@@ -489,12 +456,21 @@ export class FxStage {
       mote.vy = this.between(layer.up_mps);
       mote.lifeS = this.between(layer.life_s);
       mote.bornS = bornS;
+      if (along) {
+        // Metres of the line, not of the body.
+        const [from, to] = layer.spread_m;
+        const ahead = from + ((to - from) * (i + this.random())) / count;
+        const aside = (this.random() * 2 - 1) * layer.aside_m;
+        mote.dx = forwardX * ahead + forwardZ * aside;
+        mote.dz = forwardZ * ahead - forwardX * aside;
+        if (layer.along_mps > 0) mote.bornS += ahead / layer.along_mps;
+      }
       const grain = 0.75 + 0.5 * this.random();
       mote.size0 = layer.size_m[0] * grain * (layer.draw === 'shell' ? size / grain : 1);
       mote.size1 = layer.size_m[1] * grain * (layer.draw === 'shell' ? size / grain : 1);
       mote.seed = this.random();
       this.motes.add(mote, nowS);
-      endS = Math.max(endS, bornS + mote.lifeS);
+      endS = Math.max(endS, mote.bornS + mote.lifeS);
     }
     if (carrier > 0) this.carriers[carrier]!.endS = Math.max(this.carriers[carrier]!.endS, endS);
   }

@@ -57,6 +57,7 @@ attribute vec4 i5; // start from the middle x, z, ground, who carries it
 varying vec2 vAt;
 varying vec4 vColor;
 flat varying vec3 vLook; // drawing, seed, share of its life
+varying float vHigh; // of smoke: over the ground, in sizes
 void main() {
   float age = uTime - i0.w;
   float t = age / i1.w;
@@ -88,6 +89,7 @@ void main() {
   float size = mix( i3.x, i3.y, t );
   at.y = max( at.y, i5.z + carried.y + size * 0.3 );
   vec4 mv = viewMatrix * vec4( at, 1.0 );
+  vHigh = 1.0;
   vec2 corner = position.xy * 2.0;
   vAt = corner;
   float kind = i3.z;
@@ -107,6 +109,8 @@ void main() {
     // A leaf turns its edge now and then.
     if ( kind > 4.5 && kind < 5.5 ) turned.x *= 0.35 + 0.65 * abs( cos( age * ( 2.0 + 3.0 * i3.w ) + i3.w * 9.0 ) );
     mv.xy += turned * size;
+    // Rows of the view matrix: how much its x and y lead upwards in the world.
+    vHigh = ( at.y - i5.z - carried.y ) / max( size, 0.01 ) + dot( vec2( viewMatrix[ 1 ][ 0 ], viewMatrix[ 1 ][ 1 ] ), turned );
     // Large soft things come towards the camera, so the body in them does not cut them.
     if ( kind < 0.5 || kind > 6.5 ) mv.xyz *= 1.0 - min( size * 0.7, 1.0 ) / max( - mv.z, 2.0 );
   }
@@ -129,6 +133,7 @@ ${FX_RUNE}
 varying vec2 vAt;
 varying vec4 vColor;
 flat varying vec3 vLook;
+varying float vHigh;
 void main() {
   float r2 = dot( vAt, vAt );
   float kind = vLook.x;
@@ -152,6 +157,8 @@ void main() {
     float puff = fxNoise( vAt * 1.7 + vLook.y * 37.0 + vec2( 0.0, - t * 1.2 ) );
     // However far a puff bulges, it is gone before the edge of its square.
     light = ( 1.0 - smoothstep( 0.1, 1.0, sqrt( r2 ) + ( puff - 0.5 ) * 0.7 + t * 0.35 ) ) * ( 1.0 - smoothstep( 0.6, 1.0, r2 ) ) * in_ * ( 1.0 - t );
+    // It thins out towards the ground instead of being cut off by it.
+    light *= smoothstep( 0.0, 0.55, vHigh );
   } else if ( kind < 4.5 ) { // chip
     vec2 p = abs( vAt );
     float shape = step( p.x * 0.9 + p.y * 1.25 + 0.3 * vAt.x * vAt.y, 0.72 );

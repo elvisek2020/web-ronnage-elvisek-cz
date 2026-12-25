@@ -1,13 +1,14 @@
 /**
- * Looks of the actions (docs/modules/client-effects.md): tells the 3D world what the core does not pass on: who struck whom with
- * what, which effects began, and how a quest goes on. It draws nothing itself.
+ * Looks of the actions (docs/modules/client-effects.md): tells the 3D world what nobody else passes on: who struck whom with
+ * what, which effects began, and how a quest goes on. It draws nothing itself. R2.1: the own shield counts as one of the own
+ * effects; the server tells of it on a way of its own.
  */
 import type { FxMoment } from '@ronnage/content-schema';
-import type { QuestChange } from '@ronnage/protocol';
+import type { EffectsMessage, QuestChange } from '@ronnage/protocol';
 import { defineClientFeature } from '../../host/context';
 import { on } from '../../host/messages';
 import { toQuestUpdate } from '../../net/quest-messages';
-import { toEffects } from '../../net/skill-messages';
+import { FIGHTS } from '../fights/public';
 
 const QUEST_MOMENTS: Readonly<Record<QuestChange, FxMoment | null>> = {
   accepted: 'quest_accepted',
@@ -18,15 +19,56 @@ const QUEST_MOMENTS: Readonly<Record<QuestChange, FxMoment | null>> = {
 
 export const effectsFeature = defineClientFeature({
   id: 'effects',
-  create: ({ world }) => ({
-    // Before the core shows the swings of the same message.
-    hears: { combat_events: ({ events }) => world?.showStrikes(events) },
-    messages: {
-      effects: on(toEffects, (message) => world?.showEffects(message)),
-      quest_update: on(toQuestUpdate, ({ change }) => {
-        const moment = QUEST_MOMENTS[change];
-        if (moment) world?.showOwnMoment(moment);
-      }),
-    },
-  }),
+  after: ['skills'],
+  create({ find, me, world }) {
+    /** The last list of the own effects, and when it came. */
+    let own: { readonly list: EffectsMessage['list']; readonly atMs: number } | null = null;
+    /** The skill whose shield is shown. */
+    let shielded: string | null = null;
+    const shieldNow = () => find(FIGHTS)?.shield() ?? null;
+    const showOwn = (entity: number, nowMs: number) => {
+      const passedMs = own ? nowMs - own.atMs : 0;
+      const list = (own?.list ?? [])
+        .map((effect) => ({ ...effect, remainingMs: effect.remainingMs - passedMs }))
+        .filter(({ remainingMs }) => remainingMs > 0);
+      const shield = shieldNow();
+      if (shield !== null && shield.skillId !== null) {
+        const { remainingMs, skillId, totalMs } = shield;
+        list.push({ skillId, kind: 'buff', remainingMs, totalMs });
+      }
+      world?.showEffects({ entity, list });
+    };
+    const forget = () => {
+      own = null;
+      shielded = null;
+    };
+    return {
+      hears: {
+        // Before `strikes` shows the swings of the same message.
+        combat_events: ({ events }) => world?.showStrikes(events),
+        effects(message) {
+          if (message.entity !== me.id) return world?.showEffects(message);
+          own = { list: message.list, atMs: performance.now() };
+          if (shielded === null) world?.showEffects(message);
+          else showOwn(message.entity, own.atMs);
+        },
+        // The shield goes with the next frame: only that one takes its shell away.
+        died: () => void (own = null),
+      },
+      messages: {
+        quest_update: on(toQuestUpdate, ({ change }) => {
+          const moment = QUEST_MOMENTS[change];
+          if (moment) world?.showOwnMoment(moment);
+        }),
+      },
+      selfReady: forget,
+      roomChanged: forget,
+      frame(nowMs) {
+        const skillId = shieldNow()?.skillId ?? null;
+        if (skillId === shielded || me.id === null) return;
+        shielded = skillId;
+        showOwn(me.id, nowMs);
+      },
+    };
+  },
 });

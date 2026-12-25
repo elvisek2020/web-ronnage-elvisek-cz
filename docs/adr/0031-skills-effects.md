@@ -170,3 +170,18 @@ auto-útok vedle něj chodí sám.
 
 Zamítnuto: přiblížení řízené klientem (posílal by `move_to` a hlídal dosah sám, takže by se rozcházel se
 serverem a obcházel limity) a fronta více dovedností (hráč by ztratil přehled, co postava dělá).
+
+## Dodatek R2.1 (2026-12-25): přerušení, štít, uvolnění, rozmach, pasti a rozběh
+
+Dovednosti 10., 12. a 14. úrovně potřebují to, co bod o pozdějším rozšíření nechal otevřené. Tvar souborů se nemění, přibyly jen druhy účinků a nepovinná pole.
+
+1. **Přerušit jde jen sesílání, které to o sobě říká** (`interruptible`). Přerušené stojí celé přebíjení, jinak by ho tvor za vteřinu začal znovu.
+2. **Ochromení má odpočinek** (`stagger_immune_s`): pět strážců nesmí držet tvora navždy. Přerušovat jde dál.
+3. **Silného tvora znehybnění jen zpomalí.** Hlídač, kterého mág přikove z dálky, by žádný nebyl.
+4. **Štít je vlastní vrstva nad zdravím** v `vitals`, ne účinek ani dočasné zdraví: všechna zranění už jdou jedním místem, `applyDamage`. Slabší nenahradí silnější a nesčítají se.
+5. **I rána, kterou štít vzal celou, je rána.** Jinak by štít tiše vypnul boj, zámek běhu i konec rozhovoru.
+6. **Plošná rána hráče nebudí spáče:** jen kdo už bojuje, a vybraný cíl. Skupiny zvěře stojí po šesti až osmi a jeden rozmach by je zvedl všechny.
+7. **Rozběh je cesta, ne přesun:** klient ji umí kreslit, zdi platí a kdo se chce hnout, ten ji ukončí.
+
+Zamítnuto: ruční míření na zem (na dotyku a klávesách by byla další režim), přerušení hráčů tvory (trefilo by jen mága a není na ně odpověď), ochromení uložené v
+`combat` (modul by musel znát účinky, stačí jeho časovač úderu).

@@ -15,7 +15,7 @@ import {
 /** Wire limits of the M7 messages. Gameplay numbers live in content/balance.yaml `skills`. */
 export const SKILL_PROTOCOL_LIMITS = {
   /** Most slots of a hotbar (`balance.skills.hotbar_slots` must fit; content-build checks it). */
-  maxHotbarSlots: 12,
+  maxHotbarSlots: 20,
   /** Max length of a skill id (`skill.<snake_case>`). */
   maxSkillIdLength: 64,
 } as const;
@@ -184,6 +184,7 @@ export interface CastMessage {
  * - `no_mana`: not enough MP when the cast completed
  * - `died`: the caster died
  * - `damaged`: the caster took damage (only with `balance.skills.interrupt_on_damage`)
+ * - `interrupted` (R2.1): a blow with an `interrupt` effect; today only creatures suffer it, whose casts are in the state
  */
 export const CAST_INTERRUPT_REASONS = [
   'moved',
@@ -192,6 +193,7 @@ export const CAST_INTERRUPT_REASONS = [
   'no_mana',
   'died',
   'damaged',
+  'interrupted',
 ] as const;
 export type CastInterruptReason = (typeof CAST_INTERRUPT_REASONS)[number];
 
@@ -233,6 +235,8 @@ export interface EffectView {
   totalMs: number;
   /** The effect roots its bearer (cannot walk). */
   root?: boolean;
+  /** R2.1: the bearer is staggered: no walking, blows or skills. */
+  stagger?: boolean;
 }
 
 /**
@@ -258,7 +262,8 @@ export interface EffectsMessage {
  * S->C `hotbar {slots}` (owner only, ADR 0032): the character's whole action bar, exactly
  * `balance.skills.hotbar_slots` entries (null = empty slot). Sent after spawn, takeover and
  * reconnection and as the answer to every accepted `hotbar_set`. A character without a stored bar
- * gets the default (attack, the first class skills).
+ * gets the default (`defaultBar` of @ronnage/shared). R2.1: twenty entries, two pages of ten (place = page × 10 + key);
+ * also sent without a question when new skills were put on the bar.
  */
 export interface HotbarMessage {
   slots: (HotbarEntry | null)[];

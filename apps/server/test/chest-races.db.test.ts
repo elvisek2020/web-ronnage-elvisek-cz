@@ -3,6 +3,7 @@
  * answers that get lost, and migration 0018 stopped in the middle. Complements the eight tests of chest.db.test.ts.
  * Needs a disposable PostgreSQL: `DATABASE_URL=postgres://... pnpm --filter @ronnage/server test`.
  */
+import { readdirSync } from 'node:fs';
 import { bagSlotKey, firstFreeBagSlot, type InventoryOp } from '@ronnage/shared';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -414,6 +415,7 @@ describe.skipIf(!url)('migration 0018 over many rows', () => {
           UNION ALL SELECT tablename, indexname, indexdef FROM pg_indexes WHERE tablename LIKE 'item_%'
           UNION ALL SELECT table_name, column_name, data_type || is_nullable FROM information_schema.columns WHERE table_name LIKE 'item_%'
           ORDER BY 1, 2`);
+      const migrations = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith('.sql')).length;
       const applied = () =>
         own.query('SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations');
       const before = [await picture(), await schemaOf()];
@@ -443,12 +445,12 @@ describe.skipIf(!url)('migration 0018 over many rows', () => {
       expect(await applied()).toEqual([{ n: 18 }]);
 
       await Promise.all([database.migrate(MIGRATIONS_DIR), second.migrate(MIGRATIONS_DIR)]);
-      expect(await applied()).toEqual([{ n: 19 }]);
+      expect(await applied()).toEqual([{ n: migrations }]);
       const after = await schemaOf();
       await database.migrate(MIGRATIONS_DIR);
       // The release before starts again on the new tables: its list of migrations is shorter, nothing happens.
       await second.migrate(old.dir);
-      expect(await applied()).toEqual([{ n: 19 }]);
+      expect(await applied()).toEqual([{ n: migrations }]);
       expect(await schemaOf()).toEqual(after);
       expect(await picture()).toEqual(before[0]);
 

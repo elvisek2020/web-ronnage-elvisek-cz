@@ -65,6 +65,8 @@ export class NextTarget {
   private engaged: number | null = null;
   /** The target he turned away from. */
   private left: number | null = null;
+  /** The server has ended his attack since then: one that starts now is no late answer. */
+  private ended = false;
   /** Target of the running auto-attack, as the server says. */
   private running: number | null = null;
   private pickupAtMs = Number.NEGATIVE_INFINITY;
@@ -114,10 +116,13 @@ export class NextTarget {
 
   autoAttack({ target, reason }: AutoAttackMessage): void {
     if (target !== null) {
+      // R2.1: he only walked out of a mark, the server takes the attack up again (docs/milestones/R2.md §2.3).
+      if (this.ended && target === this.left) this.left = null;
       // Also one that runs on after a reconnection.
       if (target === this.deps.target() && target !== this.left) this.engaged = target;
     } else if (reason === 'command' && this.pickedUp()) this.leave();
     else if (reason === 'target_lost' && this.engaged === this.running) this.engaged = null;
+    this.ended = target === null;
     this.running = target;
   }
 
@@ -234,6 +239,7 @@ export class NextTarget {
   private leave(): void {
     this.engaged = null;
     this.left = this.deps.target();
+    this.ended = false;
     this.rest();
   }
 

@@ -4,25 +4,22 @@ import { CLIENT_FEATURES } from '.';
 
 it('in this order the features hear everything (M4.20): a changed line is a changed game and needs a reason', () => {
   // Parts of the HUD that `App.enterWorld` still wires itself.
-  const wired = [
-    { id: 'quests', after: ['npc'] },
-    { id: 'skills' },
-    { id: 'character' },
-    { id: 'map' },
-  ];
+  const wired = [{ id: 'quests', after: ['npc'] }, { id: 'character' }, { id: 'map' }];
   expect(resolveFeatures([...CLIENT_FEATURES, ...wired]).map(({ id }) => id)).toEqual([
     'character',
     'combat',
     'events',
     'npc',
     'chest',
+    'skills', // R2.1: a feature of its own, before whoever asks for its catalog
     'effects',
     'quests',
     'fame',
+    'fights', // R2.1
     'hazards',
     'look',
     'map',
-    'skills',
+    'strikes', // R2.1: draws the blows once everybody has heard of them, as the app did
     'touch',
     'travel',
     'voices',

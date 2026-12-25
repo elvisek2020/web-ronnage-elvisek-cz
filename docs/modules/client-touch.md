@@ -51,6 +51,7 @@ Jeden stav pro celého klienta. Bez něj se na počítači nezmění ani bod obr
 | `ui/touch/stance-row.ts`, `.css`                             | Sednout a Běh pod levým palcem, místo štítku běhu                                              | hotovo |
 | `ui/touch/target-buttons.ts`, `.css`                         | × a „⋯“ vedle rámečku cíle; dělá je `ui/combat-hud.ts`                                         | hotovo |
 | `ui/touch/{press,icons}.ts`                                  | stisk, který je vidět vedle prstu; čárové ikony těchto tlačítek                                | hotovo |
+| `ui/hotbar-pages.ts`, `ui/styles/hotbar-pages.css`           | přepínač stránek lišty `1 \| 2` (R2.1), pro prst místo 44 px                                   | hotovo |
 | `ui/touch/wake-lock.ts`                                      | obrazovka nezhasne, dokud někdo hraje                                                          | hotovo |
 | `ui/touch/slow-offer.ts`, `.css`                             | nabídka nižší kvality, když je obraz pomalý i nejmenší                                         | hotovo |
 | `ui/settings/finger-guide.css`                               | karta „Prsty“ nahoře v Nastavení → Ovládání (dělá ji `controls-section.ts`)                    | hotovo |
@@ -81,7 +82,8 @@ Podržení je všude stejné: `HOLD_MS` (0,4 s) bez pohybu o `HOLD_TRAVEL_PX` (1
   řekne bublinu a `hold.ts` kliknutí spolkne, tlačítko beze slov („Další cíl“, „Stát“) bere i pomalé ťuknutí, stejně jako bez palce na páčce. Kliknutí tu
   přijde **dřív** než `pointerup` tlačítka: kdo má vlastní podržení, musí poznat, že prst ještě leží („Vzít“). Poslouchá na rodiči `.hud`,
   aby viděl i prsty ve světě. Kdo je na skle, řekne `touchstart` (`touches`): prst, který posouvá seznam, přišel o ukazatel (`pointercancel`),
-  ale kliknutí ostatním v Safari bere dál. Prst ve světě, který mezitím jen ležel, už není ťuknutí ani podržení (`TouchGestures.otherFinger`),
+  ale kliknutí ostatním v Safari bere dál. Dotyk, který skončil v tomtéž okamžiku, kdy začal (stejný `timeStamp` a stránka o obojím slyšela do 30 ms), není ničí
+  prst a nic nestiskne: simulátor takový posílá před každým druhým prstem a přepínač stránek lišty by se obrátil dvakrát. Prst ve světě, který mezitím jen ležel, už není ťuknutí ani podržení (`TouchGestures.otherFinger`),
   jinak by postava došla k palci a přerušila sesílání.
 - **Tlačítko s vlastním podržením** nesmí mít `title`: `hold.ts` by přes něj ukázal bublinu a spolkl kliknutí. Vlastní tooltip hry (`role="tooltip"`
   uvnitř tlačítka) se čte také. Kdo po podržení nechce kliknutí, zavolá `swallowClick` (`ui/drag/late-click.ts`).
@@ -115,7 +117,8 @@ něco řeklo nebo vybralo, páčka už z prstu nebude.
   prst smí ťuknout; pohnou-li se oba, je to kamera. Palec proto vedle jiného prstu čeká o jeden pohyb déle.
 - **Pustí se** zvednutím, `pointercancel`, ztrátou okna nebo skrytím stránky (`pointer.ts`), smrtí, změnou nebo ztrátou spojení, vším modálním a oknem,
   které ztmaví svět (`stick.ts`, žádné okno se nejmenuje). Pojistka: `touchend` posledního prstu, kdyby Safari zvednutí neohlásilo. Prst, který
-  zůstal ležet, musí dosednout znovu. Vsedě platí totéž co u kláves: „Nejdřív vstaň“.
+  zůstal ležet, musí dosednout znovu. Vsedě platí totéž co u kláves: „Nejdřív vstaň“,
+  jen v útoku ohlášeném na zemi páčka i ťuknutí postavu samy zvednou ([R2 §6.1](../milestones/R2.md)).
 - **Plocha** (`.stick-area`) je díl levého sloupce hned nad řádkem chatu: 313 × 313 px na stránce 13″ iPadu, na menší méně, nejméně 200 na šířku a 160 na výšku
   (s průvodcem prvními kroky 96, jeho text má přednost).
   Průvodce prvními kroky stojí ve sloupci nad ní. Pod otevřeným chatem a za oknem, které ztmaví svět, není.
@@ -264,6 +267,11 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 - Mřížka zmizí za oknem, které ztmaví svět (`.rl-scrim.is-on`), a po smrti. Obojí dělá CSS, žádné okno se nejmenuje. Mezi kruhy patří ťuknutí světu.
 - „⋯“ je jen u hráče, ne u bota: ten nemluví ani neposlouchá.
 
+- **`click` v Safari má `pointerType` „mouse“ i po ťuknutí prstem** (změřeno v simulátoru). Kdo chce poznat prst, zeptá se `pointerdown`.
+- **Druhá stránka lišty (R2.1):** `Shift` tu není, otáčí ji přepínač `1 | 2` na pravém konci lišty. Je to jedno tlačítko 44 px široké a vysoké jako lišta, vlastní rámeček 4 px od ní: ruka, která
+  přijde zprava, zakryje tlačítka oken, žádnou pozici. Stránka zůstane do dalšího ťuknutí. Není v mřížce pod palcem, protože tu zakrývá okno Postava a kniha dovedností, a právě odtud se věci na druhou stránku nosí (podržet je 0,4 s
+  nad přepínačem). Podržený přepínač řekne, co je zač. Pravidla: [client-hud.md](client-hud.md#dvě-stránky-r21).
+
 ### Rozložení
 
 Čísla jsou tokeny na `html.is-touch .screen--world` (`gauges.css`, `hud-layout.css`, `touch/action-grid.css`).
@@ -275,7 +283,8 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 | `--grid-bottom`, `--grid-right`   | pravý dolní roh mřížky: 11 px nad řadou životů, 12 px od kraje; u cestovního kamene vlevo od jeho panelu   |
 | `--grid-beside`                   | skok 0px/1px: mřížka se pod minimapu nevejde (malý iPad s velkým rozhraním), stojí vlevo od ní             |
 | `--topright-floor`                | sledované úkoly končí 8 px nad mřížkou; s panelem kamene 0, panel potřebuje celý sloupec                   |
-| `--slot-full`, `--slot-min`       | slot i tlačítko okna 52 px, nejméně 44 px obrazovky                                                        |
+| `--slot-full`, `--slot-min`       | slot i tlačítko okna 52 px, nejméně 44 px obrazovky; R2.1: na 13″ pořád 52, na 11″ 49 a 47, na mini 45     |
+| `--page-switch`                   | přepínač stránek lišty: `--tap` a 4 px mezery, v `--menu-block`                                            |
 | `--left-floor`, `--cluster-lift`  | chat `--tap` + 26 px nad krajem, pod ním řada levého palce; na výšku obojí nad lištou                      |
 | `--chat-w-legacy`, `--chat-h-max` | chat 400 × 480, na malé stránce 320 × 210, na výšku 328 × 300                                              |
 

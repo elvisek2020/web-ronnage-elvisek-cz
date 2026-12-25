@@ -46,6 +46,7 @@ const event = (type: string, on: TraceElement, id: number, over: Over = {}) =>
     isPrimary: id === 1,
     clientX: over.x ?? 500,
     clientY: over.y ?? 500,
+    ...(over.timeStamp === undefined ? {} : { timeStamp: over.timeStamp }),
   });
 const down = (on: TraceElement, id = 1, over?: Over) => event('pointerdown', on, id, over);
 const move = (on: TraceElement, id: number, over: Over) => event('pointermove', on, id, over);
@@ -105,19 +106,48 @@ it('two that came down in the same moment press both, although Safari lifts each
   // One of them on the world: only the button is pressed.
   down(page.canvas, 1, { x: 100 });
   down(slot, 2, { x: 900 });
+  wait(60);
   up(page.canvas, 1, { x: 900 });
   up(slot, 2, { x: 100 });
   expect(log.slice(2)).toEqual(['slot']);
 });
 
+it('a touch that is over in the moment it began presses nothing, the tap behind it does, once', () => {
+  // As the simulator writes it down: thumb, a touch of 0 ms, the finger.
+  down(page.canvas);
+  wait(150);
+  const began = performance.now();
+  down(slot, 2);
+  // A slow page hears of its end a little later.
+  wait(24);
+  up(slot, 2, { timeStamp: began });
+  expect(log).toEqual([]);
+  wait(450);
+  down(slot, 3);
+  wait(100);
+  up(slot, 3);
+  expect(log).toEqual(['slot']);
+  // A real tap whose ends got one time from Safari, and one the page heard of late.
+  const timeStamp = performance.now();
+  down(slot, 4, { timeStamp });
+  wait(80);
+  up(slot, 4, { timeStamp });
+  expect(log).toEqual(['slot', 'slot']);
+  down(slot, 5, { timeStamp: performance.now() - 90 });
+  up(slot, 5);
+  expect(log).toEqual(['slot', 'slot', 'slot']);
+});
+
 it('a click the browser sends all the same is swallowed, once, and only until the next press', () => {
   down(page.canvas);
   down(slot, 2);
+  wait(60);
   up(slot, 2);
   click(slot);
   click(slot);
   expect(log).toEqual(['slot', 'slot']);
   down(slot, 3);
+  wait(60);
   up(slot, 3);
   click(other);
   expect(log.slice(2)).toEqual(['slot', 'other']);

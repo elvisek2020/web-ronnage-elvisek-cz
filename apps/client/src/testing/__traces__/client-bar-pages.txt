@@ -1,0 +1,573 @@
+=== Shift shows the other page while it is down
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow | 2: skill.spark_rune | 3: skill.iron_skin | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready empty empty empty empty empty empty empty empty; new: -
+  = windows: -; target: 21
+> hold ShiftLeft
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.iron_skin | 2: skill.ward_rune | 3: ui.action_bar.slot_empty off | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> look at the pages
+  page 2: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready ready empty empty empty empty empty empty empty; new: -
+  = windows: -; target: 21
+> key Digit1 (the first place of the second page)
+  send skill_use {"skillId":"skill.iron_skin"}
+  = windows: -; target: 21
+> let go of ShiftLeft
+  = windows: -; target: 21
+> 1100 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: 21
+> key Digit1 (the first place of the first page)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":1}
+  = windows: -; target: 21
+> key Digit9 (nothing lies there)
+  = windows: -; target: 21
+
+=== what lets the page go
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+
+=== held, then the window is lost
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> blur
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> let go of ShiftLeft
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+
+=== held, then the page is hidden
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> hidden
+  http PUT /api/settings tracking
+  http PUT /api/settings fog
+  = windows: -; target: -
+> shown
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> let go of ShiftLeft
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+
+=== held, then the game menu
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> key Escape (menu)
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> 100 ms pass
+  = windows: menu; target: -
+> which page
+  page 1
+  = windows: menu; target: -
+> which page
+  page 1
+  = windows: menu; target: -
+> let go of ShiftLeft
+  = windows: menu; target: -
+> which page
+  page 1
+  = windows: menu; target: -
+
+=== held, then the map
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> key KeyM (map)
+  hud buttons: map
+  = windows: map; target: -
+> 100 ms pass
+  = windows: map; target: -
+> which page
+  page 1
+  = windows: map; target: -
+> which page
+  page 1
+  = windows: map; target: -
+> let go of ShiftLeft
+  = windows: map; target: -
+> which page
+  page 1
+  = windows: map; target: -
+
+=== held, then the chat
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> into the chat
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> let go of ShiftLeft
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+
+=== held, then the connection
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> let go of ShiftLeft
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+
+=== writing with Shift is writing
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> into the chat
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> key Digit1 (an exclamation mark)
+  = windows: -; target: -
+> let go of ShiftLeft
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+
+=== the switch keeps its page, the keys follow
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> button .bar-page
+  audio.ui("click")
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.iron_skin | 2: skill.ward_rune | 3: ui.action_bar.slot_empty off | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 2: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready ready empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+> key Digit1 (the second page)
+  send skill_use {"skillId":"skill.iron_skin"}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> let go of ShiftLeft
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> click the second place
+  audio.ui("click")
+  = windows: -; target: -
+> server died {"killerId":21}
+  audio.died()
+  hud death: ui.death.killed
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> button .bar-page
+  audio.ui("click")
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+
+=== a drag rests over the switch and turns the page
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> lift the third place
+  hud in the hand: 3
+  = windows: -; target: -
+> over the switch
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> 150 ms pass
+  hud in the hand: -
+  = windows: -; target: -
+> which page
+  page 2
+  = windows: -; target: -
+> let it go on the first
+  send hotbar_set {"slot":10,"entry":{"type":"skill","id":"skill.iron_skin"}}
+  send hotbar_set {"slot":2,"entry":null}
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.iron_skin | 2: ui.action_bar.slot_empty off | 3: ui.action_bar.slot_empty off | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 2: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready empty empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+> 700 ms pass (the page from before is back)
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: ui.action_bar.slot_empty off | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready empty empty empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},null,null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> lift the first place
+  hud in the hand: 1
+  = windows: -; target: -
+> over the switch, not long enough
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> let it go on the switch
+  hud in the hand: -
+  = windows: -; target: -
+> 1000 ms pass
+  hud area: -
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: ui.action_bar.slot_empty off | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready empty empty empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+
+=== the book and the bag: the first free place of both pages
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},null,null,null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> key KeyK (the book)
+  hud buttons: skills
+  = windows: skills; target: -
+> „Na lištu“
+  audio.ui("click")
+  send hotbar_set {"slot":10,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.heavy_blow off | 3: skill.heavy_blow off | 4: skill.heavy_blow off | 5: skill.heavy_blow off | 6: skill.heavy_blow off | 7: skill.heavy_blow off | 8: skill.heavy_blow off | 9: skill.heavy_blow off | 0: skill.heavy_blow off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: skills; target: -
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready empty empty empty empty empty empty empty empty empty; new: -
+  = windows: skills; target: -
+> look at the book
+  reads: ui.draught.book ui.draught.healing ui.draught.hint ui.skills.on_slots(ui.skillbar.book_place(1)) ui.skills.add_to_bar
+  = windows: skills; target: -
+
+=== new skills come by themselves and are told once, with their place
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> 4000 ms pass (the name of the place is gone)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> server skills {"known":["skill.heavy_blow","skill.spark_rune","skill.iron_skin","skill.ward_rune","skill.battle_cry","skill.second_wind"]}
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,{"type":"skill","id":"skill.second_wind"},null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: skill.second_wind | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready empty empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+> key Digit6 (it is used: the light goes)
+  send skill_use {"skillId":"skill.second_wind"}
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: skill.second_wind | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready empty empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+> server: the next one lies on the other page
+  = windows: -; target: -
+> 6000 ms pass (the notice before it has been read)
+  notice ui.skills.learned
+  notice ui.skillbar.arrived
+  hud toast: ui.skillbar.arrived(2,ui.skillbar.arrived_one(skill.second_wind.name,ui.skillbar.place(first,key,6,6,ui.keybind.key.shift)), ui.skillbar.arrived_one(skill.weaver_web.name,ui.skillbar.place(second,key,3,3,ui.keybind.key.shift)))
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: skill.second_wind | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) fresh
+  dots: ready ready ready empty empty empty empty empty empty empty; new: 6
+  = windows: -; target: -
+> 13000 ms pass (the light goes by itself)
+  hud toast: -
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: skill.second_wind | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 1: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready ready empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+
+=== no place for it: told all the same
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"}]}
+  = windows: -; target: -
+> 4000 ms pass (the name of the place is gone)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> server skills {"known":["skill.heavy_blow","skill.spark_rune","skill.iron_skin","skill.ward_rune","skill.battle_cry","skill.second_wind","skill.weaver_web"]}
+  = windows: -; target: -
+> 2000 ms pass
+  notice ui.skills.learned
+  notice ui.skillbar.no_room
+  hud toast: ui.skillbar.no_room(2,skill.second_wind.name, skill.weaver_web.name)
+  = windows: -; target: -
+
+=== two at once, only one finds a place
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},null]}
+  = windows: -; target: -
+> 4000 ms pass (the name of the place is gone)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> server skills {"known":["skill.heavy_blow","skill.spark_rune","skill.iron_skin","skill.ward_rune","skill.battle_cry","skill.second_wind","skill.weaver_web"]}
+  = windows: -; target: -
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.second_wind"}]}
+  = windows: -; target: -
+> 2000 ms pass
+  notice ui.skills.learned
+  notice ui.skillbar.arrived
+  hud toast: ui.skillbar.arrived(1,ui.skillbar.arrived_one(skill.second_wind.name,ui.skillbar.place(second,key,10,0,ui.keybind.key.shift)))
+  = windows: -; target: -
+> 6000 ms pass
+  notice ui.skillbar.no_room
+  hud toast: ui.skillbar.no_room(1,skill.weaver_web.name)
+  = windows: -; target: -
+
+=== it lies where the player had put it, or the server could not store it
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,{"type":"skill","id":"skill.second_wind"},null,null,null,null,null,null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> 4000 ms pass (the name of the place is gone)
+  http PUT /api/settings tracking
+  notice ui.skillbar.arrived
+  hud toast: ui.skillbar.arrived(1,ui.skillbar.arrived_one(skill.second_wind.name,ui.skillbar.place(first,key,7,7,ui.keybind.key.shift)))
+  hud area: -
+  = windows: -; target: -
+> server skills {"known":["skill.heavy_blow","skill.spark_rune","skill.iron_skin","skill.ward_rune","skill.battle_cry","skill.second_wind"]}
+  = windows: -; target: -
+> 2000 ms pass
+  notice ui.skills.learned
+  hud toast: ui.skills.learned(skill.battle_cry.name)
+  = windows: -; target: -
+> 6000 ms pass
+  hud toast: -
+  = windows: -; target: -
+> server skills {"known":["skill.heavy_blow","skill.spark_rune","skill.iron_skin","skill.ward_rune","skill.battle_cry","skill.second_wind","skill.weaver_web"]}
+  = windows: -; target: -
+> 2000 ms pass
+  notice ui.skills.learned
+  hud toast: ui.skills.learned(skill.weaver_web.name)
+  = windows: -; target: -
+
+=== own changes and answers are no news
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> key KeyK (the book)
+  hud buttons: skills
+  = windows: skills; target: -
+> „Na lištu“
+  audio.ui("click")
+  send hotbar_set {"slot":3,"entry":{"type":"draught","id":"healing"}}
+  = windows: skills; target: -
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},{"type":"draught","id":"mana"},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]}
+  = windows: skills; target: -
+> server: the connection came back
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: skills; target: -
+
+=== without a key the switch is clicked
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> hold ShiftLeft
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 1: ui.skillbar.switch 
+  dots: ready ready empty empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+> let go of ShiftLeft
+  = windows: -; target: -
+
+=== with fingers
+> server hotbar {"slots":[{"type":"skill","id":"skill.heavy_blow"},{"type":"skill","id":"skill.spark_rune"},{"type":"skill","id":"skill.iron_skin"},null,null,null,null,null,null,null,{"type":"skill","id":"skill.iron_skin"},{"type":"skill","id":"skill.ward_rune"},null,null,null,null,null,null,null,null]}
+  = windows: -; target: -
+> button .bar-page
+  audio.ui("click")
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.iron_skin | 2: skill.ward_rune | 3: ui.action_bar.slot_empty off | 4: ui.action_bar.slot_empty off | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.action_bar.slot_empty off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> look at the pages
+  page 2: ui.skillbar.switch_key(ui.keybind.key.shift) 
+  dots: ready ready ready empty empty empty empty empty empty empty; new: -
+  = windows: -; target: -
+> a place under the finger
+  audio.ui("click")
+  send skill_use {"skillId":"skill.ward_rune"}
+  = windows: -; target: -
+> button .bar-page
+  audio.ui("click")
+  = windows: -; target: -
+> which page
+  page 1
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointerup* resize storage unhandledrejection wheel wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange*
+  timers: 5, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

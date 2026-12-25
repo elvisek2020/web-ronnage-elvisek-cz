@@ -1,0 +1,18 @@
+# R2.1: mark of mob.ash_lord, in turns with ash_furrow. A gold cast, it can be interrupted.
+id: skill.ash_pillar
+name_key: skill.ash_pillar.name
+desc_key: skill.ash_pillar.desc
+icon: burst
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 13
+cast_time_s: 1.8
+range_m: 12
+target: enemy
+interruptible: true
+ground:
+  shape: { kind: circle, r: 3 }
+  at: target
+effects:
+  - { kind: damage, school: physical, power: 180, scaling: 1 }

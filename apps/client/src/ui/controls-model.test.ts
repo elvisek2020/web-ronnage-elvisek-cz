@@ -2,7 +2,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { defaultBindings, FIXED_CONTROLS, keyLabel } from '../input/keymap';
-import { controlsI18nKeys, FINGER_GESTURES, fixedControlKeysKey } from './controls-model';
+import {
+  controlsI18nKeys,
+  FINGER_GESTURES,
+  fingerGestures,
+  fixedControlKeysKey,
+} from './controls-model';
 import { keybindModel } from './settings/settings-model';
 
 /**
@@ -11,8 +16,8 @@ import { keybindModel } from './settings/settings-model';
  * must not import the content tools, so the file is read as text.
  */
 function catalogKeys(): Set<string> {
-  // M6.1: the quests have a catalog of their own, M6.7: the fingers, too.
-  const source = ['cs.yaml', 'cs.quests.yaml', 'cs.touch.yaml']
+  // M6.1: the quests have a catalog of their own, M6.7: the fingers, R2.1: the pages of the bar, too.
+  const source = ['cs.yaml', 'cs.quests.yaml', 'cs.touch.yaml', 'cs.skillbar.yaml']
     .map((file) =>
       readFileSync(new URL(`../../../../content/i18n/${file}`, import.meta.url), 'utf8'),
     )
@@ -37,7 +42,7 @@ const combat = (mode?: 'instant' | 'second_click') =>
 
 describe('controls texts (key table of the Ovládání tab)', () => {
   it('lists the ten action bar slots in the combat section with 1–9, 0 (M4.9)', () => {
-    const slots = (combat()?.actions ?? []).filter((row) => row.action.startsWith('hotbar_'));
+    const slots = (combat()?.actions ?? []).filter((row) => /^hotbar_\d/.test(row.action));
     expect(slots.map((row) => row.labelKey)).toEqual(
       Array.from({ length: 10 }, (_, i) => `ui.skills.action_hotbar_${i + 1}`),
     );
@@ -93,6 +98,16 @@ describe('controls texts (key table of the Ovládání tab)', () => {
       expect(catalog).toContain(`ui.touch.keys_${id}`);
       expect(catalog).toContain(`ui.touch.keys_${id}_text`);
     }
+  });
+
+  it('R2.1: „Prsty“ name the switch of the bar only to whom the second page is of use', () => {
+    expect(fingerGestures(false)).not.toContain('page');
+    expect(fingerGestures(true)).toEqual([...FINGER_GESTURES]);
+  });
+
+  it('R2.1: the key of the second page stands under those of its places', () => {
+    const rows = combat()?.actions.map((row) => row.action) ?? [];
+    expect(rows[rows.indexOf('hotbar_10') + 1]).toBe('hotbar_page');
   });
 
   it('uses only keys that exist in cs.yaml', () => {

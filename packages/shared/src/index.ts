@@ -24,3 +24,5 @@ export * from './chest';
 export * from './walks';
 // M4.20 (ADR 0082)
 export * from './features';
+// R2.1 (ADR 0088)
+export * from './ground-marks';

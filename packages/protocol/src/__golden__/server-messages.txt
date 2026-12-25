@@ -29,6 +29,8 @@ gm_map
 gm_player
 gm_result
 gm_who
+ground_mark
+ground_mark_end
 hazard_state
 hotbar
 hotbar_rejected
@@ -54,6 +56,7 @@ run_state
 self
 server_notice
 server_perf
+shield_state
 shop_buyback_list
 shop_open
 shop_rejected

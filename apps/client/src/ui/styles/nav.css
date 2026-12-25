@@ -352,8 +352,9 @@
   );
 }
 
+/* With a notice under the frame, and the effects in it. */
 .screen--world:has(.hud__target:not([hidden])) {
-  --target-frame-h: 80px;
+  --target-frame-h: calc(128px + var(--target-effects, 0px));
 }
 
 /* M6.3: in a low window the character stands right under the compass: the banner moves up to it and its
@@ -364,6 +365,15 @@
       58px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--target-frame-h)
     );
     --area-banner-h: 74px;
+  }
+
+  /* Notices go under the name here, there is no room between it and the frame. */
+  .screen--world:has(.hud__target:not([hidden])) {
+    --target-frame-h: calc(80px + var(--target-effects, 0px));
+  }
+
+  .screen--world:has(.nav-banner--visible) {
+    --under-area: calc(56px + var(--target-frame-h));
   }
 
   .screen--world .nav-banner__title {

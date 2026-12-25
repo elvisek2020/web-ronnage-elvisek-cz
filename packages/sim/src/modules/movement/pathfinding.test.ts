@@ -8,6 +8,7 @@ import { isCellWalkable, navGridFor, type GridCell, type NavGrid } from '../spat
 import {
   findPath as findPathWindowed,
   hasLineOfSight,
+  straightReach,
   pathCostBound,
   pathScratchCells,
   searchWindow,
@@ -515,5 +516,31 @@ describe('movement.findPath windowed (M6.2 §7.1)', () => {
     expect(costOf(result.cells)).toBe(20 * STEP_COST.diagonal + 10 * STEP_COST.straight);
     // The shared scratch never grows to the grid: it is sized by the largest window so far.
     expect(pathScratchCells()).toBeLessThan(size * size);
+  });
+});
+
+describe('movement.straightReach (R2.1)', () => {
+  // A wall in the third column of the second row, cells of 0.5 m.
+  const grid = gridOf(['......', '..#...', '......', '......']);
+  const from = { x: 0.25, z: 0.75 };
+
+  it('is the goal when the way is open, else the last open spot in front of the wall', () => {
+    expect(straightReach(grid, { x: 0.25, z: 0.25 }, { x: 2.75, z: 0.25 })).toEqual({
+      x: 2.75,
+      z: 0.25,
+    });
+    const end = straightReach(grid, from, { x: 2.75, z: 0.75 });
+    expect(end.z).toBe(0.75);
+    expect(end.x).toBeGreaterThan(0.85);
+    expect(end.x).toBeLessThanOrEqual(1);
+    expect(hasLineOfSight(grid, from, end)).toBe(true);
+  });
+
+  it('ends at the edge of the zone and never leaves the start without a way', () => {
+    const end = straightReach(grid, from, { x: -9, z: 0.75 });
+    expect(end.x).toBeGreaterThanOrEqual(0);
+    expect(end.x).toBeLessThan(0.11);
+    expect(straightReach(grid, from, { x: Number.NaN, z: 0 })).toEqual(from);
+    expect(straightReach(grid, from, from)).toEqual(from);
   });
 });

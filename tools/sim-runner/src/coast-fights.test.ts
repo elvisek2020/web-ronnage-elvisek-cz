@@ -110,7 +110,8 @@ describe('the creatures of the two regions (M6.4)', () => {
 
 describe('Bouřný tur of quest.storm_on_cliffs', () => {
   const against = (party: string[], level: number, gear: GearTier['name'], draughts: number) =>
-    fights({ mob: content.mobs[BOSS]!, party, level, gear, draughts });
+    // R2.1: they leave four of five of his charges.
+    fights({ mob: content.mobs[BOSS]!, party, level, gear, draughts, dodge: 0.8 });
 
   it('nobody beats him alone, not even at the top level, in the best gear and with three draughts', () => {
     for (const classId of [WARDEN, MAGE]) {

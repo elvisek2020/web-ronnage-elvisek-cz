@@ -25,7 +25,7 @@ export function reachOf(stats: CombatStats, ctx: Pick<SimContext, 'content'>): n
 }
 
 /**
- * @internal M4.9 (docs/milestones/M4.9.md §4.3): true when `target` is within `reachOf(attacker)`
+ * M4.9 (docs/milestones/M4.9.md §4.3): true when `target` is within `reachOf(attacker)`
  * now, i.e. the attack needs no approach path. False when a position or the stats are missing.
  */
 export function isInReach(ctx: SimContext, attacker: EntityId, target: EntityId): boolean {

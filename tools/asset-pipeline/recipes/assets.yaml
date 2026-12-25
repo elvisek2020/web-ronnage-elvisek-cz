@@ -2327,6 +2327,264 @@ assets:
             'Audio/Steel jingles/jingles_STEEL10.ogg',
           ],
       }
+  # R2.1 fights (content/audio.yaml, docs/assets.md): laid together from pieces of the packs by `src/sounds.ts`, AAC (Safari).
+  asset.sfx_shield_knock:
+    file: audio/sfx/shield_knock.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 14000
+    notes: 'the shield of a warden against a body: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -18
+      layers:
+        - { source: 'starninjas_impact_blocks:impact.9.ogg', cut: [330, 900], rate: 0.85 }
+        - { source: 'metal_03.ogg', cut: [60, 430], rate: 0.8, gain_db: -6 }
+        - {
+            source: 'starninjas_impact_blocks:impact.8.ogg',
+            cut: [130, 500],
+            rate: 0.6,
+            gain_db: 3,
+            below_hz: 420,
+          }
+  asset.sfx_hush:
+    file: audio/sfx/hush.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 12000
+    notes: 'a rune that swallows every other sound: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -20
+      layers:
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/magic1.wav',
+            cut: [60, 420],
+            rate: 1.5,
+            reverse: true,
+            fade_ms: [30, 6],
+            gain_db: -3,
+          }
+        - { source: 'item_gem_01.ogg', rate: 0.6, at_ms: 235 }
+        - {
+            source: 'starninjas_impact_blocks:impact.2.ogg',
+            cut: [170, 480],
+            rate: 0.6,
+            at_ms: 230,
+            below_hz: 500,
+            gain_db: 4,
+          }
+  asset.sfx_sweep:
+    file: audio/sfx/sweep.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 12000
+    notes: 'a wide swing: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -19
+      layers:
+        - { source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing3.wav', rate: 0.42 }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing.wav',
+            rate: 0.55,
+            at_ms: 60,
+          }
+        - { source: 'blade_03.ogg', rate: 0.8, at_ms: 170, gain_db: -9 }
+  asset.sfx_trap_lay:
+    file: audio/sfx/trap_lay.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 14000
+    notes: 'a rune is written into the ground: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -23
+      layers:
+        - { source: 'item_gem_04.ogg', rate: 0.6, below_hz: 3200 }
+        - { source: 'item_stone_04.ogg', rate: 0.7, gain_db: -3 }
+  asset.sfx_trap_snap:
+    file: audio/sfx/trap_snap.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 14000
+    notes: 'a trap closes: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -18
+      layers:
+        - { source: 'metal_03.ogg', cut: [100, 430], rate: 1.1 }
+        - { source: 'chain_02.ogg', cut: [0, 300], at_ms: 30, gain_db: -10 }
+        - {
+            source: 'starninjas_impact_blocks:impact.10.ogg',
+            cut: [180, 620],
+            rate: 0.8,
+            gain_db: 2,
+          }
+        - { source: 'item_gem_01.ogg', rate: 0.7, at_ms: 60, gain_db: 2 }
+  asset.sfx_stance:
+    file: audio/sfx/stance.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 14000
+    notes: 'feet dig in, armour settles: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -19
+      layers:
+        - { source: 'stones_04.ogg', rate: 0.6 }
+        - {
+            source: 'starninjas_impact_blocks:impact.8.ogg',
+            cut: [130, 560],
+            rate: 0.6,
+            gain_db: 3,
+            below_hz: 500,
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/armor-light.wav',
+            rate: 0.85,
+            at_ms: 140,
+            gain_db: -7,
+          }
+  asset.sfx_rune_shield:
+    file: audio/sfx/rune_shield.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 16000
+    notes: 'a shell of light closes: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -20
+      layers:
+        - { source: 'spell_01.ogg', rate: 0.75 }
+        - { source: 'item_gem_04.ogg', rate: 0.85, at_ms: 180, gain_db: 2 }
+  asset.sfx_absorb:
+    file: audio/sfx/absorb.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 8000
+    notes: 'a blow slides off a shield: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -21
+      layers:
+        - { source: 'item_gem_01.ogg', rate: 0.85 }
+        - {
+            source: 'starninjas_impact_blocks:impact.2.ogg',
+            cut: [180, 420],
+            rate: 1.25,
+            gain_db: -9,
+            above_hz: 600,
+          }
+  asset.sfx_cast_broken:
+    file: audio/sfx/cast_broken.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 10000
+    notes: 'a dry crack: a cast is broken: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -19
+      layers:
+        - { source: 'wood_02.ogg', rate: 0.75, gain_db: 3 }
+        - { source: 'item_stone_02.ogg', rate: 0.8, gain_db: 5 }
+        - { source: 'item_gem_03.ogg', rate: 1.3, at_ms: 45, gain_db: -1 }
+  asset.sfx_mark_warn:
+    file: audio/sfx/mark_warn.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 18000
+    notes: 'the ground begins to stir: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -24
+      layers:
+        - {
+            source: 'stones_03.ogg',
+            cut: [0, 750],
+            rate: 0.75,
+            reverse: true,
+            below_hz: 1500,
+            fade_ms: [300, 40],
+          }
+        - {
+            source: 'creature_roar_01.ogg',
+            cut: [100, 550],
+            rate: 0.6,
+            reverse: true,
+            below_hz: 260,
+            gain_db: -14,
+            at_ms: 150,
+            fade_ms: [300, 60],
+          }
+  asset.sfx_stones_land:
+    file: audio/sfx/stones_land.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 20000
+    notes: 'stones and a heavy blow on the ground: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -17
+      layers:
+        - {
+            source: 'starninjas_impact_blocks:impact.4.ogg',
+            cut: [480, 1000],
+            rate: 0.55,
+            gain_db: 1,
+            below_hz: 1400,
+          }
+        - { source: 'stones_03.ogg', cut: [0, 760], rate: 0.75, at_ms: 20, fade_ms: [1, 200] }
+        - { source: 'stones_01.ogg', rate: 0.85, at_ms: 140, gain_db: -3 }
+  asset.sfx_ash_land:
+    file: audio/sfx/ash_land.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 20000
+    notes: 'ash and embers flare up: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -18
+      layers:
+        - { source: 'spell_fire_06.ogg', cut: [0, 700], rate: 0.7, gain_db: 10, fade_ms: [1, 250] }
+        - { source: 'spell_fire_07.ogg', rate: 0.6, gain_db: 9 }
+        - {
+            source: 'starninjas_impact_blocks:impact.10.ogg',
+            cut: [180, 620],
+            rate: 0.5,
+            below_hz: 420,
+            gain_db: 0,
+          }
+  asset.sfx_charge:
+    file: audio/sfx/charge.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 22000
+    notes: 'a heavy body runs past: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -17
+      layers:
+        - { source: 'stones_02.ogg', cut: [50, 780], rate: 0.6, gain_db: 3, below_hz: 2200 }
+        - { source: 'creature_roar_02.ogg', rate: 0.85, gain_db: -6 }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing3.wav',
+            rate: 0.3,
+            gain_db: -2,
+          }
   # Surfaces of the dialogue and trade windows (docs/milestones/M6-UI.md §17): own seeded noise.
   asset.ui_iron_plate:
     file: game/ui/iron_plate.webp

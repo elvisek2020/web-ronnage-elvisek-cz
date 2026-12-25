@@ -200,11 +200,6 @@ export class SteerController {
 
 /** What `isObeying` reads of the world the player is in. */
 export interface ObeyingWorld {
-  readonly skills: {
-    readonly approach: unknown;
-    castAt(nowMs: number): unknown;
-    rooted(entity: number | null, nowMs: number): boolean;
-  };
   readonly questCast: { viewAt(nowMs: number): unknown };
   readonly players: ReadonlyMap<number, { readonly moving: boolean }>;
   readonly selfId: number | null;
@@ -217,16 +212,15 @@ export interface ObeyingWorld {
 export function isObeying(
   attack: { readonly running: boolean },
   intents: { readonly last: string | null },
-  { skills, questCast, players, selfId }: ObeyingWorld,
+  skills: { obeying(nowMs: number): boolean } | null | undefined,
+  { questCast, players, selfId }: ObeyingWorld,
   nowMs: number,
 ): boolean {
   return (
     attack.running ||
     intents.last === 'travel' ||
-    skills.approach !== null ||
-    skills.castAt(nowMs) !== null ||
+    skills?.obeying(nowMs) === true ||
     questCast.viewAt(nowMs) !== null ||
-    players.get(selfId ?? 0)?.moving === true ||
-    skills.rooted(selfId, nowMs)
+    players.get(selfId ?? 0)?.moving === true
   );
 }

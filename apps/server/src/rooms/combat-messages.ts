@@ -76,8 +76,8 @@ export function autoAttackStoppedMessage(
 
 /** `combat.attack_resolved` -> one `combat_events` entry (auto-attacks carry no `skill`). */
 export function combatEventOf(event: SimEvents['combat.attack_resolved']): CombatEventMessage {
-  const { src, dst, dmg, crit, miss, killed } = event;
-  return { src, dst, dmg, crit, miss, killed };
+  const { src, dst, dmg, crit, miss, killed, absorbed } = event;
+  return { src, dst, dmg, crit, miss, killed, ...(absorbed ? { absorbed } : {}) };
 }
 
 /** Metric label of a resolved swing: `miss`, `crit` or `hit`. */

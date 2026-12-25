@@ -26,7 +26,10 @@ export function bakedSkillCatalog(): SkillCatalog | null {
  */
 export const FALLBACK_HOTBAR_SLOTS = 10;
 
-/** Hotbar size of a catalog (`balance.skills.hotbar_slots`), `FALLBACK_HOTBAR_SLOTS` without one. */
+/**
+ * Places of the whole bar (`balance.skills.hotbar_slots`, R2.1: two pages of ten, `bar-pages.ts`), `FALLBACK_HOTBAR_SLOTS`
+ * without a catalog.
+ */
 export function hotbarSlotsOf(catalog: SkillCatalog | null): number {
   const slots = catalog?.hotbarSlots;
   return typeof slots === 'number' &&
@@ -54,13 +57,15 @@ export function classSkillIds(catalog: SkillCatalog | null, classId: string | un
 
 /**
  * The default bar of a class (`defaultBar` of @ronnage/shared, the same rule as the server's `defaultHotbar`): skills on
- * 1–5, the best healing draught on 7, the best mana draught on 8. Shown until `hotbar` arrives.
+ * 1–5, the best healing draught on 7, the best mana draught on 8, those behind the fifth once they are `known` (R2.1).
+ * Shown until `hotbar` arrives.
  */
 export function defaultHotbar(
   catalog: SkillCatalog | null,
   classId: string | undefined,
+  known: readonly string[] = [],
 ): (HotbarEntry | null)[] {
-  return defaultBar(classSkillIds(catalog, classId), hotbarSlotsOf(catalog));
+  return defaultBar(classSkillIds(catalog, classId), hotbarSlotsOf(catalog), known);
 }
 
 /** Skill ids of a class known at `level` (`level_required <= level`), class order. */

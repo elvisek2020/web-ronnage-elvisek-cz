@@ -26,3 +26,4 @@ drop_table: drop.ash_lord
 respawn_s: 15
 # M4.18: at home on the glowing cracks, takes no way round them.
 hazard_proof: [ember]
+skills: [skill.ash_furrow, skill.ash_pillar]

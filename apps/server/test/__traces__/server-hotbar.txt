@@ -8,7 +8,7 @@ db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, clas
 db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
 db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
 db hotbars.load "<Alfa>"
-db hotbars.load -> []
+db hotbars.load -> {offered: 5, rows: []}
 db discoveries.load "<Alfa>" "zone.test_meadow"
 db discoveries.load -> []
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
@@ -55,7 +55,7 @@ Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12
 === Alfa.1 > hotbar_set {entry: null, slot: 0}
 
 === Alfa.1 > hotbar_set {entry: {id: "item.test_draught", type: "item"}, slot: 1}
-db hotbars.save "<Alfa>" [null, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]
+db hotbars.save "<Alfa>" [null, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}] 5
 
 === Alfa joins
 db moderation.joinProfile "<account of Alfa>" T+0.4s
@@ -68,11 +68,11 @@ db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test
 === the database answers: hotbars.save
 db hotbars.save -> undefined
 Alfa.1 < hotbar {slots: [null, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
-db hotbars.save "<Alfa>" [null, {id: "item.test_draught", type: "item"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]
+db hotbars.save "<Alfa>" [null, {id: "item.test_draught", type: "item"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}] 5
 db hotbars.save -> undefined
 Alfa.1 < hotbar {slots: [null, {id: "item.test_draught", type: "item"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
 db hotbars.load "<Alfa>"
-db hotbars.load -> [{ref: "", slot: 0, type: "empty"}, {ref: "item.test_draught", slot: 1, type: "item"}, {ref: "skill.test_bolt", slot: 2, type: "skill"}, {ref: "skill.test_slow", slot: 3, type: "skill"}, {ref: "skill.…
+db hotbars.load -> {offered: 5, rows: [{ref: "", slot: 0, type: "empty"}, {ref: "item.test_draught", slot: 1, type: "item"}, {ref: "skill.test_bolt", slot: 2, type: "skill"}, {ref: "skill.test_slow", slot: 3, type: "ski…
 db discoveries.load "<Alfa>" "zone.test_meadow"
 db discoveries.load -> []
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
@@ -100,10 +100,9 @@ view Alfa.1 -players 3, -mobs 1, -mobs 2
 view Alfa.2 +players 3, +mobs 1, +mobs 2
 
 === Alfa.1 > hotbar_set {entry: null, slot: 3}
-Alfa.1 < LOST hotbar_rejected {i18nKey: "error.invalid_message", reason: "invalid", slot: 3}
 
 === Alfa.2 > hotbar_set {entry: null, slot: 2}
-db hotbars.save "<Alfa>" [null, {id: "item.test_draught", type: "item"}, null, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]
+db hotbars.save "<Alfa>" [null, {id: "item.test_draught", type: "item"}, null, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}] 5
 
 --- step 7
 Alfa.2 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
@@ -121,7 +120,7 @@ db hotbars.save -> undefined
 Alfa.2 < hotbar {slots: [null, {id: "item.test_draught", type: "item"}, null, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
 
 === Alfa.2 > hotbar_set {entry: {id: "skill.test_bolt", type: "skill"}, slot: 0}
-db hotbars.save "<Alfa>" [{id: "skill.test_bolt", type: "skill"}, {id: "item.test_draught", type: "item"}, null, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]
+db hotbars.save "<Alfa>" [{id: "skill.test_bolt", type: "skill"}, {id: "item.test_draught", type: "item"}, null, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}] 5
 db hotbars.save -> Error("database unavailable")
 log error saving the hotbar failed: database unavailable
 Alfa.2 < hotbar_rejected {i18nKey: "error.hotbar_unavailable", reason: "unavailable", slot: 0}
@@ -148,7 +147,7 @@ db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, clas
 db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
 db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
 db hotbars.load "<Alfa>"
-db hotbars.load -> [{ref: "", slot: 0, type: "empty"}, {ref: "item.test_draught", slot: 1, type: "item"}, {ref: "", slot: 2, type: "empty"}, {ref: "skill.test_slow", slot: 3, type: "skill"}, {ref: "skill.test_late", slo…
+db hotbars.load -> {offered: 5, rows: [{ref: "", slot: 0, type: "empty"}, {ref: "item.test_draught", slot: 1, type: "item"}, {ref: "", slot: 2, type: "empty"}, {ref: "skill.test_slow", slot: 3, type: "skill"}, {ref: "sk…
 db discoveries.load "<Alfa>" "zone.test_meadow"
 db discoveries.load -> []
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
@@ -200,7 +199,6 @@ ronnage_ccu {} 1
 ronnage_character_saves_total {result: "ok", trigger: "leave"} 1
 ronnage_entities_per_zone {zone: "zone.test_meadow"} 3
 ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
-ronnage_hotbar_sets_total {result: "invalid"} 1
 ronnage_hotbar_sets_total {result: "ok"} 3
 ronnage_hotbar_sets_total {result: "slot_out_of_range"} 1
 ronnage_hotbar_sets_total {result: "unavailable"} 1

@@ -609,7 +609,7 @@ export function isInteractiveTarget(target: unknown): boolean {
 }
 
 /**
- * Enter / NumpadEnter (no modifiers) opens the chat input, `/` opens it with `/` typed; only in
+ * Enter / NumpadEnter (without Ctrl, Alt or Cmd) opens the chat input, `/` opens it with `/` typed; only in
  * the world with nothing open above it, never on repeat, during an IME composition or while a
  * widget has the focus.
  */
@@ -618,7 +618,8 @@ export function chatKeyAction(event: ChatKeyEvent, state: ChatKeyState): 'open' 
   if (isInteractiveTarget(event.target)) return null;
   const enter = event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter';
   if (enter) {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return null;
+    // Shift may be down in a fight: it shows the second page of the bar (R2.1).
+    if (event.ctrlKey || event.altKey || event.metaKey) return null;
     return state.isBound?.(event.code) === true ? null : 'open';
   }
   // `/` may need Shift or AltGr (Ctrl+Alt) on some layouts; plain Ctrl/Meta shortcuts are not ours.

@@ -13,9 +13,10 @@
  *    the request's `seq`, then the `path` with it, on arrival a `combat_events` entry with
  *    `skill: 'skill.heavy_blow'` and `src` = self (a miss is retried after the cooldown, at most 3
  *    tries) and `skill_approach null`; an immediate repeat -> `skill_rejected {cooldown}`.
- * 5. `hotbar_set` slot 3 -> null, slot 5 -> the best mana draught, the last slot 9 -> a herb tea: each answered
+ * 5. `hotbar_set` slot 3 -> null, slot 5 -> the best mana draught, slot 9 -> the healing draught, the last slot 19 (second
+ *    page) -> a herb tea: each answered
  *    by the whole `hotbar`; attack and sit -> `hotbar_rejected {basic_action}` (they have their own buttons), a
- *    rune mage skill -> `{not_class_skill}`; slot 10 (beyond the 10-slot bar) -> `{slot_out_of_range}`.
+ *    rune mage skill -> `{not_class_skill}`.
  * 6. Leave, join again on a new connection: `hotbar` equals the saved bar.
  *
  * Uses the fixed coordinates of zone.greenhollow (docs/maps.md). Never logs credentials.
@@ -48,7 +49,7 @@ import type { ZoneClient } from './zone';
 /** Content the scenario relies on (content/classes, content/skills, balance; skills.test.ts). */
 export const SKILLS_CONTENT = {
   classId: 'class.warden',
-  /** content/classes/warden.yaml `skills`, in order. */
+  /** The first five of content/classes/warden.yaml `skills`, in order: those of the default bar. The later ones come at level 10. */
   classSkills: [
     'skill.heavy_blow',
     'skill.iron_skin',
@@ -63,7 +64,7 @@ export const SKILLS_CONTENT = {
   /** A thing with a `use` for the last slot. */
   usable: 'item.herb_tea',
   /** balance.skills */
-  hotbarSlots: 10,
+  hotbarSlots: 20,
   gcdS: 1,
   /** classes/warden.yaml combat.attack_range: below the heavy blow range, so a swing = in reach. */
   wardenAttackRangeM: 1.8,
@@ -116,7 +117,10 @@ export function defaultBarOf(
   classSkills: readonly string[],
   slots: number = SKILLS_CONTENT.hotbarSlots,
 ): (HotbarEntry | null)[] {
-  check(classSkills.length <= 5, 'more than five skills: the scenario knows no such default bar');
+  check(
+    classSkills.length <= 5,
+    'more than five skills: only the first five lie on the default bar',
+  );
   const bar: (HotbarEntry | null)[] = Array.from({ length: slots }, () => null);
   classSkills.forEach((id, slot) => (bar[slot] = { type: 'skill', id }));
   if (slots > 6) bar[6] = { type: 'draught', id: 'healing' };
@@ -384,7 +388,8 @@ async function editBar(
   const edits: Array<[number, HotbarEntry | null]> = [
     [3, null],
     [5, { type: 'draught', id: 'mana' }],
-    // M4.9: the last of the 10 slots (key 0).
+    // The last place of each page (R2.1: two of ten).
+    [9, { type: 'draught', id: 'healing' }],
     [SKILLS_CONTENT.hotbarSlots - 1, { type: 'item', id: SKILLS_CONTENT.usable }],
   ];
   for (const [slot, entry] of edits) {
@@ -410,8 +415,6 @@ async function editBar(
     [2, { type: 'action', id: 'attack' }, 'basic_action'],
     [2, { type: 'action', id: 'sit' }, 'basic_action'],
     [2, foreign, 'not_class_skill'],
-    // M4.9: one slot beyond the 10-slot bar (the protocol allows 0–11).
-    [SKILLS_CONTENT.hotbarSlots, { type: 'draught', id: 'healing' }, 'slot_out_of_range'],
   ];
   for (const [slot, entry, reason] of refusals) {
     await sleep(HOTBAR_SET_GAP_MS);
@@ -429,7 +432,7 @@ async function editBar(
     );
   }
   log(
-    `  bar ${JSON.stringify(bar.map((e) => e?.id ?? null))}; attack, sit, a foreign skill and slot ${SKILLS_CONTENT.hotbarSlots} refused`,
+    `  bar ${JSON.stringify(bar.map((e) => e?.id ?? null))}; attack, sit and a foreign skill refused`,
   );
   return bar;
 }

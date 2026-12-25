@@ -24,4 +24,4 @@ xp: 4011
 sp: 334
 drop_table: drop.arch_warden
 respawn_s: 15
-skills: [skill.shell_harden]
+skills: [skill.stone_ring, skill.shell_harden]

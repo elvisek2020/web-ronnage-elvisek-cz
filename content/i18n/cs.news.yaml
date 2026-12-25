@@ -8,6 +8,15 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_2330:
+    title: Uhni, přeruš, kryj se
+    l1: Šest silných tvorů svůj velký útok nejdřív ukáže na zemi. Kdo ze značky včas odejde, nedostane nic.
+    l2: Kouzlo se zlatým pruhem jde přerušit, se šedým ne. Když je ta správná chvíle, dovednost na liště se rozsvítí.
+    l3: Každé povolání má tři nové dovednosti, na úrovních 10, 12 a 14. Kdo už tu úroveň má, najde je na liště hned.
+    l4: Strážce umí Úder štítem, Rozmach a Pevný postoj. Mág Runu ticha, Runovou past a Runový štít.
+    l5: Štít je vidět jako světlý kus na pruhu zdraví, i kolik ran ještě vydrží.
+    l6: Lišta má druhou stránku. Přepneš ji značkou 1 | 2 vpravo vedle ní, na počítači ji ukáže i podržený Shift.
+    l7: Souboje mají nové zvuky.
   v20261225_2030:
     title: Celá hra jen prsty na iPadu
     l1: Vlevo dole je páčka. Polož palec na zem a táhni, postava jde za ním. Malý tah je chůze, velký běh.

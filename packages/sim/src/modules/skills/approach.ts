@@ -9,7 +9,7 @@ import { isMoveHeld, MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
 import { Dead, Health } from '../vitals';
 import { SkillApproach } from './components';
-import { distanceXZ, msOf } from './execute';
+import { distanceXZ, msOf } from './math';
 import {
   SKILLS_ERRORS,
   SKILLS_MODULE_ID,

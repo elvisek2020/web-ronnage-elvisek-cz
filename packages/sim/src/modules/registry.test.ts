@@ -42,6 +42,7 @@ describe('GAME_MODULES', () => {
     // M6 (ADR 0049, ADR 0050): npc needs travel, shop needs npc and inventory: both last.
     // M6.1 (ADR 0051): quests needs npc (right before shop by id).
     // M6.5 (ADR 0083): chest needs npc and inventory (right after npc by id).
+    // R2.1 (ADR 0088): marks needs hazards (right after it by id), skills needs marks.
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -56,6 +57,7 @@ describe('GAME_MODULES', () => {
         'effects',
         'gm',
         'hazards',
+        'marks',
         'spawn',
         'progression',
         'discovery',
@@ -98,6 +100,12 @@ describe('GAME_MODULES', () => {
       // M4.16 (ADR 0031 addendum): the walk into the range of a skill.
       ['skills.approach', 'update', 12],
       ['skills.cast', 'update', 15],
+      // R2.1 (ADR 0088): who cannot act is remembered while a mark fills, burned-out patches go before the burn.
+      ['marks.watch', 'update', 16],
+      ['marks.patches', 'update', 16],
+      // R2.1: a trap looks where everybody stands after the casts of the tick.
+      ['skills.traps', 'update', 16],
+      ['skills.step_aside', 'update', 17],
       // M4.10 review fix: a player intent deferred behind an automatic claim runs first.
       ['inventory.resume_deferred', 'update', 19],
       ['effects.update', 'update', 20],
@@ -114,6 +122,8 @@ describe('GAME_MODULES', () => {
       ['hazards.burn', 'update', 30],
       ['travel.channel', 'update', 50],
       ['quests.use', 'update', 51],
+      // R2.1: shields that are over.
+      ['vitals.shield', 'post_update', -11],
       ['vitals.regen', 'post_update', -10],
       ['aoi.update', 'post_update', 0],
       ['loot.expire', 'post_update', 5],

@@ -83,7 +83,7 @@ beforeAll(async () => {
           await duringAuth.get(characterId)?.();
           return bars.load(characterId);
         },
-        save: (characterId, slots) => bars.save(characterId, slots),
+        save: (...args) => bars.save(...args),
       },
     }),
   );

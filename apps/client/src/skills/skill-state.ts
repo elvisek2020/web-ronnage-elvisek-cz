@@ -38,6 +38,8 @@ export interface ActiveEffect {
   endsAtMs: number;
   totalMs: number;
   root: boolean;
+  /** R2.1: no walking, blows or skills. */
+  stagger?: true;
 }
 
 export interface OwnCast {
@@ -45,6 +47,12 @@ export interface OwnCast {
   targetId: number | null;
   startedAtMs: number;
   castMs: number;
+}
+
+/** A skill the server put on the bar by itself, and where (0-based place of the whole bar). */
+export interface Arrival {
+  skillId: string;
+  place: number;
 }
 
 /** How long the "Přerušeno" state of the own cast bar stays (ms). */
@@ -97,6 +105,8 @@ export class SkillClientState {
   hotbarFromServer = false;
   /** The bar and its changes without an answer (M4.16). */
   private readonly bar: HotbarOutbox;
+  /** Skills that lay on the bar in this room: whatever else comes with a `hotbar` was put there by the server. */
+  private readonly seen = new Set<string>();
   /** M4.16: the character walks into range for this skill, null = it does not. */
   approach: SkillApproachMessage['approach'] = null;
   /** The own cast (null = none), and a recently interrupted one for the "Přerušeno" flash. */
@@ -131,6 +141,7 @@ export class SkillClientState {
     this.known = null;
     this.bar.reset(defaultHotbar(this.catalog, this.classId));
     this.hotbarFromServer = false;
+    this.seen.clear();
     this.approach = null;
     this.cast = null;
     this.interrupted = null;
@@ -148,16 +159,29 @@ export class SkillClientState {
   setKnown(known: readonly string[]): string[] {
     const before = this.known;
     this.known = [...known];
+    if (!this.hotbarFromServer) {
+      this.bar.assume(defaultHotbar(this.catalog, this.classId, this.known));
+    }
     return before === null ? [] : known.filter((id) => !before.includes(id));
   }
 
-  /** `hotbar`: exactly `slotCount` entries (missing ones empty, extra ones dropped). */
-  setHotbar(slots: readonly (HotbarEntry | null)[]): void {
+  /**
+   * `hotbar`: exactly `slotCount` entries (missing ones empty, extra ones dropped). Returns the skills that came to it by
+   * themselves (R2.1, new ones of a level); none for the first bar of a room.
+   */
+  setHotbar(slots: readonly (HotbarEntry | null)[]): Arrival[] {
     const count = this.slotCount;
     const next: (HotbarEntry | null)[] = [];
     for (let i = 0; i < count; i += 1) next.push(slots[i] ?? null);
     this.bar.confirm(next);
+    const arrived: Arrival[] = [];
+    next.forEach((entry, place) => {
+      if (entry?.type !== 'skill' || this.seen.has(entry.id)) return;
+      if (this.hotbarFromServer) arrived.push({ skillId: entry.id, place });
+      this.seen.add(entry.id);
+    });
     this.hotbarFromServer = true;
+    return arrived;
   }
 
   /** `hotbar_rejected`: that change is taken back. */
@@ -167,6 +191,7 @@ export class SkillClientState {
 
   /** M4.16: own changes: shown at once, sent by `flushHotbar`. */
   changeHotbar(sets: readonly HotbarSet[]): void {
+    for (const { entry } of sets) if (entry?.type === 'skill') this.seen.add(entry.id);
     this.bar.push(sets);
   }
 
@@ -289,6 +314,7 @@ export class SkillClientState {
       endsAtMs: nowMs + view.remainingMs,
       totalMs: view.totalMs,
       root: view.root === true,
+      ...(view.stagger === true ? { stagger: true } : {}),
     }));
     if (list.length > 0) this.effects.set(message.entity, list);
     else this.effects.delete(message.entity);
@@ -338,6 +364,8 @@ export interface EffectIconModel {
   /** Helpful (buff, hot) or harmful (debuff, dot): border colour and shape. */
   harmful: boolean;
   root: boolean;
+  /** R2.1. */
+  stagger?: true;
   remaining: { key: string; params: { [k: string]: number } };
   /** Share of the duration still left (0..1), for the drain overlay. */
   fraction: number;
@@ -366,6 +394,7 @@ export function effectRowModel(effects: readonly ActiveEffect[], nowMs: number):
         kind: effect.kind,
         harmful: effect.kind === 'debuff' || effect.kind === 'dot',
         root: effect.root,
+        ...(effect.stagger ? { stagger: true } : {}),
         remaining: remainingLabel(remainingMs),
         fraction: timerFraction({ remainingMs, totalMs: effect.totalMs }),
       };

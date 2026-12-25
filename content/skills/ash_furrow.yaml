@@ -1,0 +1,17 @@
+# R2.1: mark of mob.ash_lord, in turns with ash_pillar: together about one every 8 s.
+id: skill.ash_furrow
+name_key: skill.ash_furrow.name
+desc_key: skill.ash_furrow.desc
+icon: strike
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 13
+cast_time_s: 1.8
+range_m: 13
+target: enemy
+ground:
+  shape: { kind: line, len: 14, w: 3 }
+  at: self
+effects:
+  - { kind: damage, school: physical, power: 180, scaling: 1 }

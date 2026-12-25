@@ -5,7 +5,7 @@
  * the catalog formats them as `{x, number}` arguments (Czech decimal comma); content-build refuses
  * a bare `{seconds}`-style argument in `ui.skills` / `ui.cast` / `ui.buffs`.
  */
-import type { SkillCatalogEffect, SkillCatalogEntry } from '@ronnage/content-schema';
+import type { SkillCatalogEffect, SkillCatalogEntry, SkillGround } from '@ronnage/content-schema';
 import type { MessageParams } from '../i18n/translator';
 
 /** The translator shape the helpers need (structurally the app's `Translate`). */
@@ -51,8 +51,9 @@ export function modifiersText(
 /** The lines of one effect (a debuff with a root and modifiers gives two). */
 export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): string[] {
   switch (effect.kind) {
-    case 'damage':
-      return [
+    case 'damage': {
+      const { area } = effect;
+      const lines = [
         t(
           effect.school === 'magic'
             ? 'ui.skills.effect_damage_magic'
@@ -60,6 +61,12 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
           { power: effect.power, scaling: scalingPct(effect.scaling) },
         ),
       ];
+      if (area) {
+        const params = { shape: area.kind, meters: area.r, count: area.max_targets };
+        lines.push(t('ui.skillbar.area', params));
+      }
+      return lines;
+    }
     case 'heal':
       return [
         t('ui.skills.effect_heal', { power: effect.power, scaling: scalingPct(effect.scaling) }),
@@ -88,7 +95,42 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
       ];
     case 'taunt':
       return [t('ui.skills.effect_taunt', { count: effect.maxTargets, meters: effect.radiusM })];
+    // R2.1 (docs/milestones/R2.md §3)
+    case 'interrupt':
+      return [t('ui.skillbar.effect_interrupt', { seconds: effect.staggerS })];
+    case 'shield':
+      return [
+        t('ui.skillbar.effect_shield', {
+          seconds: effect.durationS,
+          power: effect.power,
+          scaling: scalingPct(effect.scaling),
+          stat: effect.stat,
+        }),
+      ];
+    case 'cleanse':
+      return [
+        t('ui.skillbar.effect_cleanse', {
+          what: effect.what.length > 1 ? 'both' : (effect.what[0] ?? 'both'),
+          kept: effect.immuneS > 0 ? 'yes' : 'no',
+          seconds: effect.immuneS,
+        }),
+      ];
+    case 'dash':
+      return [t('ui.skillbar.effect_dash', { meters: effect.minM })];
   }
+}
+
+/** R2.1: what a skill lays on the ground: a trap, or the shape it hits. */
+function groundLine(ground: SkillGround, t: SkillTextTranslate): string {
+  const { shape, arm_s: arm, wait_s: wait } = ground;
+  const meters = shape.kind === 'line' ? shape.len : shape.r;
+  if (arm !== undefined && wait !== undefined) return t('ui.skillbar.trap', { meters, arm, wait });
+  return t('ui.skillbar.ground', {
+    shape: shape.kind,
+    meters,
+    width: shape.kind === 'line' ? shape.w : 0,
+    inner: shape.kind === 'ring' ? shape.inner : 0,
+  });
 }
 
 const TARGET_KEYS: Readonly<Record<SkillCatalogEntry['target'], string>> = {
@@ -96,6 +138,18 @@ const TARGET_KEYS: Readonly<Record<SkillCatalogEntry['target'], string>> = {
   enemy: 'ui.skills.target_enemy',
   ally: 'ui.skills.target_ally',
 };
+
+/** R2.1: a blow around the caster and a trap are used without a target, but „Na sebe“ would be wrong. */
+function targetLine(entry: SkillCatalogEntry, t: SkillTextTranslate): string {
+  if (entry.target === 'self') {
+    if (entry.ground) return t('ui.skillbar.target_ground');
+    for (const effect of entry.effects) {
+      if (effect.kind === 'damage' && effect.area)
+        return t('ui.skillbar.target_area', { shape: effect.area.kind });
+    }
+  }
+  return t(TARGET_KEYS[entry.target]);
+}
 
 /** The numbers line parts: MP, cooldown, cast time (or instant), range (not for self skills). */
 export function skillStatsLines(entry: SkillCatalogEntry, t: SkillTextTranslate): string[] {
@@ -109,13 +163,17 @@ export function skillStatsLines(entry: SkillCatalogEntry, t: SkillTextTranslate)
   if (entry.target !== 'self' && entry.rangeM > 0) {
     lines.push(t('ui.skills.range', { meters: entry.rangeM }));
   }
-  lines.push(t(TARGET_KEYS[entry.target]));
+  lines.push(targetLine(entry, t));
   return lines;
 }
 
-/** Every effect line of a skill, in content order. */
+/** Every effect line of a skill, in content order; before them the shape on the ground, behind them „jde přerušit“. */
 export function skillEffectLines(entry: SkillCatalogEntry, t: SkillTextTranslate): string[] {
-  return entry.effects.flatMap((effect) => effectLines(effect, t));
+  return [
+    ...(entry.ground ? [groundLine(entry.ground, t)] : []),
+    ...entry.effects.flatMap((effect) => effectLines(effect, t)),
+    ...(entry.interruptible ? [t('ui.skillbar.interruptible')] : []),
+  ];
 }
 
 /**

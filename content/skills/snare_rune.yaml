@@ -1,0 +1,21 @@
+# R2.1: rune mage, level 12. A trap at the own feet: the first creature that enters is held, with everybody inside.
+# Strong creatures are only slowed (balance.skills.strong_root_factor).
+id: skill.snare_rune
+name_key: skill.snare_rune.name
+desc_key: skill.snare_rune.desc
+icon: snare
+vfx: arcane
+level_required: 12
+mp_cost: 14
+cooldown_s: 20
+cast_time_s: 0
+range_m: 0
+target: self
+ground:
+  shape: { kind: circle, r: 2.5 }
+  at: self
+  arm_s: 1
+  wait_s: 20
+effects:
+  - { kind: damage, school: magic, power: 10, scaling: 0.5 }
+  - { kind: debuff, root: true, duration_s: 3 }

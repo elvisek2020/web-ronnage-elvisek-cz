@@ -500,6 +500,8 @@ describe('chat keys', () => {
   it('Enter and NumpadEnter open the input in the world', () => {
     expect(chatKeyAction(key(), { canOpen: true })).toBe('open');
     expect(chatKeyAction(key({ code: 'NumpadEnter' }), { canOpen: true })).toBe('open');
+    // R2.1: Shift is held in a fight, it shows the second page of the bar.
+    expect(chatKeyAction(key({ shiftKey: true }), { canOpen: true })).toBe('open');
   });
 
   it('/ opens the input with a slash (also with Shift or AltGr)', () => {
@@ -516,11 +518,11 @@ describe('chat keys', () => {
     expect(chatKeyAction(key({ key: '/', metaKey: true }), { canOpen: true })).toBeNull();
   });
 
-  it('does nothing outside the world, on repeat, while composing or with modifiers', () => {
+  it('does nothing outside the world, on repeat, while composing or with Ctrl, Alt and Cmd', () => {
     expect(chatKeyAction(key(), { canOpen: false })).toBeNull();
     expect(chatKeyAction(key({ repeat: true }), { canOpen: true })).toBeNull();
     expect(chatKeyAction(key({ isComposing: true }), { canOpen: true })).toBeNull();
-    for (const modifier of ['ctrlKey', 'altKey', 'metaKey', 'shiftKey'] as const) {
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey'] as const) {
       expect(chatKeyAction(key({ [modifier]: true }), { canOpen: true })).toBeNull();
     }
     expect(chatKeyAction(key({ key: 'a', code: 'KeyA' }), { canOpen: true })).toBeNull();

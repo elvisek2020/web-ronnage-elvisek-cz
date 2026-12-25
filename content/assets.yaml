@@ -617,6 +617,18 @@ packs:
         sha256: ffc25e3e06866db989d2a6271e1823e4e952d7f402026341791e8150bd638c91
       - file: items2/willow_charm.png
         sha256: 40131a1843bf4492bef98eea39528011780ebc667d92714fae4773f44440a479
+      - file: r2/firm_stance.png
+        sha256: 39d5ddc482681001c9a0eddf9c18eb5848f57eb948bca6f8176aad440ca3dc31
+      - file: r2/hush_rune.png
+        sha256: 6e40384c060d36f3cf2bf36472d5f1031f37bdbc4f9a40fe75f9259d1a15e612
+      - file: r2/rune_shield.png
+        sha256: 93bbc4a7eaaaf921a579f1ac1c34cc5d1ecb47b51aa81a9bf5125fdd957f1735
+      - file: r2/shield_slam.png
+        sha256: d60f10c514bc794cac559b35a20142742588ea0a364cff574114bb7d59e4516f
+      - file: r2/snare_rune.png
+        sha256: 55624e1c8d79512685a58d22bb9724a57c12e5a0be9c48c02aa29121455678d3
+      - file: r2/sweep.png
+        sha256: 0aa8bbe910dfae26ae499c2ea4f7c1499a0349963082e8efc9aa7adee81bc4a7
       - file: skills/_attack_cast.png
         sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6
       - file: skills/_attack_melee.png
@@ -2806,6 +2818,172 @@ files:
     max_bytes: 60000
     group: lazy
     notes: the same melody and once more a fourth higher, with a hall, OGG → AAC (Safari)
+  asset.sfx_shield_knock:
+    file: audio/sfx/shield_knock.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - metal_03.ogg
+      - starninjas_impact_blocks:impact.8.ogg
+      - starninjas_impact_blocks:impact.9.ogg
+    sha256: 71e6f84b338cf468fb3afc519a9d4ac1c91d9313c4cbca8905d769259a5a638f
+    bytes: 9554
+    max_bytes: 14000
+    group: lazy
+    notes: 'the shield of a warden against a body: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_hush:
+    file: audio/sfx/hush.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/battle/magic1.wav
+      - item_gem_01.ogg
+      - starninjas_impact_blocks:impact.2.ogg
+    sha256: 6ae6607c1b86faf8f04b391c8135fb5765c1b0b2d01ad1f202df2ab2e33e80c8
+    bytes: 9795
+    max_bytes: 12000
+    group: lazy
+    notes: 'a rune that swallows every other sound: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_sweep:
+    file: audio/sfx/sweep.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing.wav
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing3.wav
+      - blade_03.ogg
+    sha256: a646ea864e714cbdd389790f3022268d461af30a62df5a4853bbcc7ade06c47e
+    bytes: 8519
+    max_bytes: 12000
+    group: lazy
+    notes: 'a wide swing: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_trap_lay:
+    file: audio/sfx/trap_lay.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - item_gem_04.ogg
+      - item_stone_04.ogg
+    sha256: 722e1dc0c53bd740e0b0dbccab3d351f56ca88169c5c02ba15d5663eb6f4176c
+    bytes: 10490
+    max_bytes: 14000
+    group: lazy
+    notes: 'a rune is written into the ground: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_trap_snap:
+    file: audio/sfx/trap_snap.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - chain_02.ogg
+      - item_gem_01.ogg
+      - metal_03.ogg
+      - starninjas_impact_blocks:impact.10.ogg
+    sha256: 625b0b57bea24a2de3f5e6bdf6d792e433ae1a272f71641c8c0c8469d5eef625
+    bytes: 8336
+    max_bytes: 14000
+    group: lazy
+    notes: 'a trap closes: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_stance:
+    file: audio/sfx/stance.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/armor-light.wav
+      - starninjas_impact_blocks:impact.8.ogg
+      - stones_04.ogg
+    sha256: 55f75ede9126b97716d006c1beff50478b39872e32a7dd73a932d25ef658efb3
+    bytes: 9719
+    max_bytes: 14000
+    group: lazy
+    notes: 'feet dig in, armour settles: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_rune_shield:
+    file: audio/sfx/rune_shield.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - item_gem_04.ogg
+      - spell_01.ogg
+    sha256: 96808265d8bdb97a807bdf858b65264b47a6ddb5b41ce26c786a70653dca9fa8
+    bytes: 10938
+    max_bytes: 16000
+    group: lazy
+    notes: 'a shell of light closes: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_absorb:
+    file: audio/sfx/absorb.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - item_gem_01.ogg
+      - starninjas_impact_blocks:impact.2.ogg
+    sha256: 9f946bda7819a2a79b686dadd956de3b53151cc53c51faa72aa7bcb1a50d7bd6
+    bytes: 6411
+    max_bytes: 8000
+    group: lazy
+    notes: 'a blow slides off a shield: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_cast_broken:
+    file: audio/sfx/cast_broken.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - item_gem_03.ogg
+      - item_stone_02.ogg
+      - wood_02.ogg
+    sha256: c7f33a3069d95c372d5dbfd1fa205fedef2a66893da941f35555f676eb6504ef
+    bytes: 7010
+    max_bytes: 10000
+    group: lazy
+    notes: 'a dry crack: a cast is broken: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_mark_warn:
+    file: audio/sfx/mark_warn.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - creature_roar_01.ogg
+      - stones_03.ogg
+    sha256: 73f10d29c0e412c90e86f913ab720233f449f440bd372da8b3ba73a9357708a6
+    bytes: 11752
+    max_bytes: 18000
+    group: lazy
+    notes: 'the ground begins to stir: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_stones_land:
+    file: audio/sfx/stones_land.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - starninjas_impact_blocks:impact.4.ogg
+      - stones_01.ogg
+      - stones_03.ogg
+    sha256: 0f50917b9c0920d3fd5abebc8c8a6f5bda20ddecfafd8a1f3f0a82aad3d75e2a
+    bytes: 12576
+    max_bytes: 20000
+    group: lazy
+    notes: 'stones and a heavy blow on the ground: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_ash_land:
+    file: audio/sfx/ash_land.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - spell_fire_06.ogg
+      - spell_fire_07.ogg
+      - starninjas_impact_blocks:impact.10.ogg
+    sha256: 072ca729b8b6117b05124bb7a62616de6003aadb20c68b3477869ec5808729a7
+    bytes: 12004
+    max_bytes: 20000
+    group: lazy
+    notes: 'ash and embers flare up: layered and filtered, OGG and WAV → AAC'
+  asset.sfx_charge:
+    file: audio/sfx/charge.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing3.wav
+      - creature_roar_02.ogg
+      - stones_02.ogg
+    sha256: afc8e339deec089b831a6bbae4aa1186cfb3695289c2db90cc7fc4d771db95d0
+    bytes: 12293
+    max_bytes: 22000
+    group: lazy
+    notes: 'a heavy body runs past: layered and filtered, OGG and WAV → AAC'
   asset.ui_iron_plate:
     file: game/ui/iron_plate.webp
     kind: texture
@@ -5815,6 +5993,16 @@ files:
     bytes: 5594
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_firm_stance:
+    file: game/icons/skill/firm_stance.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r2/firm_stance.png
+    sha256: 2df4a43a63ec932733a5c377e7de957a58133e84157ff5e18747be4bf1b54c1f
+    bytes: 8112
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_frost_rune:
     file: game/icons/skill/frost_rune.webp
     kind: texture
@@ -5843,6 +6031,16 @@ files:
       - skills/heavy_blow.png
     sha256: de3c263919003b539e64266e3fca1cab15aa089b2a778ab455fe84a324cb73d2
     bytes: 7996
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_hush_rune:
+    file: game/icons/skill/hush_rune.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r2/hush_rune.png
+    sha256: 1e0e654c2864ddf72270cf6ecdfc3017fa7fca030d308d5d188433d9b7709785
+    bytes: 6846
     max_bytes: 16000
     group: lazy
   asset.icon_skill_iron_skin:
@@ -5875,6 +6073,16 @@ files:
     bytes: 7582
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_rune_shield:
+    file: game/icons/skill/rune_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r2/rune_shield.png
+    sha256: 0355b8e704e49e04424b619359b2d4dd4ae5aeba771bc4e042fcad0e8658efc2
+    bytes: 7274
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_second_wind:
     file: game/icons/skill/second_wind.webp
     kind: texture
@@ -5895,6 +6103,16 @@ files:
     bytes: 7414
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_shield_knock:
+    file: game/icons/skill/shield_knock.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r2/shield_slam.png
+    sha256: 7294cfe2ad616902eefc7cf60947917f0e4fe655949a94682af3decaadac4c5a
+    bytes: 6422
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_sit:
     file: game/icons/skill/sit.webp
     kind: texture
@@ -5905,6 +6123,16 @@ files:
     bytes: 5038
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_snare_rune:
+    file: game/icons/skill/snare_rune.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r2/snare_rune.png
+    sha256: e3f1e8e8167cb2e10e0cefb34479347fd50ad2840c647ccb0ac36f947b110a6f
+    bytes: 7174
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_spark_rune:
     file: game/icons/skill/spark_rune.webp
     kind: texture
@@ -5913,6 +6141,16 @@ files:
       - skills/spark_rune.png
     sha256: e40ef4fd53e9edd13245ade6e3b91260c299914201e5f0fe1bed8b6e986918c9
     bytes: 7114
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_sweep:
+    file: game/icons/skill/sweep.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r2/sweep.png
+    sha256: 59ff5d35c8465dbb8cbaa80e363a78601a4414bda181c3d013b101e8f78df3e8
+    bytes: 5998
     max_bytes: 16000
     group: lazy
   asset.icon_skill_venom_bite:

@@ -160,7 +160,7 @@ describe('ZoneRoom hotbar (M7)', () => {
         i18nKey: 'error.hotbar_invalid',
       });
       // Malformed payloads never reach the hotbar service (generic invalid message error).
-      player.room.send('hotbar_set', { slot: 12, entry: null });
+      player.room.send('hotbar_set', { slot: 20, entry: null });
       await expect(player.log.next('error')).resolves.toEqual(ERROR_CODES.invalid_message);
       expect(player.log.all('hotbar')).toHaveLength(1);
       expect(hotbars.rows.has(character.id)).toBe(false);
@@ -251,7 +251,7 @@ describe('ZoneRoom hotbar (M7)', () => {
     'joins with the default bar when loading fails',
     async () => {
       const character = addCharacter();
-      await hotbars.save(character.id, [null, null, null, null, null]);
+      await hotbars.save(character.id, [null, null, null, null, null], 5);
       hotbars.failLoads = true;
       const player = await joinCharacter(character);
       await expect(player.log.next<HotbarMessage>('hotbar')).resolves.toEqual({
@@ -348,13 +348,17 @@ describe('ZoneRoom hotbar items (M4.10, ADR 0036)', () => {
     'shows an item row whose item is no longer usable as an empty slot',
     async () => {
       const character = addCharacter();
-      await hotbars.save(character.id, [
-        DRAUGHT,
-        { type: 'item', id: INV_ITEMS.blade },
-        { type: 'item', id: 'item.removed_from_content' },
-        null,
-        null,
-      ]);
+      await hotbars.save(
+        character.id,
+        [
+          DRAUGHT,
+          { type: 'item', id: INV_ITEMS.blade },
+          { type: 'item', id: 'item.removed_from_content' },
+          null,
+          null,
+        ],
+        5,
+      );
       const player = await joinCharacter(character);
       await expect(player.log.next<HotbarMessage>('hotbar')).resolves.toEqual({
         slots: [DRAUGHT, null, null, null, null],

@@ -17,6 +17,7 @@ export {
   autoAttackTargetOf,
   delaySwing,
   isAutoAttacked,
+  isInReach,
   startAutoAttack,
   stopAutoAttack,
 } from './api';

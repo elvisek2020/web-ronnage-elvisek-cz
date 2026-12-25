@@ -66,10 +66,10 @@ podle fáze, `order`, pořadí modulů (`dependsOn`, shoda podle id). Současné
 závisí:
 
 - `pre_update`: `spawn.respawn` 0, `ai.think` 10, `events.run` 15, `locomotion.unlock` 20;
-- `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15,
+- `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15, `marks.watch`, `marks.patches` a `skills.traps` 16, `skills.step_aside` 17,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
   `npc.approach` 22, `npc.leash` 23, `npc.walk` 24, `hazards.burn` 30, `travel.channel` 50, `quests.use` 51;
-- `post_update`: `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20,
+- `post_update`: `vitals.shield` -11, `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20,
   `quests.scan` 21, `shop.sweep` 30.
 
 ## Příkazy
@@ -175,12 +175,12 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
-- nastavení klienta **verze 7** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0018_m6_5_chests`** (`apps/server/drizzle`).
+- nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
+- poslední migrace **`0019_r2_hotbar_pages`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
-**M6.7** (ovládání prsty, jen klient) se staví: dráhy, vlastníci souborů a zmrazená rozhraní jsou v `docs/milestones/M6.7.md` (§2, §4).
+**R2** (souboje a Popeláři) se staví po částech: pravidla, rozhraní a stav jsou v `docs/milestones/R2.md`. R2.1 (značky na zemi, přerušení, štít, druhá stránka lišty) je hotová.
 
 **M6.5** (truhly, viditelná výbava, lidé na cestách, hlasy) je vydané: rozhraní drží `docs/milestones/M6.5.md` (§3, §8), postup nasazení README.
 
@@ -237,7 +237,8 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
 weapon, offhand, casting, castMs, targetId, bot, worn`. `hpPct` 0–100 (ostatní vidí jen procenta), `sitting` nikdy
   spolu s `dead`, `weapon`/`offhand` = id předmětu ('' = nic), `worn` = oblečení (viz „Viditelná výbava“).
 - `MobState`: `id, templateId, nameKey, level, model, color, scale, x, z, heading, moving, hpPct, dead,
-aggressive, targetId, rare, casting, castMs, eventMob`. `targetId` = cíl auto-útoku (0 = nikdo).
+aggressive, targetId, rare, casting, castMs, eventMob`. `targetId` = cíl auto-útoku, u tvora i během
+  sesílání (0 = nikdo).
   Úrovně a staty server jen promítá ze simulace.
 - Veřejný vstup je jen kontejner `client` (nginx :8080): `/ws/` → `server:2567` (bez prefixu,
   websockety), `/api/` → `server:2567/api/` (cesta zůstává), `/health` → server; `/ws/api/` vrací 404.
@@ -279,7 +280,7 @@ Před změnou čti: ADR 0007, 0008, 0012, 0016 (běh), 0022 (WASD), 0025 (sezen�
   `locomotion.set_run` před pohyb ve stejném ticku; bez pole platí dosavadní záměr). S→C
   `run_state {run, locked}` při každé změně. Běh = `player_speed_mps` 5 × `run_factor` 1,8 = 9 m/s;
   testovací balance serveru a sim drží 1,4, E2E a boti berou rychlosti z `welcome`. Klient běží sám
-  (`controls.alwaysRun` výchozí zapnuto, ADR 0055), `R` přepíná na chůzi, `Shift` nemá výchozí akci.
+  (`controls.alwaysRun` výchozí zapnuto, ADR 0055), `R` přepíná na chůzi, `Shift` ukazuje druhou stránku lišty.
 - Přepnutí běhu za chůze cestu přečasuje: `path` s `retimed: true`, stejné `seq`, body od aktuální
   pozice, žádné nové A\*, auto-útok neruší. Cesty s explicitní rychlostí (`fixedSpeed`) se
   nepřečasují.
@@ -327,7 +328,7 @@ Před změnou čti: ADR 0007, 0008, 0012, 0016 (běh), 0022 (WASD), 0025 (sezen�
 ### Boj a moby
 
 Před změnou čti: ADR 0009, 0038 (uspávání), 0046 (zranění mobi), `docs/modules/combat.md`, `vitals.md`,
-`spawn.md`, `ai.md`; milníky M3, M4.13.
+`spawn.md`, `ai.md`, `marks.md`; milníky M3, M4.13, R2.
 
 - C→S `target {entityId | null}` (10/s), `attack {entityId, seq?}` (5/s), `respawn {}` (1/s).
 - S→C `combat_events {tick, events: {src, dst, dmg, crit, miss, killed, skill?, heal?, periodic?}[]}` –
@@ -371,6 +372,16 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   zásluha), kdo nemůže jednat (výpadek, vstup, oživení, přesun, pavučina a jiné znehybnění), je chráněný (`hazards.shelter`, `Immobile`). S→C `hazard_state {hazard | null}`,
   `combat_events` s `hazard`. Kliknutá cesta ji obchází cenou (`path_cost_m`, `movement/ground.ts`), nikdy zdí; klávesy a predikce o ní nevědí;
   tvor s `hazard_proof` ji neobchází. Dohratelnost bojů v kotli hlídá `crater.test.ts`.
+- **Útoky ohlášené na zemi** (R2.1, ADR 0088, `docs/modules/marks.md`): dovednost s `ground`. Plocha se od začátku sesílání nehne a na konci zasáhne každého z druhé strany,
+  kdo je uvnitř; na cíl ani dosah se neptá, nemine a není kritická. **Kdo ji vidí, stihne odejít:** nejkratší varování počítá `fairWarnMs` (hlídá `content:check`), tvor ji
+  nepoloží přes toho, komu cestu ven zavírá zeď nebo jiná plocha (`isFairMark`), a ušetřený je, kdo při plnění kdykoli nemohl jednat (`Immobile`, `HazardShelter`).
+  Proto **žádný tvor hráče nezpomalí** a pavučina s plochou nikdy nepatří jednomu tvorovi. Rána je boj, hořící zem po ní (`ground.leaves`, `hazards.addPatch`) ne.
+  Tvor smí sesílat jen `ground` nebo `interruptible`; při sesílání nemá auto-útok, `ai` se proto nejdřív ptá `castingOf`. S→C `ground_mark`, `ground_mark_end` podle AOI
+  a po každém `self` (funkce serveru `fights`). Má ji šest silných tvorů a past mága.
+  Kdo z plochy odešel, bije dál sám (`skills/step-aside.ts`): nový vlastní záměr hráče patří i do jejího seznamu zapomínání. Poctivost hlídá `marks-fair.test.ts`, souboje `marks-balance.test.ts`;
+  skript, který umí uhýbat, je `dodge` v `duel.ts` a `party.ts`.
+  **Klient:** co na zemi leží, kdo co sesílá a jaký má postava štít, drží čistý kód `apps/client/src/fights` a ostatní se ptají jen `FIGHTS`; výplň končí o jednu změřenou cestu tam a zpět dřív.
+  Kreslí je vrstva `render/ground-marks` na každé kvalitě stejně. Kdo v nepřátelské ploše sedí, vstane klávesou, ťuknutím i páčkou (`App.getUp`), jinde platí „Nejdřív vstaň“.
 
 ### Postup, inventář a kořist
 
@@ -505,7 +516,7 @@ Před změnou čti: ADR 0083, `docs/modules/chest.md` (databáze, simulace, serv
 
 ### Dovednosti a lišta akcí
 
-Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na liště), 0072 (základní akce), `docs/modules/skills.md`,
+Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na liště), 0072 (základní akce), `docs/modules/skills.md`, `bar.md`,
 `effects.md`, `client-skills.md`, `client-hud.md`; milníky M7, M4.9, M4.10.
 
 - Obsah `content/skills/*.yaml` (`SkillSchema`: `icon` z `SKILL_ICONS`, `target self|enemy|ally`,
@@ -530,20 +541,19 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
   `cooldowns {gcdMs, gcdTotalMs, entries}` (relativní), `skill_rejected {skillId, reason, i18nKey, seq?}`,
   `cast` / `cast_end`, `effects {entity, list, moveFactor?}` (vlastní postava a vybraný cíl, dokud je
   v AOI klienta).
-- Lišta je služba serveru (`rooms/hotbar.ts`), ne sim: C→S `hotbar_set {slot 0–11, entry}` (4/s), `entry`
+- Lišta je funkce serveru (`features/bar`, `docs/modules/bar.md`), ne sim: C→S `hotbar_set {slot 0–19, entry}` (4/s), `entry`
   = `{type: 'skill', id}` | `{type: 'item', id: item.<snake>}` | `{type: 'draught', id: 'healing'|'mana'}` (nejlepší lektvar, který
-  postava nese a smí pít; vybírá klient přes `bestDraught`) | `null` (`{type: 'action', id: 'attack'|'sit'}` jen dokud leží na uložené liště); S→C `hotbar {slots}` i po každém přijatém zápisu, `hotbar_rejected {slot, reason, i18nKey}`
+  postava nese a smí pít; vybírá klient přes `bestDraught`) | `null` (`{type: 'action', id: 'attack'|'sit'}` jen dokud leží na uložené liště); S→C `hotbar {slots}` i po každém přijatém zápisu a po nových dovednostech, `hotbar_rejected {slot, reason, i18nKey}`
   (`invalid`, `slot_out_of_range`, `not_class_skill`, `not_usable`, `basic_action`, `unavailable`).
 - **Útok a sednutí nejsou na liště**, mají vlastní dvě tlačítka vlevo od ní (`ui/basic-actions.ts`) s právě přiřazenou klávesou; nejdou
   přesunout, odebrat ani přepsat a kniha je jen popisuje.
-- `balance.skills.hotbar_slots` 10 (`HOTBAR_SLOT_BOUNDS` 2–10 = klávesy v klientovi; protokol a tabulka
-  dovolují 12 pozic), kód musí fungovat pro libovolnou hodnotu; `hotbar_set` na 10–11 =
-  `slot_out_of_range`.
+- `balance.skills.hotbar_slots` 20 = dvě stránky po deseti (`HOTBAR_PAGE_SLOTS`, pozice = stránka × 10 + klávesa), protokol i tabulka dovolují právě 20;
+  kód musí fungovat pro libovolnou hodnotu. Klient zatím ukazuje jen první stránku (R2.1, `docs/milestones/R2.md` §6, kód `features/skills`).
 - Tabulka `character_hotbar (character_id, slot, type action|skill|item|empty, ref)`: bez řádků =
   výchozí lišta (`defaultBar` v `@ronnage/shared`: 1–5 dovednosti, 7 a 8 nejlepší lektvar, zbytek prázdný), `draught` se ukládá jako
-  `type action, ref draught_<druh>`; uložené lišty se nepřevádějí. Zápis celé lišty
-  v transakci, zápisy za postavu po sobě. Selhání načtení v `onAuth` = výchozí lišta, nikdy chyba
-  vstupu.
+  `type action, ref draught_<druh>`. Zápis celé lišty v transakci, zápisy za postavu po sobě. Selhání načtení = výchozí lišta, nikdy chyba vstupu.
+- **Dovednosti za pátou přijdou na lištu samy, každá jednou** (při vstupu i nové úrovni, i postavě, která tu úroveň dávno má): kolik jich lišta dostala, drží
+  `character.skills_offered`, vždy v transakci lišty. V seznamu třídy stojí za pátou podle úrovně, nová vždy na konec.
 - **Přetahování v HUD jen přes `ui/drag`** (pointer události, jedna vrstva `WorldHud.drag` pro lištu, knihu i batoh),
   nikdy HTML5 `draggable`: `preventDefault` na `mousedown` slotu ho vypne a Safari při něm nepošle puštění kláves.
   Puštění dál než 24 px od lišty pozici vyprázdní, `Esc` tažení zruší. V posuvné mřížce prst zvedá jen do strany (`finger: 'aside'`),
@@ -551,6 +561,11 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
   tempem serveru.
 - Předmět na liště jen s `use`; použití = běžné `item_use` prvního stohu šablony v batohu (vybírá
   klient), 0 kusů = šedá, položka zůstane.
+
+- **Přerušení, štít, pasti (R2.1**, rozpracované, nejdřív `docs/milestones/R2.md` §1**):** přerušit jde jen sesílání s `interruptible`, stojí celé přebíjení a sesílatel je 2 s ochromený, pak
+  8 s odolný. Silného tvora (`isStrongMob`) nic nepřikove, jen zpomalí. Plošná rána hráče zasáhne jen toho, kdo už bojuje, a vybraný cíl. Štít (`vitals/shield.ts`) bere každé zranění
+  první; `dmg` i `amount` v událostech je jen ztráta zdraví, `absorbed` vzal štít, a rána, kterou vzal celou, je rána všude (`amount` 0). Kdo hlásí ránu před `applyDamage`, dělí ji `soakOf`.
+  `movement.dash` smí zatím jen tvor. Co dovednosti dělají se souboji, hlídá `skills-balance.test.ts`; ruce opatrného hráče drží `HANDS` v `tools/sim-runner/src/duel.ts`.
 
 ### Úkoly a denní zakázky
 
@@ -771,7 +786,7 @@ Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bo
 - Hlava bota oživení je čistá (`apps/bots/src/life/mind.ts`, čísla `content/bots.yaml` `life`): hráč má vždy přednost, bere jen vlastní
   chráněnou kořist, nikdy nemluví. Každé pravidlo ustupování má test (`mind.test.ts`), nové přidej také.
 - Vzácného tvora nikdy nenapadne žádný bot (ani v zátěžovém testu) a úkol s honem nevezme (`src/rare.ts`). Ze žhavé země boti do vteřiny
-  sejdou a cíl na ní nemají (`StepOff`, `hurtingGroundOf` v `tools/loadtest/src/hazards.ts`; `pnpm loadtest` se nemění).
+  sejdou a cíl na ní nemají (`StepOff`, `hurtingGroundOf` v `tools/loadtest/src/hazards.ts`; `pnpm loadtest` se nemění). Týž reflex je odvede z plochy na zemi a dokud neskončí, zpátky nejdou.
 - Jména botů jsou psaný seznam `roster.names` v `content/bots.yaml` (pravidla jako jména hráčů, hlídá `content:check`); bota s jiným jménem
   přejmenuje start serveru. `roster.seed` (vzhled, záložní jména) se po nasazení nemění. Zpráva o testu má vždy řádek kroku, který zastavila pojistka.
 - Hráči nesmí překážet: klik na něj platí až po všem ostatním, na mapách je menší a šedozelený, bez nápisu o nové úrovni.
@@ -939,7 +954,7 @@ M4.13, M4.14.
 - Nastavení: `ClientSettingsSchema` (`apps/client/src/settings/settings-schema.ts`), při načtení se
   platné hodnoty zachrání po polích, novější verze se ignoruje, výsledek i každé `set()` validuje Zod;
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
-  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`.
+  `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`, `ronnage.dodge.v1.*` (kolikrát už bylo „Uhni!“).
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
   tažení → horní překryv → herní nabídku → otázku a soupis v obchodu → obchod i s rozhovorem → rozhovor →
   otázku „Zahodit úkol?“ → okno Úkoly → síň slávy → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
@@ -949,7 +964,8 @@ M4.13, M4.14.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`, ADR 0055): WASD pohyb, `X` stop, `R` běh nebo chůze, `V` sednout,
   `F` a mezerník sebrat, použít předmět úkolu, promluvit nebo číst u totemu (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
   okno Postava, `I` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
-  `Enter`, `NumpadEnter`) přiřadit nejdou. `Q`, `B`, `G`, `O`, `P`, `U`, `N` a `Shift` drž volné (klany, druhá řada lišty).
+  `Enter`, `NumpadEnter`) přiřadit nejdou. `Shift` = druhá stránka lišty, dokud je držený (`hotbar_page`, ADR 0055 dodatek).
+  `Q`, `B`, `G`, `O`, `P`, `U` a `N` drž volné (klany).
   Dvě celé sady dává `keySet('default' | 'classic')`. Fokus v textovém poli uvolní držené klávesy
   (`WorldKeyRouter.textFocus()`), puštění `Cmd` také: macOS při drženém `Cmd` puštění kláves neposílá.
 - Mezerník patří prvku jen tehdy, když na něj hráč došel tabulátorem (`input/keyboard-focus.ts`), jinak hře;
@@ -995,7 +1011,7 @@ M4.13, M4.14.
 - HUD: `.hud__screen` je vlastní kontext vrstvení, nic z obrazovky nesmí vylézt nad překryv nabídek;
   rozložení drží CSS tokeny (`--topleft-bottom`, `--cluster-*`, `--chat-air`, `--skills-top`,
   `--maintenance-banner-h`), změnu šířky nebo výšky prvku ověř podle `client-hud.md`. Řada životů a many má
-  šířku `--row-width` (dvě základní akce, lišta i čtyři tlačítka oken: `--basics-count` 2, `--menu-count` 4, `--cluster-full` 827, `--cluster-min` se počítá;
+  šířku `--row-width` (dvě základní akce, lišta i čtyři tlačítka oken: `--basics-count` 2, `--menu-count` 4, `--cluster-full` 849 i s přepínačem stránek `--page-switch`, `--cluster-min` se počítá;
   medailon uprostřed). Pravý sloupec `.hud__right` pod minimapou drží panel cestovního kamene a pod ním sledované úkoly. Chat má **pevnou velikost**
   (`--chat-w`, `--chat-h`, 480 px), hráč ji nemění tažením ani nastavením (rozhodnutí uživatele),
   jen vedle otevřeného okna postavy se zúží (`--character-window-left`);
@@ -1064,6 +1080,8 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - **Efekty akcí** (`client-effects.md`): knihovna `render/fx/` kreslí všechny rány, kouzla a okamžiky nejvýš třemi voláními, čísla a podoby jsou v
   `content/visuals/effects.yaml`. Nový efekt = podoba v YAML, nikdy vlastní mesh ani světlo; nová dovednost hraje podobu své rodiny (`vfx`), vlastní řádek ve
   `skills` hlídá test. Co se stalo, řekne světu funkce `effects`, co se zahraje, ví jen `action-effects.ts`.
+- **Plochy na zemi** (R2.1, `render/ground-marks/`, tamtéž): svítící okraj = ještě to platí; co udeřilo nebo bylo přerušeno, okraj nemá. Tvar a pohyb to říkají dřív než barva.
+  Ohlášený útok má v `effects.yaml` i `land`, v `content/audio.yaml` řádek ve `skills`. Zlatá lišta sesílání se zářezem jde přerušit, šedá se zámkem ne.
 - Kotvín (M6.3, ADR 0053, `client-town.md`, `client-town-life.md`): budovy, hradby a nábřeží staví procedurální
   stavebnice `render/town/` (jeden materiál, části města po 48 m), drobné rekvizity a světla `town-life.ts`;
   ostatní rekvizity dál `prop-layer.ts`, model bez kusu do 0,75 × `landmarkViewM` od kamery se nekreslí.
@@ -1142,8 +1160,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0018`
-  starší server snese beze změny. `0018` při startu čeká na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0019`
+  starší server snese beze změny. `0018` a `0019` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
 
 ## Workflow
 

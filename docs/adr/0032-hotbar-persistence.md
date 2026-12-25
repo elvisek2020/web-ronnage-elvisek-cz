@@ -81,3 +81,16 @@ kterou dosud viděly; bez sednutí začínají jen postavy založené později.
 
 Výchozí lištu mění [ADR 0072](0072-basic-actions-default-bar.md): 1–5 dovednosti, 7 a 8 nejlepší lektvar (položka `draught`), útok
 a sednutí mají vlastní tlačítka vedle lišty. Uložené lišty zůstávají, tabulka se nemění.
+
+## Dodatek R2.1 (2026-12-25): dvě stránky a nové dovednosti
+
+Od 10. úrovně přibývá dovednost každé dvě úrovně, deset pozic nestačí ([R2](../milestones/R2.md) §4, [bar.md](../modules/bar.md)).
+
+- **Dvě stránky po deseti** v téže tabulce: pozice = stránka × 10 + klávesa, `slot` 0–19 (migrace `0019_r2_hotbar_pages`), protokol i meze obsahu 20.
+  Kontrola tabulky, protokol a obsah se teď rovnají.
+- **Nová dovednost přijde na uloženou lištu sama, jednou.** Bod „uložená lišta se nedoplňuje“ (M4.9) tím pro dovednosti za pátou neplatí: hráč by jinak
+  novou dovednost našel jen v knize. Událost nové úrovně nestačí, postavy za tou úrovní by ji nikdy neslyšely. Proto číslo
+  `character.skills_offered` (kolik dovedností ze seznamu třídy lišta dostala, výchozí 5), zapsané ve stejné transakci jako lišta.
+- Zvažované: porovnávat lištu se seznamem dovedností bez čísla. Nejde, sundaná dovednost by se vracela.
+- Zápis lišty teď mění i řádek `character` (nikdy `version`), a proto ho zamyká první, jako ostatní zapisovatelé.
+- Lištu drží funkce `bar`, ne `ZoneRoom.ts` ([ADR 0082](0082-feature-hosts.md)).

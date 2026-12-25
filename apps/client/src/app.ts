@@ -20,8 +20,9 @@
  * loot toasts and Deník lines, ground drops in the view; docs/modules/client-inventory.md).
  * M7 (docs/milestones/M7.md §9, ADR 0031/0032): skills (`skill_use` from the configurable action
  * bar, keys 1–5), the server-side hotbar (`hotbar_set`, drag from the skill book `K`, right click
- * clears), cooldowns, cast bars, effect icons, skill VFX, `/assist <name>` and `T` (target the
- * mob attacking the own character); the steering prediction uses `effects.moveFactor`.
+ * clears), cooldowns, cast bars, effect icons, skill VFX (all of it in `features/skills` and `features/strikes` since
+ * R2.1), `/assist <name>` and `T` (target the mob attacking the own character); the steering prediction uses the
+ * `moveFactor` of `SKILLS`.
  * M4.10 (docs/milestones/M4.10.md §8, ADR 0035–0037): `set_auto_loot` after every `self` and on a
  * settings change, usable items on the action bar (`item_use` of the first bag stack, the shared
  * item cooldown, „Na lištu“ / drag from the inventory) and the staff-only admin menu „Správa hry“
@@ -42,17 +43,6 @@ import {
   isEmailVerificationTokenFormat,
   type AccountView,
   type CharacterSummary,
-  type CastEndMessage,
-  type CastMessage,
-  type CombatEventsMessage,
-  type CooldownsMessage,
-  type EffectsMessage,
-  type HotbarEntry,
-  type HotbarMessage,
-  type HotbarRejectedMessage,
-  type SkillApproachMessage,
-  type SkillRejectedMessage,
-  type SkillsMessage,
   type DiedMessage,
   type RareSightingMessage,
   type LevelUpMessage,
@@ -81,32 +71,32 @@ import {
   DROPS,
   DEVICE_STORAGE,
   FIRST_STEPS,
+  LINE,
   MAP,
   PEOPLE,
   PLAYER_ACTIONS,
+  QUEST_CASTING,
   QUEST_GUIDE,
   STAFF_COMMANDS,
+  STEERING,
   VEIL,
   WORLD_CLOCK,
+  type Steering,
 } from './host/tokens';
 import type { WorldHost } from './host/world-host';
 import { reportLater } from './util/report-later';
 import { CLIENT_FEATURES } from './features';
 import { EVENTS } from './features/events/public';
-import { BURNS } from './features/hazards/public';
 import { OPEN_SHOP, QUESTS_IN_TALK } from './features/npc/public';
+import { FIGHTS } from './features/fights/public';
+import { SKILLS, type Skills } from './features/skills/public';
 import { TRAVEL } from './features/travel/public';
 import { WALKERS, type Walkers } from './features/walkers/public';
 import type { MessageParams, Translate } from './i18n/translator'; // M4.11: MessageParams
 import type { ClickedEntity } from './input/click-intent';
 import type { EscapeKeyContext } from './input/escape-key';
 import { MAX_MOVES_PER_SECOND } from './input/pointer';
-import {
-  HOTBAR_KEY_ACTIONS,
-  primaryKeyText,
-  type KeyActionId,
-  type KeyBindings,
-} from './input/keymap';
+import { primaryKeyText, type KeyActionId } from './input/keymap';
 import { keysNoticeLines } from './input/keys-notice'; // M4.16
 import { TimedAttackSender } from './input/attack-intent';
 import { createPlayerActions, type PlayerActions } from './input/player-actions'; // M6.7
@@ -125,24 +115,13 @@ import {
 } from './net';
 import type { WorldView } from './render';
 import { wrapAngle } from './render/camera-rig';
-import { floatingTextFor } from './render/combat-fx';
 import { loadMapCollision, loadZoneCollision } from './render/zone-collision';
 import { loadZoneScene } from './render/zone-scenes';
 import { SessionManager } from './session';
-import { bakedSkillCatalog, classSkillIds, hotbarSlotsOf, skillOf } from './skills/catalog';
-import {
-  SkillClientState,
-  effectRowModel,
-  predictedSpeedMps,
-  type Timer,
-} from './skills/skill-state';
-import { skillKnown } from './ui/action-bar';
-import type { SkillHudSource } from './ui/combat-hud';
+import { bakedSkillCatalog, classSkillIds, hotbarSlotsOf } from './skills/catalog';
+import { predictedSpeedMps } from './skills/skill-state';
 import { HUD_MENU_ITEMS, type HudMenuItemId } from './ui/hud-menu'; // M4.11
 import { collectHudOccluders } from './ui/hud-occluders'; // M4.11 polish
-import type { DragPayload } from './ui/drag';
-import { dropMessages, hotbarPayload } from './ui/hotbar-drag';
-import { createSkillBook, type SkillBook } from './ui/skill-book';
 // M4.14: stats, live figure and bag in one window (C, I).
 import {
   createCharacterWindow,
@@ -152,7 +131,6 @@ import {
 import type { Buyer } from './shop/shop-model';
 import { createCharacterPreview } from './render/character-preview';
 import { figureSubject } from './inventory/figure-subject';
-import { firstEmptySlot } from './ui/skill-book-model';
 import { attackStyleOf } from './ui/action-bar';
 import { renderCatalog } from './render/assets/catalog';
 import { assistTarget, nearestAttacker, type AssistResult } from './skills/assist';
@@ -206,7 +184,6 @@ import {
   errorOf,
   escapeAction,
   LONG_NOTICE_MS,
-  MOVE_NOTICE_MS,
   openGameMenu,
   openShellPanel,
   screenPresentation,
@@ -255,12 +232,7 @@ import { mapRights } from './admin/map-rights';
 import { StaffMap } from './admin/staff-map';
 import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
 import { createWindowStage } from './ui/window-stage'; // M4.20
-import {
-  draughtItemId,
-  firstStackOf,
-  hotbarEntryOfItem,
-  ITEM_COOLDOWN_KEY,
-} from './ui/hotbar-item-slot';
+import { hotbarEntryOfItem } from './ui/hotbar-item-slot';
 import { zoneGuideOf } from './world-guide'; // M4.15
 import { createSoundButton, type SoundButton } from './ui/sound-button'; // M4.15
 // M4.15: loading screen, quiet prefetch, veil of a jump to another place.
@@ -378,8 +350,6 @@ interface ActiveWorld {
   killedBy: string | null;
   /** M4.18: whole sentence of the death screen, undefined = the killer's name. */
   deathLine: string | undefined;
-  /** `performance.now()` of the last level-up notice: the kill notice of that tick must not hide it. */
-  levelUpNoticeAt: number | null;
   /** M4.5: compass, minimap, zone map and area banner of this world visit. */
   nav: NavHud;
   /** M4.5: own level from `progress` (null before the first one). */
@@ -418,24 +388,8 @@ interface ActiveWorld {
   /** M5: inventory, equipment and ground loot of this world visit. */
   inventory: InventoryController;
   lootToasts: LootToasts;
-  /** M7: skills, hotbar, cooldowns, own cast and effects of this world visit. */
-  skills: SkillClientState;
-  /** M7: the skill book panel (K). */
-  skillBook: SkillBook;
   /** M4.14: the character window (C, I). */
   characterWindow: CharacterWindow;
-  /** M7: casts seen in the state (entity → skill, length, when first seen): bars and glows. */
-  casts: Map<number, { skillId: string; castMs: number; seenAtMs: number }>;
-  /** M7: entities with a root ring drawn. */
-  rootRings: Set<number>;
-  /**
-   * M7: a steering intent ended `immobile`: `waiting` until the own effects show a root (the
-   * `effects` message may come before or after the `steer_ack`), `rooted` while it lasts; when
-   * it is lifted the held keys walk on (§9.10). `none` otherwise.
-   */
-  rootRestart: 'none' | 'waiting' | 'rooted';
-  /** M7: `performance.now()` of the last `skill_use` (client side of the rate limit). */
-  lastSkillUseMs: number;
   /** M4.10: the shared item use cooldown as the client knows it (item slots of the bar). */
   itemCooldown: ItemCooldown;
   /** M4.10: the staff-only admin menu „Správa hry“ of this world visit. */
@@ -482,14 +436,6 @@ const VEIL_GUARD_MS = 800;
 const LEAVE_WAIT_MS = 2000;
 /** M4.16: longest wait for the settings of the account before a world is built from the local copy (ms). */
 const ACCOUNT_SETTINGS_WAIT_MS = 1500;
-/** M7: a local cooldown this close to its end does not block a `skill_use` (ms). */
-const SKILL_READY_SLACK_MS = 150;
-/** M7: client side of the `skill_use` rate limit (server: 5/s). */
-const SKILL_SENDS_PER_SECOND = 4;
-/** M4.16: this much (m) over the range of a skill the character surely walks first. */
-const SKILL_WALK_SLACK_M = 1.5;
-/** M7: a cast bar from the state stays full this long after its end before it hides (ms). */
-const CAST_BAR_GRACE_MS = 300;
 
 export class App {
   private readonly session: SessionManager;
@@ -556,8 +502,6 @@ export class App {
   });
   /** M4.16: the round of Tab presses. */
   private readonly tabCycle = new TabCycle();
-  /** M4.16: changes of the bar waiting for the server's budget or answer. */
-  private hotbarTimer: ReturnType<typeof setTimeout> | null = null;
   /** M4.7: chat settings (own key, kept across world visits). */
   private readonly chatSettings: ChatSettingsStore;
   /** M4.16 (ADR 0056). */
@@ -637,11 +581,8 @@ export class App {
       if (!active) return;
       if (next.controls.bindings !== before.controls.bindings) {
         active.hud.combat.setActionKeys(next.controls.bindings);
-        // M7: slot key hints (M4.9: 1–9, 0) and the skill book key of the empty slot hint.
-        active.hud.combat.setSkillContext(this.slotKeyContext(next.controls.bindings));
         active.hud.hudMenu.setKeys(next.controls.bindings); // M4.11: window button tooltips
         active.quests.setKey(this.keyText('quest_journal')); // M6.1
-        this.refreshSkillBook(active); // M4.18: it names the keys of attack and sit
       }
       if (
         next.controls.bindings !== before.controls.bindings ||
@@ -1059,7 +1000,18 @@ export class App {
     const active = this.aliveWorld();
     if (!active || !active.connection.connected || active.selfId === null) return;
     const sit = desired ?? sitRequest(active.sitState).sit;
-    if (!this.sitGate.accept(performance.now())) return;
+    if (this.sitGate.accept(performance.now())) this.sendSit(active, sit);
+  }
+
+  /**
+   * R2.1: whoever sits in a mark that is about to hit gets up by the same key, tap or stick that leads him away: the walk goes
+   * out right behind this. False = nothing threatens him, he stands up himself first.
+   */
+  private getUp(active: ActiveWorld): boolean {
+    return active.services.find(FIGHTS)?.inDanger() === true && this.sendSit(active, false);
+  }
+
+  private sendSit(active: ActiveWorld, sit: boolean): boolean {
     // Sitting down stops the movement on the server: held movement keys are released first so no
     // steering heartbeat keeps a dead intent alive (a new key press stands up, ADR 0025 §8).
     const sent = this.intents.start(sit ? 'sit_down' : 'stand_up', () =>
@@ -1067,6 +1019,7 @@ export class App {
     );
     // M4.9: from now on a click or a held key is a valid "stand up, then walk" sequence.
     if (sent !== null && !sit && active.sitState?.sitting === true) active.standPending = true;
+    return sent !== null;
   }
 
   /**
@@ -1131,55 +1084,14 @@ export class App {
 
   // --- M7: skills, hotbar, skill book, assist --------------------------------------------------
 
-  /** `hotbar_1`…`hotbar_5` keys and slot clicks: activates whatever slot `slot` (0-based) holds. */
-  useHotbarSlot(slot: number): void {
-    const active = this.aliveWorld();
-    if (!active) return;
-    const entry = active.skills.hotbar[slot] ?? null;
-    if (entry === null) return;
-    if (entry.type === 'action') {
-      if (entry.id === 'attack') this.attack();
-      else this.toggleSit();
-      return;
-    }
-    if (entry.type === 'item') {
-      this.useItemSlot(entry.id);
-      return;
-    }
-    if (entry.type === 'draught') {
-      // M4.18: the best one the character may drink and carries.
-      const itemId = draughtItemId(
-        entry.id,
-        { items: [...active.inventory.model.entries()], catalog: this.itemCatalog },
-        active.level ?? active.character.level,
-      );
-      if (itemId !== null) this.useItemSlot(itemId);
-      return;
-    }
-    this.useSkill(entry.id);
+  /** The own skills, null outside the world. */
+  private get skills(): Skills | null {
+    return (this.screen === 'world' && this.active?.services.find(SKILLS)) || null;
   }
 
-  /**
-   * M4.10 (ADR 0036): an item slot of the bar: `item_use` of the first bag stack of the template
-   * (the server decides; the inventory net keeps one request at a time and mirrors the mutation
-   * budget). None left → local notice; a running shared cooldown → the server's cooldown text.
-   */
-  useItemSlot(itemId: string): void {
-    const active = this.aliveWorld();
-    if (!active || !active.connection.connected) return;
-    const stack = firstStackOf(active.inventory.model.entries(), itemId);
-    if (!stack) {
-      active.hud.showNotice('ui.hotbar_item.none_left');
-      return;
-    }
-    const cooldown = active.itemCooldown.at(performance.now());
-    if (cooldown && cooldown.remainingMs > SKILL_READY_SLACK_MS) {
-      active.hud.showNotice('error.inventory.cooldown', {
-        seconds: Math.ceil(cooldown.remainingMs / 1000),
-      });
-      return;
-    }
-    active.inventory.net.use(stack.instanceId);
+  /** The keys `hotbar_1`…`hotbar_10` (0-based); clicks on places come from the HUD itself. */
+  useHotbarSlot(slot: number): void {
+    if (this.aliveWorld()) this.skills?.bar.press(slot);
   }
 
   /** M4.10 `admin_menu` (F10) and the game menu item: opens or closes the admin menu (staff). */
@@ -1210,108 +1122,9 @@ export class App {
     return this.screen === 'world' && isStaffRole(this.active?.chat.controller.status.role);
   }
 
-  /**
-   * Sends `skill_use` for a skill of the bar. Obvious refusals are answered locally with the same
-   * texts as the server's `skill_rejected` (not learned, no or wrong target, casting, cooldown);
-   * everything else is decided by the server. Enemy skills aim at the current target (a living
-   * mob), ally skills at a selected player (else the own character). A cast skill releases the
-   * movement keys first: the server stops the character for the cast anyway.
-   */
-  useSkill(skillId: string): void {
-    const active = this.aliveWorld();
-    if (!active || !active.connection.connected || active.selfId === null) return;
-    const skills = active.skills;
-    const entry = skillOf(skills.catalog, skillId);
-    if (!entry) return;
-    const notice = (key: string) => active.hud.showNotice(key);
-    const level = this.viewerLevel(active);
-    if (!skillKnown({ known: skills.known, level }, skillId, entry.levelRequired)) {
-      notice('error.skill_level');
-      return;
-    }
-    const now = performance.now();
-    if (skills.castAt(now) !== null) {
-      notice('error.skill_casting');
-      return;
-    }
-    let targetId: number | undefined;
-    // M4.16: out of range the character walks there first; the global cooldown counts on arrival.
-    let walks = false;
-    if (entry.target === 'enemy') {
-      const target = active.targetId === null ? undefined : active.mobs.get(active.targetId);
-      if (active.targetId === null) {
-        notice('error.skill_no_target');
-        return;
-      }
-      if (!target) {
-        notice('error.skill_invalid_target');
-        return;
-      }
-      if (target.dead) {
-        notice('error.target_dead');
-        return;
-      }
-      targetId = target.id;
-      // On the way already: another press changes nothing.
-      const { approach } = skills;
-      if (
-        approach?.skillId === skillId &&
-        approach.targetId === targetId &&
-        approach.seq === this.intents.latest
-      )
-        return;
-      const self = active.players.get(active.selfId);
-      walks =
-        self !== undefined &&
-        Math.hypot(target.x - self.x, target.z - self.z) > entry.rangeM + SKILL_WALK_SLACK_M;
-    } else if (entry.target === 'ally') {
-      const id = active.targetId;
-      if (id !== null && active.players.has(id) && active.players.get(id)?.dead !== true) {
-        targetId = id;
-      }
-    }
-    // A little slack: the server's own timer may already have run out.
-    const cooldown = skills.cooldownOf(skillId, now) ?? (walks ? null : skills.gcdAt(now));
-    if (cooldown && cooldown.remainingMs > SKILL_READY_SLACK_MS) {
-      notice('error.skill_cooldown');
-      return;
-    }
-    if (now - active.lastSkillUseMs < 1000 / SKILL_SENDS_PER_SECOND) return;
-    if (entry.castTimeS > 0) this.releaseKeys();
-    if (entry.target !== 'enemy' || targetId === undefined) {
-      const payload = targetId === undefined ? { skillId } : { skillId, targetId };
-      if (!active.connection.send('skill_use', payload)) return;
-      active.lastSkillUseMs = now;
-      if (entry.castTimeS > 0) skills.aidAskedMs = now;
-      return;
-    }
-    const enemy = targetId;
-    const sent = this.intents.start('skill', (seq) =>
-      active.connection.send('skill_use', { skillId, targetId: enemy, seq }),
-    );
-    if (sent !== null) active.lastSkillUseMs = now;
-  }
-
-  /**
-   * M4.16 `skill_approach`: the server walks the character into the range of a skill (its `path` comes
-   * next), or that is over. An answer from before a newer intent of the player is ignored.
-   */
-  private skillApproachChanged(active: ActiveWorld, { approach }: SkillApproachMessage): void {
-    if (approach && this.intents.isOld(approach.seq)) return;
-    active.skills.approach = approach;
-    if (approach) this.intents.began('skill_walk', approach.seq);
-  }
-
   /** `K`: opens or closes the skill book (also while dead: it is only information). */
   toggleSkillBook(): void {
-    const active = this.screen === 'world' ? this.active : null;
-    if (!active) return;
-    const { windows } = active.host;
-    windows.makeWay('skills');
-    if (active.skillBook.toggle()) {
-      this.refreshSkillBook(active);
-      windows.opened('skills');
-    } else windows.closed('skills');
+    this.skills?.toggleBook();
   }
 
   /**
@@ -1411,7 +1224,7 @@ export class App {
     const active = this.aliveWorld();
     if (!active) return false;
     // M4.9: a seated character must stand up first (the server would refuse the move anyway).
-    if (seatedForMovement(active.sitState, active.standPending)) {
+    if (seatedForMovement(active.sitState, active.standPending) && !this.getUp(active)) {
       this.showStandFirst(active);
       return false;
     }
@@ -1901,7 +1714,8 @@ export class App {
     // M7: skills of this visit (the catalog is baked into the build).
     const catalog =
       this.deps.skillCatalog === undefined ? bakedSkillCatalog() : this.deps.skillCatalog;
-    const skills = new SkillClientState(catalog, character.classId);
+    const services = new TokenMap();
+    const skills = () => services.find(SKILLS);
     const actions = createPlayerActions(this, {
       playerMenu: (name) => chat.openPlayerMenu(name),
       destination: () => own()?.route.destination ?? null,
@@ -1915,19 +1729,14 @@ export class App {
       openMenu: () => this.openMenu(),
       respawn: () => this.respawn(),
       // M7: the configurable bar.
-      activateSlot: (slot) => this.useHotbarSlot(slot),
-      clearSlot: (slot) => this.setHotbarSlots([{ slot, entry: null }]),
-      dropOnSlot: (slot, payload) => this.dropOnHotbar(slot, payload),
+      activateSlot: (slot) => {
+        if (this.aliveWorld()) skills()?.bar.use(slot);
+      },
+      clearSlot: (slot) => skills()?.bar.clear(slot),
+      dropOnSlot: (slot, payload) => skills()?.bar.drop(slot, payload),
       slots: hotbarSlotsOf(catalog),
       openWindow: (id) => this.openHudWindow(id), // M4.11: window buttons next to the bar
     });
-    const skillBook = createSkillBook({
-      t,
-      addToBar: (entry) => this.addToBar(entry),
-      drag: worldHud.drag,
-      close: () => this.toggleSkillBook(),
-    });
-    worldHud.mountSkillBook(skillBook.element);
     // M4.15: first in the HUD: over everything while entering, under the widgets as a veil.
     const loading = createWorldLoading({
       t,
@@ -1952,13 +1761,6 @@ export class App {
     world?.clearPlayers();
     const settings = this.settings.get();
     worldHud.combat.setActionKeys(settings.controls.bindings);
-    worldHud.combat.setSkillContext({
-      ...this.slotKeyContext(settings.controls.bindings),
-      catalog,
-      entries: skills.hotbar,
-      known: null,
-      level: character.level,
-    });
     worldHud.setStatusBoxVisible(settings.interface.showStatus); // M4.11
     worldHud.hudMenu.setKeys(settings.controls.bindings); // M4.11
     // M4.6: steering starts from scratch in every world visit; dev latency badge; the guide.
@@ -2014,7 +1816,6 @@ export class App {
       creatureAt: (id) => own()?.mobs.get(id) ?? null, // M4.18: a rare creature in sight
     });
     let announceArea: QuestsUi['announceArea'] = () => {};
-    const services = new TokenMap();
     // ADR 0062: everybody of the zone while staff have the atlas open.
     const staffMap = new StaffMap({
       send: (payload) => connection.send('gm_command', payload),
@@ -2091,14 +1892,8 @@ export class App {
       errors: this.deps.errors ?? null,
     });
     world?.setLootClick((id) => this.pickupAt(id));
-    // M4.10: item slots of the bar follow the inventory (counts, first stack).
+    // M4.10: things that are used share one cooldown.
     const itemCooldown = new ItemCooldown(this.itemCatalog?.useCooldownS ?? 0);
-    const refreshItemSlots = () =>
-      worldHud.combat.setSkillContext({
-        items: { items: inventory.model.entries(), catalog: this.itemCatalog },
-      });
-    inventory.model.subscribe(refreshItemSlots);
-    refreshItemSlots();
     // M4.14: stats, live figure and bag in one non-modal window (docs/milestones/M4.14.md §6).
     const characterWindow = createCharacterWindow({
       t,
@@ -2116,7 +1911,7 @@ export class App {
       // M4.10: „Na lištu“ and dragging usable items onto the action bar.
       hotbar: {
         entryOf: (itemId) => hotbarEntryOfItem(this.itemCatalog, itemId),
-        add: (entry) => this.addToBar(entry),
+        add: (entry) => skills()?.bar.add(entry),
       },
       drag: worldHud.drag, // M4.16
       cooldown: () => itemCooldown.at(performance.now()),
@@ -2208,7 +2003,9 @@ export class App {
       .set(QUEST_GUIDE, {
         announceDiscovery: (name) => quests.announceDiscovery(name),
         goalFrom: (from) => questGoals(questStore, from).next,
+        afterMoment: (run) => quests.afterMoment(run),
       })
+      .set(QUEST_CASTING, questCast)
       .set(DROPS, {
         near: (from, radiusM) => inventory.loot.near(from, radiusM),
         mine: (from, radiusM) => inventory.loot.mineNear(from, radiusM, own()?.selfId ?? null),
@@ -2219,13 +2016,14 @@ export class App {
         model: inventory.model,
         net: inventory.net,
         budget,
+        cooldown: itemCooldown,
         buyer: () => this.buyer(character, own()),
       })
       .set(PEOPLE, this.npcWorld)
       .set(AIM, {
         target: () => own()?.targetId ?? null,
         steering: () => this.steer.steering,
-        helping: () => skills.helping(performance.now()),
+        helping: () => skills()?.helping() === true,
         select: (id) => {
           this.selectTarget(id);
           this.tabCycle.picked(id, performance.now());
@@ -2233,7 +2031,12 @@ export class App {
         attack: (id) => this.attack(id),
       })
       .set(WORLD_CLOCK, this.clock)
-      .set(FIRST_STEPS, { talked: () => tutorial?.talked() })
+      .set(STEERING, this.steeringOf(own))
+      .set(FIRST_STEPS, {
+        talked: () => tutorial?.talked(),
+        attacked: () => tutorial?.autoAttackStarted(),
+      })
+      .set(LINE, { ping: (answer) => void connection.ping(answer) })
       .set(QUESTS_IN_TALK, quests)
       .set(CLASS_COLORS, {
         of: (classId) => this.meta?.classes.find(({ id }) => id === classId)?.color,
@@ -2271,19 +2074,6 @@ export class App {
             levelChanged: (level) => quests.setLevel(level),
           };
         },
-      },
-      {
-        id: 'skills',
-        create: () =>
-          oneWindow(
-            {
-              id: 'skills',
-              group: 'large',
-              isOpen: () => skillBook.shown,
-              close: () => skillBook.hide(),
-            },
-            () => this.toggleSkillBook(),
-          ),
       },
       {
         id: 'character',
@@ -2334,6 +2124,7 @@ export class App {
     });
     const core: CoreContext = {
       ...this.coreContext(character, own),
+      skillCatalog: catalog,
       hud: worldHud,
       slot: characterWindow.element,
       nav: navHud,
@@ -2423,9 +2214,6 @@ export class App {
           // M4.6: spawn, takeover or reconnect: the server knows no steering intent of ours.
           active.steerSeq = null;
           active.lastPose = null;
-          // M7 review fix: a cast that ended during a drop sent no `cast_end` we could receive;
-          // a still running one comes back right after `self` (`cast`).
-          active.skills.resyncOwner();
           active.host.selfReady();
         }
         staffMap.entered();
@@ -2508,8 +2296,7 @@ export class App {
         if (active) this.superStateChanged(active, message);
       },
       onCombatEvents: (message) => {
-        const active = own();
-        if (active) this.showCombatEvents(active, message);
+        if (own()) host.hear('combat_events', message);
       },
       onVitals: (message) => {
         if (own()) worldHud.combat.setVitals(message);
@@ -2519,7 +2306,6 @@ export class App {
         this.attackIntent.autoAttack(message.target);
         worldHud.combat.setAutoAttacking(message.target !== null);
         this.audio.setAutoAttacking(message.target !== null);
-        if (message.target !== null) own()?.tutorial?.autoAttackStarted();
       },
       onCombatRejected: (message) => {
         const active = own();
@@ -2540,9 +2326,6 @@ export class App {
         if (active.level !== message.level) {
           active.level = message.level;
           this.viewerLevelChanged(active);
-          // M7: locks on the bar and in the skill book (until `skills` arrives).
-          worldHud.combat.setSkillContext({ level: message.level });
-          this.refreshSkillBook(active);
           active.host.levelChanged(message.level);
         }
         characterWindow.setProgress(message); // M4.14 (after the new level is known)
@@ -2559,43 +2342,9 @@ export class App {
         const active = own();
         if (active) this.sitRejected(active, message);
       },
-      // M7: skills, cooldowns, casts, effects, hotbar.
-      onSkills: (message) => {
-        const active = own();
-        if (active) this.skillsChanged(active, message);
-      },
-      onCooldowns: (message) => {
-        const active = own();
-        if (active) this.cooldownsChanged(active, message);
-      },
-      onSkillRejected: (message) => {
-        const active = own();
-        if (active) this.skillRejected(active, message);
-      },
       onServerPerf: (message) => own()?.monitor.serverPerf(message), // M4.16
-      onSkillApproach: (message) => {
-        const active = own();
-        if (active) this.skillApproachChanged(active, message); // M4.16
-      },
-      onCast: (message) => {
-        const active = own();
-        if (active) this.castStarted(active, message);
-      },
-      onCastEnd: (message) => {
-        const active = own();
-        if (active) this.castEnded(active, message);
-      },
       onEffects: (message) => {
-        const active = own();
-        if (active) this.effectsChanged(active, message);
-      },
-      onHotbar: (message) => {
-        const active = own();
-        if (active) this.hotbarChanged(active, message);
-      },
-      onHotbarRejected: (message) => {
-        const active = own();
-        if (active) this.hotbarRejected(active, message);
+        if (own()) host.hear('effects', message);
       },
       onStats: (message) => {
         if (own()) characterWindow.setStats(message);
@@ -2691,13 +2440,6 @@ export class App {
           // M4.8: the posture of the new room comes with its first `sit_state`.
           active.sitState = null;
           active.standPending = false;
-          // M7: skills, the hotbar, cooldowns and effects come again from the new room.
-          active.skills.resetRoom();
-          active.casts.clear();
-          active.rootRings.clear();
-          active.rootRestart = 'none';
-          worldHud.combat.setSkillContext({ entries: active.skills.hotbar, known: null });
-          this.refreshSkillBook(active);
         }
         this.steer.reset();
         world?.setCameraFollow(null);
@@ -2782,7 +2524,6 @@ export class App {
       dead: false,
       killedBy: null,
       deathLine: undefined,
-      levelUpNoticeAt: null,
       nav: navHud,
       level: null,
       monitor,
@@ -2802,13 +2543,7 @@ export class App {
       maintenanceScreen,
       inventory,
       lootToasts,
-      skills,
-      skillBook,
       characterWindow,
-      casts: new Map(),
-      rootRings: new Set(),
-      rootRestart: 'none',
-      lastSkillUseMs: Number.NEGATIVE_INFINITY,
       itemCooldown,
       admin,
       staffMap,
@@ -2827,8 +2562,6 @@ export class App {
       host,
       services,
     };
-    worldHud.combat.setSkillSource(this.skillHudSource(this.active));
-    this.refreshSkillBook(this.active);
     monitor.setOn(this.settings.get().interface.monitor); // M4.16
     void this.openWorld(navToken, this.active); // M4.15: loads first, then connects
   }
@@ -2837,7 +2570,7 @@ export class App {
   private coreContext(
     character: CharacterSummary,
     own: () => ActiveWorld | null,
-  ): Omit<CoreContext, 'hud' | 'slot' | 'nav' | 'notice' | 'journal' | 'send'> {
+  ): Omit<CoreContext, 'hud' | 'slot' | 'nav' | 'notice' | 'journal' | 'send' | 'skillCatalog'> {
     const { t, world } = this.deps;
     const state = () => {
       const active = own();
@@ -2859,6 +2592,9 @@ export class App {
         get zoneId() {
           return own()?.zoneId ?? character.zoneId;
         },
+        get online() {
+          return own()?.connection.connected === true;
+        },
         get fighting() {
           return own()?.runState?.locked === true;
         },
@@ -2866,6 +2602,13 @@ export class App {
           return own()?.superState.health === true;
         },
         pose: () => world?.selfPose() ?? null,
+      },
+      around: {
+        player: (id) => own()?.players.get(id) ?? null,
+        mob: (id) => own()?.mobs.get(id) ?? null,
+        get targetId() {
+          return own()?.targetId ?? null;
+        },
       },
       clock: this.clock,
       intents: this.intents,
@@ -2897,6 +2640,22 @@ export class App {
     };
   }
 
+  /** The movement keys for the skills. */
+  private steeringOf(own: () => ActiveWorld | null): Steering {
+    const { steer } = this;
+    return {
+      get active() {
+        return steer.steering;
+      },
+      release: () => this.releaseKeys(),
+      resume: () => steer.resume(),
+      speedChanged: () => {
+        const active = own();
+        if (active) this.deps.world?.steerSpeed(this.steerSpeedMps(active, active.steerRun));
+      },
+    };
+  }
+
   // --- M4.15: loading screen, veil (docs/milestones/M4.15.md §5) -------------------------------
 
   /** Lobby: the files of the first picture are fetched while the player looks around. */
@@ -2913,7 +2672,7 @@ export class App {
    */
   private async openWorld(nav: number, active: ActiveWorld): Promise<void> {
     const { world } = this.deps;
-    const { character, connection, skills } = active;
+    const { character, connection } = active;
     this.coverWorld(active);
     if (world) {
       const preload = preloadFirstEntry(this.settings.get(), character);
@@ -2923,7 +2682,7 @@ export class App {
         prefetchArt([
           `action.attack_${style}`,
           'action.sit',
-          ...classSkillIds(skills.catalog, character.classId),
+          ...classSkillIds(active.services.find(SKILLS)?.catalog ?? null, character.classId),
         ]),
         BAR_ICONS_BYTES,
       );
@@ -3122,7 +2881,10 @@ export class App {
     const axes = input.moveAxes();
     const live = this.inWorld && !active.dead && active.selfId !== null;
     // M4.9: seated = no steering (no `steer`, no prediction); a new key burst shows the hint once.
-    const seated = live && seatedForMovement(active.sitState, active.standPending);
+    const seated =
+      live &&
+      seatedForMovement(active.sitState, active.standPending) &&
+      !(hasMove(axes) && this.getUp(active));
     if (this.standFirstGate.keys(nowMs, live && hasMove(axes), seated)) {
       this.showStandFirstNow(active);
     }
@@ -3133,7 +2895,13 @@ export class App {
       userRotating: input.cameraRotating(),
       run: this.effectiveRun(),
       enabled: live && !seated,
-      obeying: isObeying(this.attackIntent, this.intents, active, nowMs),
+      obeying: isObeying(
+        this.attackIntent,
+        this.intents,
+        active.services.find(SKILLS),
+        active,
+        nowMs,
+      ),
     });
     const heading = this.steer.heading;
     world.setCameraFollow(heading === null ? null : { heading, forward: this.steer.forward });
@@ -3198,7 +2966,7 @@ export class App {
     return predictedSpeedMps(
       active.playerSpeedMps,
       active.runFactor,
-      active.skills.moveFactor,
+      active.services.find(SKILLS)?.moveFactor ?? 1,
       running,
       active.superState.speedFactor, // M4.15
     );
@@ -3217,12 +2985,8 @@ export class App {
       case 'immobile':
         // The server took over (planned path, death): no heartbeats for a dead intent.
         this.restKeys();
-        // M7 (§9.10): a root ends the intent too; held keys walk on once it is lifted.
-        if (message.ended === 'immobile' && !active.dead) {
-          active.rootRestart = active.skills.rooted(active.selfId, performance.now())
-            ? 'rooted'
-            : 'waiting';
-        }
+        if (message.ended === 'immobile' && !active.dead)
+          active.services.find(SKILLS)?.steeringHeld();
         break;
       default:
         break;
@@ -3424,212 +3188,6 @@ export class App {
 
   // --- M7 handlers ------------------------------------------------------------------------------
 
-  /** Slot key hints (`hotbar_N`) and the skill book key, as display texts. */
-  private slotKeyContext(bindings: KeyBindings): { slotKeys: string[]; skillBookKey: string } {
-    const { t } = this.deps;
-    return {
-      slotKeys: HOTBAR_KEY_ACTIONS.map((action) => primaryKeyText(bindings, action, t)),
-      skillBookKey: primaryKeyText(bindings, 'skill_book', t),
-    };
-  }
-
-  /** What the combat HUD reads every frame (cooldowns, casts, effect rows). */
-  private skillHudSource(active: ActiveWorld): SkillHudSource {
-    const skills = active.skills;
-    const castOf = (entity: number | null, nowMs: number) => {
-      const cast = entity === null ? undefined : active.casts.get(entity);
-      if (!cast || cast.castMs <= 0) return null;
-      const elapsed = nowMs - cast.seenAtMs;
-      // The state may lag a tick behind the end: keep a full bar briefly, then hide it.
-      if (elapsed > cast.castMs + CAST_BAR_GRACE_MS) return null;
-      return {
-        skillId: cast.skillId,
-        fraction: Math.min(Math.max(elapsed / cast.castMs, 0), 1),
-        remainingMs: Math.max(cast.castMs - elapsed, 0),
-        interrupted: false,
-      };
-    };
-    return {
-      timers: (nowMs) => ({
-        cooldowns: withItemCooldown(skills.cooldownsAt(nowMs), active.itemCooldown.at(nowMs)),
-        gcd: skills.gcdAt(nowMs),
-        casting: skills.castAt(nowMs)?.skillId ?? null,
-        approaching: skills.approach?.skillId ?? null, // M4.16
-      }),
-      ownCast: (nowMs) => {
-        const cast = skills.castBarAt(nowMs);
-        const { approach } = skills;
-        // M4.16: „jdeš na dosah“ where the cast bar will be (an interrupted cast is old news then).
-        if (approach && (cast === null || cast.interrupted)) {
-          const { skillId } = approach;
-          return { skillId, fraction: 1, remainingMs: 0, interrupted: false, walking: true };
-        }
-        return cast ?? active.questCast.viewAt(nowMs); // M6.1
-      },
-      selfEffects: (nowMs) => effectRowModel(skills.effectsOf(active.selfId, nowMs), nowMs),
-      targetEffects: (nowMs) =>
-        active.targetId === active.selfId
-          ? []
-          : effectRowModel(skills.effectsOf(active.targetId, nowMs), nowMs),
-      targetCast: (nowMs) =>
-        active.targetId === active.selfId ? null : castOf(active.targetId, nowMs),
-    };
-  }
-
-  /** The skill book's state (class skills, learned ones, where they sit on the bar). */
-  private refreshSkillBook(active: ActiveWorld): void {
-    if (!active.skillBook.shown) return;
-    const { bindings } = this.settings.get().controls;
-    const keyOf = (action: 'attack' | 'sit') =>
-      bindings[action].some((code) => code !== null)
-        ? primaryKeyText(bindings, action, this.deps.t)
-        : null;
-    active.skillBook.update({
-      catalog: active.skills.catalog,
-      classId: active.character.classId,
-      attackStyle: attackStyleOf(active.character.classId, renderCatalog()?.classes),
-      known: active.skills.known,
-      level: this.viewerLevel(active),
-      hotbar: active.skills.hotbar,
-      keys: { attack: keyOf('attack'), sit: keyOf('sit') },
-      items: { items: active.inventory.model.entries(), catalog: this.itemCatalog },
-    });
-  }
-
-  /** The bar changed (server `hotbar` or an optimistic `hotbar_set`): HUD and book follow. */
-  private hotbarShown(active: ActiveWorld): void {
-    active.hud.combat.setSkillContext({ entries: active.skills.hotbar });
-    this.refreshSkillBook(active);
-  }
-
-  /**
-   * Shows a change of the bar at once and sends its `hotbar_set`s as fast as the server takes them
-   * (M4.16, `skills/hotbar-outbox.ts`); `hotbar` confirms each, `hotbar_rejected` takes one back.
-   */
-  private setHotbarSlots(sets: readonly { slot: number; entry: HotbarEntry | null }[]): void {
-    const active = this.screen === 'world' ? this.active : null;
-    if (!active || !active.connection.connected) return;
-    if (sets.length === 0) return;
-    active.skills.changeHotbar(sets);
-    this.flushHotbar(active);
-  }
-
-  private flushHotbar(active: ActiveWorld): void {
-    if (this.hotbarTimer) clearTimeout(this.hotbarTimer);
-    this.hotbarTimer = null;
-    if (this.active !== active) return;
-    const wait = active.skills.flushHotbar(performance.now(), (set) =>
-      active.connection.send('hotbar_set', set),
-    );
-    this.hotbarShown(active);
-    if (wait !== null) this.hotbarTimer = setTimeout(() => this.flushHotbar(active), wait);
-  }
-
-  /** A skill book row or another slot dropped onto slot `slot`. */
-  private dropOnHotbar(slot: number, payload: DragPayload): void {
-    const active = this.screen === 'world' ? this.active : null;
-    const change = hotbarPayload(payload);
-    if (!active || !change) return;
-    this.setHotbarSlots(dropMessages(active.skills.hotbar, slot, change));
-  }
-
-  /** "Na lištu" in the skill book: the first empty slot, or a notice when the bar is full. */
-  private addToBar(entry: HotbarEntry): void {
-    const active = this.screen === 'world' ? this.active : null;
-    if (!active) return;
-    const slot = firstEmptySlot(active.skills.hotbar);
-    if (slot === null) {
-      // M4.10: a thing has its own text (drag it onto a slot instead).
-      active.hud.showNotice(
-        entry.type === 'skill' ? 'ui.skills.bar_full' : 'ui.hotbar_item.bar_full',
-      );
-      return;
-    }
-    this.setHotbarSlots([{ slot, entry }]);
-  }
-
-  private skillsChanged(active: ActiveWorld, message: SkillsMessage): void {
-    const learned = active.skills.setKnown(message.known);
-    active.hud.combat.setSkillContext({ known: active.skills.known });
-    this.refreshSkillBook(active);
-    // Skills unlocked by a level-up (the first list of a room is the state after spawn).
-    for (const id of learned) {
-      const entry = skillOf(active.skills.catalog, id);
-      if (!entry) continue;
-      const name = this.deps.t(entry.nameKey);
-      // M6.1: a level from a finished quest: after the wreath, not under it.
-      active.quests.afterMoment(() => active.hud.showNotice('ui.skills.learned', { name }));
-    }
-  }
-
-  private cooldownsChanged(active: ActiveWorld, message: CooldownsMessage): void {
-    active.skills.setCooldowns(message, performance.now());
-  }
-
-  private skillRejected(active: ActiveWorld, message: SkillRejectedMessage): void {
-    // M4.16: seated and out of reach: the hint with the sit key.
-    if (message.i18nKey === SIT_STAND_FIRST_KEY) this.showStandFirst(active);
-    else active.hud.showNotice(message.i18nKey);
-  }
-
-  private castStarted(active: ActiveWorld, message: CastMessage): void {
-    active.skills.startCast(message, performance.now());
-    if (message.castMs > 0) this.intents.began('cast');
-  }
-
-  private castEnded(active: ActiveWorld, message: CastEndMessage): void {
-    active.skills.endCast(message, performance.now());
-  }
-
-  private effectsChanged(active: ActiveWorld, message: EffectsMessage): void {
-    const now = performance.now();
-    const factorBefore = active.skills.moveFactor;
-    active.skills.setEffects(message, now, active.selfId);
-    const rooted = active.skills.rooted(message.entity, now);
-    if (rooted !== active.rootRings.has(message.entity)) {
-      if (rooted) active.rootRings.add(message.entity);
-      else active.rootRings.delete(message.entity);
-      this.deps.world?.setRooted(message.entity, rooted);
-    }
-    if (message.entity !== active.selfId) return;
-    // §9.10: a slow changes the predicted steering speed; a lifted root restarts held keys.
-    if (this.steer.steering && active.skills.moveFactor !== factorBefore) {
-      this.deps.world?.steerSpeed(this.steerSpeedMps(active, active.steerRun));
-    }
-    if (rooted && active.rootRestart === 'waiting') active.rootRestart = 'rooted';
-    else if (!rooted && active.rootRestart === 'rooted') {
-      active.rootRestart = 'none';
-      if (!active.dead) this.steer.resume();
-    }
-  }
-
-  private hotbarChanged(active: ActiveWorld, message: HotbarMessage): void {
-    active.skills.setHotbar(message.slots);
-    this.hotbarShown(active);
-  }
-
-  private hotbarRejected(active: ActiveWorld, message: HotbarRejectedMessage): void {
-    active.skills.hotbarRejected(message.slot);
-    this.hotbarShown(active);
-    active.hud.showNotice(message.i18nKey);
-  }
-
-  /** M7: casts seen in the state (own and others): cast bars of the target and glows. */
-  private castsChanged(active: ActiveWorld, id: number, casting: string, castMs: number): void {
-    const current = active.casts.get(id);
-    if (casting === '') {
-      if (current) {
-        active.casts.delete(id);
-        this.deps.world?.setCasting(id, null);
-      }
-      return;
-    }
-    if (current?.skillId === casting) return;
-    active.casts.set(id, { skillId: casting, castMs, seenAtMs: performance.now() });
-    const vfx = skillOf(active.skills.catalog, casting)?.vfx ?? 'physical';
-    this.deps.world?.setCasting(id, vfx);
-  }
-
   /** M4.8: the seated state of the own character (HUD button; M4.9: no indicator any more). */
   private sitStateChanged(active: ActiveWorld, message: SitStateMessage): void {
     active.sitState = message;
@@ -3678,14 +3236,7 @@ export class App {
   private setTarget(active: ActiveWorld, id: number | null): void {
     active.targetId = id;
     this.deps.world?.setTarget(id);
-    // M7: the server sends the new target's effects; the old target's list and ring go.
-    active.skills.keepEffectsOf(active.selfId, id);
-    for (const entity of [...active.rootRings]) {
-      if (entity !== active.selfId && entity !== id) {
-        active.rootRings.delete(entity);
-        this.deps.world?.setRooted(entity, false);
-      }
-    }
+    active.host.targetChanged(id);
     this.refreshTargetFrame(active);
   }
 
@@ -3745,9 +3296,8 @@ export class App {
     }
     if (player) active.players.set(id, player);
     if (mob) active.mobs.set(id, mob);
-    // M7: casts (target cast bar, glows) from the state.
-    const snapshot = player ?? mob;
-    if (snapshot) this.castsChanged(active, id, snapshot.casting, snapshot.castMs);
+    const body = player ?? mob;
+    if (body) active.host.bodyChanged(body);
     // M4.5: also when the entity named as the target of the target appears or changes.
     const targetMob = active.targetId === null ? undefined : active.mobs.get(active.targetId);
     // M7: a target player's target counts too.
@@ -3763,8 +3313,7 @@ export class App {
     if (!active) return;
     active.players.delete(id);
     active.mobs.delete(id);
-    active.casts.delete(id);
-    active.rootRings.delete(id);
+    active.host.bodyGone(id);
     // A despawned corpse or a player out of view cannot stay selected.
     if (id === active.targetId) this.setTarget(active, null);
   }
@@ -3823,10 +3372,6 @@ export class App {
     active.killedBy = killer;
     // Death ends the auto-attack; a pending attack must not go out after respawn.
     this.attackIntent.reset();
-    // M7: and a running cast (the server sends `cast_end died` too).
-    active.skills.cast = null;
-    active.skills.approach = null;
-    active.rootRestart = 'none';
     active.route.cancel(); // M4.15
     this.closeMapOnDeath(active);
     active.host.hear('died', message);
@@ -3853,7 +3398,6 @@ export class App {
     const { t, world } = this.deps;
     const text = t('ui.progress.level_up', { level: message.level });
     active.hud.showNotice('ui.progress.level_up', { level: message.level });
-    active.levelUpNoticeAt = performance.now();
     active.quests.leveledUp(message.level); // M6.1
     this.audio.levelUp();
     const self = active.selfId;
@@ -3874,47 +3418,6 @@ export class App {
       this.deps.t('ui.progress.level_up_other', { name: player.name, level: player.level }),
       'level',
     );
-  }
-
-  private showCombatEvents(active: ActiveWorld, message: CombatEventsMessage): void {
-    const { t, world } = this.deps;
-    // M7: heals have no hit sound (only the existing hit / crit / miss cues are used).
-    const sounding = message.events.filter((event) => event.heal !== true);
-    if (sounding.length > 0) {
-      this.audio.combatEvents(
-        sounding.length === message.events.length ? message : { ...message, events: sounding },
-        active.selfId,
-        (id) => active.players.get(id) ?? active.mobs.get(id) ?? null,
-      );
-    }
-    active.host.hear('combat_events', message);
-    for (const event of message.events) {
-      // M7: over-time ticks and heals are no swings; skill hits and heals burst in the skill's
-      // VFX colour.
-      if (event.hazard !== undefined) {
-        // M4.18: the ground burns; nobody swung.
-        world?.showBurn(event.dst);
-        if (event.dst === active.selfId) active.services.find(BURNS)?.burned();
-      } else if (event.heal !== true && event.periodic !== true) {
-        world?.showSwing(event.src, event.dst, event.miss);
-      }
-      if (event.skill !== undefined && !event.miss && event.periodic !== true) {
-        const vfx = skillOf(active.skills.catalog, event.skill)?.vfx ?? 'physical';
-        world?.showSkillImpact(event.dst, vfx);
-      }
-      const spec = floatingTextFor(event, active.selfId);
-      const text = spec.i18nKey ? t(spec.i18nKey, spec.params) : (spec.plain ?? '');
-      world?.showFloatingText(event.dst, text, spec.kind);
-      if (event.killed && event.src === active.selfId) {
-        const victim = active.mobs.get(event.dst);
-        const levelUpShowing =
-          active.levelUpNoticeAt !== null &&
-          performance.now() - active.levelUpNoticeAt < MOVE_NOTICE_MS;
-        if (victim && !levelUpShowing) {
-          active.hud.showNotice('ui.combat.you_killed', { name: t(victim.nameKey) });
-        }
-      }
-    }
   }
 
   /**
@@ -4114,20 +3617,10 @@ export class App {
     this.runIntent.reset();
     this.attackIntent.reset();
     this.tabCycle.reset(); // M4.16
-    if (this.hotbarTimer) clearTimeout(this.hotbarTimer);
-    this.hotbarTimer = null;
     this.deps.world?.clearPlayers();
     this.leaveGate.track(active.connection.stop());
     this.accountSettings?.flush(); // M4.16: after the fog was saved
   }
-}
-
-/** M4.10: the skill cooldowns plus the shared item cooldown under `ITEM_COOLDOWN_KEY`. */
-function withItemCooldown(
-  cooldowns: Readonly<Record<string, Timer>>,
-  item: Timer | null,
-): Readonly<Record<string, Timer>> {
-  return item ? { ...cooldowns, [ITEM_COOLDOWN_KEY]: item } : cooldowns;
 }
 
 function isEmailNotVerified(error: unknown): boolean {

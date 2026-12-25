@@ -39,5 +39,16 @@ starting_items:
     item.healing_draught,
     item.healing_draught,
   ]
-# M7 (ADR 0031): skill book order; the first three fill hotbar slots 3-5 by default.
-skills: [skill.heavy_blow, skill.iron_skin, skill.battle_cry, skill.hamstring, skill.second_wind]
+# M7 (ADR 0031): skill book order; the first five lie on the default bar.
+# R2.1: new ones always at the end, by level; they go to the bar by themselves.
+skills:
+  [
+    skill.heavy_blow,
+    skill.iron_skin,
+    skill.battle_cry,
+    skill.hamstring,
+    skill.second_wind,
+    skill.shield_knock,
+    skill.sweep,
+    skill.firm_stance,
+  ]

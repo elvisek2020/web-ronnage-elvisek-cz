@@ -25,11 +25,13 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `ui/window-stage.ts` | provedení v HUD: ztmavení (`.rl-scrim`), místo pro chat a oznámení, posun obrazu                              |
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
-Funkce ve složkách (`features/<id>/`): `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (další útočník po smrti cíle, proč útok skončil sám),
-`effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `fame`, `hazards`,
-`look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `touch` (prsty, [client-touch.md](client-touch.md)), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
+Funkce ve složkách (`features/<id>/`): `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (zvuky ran, další útočník po smrti cíle, proč útok skončil sám),
+`effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `fame`,
+`fights` (útoky ohlášené na zemi, štít, kdo co sesílá, [R2 §6](../milestones/R2.md)), `hazards`,
+`look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `touch` (prsty, [client-touch.md](client-touch.md)), `skills` (lišta, sesílání, účinky a kniha, [client-skills.md](client-skills.md)),
+`strikes` (jak vypadá rána: rozmach, zásah, číslo), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
 a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zatím sám skládá části
-`quests`, `skills`, `character` a `map`: stejný tvar `ClientFeature`, jen bez vlastní složky. Co funkce kreslí ve 3D světě, je její
+`quests`, `character` a `map`: stejný tvar `ClientFeature`, jen bez vlastní složky. Co funkce kreslí ve 3D světě, je její
 [vrstva](#vrstva-3d-světa) (`render/world-layer.ts`).
 
 ## Jak přidat funkci
@@ -70,20 +72,21 @@ a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zat�
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → effects → quests → fame → hazards → look → map → skills →
-touch → travel → voices → walkers. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → skills → effects → quests → fame → fights → hazards → look → map →
+strikes → touch → travel → voices → walkers. `strikes` je za vším, co poslouchá `combat_events`: rány se kreslí, až o nich všichni vědí. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
 
 ## Co funkce dostane (`WorldContext`)
 
-- `me`: vlastní postava, jak ji řekl server (`id`, `level`, `dead`, `zoneId`, `fighting`, `unhurt`,
+- `me`: vlastní postava, jak ji řekl server (`id`, `level`, `dead`, `zoneId`, `fighting`, `unhurt`, `online` = co nařídí, teď k serveru dojde,
   `pose()` = kde je nakreslená). Mezi dvěma místnostmi je `id` null.
+- `around`: kdo je v dohledu, jak to naposledy řekl stav (`player(id)`, `mob(id)`), a koho má hráč vybraného (`targetId`).
 - `clock.worldMs()`: čas světa v ms epochy. Vždy místo `Date.now()`, když na něm záleží, kde kdo je nebo kolik je hodin ve hře. Nikdy ne
   `state.tick`: ticky serveru se po zaškobrtnutí opožďují. Dokud server svůj čas neřekne, jsou to hodiny počítače.
 - `intents` (viz níž), `walk` (`to`, `halt`, `refused(seq)`, `standFirst()`, `grid()`), `send`, `api` (požadavek s tokenem účtu).
 - `windows`, `keys` až když se něco děje, ne během `create`. `ready()` = klávesy a kliky patří světu.
-- `hud`, `slot` (vrstva velkých oken), `nav`, `world` (null bez WebGL), `audio`, `settings`, `items`, `guide`, `t`, `notice`, `journal`, `keyText(akce)`.
+- `hud`, `slot` (vrstva velkých oken), `nav`, `world` (null bez WebGL), `audio`, `settings`, `items`, `skillCatalog`, `guide`, `t`, `notice`, `journal`, `keyText(akce)`.
 - `provide`, `use`, `find`: služby podle tokenu. **Co potřebují dvě funkce, je člen kontextu, co jedna, je token.**
 - `me.level` a `me.zoneId` zatím žádná funkce nečte, jsou v dohodnutém rozhraní pro další vydání.
 
@@ -103,13 +106,17 @@ se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo
 | `PLAYER_ACTIONS`                                                        | jádro         | co nařizují klávesy, pro tlačítka pod prstem ([client-touch.md](client-touch.md))                          |
 | `DEVICE_STORAGE`                                                        | jádro         | co si pamatuje zařízení (`synced.storage`), pro nabídku nižší kvality ([client-touch.md](client-touch.md)) |
 | `BURNS`                                                                 | hazards       | boj ukázal popálení, okraj obrazovky se rozsvítí                                                           |
+| `SKILLS`                                                                | skills        | katalog, lišta, kniha, rychlost podle účinků; ptá se i jádro (klávesy, předpověď chůze)                    |
+| `FIGHTS`                                                                | fights        | plochy na zemi, kdo co sesílá, štít, stojí-li postava v ohrožení ([R2 §6](../milestones/R2.md))            |
+| `STEERING`, `QUEST_CASTING`                                             | jádro         | klávesy pohybu a páčka; práce na předmětu úkolu místo pruhu sesílání; jen skills                           |
+| `LINE`                                                                  | jádro         | cesta k serveru a zpět (ping protokolu); jen fights                                                        |
 
 ## Zprávy serveru
 
 - **Vlastní zpráva** je řádek v `messages`: `hazard_state: on(toHazardState, obsluha)`. Kontrola tvaru vrátí `null` = zpráva se zahodí. Každou zprávu
   čte nejvýš jedna funkce (jinak chyba při vstupu); jádro ji smí číst také a je první (`gm_result`: chat a panel správy, pak cestování).
 - Předává je `ZoneConnection` (`routes`) jen z místnosti, která platí, a **se zpožděním `?lag=` jako všechny ostatní**.
-- **Zprávu jádra** (`path`, `combat_events`, `died`, `inventory_delta`) funkce uslyší přes `hears`. Jádro ji přečte a zavolá `host.hear` na místě,
+- **Zprávu jádra** (`path`, `combat_events`, `effects`, `died`, `inventory_delta`) funkce uslyší přes `hears`. Jádro ji přečte a zavolá `host.hear` na místě,
   kde na pořadí záleží: postava, ke které se jde, před první kresbou cesty, obchod až po batohu, čtení u totemu skončí před kresbou úderu.
 - Že každou zprávu serveru někdo čte, hlídá `app-trace.test.ts`. Zpráva, kterou nikdo nečte, do seznamu nepatří: přidej ji spolu s funkcí.
 
@@ -235,22 +242,26 @@ dispose: () => layer && world?.removeLayer(layer),
 
 ## Ostatní háčky
 
-| Háček                    | Kdy                                                                 | Kdo ho má dnes                                               |
-| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                                |
-| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy, look, combat                          |
-| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel, look |
-| `zoneChanged(zóna)`      | `welcome`                                                           | travel, chest                                                |
-| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat                                |
-| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                              |
-| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly, chest                                            |
-| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, combat, hazards, travel, walkers             |
-| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                                          |
+| Háček                    | Kdy                                                                 | Kdo ho má dnes                                                               |
+| ------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                                                |
+| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy, look, combat, skills, fights                          |
+| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel, look, skills, fights |
+| `zoneChanged(zóna)`      | `welcome`                                                           | travel, chest                                                                |
+| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat, fights                                        |
+| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                                              |
+| `bodyChanged(tělo)`      | stav řekl něco o někom v dohledu, i o vlastní postavě               | fights                                                                       |
+| `bodyGone(id)`           | už není v dohledu                                                   | skills, fights                                                               |
+| `targetChanged(id)`      | hráč má vybraného někoho jiného, null = nikoho                      | skills                                                                       |
+| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly, chest, skills                                                    |
+| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, combat, skills, fights, hazards, travel, walkers             |
+| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                                                          |
 
 - **Stav, na kterém záleží, nikdy neber z `frame`:** skrytá karta nic nekreslí a funkce by o něj přišla. `frame` je jen pro to, co je vidět.
 - Chyba v jednom háčku ostatní nezastaví. Jde cestou každé nezachycené chyby (`reportLater`): do konzole a do hlášení chyb, v testu test shodí.
-- Okno Postava a kniha dovedností jsou součást jádra: smrt a novou místnost jim říká `app.ts` přímo.
-- Umírání a popáleniny zatím kreslí jádro (`App.showCombatEvents`), proto token `BURNS`. Zmizí s bojem jako funkcí.
+- Okno Postava je součást jádra: smrt a novou místnost mu říká `app.ts` přímo.
+- Popáleniny kreslí `strikes`, okraj obrazovky má `hazards`, proto token `BURNS` (okraj se rozsvítí ve stejnou chvíli jako číslo).
+- Během `create` se ještě nesmí číst `me` ani `around` a HUD se `setSkillSource` ptá hned: zdroj proto nejdřív zjistí, jestli je koho se ptát.
 - **Nový háček** vzniká, až ho potřebují dvě funkce, jedné stačí token.
 
 ## Co přibylo s M6.5

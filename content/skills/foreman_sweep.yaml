@@ -1,0 +1,17 @@
+# R2.1: mark of mob.ash_foreman: step aside or behind him.
+id: skill.foreman_sweep
+name_key: skill.foreman_sweep.name
+desc_key: skill.foreman_sweep.desc
+icon: sweep
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 5
+cast_time_s: 2
+range_m: 5
+target: enemy
+ground:
+  shape: { kind: cone, r: 6, deg: 90 }
+  at: self
+effects:
+  - { kind: damage, school: physical, power: 180, scaling: 1 }

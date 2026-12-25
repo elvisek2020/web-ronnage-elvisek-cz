@@ -39,11 +39,10 @@ export const MESSAGE_COMMANDS = SERVER_FEATURES.reduce<Partial<Record<ClientMess
   ROOM_COMMANDS,
 );
 
-/** Messages the room answers without a feature: its commands, chat and staff, the action bar (ADR 0032). */
+/** Messages the room answers without a feature: its commands, chat and staff. */
 export const ROOM_MESSAGES: readonly ClientMessageType[] = [
   ...(Object.keys(ROOM_COMMANDS) as Array<keyof typeof ROOM_COMMANDS>),
   ...SOCIAL_MESSAGES,
-  'hotbar_set',
 ];
 
 type ValidMessage = Extract<ParseResult, { ok: true }>;

@@ -511,6 +511,29 @@ export function hasLineOfSight(
   return true;
 }
 
+/** R2.1: how exactly `straightReach` finds the last open spot (m). */
+const REACH_STEP_M = 0.1;
+
+/** The farthest point of the straight way from `a` to `b` that is reached over open cells only; `a` itself when there is none. */
+export function straightReach(grid: NavGrid, a: Point2, b: Point2): Point2 {
+  if (hasLineOfSight(grid, a, b)) return { x: b.x, z: b.z };
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  if (!Number.isFinite(length) || length === 0) return { x: a.x, z: a.z };
+  const at = (step: number): Point2 => {
+    const share = (step * REACH_STEP_M) / length;
+    return { x: a.x + (b.x - a.x) * share, z: a.z + (b.z - a.z) * share };
+  };
+  // What is open up to a point is open up to every nearer one.
+  let open = 0;
+  let closed = Math.ceil(length / REACH_STEP_M);
+  while (closed - open > 1) {
+    const middle = Math.floor((open + closed) / 2);
+    if (hasLineOfSight(grid, a, at(middle))) open = middle;
+    else closed = middle;
+  }
+  return at(open);
+}
+
 const isAvoided = (avoid: AvoidedGround, cell: number): boolean =>
   (avoid.extra[avoid.cells[cell] as number] ?? 0) > 0;
 

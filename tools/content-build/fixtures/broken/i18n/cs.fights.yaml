@@ -1,0 +1,6 @@
+# R2.1: the required keys of cs.fights.yaml.
+ui.fights.dodge: x
+ui.fights.can_break: x
+ui.fights.cannot_break: x
+ui.fights.staggered: x
+ui.fights.shield: x

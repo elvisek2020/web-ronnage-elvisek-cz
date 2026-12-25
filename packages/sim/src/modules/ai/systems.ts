@@ -1,9 +1,10 @@
 import type { Mob as MobTemplate } from '@ronnage/content-schema';
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
-import { avoidsGroundAt, isMoving, planMove } from '../movement';
+import { isStaggered } from '../effects';
+import { avoidsGroundAt, isDashing, isMoving, planMove } from '../movement';
 import { InZone, Position } from '../spatial';
-import { isSkillReady, useSkill } from '../skills';
+import { cancelCast, castingOf, isSkillReady, useSkill } from '../skills';
 import { mobTemplateOf } from '../spawn';
 import { Faction, healFull, Health, isAlive } from '../vitals';
 import { Brain, Dormant, March } from './components';
@@ -170,15 +171,20 @@ function decide(
 
   switch (brain.state) {
     case 'engaged': {
+      const casting = castingOf(world, mob);
       if (leashed(ctx, brain, template, fromHome)) {
         // M4.13: only strong mobs heal at once (and those that evade a much weaker enemy they never
         // got at); any other mob walks home wounded.
-        const evade = shouldEvade(ctx, brain, template, autoAttackTargetOf(world, mob));
+        const against = casting ? brain.enemy : autoAttackTargetOf(world, mob);
+        const evade = shouldEvade(ctx, brain, template, against);
+        cancelCast(ctx, mob, 'moved');
         stopAutoAttack(ctx, mob, 'leash');
         if (evade) return startEvade(ctx, mob, next, template);
         if (resetsOnLeash(template)) healFull(ctx, mob);
         return goHome();
       }
+      // R2.1: a cast has stopped the auto-attack, that is no lost enemy. It goes on by itself afterwards.
+      if (casting || isStaggered(world, mob) || isDashing(world, mob)) return next;
       const enemy = autoAttackTargetOf(world, mob);
       if (enemy === null) {
         // M6.4: one of a group fell, the fight goes on with the others.

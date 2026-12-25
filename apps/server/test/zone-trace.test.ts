@@ -15,7 +15,10 @@ import {
   DUMMY,
   KEEPER,
   PREY,
+  TRACE_CONTENT,
   TRADER,
+  withNewSkills,
+  withQuickEnd,
 } from './support-trace-world';
 import { INV_ITEMS } from './support-room';
 import { SKILL } from './support-skills';
@@ -235,6 +238,33 @@ scene('hotbar', 'the bar is stored during a takeover, and a failed save says so'
   await t.join(alfa);
   await t.step(2);
 });
+
+scene(
+  'new-skills',
+  'come to a bar stored before them, at the join and with a level; one taken off stays off',
+  async (t) => {
+    const alfa = t.character('Alfa', { ...AT_PREY, xp: 99 });
+    // As the server before R2.1 left it.
+    const [strike, guard] = [SKILL.strike, SKILL.guard].map(
+      (id) => ({ type: 'skill', id }) as const,
+    );
+    await t.hotbars.save(alfa.id, [strike!, null, guard!, null, null], 5);
+    const saves = t.hold('hotbars.save');
+    const a = await t.join(alfa);
+    await t.step(3);
+    await saves.release();
+    await kill(t, a);
+    await t.step(3);
+    t.say(a, 'hotbar_set', { slot: 1, entry: null });
+    // The fight is over: he really leaves and the bar is read again.
+    await t.step(20);
+    await t.leave(a);
+    await t.step(2);
+    await t.join(alfa);
+    await t.step(3);
+  },
+  { deps: { content: withNewSkills(withQuickEnd(TRACE_CONTENT)) } },
+);
 
 scene(
   'moderation',

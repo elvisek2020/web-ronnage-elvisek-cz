@@ -21,6 +21,9 @@ import { effectsModule } from '../effects';
 import { isMoving, movementModule } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { progressionModule } from '../progression';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { skillsModule } from '../skills';
 import { Position, spatialModule } from '../spatial';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
@@ -37,6 +40,9 @@ const MODULES = [
   effectsModule,
   progressionModule,
   skillsModule,
+  gmModule,
+  hazardsModule,
+  marksModule,
   aiModule,
 ];
 

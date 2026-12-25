@@ -19,6 +19,7 @@ import {
   type GearBonusComponent,
 } from './components';
 import { markInCombat } from './fight';
+import { shieldOf, soakOf, spendShield } from './shield';
 
 /** Module id written into `Immobile.by` on death. */
 export const VITALS_MODULE_ID = 'vitals';
@@ -42,6 +43,8 @@ export interface DamageResult {
  *
  * M4.18 (docs/milestones/M4.18.md §2): `hazard` = the ground did it (`source` null). That is no fight: nobody is
  * marked in combat, only the regeneration of the target rests (`pauseRegen`); both events carry the id.
+ *
+ * R2.1: a shield takes its part first. A blow it takes whole is a blow all the same (marks, `vitals.damaged` with `amount` 0).
  */
 export function applyDamage(
   ctx: SimContext,
@@ -58,7 +61,9 @@ export function applyDamage(
   const points = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
   if (points === 0) return { hp: health.hp, died: false };
 
-  const hp = world.has(target, Endless) ? health.maxHp : Math.max(0, health.hp - points);
+  const absorbed = spendShield(ctx, target, points);
+  const lost = points - absorbed;
+  const hp = world.has(target, Endless) ? health.maxHp : Math.max(0, health.hp - lost);
   world.add(target, Health, { hp, maxHp: health.maxHp });
   if (hazard === undefined) markInCombat(ctx, target, source);
   else pauseRegen(ctx, target);
@@ -67,10 +72,11 @@ export function applyDamage(
   bus.emit('vitals.damaged', {
     entity: target,
     source,
-    amount: points,
+    amount: lost,
     hp,
     maxHp: health.maxHp,
     ...by,
+    ...(absorbed > 0 ? { absorbed } : {}),
   });
   if (hp > 0) return { hp, died: false };
 
@@ -414,6 +420,7 @@ export function hasOneHit(world: World, entity: EntityId): boolean {
 
 /** A resolved swing or skill hit before it is applied. */
 export interface HitOutcome {
+  /** The whole blow, the part of a shield included. */
   dmg: number;
   crit: boolean;
   miss: boolean;
@@ -421,20 +428,23 @@ export interface HitOutcome {
 
 /**
  * M4.15: the outcome `combat` and `skills` report and apply. A hit of a `OneHit` source on a mob
- * never misses and deals at least the mob's HP; everything else passes through unchanged. Players
+ * never misses and deals at least the mob's HP (and shield); everything else passes through unchanged. Players
  * are never affected. `killed` = this hit takes the target to 0 HP (never an `Endless` one). Pure:
- * draws no random numbers, so the rng streams stay the same with the mode on or off.
+ * draws no random numbers, so the rng streams stay the same with the mode on or off. R2.1: `absorbed` = the part a shield
+ * takes; events tell it apart from the damage to the health.
  */
 export function lethalHit(
-  ctx: Pick<SimContext, 'world'>,
+  ctx: Pick<SimContext, 'world' | 'clock'>,
   src: EntityId,
   dst: EntityId,
   outcome: HitOutcome,
-): HitOutcome & { killed: boolean } {
+): HitOutcome & { killed: boolean; absorbed: number } {
   const { world } = ctx;
   const hp = (world.exists(dst) ? world.get(dst, Health)?.hp : undefined) ?? 0;
   const certain = hp > 0 && hasOneHit(world, src) && world.get(dst, Faction)?.id === 'monster';
   const miss = certain ? false : outcome.miss;
-  const dmg = certain ? Math.max(outcome.dmg, hp) : outcome.dmg;
-  return { dmg, crit: outcome.crit, miss, killed: !miss && dmg >= hp && !isEndless(world, dst) };
+  const dmg = certain ? Math.max(outcome.dmg, hp + shieldOf(ctx, dst).shield) : outcome.dmg;
+  const absorbed = miss ? 0 : soakOf(ctx, dst, dmg);
+  const killed = !miss && dmg - absorbed >= hp && !isEndless(world, dst);
+  return { dmg, crit: outcome.crit, miss, killed, absorbed };
 }

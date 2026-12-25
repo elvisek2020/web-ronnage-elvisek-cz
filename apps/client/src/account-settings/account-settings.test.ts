@@ -752,7 +752,7 @@ describe('settings that follow the player', () => {
       expect(server.saves.flat()).toEqual([
         expect.objectContaining({
           section: 'controls',
-          format: 2,
+          format: 3,
           data: { ...data, nextAttacker: false },
         }),
       ]);

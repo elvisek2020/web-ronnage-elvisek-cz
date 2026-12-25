@@ -13,6 +13,8 @@ export function createNullGameAudio(): GameAudio {
     setSelfPosition: noop,
     setAutoAttacking: noop,
     combatEvents: noop,
+    skillSound: noop,
+    soundAt: noop,
     levelUp: noop,
     died: noop,
     prepareSpeech: noop,

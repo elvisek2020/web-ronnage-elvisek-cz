@@ -25,6 +25,7 @@ import { AssetId, ClassAppearanceSchema } from './appearance';
 import { LookId, WEAR_SLOTS } from './wardrobe';
 import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
 import { GroundTypeSchema, MapId } from './maps';
+import { MarkRulesSchema } from './marks';
 import { ChestRulesSchema } from './chest';
 import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
 import {
@@ -606,8 +607,9 @@ export const ClassSchema = z.strictObject({
   starting_items: z.array(ItemId).default([]),
   /**
    * M7 (ADR 0031): skills of the class in skill book order. A skill is known from its
-   * `level_required`; the first `balance.skills.hotbar_slots - 2` entries fill the default hotbar
-   * after the attack and sit actions. A new class with its own skills needs only YAML.
+   * `level_required`. The first five fill the default bar; those behind them go to the bar by themselves
+   * in this order when they are learned (R2.1), so a new skill is always added at the end. A new class with
+   * its own skills needs only YAML.
    */
   skills: z.array(SkillId).max(12).default([]),
 });
@@ -1046,6 +1048,8 @@ export const BalanceSchema = z.strictObject({
   world: WorldRulesSchema.optional(),
   /** M4.18 (ADR 0070, optional): ground that hurts; absent = every open ground is harmless. */
   hazards: HazardRulesSchema.optional(),
+  /** R2.1 (docs/milestones/R2.md, optional): attacks announced on the ground; absent = no skill may have `ground`. */
+  marks: MarkRulesSchema.optional(),
   /** M6.5 (ADR 0083, optional): chests of characters and accounts; absent or `enabled: false` = none. */
   chest: ChestRulesSchema.optional(),
 });

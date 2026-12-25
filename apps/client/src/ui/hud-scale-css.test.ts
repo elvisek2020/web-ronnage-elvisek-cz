@@ -37,12 +37,18 @@ describe('HUD for fingers', () => {
       '--slot-gap-full: 6;',
       '--menu-btn: var(--slot-size);',
       '--slot-min: min(calc(44px / var(--ui-scale, 1)), ',
-      '--cluster-min: calc(14 * var(--slot-min) + 98px);',
+      '--cluster-min: calc(14 * var(--slot-min) + 102px + var(--tap));',
+      // R2.1: the switch of the pages, a place of 44 px beside the bar.
+      '--page-switch: calc(var(--tap) + 4px);',
       '--left-floor: calc(var(--tap) + 26px - var(--safe-b, 0px));',
     ])
       expect(gauges).toContain(token);
-    // Bar 10 × 52 + 9 × 6 + 14, gap 10, box of the window buttons 4 × 52 + 3 × 6 + 14.
-    expect(gauges).toContain(`--cluster-full: ${10 * 52 + 9 * 6 + 14 + 10 + 4 * 52 + 3 * 6 + 14};`);
+    // Bar 10 × 52 + 9 × 6 + 14, switch 48, gap 10, box of the window buttons 4 × 52 + 3 × 6 + 14.
+    // And 4 more: the switch does not shrink with the rest.
+    const full = 10 * 52 + 9 * 6 + 14 + 48 + 10 + 4 * 52 + 3 * 6 + 14 + 4;
+    expect(gauges).toContain(`--cluster-full: ${full};`);
+    const pages = css('./styles/hotbar-pages.css');
+    expect(rule(pages, 'html.is-touch .bar-page')).toContain('width: var(--tap, 44px);');
   });
 
   it('the round buttons are a third larger than first drawn and none lies on another', () => {
@@ -175,8 +181,10 @@ describe('HUD sizes under the UI scale', () => {
   it('counts the window buttons in the full cluster width (M4.11)', () => {
     // M6.1: 519 px bar + a 10 px gap + the 189 px box of four (4 × 40 + 3 × 5 + 2 × 6 + 2).
     // M4.18: + the 109 px group of the basic actions (10 + 2 × 40 + 5 + 2 × 6 + 2).
-    expect(tokens).toContain('--cluster-full: 827;');
-    expect(tokens).toContain('--cluster-min: calc(16.09 * var(--slot-min) + 60px);');
+    // R2.1: + the 22 px switch of the two pages at the end of the bar.
+    expect(tokens).toContain('--cluster-full: 849;');
+    expect(tokens).toContain('--cluster-min: calc(16.09 * var(--slot-min) + 78px);');
+    expect(tokens).toContain('--page-switch: max(18px, min(22px, 22 * var(--fit)));');
     expect(tokens).toContain('--basics-count: 2;');
     expect(tokens).toContain(
       '--basics-block: calc( var(--menu-gap) + var(--basics-count) * var(--menu-btn) + (var(--basics-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px );',
@@ -184,7 +192,7 @@ describe('HUD sizes under the UI scale', () => {
     expect(tokens).toContain('--menu-count: 4;');
     expect(tokens).toContain('--menu-gap: max(6px, min(10px, 10 * var(--fit)));');
     expect(tokens).toContain(
-      '--menu-block: calc( var(--menu-gap) + var(--menu-count) * var(--menu-btn) + (var(--menu-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px );',
+      '--menu-block: calc( var(--page-switch) + var(--menu-gap) + var(--menu-count) * var(--menu-btn) + (var(--menu-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px );',
     );
     expect(tokens).not.toContain('--cluster-gap');
     expect(tokens).toContain('--vital-bar-gap: 7px;');
@@ -196,7 +204,12 @@ describe('HUD sizes under the UI scale', () => {
   it('keeps one row of 10 slots, stacking under the chat when the room beside it is too small', () => {
     expect(tokens).toContain('--bar-slots: 10;');
     // M4.18: at a big UI scale the slots may go under 30 local px, never under 34 px of the screen.
-    expect(tokens).toContain('--slot-min: clamp(26px, calc(34px / var(--ui-scale, 1)), 30px);');
+    // R2.1: 29 instead of 30, so that the switch of the pages stacks no window that did not stack before.
+    expect(tokens).toContain('--slot-min: clamp(24px, calc(34px / var(--ui-scale, 1)), 29px);');
+    const least = (slot: number, rest: number) => 16.09 * slot + rest;
+    expect(least(29, 78)).toBeLessThan(least(30, 60) + 3);
+    // 1280 × 720 at UI scale 1.4: 914 px of HUD, the chat 400, 34 px of air.
+    expect(least(34 / 1.4, 78)).toBeLessThan(1280 / 1.4 - 400 - 34);
     expect(tokens).toContain(
       '--cluster-stacked: clamp(0px, calc((var(--cluster-min) - var(--cluster-room)) * 1000), 1px);',
     );
@@ -249,6 +262,20 @@ describe('HUD sizes under the UI scale', () => {
     expect(flat(rule(layout, '.hud-menu__tip'))).toContain(
       'bottom: calc( 100% + (var(--bar-h, 60px) - var(--menu-btn, 40px)) / 2 + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 4px );',
     );
+  });
+
+  it('turns the page without a change of size or place (R2.1)', () => {
+    const pages = css('./styles/hotbar-pages.css');
+    // Switch and dots hang on the bar, they take no part in its row.
+    for (const part of ['.bar-page', '.bar-dots'])
+      expect(rule(pages, `\n${part}`)).toContain('position: absolute;');
+    const second = rule(pages, ".action-bar[data-page='2']");
+    expect(second.match(/^\s+[\w-]+(?=:)/gm)?.map((name) => name.trim())).toEqual([
+      'border-color',
+      'background',
+    ]);
+    // The dots stand in the 7 px under the vitals row.
+    expect(rule(pages, '\n.bar-dots')).toContain('height: 4px;');
   });
 
   it('widens the chat only into the room left of the centred bar (M4.13)', () => {
@@ -412,7 +439,8 @@ describe('HUD sizes under the UI scale', () => {
     expect(menu).toContain('display: flex;');
     expect(menu).toContain('height: var(--bar-h, 60px);');
     // Its own pill a gap right of the bar, so the buttons never read as skill slots 11–14.
-    expect(menu).toContain('margin-left: var(--menu-gap, 10px);');
+    // R2.1: behind the switch of the pages, which hangs on the end of the bar.
+    expect(menu).toContain('margin-left: calc(var(--page-switch, 22px) + var(--menu-gap, 10px));');
     // Round 3: the bar's own bronze box and square sockets.
     expect(menu).toContain('border-radius: 8px;');
     expect(menu).not.toContain('border-left: 0;');
@@ -664,18 +692,16 @@ describe('HUD sizes under the UI scale', () => {
       css('./hud.css'),
       '.screen--world:has(.hud__target:not([hidden])) :is(.hud__notice, .hud__toast)',
     );
+    // R2.1: a cast bar takes the row of the target line and adds nothing.
     expect(messages).toContain(
-      'margin-top: calc(50px + var(--target-cast, 0px) + var(--target-effects, 0px));',
+      'margin-top: max(50px + var(--target-effects, 0px), var(--under-area, 0px));',
     );
     expect(messages).toContain('z-index: 1;');
-    // M4.13: the frame grows with a cast bar and with one or two rows of effect icons.
+    // M4.13: the frame grows with one or two rows of effect icons.
     const hud = flat(css('./hud.css'));
-    for (const [part, token] of [
-      ['.cast-bar--target:not([hidden])', '--target-cast: 16px;'],
-      ['.effect-row--target:not([hidden])', '--target-effects: 28px;'],
-    ] as const) {
-      expect(hud).toContain(`.screen--world:has(.hud__target:not([hidden]) ${part}) { ${token} }`);
-    }
+    expect(hud).toContain(
+      '.screen--world:has(.hud__target:not([hidden]) .effect-row--target:not([hidden])) { --target-effects: 28px; }',
+    );
     expect(hud).toMatch(/> \.effect-icon:nth-child\(9\) \) \{ --target-effects: 53px; \}/);
   });
 

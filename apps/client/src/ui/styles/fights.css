@@ -1,0 +1,501 @@
+/*
+ * R2.1 (docs/milestones/R2.md §6.3): fights in the HUD and on the name plates: „Uhni!“, casts that can be broken (gold with a
+ * notch) and those that cannot (grey with a lock), the glow of the interrupt on the bar, the shield on the health, the words
+ * that float over a creature. Shape says it first, colour second. Nothing here takes room in a layout: it comes and goes in the
+ * middle of a fight, and nothing around it may move.
+ */
+:root {
+  --cast-gold: #ffc93c;
+  --cast-gold-deep: #a86a08;
+  --cast-grey: #a9acb0;
+  --cast-grey-deep: #4d5156;
+  --shield-pearl: #f2f6ff;
+  /* A bar with a cut in the middle of both long sides: there it breaks. */
+  --cast-notch: polygon(
+    0 0,
+    calc(50% - 5px) 0,
+    50% 38%,
+    calc(50% + 5px) 0,
+    100% 0,
+    100% 100%,
+    calc(50% + 5px) 100%,
+    50% 62%,
+    calc(50% - 5px) 100%,
+    0 100%
+  );
+}
+
+/* --- „Uhni!“ ------------------------------------------------------------------------------------ */
+
+.vitals {
+  position: relative;
+}
+
+/* Always over the place of the own cast bar, whether there is one or not. */
+.dodge-word {
+  position: absolute;
+  bottom: calc(100% + var(--vital-bar-gap) + 26px);
+  left: 50%;
+  z-index: 2;
+  padding: 1px 18px 3px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(20 8 2 / 78%) 22%,
+    rgb(20 8 2 / 78%) 78%,
+    transparent
+  );
+  color: #ffd9a0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 12px rgb(255 106 18 / 85%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.dodge-word[hidden] {
+  display: none;
+}
+
+/* --- bar of the cast in the target frame ----------------------------------------------------------- */
+
+/* „Cílí na tebe!“ and the cast share one row, which is kept also when there is neither: the effects under it and the notices
+   under the frame do not jump in a fight. */
+.target__now {
+  display: grid;
+  align-items: center;
+  min-height: 17px;
+}
+
+/* What comes and goes here never makes the frame wider. */
+.target__now,
+.effect-row--target {
+  contain: inline-size;
+}
+
+.target__now > * {
+  grid-area: 1 / 1;
+}
+
+.target__now:has(> .cast-bar:not([hidden])) > .target__line {
+  visibility: hidden;
+}
+
+.target__dead:not([hidden]) ~ .target__now:not(:has(> .target__line:not([hidden]))) {
+  display: none;
+}
+
+.cast-bar__track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.cast-bar__lock {
+  display: none;
+}
+
+.cast-bar--gold,
+.cast-bar--grey {
+  border-color: transparent;
+  background: none;
+}
+
+.cast-bar--gold .cast-bar__track,
+.cast-bar--grey .cast-bar__track {
+  inset: -1px;
+}
+
+.cast-bar--gold .cast-bar__track {
+  border-radius: 0;
+  background: linear-gradient(180deg, #6b4a10, #2c1d05);
+  clip-path: var(--cast-notch);
+}
+
+.cast-bar--gold .cast-bar__fill {
+  background: linear-gradient(180deg, #f0b93a, #c4821a 45%, #7d4d06);
+}
+
+.cast-bar--gold .cast-bar__label,
+.cast-bar--gold .cast-bar__time {
+  text-shadow:
+    0 0 2px rgb(40 18 0),
+    0 1px 2px rgb(40 18 0),
+    0 0 4px rgb(40 18 0 / 80%);
+}
+
+.cast-bar--gold .cast-bar__art {
+  border-color: var(--cast-gold);
+}
+
+.cast-bar--grey .cast-bar__track {
+  border: 1px solid #7b7f84;
+  background: #1d1f22;
+}
+
+.cast-bar--grey .cast-bar__fill {
+  background: linear-gradient(180deg, #8b8f94, #5d6166 50%, #43474b);
+}
+
+.cast-bar--grey .cast-bar__art {
+  border-color: #7b7f84;
+}
+
+.cast-bar--grey .cast-bar__lock {
+  position: absolute;
+  top: 50%;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #7b7f84;
+  border-radius: 4px;
+  background: #1d1f22;
+  color: #e3e5e8;
+  transform: translateY(-50%);
+}
+
+/* An own interrupt did nothing. */
+.cast-bar--held .cast-bar__lock {
+  border-color: #fff;
+  background: #6b2a22;
+  color: #fff;
+  transform: translateY(-50%) scale(1.35);
+}
+
+.cast-bar__lock .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.cast-bar--grey .cast-bar__time {
+  margin-right: 13px;
+}
+
+/* Broken: both halves fall apart at the notch. */
+.cast-bar--gold.cast-bar--interrupted .cast-bar__track {
+  overflow: visible;
+  background: none;
+  clip-path: none;
+}
+
+.cast-bar--gold.cast-bar--interrupted .cast-bar__fill {
+  display: none;
+}
+
+.cast-bar--gold.cast-bar--interrupted .cast-bar__track::before,
+.cast-bar--gold.cast-bar--interrupted .cast-bar__track::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: linear-gradient(180deg, #8a6a2c, #4a3008);
+  content: '';
+}
+
+.cast-bar--gold.cast-bar--interrupted .cast-bar__track::before {
+  left: 0;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, calc(100% - 1px) 45%, calc(100% - 8px) 100%, 0 100%);
+  transform: translate(-3px, 1px) rotate(1.6deg);
+  transform-origin: left;
+}
+
+.cast-bar--gold.cast-bar--interrupted .cast-bar__track::after {
+  right: 0;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 3px 100%, 7px 50%);
+  transform: translate(3px, 1px) rotate(-1.6deg);
+  transform-origin: right;
+}
+
+/* --- bar of the cast under a name ------------------------------------------------------------------ */
+
+.cast-plate {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  display: block;
+  width: 74px;
+  height: 9px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 95%)) drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+}
+
+.cast-plate[hidden] {
+  display: none;
+}
+
+.cast-plate__track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid #8b8f94;
+  border-radius: 2px;
+  background: #1d1f22;
+}
+
+.cast-plate__fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #c3c6ca, var(--cast-grey-deep));
+  transform: scaleX(var(--cast, 0));
+  transform-origin: left;
+}
+
+.cast-plate__lock {
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 15px;
+  height: 15px;
+  padding: 1px;
+  border-radius: 3px;
+  background: #1d1f22;
+  color: #e3e5e8;
+  transform: translateY(-50%);
+}
+
+.cast-plate--gold {
+  width: 84px;
+  height: 11px;
+}
+
+.cast-plate--gold .cast-plate__track {
+  border: 0;
+  border-radius: 0;
+  background: #3a2706;
+  clip-path: var(--cast-notch);
+}
+
+.cast-plate--gold .cast-plate__fill {
+  background: linear-gradient(180deg, #ffe9ac, var(--cast-gold) 45%, var(--cast-gold-deep));
+}
+
+.cast-plate--gold .cast-plate__lock {
+  display: none;
+}
+
+/* --- words over a creature ---------------------------------------------------------------------- */
+
+.floating-text--absorbed {
+  color: #bcd6ff;
+  font-size: 15px;
+}
+
+/* A small shield in front of the number: what it took, no wound. */
+.floating-text--absorbed::before {
+  display: inline-block;
+  width: 10px;
+  height: 12px;
+  margin-right: 3px;
+  background: #bcd6ff;
+  vertical-align: -1px;
+  clip-path: polygon(50% 0, 100% 16%, 100% 55%, 50% 100%, 0 55%, 0 16%);
+  content: '';
+}
+
+/* Clears the name plate of the creature from every distance of the camera, also one with a star that made room for the own
+   name; where it was pushed higher still, the word lies over it (the renderer of the labels writes its own z-index). */
+.floating-text--broken,
+.floating-text--held {
+  z-index: 9999 !important;
+  padding-bottom: 72px;
+}
+
+.floating-text--held {
+  color: #d5d8dc;
+  font-size: 14px;
+}
+
+.floating-text--broken {
+  color: var(--cast-gold);
+  font-size: 16px;
+}
+
+.floating-text__broken {
+  position: relative;
+  display: block;
+  width: 84px;
+  height: 11px;
+  margin: 0 auto 9px;
+}
+
+.floating-text__broken::before,
+.floating-text__broken::after {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(180deg, #ffe9ac, var(--cast-gold) 45%, var(--cast-gold-deep));
+  content: '';
+}
+
+.floating-text__broken::before {
+  left: 0;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, calc(100% - 1px) 45%, calc(100% - 8px) 100%, 0 100%);
+  transform: translate(-14px, 1px) rotate(-12deg);
+}
+
+.floating-text__broken::after {
+  right: 0;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 3px 100%, 7px 50%);
+  transform: translate(14px, 1px) rotate(12deg);
+}
+
+/* --- the interrupt calls on the bar ---------------------------------------------------------------- */
+
+/* The gold of the cast it breaks, over every other look of the place. */
+.action-slot--calls {
+  border-color: var(--cast-gold);
+  box-shadow:
+    0 0 0 1px #120d05,
+    0 0 0 3px var(--cast-gold),
+    0 0 18px 4px rgb(255 201 60 / 75%);
+}
+
+/* The sign of a call is one diamond: here on the edge of the place, for the other page right over it as its dot
+   (hotbar-pages.css). Three classes: the ring of a painted icon (gauges.css) is the same `::after`. */
+.action-slot.action-slot--skill.action-slot--calls::after {
+  position: absolute;
+  inset: -5px auto auto calc(50% - 4px);
+  z-index: 4;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: #fff3c4;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    0 0 6px 3px rgb(255 205 80 / 90%);
+  transform: rotate(45deg);
+  pointer-events: none;
+  content: '';
+}
+
+/* --- the shield on the bar of health ------------------------------------------------------------- */
+
+.gauge__shield {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    repeating-linear-gradient(
+      115deg,
+      rgb(120 150 205 / 32%) 0,
+      rgb(120 150 205 / 32%) 3px,
+      transparent 3px,
+      transparent 8px
+    ),
+    linear-gradient(180deg, #ffffff 0%, var(--shield-pearl) 40%, #a9bbdc 100%);
+  opacity: 0;
+  clip-path: inset(0 calc((1 - var(--shield-to, 0)) * 100%) 0 calc(var(--shield-from, 0) * 100%));
+}
+
+.gauge--shielded .gauge__shield {
+  opacity: 0.92;
+}
+
+.gauge--shielded .gauge__frame {
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 25%), transparent 18%, transparent 82%, rgb(0 0 0 / 20%)),
+    linear-gradient(180deg, #ffffff 0%, #b9c9e8 24%, #5d6c8a 52%, #93a4c6 76%, #e6eeff 100%);
+}
+
+/* Beside the number, which stays where it is. */
+.gauge__shield-text {
+  position: absolute;
+  right: 5px;
+  color: #fff;
+  font-size: 0.88em;
+  text-shadow:
+    0 0 2px #14284f,
+    0 0 3px #14284f,
+    0 1px 3px #14284f,
+    0 0 5px #14284f;
+}
+
+@container (width < 150px) {
+  .gauge__shield-text {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dodge-word {
+    animation: dodge-word 0.5s ease-in-out infinite alternate;
+  }
+
+  .floating-text__broken::before {
+    animation: broken-left 0.7s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+  }
+
+  .floating-text__broken::after {
+    animation: broken-right 0.7s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+  }
+
+  .action-slot--calls {
+    animation: action-slot-calls 0.9s ease-in-out infinite alternate;
+  }
+
+  .gauge__shield {
+    transition:
+      clip-path 0.2s ease-out,
+      opacity 0.2s ease-out;
+  }
+}
+
+@keyframes dodge-word {
+  from {
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 95%),
+      0 0 6px rgb(255 106 18 / 60%);
+  }
+
+  to {
+    text-shadow:
+      0 1px 2px rgb(0 0 0 / 95%),
+      0 0 18px rgb(255 106 18);
+  }
+}
+
+@keyframes broken-left {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translate(-18px, 2px) rotate(-16deg);
+  }
+}
+
+@keyframes broken-right {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translate(18px, 2px) rotate(16deg);
+  }
+}
+
+@keyframes action-slot-calls {
+  from {
+    box-shadow:
+      0 0 0 1px #120d05,
+      0 0 0 2px var(--cast-gold),
+      0 0 8px 1px rgb(255 201 60 / 45%);
+  }
+
+  to {
+    box-shadow:
+      0 0 0 1px #120d05,
+      0 0 0 3px #ffe28a,
+      0 0 22px 6px rgb(255 201 60 / 90%);
+  }
+}

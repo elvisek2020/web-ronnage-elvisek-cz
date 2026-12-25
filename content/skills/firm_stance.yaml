@@ -1,0 +1,15 @@
+# R2.1: warden, level 14. Shakes off webs and slowness, keeps them away for a while and takes a part of the next blows.
+id: skill.firm_stance
+name_key: skill.firm_stance.name
+desc_key: skill.firm_stance.desc
+icon: stance
+vfx: guard
+level_required: 14
+mp_cost: 10
+cooldown_s: 30
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - { kind: cleanse, what: [root, slow], immune_s: 4 }
+  - { kind: shield, power: 20, scaling: 0.6, stat: pdef, duration_s: 8 }

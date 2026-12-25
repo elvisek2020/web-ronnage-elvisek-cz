@@ -18,17 +18,21 @@
  * M5.1: town invasion mobs (`MobSnapshot.eventMob`) get a crossed-swords marker before the name and
  * the name in `balance.ui.event_mob_color` (item catalog `eventMobColor`, `.nameplate--event` in
  * styles/events.css); it overrides the rare look.
+ *
+ * R2.1: whoever casts within `signs.cast_plate_m` has the bar of the cast under the name (`cast-plate.ts`).
  */
-import { CON_BANDS, type ConBandRules } from '@ronnage/content-schema';
+import { CON_BANDS, type ConBandRules, type SkillCatalog } from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
 import { Group, type Scene } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
+import { bakedSkillCatalog, skillOf } from '../skills/catalog';
 import { safeColor } from '../util/color';
 import type { TabCandidate } from '../util/tab-target';
 import { nameplateVisible, type PickCandidate } from '../util/targeting';
+import { CastPlate } from './cast-plate';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CreatureFigure } from './figures/creature-figure';
@@ -88,6 +92,8 @@ interface MobFigure {
   eventMark: HTMLElement;
   /** M6.1: lozenge of a creature a tracked quest wants (hidden otherwise). */
   wantedMark: HTMLElement;
+  /** R2.1: made with the first cast; most creatures never have one. */
+  cast: CastPlate | null;
   /** Layout ref of the nameplate (declutter); `sizeKey` bumps on every content change. */
   plate: OwnedNameplateRef;
   buffer: InterpolationBuffer;
@@ -120,6 +126,8 @@ export interface MobFiguresOptions {
   readonly rareColor?: string | null;
   /** M5.1: name colour of invasion mobs; defaults to the baked item catalog's `eventMobColor`. */
   readonly eventColor?: string | null;
+  /** R2.1: which casts can be broken; defaults to the baked catalog. */
+  readonly skills?: SkillCatalog | null;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -134,6 +142,9 @@ export class MobFigures {
   private models: boolean;
   private readonly rareColor: string | null;
   private readonly eventColor: string | null;
+  private readonly skills: SkillCatalog | null;
+  /** Who casts nearer than this has a bar under the name (m), 0 = nobody. */
+  private readonly castPlateM: number;
   /** M4.5: own level and the difficulty bands (null = neutral `even` for everyone). */
   private viewerLevel = 1;
   private conBands: ConBandRules | null = null;
@@ -155,6 +166,8 @@ export class MobFigures {
     const event =
       options.eventColor === undefined ? bakedItemCatalog()?.eventMobColor : options.eventColor;
     this.eventColor = event && HEX.test(event) ? event : null;
+    this.skills = options.skills === undefined ? bakedSkillCatalog() : options.skills;
+    this.castPlateM = this.catalog?.visuals.effects?.signs?.cast_plate_m ?? 0;
   }
 
   get count(): number {
@@ -196,6 +209,8 @@ export class MobFigures {
     if (previous.level !== mob.level || previous.aggressive !== mob.aggressive)
       this.writeCon(figure);
     this.writeHp(figure);
+    if (mob.casting !== '' && this.castPlateM > 0) figure.cast ??= new CastPlate(figure.nameplate);
+    figure.cast?.set(mob, skillOf(this.skills, mob.casting)?.interruptible === true, nowMs);
   }
 
   /** M4.5: the own level changed (progress, self): re-colour every nameplate. */
@@ -423,9 +438,9 @@ export class MobFigures {
       figure.root.rotation.y = figure.heading;
       figure.creature.update(dtS, nowMs, walked, moving, figure.scale, figure.fullRate);
       figure.label.position.y = (figure.creature.height + NAMEPLATE_GAP) * figure.scale;
-      figure.label.visible = focus
-        ? nameplateVisible(Math.hypot(figure.x - focus.x, figure.z - focus.z))
-        : true;
+      const metres = focus ? Math.hypot(figure.x - focus.x, figure.z - focus.z) : 0;
+      figure.label.visible = nameplateVisible(metres);
+      figure.cast?.update(nowMs, metres <= this.castPlateM);
     }
   }
 
@@ -501,6 +516,7 @@ export class MobFigures {
       rareMark,
       eventMark,
       wantedMark,
+      cast: null,
       plate: {
         id: mob.id,
         object: label,

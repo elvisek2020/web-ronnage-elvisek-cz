@@ -45,6 +45,11 @@ function migratedBindings(): Record<KeyActionId, KeySlots> {
   giveAttackItsKey(bindings);
   return bindings;
 }
+/** The same for a record that knows nothing of the pages of the bar (R2.1): Shift is free by then. */
+const migratedWithPage = (): Record<KeyActionId, KeySlots> => ({
+  ...migratedBindings(),
+  hotbar_page: ['ShiftLeft', 'ShiftRight'],
+});
 
 class MemoryStorage implements SettingsStorage {
   readonly data = new Map<string, string>();
@@ -75,7 +80,7 @@ describe('parseStoredSettings', () => {
   });
 
   it('returns defaults for a newer version', () => {
-    const newer = { ...changed(DEFAULT_SETTINGS), version: 8 };
+    const newer = { ...changed(DEFAULT_SETTINGS), version: SETTINGS_VERSION + 1 };
     expect(parseStoredSettings(JSON.stringify(newer))).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -100,7 +105,7 @@ describe('parseStoredSettings', () => {
       camera: { sensitivity: 0.33, invert: 1 },
     });
     expect(parseStoredSettings(raw)).toEqual({
-      version: 7,
+      version: SETTINGS_VERSION,
       audio: {
         master: { volume: 100, muted: true },
         music: { volume: 56, muted: false },
@@ -114,7 +119,7 @@ describe('parseStoredSettings', () => {
       // M4.5: a v1 record gets the defaults of the v2 sections.
       controls: {
         ...DEFAULT_SETTINGS.controls,
-        bindings: migratedBindings(),
+        bindings: migratedWithPage(),
         keysNotice: ALL_CHANGES,
       }, // M4.16: an older record
       // M4.16: the FPS counter was on, so the monitor is.
@@ -150,7 +155,7 @@ describe('parseStoredSettings', () => {
       graphics: { quality: 'medium' },
       controls: {
         ...DEFAULT_SETTINGS.controls,
-        bindings: migratedBindings(),
+        bindings: migratedWithPage(),
         keysNotice: ALL_CHANGES,
       },
     });
@@ -233,7 +238,7 @@ describe('createSettingsStore', () => {
 
   it('does not overwrite settings of a newer version on load', () => {
     const storage = new MemoryStorage();
-    const newer = JSON.stringify({ version: 7, future: true });
+    const newer = JSON.stringify({ version: SETTINGS_VERSION + 1, future: true });
     storage.data.set(SETTINGS_STORAGE_KEY, newer);
     const store = createSettingsStore({ storage });
     expect(store.get()).toEqual(DEFAULT_SETTINGS);
@@ -277,7 +282,7 @@ describe('createSettingsStore', () => {
     const listener = vi.fn();
     store.subscribe(listener);
     const bad = [
-      { ...DEFAULT_SETTINGS, version: 8 },
+      { ...DEFAULT_SETTINGS, version: SETTINGS_VERSION + 1 },
       { ...DEFAULT_SETTINGS, graphics: { quality: 'ultra' } },
       {
         ...DEFAULT_SETTINGS,
@@ -494,7 +499,7 @@ describe('settings v2 → v3 key migration (M4.6)', () => {
     expect(loadStoredSettings(v2Record(v2Bindings(), null)).migration.stopMoved).toBe(true);
     const v1 = loadStoredSettings(JSON.stringify({ version: 1, graphics: { quality: 'low' } }));
     expect(v1.migration.stopMoved).toBe(false);
-    expect(v1.settings.controls.bindings).toEqual(migratedBindings());
+    expect(v1.settings.controls.bindings).toEqual(migratedWithPage());
   });
 
   it('a v3 record is not migrated (S on stop is a deliberate choice then)', () => {
@@ -555,7 +560,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
 
   it('gives sit V and clickAttack the default when V is free', () => {
     const { settings } = loadStoredSettings(record(v3Bindings(), 3));
-    expect(settings.version).toBe(7);
+    expect(settings.version).toBe(SETTINGS_VERSION);
     expect(settings.controls.bindings.sit).toEqual(['KeyV', null]);
     expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.clickAttack).toBe('instant');
@@ -583,7 +588,9 @@ describe('settings v3 → v4 migration (M4.8)', () => {
   });
 
   it('a newer record gives defaults', () => {
-    expect(parseStoredSettings(record(v3Bindings(), 8))).toEqual(DEFAULT_SETTINGS);
+    expect(parseStoredSettings(record(v3Bindings(), SETTINGS_VERSION + 1))).toEqual(
+      DEFAULT_SETTINGS,
+    );
   });
 
   it('a v2 record runs the v3 migration first, then v4', () => {
@@ -620,7 +627,7 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     const bindings: Record<string, KeySlots> = { ...m416Bindings() };
     delete bindings.quest_journal;
     const free = loadStoredSettings(record({ ...bindings }, 6)).settings;
-    expect(free.version).toBe(7);
+    expect(free.version).toBe(SETTINGS_VERSION);
     expect(free.controls.bindings.quest_journal).toEqual(['KeyJ', null]);
     const taken = loadStoredSettings(record({ ...bindings, map: ['KeyJ', null] }, 6)).settings;
     expect(taken.controls.bindings.map).toEqual(['KeyJ', null]);
@@ -710,7 +717,7 @@ describe('settings v4 → v5 migration (M7)', () => {
 
   it('gives the hotbar keys 1–5, T and K when they are free', () => {
     const { settings } = loadStoredSettings(record(v4Bindings()));
-    expect(settings.version).toBe(7);
+    expect(settings.version).toBe(SETTINGS_VERSION);
     expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.bindings.hotbar_1).toEqual(['Digit1', null]);
     expect(settings.controls.bindings.hotbar_5).toEqual(['Digit5', null]);
@@ -752,7 +759,7 @@ describe('settings v4 → v5 migration (M7)', () => {
     delete bindings.pickup;
     delete bindings.inventory;
     const { settings } = loadStoredSettings(record(bindings));
-    expect(settings.version).toBe(7);
+    expect(settings.version).toBe(SETTINGS_VERSION);
     expect(settings.controls.bindings.pickup).toEqual(['KeyF', 'Space']); // M4.16: G, moved by v7
     expect(settings.controls.bindings.inventory).toEqual(['KeyI', 'KeyB']);
     expect(settings.controls.bindings.hotbar_1).toEqual(['Digit1', null]);
@@ -798,13 +805,13 @@ describe('settings v5 → v6 migration (M4.9)', () => {
     JSON.stringify({ ...DEFAULT_SETTINGS, version, controls: { bindings, alwaysRun: false } });
 
   it('adds exactly the hotbar slots 6–10', () => {
-    expect(SETTINGS_VERSION).toBe(7);
+    expect(SETTINGS_VERSION).toBe(8);
     expect(V6_KEY_ACTIONS).toEqual(['hotbar_6', 'hotbar_7', 'hotbar_8', 'hotbar_9', 'hotbar_10']);
   });
 
   it('gives slots 6–10 the keys 6–9 and 0 when they are free', () => {
     const { settings } = loadStoredSettings(record(v5Bindings()));
-    expect(settings.version).toBe(7);
+    expect(settings.version).toBe(SETTINGS_VERSION);
     expect(settings.controls.bindings).toEqual(migratedBindings());
     expect(settings.controls.bindings.hotbar_6).toEqual(['Digit6', null]);
     expect(settings.controls.bindings.hotbar_9).toEqual(['Digit9', null]);
@@ -851,7 +858,7 @@ describe('settings v5 → v6 migration (M4.9)', () => {
       delete bindings[id];
     }
     const { settings } = loadStoredSettings(record(bindings, 4));
-    expect(settings.version).toBe(7);
+    expect(settings.version).toBe(SETTINGS_VERSION);
     expect(settings.controls.bindings).toEqual(migratedBindings());
     // A key taken in the v4 record blocks the v6 slot as well as the v5 ones.
     bindings.camera_left = ['KeyQ', 'Digit9'];
@@ -877,7 +884,9 @@ describe('settings v5 → v6 migration (M4.9)', () => {
 
   it('a record of a newer version gives defaults', () => {
     const changedKeys = { ...m416Bindings(), hotbar_6: ['KeyP', null] as KeySlots };
-    expect(parseStoredSettings(record(changedKeys, 8))).toEqual(DEFAULT_SETTINGS);
+    expect(parseStoredSettings(record(changedKeys, SETTINGS_VERSION + 1))).toEqual(
+      DEFAULT_SETTINGS,
+    );
   });
 
   it('migrateBindingsToV6 never overrides a stored entry and reports what it assigned', () => {
@@ -906,7 +915,7 @@ describe('settings v6 (M4.10: autoLoot, admin_menu)', () => {
 
   it('a v5 record gets autoLoot on and admin_menu F10 when F10 is free', () => {
     const { settings } = loadStoredSettings(record(v5Bindings()));
-    expect(settings.version).toBe(7);
+    expect(settings.version).toBe(SETTINGS_VERSION);
     expect(settings.controls.autoLoot).toBe(true);
     expect(settings.controls.bindings.admin_menu).toEqual(['F10', null]);
     expect(settings.controls.bindings).toEqual(migratedBindings());
@@ -959,7 +968,7 @@ describe('interface.showStatus inside v6 (M4.11)', () => {
     JSON.stringify({ ...DEFAULT_SETTINGS, interface: iface });
 
   it('defaults to shown and is valid in the schema', () => {
-    expect(SETTINGS_VERSION).toBe(7);
+    expect(SETTINGS_VERSION).toBe(8);
     expect(DEFAULT_SETTINGS.interface.showStatus).toBe(true);
     expect(ClientSettingsSchema.safeParse(DEFAULT_SETTINGS).success).toBe(true);
   });
@@ -968,7 +977,7 @@ describe('interface.showStatus inside v6 (M4.11)', () => {
     const { showStatus: _omitted, ...withoutField } = DEFAULT_SETTINGS.interface;
     const iface = { ...withoutField, showMinimap: false, uiScale: 1.2 };
     const settings = parseStoredSettings(v6Record(iface));
-    expect(settings.version).toBe(7);
+    expect(settings.version).toBe(SETTINGS_VERSION);
     expect(settings.interface.showStatus).toBe(true);
     expect(settings.interface.showMinimap).toBe(false);
     expect(settings.interface.uiScale).toBe(1.2);
@@ -1090,7 +1099,7 @@ describe('settings v6 → v7 migration (M4.16)', () => {
     );
     const store = createSettingsStore({ storage });
     expect(JSON.parse(storage.data.get(SETTINGS_STORAGE_KEY) ?? '{}')).toMatchObject({
-      version: 7,
+      version: SETTINGS_VERSION,
     });
     const classic = keySet('classic');
     store.set({ ...store.get(), controls: { ...store.get().controls, ...classic } });
@@ -1106,6 +1115,61 @@ describe('settings v6 → v7 migration (M4.16)', () => {
     expect(monitor(true, false)).toBe(true);
     expect(monitor(false, true)).toBe(false); // on by default: says nothing
     expect(monitor(false, false)).toBe(false);
+  });
+});
+
+describe('settings v7 → v8 migration (R2.1: the second page of the bar)', () => {
+  const SHIFT: KeySlots = ['ShiftLeft', 'ShiftRight'];
+  /** A v7 record: it has never heard of `hotbar_page`. */
+  const v7 = (own: Partial<Record<KeyActionId, KeySlots>> = {}, controls: object = {}) => {
+    const { hotbar_page: _page, ...bindings } = { ...defaultBindings(), ...own };
+    return JSON.stringify({
+      version: 7,
+      controls: { ...DEFAULT_SETTINGS.controls, ...controls, bindings },
+    });
+  };
+  const page = (raw: string) => loadStoredSettings(raw).settings.controls.bindings.hotbar_page;
+
+  it('gives it Shift and changes nothing else, without a notice', () => {
+    const { settings, migration } = loadStoredSettings(v7());
+    expect(settings).toEqual(DEFAULT_SETTINGS);
+    expect(migration).toEqual({ stopMoved: false, toV7: false });
+  });
+
+  it('takes Shift from nobody: who runs with it turns the page on the bar', () => {
+    const classic = keySet('classic');
+    expect(classic.bindings.hotbar_page).toEqual([null, null]);
+    const { controls } = loadStoredSettings(v7(classic.bindings, { alwaysRun: false })).settings;
+    expect(controls.bindings).toEqual(classic.bindings);
+    expect(controls.alwaysRun).toBe(false);
+    expect(page(v7({ sit: ['ShiftLeft', null] }))).toEqual([null, 'ShiftRight']);
+  });
+
+  it('a key chosen or taken away under v8 stays', () => {
+    for (const own of [
+      [null, null],
+      ['KeyQ', null],
+    ] as KeySlots[]) {
+      const bindings = { ...defaultBindings(), hotbar_page: own };
+      const raw = JSON.stringify({ version: 8, controls: { bindings } });
+      expect(page(raw)).toEqual(own);
+    }
+  });
+
+  it('comes last: a v6 record gives Shift up from running first', () => {
+    const { hotbar_page: _page, ...bindings } = keySet('classic').bindings;
+    const old = (alwaysRun: boolean) =>
+      page(JSON.stringify({ version: 6, controls: { bindings, alwaysRun } }));
+    expect(old(false)).toEqual(SHIFT);
+    // He had chosen to run always, for him Shift is the key to walk.
+    expect(old(true)).toEqual([null, null]);
+  });
+
+  it('keys of the account from before it: Shift when it is free', () => {
+    const { hotbar_page: _page, ...older } = defaultBindings();
+    expect(bindingsFrom(older, keySet('classic').bindings).hotbar_page).toEqual(SHIFT);
+    const { hotbar_page: _none, ...classic } = keySet('classic').bindings;
+    expect(bindingsFrom(classic, defaultBindings()).hotbar_page).toEqual([null, null]);
   });
 });
 

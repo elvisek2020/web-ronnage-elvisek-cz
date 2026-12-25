@@ -1,0 +1,259 @@
+/**
+ * R2.1 (docs/milestones/R2.md §6): the marks on the ground in the 3D world. One mesh per mark that lies there now, on every
+ * quality; none = no draw call. Which marks there are and how far they are filled is said by `fights/ground-marks.ts`, how they
+ * look by `material.ts`. A mark that has struck or was broken stays for its last glow as the same mesh, without an edge. No pick
+ * ids: a tap on a mark is a tap on the ground.
+ */
+import type { FxGround } from '@ronnage/content-schema';
+import type { GroundMarkResult } from '@ronnage/protocol';
+import { insideMark } from '@ronnage/shared';
+import { Color, Group, Mesh, type BufferGeometry } from 'three';
+import {
+  filledShare,
+  isArmed,
+  type GroundMark,
+  type GroundMarksView,
+} from '../../fights/ground-marks';
+import { nightLightLevel } from '../atmosphere/night-lights';
+import { createRuneTexture } from '../fx/runes';
+import type { LayerContext, LayerFrame, WorldLayer } from '../world-layer';
+import { createMarkMaterial, shapeVector } from './material';
+import { markNet } from './net';
+
+/** Over the terrain and its roads, under the effects of the actions (`render/fx`). */
+const RENDER_ORDER = 3;
+/** The breath of an armed trap takes away at most this share. */
+const BREATH = 0.35;
+/** The edge under the own feet never goes out between two beats. */
+const BEAT_LEAST = 0.45;
+/** Stepping in and out of a mark shows within this time (ms). */
+const DANGER_MS = 90;
+/** Last glows at once. */
+const MAX_PAST = 8;
+/** No frame for this long (ms): the tab was hidden, what ended meanwhile is old news. */
+const AWAY_MS = 1000;
+
+type MarkMesh = Mesh<BufferGeometry, ReturnType<typeof createMarkMaterial>>;
+interface Drawn {
+  readonly mark: GroundMark;
+  readonly mesh: MarkMesh;
+  readonly bornMs: number;
+  /** 0-1: the own character stands in it. */
+  danger: number;
+}
+/** One that is over. */
+interface Past {
+  readonly mesh: MarkMesh;
+  readonly fromMs: number;
+  readonly lastsMs: number;
+  /** 1 = it has struck, -1 = it was broken, 0 = its time was over: it only goes out. */
+  readonly sign: 1 | -1 | 0;
+  /** `uShown` when it ended. */
+  readonly shown: number;
+}
+
+/** Degrees between two hues, 180 for a grey. */
+function hueApart(a: Color, b: Color): number {
+  const [one, two] = [a.getHSL({ h: 0, s: 0, l: 0 }), b.getHSL({ h: 0, s: 0, l: 0 })];
+  if (one.s < 0.05 || two.s < 0.05) return 180;
+  const turn = Math.abs(one.h - two.h);
+  return Math.min(turn, 1 - turn) * 360;
+}
+
+export interface GroundMarksOptions {
+  /** Colour of the class of who laid it, undefined = unknown. */
+  readonly classColor: (source: number) => string | undefined;
+  /** The own character is dead: nothing calls it out of a mark. */
+  readonly dead?: () => boolean;
+  /** `prefers-reduced-motion`: the edge under the own feet does not beat. */
+  readonly calm?: boolean;
+}
+
+export class GroundMarksLayer implements WorldLayer {
+  readonly id = 'ground_marks';
+  private readonly group = new Group();
+  private readonly drawn = new Map<number, Drawn>();
+  private past: Past[] = [];
+  private ended: { readonly mark: GroundMark; readonly result: GroundMarkResult }[] = [];
+  private readonly runes = createRuneTexture();
+  /** Never seen: its program is made behind the loading screen, not in the first fight. */
+  private readonly warm: MarkMesh;
+  private readonly stop: () => void;
+  private lastMs = 0;
+
+  constructor(
+    { scene }: Pick<LayerContext, 'scene'>,
+    private readonly look: FxGround,
+    private readonly marks: Pick<GroundMarksView, 'all' | 'ended'>,
+    private readonly options: GroundMarksOptions,
+  ) {
+    const circle = { shape: { kind: 'circle', r: 1 } as const, x: 0, z: 0, heading: 0 };
+    this.warm = new Mesh(
+      markNet(circle, () => 0, 1).geometry,
+      createMarkMaterial(look, this.runes),
+    );
+    this.warm.visible = false;
+    this.group.name = 'ground-marks';
+    this.group.add(this.warm);
+    scene.add(this.group);
+    this.stop = marks.ended((mark, result) => {
+      this.ended.push({ mark, result });
+      if (this.ended.length > MAX_PAST) this.ended.shift();
+    });
+  }
+
+  update({ nowMs, heightAt, self }: Pick<LayerFrame, 'nowMs' | 'heightAt' | 'self'>): void {
+    const all = this.marks.all(nowMs);
+    const dtMs = nowMs - this.lastMs;
+    this.lastMs = nowMs;
+    if (dtMs < AWAY_MS)
+      for (const { mark, result } of this.ended) this.leaveBehind(mark, result, nowMs);
+    this.ended.length = 0;
+    if (all.length === 0 && this.drawn.size === 0 && this.past.length === 0) return;
+    const light = 1 - (1 - this.look.night) * Math.min(1, nightLightLevel());
+    for (const [id, one] of this.drawn) if (!all.includes(one.mark)) this.remove(id);
+    for (const mark of all) {
+      const one = this.drawn.get(mark.id) ?? this.add(mark, nowMs, heightAt);
+      const { uniforms } = one.mesh.material;
+      uniforms.uFilled.value = mark.kind === 'warning' ? filledShare(mark, nowMs) : 0;
+      uniforms.uShown.value = this.shown(one, nowMs);
+      uniforms.uLight.value = light;
+      uniforms.uTime.value = (nowMs - one.bornMs) / 1000;
+      if (mark.kind === 'trap') uniforms.uTrap.value = this.trap(mark, nowMs);
+      const stands =
+        self !== null &&
+        this.options.dead?.() !== true &&
+        mark.kind === 'warning' &&
+        mark.side === 'mob' &&
+        insideMark(mark, self.x, self.z, 0);
+      const step = dtMs / DANGER_MS;
+      one.danger = stands ? Math.min(one.danger + step, 1) : Math.max(one.danger - step, 0);
+      uniforms.uDanger.value = one.danger * this.beat(nowMs);
+    }
+    this.past = this.past.filter((one) => this.fades(one, nowMs, light));
+  }
+
+  leave(): void {
+    for (const id of [...this.drawn.keys()]) this.remove(id);
+    for (const { mesh } of this.past) dropMesh(mesh);
+    this.past = [];
+    this.ended.length = 0;
+  }
+
+  dispose(): void {
+    this.stop();
+    this.leave();
+    dropMesh(this.warm);
+    this.runes.dispose();
+    this.group.removeFromParent();
+  }
+
+  /** Fading in and out, a trap that waits. */
+  private shown({ mark, bornMs }: Drawn, nowMs: number): number {
+    const { fade_s: fadeS, unarmed, pulse_s: pulseS } = this.look;
+    const fadeMs = Math.max(fadeS * 1000, 1);
+    const comes = Math.min((nowMs - bornMs) / fadeMs, 1);
+    const goes = Math.min((mark.goneAtMs - nowMs) / fadeMs, 1);
+    const share = Math.max(Math.min(comes, goes), 0);
+    if (mark.armedAtMs === null) return share;
+    if (!isArmed(mark, nowMs)) return share * unarmed;
+    const turn = (((nowMs - mark.armedAtMs) / 1000) * Math.PI * 2) / pulseS;
+    return share * (1 - BREATH * (0.5 - 0.5 * Math.cos(turn)));
+  }
+
+  /** How far a trap has been written, 2 = armed. */
+  private trap({ heardAtMs, armedAtMs }: GroundMark, nowMs: number): number {
+    if (armedAtMs === null || nowMs >= armedAtMs) return 2;
+    return Math.max((nowMs - heardAtMs) / (armedAtMs - heardAtMs), 0.02);
+  }
+
+  private beat(nowMs: number): number {
+    if (this.options.calm === true) return 1;
+    const turn = (nowMs / 1000 / this.look.danger_s) * Math.PI * 2;
+    return BEAT_LEAST + (1 - BEAT_LEAST) * (0.5 + 0.5 * Math.cos(turn));
+  }
+
+  private add(mark: GroundMark, nowMs: number, heightAt: LayerFrame['heightAt']): Drawn {
+    const { look } = this;
+    const burns = mark.kind === 'patch';
+    // Where a warning leaves a place to stand, that place is shown.
+    const safe =
+      mark.kind === 'warning' && mark.side === 'mob' && mark.shape.kind === 'ring'
+        ? Math.min(look.safe_m, mark.shape.inner)
+        : 0;
+    const { geometry, y } = markNet(mark, heightAt, look.net_m, safe);
+    const material = createMarkMaterial(look, this.runes);
+    const { uShape, uBurns, uFill, uEdge, uSafeM } = material.uniforms;
+    shapeVector(mark.shape, uShape.value);
+    uSafeM.value = safe;
+    uBurns.value = Number(burns);
+    const colors = burns ? look.patch : mark.side === 'mob' ? look.enemy : look.player;
+    uFill.value.set(colors.fill);
+    uEdge.value.set(colors.edge);
+    const own = mark.side === 'player' ? this.options.classColor(mark.source) : undefined;
+    if (own !== undefined) {
+      const color = new Color(own);
+      // A warden is brick red: his marks would look like those of the enemies.
+      if (hueApart(color, new Color(look.enemy.fill)) > look.apart_deg) {
+        uFill.value.copy(color);
+        uEdge.value.lerpColors(color, new Color(look.player.edge), 0.75);
+      }
+    }
+    const mesh: MarkMesh = new Mesh(geometry, material);
+    mesh.name = `ground-mark:${mark.id}`;
+    mesh.position.set(mark.x, y, mark.z);
+    mesh.renderOrder = RENDER_ORDER;
+    this.group.add(mesh);
+    const one = { mark, mesh, bornMs: nowMs, danger: 0 };
+    this.drawn.set(mark.id, one);
+    return one;
+  }
+
+  /** It is over and how: its mesh stays for the last glow. One that nobody drew leaves nothing. */
+  private leaveBehind(mark: GroundMark, result: GroundMarkResult, nowMs: number): void {
+    const one = this.drawn.get(mark.id);
+    if (one?.mark !== mark) return;
+    this.drawn.delete(mark.id);
+    const struck = result === 'landed';
+    const lastsMs = (struck ? this.look.after_s : this.look.broken_s) * 1000;
+    const { mesh } = one;
+    const { uShown } = mesh.material.uniforms;
+    mesh.name = 'ground-mark-past';
+    const sign = struck ? 1 : result === 'over' ? 0 : -1;
+    this.past.push({ mesh, fromMs: nowMs, lastsMs, sign, shown: uShown.value });
+    if (sign !== 0) uShown.value = 1;
+    if (this.past.length > MAX_PAST) dropMesh(this.past.shift()!.mesh);
+  }
+
+  /** False = nothing is left of it. */
+  private fades(
+    { mesh, fromMs, lastsMs, sign, shown }: Past,
+    nowMs: number,
+    light: number,
+  ): boolean {
+    const share = (nowMs - fromMs) / Math.max(lastsMs, 1);
+    if (share >= 1) {
+      dropMesh(mesh);
+      return false;
+    }
+    const { uPast, uLight, uShown } = mesh.material.uniforms;
+    if (sign === 0) uShown.value = shown * (1 - share);
+    // Never zero: that is one that still lies there.
+    else uPast.value = sign * Math.max(share, 0.001);
+    uLight.value = light;
+    return true;
+  }
+
+  private remove(id: number): void {
+    const one = this.drawn.get(id);
+    if (!one) return;
+    this.drawn.delete(id);
+    dropMesh(one.mesh);
+  }
+}
+
+function dropMesh(mesh: MarkMesh): void {
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+}

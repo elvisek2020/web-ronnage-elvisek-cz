@@ -25,6 +25,47 @@ describe('SkillClientState', () => {
     expect(skills.hotbarFromServer).toBe(true);
   });
 
+  it('tells which skills the server put on the bar by itself (R2.1)', () => {
+    const skills = state();
+    const at = (...ids: string[]) =>
+      ids.map((id) => ({ type: 'skill' as const, id: `skill.${id}` }));
+    // The first bar of a room is no news, nor is the same one after `self`.
+    expect(skills.setHotbar(at('heavy_blow'))).toEqual([]);
+    expect(skills.setHotbar(at('heavy_blow'))).toEqual([]);
+    expect(skills.setHotbar([...at('heavy_blow'), null, ...at('iron_skin')])).toEqual([
+      { skillId: 'skill.iron_skin', place: 2 },
+    ]);
+    // An own change: neither its answer nor a late one.
+    skills.changeHotbar([{ slot: 4, entry: { type: 'skill', id: 'skill.battle_cry' } }]);
+    expect(skills.setHotbar([null, null, null, null, ...at('battle_cry')])).toEqual([]);
+    // Taken off and back again.
+    expect(skills.setHotbar(at('heavy_blow', 'iron_skin'))).toEqual([]);
+    skills.resetRoom();
+    expect(skills.setHotbar(at('second_wind'))).toEqual([]);
+  });
+
+  it('the guess of the bar follows what is known until the stored one is here (R2.1)', () => {
+    const entry = TEST_SKILL_CATALOG.skills['skill.heavy_blow'];
+    if (!entry) throw new Error('fixture');
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => `skill.${id}`);
+    const catalog = {
+      ...TEST_SKILL_CATALOG,
+      hotbarSlots: 20,
+      skills: Object.fromEntries(ids.map((id) => [id, { ...entry, id }])),
+      classes: { 'class.warden': ids },
+    };
+    const skills = new SkillClientState(catalog, 'class.warden');
+    expect(skills.hotbar).toHaveLength(20);
+    expect(skills.hotbar[5]).toBeNull();
+    skills.changeHotbar([{ slot: 9, entry: { type: 'draught', id: 'mana' } }]);
+    skills.setKnown(ids);
+    expect(skills.hotbar[5]).toEqual({ type: 'skill', id: 'skill.f' });
+    expect(skills.hotbar[9]).toEqual({ type: 'draught', id: 'mana' });
+    skills.setHotbar([null]);
+    skills.setKnown(ids);
+    expect(skills.hotbar[5]).toBeNull();
+  });
+
   it('reverts optimistic changes to the last confirmed bar', () => {
     const skills = state();
     skills.setHotbar([null, null, null, null, { type: 'action', id: 'attack' }]);

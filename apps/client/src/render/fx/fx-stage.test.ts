@@ -166,18 +166,25 @@ describe('FxStage', () => {
     expect(stage.fly(null, person(0), person(8), 0)).toBe(0);
   });
 
-  it('an announced attack lies on the ground for its time, on low too', () => {
-    const { stage } = stageOf('low');
-    const { color: light, deep } = looks.get('all')!.layers[0]!;
-    const at = { x: 3, z: 4, heading: 1 };
-    stage.zone({ kind: 'cone', r: 6, deg: 90 }, at, { light, deep }, 0, 2);
-    stage.zone({ kind: 'line', len: 12, w: 3 }, at, { light, deep }, 0, 2);
-    stage.zone({ kind: 'ring', inner: 5, r: 14 }, at, { light, deep }, 0, 2);
-    stage.zone({ kind: 'circle', r: 3 }, at, { light, deep }, 0, 2);
-    stage.update(1900, nobody);
-    expect(stage.counts.marks).toBe(4);
-    stage.update(2100, nobody);
-    expect(stage.counts.marks).toBe(0);
+  it('what runs down a line is born where it has got to', () => {
+    const layer = { as: 'motes', draw: 'smoke', count: 10, size_m: [1, 1], life_s: [0.2, 0.2] };
+    const line = { ...layer, way: 'along', spread_m: [0, 10], aside_m: 1 };
+    const at_once = { palette: 'one', layers: [line] };
+    const runs = { palette: 'one', layers: [{ ...line, along_mps: 10 }] };
+    const lines = new Looks(looksFixture({ looks: { ...looksFixture().looks, at_once, runs } }));
+    const { stage } = stageOf();
+    stage.play(lines.get('at_once'), person(), 0);
+    stage.update(150, nobody);
+    expect(stage.counts.motes).toBe(10);
+    stage.update(250, nobody);
+    expect(stage.counts.motes).toBe(0);
+    stage.play(lines.get('runs'), person(), 1000);
+    stage.update(1700, nobody);
+    const { motes } = stage.counts;
+    expect(motes).toBeGreaterThan(2);
+    expect(motes).toBeLessThan(9);
+    stage.update(2250, nobody);
+    expect(stage.counts.motes).toBe(0);
   });
 
   it('gives everything back at the end', () => {

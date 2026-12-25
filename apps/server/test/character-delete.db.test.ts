@@ -162,8 +162,8 @@ describe.skipIf(!url)('character deletion on PostgreSQL', () => {
     // Items + ledger rows (starter kit) and a stored bar for the first character.
     const id = first.character.id;
     expect(await inventory.load(id, CASE_KIT)).not.toBeNull();
-    await hotbars.save(id, [{ type: 'action', id: 'attack' }, null]);
-    expect(await hotbars.load(id)).toHaveLength(2);
+    await hotbars.save(id, [{ type: 'action', id: 'attack' }, null], 5);
+    expect((await hotbars.load(id)).rows).toHaveLength(2);
     const ledgerBefore = await database.db
       .select()
       .from(schema.itemLedger)
@@ -189,7 +189,7 @@ describe.skipIf(!url)('character deletion on PostgreSQL', () => {
       third.character.id,
     ]);
     expect(await characters.findOwned(accountId, id)).toBeNull();
-    expect(await hotbars.load(id)).toEqual([]);
+    expect((await hotbars.load(id)).rows).toEqual([]);
     const itemsAfter = await database.db
       .select()
       .from(schema.itemInstance)

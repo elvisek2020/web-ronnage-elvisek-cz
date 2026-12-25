@@ -63,6 +63,10 @@
  * only, `inventory` has I only and the minimap zooms with the numeric keypad. The defaults of the release
  * before are `M416_DEFAULTS`; stored keys stay as they are (no migration), the button „Výchozí klávesy“
  * gives the new set.
+ *
+ * R2.1 (docs/milestones/R2.md §6.3): `hold` action `hotbar_page` (`combat`, Shift): the other page of the action bar while it is
+ * down (`input/page-key.ts`, own listener). Settings v8 gives it Shift only when no other action uses it; the „Původní klávesy“
+ * run with Shift, there it has none and the switch on the bar is clicked.
  */
 
 /** Sections of the controls list (`ui.controls.section_<id>`), in display order. */
@@ -92,6 +96,8 @@ export const KEY_ACTION_IDS = [
   'hotbar_8',
   'hotbar_9',
   'hotbar_10',
+  // R2.1: the other page of the action bar.
+  'hotbar_page',
   'target_attacker',
   'camera_left',
   'camera_right',
@@ -170,6 +176,14 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('hotbar_8', 'combat', 'press', ['Digit8', null], 'ui.skills.action_hotbar_8'),
   action('hotbar_9', 'combat', 'press', ['Digit9', null], 'ui.skills.action_hotbar_9'),
   action('hotbar_10', 'combat', 'press', ['Digit0', null], 'ui.skills.action_hotbar_10'),
+  // R2.1: the other ten places while it is held.
+  action(
+    'hotbar_page',
+    'combat',
+    'hold',
+    ['ShiftLeft', 'ShiftRight'],
+    'ui.skillbar.action_hotbar_page',
+  ),
   action('target_attacker', 'combat', 'press', ['KeyT', null], 'ui.skills.action_target_attacker'),
   action('camera_left', 'camera', 'hold', [null, 'ArrowLeft']),
   action('camera_right', 'camera', 'hold', [null, 'ArrowRight']),
@@ -253,6 +267,8 @@ const M416_DEFAULTS: Readonly<Partial<Record<KeyActionId, KeySlots>>> = {
   inventory: ['KeyI', 'KeyB'],
   minimap_zoom_in: ['Equal', 'NumpadAdd'],
   minimap_zoom_out: ['Minus', 'NumpadSubtract'],
+  // R2.1: there was one page; Shift runs in „Původní klávesy“.
+  hotbar_page: [null, null],
 };
 
 /** The default keys of an action in the first release with settings v7. */

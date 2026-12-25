@@ -1,0 +1,408 @@
+=== marks fill, end and are told again
+> server ground_mark {"id":501,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 501
+  = windows: -; target: -
+> 1000 ms pass
+  on the ground: 501 0 %
+  on the ground: 501 25 %
+  http PUT /api/settings tracking
+  on the ground: 501 50 %
+  = windows: -; target: -
+> server ground_mark {"id":502,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"ring","inner":5,"r":12},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 501 50 %, 502
+  = windows: -; target: -
+> server ground_mark_end {"id":502,"result":"cancelled"}
+  on the ground: 501 50 %
+  = windows: -; target: -
+> 1000 ms pass
+  on the ground: 501 75 %
+  on the ground: 501 100 %
+  = windows: -; target: -
+> server: it lands and leaves burning ground
+  world.showMomentAt("skill.stomp", 30, 40, 0)
+  audio.skillSound("skill.stomp", "land", {x:30,z:40})
+  world.showSwing(21, 21, true)
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:30,crit:false,miss:false,killed:false,skill:"skill.stomp",mark:true}])
+  world.showSwing(21, 7, false)
+  world.showSkillImpact(7, "physical")
+  world.showFloatingText(7, "30", "taken")
+  on the ground: 503 burns
+  = windows: -; target: -
+> server ground_mark {"id":504,"source":7,"skillId":"skill.stomp","side":"player","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":20000,"totalMs":2000,"armedInMs":1000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 503 burns, 504
+  = windows: -; target: -
+> 1100 ms pass (the trap is armed)
+  on the ground: 503 burns, 504 dim
+  on the ground: 503 burns, 504
+  hud area: -
+  = windows: -; target: -
+> server: self again: everything that still lies there is told once more
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(30, 40)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  on the ground: 504
+  = windows: -; target: -
+> 2400 ms pass (nobody says that it is over)
+  on the ground: -
+  = windows: -; target: -
+> server ground_mark {"id":501,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":1200,"totalMs":2000}
+  on the ground: 501 25 %
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  on the ground: -
+  hud notice: error.server_unavailable
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+
+=== whoever sits in a mark gets up by the way out
+> key KeyV (sit)
+  send sit {"sit":true}
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3,"reason":"command"}
+  hud attack and sit: sit
+  = windows: -; target: -
+> 1600 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> click the ground, nothing threatens
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+> server ground_mark {"id":501,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":60,"z":60,"heading":0,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:60,z:60})
+  on the ground: 501
+  = windows: -; target: -
+> 1600 ms pass
+  on the ground: 501 0 %
+  on the ground: 501 25 %
+  on the ground: 501 50 %
+  on the ground: 501 75 %
+  hud area: -
+  = windows: -; target: -
+> click the ground, the mark is elsewhere
+  notice ui.rest.stand_first
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> server ground_mark {"id":505,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":3000,"totalMs":3000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 501 75 %, 505
+  = windows: -; target: -
+> click the ground outside
+  send sit {"sit":false}
+  send move_to {"x":40,"z":40,"seq":1,"run":true}
+  world.moveIntent(40, 40, 1)
+  = windows: -; target: -
+> server sit_state {"sitting":false,"regenFactor":1,"reason":"command"}
+  hud attack and sit: -
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,40,40]}
+  world.followPath([30,40,40,40], 9, 1, false, null)
+  = windows: -; target: -
+> server ground_mark_end {"id":505,"result":"landed"}
+  world.showMomentAt("skill.stomp", 30, 40, 0)
+  audio.skillSound("skill.stomp", "land", {x:30,z:40})
+  world.showSwing(21, 21, true)
+  on the ground: 501 75 %
+  = windows: -; target: -
+> 300 ms pass
+  on the ground: 501 100 %
+  = windows: -; target: -
+> key KeyV (sit)
+  send sit {"sit":true}
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3,"reason":"command"}
+  hud attack and sit: sit
+  = windows: -; target: -
+> 1600 ms pass
+  on the ground: -
+  = windows: -; target: -
+> server ground_mark {"id":506,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 506
+  = windows: -; target: -
+> hold KeyD
+  send sit {"sit":false}
+  world.setCameraFollow({heading:1.571,forward:false})
+  send steer {"angle":16384,"seq":2,"run":true}
+  world.steerIntent(2, 16384, 9)
+  = windows: -; target: -
+> 200 ms pass
+  on the ground: 506 0 %
+  send steer {"angle":16384,"seq":2,"run":true}
+  = windows: -; target: -
+> server sit_state {"sitting":false,"regenFactor":1,"reason":"command"}
+  hud attack and sit: -
+  = windows: -; target: -
+> let go of KeyD
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":3,"run":true}
+  world.steerIntent(3, null, 9)
+  = windows: -; target: -
+> 300 ms pass
+  on the ground: 506 25 %
+  hud toast: -
+  = windows: -; target: -
+> key KeyV (sit)
+  send sit {"sit":true}
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3,"reason":"command"}
+  hud attack and sit: sit
+  = windows: -; target: -
+> 1600 ms pass
+  on the ground: 506 50 %
+  on the ground: 506 75 %
+  on the ground: 506 100 %
+  = windows: -; target: -
+> server ground_mark {"id":507,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000,"hazard":"ember"}
+  on the ground: 506 100 %, 507 burns
+  = windows: -; target: -
+> server ground_mark {"id":508,"source":8,"skillId":"skill.stomp","side":"player","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000,"armedInMs":0}
+  on the ground: 506 100 %, 507 burns, 508
+  = windows: -; target: -
+> key KeyD (burning ground)
+  send sit {"sit":false}
+  world.setCameraFollow({heading:1.571,forward:false})
+  send steer {"angle":16384,"seq":4,"run":true}
+  world.steerIntent(4, 16384, 9)
+  = windows: -; target: -
+
+=== the same with fingers
+> key KeyV (sit)
+  send sit {"sit":true}
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3,"reason":"command"}
+  hud attack and sit: sit
+  hud under the left thumb: ui.basics.stand, ui.run.running
+  = windows: -; target: -
+> 1600 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> tap the ground, nothing threatens
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> server ground_mark {"id":509,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 509
+  = windows: -; target: -
+> tap the ground outside
+  send sit {"sit":false}
+  send move_to {"x":40.417,"z":40.444,"seq":1,"run":true}
+  world.moveIntent(40.417, 40.444, 1)
+  = windows: -; target: -
+> server sit_state {"sitting":false,"regenFactor":1,"reason":"command"}
+  hud attack and sit: -
+  hud under the left thumb: ui.basics.sit, ui.run.running
+  = windows: -; target: -
+> 2400 ms pass
+  on the ground: 509 0 %
+  on the ground: 509 25 %
+  on the ground: 509 50 %
+  on the ground: 509 75 %
+  on the ground: 509 100 %
+  on the ground: -
+  hud toast: -
+  hud area: -
+  = windows: -; target: -
+> key KeyV (sit)
+  send sit {"sit":true}
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3,"reason":"command"}
+  hud attack and sit: sit
+  hud under the left thumb: ui.basics.stand, ui.run.running
+  = windows: -; target: -
+> 1600 ms pass
+  = windows: -; target: -
+> server ground_mark {"id":510,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 510
+  = windows: -; target: -
+> the stick
+  send sit {"sit":false}
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":2,"run":true}
+  world.steerIntent(2, 32768, 9)
+  = windows: -; target: -
+> 200 ms pass
+  on the ground: 510 0 %
+  send steer {"angle":32768,"seq":2,"run":true}
+  = windows: -; target: -
+> is let go
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":3,"run":true}
+  world.steerIntent(3, null, 9)
+  = windows: -; target: -
+
+=== a cast that can be broken, and one that cannot
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> server: it casts what nothing breaks
+  world.upsert mob 21 {casting:"skill.stomp",castMs:2000}
+  world.setCasting(21, "physical")
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(2)
+  = windows: -; target: 21
+> 300 ms pass
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(1.7)
+  = windows: -; target: 21
+> look at the target
+  reads: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(1.7)
+  = windows: -; target: 21
+> server: it has done
+  world.upsert mob 21 {casting:"",castMs:0}
+  world.setCasting(21, null)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> 300 ms pass
+  = windows: -; target: 21
+> server: it casts what an interrupt breaks
+  world.upsert mob 21 {casting:"skill.ring",castMs:2000}
+  world.setCasting(21, "physical")
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(2)
+  hud its moment: skill.heavy_blow
+  = windows: -; target: 21
+> 300 ms pass
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(1.7)
+  = windows: -; target: 21
+> key Digit1 (the interrupt)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":1}
+  = windows: -; target: 21
+> server: it is struck and falters
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:9,crit:false,miss:false,killed:false,skill:"skill.heavy_blow"}])
+  world.showSwing(7, 21, false)
+  world.showSkillImpact(21, "physical")
+  world.showFloatingText(21, "9", "damage")
+  world.upsert mob 21 {casting:"",castMs:0}
+  world.showFloatingText(21, "ui.cast.interrupted", "broken")
+  audio.soundAt("cast_broken", {x:32,z:40})
+  world.setCasting(21, null)
+  world.showEffects({entity:21,list:[{skillId:"skill.heavy_blow",kind:"debuff",remainingMs:2000,totalMs:2000,stagger:true}]})
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.interrupted
+  hud its moment: -
+  = windows: -; target: 21
+> 200 ms pass
+  http PUT /api/settings tracking
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.interrupted ui.buffs.remaining_s(2)
+  = windows: -; target: 21
+> look at the target
+  reads: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.interrupted ui.buffs.remaining_s(2)
+  = windows: -; target: 21
+> 1000 ms pass
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.buffs.remaining_s(1)
+  = windows: -; target: 21
+> look at the target
+  reads: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.buffs.remaining_s(1)
+  = windows: -; target: 21
+> server shield_state {"shield":30,"remainingMs":8000}
+  audio.skillSound("skill.iron_skin", "gain", null)
+  world.showEffects({entity:7,list:[{skillId:"skill.iron_skin",kind:"buff",remainingMs:8000,totalMs:8000}]})
+  = windows: -; target: 21
+
+=== an interrupt in vain, a shield that takes blows
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> server: it casts what nothing breaks
+  world.upsert mob 21 {casting:"skill.stomp",castMs:2000}
+  world.setCasting(21, "physical")
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(2)
+  = windows: -; target: 21
+> 300 ms pass
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(1.7)
+  = windows: -; target: 21
+> server combat_events {"tick":20,"events":[{"src":7,"dst":21,"dmg":9,"crit":false,"miss":false,"killed":false,"skill":"skill.heavy_blow"}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:9,crit:false,miss:false,killed:false,skill:"skill.heavy_blow"}])
+  world.showFloatingText(21, "ui.fights.cannot_break", "held")
+  world.showSwing(7, 21, false)
+  world.showSkillImpact(21, "physical")
+  world.showFloatingText(21, "9", "damage")
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.fights.cannot_break ui.cast.remaining(1.7)
+  = windows: -; target: 21
+> server shield_state {"shield":30,"remainingMs":8000}
+  audio.skillSound("skill.iron_skin", "gain", null)
+  world.showEffects({entity:7,list:[{skillId:"skill.iron_skin",kind:"buff",remainingMs:8000,totalMs:8000}]})
+  = windows: -; target: 21
+> server: the shield takes the first blow whole and a part of the second
+  audio.combatEvents(2 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:0,crit:false,miss:false,killed:false,absorbed:20},{src:21,dst:7,dmg:6,crit:false,miss:false,killed:false,absorbed:10}])
+  world.showSwing(21, 7, true)
+  world.showFloatingText(7, "20", "absorbed")
+  world.showSwing(21, 7, false)
+  world.showFloatingText(7, "6", "taken")
+  world.showFloatingText(7, "10", "absorbed")
+  world.showEffects({entity:7,list:[]})
+  = windows: -; target: 21
+
+=== the server attacks again after a step aside: no news for the guide
+> server ground_mark {"id":501,"source":21,"skillId":"skill.stomp","side":"mob","shape":{"kind":"circle","r":5},"x":30,"z":40,"heading":0,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  on the ground: 501
+  = windows: -; target: -
+> click the ground outside
+  send move_to {"x":40,"z":40,"seq":1,"run":true}
+  world.moveIntent(40, 40, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,40,40]}
+  world.followPath([30,40,40,40], 9, 1, false, null)
+  = windows: -; target: -
+> server auto_attack {"target":null,"reason":"command"}
+  audio.setAutoAttacking(false)
+  = windows: -; target: -
+> 300 ms pass
+  on the ground: 501 0 %
+  = windows: -; target: -
+> server auto_attack {"target":21}
+  audio.setAutoAttacking(true)
+  hud attack and sit: attack
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,33,40]}
+  world.followPath([30,40,33,40], 9, 1, false, null)
+  = windows: -; target: -
+> look at the guide
+  reads: ui.tutorial.title ui.tutorial.progress(4,7) guide.attack guide.attack.text(instant,yes)
+  = windows: -; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key KeyE (attack)
+  send attack {"entityId":21,"seq":2}
+  world.expectPath(2)
+  = windows: -; target: 21
+> server auto_attack {"target":21}
+  audio.setAutoAttacking(true)
+  hud guide: guide.map
+  = windows: -; target: 21
+> 300 ms pass
+  on the ground: 501 25 %
+  = windows: -; target: 21
+> look at the guide
+  reads: ui.tutorial.title ui.tutorial.progress(5,7) guide.map guide.map.text(instant,yes)
+  = windows: -; target: 21

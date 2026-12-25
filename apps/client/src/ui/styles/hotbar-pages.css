@@ -1,0 +1,248 @@
+/*
+ * The two pages of the action bar (R2.1, ui/hotbar-pages.ts, docs/modules/client-hud.md „Dvě stránky“): the switch at the right
+ * end of the bar and ten dots over it for the page that is not shown. Both hang on the bar without taking part in its
+ * layout: a turn of the page changes no size and no place. Room for the switch: `--page-switch` (styles/gauges.css).
+ */
+.action-bar {
+  position: relative;
+}
+
+/* The second page has a colder frame: one sees at a glance which one the keys belong to. */
+.action-bar[data-page='2'] {
+  border-color: rgb(143 200 214 / 75%);
+  background: linear-gradient(180deg, rgb(24 34 40 / 92%), rgb(8 12 15 / 95%));
+}
+
+/* A place the content does not have. */
+.action-slot--beyond {
+  visibility: hidden;
+}
+
+/* --- the switch ---------------------------------------------------------------------------------------------- */
+
+.bar-page {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--page-switch, 22px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(217 180 90 / 38%);
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(180deg, rgb(34 29 21 / 90%), rgb(12 10 8 / 94%));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 70%),
+    0 4px 12px rgb(0 0 0 / 55%);
+  color: rgb(233 228 216 / 55%);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+.bar-page__half {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 95%);
+}
+
+.bar-page__half + .bar-page__half {
+  border-top: 1px solid rgb(217 180 90 / 28%);
+}
+
+.bar-page[data-shown='1'] > .bar-page__half:first-child {
+  background: linear-gradient(180deg, #7a6337, #3f321d);
+  color: #fff3d2;
+}
+
+.bar-page[data-shown='2'] > .bar-page__half:last-child {
+  background: linear-gradient(180deg, #2f6b7c, #17343e);
+  color: #e6f8fc;
+}
+
+.bar-page:hover {
+  border-color: var(--hud-accent);
+  color: #fff;
+}
+
+.bar-page:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+/* Something carried rests here: the switch fills for as long as it has to (`CARRY_MS`), and shines beside the picture in
+   the hand, which is wider than the switch. */
+.bar-page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(255 226 150 / 45%);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  pointer-events: none;
+}
+
+.bar-page--rest {
+  border-color: var(--hud-accent);
+  box-shadow: 0 0 14px 6px rgb(255 226 150 / 65%);
+}
+
+.bar-page--rest::after {
+  transform: none;
+  transition: transform 0.4s linear;
+}
+
+/* What the moment asks for, or a new skill, lies on the other page. */
+.bar-page--calls,
+.bar-page--fresh {
+  border-color: #ffdf8a;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 70%),
+    0 0 10px 2px rgb(255 214 110 / 75%);
+}
+
+/* … and that is the half to press. */
+.bar-page[data-shown='1']:is(.bar-page--calls, .bar-page--fresh) > .bar-page__half:last-child,
+.bar-page[data-shown='2']:is(.bar-page--calls, .bar-page--fresh) > .bar-page__half:first-child {
+  position: relative;
+  color: #ffdf8a;
+}
+
+/* The same mark as over the place; without fingers the switch is too narrow for a digit and a mark. */
+html.is-touch
+  .bar-page[data-shown='1']:is(.bar-page--calls, .bar-page--fresh)
+  > .bar-page__half:last-child::after,
+html.is-touch
+  .bar-page[data-shown='2']:is(.bar-page--calls, .bar-page--fresh)
+  > .bar-page__half:first-child::after {
+  position: absolute;
+  top: calc(50% - 3.5px);
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  background: #fff3c4;
+  transform: rotate(45deg);
+  content: '';
+}
+
+/* --- the dots of the other page --------------------------------------------------------------------------------- */
+
+.bar-dots {
+  position: absolute;
+  /* In the middle of the room under the vitals row. */
+  bottom: calc(100% + (var(--vital-bar-gap, 7px) - 4px) / 2);
+  left: var(--bar-pad, 6px);
+  display: flex;
+  gap: var(--slot-gap, 5px);
+  height: 4px;
+  pointer-events: none;
+}
+
+.bar-dot {
+  position: relative;
+  flex: none;
+  width: var(--slot-size, 46px);
+}
+
+.bar-dot::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 80%);
+}
+
+.bar-dot[data-state='empty'] {
+  visibility: hidden;
+}
+
+.bar-dot[data-state='ready']::before {
+  background: #ffe19a;
+}
+
+.bar-dot[data-state='waits']::before {
+  background: #77736a;
+}
+
+/* Another shape and twice as big: a glow alone is not seen in a fight. */
+.bar-dot[data-state='calls']::before {
+  top: -2px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 1px;
+  background: #fff3c4;
+  transform: rotate(45deg);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    0 0 6px 3px rgb(255 205 80 / 90%);
+}
+
+.combat-hud--dead :is(.bar-dots, .bar-page) {
+  filter: grayscale(1) brightness(0.6);
+}
+
+/* --- a new skill ------------------------------------------------------------------------------------------------- */
+
+/* Two classes: gauges.css loads later. */
+.action-slot.action-slot--fresh {
+  border-color: #ffdf8a;
+  box-shadow:
+    0 0 0 1px #ffdf8a,
+    0 0 12px 3px rgb(255 214 110 / 80%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.action-slot.action-slot--fresh, .bar-page--fresh) {
+    animation: bar-fresh 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes bar-fresh {
+  50% {
+    box-shadow:
+      0 0 0 1px #ffdf8a,
+      0 0 4px 1px rgb(255 214 110 / 35%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-page--rest::after {
+    transition: none;
+  }
+}
+
+/* --- fingers ---------------------------------------------------------------------------------------------------- */
+
+/* 44 px, a button of its own beside the bar. */
+html.is-touch .bar-page {
+  left: calc(100% + 5px);
+  width: var(--tap, 44px);
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+html.is-touch .bar-page:active {
+  border-color: #ffe9ad;
+  box-shadow: 0 0 0 2px #ffe9ad;
+  transform: scale(0.95);
+}
+
+/* No pointer hovers here: after a tap it would stay lit in Safari. */
+html.is-touch .bar-page:not(:active, .bar-page--calls, .bar-page--fresh, .bar-page--rest) {
+  border-color: rgb(217 180 90 / 50%);
+}

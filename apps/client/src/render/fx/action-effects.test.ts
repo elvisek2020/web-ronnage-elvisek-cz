@@ -22,7 +22,7 @@ const named = (() => {
     looks: {
       ...looks,
       ...own([...Object.keys(moments), 'arc_hit', 'arc_fly', 'arc_cast', 'arc_heal', 'arc_tick']),
-      ...own(['ward_gain', 'ward_aura', 'phys_release', 'phys_hit']),
+      ...own(['ward_gain', 'ward_aura', 'phys_release', 'phys_hit', 'stomp_land', 'stomp_hit']),
     },
     moments: Object.fromEntries(Object.keys(moments).map((name) => [name, name])),
     families: {
@@ -36,7 +36,10 @@ const named = (() => {
         tick: 'arc_tick',
       },
     },
-    skills: { 'skill.ward': { gain: 'ward_gain', aura: 'ward_aura' } },
+    skills: {
+      'skill.ward': { gain: 'ward_gain', aura: 'ward_aura' },
+      'skill.stomp': { land: 'stomp_land', hit: 'stomp_hit' },
+    },
   });
 })();
 
@@ -53,10 +56,12 @@ const blow = (over: Partial<CombatEventMessage>): CombatEventMessage => ({
 let nowMs = 0;
 let effects: ActionEffects;
 let log: string[];
+let headings: (number | undefined)[];
 
 beforeEach(() => {
   nowMs = 1000;
   log = [];
+  headings = [];
   const world: ActionWorld = {
     bodyOf: (id) =>
       ({
@@ -86,6 +91,7 @@ beforeEach(() => {
   const end = stage.end.bind(stage);
   vi.spyOn(stage, 'play').mockImplementation((look, body, at, options) => {
     say('play', look, options?.delayS);
+    headings.push(options?.heading);
     play(look, body, at, options);
   });
   vi.spyOn(stage, 'fly').mockImplementation((look, ...rest) => {
@@ -144,6 +150,33 @@ describe('ActionEffects', () => {
       'play phys_release',
       'play phys_hit +100',
     ]);
+  });
+
+  it('one swing that hits three is one swing, through the middle of them (R2.1)', () => {
+    const sweep = [WOLF, FAR_WOLF, FRIEND].map((dst) => blow({ dst, skill: 'skill.blow' }));
+    expect(told(...sweep).filter((line) => line.includes('release'))).toHaveLength(1);
+    expect(headings[0]).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('a mark strikes out of the ground: at its place, and nobody swings (R2.1)', () => {
+    effects.atPlace('skill.stomp', 4, 4, 1);
+    expect(log.splice(0)).toEqual(['play stomp_land']);
+    const struck = blow({ src: WOLF, dst: ME, skill: 'skill.stomp', mark: true });
+    expect(told(struck)).toEqual(['play stomp_hit']);
+    // A skill without a look of its own there shows nothing.
+    effects.atPlace('skill.ward', 4, 4);
+    expect(log).toEqual([]);
+  });
+
+  it('a shield shines where it took something, whoever carries it (R2.1)', () => {
+    expect(told(blow({ src: WOLF, dst: ME, absorbed: 3 }))).toEqual([
+      'play absorbed +100',
+      'play claws',
+      'play hit +100',
+    ]);
+    expect(told(blow({ dst: FRIEND, absorbed: 9, dmg: 0, hazard: 'ember' }))[0]).toBe(
+      'play absorbed',
+    );
   });
 
   it('a skill lands when its bolt is there', () => {

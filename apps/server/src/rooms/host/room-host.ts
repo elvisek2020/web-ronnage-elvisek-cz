@@ -94,6 +94,8 @@ export interface RoomFeature<Loaded> {
   };
   /** Once, after the room's own handlers (the Schema entries of players and mobs exist before a feature runs). */
   subscribe?(): void;
+  /** Resolves when no write of the character is under way: a join waits for it before the `load` of this feature. */
+  idle?(characterId: string): Promise<void>;
   /** Before the spawn: what was read at the join; null = the load failed. `readAtMs` = just before the read. */
   stageJoin?(characterId: string, loaded: Loaded | null, readAtMs: number): void;
   /** The entity exists, `self` is not sent yet. `returning` = it left this room moments ago. */
@@ -110,7 +112,12 @@ export interface RoomFeature<Loaded> {
   left?(characterId: string, entity: EntityId): void;
   /** After `sim.step()`, before the projection and the owner messages of the room. */
   report?(report: TickReport): void;
-  /** End of the step, after the projection. */
+  /**
+   * After the projection of every step, for each character with a player at the other end, among the owner messages of
+   * the room (behind `sit_state`, before `skills`): send what is due, usually nothing.
+   */
+  ownerState?(member: Member): void;
+  /** End of the step, after `ownerState`. */
   afterStep?(): void;
   autosave?(): void;
   /** The zone closes: before anybody is despawned. */
@@ -248,6 +255,15 @@ export class RoomHost {
     );
   }
 
+  /** Never rejects; a feature without the hook has nothing to wait for. */
+  async idle(featureId: string, characterId: string): Promise<void> {
+    try {
+      await this.entries.find(({ id }) => id === featureId)?.part.idle?.(characterId);
+    } catch (err) {
+      this.failed(featureId, 'idle', err);
+    }
+  }
+
   spawned(characterId: string, entity: EntityId, returning: boolean): void {
     this.each('spawned', ({ part }) => part.spawned?.(characterId, entity, returning));
   }
@@ -269,6 +285,11 @@ export class RoomHost {
 
   report(report: TickReport): void {
     this.each('report', ({ part }) => part.report?.(report));
+  }
+
+  /** No-op without a member, like `release`. */
+  ownerState(member: Member | null): void {
+    if (member !== null) this.each('ownerState', ({ part }) => part.ownerState?.(member));
   }
 
   afterStep(): void {

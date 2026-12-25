@@ -39,6 +39,8 @@ export const TOUCH_I18N_KEYS = [
   'ui.touch.keys_tap_text',
   'ui.touch.keys_hold',
   'ui.touch.keys_hold_text',
+  'ui.touch.keys_page',
+  'ui.touch.keys_page_text',
   'ui.touch.keys_two',
   'ui.touch.keys_two_text',
   'ui.touch.keys_look',

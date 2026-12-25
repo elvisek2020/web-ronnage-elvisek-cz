@@ -35,6 +35,9 @@ import {
 } from '../inventory';
 import { PRESENCE_COMMANDS } from '../presence';
 import { isSitting, REST_COMMANDS, restModule } from '../rest';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { skillsModule } from '../skills';
 import { Position } from '../spatial';
 import { Mob, SPAWN_COMMANDS } from '../spawn';
@@ -422,7 +425,15 @@ describe('automatic pickup', () => {
   it('a seated character picks up without standing up', () => {
     const rabbit = m5Mob('mob.test_rabbit', RICH_TABLE.id);
     const sim = createTestSimulation({
-      modules: [...M5_MODULES, effectsModule, skillsModule, restModule],
+      modules: [
+        ...M5_MODULES,
+        effectsModule,
+        gmModule,
+        hazardsModule,
+        marksModule,
+        skillsModule,
+        restModule,
+      ],
       seed: 42,
       content: m5Content({
         mobs: [rabbit],

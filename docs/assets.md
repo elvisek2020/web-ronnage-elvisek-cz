@@ -95,7 +95,7 @@ Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `pa
 projektu místo stažení) a licenci `LicenseRef-RonnAge-NC` (práva vyhrazena, jen pro `own: true` a jen pro nekomerční užití, viz „Viditelná výbava“): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
-první vstup. Stav M6.3: 156 ikon, 1 MB (129 předmětů, 16 dovedností a akcí, 11 pro rozhraní).
+první vstup. Stav R2.1: 164 ikon, 1 MB (131 předmětů, 22 dovedností a akcí, 11 pro rozhraní).
 
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
 souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
@@ -191,6 +191,7 @@ střihy, zapsat je, spustit příkaz a **dát klipy poslechnout majiteli**: špa
 | `planned`       | (M4.3.1) plánovaný soubor bez dat: záznam manifestu `planned: true`, 0 B, nulové SHA-256, žádný soubor                                                                       |
 | `texture`       | obrázek → WebP (`image.px`, `quality`)                                                                                                                                       |
 | `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4, ikony M4.15, výbava M6.5) – jen se eviduje                                                                                 |
+| `sound`         | (R2.1) krátký zvuk složený z kusů nahrávek balíčků (`src/sounds.ts`, viz „Zvuky boje“); jen macOS                                                                            |
 | `font`          | písmo → podmnožina WOFF2 (latinka + čeština), u proměnných písem `axes`                                                                                                      |
 | `copy`          | kopie bajt po bajtu (licenční texty OFL)                                                                                                                                     |
 
@@ -282,6 +283,17 @@ Doplňky M4.3.1 (ADR 0017, `docs/milestones/M4.3.1.md` §3):
 - **Doručení:** vše pod `/game/` klient načítá s `?v=<prvních 8 znaků SHA-256>`; nginx posílá
   `Cache-Control: public, max-age=31536000, immutable`, `model/gltf-binary` a gzip. Textury jsou
   ve GLB vložené (žádné externí URI).
+
+## Zvuky boje (R2.1)
+
+Třináct krátkých zvuků `asset.sfx_*` (ohlášený útok, kameny, popel, trysk, past, štít, přerušení a nové dovednosti), dohromady 129 kB, skupina `lazy`. Jen z balíčků, které už hra má:
+rubberduck, artisticdude, starninjas (CC0). Staví je proces `sound`, vlastní výpočty nad `pcm.ts`, čte a píše `afconvert` (`src/codec.ts`), takže tentýž recept dá tytéž bajty.
+
+- **Vrstva** = kus souboru (`cut` v ms), `rate` (rychlost i výška), `reverse`, `gain_db`, `at_ms` (kdy začne), `fade_ms` (náběh a dojezd), `below_hz` a `above_hz`. Soubor jiného balíčku má
+  předponu `<balíček>:`.
+- Celek se zesílí jedním činitelem na `lufs`, ale jen kam pustí špička (`peak_db`); nic se nestlačuje, krátké křupnutí proto zůstane tišší.
+- Jen některé: `pnpm assets:build -- --only asset.sfx_sweep`. V pracovním stromu bez balíčků stačí na tu chvíli odkaz `assets/vendor`.
+- Poslechnout je musí člověk: měření řekne hlasitost a délku, ne jestli zvuk sedí.
 
 ## Rozpočty
 

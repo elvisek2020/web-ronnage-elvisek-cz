@@ -4,7 +4,7 @@
 # (line in the Deník).
 hazard.ember:
   name: Žhavá země
-  death: Dostala tě žhavá země. Přes praskliny přebíhej, nestůj v nich.
+  death: Dostala tě žhavá země. Přebíhej ji, nestůj na ní.
   journal: Tvoje postava zemřela na žhavé zemi.
 ui.hazard:
   # Tooltip of the chip.

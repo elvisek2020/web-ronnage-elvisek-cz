@@ -57,6 +57,11 @@ function hasWoundedFoe({ world, clock, content }: FightContext, entity: EntityId
   });
 }
 
+/** True while something attacks the entity or it attacks something, by blows, casts or poison (any side, any distance). */
+export function isFoughtOver(world: World, entity: EntityId): boolean {
+  return (sources.get(world) ?? []).some((goesOn) => goesOn(world, entity));
+}
+
 /**
  * True when the fight of a PLAYER ended early: `balance.regen.fight_over_s` passed since the last blow (dealt or taken, a miss
  * counts) and nothing alive fights on. Always false for creatures and in content without `fight_over_s`.
@@ -68,7 +73,7 @@ export function isFightOver(ctx: FightContext, entity: EntityId): boolean {
   const lastMs = world.get(entity, CombatClock)?.lastMs;
   if (lastMs === undefined || clock.nowMs - lastMs < overS * 1000) return false;
   if (hasWoundedFoe(ctx, entity)) return false;
-  return !(sources.get(world) ?? []).some((goesOn) => goesOn(world, entity));
+  return !isFoughtOver(world, entity);
 }
 
 /**

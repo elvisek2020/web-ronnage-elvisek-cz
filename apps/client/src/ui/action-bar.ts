@@ -14,11 +14,14 @@
  * The view models are pure and tested in node; the DOM part only renders them.
  * M4.10 (ADR 0036): a slot may hold a usable item (`{type: 'item', id}`); its view comes from
  * `hotbar-item-slot.ts` (icon, count in the bag, greyed at 0, the shared item cooldown).
+ * R2.1: a bar with more than ten places has pages (`hotbar-pages.ts`): the same ten slots show the places of the page that is
+ * shown, ten dots over them the other one. Whatever a slot does names the place on the whole bar.
  */
 import './styles/hotbar-items.css';
-import type { SkillCatalog, SkillIcon } from '@ronnage/content-schema';
+import { HOTBAR_PAGE_SLOTS, type SkillCatalog, type SkillIcon } from '@ronnage/content-schema';
 import type { HotbarDraughtKind, HotbarEntry, SitStateMessage } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../i18n/translator';
+import { keyOfPlace, pageOfPlace, pagesOf, placeOf, type PageTurn } from '../skills/bar-pages';
 import { skillOf } from '../skills/catalog';
 import { timerFraction, type Timer } from '../skills/skill-state';
 import { skillTooltipLines } from '../skills/skill-text';
@@ -33,6 +36,7 @@ import {
 } from './hotbar-item-slot';
 import type { DragLayer, DragPayload } from './drag';
 import { awayFrom, hotbarPayload } from './hotbar-drag';
+import { createPageSwitch, dotState } from './hotbar-pages';
 import { icon, type IconName } from './icons';
 import { restButtonModel } from './rest-model';
 
@@ -77,7 +81,7 @@ export interface SlotSweep {
 }
 
 export interface ActionSlotModel {
-  /** Position 1..slot count. */
+  /** Position 1..slot count (of the whole bar). */
   index: number;
   kind: 'attack' | 'sit' | 'skill' | 'empty' | 'item';
   icon: IconName | null;
@@ -105,6 +109,10 @@ export interface ActionSlotModel {
   locked: boolean;
   /** M4.16: the character walks into range for this skill (turning frame). */
   approaching?: boolean;
+  /** R2.1: this is the moment for it (`action-slot--calls`). */
+  calls?: boolean;
+  /** R2.1: it has just come to the bar by itself. */
+  fresh?: boolean;
   /** M4.10: the item of an item slot (icon, count, first stack), absent otherwise. */
   item?: ItemSlotView;
   /** M4.18: the slot holds „the best draught of this kind“ (`item` = the one it would drink now). */
@@ -128,8 +136,15 @@ export interface ActionBarState {
   // --- M7 ------------------------------------------------------------------------------------
   /** The bar's entries (`hotbar`, or the class default); its length is the slot count. */
   entries: readonly (HotbarEntry | null)[];
-  /** Display key of each slot's `hotbar_N` action (null = unbound). */
+  /** Display key of each `hotbar_N` action (null = unbound), the same on every page. */
   slotKeys: readonly (string | null)[];
+  /** R2.1: the page that is shown (0-based; absent = the first one) and the function that turns it (absent = no switch). */
+  page?: number;
+  turnPage?: ((page: number, how: PageTurn) => void) | null;
+  /** Display key of `hotbar_page`, null or absent = unbound. */
+  pageKey?: string | null;
+  /** R2.1: skills that have just come to the bar by themselves. */
+  fresh?: readonly string[];
   /** Display key of `skill_book` (empty slot hint), null = unbound. */
   skillBookKey: string | null;
   catalog: SkillCatalog | null;
@@ -142,12 +157,39 @@ export interface ActionBarState {
   casting: string | null;
   /** M4.16: skill the character walks into range for, absent or null = none. */
   approaching?: string | null;
+  /** R2.1: skills whose moment it is: an interrupt while the target casts something it breaks. Absent = none. */
+  calls?: readonly string[];
   /** Running cooldowns at the render moment (skill id → timer) and the global cooldown. */
   cooldowns: Readonly<Record<string, Timer>>;
   gcd: Timer | null;
   /** M4.10: inventory and item catalog for item slots (absent/null = item slots show no stock). */
   items?: ItemBarContext | null;
 }
+
+/**
+ * What the skills tell the bar when it changes (`CombatHud.setSkillContext`): any part of the state that is neither read every
+ * frame (`SkillHudSource.timers`) nor known by the HUD itself. A new part of the state needs no line anywhere else.
+ */
+export type SkillBarContext = Partial<
+  Omit<
+    ActionBarState,
+    | 'attackStyle'
+    | 'attackKey'
+    | 'sitKey'
+    | 'hasTarget'
+    | 'attackable'
+    | 'targetDead'
+    | 'autoAttacking'
+    | 'dead'
+    | 'sitState'
+    | 'mp'
+    | 'casting'
+    | 'approaching'
+    | 'calls'
+    | 'cooldowns'
+    | 'gcd'
+  >
+>;
 
 /** The bar without a skill catalog: empty slots. */
 export function fallbackEntries(slots = ACTION_BAR_SLOTS): (HotbarEntry | null)[] {
@@ -182,6 +224,10 @@ export function initialActionBarState(
 }
 
 const NO_M7 = { skillIcon: null, skillId: null, sweep: null, noMana: false, locked: false };
+
+/** Text of the key under a place (1-based), null = unbound. */
+const keyAt = (state: Pick<ActionBarState, 'slotKeys'>, index: number): string | null =>
+  state.slotKeys[keyOfPlace(index - 1)] ?? null;
 
 /** What attack and sit look like now, on their own button and on a slot of an older bar. */
 export function basicSlotModel(
@@ -221,7 +267,7 @@ export function basicSlotModel(
 /** Attack or sit on a slot of a bar stored before M4.18; its key is the one of the slot, else the action's own. */
 function actionSlot(state: ActionBarState, index: number, id: 'attack' | 'sit'): ActionSlotModel {
   const { statusKey, ...basic } = basicSlotModel(state, id);
-  const key = state.slotKeys[index - 1] ?? (id === 'attack' ? state.attackKey : state.sitKey);
+  const key = keyAt(state, index) ?? (id === 'attack' ? state.attackKey : state.sitKey);
   const attack = id === 'attack';
   const hint = attack ? 'ui.action_bar.attack_hint' : 'ui.rest.button_hint';
   const unbound = attack ? 'ui.action_bar.attack_hint_unbound' : 'ui.action_bar.sit_hint_unbound';
@@ -250,7 +296,7 @@ function emptySlot(state: ActionBarState, index: number): ActionSlotModel {
     icon: null,
     labelKey: 'ui.action_bar.slot_empty',
     // M4.9: the key shows on free slots too (dimmed), so the ten positions read as 1–9, 0.
-    keyHint: state.slotKeys[index - 1] ?? null,
+    keyHint: keyAt(state, index),
     tooltip: [
       state.catalog === null
         ? { key: 'ui.action_bar.empty_hint' }
@@ -326,11 +372,17 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
     skillIcon: entry.icon,
     skillId,
     labelKey: entry.nameKey,
-    keyHint: state.slotKeys[index - 1] ?? null,
+    keyHint: keyAt(state, index),
     tooltip,
     disabled: locked || state.dead || castingOther || noTarget,
     active: castingThis && !state.dead,
     approaching,
+    calls:
+      !locked &&
+      !state.dead &&
+      sweep?.kind !== 'cooldown' &&
+      state.calls?.includes(skillId) === true,
+    fresh: state.fresh?.includes(skillId) === true,
     pressed: null,
     sweep,
     noMana,
@@ -363,7 +415,7 @@ function itemSlot(state: ActionBarState, index: number, itemId: string): ActionS
     kind: 'item',
     icon: null,
     labelKey: item.nameKey ?? 'ui.action_bar.slot_empty',
-    keyHint: state.slotKeys[index - 1] ?? null,
+    keyHint: keyAt(state, index),
     tooltip,
     disabled: item.disabled,
     active: false,
@@ -429,7 +481,13 @@ export function slotTooltipText(
   model: ActionSlotModel,
   catalog: SkillCatalog | null,
   t: Translate,
+  /** Text of the key of the other page: a place on the second one is named with both. */
+  pageKey: string | null = null,
 ): string {
+  const key =
+    model.keyHint !== null && pageKey !== null && pageOfPlace(model.index - 1) > 0
+      ? t('ui.skillbar.keys', { page_key: pageKey, key: model.keyHint })
+      : model.keyHint;
   const translate = (line: TooltipLine) => {
     if (!line.keyParams) return t(line.key, line.params);
     const named: MessageParams = { ...line.params };
@@ -440,10 +498,7 @@ export function slotTooltipText(
   const entry = model.skillId === null ? undefined : skillOf(catalog, model.skillId);
   if (entry) {
     const [name = '', ...details] = skillTooltipLines(entry, t);
-    lines.push(
-      model.keyHint === null ? name : t('ui.skills.slot_skill_hint', { key: model.keyHint, name }),
-      ...details,
-    );
+    lines.push(key === null ? name : t('ui.skills.slot_skill_hint', { key, name }), ...details);
   }
   lines.push(...model.tooltip.map(translate));
   if (model.kind !== 'empty') lines.push(t('ui.bar_drag.slot_hint')); // M4.16
@@ -452,7 +507,7 @@ export function slotTooltipText(
 
 export interface ActionBarOptions {
   t: Translate;
-  /** Activates slot `slot` (0-based; key or click), whatever it holds. */
+  /** Activates slot `slot` (0-based place of the whole bar; key or click), whatever it holds. */
   activate: (slot: number) => void;
   /** M7: right click on a slot (0-based): clear it. */
   clear?: (slot: number) => void;
@@ -460,7 +515,7 @@ export interface ActionBarOptions {
   drop?: (slot: number, payload: DragPayload) => void;
   /** M4.16: dragging of this world visit (absent = none). */
   drag?: DragLayer;
-  /** Number of slots (default `ACTION_BAR_SLOTS`). */
+  /** Number of places on all pages (default `ACTION_BAR_SLOTS`). */
   slots?: number;
 }
 
@@ -468,7 +523,7 @@ export interface ActionBar {
   readonly element: HTMLElement;
   /** Renders the slots for a state (cheap; only changed attributes are written). */
   render(state: ActionBarState): void;
-  /** The slot element at a position 1..slot count (tests, focus). */
+  /** The slot element at a position 1..10 of the page (tests, focus). */
   slot(index: number): HTMLElement | undefined;
 }
 
@@ -482,8 +537,8 @@ interface SlotView {
   count: HTMLElement;
   /** M4.18: the star of „the best draught“. */
   best: HTMLElement;
-  iconKey: string;
-  model: ActionSlotModel | null;
+  /** Its icon now, null = none. */
+  art: HTMLElement | null;
 }
 
 function setAttr(element: HTMLElement, name: string, value: string | null): void {
@@ -517,6 +572,9 @@ function writeItemExtras(slot: HTMLElement, badge: HTMLElement, item: ItemSlotVi
   else slot.style.removeProperty('--rarity-color');
 }
 
+/** A click (and the right button) belongs to the press before it when it comes within this time (ms). */
+const PRESS_MS = 2000;
+
 /** Builds the bar (a labelled group of slots); call `render` to fill it. */
 export function createActionBar(options: ActionBarOptions): ActionBar {
   const { t } = options;
@@ -528,6 +586,10 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
   const views: SlotView[] = [];
   let catalog: SkillCatalog | null = null;
   const { drag } = options;
+  /** The page that is shown, the places of all pages, and the picture of each (a turn of the page builds nothing). */
+  let page = 0;
+  let models: readonly ActionSlotModel[] = [];
+  const arts = new Map<number, { key: string; art: HTMLElement | null }>();
   const entryOf = (model: ActionSlotModel | null | undefined): HotbarEntry | null => {
     if (!model || model.kind === 'empty') return null;
     if (model.draught) return { type: 'draught', id: model.draught };
@@ -536,7 +598,8 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
     return { type: 'action', id: model.kind === 'sit' ? 'sit' : 'attack' };
   };
   const away = (at: { x: number; y: number }) => awayFrom(element.getBoundingClientRect(), at);
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < Math.min(count, HOTBAR_PAGE_SLOTS); i += 1) {
+    const place = () => placeOf(page, i);
     const slot = el('button', {
       className: 'action-slot action-slot--empty',
       attrs: { type: 'button', 'data-slot': String(i + 1), 'data-hotbar-slot': String(i + 1) },
@@ -565,35 +628,53 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
     // A mouse click must not keep the focus on the slot (Space / Enter would press it again);
     // keyboard users still reach it with Tab.
     slot.addEventListener('mousedown', (event) => event.preventDefault());
-    slot.addEventListener('click', () => {
-      if (slot.getAttribute('aria-disabled') === 'true') return;
-      options.activate(i);
+    // R2.1: Shift may be let go between the press and what comes of it: what was pressed counts, not what lies there now.
+    let pressed: { place: number; atMs: number } | null = null;
+    slot.addEventListener('pointerdown', (event) => {
+      pressed = { place: place(), atMs: event.timeStamp };
+      pageSwitch?.touched();
+    });
+    const meant = (event: MouseEvent) => {
+      const at = pressed && event.timeStamp - pressed.atMs < PRESS_MS ? pressed.place : place();
+      pressed = null;
+      return at;
+    };
+    slot.addEventListener('click', (event) => {
+      const at = meant(event);
+      if (models[at]?.disabled !== false) return;
+      options.activate(at);
     });
     slot.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       if (event.pointerType === 'touch') return; // A long press of a finger is no right button.
-      if (views[i]?.model?.kind !== 'empty') options.clear?.(i);
+      const at = meant(event);
+      if (entryOf(models[at])) options.clear?.(at);
     });
+    /** Where the thing that is carried now was taken from (the page may turn meanwhile). */
+    let from = i;
     drag?.source(slot, {
       // A finger that slips while it uses a skill must not take it off the bar.
       finger: 'hold',
       payload: () => {
-        const entry = entryOf(views[i]?.model);
-        return entry && { entry, fromSlot: i };
+        // A finger rests before it lifts, the page may turn back under it.
+        from = pressed?.place ?? place();
+        const entry = entryOf(models[from]);
+        return entry && { entry, fromSlot: from };
       },
       picture: () => {
-        const model = views[i]?.model;
+        const model = models[from];
         return el('div', {}, model ? slotArt(model) : null);
       },
       outside: (_, at) => (away(at) ? 'remove' : 'nothing'),
       droppedOutside: (_, at) => {
-        if (away(at)) options.clear?.(i);
+        if (away(at)) options.clear?.(from);
       },
     });
     drag?.target(slot, {
-      accepts: (payload) => hotbarPayload(payload) !== null && payload.fromSlot !== i,
+      accepts: (payload) =>
+        hotbarPayload(payload) !== null && payload.fromSlot !== place() && place() < count,
       over: (on) => slot.classList.toggle('action-slot--drop', on),
-      drop: (payload) => options.drop?.(i, payload),
+      drop: (payload) => options.drop?.(place(), payload),
     });
     element.append(slot);
     views.push({
@@ -604,28 +685,84 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
       lock,
       count: countBadge,
       best,
-      iconKey: '',
-      model: null,
+      art: null,
     });
   }
+
+  // R2.1: the other page: the switch, and a dot over each slot.
+  let turn: ActionBarState['turnPage'] = null;
+  const pages = pagesOf(count);
+  const pageSwitch =
+    pages > 1 ? createPageSwitch({ t, drag, turn: (next, how) => turn?.(next, how) }) : null;
+  const dots = views.map(() => el('span', { className: 'bar-dot' }));
+  if (pageSwitch) {
+    const row = el('div', { className: 'bar-dots', attrs: { 'aria-hidden': 'true' } }, ...dots);
+    element.append(row, pageSwitch.element);
+  }
+  const renderPages = (state: ActionBarState) => {
+    if (!pageSwitch) return;
+    turn = state.turnPage ?? null;
+    if (element.dataset.page !== String(page + 1)) element.dataset.page = String(page + 1);
+    // An interrupt that lies on both pages calls on the one that is seen: two signs over each other say nothing more.
+    const callsHere = views.some((_, i) => models[placeOf(page, i)]?.calls === true);
+    const other = (i: number) => {
+      const model = models[placeOf(1 - page, i)];
+      return model?.calls === true && callsHere ? { ...model, calls: false } : model;
+    };
+    dots.forEach((dot, i) => {
+      const model = other(i);
+      if (model) artOf(placeOf(1 - page, i), model); // Loaded before the page turns.
+      // The sign of a call on the edge of the place reaches as high as its dot.
+      const covered = models[placeOf(page, i)]?.calls === true;
+      const now = model && !covered ? dotState(model) : 'empty';
+      if (dot.dataset.state !== now) dot.dataset.state = now;
+    });
+    const all = dots.map((_, i) => other(i));
+    const pageKey = state.pageKey ?? null;
+    pageSwitch.render(
+      page,
+      pageKey === null
+        ? t('ui.skillbar.switch')
+        : t('ui.skillbar.switch_key', { page_key: pageKey }),
+      all.some((model) => model?.calls === true),
+      all.some((model) => model?.fresh === true),
+    );
+  };
+
+  /** The picture of a place, built once for what lies there. */
+  const artOf = (place: number, model: ActionSlotModel): HTMLElement | null => {
+    const key = model.item ? model.item.itemId : (model.skillId ?? model.icon ?? '');
+    const known = arts.get(place);
+    if (known?.key === key) return known.art;
+    const art = slotArt(model);
+    arts.set(place, { key, art });
+    return art;
+  };
 
   return {
     element,
     render(state) {
       catalog = state.catalog;
-      const models = actionBarModel(state);
-      models.forEach((model, i) => {
-        const view = views[i];
-        if (!view) return;
+      page = pageSwitch ? (state.page ?? 0) : 0;
+      models = actionBarModel(state);
+      views.forEach((view, i) => {
+        const model = models[placeOf(page, i)];
         const slot = view.element;
-        const iconKey = model.item ? model.item.itemId : (model.skillId ?? model.icon ?? '');
-        if (view.iconKey !== iconKey) {
-          slot.querySelector('.action-slot__icon')?.remove();
-          const art = slotArt(model);
-          if (art) slot.prepend(art);
-          view.iconKey = iconKey;
-          slot.dataset.icon = model.item?.icon ?? model.skillIcon ?? model.icon ?? '';
+        slot.classList.toggle('action-slot--beyond', !model);
+        // The place that is empty in the hand, also after the page turned.
+        const lifted = drag?.current?.fromSlot;
+        if (lifted !== undefined) {
+          slot.classList.toggle('drag-source--lifted', lifted === placeOf(page, i));
         }
+        if (!model) return;
+        const art = artOf(placeOf(page, i), model);
+        if (view.art !== art) {
+          view.art?.remove();
+          if (art) slot.prepend(art);
+          view.art = art;
+        }
+        const drawing = model.item?.icon ?? model.skillIcon ?? model.icon ?? '';
+        if ((slot.dataset.icon ?? '') !== drawing) slot.dataset.icon = drawing;
         // M4.10: item slot extras (count badge, rarity colour, greyed when none is left).
         writeItemExtras(slot, view.count, model.item ?? null);
         view.best.hidden = model.draught === undefined;
@@ -635,7 +772,7 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         }
         setAttr(slot, 'data-skill', model.skillId);
         setAttr(slot, 'aria-label', t(model.labelKey));
-        const title = slotTooltipText(model, catalog, t);
+        const title = slotTooltipText(model, catalog, t, state.pageKey ?? null);
         if (slot.title !== title) slot.title = title;
         setText(view.key, model.keyHint ?? '');
         view.key.hidden = model.keyHint === null;
@@ -646,6 +783,8 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         slot.classList.toggle('action-slot--no-mana', model.noMana);
         const approaching = model.approaching === true; // M4.16
         slot.classList.toggle('action-slot--approach', approaching);
+        slot.classList.toggle('action-slot--calls', model.calls === true);
+        slot.classList.toggle('action-slot--fresh', model.fresh === true);
         setAttr(slot, 'aria-description', approaching ? t('ui.skill_approach.walking') : null);
         slot.classList.toggle('action-slot--locked', model.locked);
         view.lock.hidden = !model.locked;
@@ -657,8 +796,8 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         const seconds = sweep?.seconds ?? null;
         view.seconds.hidden = seconds === null;
         setText(view.seconds, seconds === null ? '' : String(seconds));
-        view.model = model;
       });
+      renderPages(state);
     },
     slot(index) {
       return views[index - 1]?.element;

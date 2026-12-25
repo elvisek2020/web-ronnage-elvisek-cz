@@ -335,8 +335,21 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/rubberduck-80-rpg-sfx.txt`
 - Soubory:
+  - `audio/sfx/absorb.m4a` (zvuk) – a blow slides off a shield: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/ash_land.m4a` (zvuk) – ash and embers flare up: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/cast_broken.m4a` (zvuk) – a dry crack: a cast is broken: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/charge.m4a` (zvuk) – a heavy body runs past: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/crit.ogg` (zvuk) – unchanged
   - `audio/sfx/death.ogg` (zvuk) – unchanged
+  - `audio/sfx/hush.m4a` (zvuk) – a rune that swallows every other sound: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/mark_warn.m4a` (zvuk) – the ground begins to stir: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/rune_shield.m4a` (zvuk) – a shell of light closes: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/shield_knock.m4a` (zvuk) – the shield of a warden against a body: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/stance.m4a` (zvuk) – feet dig in, armour settles: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/stones_land.m4a` (zvuk) – stones and a heavy blow on the ground: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/sweep.m4a` (zvuk) – a wide swing: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/trap_lay.m4a` (zvuk) – a rune is written into the ground: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/trap_snap.m4a` (zvuk) – a trap closes: layered and filtered, OGG and WAV → AAC
   - `audio/ui/coins_1.m4a` (zvuk) – OGG → AAC (Safari)
   - `audio/ui/coins_2.m4a` (zvuk) – OGG → AAC (Safari)
   - `audio/ui/coins_3.m4a` (zvuk) – OGG → AAC (Safari)
@@ -398,7 +411,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
   - `game/icons/item/` (počet obrázků: 131)
-  - `game/icons/skill/` (počet obrázků: 16)
+  - `game/icons/skill/` (počet obrázků: 22)
   - `game/icons/ui/` (počet obrázků: 11)
 
 ### Malované portréty obyvatel – RonnAge

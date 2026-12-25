@@ -20,3 +20,4 @@ xp: 400
 sp: 30
 drop_table: drop.ancient_stoneshell
 respawn_s: 300
+skills: [skill.stone_rain]

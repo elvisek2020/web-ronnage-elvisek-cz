@@ -2,7 +2,7 @@ import type { AutoAttackMessage, CombatEventMessage } from '@ronnage/protocol';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
-import { AIM, type Aim } from '../../host/tokens';
+import { AIM, FIRST_STEPS, type Aim } from '../../host/tokens';
 import type { TabCandidate } from '../../util/tab-target';
 import { combatFeature } from './feature';
 
@@ -18,6 +18,8 @@ let now: number;
 let around: TabCandidate[];
 let target: number | null;
 let sent: string[];
+let attacked: ReturnType<typeof vi.fn>;
+let sounds: ReturnType<typeof vi.fn>;
 const controls = { nextAttacker: true };
 const SELF = 7;
 const me = { id: SELF, dead: false, fighting: true, pose: () => ({ x: 0, z: 0, heading: 0 }) };
@@ -39,13 +41,18 @@ beforeEach(() => {
   around = [];
   target = null;
   sent = [];
+  attacked = vi.fn();
+  sounds = vi.fn();
   controls.nextAttacker = true;
   me.dead = false;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   part = combatFeature.create({
     notice,
     me,
-    use: (token: unknown) => (token === AIM ? aim : undefined),
+    use: (token: unknown) =>
+      token === AIM ? aim : token === FIRST_STEPS ? { attacked } : undefined,
+    audio: { combatEvents: sounds },
+    around: { player: () => null, mob: (id: number) => mobs.get(id) ?? null },
     settings: { get: () => ({ controls }) },
     hud: { element: { closest: () => null, querySelectorAll: () => [] } },
     world: {
@@ -153,6 +160,40 @@ it('says it also after a second attack on the same target, which the server does
   expect(notice).not.toHaveBeenCalled();
   pass(1000);
   expect(notice.mock.calls).toEqual([[TEXT]]);
+});
+
+it('tells the guide of an attack the player ordered, never of one the server took up again (R2.1)', () => {
+  // A walk out of a mark ends it, the server goes on by itself.
+  say({ target: WOLF });
+  expect(attacked).not.toHaveBeenCalled();
+  for (const kind of ['attack', 'skill', 'skill_walk'] as const) {
+    attacked.mockClear();
+    part.otherIntent?.(kind);
+    say({ target: WOLF });
+    // Its own blows go on after a cast for himself.
+    say({ target: null });
+    say({ target: WOLF });
+    expect(attacked).toHaveBeenCalledTimes(2);
+    part.otherIntent?.('steer');
+    say({ target: null });
+    say({ target: WOLF });
+    expect(attacked).toHaveBeenCalledTimes(2);
+  }
+});
+
+it('sounds: a blow yes, healing no', () => {
+  const blow = { src: WOLF, dst: SELF, dmg: 4, crit: false, miss: false, killed: false };
+  const heal = { ...blow, src: SELF, heal: true };
+  part.hears?.combat_events?.({ tick: 1, events: [heal] });
+  expect(sounds).not.toHaveBeenCalled();
+  part.hears?.combat_events?.({ tick: 2, events: [blow, heal] });
+  expect(sounds).toHaveBeenCalledExactlyOnceWith(
+    { tick: 2, events: [blow] },
+    SELF,
+    expect.any(Function),
+  );
+  const whoIs = sounds.mock.calls[0]![2] as (id: number) => unknown;
+  expect(whoIs(WOLF)).toBe(mobs.get(WOLF));
 });
 
 describe('the next attacker', () => {

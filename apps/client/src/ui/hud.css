@@ -540,17 +540,19 @@ html.is-touch .hud:has(.screen--world) .hud__version {
   top: 144px;
 }
 
-/* The target frame (top 52 px, 74 px with its aggro line) sits over that spot: while it is shown the
-   messages ("Dovednost se ještě obnovuje.") move under it. A margin, so the offsets of the
-   maintenance and event banners stay valid. M4.13: a cast bar and up to two rows of effect icons
-   (eight in a row; styles/skills.css) make the frame taller, the messages move with it. */
-.screen--world:has(.hud__target:not([hidden])) :is(.hud__notice, .hud__toast) {
-  z-index: 1;
-  margin-top: calc(50px + var(--target-cast, 0px) + var(--target-effects, 0px));
+/* R2.1: under the name of an area, which has the same place in a low window (styles/nav.css). */
+:is(.hud__notice, .hud__toast) {
+  margin-top: var(--under-area, 0px);
 }
 
-.screen--world:has(.hud__target:not([hidden]) .cast-bar--target:not([hidden])) {
-  --target-cast: 16px;
+/* The target frame (top 52 px, 74 px with its aggro line) sits over that spot: while it is shown the
+   messages ("Dovednost se ještě obnovuje.") move under it. A margin, so the offsets of the
+   maintenance and event banners stay valid. M4.13: up to two rows of effect icons (eight in a row;
+   styles/skills.css) make the frame taller, the messages move with it. R2.1: a cast bar does not,
+   it takes the row of the aggro line (styles/fights.css). */
+.screen--world:has(.hud__target:not([hidden])) :is(.hud__notice, .hud__toast) {
+  z-index: 1;
+  margin-top: max(50px + var(--target-effects, 0px), var(--under-area, 0px));
 }
 
 .screen--world:has(.hud__target:not([hidden]) .effect-row--target:not([hidden])) {
@@ -674,7 +676,10 @@ html.is-touch .hud:has(.screen--world) .hud__version {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 240px;
+  /* As wide as a long name asks for, so that it stays on one line. */
+  width: max-content;
+  min-width: 240px;
+  max-width: 300px;
   transform: translateX(-50%);
 }
 
@@ -686,6 +691,8 @@ html.is-touch .hud:has(.screen--world) .hud__version {
 }
 
 .target__level {
+  flex: none;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--hud-muted);
 }

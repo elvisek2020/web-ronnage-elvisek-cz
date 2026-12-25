@@ -1,6 +1,6 @@
 import { resolveAttack } from '@ronnage/shared';
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
-import { isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
+import { isDashing, isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
 import {
   applyDamage,
@@ -40,10 +40,11 @@ function swing(ctx: SimContext, src: EntityId, dst: EntityId, stats: CombatStats
   bus.emit('combat.attack_resolved', {
     src,
     dst,
-    dmg: outcome.dmg,
+    dmg: outcome.dmg - outcome.absorbed,
     crit: outcome.crit,
     miss: outcome.miss,
     killed: outcome.killed,
+    ...(outcome.absorbed > 0 ? { absorbed: outcome.absorbed } : {}),
   });
   if (outcome.miss) {
     markInCombat(ctx, src, dst);
@@ -96,6 +97,8 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
     stopAutoAttack(ctx, attacker, 'target_died');
     return;
   }
+  // R2.1: it runs past or up to somebody with a skill; the attack goes on where the run ends.
+  if (isDashing(world, attacker)) return;
   // 2. in reach: halt, face, swing
   const reach = reachOf(stats, ctx);
   if (d <= reach) {

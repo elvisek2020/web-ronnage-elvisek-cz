@@ -28,7 +28,8 @@ import {
 } from '../../input/keymap';
 import type { ClientSettings } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
-import { FINGER_GESTURES, isFixedKey } from '../controls-model';
+import { secondPageNeeded } from '../../skills/bar-pages';
+import { fingerGestures, isFixedKey } from '../controls-model';
 import { button, el } from '../dom';
 import './finger-guide.css';
 import { settingsCard, settingsColumns } from './settings-layout';
@@ -95,7 +96,7 @@ function fingerGuide(t: Translate): HTMLElement {
     el(
       'dl',
       { className: 'finger-guide' },
-      ...FINGER_GESTURES.flatMap((id) => [
+      ...fingerGestures(secondPageNeeded()).flatMap((id) => [
         el('dt', { text: t(`ui.touch.keys_${id}`) }),
         el('dd', { text: t(`ui.touch.keys_${id}_text`) }),
       ]),

@@ -21,6 +21,8 @@ import { movementModule } from '../modules/movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../modules/presence';
 import { progressionModule } from '../modules/progression';
 import { restModule } from '../modules/rest';
+import { hazardsModule } from '../modules/hazards';
+import { marksModule } from '../modules/marks';
 import { skillsModule } from '../modules/skills';
 import { spatialModule } from '../modules/spatial';
 import { spawnModule } from '../modules/spawn';
@@ -68,6 +70,8 @@ export const WORLD_TEST_MODULES: readonly GameModule[] = [
   effectsModule,
   progressionModule,
   skillsModule,
+  hazardsModule,
+  marksModule,
   aiModule,
   locomotionModule,
   restModule,

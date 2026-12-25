@@ -83,8 +83,12 @@ export interface Intents {
    */
   start(kind: IntentKind, send: (seq: number) => boolean): number | null;
   readonly approach: MoveIntentSource;
-  /** Another message began one: whatever was under way before it is over. */
-  began(kind: 'staff_jump'): void;
+  /** Another message or the server began one: whatever was under way before it is over. */
+  began(kind: 'cast' | 'staff_jump'): void;
+  began(kind: 'skill_walk', seq: number): void;
+  /** The newest number; answers to older ones are old news. */
+  readonly latest: number;
+  isOld(seq: number): boolean;
 }
 
 export interface IntentParts {

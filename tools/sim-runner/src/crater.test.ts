@@ -1,7 +1,7 @@
 /**
  * M4.18 (docs/milestones/M4.18.md §2.5): the fights on the floor of Popelný kotel stay fair although its cracks burn. Both
  * classes at the level of the quest, in the gear of the shop, against the foreman and the ash lord at their real place;
- * the player starts on any side and steps off a crack within a second.
+ * the player starts on any side and steps off a crack within a second. R2.1: he leaves four of five marks on the ground.
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
@@ -63,6 +63,7 @@ describe('fights in the crater (M4.18)', () => {
           draughts: 3,
           anySide: true,
           stepsOffAfterMs: 800,
+          dodge: 0.8,
           seed,
         });
       });

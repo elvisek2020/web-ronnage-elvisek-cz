@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOW_HP_PCT, gaugeDigits, gaugeModel, lowHpNotice } from './vital-gauge';
+import { LOW_HP_PCT, gaugeDigits, gaugeModel, lowHpNotice, shieldPiece } from './vital-gauge';
 
 describe('gaugeModel (M4.9 gauges, M4.11 horizontal bars)', () => {
   it('maps the value to a 0..1 liquid level', () => {
@@ -44,5 +44,16 @@ describe('gaugeModel (M4.9 gauges, M4.11 horizontal bars)', () => {
     expect(gaugeDigits(gaugeModel('mp', 9, 12))).toBe(2);
     expect(gaugeDigits(gaugeModel('hp', 0, 12345))).toBe(5);
     expect(gaugeDigits(gaugeModel('hp', 0, 0))).toBe(1);
+  });
+});
+
+describe('shieldPiece (R2.1)', () => {
+  it('lies behind the health, over its end when there is no room, and never leaves the bar', () => {
+    expect(shieldPiece({ value: 100, max: 200 }, 50)).toEqual({ from: 0.5, to: 0.75 });
+    expect(shieldPiece({ value: 180, max: 200 }, 50)).toEqual({ from: 0.75, to: 1 });
+    expect(shieldPiece({ value: 200, max: 200 }, 900)).toEqual({ from: 0, to: 1 });
+    expect(shieldPiece({ value: 100, max: 200 }, 0)).toBeNull();
+    expect(shieldPiece({ value: 0, max: 0 }, 50)).toBeNull();
+    expect(shieldPiece({ value: 1, max: 2 }, Number.NaN)).toBeNull();
   });
 });

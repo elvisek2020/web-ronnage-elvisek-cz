@@ -1,4 +1,4 @@
-import { HOTBAR_SLOT_BOUNDS } from '@ronnage/content-schema';
+import { HOTBAR_PAGE_SLOTS } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import {
   FIXED_CONTROLS,
@@ -43,19 +43,12 @@ describe('registry', () => {
     expect(defaults.attack).toEqual(['KeyE', null]);
     expect(defaults.run_hold).toEqual([null, null]);
     const used = actionsByCode(defaults);
-    for (const letter of [
-      'KeyQ',
-      'KeyB',
-      'KeyG',
-      'KeyO',
-      'KeyP',
-      'KeyU',
-      'KeyN',
-      'ShiftLeft',
-      'ShiftRight',
-    ]) {
+    for (const letter of ['KeyQ', 'KeyB', 'KeyG', 'KeyO', 'KeyP', 'KeyU', 'KeyN']) {
       expect(used.has(letter), letter).toBe(false);
     }
+    // R2.1: Shift shows the other page of the bar.
+    expect(used.get('ShiftLeft')).toEqual(['hotbar_page']);
+    expect(used.get('ShiftRight')).toEqual(['hotbar_page']);
     expect(defaults.tab_target).toEqual(['Tab', null]);
     expect(defaults.character).toEqual(['KeyC', null]);
     expect(defaults.camera_left).toEqual([null, 'ArrowLeft']);
@@ -110,8 +103,8 @@ describe('chat collapse key', () => {
 });
 
 describe('M7 keys', () => {
-  it('ships one slot key action per allowed hotbar slot (HOTBAR_SLOT_BOUNDS.max)', () => {
-    expect(HOTBAR_KEY_ACTIONS).toHaveLength(HOTBAR_SLOT_BOUNDS.max);
+  it('ships one slot key action per place of a page (HOTBAR_PAGE_SLOTS)', () => {
+    expect(HOTBAR_KEY_ACTIONS).toHaveLength(HOTBAR_PAGE_SLOTS);
   });
 
   it('hotbar_1..10 (1–9, 0) and target_attacker (T) are combat presses, skill_book (K) interface', () => {

@@ -61,3 +61,10 @@ Po hraní s novými klávesami majitel určil výchozí sadu podle svého nastav
 a bez migrace: uložené klávesy hráčů zůstávají, novou sadu dá tlačítko „Výchozí klávesy“ (M4.18 doplnil `E` těm, kdo měli útok
 bez klávesy a sadu neměnili, [ADR 0072](0072-basic-actions-default-bar.md)). „Původní klávesy“ (sada před M4.16)
 se nemění. Výchozí hodnoty předchozího vydání drží `M416_DEFAULTS` v `keymap.ts`, dál je používá migrace na verzi 7.
+
+## Dodatek 25. 12. 2026 (R2.1): `Shift` ukazuje druhou stránku lišty
+
+Druhá řada lišty, kvůli které je `Shift` od M4.16 volný, je tu: akce `hotbar_page` ukazuje druhých deset pozic, **dokud je držená**
+([R2](../milestones/R2.md) §6.3). Podržení, ne přepnutí: stránka, která zůstane otočená, stojí v boji víc než prst navíc, a kdo ji chce nechat, klikne
+na přepínač `1 | 2`. „Původní klávesy“ běží se `Shift`, tam akce klávesu nemá. Nastavení v8 dá `Shift` jen tomu, komu ho nepoužívá nic jiného.
+Pět rychlých stisků `Shift` za sebou otevře ve Windows dotaz funkce Jedním prstem; držení ne, a klávesu jde změnit.

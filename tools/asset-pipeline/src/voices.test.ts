@@ -21,10 +21,9 @@ import {
   voiceRecipes,
   VOICES_PACK,
 } from './recipes';
+import { type Codec, macCodec, withoutTimes } from './codec';
 import {
   checkVoices,
-  type Codec,
-  macCodec,
   makeVoices,
   misplacedWords,
   probeRecording,
@@ -32,7 +31,6 @@ import {
   VOICE_LUFS,
   VOICE_PEAK_DB,
   VOICES_MAX_BYTES,
-  withoutTimes,
   writeVoices,
 } from './voices';
 

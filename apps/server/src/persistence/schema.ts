@@ -191,6 +191,12 @@ export const character = pgTable(
     inventoryVersion: integer('inventory_version').notNull().default(0),
     /** M5: when the class starter kit was granted (null = not yet; granted on the first load). */
     starterKitAt: timestamp('starter_kit_at', { withTimezone: true }),
+    /**
+     * R2.1 (migration 0019_r2_hotbar_pages): how many skills of the class list the stored action bar was offered. The
+     * default is `FIRST_SKILLS` of @ronnage/shared (a test compares them): those lie on every default bar. Written only
+     * with the bar.
+     */
+    skillsOffered: smallint('skills_offered').notNull().default(5),
     version: integer('version').notNull().default(1),
     /**
      * M4.11 (ADR 0042, migration 0013_m4_11_character_delete): soft delete. Null = live. A deleted
@@ -680,8 +686,8 @@ export type HotbarEntryType = (typeof HOTBAR_ENTRY_TYPES)[number];
 
 /**
  * M7 (ADR 0032): the action bar of a character, one row per slot (0-based, slot 0 = key 1).
- * A character without rows has the default bar (attack, then the class skills; M4.16: „sit“ is no longer
- * in it, migration 0016 stored the old default for the characters of that time); the first
+ * A character without rows has the default bar (`defaultBar` of @ronnage/shared; migration 0016 stored the older default
+ * for the characters of that time). R2.1: 20 slots, two pages of ten. The first
  * `hotbar_set` writes every slot of the bar in one transaction (cleared slots as `empty` with
  * ref ''), so "default" and "cleared" stay distinguishable. `ref` = `attack`/`sit` for actions,
  * the skill id for skills, the item id for items (M4.10). Rows are replaced as a whole bar (delete + insert), never updated in
@@ -700,7 +706,7 @@ export const characterHotbar = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.characterId, table.slot] }),
-    check('character_hotbar_slot_ck', sql`${table.slot} >= 0 and ${table.slot} < 12`),
+    check('character_hotbar_slot_ck', sql`${table.slot} >= 0 and ${table.slot} < 20`),
     check('character_hotbar_type_ck', sql`${table.type} in ('action', 'skill', 'empty', 'item')`),
   ],
 );

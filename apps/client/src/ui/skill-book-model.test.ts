@@ -156,5 +156,9 @@ describe('skill book cards (M4.9)', () => {
   it('formats the slots note', () => {
     expect(slotsText([], t)).toBeNull();
     expect(slotsText([1, 10], t)).toBe('ui.skills.on_slots{slots=1, 10}');
+    // R2.1: a place of the second page by its own number.
+    expect(slotsText([3, 11], t)).toBe(
+      'ui.skills.on_slots{slots=3, ui.skillbar.book_place{place=1}}',
+    );
   });
 });

@@ -16,6 +16,7 @@ import {
   DISCOVERY_STORE,
   EVENT_STORE,
   EVENTS_SETTINGS,
+  HOTBAR_STORE,
   INVENTORY_STORE,
   QUEST_STORE,
   TokenMap,
@@ -39,11 +40,11 @@ function production(leaveOut?: string): GameServerDeps {
   if (leaveOut !== 'events') stores.set(EVENT_STORE, createMemoryEventRepository());
   if (leaveOut !== 'discoveries') stores.set(DISCOVERY_STORE, createMemoryDiscoveryRepository());
   if (leaveOut !== 'quests') stores.set(QUEST_STORE, createMemoryQuestRepository());
+  if (leaveOut !== 'hotbars') stores.set(HOTBAR_STORE, createMemoryHotbarRepository());
   return {
     ...deps,
     requireStores: true,
     stores,
-    ...(leaveOut === 'hotbars' ? {} : { hotbars: createMemoryHotbarRepository() }),
   };
 }
 
@@ -54,7 +55,7 @@ describe('stores', () => {
       ['events', '"store.events" (events)'],
       ['discoveries', '"store.discoveries" (world)'],
       ['quests', '"store.quests" (quests)'],
-      ['hotbars', 'hotbars (the room)'],
+      ['hotbars', '"store.hotbars" (bar)'],
     ] as const) {
       expect(() => createGameServer(production(left)), left).toThrow(
         `stores are missing: ${named}`,
@@ -171,6 +172,7 @@ describe('messages', () => {
   it('are a command, or answered by a feature or the room itself', () => {
     const answered: ClientMessageType[] = [
       ...ROOM_MESSAGES.filter((type) => MESSAGE_COMMANDS[type] === undefined),
+      'hotbar_set',
       'waystone_travel',
       'set_look',
     ];

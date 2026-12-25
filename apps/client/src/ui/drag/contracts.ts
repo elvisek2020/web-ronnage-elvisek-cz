@@ -49,6 +49,8 @@ export interface DropTarget {
   /** Highlight on (true) and off. */
   over(on: boolean): void;
   drop(payload: DragPayload): void;
+  /** The drag is over in any way, wherever it was let go (R2.1: told to every target, after `drop`). */
+  ended?(): void;
 }
 
 export interface DragLayer {

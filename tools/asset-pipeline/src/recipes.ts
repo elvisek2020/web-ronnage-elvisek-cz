@@ -417,6 +417,35 @@ const ExistingProcess = z.strictObject({
   sources: z.array(z.string().min(1)).min(1),
 });
 
+/** One piece of a recording in a `sound` (sounds.ts). */
+const SoundLayerSchema = z.strictObject({
+  /** `<pack>:<path>` for a file of another pack. */
+  source: z.string().min(1),
+  /** Only this part of the file (ms). */
+  cut: z.tuple([z.number().min(0), z.number().positive()]).optional(),
+  /** Speed and pitch (1 = as recorded). */
+  rate: z.number().min(0.25).max(4).default(1),
+  reverse: z.boolean().default(false),
+  gain_db: z.number().min(-40).max(24).default(0),
+  /** Begins this long after the first one (ms). */
+  at_ms: z.number().min(0).max(3000).default(0),
+  /** Fading in and out (ms). */
+  fade_ms: z.tuple([z.number().min(0), z.number().min(0)]).default([1, 30]),
+  /** Only what lies below or above this pitch. */
+  below_hz: z.number().positive().optional(),
+  above_hz: z.number().positive().optional(),
+});
+export type SoundLayer = z.output<typeof SoundLayerSchema>;
+
+/** R2.1: a short sound laid together from pieces of the packs. */
+const SoundProcess = z.strictObject({
+  type: z.literal('sound'),
+  layers: z.array(SoundLayerSchema).min(1).max(6),
+  /** How loud the whole is (LUFS of one channel), as far as its highest peak allows. */
+  lufs: z.number().min(-40).max(-10).default(-19),
+  peak_db: z.number().min(-12).max(0).default(-1.5),
+});
+
 const FontProcess = z.strictObject({
   type: z.literal('font'),
   source: z.string().min(1),
@@ -490,6 +519,7 @@ export const ProcessSchema = z.discriminatedUnion('type', [
   AssemblyGltfProcess,
   TextureProcess,
   ExistingProcess,
+  SoundProcess,
   FontProcess,
   CopyProcess,
   FarTreeProcess,
@@ -673,6 +703,8 @@ export function recipeSources(process: Process): string[] {
           ...process.rings.flatMap((ring) => ring.sources),
         ]),
       ].sort();
+    case 'sound':
+      return [...new Set(process.layers.map(({ source }) => source))].sort();
     case 'existing':
     case 'planned':
       return [...process.sources];

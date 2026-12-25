@@ -22,6 +22,8 @@ import {
   skillRejectReasonOf,
   skillsMessageOf,
 } from '../src/rooms/skill-messages';
+import { combatEventOf } from '../src/rooms/combat-messages';
+import { burnEventOf } from '../src/rooms/zone-hazards';
 
 /** An active effect with plausible defaults (a 10 s pdef buff applied at t = 1000). */
 function effect(overrides: Partial<ActiveEffect> = {}): ActiveEffect {
@@ -209,6 +211,15 @@ describe('effects messages', () => {
       totalMs: 10_000,
       root: true,
     });
+    // R2.1
+    expect(
+      effectViewOf(effect({ kind: 'debuff', stagger: true, modifiers: [] }), 4000),
+    ).toMatchObject({ stagger: true, remainingMs: 7000 });
+  });
+
+  it('R2.1: a debuff that loses its root is another one', () => {
+    const web = effect({ kind: 'debuff', root: true });
+    expect(effectsDigest([web])).not.toBe(effectsDigest([{ ...web, root: false }]));
   });
 
   it('carries moveFactor only when given (own entity)', () => {
@@ -242,6 +253,37 @@ describe('combat_events entries of skills', () => {
       miss: false,
       killed: false,
     });
+  });
+
+  it('R2.1: tells what a shield took, and nothing without one', () => {
+    const hit = { src: 1, dst: 2, dmg: 4, crit: false, miss: false, killed: false };
+    const skill = { ...hit, skillId: 'skill.smoke' };
+    const tick = {
+      entity: 2,
+      source: 1,
+      skillId: 'skill.poison',
+      key: 'skill.poison#0',
+      kind: 'dot' as const,
+      amount: 4,
+      killed: false,
+    };
+    const burn = { entity: 2, hazard: 'ember', amount: 4, killed: false };
+    for (const entry of [
+      skillHitEventOf({ ...skill, absorbed: 9 }),
+      combatEventOf({ ...hit, absorbed: 9 }),
+      periodicEventOf({ ...tick, absorbed: 9 }),
+      burnEventOf({ ...burn, absorbed: 9 }),
+    ]) {
+      expect(entry).toMatchObject({ dmg: 4, absorbed: 9 });
+    }
+    for (const entry of [
+      skillHitEventOf(skill),
+      combatEventOf(hit),
+      periodicEventOf(tick),
+      burnEventOf(burn),
+    ]) {
+      expect(entry).not.toHaveProperty('absorbed');
+    }
   });
 
   it('marks heals and periodic ticks', () => {

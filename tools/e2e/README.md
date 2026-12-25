@@ -523,9 +523,9 @@ regenFactor: 3}` bez důvodu, vlastní `PlayerState.sitting` je `false`.
    `combat_events` se `skill: 'skill.heavy_blow'` a `src` = vlastní postava (při minutí nový pokus
    po přebití, nejvýš 3) a `skill_approach {approach: null}`; hned znovu → `skill_rejected cooldown`.
    Pak skript moba dorazí, aby odchod nebyl odchodem z boje.
-5. `hotbar_set` pozice 4 → útok, pozice 3 → prázdná, poslední pozice 9 (klávesa 0) → sednutí:
-   každá odpověď je celá `hotbar`; dovednost runového mága → `hotbar_rejected {reason:
-'not_class_skill'}`; pozice 10 → `hotbar_rejected {reason: 'slot_out_of_range'}`.
+5. `hotbar_set` pozice 3 → prázdná, pozice 5 → nejlepší lektvar many, poslední pozice obou stránek (9 a 19) → lektvar a čaj:
+   každá odpověď je celá `hotbar` (20 pozic); útok a sednutí → `hotbar_rejected {reason: 'basic_action'}`, dovednost
+   runového mága → `hotbar_rejected {reason: 'not_class_skill'}`.
 6. Odchod a nový vstup jiným spojením → `hotbar` je uložená lišta. Žádná zpráva `error` za celý
    scénář nepřijde.
 

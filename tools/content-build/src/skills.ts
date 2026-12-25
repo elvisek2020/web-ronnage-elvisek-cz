@@ -1,8 +1,8 @@
 /**
  * M7 (ADR 0031, docs/milestones/M7.md §7.1): cross checks of skills, class skill lists and mob
  * skills: references and bounds, plus the semantic rules of M7.md §7.1 (`checkSkillRules`):
- * no duplicate ids in a class skill list; mob skills are instant, aimed at an enemy and never
- * taunt (the mob AI has no cast bar and no friendly targets); every skill is used by at least one
+ * no duplicate ids in a class skill list; mob skills are aimed at an enemy and never taunt, a cast of a
+ * mob announces itself on the ground or can be interrupted (R2.1); every skill is used by at least one
  * class or mob (an orphan skill is dead content and usually a typo in a list). Content-build has
  * no warnings, these are errors. The "new class purely from YAML" acceptance test lives in
  * tools/sim-runner/src/new-class.test.ts.
@@ -15,6 +15,7 @@ import {
   type Skill,
 } from '@ronnage/content-schema';
 import { SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
+import { fairWarnMs, FIRST_SKILLS } from '@ronnage/shared';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 
@@ -74,6 +75,24 @@ export function checkSkills(input: SkillCheckInput): ContentIssue[] {
   return issues;
 }
 
+const slows = (effect: Skill['effects'][number]): boolean =>
+  effect.kind === 'debuff' && effect.modifiers.some(({ stat }) => stat === 'move_speed');
+
+/** R2.1 (docs/milestones/R2.md §2): whoever sees a mark can leave it. */
+function warningProblems(skill: Skill, mob: Mob, balance: Balance | undefined): string[] {
+  const { ground, cast_time_s } = skill;
+  if (!ground || !balance?.marks || cast_time_s === 0) return [];
+  const isPlain = mob.rank === 'normal' && mob.ai.leash_reset !== true;
+  const leastMs = fairWarnMs(
+    ground.shape,
+    balance.marks,
+    balance.movement.player_speed_mps,
+    isPlain,
+  );
+  if (Math.round(cast_time_s * 1000) >= leastMs) return [];
+  return [`must warn for at least ${leastMs / 1000} s (cast_time_s ${cast_time_s})`];
+}
+
 /**
  * M7.md §7.1 semantic rules. Skills that failed to load are skipped (their schema issue is
  * reported already); references to unknown skills are reported by `checkSkills` itself.
@@ -91,6 +110,24 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
         issues.push(issueAt(source, ['skills', i], `duplicate skill "${id}" in the class list`));
       }
       seen.add(id);
+      // R2.1: a player would hear `invalid` when he stands too close; the reason of its own comes with R2.2.
+      if (skills.get(id)?.value.effects.some(({ kind }) => kind === 'dash')) {
+        issues.push(
+          issueAt(source, ['skills', i], `"${id}" runs (dash): only creatures can do that yet`),
+        );
+      }
+      // R2.1: they go to the bars in this order, a later one would wait for all before it.
+      const level = (skill: string | undefined) =>
+        skills.get(skill ?? '')?.value.level_required ?? 0;
+      if (i > FIRST_SKILLS && level(id) > 0 && level(id) < level(value.skills[i - 1])) {
+        issues.push(
+          issueAt(
+            source,
+            ['skills', i],
+            `"${id}" is learned before the skill in front of it: new skills stand by level at the end`,
+          ),
+        );
+      }
     });
   }
 
@@ -105,18 +142,71 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
       const skill = skills.get(id);
       if (!skill) return;
       const problems: string[] = [];
-      if (skill.value.cast_time_s > 0) problems.push('must be instant (cast_time_s 0)');
+      const { ground, interruptible, cast_time_s } = skill.value;
+      if (cast_time_s > 0 && !ground && interruptible !== true) {
+        problems.push('must be instant (cast_time_s 0), have ground or be interruptible');
+      }
+      if (ground?.arm_s !== undefined) problems.push('must not lay a trap, it warns nobody');
       if (skill.value.target !== 'enemy') problems.push('must target an enemy');
       if (skill.value.effects.some((effect) => effect.kind === 'taunt')) {
         problems.push('must not taunt');
       }
+      if (skill.value.effects.some(slows)) {
+        problems.push(
+          'must not slow a player: the time to leave a mark counts with full walking speed',
+        );
+      }
+      problems.push(...warningProblems(skill.value, value, input.balance?.value));
       if (problems.length > 0) {
         issues.push(issueAt(source, ['skills', i], `mob skill "${id}" ${problems.join(', ')}`));
       }
     });
+    // R2.1: whoever is held in a mark could not leave it.
+    const own = value.skills.flatMap((id) => skills.get(id)?.value ?? []);
+    const mark = own.find(({ ground }) => ground);
+    const web = own.find(({ effects }) => effects.some((e) => e.kind === 'debuff' && e.root));
+    if (mark && web) {
+      issues.push(
+        issueAt(
+          source,
+          ['skills'],
+          `"${web.id}" roots and "${mark.id}" is a mark on the ground: never both in one creature`,
+        ),
+      );
+    }
   }
 
+  const grounds = input.balance?.value.hazards?.grounds ?? {};
   for (const { value, source } of skills.values()) {
+    // `balance.hazards` keeps whoever has just arrived safe, from marks too.
+    if (value.ground && input.balance) {
+      for (const part of ['marks', 'hazards'] as const) {
+        if (input.balance.value[part]) continue;
+        issues.push(issueAt(source, ['ground'], `ground needs balance.${part}`));
+      }
+    }
+    if (
+      value.ground?.leaves &&
+      [...classes.values()].some((c) => c.value.skills.includes(value.id))
+    ) {
+      issues.push(
+        issueAt(
+          source,
+          ['ground', 'leaves'],
+          'burning ground hurts players only: not for the skill of a class',
+        ),
+      );
+    }
+    const hazard = value.ground?.leaves?.hazard;
+    if (hazard !== undefined && input.balance && !Object.hasOwn(grounds, hazard)) {
+      issues.push(
+        issueAt(
+          source,
+          ['ground', 'leaves', 'hazard'],
+          `unknown ground "${hazard}" (balance.hazards)`,
+        ),
+      );
+    }
     if (!used.has(value.id)) {
       issues.push(issueAt(source, ['id'], `skill "${value.id}" is used by no class and no mob`));
     }

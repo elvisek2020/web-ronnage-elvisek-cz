@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { ContentBundle } from '@ronnage/content-schema';
 import { HOTBAR_REJECT_REASONS, SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
@@ -12,8 +13,9 @@ import {
   isClassSkill,
   isUsableItem,
   resolveHotbar,
-} from '../src/rooms/hotbar';
+} from '../src/features/bar/hotbar';
 import { TEST_BALANCE, TEST_CLASS } from './fixtures';
+import { hotbarRepositoryCases } from './hotbar-repository-cases';
 
 const WARDEN = 'class.test_warden';
 const MAGE = 'class.test_mage';
@@ -376,24 +378,20 @@ describe('hotbar messages and rows', () => {
 });
 
 describe('memory hotbar repository', () => {
-  it('round-trips whole bars, replaces them and can fail', async () => {
-    const repo = createMemoryHotbarRepository();
-    expect(await repo.load('c1')).toEqual([]);
-    await repo.save('c1', [ATTACK, null]);
-    expect(await repo.load('c1')).toEqual([
-      { slot: 0, type: 'action', ref: 'attack' },
-      { slot: 1, type: 'empty', ref: '' },
-    ]);
-    await repo.save('c1', [skill('skill.guard')]);
-    expect(await repo.load('c1')).toEqual([{ slot: 0, type: 'skill', ref: 'skill.guard' }]);
-    expect(await repo.load('c2')).toEqual([]);
+  hotbarRepositoryCases(() => ({
+    repo: createMemoryHotbarRepository(),
+    newCharacter: () => Promise.resolve(randomUUID()),
+  }));
 
+  it('can fail, then nothing is stored', async () => {
+    const repo = createMemoryHotbarRepository();
+    await repo.save('c1', [skill('skill.guard')], 6);
+    const before = await repo.load('c1');
     repo.failSaves = true;
-    await expect(repo.save('c1', [SIT])).rejects.toThrow('database unavailable');
-    expect(await repo.load('c1')).toEqual([{ slot: 0, type: 'skill', ref: 'skill.guard' }]);
+    await expect(repo.save('c1', [SIT], 7)).rejects.toThrow('database unavailable');
+    expect(await repo.load('c1')).toEqual(before);
     repo.failLoads = true;
     await expect(repo.load('c1')).rejects.toThrow('database unavailable');
-    expect(repo.saves).toHaveLength(3);
-    await expect(createMemoryHotbarRepository().save('c1', [])).rejects.toThrow();
+    expect(repo.saves).toHaveLength(2);
   });
 });

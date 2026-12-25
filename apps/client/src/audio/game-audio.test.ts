@@ -662,6 +662,34 @@ describe('one-shots', () => {
     expect(new Set(harness.requests)).toEqual(new Set(sfxUrls));
   });
 
+  it('fetches the late sounds some seconds after the entry, never on the first screen (R2.1)', async () => {
+    const manifest = testManifest();
+    manifest.sfx.trap_snap = { files: ['sfx/snap.ogg'], volume: 1, bus: 'sfx', late: true };
+    manifest.skills = { 'skill.snare': { land: 'trap_snap' } };
+    const harness = await unlocked({ manifest });
+    const asked = () => harness.requests.filter((url) => url.includes('snap')).length;
+    expect(asked()).toBe(0);
+    harness.audio.setScreen('world');
+    harness.audio.setZone({ spawnX: 0, spawnZ: 0 }, null);
+    harness.audio.setZone({ spawnX: 0, spawnZ: 0 }, null);
+    const waits = harness.timers.filter(({ delayMs }) => delayMs === 6000);
+    expect(waits).toHaveLength(1);
+    expect(asked()).toBe(0);
+    waits[0]!.callback();
+    await flush();
+    expect(asked()).toBe(1);
+    // At a place: as loud as it is near; a skill or a part without a sound is silent.
+    harness.audio.setSelfPosition(0, 0);
+    const playing = () => harness.context.playing('sfx/snap.ogg').length;
+    harness.audio.skillSound('skill.snare', 'land', { x: 100, z: 0 });
+    harness.audio.skillSound('skill.snare', 'lay', null);
+    harness.audio.skillSound('skill.other', 'land', null);
+    expect(playing()).toBe(0);
+    harness.audio.skillSound('skill.snare', 'land', { x: 3, z: 0 });
+    harness.audio.soundAt('trap_snap', null);
+    expect(playing()).toBe(2);
+  });
+
   it('plays UI sounds on the ui bus with their volume', async () => {
     const harness = await unlocked();
     harness.audio.ui('click');

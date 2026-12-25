@@ -77,7 +77,7 @@ v prostředí node; DOM (`ui/chat/*`) a CSS2D (`ChatBubbles`) jsou jen tenké le
 
 ## Psaní a klávesy
 
-- **Enter** nebo **NumpadEnter** (bez modifikátorů, ne opakovaně, ne při IME) otevře pole, **`/`**
+- **Enter** nebo **NumpadEnter** (bez Ctrl, Alt a Cmd, ne opakovaně, ne při IME; `Shift` smí být dole, v boji drží druhou stránku lišty) otevře pole, **`/`**
   ho otevře s `/` (povoleno i se Shiftem nebo AltGr). Platí jen ve světě bez otevřeného překryvu
   a herní nabídky (`App.inWorld`) a jen když fokus není ve widgetu (textové pole, tlačítko,
   odkaz, záložka): Enter na tlačítku zůstává tlačítku. `/` přiřazené v registru kláves herní akci

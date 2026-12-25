@@ -6,6 +6,7 @@ import {
   NEUTRAL_FACTORS,
   periodicAmount,
   resolveSkillDamage,
+  shieldAmount,
   skillHealAmount,
   type StatFactors,
 } from './skills';
@@ -397,5 +398,18 @@ describe('periodicAmount', () => {
         rules,
       ),
     ).toBe(combat.min_damage);
+  });
+});
+
+describe('shieldAmount', () => {
+  const caster = { pdef: 120, matk: 121 };
+  const effect = { power: 20, scaling: 0.6, stat: 'pdef' as const };
+
+  it('reads the stat the content names, whole points, never less than nothing', () => {
+    expect(shieldAmount(caster, effect)).toBe(92);
+    // 20 + 72.6
+    expect(shieldAmount(caster, { ...effect, stat: 'matk' })).toBe(93);
+    expect(shieldAmount({ pdef: -50, matk: 0 }, effect)).toBe(20);
+    expect(shieldAmount({ pdef: Number.NaN, matk: 0 }, effect)).toBe(0);
   });
 });

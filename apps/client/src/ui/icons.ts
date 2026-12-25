@@ -272,6 +272,20 @@ export const SKILL_ICON_PATHS: Readonly<Record<SkillIcon, readonly string[]>> = 
     'M12 7.5l3.2 1.3 1.3 3.2-1.3 3.2-3.2 1.3-3.2-1.3L7.5 12l1.3-3.2z',
     'M12 4.5l5.3 2.2 2.2 5.3-2.2 5.3-5.3 2.2-5.3-2.2L4.5 12l2.2-5.3z',
   ],
+  // R2.1: a shield that strikes; a wide arc; feet on firm ground; a crossed-out voice; a snare on the ground; a sphere.
+  slam: ['M4 4.5l7-1.5v18l-7-3.5z', 'M14.5 12h6.5M14 7l5-3M14 17l5 3'],
+  sweep: [
+    'M3 14.5a9.5 9.5 0 0 1 18 0',
+    'M6.5 16a5.75 5.75 0 0 1 11 0',
+    'M21 14.5l.5-4M21 14.5l-3.75-1',
+  ],
+  stance: ['M8.5 3v11L5 17h5.5V3M15.5 3v11l3.5 3h-5.5V3', 'M2.5 20.5h19'],
+  hush: ['M4 5h16v10h-8l-4 4v-4H4z', 'M9.5 7.75l5 4.5M14.5 7.75l-5 4.5'],
+  snare: [
+    'M12 20.5c5 0 9-1.6 9-3.5s-4-3.5-9-3.5S3 15.1 3 17s4 3.5 9 3.5z',
+    'M7 13.5V8M12 12V3.5M17 13.5V8',
+  ],
+  rune_shield: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 3l5 9-5 9-5-9z', 'M3 12h18'],
 };
 
 export type IconName = keyof typeof ICONS;

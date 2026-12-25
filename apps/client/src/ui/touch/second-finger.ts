@@ -14,9 +14,22 @@ interface Finger {
   readonly button: HTMLElement | null;
   readonly x: number;
   readonly y: number;
+  /** When it came down: the time the glass gave it, and when the page heard of it. */
+  readonly pressedAt: number;
+  readonly heardAt: number;
   /** Another finger was down at the same time. */
   shared: boolean;
 }
+
+/**
+ * Down and up in the same moment, by the glass and by the page: nobody's finger. The simulator puts such a touch before every
+ * second finger, and with it a switch turned twice. One of the two clocks is not enough: Safari sometimes gives both ends of a
+ * real tap the same time (measured), and a page that stood still hears of both at once.
+ */
+const isGhost = ({ pressedAt, heardAt }: Finger, { timeStamp }: PointerEvent): boolean =>
+  timeStamp === pressedAt && performance.now() - heardAt < GHOST_MS;
+/** Shorter (ms) than a tap: the page hears of the end of such a touch up to 24 ms after its beginning (measured). */
+const GHOST_MS = 30;
 
 const began = ({ x, y }: Finger, { clientX, clientY }: PointerEvent): boolean =>
   Math.hypot(clientX - x, clientY - y) <= TAP_MAX_TRAVEL_PX;
@@ -36,7 +49,14 @@ export function bindSecondFinger({ hud }: TouchPage): void {
       for (const finger of fingers.values()) finger.shared = true;
       const { target, pointerId, clientX: x, clientY: y } = event;
       const button = target instanceof Element ? target.closest<HTMLElement>(PRESSABLE) : null;
-      fingers.set(pointerId, { button, x, y, shared });
+      fingers.set(pointerId, {
+        button,
+        x,
+        y,
+        pressedAt: event.timeStamp,
+        heardAt: performance.now(),
+        shared,
+      });
     },
     true,
   );
@@ -61,7 +81,7 @@ export function bindSecondFinger({ hud }: TouchPage): void {
     (event) => {
       let finger = fingers.get(event.pointerId);
       fingers.delete(event.pointerId);
-      if (!finger?.shared) return;
+      if (!finger?.shared || isGhost(finger, event)) return;
       if (!began(finger, event)) {
         // Of two fingers of the simulator the one that is lifted first may get the number of the other (XCTest).
         const swapped = [...fingers].find(([, other]) => began(other, event));

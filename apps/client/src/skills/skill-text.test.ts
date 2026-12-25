@@ -73,6 +73,57 @@ describe('skill texts', () => {
     ]);
   });
 
+  it('R2.1: a line for each of the new kinds', () => {
+    const line = (effect: Parameters<typeof effectLines>[0]) => effectLines(effect, t);
+    expect(line({ kind: 'interrupt', staggerS: 2 })).toEqual([
+      'ui.skillbar.effect_interrupt{seconds=2}',
+    ]);
+    expect(line({ kind: 'shield', power: 20, scaling: 0.6, stat: 'pdef', durationS: 8 })).toEqual([
+      'ui.skillbar.effect_shield{seconds=8,power=20,scaling=60,stat=pdef}',
+    ]);
+    expect(line({ kind: 'cleanse', what: ['root', 'slow'], immuneS: 4 })).toEqual([
+      'ui.skillbar.effect_cleanse{what=both,kept=yes,seconds=4}',
+    ]);
+    expect(line({ kind: 'cleanse', what: ['slow'], immuneS: 0 })).toEqual([
+      'ui.skillbar.effect_cleanse{what=slow,kept=no,seconds=0}',
+    ]);
+    expect(line({ kind: 'dash', minM: 4 })).toEqual(['ui.skillbar.effect_dash{meters=4}']);
+    const area = { kind: 'cone', r: 3.5, deg: 140, max_targets: 4 } as const;
+    expect(line({ kind: 'damage', school: 'physical', power: 14, scaling: 0.9, area })).toEqual([
+      'ui.skills.effect_damage_physical{power=14,scaling=90}',
+      'ui.skillbar.area{shape=cone,meters=3.5,count=4}',
+    ]);
+  });
+
+  it('R2.1: a blow around the caster and a trap are not „Na sebe“, a cast that can be broken says so', () => {
+    const self = skill('skill.iron_skin');
+    const area = { kind: 'circle', r: 5, max_targets: 4 } as const;
+    const damage = { kind: 'damage', school: 'physical', power: 1, scaling: 1 } as const;
+    const target = (patch: object) => skillStatsLines({ ...self, ...patch }, t).at(-1);
+    expect(target({ effects: [{ ...damage, area }] })).toBe(
+      'ui.skillbar.target_area{shape=circle}',
+    );
+    const trap = {
+      ...self,
+      interruptible: true as const,
+      ground: { shape: { kind: 'circle', r: 2.5 }, at: 'self', arm_s: 1, wait_s: 20 } as const,
+      effects: [damage],
+    };
+    expect(target(trap)).toBe('ui.skillbar.target_ground');
+    expect(skillTooltipLines(trap, t).slice(4)).toEqual([
+      'ui.skillbar.trap{meters=2.5,arm=1,wait=20}',
+      'ui.skills.effect_damage_physical{power=1,scaling=100}',
+      'ui.skillbar.interruptible',
+    ]);
+    const mark = {
+      ...trap,
+      ground: { shape: { kind: 'line', len: 14, w: 3 }, at: 'self' } as const,
+    };
+    expect(skillTooltipLines(mark, t)[4]).toBe(
+      'ui.skillbar.ground{shape=line,meters=14,width=3,inner=0}',
+    );
+  });
+
   it('numbers line: no range for self skills, instant vs cast time', () => {
     expect(skillStatsLines(skill('skill.iron_skin'), t)).toEqual([
       'ui.skills.mp_cost{mp=8}',

@@ -33,6 +33,8 @@ export interface MovePath {
    * removes the path ends the route too. `movement.route` appends the next leg while walking.
    */
   route?: PathRoute;
+  /** R2.1: a straight run of a skill (`dash`), no wish to walk: an auto-attack survives it and waits for its end. */
+  dash?: true;
 }
 
 /** M4.15: the not yet planned rest of a walk (docs/modules/movement.md, „Dlouhé cesty“). */

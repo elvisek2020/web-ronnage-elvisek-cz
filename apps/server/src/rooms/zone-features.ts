@@ -24,6 +24,7 @@ import {
   DISCOVERY_STORE,
   EVENT_STORE,
   EVENTS_SETTINGS,
+  HOTBAR_STORE,
   INVENTORY_STORE,
   PROGRESS_SAVES,
   type ProgressSaves,
@@ -42,8 +43,8 @@ export interface ZoneFeatureDeps {
   readonly logger: Logger;
   readonly metrics: ServerMetrics;
   /**
-   * Stores of the features by token, one line each in index.ts. `events`, `discoveries` and `quests` below are the
-   * same stores by name, as the fixtures hand them in; the same one twice is an error.
+   * Stores of the features by token, one line each in index.ts. `events`, `discoveries`, `quests` and `hotbars` below
+   * are the same stores by name, as the fixtures hand them in; the same one twice is an error.
    */
   readonly stores?: TokenMap;
   /**
@@ -68,6 +69,8 @@ export interface ZoneFeatureDeps {
   readonly discoveries?: DiscoveryRepository;
   /** M6.1 (ADR 0051): stored quest logs (tables `character_quest`, `character_quest_done`). */
   readonly quests?: QuestRepository;
+  /** M7 (ADR 0032): stored action bars (table `character_hotbar`). */
+  readonly hotbars?: HotbarRepository;
 }
 
 const DEFAULT_EVENTS_POLL_INTERVAL_S = 5;
@@ -81,6 +84,7 @@ export function storesOf(deps: ZoneFeatureDeps): TokenMap {
   if (deps.events) stores.set(EVENT_STORE, deps.events);
   if (deps.discoveries) stores.set(DISCOVERY_STORE, deps.discoveries);
   if (deps.quests) stores.set(QUEST_STORE, deps.quests);
+  if (deps.hotbars) stores.set(HOTBAR_STORE, deps.hotbars);
   return stores;
 }
 
@@ -99,16 +103,18 @@ export function servicesOf(
     .set(PROGRESS_SAVES, progress);
 }
 
-/** During `onAuth`, after everything that may refuse the join. */
+/** During `onAuth`, after everything that may refuse the join. `room` = the one that runs, if there is one. */
 export function loadFeatures(
   deps: ZoneFeatureDeps,
   character: CharacterRecord,
+  room?: { featureIdle(featureId: string, characterId: string): Promise<void> } | null,
 ): Promise<JoinLoads> {
   const { content, metrics, logger: log, zoneId } = deps;
   return loadJoin(
     FEATURES,
     { content, metrics, log, stores: storesOf(deps) },
     { character, zoneId },
+    room ? (featureId) => room.featureIdle(featureId, character.id) : undefined,
   );
 }
 
@@ -116,19 +122,16 @@ export function loadFeatures(
  * The dependencies a room can run with, or an error that ends the start of the process: a store is missing
  * (`requireStores`), a feature fails, a client message has no owner or two.
  */
-export function checkedStart<T extends ZoneFeatureDeps & { readonly hotbars?: HotbarRepository }>(
+export function checkedStart<T extends ZoneFeatureDeps>(
   input: T,
   roomMessages: readonly ClientMessageType[],
-): T & { readonly hotbars: HotbarRepository } {
+): T {
   const given = storesOf(input);
-  if (input.requireStores) {
-    requireStores(FEATURES, given);
-    if (!input.hotbars) throw new Error('stores are missing: hotbars (the room)');
-  }
+  if (input.requireStores) requireStores(FEATURES, given);
   // One per room definition: onAuth and the room share it.
   const deps = {
     ...input,
-    hotbars: input.hotbars ?? createMemoryHotbarRepository(),
+    ...(given.find(HOTBAR_STORE) ? {} : { hotbars: createMemoryHotbarRepository() }),
     ...(given.find(DISCOVERY_STORE) ? {} : { discoveries: createMemoryDiscoveryRepository() }),
     ...(given.find(QUEST_STORE) ? {} : { quests: createMemoryQuestRepository() }),
   };

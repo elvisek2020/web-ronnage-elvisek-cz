@@ -31,6 +31,8 @@ ui.touch.keys_tap: x
 ui.touch.keys_tap_text: x
 ui.touch.keys_hold: x
 ui.touch.keys_hold_text: x
+ui.touch.keys_page: x
+ui.touch.keys_page_text: x
 ui.touch.keys_two: x
 ui.touch.keys_two_text: x
 ui.touch.keys_look: x

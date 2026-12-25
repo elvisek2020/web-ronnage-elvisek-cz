@@ -26,12 +26,12 @@
  * queries below see the real window width. So the local HUD width is `100vw / --ui-scale`, and
  * the cluster sizes itself from the room it really has: every size token is
  * `max(<floor>, min(<breakpoint value>, <full-size value> × --fit))`, where `--fit` is that room
- * divided by the full cluster width (827 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2, the
- * 199 px window button group: a 10 px gap and a box of 4 × 40 + 3 × 5 + 2 × 6 + 2, and on the left the
- * 109 px group of the basic actions (M4.18): the same with two buttons).
+ * divided by the full cluster width (849 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2, the 22 px switch of
+ * its pages (R2.1), the 199 px window button group: a 10 px gap and a box of 4 × 40 + 3 × 5 + 2 × 6 + 2, and on the
+ * left the 109 px group of the basic actions (M4.18): the same with two buttons).
  *
  * Stacking (M4.9, ten slots need room): when the room right of the chat is below
- * `--cluster-min` (the cluster with the smallest slots, ~543 px at 30 px), `--cluster-stacked` flips from 0px to
+ * `--cluster-min` (the cluster with the smallest slots, ~545 px at 29 px), `--cluster-stacked` flips from 0px to
  * 1px. The cluster then centres on the whole width (`--cluster-edge` drops to 8 px) and the left
  * column (`.hud__left`, hud.css) lifts above it by `--cluster-lift` (the bar, the vitals row and
  * one row of effect icons), so the chat sits above the cluster instead of under it. The tokens
@@ -49,6 +49,10 @@
  * (ui/basic-actions.ts, `--basics-block`). The bar stays centred on the screen, so the chat leaves room for
  * the group too; the vitals row spans all three. At a big UI scale the slots may be smaller than 30 local px
  * (they are still at least 34 screen px), so the cluster does not stack because of the group.
+ *
+ * R2.1 (docs/milestones/R2.md §6.3): the switch of the two pages (`--page-switch`, ui/hotbar-pages.ts) belongs to the right end
+ * of the bar and counts to the block of the window buttons, so the places of the bar stay centred where they were. The floor
+ * of the slots went from 30 to 29 px for it: no window stacks that did not before.
  */
 
 .screen--world {
@@ -56,15 +60,15 @@
   --slot-max: 46px;
   --slot-gap-max: 5px;
   --bar-pad-max: 6px;
-  --slot-min: clamp(26px, calc(34px / var(--ui-scale, 1)), 30px);
+  --slot-min: clamp(24px, calc(34px / var(--ui-scale, 1)), 29px);
   --vital-max: 24px;
   --medal-max: 42px;
   /* Bar slots (`balance.skills.hotbar_slots`; combat-hud.ts sets the real count on the cluster). */
   --bar-slots: 10;
   /* Full-size cluster width in px (see above) and the cluster width at the slot floor (all its parts
      but the fixed paddings and gaps grow with the slot). */
-  --cluster-full: 827;
-  --cluster-min: calc(16.09 * var(--slot-min) + 60px);
+  --cluster-full: 849;
+  --cluster-min: calc(16.09 * var(--slot-min) + 78px);
   /* The slot and its gap at the full size of the cluster, px without a unit (they are multiplied by `--fit`). */
   --slot-full: 46;
   --slot-gap-full: 5;
@@ -124,9 +128,11 @@
   --menu-count: 4;
   --menu-btn: calc(var(--slot-size) * 0.87);
   --menu-gap: max(6px, min(10px, 10 * var(--fit)));
+  /* R2.1: the switch `1 | 2` between the bar and them. */
+  --page-switch: max(18px, min(22px, 22 * var(--fit)));
   --menu-block: calc(
-    var(--menu-gap) + var(--menu-count) * var(--menu-btn) + (var(--menu-count) - 1) *
-      var(--slot-gap) + 2 * var(--bar-pad) + 2px
+    var(--page-switch) + var(--menu-gap) + var(--menu-count) * var(--menu-btn) +
+      (var(--menu-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px
   );
   /* M4.18: the basic actions, the same box and gap left of the bar. */
   --basics-block: calc(
@@ -944,11 +950,15 @@ html.is-touch .screen--world {
   --bar-pad-max: 6px;
   --slot-full: 52;
   --slot-gap-full: 6;
-  /* A page too narrow for fourteen places of 44 px (a telephone) shares what there is. */
-  --slot-min: min(calc(44px / var(--ui-scale, 1)), calc((var(--hud-width) - 120px) / 14));
+  /* A page too narrow for fifteen places of 44 px (a telephone) shares what there is. */
+  --slot-min: min(calc(44px / var(--ui-scale, 1)), calc((var(--hud-width) - 168px) / 14));
   --menu-btn: var(--slot-size);
-  --cluster-full: 838;
-  --cluster-min: calc(14 * var(--slot-min) + 98px);
+  /* R2.1: the switch of the pages is a place of 44 px, 4 px from the bar: the hand that comes from the right covers none of
+     the ten. A page as wide as an 11-inch iPad keeps places of at least 47 px. */
+  --page-switch: calc(var(--tap) + 4px);
+  /* 886 and a little: the switch does not shrink with the rest. */
+  --cluster-full: 890;
+  --cluster-min: calc(14 * var(--slot-min) + 102px + var(--tap));
   /* The row of the left thumb (`--tap`) has its place under the chat, also when both stand over the stacked cluster. */
   --left-floor: calc(var(--tap) + 26px - var(--safe-b, 0px));
   --cluster-lift: max(

@@ -2,7 +2,7 @@
  * M4.20 (ADR 0082, docs/modules/client-host.md): what a feature of the world gets, and how it comes to life. A new
  * member needs two features that use it; for one there is a token (`tokens.ts`).
  */
-import type { ItemCatalog, WorldGuide } from '@ronnage/content-schema';
+import type { ItemCatalog, SkillCatalog, WorldGuide } from '@ronnage/content-schema';
 import type { CharacterSummary, ClientMessage, ClientMessageType } from '@ronnage/protocol';
 import type { CollisionGrid, Ordered, ServiceToken, TokenMap } from '@ronnage/shared';
 import type { ApiClient } from '../api';
@@ -10,6 +10,7 @@ import type { GameAudio } from '../audio';
 import type { JournalEntry } from '../chat/journal';
 import type { MessageParams, Translate } from '../i18n/translator';
 import type { KeyActionId } from '../input/keymap';
+import type { MobSnapshot, PlayerSnapshot } from '../net';
 import type { WorldView } from '../render';
 import type { SettingsStore } from '../settings';
 import type { NavHud } from '../ui/nav';
@@ -27,12 +28,21 @@ export interface Me {
   readonly level: number;
   readonly dead: boolean;
   readonly zoneId: string;
+  /** What he orders reaches the server now (false while a lost connection comes back). */
+  readonly online: boolean;
   /** Blows fell a moment ago (the lockout of running). */
   readonly fighting: boolean;
   /** Staff test mode: a blow does nothing. */
   readonly unhurt: boolean;
   /** Where its figure is drawn. */
   pose(): (Ground & { readonly heading: number }) | null;
+}
+
+/** Who is in sight, as the state last said it (null = not there), and whom the player selected. */
+export interface Around {
+  player(id: number): PlayerSnapshot | null;
+  mob(id: number): MobSnapshot | null;
+  readonly targetId: number | null;
 }
 
 /** Own steps a feature asks for. */
@@ -54,6 +64,7 @@ export interface CoreContext {
   readonly t: Translate;
   readonly character: Readonly<CharacterSummary>;
   readonly me: Me;
+  readonly around: Around;
   /** The time of the world, never `Date.now()` and never the ticks of the state (they fall behind). */
   readonly clock: Clock;
   readonly intents: Intents;
@@ -67,6 +78,7 @@ export interface CoreContext {
   readonly audio: GameAudio;
   readonly settings: SettingsStore;
   readonly items: ItemCatalog | null;
+  readonly skillCatalog: SkillCatalog | null;
   readonly guide: WorldGuide | null;
   /** False = nothing went out (no room, or a wrong payload). */
   readonly send: <K extends ClientMessageType>(type: K, payload: ClientMessage<K>) => boolean;

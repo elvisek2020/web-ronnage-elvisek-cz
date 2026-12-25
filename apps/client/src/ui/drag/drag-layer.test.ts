@@ -196,6 +196,31 @@ describe('createDragLayer', () => {
     expect(s.log).toEqual([]);
   });
 
+  it('R2.1: every target hears that the drag is over, wherever it was let go', () => {
+    const s = setup();
+    const [a, b, c] = [s.box(0), s.box(50), s.box(100)];
+    s.source(a);
+    for (const [at, name] of [
+      [b, 'b'],
+      [c, 'c'],
+    ] as const)
+      s.drag.target(at as unknown as HTMLElement, {
+        accepts: () => true,
+        over: () => {},
+        drop: () => s.log.push(`${name} drop`),
+        ended: () => s.log.push(`${name} over`),
+      });
+    s.down(a, 10);
+    s.move(60);
+    s.up(60);
+    expect(s.log).toEqual(['started', 'b drop', 'ended', 'b over', 'c over']);
+    s.log.length = 0;
+    s.down(a, 10);
+    s.move(60);
+    s.drag.cancel();
+    expect(s.log).toEqual(['started', 'ended', 'b over', 'c over']);
+  });
+
   it('a drag that dies with the room leaves nothing behind', () => {
     const s = setup();
     const a = s.box(0);

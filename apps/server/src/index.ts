@@ -48,7 +48,13 @@ import {
 } from './persistence';
 import { inventoryRulesOf } from './inventory';
 import { createLootClaimRepository } from './persistence/inventory';
-import { DISCOVERY_STORE, EVENT_STORE, QUEST_STORE, TokenMap } from './rooms/host/tokens';
+import {
+  DISCOVERY_STORE,
+  EVENT_STORE,
+  HOTBAR_STORE,
+  QUEST_STORE,
+  TokenMap,
+} from './rooms/host/tokens';
 import { APP_VERSION } from './version';
 
 async function main(config: Config, log: Logger): Promise<void> {
@@ -212,13 +218,12 @@ async function main(config: Config, log: Logger): Promise<void> {
     },
     // M5 (ADR 0027): InventoryService for loot pickups and inventory actions.
     inventory,
-    // M7 (ADR 0032): action bars in `character_hotbar`.
-    hotbars: createHotbarRepository(database.db),
     // Stores of the features (src/features), one line each.
     stores: new TokenMap()
       // M6.2 (ADR 0040): discoveries in `character_discovery`.
       .set(DISCOVERY_STORE, createDiscoveryRepository(database.db))
       .set(QUEST_STORE, quests) // M6.1
+      .set(HOTBAR_STORE, createHotbarRepository(database.db)) // M7 (ADR 0032)
       // M5.1 (ADR 0033): event runs, manual XP boosts and the `events` CLI request queue.
       .set(EVENT_STORE, createEventRepository(database.db)),
     ...(bots ? { bots } : {}), // M4.19

@@ -1,8 +1,6 @@
 /**
- * M7 action bars on PostgreSQL (docs/milestones/M7.md §8.3, ADR 0032): the Drizzle
- * HotbarRepository (round trip, whole-bar replace, foreign key cascade on character delete) and the
- * table's check constraints from migration 0009 (M4.10: migration 0011 adds the row type `item`,
- * ADR 0036). Needs a disposable PostgreSQL:
+ * M7 action bars on PostgreSQL (docs/milestones/M7.md §8.3, ADR 0032): the Drizzle HotbarRepository against the shared
+ * cases, the foreign key cascade on character delete and the table's check constraints (migrations 0009, 0011, 0019). Needs a disposable PostgreSQL:
  * `DATABASE_URL=postgres://... pnpm --filter @ronnage/server test`.
  */
 import { readFileSync } from 'node:fs';
@@ -10,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccountRepository } from '../src/auth/types';
-import type { HotbarRepository, HotbarSlots } from '../src/characters/hotbars';
+import type { HotbarRepository } from '../src/characters/hotbars';
 import type { CharacterRepository } from '../src/characters/types';
 import {
   createAccountRepository,
@@ -20,6 +18,7 @@ import {
   type Database,
   schema,
 } from '../src/persistence';
+import { hotbarRepositoryCases } from './hotbar-repository-cases';
 import { testEmail } from './support-http';
 
 const url = process.env.DATABASE_URL;
@@ -64,104 +63,64 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
     return character.character.id;
   }
 
-  it('stores nothing for a new character and round-trips a whole bar', async () => {
-    const characterId = await newCharacter();
-    expect(await repo.load(characterId)).toEqual([]);
-    await repo.save(characterId, [
-      { type: 'action', id: 'attack' },
-      null,
-      { type: 'skill', id: 'skill.heavy_blow' },
-    ]);
-    expect(await repo.load(characterId)).toEqual([
-      { slot: 0, type: 'action', ref: 'attack' },
-      { slot: 1, type: 'empty', ref: '' },
-      { slot: 2, type: 'skill', ref: 'skill.heavy_blow' },
-    ]);
-  });
+  hotbarRepositoryCases(() => ({ repo, newCharacter }));
 
-  it('replaces the whole bar (fewer slots leave no stale rows)', async () => {
-    const characterId = await newCharacter();
-    await repo.save(characterId, [
-      { type: 'action', id: 'attack' },
-      { type: 'action', id: 'sit' },
-      null,
-      null,
-      { type: 'skill', id: 'skill.iron_skin' },
-    ]);
-    await repo.save(characterId, [{ type: 'action', id: 'sit' }, null]);
-    expect(await repo.load(characterId)).toEqual([
-      { slot: 0, type: 'action', ref: 'sit' },
-      { slot: 1, type: 'empty', ref: '' },
-    ]);
-    // Other characters are untouched.
-    const other = await newCharacter();
-    await repo.save(other, [{ type: 'action', id: 'attack' }]);
-    expect(await repo.load(characterId)).toHaveLength(2);
-    expect(await repo.load(other)).toEqual([{ slot: 0, type: 'action', ref: 'attack' }]);
-  });
-
-  it('M4.9: writes and reads a 10-slot bar (slots 0–9)', async () => {
-    const characterId = await newCharacter();
-    const bar: HotbarSlots = [
-      { type: 'action', id: 'attack' },
-      { type: 'action', id: 'sit' },
-      { type: 'skill', id: 'skill.heavy_blow' },
-      null,
-      null,
-      null,
-      null,
-      null,
-      { type: 'skill', id: 'skill.iron_skin' },
-      { type: 'action', id: 'attack' },
-    ];
-    await repo.save(characterId, bar);
-    const rows = await repo.load(characterId);
-    expect(rows.map((row) => row.slot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(rows[8]).toEqual({ slot: 8, type: 'skill', ref: 'skill.iron_skin' });
-    expect(rows[9]).toEqual({ slot: 9, type: 'action', ref: 'attack' });
-    expect(rows[5]).toEqual({ slot: 5, type: 'empty', ref: '' });
-    // Replacing with a 5-slot bar leaves no stale rows 5–9.
-    await repo.save(characterId, bar.slice(0, 5));
-    expect((await repo.load(characterId)).map((row) => row.slot)).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it('M4.10: round-trips item rows (ref = item id) next to actions and skills', async () => {
-    const characterId = await newCharacter();
-    await repo.save(characterId, [
-      { type: 'action', id: 'attack' },
-      { type: 'item', id: 'item.small_draught' },
-      { type: 'skill', id: 'skill.heavy_blow' },
-      null,
-      { type: 'item', id: 'item.small_draught' },
-    ]);
-    expect(await repo.load(characterId)).toEqual([
-      { slot: 0, type: 'action', ref: 'attack' },
-      { slot: 1, type: 'item', ref: 'item.small_draught' },
-      { slot: 2, type: 'skill', ref: 'skill.heavy_blow' },
-      { slot: 3, type: 'empty', ref: '' },
-      { slot: 4, type: 'item', ref: 'item.small_draught' },
-    ]);
-    // A direct insert of an `item` row passes the check constraint of migration 0011.
-    const other = await newCharacter();
+  it('M4.10: the table takes a row of type `item` by itself', async () => {
+    const id = await newCharacter();
     await database.db
       .insert(schema.characterHotbar)
-      .values({ characterId: other, slot: 9, type: 'item', ref: 'item.small_draught' });
-    expect(await repo.load(other)).toEqual([{ slot: 9, type: 'item', ref: 'item.small_draught' }]);
+      .values({ characterId: id, slot: 9, type: 'item', ref: 'item.small_draught' });
+    expect((await repo.load(id)).rows).toEqual([
+      { slot: 9, type: 'item', ref: 'item.small_draught' },
+    ]);
+  });
+
+  it('R2.1: never touches the `version` of the character, which belongs to its position', async () => {
+    const id = await newCharacter();
+    const versionOf = async () =>
+      (
+        await database.db
+          .select({ version: schema.character.version })
+          .from(schema.character)
+          .where(eq(schema.character.id, id))
+      )[0]?.version;
+    const before = await versionOf();
+    await repo.save(id, [null], 6);
+    expect(await versionOf()).toBe(before);
+  });
+
+  it('R2.1: what the server before 0019 does with a longer bar: it writes ten rows, the number stays', async () => {
+    const id = await newCharacter();
+    await repo.save(
+      id,
+      Array.from({ length: 20 }, () => ({ type: 'action', id: 'sit' }) as const),
+      8,
+    );
+    // The statements of that release: delete everything, insert the places it knows.
+    await database.db.transaction(async (tx) => {
+      await tx.execute(sql`delete from character_hotbar where character_id = ${id}`);
+      await tx.execute(
+        sql`insert into character_hotbar (character_id, slot, type, ref) select ${id}::uuid, n, 'empty', '' from generate_series(0, 9) n`,
+      );
+    });
+    const { rows, offered } = await repo.load(id);
+    expect(rows).toHaveLength(10);
+    expect(offered).toBe(8);
   });
 
   it('answers no rows for an id that is not a uuid', async () => {
-    expect(await repo.load('not-a-uuid')).toEqual([]);
+    expect(await repo.load('not-a-uuid')).toEqual({ rows: [], offered: 5 });
   });
 
   it('refuses to save a bar for an unknown character (foreign key)', async () => {
     await expect(
-      repo.save('00000000-0000-4000-8000-000000000000', [{ type: 'action', id: 'attack' }]),
+      repo.save('00000000-0000-4000-8000-000000000000', [{ type: 'action', id: 'attack' }], 5),
     ).rejects.toThrow();
   });
 
   it('deletes the bar with its character (ON DELETE CASCADE)', async () => {
     const characterId = await newCharacter();
-    await repo.save(characterId, [{ type: 'action', id: 'attack' }, null]);
+    await repo.save(characterId, [{ type: 'action', id: 'attack' }, null], 5);
     await database.db.delete(schema.character).where(eq(schema.character.id, characterId));
     const rows = await database.db
       .select()
@@ -173,7 +132,7 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
   it('enforces the slot range and the row types (check constraints)', async () => {
     const characterId = await newCharacter();
     await expect(
-      database.db.insert(schema.characterHotbar).values({ characterId, slot: 12, type: 'empty' }),
+      database.db.insert(schema.characterHotbar).values({ characterId, slot: 20, type: 'empty' }),
     ).rejects.toThrow();
     await expect(
       database.db.insert(schema.characterHotbar).values({ characterId, slot: -1, type: 'empty' }),
@@ -184,15 +143,6 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
         .insert(schema.characterHotbar)
         .values({ characterId, slot: 0, type: 'potion' as never, ref: 'item.x' }),
     ).rejects.toThrow();
-    // A refused save keeps the previous bar.
-    await repo.save(characterId, [{ type: 'action', id: 'attack' }]);
-    await expect(
-      repo.save(
-        characterId,
-        Array.from({ length: 13 }, () => null),
-      ),
-    ).rejects.toThrow();
-    expect(await repo.load(characterId)).toEqual([{ slot: 0, type: 'action', ref: 'attack' }]);
     // Primary key (character, slot): a duplicate slot is refused.
     await expect(
       database.db.insert(schema.characterHotbar).values([
@@ -208,8 +158,8 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
     expect(backfill).toContain('INSERT INTO "character_hotbar"');
     const untouched = await newCharacter();
     const own = await newCharacter();
-    await repo.save(own, [null, { type: 'action', id: 'attack' }]);
-    const before = await repo.load(own);
+    await repo.save(own, [null, { type: 'action', id: 'attack' }], 5);
+    const before = (await repo.load(own)).rows;
     // Only the two of this test: other suites delete their characters at the same time.
     const mine = `WHERE c."id" IN ('${untouched}', '${own}') AND`;
     expect(backfill).toContain('WHERE c."deleted_at"');
@@ -241,6 +191,6 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
         throw rollback;
       }),
     ).rejects.toBe(rollback);
-    expect(await repo.load(untouched)).toEqual([]);
+    expect((await repo.load(untouched)).rows).toEqual([]);
   });
 });

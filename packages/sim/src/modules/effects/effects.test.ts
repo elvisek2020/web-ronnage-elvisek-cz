@@ -37,6 +37,9 @@ import { effectiveStatSheetOf, progressionModule, statSheetOf } from '../progres
 import { REST_COMMANDS, restModule } from '../rest';
 import { spatialModule } from '../spatial';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { SKILLS_COMMANDS, skillsModule } from '../skills';
 import {
   applyDamage,
@@ -71,6 +74,9 @@ const MODULES = [
   spawnModule,
   progressionModule,
   skillsModule,
+  gmModule,
+  hazardsModule,
+  marksModule,
   locomotionModule,
   restModule,
 ];

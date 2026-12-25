@@ -94,3 +94,15 @@ znehybnění zastaví cestu i řízení, `move_to` a řízení odmítne s `immob
 vypršení, znehybněný útočník útok drží; smrt neuvolní `Immobile` od `vitals` a smaže účinky;
 zpomalení × běh (přečasovaná cesta 5 × 1,4 × 0,5 m/s) a buff regenerace × sezení (přesné HP za
 tick).
+
+## R2.1: ochromení, uvolnění, odolnost
+
+- **Ochromení** (`EffectSpec.stagger`, `isStaggered`): oslabení, které vezme celou postavu. `Immobile` dá `effects`, rány zdrží `skills` časovačem úderu (`delaySwing`), dovednosti
+  odmítne `useSkill` (`staggered`), rozhodnutí i leknutí odloží `ai`. Po jeho konci nikdo tutéž entitu neochromí znovu `balance.skills.stagger_immune_s` (8 s, komponenta
+  `effects.stagger_guard`): `applyEffect` vrátí `false`, přerušit její sesílání jde pořád.
+- **Uvolnění** `cleanse(ctx, entity, what)`: z oslabení sundá jen `root` nebo zpomalení (`move_speed` pod 1), ostatní část oslabení běží dál; z čeho nic nezbude, to zmizí (`cleared`).
+  Ochromení ani jed se netýká.
+- **Odolnost** (`EffectSpec.immune`): dokud takové posílení běží, nová oslabení o totéž přijdou, a celé znehybnění `applyEffect` odmítne (`false`).
+- Co je zpomalení a co z oslabení zbyde, říká jediné místo, `holds.ts`.
+
+Testy: `skills/fights.test.ts`.

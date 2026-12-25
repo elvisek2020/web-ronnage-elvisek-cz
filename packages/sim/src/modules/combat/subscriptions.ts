@@ -5,7 +5,7 @@ import { COMBAT_MODULE_ID, isAttackOn, stopAutoAttack } from './api';
 import { AutoAttack, Target } from './components';
 
 /**
- * Cancel rules of M3.md §5.4: an own path (`movement.started` with `MovePath.by !== 'combat'`),
+ * Cancel rules of M3.md §5.4: an own path (`movement.started` with `MovePath.by !== 'combat'`, no dash),
  * `movement.stop` or (M4.6) every new keyboard steering intent (`movement.steer_intent`) ends the
  * auto-attack (`command`); deaths end the dead entity's attack
  * (`attacker_died`) and every attack on it (`target_died`); a destroyed target ends attacks on it
@@ -17,7 +17,9 @@ export function subscribeCombat(bus: EventBus, ctx: SimContext): void {
 
   bus.on('movement.started', ({ entity }) => {
     if (!world.exists(entity) || !world.has(entity, AutoAttack)) return;
-    if (world.get(entity, MovePath)?.by === COMBAT_MODULE_ID) return;
+    const path = world.get(entity, MovePath);
+    // R2.1: a dash belongs to a skill, it is no wish to walk away.
+    if (path?.by === COMBAT_MODULE_ID || path?.dash === true) return;
     stopAutoAttack(ctx, entity, 'command');
   });
 

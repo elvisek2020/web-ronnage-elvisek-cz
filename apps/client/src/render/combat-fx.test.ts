@@ -10,6 +10,7 @@ import {
   flashLevel,
   floatState,
   floatingTextFor,
+  floatingTextsFor,
   lungeOffset,
 } from './combat-fx';
 
@@ -105,5 +106,21 @@ describe('burn on hot ground (M4.18)', () => {
     const event = { ...burn, hazard: 'ember' };
     expect(floatingTextFor(event, 7)).toEqual({ i18nKey: null, plain: '−35', kind: 'taken' });
     expect(floatingTextFor(event, 8).kind).toBe('dot');
+  });
+});
+
+describe('floatingTextsFor (R2.1)', () => {
+  const kinds = (event: Parameters<typeof floatingTextsFor>[0]) =>
+    floatingTextsFor(event, 2).map(({ kind, plain }) => `${kind} ${plain}`);
+
+  it('what a shield took stands beside the wound; without a wound there is no zero and no miss', () => {
+    const blow = { src: 1, dst: 2, dmg: 12, crit: false, miss: false, killed: false };
+    expect(kinds(blow)).toEqual(['taken 12']);
+    expect(kinds({ ...blow, absorbed: 7.6 })).toEqual(['taken 12', 'absorbed 8']);
+    expect(kinds({ ...blow, dmg: 0, absorbed: 20 })).toEqual(['absorbed 20']);
+    expect(kinds({ ...blow, dmg: 0, absorbed: 3, hazard: 'ember' })).toEqual(['absorbed 3']);
+    expect(floatingTextsFor({ ...blow, dmg: 0, miss: true, absorbed: 3 }, 2)).toEqual([
+      { i18nKey: 'ui.combat.miss', kind: 'miss' },
+    ]);
   });
 });

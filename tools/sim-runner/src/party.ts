@@ -1,20 +1,18 @@
 /**
  * M6.4 (docs/milestones/M6.4.md §13): one fight of one or more careful players against one mob at a real place of that mob,
  * in the real simulation. Real content and GAME_MODULES; the other mobs of the place are left out (they are killed or pulled
- * away first). Nobody steps back or runs: a person who does has it easier.
+ * away first). Nobody steps back or runs: a person who does has it easier; with `dodge` they leave marks on the ground.
  */
 import type { ClassId, ContentBundle, Mob as MobTemplate, Zone } from '@ronnage/content-schema';
 import {
-  castingOf,
   COMBAT_COMMANDS,
   Dead,
   findPlayerEntity,
   GAME_MODULES,
   hasLineOfSight,
+  HazardShelter,
   Health,
   INVENTORY_COMMANDS,
-  isSkillReady,
-  Mana,
   Mob,
   navGridFor,
   nearestWalkable,
@@ -25,6 +23,8 @@ import {
   type Point2,
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
+import { Dodger } from './dodge';
+import { buttonsOf, HANDS, nextButton } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 
 export const WARDEN = 'class.warden';
@@ -33,37 +33,6 @@ const DRAUGHT = 'item.grand_healing_draught';
 const FIGHT_LIMIT_S = 240;
 /** Directions tried for a clear spot around the mob. */
 const DIRECTIONS = 32;
-
-interface Button {
-  skill: string;
-  on: 'self' | 'mob';
-  /** Pressed only below this share of the own health. */
-  below?: number;
-}
-/** What a careful player presses, most urgent first, and where it stands. */
-const HANDS: Readonly<Record<string, { distance: number; buttons: Button[] }>> = {
-  [WARDEN]: {
-    distance: 1.6,
-    buttons: [
-      { skill: 'skill.second_wind', on: 'self', below: 0.8 },
-      { skill: 'skill.iron_skin', on: 'self' },
-      { skill: 'skill.hamstring', on: 'mob' },
-      { skill: 'skill.battle_cry', on: 'self' },
-      { skill: 'skill.heavy_blow', on: 'mob' },
-    ],
-  },
-  [MAGE]: {
-    distance: 17,
-    buttons: [
-      { skill: 'skill.mending_rune', on: 'self', below: 0.8 },
-      { skill: 'skill.ward_rune', on: 'self' },
-      { skill: 'skill.frost_rune', on: 'mob' },
-      { skill: 'skill.rune_burst', on: 'mob' },
-      { skill: 'skill.spark_rune', on: 'mob' },
-    ],
-  },
-};
-const DRINK_BELOW = 0.45;
 
 export interface PartyFight {
   content: ContentBundle;
@@ -78,6 +47,8 @@ export interface PartyFight {
   place?: number;
   /** Grand healing draughts of everybody. */
   draughts?: number;
+  /** R2.1: the share of marks everybody leaves (`Dodger`); absent = they stand still. */
+  dodge?: number;
 }
 
 export interface PartyResult {
@@ -87,6 +58,11 @@ export interface PartyResult {
   alive: number;
   /** Mean health of the living (0 when nobody is). */
   hpLeft: number;
+  /** Health all blows took from the party. */
+  taken: number;
+  /** Marks that landed, and how often they hit a member. */
+  marks: number;
+  marked: number;
 }
 
 /** Middles of all places where the mob lives, also as the rare guest of another one. */
@@ -129,7 +105,7 @@ function arena({ content, zoneId, mob, party, place = 0 }: PartyFight) {
 }
 
 export function partyFight(options: PartyFight): PartyResult {
-  const { content, zoneId, mob, party, level, seed, draughts = 1 } = options;
+  const { content, zoneId, mob, party, level, seed, draughts = 1, dodge } = options;
   const { solo, spots } = arena(options);
   const sim = createTestSimulation({
     modules: GAME_MODULES,
@@ -177,16 +153,33 @@ export function partyFight(options: PartyFight): PartyResult {
   const members = party.map((classId, i) => ({
     classId,
     entity: findPlayerEntity(world, `hero-${i}`)!,
+    dodger:
+      dodge === undefined
+        ? null
+        : new Dodger(sim, findPlayerEntity(world, `hero-${i}`)!, dodge, 10 * seed + i),
+    buttons: buttonsOf(content, classId, level),
     draught: `draught-${i}`,
     left: draughts,
     drinkAgainMs: 0,
     swinging: false,
   }));
+  // They walked there: no shelter of an arrival.
+  for (const { entity } of members) world.remove(entity, HazardShelter);
   const share = (entity: EntityId): number => {
     const { hp, maxHp } = world.require(entity, Health);
     return hp / maxHp;
   };
   const startMs = sim.clock.nowMs;
+  const isMember = (entity: EntityId) => members.some((member) => member.entity === entity);
+  let [taken, marks, marked] = [0, 0, 0];
+  sim.bus.on('vitals.damaged', ({ entity, amount }) => {
+    if (isMember(entity)) taken += amount;
+  });
+  sim.bus.on('marks.ended', ({ source, result, hit }) => {
+    if (source !== target || result !== 'landed') return;
+    marks += 1;
+    marked += hit.length;
+  });
   const end = (won: boolean): PartyResult => {
     const living = members.filter(({ entity }) => !world.has(entity, Dead));
     const sum = living.reduce((total, { entity }) => total + share(entity), 0);
@@ -195,6 +188,9 @@ export function partyFight(options: PartyFight): PartyResult {
       seconds: (sim.clock.nowMs - startMs) / 1000,
       alive: living.length,
       hpLeft: living.length === 0 ? 0 : sum / living.length,
+      taken,
+      marks,
+      marked,
     };
   };
   while (sim.clock.nowMs - startMs < FIGHT_LIMIT_S * 1000) {
@@ -202,20 +198,27 @@ export function partyFight(options: PartyFight): PartyResult {
     for (const member of members) {
       const { classId, entity } = member;
       if (world.has(entity, Dead)) continue;
-      if (member.left > 0 && nowMs >= member.drinkAgainMs && share(entity) < DRINK_BELOW) {
+      if (
+        member.left > 0 &&
+        nowMs >= member.drinkAgainMs &&
+        share(entity) < HANDS[classId]!.drinkBelow
+      ) {
         member.left -= 1;
         member.drinkAgainMs = nowMs + 1000 * content.balance.inventory.use_cooldown_s + 200;
         const payload = { instanceId: member.draught };
         sim.enqueue({ type: INVENTORY_COMMANDS.use, actor: entity, payload });
       }
-      const button = castingOf(world, entity)
-        ? undefined
-        : HANDS[classId]!.buttons.find(
-            ({ skill, below = 2 }) =>
-              share(entity) < below &&
-              world.require(entity, Mana).mp >= content.skills[skill]!.mp_cost &&
-              isSkillReady(world, entity, skill, nowMs),
-          );
+      if (member.dodger?.act()) continue;
+      const button = nextButton({
+        sim,
+        player: entity,
+        target,
+        mob,
+        buttons: member.buttons,
+        // One enemy: nothing for a group.
+        foes: [],
+        reads: member.dodger !== null,
+      });
       if (button) {
         const payload = { skillId: button.skill, targetId: button.on === 'self' ? entity : target };
         sim.enqueue({ type: SKILLS_COMMANDS.use, actor: entity, payload });

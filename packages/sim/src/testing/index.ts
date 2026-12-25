@@ -154,6 +154,26 @@ export const TEST_SKILL_RULES: ContentBundle['balance']['skills'] = {
   hotbar_slots: 5,
 };
 
+/** R2.1: `balance.marks` as in content/balance.yaml; content with a mark sets it together with `hazards`. */
+export const TEST_MARK_RULES: NonNullable<Balance['marks']> = {
+  grace_m: 0.3,
+  network_ms: 200,
+  tick_ms: 100,
+  reaction_ms: 600,
+  reserve_ms: 200,
+  min_warn_s: 1.5,
+  min_warn_plain_s: 2,
+  max_way_out_m: 8,
+};
+/** M4.18. Give every world its own copy: `hazardGridFor` remembers the ground by this object. */
+export const TEST_HAZARD_RULES: NonNullable<Balance['hazards']> = {
+  interval_ms: 500,
+  release_ms: 900,
+  regen_pause_s: 3,
+  grace_s: 30,
+  grounds: { ember: { hp_pct_per_s: 0.1, path_cost_m: 6 } },
+};
+
 /** Class visuals of test classes (M4.3 shape). */
 export const TEST_CLASS_APPEARANCE: CharacterClass['appearance'] = {
   color: '#808080',
@@ -494,6 +514,10 @@ export function createTestSkill(options: {
   castTimeS?: number;
   /** Default 0 for `self`, else 2. */
   rangeM?: number;
+  /** R2.1: lands on the ground. */
+  ground?: Skill['ground'];
+  /** R2.1: an `interrupt` breaks its cast. */
+  interruptible?: boolean;
 }): Skill {
   const target = options.target ?? 'enemy';
   return {
@@ -508,6 +532,8 @@ export function createTestSkill(options: {
     cast_time_s: options.castTimeS ?? 0,
     range_m: options.rangeM ?? (target === 'self' ? 0 : 2),
     target,
+    ...(options.ground ? { ground: options.ground } : {}),
+    ...(options.interruptible ? { interruptible: true } : {}),
     effects: options.effects,
   };
 }

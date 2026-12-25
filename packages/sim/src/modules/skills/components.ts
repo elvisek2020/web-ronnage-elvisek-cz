@@ -24,6 +24,8 @@ export interface Casting {
   endsMs: number;
   seq: number;
   resumeAttack: EntityId | null;
+  /** R2.1: the mark on the ground (`marks`) that fills up with this cast; it lands even without `target`. */
+  mark?: EntityId;
 }
 export const Casting = defineComponent<Casting>('skills.casting');
 
@@ -43,3 +45,15 @@ export interface SkillApproach {
   resumeAttack: EntityId | null;
 }
 export const SkillApproach = defineComponent<SkillApproach>('skills.approach');
+
+/**
+ * R2.1: a player who attacked `target` and began to walk inside `marks` (`skills.step_aside`): the attack goes on when he stands
+ * again outside, not far from `from`. `seq` = the newest number of his walks and skills. Never persisted. Owned by `skills`.
+ */
+export interface StepAside {
+  target: EntityId;
+  marks: readonly EntityId[];
+  seq: number;
+  from: { x: number; z: number };
+}
+export const StepAside = defineComponent<StepAside>('skills.step_aside');

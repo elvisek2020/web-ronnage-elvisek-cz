@@ -19,7 +19,6 @@ import {
   type DiedMessage,
   encodeAppearance,
   ERROR_CODES,
-  type HotbarSetMessage,
   lootKey,
   mobKey,
   parseClientMessage,
@@ -96,7 +95,6 @@ import {
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
 import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
-import type { HotbarRepository } from '../characters/hotbars'; // M7
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
 import type { BugReportRepository } from '../bug-reports/types'; // M4.12
 import type { InventorySnapshot } from '../inventory/types';
@@ -121,14 +119,6 @@ import {
   isStandFirstCombatRefusal,
 } from './combat-messages';
 import { ROOM_MESSAGES, toCommands } from './commands';
-import {
-  applyHotbarSet,
-  defaultHotbar,
-  type Hotbar,
-  hotbarMessageOf,
-  hotbarRejectedMessage,
-  resolveHotbar,
-} from './hotbar'; // M7
 import {
   MOVEMENT_INTENT_COMMANDS,
   isStandFirstRefusal,
@@ -251,12 +241,6 @@ export interface ZoneRoomDeps extends ZoneFeatureDeps {
    * connections only at their next join). Optional so pre-M4.7 room fixtures compile; default 15.
    */
   readonly moderationPollIntervalS?: number;
-  /**
-   * M7 (ADR 0032): stored action bars (table `character_hotbar`), loaded in onAuth and written by
-   * `hotbar_set`. Optional so pre-M7 fixtures compile: `defineZoneRoom` then uses one in-memory
-   * repository per room definition, never with `requireStores`.
-   */
-  readonly hotbars?: HotbarRepository;
   /** Fixed sim seed (tests); a random seed is drawn and logged otherwise. */
   readonly seed?: number;
   /**
@@ -319,11 +303,6 @@ export interface ZoneAuth {
   readonly profileReadAtMs: number;
   /** M5: the character's inventory loaded in onAuth (starter kit granted), for the spawn. */
   readonly inventory: InventorySnapshot;
-  /**
-   * M7 (ADR 0032 §5): the character's action bar, resolved from the stored rows in onAuth (the
-   * default bar when none are stored or loading failed: a bar never fails a join).
-   */
-  readonly hotbar: Hotbar;
   /**
    * M4.9 (M4.9.md §9): the character counts for the zone steps of the newcomer funnel
    * (`first_kill`, `level_2`, `level_5`): telemetry is on, the character is below the last funnel
@@ -453,10 +432,6 @@ interface Binding {
    * effects (fresh = send on the next step: after spawn, takeover and reconnection).
    */
   skillSent: SkillSent;
-  /** M7 (ADR 0032): the character's action bar (changed only after a successful `hotbar_set` save). */
-  hotbar: Hotbar;
-  /** M7: send `hotbar` after the next step (spawn, takeover, reconnection). */
-  hotbarDirty: boolean;
   /**
    * Combat logout (ADR 0009): sim `nowMs` at which the client left while the character was in
    * combat. The entity stays in the world (attackable, nobody controls it) until it is out of
@@ -705,11 +680,9 @@ export async function authenticateZoneJoin(
   }
   if (!inventory) throw reject('character_not_found', ERROR_CODES.character_not_found);
 
-  // M7 (ADR 0032 §5): the action bar never fails a join (default bar on any error).
-  const hotbar = await loadHotbar(deps, character, registry);
   const funnelNewcomer = !bot && (await loadFunnelNewcomer(deps, character)); // M4.19
-  // M4.20: nor do discoveries (M6.2) and quests (M6.1).
-  const loaded = await loadFeatures(deps, character);
+  // M4.20: the action bar (M7), discoveries (M6.2) and quests (M6.1) never fail a join.
+  const loaded = await loadFeatures(deps, character, registry?.room);
   metrics.zoneJoins.inc({ result: 'ok' });
   return {
     accountId: claims.accountId,
@@ -718,7 +691,6 @@ export async function authenticateZoneJoin(
     profile,
     profileReadAtMs,
     inventory,
-    hotbar,
     funnelNewcomer,
     loaded,
   };
@@ -747,31 +719,6 @@ async function loadFunnelNewcomer(
 }
 
 /**
- * M7 (ADR 0032 §5): the joining character's bar. Waits for a `hotbar_set` save of the character
- * that is still running in the room (a quick rejoin must not read the bar before it), then loads
- * and resolves the stored rows. Any failure gives the default bar and a log line, never a join error.
- */
-async function loadHotbar(
-  deps: ZoneRoomDeps,
-  character: CharacterRecord,
-  registry?: ZoneRegistry,
-): Promise<Hotbar> {
-  const { content } = deps;
-  if (!deps.hotbars) return defaultHotbar(character.classId, content);
-  try {
-    await registry?.room?.hotbarSettled(character.id);
-    const rows = await deps.hotbars.load(character.id);
-    return resolveHotbar(rows, character.classId, content);
-  } catch (err) {
-    deps.logger.error(
-      { err: loggableError(err), characterId: character.id },
-      'zone join: loading the hotbar failed, using the default bar',
-    );
-    return defaultHotbar(character.classId, content);
-  }
-}
-
-/**
  * Thin adapter between Colyseus and the sim (PRD §6, ADR 0006): authenticates joins, spawns and
  * despawns characters through `presence` commands, validates client messages with
  * @ronnage/protocol, steps the sim at a fixed rate, projects sim state into the Schema state,
@@ -787,7 +734,7 @@ async function loadHotbar(
  * (zone-social.ts), which also runs the moderation poll. No game rules live here.
  */
 export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClient }> {
-  protected abstract readonly deps: ZoneRoomDeps & { readonly hotbars: HotbarRepository };
+  protected abstract readonly deps: ZoneRoomDeps;
   protected abstract readonly registry: ZoneRegistry;
   override maxMessagesPerSecond = MAX_MESSAGES_PER_SECOND;
   /** The zone is a persistent world: it keeps running without players (ADR 0006 §7). */
@@ -860,11 +807,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private staffMap!: ZoneStaffMap;
   /** M4.15: timing hook of the sim; also the search time per tick. */
   private profiler!: ZoneProfiler;
-  /**
-   * M7 (ADR 0032): the running `hotbar_set` chain per character id (validate, save, answer one
-   * after another, so two quick drags never overwrite each other); removed when it settled.
-   */
-  private readonly hotbarChains = new Map<string, Promise<void>>();
   /**
    * M7 review fix (security-1, ADR 0031 §11): running cooldowns of characters that left, in sim
    * time (`readyAtMs` = `clock.nowMs` based), re-applied by `skills.restore_cooldowns` after their
@@ -1221,24 +1163,17 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     return entity === null ? null : { accountId, characterId: record.id, entity, bot, client };
   }
 
-  /**
-   * M7 (ADR 0032): resolves when no `hotbar_set` save of the character is running (onAuth of a
-   * rejoin waits for it before loading the stored bar). Never rejects.
-   */
-  hotbarSettled(characterId: string): Promise<void> {
-    return this.hotbarChains.get(characterId) ?? Promise.resolve();
+  /** What a load of the feature waits for (`RoomFeature.idle`). Never rejects. */
+  featureIdle(featureId: string, characterId: string): Promise<void> {
+    return this.host.idle(featureId, characterId);
   }
 
   /**
    * M4.20: every write of the zone still under way, after the step that ran the despawns. One list for the
-   * maintenance and the shutdown: characters, features, action bars (M7), audits of the super mode (M4.15).
+   * maintenance and the shutdown: characters, features, audits of the super mode (M4.15).
    */
   private writesSettled(): Promise<unknown> {
-    return Promise.all([
-      this.host.settle(() => this.saver.settle()),
-      ...this.hotbarChains.values(),
-      this.superMode.settled(),
-    ]);
+    return Promise.all([this.host.settle(() => this.saver.settle()), this.superMode.settled()]);
   }
 
   /**
@@ -1628,8 +1563,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       steerSent: null, // M4.6
       sitSent: null, // M4.8
       skillSent: freshSkillSent(), // M7
-      hotbar: authOf(client).hotbar, // M7
-      hotbarDirty: true, // M7
       lingerSinceMs: null,
       social: socialStateOf(authOf(client).profile, record.createdAt),
       inventory: authOf(client).inventory, // M5
@@ -1883,7 +1816,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     binding.steerSent = null; // M4.6
     binding.sitSent = null; // M4.8
     binding.skillSent = freshSkillSent(); // M7
-    binding.hotbarDirty = true; // M7
     this.restoreCarriedCooldowns(characterId, entity); // M7 review fix
     this.byEntity.set(entity, binding);
     this.host.spawned(characterId, entity, binding.returning);
@@ -2315,11 +2247,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       }
       return;
     }
-    // M7 (ADR 0032): the action bar belongs to the character, not to the sim.
-    if (parsed.type === 'hotbar_set') {
-      this.handleHotbarSet(client, parsed.data);
-      return;
-    }
     // Client commands always carry the client's entity: `actor = null` means a trusted system
     // command in the sim (core/commands.ts), so messages of a client that has not spawned yet or
     // was replaced are dropped here and never reach the sim.
@@ -2664,7 +2591,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     binding.steerSent = null; // M4.6
     binding.sitSent = null; // M4.8
     binding.skillSent = freshSkillSent(); // M7
-    binding.hotbarDirty = true; // M7
   }
 
   // --- mobs and combat (M3.md §6) -------------------------------------------------------------
@@ -2804,7 +2730,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
   }
 
-  // --- M7: skills, effects, hotbar (M7.md §8.2–§8.4, ADR 0031, ADR 0032) -----------------------
+  // --- M7: skills, effects (M7.md §8.2–§8.3, ADR 0031) ------------------------------------------
 
   /**
    * Sim events of skills and effects: owner messages that belong to the moment (`cast`,
@@ -2966,11 +2892,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   /**
-   * After every step, per owner (M7.md §8.2): `hotbar` when due (spawn, takeover, reconnection),
-   * `skills` when the known list changed, `cooldowns` when due or a cooldown / the GCD started,
-   * `effects` of the own entity and of the selected target (only while it is in the client's AOI)
-   * when their set changed (or the target changed or re-entered the AOI). Lingering characters
-   * have no client.
+   * After every step, per owner (M7.md §8.2): what features owe (`ownerState`), `skills` when the known list changed,
+   * `cooldowns` when due or a cooldown / the GCD started, `effects` of the own entity and of the selected target (only
+   * while it is in the client's AOI) when their set changed (or the target changed or re-entered the AOI). Lingering
+   * characters have no client.
    */
   private sendSkillState(): void {
     const { world, content, clock } = this.sim;
@@ -2980,10 +2905,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       if (entity === null || binding.lingerSinceMs !== null) continue;
       const sent = binding.skillSent;
       const { client } = binding;
-      if (binding.hotbarDirty) {
-        binding.hotbarDirty = false;
-        client.send('hotbar', hotbarMessageOf(binding.hotbar));
-      }
+      this.host.ownerState(this.memberOf(binding));
       const known = knownSkillsOf({ world, content }, entity);
       if (knownSkillsChanged(sent.known, known)) {
         sent.known = [...known];
@@ -3020,60 +2942,6 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       sent.effectsTarget = { entity: target, digest };
       client.send('effects', effectsMessageOf(target, theirs, now));
     }
-  }
-
-  /**
-   * `hotbar_set` (ADR 0032 §4): validated and saved one after another per character (a promise
-   * chain), validated against the bar as it is when the request's turn comes. Success: the
-   * binding's bar changes and the current client gets the whole `hotbar`; a refused set or a failed
-   * save answers `hotbar_rejected` (the bar stays as it was).
-   */
-  private handleHotbarSet(client: ZoneClient, message: HotbarSetMessage): void {
-    const { metrics } = this.deps;
-    const characterId = client.userData?.characterId;
-    const binding = characterId === undefined ? undefined : this.bindings.get(characterId);
-    if (characterId === undefined || !binding || binding.client !== client) {
-      metrics.hotbarSets.inc({ result: 'invalid' });
-      client.send('hotbar_rejected', hotbarRejectedMessage(message.slot, 'invalid'));
-      return;
-    }
-    const previous = this.hotbarChains.get(characterId) ?? Promise.resolve();
-    const run = previous.then(() => this.runHotbarSet(binding, message));
-    const chain = run.catch(() => {}); // runHotbarSet never rejects; keep the chain safe anyway
-    this.hotbarChains.set(characterId, chain);
-    void chain.then(() => {
-      if (this.hotbarChains.get(characterId) === chain) this.hotbarChains.delete(characterId);
-    });
-  }
-
-  private async runHotbarSet(binding: Binding, message: HotbarSetMessage): Promise<void> {
-    const { metrics, content, hotbars } = this.deps;
-    const { record } = binding;
-    const answer = (reason: 'ok' | Parameters<typeof hotbarRejectedMessage>[1]) => {
-      metrics.hotbarSets.inc({ result: reason });
-      // The current connection of the character (a takeover may have happened meanwhile).
-      const current = this.bindings.get(record.id) === binding ? binding : undefined;
-      if (!current || current.lingerSinceMs !== null) return;
-      if (reason === 'ok') current.client.send('hotbar', hotbarMessageOf(current.hotbar));
-      else current.client.send('hotbar_rejected', hotbarRejectedMessage(message.slot, reason));
-    };
-    const result = applyHotbarSet(binding.hotbar, message, record.classId, content);
-    if (!result.ok) {
-      answer(result.reason);
-      return;
-    }
-    try {
-      await hotbars.save(record.id, result.slots);
-    } catch (err) {
-      this.log.error(
-        { err: loggableError(err), characterId: record.id, slot: message.slot },
-        'saving the hotbar failed',
-      );
-      answer('unavailable');
-      return;
-    }
-    binding.hotbar = result.slots;
-    answer('ok');
   }
 
   /** Exact HP/MP to each owner whenever they changed since the last `vitals` message. */

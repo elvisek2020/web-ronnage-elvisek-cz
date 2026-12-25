@@ -10,8 +10,12 @@ declare module '../../core/events' {
       amount: number;
       /** This burn takes it to 0 HP. */
       killed: boolean;
+      /** R2.1: what the shield takes on top of `amount`. */
+      absorbed?: number;
     };
     /** The character stands on burning ground (`hazard`), or no longer does (null, `release_ms` after the last contact). */
     'hazards.changed': { entity: EntityId; hazard: string | null };
+    /** R2.1: a patch burned out; its entity is destroyed right after. */
+    'hazards.patch_ended': { patch: EntityId };
   }
 }

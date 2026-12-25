@@ -1,0 +1,14 @@
+# R2.1: rune mage, level 14. Takes a part of the next blows.
+id: skill.rune_shield
+name_key: skill.rune_shield.name
+desc_key: skill.rune_shield.desc
+icon: rune_shield
+vfx: guard
+level_required: 14
+mp_cost: 18
+cooldown_s: 25
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - { kind: shield, power: 20, scaling: 0.6, stat: matk, duration_s: 10 }

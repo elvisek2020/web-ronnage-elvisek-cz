@@ -244,3 +244,16 @@ tvorovi `rank: normal` do ±2 úrovní (jen auto-útok i s jednoduchými dovedno
 ze 17,5 m) – zdraví tvora během boje nikdy nestoupne, nejvýš jedno leknutí, do 6 s zpět na dosah,
 auto-útok hráče se neztratí; vodění všech obyčejných i silných tvorů po rovině. Test měří i spodní
 mez vyhratelnosti: s dovednostmi do úrovně 6 padne každý obyčejný tvor nejvýš stejné úrovně.
+
+## R2.1 – tvor, který sesílá ([ADR 0088](../adr/0088-marks-on-the-ground.md), [marks](marks.md))
+
+Sesílání zastaví auto-útok. Ve stavu `engaged` to dřív znamenalo ztraceného nepřítele a cestu domů, proto se `decide` nejdřív ptá `castingOf`:
+
+- **Vodítko platí dál** a sesílání ukončí (`cancelCast`, plocha zmizí). Vyhnutí slabšímu střelci se ptá na `Brain.enemy`, cíl auto-útoku teď není.
+- **Jinak tvor čeká:** žádný hod, žádná cesta, žádné leknutí. Po dokončení obnoví auto-útok `skills` samo. Když první nepřítel mezitím padl, další myšlení
+  jde po jiném útočníkovi, nebo domů.
+- **Provokace sesílání nepřeruší**, jen určí, koho tvor bije po něm (`attackAfterCast`). Přeruší ho jen účinek `interrupt`: tvor pak jde dál po svém nepříteli.
+- **Leknutí počká** na myšlení po dokončení. Totéž platí pro ochromeného (`isStaggered`) a toho, kdo běží rozběhem dovednosti (`isDashing`).
+- Plochu, ze které by někdo nemohl odejít, `useSkill` odmítne (`no_way_out`) a tvor zkusí další dovednost, nebo bije dál.
+
+Testy: `casting.test.ts`.

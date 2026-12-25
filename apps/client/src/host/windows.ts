@@ -53,8 +53,9 @@ export class HostWindows implements Windows {
     return this.parts.some((part) => part.hasFocus?.() === true);
   }
 
+  /** Asked every frame by the buttons of the windows: one whose feature could not start is just never open. */
   isOpen(id: string): boolean {
-    return this.part(id).isOpen();
+    return this.byId.get(id)?.isOpen() === true;
   }
 
   makeWay(id: string): void {

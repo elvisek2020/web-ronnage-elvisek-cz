@@ -93,7 +93,7 @@ export const MobState = schema(
     aggressive: t.boolean(),
     /**
      * M4.5 (protocol v6): entity the mob auto-attacks (`autoAttackTargetOf`), 0 = none. Projected
-     * every step like `moving` (owner: writer W2).
+     * every step like `moving` (owner: writer W2). R2.1: while it casts, whom it goes on attacking (`features/fights/zone-aims.ts`).
      */
     targetId: t.uint32(),
     /** M5 (protocol v9): template `rank === 'rare'`; static. */

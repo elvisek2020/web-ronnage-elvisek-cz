@@ -275,23 +275,22 @@ describe('the stick of a finger (M6.7)', () => {
 
   it('knows what still runs beside the stick', () => {
     const quiet = {
-      skills: { approach: null, castAt: () => null, rooted: () => false },
       questCast: { viewAt: () => null },
       players: new Map([[7, { moving: false }]]),
       selfId: 7,
     };
     const none = { running: false };
     const last = { last: 'attack' };
-    expect(isObeying(none, last, quiet, 0)).toBe(false);
-    expect(isObeying({ running: true }, last, quiet, 0)).toBe(true);
-    expect(isObeying(none, { last: 'travel' }, quiet, 0)).toBe(true);
-    expect(isObeying(none, last, { ...quiet, questCast: { viewAt: () => ({}) } }, 0)).toBe(true);
+    const skills = { obeying: () => false };
+    expect(isObeying(none, last, skills, quiet, 0)).toBe(false);
+    expect(isObeying(none, last, null, quiet, 0)).toBe(false);
+    expect(isObeying({ running: true }, last, skills, quiet, 0)).toBe(true);
+    expect(isObeying(none, { last: 'travel' }, skills, quiet, 0)).toBe(true);
+    expect(isObeying(none, last, { obeying: () => true }, quiet, 0)).toBe(true);
+    const questCast = { viewAt: () => ({}) };
+    expect(isObeying(none, last, skills, { ...quiet, questCast }, 0)).toBe(true);
     const players = new Map([[7, { moving: true }]]);
-    expect(isObeying(none, last, { ...quiet, players }, 0)).toBe(true);
-    for (const skills of [{ approach: {} }, { castAt: () => ({}) }, { rooted: () => true }])
-      expect(isObeying(none, last, { ...quiet, skills: { ...quiet.skills, ...skills } }, 0)).toBe(
-        true,
-      );
+    expect(isObeying(none, last, skills, { ...quiet, players }, 0)).toBe(true);
   });
 
   it('a click while the keys were held does not hold back a stick, nor the other way round', () => {

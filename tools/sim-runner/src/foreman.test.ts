@@ -4,7 +4,8 @@
  * player, so both classes must beat him alone at the level of the quest, in the gear a shop sells there
  * (`highland`), with their own skills and ONE grand healing draught, in at least 80 % of 50 seeds.
  * Real content, real GAME_MODULES, real place; only the other mobs of the place are left out (they are
- * killed or pulled away first). The player stands still and presses what a careful person presses.
+ * killed or pulled away first). The player presses what a careful person presses. R2.1: the foreman announces a sweep on the
+ * ground, and the player leaves four of five; whoever stands still pays for it.
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
@@ -18,6 +19,7 @@ const FOREMAN = 'mob.ash_foreman';
 const GATE = 'quest.black_watch';
 const SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
 const MIN_WINS = 0.8;
+const DODGE = 0.8;
 
 let content: ContentBundle;
 let level: number;
@@ -37,7 +39,9 @@ describe('the ash foreman of quest.black_watch (M6.1.md §12.4)', () => {
     // One shop set below the best one of the level.
     const gear = GEAR_TIERS.filter((t) => t.crafted && t.level <= level).at(-2)!.name;
     expect(gear).toBe('highland');
-    const duels = SEEDS.map((seed) => duel({ content, classId, mob, level, gear, seed }));
+    const duels = SEEDS.map((seed) =>
+      duel({ content, classId, mob, level, gear, seed, dodge: DODGE }),
+    );
     const won = duels.filter((d) => d.won);
     const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
     const summary =
@@ -46,5 +50,6 @@ describe('the ash foreman of quest.black_watch (M6.1.md §12.4)', () => {
       `${(100 * mean(won.map((d) => d.hpLeft))).toFixed(0)} % HP left, ` +
       `draught in ${duels.filter((d) => d.drank).length}`;
     expect(won.length / duels.length, summary).toBeGreaterThanOrEqual(MIN_WINS);
+    expect(mean(duels.map((d) => d.marks)), summary).toBeGreaterThan(2);
   });
 });

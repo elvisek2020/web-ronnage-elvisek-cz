@@ -4,7 +4,13 @@
  * Every method is safe before the audio is unlocked by a user gesture and when no audio files
  * exist (then nothing is heard).
  */
-import type { AmbientId, MusicContext, SfxId, ZoneScene } from '@ronnage/content-schema';
+import type {
+  AmbientId,
+  MusicContext,
+  SfxId,
+  SkillSoundPart,
+  ZoneScene,
+} from '@ronnage/content-schema';
 import type { CombatEventsMessage } from '@ronnage/protocol';
 import type { AudioSettings } from '../settings/settings-schema';
 
@@ -74,6 +80,13 @@ export interface GameAudio {
     selfId: number | null,
     positionOf: (entityId: number) => Point2 | null,
   ): void;
+  /**
+   * R2.1: what a skill sounds like (`skills` in content/audio.yaml), silent without an entry. At a place, attenuated like a
+   * blow; null = the own character.
+   */
+  skillSound(skillId: string, part: SkillSoundPart, at: Point2 | null): void;
+  /** R2.1: one sound of a fight at a place, null = the own character. */
+  soundAt(sound: SfxId, at: Point2 | null): void;
   /** Own `level_up`. M6.1: a quest completed in the same moment sounds first, whichever comes first. */
   levelUp(): void;
   /** Own `died` (also ends combat music). */

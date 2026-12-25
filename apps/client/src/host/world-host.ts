@@ -3,7 +3,7 @@
  * happened, the host tells every feature, always in the order they stand in. It knows none of them by name.
  */
 import type { ServerMessages, ZoneInfo } from '@ronnage/protocol';
-import type { PlayerSnapshot } from '../net';
+import type { MobSnapshot, PlayerSnapshot } from '../net';
 import type { IntentKind } from './intents';
 import type { HeardMessage, MessageRoute, RawRoutes } from './messages';
 import type { ClientFeaturePart, EscapePart, Ground, KeyPart, Keys, PickPart } from './parts';
@@ -20,6 +20,7 @@ export class WorldHost implements Keys {
   readonly escapes: readonly EscapePart[];
   /** Messages the features read, for the connection. */
   readonly routes: RawRoutes;
+  private readonly watchers: readonly HostedFeature[];
   private readonly keyParts: readonly (KeyPart & { readonly id: string })[];
 
   /** `failed`: a hook of one feature threw; the others have heard it all the same. */
@@ -41,6 +42,7 @@ export class WorldHost implements Keys {
     this.keyParts = features
       .flatMap(({ id, part }) => (part.keys ?? []).map((key) => ({ ...key, id })))
       .sort((a, b) => a.order - b.order);
+    this.watchers = features.filter(({ part }) => part.bodyChanged !== undefined);
     this.routes = this.readRoutes();
   }
 
@@ -66,6 +68,19 @@ export class WorldHost implements Keys {
 
   selfChanged(self: PlayerSnapshot): void {
     this.each('selfChanged', (part) => part.selfChanged?.(self));
+  }
+
+  /** Hundreds of times a second in a crowd: only who listens is asked. */
+  bodyChanged(body: PlayerSnapshot | MobSnapshot): void {
+    this.each('bodyChanged', (part) => part.bodyChanged?.(body), this.watchers);
+  }
+
+  bodyGone(id: number): void {
+    this.each('bodyGone', (part) => part.bodyGone?.(id));
+  }
+
+  targetChanged(id: number | null): void {
+    this.each('targetChanged', (part) => part.targetChanged?.(id));
   }
 
   levelChanged(level: number): void {

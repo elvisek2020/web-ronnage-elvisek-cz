@@ -8,6 +8,8 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
+import { FIRST_SKILLS } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 
 const DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
@@ -58,6 +60,8 @@ describe('drizzle migration journal', () => {
       '0017_m4_19_bots',
       // M6.5 (ADR 0083): item_chest, `chest_id` of things and ledger rows, three ledger reasons.
       '0018_m6_5_chests',
+      // R2.1: 20 places of the action bar, character.skills_offered.
+      '0019_r2_hotbar_pages',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
@@ -150,6 +154,21 @@ describe('drizzle migration journal', () => {
       /ADD CONSTRAINT "item_ledger_reason_ck" CHECK \(.*'chest_move'\)\) NOT VALID;/,
     );
     expect(sql.match(/NOT VALID;/g)).toHaveLength(1);
+  });
+
+  it('0019 only widens: a new column with a default and a wider check (R2.1)', () => {
+    const sql = readFileSync(`${DIR}/0019_r2_hotbar_pages.sql`, 'utf8');
+    const statements = sql
+      .replace(/^--.*$/gm, '')
+      .split(/;(?:--> statement-breakpoint)?/)
+      .map((statement) => statement.trim())
+      .filter((statement) => statement !== '');
+    expect(statements).toEqual([
+      'ALTER TABLE "character_hotbar" DROP CONSTRAINT "character_hotbar_slot_ck"',
+      // An older server creates characters without naming it; the first skills lie on every default bar.
+      `ALTER TABLE "character" ADD COLUMN "skills_offered" smallint DEFAULT ${FIRST_SKILLS} NOT NULL`,
+      `ALTER TABLE "character_hotbar" ADD CONSTRAINT "character_hotbar_slot_ck" CHECK ("character_hotbar"."slot" >= 0 and "character_hotbar"."slot" < ${SKILL_PROTOCOL_LIMITS.maxHotbarSlots})`,
+    ]);
   });
 
   it('0015 only adds the two quest tables (M6.1)', () => {

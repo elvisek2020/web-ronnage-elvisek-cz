@@ -12,12 +12,14 @@ import {
   stopSteering,
 } from '../movement';
 import { Health, isAlive, setRegenFactor, setStatModifiers } from '../vitals';
-import { ActiveEffects } from './components';
+import { ActiveEffects, StaggerGuard } from './components';
+import { isSpent, withoutHolds } from './holds';
 import {
   EFFECTS_MODULE_ID,
   type ActiveEffect,
   type EffectRemoveReason,
   type EffectSpec,
+  type Hold,
 } from './types';
 
 /** Identity of an effect slot: one instance per skill effect per bearer. */
@@ -61,7 +63,7 @@ export function reapplyEffects(ctx: SimContext, entity: EntityId): void {
     mdef: factors.mdef,
     atkSpeed: factors.atkSpeed,
   });
-  const rooted = list.some((effect) => effect.root);
+  const rooted = list.some((effect) => effect.root || effect.stagger === true);
   const immobile = world.get(entity, Immobile);
   if (rooted && !immobile) {
     // M4.15: a web deals no damage, so nothing else would tell the player why a long walk ended.
@@ -97,12 +99,23 @@ function validSpec(spec: EffectSpec): boolean {
  * key at `balance.skills.max_effects_per_entity` first drops the oldest effects (`capacity`).
  * Then the composed modifiers and a root are re-applied. Dot/hot: first tick one `intervalMs`
  * after application. Returns false (no-op) for dead/unknown entities, a spec with
- * `durationMs <= 0` and a dot/hot without a positive interval and tick count.
+ * `durationMs <= 0` and a dot/hot without a positive interval and tick count. R2.1: also for a debuff of which an `immune`
+ * effect of the bearer leaves nothing, and for a stagger too soon after the last one.
  */
-export function applyEffect(ctx: SimContext, entity: EntityId, spec: EffectSpec): boolean {
+export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec): boolean {
   const { world, bus, clock, content } = ctx;
-  if (!isAlive(world, entity) || !validSpec(spec)) return false;
+  if (!isAlive(world, entity) || !validSpec(asked)) return false;
   const now = clock.nowMs;
+  const spec = withoutHolds(
+    asked,
+    effectsOf(world, entity).flatMap(({ immune }) => immune ?? []),
+  );
+  if (spec !== asked && isSpent(spec)) return false;
+  if (spec.stagger === true) {
+    if (now < (world.get(entity, StaggerGuard)?.untilMs ?? 0)) return false;
+    const guardMs = (content.balance.skills.stagger_immune_s ?? 0) * 1000;
+    world.add(entity, StaggerGuard, { untilMs: now + spec.durationMs + guardMs });
+  }
   const key = effectKey(spec.skillId, spec.index);
   const periodic = isPeriodic(spec.kind);
   const effect: ActiveEffect = {
@@ -113,6 +126,8 @@ export function applyEffect(ctx: SimContext, entity: EntityId, spec: EffectSpec)
     durationMs: spec.durationMs,
     modifiers: spec.modifiers.map((m) => ({ stat: m.stat, factor: m.factor })),
     root: spec.root,
+    ...(spec.stagger ? { stagger: spec.stagger } : {}),
+    ...(spec.immune ? { immune: spec.immune } : {}),
     perTick: periodic ? spec.perTick : 0,
     ticks: periodic ? spec.ticks : 0,
     intervalMs: periodic ? spec.intervalMs : 0,
@@ -218,6 +233,32 @@ export function effectsOf(world: World, entity: EntityId): readonly ActiveEffect
 /** Composed modifier factors of all active buffs/debuffs of the entity (`composeModifiers`). */
 export function effectFactorsOf(world: World, entity: EntityId): StatFactors {
   return composeModifiers(effectsOf(world, entity).flatMap((effect) => effect.modifiers));
+}
+
+/**
+ * R2.1: takes roots and slowness off; what else such a debuff does stays. A stagger is none of them. Returns whether it
+ * found any.
+ */
+export function cleanse(ctx: SimContext, entity: EntityId, what: readonly Hold[]): boolean {
+  const { world, bus } = ctx;
+  const before = effectsOf(world, entity);
+  const after = before.map((effect) => withoutHolds(effect, what));
+  if (after.every((effect, i) => effect === before[i])) return false;
+  storeEffects(
+    world,
+    entity,
+    after.filter((effect) => !isSpent(effect)),
+  );
+  for (const { skillId, key, kind } of after.filter(isSpent)) {
+    bus.emit('effects.removed', { entity, skillId, key, kind, reason: 'cleared' });
+  }
+  reapplyEffects(ctx, entity);
+  return true;
+}
+
+/** R2.1: true while the entity is staggered. `combat` waits by its swing timer, `ai` and `skills` ask here. */
+export function isStaggered(world: World, entity: EntityId): boolean {
+  return effectsOf(world, entity).some((effect) => effect.stagger === true);
 }
 
 /** True while an active debuff roots the entity. */

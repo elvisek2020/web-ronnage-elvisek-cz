@@ -86,6 +86,21 @@ describe('lines of the notice about the new keys', () => {
     expect(lines(['camera'], classic)).toEqual([BACK]);
   });
 
+  it('R2.1: Shift that lost the running turns the page of the bar', () => {
+    const said = (page: KeySlots) =>
+      keysNoticeLines(
+        ['always_run', 'run_hold'],
+        { ...m416Bindings(), hotbar_page: page },
+        (key) => key,
+      ).map(({ i18nKey, params }) => `${i18nKey} ${params?.shift ?? ''}`.trim());
+    expect(said(['ShiftLeft', 'ShiftRight'])).toEqual([
+      'ui.keys.changed_run own',
+      'ui.keys.changed_page',
+      'ui.keys.changed_back',
+    ]);
+    expect(said(['KeyQ', null])).toEqual(['ui.keys.changed_run idle', 'ui.keys.changed_back']);
+  });
+
   it('names the keys bound now', () => {
     expect(lines(['pickup'], { pickup: ['KeyG', 'Space'] })).toEqual([
       'Mluvit, sebrat, použít: G nebo Mezerník.', // F was taken: the old key still works

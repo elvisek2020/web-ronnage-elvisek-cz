@@ -59,7 +59,7 @@ kontextové menu prohlížeče (stejně jako na plátně).
 **Prázdná místa HUD** (M4.13, `input/world-through.ts`): prvek s atributem `data-world-through`
 (zatím jen seznam zpráv chatu) pouští myš do světa. Stisk přímo na něm (ne na jeho potomkovi) bere
 `pointer.ts` jako stisk na plátně pod ním: levé kliknutí jde nebo útočí, tažení pravým otáčí kameru
-(ukazatel dál drží plátno), nabídka prohlížeče se neotevře a kolečko mění přiblížení (`zoom.ts`).
+(ukazatel dál drží plátno), nabídka prohlížeče se neotevře a kolečko mění přiblížení, i při drženém `Shift` (`zoom.ts`).
 Vlastní akce prohlížeče (`mousedown`) se potlačí: dvojklik neoznačí text a seznam nedostane fokus,
 textové pole ho naopak ztratí jako při kliknutí na plátno. Text na řádcích označit jde.
 Prvek, jehož obsah se posouvá, prázdné místo nemá, takže myš i kolečko mu zůstávají. HUD neleží ve
@@ -114,6 +114,7 @@ ve stejném ticku, se vynechají, i když je stav ještě hlásí živé.
 | po útoku uhnul klávesami a stojí, nebo měl cíl jen vybraný                 | jen výběr                          |
 | právě sesílá na sebe nebo na spojence                                      | výběr hned, útok až po dokončení   |
 | šel jinam kliknutím, zastavil, sedl si, cestuje, jde ke kořisti či člověku | nic, dokud znovu nezaútočí         |
+| uhnul kliknutím z plochy na zemi a server útok sám obnovil (R2.1)          | totéž jako po útoku                |
 | zrušil výběr (`Esc`) nebo má vybraného někoho jiného                       | nic                                |
 
 - **Proč klávesy pohybu výběr neruší:** kdo před tvory ustupuje (hlavně runový mág), potřebuje pro další dovednost cíl. Útok by mu ale klávesy pustil
@@ -168,6 +169,8 @@ mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectH
   dovolí 2/s). Před sednutím klient uvolní řízení klávesami (`releaseKeys`, druh záměru `sit_down`), aby heartbeat
   nedržel mrtvý záměr. Po odeslání `sit {sit: false}` nastaví `standPending` (do příštího
   `sit_state`).
+- **Sezení v ohlášeném útoku (R2.1):** kdo sedí v ploše, která zasáhne nebo pálí hráče (`FIGHTS.inDanger`, nakreslený tvar), vstane tímtéž kliknutím, klávesou, ťuknutím i
+  páčkou, kterou odchází: `sit {sit: false}` a chůze odejdou spolu (`App.getUp`). Všude jinde platí další odrážka.
 - **Nejdřív vstaň (M4.9, §5.3):** vsedě postava nechodí, hráč musí nejdřív vstát (`V`, tlačítko,
   `/vstat`). Rozhoduje server (sim `rest` drží pohyb přes `movement` `MoveHold`); klient jen
   neposílá zbytečné záměry. „Sedí kvůli pohybu“ = `seatedForMovement(sitState, standPending)`:

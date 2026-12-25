@@ -5,6 +5,7 @@
 import { serviceToken, type TokenMap } from '@ronnage/shared';
 import type { EntityId } from '@ronnage/sim';
 import type { DiscoveryRepository } from '../../characters/discoveries';
+import type { HotbarRepository } from '../../characters/hotbars';
 import type { QuestRepository } from '../../characters/quests';
 import type { EventRepository } from '../../events/types';
 import type { InventoryRepository } from '../../inventory/types';
@@ -23,6 +24,7 @@ export const INVENTORY_STORE = serviceToken<InventoryRepository>('store.inventor
 export const EVENT_STORE = serviceToken<EventRepository>('store.events');
 export const DISCOVERY_STORE = serviceToken<DiscoveryRepository>('store.discoveries');
 export const QUEST_STORE = serviceToken<QuestRepository>('store.quests');
+export const HOTBAR_STORE = serviceToken<HotbarRepository>('store.hotbars');
 
 /** Config EVENTS_POLL_INTERVAL_S and EVENTS_SCHEDULE_ENABLED. */
 export const EVENTS_SETTINGS = serviceToken<{

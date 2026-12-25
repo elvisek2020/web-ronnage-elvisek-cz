@@ -182,3 +182,32 @@ describe('uiSfx and pickVariant', () => {
     expect(pickVariant(files, () => 1)).toBe('c');
   });
 });
+
+describe('sounds of a fight (R2.1)', () => {
+  const skills = { 'skill.sweep': { hit: 'sweep' }, 'skill.snare': { land: 'trap_snap' } } as const;
+  const ids = (events: CombatEventMessage[]) =>
+    planCombatSfx({ tick: 1, events }, context({ 2: { x: 1, z: 0 } }, { skills })).sounds.map(
+      ({ id }) => id,
+    );
+
+  it('a skill sounds like itself, once for everybody it hits', () => {
+    const hits = [2, 3, 4].map((dst) => event(SELF, dst, { skill: 'skill.sweep' }));
+    expect(ids(hits)).toEqual(['sweep']);
+    expect(
+      ids([hits[0]!, event(SELF, 3, { skill: 'skill.sweep', crit: true, killed: true })]),
+    ).toEqual(['sweep', 'crit', 'death']);
+    expect(ids([event(SELF, 2, { skill: 'skill.sweep', miss: true }), hits[1]!])).toEqual([
+      'miss',
+      'sweep',
+    ]);
+    // Without a sound of its own, and a tick of poison.
+    expect(ids([event(SELF, 2, { skill: 'skill.snare' })])).toEqual(['hit']);
+    expect(ids([event(SELF, 2, { skill: 'skill.sweep', periodic: true })])).toEqual(['hit']);
+  });
+
+  it('a blow that a shield took whole slides off, one that got through hits', () => {
+    expect(ids([event(2, SELF, { dmg: 0, absorbed: 9 })])).toEqual(['absorb']);
+    expect(ids([event(2, SELF, { dmg: 2, absorbed: 9 })])).toEqual(['hit']);
+    expect(ids([event(2, SELF, { dmg: 0, absorbed: 9, hazard: 'ember' })])).toEqual(['burn']);
+  });
+});

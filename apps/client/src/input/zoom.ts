@@ -23,7 +23,9 @@ export function wheelSteps(deltaY: number, deltaMode: number, pageHeight: number
 export function bindWheelZoom(element: HTMLElement, target: Zoomable): () => void {
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
-    target.zoom(wheelSteps(event.deltaY, event.deltaMode, element.clientHeight));
+    // Beside a held Shift (R2.1: the other page of the bar) browsers turn the wheel into a sideways one.
+    const delta = event.shiftKey && event.deltaY === 0 ? event.deltaX : event.deltaY;
+    target.zoom(wheelSteps(delta, event.deltaMode, element.clientHeight));
   };
   const onHudWheel = (event: WheelEvent) => {
     if (isWorldThrough(event.target)) onWheel(event);

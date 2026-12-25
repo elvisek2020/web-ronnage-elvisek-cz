@@ -92,6 +92,8 @@ ukazatelů**, nikdy přes pruh many. Chat je zhruba dvakrát vyšší a na širo
 **M4.18** ([ADR 0072](../adr/0072-basic-actions-default-bar.md)): útok a sednutí odešly z lišty do vlastní skupiny dvou
 tlačítek **vlevo od ní**, lišta je jen na dovednosti a věci. Řada ukazatelů vede přes všechny tři skupiny.
 
+**R2.1:** lišta má dvě stránky po deseti pozicích, viz [Dvě stránky](#dvě-stránky-r21).
+
 ## Soubory
 
 | Oblast                 | Soubor (`apps/client/src/`)                                                                                                                                                                                                                                                                  |
@@ -102,6 +104,7 @@ tlačítek **vlevo od ní**, lišta je jen na dovednosti a věci. Řada ukazatel
 | Základní akce (M4.18)  | `ui/basic-actions.ts` – `createBasicActions`, čisté `basicActionModel`, `basicActionTooltip`; stavy sdílí se starými pozicemi lišty (`basicSlotModel` v `ui/action-bar.ts`); `ui/styles/basic-actions.css`                                                                                   |
 | Horní rozložení        | `ui/screens/world-hud.ts` – sloupec `.hud__topleft` (nabídka + stavový panel), `setStatusBoxVisible`, `hudMenu`; styly `ui/styles/hud-layout.css` (M4.11, importují ho `world-hud.ts` a `hud-menu.ts`)                                                                                       |
 | Lišta akcí             | `ui/action-bar.ts` – `createActionBar`, čisté `actionBarModel`, `initialActionBarState(styl, sloty)`, `attackStyleOf`, `boundKeyText`, `ACTION_BAR_SLOTS` (10); M7 `slotTooltipText`, `skillKnown`, `fallbackEntries`                                                                        |
+| Dvě stránky (R2.1)     | `ui/hotbar-pages.ts` – přepínač `1 \| 2`, tečky druhé stránky (`dotState`), jak se pozici říká (`placeText`), `ui/styles/hotbar-pages.css`; pravidla `skills/bar-pages.ts` (`BarPages`), klávesa `input/page-key.ts`                                                                         |
 | Přetahování (M4.16)    | `ui/drag/` – `createDragLayer` (jediné přetahování v HUD, jen pointer events, `drag.css`), čisté `ui/hotbar-drag.ts` (`hotbarPayload`, `dropMessages`, `applyHotbarSets`, `awayFrom`), `skills/hotbar-outbox.ts` (fronta `hotbar_set`)                                                       |
 | Monitor výkonu (M4.16) | `ui/perf-monitor/` – `monitor.ts` (panel, časovače), `world-monitor.ts` (na co se ptá světa), `recorder.ts` (snímky a odezva), čisté `perf-text.ts`, `browser-name.ts`; `RenderView.setFrameMeter`, `renderStats`                                                                            |
 | Lišty sesílání, účinky | `ui/skill-hud.ts` (M7) – `createCastBar('own' \| 'target')`, `createEffectRow('self' \| 'target')`                                                                                                                                                                                           |
@@ -180,6 +183,7 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   a `bagSlots` v `syncHudMenu`; plný batoh červeně, bez načteného inventáře skryté).
   `setKeys(bindings)` volá `App` při vstupu do světa a při změně kláves v nastavení, takže odznak
   i tooltip sledují přemapování.
+- R2.1: mezi lištou a touto skupinou stojí přepínač stránek (`--page-switch`), patří do `--menu-block`.
 - Velikost (třetí kolo): `--menu-btn = --slot-size × 0,87` (40 px při plné velikosti), mezera
   `--slot-gap`, rám vysoký jako lišta (`--bar-h`) s jejím odsazením; šířka
   `--menu-block` = `--menu-gap` + 4 tlačítka + 3 mezery + 2 × `--bar-pad` + 2 px (199 px při
@@ -205,18 +209,20 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 - Klik dělá totéž co klávesa (`App.attack`, `App.toggleSit`), myší fokus nenechá. Skupina není zdroj ani cíl přetahování.
 - Tooltipy se otevírají nad řadou ukazatelů a oba doprava, takže neutečou pod chat.
 - **Místo:** tokeny `--basics-count` 2, `--basics-block` (109 px při plné velikosti) a `--basics-block-max` v `gauges.css`;
-  `--cluster-full` 827. Kotva celku zůstává **střed lišty**, `--cluster-left` má navíc skupinu. O její šířku ustoupil jen chat nad 400 px.
-  `--slot-min` je `clamp(26px, 34px / --ui-scale, 30px)` a `--cluster-min` se z něj počítá, takže celek se kvůli skupině neskládá.
+  `--cluster-full` 849 (R2.1 i s přepínačem stránek). Kotva celku zůstává **střed lišty**, `--cluster-left` má navíc skupinu. O její šířku ustoupil jen chat nad 400 px.
+  `--slot-min` je `clamp(24px, 34px / --ui-scale, 29px)` a `--cluster-min` se z něj počítá, takže celek se kvůli skupině ani přepínači neskládá.
 
-  | Okno × měřítko    | pozice lišty | skupina | řada ukazatelů | chat   | složeno |
-  | ----------------- | ------------ | ------- | -------------- | ------ | ------- |
-  | 1280 × 720 × 1,0  | 46 px        | 436–535 | 436–1263       | 400 px | ne      |
-  | 1024 × 600 × 1,0  | 31,9 px      | 434–503 | 434–1010       | 400 px | ne      |
-  | 1280 × 720 × 1,4  | 36,4 px      | 602–680 | 601–1260       | 560 px | ne      |
-  | 1280 × 720 × 0,8  | 36,8 px      | 349–428 | 349–1011       | 320 px | ne      |
-  | 2150 × 1328 × 1,0 | 52 px        | 658–770 | 658–1595       | 622 px | ne      |
+  | Okno × měřítko    | pozice lišty | řada ukazatelů | složeno |
+  | ----------------- | ------------ | -------------- | ------- |
+  | 1280 × 720 × 1,0  | 45 px        | 436–1266       | ne      |
+  | 1024 × 600 × 1,0  | 31,1 px      | 431–1010       | ne      |
+  | 1280 × 720 × 1,4  | 35,2 px      | 596–1260       | ne      |
+  | 1280 × 720 × 0,8  | 36,8 px      | 349–1028       | ne      |
+  | 1000 × 700 × 1,0  | 29,8 px      | 430–986        | ne      |
+  | 1920 × 1080 × 1,0 | 52 px        | 543–1502       | ne      |
+  | 2150 × 1328 × 1,0 | 52 px        | 658–1617       | ne      |
 
-  Naměřeno v běžící hře (px obrazovky); 1280 × 720 a 2150 × 1328 vyšly ve WebKitu stejně.
+  Naměřeno v běžící hře (px obrazovky), R2.1.
 
 **Další tlačítka se stejným stavem (M6.7):** `CombatHud.addView({ render })` dostane po každé změně tentýž `ActionBarState` jako lišta a tahle dvě
 tlačítka. Co tlačítko nařídí, jde přes `PlayerActions` (`WorldHudOptions.actions`), viz [client-touch.md](client-touch.md#kde-co-přidat).
@@ -288,7 +294,8 @@ tlačítka. Co tlačítko nařídí, jde přes `PlayerActions` (`WorldHudOptions
   překryvných oken (`shell.css`, `settings.css`, `settings-tabs.css`, `nav.css`, `lobby.css`,
   `admin.css`): nedělené jednotky při měřítku 1,4 posílaly „Zavřít“ mimo obrazovku. Upozornění
   a hlášky (`.hud__notice`, `.hud__toast`) se s viditelným rámečkem cíle posunou o 50 px pod něj
-  (M4.13: o 16 px víc s pruhem sesílání cíle a o 28 nebo 53 px víc s jednou nebo dvěma řadami účinků).
+  (M4.13: o 28 nebo 53 px víc s jednou nebo dvěma řadami účinků; R2.1: pruh sesílání cíle nic nepřidá). V nízkém okně (do 800 px) stojí na tomtéž místě název oblasti:
+  dokud svítí, jsou hlášky pod ním (`--under-area`, `nav.css`).
 - `WorldHud.setStatusBoxVisible(visible)` (`settings.interface.showStatus`, výchozí zapnuto; `App`
   ho volá při vstupu do světa a v odběru nastavení, stejně jako `showPing`): nastaví
   `data-status-box="on"|"off"` na obrazovce světa; vypnutý panel dostane `.hud__info--off` (vizuálně
@@ -372,6 +379,26 @@ dřív: fungují, jdou přesunout i odebrat, ale ne vrátit (`error.hotbar_basic
   `ui.action_bar.sit_hint_unbound`.
 - Klávesy: pozice ukazuje svou (`hotbar_N`), bez ní klávesu akce (`CombatHud.setActionKeys(bindings)`).
 
+## Dvě stránky (R2.1)
+
+Zadání a důvody: [R2](../milestones/R2.md) §6.3. Lišta má dvacet pozic, **pozice = stránka × 10 + klávesa**. Na obrazovce je pořád týchž deset slotů, druhá stránka jen
+změní, co v nich leží: velikost, místo ani nic kolem se přitom nehne (hlídá `hud-scale-css.test.ts`, ověřeno ve hře po obdélnících).
+
+- **Která stránka platí,** ví `BarPages` (`skills/bar-pages.ts`): přepínač ji drží, klávesa `hotbar_page` (výchozí oba `Shift`) ukazuje tu druhou, jen dokud je dole, a tažení ji
+  otočí do svého konce. Stránka se neukládá, každý vstup do světa začíná na první. Klik na přepínač při drženém `Shift` stránku nechá, i když se klávesa pustí.
+- **Klávesa** (`input/page-key.ts`) má vlastní posluchače v capture fázi: stránka musí být otočená dřív, než se přečte číslo. Zapomene se se ztrátou okna, skrytím stránky,
+  fokusem textového pole, puštěním `Cmd`, nabídkou nebo mapou (ptá se `ctx.ready()` každý snímek) a `Shift` také hned, jak kterákoli klávesa nebo klik myší řekne, že dole není. Prstu se
+  neptá, o klávesnici vedle tabletu nemusí vědět. Psaní s `Shift` je psaní. `Esc` platí i s drženým `Shift`.
+- **Přepínač `1 | 2`** je jedno tlačítko na pravém konci lišty (`.bar-page`): ťuknutí stránku otočí. Klik myší na polovinu, která už svítí, nechá stránku, kterou je vidět, i při drženém `Shift` (myš se pozná podle `pointerdown`: `click` v Safari říká „mouse“ i o prstu, změřeno v simulátoru). Kreslí se jen u lišty s více než deseti pozicemi. Druhá stránka
+  má studenější rám.
+- **Deset teček** nad sloty ukazuje druhou stránku: prázdná pozice nemá tečku, světlá jde použít, šedá se obnovuje (nebo chybí mana, úroveň, kusy), zářící je dovednost, jejíž chvíle právě
+  je (přerušení, `calls`): místo tečky je dvakrát větší kosočtverec, aby stačil tvar i bez barvy. **Tentýž kosočtverec** má na horní hraně slot, který volá na zobrazené stránce; tečka nad ním po tu dobu zmizí. Leží-li přerušení na obou stránkách, volá jen ta, kterou je vidět. S ní svítí přepínač a číslo té stránky, kterou je potřeba stisknout (prstům i s kosočtvercem). Společné přebíjení a chybějící cíl tečku nezmění, jinak by blikala celá řada.
+- **Co hráč stiskl, to platí:** když se `Shift` pustí mezi stiskem a kliknutím, použije se pozice, na které stisk začal. Totéž platí pro pravé tlačítko (Windows ho hlásí až po puštění) a pro věc, kterou prst zvedne po půl vteřině.
+- **Přetahování:** věc podržená 0,4 s nad přepínačem (`CARRY_MS`) otočí stránku; po puštění je ještě 0,9 s vidět, kam padla, a vrátí se ta předchozí; dokud je ruka na liště pro další věc, stránka počká, jinak by ta věc spadla na druhou. Puštění přímo na přepínači nezmění nic. Konec tažení řekne vrstva všem
+  cílům (`DropTarget.ended`).
+- **Vyměněné obrázky** slotů si lišta drží pro obě stránky, otočení nic nestaví ani nestahuje: obrázky druhé stránky se načtou předem.
+- Nová pole `ActionBarState`: `page`, `turnPage`, `pageKey`, `fresh`. Jdou přes `setSkillContext`, `combat-hud.ts` ani `app.ts` o nich nevědí.
+
 ## Střed a stavy
 
 - M4.11: odznak úrovně nad lištou nahradil medailon v řadě ukazatelů (viz výše), řádek
@@ -385,6 +412,11 @@ dřív: fungují, jdou přesunout i odebrat, ale ne vrátit (`error.hotbar_basic
   `data-testid=effects-self`; M4.11: hned nad řadou ukazatelů vlevo, 28 % šířky řady, od M4.13
   asi sedm ikon vedle lišty sesílání, další řady rostou nahoru), v rámečku cíle pod pruhem života lišta sesílání cíle a řada jeho
   účinků (`effects-target`). U hráče v cíli ukazuje rámeček i cíl cíle (`PlayerState.targetId`).
+- **R2.1** (`styles/fights.css`, [client-skills.md](client-skills.md) „Boj na obrazovce“): zlatá nebo šedá lišta sesílání cíle, volající slot (`action-slot--calls`), štít na ukazateli
+  životů (`.gauge__shield`, `--shield-from`, `--shield-to`; číslo `+N` stojí u pravého konce, hodnota uprostřed se nehne, pod 150 px šířky pruhu zmizí) a slovo `.dodge-word`: visí na řadě
+  ukazatelů (`.vitals`) nad místem vlastní lišty sesílání, ať tam lišta je, nebo ne, takže nic neposune a začátek vlastního sesílání neposune je; s `data-hud-solid` pod ním zmizí jmenovky.
+- **Rámeček cíle v boji neposkočí** (R2.1, `.target__now`): „Cílí na tebe!“ a pruh sesílání mají jeden společný řádek, který v rámečku zůstává, i když v něm nic není; sesílání řádek překryje. Rámeček je
+  široký 240 px, s dlouhým jménem až 300 px („Prastarý kamenokrunýř“ se lámal na dva řádky a hlášky ležely přes něj); co v boji přichází a odchází, šířku nemění (`contain: inline-size`).
 
 ## Přetahování (M4.16)
 
@@ -478,7 +510,7 @@ a mapách jsou menší a šedozelení (`BOT_COLOR`), pod skutečnými hráči. N
   měřítkem nedělí a media queries vidí skutečnou šířku okna), `--chat-edge` (pravý okraj chatu
   `12px + --chat-w` a od druhého kola M4.11 24 px vzduchu), místo vpravo od
   chatu `--cluster-room` a `--fit` (místo na 1 px plné velikosti celku, od druhého kola M4.11
-  724 px = lišta 519 + skupina tlačítek oken 205 včetně mezery 10).
+  724 px = lišta 519 + skupina tlačítek oken 205 včetně mezery 10; R2.1 849 i se základními akcemi a přepínačem stránek).
   Každý rozměr je `max(spodní mez, min(hodnota zlomu, plná hodnota × --fit))`: slot plně 46 px,
   spodní mez `--slot-min` 30 px; M4.11 výška lišty `--bar-h`, řada ukazatelů `--vital-h` a
   `--medal`, tlačítka oken `--menu-btn` a `--menu-block` (M4.9 `--gauge-h`/`--gauge-w` zmizely).
@@ -557,9 +589,12 @@ statické hlídání řady přes celý celek, tooltipů, šířky a výšky chat
 a stejnou kontrolu v prohlížeči při osmi velikostech okna (600 × 900 až 2560 × 1440) a měřítku 0,8,
 1, 1,2 a 1,4: hrany řady a střed medailonu do 1 px, lišta proti M4.12 do 1 px.
 
+R2.1: `ui/hotbar-pages.test.ts` (deset slotů pro dvacet pozic, tečky, přepínač, tažení, skutečné texty), `skills/bar-pages.test.ts`, `input/page-key.test.ts` (každý způsob, jak se klávesa ztratí),
+záznam klienta `client-bar-pages`.
+
 ## Omezení
 
-- Lišta má 10 slotů na jedné stránce (stránky lišty později). M4.10: předměty na liště jen použitelné
+- Lišta má dvě stránky po 10 slotech, kód předpokládá nejvýš dvě. M4.10: předměty na liště jen použitelné
   (lektvary, tonika).
 - Velmi úzké okno nebo velké měřítko: celek je složený pod zvednutým chatem, chat má pak méně
   řádků (panel aspoň 118 px) a průvodce se posouvá uvnitř; skrytý chat (`H`,

@@ -31,6 +31,8 @@ import {
   type DiedMessage,
   type EffectsMessage,
   type ErrorMessage,
+  type GroundMarkEndMessage,
+  type GroundMarkMessage,
   type HazardStateMessage,
   type InventoryDeltaMessage,
   type InventoryMessage,
@@ -68,7 +70,14 @@ import { CombatController, type VisibleMob } from './combat';
 import { GATHER_RADIUS_M, GatherController, type GatherPlan } from './gather';
 import { hurtsAt, StepOff, type HurtingGround } from './hazards';
 import { emptyLootCounters, LootController } from './loot';
-import { pickFarTarget, pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
+import {
+  pickFarTarget,
+  pickWalkTarget,
+  seededRandom,
+  type BotGrid,
+  type Point,
+  type Random,
+} from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
 import { QuestController, type QuestWorld } from './quests';
 import { ShopController, type ShopWorld } from './shop';
@@ -142,7 +151,7 @@ export interface BotConfig {
   leaveRare?: boolean;
   /**
    * M4.18 + M4.19: ground that hurts in a zone: this clicking bot walks off it at once and attacks nothing that
-   * stands on it; undefined = it does not mind (the load tool).
+   * stands on it, and (R2.1) it leaves marks on the ground; undefined = it does not mind (the load tool).
    */
   hazardsFor?: (zoneId: string) => HurtingGround | null;
   /** M4.19: the character died; `hazard` = of burning ground. */
@@ -264,6 +273,10 @@ export const BOT_SERVER_MESSAGES = {
   chest_rejected: 'ignored',
   walkers: 'ignored',
   walker_state: 'ignored',
+  // R2.1: marks on the ground (StepOff, too) and the shield.
+  ground_mark: 'handled',
+  ground_mark_end: 'handled',
+  shield_state: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -333,9 +346,10 @@ export class Bot {
   failureCode: number | string | null = null;
   private recalls = 0;
   /** M4.19: only with `hazardsFor`. */
-  private readonly stepOff = new StepOff();
+  private readonly stepOff: StepOff;
 
   constructor(private readonly config: BotConfig) {
+    this.stepOff = new StepOff(null, null, seededRandom(config.index));
     this.runOn = config.run;
     this.looter = new LootController(
       config.loot === true,
@@ -399,7 +413,10 @@ export class Bot {
       }
       const { zoneId } = await this.ready();
       const grid = config.gridFor(zoneId);
-      if (!config.steer) this.stepOff.ground = config.hazardsFor?.(zoneId) ?? null;
+      if (!config.steer && config.hazardsFor) {
+        this.stepOff.ground = config.hazardsFor(zoneId);
+        this.stepOff.grid = grid;
+      }
       const far = config.farTargets?.(zoneId);
       const plan = config.steer ? undefined : config.gatherFor?.(zoneId);
       const gatherer = plan && new GatherController(plan);
@@ -522,6 +539,10 @@ export class Bot {
     room.onMessage('hazard_state', (message: HazardStateMessage) =>
       this.stepOff.onState(message.hazard),
     );
+    room.onMessage('ground_mark', (message: GroundMarkMessage) =>
+      this.stepOff.onMark(Date.now(), message),
+    );
+    room.onMessage('ground_mark_end', ({ id }: GroundMarkEndMessage) => this.stepOff.onMarkEnd(id));
     room.onMessage('travel_state', (message: TravelStateMessage) => {
       if (message.to === null && message.reason !== undefined) this.gatherer?.onEnded(Date.now());
     });

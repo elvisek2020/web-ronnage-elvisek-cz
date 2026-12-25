@@ -34,6 +34,8 @@ import {
 } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { progressionModule } from '../progression';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { SKILLS_COMMANDS, skillsModule } from '../skills';
 import { spatialModule } from '../spatial';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
@@ -45,6 +47,7 @@ import {
   isEndless,
   lethalHit,
   Mana,
+  setShield,
   spendMana,
   VITALS_COMMANDS,
   vitalsModule,
@@ -61,6 +64,8 @@ const MODULES = [
   effectsModule,
   progressionModule,
   skillsModule,
+  hazardsModule,
+  marksModule,
   aiModule,
   locomotionModule,
   gmModule,
@@ -337,10 +342,13 @@ describe('gm.super: one-hit kills', () => {
     run(sim, superCmd(player, { oneHit: true }));
     const ctx = contextOf(sim);
     const hit = { dmg: 7, crit: false, miss: false };
-    expect(lethalHit(ctx, player, player, hit)).toEqual({ ...hit, killed: false });
-    expect(lethalHit(ctx, mob, player, hit)).toEqual({ ...hit, killed: false });
+    expect(lethalHit(ctx, player, player, hit)).toEqual({ ...hit, killed: false, absorbed: 0 });
+    expect(lethalHit(ctx, mob, player, hit)).toEqual({ ...hit, killed: false, absorbed: 0 });
     expect(lethalHit(ctx, mob, player, { ...hit, dmg: 0, miss: true }).miss).toBe(true);
     expect(lethalHit(ctx, player, mob, { ...hit, dmg: 9000 }).dmg).toBe(9000);
+    // R2.1: a shield is no way to survive it.
+    expect(setShield(ctx, mob, 500, 1000)).toBe(true);
+    expect(lethalHit(ctx, player, mob, hit)).toMatchObject({ killed: true, absorbed: 500 });
     expect(lethalHit(ctx, player, 9999, hit)).toMatchObject({ dmg: 7 });
   });
 

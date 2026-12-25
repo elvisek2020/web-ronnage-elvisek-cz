@@ -4,6 +4,10 @@ import type { Simulation } from '@ronnage/sim';
 import { TEST_WALK_PLAN } from '@ronnage/sim/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SERVER_FEATURES } from '../src/features';
+import { ZoneBar } from '../src/features/bar/zone-bar';
+import { ZoneAims } from '../src/features/fights/zone-aims';
+import { ZoneMarks } from '../src/features/fights/zone-marks';
+import { ZoneShield } from '../src/features/fights/zone-shield';
 import { ZoneWalkers } from '../src/features/walkers/zone-walkers';
 import { ZoneWorn } from '../src/features/worn/zone-worn';
 import {
@@ -16,6 +20,7 @@ import {
 import {
   DISCOVERY_STORE,
   EVENTS_SETTINGS,
+  HOTBAR_STORE,
   INVENTORY_STORE,
   PROGRESS_SAVES,
   QUEST_STORE,
@@ -48,6 +53,10 @@ const AREAS = {
   // M6.5: only while somebody walks.
   walkers: ZoneWalkers,
   worn: ZoneWorn,
+  fights: ZoneMarks, // R2.1
+  aims: ZoneAims, // R2.1
+  shield: ZoneShield, // R2.1
+  bar: ZoneBar, // R2.1: out of the room, at its old place
 };
 
 afterEach(() => {
@@ -82,7 +91,11 @@ function realHost(): RoomHost {
   const services = new TokenMap()
     .set(
       STORES,
-      new TokenMap().set(INVENTORY_STORE, none).set(DISCOVERY_STORE, none).set(QUEST_STORE, none),
+      new TokenMap()
+        .set(INVENTORY_STORE, none)
+        .set(HOTBAR_STORE, none)
+        .set(DISCOVERY_STORE, none)
+        .set(QUEST_STORE, none),
     )
     .set(EVENTS_SETTINGS, { pollIntervalS: 0, scheduleEnabled: false })
     .set(PROGRESS_SAVES, none);
@@ -120,6 +133,7 @@ it('the room calls its areas in the known order', async () => {
     ['release drain', released('drain')],
     ['left', () => host.left('c', 1)],
     ['report', () => host.report({ tick: 1, nowMs: 0, commands: [], events: [] })],
+    ['ownerState', () => host.ownerState(member)],
     ['afterStep', () => host.afterStep()],
     ['autosave', () => host.autosave()],
     ['closing maintenance', () => host.closing('maintenance')],

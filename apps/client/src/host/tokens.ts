@@ -8,9 +8,11 @@ import { serviceToken } from '@ronnage/shared';
 import type { PlayerActions } from '../input/player-actions';
 import type { InventoryModel } from '../inventory/inventory-model';
 import type { InventoryNet } from '../inventory/inventory-net';
+import type { ItemCooldown } from '../inventory/item-cooldown';
 import type { MutationBudget } from '../inventory/mutation-budget';
 import type { NpcWorld } from '../render/npc-world';
 import type { Buyer } from '../shop/shop-model';
+import type { CastBarView } from '../ui/skill-hud';
 import type { QuestGoal } from '../ui/nav/quest-map';
 import type { WorldClock } from './clock';
 import type { Ground } from './parts';
@@ -24,14 +26,22 @@ export const VEIL = serviceToken<{ close(): void }>('app.veil');
 /** Commands of staff; the chat writes the answer down. */
 export const STAFF_COMMANDS = serviceToken<{ send(payload: GmCommandPayload): void }>('app.staff');
 
-/** What the quests (still a part of the app) do for the discoveries and the waystones. */
+/** What the quests (still a part of the app) do for the discoveries, the waystones and the skills. */
 export interface QuestGuide {
   /** A discovered place waits for its turn at the top of the screen; `TRAVEL.showDiscovery` when it has come. */
   announceDiscovery(name: string): void;
   /** Where the tracked quests go on. */
   goalFrom(from: Ground): QuestGoal | null;
+  /** Once nothing stands at the top of the screen: a notice would lie under it. */
+  afterMoment(run: () => void): void;
 }
 export const QUEST_GUIDE = serviceToken<QuestGuide>('app.quest_guide');
+
+/** The work at an object of a quest in the place of the own cast bar, null = none; only `skills`. */
+export interface QuestCasting {
+  viewAt(nowMs: number): CastBarView | null;
+}
+export const QUEST_CASTING = serviceToken<QuestCasting>('app.quest_casting');
 
 /** Drops on the ground: any of them, or one the own character may pick up. */
 export const DROPS = serviceToken<{
@@ -39,13 +49,16 @@ export const DROPS = serviceToken<{
   mine(from: Ground, radiusM: number): boolean;
 }>('app.drops');
 
-/** What the keys do, for buttons under a finger; only `touch`. */
+/** What the keys do, for buttons under a finger and old places of the bar; `touch` and `skills`. */
 export const PLAYER_ACTIONS = serviceToken<PlayerActions>('app.player_actions');
 
 /** What this device remembers for itself (never `localStorage` directly); null = nothing. Only `touch`. */
 export const DEVICE_STORAGE = serviceToken<Pick<Storage, 'getItem' | 'setItem'> | null>(
   'app.device_storage',
 );
+
+/** The way to the server and back (the ping of the protocol, no message of the game); only `fights`. */
+export const LINE = serviceToken<{ ping(answer: (ms: number) => void): void }>('app.line');
 
 /** Colour of a class (`GET /api/meta`), undefined = the server has no such class any more. */
 export const CLASS_COLORS = serviceToken<{ of(classId: string): string | undefined }>(
@@ -57,6 +70,8 @@ export interface Bag {
   readonly model: InventoryModel;
   readonly net: InventoryNet;
   readonly budget: MutationBudget;
+  /** Things that are used share one. */
+  readonly cooldown: ItemCooldown;
   buyer(): Buyer;
 }
 export const BAG = serviceToken<Bag>('app.bag');
@@ -67,8 +82,8 @@ export const PEOPLE = serviceToken<NpcWorld>('app.people');
 /** Sets `WorldContext.clock` and the sky. Only for `walkers`: its messages carry the time of the server. */
 export const WORLD_CLOCK = serviceToken<Pick<WorldClock, 'sync'>>('app.world_clock');
 
-/** The first-steps guide waits for a talk. */
-export const FIRST_STEPS = serviceToken<{ talked(): void }>('app.first_steps');
+/** The first-steps guide waits for a talk, and for an attack of the player's own. */
+export const FIRST_STEPS = serviceToken<{ talked(): void; attacked(): void }>('app.first_steps');
 
 /** What the own character aims at (`features/combat/next-target.ts`). */
 export interface Aim {
@@ -83,3 +98,16 @@ export interface Aim {
   attack(id: number): void;
 }
 export const AIM = serviceToken<Aim>('app.aim');
+
+/** The movement keys and the stick (`SteerController`); only `skills`. */
+export interface Steering {
+  /** They lead the character, as the server knows it. */
+  readonly active: boolean;
+  /** Lets go of them for another intent; they count again once they change. */
+  release(): void;
+  /** Keys that are still held count again. */
+  resume(): void;
+  /** Effects changed how fast the character walks. */
+  speedChanged(): void;
+}
+export const STEERING = serviceToken<Steering>('app.steering');

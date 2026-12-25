@@ -1,9 +1,11 @@
 import type { EntityId, EventBus, SimContext, World } from '../../core';
 import { MovePath } from '../movement';
 import { Faction, isAlive, registerFightSource } from '../vitals';
-import { cancelCast, knownSkillsOf } from './api';
+import { knownSkillsOf } from './api';
 import { endApproach } from './approach';
+import { attackAfterCast, cancelCast } from './casts';
 import { Casting, SkillApproach } from './components';
+import { subscribeStepAside } from './step-aside';
 import { SKILLS_MODULE_ID } from './types';
 
 /**
@@ -34,7 +36,7 @@ function isCastOn(world: World, entity: EntityId): boolean {
  * - own `combat.target_cleared` → the cast keeps running, but `Casting.resumeAttack` is dropped
  *   (no auto-attack restarts after it completes);
  * - `vitals.died` of the caster → `died`, of a cast's target → `target_lost`;
- *   `entity.destroyed` of a cast's target → `target_lost`;
+ *   `entity.destroyed` of a cast's target → `target_lost`; R2.1: not for a mark on the ground, it needs no target;
  * - `vitals.damaged` of the caster → `damaged` only with `balance.skills.interrupt_on_damage`;
  * - `progression.leveled_up` → `skills.learned {entity, skillIds, level}` with the skills known
  *   now but not at `previousLevel` (no event when none).
@@ -47,6 +49,7 @@ function isCastOn(world: World, entity: EntityId): boolean {
 export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   const { world, content } = ctx;
   registerFightSource(world, isCastOn);
+  subscribeStepAside(bus, ctx);
 
   const interruptOwn = (entity: EntityId): void => {
     if (world.exists(entity) && world.has(entity, Casting)) cancelCast(ctx, entity, 'moved');
@@ -54,7 +57,10 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   const interruptAimedAt = (target: EntityId): void => {
     for (const caster of world.query(Casting)) {
       const casting = world.get(caster, Casting);
-      if (casting && casting.target === target && caster !== target) {
+      if (!casting) continue;
+      // R2.1: a mark lies where it lies, somebody else may stand in it. The dead one is no enemy when he is back.
+      if (casting.resumeAttack === target) attackAfterCast(ctx, caster, null);
+      if (casting.target === target && caster !== target && casting.mark === undefined) {
         cancelCast(ctx, caster, 'target_lost');
       }
     }
@@ -76,10 +82,7 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   // A cleared selection (Esc, takeover, combat-logout linger) cancels the pending resume of the
   // auto-attack the cast stopped; the cast itself keeps running.
   bus.on('combat.target_cleared', ({ entity }) => {
-    const casting = world.exists(entity) ? world.get(entity, Casting) : undefined;
-    if (casting && casting.resumeAttack !== null) {
-      world.add(entity, Casting, { ...casting, resumeAttack: null });
-    }
+    attackAfterCast(ctx, entity, null);
   });
 
   bus.on('vitals.died', ({ entity }) => {

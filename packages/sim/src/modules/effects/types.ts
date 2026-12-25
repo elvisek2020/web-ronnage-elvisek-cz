@@ -8,6 +8,9 @@ import type { EntityId } from '../../core';
 /** Module id: `Immobile.by` of a root and the `setSpeedFactor` / `setRegenFactor` source. */
 export const EFFECTS_MODULE_ID = 'effects';
 
+/** R2.1: what holds somebody in place and `cleanse` takes off (content `cleanse.what`). */
+export type Hold = 'root' | 'slow';
+
 /** Kinds of timed effects (protocol `EFFECT_KINDS`). */
 export type ActiveEffectKind = 'buff' | 'debuff' | 'dot' | 'hot';
 
@@ -29,6 +32,10 @@ export interface EffectSpec {
   modifiers: readonly { stat: ModifierStat; factor: number }[];
   /** Debuff root. */
   root: boolean;
+  /** R2.1: a debuff that takes the whole creature: no walking, blows or skills. */
+  stagger?: true;
+  /** R2.1: a buff that keeps roots and slowness away while it lasts. */
+  immune?: readonly Hold[];
   /** Dot/hot: HP per tick (snapshotted, `periodicAmount`); 0 otherwise. */
   perTick: number;
   /** Dot/hot: number of ticks; 0 otherwise. */
@@ -50,7 +57,7 @@ export interface ActiveEffect extends EffectSpec {
 
 /**
  * Why an effect ended: `expired` (time up / last tick done), `died` (bearer died), `cleared`
- * (`clearEffects`, e.g. GM, tests), `replaced` (never emitted: a refresh keeps the key and emits
+ * (`clearEffects`, e.g. GM, tests; `cleanse`, R2.1), `replaced` (never emitted: a refresh keeps the key and emits
  * `effects.applied {refreshed: true}`), `capacity` (dropped as the oldest when
  * `balance.skills.max_effects_per_entity` was reached).
  */

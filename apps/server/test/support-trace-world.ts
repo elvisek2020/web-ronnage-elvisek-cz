@@ -7,8 +7,11 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   createTestMap,
+  createTestSkill,
   TEST_KEEPER_ID,
+  TEST_MARK_RULES,
   TEST_TRADER_ID,
+  testEffect,
   withTestPeople,
   withTestQuests,
   withTestWalker,
@@ -17,7 +20,7 @@ import { TEST_BALANCE, TEST_CLASS, TEST_ZONE, testContent, testMob } from './fix
 import { TEST_BOTS } from './support-bots';
 import { testEventsPart } from './support-events';
 import { INV_ITEM_TEMPLATES, INV_ITEMS } from './support-room';
-import { CLASS_SKILLS, TEST_SKILLS } from './support-skills';
+import { CLASS_SKILLS, SKILL, TEST_SKILLS } from './support-skills';
 
 export const TRACE_ZONE_ID = TEST_ZONE.id;
 export const TRADER = TEST_TRADER_ID;
@@ -225,6 +228,153 @@ export function withPreyAt(
   return {
     ...content,
     zones: { ...content.zones, [zone.id]: { ...zone, spawns: [...zone.spawns, one] } },
+  };
+}
+
+/** Learned behind the first five skills of the class, at the levels 1 and 2. */
+export const NEW_SKILLS = ['skill.test_sweep', 'skill.test_oath'] as const;
+/** The same world after a release with two new skills, on a bar of seven places (R2.1). */
+export function withNewSkills(content: ContentBundle): ContentBundle {
+  const guard = TEST_SKILLS[SKILL.guard]!;
+  return {
+    ...content,
+    balance: {
+      ...content.balance,
+      skills: { ...content.balance.skills, hotbar_slots: CLASS_SKILLS.length + NEW_SKILLS.length },
+    },
+    classes: {
+      [TEST_CLASS.id]: {
+        ...content.classes[TEST_CLASS.id]!,
+        skills: [...CLASS_SKILLS, ...NEW_SKILLS],
+      },
+    },
+    skills: {
+      ...content.skills,
+      ...Object.fromEntries(
+        NEW_SKILLS.map((id, i) => [id, { ...guard, id, level_required: i + 1 }]),
+      ),
+    },
+  };
+}
+
+/** Announces a blow on the ground every four seconds, burning ground stays behind; else it hardly hurts. */
+export const BRUTE: ContentBundle['mobs'][string] = {
+  ...testMob('mob.trace_brute', {
+    stats: { hp: 400, patk: 1, pdef: 0, atk_speed: 0.5, move_speed: 2 },
+    ai: { type: 'aggressive', aggro_range: 5, leash_range: 30 },
+  }),
+  skills: ['skill.trace_stomp'],
+};
+/** Two metres from the brute. */
+export const AT_BRUTE = { x: 20, z: 52 };
+/** The same world with the brute at (20, 50) (R2.1). */
+export function withBrute(content: ContentBundle): ContentBundle {
+  const { balance } = content;
+  return {
+    ...withPreyAt(
+      { ...content, mobs: { ...content.mobs, [BRUTE.id]: BRUTE } },
+      { x: 20, z: 50 },
+      BRUTE.id,
+    ),
+    skills: {
+      ...content.skills,
+      'skill.trace_stomp': createTestSkill({
+        id: 'skill.trace_stomp',
+        castTimeS: 1.6,
+        cooldownS: 4,
+        rangeM: 4,
+        ground: {
+          shape: { kind: 'circle', r: 2.5 },
+          at: 'self',
+          leaves: { hazard: 'ember', s: 0.6 },
+        },
+        effects: [testEffect.damage(20)],
+      }),
+    },
+    balance: {
+      ...balance,
+      marks: TEST_MARK_RULES,
+      skills: { ...balance.skills, mob_use_chance: 1 },
+    },
+  };
+}
+
+/** Strikes hard and mumbles a spell every four seconds that a blow can break (R2.1). */
+export const CHANTER: ContentBundle['mobs'][string] = {
+  ...testMob('mob.trace_chanter', {
+    stats: { hp: 4000, patk: 12, pdef: 0, atk_speed: 1, move_speed: 2 },
+    ai: { type: 'aggressive', aggro_range: 5, leash_range: 30 },
+  }),
+  skills: ['skill.trace_mumble'],
+};
+export const DUEL_SKILLS = {
+  slam: 'skill.trace_slam',
+  stance: 'skill.trace_stance',
+  snare: 'skill.trace_snare',
+} as const;
+/** The same world with the chanter at (20, 50) and a class that interrupts, shields itself and lays traps (R2.1). */
+export function withChanter(content: ContentBundle): ContentBundle {
+  const own = [
+    createTestSkill({
+      id: DUEL_SKILLS.slam,
+      cooldownS: 3,
+      rangeM: 3,
+      effects: [testEffect.damage(10), { kind: 'interrupt', on: 'target', stagger_s: 1 }],
+    }),
+    createTestSkill({
+      id: DUEL_SKILLS.stance,
+      target: 'self',
+      cooldownS: 3,
+      effects: [
+        { kind: 'cleanse', on: 'target', what: ['root'], immune_s: 1 },
+        {
+          kind: 'shield',
+          on: 'target',
+          power: 15,
+          scaling: 0,
+          stat: 'pdef',
+          duration_s: 4,
+        },
+      ],
+    }),
+    createTestSkill({
+      id: DUEL_SKILLS.snare,
+      target: 'self',
+      cooldownS: 3,
+      ground: { shape: { kind: 'circle', r: 2.5 }, at: 'self', arm_s: 0.5, wait_s: 1 },
+      effects: [testEffect.damage(10), testEffect.debuff([], 1, true)],
+    }),
+  ];
+  const mumble = createTestSkill({
+    id: 'skill.trace_mumble',
+    castTimeS: 1.5,
+    cooldownS: 4,
+    rangeM: 5,
+    interruptible: true,
+    effects: [testEffect.damage(30)],
+  });
+  const { balance } = content;
+  return {
+    ...withPreyAt(
+      { ...content, mobs: { ...content.mobs, [CHANTER.id]: CHANTER } },
+      { x: 20, z: 50 },
+      CHANTER.id,
+    ),
+    classes: {
+      [TEST_CLASS.id]: {
+        ...content.classes[TEST_CLASS.id]!,
+        skills: Object.values(DUEL_SKILLS),
+      },
+    },
+    skills: {
+      ...content.skills,
+      ...Object.fromEntries([...own, mumble].map((skill) => [skill.id, skill])),
+    },
+    balance: {
+      ...balance,
+      marks: TEST_MARK_RULES,
+      skills: { ...balance.skills, mob_use_chance: 1, stagger_immune_s: 8 },
+    },
   };
 }
 

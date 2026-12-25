@@ -11,6 +11,7 @@ import { hazardsModule } from './hazards';
 import { inventoryModule } from './inventory';
 import { locomotionModule } from './locomotion';
 import { lootModule } from './loot';
+import { marksModule } from './marks';
 import { movementModule } from './movement';
 import { npcModule } from './npc';
 import { presenceModule } from './presence';
@@ -65,4 +66,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   hazardsModule,
   // M6.5 (ADR 0083): chests at a keeper; resolves right after npc (ties by id).
   chestModule,
+  // R2.1 (ADR 0088): attacks announced on the ground; resolves right after hazards (ties by id).
+  marksModule,
 ];

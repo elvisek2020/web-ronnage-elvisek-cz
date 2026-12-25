@@ -7,12 +7,28 @@
  *
  * FINAL CONTRACT (designer).
  */
+import type { SkillGround } from './marks';
 import type { CharacterClass } from './schemas';
-import type { Skill, SkillEffect, SkillIcon, SkillRules, SkillTarget, SkillVfx } from './skills';
+import type {
+  DamageArea,
+  Skill,
+  SkillEffect,
+  SkillIcon,
+  SkillRules,
+  SkillTarget,
+  SkillVfx,
+} from './skills';
 
 /** Tooltip summary of one effect (numbers only; the client formats them with i18n keys). */
 export type SkillCatalogEffect =
-  | { kind: 'damage'; school: 'physical' | 'magic'; power: number; scaling: number }
+  | {
+      kind: 'damage';
+      school: 'physical' | 'magic';
+      power: number;
+      scaling: number;
+      /** R2.1: several enemies around the caster. */
+      area?: DamageArea;
+    }
   | { kind: 'heal'; power: number; scaling: number }
   | {
       kind: 'buff' | 'debuff';
@@ -29,7 +45,12 @@ export type SkillCatalogEffect =
       ticks: number;
       intervalS: number;
     }
-  | { kind: 'taunt'; radiusM: number; maxTargets: number };
+  | { kind: 'taunt'; radiusM: number; maxTargets: number }
+  // R2.1
+  | { kind: 'interrupt'; staggerS: number }
+  | { kind: 'shield'; power: number; scaling: number; stat: 'pdef' | 'matk'; durationS: number }
+  | { kind: 'cleanse'; what: ('root' | 'slow')[]; immuneS: number }
+  | { kind: 'dash'; minM: number };
 
 export interface SkillCatalogEntry {
   id: string;
@@ -43,6 +64,10 @@ export interface SkillCatalogEntry {
   castTimeS: number;
   rangeM: number;
   target: SkillTarget;
+  /** R2.1: the cast can be broken (gold cast bar); absent = it cannot. */
+  interruptible?: true;
+  /** R2.1: it lands on a shape on the ground. */
+  ground?: SkillGround;
   effects: SkillCatalogEffect[];
 }
 
@@ -72,6 +97,7 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
         school: effect.school,
         power: effect.power,
         scaling: effect.scaling,
+        ...(effect.area ? { area: effect.area } : {}),
       };
     case 'heal':
       return { kind: 'heal', power: effect.power, scaling: effect.scaling };
@@ -111,6 +137,20 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
       };
     case 'taunt':
       return { kind: 'taunt', radiusM: effect.radius_m, maxTargets: effect.max_targets };
+    case 'interrupt':
+      return { kind: 'interrupt', staggerS: effect.stagger_s };
+    case 'shield':
+      return {
+        kind: 'shield',
+        power: effect.power,
+        scaling: effect.scaling,
+        stat: effect.stat,
+        durationS: effect.duration_s,
+      };
+    case 'cleanse':
+      return { kind: 'cleanse', what: [...effect.what], immuneS: effect.immune_s ?? 0 };
+    case 'dash':
+      return { kind: 'dash', minM: effect.min_m };
   }
 }
 
@@ -132,6 +172,8 @@ export function skillCatalogOf(bundle: SkillCatalogSource): SkillCatalog {
       castTimeS: skill.cast_time_s,
       rangeM: skill.range_m,
       target: skill.target,
+      ...(skill.interruptible ? { interruptible: true as const } : {}),
+      ...(skill.ground ? { ground: skill.ground } : {}),
       effects: skill.effects.map(catalogEffect),
     };
   }

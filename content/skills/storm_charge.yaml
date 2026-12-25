@@ -1,0 +1,18 @@
+# R2.1: mark of mob.storm_aurochs: he runs along his line as soon as it has hit.
+id: skill.storm_charge
+name_key: skill.storm_charge.name
+desc_key: skill.storm_charge.desc
+icon: slam
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 5
+cast_time_s: 1.8
+range_m: 14
+target: enemy
+ground:
+  shape: { kind: line, len: 16, w: 3 }
+  at: self
+effects:
+  - { kind: damage, school: physical, power: 240, scaling: 1 }
+  - { kind: dash, min_m: 1, stop_m: 1, speed_mps: 18 }

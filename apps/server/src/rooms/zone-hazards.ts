@@ -26,8 +26,17 @@ export interface ZoneHazardsHost {
 
 /** `hazards.burned` -> one `combat_events` entry. */
 export function burnEventOf(event: SimEvents['hazards.burned']): CombatEventMessage {
-  const { entity, hazard, amount, killed } = event;
-  return { src: 0, dst: entity, dmg: amount, crit: false, miss: false, killed, hazard };
+  const { entity, hazard, amount, killed, absorbed } = event;
+  return {
+    src: 0,
+    dst: entity,
+    dmg: amount,
+    crit: false,
+    miss: false,
+    killed,
+    hazard,
+    ...(absorbed ? { absorbed } : {}),
+  };
 }
 
 export class ZoneHazards {

@@ -23,9 +23,13 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 - Popálení **není boj**: nenastaví `CombatClock`, nezamkne běh, odchod ze hry není bojový. Jen regenerace stojí
   `regen_pause_s` (`RegenPause` ve `vitals`). Přeruší to, co zásah: sezení, cestu kamenem, úkolový předmět a rozhovor. Sesílání ne.
 - **Úkryt** (`HazardShelter`): kdo se někde objeví bez vlastní chůze (vstup, návrat, převzetí, oživení, přesun), je v bezpečí,
-  dokud se nepohne o 0,5 m, nejdéle `grace_s`. S vypadlým spojením a po odchodu z boje po celou dobu.
+  dokud se nepohne o 0,5 m, nejdéle `grace_s`. S vypadlým spojením a po odchodu z boje po celou dobu. Před **plochami na zemi** (R2.1) chrání po návratu jen do
+  vlastní první rány nebo dovednosti (`HazardShelter.fights`, `isShelteredFromMarks`): kdo bije, ten tu je. Před hořící zemí chrání dál.
 - **Znehybněná postava** (`Immobile`, pavučina lezouna) se nepálí a po uvolnění má `interval_ms` na to, aby sešla. Hlídá to souboj se
   dvěma lezouny na prasklině v `tools/sim-runner/src/crater.test.ts`.
+- **Dočasná plocha** (R2.1, [ADR 0088](../adr/0088-marks-on-the-ground.md)): `addPatch` položí hořící zem ve tvaru plochy na daný čas (`HazardPatch`, vlastní entita). Druhý
+  zdroj doteku vedle mapy, jinak platí všechno výš. Hrana má stejnou milost jako rána (`balance.marks.grace_m`). Plocha položená v tomto ticku pálí jen toho,
+  kdo v ní skončil, ne toho, kdo z ní právě vyšel. Cesty ji neobcházejí. Pokládá ji `marks`, konec řídí `marks.patches` (`endPatches`).
 - Mrtvá postava ani super režim „Zdraví a mana“ se nepálí.
 
 ## Příkazy
@@ -36,10 +40,11 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 
 ## Události
 
-| Událost           | Payload                              | Kdo poslouchá                                                        |
-| ----------------- | ------------------------------------ | -------------------------------------------------------------------- |
-| `hazards.burned`  | `{ entity, hazard, amount, killed }` | server (`combat_events` se `src` 0 a `hazard`), vždy před `vitals.*` |
-| `hazards.changed` | `{ entity, hazard \| null }`         | server (`hazard_state`), konec `release_ms` po posledním doteku      |
+| Událost               | Payload                              | Kdo poslouchá                                                        |
+| --------------------- | ------------------------------------ | -------------------------------------------------------------------- |
+| `hazards.burned`      | `{ entity, hazard, amount, killed }` | server (`combat_events` se `src` 0 a `hazard`), vždy před `vitals.*` |
+| `hazards.changed`     | `{ entity, hazard \| null }`         | server (`hazard_state`), konec `release_ms` po posledním doteku      |
+| `hazards.patch_ended` | `{ patch }`                          | server (`ground_mark_end` s `over`); entita hned potom zanikne       |
 
 `vitals.damaged`, `vitals.died` a `Dead` nesou `hazard` také; `killer` je `null`, zásluhu nemá nikdo.
 
@@ -52,4 +57,4 @@ popálení přeruší. Kdo stojí na neškodné zemi a nehýbe se, nestojí skor
 
 Typ země do `balance.hazards.grounds` (id = typ země mapy), texty `hazard.<id>.name` a `hazard.<id>.death`, `hazard.<id>.journal`, případně `hazard_proof`
 tvorům, kteří jsou na ní doma. Content-build hlídá texty i odkazy. Klient musí tu zem kreslit tak, aby bylo vidět přesně to,
-co pálí. Útoky na zem (dočasné plochy) mají použít stejná pravidla: další zdroj doteku, stejné popálení.
+co pálí.

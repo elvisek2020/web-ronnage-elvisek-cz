@@ -42,6 +42,9 @@
  * defaults move, `controls.keysNotice` asks for one quiet notice), `interface.monitor` replaces
  * `graphics.showFps` and `interface.showPing`. `graphics` and `interface.showMapBots` stay on this device;
  * the rest follows the account (`account-settings/`, ADR 0056).
+ *
+ * v8 (R2.1, docs/milestones/R2.md §6.3): the key action `hotbar_page` (the other page of the action bar, Shift). An older
+ * record gets Shift only when no other action uses it (`migrateBindingsToV8`).
  */
 import { z } from 'zod';
 import {
@@ -54,7 +57,7 @@ import {
 
 /** localStorage key; the `v1` suffix and the `version` field both guard future migrations. */
 export const SETTINGS_STORAGE_KEY = 'ronnage.settings.v1';
-export const SETTINGS_VERSION = 7;
+export const SETTINGS_VERSION = 8;
 
 /** Mixer channels: master on top, the others are buses below it (`voice` = spoken greetings, M6.5). */
 export const AUDIO_CHANNELS = ['master', 'music', 'sfx', 'ui', 'ambient', 'voice'] as const;

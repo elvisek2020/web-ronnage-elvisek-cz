@@ -279,3 +279,17 @@ Testy: `gm/super.test.ts`.
 
 - `applyDamage(ctx, target, amount, source, hazard?)`: s `hazard` nejde o boj. Nenastaví `CombatClock`, jen `RegenPause`
   (`balance.hazards.regen_pause_s`), po kterou `vitals.regen` entitu přeskočí. `vitals.damaged`, `vitals.died` i `Dead` nesou `hazard`.
+
+## R2.1 (štít)
+
+Kód `shield.ts`, komponenta `vitals.shield {points, untilMs}`. Neukládá se.
+
+- **`setShield(ctx, entity, points, durationMs)`**: nový nahradí starý, jen když není slabší než to, co ze starého zbývá. Nikdy se nesčítají.
+- **`applyDamage`** vezme ránu nejdřív ze štítu, i popálení a plochu. `vitals.damaged.amount` je jen ztráta zdraví, `absorbed` vzal štít. **I rána, kterou vzal štít celou, je rána:** událost
+  přijde s `amount` 0, platí boj, zámek běhu, konec sezení, rozhovoru i cestování.
+- **`soakOf(ctx, entity, amount)`**: kolik by štít vzal teď. Kdo ránu hlásí před `applyDamage` (`lethalHit`, tik jedu, popálení), dělí ji touhle funkcí, aby
+  `killed` neohlásil smrt, kterou štít zadržel.
+- **`shieldOf(ctx, entity)`** → `{shield, remainingMs}` pro server, událost `vitals.shield_changed {entity}` při každé změně. Prošlé uklízí `vitals.shield` (`post_update` −11).
+- **`isFoughtOver(world, entity)`**: útočí na entitu něco, nebo ona na něco? (`registerFightSource`, na jakékoli straně.) Ptá se jí rozmach strážce.
+
+Testy: `skills/fights.test.ts`.

@@ -17,6 +17,8 @@ rules:
   town_padding_m: 4
   # Town radius around the zone spawn when the map has no town walls.
   town_fallback_radius_m: 30
+  # R2.1: sounds with `late: true` are fetched this long after the entry into the world, never on the title screen.
+  late_load_s: 6
 
 music:
   title: { file: music/exploration.m4a, volume: 0.8 }
@@ -52,3 +54,35 @@ sfx:
   quest_progress: { files: [ui/quest_progress.m4a], volume: 0.5, bus: ui }
   quest_complete: { files: [ui/quest_complete.m4a], volume: 0.9, bus: ui }
   quest_chapter: { files: [ui/quest_chapter.m4a], volume: 1, bus: ui }
+  # R2.1 fights. A hostile mark begins to fill; what it brings down; a cast that was broken; a shield that took a whole blow.
+  mark_warn: { files: [sfx/mark_warn.m4a], volume: 0.7, bus: sfx, late: true }
+  stones_land: { files: [sfx/stones_land.m4a], volume: 0.9, bus: sfx, late: true }
+  ash_land: { files: [sfx/ash_land.m4a], volume: 0.85, bus: sfx, late: true }
+  charge: { files: [sfx/charge.m4a], volume: 0.9, bus: sfx, late: true }
+  cast_broken: { files: [sfx/cast_broken.m4a], volume: 1, bus: sfx, late: true }
+  absorb: { files: [sfx/absorb.m4a], volume: 0.7, bus: sfx, late: true }
+  # The six skills from level 10 on.
+  shield_knock: { files: [sfx/shield_knock.m4a], volume: 0.9, bus: sfx, late: true }
+  hush: { files: [sfx/hush.m4a], volume: 0.85, bus: sfx, late: true }
+  sweep: { files: [sfx/sweep.m4a], volume: 0.85, bus: sfx, late: true }
+  trap_lay: { files: [sfx/trap_lay.m4a], volume: 0.8, bus: sfx, late: true }
+  trap_snap: { files: [sfx/trap_snap.m4a], volume: 0.95, bus: sfx, late: true }
+  stance: { files: [sfx/stance.m4a], volume: 0.85, bus: sfx, late: true }
+  rune_shield: { files: [sfx/rune_shield.m4a], volume: 0.75, bus: sfx, late: true }
+
+# R2.1: what single skills sound like. `hit` instead of the ordinary hit, once for all it hits; `lay` when its mark or trap
+# appears, `land` when that strikes, `gain` when its shield closes round the own character.
+skills:
+  skill.shield_knock: { hit: shield_knock }
+  skill.hush_rune: { hit: hush }
+  skill.sweep: { hit: sweep }
+  skill.snare_rune: { lay: trap_lay, land: trap_snap }
+  skill.firm_stance: { gain: stance }
+  skill.rune_shield: { gain: rune_shield }
+  skill.stone_rain: { lay: mark_warn, land: stones_land }
+  skill.ground_stomp: { lay: mark_warn, land: stones_land }
+  skill.stone_ring: { lay: mark_warn, land: stones_land }
+  skill.foreman_sweep: { lay: mark_warn, land: ash_land }
+  skill.ash_furrow: { lay: mark_warn, land: ash_land }
+  skill.ash_pillar: { lay: mark_warn, land: ash_land }
+  skill.storm_charge: { lay: mark_warn, land: charge }

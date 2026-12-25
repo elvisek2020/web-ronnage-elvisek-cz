@@ -66,13 +66,17 @@ export function keysNoticeLines(
       params: { keys: turns.length > 0 ? pair(turns) : NONE, old: pair(letters) },
     });
   }
-  const shiftIsIdle = changes.includes('run_hold') && bound('run_hold').length === 0;
-  if (changes.includes('always_run') || shiftIsIdle) {
+  const shiftLeft = changes.includes('run_hold') && bound('run_hold').length === 0;
+  // R2.1: Shift no longer does nothing, it turns the page of the bar.
+  const turnsPage = bound('hotbar_page').some((code) => code.startsWith('Shift'));
+  const shiftIsIdle = shiftLeft && !turnsPage;
+  if (changes.includes('always_run') || shiftLeft) {
     lines.push({
       i18nKey: 'ui.keys.changed_run',
       params: { shift: shiftIsIdle ? 'idle' : 'own', key: names(bound('run_toggle').slice(0, 1)) },
     });
   }
+  if (shiftLeft && turnsPage) lines.push({ i18nKey: 'ui.keys.changed_page' });
   const added = bound('inventory').filter((code) => code !== PRE_M416_DEFAULTS.inventory[0]);
   if (changes.includes('inventory') && added.length > 0) {
     lines.push({

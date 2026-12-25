@@ -1343,6 +1343,16 @@ assets:
       type: existing
       sources:
         - skills/battle_cry.png
+  asset.icon_skill_firm_stance:
+    file: game/icons/skill/firm_stance.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r2/firm_stance.png
   asset.icon_skill_frost_rune:
     file: game/icons/skill/frost_rune.webp
     kind: texture
@@ -1373,6 +1383,16 @@ assets:
       type: existing
       sources:
         - skills/heavy_blow.png
+  asset.icon_skill_hush_rune:
+    file: game/icons/skill/hush_rune.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r2/hush_rune.png
   asset.icon_skill_iron_skin:
     file: game/icons/skill/iron_skin.webp
     kind: texture
@@ -1403,6 +1423,16 @@ assets:
       type: existing
       sources:
         - skills/rune_burst.png
+  asset.icon_skill_rune_shield:
+    file: game/icons/skill/rune_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r2/rune_shield.png
   asset.icon_skill_second_wind:
     file: game/icons/skill/second_wind.webp
     kind: texture
@@ -1423,6 +1453,16 @@ assets:
       type: existing
       sources:
         - skills/shell_harden.png
+  asset.icon_skill_shield_knock:
+    file: game/icons/skill/shield_knock.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r2/shield_slam.png
   asset.icon_skill_sit:
     file: game/icons/skill/sit.webp
     kind: texture
@@ -1433,6 +1473,16 @@ assets:
       type: existing
       sources:
         - skills/_sit.png
+  asset.icon_skill_snare_rune:
+    file: game/icons/skill/snare_rune.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r2/snare_rune.png
   asset.icon_skill_spark_rune:
     file: game/icons/skill/spark_rune.webp
     kind: texture
@@ -1443,6 +1493,16 @@ assets:
       type: existing
       sources:
         - skills/spark_rune.png
+  asset.icon_skill_sweep:
+    file: game/icons/skill/sweep.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r2/sweep.png
   asset.icon_skill_venom_bite:
     file: game/icons/skill/venom_bite.webp
     kind: texture

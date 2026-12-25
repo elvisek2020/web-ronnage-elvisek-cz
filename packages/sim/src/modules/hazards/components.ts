@@ -1,4 +1,5 @@
-import { defineComponent } from '../../core';
+import type { MarkShape } from '@ronnage/content-schema';
+import { defineComponent, type EntityId } from '../../core';
 
 /** What the module remembers of a player character (docs/modules/hazards.md). Never persisted. */
 export interface HazardTrace {
@@ -22,5 +23,23 @@ export interface HazardShelter {
   x: number;
   z: number;
   untilMs: number;
+  /** R2.1: struck or used a skill since the player is back: marks count again, burning ground does not. */
+  fights?: true;
 }
 export const HazardShelter = defineComponent<HazardShelter>('hazards.shelter');
+
+/**
+ * R2.1 (ADR 0088): burning ground a creature left behind for a while, an entity with Position (its origin) and InZone. The
+ * same burn as on ground of the map with the same hazard.
+ */
+export interface HazardPatch {
+  shape: MarkShape;
+  heading: number;
+  hazard: string;
+  /** Who laid it and with what; the burn belongs to nobody. */
+  source: EntityId;
+  skillId: string;
+  fromMs: number;
+  untilMs: number;
+}
+export const HazardPatch = defineComponent<HazardPatch>('hazards.patch');

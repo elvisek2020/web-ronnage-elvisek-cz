@@ -5,9 +5,12 @@ import { combatFeature } from './combat/feature';
 import { effectsFeature } from './effects/feature';
 import { eventsFeature } from './events/feature';
 import { fameFeature } from './fame/feature';
+import { fightsFeature } from './fights/feature';
 import { hazardsFeature } from './hazards/feature';
 import { lookFeature } from './look/feature';
 import { npcFeature } from './npc/feature';
+import { skillsFeature } from './skills/feature';
+import { strikesFeature } from './strikes/feature';
 import { touchFeature } from './touch/feature';
 import { travelFeature } from './travel/feature';
 import { voicesFeature } from './voices/feature';
@@ -19,9 +22,12 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   effectsFeature,
   eventsFeature,
   fameFeature,
+  fightsFeature,
   hazardsFeature,
   lookFeature,
   npcFeature,
+  skillsFeature,
+  strikesFeature,
   touchFeature,
   travelFeature,
   voicesFeature,

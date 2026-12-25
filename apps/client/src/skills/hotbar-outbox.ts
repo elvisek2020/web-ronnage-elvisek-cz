@@ -36,6 +36,12 @@ export class HotbarOutbox {
     return this.view;
   }
 
+  /** A better guess of the bar the server has not told yet; own changes stay on top of it. */
+  assume(bar: Bar): void {
+    this.confirmed = [...bar];
+    this.show();
+  }
+
   /** The bar of a new room: nothing is on the way any more. */
   reset(bar: Bar): void {
     this.confirmed = [...bar];

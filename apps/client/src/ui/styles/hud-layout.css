@@ -231,7 +231,7 @@
 
 /* Round 3 of the polish: the group wears the action bar's own look (the same bronze box, square
    sockets with the key in the top-right corner like the slot numbers), so the bottom cluster reads
-   as one piece of equipment; it stays a separate box `--menu-gap` right of the bar with sockets a
+   as one piece of equipment; it stays a separate box `--menu-gap` right of the bar and its switch of pages with sockets a
    little smaller and darker (iron inside, bronze rim), so they never read as skill slots 11–14.
    The character socket (M4.14: stats, figure and bag) has a gold rim and shows the bag fill under
    its icon. */
@@ -241,7 +241,7 @@
   gap: var(--slot-gap, 5px);
   align-items: center;
   height: var(--bar-h, 60px);
-  margin-left: var(--menu-gap, 10px);
+  margin-left: calc(var(--page-switch, 22px) + var(--menu-gap, 10px));
   padding: var(--bar-pad, 6px);
   border: 1px solid rgb(217 180 90 / 38%);
   border-radius: 8px;

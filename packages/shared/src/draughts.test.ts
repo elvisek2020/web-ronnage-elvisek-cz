@@ -35,21 +35,27 @@ describe('bestDraught (M4.18)', () => {
 });
 
 describe('defaultBar (M4.18)', () => {
-  const show = (skills: string[], slots: number) =>
-    defaultBar(skills, slots)
+  const show = (skills: string, slots: number, known?: string) =>
+    defaultBar(skills.split(''), slots, known?.split(''))
       .map((entry) => entry?.id ?? '-')
       .join(' ');
 
   it('is 1-5 skills, 7 healing, 8 mana', () => {
-    expect(show(['a', 'b', 'c', 'd', 'e'], 10)).toBe('a b c d e - healing mana - -');
-    expect(show(['a'], 10)).toBe('a - - - - - healing mana - -');
+    expect(show('abcde', 10)).toBe('a b c d e - healing mana - -');
+    expect(show('a', 10)).toBe('a - - - - - healing mana - -');
   });
 
   it('puts further skills into the empty places and fits any number of slots', () => {
-    expect(show(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], 10)).toBe(
-      'a b c d e f healing mana g h',
+    expect(show('abcdefghi', 10, 'abcdefghi')).toBe('a b c d e f healing mana g h');
+    expect(show('abc', 2)).toBe('a b');
+    expect(show('', 7)).toBe('- - - - - - healing');
+  });
+
+  it('R2.1: skills behind the fifth only once they are known, over both pages', () => {
+    expect(show('abcdefg', 10)).toBe('a b c d e - healing mana - -');
+    expect(show('abcdefg', 10, 'abf')).toBe('a b c d e f healing mana - -');
+    expect(show('abcdefghijk', 20, 'abcdefghijk')).toBe(
+      'a b c d e f healing mana g h i j k - - - - - - -',
     );
-    expect(show(['a', 'b', 'c'], 2)).toBe('a b');
-    expect(show([], 7)).toBe('- - - - - - healing');
   });
 });

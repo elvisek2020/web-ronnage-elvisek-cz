@@ -34,6 +34,8 @@ declare module '../../core/events' {
       kind: 'dot' | 'hot';
       amount: number;
       killed: boolean;
+      /** R2.1, dot: what the shield of the bearer takes on top of `amount`. */
+      absorbed?: number;
     };
   }
 }

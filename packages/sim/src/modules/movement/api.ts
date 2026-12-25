@@ -347,8 +347,8 @@ export function planMove(
   return { ok: true };
 }
 
-/** Stores a freshly planned path, ends keyboard steering and emits `movement.started`. */
-function startPath(
+/** @internal Stores a freshly planned path, ends keyboard steering and emits `movement.started`. */
+export function startPath(
   ctx: SimContext,
   entity: EntityId,
   path: MovePath,

@@ -21,9 +21,10 @@
  * (gauges.css `--row-width`), the medallion in its middle.
  * M4.18 (docs/milestones/M4.18.md §8): attack and sit stand in their own group left of the bar
  * (`basic-actions.ts`), the vitals row spans all three groups.
+ * R2.1 (docs/milestones/R2.md §6, styles/fights.css): the shield on the bar of health, „Uhni!“ over the own cast bar.
  */
 import type { ConBand } from '@ronnage/content-schema';
-import { CON_BANDS } from '@ronnage/content-schema';
+import { CON_BANDS, HOTBAR_PAGE_SLOTS } from '@ronnage/content-schema';
 import type { SitStateMessage, VitalsMessage } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
 import { primaryKeyText, type KeyBindings } from '../input/keymap';
@@ -34,6 +35,7 @@ import {
   initialActionBarState,
   type ActionBarState,
   type AttackStyle,
+  type SkillBarContext,
 } from './action-bar';
 import { createBasicActions } from './basic-actions';
 import { botSign } from './bot-sign';
@@ -45,6 +47,7 @@ import { createCastBar, createEffectRow, type CastBarView } from './skill-hud';
 import type { EffectIconModel, Timer } from '../skills/skill-state';
 import './styles/gauges.css';
 import './styles/skills.css';
+import './styles/fights.css';
 import { targetOfLine, type TargetOf } from './target-model';
 import { createTargetButtons, type TargetButtons } from './touch/target-buttons';
 import { createVitalGauge } from './vital-gauge';
@@ -102,14 +105,6 @@ export interface BarView {
   render(state: Readonly<ActionBarState>): void;
 }
 
-/** M7: the slow-changing skill context of the action bar (M4.10: + the item slot inventory). */
-export type SkillBarContext = Partial<
-  Pick<
-    ActionBarState,
-    'entries' | 'slotKeys' | 'skillBookKey' | 'catalog' | 'known' | 'level' | 'items'
-  >
->;
-
 /** M7: time-dependent skill state, read by the HUD while it animates. */
 export interface SkillHudSource {
   /** Running cooldowns, the GCD and the own cast's skill at `nowMs`. */
@@ -119,11 +114,17 @@ export interface SkillHudSource {
     casting: string | null;
     /** M4.16: skill the character walks into range for. */
     approaching?: string | null;
+    /** R2.1: skills whose moment it is. */
+    calls?: readonly string[];
   };
   ownCast(nowMs: number): CastBarView | null;
   selfEffects(nowMs: number): EffectIconModel[];
   targetEffects(nowMs: number): EffectIconModel[];
   targetCast(nowMs: number): CastBarView | null;
+  /** R2.1: damage the own shield still takes, 0 = none. */
+  shield?(nowMs: number): number;
+  /** R2.1: the word „Uhni!“ is wanted now. */
+  dodge?(nowMs: number): boolean;
 }
 
 export interface CombatHud {
@@ -241,12 +242,23 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     ownLevelValue,
   );
   ownLevel.hidden = true;
+  // R2.1: hung on the vitals over the place of the own cast bar, so nothing moves when it comes and no cast moves it.
+  const dodge = el('div', {
+    className: 'dodge-word',
+    text: t('ui.fights.dodge'),
+    attrs: { role: 'alert', 'data-hud-solid': '' },
+  });
+  dodge.hidden = true;
+  const showDodge = (on: boolean) => {
+    if (dodge.hidden === on) dodge.hidden = !on;
+  };
   const vitals = el(
     'div',
     { className: 'vitals', attrs: { 'data-testid': 'vitals' } },
     hp.element,
     ownLevel,
     mp.element,
+    dodge,
   );
   const basics = createBasicActions({ t, attack: options.attack, toggleSit: options.toggleSit });
   // M4.11: window buttons right of the bar (the App toggles the panels).
@@ -296,14 +308,15 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   targetBot.hidden = true;
   const targetLine = el('div', { className: 'target__line' }, targetBot, targetOf);
   targetLine.hidden = true;
+  // R2.1: one row for both, always kept (styles/fights.css): in a fight the cast lies over „Cílí na tebe!“ and nothing jumps.
+  const targetNow = el('div', { className: 'target__now' }, targetLine, targetCast.element);
   const target = el(
     'div',
     { className: 'hud__panel hud__target', attrs: { 'aria-live': 'polite' } },
     el('div', { className: 'target__head' }, targetAggro, targetName, targetLevel),
     targetBar.element,
     targetDead,
-    targetLine,
-    targetCast.element,
+    targetNow,
     targetEffects.element,
   );
   target.hidden = true;
@@ -325,8 +338,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   );
   death.hidden = true;
 
-  // M4.9: the real slot count for the bar width (gauges.css `--bar-width`).
-  own.style.setProperty('--bar-slots', String(slots.entries.length));
+  // M4.9: the real slot count for the bar width (gauges.css `--bar-width`), of one page.
+  own.style.setProperty('--bar-slots', String(Math.min(slots.entries.length, HOTBAR_PAGE_SLOTS)));
   const unbound = t('ui.keybind.unbound');
   let source: SkillHudSource | null = null;
   const views = new Set<BarView>([basics]);
@@ -353,6 +366,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     if (source) {
       ownCast.set(source.ownCast(now), slots.catalog);
       targetCast.set(target.hidden ? null : source.targetCast(now), slots.catalog);
+      hp.setShield(source.shield?.(now) ?? 0);
+      showDodge(source.dodge?.(now) === true);
       if (now - lastSlow >= SLOW_MS) {
         lastSlow = now;
         const timers = source.timers(now);
@@ -360,6 +375,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
           timers.gcd !== null ||
           timers.casting !== null ||
           (timers.approaching ?? null) !== null ||
+          (timers.calls?.length ?? 0) > 0 ||
           Object.keys(timers.cooldowns).length > 0;
         // Re-render while timers run and once more when they stopped (clears the sweep).
         if (active || wasActive) render();
@@ -449,17 +465,10 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       render();
     },
     setSkillContext(context) {
-      if (context.entries) slots.entries = context.entries;
-      if (context.slotKeys) {
-        slots.slotKeys = context.slotKeys.map((key) => boundKeyText(key, unbound));
-      }
-      if (context.skillBookKey !== undefined) {
-        slots.skillBookKey = boundKeyText(context.skillBookKey, unbound);
-      }
-      if (context.catalog !== undefined) slots.catalog = context.catalog;
-      if (context.known !== undefined) slots.known = context.known;
-      if (context.level !== undefined) slots.level = context.level;
-      if (context.items !== undefined) slots.items = context.items;
+      const { slotKeys, skillBookKey, ...rest } = context;
+      Object.assign(slots, rest);
+      if (slotKeys) slots.slotKeys = slotKeys.map((key) => boundKeyText(key, unbound));
+      if (skillBookKey !== undefined) slots.skillBookKey = boundKeyText(skillBookKey, unbound);
       render();
     },
     setSkillSource(next) {
@@ -473,6 +482,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
         targetCast.set(null, slots.catalog);
         selfEffects.set([], slots.catalog);
         targetEffects.set([], slots.catalog);
+        hp.setShield(0);
+        showDodge(false);
       }
       render();
     },

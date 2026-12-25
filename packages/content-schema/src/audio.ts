@@ -6,7 +6,7 @@
  * client, so the manifest may name files that do not exist yet.
  */
 import { z } from 'zod';
-import { Positive, Probability } from './common';
+import { Positive, Probability, SkillId } from './common';
 
 /** Music contexts, chosen by screen (title, lobby) or by location and combat in the world. */
 export const MUSIC_CONTEXTS = ['title', 'lobby', 'town', 'field', 'combat'] as const;
@@ -37,13 +37,28 @@ export const REQUIRED_SFX_IDS = [
   /** M6: a trade was committed (never before the `inventory_delta`). */
   'coins',
 ] as const;
-/** Sounds of M6.1 (quests) and M4.18 (`burn`: ground that hurts); the manifest may leave them out (silent). */
+/** Sounds of M6.1 (quests), M4.18 (`burn`: ground that hurts) and R2.1 (fights); the manifest may leave them out (silent). */
 export const OPTIONAL_SFX_IDS = [
   'quest_accept',
   'quest_progress',
   'quest_complete',
   'quest_chapter',
   'burn',
+  /** R2.1 fights: a mark begins to fill, stones or ash come down, a heavy creature runs past, a cast is broken. */
+  'mark_warn',
+  'stones_land',
+  'ash_land',
+  'charge',
+  'cast_broken',
+  /** R2.1: a shield took all of a blow, and the six new skills. */
+  'absorb',
+  'shield_knock',
+  'hush',
+  'sweep',
+  'trap_lay',
+  'trap_snap',
+  'stance',
+  'rune_shield',
 ] as const;
 export const SFX_IDS = [...REQUIRED_SFX_IDS, ...OPTIONAL_SFX_IDS] as const;
 export type RequiredSfxId = (typeof REQUIRED_SFX_IDS)[number];
@@ -92,8 +107,23 @@ export const SfxSchema = z.strictObject({
   bus: z.enum(SFX_BUSES),
   /** M4.18: speed and pitch of the file (1 = as recorded), so one recording serves two purposes. */
   rate: z.number().min(0.25).max(4).optional(),
+  /** R2.1: fetched some seconds after the entry into the world (`rules.late_load_s`), never on the first screen. */
+  late: z.boolean().optional(),
 });
 export type SfxEntry = z.output<typeof SfxSchema>;
+
+/** R2.1: sounds of one skill; a part without one keeps the ordinary sound (`hit`) or stays silent. */
+export const SkillSoundsSchema = z.strictObject({
+  /** Instead of `hit`, once for everybody it hits. */
+  hit: z.enum(SFX_IDS).optional(),
+  /** Its mark or trap appears, and strikes. */
+  lay: z.enum(SFX_IDS).optional(),
+  land: z.enum(SFX_IDS).optional(),
+  /** Its shield closes round the own character. */
+  gain: z.enum(SFX_IDS).optional(),
+});
+export type SkillSounds = z.output<typeof SkillSoundsSchema>;
+export type SkillSoundPart = keyof SkillSounds;
 
 /** Mixing and selection rules (seconds and metres; no numbers in client code). */
 export const AudioRulesSchema = z.strictObject({
@@ -111,6 +141,8 @@ export const AudioRulesSchema = z.strictObject({
   town_padding_m: Positive,
   /** Town = circle of this radius around the zone spawn when the map has no town walls. */
   town_fallback_radius_m: Positive,
+  /** R2.1: so long after the entry into a zone the `late` sounds are fetched. */
+  late_load_s: Positive.default(6),
 });
 export type AudioRules = z.output<typeof AudioRulesSchema>;
 
@@ -141,6 +173,8 @@ export const AudioManifestSchema = z
         z.ZodOptional<typeof SfxSchema>
       >),
     }),
+    /** R2.1: what single skills sound like. */
+    skills: z.record(SkillId, SkillSoundsSchema).optional(),
   })
   .superRefine((manifest, ctx) => {
     if (manifest.rules.sfx_max_distance_m <= manifest.rules.sfx_ref_distance_m) {
@@ -149,6 +183,16 @@ export const AudioManifestSchema = z
         path: ['rules', 'sfx_max_distance_m'],
         message: 'must be greater than sfx_ref_distance_m',
       });
+    }
+    for (const [skill, sounds] of Object.entries(manifest.skills ?? {})) {
+      for (const [part, id] of Object.entries(sounds)) {
+        if (manifest.sfx[id]) continue;
+        ctx.addIssue({
+          code: 'custom',
+          path: ['skills', skill, part],
+          message: `the sound ${id} has no entry in sfx`,
+        });
+      }
     }
   });
 export type AudioManifest = z.output<typeof AudioManifestSchema>;

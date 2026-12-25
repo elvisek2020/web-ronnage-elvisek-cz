@@ -27,6 +27,9 @@ import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence
 import { Position, spatialModule } from '../spatial';
 import { applyEffect, effectsModule, effectsOf } from '../effects';
 import { progressionModule } from '../progression';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import { SKILLS_COMMANDS, skillsModule } from '../skills';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
 import { applyDamage, Dead, Health, VITALS_COMMANDS, vitalsModule } from '../vitals';
@@ -44,6 +47,9 @@ const MODULES = [
   effectsModule,
   progressionModule,
   skillsModule,
+  gmModule,
+  hazardsModule,
+  marksModule,
   aiModule,
 ];
 

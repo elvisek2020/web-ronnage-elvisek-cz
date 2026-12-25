@@ -8,7 +8,7 @@ db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, clas
 db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
 db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
 db hotbars.load "<Alfa>"
-db hotbars.load -> []
+db hotbars.load -> {offered: 5, rows: []}
 db discoveries.load "<Alfa>" "zone.test_meadow"
 db discoveries.load -> []
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
@@ -75,7 +75,7 @@ db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, clas
 db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
 db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
 db hotbars.load "<Alfa>"
-db hotbars.load -> []
+db hotbars.load -> {offered: 5, rows: []}
 db discoveries.load "<Alfa>" "zone.test_meadow"
 db discoveries.load -> []
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}

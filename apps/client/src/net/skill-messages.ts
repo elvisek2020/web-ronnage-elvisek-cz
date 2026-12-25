@@ -145,7 +145,7 @@ export function toCastEnd(value: unknown): CastEndMessage | null {
 
 function toEffectView(value: unknown): EffectView | null {
   if (!isRecord(value)) return null;
-  const { skillId, kind, remainingMs, totalMs, root } = value;
+  const { skillId, kind, remainingMs, totalMs, root, stagger } = value;
   if (!isSkillId(skillId) || typeof kind !== 'string') return null;
   if (!(EFFECT_KINDS as readonly string[]).includes(kind)) return null;
   if (!isDuration(remainingMs) || !isDuration(totalMs)) return null;
@@ -156,6 +156,7 @@ function toEffectView(value: unknown): EffectView | null {
     totalMs,
   };
   if (root === true) view.root = true;
+  if (stagger === true) view.stagger = true; // R2.1
   return view;
 }
 

@@ -17,6 +17,7 @@ import {
   type HotbarDraughtKind,
   type HotbarEntry,
 } from '@ronnage/protocol';
+import { keyOfPlace, pageOfPlace } from '../skills/bar-pages';
 import { classSkillIds, skillOf } from '../skills/catalog';
 import { skillStatsLines, skillTooltipLines, type SkillTextTranslate } from '../skills/skill-text';
 import type { AttackStyle } from './action-bar';
@@ -143,9 +144,14 @@ export interface SkillCardText {
   tooltip: string;
 }
 
-/** The slots note of a book entry ("Na liště: 1, 4"), null when it is on no slot. */
+/** The slots note of a book entry ("Na liště: 1, 4 na druhé stránce"), null when it is on no slot. */
 export function slotsText(slots: readonly number[], t: SkillTextTranslate): string | null {
-  return slots.length > 0 ? t('ui.skills.on_slots', { slots: slots.join(', ') }) : null;
+  if (slots.length === 0) return null;
+  const places = slots.map((slot) => {
+    const place = keyOfPlace(slot - 1) + 1;
+    return pageOfPlace(slot - 1) > 0 ? t('ui.skillbar.book_place', { place }) : String(place);
+  });
+  return t('ui.skills.on_slots', { slots: places.join(', ') });
 }
 
 export function skillCardText(

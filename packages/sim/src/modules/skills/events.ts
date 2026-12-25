@@ -59,6 +59,10 @@ declare module '../../core/events' {
       crit: boolean;
       miss: boolean;
       killed: boolean;
+      /** R2.1: hit by a mark on the ground, not by a blow aimed at `dst`. */
+      mark?: true;
+      /** R2.1: what the shield of `dst` takes on top of `dmg`. */
+      absorbed?: number;
     };
     /** A heal effect restored HP (after `applyHeal`; not emitted when it restored 0). */
     'skills.healed': {

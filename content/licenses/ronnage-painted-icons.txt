@@ -1,6 +1,6 @@
 Pack: painted item and skill icons of RonnAge
 Author: RonnAge (own work of the project, not a download)
-Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24; generated for this
+Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2 on 2026-12-25; generated for this
   project with OpenArt (https://openart.ai/) on the project owner's account, then
   cut out and scaled to 128 x 128 px PNG
 License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
@@ -154,6 +154,12 @@ sha256: 4e08d573d8359502061b012fe46240c0cb1adb0ce765fdfc9f0e694fefb4c1a5  items2
 sha256: ce870e1592662612323abde44d6b6fe63c517accdd65a17f463fed7bfc7299c4  items2/smoked_fish.png
 sha256: ffc25e3e06866db989d2a6271e1823e4e952d7f402026341791e8150bd638c91  items2/vale_hide.png
 sha256: 40131a1843bf4492bef98eea39528011780ebc667d92714fae4773f44440a479  items2/willow_charm.png
+sha256: 39d5ddc482681001c9a0eddf9c18eb5848f57eb948bca6f8176aad440ca3dc31  r2/firm_stance.png
+sha256: 6e40384c060d36f3cf2bf36472d5f1031f37bdbc4f9a40fe75f9259d1a15e612  r2/hush_rune.png
+sha256: 93bbc4a7eaaaf921a579f1ac1c34cc5d1ecb47b51aa81a9bf5125fdd957f1735  r2/rune_shield.png
+sha256: d60f10c514bc794cac559b35a20142742588ea0a364cff574114bb7d59e4516f  r2/shield_slam.png
+sha256: 55624e1c8d79512685a58d22bb9724a57c12e5a0be9c48c02aa29121455678d3  r2/snare_rune.png
+sha256: 0aa8bbe910dfae26ae499c2ea4f7c1499a0349963082e8efc9aa7adee81bc4a7  r2/sweep.png
 sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6  skills/_attack_cast.png
 sha256: c27f9d872443658ceb00dd635fa380b833373f0776151699baa8695fe016c906  skills/_attack_melee.png
 sha256: 320154257e72996ef02ed151de3344eb141b388a5964d1cb75848c7ae78f49a7  skills/_sit.png

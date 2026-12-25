@@ -88,13 +88,13 @@ emituje `combat.auto_attack_stopped { entity, target, reason }`.
 
 ## Odběr událostí (rušení auto-útoku)
 
-| Událost                   | Podmínka                                                   | Akce                                                    |
-| ------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
-| `movement.started`        | entita má `AutoAttack` a její `MovePath.by !== 'combat'`   | `stopAutoAttack(…, 'command')` (vlastní `move_to`, AI)  |
-| `movement.stop_requested` | každý přijatý příkaz `movement.stop` (i když entita nešla) | `stopAutoAttack(…, 'command')`                          |
-| `movement.steer_intent`   | M4.6: entita s `AutoAttack` poslala nový záměr řízení      | `stopAutoAttack(…, 'command')` (jako vlastní `move_to`) |
-| `vitals.died`             | auto-útok mrtvé entity; každý auto-útok na ni (vzestupně)  | `attacker_died`; `target_died`                          |
-| `entity.destroyed`        | auto-útoky na zničenou entitu; `Target` na ni              | `target_lost`; `Target` se tiše odebere                 |
+| Událost                   | Podmínka                                                                        | Akce                                                    |
+| ------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `movement.started`        | entita má `AutoAttack`, její `MovePath.by !== 'combat'` a není to `dash` (R2.1) | `stopAutoAttack(…, 'command')` (vlastní `move_to`, AI)  |
+| `movement.stop_requested` | každý přijatý příkaz `movement.stop` (i když entita nešla)                      | `stopAutoAttack(…, 'command')`                          |
+| `movement.steer_intent`   | M4.6: entita s `AutoAttack` poslala nový záměr řízení                           | `stopAutoAttack(…, 'command')` (jako vlastní `move_to`) |
+| `vitals.died`             | auto-útok mrtvé entity; každý auto-útok na ni (vzestupně)                       | `attacker_died`; `target_died`                          |
+| `entity.destroyed`        | auto-útoky na zničenou entitu; `Target` na ni                                   | `target_lost`; `Target` se tiše odebere                 |
 
 `movement.retimed` (M4.5, změna rychlosti běžící cesty přes `setSpeedFactor`) auto-útok **nikdy
 neruší**: `combat` ji neodebírá, cesta (`by`, `seq`, body) zůstává stejná. Hráč, který během
@@ -301,3 +301,8 @@ střelci, ADR 0046), klientovi se neposílá.
 Výsledek `resolveAttack` prochází před událostí `combat.attack_resolved` funkcí `vitals.lethalHit`
 (super režim správců, [vitals](vitals.md)). Tři losy na úder zůstávají. Totéž dělá `skills` u efektu
 `damage`; tiky `dot` se neupravují.
+
+## R2.1
+
+`combat.attack_resolved.dmg` je jen to, co došlo ke zdraví; co vzal štít cíle, nese `absorbed`. Kdo běží rozběhem dovednosti (`isDashing`), auto-útok drží, ale nebije ani
+nejde blíž, dokud nedoběhne. Útok, který skončil krokem z plochy na zemi, obnoví [`skills`](skills.md) („Uhnout a bít dál“). Ochromeného útočníka drží časovač úderu (`delaySwing` z `skills`).

@@ -11,6 +11,7 @@ import type {
 import type { ChestServerMessages } from './chest';
 import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from './events';
 import type { InventoryServerMessages } from './inventory';
+import type { FightServerMessages } from './fights';
 import type { HazardServerMessages } from './hazards';
 import type { ServerNoticeMessage } from './maintenance';
 import type { NpcServerMessages } from './npc';
@@ -63,6 +64,10 @@ export interface CombatEventMessage {
   periodic?: boolean;
   /** M4.18: the ground did it (`src` 0, no `skill`); id of the hazard (hazards.ts). */
   hazard?: string;
+  /** R2.1: what the shield of `dst` took on top of `dmg` (`dmg` is 0 when it took everything). Absent = nothing. */
+  absorbed?: number;
+  /** R2.1: hit by a mark on the ground (`ground_mark`), not by a blow aimed at `dst`. */
+  mark?: true;
 }
 
 /**
@@ -381,6 +386,7 @@ export interface SelfMessage {
  * M4.16 (protocol v11, additive): `skill_approach` (./skills.ts), `server_perf` (./server-perf.ts).
  * M4.19 (protocol v11, additive): `gm_bots`, `gm_bots_reports` (./bots.ts); then `gm_map` (./staff-map.ts).
  * M6 (protocol v11): `npc_*` and `shop_*` come from ./npc.ts (`NpcServerMessages`).
+ * R2.1 (protocol v11, additive): `ground_mark`, `ground_mark_end`, `shield_state` (./fights.ts).
  */
 export interface ServerMessages
   extends
@@ -397,7 +403,8 @@ export interface ServerMessages
     BotsServerMessages,
     StaffMapServerMessages,
     ChestServerMessages,
-    WalkerServerMessages {
+    WalkerServerMessages,
+    FightServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

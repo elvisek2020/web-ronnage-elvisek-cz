@@ -31,6 +31,9 @@ import { REST_COMMANDS, restModule } from '../rest';
 import { Position, spatialModule } from '../spatial';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
 import { applyDamage, Dead, Health, Mana, spendMana, vitalsModule } from '../vitals';
+import { gmModule } from '../gm';
+import { hazardsModule } from '../hazards';
+import { marksModule } from '../marks';
 import {
   Casting,
   castingOf,
@@ -53,6 +56,9 @@ const MODULES = [
   spawnModule,
   progressionModule,
   skillsModule,
+  gmModule,
+  hazardsModule,
+  marksModule,
   locomotionModule,
   restModule,
 ];

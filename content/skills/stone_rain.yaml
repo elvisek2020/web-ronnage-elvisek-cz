@@ -1,0 +1,18 @@
+# R2.1: mark of mob.ancient_stoneshell, the first one players meet: small, slow and mild. `cast_time_s` = the warning.
+# Numbers of the six marks: docs/milestones/R2.md §2.1.
+id: skill.stone_rain
+name_key: skill.stone_rain.name
+desc_key: skill.stone_rain.desc
+icon: strike
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 5
+cast_time_s: 2.4
+range_m: 8
+target: enemy
+ground:
+  shape: { kind: circle, r: 3 }
+  at: target
+effects:
+  - { kind: damage, school: physical, power: 40, scaling: 1 }

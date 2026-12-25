@@ -43,3 +43,4 @@ export * from './bots';
 export * from './hall-of-fame';
 export * from './staff-map';
 export * from './worn'; // M6.5
+export * from './fights'; // R2.1 (docs/milestones/R2.md): marks on the ground, shield

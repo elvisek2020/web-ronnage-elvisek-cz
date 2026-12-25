@@ -1,0 +1,17 @@
+# R2.1: mark of mob.stoneback_colossus: step back, all around it.
+id: skill.ground_stomp
+name_key: skill.ground_stomp.name
+desc_key: skill.ground_stomp.desc
+icon: slam
+vfx: physical
+level_required: 1
+mp_cost: 0
+cooldown_s: 5
+cast_time_s: 2.2
+range_m: 4.5
+target: enemy
+ground:
+  shape: { kind: circle, r: 5 }
+  at: self
+effects:
+  - { kind: damage, school: physical, power: 180, scaling: 1 }

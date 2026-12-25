@@ -24,9 +24,9 @@ export type RawRoutes = ReadonlyMap<string, (payload: unknown) => void>;
 
 /**
  * Messages the core reads (`net/connection.ts`) and passes on itself, because the place matters: a person hears of a
- * `path` before the figure starts to walk, the shop of a delta once the bag is up to date.
+ * `path` before the figure starts to walk, the shop of a delta once the bag is up to date. `combat_events` and `effects` only have more than one listener.
  */
-export type HeardMessage = 'path' | 'combat_events' | 'died' | 'inventory_delta';
+export type HeardMessage = 'path' | 'combat_events' | 'effects' | 'died' | 'inventory_delta';
 export type HeardMessages = {
   readonly [K in HeardMessage]?: (message: ServerMessages[K]) => void;
 };

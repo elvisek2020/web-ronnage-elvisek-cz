@@ -2,7 +2,13 @@
  * The looks of content/visuals/effects.yaml made ready for playing: names resolved, colours linear, angles in radians. Pure but
  * for three's `Color`.
  */
-import type { EffectsVisuals, FxLayer, FxMoment, FxSkill, SkillVfx } from '@ronnage/content-schema';
+import type {
+  EffectsVisuals,
+  FxLayer,
+  FxNamedMoment,
+  FxSkill,
+  SkillVfx,
+} from '@ronnage/content-schema';
 import { Color } from 'three';
 
 export interface ReadyLayer {
@@ -40,7 +46,7 @@ export class Looks {
     return (id !== undefined && this.ready.get(id)) || null;
   }
 
-  moment(moment: FxMoment): ReadyLook | null {
+  moment(moment: FxNamedMoment): ReadyLook | null {
     return this.get(this.visuals.moments[moment]);
   }
 

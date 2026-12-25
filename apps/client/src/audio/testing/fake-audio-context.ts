@@ -215,6 +215,7 @@ export function testManifest(overrides: Partial<AudioManifest['rules']> = {}): A
       max_voices_per_sfx: 4,
       town_padding_m: 4,
       town_fallback_radius_m: 30,
+      late_load_s: 6,
       ...overrides,
     },
     music: {

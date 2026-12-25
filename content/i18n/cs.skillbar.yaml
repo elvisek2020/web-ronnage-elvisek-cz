@@ -1,0 +1,39 @@
+# R2.1 (docs/milestones/R2.md §6.3): the two pages of the action bar and the tooltips of the new kinds of skills. Informal,
+# gender-neutral. Required keys: tools/content-build/src/skillbar-i18n-keys.ts.
+
+# Both Shifts are bound to the same action.
+ui.keybind.key.shift: Shift
+# One more line of the notice about changed keys (`ui.keys` in cs.owner.yaml): Shift no longer does nothing.
+ui.keys.changed_page: Shift teď ukazuje druhou stránku lišty, dokud ho držíš.
+
+ui.skillbar:
+  # The key table (Nastavení → Ovládání).
+  action_hotbar_page: Druhá stránka lišty (držet)
+  # The switch `1 | 2` at the end of the bar: its name and its tooltip.
+  second_page: Druhá stránka lišty
+  switch: Přepnout stránku lišty
+  switch_key: 'Přepnout stránku lišty. Druhou ukáže i podržení klávesy {page_key}.'
+  # The keys of a place on the second page. The spaces inside do not break.
+  keys: '{page_key} + {key}'
+  # Where a skill lies: „klávesa 6“, „Shift + 1“, „1. místo na 2. stránce“.
+  place: '{how, select, key {{page, select, second {{page_key} + {key}} other {klávesa {key}}}} other {{place}. místo{page, select, second { na 2. stránce} other {}}}}'
+  # A new skill came to the bar by itself ({list}: one or more of `arrived_one`).
+  arrived: '{count, plural, one {Nová dovednost na liště} few {# nové dovednosti na liště} other {# nových dovedností na liště}}: {list}'
+  arrived_one: '{name} ({where})'
+  no_room: 'Na liště teď není místo pro {count, plural, one {novou dovednost} other {nové dovednosti}}: {names}. {count, plural, one {Najdeš ji} other {Najdeš je}} v knize dovedností.'
+  # First steps, only for a character with more skills than one page holds.
+  guide: 'Lišta má dvě stránky. Druhou ukáže {how, select, key {podržená klávesa {page_key} nebo } other {}}přepínač 1 | 2 na jejím pravém konci.'
+  # Skill book: places of the second page behind „Na liště: “.
+  book_place: '{place} na 2. stránce'
+  # Tooltip lines of the new kinds of effects.
+  effect_interrupt: 'Přeruší sesílání se zlatým pruhem. Kdo sesílal, {seconds, number} s nic neudělá.'
+  effect_shield: 'Štít na {seconds, number} s zachytí poškození {power, number} + {scaling, number} % {stat, select, matk {magického útoku} other {obrany}}'
+  effect_cleanse: 'Zbaví tě {what, select, both {znehybnění i zpomalení} root {znehybnění} other {zpomalení}}{kept, select, yes { a {seconds, number} s tě před tím chrání} other {}}'
+  effect_dash: 'Rychlý rozběh k cíli vzdálenému aspoň {meters, number} m'
+  # Whom a blow around the caster reaches, and what lies on the ground.
+  area: 'Zasáhne nejvýš {count, plural, one {# tvora} few {# tvory} other {# tvorů}} {shape, select, cone {před tebou} other {kolem tebe}} do {meters, number} m: vybraný cíl a ty, kteří už bojují'
+  target_area: '{shape, select, cone {Před sebe} other {Kolem sebe}}'
+  target_ground: Na zem
+  trap: 'Past o poloměru {meters, number} m. Za {arm, number} s se natáhne a {wait, number} s čeká na prvního tvora.'
+  ground: 'Zasáhne na zemi {shape, select, cone {výseč do {meters, number} m} line {pruh dlouhý {meters, number} m a široký {width, number} m} ring {prstenec od {inner, number} do {meters, number} m} other {kruh o poloměru {meters, number} m}}'
+  interruptible: Tohle sesílání jde přerušit.

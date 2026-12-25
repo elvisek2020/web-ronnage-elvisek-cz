@@ -286,6 +286,7 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
       else if (at) source.droppedOutside?.(payload, at);
     } finally {
       source.ended?.();
+      for (const each of [...targets.values()]) each.ended?.();
     }
   }
 

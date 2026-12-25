@@ -4,7 +4,7 @@
  * the client told it (who is where, which objects are open, what the key would take), so the branches „somebody is
  * near“ are alive. Whatever is a command is a line; a question is none.
  */
-import { OrthographicCamera, Scene } from 'three';
+import { OrthographicCamera, Scene, type Mesh, type ShaderMaterial } from 'three';
 import type { GameAudio } from '../audio';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import type { OpenQuestObject, QuestObjectRef } from '../quests/contracts';
@@ -144,6 +144,7 @@ export function createWorldDouble(
   let talkingTo: string | null = null;
   let vista = false;
   let prompts = '';
+  let marks = '';
   let turning = '0 0 false';
   const input: { yaw?: () => number; pitch?: () => number; rotating?: () => boolean } = {};
   const repeated = new Map<string, string>();
@@ -244,8 +245,9 @@ export function createWorldDouble(
    * What the features draw is real, only nobody sees it. The posts stand in a scene of their own: in `SCENE` the maps
    * would mark them. The lines keep the words from before M4.20: a layer came or went = its rules are set or gone.
    */
+  const ground = new Scene();
   const layers = new WorldLayers({
-    scene: new Scene(),
+    scene: ground,
     t: (key) => key,
     container: document.createElement('div'),
     quality: () => qualityProfile('low'),
@@ -428,6 +430,23 @@ export function createWorldDouble(
     },
   };
 
+  /** R2.1: the marks on the ground as their layer draws them; the filling in quarters. */
+  const marksNow = (): string => {
+    const found: string[] = [];
+    ground.traverse(({ name, ...node }) => {
+      if (!name.startsWith('ground-mark:')) return;
+      const { uniforms } = (node as unknown as Mesh).material as ShaderMaterial;
+      const { uFilled, uShown, uBurns } = uniforms as Record<string, { value: number }>;
+      const how = [
+        uBurns!.value > 0 && 'burns',
+        uFilled!.value > 0 && `${Math.floor(uFilled!.value * 4) * 25} %`,
+        uShown!.value > 0 && uShown!.value < 0.5 && 'dim',
+      ];
+      found.push([name.slice(12), ...how.filter(Boolean)].join(' '));
+    });
+    return found.join(', ');
+  };
+
   /** What the plates in the world say about the key: who would get it now. */
   const promptsNow = (): string => {
     const at = double.pose;
@@ -472,6 +491,9 @@ export function createWorldDouble(
         focus: double.pose ?? { x: 0, z: 0 },
         keyText: () => gate?.objectKey?.() ?? null,
       });
+      const marksSeen = marksNow();
+      if (marksSeen !== marks) trace.log(`on the ground: ${marksSeen || '-'}`);
+      marks = marksSeen;
       const now = promptsNow();
       if (now === prompts) return;
       prompts = now;
@@ -724,6 +746,11 @@ const PIECES: Readonly<
       .map((node) => node.getAttribute('aria-label'))
       .join(', '),
   'line of the chat': (shown) => (shown('chat--line') ? 'alone' : ''),
+  // R2.1: an interrupt that would break something now.
+  'its moment': (_, all) =>
+    all('action-slot--calls')
+      .map((node) => (node.getAttribute('aria-label') ?? '').replace(/\.name$/u, ''))
+      .join(', '),
 };
 
 /** Reads the HUD after every action of a scene. */

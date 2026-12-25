@@ -3,7 +3,7 @@
  * is optional. A new hook needs two features that use it.
  */
 import type { ZoneInfo } from '@ronnage/protocol';
-import type { PlayerSnapshot } from '../net';
+import type { MobSnapshot, PlayerSnapshot } from '../net';
 import type { IntentKind } from './intents';
 import type { HeardMessages, MessageRoutes } from './messages';
 
@@ -120,6 +120,12 @@ export interface ClientFeaturePart {
    * moment after `died`.
    */
   selfChanged?(self: PlayerSnapshot): void;
+  /** Somebody in sight, also the own character: he came, or the state says something else about him now. */
+  bodyChanged?(body: PlayerSnapshot | MobSnapshot): void;
+  /** He is gone, or out of sight. */
+  bodyGone?(id: number): void;
+  /** The player selected somebody else, null = nobody. */
+  targetChanged?(id: number | null): void;
   /** The own level is another one (`progress`), also the first time it is known. */
   levelChanged?(level: number): void;
   /** Every rendered frame in the world, before the own figure moves (`performance.now()`). */

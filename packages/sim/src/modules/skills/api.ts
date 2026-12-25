@@ -4,6 +4,8 @@
 import type { Skill } from '@ronnage/content-schema';
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
+import { isStaggered } from '../effects';
+import { aimMark, endTraps, isFairMark, layMark } from '../marks';
 import { stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { Level } from '../progression';
@@ -11,15 +13,11 @@ import { InZone, Position } from '../spatial';
 import { mobTemplateOf } from '../spawn';
 import { CombatStats, Dead, Faction, Health, Mana } from '../vitals';
 import { endApproach, startApproach } from './approach';
+import { areaAim } from './area';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
-import { distanceXZ, executeSkill, msOf } from './execute';
-import {
-  SKILLS_ERRORS,
-  type CastEndReason,
-  type CastState,
-  type CooldownSnapshot,
-  type UseSkillOptions,
-} from './types';
+import { executeSkill, paySkill } from './execute';
+import { distanceXZ, msOf } from './math';
+import { SKILLS_ERRORS, type CooldownSnapshot, type UseSkillOptions } from './types';
 
 /**
  * Skills `entity` can use now: a player's class `skills` with `level_required <= level`
@@ -106,14 +104,6 @@ export function restoreCooldowns(
   return true;
 }
 
-/** The running cast of `entity`, null when none. */
-export function castingOf(world: World, entity: EntityId): CastState | null {
-  const casting = world.exists(entity) ? world.get(entity, Casting) : undefined;
-  if (!casting) return null;
-  const { skillId, target, startedMs, endsMs, seq } = casting;
-  return { skillId, target, startedMs, endsMs, seq };
-}
-
 /** Skills listed for `entity` regardless of level: class `skills` / mob template `skills`. */
 function listedSkillsOf(ctx: Pick<SimContext, 'world' | 'content'>, entity: EntityId): string[] {
   const { world, content } = ctx;
@@ -184,7 +174,7 @@ function needsApproach(ctx: SimContext, caster: EntityId, skill: Skill, target: 
  * Uses a skill (M7.md §6.1.2): the checks in `SKILLS_ERRORS` order (actor, listed skill, level
  * (players), dead, casting, cooldown/GCD, MP (players), target, range `range_m +
  * balance.skills.range_tolerance_m`; M4.16: with `options.approach` a player walks into the range of
- * an `enemy` skill, see approach.ts, else out of range is refused), then: face the target, start the GCD, and either execute now (instant; M7.md §6.1.3) or start the cast (stop
+ * an `enemy` skill, see approach.ts, else out of range is refused; R2.1: a run too short, a mark nobody could leave), then: face the target, start the GCD, and either execute now (instant; M7.md §6.1.3) or start the cast (stop
  * the auto-attack and remember it for the resume, stop the path and steering, THEN add `Casting`
  * and emit `skills.cast_started`). Used by the `skills.use` command (players) and by `ai` (mobs:
  * no MP, no level rule).
@@ -219,6 +209,7 @@ export function useSkill(
   // 4. dead, 5. casting
   if (world.has(caster, Dead)) return reject(SKILLS_ERRORS.dead);
   if (world.has(caster, Casting)) return reject(SKILLS_ERRORS.casting);
+  if (isStaggered(world, caster)) return reject(SKILLS_ERRORS.staggered);
   const now = clock.nowMs;
   // M4.16: a player far from an enemy walks there first; GCD and MP are checked on arrival.
   const maxS = content.balance.skills.approach_max_s;
@@ -241,16 +232,27 @@ export function useSkill(
   if (typeof target === 'string') return reject(target);
   // 9. range
   const position = world.require(caster, Position);
-  if (target !== caster) {
-    const targetPosition = world.require(target, Position);
-    const reach = skill.range_m + content.balance.skills.range_tolerance_m;
-    if (distanceXZ(position, targetPosition) > reach) return reject(SKILLS_ERRORS.out_of_range);
-    if (targetPosition.x !== position.x || targetPosition.z !== position.z) {
-      const heading = Math.atan2(targetPosition.x - position.x, targetPosition.z - position.z);
-      if (heading !== position.heading) {
-        world.add(caster, Position, { x: position.x, z: position.z, heading });
-      }
-    }
+  const targetPosition = world.require(target, Position);
+  const reach = skill.range_m + content.balance.skills.range_tolerance_m;
+  if (target !== caster && distanceXZ(position, targetPosition) > reach) {
+    return reject(SKILLS_ERRORS.out_of_range);
+  }
+  // R2.1: a run towards somebody who stands right here is no use.
+  const run = skill.effects.find((effect) => effect.kind === 'dash');
+  if (run && distanceXZ(position, targetPosition) < run.min_m) {
+    return reject(SKILLS_ERRORS.too_close);
+  }
+  const lookAt = areaAim(ctx, caster, skill) ?? targetPosition;
+  const heading =
+    lookAt.x !== position.x || lookAt.z !== position.z
+      ? Math.atan2(lookAt.x - position.x, lookAt.z - position.z)
+      : position.heading;
+  const castMs = msOf(skill.cast_time_s);
+  // R2.1: the place of a mark is fixed now.
+  const aim = skill.ground && aimMark(skill.ground, position, targetPosition, heading);
+  if (aim && !isFairMark(ctx, caster, aim, castMs)) return reject(SKILLS_ERRORS.no_way_out);
+  if (heading !== position.heading) {
+    world.add(caster, Position, { x: position.x, z: position.z, heading });
   }
   // Accepted: a walk into range ends here (this very skill arrived, or another one replaces it); the
   // auto-attack it stopped goes on after the skill.
@@ -271,9 +273,22 @@ export function useSkill(
     gcdTotalMs: gcdMs,
     bySkill: { ...(cooldowns?.bySkill ?? {}) },
   });
-  const castMs = msOf(skill.cast_time_s);
+  const trap = skill.ground?.arm_s === undefined ? undefined : skill.ground;
   if (castMs <= 0) {
-    executeSkill(ctx, caster, skill, target, seq);
+    if (aim && trap) {
+      paySkill(ctx, caster, skill, target, seq);
+      endTraps(ctx, caster, skillId);
+      layMark(ctx, {
+        ...aim,
+        source: caster,
+        skillId,
+        warnMs: msOf(trap.arm_s ?? 0),
+        waitMs: msOf(trap.wait_s ?? 0),
+        leaves: trap.leaves,
+      });
+    } else {
+      executeSkill(ctx, caster, skill, target, seq);
+    }
     if (attackAfterWalk !== null && world.exists(caster)) {
       // A failure (target dead, gone) is ignored: the attack simply stays off.
       startAutoAttack(ctx, caster, attackAfterWalk, { seq: options.seq ?? walk?.seq ?? seq });
@@ -284,6 +299,15 @@ export function useSkill(
   stopAutoAttack(ctx, caster, 'command');
   stopMoving(ctx, caster, 'halted');
   stopSteering(ctx, caster, 'superseded');
+  const mark =
+    aim &&
+    layMark(ctx, {
+      ...aim,
+      source: caster,
+      skillId,
+      warnMs: castMs,
+      leaves: skill.ground?.leaves,
+    });
   world.add(caster, Casting, {
     skillId,
     target,
@@ -291,27 +315,8 @@ export function useSkill(
     endsMs: now + castMs,
     seq,
     resumeAttack,
+    ...(mark == null ? {} : { mark }),
   });
   bus.emit('skills.cast_started', { entity: caster, skillId, target, castMs, seq });
   return { ok: true };
-}
-
-/**
- * Interrupts the running cast (removes `Casting`, emits `skills.cast_ended {interrupted,
- * reason}`); false when not casting. MP is not spent, the skill cooldown does not start, the GCD
- * keeps running, the stopped auto-attack is not resumed.
- */
-export function cancelCast(ctx: SimContext, entity: EntityId, reason: CastEndReason): boolean {
-  const { world, bus } = ctx;
-  if (!world.exists(entity)) return false;
-  const casting = world.get(entity, Casting);
-  if (!casting) return false;
-  world.remove(entity, Casting);
-  bus.emit('skills.cast_ended', {
-    entity,
-    skillId: casting.skillId,
-    result: 'interrupted',
-    reason,
-  });
-  return true;
 }

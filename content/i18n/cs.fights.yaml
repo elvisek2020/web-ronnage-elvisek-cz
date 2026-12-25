@@ -1,0 +1,49 @@
+# R2.1 (docs/milestones/R2.md): skills from level 10 on. The loader merges this file with cs.yaml. Informal, gender-neutral.
+skill.shield_knock:
+  name: Úder štítem
+  desc: Krátká rána štítem. Přeruší sesílání, které přerušit jde, a cíl se na chvíli zapotácí.
+skill.sweep:
+  name: Rozmach
+  desc: Široká rána před sebe. Zasáhne vybraný cíl a tvory, kteří už bojují, nejvýš čtyři. Spáče neprobudí.
+skill.firm_stance:
+  name: Pevný postoj
+  desc: Setřeseš pavučiny i zpomalení, na chvíli tě nic nezdrží a část dalších ran po tobě sklouzne.
+skill.hush_rune:
+  name: Runa ticha
+  desc: Okamžitá runa na dálku. Přeruší sesílání, které přerušit jde, a cíl se na chvíli zapotácí.
+skill.snare_rune:
+  name: Runová past
+  desc: Past pod tvýma nohama. Za sekundu se natáhne a první tvor, který do ní vkročí, v ní uvízne. Silné tvory jen zpomalí.
+skill.rune_shield:
+  name: Runový štít
+  desc: Štít z run, který deset sekund bere část poškození na sebe.
+# Marks of strong creatures.
+skill.stone_rain:
+  name: Kamenná sprška
+  desc: Kameny dopadnou tam, kde cíl právě stojí. Dá se odejít včas.
+skill.ground_stomp:
+  name: Otřes země
+  desc: Dupnutí, které zasáhne všechno kolem dokola.
+skill.stone_ring:
+  name: Kamenný kruh
+  desc: Kameny dopadnou do širokého kruhu. Těsně u krunýře je bezpečno. Dá se přerušit.
+skill.foreman_sweep:
+  name: Popelavý švih
+  desc: Široký švih před sebe. Po stranách a za zády je bezpečno.
+skill.ash_furrow:
+  name: Žhavá brázda
+  desc: Dlouhý úzký pruh žáru. Stačí krok stranou.
+skill.ash_pillar:
+  name: Sloup popela
+  desc: Popel vyšlehne tam, kde cíl právě stojí. Dá se přerušit.
+skill.storm_charge:
+  name: Bouřný trysk
+  desc: Rozběh po rovné čáře, který smete všechno v cestě. Stačí krok stranou.
+# Words of a fight: over the bar while the character stands in an announced attack, on the bar of a cast and over the creature
+# after an interrupt in vain, in the tooltip of an effect and of the bar of health.
+ui.fights:
+  dodge: Uhni!
+  can_break: Jde přerušit
+  cannot_break: Nejde přerušit
+  staggered: Zapotácení
+  shield: 'Štít {points, number}'

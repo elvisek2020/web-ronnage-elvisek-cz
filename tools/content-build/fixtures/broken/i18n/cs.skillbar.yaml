@@ -1,0 +1,24 @@
+# Every key of tools/content-build/src/skillbar-i18n-keys.ts, so that this fixture misses only what its test names.
+ui.keybind.key.shift: x
+ui.keys.changed_page: x
+ui.skillbar.action_hotbar_page: x
+ui.skillbar.second_page: x
+ui.skillbar.switch: x
+ui.skillbar.switch_key: x
+ui.skillbar.keys: x
+ui.skillbar.place: x
+ui.skillbar.arrived: x
+ui.skillbar.arrived_one: x
+ui.skillbar.no_room: x
+ui.skillbar.guide: x
+ui.skillbar.book_place: x
+ui.skillbar.effect_interrupt: x
+ui.skillbar.effect_shield: x
+ui.skillbar.effect_cleanse: x
+ui.skillbar.effect_dash: x
+ui.skillbar.area: x
+ui.skillbar.target_area: x
+ui.skillbar.target_ground: x
+ui.skillbar.trap: x
+ui.skillbar.ground: x
+ui.skillbar.interruptible: x

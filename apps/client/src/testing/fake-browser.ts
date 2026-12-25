@@ -98,7 +98,7 @@ export function dispatch(
     target: node,
     currentTarget: null,
     defaultPrevented: false,
-    timeStamp: performance.now(),
+    timeStamp: typeof init.timeStamp === 'number' ? init.timeStamp : performance.now(),
     preventDefault() {
       event.defaultPrevented = true;
     },

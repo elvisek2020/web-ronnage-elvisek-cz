@@ -631,3 +631,11 @@ Kód `ground.ts`. Zem z `balance.hazards.grounds` stojí hledání cesty víc ne
 - `routeGraph` bere za zástupce dílu neškodnou buňku, pokud ji díl má.
 
 Test `ground.test.ts`; měření na skutečné mapě v ADR 0070.
+
+## Rozběh (R2.1)
+
+`dash(ctx, entity, to, {speedMps, by, seq?})` v `dash.ts`: jedna rovná úsečka pevnou rychlostí, končí před první zavřenou buňkou (`straightReach`). Pro všechny okolo je to
+obyčejná cesta (`movement.started`, vlastníkovi `path`), jen `MovePath.dash` je `true`. Ukončí řízení klávesami, sám skončí každým vlastním pohybem. Odmítne znehybněného, sedícího a toho, kdo
+stojí čelem ke zdi. Patří dovednosti, ne chůzi: **auto-útok ho přežije** a `combat.update` počká (`isDashing`), než doběhne; stejně tak `ai`.
+
+Testy: `pathfinding.test.ts` (`straightReach`), `skills/fights.test.ts`.

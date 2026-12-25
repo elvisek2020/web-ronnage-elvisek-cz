@@ -1,0 +1,234 @@
+import type { MarkShape, SkillGround } from '@ronnage/content-schema';
+import { insideMark, walkBeforeHitM, wayOut, type PlacedMark } from '@ronnage/shared';
+import type { EntityId, SimContext, World } from '../../core';
+import { addPatch, hurtingGroundIn, isShelteredFromMarks } from '../hazards';
+import { Immobile } from '../movement';
+import { Player } from '../presence';
+import { InZone, isWalkable, navGridFor, Position } from '../spatial';
+import { Faction, Health, isAlive } from '../vitals';
+import { GroundMark } from './components';
+import type { MarkEnd, MarkSide, MarkSpec } from './types';
+
+/** @internal A mark as the arithmetic of @ronnage/shared takes it. */
+function placedOf(world: World, mark: EntityId): PlacedMark {
+  const { shape, heading } = world.require(mark, GroundMark);
+  const { x, z } = world.require(mark, Position);
+  return { shape, heading, x, z };
+}
+
+function sideOf(world: World, entity: EntityId): MarkSide {
+  return world.get(entity, Faction)?.id === 'player' ? 'player' : 'mob';
+}
+
+/** Where a mark of `caster` lies: at itself along `heading`, or where the target stands now. */
+export function aimMark(
+  ground: SkillGround,
+  caster: { x: number; z: number },
+  target: { x: number; z: number },
+  heading: number,
+): PlacedMark {
+  const { x, z } = ground.at === 'target' ? target : caster;
+  return { shape: ground.shape, x, z, heading };
+}
+
+/** @internal Nobody is hit who cannot act: held by a web, away, or just arrived. Creatures have no such mercy. */
+export function cannotAct(ctx: SimContext, player: EntityId): boolean {
+  return ctx.world.has(player, Immobile) || isShelteredFromMarks(ctx, player);
+}
+
+/** What only touches the edge is not hit: a mercy for players, their own marks are as large as they look. */
+const graceOf = (ctx: SimContext, side: MarkSide): number =>
+  side === 'mob' ? (ctx.content.balance.marks?.grace_m ?? 0) : 0;
+
+/** Somebody who may stand in a mark, where he stands now. */
+interface Stander {
+  entity: EntityId;
+  x: number;
+  z: number;
+}
+
+const standersIn = (world: World): Stander[] =>
+  world.query(Faction, Position, InZone, Health).map((entity) => {
+    const { x, z } = world.require(entity, Position);
+    return { entity, x, z };
+  });
+
+/** Nothing of the shape lies farther from its origin (m). */
+const reachM = (shape: MarkShape): number =>
+  shape.kind === 'line' ? Math.hypot(shape.len, shape.w) : shape.r;
+
+/** Living entities of the other side inside the mark, ascending. `among` = `standersIn`, for many marks at once. */
+function insideOf(
+  ctx: SimContext,
+  mark: PlacedMark,
+  zoneId: string,
+  side: MarkSide,
+  graceM: number,
+  among = standersIn(ctx.world),
+): EntityId[] {
+  const { world } = ctx;
+  const reach = reachM(mark.shape);
+  const near = among.filter(
+    ({ x, z }) => Math.abs(x - mark.x) <= reach && Math.abs(z - mark.z) <= reach,
+  );
+  const isHit = ({ entity, x, z }: Stander): boolean =>
+    sideOf(world, entity) !== side &&
+    isAlive(world, entity) &&
+    world.require(entity, InZone).zoneId === zoneId &&
+    insideMark(mark, x, z, graceM);
+  return near.filter(isHit).map(({ entity }) => entity);
+}
+
+/**
+ * May `source` lay this mark? A creature may not when some player inside could not leave it in time: walls close every way, or
+ * another mark that fills up holds him too. The way has to end outside all of them, on ground that does not hurt, and crosses
+ * none he does not stand in. Players may always: creatures get no promise.
+ */
+export function isFairMark(
+  ctx: SimContext,
+  source: EntityId,
+  mark: PlacedMark,
+  warnMs: number,
+): boolean {
+  const { world, content, clock } = ctx;
+  const rules = content.balance.marks;
+  const zoneId = world.get(source, InZone)?.zoneId;
+  if (!rules || zoneId === undefined) return false;
+  if (sideOf(world, source) === 'player') return true;
+  const graceM = rules.grace_m;
+  const players = insideOf(ctx, mark, zoneId, 'mob', graceM).filter(
+    (player) => world.has(player, Player) && !cannotAct(ctx, player),
+  );
+  if (players.length === 0) return true;
+  const others = world.query(GroundMark, InZone).flatMap((entity) => {
+    const { side, landsMs } = world.require(entity, GroundMark);
+    if (side !== 'mob' || world.require(entity, InZone).zoneId !== zoneId) return [];
+    return [{ place: placedOf(world, entity), leftMs: landsMs - clock.nowMs }];
+  });
+  const grid = navGridFor(content, zoneId);
+  const hurts = hurtingGroundIn(ctx, zoneId);
+  return players.every((player) => {
+    const from = world.require(player, Position);
+    const isIn = ({ place }: (typeof others)[number]) => insideMark(place, from.x, from.z, graceM);
+    const around = others.filter(isIn);
+    const beside = others.filter((other) => !isIn(other));
+    const leftMs = Math.min(warnMs, ...around.map((other) => other.leftMs));
+    const way = wayOut(mark, from, {
+      // Another mark may land on whoever crosses it: only one he stands in already is walked through, in the time it has left.
+      walkable: (x, z) =>
+        isWalkable(grid, x, z) && !beside.some(({ place }) => insideMark(place, x, z, graceM)),
+      free: (x, z) => !hurts(x, z) && !around.some(({ place }) => insideMark(place, x, z, graceM)),
+      graceM,
+      maxM: Math.min(
+        rules.max_way_out_m,
+        walkBeforeHitM(leftMs, rules, content.balance.movement.player_speed_mps),
+      ),
+    });
+    return way !== null;
+  });
+}
+
+/** R2.1: the marks of the other side that fill up around `entity`, ascending: whoever sees them stands in the drawn shape. */
+export function marksAround({ world }: Pick<SimContext, 'world'>, entity: EntityId): EntityId[] {
+  const { x, z } = world.require(entity, Position);
+  const zoneId = world.get(entity, InZone)?.zoneId;
+  const side = sideOf(world, entity);
+  return world
+    .query(GroundMark, InZone)
+    .filter(
+      (mark) =>
+        world.require(mark, GroundMark).side !== side &&
+        world.require(mark, InZone).zoneId === zoneId &&
+        insideMark(placedOf(world, mark), x, z, 0),
+    );
+}
+
+/** Puts a mark on the ground (`isFairMark` was asked before); null when its caster stands in no zone. */
+export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
+  const { world, clock } = ctx;
+  const { source, skillId, shape, x, z, heading, warnMs, waitMs, leaves } = spec;
+  const zoneId = world.get(source, InZone)?.zoneId;
+  if (zoneId === undefined) return null;
+  const mark = world.createEntity();
+  world.add(mark, Position, { x, z, heading });
+  world.add(mark, InZone, { zoneId });
+  world.add(mark, GroundMark, {
+    source,
+    skillId,
+    side: sideOf(world, source),
+    shape,
+    heading,
+    fromMs: clock.nowMs,
+    landsMs: clock.nowMs + warnMs + (waitMs ?? 0),
+    ...(waitMs === undefined ? {} : { armsMs: clock.nowMs + warnMs }),
+    ...(leaves ? { leaves } : {}),
+    spared: [],
+  });
+  return mark;
+}
+
+function remove(ctx: SimContext, mark: EntityId, result: MarkEnd, hit: EntityId[]): void {
+  const { source, skillId } = ctx.world.require(mark, GroundMark);
+  ctx.bus.emit('marks.ended', { mark, source, skillId, result, hit });
+  ctx.world.destroyEntity(mark);
+}
+
+/** The cast was broken, or its caster is gone. */
+export function cancelMark(ctx: SimContext, mark: EntityId): void {
+  if (ctx.world.exists(mark)) remove(ctx, mark, 'cancelled', []);
+}
+
+/**
+ * The warning is over: whom the mark hits, ascending (`skills` deals the blow). Whoever could not act at some moment while it
+ * was filling is spared. Lays the patch the mark leaves behind.
+ */
+export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
+  const { world } = ctx;
+  if (!world.exists(mark)) return [];
+  const { source, skillId, side, leaves, spared } = world.require(mark, GroundMark);
+  const { zoneId } = world.require(mark, InZone);
+  const place = placedOf(world, mark);
+  const hit = insideOf(ctx, place, zoneId, side, graceOf(ctx, side)).filter(
+    (entity) => side === 'player' || !(spared.includes(entity) || cannotAct(ctx, entity)),
+  );
+  remove(ctx, mark, 'landed', hit);
+  if (leaves) {
+    addPatch(ctx, {
+      ...place,
+      zoneId,
+      hazard: leaves.hazard,
+      ms: Math.round(leaves.s * 1000),
+      source,
+      skillId,
+    });
+  }
+  return hit;
+}
+
+/** R2.1: takes the traps of `source` with this skill away: a new one replaces the old one. */
+export function endTraps(ctx: SimContext, source: EntityId, skillId: string): void {
+  for (const mark of ctx.world.query(GroundMark)) {
+    const laid = ctx.world.require(mark, GroundMark);
+    if (laid.armsMs === undefined || laid.source !== source || laid.skillId !== skillId) continue;
+    remove(ctx, mark, 'over', []);
+  }
+}
+
+/** R2.1: the armed traps somebody stands in now, ascending (`skills` lands them). Those whose time is over are gone. */
+export function sprungTraps(ctx: SimContext): EntityId[] {
+  const { world, clock } = ctx;
+  let standers: Stander[] | undefined;
+  return world.query(GroundMark, InZone).filter((mark) => {
+    const { armsMs, landsMs, side } = world.require(mark, GroundMark);
+    if (armsMs === undefined || clock.nowMs < armsMs) return false;
+    if (clock.nowMs >= landsMs) {
+      remove(ctx, mark, 'over', []);
+      return false;
+    }
+    const { zoneId } = world.require(mark, InZone);
+    // Up to one trap for every player, each asks in every tick: looked up once for all.
+    standers ??= standersIn(world);
+    const place = placedOf(world, mark);
+    return insideOf(ctx, place, zoneId, side, graceOf(ctx, side), standers).length > 0;
+  });
+}

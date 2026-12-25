@@ -30,7 +30,8 @@ const isCount = (value: unknown): value is number =>
 
 function toCombatEvent(value: unknown): CombatEventMessage | null {
   if (!isRecord(value)) return null;
-  const { src, dst, dmg, crit, miss, killed, skill, heal, periodic, hazard } = value;
+  const { src, dst, dmg, crit, miss, killed, skill, heal, periodic, hazard, absorbed, mark } =
+    value;
   if (!isEntityId(src) || !isEntityId(dst) || !isCount(dmg)) return null;
   const event: CombatEventMessage = {
     src,
@@ -51,6 +52,9 @@ function toCombatEvent(value: unknown): CombatEventMessage | null {
   }
   if (periodic === true) event.periodic = true;
   if (isHazardId(hazard)) event.hazard = hazard; // M4.18
+  // R2.1: what a shield took beside `dmg`, and that it came from a mark on the ground.
+  if (isCount(absorbed) && absorbed > 0) event.absorbed = absorbed;
+  if (mark === true) event.mark = true;
   return event;
 }
 

@@ -8,11 +8,12 @@ import {
   SkillSchema,
   type Balance,
   type CharacterClass,
+  type MarkShape,
   type Mob,
   type Skill,
 } from '@ronnage/content-schema';
-import { SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { type GroundMarkShape, SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
+import { beforeAll, describe, expect, expectTypeOf, it } from 'vitest';
 import type { Loaded } from './loaded';
 import { DECIMAL_ARGUMENT_BLOCKS, findBareNumberArgument, flattenCatalog } from './i18n';
 import { checkSkills, type SkillCheckInput } from './skills';
@@ -154,7 +155,7 @@ describe('checkSkills references and bounds', () => {
         mustGet(d.mobs, 'mob.grey_wolf').skills.push('skill.broken_file');
         d.invalidIds.add('skill.broken_file');
       }),
-    ).toEqual(['classes/warden.yaml @ skills.5: unknown skills reference "skill.nowhere"']);
+    ).toEqual(['classes/warden.yaml @ skills.8: unknown skills reference "skill.nowhere"']);
   });
 
   it('reports level_required above the level cap', () => {
@@ -168,7 +169,7 @@ describe('checkSkills references and bounds', () => {
     ]);
   });
 
-  it('reports a hotbar larger than the client slot keys (and the protocol) allow', () => {
+  it('reports a hotbar larger than two pages (and the protocol) allow', () => {
     expect(HOTBAR_SLOT_BOUNDS.max).toBeLessThanOrEqual(SKILL_PROTOCOL_LIMITS.maxHotbarSlots);
     for (const slots of [HOTBAR_SLOT_BOUNDS.max + 1, SKILL_PROTOCOL_LIMITS.maxHotbarSlots + 1]) {
       const result = messages((d) => {
@@ -177,8 +178,8 @@ describe('checkSkills references and bounds', () => {
       expect(result).toHaveLength(1);
       expect(result[0]).toContain('balance.yaml @ skills.hotbar_slots');
     }
-    expect(BalanceSchema.shape.skills.shape.hotbar_slots.safeParse(11).success).toBe(false);
-    expect(BalanceSchema.shape.skills.shape.hotbar_slots.safeParse(10).success).toBe(true);
+    expect(BalanceSchema.shape.skills.shape.hotbar_slots.safeParse(21).success).toBe(false);
+    expect(BalanceSchema.shape.skills.shape.hotbar_slots.safeParse(20).success).toBe(true);
   });
 });
 
@@ -189,7 +190,8 @@ describe('checkSkills rules (M7.md §7.1)', () => {
         mustGet(d.classes, 'class.rune_mage').skills.push('skill.spark_rune');
       }),
     ).toEqual([
-      'classes/rune_mage.yaml @ skills.5: duplicate skill "skill.spark_rune" in the class list',
+      'classes/rune_mage.yaml @ skills.8: duplicate skill "skill.spark_rune" in the class list',
+      'classes/rune_mage.yaml @ skills.8: "skill.spark_rune" is learned before the skill in front of it: new skills stand by level at the end',
     ]);
   });
 
@@ -209,7 +211,7 @@ describe('checkSkills rules (M7.md §7.1)', () => {
         mustGet(d.skills, 'skill.weaver_web').cast_time_s = 1;
       }).filter((m) => m.startsWith('mobs/forest_weaver.yaml')),
     ).toEqual([
-      'mobs/forest_weaver.yaml @ skills.0: mob skill "skill.weaver_web" must be instant (cast_time_s 0)',
+      'mobs/forest_weaver.yaml @ skills.0: mob skill "skill.weaver_web" must be instant (cast_time_s 0), have ground or be interruptible',
     ]);
   });
 
@@ -232,6 +234,141 @@ describe('checkSkills rules (M7.md §7.1)', () => {
         mustGet(d.mobs, 'mob.grey_wolf').skills.push('skill.heavy_blow');
       }),
     ).toEqual([]);
+  });
+
+  it('R2.1: new skills of a class stand by level behind the first five', () => {
+    const withNew = (levels: number[]) =>
+      messages((d) => {
+        const template = mustGet(d.skills, 'skill.second_wind');
+        levels.forEach((level_required, i) => {
+          const id = `skill.new_${i}` as const;
+          d.skills.set(id, { ...template, id, level_required });
+          mustGet(d.classes, 'class.warden').skills.push(id);
+        });
+      });
+    expect(withNew([16, 18, 20])).toEqual([]);
+    // Behind one of level 20 it would come to the bars four levels late.
+    expect(withNew([20, 16])).toEqual([
+      'classes/warden.yaml @ skills.9: "skill.new_1" is learned before the skill in front of it: new skills stand by level at the end',
+    ]);
+  });
+
+  it('R2.1: refuses burning ground nobody knows, a run of a player, and what a creature could not announce', () => {
+    const shape = { kind: 'circle', r: 3 } as const;
+    const found = messages((d) => {
+      mustGet(d.skills, 'skill.heavy_blow').effects.push({
+        kind: 'dash',
+        on: 'target',
+        min_m: 4,
+        stop_m: 1.6,
+        speed_mps: 18,
+      });
+      const burst = mustGet(d.skills, 'skill.rune_burst');
+      burst.ground = { shape, at: 'target', leaves: { hazard: 'lava', s: 4 } };
+    });
+    expect(found).toEqual([
+      'classes/warden.yaml @ skills.0: "skill.heavy_blow" runs (dash): only creatures can do that yet',
+      'skills/rune_burst.yaml @ ground.leaves: burning ground hurts players only: not for the skill of a class',
+      'skills/rune_burst.yaml @ ground.leaves.hazard: unknown ground "lava" (balance.hazards)',
+    ]);
+    let marked: string[] = [];
+    const without = messages((d) => {
+      delete d.balance.marks;
+      delete d.balance.hazards;
+      mustGet(d.skills, 'skill.rune_burst').ground = { shape, at: 'target' };
+      marked = [...d.skills.values()].filter(({ ground }) => ground).map(({ id }) => id.slice(6));
+    });
+    expect(marked).toEqual(expect.arrayContaining(['rune_burst', 'snare_rune', 'foreman_sweep']));
+    expect([...without].sort()).toEqual(
+      marked
+        .flatMap((id) => [
+          `skills/${id}.yaml @ ground: ground needs balance.hazards`,
+          `skills/${id}.yaml @ ground: ground needs balance.marks`,
+        ])
+        .sort(),
+    );
+    const trap = messages((d) => {
+      mustGet(d.skills, 'skill.venom_bite').ground = { shape, at: 'self', arm_s: 1, wait_s: 20 };
+    });
+    expect(trap.length).toBeGreaterThan(0);
+    for (const issue of trap) expect(issue).toContain('must not lay a trap, it warns nobody');
+  });
+
+  describe('R2.1: a mark of a creature', () => {
+    /** The foreman (strong) and the vole (ordinary) get one skill of their own. */
+    const withMark = (
+      castS: number,
+      shape: MarkShape = { kind: 'circle', r: 5 },
+      edit: (draft: Draft, id: Skill['id']) => void = () => {},
+      mob = 'mob.ash_foreman',
+    ) =>
+      messages((d) => {
+        const id = 'skill.test_mark';
+        const template = mustGet(d.skills, 'skill.venom_bite');
+        d.skills.set(id, {
+          ...template,
+          id,
+          cast_time_s: castS,
+          ground: { shape, at: 'self' },
+          effects: [{ kind: 'damage', on: 'target', school: 'physical', power: 100, scaling: 1 }],
+        });
+        // Its real mark would be left without an owner.
+        d.skills.delete('skill.foreman_sweep');
+        mustGet(d.mobs, 'mob.ash_foreman').skills = [];
+        mustGet(d.mobs, mob).skills = [id];
+        edit(d, id);
+      });
+
+    it('is a cast, and warns as long as its longest way out needs', () => {
+      expect(withMark(2.04)).toEqual([]);
+      expect(withMark(2.03)).toEqual([
+        'mobs/ash_foreman.yaml @ skills.0: mob skill "skill.test_mark" must warn for at least 2.04 s (cast_time_s 2.03)',
+      ]);
+      expect(withMark(1.4, { kind: 'line', len: 12, w: 3 })[0]).toContain('at least 1.5 s');
+      expect(withMark(1.5, { kind: 'line', len: 12, w: 3 })).toEqual([]);
+    });
+
+    it('of an ordinary one warns for two seconds', () => {
+      const line = { kind: 'line', len: 12, w: 3 } as const;
+      expect(withMark(1.9, line, undefined, 'mob.barrow_vole')[0]).toContain('at least 2 s');
+      expect(withMark(2, line, undefined, 'mob.barrow_vole')).toEqual([]);
+    });
+
+    it('follows the numbers of the balance', () => {
+      const slower = (d: Draft) => {
+        d.balance.movement.player_speed_mps = 4;
+      };
+      expect(withMark(2.04, undefined, slower)[0]).toContain('at least 2.275 s');
+    });
+
+    it('never stands beside a web, and no creature slows a player', () => {
+      expect(
+        withMark(2.4, undefined, (d) => {
+          mustGet(d.mobs, 'mob.ash_foreman').skills.push('skill.weaver_web');
+        }),
+      ).toEqual([
+        'mobs/ash_foreman.yaml @ skills: "skill.weaver_web" roots and "skill.test_mark" is a mark on the ground: never both in one creature',
+      ]);
+      const slow = messages((d) => {
+        mustGet(d.mobs, 'mob.grey_wolf').skills.push('skill.hamstring');
+      });
+      expect(slow).toEqual([
+        'mobs/grey_wolf.yaml @ skills.0: mob skill "skill.hamstring" must not slow a player: the time to leave a mark counts with full walking speed',
+      ]);
+    });
+
+    it('may leave burning ground the content knows', () => {
+      const leaves = (hazard: string) =>
+        withMark(2.4, undefined, (d, id) => {
+          mustGet(d.skills, id).ground!.leaves = { hazard, s: 4 };
+        });
+      expect(leaves('ember')).toEqual([]);
+      expect(leaves('lava')).toHaveLength(1);
+    });
+  });
+
+  it('R2.1: a mark has the same shape in the content and on the wire', () => {
+    expectTypeOf<MarkShape>().toEqualTypeOf<GroundMarkShape>();
   });
 
   it('rejects a skill used by no class and no mob', () => {

@@ -147,7 +147,8 @@
   chat: ui.keys.changed_talk(Fui.keys.orui.keybind.key.space,G)
   chat: ui.keys.changed_attack(E,F)
   chat: ui.keys.changed_camera(ui.keybind.key.arrow_leftui.keys.andui.keybind.key.arrow_right,Qui.keys.andE)
-  chat: ui.keys.changed_run(idle,R)
+  chat: ui.keys.changed_run(own,R)
+  chat: ui.keys.changed_page
   chat: ui.keys.changed_bag(B,I)
   chat: ui.keys.changed_back
   = windows: -; target: -

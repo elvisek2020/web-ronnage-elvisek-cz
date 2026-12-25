@@ -114,6 +114,30 @@ describe('what comes after a kill', () => {
     }, ['target 22', 'attack 22']],
     ['walked to a skill', () => (fight(A, 'skill'), next.intent('skill_walk')), ['target 22', 'attack 22']],
     ['came back to it', () => (fight(A), next.intent('walk'), fight(A)), ['target 22', 'attack 22']],
+    // R2.1: the server takes the attack up again by itself (docs/milestones/R2.md §2.3).
+    ['walked out of a mark, the server attacks again', () => {
+      fight(A);
+      next.autoAttack({ target: A });
+      next.intent('walk');
+      next.autoAttack({ target: null, reason: 'command' });
+      pass(1000);
+      next.autoAttack({ target: A });
+    }, ['target 22', 'attack 22']],
+    ['walked away while the start of the attack was on its way', () => {
+      fight(A);
+      next.intent('walk');
+      next.autoAttack({ target: A });
+      next.autoAttack({ target: null, reason: 'command' });
+    }, []],
+    ['walked out of a mark and away', () => {
+      fight(A);
+      next.autoAttack({ target: A });
+      next.intent('walk');
+      next.autoAttack({ target: null, reason: 'command' });
+      next.autoAttack({ target: A });
+      next.intent('walk');
+      next.autoAttack({ target: null, reason: 'command' });
+    }, []],
     ['turned to a new one after a walk', () => {
       fight(C);
       next.intent('walk');

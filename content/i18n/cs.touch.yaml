@@ -14,6 +14,11 @@ touch.ui.bar_drag.slot_hint: Podržením a tažením změníš pořadí.
 touch.ui.skills.slot_clear_hint: Přesunem mimo lištu pozici vyprázdníš.
 touch.ui.skills.slot_empty_hint: Volná pozice. Přetáhni sem dovednost z knihy dovedností.
 touch.ui.skills.slot_skill_hint: '{name}'
+# The second page of the bar (R2.1): the switch stands at the right end of the bar, no key is named.
+touch.ui.skillbar.keys: '{key}'
+touch.ui.skillbar.switch_key: Přepnout stránku lišty
+touch.ui.skillbar.guide: Lišta má dvě stránky. Druhou ukáže přepínač 1 | 2 na jejím pravém konci.
+touch.ui.skillbar.place: '{place}. místo{page, select, second { na 2. stránce} other {}}'
 # Attack and sit stand under the thumbs here, not beside the bar.
 touch.ui.basics.book_attack: Největší kulaté tlačítko vpravo dole.
 touch.ui.basics.book_sit: Tlačítko vlevo dole pod chatem.
@@ -111,6 +116,7 @@ touch.ui.atlas.walk.hint: 'Super režim: ťuknutím postava dojde na místo. Ta�
 touch.ui.admin.super.speed_hint: Zrychlí chůzi i běh, ťuknutím i páčkou.
 touch.ui.admin.bugs.list_label: Seznam hlášení
 # „Novinky“: older releases told how to do it with a mouse and keys.
+touch.news.v20261225_2330.l6: Lišta má druhou stránku. Přepneš ji ťuknutím na značku 1 | 2 vpravo vedle ní.
 touch.news.v20261225_1200.l6: V Nastavení se přepíná jen samotným přepínačem. Ťuknutí na text vedle už nic nezmění.
 touch.news.v20261225_1100.l1: V každé osadě někdo hlídá truhlu. Ťukni na ni, nebo v rozhovoru otevři záložku Úschova.
 touch.news.v20261225_1100.l7: S připojenou klávesnicí ukazuje tlačítko u úkolu klávesu, kterou mluvíš s lidmi, obvykle F. Enter funguje dál.
@@ -164,6 +170,9 @@ ui.touch.keys_tap: Ťuknutí
 ui.touch.keys_tap_text: Postava tam dojde, zaútočí, promluví nebo věc sebere.
 ui.touch.keys_hold: Podržení
 ui.touch.keys_hold_text: Ukáže jméno nebo popis, tvora jen vybere, u hráče otevře nabídku. Na liště tak věc zvedneš a přesuneš.
+# Only once the character has more skills than one page holds (`secondPageNeeded`).
+ui.touch.keys_page: Přepínač 1 | 2
+ui.touch.keys_page_text: Je na pravém konci lišty a ukáže její druhou stránku. Další ťuknutí ukáže zase první.
 ui.touch.keys_two: Tažení dvěma prsty
 ui.touch.keys_two_text: Otočí kameru, nahoru a dolů ji nakloní.
 ui.touch.keys_look: Tažení vedle páčky
