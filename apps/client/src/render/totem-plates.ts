@@ -61,6 +61,7 @@ export class TotemPlates implements WorldLayer {
     rank: 'last',
     candidates: () => this.candidates(),
     plateAt: (clientX, clientY) => this.plateAt(clientX, clientY),
+    nameOf: (pickId) => (PICK_IDS.totem.indexOf(pickId) === null ? null : this.t('ui.fame.title')),
     setHovered: (pickId) => this.setHovered(pickId),
   };
   private readonly scene: Scene;

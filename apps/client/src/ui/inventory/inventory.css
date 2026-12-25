@@ -379,3 +379,9 @@
 .nameplate__rare::before {
   content: '\2605';
 }
+
+/* The lock of an item is small on a place of a finger (M6.7). */
+html.is-touch .inv-slot__lock {
+  width: 12px;
+  height: 12px;
+}

@@ -9,6 +9,7 @@ import {
   plateOverPerson,
   preferObjectHit,
   lastTakesClick,
+  touchHit,
   type PickCandidate,
 } from './targeting';
 
@@ -139,5 +140,32 @@ describe('plateOverPerson', () => {
     expect(plateOverPerson(-1003, isPerson, () => null)).toBe(-1003);
     expect(plateOverPerson(7, isPerson, () => -104)).toBe(7);
     expect(plateOverPerson(null, isPerson, () => -104)).toBeNull();
+  });
+});
+
+describe('touchHit (M6.7)', () => {
+  /** Seen from above: 10 px per metre, nothing behind x = 0. */
+  const project = ({ x, z }: { x: number; z: number }) => (x < 0 ? null : { x: x * 10, y: z * 10 });
+  const at = (id: number, x: number, z = 0): PickCandidate => ({ ...wolf, id, x, z });
+
+  it('takes the one whose middle is the nearest on the screen, wherever the camera stands', () => {
+    expect(touchHit([at(1, 10), at(2, 14), at(3, 20)], { x: 130, y: 0 }, project)).toBe(2);
+    expect(touchHit([], { x: 0, y: 0 }, project)).toBeNull();
+  });
+
+  it('nothing farther than the reach, nothing behind the camera', () => {
+    const near = [at(1, 10), at(2, -1)];
+    expect(touchHit(near, { x: 122, y: 0 }, project, 22)).toBe(1);
+    expect(touchHit(near, { x: 123, y: 0 }, project, 22)).toBeNull();
+    expect(touchHit([at(2, -1)], { x: 0, y: 0 }, project)).toBeNull();
+  });
+
+  it('aims at the middle of the body', () => {
+    const middles: number[] = [];
+    touchHit([{ ...wolf, y: 3, height: 2 }], { x: 0, y: 0 }, ({ y }) => {
+      middles.push(y);
+      return { x: 0, y: 0 };
+    });
+    expect(middles).toEqual([4]);
   });
 });

@@ -5,7 +5,8 @@
  *
  * Everything is drawn from the server's messages (`InventoryModel`, `stats`, `progress`): no
  * optimistic state, one request at a time (`InventoryNet`). Interaction:
- * - hover / focus of an item: tooltip with comparison, ▲/▼ beside the stats it would change;
+ * - hover / focus of an item: tooltip with comparison, ▲/▼ beside the stats it would change; for a finger (M6.7) both
+ *   belong to the chosen item, a tap on the tooltip puts it away;
  * - double or right click: equip / unequip / use; click: selects (action row under the bag);
  * - drag: bag ↔ bag, bag → anywhere on the figure column (goes to its own place), equipment → bag,
  *   a usable item → action bar (`ui/drag`, M4.16: pointer events);
@@ -26,6 +27,7 @@ import {
   type StatsMessage,
 } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../../i18n/translator';
+import { isTouchMode } from '../../input/touch-mode';
 import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
 import {
   BUSY_TIMEOUT_MS,
@@ -147,6 +149,8 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   /** Whether it lay in the bag when the player picked it: what was just taken off is not tried on, or it would never look off. */
   let pickedInBag = false;
   let pointed: string | null = null;
+  /** The chosen item whose tooltip a finger has put away; the next one brings its own. */
+  let tooltipAway: string | null = null;
   let dragged: InventoryEntry | null = null;
   let rovingBag = bagSlotKey(0);
   let rovingEquip = equipSlotKey('head');
@@ -158,6 +162,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
 
   const hooks: SlotHooks = {
     select: (key) => {
+      tooltipAway = null;
       pick(model.at(key));
       refresh();
     },
@@ -175,6 +180,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       const icon = itemOf(entry)?.icon ?? 'junk';
       return el('div', {}, entry ? itemArt(entry.itemId, icon) : null);
     },
+    finger: (key) => (bagIndexOf(key) !== null && bag.scrolls ? 'aside' : 'move'),
     dragStarted: (payload) => startDrag(payload),
     dragEnded: () => endDrag(),
     canDrop: (key) => bagDrop(key) !== null,
@@ -267,6 +273,10 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   const element = el('div', { className: 'hud__character-slot' }, panel);
   // Outside the scrolling panel, so a low window never cuts it.
   const tooltip = createTooltipHost(element, t);
+  tooltip.element.addEventListener('click', () => {
+    tooltipAway = selected;
+    showPointed();
+  });
 
   const allSlots = function* (): Iterable<SlotView> {
     yield* equipment.slots;
@@ -384,14 +394,21 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   const wornInPlaceOf = (item: ItemCatalogEntry) =>
     item.slot === null ? null : (itemOf(model.equipped(item.slot)) ?? null);
 
-  /** Tooltip of the pointed place and the ▲/▼ of the pointed (or dragged) item. */
+  /** Tooltip of the pointed place and the ▲/▼ of the pointed (or dragged) item. A finger points at nothing, it chooses. */
   function showPointed(): void {
-    const entry = pointed === null ? undefined : model.at(pointed);
+    const byFinger = isTouchMode();
+    const place = byFinger ? (selectedEntry()?.slot ?? null) : pointed;
+    const entry = place === null ? undefined : model.at(place);
     const item = itemOf(entry);
-    const anchor = pointed === null ? undefined : slotOf(pointed);
-    if (state.open && !dragged && entry && item && anchor) {
-      tooltip.show(tooltipFor(entry, item), anchor.element);
-    } else tooltip.hide();
+    const anchor = place === null ? undefined : slotOf(place);
+    const away = byFinger && tooltipAway === selected;
+    if (!state.open || dragged || !entry || !item || !anchor || away) {
+      tooltip.hide();
+    } else if (byFinger) {
+      // What belongs on the body is seen on the figure, so its words lie over the stats.
+      const over = item.slot === null ? equipment.element : statsView.element;
+      tooltip.showOver(tooltipFor(entry, item), anchor.element, over);
+    } else tooltip.show(tooltipFor(entry, item), anchor.element);
 
     const preview = dragged ?? entry;
     const candidate = itemOf(preview);
@@ -657,6 +674,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       if (cooldownTimer) clearInterval(cooldownTimer);
       cooldownTimer = null;
       window.removeEventListener('pointerup', dropPointerFocus, { capture: true });
+      bag.destroy();
       equipment.destroy();
     },
   };

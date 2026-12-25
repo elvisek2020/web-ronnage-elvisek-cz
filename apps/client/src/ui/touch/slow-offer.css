@@ -1,0 +1,59 @@
+/* M6.7 (ui/touch/slow-offer.ts): stands where the short notices do (`.hud__toast`, ui/hud.css); those move under it. */
+.hud__toast.slow-offer {
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  width: max-content;
+  padding: 10px 14px;
+  pointer-events: auto;
+}
+
+.slow-offer__text {
+  margin: 0;
+}
+
+.slow-offer__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.slow-offer__button {
+  min-height: var(--tap, 44px);
+  padding: 4px 14px;
+}
+
+.screen--world:has(> .slow-offer:not([hidden])) .hud__toast:not(.slow-offer) {
+  translate: 0 108px;
+}
+
+/* Upright the first steps end 8 px left of the target frame: the offer is no wider than that, or it takes the tap of their ×. */
+@media (orientation: portrait) {
+  .hud__toast.slow-offer {
+    max-width: 240px;
+  }
+
+  .screen--world:has(> .slow-offer:not([hidden])) .hud__toast:not(.slow-offer) {
+    translate: 0 186px;
+  }
+}
+
+/* It waits behind an open window, which leaves no room for two notices, and behind the wreath of a quest. */
+.screen--world:is(
+    :has(> .rl-scrim.is-on),
+    :has(:is(.character-window, .rl-frame, .hud__skills):not([hidden])),
+    [data-quest-moment]
+  )
+  > .slow-offer {
+  display: none;
+}
+
+.screen--world:is(
+    :has(> .rl-scrim.is-on),
+    :has(:is(.character-window, .rl-frame, .hud__skills):not([hidden])),
+    [data-quest-moment]
+  )
+  .hud__toast:not(.slow-offer) {
+  translate: none;
+}

@@ -30,6 +30,12 @@ export function fixedControlKeysKey(control: FixedControl, mode: ClickAttackMode
   return control.id === 'attack_click' ? ATTACK_CLICK_KEYS[mode] : control.keysKey;
 }
 
+/**
+ * M6.7 „Prsty“ (docs/modules/client-touch.md): the gestures in the order one learns them. Read-only; the name is
+ * `ui.touch.keys_<id>`, what it does `ui.touch.keys_<id>_text`.
+ */
+export const FINGER_GESTURES = ['stick', 'tap', 'hold', 'two', 'look', 'pinch'] as const;
+
 /** Text of a slot without a key. */
 export const UNBOUND_KEY = 'ui.keybind.unbound';
 

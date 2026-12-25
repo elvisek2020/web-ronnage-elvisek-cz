@@ -70,6 +70,8 @@ export interface ItemCatalog {
     despawnS: number;
     expiryWarningS: number;
     autoPickupRadiusM: number;
+    /** How far the pickup key looks for the nearest drop. */
+    nearestRadiusM: number;
     labelRadiusM: number;
   };
 }
@@ -85,6 +87,7 @@ export interface ItemCatalogSource {
       despawn_s: number;
       expiry_warning_s: number;
       auto_pickup_radius_m: number;
+      nearest_radius_m: number;
     };
     /** M6: sale prices. */
     shop: Pick<ShopRules, 'sell_factor'>;
@@ -153,6 +156,7 @@ export function itemCatalogOf(bundle: ItemCatalogSource): ItemCatalog {
       despawnS: balance.loot.despawn_s,
       expiryWarningS: balance.loot.expiry_warning_s,
       autoPickupRadiusM: balance.loot.auto_pickup_radius_m,
+      nearestRadiusM: balance.loot.nearest_radius_m,
       labelRadiusM: balance.ui.loot_label_radius_m,
     },
   };

@@ -23,6 +23,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'look',
     'map',
     'skills',
+    'touch',
     'travel',
     'voices',
     'walkers',

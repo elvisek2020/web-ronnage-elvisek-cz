@@ -1383,3 +1383,79 @@
     transition: none;
   }
 }
+
+/* --- fingers (M6.7, docs/modules/client-touch.md „Okna“) ---------------------------------------- */
+
+html.is-touch :is(.lobby-list__delete, .lobby-list__row-trash) {
+  width: var(--tap);
+  height: var(--tap);
+}
+
+html.is-touch .lobby-list-wrap:has(> .lobby-list__delete) .lobby-list__option {
+  padding-right: calc(var(--tap) + 20px);
+}
+
+/* No pointer hovers here; the button says it by itself. */
+html.is-touch .lobby-list__delete-tip {
+  display: none;
+}
+
+/* Every colour and every shape is a place of `--tap`; the colours keep the size of their drawing. */
+html.is-touch .screen--lobby {
+  --lobby-look: clamp(342px, 27cqw, 400px);
+}
+
+html.is-touch .appearance__options--swatches {
+  gap: 0;
+  margin-left: -7px;
+}
+
+html.is-touch .appearance__options--swatches > .appearance__option {
+  place-items: center;
+  place-content: center;
+  display: grid;
+  width: var(--tap);
+  height: var(--tap);
+}
+
+html.is-touch .appearance__swatch {
+  width: 30px;
+  height: 30px;
+}
+
+html.is-touch .appearance__chip {
+  height: var(--tap);
+}
+
+html.is-touch .appearance__slot:has(> .appearance__options--swatches) {
+  gap: 0;
+}
+
+/* A low page (11″ in Safari): two shapes stand beside their name, the groups closer together. */
+@container lobby (width >= 900px) and (height < 760px) {
+  html.is-touch .appearance {
+    gap: 8px;
+  }
+
+  html.is-touch .appearance__group {
+    gap: 5px;
+  }
+
+  html.is-touch .appearance__group + .appearance__group {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  /* It scrolls: the last line fades out, so it is seen that more follows. */
+  html.is-touch .appearance__rows {
+    padding-bottom: 14px;
+    mask-image: linear-gradient(0deg, transparent, #000 14px);
+  }
+
+  html.is-touch .appearance__slot--pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+    gap: 8px;
+    align-items: center;
+  }
+}

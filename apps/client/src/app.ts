@@ -79,9 +79,11 @@ import {
   BAG,
   CLASS_COLORS,
   DROPS,
+  DEVICE_STORAGE,
   FIRST_STEPS,
   MAP,
   PEOPLE,
+  PLAYER_ACTIONS,
   QUEST_GUIDE,
   STAFF_COMMANDS,
   VEIL,
@@ -106,9 +108,11 @@ import {
   type KeyBindings,
 } from './input/keymap';
 import { keysNoticeLines } from './input/keys-notice'; // M4.16
-import { AttackIntentSender } from './input/attack-intent';
+import { TimedAttackSender } from './input/attack-intent';
+import { createPlayerActions, type PlayerActions } from './input/player-actions'; // M6.7
+import { isTouchMode } from './input/touch-mode';
 import { RunIntentSender } from './input/run-intent';
-import { SteerController, type SteerSend } from './input/steer-controller';
+import { SteerController, isObeying, type SteerSend } from './input/steer-controller';
 import { hasMove, type MoveAxes } from './input/steer-keys';
 import { effectiveRun } from './input/world-keys';
 import {
@@ -160,7 +164,7 @@ import {
   type NavSource,
   type NavStorage,
 } from './ui/nav';
-import { browserName, createPerfMonitor, type PerfMonitor } from './ui/perf-monitor';
+import { createWorldMonitor, type PerfMonitor } from './ui/perf-monitor';
 import {
   SIT_STAND_FIRST_KEY,
   SitPressGate,
@@ -224,6 +228,7 @@ import {
 } from './chat/chat-settings';
 import type { AccountSettings, AccountSettingsApi } from './account-settings/contracts'; // M4.16
 import type { Fullscreen, InstallHint } from './ui/fullscreen'; // M4.16
+import { createInstallNote } from './ui/touch/install-note';
 import { createChatUi, type ChatUi } from './ui/chat';
 // M5: inventory, equipment and ground loot.
 import { InventoryController } from './inventory/inventory-controller';
@@ -483,8 +488,6 @@ const SKILL_READY_SLACK_MS = 150;
 const SKILL_SENDS_PER_SECOND = 4;
 /** M4.16: this much (m) over the range of a skill the character surely walks first. */
 const SKILL_WALK_SLACK_M = 1.5;
-/** M4.16: people this near (m) count as „around“ in „Monitor výkonu“ (about the area of interest). */
-const PEOPLE_NEARBY_M = 48;
 /** M7: a cast bar from the state stays full this long after its end before it hides (ms). */
 const CAST_BAR_GRACE_MS = 300;
 
@@ -508,7 +511,7 @@ export class App {
   private readonly intents = new OwnIntents({
     alive: () => this.aliveWorld() !== null,
     releaseKeys: () => this.releaseKeys(),
-    restKeys: () => this.steer.suppressUntilKeysChange(),
+    restKeys: () => this.restKeys(),
     endAttack: () => this.attackIntent.superseded(),
     route: () => this.active?.route ?? null,
     told: (kind) => this.active?.host.otherIntent(kind),
@@ -546,12 +549,15 @@ export class App {
   /** M4.9: burst gate of the "Nejdřív vstaň (V)." hint. */
   private readonly standFirstGate = new StandFirstHintGate();
   /** M4.8 review fix: `attack` sends below the server limit, latest clicked target wins. */
-  private readonly attackIntent = new AttackIntentSender();
+  private readonly attackIntent = new TimedAttackSender((id) => {
+    const active = this.aliveWorld();
+    // A later select-only click (player, Tab) replaced the target: that click wins.
+    if (active?.targetId === id) this.sendAttack(active, id);
+  });
   /** M4.16: the round of Tab presses. */
   private readonly tabCycle = new TabCycle();
   /** M4.16: changes of the bar waiting for the server's budget or answer. */
   private hotbarTimer: ReturnType<typeof setTimeout> | null = null;
-  private attackTimer: ReturnType<typeof setTimeout> | null = null;
   /** M4.7: chat settings (own key, kept across world visits). */
   private readonly chatSettings: ChatSettingsStore;
   /** M4.16 (ADR 0056). */
@@ -786,7 +792,9 @@ export class App {
   /** M4.5 `document.visibilitychange`: the nav HUD pauses while the tab is hidden. */
   visibilityChanged(hidden: boolean): void {
     this.pageVisible = !hidden;
-    if (hidden) this.accountSettings?.flush(); // M4.16: the tab may never come back
+    // M4.16: the tab may never come back. M6.7: a tablet stops its pages in the background.
+    if (hidden) this.accountSettings?.flush();
+    else if (isTouchMode()) this.active?.connection.retryNow();
     this.syncNavActive();
   }
 
@@ -965,11 +973,10 @@ export class App {
   }
 
   /**
-   * Auto-attack `entityId` (M4.8: left click on a mob) or the current target (`F`, attack button).
-   * The server walks the character into range: its approach path answers this `seq` (no local
-   * prediction). The target is selected at once; the `attack` itself goes through
-   * `AttackIntentSender` (M4.8 review fix): at most `ATTACK_SENDS_PER_SECOND`, the latest clicked
-   * target wins, and a click on the target already being auto-attacked sends nothing.
+   * Auto-attack `entityId` (M4.8: left click on a mob) or the current target (`F`, attack button). The server walks the
+   * character into range: its approach path answers this `seq` (no local prediction). The target is selected at once; the
+   * `attack` itself goes through `AttackIntentSender` (M4.8 review fix): at most `ATTACK_SENDS_PER_SECOND`, the latest
+   * clicked target wins, and a click on the target already being auto-attacked sends nothing.
    */
   attack(entityId: number | null = null): void {
     const active = this.aliveWorld();
@@ -980,7 +987,7 @@ export class App {
     this.releaseKeys();
     const now = this.attackIntent.offer(id, performance.now());
     if (now !== null) this.sendAttack(active, now);
-    this.scheduleAttack();
+    this.attackIntent.schedule();
   }
 
   private sendAttack(active: ActiveWorld, id: number): void {
@@ -989,27 +996,6 @@ export class App {
       connection.send('attack', { entityId: id, seq }),
     );
     if (sent !== null) this.attackIntent.markSent(id);
-  }
-
-  /** Sends the pending (throttled) attack when it is due, if its target is still selected. */
-  private scheduleAttack(): void {
-    if (this.attackTimer) return;
-    const wait = this.attackIntent.nextDueInMs(performance.now());
-    if (wait === null) return;
-    this.attackTimer = setTimeout(() => {
-      this.attackTimer = null;
-      const id = this.attackIntent.due(performance.now());
-      const active = this.aliveWorld();
-      // A later select-only click (player, Tab) replaced the target: that click wins.
-      if (id !== null && active && active.targetId === id) this.sendAttack(active, id);
-      this.scheduleAttack();
-    }, wait);
-  }
-
-  private clearAttackTimer(): void {
-    if (this.attackTimer) clearTimeout(this.attackTimer);
-    this.attackTimer = null;
-    this.attackIntent.reset();
   }
 
   /**
@@ -1047,6 +1033,11 @@ export class App {
       kind: entityId === active.selfId ? 'self' : 'player',
       dead: player.dead,
     };
+  }
+
+  /** M6.7: what buttons and a resting finger order; null outside the world. */
+  get actions(): PlayerActions | null {
+    return this.active?.services.find(PLAYER_ACTIONS) ?? null;
   }
 
   /** M4.8: the current target (`second_click` attacks only a click on it). */
@@ -1476,6 +1467,11 @@ export class App {
         logout: () => this.askLogout(),
         openPanel: (panel: ShellPanel) => openShellPanel(panel, this.shellContext(), 'side'),
         maintenanceNote: this.maintenanceNote(nav, 'title__maintenance'),
+        installNote: createInstallNote({
+          t: this.deps.t,
+          hint: this.deps.installHint ?? null,
+          storage: this.deps.navStorage ?? null,
+        }),
         desktopEntry: this.desktopEntry(nav),
       }),
     );
@@ -1906,15 +1902,18 @@ export class App {
     const catalog =
       this.deps.skillCatalog === undefined ? bakedSkillCatalog() : this.deps.skillCatalog;
     const skills = new SkillClientState(catalog, character.classId);
+    const actions = createPlayerActions(this, {
+      playerMenu: (name) => chat.openPlayerMenu(name),
+      destination: () => own()?.route.destination ?? null,
+    });
     const worldHud = createWorldHud({
       t,
+      actions,
       characterName: character.name,
       // M4.8.1: the class picks the attack slot icon (sword or staff).
       classId: character.classId,
       openMenu: () => this.openMenu(),
-      attack: () => this.attack(),
       respawn: () => this.respawn(),
-      toggleSit: () => this.toggleSit(),
       // M7: the configurable bar.
       activateSlot: (slot) => this.useHotbarSlot(slot),
       clearSlot: (slot) => this.setHotbarSlots([{ slot, entry: null }]),
@@ -1967,7 +1966,16 @@ export class App {
     const lagMs = this.deps.simulatedLagMs ?? 0;
     worldHud.setLagBadge(lagMs > 0 ? lagMs : null);
     const tutorial = this.createTutorial(worldHud);
-    const monitor = this.createMonitor(worldHud, () => own()); // M4.16
+    const monitor = createWorldMonitor({
+      t,
+      view: world,
+      hud: worldHud,
+      version: __APP_VERSION__,
+      own: () => own(),
+      personAt: this.walkerAt,
+      quality: () => this.settings.get().graphics.quality,
+      staff: () => this.staff,
+    }); // M4.16
 
     let unwatch: (() => void) | null = null;
     const visible = new Set<number>();
@@ -2201,7 +2209,12 @@ export class App {
         announceDiscovery: (name) => quests.announceDiscovery(name),
         goalFrom: (from) => questGoals(questStore, from).next,
       })
-      .set(DROPS, { near: (from, radiusM) => inventory.loot.near(from, radiusM) })
+      .set(DROPS, {
+        near: (from, radiusM) => inventory.loot.near(from, radiusM),
+        mine: (from, radiusM) => inventory.loot.mineNear(from, radiusM, own()?.selfId ?? null),
+      })
+      .set(PLAYER_ACTIONS, actions)
+      .set(DEVICE_STORAGE, this.deps.navStorage ?? null)
       .set(BAG, {
         model: inventory.model,
         net: inventory.net,
@@ -2283,6 +2296,10 @@ export class App {
               close: () => characterWindow.close(),
               rect: () => characterWindow.rect(),
               left: () => characterWindow.left,
+              // M6.7: a finger needs bigger places than a narrow room beside the chat has.
+              get coversChat() {
+                return isTouchMode() ? 'when_narrow' : undefined;
+              },
             },
             () => this.closeCharacterWindow(),
           ),
@@ -2472,7 +2489,7 @@ export class App {
           navHud.showMapNotice(t(message.i18nKey)); // M4.15: the map covers the notices
         }
         // M4.6: a refused steering intent (dead, invalid): the keys count again once changed.
-        if (message.seq === own()?.steerSeq) this.steer.suppressUntilKeysChange();
+        if (message.seq === own()?.steerSeq) this.restKeys();
       },
       onSteerAck: (message) => {
         const active = own();
@@ -2696,7 +2713,7 @@ export class App {
         worldHud.combat.setSitState(null);
         this.sitGate.reset();
         this.standFirstGate.reset();
-        this.clearAttackTimer();
+        this.attackIntent.reset();
         // A new room (rejoin, takeover, reconnect after a restart) re-sends `auto_attack` only when
         // an attack is running, so start from "not attacking".
         worldHud.combat.setAutoAttacking(false);
@@ -3041,10 +3058,7 @@ export class App {
     this.steerInput = input;
   }
 
-  /**
-   * The held movement keys changed (`moveKeysChanged`): poll at once instead of waiting for the
-   * next frame (no frame of latency on a press or release).
-   */
+  /** The held movement keys or the stick changed: poll at once, no frame of latency on a press or release. */
   moveKeysChanged(): void {
     this.pollSteer();
   }
@@ -3119,6 +3133,7 @@ export class App {
       userRotating: input.cameraRotating(),
       run: this.effectiveRun(),
       enabled: live && !seated,
+      obeying: isObeying(this.attackIntent, this.intents, active, nowMs),
     });
     const heading = this.steer.heading;
     world.setCameraFollow(heading === null ? null : { heading, forward: this.steer.forward });
@@ -3148,10 +3163,15 @@ export class App {
     this.deps.world?.steerIntent(seq, send.angle, this.steerSpeedMps(active, send.run));
   }
 
+  /** The server moves the character now. The last word it has may be the walk of the stick: say what the player chose. */
+  private restKeys(): void {
+    this.steer.suppressUntilKeysChange();
+    this.syncRun();
+  }
+
   /**
-   * A click, minimap click, attack or stop takes over from the keys: release a running steering
-   * first (same tick on the server, so the new intent never races a live one), then ignore the
-   * keys until the held set changes.
+   * A click, minimap click, attack or stop takes over from the keys: release a running steering first (same tick on the
+   * server, so the new intent never races a live one), then ignore the keys until the held set changes.
    */
   private releaseKeys(): void {
     const { active } = this;
@@ -3196,7 +3216,7 @@ export class App {
       case 'superseded':
       case 'immobile':
         // The server took over (planned path, death): no heartbeats for a dead intent.
-        this.steer.suppressUntilKeysChange();
+        this.restKeys();
         // M7 (§9.10): a root ends the intent too; held keys walk on once it is lifted.
         if (message.ended === 'immobile' && !active.dead) {
           active.rootRestart = active.skills.rooted(active.selfId, performance.now())
@@ -3307,16 +3327,18 @@ export class App {
     return effectiveRun(this.settings.get().controls.alwaysRun, this.runHold);
   }
 
-  /**
-   * M4.5: tells the server the effective run state when it changed (coalesced, ≤ 3/s), or again
-   * with `force` (after `self`).
-   */
+  /** M6.7: the stick walks and runs as far as it is pushed; under fingers the button shows what the player chose. */
+  private showRun(active: ActiveWorld, { run, locked }: RunStateMessage): void {
+    active.hud.setRunState({ run: isTouchMode() ? this.effectiveRun() : run, locked });
+  }
+
+  /** M4.5: tells the server the effective run state when it changed (coalesced, ≤ 3/s), or again with `force` (after `self`). */
   private syncRun(force = false): void {
     const active = this.active;
     if (!active?.connection.connected || this.screen !== 'world') return;
-    // M4.6: while steering, the next `steer` intent carries the run flag (same tick on the server
-    // as the intent's first step, so the prediction's speed switch lines up with the server's).
+    // M4.6: while steering, the next `steer` intent carries the run flag: the same tick as its first step on both sides.
     if (this.steer.steering && !force) {
+      if (active.runState) this.showRun(active, active.runState);
       this.pollSteer();
       return;
     }
@@ -3379,7 +3401,7 @@ export class App {
   }
 
   private runStateChanged(active: ActiveWorld, message: RunStateMessage): void {
-    active.hud.setRunState(message);
+    this.showRun(active, message);
     const before = active.runState;
     active.runState = message;
     // M4.6: the combat lockout changes the speed of the running steering intent.
@@ -3388,10 +3410,7 @@ export class App {
     }
   }
 
-  /**
-   * M4.15 (docs/milestones/M4.15.md §6): the staff test mode changed (server state, never predicted):
-   * badge, tab of „Správa hry“ and the speed of a steering intent under way.
-   */
+  /** M4.15 (§6): the staff test mode changed (never predicted): badge, tab of „Správa hry“, speed of a steering intent. */
   private superStateChanged(active: ActiveWorld, message: SuperStateMessage): void {
     const before = active.superState;
     active.superState = message;
@@ -3642,54 +3661,6 @@ export class App {
     active.hud.showNotice(message.i18nKey);
   }
 
-  /** M4.16: „Monitor výkonu“ of this world visit (ui/perf-monitor). */
-  private createMonitor(hud: WorldHud, own: () => ActiveWorld | null): PerfMonitor {
-    const { t, world } = this.deps;
-    const self = (active: ActiveWorld | null) =>
-      active?.selfId == null ? undefined : active.players.get(active.selfId);
-    const monitor = createPerfMonitor({
-      t,
-      view: world,
-      quality: () => this.settings.get().graphics.quality,
-      ping: (answer) => own()?.connection.ping(answer),
-      around: () => {
-        const active = own();
-        const at = self(active);
-        if (!active || !at) return null;
-        const people = peopleNow(bakedNpcGuide(), active.zoneId ?? '', this.walkerAt).filter(
-          (person) => Math.hypot(person.x - at.x, person.z - at.z) <= PEOPLE_NEARBY_M,
-        );
-        const bots = [...active.players.values()].filter((player) => player.bot).length; // M4.19
-        return {
-          players: nearbyCount(new Set(active.players.keys()), active.selfId) - bots,
-          mobs: active.mobs.size,
-          people: people.length,
-          bots,
-        };
-      },
-      staff: () => this.staff,
-      place: () => {
-        const active = own();
-        const at = self(active);
-        return {
-          at: new Date().toLocaleString(document.documentElement.lang || undefined),
-          version: __APP_VERSION__,
-          zone: active?.zoneId ?? null,
-          position: at ? { x: at.x, z: at.z } : null,
-          browser: browserName(navigator.userAgent, t),
-          viewport: {
-            width: window.innerWidth,
-            height: window.innerHeight,
-            pixelRatio: window.devicePixelRatio,
-          },
-        };
-      },
-      notice: (i18nKey) => hud.showNotice(i18nKey),
-    });
-    hud.mountMonitor(monitor.element);
-    return monitor;
-  }
-
   /** M4.5: own level changed (progress, self): nameplate colours and the target frame. */
   private viewerLevelChanged(active: ActiveWorld): void {
     this.deps.world?.setViewerLevel(
@@ -3851,7 +3822,7 @@ export class App {
     active.hud.drag.cancel(); // M4.16
     active.killedBy = killer;
     // Death ends the auto-attack; a pending attack must not go out after respawn.
-    this.clearAttackTimer();
+    this.attackIntent.reset();
     // M7: and a running cast (the server sends `cast_end died` too).
     active.skills.cast = null;
     active.skills.approach = null;
@@ -4141,7 +4112,7 @@ export class App {
     active.monitor.destroy(); // M4.16
     this.clearRunTimer();
     this.runIntent.reset();
-    this.clearAttackTimer();
+    this.attackIntent.reset();
     this.tabCycle.reset(); // M4.16
     if (this.hotbarTimer) clearTimeout(this.hotbarTimer);
     this.hotbarTimer = null;

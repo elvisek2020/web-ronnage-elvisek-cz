@@ -401,6 +401,13 @@ export function createWorldDouble(
       loot.clear();
       trace.log('world.clearLoot()');
     },
+    playerSnapshot: (id) => players.get(id) ?? null,
+    // The real one reads the label of the drop, the guide or the layer.
+    nameOf(id) {
+      const person = residentsNow()[PICK_IDS.person.indexOf(id) ?? -1];
+      const object = objects.find(({ pickId }) => pickId === id);
+      return loot.get(id)?.nameKey ?? person?.id ?? object?.objectId ?? layers.nameOf(id);
+    },
     ...Object.fromEntries(
       REPEATED.map((name) => [
         name,
@@ -412,6 +419,13 @@ export function createWorldDouble(
         },
       ]),
     ),
+    // M6.7: nothing ever takes it.
+    picture: {
+      resolutionScale: 1,
+      strained: false,
+      picturesLost: 0,
+      onPictureLost: () => undefined,
+    },
   };
 
   /** What the plates in the world say about the key: who would get it now. */
@@ -699,6 +713,17 @@ const PIECES: Readonly<
     all('hud-menu__button--open')
       .map((node) => (node.getAttribute('data-testid') ?? '').replace('hud-menu-', ''))
       .join(' '),
+  // M6.7: only for fingers.
+  'under the right thumb': (_, all) =>
+    all('round')
+      .filter((node) => !classesOf(node).has('is-off'))
+      .map((node) => `${words(node)}${classesOf(node).has('is-on') ? ' (runs)' : ''}`)
+      .join(', '),
+  'under the left thumb': (_, all) =>
+    all('stance__button')
+      .map((node) => node.getAttribute('aria-label'))
+      .join(', '),
+  'line of the chat': (shown) => (shown('chat--line') ? 'alone' : ''),
 };
 
 /** Reads the HUD after every action of a scene. */

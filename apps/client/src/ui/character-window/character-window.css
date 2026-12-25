@@ -22,8 +22,8 @@
   position: absolute;
   inset: 0 0
     calc(
-      40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
-        var(--medal, 42px) + 8px
+      var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) +
+        var(--vital-bar-gap, 7px) + var(--medal, 42px) + 8px
     )
     0;
   z-index: 6;
@@ -45,8 +45,8 @@
 .screen--world:has(.character-window:not([hidden])) .loot-toasts {
   bottom: min(
     calc(
-      40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
-        var(--medal, 42px) + 16px + var(--character-window-h, 330px)
+      var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) +
+        var(--vital-bar-gap, 7px) + var(--medal, 42px) + 16px + var(--character-window-h, 330px)
     ),
     calc(100% - 90px)
   );
@@ -720,5 +720,84 @@
 
   .character-window__stats {
     grid-row: auto;
+  }
+}
+
+/* --- fingers (M6.7, docs/modules/client-touch.md „Okna“) ------------------------------------------------------ */
+/* The × and the eye keep their drawing, what they give to a finger is `--tap`. */
+html.is-touch .character-window__close {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  margin-block: -3px;
+}
+
+html.is-touch .character-window__close::before {
+  position: absolute;
+  inset: calc((32px - var(--tap)) / 2);
+  content: '';
+}
+
+html.is-touch .cw-figure__head {
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: var(--tap);
+  border: 0;
+  background: none;
+}
+
+html.is-touch .cw-figure__head::before {
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  border: 1px solid var(--hud-line);
+  border-radius: 6px;
+  background: rgb(8 10 12 / 62%);
+  content: '';
+}
+
+html.is-touch .cw-figure__head[aria-pressed='true']::before {
+  border-color: rgb(217 180 90 / 60%);
+}
+
+html.is-touch .cw-figure__head .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* A bag higher than its window scrolls under the finger, a thing is lifted to the side (bag-view.ts). */
+html.is-touch .character-window__grid.is-long > .inv-slot {
+  touch-action: pan-y;
+}
+
+html.is-touch .cw-bag__buttons .button {
+  padding-inline: 14px;
+  font-size: 14px;
+}
+
+/* Over a column of the window (inventory/item-tooltip.ts): a tap puts it away, nothing under it is hit by accident. */
+html.is-touch .hud__character-slot > .item-tooltip {
+  z-index: 3;
+  max-width: none;
+  background: #0f1418;
+  font-size: 13.5px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* In a smaller room (upright, a mini, a large interface) today's size, but no place under 36 px. */
+@container character-room (width >= 780px) {
+  html.is-touch .character-window {
+    --slot: clamp(36px, min(6.4cqh, 3.5cqw), 48px);
+  }
+}
+
+/* As large as on the 13″ also on the 11″, over the line of the chat if need be (`coversChat`), up to the round buttons
+   (touch/action-grid.css). 18.8 places and 87 px are the width of the window, 7.4 and 57 its height; 100 px over it
+   belong to the own character. */
+@container character-room (width >= 1150px) {
+  html.is-touch .character-window {
+    --slot: clamp(36px, min(calc((100cqh - 157px) / 7.4), calc((100cqw - 295px) / 18.8)), 47px);
   }
 }

@@ -386,6 +386,13 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 
 - Hostinec s odpočinkem (bonus XP po offline době), úspěchy a tituly, centrum oznámení. Původně část M6.1.
 
+### M6.7 Ovládání prsty ★
+
+- Celá hra na iPadu bez klávesnice a myši: ťuknutí věc udělá, podržení o ní řekne, podržení s tažením ji nese; kulatá tlačítka u palců, okna s místy
+  aspoň 44 px, softwarová klávesnice, ikona na ploše ([spec](milestones/M6.7.md), [client-touch](modules/client-touch.md),
+  [ADR 0087](adr/0087-touch-tap-hold-carry.md)). Jen klient, na počítači se nic nemění.
+- **Stav:** hotové, vydání `20261225.2030`. Otázky pro majitele po první zkoušce: [M6.7 §9](milestones/M6.7.md).
+
 ### M6.2 Větší svět ★
 
 - **Proč:** 256 m zóna se rychle okouká a pro 300 lidí nestačí. Nápad uživatele („opravdu otevřený
@@ -525,7 +532,7 @@ Seřazeno podle poměru hodnoty a úsilí, v závorce hodnota 1–5 a úsilí.
 25. Klientská telemetrie FPS se souhlasem (2, S): až bude potřeba ladit výkon grafiky.
 
 **Zaparkováno:** cesta po silnicích na vzdálené místo (s cestovními kameny ztrácí hodnotu
-a usnadňuje boty), dotykové ovládání (mobil je non-goal PRD), postih XP za smrt (až s daty
+a usnadňuje boty), rozložení pro telefony (mobil je non-goal PRD; tablet řeší M6.7), postih XP za smrt (až s daty
 z telemetrie), serverová mlha mapy před více zónami.
 
 ## 4. Řádky pro tabulku milníků v README
@@ -558,6 +565,7 @@ nové se vloží v tomto pořadí.
 | M6.4 | pobřeží v celé šířce: Slaniska, Vraní útesy, Hraniční vrchy místo zdi, mosty a palisády jako na obraze | pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`) | hotovo, vydáno ve verzi 20261224.0700 |
 | M6.5 | truhla postavy a společná truhla účtu, viditelná zbroj, stráže a lidé na cestách, namluvené pozdravy | dvě postavy jednoho účtu si předají věc přes společnou truhlu (E2E `chest`), `inventory verify` bez nesouladu | hotovo, vydáno ve verzi 20261225.1100, [spec](milestones/M6.5.md) |
 | M6.6 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
+| M6.7 ★ | ovládání prsty na iPadu: tlačítka u palců, podržení, velká místa v oknech, klávesnice, texty bez kláves | celá hra na iPadu bez klávesnice, na počítači beze změny (záznamy a obrázky) | hotové bez dráhy C (okna), nevydáno, [spec](milestones/M6.7.md) |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

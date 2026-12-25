@@ -1,0 +1,172 @@
+# Fingers (docs/modules/client-touch.md „Texty“, docs/milestones/M6.7.md). The loader merges this file with cs.yaml.
+#
+# 1. `touch.<key>` is the same text as `<key>` for somebody without a mouse and keys; the translator of the client takes it
+#    while the touch mode is on. `content:check` wants the original to exist and no parameter it does not have. One line
+#    per text, in the block of its lane, so that lanes do not meet. „Klikni“ becomes „Ťukni“ everywhere or nowhere.
+# 2. `ui.touch.*` are words that exist only for fingers. Required keys: tools/content-build/src/touch-i18n-keys.ts.
+
+# --- 1. The world and the chat (B) ---
+touch.ui.chat.input_closed_hint: Ťukni a piš do chatu
+touch.ui.chat.input_placeholder: Napiš zprávu…
+touch.system.welcome: Vítej v RonnAge! Chat otevřeš ťuknutím dole vlevo, příkaz /help ukáže, co všechno umí.
+# What the bar says of a slot (a hold of a finger lifts its thing).
+touch.ui.bar_drag.slot_hint: Podržením a tažením změníš pořadí.
+touch.ui.skills.slot_clear_hint: Přesunem mimo lištu pozici vyprázdníš.
+touch.ui.skills.slot_empty_hint: Volná pozice. Přetáhni sem dovednost z knihy dovedností.
+touch.ui.skills.slot_skill_hint: '{name}'
+# Attack and sit stand under the thumbs here, not beside the bar.
+touch.ui.basics.book_attack: Největší kulaté tlačítko vpravo dole.
+touch.ui.basics.book_sit: Tlačítko vlevo dole pod chatem.
+touch.error.hotbar_basic_action: Útok a sednutí mají vlastní tlačítka pod palci.
+touch.ui.nav.minimap_hint: Ťuknutím otevřeš mapu světa.
+touch.ui.travel.open_map: Mapa světa
+
+# --- 1. Windows (C) ---
+touch.ui.appearance.rotate_hint: Postavu otočíš tažením prstu.
+touch.ui.sound.waiting: Zvuk čeká na první ťuknutí. Ťukni a začne hrát.
+touch.ui.sound.on: Zvuk je zapnutý. Ťuknutím ho vypneš.
+touch.ui.sound.muted: Zvuk je vypnutý. Ťuknutím ho zapneš.
+touch.ui.verify.explanation: Otevři e-mail a ťukni na tlačítko „Potvrdit e-mail“. Dokud účet nepotvrdíš, nejde vytvořit postavu ani vstoupit do hry.
+touch.ui.verify.not_yet: E-mail zatím není potvrzený. Ťukni na odkaz v e-mailu a zkus to znovu.
+touch.ui.character_window.hint: Ťuknutím předmět vybereš, dvojím ťuknutím ho nasadíš nebo použiješ. Tažením ho dáš na postavu nebo na lištu.
+touch.ui.skills.book_hint: Přetáhni dovednost na lištu dole. Z lišty ji odebereš, když ji podržíš a přesuneš mimo.
+touch.ui.skills.bar_full: Lišta je plná. Nejdřív některou pozici vyprázdni, podržením a přesunem mimo lištu.
+touch.ui.shop.prices_tip: Ukázat výkupní ceny
+touch.ui.sale.hint: Věc přidáš ťuknutím v batohu, dalším ji vyřadíš.
+touch.ui.chest.empty_hint: Věc přesuneš tažením nebo dvojím ťuknutím, zlatým tlačítkem i jen část hromádky.
+touch.ui.atlas.hint: Tažením mapu posuneš, tlačítky − a + změníš její velikost.
+touch.ui.atlas.travel_hint: Ťukni na objevený kámen v mapě nebo v seznamu a vydáš se na cestu.
+touch.ui.atlas.waystone_travel_tooltip: 'Ťukni a cestuj: {name}'
+touch.ui.nav.map_close_key: Zavřít mapu
+
+# --- 1. Settings, first steps, refusals (F) ---
+# The first steps: all seven, no new one. „Páčka“ is named in the first and used by the third.
+touch.ui.tutorial.step.move.text: Polož palec vlevo dole nad chat a táhni. Objeví se páčka a postava jde, kam ukazuje. Nebo ťukni na zem a dojde tam sama. Kamera se otáčí tažením dvěma prsty.
+touch.ui.tutorial.step.talk.text: Dojdi k člověku a ťukni na něj, nebo na kulaté tlačítko Promluvit, které se ukáže vpravo dole. Stejné tlačítko sbírá kořist a používá věci ve světě. Když na někom podržíš prst, ukáže se jeho jméno.
+touch.ui.tutorial.step.run.text: '{always_run, select, no {Postava teď chodí.} other {Postava běží sama od sebe.}} Přepneš to tlačítkem s postavičkou vlevo dole. Na páčce rozhoduje palec: malé vychýlení je chůze, větší běh. Po úderu nebo zásahu v boji postava chvíli jen chodí.'
+touch.ui.tutorial.step.target.text: Kulatým tlačítkem Další cíl vybereš nejbližšího tvora. Hráče vybereš ťuknutím, tvora i podržením prstu. Výběr zrušíš křížkem vedle jména cíle.
+touch.ui.tutorial.step.attack.text: '{click_attack, select, second_click {Ťukni na tvora a vybereš ho, druhým ťuknutím zaútočíš.} other {Ťukni na tvora a postava zaútočí.}} Na vybraný cíl stačí tlačítko Útok. Klidní tvorové žijí na Medové louce, za východní branou na sever. Po boji si sedni tlačítkem s ohněm vlevo dole, zdraví se vrací rychleji. Stejným zase vstaneš.'
+touch.ui.tutorial.step.map.text: Ťuknutím na minimapu otevřeš mapu světa. Tažením ji posuneš, tlačítky + a − změníš její velikost. Probuzený cestovní kámen odkryje celý svůj kraj.
+touch.ui.tutorial.step.character.text: Prvním tlačítkem vpravo od lišty otevřeš okno Postava s vlastnostmi, výbavou a batohem.
+# Refusals and notices.
+touch.ui.rest.stand_first: Nejdřív vstaň tlačítkem s ohněm vlevo dole.
+touch.ui.world.partial_path: Cesta k cíli vede oklikou, postava ujde kus cesty. Pak ťukni znovu.
+touch.error.move_too_far: Cíl je moc daleko, ťukni blíž.
+touch.error.move_detour: K tomu místu vede jen velmi dlouhá oklika. Ťukni nejdřív na místo na cestě k němu, třeba u brány, mostu nebo brodu.
+touch.notice.route.combat: Delší cesta skončila, probíhá boj. Ťuknutím můžeš jít dál.
+touch.notice.route.interrupted: Delší cesta se přerušila. Ťukni a postava půjde dál.
+touch.ui.keys.changed_attack: 'Útok: {key, select, none {} other {{key} nebo }}ťuknutí na tvora{old, select, none {} other { (dřív {old})}}.'
+touch.ui.keys.changed_camera: 'Kamera: {keys, select, none {} other {{keys} nebo }}tažení dvěma prsty (dřív {old}).'
+# What the bubble of a held button says: the name without its key.
+touch.ui.hud_menu.tooltip: '{label}'
+touch.ui.chat.collapse_title: Skrýt chat
+touch.ui.chat.expand_title: Zobrazit chat
+touch.ui.action_bar.attack_hint: Útok na vybraný cíl. Útok pokračuje, dokud cíl nepadne nebo se nepohneš.
+touch.ui.rest.button_hint: Sednout si nebo vstát. Vsedě se zdraví a mana obnovují rychleji.
+# The line of keys under a shop and a chest: it comes with a keyboard, the hand stays on the glass.
+touch.ui.shop.hint_dbl: 'Zlaté tlačítko: nákup i prodej'
+touch.ui.sale.key_click: 'Ťuknutí na věc: přidat nebo vyřadit'
+touch.ui.chest.hint_dbl: 'Dvojí ťuknutí: celá hromádka'
+# Settings. The table of the keys stays for those who have a keyboard beside the tablet.
+touch.ui.keys.always_run_toggle: Mezi během a chůzí přepíná tlačítko s postavičkou vlevo dole. Páčka na tom nezávisí, tam rozhoduje palec.
+touch.ui.interface.always_run_hint: Mezi během a chůzí přepíná tlačítko s postavičkou vlevo dole. Páčka na tom nezávisí, tam rozhoduje palec.
+touch.ui.next_attacker.setting_hint: Když tvůj cíl padne a útočí na tebe někdo další, hra ho zaměří a boj pokračuje. Při chůzi páčkou a krátce po boji ho jen zaměří. Tvorů, kteří na tebe neútočí, si nevšímá.
+touch.ui.mouse.click_attack: Útok ťuknutím
+touch.ui.mouse.click_attack_instant: Hned prvním ťuknutím na tvora
+touch.ui.mouse.click_attack_second_click: Prvním ťuknutím vybrat, druhým zaútočit
+touch.ui.mouse.click_attack_hint: Ťuknutí na postavu jiného hráče ji vždy jen vybere.
+touch.ui.keybind.hint: Platí pro připojenou klávesnici. Ťukni na klávesu u akce a stiskni novou. Druhým ťuknutím změnu zrušíš, Backspace klávesu odebere.
+touch.ui.settings_panel.keys: Ovládání
+touch.ui.settings_panel.sensitivity_hint: Platí pro otáčení prsty i klávesami.
+touch.ui.steer.auto_follow_hint: Natáčí se jen při pohybu dopředu nebo šikmo dopředu. Při chůzi páčkou se nenatáčí nikdy, kameru otáčíš jen ty.
+touch.ui.fullscreen.install_chromium: 'Hra ve vlastním okně: v Chromu a Edgi ťukni na ikonu instalace na konci řádku s adresou.'
+touch.ui.fullscreen.hint: Celou obrazovku ukončíš stejným přepínačem.
+touch.ui.fullscreen.unavailable: V tomhle prohlížeči to odsud nejde.
+# An iPad is no computer.
+touch.ui.settings_panel.quality_low_text: Jednoduché postavy a stavby, krajina bez textur a bez stínů. Pro starší a slabší zařízení.
+touch.ui.settings_panel.quality_medium_text: Podrobné postavy a stavby, textury, stíny, počasí a noční světla. Dobrá volba pro většinu zařízení.
+touch.ui.settings_panel.quality_high_text: Delší dohled, měkčí stíny, hustší tráva a jemnější obraz. Pro zařízení s výkonnou grafikou.
+# The fixed rows of that table: what a mouse does there, fingers do so.
+touch.ui.controls.move: Chůze
+touch.ui.controls.move_keys: Páčka nebo ťuknutí na zem
+touch.ui.keybind.fixed_action.minimap_click_keys: Ťuknutí na minimapu
+touch.ui.controls.select_keys: Ťuknutí na hráče, podržení na tvorovi
+touch.ui.keybind.fixed_action.attack_click: Útok ťuknutím
+touch.ui.keybind.fixed_action.attack_click_keys: Ťuknutí na tvora
+touch.ui.mouse.attack_click_keys_instant: Ťuknutí na tvora
+touch.ui.mouse.attack_click_keys_second_click: Druhé ťuknutí na vybraného tvora
+touch.ui.mouse.interact: Rozhovor, sebrání kořisti, použití věci
+touch.ui.mouse.interact_keys: Ťuknutí na člověka, kořist nebo věc
+touch.ui.keybind.fixed_action.loot_click_keys: Ťuknutí na kořist nebo její název
+touch.ui.keybind.fixed_action.loot_labels_keys: Podržení tlačítka Vzít
+touch.ui.controls.zoom_keys: Jen kolečkem myši
+touch.ui.keybind.fixed_action.rotate_drag: Otočení kamery
+touch.ui.keybind.fixed_action.rotate_drag_keys: Tažení dvěma prsty do stran
+touch.ui.keybind.fixed_action.tilt_drag: Náklon pohledu
+touch.ui.keybind.fixed_action.tilt_drag_keys: Tažení dvěma prsty nahoru a dolů
+# Staff.
+touch.ui.super_badge.hint: Ťuknutím otevřeš Správu hry.
+touch.ui.atlas.jump.hint: 'Správa: ťuknutí na kámen tě tam přesune.'
+touch.ui.atlas.walk.hint: 'Super režim: ťuknutím postava dojde na místo. Tažením mapu posuneš, tlačítky − a + změníš její velikost.'
+touch.ui.admin.super.speed_hint: Zrychlí chůzi i běh, ťuknutím i páčkou.
+touch.ui.admin.bugs.list_label: Seznam hlášení
+# „Novinky“: older releases told how to do it with a mouse and keys.
+touch.news.v20261225_1200.l6: V Nastavení se přepíná jen samotným přepínačem. Ťuknutí na text vedle už nic nezmění.
+touch.news.v20261225_1100.l1: V každé osadě někdo hlídá truhlu. Ťukni na ni, nebo v rozhovoru otevři záložku Úschova.
+touch.news.v20261225_1100.l7: S připojenou klávesnicí ukazuje tlačítko u úkolu klávesu, kterou mluvíš s lidmi, obvykle F. Enter funguje dál.
+touch.news.v20261225_0800.l1: 'Každý člověk má vlevo stejné tři záložky: Úkoly, Obchod a Zeptat se. Odejít jde křížkem.'
+touch.news.v20261225_0800.l3: Číslo u záložky ukazuje, kolik úkolů tu na tebe čeká. Obchod otevřeš jedním ťuknutím na záložku.
+touch.news.v20261225_0800.l4: Řádky už nemají čísla. Odpověď vybereš ťuknutím na řádek.
+touch.news.v20261224_1400.l2: Stačí na něj ťuknout, nebo k němu dojít a použít tlačítko Číst. Z herní nabídky Síň slávy zmizela.
+touch.news.v20261224_0130.l4: Útok a sednutí mají vlastní tlačítka.
+touch.news.v20261223_1845.l2: Postava běží sama. Na připojené klávesnici útočí E, mluví a sbírá F a mezerník. Původní klávesy vrátíš v Nastavení.
+touch.news.v20261223_1845.l5: Dovednosti a věci se na lištu přetahují prstem.
+touch.news.v20261223_0505.l2: Ťuknutím dojdeš i na druhý konec světa.
+
+# --- 2. Buttons under the thumbs and beside the target (B) ---
+ui.touch.actions: Akce pod pravým palcem
+ui.touch.next_target: Další cíl
+ui.touch.take: Vzít
+ui.touch.talk: Promluvit
+ui.touch.use: Použít
+ui.touch.read: Číst
+ui.touch.stop: Stát
+ui.touch.stance: Sezení a běh
+ui.touch.clear_target: Zrušit cíl
+ui.touch.player_menu: 'Možnosti hráče {name}'
+
+# --- 2. The page (D) ---
+ui.touch.picture_lost: Obnovuji obraz…
+ui.touch.picture_reload: Načíst znovu
+# Asked by the settings (`ui.fullscreen.install_<hint>`) and by the note on the title screen.
+ui.fullscreen.install_ipad: 'Hra se vejde na plochu: Sdílet → Zobrazit další → Přidat na plochu. V ikoně se jednou přihlásíš znovu.'
+ui.touch.install_close: Příště neukazovat
+
+# --- 2. Speed (E) ---
+ui.touch.slow: Hra tu běží pomalu. Zkusit nižší kvalitu?
+ui.touch.slow_yes: Zkusit nižší kvalitu
+ui.touch.slow_no: Nechat, jak je
+# One line of „Zkopírovat měření“.
+ui.touch.measured: Tablet
+ui.touch.measured_points: '{count, plural, one {# dotykový bod} few {# dotykové body} other {# dotykových bodů}}'
+ui.touch.measured_icon: ikona na ploše
+ui.touch.measured_tab: karta prohlížeče
+ui.touch.measured_scale: 'měřítko obrazu {scale, number, percent}'
+ui.touch.measured_lost: 'ztracený obraz {count, number, integer}×'
+ui.touch.measured_background: 'nejdéle na pozadí {seconds, number, integer} s'
+
+# --- 2. Settings (F) ---
+# The list on top of „Ovládání“ (ui/controls-model.ts): the gesture and what it does.
+ui.touch.keys_title: Prsty
+ui.touch.keys_stick: Páčka vlevo dole
+ui.touch.keys_stick_text: Polož palec nad chat a táhni. Malé vychýlení je chůze, větší běh.
+ui.touch.keys_tap: Ťuknutí
+ui.touch.keys_tap_text: Postava tam dojde, zaútočí, promluví nebo věc sebere.
+ui.touch.keys_hold: Podržení
+ui.touch.keys_hold_text: Ukáže jméno nebo popis, tvora jen vybere, u hráče otevře nabídku. Na liště tak věc zvedneš a přesuneš.
+ui.touch.keys_two: Tažení dvěma prsty
+ui.touch.keys_two_text: Otočí kameru, nahoru a dolů ji nakloní.
+ui.touch.keys_look: Tažení vedle páčky
+ui.touch.keys_look_text: Dokud držíš páčku, stačí na kameru jeden prst.
+ui.touch.keys_pinch: Roztažení prstů
+ui.touch.keys_pinch_text: Kameru nepřiblíží, její vzdálenost je pevná. Mapu přiblížíš tlačítkem +.

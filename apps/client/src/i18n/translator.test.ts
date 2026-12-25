@@ -38,4 +38,18 @@ describe('createTranslator', () => {
   it('falls back to the key when a parameter is missing', () => {
     expect(t('ui.version')).toBe('ui.version');
   });
+
+  it('takes the text for fingers while they are used, and the usual one where there is none (M6.7)', () => {
+    let fingers = false;
+    const words = createTranslator(
+      'cs',
+      { 'ui.a': 'Klikni na {name}', 'touch.ui.a': 'Ťukni na {name}', 'ui.b': 'Batoh' },
+      () => fingers,
+    );
+    expect(words('ui.a', { name: 'kámen' })).toBe('Klikni na kámen');
+    fingers = true;
+    expect(words('ui.a', { name: 'kámen' })).toBe('Ťukni na kámen');
+    expect(words('ui.b')).toBe('Batoh');
+    expect(words('ui.missing')).toBe('ui.missing');
+  });
 });

@@ -1136,3 +1136,22 @@
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
   filter: drop-shadow(0 0 3px rgb(79 227 210 / 80%));
 }
+
+/* --- fingers (M6.7, docs/modules/client-touch.md „Okna“) ---------------------------------------- */
+html.is-touch .world-atlas__quest {
+  min-height: var(--tap);
+}
+
+html.is-touch .world-atlas__travel {
+  align-items: center;
+  min-height: var(--tap);
+}
+
+html.is-touch .world-atlas__easy {
+  min-height: var(--tap);
+}
+
+html.is-touch .world-atlas__easy input {
+  width: 20px;
+  height: 20px;
+}

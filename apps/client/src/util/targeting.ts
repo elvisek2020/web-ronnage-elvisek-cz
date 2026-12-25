@@ -141,6 +141,29 @@ export function lastTakesClick(
   return isDeadMob(hit) || (isPlayer(hit) && thing.t <= entity.t);
 }
 
+/**
+ * M6.7: what a finger hits (docs/modules/client-touch.md): the candidate whose middle is the nearest to it on the screen,
+ * at most `reachPx` away. `finger` and `project` in px of the screen; null = behind the camera.
+ */
+export function touchHit(
+  candidates: Iterable<PickCandidate>,
+  finger: { readonly x: number; readonly y: number },
+  project: (middle: Vec3) => { readonly x: number; readonly y: number } | null,
+  reachPx = Number.POSITIVE_INFINITY,
+): number | null {
+  let best: number | null = null;
+  let bestPx = reachPx;
+  for (const { id, x, y, z, height } of candidates) {
+    const at = project({ x, y: y + height / 2, z });
+    if (!at) continue;
+    const px = Math.hypot(at.x - finger.x, at.y - finger.y);
+    if (px > bestPx || (px === bestPx && best !== null)) continue;
+    best = id;
+    bestPx = px;
+  }
+  return best;
+}
+
 /** Nameplates farther than this from the camera focus are hidden (m). */
 export const NAMEPLATE_MAX_DISTANCE_M = 40;
 

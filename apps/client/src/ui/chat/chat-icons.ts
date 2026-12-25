@@ -9,6 +9,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const CHAT_ICONS = {
   /** Chevron down to a bar: hide the panel. */
   collapse: ['M6.5 9.5l5.5 5.5 5.5-5.5', 'M5.5 19.5h13'],
+  /** The same the other way (M6.7, the folded line under fingers). */
+  expand: ['M6.5 14.5l5.5-5.5 5.5 5.5', 'M5.5 4.5h13'],
   /** Speech bubble: the collapsed tab. */
   bubble: [
     'M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7.5L7 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z',

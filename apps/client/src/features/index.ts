@@ -8,6 +8,7 @@ import { fameFeature } from './fame/feature';
 import { hazardsFeature } from './hazards/feature';
 import { lookFeature } from './look/feature';
 import { npcFeature } from './npc/feature';
+import { touchFeature } from './touch/feature';
 import { travelFeature } from './travel/feature';
 import { voicesFeature } from './voices/feature';
 import { walkersFeature } from './walkers/feature';
@@ -21,6 +22,7 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   hazardsFeature,
   lookFeature,
   npcFeature,
+  touchFeature,
   travelFeature,
   voicesFeature,
   walkersFeature,

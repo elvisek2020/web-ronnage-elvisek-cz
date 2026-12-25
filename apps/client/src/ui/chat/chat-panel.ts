@@ -13,6 +13,9 @@
  * (Enter, `/`, Šeptat) shows the panel temporarily ("peek"); a send, Esc or the focus leaving the
  * panel hides it again.
  *
+ * M6.7: under fingers the hidden panel is its input line, not the tab (`chat--line`). A tap into the line peeks, the
+ * button at its end shows and hides the panel for good, always in the same place.
+ *
  * M4.13: the panel is bigger; its size is fixed by CSS (gauges.css `--chat-w`, hud-layout.css
  * `--chat-h`; the player cannot resize it) and a list at its end stays there when it changes.
  */
@@ -29,6 +32,7 @@ import {
 import type { ChatSettingsStore } from '../../chat/chat-settings';
 import type { StickyChannel } from '../../chat/slash-commands';
 import type { Translate } from '../../i18n/translator';
+import { isTouchMode, whenTouch } from '../../input/touch-mode';
 import { WORLD_THROUGH_ATTRIBUTE } from '../../input/world-through';
 import { el } from '../dom';
 import { icon } from '../icons';
@@ -210,6 +214,25 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   const waiting = el('span', { className: 'chat__badge chat__waiting' });
   waiting.hidden = true;
   const bar = el('div', { className: 'chat__bar' }, channel, input, waiting, gear);
+  /** Only under fingers: shows and hides the panel at the end of the line, with the count of unseen lines. */
+  let fold: { button: HTMLButtonElement; badge: HTMLElement } | null = null;
+  const foldButton = () => {
+    if (fold) return fold;
+    const badge = el('span', { className: 'chat__badge', attrs: { 'aria-hidden': 'true' } });
+    const button = el('button', {
+      className: 'chat__fold',
+      attrs: { type: 'button', 'aria-controls': `${id}-content` },
+    });
+    button.addEventListener('click', (event) => {
+      if (event.detail > 0) button.blur();
+      // Folded, the line would keep the keyboard on the screen.
+      if (collapse.expanded) input.blur();
+      collapse.toggle();
+    });
+    bar.append(button);
+    fold = { button, badge };
+    return fold;
+  };
 
   const content = el(
     'div',
@@ -287,6 +310,8 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   // resize observer has seen a new height, the scroll position says nothing about what the player
   // did (a lower list just ends further down), so the lock keeps its state.
   let listHeight = 0;
+  /** Has the list a layout? */
+  const listShown = () => !content.hidden && !body.hidden;
   const syncLock = () => {
     if (listResize !== null && list.clientHeight !== listHeight) return;
     lock.scrolled(isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight));
@@ -297,7 +322,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   // M4.13: a list full of lines has no empty part to see the world through (the same test as
   // `isWorldThrough`), so it gets the dense background.
   const syncFull = () => {
-    if (content.hidden) return;
+    if (!listShown()) return;
     element.classList.toggle('chat--full', list.scrollHeight > list.clientHeight);
   };
 
@@ -305,7 +330,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   // has no layout, `renderCollapse` scrolls it when it is shown.
   const onListResize = () => {
     listHeight = list.clientHeight;
-    if (content.hidden) return;
+    if (!listShown()) return;
     syncFull();
     const near = isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight);
     if (lock.resized(near) === 'scroll') scrollToBottom();
@@ -375,7 +400,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     const tab = model.activeTab;
     if (!change.tabs.includes(tab)) return;
     // A hidden list has no layout (it is shown scrolled to its end again, `renderCollapse`).
-    if (!content.hidden) syncLock();
+    if (listShown()) syncLock();
     if (change.dropped.includes(tab)) list.firstElementChild?.remove();
     list.append(renderLine(change.line, tab));
     refreshEmpty();
@@ -412,6 +437,10 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     controller.cycleChannel();
     if (event.detail > 0) channel.blur();
   });
+  // M6.7: another channel in the middle of a sentence; without the focus the software keyboard would go.
+  channel.addEventListener('mousedown', (event) => {
+    if (isTouchMode() && document.activeElement === input) event.preventDefault();
+  });
   gear.addEventListener('click', (event) => options.openSettings(event.detail > 0));
 
   let maskSetting = settings.get().profanityFilter;
@@ -445,10 +474,15 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     const active = typeof document === 'undefined' ? null : document.activeElement;
     const focusInContent = active !== null && content.contains(active);
     const focusOnTab = active === collapsedTab;
-    const wasExpanded = !content.hidden;
-    content.hidden = !state.expanded;
-    collapsedTab.hidden = state.expanded;
+    const wasExpanded = listShown();
+    const touch = isTouchMode();
+    const line = touch && !state.expanded;
+    content.hidden = !state.expanded && !line;
+    head.hidden = line;
+    body.hidden = line;
+    collapsedTab.hidden = state.expanded || line;
     element.classList.toggle('chat--collapsed', !state.expanded);
+    element.classList.toggle('chat--line', line);
     element.classList.toggle('chat--peek', state.peeking);
     const badge = collapsedBadgeText(state.unseen);
     collapsedBadge.hidden = badge === '';
@@ -460,6 +494,16 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
         ? t('ui.chat.collapsed_unread', { count: state.unseen })
         : t('ui.chat.expand'),
     );
+    if (touch) {
+      const { button, badge: count } = foldButton();
+      const label = line ? (collapsedTab.getAttribute('aria-label') ?? '') : t('ui.chat.collapse');
+      button.setAttribute('aria-expanded', String(!line));
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      count.textContent = badge;
+      count.hidden = badge === '';
+      button.replaceChildren(chatIcon(line ? 'expand' : 'collapse'), count);
+    }
     refreshCollapseTitles();
     if (state.expanded && !wasExpanded) {
       // The list lost its layout (and scroll position) while hidden: show its end.
@@ -468,7 +512,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       syncFull();
       scrollToBottom();
       if (focusOnTab) collapseButton.focus();
-    } else if (!state.expanded && wasExpanded && focusInContent) {
+    } else if (!state.expanded && wasExpanded && focusInContent && !line) {
       collapsedTab.focus();
     }
   };
@@ -490,13 +534,19 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   // A peek ends when the player clicks or tabs out of the panel (back to the world). M4.13: the empty
   // part of the list is the world as well. This listener captures, so it runs before the world input
   // (`pointer.ts`, bubbling); the list it hides still counts as empty there (0 <= 0 px).
+  /** The newest press is on something of the panel beside the input and has not made its click yet. */
+  let pressing = false;
   const onWindowPointerDown = (event: Event) => {
+    pressing = event.target !== input && element.contains(event.target as Node | null);
     if (!collapse.peeking) return;
     if (!pressLeavesPanel(element, event.target)) return;
     if (document.activeElement === input) input.blur();
     collapse.endPeek();
   };
   window.addEventListener('pointerdown', onWindowPointerDown, true);
+  element.addEventListener('click', () => {
+    pressing = false;
+  });
   element.addEventListener('focusout', (event) => {
     const next = event.relatedTarget;
     // null = the focus went to the page (a click elsewhere is handled on pointerdown, a mouse
@@ -537,6 +587,8 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   const unsubscribeStatus = controller.onStatus(refreshMute);
 
   input.addEventListener('focus', () => {
+    // Only a finger finds the input of a hidden panel.
+    collapse.peek();
     element.dataset.open = 'true';
     setMissed(0);
     input.placeholder = placeholder();
@@ -545,6 +597,9 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     delete element.dataset.open;
     controller.history.reset();
     input.placeholder = placeholder();
+    // M6.7: the software keyboard was put away: back to the line, or the panel would lie over the area of the stick. A press on
+    // a tab takes the focus as well, before its click.
+    if (isTouchMode() && !pressing) collapse.endPeek();
   });
   input.addEventListener('input', () => {
     const clamped = clampCodePoints(input.value, CHAT_LIMITS.maxTextCodePoints);
@@ -595,6 +650,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   refreshTabs();
   renderAll();
   renderCollapse();
+  const giveUpTouch = whenTouch(renderCollapse);
 
   return {
     element,
@@ -618,6 +674,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       if (muteTimer) clearTimeout(muteTimer);
       window.removeEventListener('pointerdown', onWindowPointerDown, true);
       listResize?.disconnect();
+      giveUpTouch();
       unsubscribeCollapse();
       unsubscribeModel();
       unsubscribeSticky();

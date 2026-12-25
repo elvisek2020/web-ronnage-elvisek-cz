@@ -44,11 +44,11 @@ kořist nebo člověka zahodí klik na zem čekající v omezovači (jinak by po
 jako každý útok.
 
 **Prsty** (iPad a jiné dotykové obrazovky, `input/touch-gestures.ts`): ťuknutí = levé kliknutí, rozhoduje se až při
-zvednutí prstu (do 24 px pohybu). Tažení dvěma prsty otáčí a naklání kameru, tažení jedním nedělá nic a přiblížení
-gesto zatím nemá (rozhodnutí uživatele). Zvednutí dvou prstů nikdy neklikne. Platí jen pro `pointerType` `touch`,
+zvednutí prstu (do 24 px pohybu). Tažení dvěma prsty otáčí a naklání kameru, tažení jedním nedělá nic (jen vlevo dole je z něj páčka) a přiblížení
+gesto nemá (rozhodnutí uživatele, [ADR 0087](../adr/0087-touch-tap-hold-carry.md)). Zvednutí dvou prstů nikdy neklikne. Platí jen pro `pointerType` `touch`,
 trackpad a pero se chovají jako myš. Plátno má `touch-action: none`, jinak by gesto vzal prohlížeč. Prst na liště,
 v batohu, v truhle a v knize dovedností popisuje [client-hud.md](client-hud.md) „Přetahování“. Podržení prstu ve světě nic neoznačí ani neukáže lupu a dva
-prsty na panelu stránku nezvětší, viz [client-shell.md](client-shell.md) „Prsty a prohlížeč“. Zbytek ovládání prstem čeká na vlastní milník.
+prsty na panelu stránku nezvětší, viz [client-shell.md](client-shell.md) „Prsty a prohlížeč“. Podržení, páčku a tlačítka pod palci popisuje [client-touch.md](client-touch.md).
 
 **Popisky kořisti** (M5 × M4.8) leží ve vrstvě popisků nad plátnem, takže jejich cílem není plátno.
 Levý stisk si popisek nechá (jeho `click` kořist sebere), pravý stisk nechá probublat: popisek nese
@@ -80,7 +80,7 @@ při plné tašce se kliknout dá: server odpoví `inventory_full` a hláška ř
 a předmětech úkolů, i když stojí blíž. Zasáhnout ho jde jen do 0,7 m od středu těla (`reachM`, bez zvětšení ostatních), takže klik
 vedle něj jde na zem.
 
-**Omezovač útoků** (`input/attack-intent.ts`, `AttackIntentSender`, oprava po revizi M4.8): útok
+**Omezovač útoků** (`input/attack-intent.ts`, `AttackIntentSender`, hodiny k němu `TimedAttackSender`, oprava po revizi M4.8): útok
 levým tlačítkem svádí k rychlému klikání, server ale pustí jen 5 `attack`/s a zbytek tiše zahodí
 (`rate_limited` je nefatální), takže po rychlém přepnutí cíle mohl rámeček cíle ukazovat jiného
 tvora, než do kterého postava sekala. Každý útok (klik, `1`, tlačítko) proto jde přes omezovač:
@@ -143,6 +143,9 @@ tlačítkem“, `ui.mouse.click_attack*`) přepíná oba režimy. Text řádku �
 ovládání se řídí režimem (`fixedControlKeysKey` v `ui/controls-model.ts`,
 `ui.mouse.attack_click_keys_instant|_second_click`), nový pevný řádek `interact`
 (`ui.mouse.interact`, `ui.mouse.interact_keys`) je v sekci Boj.
+
+**Prst (M6.7):** `pointer.ts` dává výběru třetí parametr `FINGER_REACH_PX` (22 px, polovina místa na ťuknutí), myš žádný, a podržení prstu na věci ve světě
+hlásí přes `WorldInputTarget.held`. Pravidla obojího jsou v [client-touch.md](client-touch.md#prsty-ve-světě-podržení-a-druhý-prst).
 
 ## Vstupní bod interakcí (`App.interact(entityId)`)
 

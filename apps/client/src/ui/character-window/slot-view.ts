@@ -10,10 +10,11 @@ import type { EquipSlotName } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import type { InventoryEntry } from '../../inventory/inventory-model';
 import { rarityColor } from '../../inventory/loot-model';
+import { isTouchMode } from '../../input/touch-mode';
 import type { TooltipText } from '../../inventory/tooltip-model';
 import { itemArt } from '../art-icon';
 import { el } from '../dom';
-import type { DragLayer, DragPayload } from '../drag';
+import type { DragLayer, DragPayload, DragSource } from '../drag';
 import { icon } from '../icons';
 import { EQUIP_SLOT_ICONS, itemIcon } from '../inventory/item-icons';
 import '../inventory/inventory.css';
@@ -28,6 +29,8 @@ export interface SlotHooks {
   /** M4.16 (`ui/drag`): what a drag from this place carries, null = nothing to drag now. */
   payload(key: string): DragPayload | null;
   picture(key: string): HTMLElement;
+  /** What makes a finger lift the thing (`DragSource.finger`), absent = `move`. */
+  finger?(key: string): DragSource['finger'];
   dragStarted(payload: DragPayload): void;
   dragEnded(): void;
   /** Would a drop of the dragged item do something here? */
@@ -51,6 +54,9 @@ export interface SlotContent {
   reason: TooltipText | null;
 }
 
+/** Two taps on one place within this time (ms) put the thing on or use it. */
+const DOUBLE_TAP_MS = 350;
+
 export function createSlotView(
   key: string,
   equip: EquipSlotName | null,
@@ -62,8 +68,17 @@ export function createSlotView(
     // Roving tabindex: the grid gives one of its places 0.
     attrs: { type: 'button', 'data-slot': key, tabindex: '-1' },
   });
-  element.addEventListener('click', () => hooks.select(key));
-  element.addEventListener('dblclick', () => hooks.primary(key));
+  let tappedAtMs = Number.NEGATIVE_INFINITY;
+  element.addEventListener('click', (event) => {
+    // The second tap of a finger is counted here, as in the chest: the browser may not (Safari on a phone).
+    const twice = isTouchMode() && event.timeStamp - tappedAtMs < DOUBLE_TAP_MS;
+    tappedAtMs = twice ? Number.NEGATIVE_INFINITY : event.timeStamp;
+    if (twice) hooks.primary(key);
+    else hooks.select(key);
+  });
+  element.addEventListener('dblclick', () => {
+    if (!isTouchMode()) hooks.primary(key);
+  });
   element.addEventListener('contextmenu', (event) => {
     event.preventDefault();
     if (event.pointerType === 'touch') return; // A long press of a finger is no right button.
@@ -77,6 +92,9 @@ export function createSlotView(
     if (!element.matches(':hover')) hooks.point(null);
   });
   drag.source(element, {
+    get finger() {
+      return hooks.finger?.(key) ?? 'move';
+    },
     payload: () => hooks.payload(key),
     picture: () => hooks.picture(key),
     started: (payload) => hooks.dragStarted(payload),

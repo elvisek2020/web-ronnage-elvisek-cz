@@ -1,0 +1,106 @@
+/*
+ * Sit and run under the left thumb (ui/touch/stance-row.ts), in the row of the run pill (styles/controls.css). The sockets
+ * are those of the window buttons (styles/hud-layout.css).
+ */
+/* A square of 50 px in both lower corners belongs to iPadOS (its swipe from the corner, measured in the simulator): a finger
+   that moves by 4 px there is taken from the page and its tap is lost. So the row starts beside it, unless it is lifted. */
+.stance {
+  display: flex;
+  gap: 8px;
+  margin-left: max(
+    0px,
+    calc(52px / var(--ui-scale, 1) - 12px - var(--safe-l, 0px) - 1000 * var(--cluster-stacked))
+  );
+}
+
+.stance__button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--tap, 44px);
+  height: var(--tap, 44px);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid rgb(217 180 90 / 60%);
+  border-radius: 9px;
+  background: radial-gradient(circle at 50% 32%, #3a3d43 0%, #17181c 80%);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 70%),
+    0 3px 9px rgb(0 0 0 / 50%);
+  color: #dfe3ea;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  appearance: none;
+  touch-action: manipulation;
+  transition:
+    transform 0.14s ease-out,
+    filter 0.14s ease-out;
+}
+
+/* The picture changes with the state; the target of a touch has to stay. */
+.stance__button > * {
+  pointer-events: none;
+}
+
+.stance__button.is-down {
+  border-color: #ffe9ad;
+  box-shadow:
+    0 0 0 2px #ffe9ad,
+    0 0 12px 2px rgb(255 226 150 / 70%);
+  filter: brightness(1.3);
+  transform: scale(0.93);
+  transition-duration: 0.04s;
+}
+
+.stance__button[aria-disabled='true'] {
+  filter: grayscale(1) brightness(0.6);
+}
+
+.stance__art {
+  width: 100%;
+  height: 100%;
+}
+
+.stance__art:not(.art-icon--painted) > *,
+.stance__icon {
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 90%));
+}
+
+.stance__button--sit[aria-pressed='true'] {
+  border-color: var(--hud-ok);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 70%),
+    0 0 10px 2px rgb(111 207 122 / 60%);
+}
+
+/* Walking and running have pictures of their own; a bar says that only walking is possible now. */
+.stance__button--run[data-state='running'] {
+  color: var(--hud-ok);
+}
+
+.stance__button--run[data-state='locked'] {
+  color: var(--hud-wait);
+}
+
+.stance__button--run[data-state='locked']::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  left: 8px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--hud-wait);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stance__button {
+    transition-duration: 0s;
+  }
+}

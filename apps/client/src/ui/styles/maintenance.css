@@ -117,7 +117,7 @@
 
 .maintenance-screen {
   position: absolute;
-  inset: 0;
+  inset: var(--whole-page, 0);
   display: grid;
   place-items: center;
   padding: 24px;

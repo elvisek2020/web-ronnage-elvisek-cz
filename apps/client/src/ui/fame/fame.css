@@ -247,3 +247,8 @@
     animation: none;
   }
 }
+
+/* M6.7 */
+html.is-touch .fame-window > .rl-tabs > .rl-tab {
+  min-height: var(--tap);
+}

@@ -524,7 +524,7 @@ scéna 167 kB a kolize 40 kB po gzip (cíl ≤ 1,5 MB), lobby je nenačítá.
 Měření (`capture.mjs`, 1920 × 1080, headless Chrome přes ANGLE Metal) ukázalo, že úzké hrdlo je
 vyplňování pixelů, ne geometrie. Opatření: střední kvalita s poměrem pixelů 1 a bez MSAA (FXAA),
 vysoká bez SMAA a s vlastním `SoftBloomPass` (`client-atmosphere.md`), dynamické rozlišení
-0,75–1 s cílem 55 fps (`render/dynamic-resolution.ts`), svět za atlasem nejvýš 5 fps
+0,75–1 s cílem 55 fps (`render/dynamic-resolution.ts`; pod prsty na „Střední“ až 1,25, [client-touch.md](client-touch.md#rychlost)), svět za atlasem nejvýš 5 fps
 (`render/world-occlusion.ts`), druhý vzorek textur terénu jen blízko, střední kvalita s plnými
 stromy GLB do 30 m. Vzdálené impostory stromů zatím nejsou (geometrie je v rozpočtu).
 

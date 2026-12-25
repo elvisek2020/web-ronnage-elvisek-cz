@@ -104,6 +104,8 @@ export interface IntentParts {
 /** One for the whole page: the numbers go on from one character to the next. */
 export class OwnIntents implements Intents {
   private seq = 0;
+  /** What the player did last, null = nothing yet. */
+  last: IntentKind | null = null;
   private readonly deciding = new DecidingSeq();
   readonly approach: MoveIntentSource;
 
@@ -167,6 +169,7 @@ export class OwnIntents implements Intents {
   private ended(kind: IntentKind, seq: number): void {
     const { parts } = this;
     const rule = INTENT_RULES[kind];
+    this.last = kind;
     if (rule.endsAttack) parts.endAttack();
     const route = parts.route();
     if (rule.route === 'intend') route?.intend(seq);

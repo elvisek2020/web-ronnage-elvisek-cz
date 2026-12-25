@@ -1,0 +1,303 @@
+/*
+ * The buttons under the right thumb (ui/touch/action-grid.ts, docs/modules/client-touch.md „Tlačítka pod palci“). Every size
+ * is a multiple of `--thumb` (styles/gauges.css): 1px on a large page, less on a smaller one. The lower right corner of
+ * the group stays 12 px from the edge and 11 px over the vitals row, the group grows up and to the left. Only the
+ * circles take a tap, between them it belongs to the world.
+ */
+html.is-touch .screen--world {
+  --grid-bottom: calc(
+    var(--cluster-floor) + var(--cluster-stacked) * 8 + var(--bar-h) + var(--vital-bar-gap) +
+      var(--medal) + 11px
+  );
+  /* 1px where the group does not fit under the minimap (a small iPad with a big interface): it steps to its left. */
+  --grid-beside: clamp(
+    0px,
+    calc(
+      (var(--topright-bottom) + 8px + var(--grid-bottom) + 195 * var(--thumb) - var(--hud-height)) *
+        1000
+    ),
+    1px
+  );
+  --grid-right: calc(12px + 220 * var(--grid-beside));
+  /* The tracked quests end 8 px over the group (quests/quest-hud.css). */
+  --topright-floor: max(
+    0px,
+    calc(var(--grid-bottom) + 195 * var(--thumb) + 8px - 10000 * var(--grid-beside))
+  );
+}
+
+/* At a waystone its panel needs the whole column: the group steps to the left of it (width: travel/travel.css). Beside the
+   character window or the skill book there is no such place, there the panel is the one that gives way. */
+html.is-touch
+  .screen--world:has(.travel-panel:not([hidden])):not(
+    :has(.character-window:not([hidden]), .hud__skills:not([hidden]))
+  ) {
+  --topright-floor: 0px;
+  --grid-right: calc(16px + clamp(184px, calc(var(--hud-width) * 0.235), 300px));
+}
+
+.touch-grid {
+  position: absolute;
+  right: var(--grid-right);
+  bottom: var(--grid-bottom);
+  z-index: 4;
+  width: calc(186 * var(--thumb));
+  height: calc(195 * var(--thumb));
+  pointer-events: none;
+}
+
+/* Behind a window that dims the world, and for the dead, there is nothing to order. */
+.touch-grid.is-dead,
+.screen--world:has(> .rl-scrim.is-on) .touch-grid {
+  display: none;
+}
+
+/* Upright the character window takes the whole width; nothing of the group looks out from under it. */
+@media (orientation: portrait) {
+  .screen--world:has(.character-window:not([hidden])) .touch-grid {
+    display: none;
+  }
+}
+
+.round {
+  --size: calc(77 * var(--thumb));
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fff1cc;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  appearance: none;
+  touch-action: manipulation;
+  transition:
+    opacity 0.15s ease,
+    scale 0.15s ease;
+}
+
+.round--attack {
+  --size: calc(101 * var(--thumb));
+  right: 0;
+  bottom: 0;
+}
+
+.round--next {
+  right: calc(7 * var(--thumb));
+  bottom: calc(118 * var(--thumb));
+}
+
+.round--take {
+  right: calc(109 * var(--thumb));
+  bottom: calc(5 * var(--thumb));
+}
+
+.round--stop {
+  right: calc(100 * var(--thumb));
+  bottom: calc(107 * var(--thumb));
+}
+
+/* Gone for the eye at once, for the finger a moment later: a tap that comes just too late is no walk. */
+.round.is-off {
+  opacity: 0;
+  visibility: hidden;
+  scale: 0.85;
+  transition:
+    opacity 0.15s ease,
+    scale 0.15s ease,
+    visibility 0s linear 0.35s;
+}
+
+/* --- the coin: dark glass in a bronze ring, as the medallion of the level ------------------------------------- */
+.round__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 30%, rgb(74 64 46 / 94%) 0%, rgb(18 15 11 / 94%) 74%) padding-box,
+    linear-gradient(160deg, #f1d68e, #9a7a3b 42%, #4f3c1b 70%, #d9b45a) border-box;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    inset 0 0 10px rgb(0 0 0 / 70%),
+    0 4px 12px rgb(0 0 0 / 55%);
+  transition:
+    transform 0.14s ease-out,
+    filter 0.14s ease-out;
+}
+
+/* The picture may change under the finger („Vzít“, „Promluvit“): as the target of the touch it would take the click with it. */
+.round__face > * {
+  pointer-events: none;
+}
+
+.round__icon {
+  width: 46%;
+  height: 46%;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 90%));
+}
+
+.round__face > .round__art {
+  width: 100%;
+  height: 100%;
+}
+
+.round__art:not(.art-icon--painted) > * {
+  width: 52%;
+  height: 52%;
+}
+
+/* The painted picture is square and shows its middle in the circle; its edge sinks into the ring. */
+.round__face:has(.art-icon--painted)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 9px 2px rgb(0 0 0 / 75%);
+}
+
+.round__word {
+  position: absolute;
+  top: calc(100% - 3px);
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+  color: #fff6dc;
+  font-size: max(11px, calc(13 * var(--thumb)));
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px #000,
+    0 0 3px #000,
+    0 1px 3px #000,
+    0 0 6px rgb(0 0 0 / 80%);
+}
+
+/* --- states ------------------------------------------------------------------------------------------------- */
+
+/* Pressed: smaller, lighter and with a ring that is seen around the thumb. */
+.round.is-down > .round__face {
+  filter: brightness(1.28);
+  transform: scale(0.92);
+  transition-duration: 0.04s;
+}
+
+.round::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 3px solid #ffe9ad;
+  border-radius: 50%;
+  box-shadow: 0 0 14px 2px rgb(255 226 150 / 70%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease-out;
+}
+
+.round.is-down::after {
+  opacity: 1;
+  transition-duration: 0.04s;
+}
+
+/* No target, or one that cannot be attacked. */
+.round--attack[aria-disabled='true'] > .round__face {
+  background:
+    radial-gradient(circle at 50% 30%, #3a3731 0%, #14120f 74%) padding-box,
+    linear-gradient(160deg, #a89a78, #6d6248 42%, #37301f 70%, #8d7d58) border-box;
+}
+
+.round--attack[aria-disabled='true'] .round__art {
+  filter: saturate(0.5) brightness(0.74);
+}
+
+.round--attack[aria-disabled='true'] > .round__word {
+  color: #d8d2c2;
+}
+
+/* The attack runs: an ember ring with a light that goes round. */
+.round--attack.is-on > .round__face {
+  background:
+    radial-gradient(circle at 50% 30%, #4a2a1c 0%, #170c08 74%) padding-box,
+    linear-gradient(160deg, #ffc09c, #d2472f 42%, #6e1a10 70%, #ff9a6e) border-box;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    0 0 18px 3px rgb(232 84 52 / 75%),
+    0 4px 12px rgb(0 0 0 / 55%);
+}
+
+.round--attack.is-on > .round__word {
+  color: #ffd2bd;
+}
+
+.round--attack::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: conic-gradient(
+    transparent 0 30%,
+    rgb(255 120 70 / 60%) 60%,
+    #ffe3b0 88%,
+    transparent 90%
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.round--attack.is-on::before {
+  animation: round-running 1.5s linear infinite;
+  opacity: 1;
+}
+
+@keyframes round-running {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* The global cooldown, as on the slots of the bar: what is left is dark, and its edge shines on the ring. */
+.round__sweep {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: conic-gradient(rgb(0 0 0 / 62%) calc(var(--sweep, 0) * 360deg), transparent 0);
+  pointer-events: none;
+}
+
+.round__sweep::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(#8fe4ff calc(var(--sweep, 0) * 360deg), transparent 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+}
+
+/* „Vzít“: something waits, a warmer coin than its neighbours. */
+.round--take > .round__face {
+  background:
+    radial-gradient(circle at 50% 30%, rgb(104 84 44 / 95%) 0%, rgb(28 21 10 / 95%) 76%) padding-box,
+    linear-gradient(160deg, #fff0c0, #d9b45a 42%, #7d6128 70%, #ffe49a) border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round,
+  .round__face,
+  .round::after {
+    transition-duration: 0s;
+  }
+
+  .round--attack.is-on::before {
+    animation: none;
+    background: #ff9a6e;
+  }
+}

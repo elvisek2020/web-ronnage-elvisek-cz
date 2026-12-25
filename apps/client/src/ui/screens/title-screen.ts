@@ -87,6 +87,8 @@ export interface TitleScreenOptions {
   openPanel: (panel: ShellPanel) => void;
   /** P1.2: the app's maintenance note (ui/maintenance-note.ts), placed under the menu. */
   maintenanceNote?: HTMLElement | null;
+  /** M6.7: how an iPad puts the game on its home screen (`ui/touch/install-note.ts`), null = nothing to say. */
+  installNote?: HTMLElement | null;
   /** ADR 0054: the quiet entry of the desktop app, last in the menu, and its note under it. */
   desktopEntry?: DesktopEntry | null;
 }
@@ -212,6 +214,7 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
       { className: 'title__main' },
       menu,
       options.maintenanceNote ?? null,
+      options.installNote ?? null,
       notice,
       options.desktopEntry?.note ?? null,
     ),

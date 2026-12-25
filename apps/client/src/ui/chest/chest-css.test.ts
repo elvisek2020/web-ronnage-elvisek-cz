@@ -22,8 +22,11 @@ describe('sheet of the window of the chests', () => {
   });
 
   it('a finger gets places of 44 px, and never a hidden button by its display', () => {
-    expect(css).toContain('--tap: max(36px, calc(44px / var(--ui-scale, 1)));');
+    // `--tap` itself and the parts of every window are in ../touch/touch.css.
     expect(css.match(/min-height: var\(--tap\)/g)).toHaveLength(2);
+    expect(css).toMatch(
+      /\.is-touch \.chest-window \.shop-bag \.shop-grid \{[^}]*max\(44px, var\(--tap\)\)/,
+    );
     // Whatever is laid out as a flex box must still obey `hidden`.
     for (const name of ['.chest-rule', '.chest-gold', '.chest-search__wipe'])
       expect(css).toContain(`${name}[hidden]`);

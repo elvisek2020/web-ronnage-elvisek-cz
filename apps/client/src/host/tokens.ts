@@ -5,6 +5,7 @@
  */
 import type { GmCommandPayload } from '@ronnage/protocol';
 import { serviceToken } from '@ronnage/shared';
+import type { PlayerActions } from '../input/player-actions';
 import type { InventoryModel } from '../inventory/inventory-model';
 import type { InventoryNet } from '../inventory/inventory-net';
 import type { MutationBudget } from '../inventory/mutation-budget';
@@ -32,8 +33,19 @@ export interface QuestGuide {
 }
 export const QUEST_GUIDE = serviceToken<QuestGuide>('app.quest_guide');
 
-/** Drops on the ground. */
-export const DROPS = serviceToken<{ near(from: Ground, radiusM: number): boolean }>('app.drops');
+/** Drops on the ground: any of them, or one the own character may pick up. */
+export const DROPS = serviceToken<{
+  near(from: Ground, radiusM: number): boolean;
+  mine(from: Ground, radiusM: number): boolean;
+}>('app.drops');
+
+/** What the keys do, for buttons under a finger; only `touch`. */
+export const PLAYER_ACTIONS = serviceToken<PlayerActions>('app.player_actions');
+
+/** What this device remembers for itself (never `localStorage` directly); null = nothing. Only `touch`. */
+export const DEVICE_STORAGE = serviceToken<Pick<Storage, 'getItem' | 'setItem'> | null>(
+  'app.device_storage',
+);
 
 /** Colour of a class (`GET /api/meta`), undefined = the server has no such class any more. */
 export const CLASS_COLORS = serviceToken<{ of(classId: string): string | undefined }>(

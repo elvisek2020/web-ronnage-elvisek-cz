@@ -34,6 +34,9 @@ function setup() {
   const page = new FakeElement('html');
   const host = new FakeElement('section');
   Object.defineProperty(host, 'ownerDocument', { value: { documentElement: page } });
+  const scrim = new FakeElement('span');
+  scrim.className = 'rl-scrim';
+  host.append(scrim);
   const view = new EventTarget();
   const touchListeners: unknown[] = [];
   const listen = view.addEventListener.bind(view);
@@ -141,6 +144,11 @@ function setup() {
     ghost: () => host.querySelector('.drag-ghost'),
     now,
     wait,
+    /** A window that dims the world opens. */
+    openWindow: () => scrim.classList.add('is-on'),
+    /** Another finger comes down anywhere. */
+    secondFinger: () =>
+      fire('pointerdown', { ...pointer('touch', 700, 300, 1), pointerId: 2, isPrimary: false }),
     as: (type: string) => (kind = type),
     down(on: FakeElement, x: number, y: number) {
       fire('pointerdown', pointer(kind, x, y, 1));
@@ -399,6 +407,69 @@ describe('a finger in the bag', () => {
     expect(s.menu(s.bag, 'touch')).toBe(true);
     s.up(320, 320);
     expect(s.log).toEqual([]);
+  });
+});
+
+describe('what ends a drag of a finger', () => {
+  it('a second finger: the thing stays, and lifting the first one is no click', () => {
+    const s = setup();
+    s.down(s.slot(0), 120, 720);
+    s.wait(HOLD_MS);
+    s.move(120, 600);
+    s.secondFinger();
+    expect(s.drag.current).toBeNull();
+    expect(s.ghost()).toBeNull();
+    s.move(210, 720);
+    s.up(210, 720, s.slot(2));
+    expect(s.log).toEqual([]);
+    s.down(s.slot(0), 120, 720);
+    s.up(120, 720, s.slot(0));
+    expect(s.log).toEqual(['use 0']);
+  });
+
+  it('a second finger before the rest was long enough: nothing is lifted any more', () => {
+    const s = setup();
+    s.down(s.slot(0), 120, 720);
+    s.secondFinger();
+    s.wait(HOLD_MS * 2);
+    expect(s.drag.current).toBeNull();
+  });
+
+  it('a window that opens over the bar: letting go on it does not take the slot off', () => {
+    const s = setup();
+    s.down(s.slot(0), 120, 720);
+    s.wait(HOLD_MS);
+    s.move(120, 600);
+    s.openWindow();
+    s.up(120, 600);
+    expect(s.log).toEqual([]);
+    expect(s.drag.current).toBeNull();
+    // Also when it came while the finger still rested.
+    const early = setup();
+    early.down(early.slot(0), 120, 720);
+    early.openWindow();
+    early.wait(HOLD_MS);
+    early.move(120, 600);
+    early.up(120, 600);
+    expect(early.log).toEqual([]);
+  });
+
+  it('a drag that began in an open window goes on, and a mouse is asked neither', () => {
+    const s = setup();
+    s.openWindow();
+    s.down(s.shelf, 320, 320);
+    s.move(340, 320);
+    s.move(350, 300);
+    expect(s.drag.current).not.toBeNull();
+    s.up(350, 300);
+    const m = setup();
+    m.as('mouse');
+    m.down(m.slot(0), 120, 720);
+    m.move(120, 600);
+    m.secondFinger();
+    m.openWindow();
+    m.up(120, 600);
+    expect(m.log).toEqual(['clear 0']);
   });
 });
 

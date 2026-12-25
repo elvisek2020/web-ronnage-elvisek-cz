@@ -8,6 +8,8 @@ import { PerspectiveCamera } from 'three';
 import type { ClickAttackMode } from '../settings/settings-schema';
 import type { ClickedEntity } from './click-intent';
 import { defaultBindings } from './keymap';
+import { worldStick } from './touch-stick';
+import { HOLD_MS } from '../ui/drag/contracts';
 import { bindWorldInput, type WorldInput, type WorldInputTarget } from './pointer';
 
 type Listener = (event: unknown) => void;
@@ -93,10 +95,13 @@ function fakeTarget(scene: Scene) {
     attack: vi.fn<(id: number | null) => void>(),
     interact: vi.fn<(id: number) => void>(),
     pickup: vi.fn<(id: number) => void>(),
+    held: vi.fn<NonNullable<WorldInputTarget['held']>>(),
+    pick: vi.fn<WorldInputTarget['pick']>(() => scene.picked),
     toggleSit: vi.fn<() => void>(),
     toggleMap: vi.fn<() => void>(),
     rotateByPixels: vi.fn<(dx: number) => void>(),
     tiltByPixels: vi.fn<(dy: number) => void>(),
+    moveKeysChanged: vi.fn<() => void>(),
   };
   const target: WorldInputTarget = {
     camera: () => camera,
@@ -105,7 +110,7 @@ function fakeTarget(scene: Scene) {
     stop: () => {},
     rotateByPixels: calls.rotateByPixels,
     tiltByPixels: calls.tiltByPixels,
-    pick: () => scene.picked,
+    pick: calls.pick,
     classify: (id) => scene.entities.get(id) ?? null,
     targetId: () => scene.target,
     clickAttackMode: () => scene.mode,
@@ -113,6 +118,7 @@ function fakeTarget(scene: Scene) {
     attack: calls.attack,
     interact: calls.interact,
     pickup: calls.pickup,
+    held: calls.held,
     toggleSit: calls.toggleSit,
     tabTarget: () => {},
     toggleStats: () => {},
@@ -122,7 +128,7 @@ function fakeTarget(scene: Scene) {
     zoomMinimap: () => {},
     runHoldChanged: () => {},
     toggleRun: () => {},
-    moveKeysChanged: () => {},
+    moveKeysChanged: calls.moveKeysChanged,
   };
   return { target, calls };
 }
@@ -131,6 +137,7 @@ const MOB: ClickedEntity = { id: 7, kind: 'mob', dead: false };
 const DEAD_MOB: ClickedEntity = { id: 8, kind: 'mob', dead: true };
 const PLAYER: ClickedEntity = { id: 9, kind: 'player', dead: false };
 const LOOT: ClickedEntity = { id: 30, kind: 'loot', dead: false };
+const PERSON: ClickedEntity = { id: -1000, kind: 'npc', dead: false };
 
 describe('bindWorldInput mouse scheme (M4.8)', () => {
   let canvas: FakeCanvas;
@@ -147,7 +154,7 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
     viewport = new FakeViewport(canvas);
     scene = {
       picked: null,
-      entities: new Map([MOB, DEAD_MOB, PLAYER, LOOT].map((e) => [e.id, e])),
+      entities: new Map([MOB, DEAD_MOB, PLAYER, LOOT, PERSON].map((e) => [e.id, e])),
       target: null,
       mode: 'instant',
     };
@@ -210,12 +217,16 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
   });
 
   describe('fingers (iPad)', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
     const finger = (type: string, pointerId: number, x: number, y: number) =>
       viewport.emit(type, {
         type,
         pointerType: 'touch',
         button: type === 'pointermove' ? -1 : 0,
         pointerId,
+        timeStamp: performance.now(),
         clientX: x,
         clientY: y,
         target: canvas,
@@ -265,6 +276,7 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
         button: 0,
         pointerId,
         isPrimary: true,
+        timeStamp: performance.now(),
         clientX: 400,
         clientY: 300,
         target: new FakeHudArea(400),
@@ -299,6 +311,272 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
       onChat('pointercancel', 8, { isPrimary: false });
       expect(input?.cameraRotating()).toBe(false);
       expect(calls.moveTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('a finger hits things of at least 44 px, a mouse gives no size', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 400, 300);
+      finger('pointerup', 5, 400, 300);
+      expect(calls.pick.mock.lastCall).toEqual([0, 0, 22]);
+      pointer('pointerdown', 0);
+      expect(calls.pick.mock.lastCall).toEqual([0, 0]);
+    });
+
+    /** Rests on what is picked, then is lifted. */
+    const hold = (picked: number | null, ms = 450) => {
+      scene.picked = picked;
+      finger('pointerdown', 5, 400, 300);
+      vi.advanceTimersByTime(ms);
+      finger('pointerup', 5, 400, 300);
+    };
+
+    it('a finger that rests on a creature selects it and does not attack', () => {
+      const calls = bind();
+      hold(MOB.id);
+      expect(calls.select.mock.calls).toEqual([[MOB.id]]);
+      expect(calls.attack).not.toHaveBeenCalled();
+      expect(calls.held).not.toHaveBeenCalled();
+    });
+
+    it('a finger that rests on a player selects him and asks for his menu', () => {
+      const calls = bind();
+      hold(PLAYER.id);
+      expect(calls.select.mock.calls).toEqual([[PLAYER.id]]);
+      expect(calls.held.mock.calls).toEqual([[PLAYER, { x: 400, y: 300 }]]);
+    });
+
+    it('a finger that rests on a drop or a person asks for the name, letting go does nothing', () => {
+      const calls = bind();
+      hold(LOOT.id);
+      hold(PERSON.id);
+      expect(calls.held.mock.calls.map(([entity]) => entity)).toEqual([LOOT, PERSON]);
+      for (const call of [calls.pickup, calls.interact, calls.select, calls.moveTo])
+        expect(call).not.toHaveBeenCalled();
+    });
+
+    it('on the ground and on a dead creature a slow tap is a tap', () => {
+      const calls = bind();
+      hold(null);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+      hold(DEAD_MOB.id);
+      expect(calls.select.mock.calls).toEqual([[DEAD_MOB.id]]);
+      expect(calls.held).not.toHaveBeenCalled();
+    });
+
+    it('a finger lifted before 0.4 s holds nothing afterwards', () => {
+      const calls = bind();
+      hold(LOOT.id, 200);
+      expect(calls.pickup).toHaveBeenCalledWith(LOOT.id);
+      vi.advanceTimersByTime(1000);
+      expect(calls.held).not.toHaveBeenCalled();
+    });
+
+    it('the world closes under a resting finger: it asks nothing', () => {
+      const calls = bind();
+      scene.picked = LOOT.id;
+      finger('pointerdown', 5, 400, 300);
+      scene.mapOpen = true;
+      vi.advanceTimersByTime(500);
+      finger('pointerup', 5, 400, 300);
+      expect(calls.held).not.toHaveBeenCalled();
+      expect(calls.pickup).not.toHaveBeenCalled();
+    });
+
+    /** A finger on a button of the HUD, as the window hears it. */
+    const onButton = (pointerId: number) =>
+      win.emit('pointerdown', { type: 'pointerdown', pointerType: 'touch', pointerId, target: {} });
+
+    it('a button under a second finger: the one that rests on the world neither walks nor holds', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 400, 300);
+      onButton(6);
+      vi.advanceTimersByTime(100);
+      finger('pointerup', 5, 400, 300);
+      expect(calls.moveTo).not.toHaveBeenCalled();
+      scene.picked = LOOT.id;
+      finger('pointerdown', 7, 400, 300);
+      onButton(8);
+      vi.advanceTimersByTime(600);
+      finger('pointerup', 7, 400, 300);
+      expect(calls.held).not.toHaveBeenCalled();
+      // The next finger is a new one, and a thumb that already rests on a button does not take its tap.
+      onButton(9);
+      finger('pointerdown', 10, 400, 300);
+      finger('pointerup', 10, 400, 300);
+      expect(calls.pickup).toHaveBeenCalledWith(LOOT.id);
+    });
+
+    it('the camera goes on when a third finger presses a button', () => {
+      const calls = bind();
+      finger('pointerdown', 5, 300, 300);
+      finger('pointerdown', 6, 400, 300);
+      onButton(7);
+      finger('pointermove', 5, 320, 300);
+      expect(calls.rotateByPixels.mock.calls).toEqual([[10]]);
+    });
+
+    it('listens for other fingers only while one is on the world', () => {
+      bind();
+      const count = () => win.listeners.get('pointerdown')?.size;
+      const before = count();
+      finger('pointerdown', 5, 400, 300);
+      expect(count()).toBe((before ?? 0) + 1);
+      finger('pointerup', 5, 400, 300);
+      expect(count()).toBe(before);
+      finger('pointerdown', 6, 400, 300);
+      input?.dispose();
+      input = null;
+      expect(count()).toBe(0);
+    });
+
+    it('a tap on the world takes the focus from a text field, a camera turn does not', () => {
+      class Field {
+        isContentEditable = false;
+        blur = vi.fn();
+      }
+      for (const kind of ['HTMLElement', 'HTMLInputElement']) vi.stubGlobal(kind, Field);
+      vi.stubGlobal('HTMLTextAreaElement', class {});
+      vi.stubGlobal('HTMLSelectElement', class {});
+      const field = new Field();
+      vi.stubGlobal('document', { activeElement: field });
+      const calls = bind();
+      finger('pointerdown', 5, 300, 300);
+      finger('pointerdown', 6, 400, 300);
+      finger('pointerup', 5, 300, 300);
+      finger('pointerup', 6, 400, 300);
+      expect(field.blur).not.toHaveBeenCalled();
+      finger('pointerdown', 5, 400, 300);
+      finger('pointerup', 5, 400, 300);
+      expect(field.blur).toHaveBeenCalledTimes(1);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+      vi.stubGlobal('document', undefined);
+    });
+
+    describe('the stick', () => {
+      const AREA = { left: 14, top: 300, right: 327, bottom: 600 };
+      let stop: () => void = () => undefined;
+      beforeEach(() => {
+        stop = worldStick.offer(() => ({ area: AREA, radiusPx: 76 }));
+      });
+      afterEach(() => stop());
+      const push = () => {
+        const calls = bind();
+        finger('pointerdown', 5, 150, 450);
+        finger('pointermove', 5, 210, 450);
+        return calls;
+      };
+
+      it('steers with the same event that moved the finger, and stops with the one that lifts it', () => {
+        const calls = push();
+        expect(calls.moveKeysChanged).toHaveBeenCalledTimes(1);
+        expect(input?.moveAxes()).toMatchObject({ right: 1, run: true });
+        finger('pointerup', 5, 210, 450);
+        expect(calls.moveKeysChanged).toHaveBeenCalledTimes(2);
+        expect(input?.moveAxes()).toEqual({ forward: 0, right: 0 });
+        expect(calls.moveTo).not.toHaveBeenCalled();
+      });
+
+      it('while it is held: things as ever, the ground nothing, one finger turns the camera', () => {
+        const calls = push();
+        finger('pointerdown', 6, 600, 300);
+        finger('pointerup', 6, 600, 300);
+        expect(calls.moveTo).not.toHaveBeenCalled();
+        scene.picked = MOB.id;
+        finger('pointerdown', 7, 600, 300);
+        finger('pointerup', 7, 600, 300);
+        expect(calls.attack).toHaveBeenCalledWith(MOB.id);
+        finger('pointerdown', 8, 600, 300);
+        vi.advanceTimersByTime(450);
+        expect(calls.select).toHaveBeenCalledWith(MOB.id);
+        finger('pointerup', 8, 600, 300);
+        finger('pointerdown', 9, 600, 300);
+        finger('pointermove', 9, 630, 310);
+        expect(calls.rotateByPixels).toHaveBeenCalledWith(30);
+        expect(input?.cameraRotating()).toBe(true);
+        expect(input?.moveAxes().run).toBe(true);
+      });
+
+      it('lets go when the browser takes the finger, the page is left or the last finger is gone', () => {
+        const ways: readonly (() => void)[] = [
+          () => finger('pointercancel', 5, 210, 450),
+          () => win.emit('blur', {}),
+          () => viewport.emit('touchend', { touches: [] }),
+          () => input?.dispose(),
+        ];
+        for (const way of ways) {
+          push();
+          expect(worldStick.held).not.toBeNull();
+          way();
+          expect(worldStick.held).toBeNull();
+          input?.dispose();
+        }
+      });
+
+      it('goes on when a finger comes back that the browser calls the first one, although the thumb is there', () => {
+        const calls = push();
+        viewport.emit('touchstart', { type: 'touchstart', touches: [{}] });
+        const primary = { pointerType: 'touch', button: 0, pointerId: 6, isPrimary: true };
+        const at = { timeStamp: performance.now(), clientX: 600, clientY: 300, target: canvas };
+        viewport.emit('pointerdown', { type: 'pointerdown', ...primary, ...at });
+        viewport.emit('touchstart', { type: 'touchstart', touches: [{}, {}] });
+        expect(worldStick.held).not.toBeNull();
+        // Now it is alone on the glass: the end of the thumb was never told.
+        viewport.emit('pointerup', { type: 'pointerup', ...primary, ...at });
+        viewport.emit('touchend', { type: 'touchend', touches: [{}] });
+        scene.picked = MOB.id;
+        viewport.emit('pointerdown', { type: 'pointerdown', ...primary, ...at });
+        viewport.emit('touchstart', { type: 'touchstart', touches: [{}] });
+        expect(worldStick.held).toBeNull();
+        expect(input?.cameraRotating()).toBe(false);
+        vi.advanceTimersByTime(HOLD_MS);
+        expect(calls.select).toHaveBeenCalledWith(MOB.id);
+      });
+
+      it('whatever up to four fingers do: without a finger nothing is held, and the next tap is a tap', () => {
+        const calls = bind();
+        let seed = 7;
+        const random = (below: number) => {
+          seed = (seed * 48271) % 2147483647;
+          return seed % below;
+        };
+        let id = 10;
+        for (let round = 0; round < 300; round++) {
+          const down = new Map<number, { x: number; y: number }>();
+          for (let step = 0; step < 14; step++) {
+            vi.advanceTimersByTime(random(3) === 0 ? 420 : 16);
+            const [which] = [...down.keys()].slice(random(4));
+            const act = random(6);
+            if (down.size === 0 || (act === 0 && down.size < 4)) {
+              const at = { x: random(2) === 0 ? 150 : 600, y: 400 + random(60) };
+              down.set((id += 1), at);
+              if (random(5) === 0) onButton(id);
+              else finger('pointerdown', id, at.x, at.y);
+            } else if (which !== undefined) {
+              const at = down.get(which)!;
+              if (act < 5) finger('pointermove', which, (at.x += random(50) - 25), at.y);
+              else {
+                down.delete(which);
+                finger(random(4) === 0 ? 'pointercancel' : 'pointerup', which, at.x, at.y);
+              }
+            }
+          }
+          for (const [last, { x, y }] of down) finger('pointerup', last, x, y);
+          expect(worldStick.held).toBeNull();
+          expect(input?.cameraRotating()).toBe(false);
+          expect(input?.moveAxes()).toEqual({ forward: 0, right: 0 });
+          vi.advanceTimersByTime(1000);
+          calls.moveTo.mockClear();
+          finger('pointerdown', (id += 1), 600, 300);
+          finger('pointerup', id, 600, 300);
+          expect(calls.moveTo).toHaveBeenCalledTimes(1);
+        }
+      });
+
+      it('a key wins over it', () => {
+        push();
+        win.emit('keydown', { code: 'KeyW', target: null, preventDefault: () => {} });
+        expect(input?.moveAxes()).toEqual({ forward: 1, right: 0 });
+      });
     });
 
     it('a touch the browser takes away does not click', () => {

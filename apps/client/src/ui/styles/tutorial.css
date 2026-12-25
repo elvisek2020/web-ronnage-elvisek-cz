@@ -79,6 +79,20 @@
   height: 16px;
 }
 
+/* Fingers: the drawing stays, the place grows into the card (M6.7). */
+html.is-touch .tutorial-panel__dismiss {
+  position: relative;
+}
+
+html.is-touch .tutorial-panel__dismiss::after {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: var(--tap);
+  height: var(--tap);
+  content: '';
+}
+
 .tutorial-panel__heading {
   margin: 0 0 2px;
   font-size: 16px;

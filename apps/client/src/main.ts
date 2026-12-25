@@ -19,12 +19,14 @@ import.meta.glob('./ui/styles/fonts.css', { eager: true });
 import './ui/styles/ops.css';
 // M4.6: first-steps guide panel (W4's sheet).
 import './ui/styles/tutorial.css';
+// M6.7: a tablet (docs/modules/client-touch.md); all values are zero without one.
+import './ui/touch/page.css';
 import { createAccountSettings } from './account-settings/account-settings';
 import { createSyncedStorage } from './account-settings/synced-storage';
 import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';
 import { createChatSettingsStore } from './chat/chat-settings';
-import { clientSystem } from './desktop/client-system';
+import { clientSystem, isPad } from './desktop/client-system';
 import { i18nKeys, LOCALE, t } from './i18n';
 import { newsReleases } from './news/news-model';
 import { createApiClient } from './session/icon-sign-in';
@@ -39,6 +41,8 @@ import { keepPageStill } from './input/browser-gestures';
 import { bindEscapeKey } from './input/escape-key';
 import { bindAdminKeys } from './input/admin-keys';
 import { bindInventoryKeys } from './input/inventory-keys';
+import { actionsByCode } from './input/keymap';
+import { bindTouchMode, whenTouch } from './input/touch-mode';
 import { colyseusEndpoint, simulatedLagFromSearch } from './net';
 import { WorldView } from './render';
 import {
@@ -51,9 +55,12 @@ import {
 } from './settings';
 import { createHud } from './ui';
 import { dropMapPins } from './ui/nav/nav-storage';
-import { createFullscreen, installHint } from './ui/fullscreen';
+import { createFullscreen, inOwnWindow, installHint } from './ui/fullscreen';
 import { bakedTutorial } from './ui/tutorial';
 import { bakedWorldGuide } from './world-guide';
+import { showHeld, startTouch } from './ui/touch';
+// Last: over the sheet of every window.
+import './ui/touch/touch.css';
 
 function requireElement(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -71,6 +78,16 @@ function browserStorage(): Storage | null {
 }
 
 keepPageStill({ document, window, touchPoints: navigator.maxTouchPoints });
+// M6.7: before the first text, fingers have some of their own.
+bindTouchMode({
+  root: document.documentElement,
+  window,
+  touchPoints: navigator.maxTouchPoints,
+  finePointer: window.matchMedia('(any-pointer: fine)').matches,
+  search: window.location.search,
+  gameKey: (code) => actionsByCode(settings.get().controls.bindings).has(code),
+  isTyping: isTypingTarget,
+});
 document.documentElement.lang = LOCALE;
 document.title = t('app.title');
 
@@ -136,19 +153,21 @@ const app = new App({
       api,
       events: window,
     }),
-  fullscreen: createFullscreen({
-    document,
-    window,
-    keyboard: (navigator as Navigator & { keyboard?: { lock?(codes: string[]): Promise<void> } })
-      .keyboard,
-    shell: system.kind === 'shell',
-    mac: /Macintosh/.test(navigator.userAgent),
-  }),
-  installHint: installHint(
-    system,
-    navigator.userAgent,
-    window.matchMedia('(display-mode: standalone)').matches,
-  ),
+  // M6.7: on an iPad a page in full screen ends by a swipe or by the keyboard; the icon on the home screen is better.
+  ...(isPad(navigator)
+    ? {}
+    : {
+        fullscreen: createFullscreen({
+          document,
+          window,
+          keyboard: (
+            navigator as Navigator & { keyboard?: { lock?(codes: string[]): Promise<void> } }
+          ).keyboard,
+          shell: system.kind === 'shell',
+          mac: /Macintosh/.test(navigator.userAgent),
+        }),
+      }),
+  installHint: installHint(system, navigator, inOwnWindow(window, navigator)),
   audio,
   worldGuide: bakedWorldGuide(),
   navStorage: storage,
@@ -157,6 +176,9 @@ const app = new App({
   tutorialStorage: storage,
   simulatedLagMs: simulatedLagFromSearch(window.location.search, import.meta.env.DEV),
 });
+
+// M6.7: what listens to fingers; on a computer never.
+whenTouch(() => startTouch({ hud: hudRoot, t, view: world }));
 
 if (world) {
   const view = world;
@@ -171,7 +193,7 @@ if (world) {
       stop: () => app.stopMoving(),
       rotateByPixels: (dx) => view.rig.rotateByPixels(scaleDragPixels(dx, settings.get().camera)),
       tiltByPixels: (dy) => view.rig.tiltByPixels(scaleTiltPixels(dy, settings.get().camera)),
-      pick: (x, y) => view.pick(x, y),
+      pick: (x, y, reachPx) => view.pick(x, y, reachPx),
       // M6.2: clicks hit the terrain surface, not the y = 0 plane.
       groundHeight: (x, z) => view.heightAt(x, z),
       // M4.8: click scheme (left click on a creature attacks, right click interacts, `sit`).
@@ -181,6 +203,7 @@ if (world) {
       select: (id) => app.selectTarget(id),
       attack: (id) => app.attack(id),
       interact: (id) => app.interact(id),
+      held: (entity, at) => showHeld(entity, at, { t, view, actions: app.actions }),
       pickup: (id) => app.pickupAt(id),
       toggleSit: () => app.toggleSit(),
       tabTarget: () => app.tabTarget(),

@@ -1047,3 +1047,15 @@
     opacity: 0.2;
   }
 }
+
+/* --- fingers (M6.7) --- */
+html.is-touch .jr-row {
+  min-height: max(48px, var(--tap));
+}
+html.is-touch .jr-row:hover:not([aria-selected='true'], :active) {
+  border-color: transparent;
+  background: rgb(255 240 205 / 4%);
+}
+html.is-touch .jr-row[data-state='ready']:hover:not([aria-selected='true'], :active) {
+  background: rgb(230 190 100 / 10%);
+}

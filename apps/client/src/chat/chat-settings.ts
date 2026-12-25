@@ -9,6 +9,9 @@
  * Chat collapse (M4.8.1): field `collapsed` (the panel is hidden to a tab,
  * `ui/chat/chat-collapse.ts`). Additive: older records without it salvage to `false`, so the
  * version stays 1.
+ *
+ * M6.7: under fingers the chat starts folded to its line, so that choice is a field of its own. It belongs to the device
+ * like the quality (not to the account, `account-settings/sections.ts`) and is written only there.
  */
 import { z } from 'zod';
 
@@ -30,6 +33,8 @@ export const ChatSettingsSchema = z.strictObject({
   channel: z.enum(['say', 'zone']),
   /** The panel is hidden to the small tab bottom-left (`ui/chat/chat-collapse.ts`). */
   collapsed: z.boolean(),
+  /** The same in the touch mode; absent = nobody has chosen yet, folded. */
+  collapsedTouch: z.boolean().optional(),
 });
 export type ChatSettings = z.output<typeof ChatSettingsSchema>;
 
@@ -83,6 +88,9 @@ export function parseChatSettings(raw: string | null): ChatSettings {
     profanityFilter: pick('profanityFilter', (v) => typeof v === 'boolean'),
     channel: pick('channel', (v) => v === 'say' || v === 'zone'),
     collapsed: pick('collapsed', (v) => typeof v === 'boolean'),
+    ...(typeof stored.collapsedTouch === 'boolean'
+      ? { collapsedTouch: stored.collapsedTouch }
+      : {}),
   };
   const parsed = ChatSettingsSchema.safeParse(salvaged);
   return parsed.success ? Object.freeze(parsed.data) : DEFAULT_CHAT_SETTINGS;

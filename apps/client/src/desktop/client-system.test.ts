@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientSystem } from './client-system';
+import { clientSystem, isPad, isTablet } from './client-system';
 
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit';
 const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)';
@@ -36,5 +36,21 @@ describe('clientSystem', () => {
     expect(of(`${MAC}/537.36 (KHTML, like Gecko) RonnAge/1.2.3 ${end}`)).toEqual(shell);
     expect(of(`${WIN} RonnAge/1.2.3 ${end}`, 10)).toEqual(shell);
     expect(of(`${WIN} RonnAgeDev/1.2.3 ${end}`)).toEqual(shell);
+  });
+
+  it('tells a tablet from a notebook with a touch screen, and an iPad from the rest (M6.7)', () => {
+    const kind = (userAgent: string, maxTouchPoints: number) => {
+      const client = { userAgent, maxTouchPoints };
+      return `${isTablet(client) ? 'tablet' : '-'} ${isPad(client) ? 'pad' : '-'}`;
+    };
+    expect(kind(`${MAC}/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15`, 5)).toBe(
+      'tablet pad',
+    );
+    expect(kind(`${MAC}/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15`, 0)).toBe('- -');
+    expect(kind('Mozilla/5.0 (Linux; Android 16; Pixel Tablet) Chrome/150.0.0.0', 5)).toBe(
+      'tablet -',
+    );
+    expect(kind(`${WIN} Chrome/150.0.0.0 Safari/537.36`, 10)).toBe('- -');
+    expect(kind('Mozilla/5.0 (X11; Linux x86_64) Chrome/150.0.0.0 Safari/537.36', 10)).toBe('- -');
   });
 });

@@ -103,7 +103,8 @@ snímku vynucený čtením z karty. Čas kolísá podle toho, co počítač děl
 Boj 25 na 25 má 385 volání dřív a 337 teď; rozdíl v čase se v něm od kolísání nedá odlišit. Po 1500 efektech nezůstane obsazené žádné místo a počet
 světel je stejný. Vyzkoušeno také: ztracený kontext WebGL, přepnutí kvality uprostřed sesílání, deset minut zpráv ve skryté kartě a odchod ze světa.
 
-Na iPadu se neměřilo.
+Na skutečném iPadu se neměřilo. Kolik stojí jednotlivé podoby na stránce jeho velikosti a proč se na tabletu nic nevypíná, je
+v [client-touch.md](client-touch.md#rychlost) („Rychlost“).
 
 ## Jak přidat
 

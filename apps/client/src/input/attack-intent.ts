@@ -90,8 +90,41 @@ export class AttackIntentSender {
     return this.lastSentId !== null || this.confirmedId !== null || this.pendingId !== null;
   }
 
+  /** The server attacks for the character now. */
+  get running(): boolean {
+    return this.confirmedId !== null;
+  }
+
   private clearPending(): void {
     this.pendingId = null;
     this.throttle.clear();
+  }
+}
+
+/** The sender with a clock of its own: a waiting attack goes to `send` as soon as its time has come. */
+export class TimedAttackSender extends AttackIntentSender {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly send: (id: number) => void) {
+    super();
+  }
+
+  /** After every `offer`. */
+  schedule(): void {
+    if (this.timer) return;
+    const wait = this.nextDueInMs(performance.now());
+    if (wait === null) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      const id = this.due(performance.now());
+      if (id !== null) this.send(id);
+      this.schedule();
+    }, wait);
+  }
+
+  override reset(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    super.reset();
   }
 }

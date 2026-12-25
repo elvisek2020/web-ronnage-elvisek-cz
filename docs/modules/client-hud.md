@@ -103,7 +103,7 @@ tlačítek **vlevo od ní**, lišta je jen na dovednosti a věci. Řada ukazatel
 | Horní rozložení        | `ui/screens/world-hud.ts` – sloupec `.hud__topleft` (nabídka + stavový panel), `setStatusBoxVisible`, `hudMenu`; styly `ui/styles/hud-layout.css` (M4.11, importují ho `world-hud.ts` a `hud-menu.ts`)                                                                                       |
 | Lišta akcí             | `ui/action-bar.ts` – `createActionBar`, čisté `actionBarModel`, `initialActionBarState(styl, sloty)`, `attackStyleOf`, `boundKeyText`, `ACTION_BAR_SLOTS` (10); M7 `slotTooltipText`, `skillKnown`, `fallbackEntries`                                                                        |
 | Přetahování (M4.16)    | `ui/drag/` – `createDragLayer` (jediné přetahování v HUD, jen pointer events, `drag.css`), čisté `ui/hotbar-drag.ts` (`hotbarPayload`, `dropMessages`, `applyHotbarSets`, `awayFrom`), `skills/hotbar-outbox.ts` (fronta `hotbar_set`)                                                       |
-| Monitor výkonu (M4.16) | `ui/perf-monitor/` – `monitor.ts` (panel, časovače), `recorder.ts` (snímky a odezva), čisté `perf-text.ts`, `browser-name.ts`; `RenderView.setFrameMeter`, `renderStats`                                                                                                                     |
+| Monitor výkonu (M4.16) | `ui/perf-monitor/` – `monitor.ts` (panel, časovače), `world-monitor.ts` (na co se ptá světa), `recorder.ts` (snímky a odezva), čisté `perf-text.ts`, `browser-name.ts`; `RenderView.setFrameMeter`, `renderStats`                                                                            |
 | Lišty sesílání, účinky | `ui/skill-hud.ts` (M7) – `createCastBar('own' \| 'target')`, `createEffectRow('self' \| 'target')`                                                                                                                                                                                           |
 | Ikony                  | `ui/icons.ts` – vlastní SVG `sword`, `staff`, `sit`, M7 `lock` a `SKILL_ICON_PATHS`, M4.9 runy `rune_life` a `rune_mind`, M4.11 `bag`, `person`, `book`, `map`, `compass` a `iconPaths`                                                                                                      |
 | Styly                  | `ui/styles/gauges.css` (M4.9, nahradil `orbs.css`) a M7 `ui/styles/skills.css` (oba importuje `combat-hud.ts`), zbytek rámečku cíle v `ui/hud.css`                                                                                                                                           |
@@ -217,6 +217,9 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   | 2150 × 1328 × 1,0 | 52 px        | 658–770 | 658–1595       | 622 px | ne      |
 
   Naměřeno v běžící hře (px obrazovky); 1280 × 720 a 2150 × 1328 vyšly ve WebKitu stejně.
+
+**Další tlačítka se stejným stavem (M6.7):** `CombatHud.addView({ render })` dostane po každé změně tentýž `ActionBarState` jako lišta a tahle dvě
+tlačítka. Co tlačítko nařídí, jde přes `PlayerActions` (`WorldHudOptions.actions`), viz [client-touch.md](client-touch.md#kde-co-přidat).
 
 ## Horní rozložení a stavový panel (M4.11)
 
@@ -479,6 +482,9 @@ a mapách jsou menší a šedozelení (`BOT_COLOR`), pod skutečnými hráči. N
   Každý rozměr je `max(spodní mez, min(hodnota zlomu, plná hodnota × --fit))`: slot plně 46 px,
   spodní mez `--slot-min` 30 px; M4.11 výška lišty `--bar-h`, řada ukazatelů `--vital-h` a
   `--medal`, tlačítka oken `--menu-btn` a `--menu-block` (M4.9 `--gauge-h`/`--gauge-w` zmizely).
+- **Tokeny pro prsty (M6.7):** plná velikost slotu a mezery je `--slot-full` a `--slot-gap-full` (46 a 5), spodek celku `--cluster-floor` (40 px), spodek
+  levého sloupce `--left-floor` (50 px), spodek pravého `--topright-floor` (0). Kdo potřebuje výšku HUD, vezme `--hud-height`, ne `100vh`. Na počítači mají
+  stejné hodnoty jako dřív, celá tabulka je v [client-touch.md](client-touch.md#tokeny-rozložení).
 - Kotvou je střed lišty (M4.11): `left = min(max(50 %, --cluster-edge + polovina lišty), 100 % −
 (polovina lišty + blok oken) − 8 px)` a `translateX(−polovina lišty)`, takže lišta je při
   dostatku místa přesně uprostřed, blok oken visí vpravo, celek nevleze pod chat a pravým okrajem

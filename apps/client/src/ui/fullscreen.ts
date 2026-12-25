@@ -3,7 +3,7 @@
  * the settings. Nothing is stored, the switch shows what is: the page can be full screen itself, or the
  * window it lives in (`F11`, the menu of the desktop app), which the browser does not tell.
  */
-import type { ClientSystem } from '../desktop/client-system';
+import { isPad, type ClientSystem } from '../desktop/client-system';
 
 export type FullscreenResult = 'ok' | 'failed' | 'unavailable';
 
@@ -107,16 +107,32 @@ export function createFullscreen(page: FullscreenPage): Fullscreen {
   };
 }
 
-export type InstallHint = 'safari' | 'chromium';
+export type InstallHint = 'safari' | 'chromium' | 'ipad';
+
+/**
+ * The page has a window of its own: an app of the browser, or the icon on the home screen of an iPad, which says
+ * `fullscreen` there (docs/modules/client-shell.md „Ikona na ploše“).
+ */
+export const inOwnWindow = (
+  win: Pick<Window, 'matchMedia'>,
+  client: { readonly standalone?: unknown; readonly maxTouchPoints: number },
+): boolean =>
+  win.matchMedia('(display-mode: standalone)').matches ||
+  (client.maxTouchPoints > 0 && client.standalone === true);
 
 /** How this browser puts the game into its own window; null = it cannot, or the game is in one already. */
 export function installHint(
   client: ClientSystem,
-  userAgent: string,
+  device: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>,
   ownWindow: boolean,
 ): InstallHint | null {
-  if (client.kind !== 'browser' || ownWindow) return null;
+  if (ownWindow) return null;
+  const { userAgent } = device;
+  const safari = /\bVersion\/[\d.]+ (?:Mobile\/\w+ )?Safari\//.test(userAgent);
+  // M6.7: only Safari, the menus of the other browsers are different.
+  if (isPad(device)) return safari ? 'ipad' : null;
+  if (client.kind !== 'browser') return null;
   if (/\b(?:OPR|Firefox)\//.test(userAgent)) return null;
   if (/\bChrome\//.test(userAgent)) return 'chromium';
-  return client.system === 'mac' && /\bVersion\/[\d.]+ Safari\//.test(userAgent) ? 'safari' : null;
+  return client.system === 'mac' && safari ? 'safari' : null;
 }

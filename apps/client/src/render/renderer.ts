@@ -11,6 +11,7 @@ import {
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { atmosphereOf, createPostPipeline, type PostMode } from './atmosphere';
 import { DynamicResolution } from './dynamic-resolution';
+import { watchContext } from './lost-context';
 import { worldCover } from './world-cover';
 import { OCCLUDED_FPS, worldOccluded } from './world-occlusion';
 import type { CameraRig } from './camera-rig';
@@ -40,6 +41,15 @@ export interface RenderView {
    * it only drops on presets with post-processing).
    */
   readonly resolutionScale: number;
+  /** M6.7: at the lowest scale for a while and still slow (`DynamicResolution.strained`). */
+  readonly strained: boolean;
+  /** M6.7: how many times the browser took the WebGL context away in this visit of the page. */
+  readonly picturesLost: number;
+  /**
+   * M6.7: `true` when the browser takes the WebGL context, `false` once the picture is there again
+   * (`ui/touch/lost-picture.ts` draws the veil). One listener for the life of the page.
+   */
+  onPictureLost(listener: (lost: boolean) => void): void;
   /**
    * M4.14: moves the picture `x` CSS px to the left and `y` px up (eased; `now` = at once), so the own
    * character does not stand behind a HUD window. The projection itself shifts, so picking and labels
@@ -141,6 +151,7 @@ export function startRenderer(
   });
   active = renderer;
   const dynamic = new DynamicResolution();
+  dynamic.fit(quality.pixelRatioCap, window.devicePixelRatio); // M6.7
   let dynamicEnabled = true;
   const pixelRatioOf = (q: RenderQuality) =>
     Math.min(window.devicePixelRatio, q.pixelRatioCap) * (dynamicEnabled ? dynamic.scale : 1);
@@ -207,10 +218,25 @@ export function startRenderer(
     renderer.setPixelRatio(pixelRatioOf(current));
     resize();
   };
+  // M6.7
+  let paused = false;
+  const context = watchContext(
+    renderer.domElement,
+    () => {
+      dynamic.reset();
+      applyPixelRatio();
+    },
+    () => paused || worldCover() === 'build',
+  );
   const drawFrame = (timestamp: number) => {
     timer.update(timestamp);
     const rawDtS = timer.getDelta();
     const dtS = Math.min(rawDtS, MAX_FRAME_S);
+    if (context.lost) {
+      // The world goes on, there is only nothing to draw it with.
+      onFrame?.(dtS);
+      return;
+    }
     // Behind an opaque overlay (the atlas) the world keeps updating but draws at OCCLUDED_FPS.
     const occluded = worldOccluded();
     if (occluded) {
@@ -264,6 +290,7 @@ export function startRenderer(
     post.render(dtS);
     onLabels?.(camera, labelWidth, labelHeight);
     labels.render(scene, camera);
+    context.drawn();
   };
   let frameMeter: Parameters<RenderView['setFrameMeter']>[0] = null;
   const loop = (timestamp: number) => {
@@ -273,7 +300,6 @@ export function startRenderer(
     frameMeter(timestamp, performance.now() - startMs);
   };
   renderer.setAnimationLoop(loop);
-  let paused = false;
 
   return {
     camera,
@@ -283,6 +309,7 @@ export function startRenderer(
       // drawing buffer clears the canvas, so an unchanged profile must be a no-op.
       if (sameRenderQuality(current, next)) return;
       current = next;
+      dynamic.fit(next.pixelRatioCap, window.devicePixelRatio);
       dynamic.reset();
       // setPixelRatio resizes the drawing buffer; resize() keeps CSS size and labels in step.
       renderer.setPixelRatio(pixelRatioOf(next));
@@ -309,6 +336,13 @@ export function startRenderer(
     get postMode() {
       return post.mode;
     },
+    get strained() {
+      return dynamic.strained;
+    },
+    get picturesLost() {
+      return context.count;
+    },
+    onPictureLost: (listener) => context.listen(listener),
     get resolutionScale() {
       return dynamicEnabled ? dynamic.scale : 1;
     },
@@ -359,6 +393,7 @@ export function startRenderer(
       post.dispose();
       timer.dispose();
       observer.disconnect();
+      context.dispose();
       if (active === renderer) active = null;
       renderer.dispose();
       renderer.domElement.remove();

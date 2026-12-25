@@ -1,6 +1,6 @@
 import { CLIENT_MESSAGE_RATE_LIMITS } from '@ronnage/protocol';
-import { describe, expect, it } from 'vitest';
-import { ATTACK_SENDS_PER_SECOND, AttackIntentSender } from './attack-intent';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ATTACK_SENDS_PER_SECOND, AttackIntentSender, TimedAttackSender } from './attack-intent';
 
 const INTERVAL_MS = 1000 / ATTACK_SENDS_PER_SECOND;
 
@@ -104,5 +104,31 @@ describe('AttackIntentSender (M4.8 review fix correctness-1)', () => {
     sender.reset();
     expect(sender.pending).toBeNull();
     expect(click(sender, 1, INTERVAL_MS)).toBe(1);
+  });
+});
+
+describe('TimedAttackSender', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('sends the waiting attack when its time has come, the newest one, and none after a reset', () => {
+    vi.useFakeTimers();
+    const send = vi.fn();
+    const sender = new TimedAttackSender(send);
+    const offer = (id: number) => {
+      sender.offer(id, performance.now());
+      sender.schedule();
+    };
+    offer(1);
+    offer(2);
+    offer(3);
+    vi.advanceTimersByTime(INTERVAL_MS - 1);
+    expect(send).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(send.mock.calls).toEqual([[3]]);
+    offer(4);
+    sender.reset();
+    vi.advanceTimersByTime(10 * INTERVAL_MS);
+    expect(send).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

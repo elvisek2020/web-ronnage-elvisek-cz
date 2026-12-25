@@ -1,0 +1,16 @@
+# The test bundle that plays the fingers (docs/touch-tools.md). `xcodegen generate` makes an Xcode project of it in the
+# cache of the tool, never here. Nothing is signed: it runs only in the simulator.
+name: Pad
+options: { bundleIdPrefix: test.local.pad, deploymentTarget: { iOS: '26.0' } }
+targets:
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      CODE_SIGNING_ALLOWED: NO
+      TARGETED_DEVICE_FAMILY: '2'
+      CLANG_ENABLE_OBJC_ARC: YES
+schemes:
+  UITests: { build: { targets: { UITests: all } }, test: { targets: [UITests] } }

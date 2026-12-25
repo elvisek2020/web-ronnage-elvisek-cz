@@ -1,7 +1,14 @@
 import { STEER_HEARTBEAT_MS } from '@ronnage/protocol';
 import { steerAngleOfHeading } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
-import { STEER_CHANGES_PER_SECOND, SteerController, type SteerFrame } from './steer-controller';
+import {
+  STEER_CHANGES_PER_SECOND,
+  STICK_REST_MS,
+  STICK_TURN,
+  SteerController,
+  isObeying,
+  type SteerFrame,
+} from './steer-controller';
 import type { MoveAxes } from './steer-keys';
 
 const W: MoveAxes = { forward: 1, right: 0 };
@@ -185,5 +192,114 @@ describe('SteerController enabled / suppression / restart / reset', () => {
     c.reset();
     expect(c.steering).toBe(false);
     expect(c.update(frame(1, W))).toEqual({ angle: ANGLE_W_YAW0, run: false, heartbeat: false });
+  });
+});
+
+describe('the stick of a finger (M6.7)', () => {
+  const stick = (local: number, run = true): MoveAxes => ({
+    forward: Math.cos(local),
+    right: Math.sin(local),
+    run,
+  });
+
+  it('the push says whether to run; letting go gives the setting back', () => {
+    const c = new SteerController();
+    expect(c.update(frame(0, stick(0, false), { run: true }))).toEqual({
+      angle: ANGLE_W_YAW0,
+      run: false,
+      heartbeat: false,
+    });
+    expect(c.update(frame(GAP, stick(0, true), { run: false }))?.run).toBe(true);
+    expect(c.update(frame(2 * GAP, NONE, { run: false }))).toEqual({
+      angle: null,
+      run: false,
+      heartbeat: false,
+    });
+  });
+
+  it('a stick that is held still sends heartbeats only', () => {
+    const c = new SteerController();
+    c.update(frame(0, stick(0.3)));
+    expect(c.update(frame(GAP, stick(0.3)))).toBeNull();
+    expect(c.update(frame(STEER_HEARTBEAT_MS, stick(0.3)))?.heartbeat).toBe(true);
+  });
+
+  it('counts from the camera of now, and the camera does not follow it', () => {
+    const c = new SteerController();
+    c.update(frame(0, stick(0)));
+    expect(c.forward).toBe(false);
+    const turned = c.update(frame(GAP, stick(0), { cameraYaw: 0.5 }));
+    expect(turned?.angle).toBe(steerAngleOfHeading(0.5 + Math.PI));
+  });
+
+  it('after a click it counts again when the thumb means it: turned, back in the middle, or anew', () => {
+    const clicked = () => {
+      const c = new SteerController();
+      c.update(frame(0, stick(Math.PI - 0.1)));
+      c.suppressUntilKeysChange();
+      // A tremble, and over the seam of the circle.
+      expect(c.update(frame(GAP, stick(Math.PI + 0.1)))).toBeNull();
+      expect(c.steering).toBe(false);
+      return c;
+    };
+    const turned = stick(Math.PI - 0.11 - STICK_TURN);
+    expect(clicked().update(frame(500, turned))?.angle).toBeTypeOf('number');
+    const c = clicked();
+    expect(c.update(frame(500, NONE))).toBeNull();
+    expect(c.update(frame(600, stick(Math.PI)))?.angle).toBeTypeOf('number');
+  });
+
+  it('a stick that is still pushed counts again by itself once the order is over', () => {
+    const c = new SteerController();
+    c.update(frame(0, stick(0)));
+    c.suppressUntilKeysChange();
+    // The answer of the server is on its way, then the attack runs for a while.
+    expect(c.update(frame(100, stick(0)))).toBeNull();
+    expect(c.update(frame(50 + STICK_REST_MS, stick(0), { obeying: true }))).toBeNull();
+    expect(c.update(frame(9000, stick(0), { obeying: true }))).toBeNull();
+    expect(c.update(frame(8999 + STICK_REST_MS, stick(0)))).toBeNull();
+    expect(c.update(frame(9000 + STICK_REST_MS, stick(0)))?.angle).toBe(ANGLE_W_YAW0);
+    // The next order begins from the start.
+    c.suppressUntilKeysChange();
+    expect(c.update(frame(20000, stick(0)))).toBeNull();
+    expect(c.update(frame(20000 + STICK_REST_MS, stick(0)))?.angle).toBe(ANGLE_W_YAW0);
+  });
+
+  it('held keys wait for a change of their own as ever', () => {
+    const c = new SteerController();
+    c.update(frame(0, W));
+    c.suppressUntilKeysChange();
+    expect(c.update(frame(100, W))).toBeNull();
+    expect(c.update(frame(100 + 10 * STICK_REST_MS, W))).toBeNull();
+  });
+
+  it('knows what still runs beside the stick', () => {
+    const quiet = {
+      skills: { approach: null, castAt: () => null, rooted: () => false },
+      questCast: { viewAt: () => null },
+      players: new Map([[7, { moving: false }]]),
+      selfId: 7,
+    };
+    const none = { running: false };
+    const last = { last: 'attack' };
+    expect(isObeying(none, last, quiet, 0)).toBe(false);
+    expect(isObeying({ running: true }, last, quiet, 0)).toBe(true);
+    expect(isObeying(none, { last: 'travel' }, quiet, 0)).toBe(true);
+    expect(isObeying(none, last, { ...quiet, questCast: { viewAt: () => ({}) } }, 0)).toBe(true);
+    const players = new Map([[7, { moving: true }]]);
+    expect(isObeying(none, last, { ...quiet, players }, 0)).toBe(true);
+    for (const skills of [{ approach: {} }, { castAt: () => ({}) }, { rooted: () => true }])
+      expect(isObeying(none, last, { ...quiet, skills: { ...quiet.skills, ...skills } }, 0)).toBe(
+        true,
+      );
+  });
+
+  it('a click while the keys were held does not hold back a stick, nor the other way round', () => {
+    const c = new SteerController();
+    c.update(frame(0, W));
+    c.suppressUntilKeysChange();
+    expect(c.update(frame(GAP, stick(0)))?.angle).toBe(ANGLE_W_YAW0);
+    c.suppressUntilKeysChange();
+    expect(c.update(frame(3 * GAP, W))?.angle).toBe(ANGLE_W_YAW0);
   });
 });

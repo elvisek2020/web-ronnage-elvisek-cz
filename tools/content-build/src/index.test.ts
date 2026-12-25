@@ -80,6 +80,7 @@ describe('checkContent on the broken fixture', () => {
       ['i18n/cs.yaml', 'ui.players_online', 'must have an "other" branch'],
       ['i18n/cs.yaml', 'item.Bad_Key', 'key must be dotted snake_case'],
       ['i18n/cs.yaml', 'error.unauthorized', 'gendered wording "Nejsi přihlášen"'],
+      ['i18n/cs.yaml', 'touch.mob.nobody.name', 'stands in for "mob.nobody.name"'],
       ['mobs/ghost_hound.yaml', 'name_key', 'i18n key "mob.ghost_hound.name" is missing'],
       ['mobs/ghost_hound.yaml', 'level', 'exceeds balance xp_curve.max_level (10)'],
       ['mobs/ghost_hound.yaml', 'drop_table', 'unknown drop_tables reference'],

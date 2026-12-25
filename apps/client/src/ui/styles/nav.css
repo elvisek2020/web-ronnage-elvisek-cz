@@ -669,3 +669,27 @@
   color: var(--hud-accent);
   font-size: 0.9em;
 }
+
+/* --- fingers (M6.7) ---------------------------------------------------------------------------------------- */
+
+/* The place of a button is 44 px, the ring of the map and the name above keep their drawing. */
+html.is-touch .nav-minimap__controls {
+  gap: max(22px, calc(var(--tap) - 30px));
+}
+
+html.is-touch .nav-minimap__button {
+  position: relative;
+  width: 30px;
+  height: 30px;
+}
+
+html.is-touch .nav-minimap__button::before {
+  content: '';
+  position: absolute;
+  inset: calc(min(0px, 28px - var(--tap)) / 2);
+}
+
+html.is-touch .nav-minimap__button:active:not(:disabled) {
+  border-color: #ffe9ad;
+  background: rgb(217 180 90 / 40%);
+}

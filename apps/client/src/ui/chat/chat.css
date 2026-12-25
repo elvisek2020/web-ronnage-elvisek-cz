@@ -608,3 +608,120 @@ button.chat__name:focus-visible {
     transition: none;
   }
 }
+
+/*
+ * --- fingers (M6.7, docs/modules/client-touch.md „Chat“) ------------------------------------------------------
+ * Everything to tap is `--tap` high; the drawing inside may be smaller. Folded, the panel is its line for writing; the
+ * button at the end of the line shows and hides the panel and never moves, so the one in the header is not needed.
+ */
+html.is-touch .chat.chat--line {
+  width: var(--chat-w, 400px);
+  background: rgb(16 20 24 / 62%);
+}
+
+html.is-touch .chat--line .chat__bar {
+  border-top-color: transparent;
+}
+
+html.is-touch .chat__collapse {
+  display: none;
+}
+
+html.is-touch .chat__tab {
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding-inline: 8px;
+}
+
+html.is-touch .chat__bar {
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--tap);
+  padding: 0 0 0 6px;
+}
+
+/* The pill keeps its height, the place around it is full. */
+html.is-touch .chat__channel {
+  position: relative;
+  isolation: isolate;
+  min-width: var(--tap);
+  height: 100%;
+  padding-inline: 10px;
+  border-color: transparent;
+}
+
+html.is-touch .chat__channel::before {
+  content: '';
+  position: absolute;
+  inset: 8px 0;
+  z-index: -1;
+  border: 1px solid rgb(233 228 216 / 30%);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 25%);
+}
+
+html.is-touch .chat__input {
+  height: 100%;
+  text-overflow: ellipsis;
+}
+
+html.is-touch :is(.chat__gear, .chat__fold) {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hud-fg);
+}
+
+html.is-touch :is(.chat__gear, .chat__fold, .chat__channel, .chat__tab):active {
+  color: #ffe9ad;
+}
+
+html.is-touch :is(.chat__gear, .chat__fold) .icon {
+  width: 21px;
+  height: 21px;
+}
+
+/* Drawn anew with every line; the target of a touch has to stay. */
+.chat__fold > * {
+  pointer-events: none;
+}
+
+/* Lines nobody has seen. */
+.chat__fold > .chat__badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  font-weight: 700;
+}
+
+/* A name is one word in a line: its place is wider than the word, but no higher than the line, or a tap on the lower half of
+   a name would open the menu of whoever speaks in the next one. */
+html.is-touch button.chat__name {
+  position: relative;
+}
+
+html.is-touch button.chat__name::before {
+  content: '';
+  position: absolute;
+  inset: 0 -8px;
+}
+
+html.is-touch .chat__jump {
+  min-height: var(--tap);
+  padding-inline: 16px;
+}
+
+/* The menu of a player, the report and the settings of the chat. */
+html.is-touch :is(.chat-menu__item, .chat-report__choice, .chat-settings__choice) {
+  min-height: var(--tap);
+}

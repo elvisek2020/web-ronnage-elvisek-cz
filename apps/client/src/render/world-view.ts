@@ -11,6 +11,7 @@
 import type {
   ConBandRules,
   FxMoment,
+  NpcGuideEntry,
   WorldGuideWaystone,
   ZoneScene,
 } from '@ronnage/content-schema';
@@ -30,6 +31,8 @@ import {
   pickHit,
   plateOverPerson,
   preferObjectHit,
+  touchHit,
+  type PickCandidate,
 } from '../util/targeting';
 import type { QuestObjectRef } from '../quests/contracts';
 import { bakedNpcGuide, npcsOfZone } from '../npc/npc-guide';
@@ -146,6 +149,8 @@ export class WorldView {
   /** M6.3: the market people without names (render/townsfolk.ts). */
   private readonly townsfolk: Townsfolk;
   private readonly npcGuide = bakedNpcGuide();
+  /** The people of this zone in the order of their pick ids. */
+  private people: readonly NpcGuideEntry[] = [];
   private readonly personHover: PersonHover;
   private npcGate: NpcGate | null = null;
   private readonly floating: FloatingTexts;
@@ -200,7 +205,7 @@ export class WorldView {
   /** Throws when WebGL is unavailable. `quality` (M4.4) is the initial graphics profile. */
   constructor(
     private readonly container: HTMLElement,
-    t: Translate,
+    private readonly t: Translate,
     private quality: RenderQuality = DEFAULT_RENDER_QUALITY,
   ) {
     this.world = createWorldScene((key) => t(key));
@@ -311,6 +316,14 @@ export class WorldView {
   /** Of the last drawn frame, all its passes together. */
   renderStats(): ReturnType<RenderView['renderStats']> {
     return this.view.renderStats();
+  }
+
+  /** M6.7: what a tablet says about the picture: its scale now, whether that helps, how often and when it was lost. */
+  get picture(): Pick<
+    RenderView,
+    'resolutionScale' | 'strained' | 'picturesLost' | 'onPictureLost'
+  > {
+    return this.view;
   }
 
   /** Class tints from `GET /api/meta` (set before figures appear). */
@@ -530,7 +543,8 @@ export class WorldView {
         ? NO_WAYSTONES
         : (zoneGuideOf(bakedWorldGuide(), zone.id).waystones ?? NO_WAYSTONES);
     this.waystoneLabels.setStones(this.stones);
-    this.npcs.setPeople(npcsOfZone(this.npcGuide, zone.id ?? ''));
+    this.people = npcsOfZone(this.npcGuide, zone.id ?? '');
+    this.npcs.setPeople(this.people);
     // M4.15: a reconnection keeps the camera where the character stood.
     if (this.place.known) return;
     this.home.set(zone.spawnX, 0, zone.spawnZ);
@@ -638,12 +652,16 @@ export class WorldView {
    * nearer along the ray or the creature in front of it is a corpse (`preferLootHit`, M6.1 `preferObjectHit`). Only drops
    * the own character may pick up count: another player's protected drop would only earn a
    * `not_owner` rejection, so a click on it walks to the ground (or hits the creature) behind it.
+   *
+   * M6.7: `reachPx` = least radius of a thing on the screen, for a finger (`FINGER_REACH_PX`, docs/modules/client-touch.md):
+   * of the living creatures under it the nearest one on the screen, and where nothing is, what is near; 0 = a mouse.
    */
-  pick(ndcX: number, ndcY: number): number | null {
+  pick(ndcX: number, ndcY: number, reachPx = 0): number | null {
     this.raycaster.setFromCamera(this.ndc.set(ndcX, ndcY), this.view.camera);
     const { origin, direction } = this.raycaster.ray;
+    const mobs = [...this.mobs.pickCandidates()];
     const entity = pickHit(origin, direction, [
-      ...this.mobs.pickCandidates(),
+      ...mobs,
       ...this.players.pickCandidates(),
       ...this.npcs.pickCandidates(),
     ]);
@@ -660,6 +678,10 @@ export class WorldView {
       (id) => PICK_IDS.person.indexOf(id) !== null,
       () => this.layers.plateAt('object', ...this.clientPoint(ndcX, ndcY)),
     );
+    if (reachPx > 0 && hit !== null && this.mobs.snapshot(hit)?.dead === false) {
+      const under = mobs.filter((mob) => !isCorpse(mob.id) && pickHit(origin, direction, [mob]));
+      return touchHit(under, this.screenPoint(ndcX, ndcY), this.onPage) ?? hit;
+    }
     // What only stands there (a totem) counts only where nothing of the game is, itself or its plate.
     const last = pickHit(origin, direction, this.layers.candidates('last'));
     if (last && lastTakesClick(last, hit, entity, isCorpse, isPlayer)) return last.id;
@@ -670,8 +692,47 @@ export class WorldView {
       this.plateUnder(ndcX, ndcY) ??
       last?.id ??
       this.layers.plateAt('last', ...this.clientPoint(ndcX, ndcY)) ??
+      (reachPx > 0 ? this.pickNear(ndcX, ndcY, reachPx) : null) ??
       pickEntity(origin, direction, this.players.pickCandidates('bots'))
     );
+  }
+
+  /** What a finger meant that hit nothing. A corpse and what only stands there come after everything one can use, as in `pick`. */
+  private pickNear(ndcX: number, ndcY: number, reachPx: number): number | null {
+    const finger = this.screenPoint(ndcX, ndcY);
+    const near = (all: Iterable<PickCandidate>) => touchHit(all, finger, this.onPage, reachPx);
+    const mobs = [...this.mobs.pickCandidates()];
+    const isCorpse = ({ id }: PickCandidate) => this.mobs.snapshot(id)?.dead === true;
+    return (
+      near([
+        ...mobs.filter((mob) => !isCorpse(mob)),
+        ...this.players.pickCandidates(),
+        ...this.npcs.pickCandidates(),
+        ...this.loot.pickCandidates({ mineOnly: true }),
+        ...this.questObjects.pickCandidates(),
+        ...this.layers.candidates('object'),
+      ]) ?? near([...this.layers.candidates('last'), ...mobs.filter(isCorpse)])
+    );
+  }
+
+  /** Normalised device coordinates → px of the 3D view. */
+  private screenPoint(ndcX: number, ndcY: number): { x: number; y: number } {
+    const { width, height } = this.container.getBoundingClientRect();
+    return { x: ((ndcX + 1) / 2) * width, y: ((1 - ndcY) / 2) * height };
+  }
+
+  /** Where a point of the world is drawn (px of the 3D view), null = behind the camera; bound once. */
+  private readonly onPage = ({ x, y, z }: { x: number; y: number; z: number }) => {
+    const at = this.projected.set(x, y, z).project(this.view.camera);
+    return at.z <= 1 ? this.screenPoint(at.x, at.y) : null;
+  };
+
+  /** M6.7: the name of a thing one can use (`pick`), null = it has none here (creatures and players say their own). */
+  nameOf(id: number): string | null {
+    const person = PICK_IDS.person.indexOf(id);
+    const entry = person === null ? undefined : this.people[person];
+    if (entry) return this.t(entry.nameKey);
+    return this.loot.nameOf(id) ?? this.questObjects.nameOf(id) ?? this.layers.nameOf(id);
   }
 
   private clientPoint(ndcX: number, ndcY: number): readonly [x: number, y: number] {
@@ -695,6 +756,11 @@ export class WorldView {
   setNpcGate(gate: NpcGate | null): void {
     this.npcGate = gate;
     this.npcs.setGate(gate);
+  }
+
+  /** M6.7: every drop shows its label, as while `Alt` is held. */
+  setAllDropLabels(shown: boolean): void {
+    this.loot.setAltHeld(shown);
   }
 
   /** A drop the own character may take lies near a point (it wins over talking, key `G`). */

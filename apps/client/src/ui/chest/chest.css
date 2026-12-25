@@ -357,54 +357,37 @@
 }
 /* The whole chest and the whole bag without scrolling; a finger needs bigger places. */
 @container rl-room (min-width: 1100px) and (max-width: 1299px) {
-  .chest-window:not(.is-touch) .shop-wares .shop-grid {
+  html:not(.is-touch) .chest-window .shop-wares .shop-grid {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
-  .chest-window:not(.is-touch) .shop-bag .shop-grid {
+  html:not(.is-touch) .chest-window .shop-bag .shop-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 @container rl-room (min-width: 1240px) and (max-width: 1299px) {
-  .chest-window:not(.is-touch) .shop-wares .shop-grid {
+  html:not(.is-touch) .chest-window .shop-wares .shop-grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
-  .chest-window:not(.is-touch) .shop-bag .shop-grid {
+  html:not(.is-touch) .chest-window .shop-bag .shop-grid {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 }
 /* --- a finger ------------------------------------------------------------------------------------------------------------ */
-/* Nothing to press is lower than 44 px on the screen, whatever the size of the interface. The keys of a keyboard are of no use. */
-.chest-window.is-touch {
-  --tap: max(36px, calc(44px / var(--ui-scale, 1)));
-}
-.is-touch .rl-tab,
-.is-touch .chest-search,
-.is-touch .chest-gold,
-.is-touch .chest-tools .rl-btn,
-.is-touch .chest-quick .rl-btn,
-.is-touch .deal-actions .rl-btn {
+/* What all windows share (`--tap`, tabs, counts, no key caps) is in ../touch/touch.css. */
+html.is-touch .chest-search,
+html.is-touch .chest-gold,
+html.is-touch .chest-tools .rl-btn,
+html.is-touch .chest-quick .rl-btn {
   min-height: var(--tap);
 }
-.is-touch .rl-close,
-.is-touch .chest-search__wipe,
-.is-touch .deal-qty__step button,
-.is-touch .deal-qty__quick button,
-.is-touch .chest-sums__all button {
+html.is-touch .chest-search__wipe,
+html.is-touch .chest-sums__all button {
   min-width: var(--tap);
   min-height: var(--tap);
 }
-.is-touch
-  .deal-qty
-  :is(.deal-qty__step, .deal-qty__step input, .deal-qty__quick, .deal-qty__quick button) {
-  flex: 1 1 auto;
-}
-.is-touch .shop-keys,
-.is-touch .rl-key {
-  display: none;
-}
-@container rl-room (max-width: 1299px) {
-  .is-touch .shop-wares .shop-grid,
-  .is-touch .shop-bag .shop-grid {
+@container rl-room (max-width: 1499px) {
+  .is-touch .chest-window .shop-wares .shop-grid,
+  .is-touch .chest-window .shop-bag .shop-grid {
     grid-template-columns: repeat(auto-fill, minmax(max(44px, var(--tap)), 1fr));
   }
 }

@@ -26,6 +26,8 @@ klik naopak zruší klávesy.
 | `R`                                  | `run_toggle`                        | běh a chůze, platí i pro klávesy (`run_factor`, bojová prodleva) |
 | `←`/`→` (do 20261223.1845 i `Q`/`E`) | `camera_left` / `camera_right`      | otáčení kamery                                                   |
 
+Prst má místo kláves páčku ([client-touch.md](client-touch.md#páčka)), viz „Páčka“ níž.
+
 Všechny klávesy jdou přenastavit (nastavení → Ovládání). Protilehlé klávesy se ruší (`W`+`S` =
 stát). Puštění všech kláves postavu zastaví. Klávesy nefungují v textovém poli, s otevřeným
 překryvem, herní nabídkou, mrtvou postavou ani bez spojení. Od M4.16 postava běží sama a držení běhu
@@ -61,6 +63,18 @@ cos yaw) · d`), světový směr jako `PlayerState.heading` (0 = +Z, π/2 = +X).
   řízení se složkou dopředu (`W`, `W`+`A`, `W`+`D`), když hráč neotáčí kamerou a neotáčel ji
   poslední 1 s (`CAMERA_FOLLOW_GRACE_S`). Cílový úhel = směr + π, rychlost 2,5 1/s, mrtvá zóna 2°.
   Hráčovo otáčení má vždy přednost.
+
+### Páčka (M6.7)
+
+`MoveAxes` nese kromě směru nepovinné `run`. Vyplňuje ho jen páčka: podle vychýlení řekne, jestli postava jde, nebo běží, a do puštění má přednost
+před volbou hráče. **Podle `run` řadič pozná páčku** (`axes.run !== undefined`) a chová se u ní jinak než u kláves ve třech věcech:
+
+- **Směr kamery se nezamyká.** Úhel se počítá od kamery, jak právě stojí, v každém snímku.
+- **Kamera se za postavou nedotáčí** (`forward` je vždy `false`). Měnila by směr a směr zase ji.
+- **Potlačení ruší otočení o 30°** (`STICK_TURN`). Ťuknutí, útok nebo sesílání u kláves platí do změny držené sady. Páčka je jediný „klíč“, který se
+  chvěje pořád, proto se počítá úhel od chvíle, kdy ji něco přebilo; zruší ho i návrat do středu a puštění.
+
+Slučování, heartbeat, `null` na konci i predikce jsou společné. Druhý záměr s jiným `run` je nový `seq`, jako při přepnutí běhu.
 
 ## Odesílání (`SteerController`)
 
@@ -169,7 +183,7 @@ přehled ovládání zůstává v Nastavení → Ovládání.
 ## Testy
 
 `input/steer-keys.test.ts` (8 směrů × 4 úhly kamery), `input/steer-controller.test.ts` (zamykání,
-slučování, heartbeat, potlačení, restart, reset), `input/world-keys.test.ts` (`moveChanged`),
+slučování, heartbeat, potlačení, restart, reset, páčka), `input/world-keys.test.ts` (`moveChanged`),
 `settings/settings-store.test.ts` (migrace v2 → v3), `render/self-motion-steer.test.ts` (vstup,
 doznívání odchylky, skok, `null` záměr, ukončující potvrzení, pojistka, zeď),
 `render/camera-follow.test.ts` (pravidla a `followYaw`), `render/zone-collision.test.ts`,

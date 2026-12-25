@@ -96,7 +96,7 @@
 /* First in the world screen: it dims the world, never a widget of the HUD. */
 .rl-scrim {
   position: absolute;
-  inset: 0;
+  inset: var(--whole-page, 0);
   background: radial-gradient(
     ellipse 85% 80% at 50% 45%,
     rgb(5 6 8 / 50%) 0%,
@@ -1278,4 +1278,9 @@
   to {
     transform: rotate(405deg);
   }
+}
+
+/* --- fingers (M6.7) --- the sizes are in ../touch/touch.css; a row that was tapped last does not stay lit by its hover. */
+html.is-touch .rl-btn--primary:hover:not([aria-disabled='true'], :active) {
+  background: linear-gradient(180deg, #f6e1a4 0%, #d6ae58 42%, #b1873b 58%, #cba452 100%);
 }

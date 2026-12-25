@@ -1,0 +1,476 @@
+#!/usr/bin/env node
+// Local check of the touch control in the Chrome of this computer; not part of CI (docs/touch-tools.md).
+//
+//   node tools/touch-check/check.mjs                         every size and scene, a list of what is wrong
+//   node tools/touch-check/check.mjs --sizes 11,13 --scenes hud,bag --out <folder>
+//   node tools/touch-check/check.mjs --mouse --still --tree <folder> --out <folder>   pictures to compare
+//   node tools/touch-check/check.mjs --fingers               taps, two fingers, a skill under a resting finger
+//
+// `--strict` ends with 1 when something is too small, outside, covered or names a key.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { withChrome } from './chrome.mjs';
+import { newPlayer, say, sleep, startLab, TREE } from './lab/lab.mjs';
+import { LEAST_PX, MEASURE, MOVING, STILL } from './measure.mjs';
+
+/** Pages of iPads in Safari and on the home screen (docs/milestones/M6.7.md §3), then computers. */
+const TOUCH_SIZES = {
+  13: [1373, 889],
+  '13-home': [1376, 1000],
+  11: [1210, 702],
+  '11-air': [1180, 677],
+  mini: [1133, 612],
+  portrait: [834, 1078],
+};
+const MOUSE_SIZES = { 1920: [1920, 1080], 1440: [1440, 900], 1280: [1280, 720], 1024: [1024, 768] };
+
+const { values: options } = parseArgs({
+  options: {
+    tree: { type: 'string', default: TREE },
+    port: { type: 'string', default: '5870' },
+    out: { type: 'string' },
+    sizes: { type: 'string' },
+    scenes: { type: 'string' },
+    'ui-scale': { type: 'string', default: '1' },
+    quality: { type: 'string', default: 'low' },
+    mouse: { type: 'boolean', default: false },
+    still: { type: 'boolean', default: false },
+    fingers: { type: 'boolean', default: false },
+    strict: { type: 'boolean', default: false },
+  },
+});
+const SIZES = options.mouse ? MOUSE_SIZES : TOUCH_SIZES;
+
+/** Beside the keeper of the chests in Lipovec, with things for the bag, the shop and the chest. */
+const PLACE = {
+  x: 65,
+  z: 121,
+  level: 8,
+  gold: 500,
+  things: [
+    ['item.healing_draught', 12],
+    ['item.alder_root', 120],
+    ['item.beetle_shell_shard', 7],
+    ['item.boar_hide', 12],
+    ['item.boar_tusk_mace', 1],
+  ],
+};
+
+const WINDOW =
+  '.npc-dialogue, .shop-window, .chest-window, .quest-window, .fame-window, .character-window:not([hidden])';
+const closeWindow = async (page) => {
+  for (let n = 0; n < 4; n++) {
+    const close = await page.at('.rl-close, [data-testid="character-window-close"]');
+    if (!close) return;
+    await page.press(close);
+    await sleep(500);
+  }
+};
+const menuButton = (id) => async (page) => {
+  await page.pressOn(`[data-testid="hud-menu-${id}"]`);
+};
+const overlayGone = async (page) => {
+  await page.key('Escape');
+  await sleep(500);
+};
+/** A tap on the words above somebody or something; the character walks there first. */
+const plate = async (page, text, opened) => {
+  for (let n = 0; n < 4; n++) {
+    await page.pressOn('[class*="plate"]', text);
+    const shown = await page.until(page.probe(opened, ''), text, 6000).catch(() => false);
+    if (shown) return;
+  }
+  throw new Error(`nobody opened at ${text}`);
+};
+
+const panelOf = (words) => async (page) => {
+  await page.pressOn('.title__menu button', words);
+};
+
+/** Somewhere else in Lipovec, and back again (`PLACE`). */
+const goTo = (x, z) => lab.control(`await lab.move(${x}, ${z})`);
+const goBack = () => goTo(PLACE.x, PLACE.z);
+
+/** Nobody is signed in yet. */
+const SIGNED_OUT = {
+  login: async (page) => {
+    await page.pressOn('.title__menu button');
+    await page.until(page.probe('.tabs__tab', ''), 'the login');
+  },
+  register: (page) => page.pressOn('.tabs__tab', 'Registrace'),
+};
+/** Before the world, one after the other. */
+const EARLY = {
+  title: {
+    open: (page) => page.until(page.probe('.title__menu button', ''), 'the title'),
+  },
+  news: { open: (page) => page.pressOn('.title__news'), close: overlayGone },
+  about: { open: panelOf('O hře'), close: overlayGone },
+  logout: { open: panelOf('Odhlásit'), close: overlayGone },
+  lobby: {
+    open: async (page) => {
+      await page.pressOn('.title__menu button');
+      await page.until(page.probe('button', 'Vstoupit do světa'), 'the lobby');
+    },
+  },
+  delete: { open: (page) => page.pressOn('.lobby-list__delete'), close: overlayGone },
+  create: {
+    open: (page) => page.pressOn('.lobby-new'),
+    close: async (page) => {
+      await page.js(`document.querySelector('.lobby__way-back').scrollIntoView()`);
+      await page.pressOn('.lobby__way-back');
+    },
+  },
+};
+/** In a small room the bag is a tab of the window. */
+const showBag = async (page) => {
+  if (await page.at('.shop-tab--bag')) await page.pressOn('.shop-tab--bag');
+};
+const settingsTab = (tab) => ({
+  open: async (page) => {
+    await WORLD.settings.open(page);
+    await page.pressOn(`[data-tab="${tab}"].settings__tab`);
+  },
+  close: (page) => WORLD.settings.close(page),
+});
+const WORLD = {
+  // The name of the place has gone by then.
+  hud: { open: () => sleep(5000) },
+  bag: { open: menuButton('character'), close: closeWindow },
+  'bag-thing': {
+    open: async (page) => {
+      await menuButton('character')(page);
+      await page.pressOn('.character-window__grid .inv-slot[data-rarity]');
+    },
+    close: closeWindow,
+  },
+  'bag-worn': {
+    open: async (page) => {
+      await menuButton('character')(page);
+      await page.pressOn('.character-window__grid .inv-slot', 'Palcát');
+    },
+    close: closeWindow,
+  },
+  'bag-destroy': {
+    open: async (page) => {
+      await menuButton('character')(page);
+      await page.pressOn('.character-window__grid .inv-slot[data-rarity]');
+      await page.pressOn('.cw-bag__destroy');
+    },
+    close: async (page) => {
+      await overlayGone(page);
+      await closeWindow(page);
+    },
+  },
+  skills: { open: menuButton('skills'), close: menuButton('skills') },
+  quests: { open: menuButton('quests'), close: closeWindow },
+  map: { open: menuButton('map'), close: overlayGone },
+  menu: { open: (page) => page.pressOn('[data-testid="hud-menu-button"]'), close: overlayGone },
+  settings: {
+    open: async (page) => {
+      await page.pressOn('[data-testid="hud-menu-button"]');
+      await page.pressOn('.overlay button', 'Nastavení');
+    },
+    close: async (page) => {
+      await overlayGone(page);
+      await overlayGone(page);
+    },
+  },
+  'settings-audio': settingsTab('audio'),
+  'settings-interface': settingsTab('interface'),
+  'settings-controls': settingsTab('controls'),
+  'settings-camera': settingsTab('camera'),
+  feedback: {
+    open: async (page) => {
+      await page.pressOn('[data-testid="hud-menu-button"]');
+      await page.pressOn('.overlay button', 'Zpětná vazba');
+    },
+    close: async (page) => {
+      await overlayGone(page);
+      await overlayGone(page);
+    },
+  },
+  // The card of the first steps at its first text, started again from the settings.
+  'first-steps': {
+    open: async (page) => {
+      await WORLD.settings.open(page);
+      await page.pressOn('[data-tab="controls"].settings__tab');
+      await page.js(`document.querySelector('.settings__guide button').scrollIntoView()`);
+      await page.pressOn('.settings__guide button');
+      await WORLD.settings.close(page);
+    },
+    close: (page) => page.pressOn('.tutorial-panel__dismiss'),
+  },
+  talk: { open: (page) => plate(page, 'Hedvika', '.npc-dialogue'), close: closeWindow },
+  shop: {
+    open: async (page) => {
+      await plate(page, 'Hedvika', '.npc-dialogue');
+      await page.pressOn('.dlg-tab[data-tab="shop"]');
+      await page.until(page.probe('.shop-window', ''), 'the shop');
+    },
+    close: closeWindow,
+  },
+  'shop-sale': {
+    open: async (page) => {
+      await WORLD.shop.open(page);
+      await showBag(page);
+      await page.pressOn('[data-testid="sale-open"]');
+      // The last tap takes a thing out again: nothing of it may stay lit.
+      for (const thing of ['Léčivý odvar', 'Olšový kořen', 'Palcát', 'Kančí kůže'])
+        await page.pressOn('.shop-bag .shop-cell', thing);
+    },
+    close: closeWindow,
+  },
+  chest: { open: (page) => plate(page, 'Úschova', '.chest-window'), close: closeWindow },
+  'chest-thing': {
+    open: async (page) => {
+      await plate(page, 'Úschova', '.chest-window');
+      await showBag(page);
+      await page.pressOn('.chest-window .shop-bag .shop-cell.drag-source');
+    },
+    close: closeWindow,
+  },
+  'chest-gold': {
+    open: async (page) => {
+      await plate(page, 'Úschova', '.chest-window');
+      await page.pressOn('.chest-window [role="tab"]', 'polečná');
+      await page.pressOn('.chest-window [data-testid="chest-gold"]');
+    },
+    close: closeWindow,
+  },
+  stone: {
+    open: async (page) => {
+      await goTo(70, 124);
+      await page.until(page.probe('.travel-panel', ''), 'the panel of the stone');
+    },
+    close: goBack,
+  },
+  fame: {
+    open: async (page) => {
+      await goTo(72, 139);
+      await plate(page, 'Síň slávy', '.fame-window');
+    },
+    close: async (page) => {
+      await closeWindow(page);
+      await goBack();
+    },
+  },
+  offer: {
+    open: async (page) => {
+      await goTo(64, 129);
+      await plate(page, 'Matěj', '.npc-dialogue');
+      // The window takes nothing in its first moment.
+      await sleep(900);
+      await page.pressOn('.npc-dialogue .rl-choice');
+    },
+    close: async (page) => {
+      await closeWindow(page);
+      await goBack();
+    },
+  },
+  'map-stone': {
+    open: async (page) => {
+      await WORLD.stone.open(page);
+      await menuButton('map')(page);
+    },
+    close: async (page) => {
+      await overlayGone(page);
+      await goBack();
+    },
+  },
+  // The character has a quest from here on: always the last one.
+  'quests-task': {
+    open: async (page) => {
+      await WORLD.offer.open(page);
+      await sleep(900);
+      await page.pressOn('.npc-dialogue .rl-btn', 'Přijmout');
+      await sleep(900);
+      await closeWindow(page);
+      await menuButton('quests')(page);
+      // It belongs to the first chapter, the window opens with the next one.
+      await page.pressOn('.twig__button');
+      await page.pressOn('.jr-row', 'První kroky');
+    },
+    close: async (page) => {
+      await closeWindow(page);
+      await goBack();
+    },
+  },
+};
+
+const chosen = (all, names) => {
+  if (names === undefined) return Object.keys(all);
+  const picked = names.split(',');
+  const unknown = picked.filter((name) => !(name in all));
+  if (unknown.length > 0)
+    throw new Error(`unknown: ${unknown.join(', ')} (there is ${Object.keys(all).join(', ')})`);
+  return picked;
+};
+
+async function enterWorld(page, base, name) {
+  const player = newPlayer(name === undefined ? {} : { name });
+  await page.goto(`${base}/version.json`);
+  await sleep(300);
+  const id = await page.js(player.script);
+  await lab.control(`return lab.prepare(${JSON.stringify(id)}, ${JSON.stringify(PLACE)})`);
+  const settings = {
+    version: 7,
+    graphics: { quality: options.quality },
+    interface: { uiScale: Number(options['ui-scale']) },
+  };
+  await page.js(
+    `localStorage.setItem('ronnage.settings.v1', ${JSON.stringify(JSON.stringify(settings))})`,
+  );
+}
+const inWorld = (page) =>
+  page.until(
+    `globalThis.__ronnageRender?.view?.self?.x > 0 && ${page.probe('[class*="plate"]', '')}`,
+    'the world',
+    90_000,
+  );
+
+let wrong = 0;
+/** What was said of this size already: the HUD stands under most windows. */
+let said = new Set();
+async function look(page, size, scene) {
+  if (options.out) {
+    if (options.still) await page.js(STILL);
+    await page.js('document.activeElement?.blur()');
+    await sleep(100);
+    await page.picture(join(options.out, `${size}-${scene}.png`));
+    await page.js(MOVING);
+  }
+  if (options.mouse || options.still) return;
+  const { small, outside, covered, keys } = await page.js(MEASURE);
+  const count = small.length + outside.length + covered.length + keys.length;
+  wrong += count;
+  say(`${size} ${scene}: ${count === 0 ? 'in order' : ''}`);
+  const list = (title, lines) => {
+    const fresh = lines.filter((line) => !said.has(line));
+    for (const line of fresh) said.add(line);
+    const known = lines.length - fresh.length;
+    if (lines.length > 0)
+      say(`  ${title} (${lines.length}${known ? `, ${known} known` : ''}): ${fresh.join('; ')}`);
+  };
+  list(`under ${LEAST_PX} px`, small);
+  list('outside the page', outside);
+  list('covered', covered);
+  list('names a key or a mouse', keys);
+}
+
+/** The pictures of one size: before the world, then every window of it. */
+async function visit(page, size, scenes) {
+  said = new Set();
+  // The same name in every run, so that two runs can be compared.
+  const letter = String.fromCharCode(97 + Object.keys(SIZES).indexOf(size));
+  if (Object.keys(SIGNED_OUT).some((scene) => scenes.includes(scene))) {
+    await page.goto(lab.base);
+    for (const [scene, open] of Object.entries(SIGNED_OUT)) {
+      await open(page);
+      await sleep(900);
+      if (scenes.includes(scene)) await look(page, size, scene);
+    }
+  }
+  await enterWorld(page, lab.base, `Dotekov${letter}`);
+  await page.goto(`${lab.base}/?debug=render`);
+  for (const [scene, { open, close }] of Object.entries(EARLY)) {
+    const wanted = scenes.includes(scene);
+    // The way to the world leads through these two.
+    if (!wanted && scene !== 'title' && scene !== 'lobby') continue;
+    await open(page);
+    if (wanted) {
+      await sleep(900);
+      await look(page, size, scene);
+    }
+    await close?.(page);
+  }
+  await page.pressOn('button', 'Vstoupit do světa');
+  await inWorld(page);
+  await sleep(1500);
+  for (const [scene, { open, close }] of Object.entries(WORLD)) {
+    if (!scenes.includes(scene)) continue;
+    try {
+      await open(page);
+      await sleep(900);
+      await look(page, size, scene);
+      await close?.(page);
+    } catch (error) {
+      wrong += 1;
+      say(`${size} ${scene}: FAILED ${error.message}`);
+      await closeWindow(page);
+    }
+    await page.until(`!${page.probe(WINDOW, '')}`, 'no window', 5000).catch(() => undefined);
+  }
+}
+
+/** What fingers do: one line per question, for a person to read. */
+async function fingers(page, [width, height]) {
+  await enterWorld(page, lab.base);
+  await page.goto(`${lab.base}/?debug=render`);
+  await page.pressOn('.title__menu button');
+  await page.pressOn('button', 'Vstoupit do světa');
+  await inWorld(page);
+  await sleep(1500);
+  // Bare ground left below the character.
+  const x = width * 0.42;
+  const y = height * 0.66;
+  const state = () =>
+    page.js(`(() => { const { view } = __ronnageRender; return { yaw: view.rig.currentYaw,
+      x: view.self?.x ?? 0, z: view.self?.z ?? 0, zoom: visualViewport.scale }; })()`);
+  const moved = (a, b) => Math.hypot(a.x - b.x, a.z - b.z).toFixed(1);
+  const turned = (a, b) => (b.yaw - a.yaw).toFixed(2);
+  let before = await state();
+  await page.fingers([[0, x, y], [400, x + 160, y]]); // prettier-ignore
+  await sleep(800);
+  let after = await state();
+  say(`one dragged finger: walked ${moved(before, after)} m, turned ${turned(before, after)}`);
+  before = after;
+  await page.fingers([[0, x, y], [500, x + 160, y]], [[30, x + 90, y], [500, x + 250, y]]); // prettier-ignore
+  await sleep(800);
+  after = await state();
+  say(
+    `two dragged fingers: walked ${moved(before, after)} m, turned ${turned(before, after)}, page zoom ${after.zoom}`,
+  );
+  await page.js(
+    `globalThis.__clicks = 0; document.querySelector('.action-bar').addEventListener('click', () => __clicks++, true)`,
+  );
+  const slot = await page.at('.action-slot');
+  before = await state();
+  await page.fingers([[0, x, y], [900, x, y]], [[300, slot.x, slot.y], [360, slot.x, slot.y]]); // prettier-ignore
+  await sleep(1200);
+  after = await state();
+  say(
+    `a slot tapped while a finger rests on the world: ${await page.js('__clicks')} clicks, walked ${moved(before, after)} m`,
+  );
+  before = after;
+  await page.press({ x, y });
+  await sleep(1500);
+  say(`a tap on the ground: walked ${moved(before, await state())} m`);
+}
+
+if (options.out) mkdirSync(options.out, { recursive: true });
+const sizes = chosen(SIZES, options.sizes);
+const scenes = chosen({ ...SIGNED_OUT, ...EARLY, ...WORLD }, options.scenes);
+const lab = await startLab({ tree: options.tree, port: Number(options.port) });
+try {
+  await withChrome(async (browser) => {
+    for (const size of sizes) {
+      const [width, height] = SIZES[size];
+      const page = await browser.page({ width, height, touch: !options.mouse });
+      try {
+        if (options.fingers) await fingers(page, SIZES[size]);
+        else await visit(page, size, scenes);
+      } finally {
+        if (page.errors.length > 0) {
+          wrong += page.errors.length;
+          say(`${size} errors of the page: ${[...new Set(page.errors)].join('\n  ')}`);
+        }
+        await page.close();
+      }
+    }
+  });
+} finally {
+  await lab.stop();
+}
+if (options.strict && wrong > 0) process.exitCode = 1;

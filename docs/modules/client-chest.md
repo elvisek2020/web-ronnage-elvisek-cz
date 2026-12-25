@@ -67,7 +67,7 @@ Do 860 px šířky ukazuje počet míst jen otevřená záložka (při hledání
 | `F` a mezerník u správce                    | vždycky rozhovor, nikdy truhla                                                                     |
 | `1`–`0`, WASD, klik do světa                | svět, jako v obchodu                                                                               |
 
-- **Prst:** `is-touch` (dotykové zařízení, nebo první dotyk) zvětší vše, na co se ťuká, aspoň na 44 px a schová klávesy. V mřížce vyšší než okno (`is-long`) prst nahoru a dolů posouvá a do strany bere věc (`finger: 'aside'`
+- **Prst:** v dotykovém režimu (`html.is-touch`, [client-touch.md](client-touch.md)) má vše, na co se ťuká, aspoň 44 px a znaky kláves zmizí. V mřížce vyšší než okno (`is-long`) prst nahoru a dolů posouvá a do strany bere věc (`finger: 'aside'`
   v [client-hud.md](client-hud.md) „Přetahování“), kterou pak jde nést kamkoli; jinak táhne všemi směry. Dlouhý stisk není pravé tlačítko.
 - Z truhly nic nespadne na lištu akcí: `DragPayload.entry` je `null`. Zavřené okno tažení ukončí.
 

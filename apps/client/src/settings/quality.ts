@@ -7,7 +7,7 @@ import {
   usesCanvasAntialias,
   type RenderQuality,
 } from '../render/render-quality';
-import { clientSystem } from '../desktop/client-system';
+import { isTablet } from '../desktop/client-system';
 import { DEFAULT_SETTINGS, QUALITY_PRESETS, type QualityPreset } from './settings-schema';
 
 /** Preset → renderer values (spec §4.3 table; `high` = the renderer before M4.4). */
@@ -59,7 +59,8 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
     }),
     medium: Object.freeze({
       // M6.2 round 1: pixel ratio 1 (FXAA smooths the edges; the dynamic resolution of the
-      // renderer scales further down to 0.75 when the frame rate drops below 55 fps).
+      // renderer scales further down to 0.75 when the frame rate drops below 55 fps, M6.7: and for
+      // fingers up to 1.25 while there is room).
       pixelRatioCap: 1,
       antialias: true,
       shadows: true,
@@ -113,11 +114,7 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
  * screen is a computer.
  */
 export function firstQuality(client: { userAgent: string; maxTouchPoints: number }): QualityPreset {
-  const tablet =
-    client.maxTouchPoints > 1 &&
-    clientSystem(client).kind === 'other' &&
-    !/X11|CrOS|Windows/.test(client.userAgent);
-  return tablet ? 'medium' : DEFAULT_SETTINGS.graphics.quality;
+  return isTablet(client) ? 'medium' : DEFAULT_SETTINGS.graphics.quality;
 }
 
 export function qualityProfile(preset: QualityPreset): RenderQuality {
@@ -128,6 +125,11 @@ export function qualityProfile(preset: QualityPreset): RenderQuality {
 export function nextQualityPreset(preset: QualityPreset): QualityPreset {
   const index = QUALITY_PRESETS.indexOf(preset);
   return QUALITY_PRESETS[(index + 1) % QUALITY_PRESETS.length] ?? 'high';
+}
+
+/** M6.7: the preset one step cheaper, null = there is none (`ui/touch/slow-offer.ts`). */
+export function lowerQuality(preset: QualityPreset): QualityPreset | null {
+  return QUALITY_PRESETS[QUALITY_PRESETS.indexOf(preset) - 1] ?? null;
 }
 
 /**

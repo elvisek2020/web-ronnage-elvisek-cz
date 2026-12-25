@@ -482,7 +482,7 @@
   );
   /* M4.9: 190 px keeps the lowered bottom cluster clear (gauges.css: bottom 40 px, 48 px while
      stacked, gauge 102 px, one effect icon row 32 px, 6 px gap); it was 220 px. */
-  max-height: max(12em, calc(100vh / var(--ui-scale, 1) - var(--skills-top) - 190px));
+  max-height: max(12em, calc(var(--hud-height, 100vh) - var(--skills-top) - 190px));
   padding: 10px 12px 12px;
   overflow-y: auto;
   border-top: 3px solid var(--hud-accent);
@@ -771,4 +771,35 @@
   .effect-icon__drain {
     transition: none;
   }
+}
+
+/* --- the book for a finger (M6.7) --- */
+
+/* Over the round buttons (4, touch/action-grid.css): with a large interface they reach under the book and lay on its ×. */
+html.is-touch .hud__skills {
+  z-index: 5;
+}
+
+/* The × stays in reach, however far the book is scrolled. */
+html.is-touch .skill-book__head {
+  position: sticky;
+  z-index: 1;
+  top: -10px;
+  margin: -10px -12px 0;
+  padding: 6px 6px 2px 12px;
+  background: rgb(16 20 24 / 97%);
+}
+
+html.is-touch .skill-book__close {
+  width: var(--tap);
+  height: var(--tap);
+}
+
+html.is-touch .skill-book__icon:not(.skill-book__icon--still) {
+  width: var(--tap);
+  height: var(--tap);
+}
+
+html.is-touch .skill-book__card {
+  grid-template-columns: var(--tap) minmax(0, 1fr);
 }

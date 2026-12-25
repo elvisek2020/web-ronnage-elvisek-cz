@@ -1,0 +1,97 @@
+/*
+ * What moves while the software keyboard is up (docs/modules/client-touch.md „Klávesnice“): only what one writes into.
+ * The bar, the round buttons and the world stay where they are, under the keyboard. `--kb` is in real px, the HUD is
+ * zoomed.
+ */
+html.has-keyboard {
+  --kb-local: calc(var(--kb) / var(--ui-scale, 1));
+}
+
+/* `in-chat` (keyboard.ts): a count written in the shop does not call the chat. Not `:focus-within`: that ends before the
+   click of the tap that takes the focus, and the button would jump away from under the finger. */
+html.has-keyboard.in-chat .hud__left {
+  bottom: calc(var(--kb-local) + 8px - var(--safe-b));
+  z-index: 8;
+}
+
+/* Three lines between the tabs and the field: over the keyboard there is little left of the world. It takes no less, an 11″
+   gives the place of the status box. `--chat-w` stays, the bar follows it. */
+html.has-keyboard.in-chat .hud__left > .hud__chat {
+  flex: 0 0 min(var(--chat-h), 158px);
+}
+
+/* On its side there is no room for the first steps as well; they wait for the end of the sentence. */
+@media (orientation: landscape) {
+  html.has-keyboard.in-chat .hud__left > .hud__tutorial {
+    display: none;
+  }
+}
+
+html.has-keyboard.in-chat .hud__left .chat:not(.chat--collapsed) {
+  width: 560px;
+}
+
+/* On an 11″ the panel lies over the status box. */
+html.has-keyboard.in-chat .hud__left .chat {
+  background: rgb(16 20 24 / 94%);
+}
+
+/* On an iPad mini the tracked quest may stand in the chat: there it would take the lines (quests/tracker-place.ts). */
+html.has-keyboard.in-chat .hud__chat .quest-tracker[data-place='dock'] {
+  display: none;
+}
+
+@media (width < 1240px) {
+  html.has-keyboard.in-chat .hud__left .chat:not(.chat--collapsed) {
+    width: 480px;
+  }
+}
+
+/* A window with a field stands in what the keyboard leaves free (274 to 402 px on its side) and scrolls inside. */
+html.has-keyboard .hud__overlays,
+html.has-keyboard .screen--center {
+  bottom: var(--kb-local);
+}
+
+/* What comes into view brings its label and, when there is room, the button under it. */
+html.has-keyboard .screen--center :is(input, textarea) {
+  scroll-margin: 30px 0 60px;
+}
+
+/* The sign-in: without the logo both fields and the button fit above the keyboard of the smallest iPad. */
+html.has-keyboard .screen--center.screen--shell {
+  padding-block: 8px;
+}
+
+html.has-keyboard .screen--center.screen--shell > .panel {
+  padding-block: 8px 14px;
+}
+
+html.has-keyboard
+  .screen--center.screen--shell
+  > .panel
+  > :is(.panel__title--logo, .panel__subtitle) {
+  display: none;
+}
+
+html.has-keyboard .screen--center.screen--shell > .panel > .tabs {
+  margin-bottom: 8px;
+}
+
+html.has-keyboard .overlay__dialog {
+  max-height: min(60em, calc(100dvh / var(--ui-scale, 1) - var(--kb-local) - 16px));
+  padding-block: 0.7em;
+}
+
+html.has-keyboard .overlay__dialog .shell-panel__title {
+  margin-bottom: 0.2em;
+}
+
+html.has-keyboard .overlay__dialog .shell-panel__actions {
+  margin-top: 0.6em;
+}
+
+/* Whole in the box that scrolls, so the last line one writes is always seen. */
+html.has-keyboard .overlay__dialog textarea {
+  max-height: max(70px, calc(100dvh / var(--ui-scale, 1) - var(--kb-local) - 170px));
+}

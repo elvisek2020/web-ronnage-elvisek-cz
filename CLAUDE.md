@@ -98,6 +98,8 @@ Základ:
   `CI=true pnpm vitest run --project client app-trace golden --maxWorkers=2` (skutečný klient bez obrazu, asi 1,9 GB paměti),
   `CI=true pnpm vitest run golden` (všechny seznamy: zprávy, metriky, pole Schema, pořadí háčků, povrchy, id výběru).
   Červený záznam je změněné chování, ne starý soubor: nejdřív důvod pro **každý** řádek, teprve pak `-u`, nikdy naslepo.
+- `node tools/touch-check/check.mjs` a `node tools/ipad-sim/check.mjs` – hra pod prsty v Chromu a ve skutečném Safari v simulátoru iPadu, jen lokálně
+  (`docs/touch-tools.md`); s `--mouse --still` a `compare.mjs` důkaz, že se počítač nezměnil ani o bod.
 - `node tools/coupling/count.mjs <základ> [vlastní globy…]` – kolik míst v cizích souborech funkce otevřela (při každém sloučení, cíl v `app.ts`
   a `ZoneRoom.ts` je 0).
 - `pnpm build` – content bundle + build serveru (tsup) a klienta (Vite).
@@ -177,6 +179,8 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - poslední migrace **`0018_m6_5_chests`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
+
+**M6.7** (ovládání prsty, jen klient) se staví: dráhy, vlastníci souborů a zmrazená rozhraní jsou v `docs/milestones/M6.7.md` (§2, §4).
 
 **M6.5** (truhly, viditelná výbava, lidé na cestách, hlasy) je vydané: rozhraní drží `docs/milestones/M6.5.md` (§3, §8), postup nasazení README.
 
@@ -923,7 +927,7 @@ M4.11.
 
 Před změnou čti: ADR 0013, 0016, 0022, 0025, 0043, 0047, 0082, `docs/modules/client-shell.md` (obrazovky, `Esc`,
 nastavení, zvuk, vykreslování), `client-host.md` (funkce, okna, záměry, `F`, vrstvy 3D světa), `client-hud.md` (rozložení, tokeny šířek), `client-nav.md`,
-`client-mouse.md`, `client-tutorial.md` a `client-<oblast>.md`; milníky M4.4, M4.5, M4.8, M4.9, M4.11,
+`client-mouse.md`, `client-touch.md` (prsty, tablet), `client-tutorial.md` a `client-<oblast>.md`; milníky M4.4, M4.5, M4.8, M4.9, M4.11,
 M4.13, M4.14.
 
 - Obrazovky `title` → `auth` → `verify` | lobby (`characters`) → `world`; odkaz z e-mailu má přednost.
@@ -977,6 +981,12 @@ M4.13, M4.14.
 - **Prsty a Safari** (`input/browser-gestures.ts`, `client-shell.md`): označování textu a zvětšení stránky dvěma prsty jsou vypnuté. Nikdy
   neposlouchej `gesturestart`/`gesturechange` na `document` ani `body`: Safari pak ztrácí kliknutí rychlých ťuknutí.
 - Stav, na kterém záleží, ber ze zprávy nebo ze `selfChanged`, nikdy z `frame`: skrytá karta žádný snímek nekreslí.
+- **Dotykový režim** (M6.7, ADR 0087, `docs/modules/client-touch.md`): jeden stav `input/touch-mode.ts`, v CSS jen `html.is-touch`, v kódu `isTouchMode()` a `whenTouch()`,
+  zkouška `?touch=1|0`. **Bez něj se na počítači nesmí změnit bod obrazu ani řádek záznamu.** Jedno pravidlo: ťuknutí věc udělá, podržení (0,4 s) o ní řekne (`title`),
+  s tažením ji nese. Dva tažené prsty = kamera, jeden nic, jen vlevo dole páčka (`steer` jako WASD, kamera se za ní netočí). Místo na ťuknutí má aspoň 44 px (`--tap`),
+  v dolních rozích 48 × 48 px nic. Rozložení jen přes tokeny (`--slot-full`, `--left-floor`, `--cluster-floor`, `--topright-floor`, `--safe-*`, `--kb`), vrstva přes celou
+  stránku má `inset: var(--whole-page, 0)`. Tlačítko nařizuje jen přes `PLAYER_ACTIONS`, stav bere z `CombatHud.addView`. **Text s klávesou, myší nebo kliknutím potřebuje i
+  `touch.<klíč>`** v `cs.touch.yaml` (překladač ho vezme sám, `content:check` hlídá originál a parametry), slova jen pro prsty `ui.touch.*`.
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
   (`ShellPanel` = `settings|about`, `openShellPanel(kind, context, variant, {tab?})`), samostatný panel
   Ovládání není. Nastavení, „Správa hry“ i „Zpětná vazba“ se z herní nabídky otevírají **nad ní**

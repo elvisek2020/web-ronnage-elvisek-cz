@@ -260,6 +260,8 @@ const PLACES: readonly (readonly [string, Box])[] = [
   ['world-atlas__viewport', { left: 40, top: 60, width: 1000, height: 780 }],
   ['fame-window', { left: 240, top: 240, width: 640, height: 540 }],
   ['nav-minimap__canvas', { left: 1220, top: 20, width: 200, height: 200 }],
+  // M6.7: nobody of the traces stands there.
+  ['stick-area', { left: 14, top: 540, width: 280, height: 280 }],
 ];
 
 /** Things the trace wants to hear about at the moment they happen. */

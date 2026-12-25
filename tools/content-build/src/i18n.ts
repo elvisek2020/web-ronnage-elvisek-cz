@@ -66,6 +66,8 @@ import { CHEST_I18N_KEYS } from './chest-i18n-keys';
 import { COMBAT_I18N_KEYS } from './combat-i18n-keys';
 import { PEOPLE_I18N_KEYS } from './people-i18n-keys';
 import { VOICE_I18N_KEYS } from './voice-i18n-keys';
+// M6.7
+import { TOUCH_I18N_KEYS } from './touch-i18n-keys';
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -230,6 +232,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...PEOPLE_I18N_KEYS,
     ...VOICE_I18N_KEYS,
     ...COMBAT_I18N_KEYS,
+    // M6.7 (touch-i18n-keys.ts).
+    ...TOUCH_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

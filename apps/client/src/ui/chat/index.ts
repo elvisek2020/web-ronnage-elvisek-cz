@@ -72,6 +72,8 @@ export interface ChatUi {
   ownDeadChanged(dead: boolean): void;
   /** M6: a window over the chat: only the input line stays, with a count of new messages. */
   setCovered(covered: boolean): void;
+  /** The menu of a player (whisper, block, report) for a button outside the chat. */
+  openPlayerMenu(name: string): void;
   destroy(): void;
 }
 
@@ -94,20 +96,21 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
   });
 
   const report = (name: string) => openReportDialog({ t, overlays, controller, name });
+  const openMenu = (name: string, viaPointer: boolean) =>
+    openChatContextMenu({
+      t,
+      overlays,
+      controller,
+      name,
+      viaPointer,
+      whisper: (text) => panel.open(text, true),
+      report,
+    });
   const panel = createChatPanel({
     t,
     controller,
     settings,
-    openContextMenu: (name, viaPointer) =>
-      openChatContextMenu({
-        t,
-        overlays,
-        controller,
-        name,
-        viaPointer,
-        whisper: (text) => panel.open(text, true),
-        report,
-      }),
+    openContextMenu: openMenu,
     openSettings: (viaPointer) =>
       openChatSettings({ t, overlays, controller, settings, viaPointer }),
     collapse,
@@ -156,6 +159,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     setRoom: (room) => controller.setRoom(room),
     ownDeadChanged: (dead) => controller.ownDeadChanged(dead),
     setCovered: (covered) => panel.setCovered(covered),
+    openPlayerMenu: (name) => void openMenu(name, true),
     destroy() {
       unbindKeys();
       keyTarget.removeEventListener('keydown', onToggleKey);

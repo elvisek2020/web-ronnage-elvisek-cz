@@ -17,7 +17,11 @@
  * - after a click, stop or attack the keys are ignored until the held set changes
  *   (`suppressUntilKeysChange`): holding W while clicking lets the click win;
  * - `restart` forces a new intent on the next update (the server ended the held intent, e.g. it
- *   expired after a hidden tab or a lag spike).
+ *   expired after a hidden tab or a lag spike);
+ * - M6.7: the stick of a finger (`axes.run` is there) is never quite still. Its direction always counts from the camera of
+ *   now, the camera does not follow it (the other hand turns it), and after a click it counts again once it is let go,
+ *   back in its middle or turned by `STICK_TURN`, or once what the click ordered is over (`obeying`, `STICK_REST_MS`): the
+ *   creature is dead, the drop is taken, and the thumb still pushes.
  */
 import { steerAngleOfHeading } from '@ronnage/shared';
 import { STEER_HEARTBEAT_MS } from '@ronnage/protocol';
@@ -33,6 +37,10 @@ import {
 /** Client cap of steering changes (heartbeats excluded); the server allows 20 `steer`/s. */
 export const STEER_CHANGES_PER_SECOND = 15;
 const CHANGE_INTERVAL_MS = 1000 / STEER_CHANGES_PER_SECOND;
+/** A thumb that turns the stick by so much (radians) means it; less is a tremble. */
+export const STICK_TURN = Math.PI / 6;
+/** So long (ms) nothing ordered may run before a held stick counts again: an order needs its answer of the server first. */
+export const STICK_REST_MS = 600;
 
 /** What the controller reads every frame. */
 export interface SteerFrame {
@@ -48,6 +56,8 @@ export interface SteerFrame {
   run: boolean;
   /** Steering is possible (in the world, alive, connected, no menu/overlay, own entity known). */
   enabled: boolean;
+  /** An order of the player still runs: an attack, a skill, a walk of the server (`isObeying`). Asked for the stick only. */
+  obeying?: boolean;
 }
 
 /** A message to send now. `heartbeat` = repeat the current `seq`, else a new intent (new `seq`). */
@@ -56,6 +66,10 @@ export interface SteerSend {
   run: boolean;
   heartbeat: boolean;
 }
+
+/** Between two directions of the stick, 0 without both. */
+const turned = (a: number | null, b: number | null): number =>
+  a === null || b === null ? 0 : Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 export class SteerController {
   /** Held direction set of the previous update (`axesKey`). */
@@ -70,6 +84,11 @@ export class SteerController {
   private suppressed = false;
   private forceNew = false;
   private forwardHeld = false;
+  /** Local angle of the stick in the previous update, and when the keys were suppressed. */
+  private stickAngle: number | null = null;
+  private suppressedAngle: number | null = null;
+  /** The last moment an order ran while the stick was suppressed, null = not looked yet. */
+  private obeyedAtMs: number | null = null;
 
   /** Heading (radians) of the last sent intent with an angle, null while standing. */
   get heading(): number | null {
@@ -88,21 +107,28 @@ export class SteerController {
 
   update(frame: SteerFrame): SteerSend | null {
     const axes = frame.enabled ? frame.axes : NO_MOVE_AXES;
-    const key = axesKey(axes);
+    const local = localSteerAngle(axes);
+    const stick = axes.run !== undefined;
+    const key = stick ? 'stick' : axesKey(axes);
     if (key !== this.heldKey) {
       this.heldKey = key;
       this.latchedYaw = frame.cameraYaw;
       this.suppressed = false;
-    } else if (frame.userRotating) {
+    } else if (frame.userRotating || stick) {
       this.latchedYaw = frame.cameraYaw;
     }
-    this.forwardHeld = !this.suppressed && hasForward(axes);
+    this.stickAngle = stick ? local : null;
+    if (turned(this.stickAngle, this.suppressedAngle) >= STICK_TURN) this.suppressed = false;
+    if (this.suppressed && stick) {
+      if (frame.obeying || this.obeyedAtMs === null) this.obeyedAtMs = frame.nowMs;
+      else if (frame.nowMs - this.obeyedAtMs >= STICK_REST_MS) this.suppressed = false;
+    }
+    this.forwardHeld = !this.suppressed && !stick && hasForward(axes);
     if (this.suppressed) return null;
 
-    const local = localSteerAngle(axes);
     const heading = local === null ? null : steerHeading(this.latchedYaw, local);
     const angle = heading === null ? null : steerAngleOfHeading(heading);
-    const run = frame.run;
+    const run = axes.run ?? frame.run;
     const changed =
       this.forceNew || angle !== this.sentAngle || (angle !== null && run !== this.sentRun);
     // Nothing to tell when standing and the run flag alone changed (`set_run` covers that).
@@ -131,6 +157,8 @@ export class SteerController {
    */
   suppressUntilKeysChange(): void {
     this.suppressed = true;
+    this.suppressedAngle = this.stickAngle;
+    this.obeyedAtMs = null;
     this.forceNew = false;
     this.forwardHeld = false;
     this.markStanding();
@@ -168,4 +196,37 @@ export class SteerController {
     this.sentAngle = null;
     this.sentHeading = null;
   }
+}
+
+/** What `isObeying` reads of the world the player is in. */
+export interface ObeyingWorld {
+  readonly skills: {
+    readonly approach: unknown;
+    castAt(nowMs: number): unknown;
+    rooted(entity: number | null, nowMs: number): boolean;
+  };
+  readonly questCast: { viewAt(nowMs: number): unknown };
+  readonly players: ReadonlyMap<number, { readonly moving: boolean }>;
+  readonly selfId: number | null;
+}
+
+/**
+ * Something the player ordered beside the stick still runs, or a root holds the character. A journey by a waystone counts
+ * until his next order: nobody wants to break it off by a thumb that only rests.
+ */
+export function isObeying(
+  attack: { readonly running: boolean },
+  intents: { readonly last: string | null },
+  { skills, questCast, players, selfId }: ObeyingWorld,
+  nowMs: number,
+): boolean {
+  return (
+    attack.running ||
+    intents.last === 'travel' ||
+    skills.approach !== null ||
+    skills.castAt(nowMs) !== null ||
+    questCast.viewAt(nowMs) !== null ||
+    players.get(selfId ?? 0)?.moving === true ||
+    skills.rooted(selfId, nowMs)
+  );
 }

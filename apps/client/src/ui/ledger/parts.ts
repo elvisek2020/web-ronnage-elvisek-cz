@@ -9,6 +9,7 @@
 import type { ItemCatalogEntry } from '@ronnage/content-schema';
 import type { NpcGuideEntry } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
+import { isTouchMode } from '../../input/touch-mode';
 import { ROLE_ICONS } from '../../npc/dialogue-model';
 import { npcPortraitUrl } from '../../npc/portraits';
 import { assetUrl, renderCatalog } from '../../render/assets/catalog';
@@ -68,7 +69,12 @@ export function closeButton(label: string, close: () => void): HTMLButtonElement
   const button = h(
     'button',
     'rl-close',
-    { type: 'button', 'aria-label': label, title: `${label} (Esc)`, 'data-ui-sound': 'off' },
+    {
+      type: 'button',
+      'aria-label': label,
+      title: isTouchMode() ? label : `${label} (Esc)`,
+      'data-ui-sound': 'off',
+    },
     lineIcon('close'),
   );
   button.addEventListener('click', close);

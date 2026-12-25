@@ -1,0 +1,20 @@
+/* „Prsty“ on top of the tab Ovládání (controls-section.ts), only in the touch mode: the gesture and under it what it does,
+   because the column is narrow on an 11" iPad. */
+html.is-touch .finger-guide {
+  margin: 0;
+  line-height: 1.4;
+}
+
+html.is-touch .finger-guide > dt {
+  padding-top: 0.45rem;
+}
+
+html.is-touch .finger-guide > dt ~ dt {
+  border-top: 1px solid rgb(233 228 216 / 8%);
+}
+
+html.is-touch .finger-guide > dd {
+  margin: 0;
+  padding-bottom: 0.45rem;
+  color: var(--hud-muted);
+}

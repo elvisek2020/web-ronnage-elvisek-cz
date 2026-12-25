@@ -4,7 +4,7 @@
 
 .world-loading {
   position: absolute;
-  inset: 0;
+  inset: var(--whole-page, 0);
   /* Over every widget of the world HUD (up to 8), below the maintenance layer (10). */
   z-index: 9;
   overflow: hidden;

@@ -280,6 +280,18 @@ describe('settings that follow the player', () => {
     expect(server.saves).toEqual([]);
   });
 
+  it('the chat folded under fingers stays on the tablet (M6.7)', async () => {
+    const pad = browser(server).open();
+    await pad.signIn(ANNA);
+    pad.chat.update({ collapsedTouch: false });
+    await later(60_000);
+    expect(server.saves).toEqual([]);
+    pad.chat.update({ fontSize: 'large' });
+    await later(2000);
+    expect(server.rows(ANNA).get('chat')?.data).not.toHaveProperty('collapsedTouch');
+    expect(pad.chat.get().collapsedTouch).toBe(false);
+  });
+
   it('the newest change wins, whichever device comes first', async () => {
     const [a, b] = [browser(server), browser(server)];
     const [first, second] = [a.open(), b.open()];

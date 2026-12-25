@@ -197,6 +197,7 @@ otevření okna) proto schová seznam i záložky; zůstane řádek pro psaní s
   schová po odeslání, `Esc`, umlčení, odchodu fokusu, kliknutí mimo panel nebo (M4.13) do prázdné
   části seznamu, která patří světu (`pressLeavesPanel`; postava zároveň jde nebo útočí). Po znovuobjevení
   seznam skočí na konec. Pravidla fokusu a `Esc` z M4.7/M4.8 se nemění, bubliny skrytí neovlivní.
+- Pod prsty chat začíná složený do řádku a volba je zvlášť (`collapsedTouch`, jen v zařízení): [client-touch.md](client-touch.md#chat).
 - Volba se ukládá do `ronnage.chat.v1` (`collapsed`). Hlavní nastavení zůstávají ve verzi 4:
   uložený záznam s klávesami, ale bez `chat_toggle`, dostane `H` jen tehdy, když ji nemá žádná
   jiná akce (`migrateChatToggleBinding` v `settings/settings-store.ts`), jinak slot zůstane prázdný.

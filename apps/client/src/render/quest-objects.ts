@@ -239,6 +239,11 @@ export class QuestObjects {
     return this.byPick(pickId)?.ref ?? null;
   }
 
+  /** M6.7: what to do there. */
+  nameOf(pickId: number): string | null {
+    return this.byPick(pickId)?.label ?? null;
+  }
+
   *pickCandidates(): Iterable<PickCandidate> {
     for (const { pickId, ref, y, at, shape, goneS, lit } of this.shown.values()) {
       if (goneS !== null || lit) continue;

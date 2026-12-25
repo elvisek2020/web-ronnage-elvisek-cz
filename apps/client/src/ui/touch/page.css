@@ -1,0 +1,57 @@
+/*
+ * The page of a tablet (docs/modules/client-touch.md): edges it keeps for itself, its keyboard, the buttons of a small
+ * window. On a computer all of it is zero, so nothing moves; who reads it: hud.css, styles/gauges.css,
+ * styles/hud-layout.css, styles/controls.css, touch/keyboard.css and every layer over the whole page.
+ */
+:root {
+  /* Local px inside the zoomed `.hud`: `env(safe-area-inset-…) / --ui-scale`. */
+  --safe-t: 0px;
+  --safe-r: 0px;
+  --safe-b: 0px;
+  --safe-l: 0px;
+  /* `inset` of a layer in the world screen that covers the whole page all the same. */
+  --whole-page: calc(-1 * var(--safe-t)) calc(-1 * var(--safe-r)) calc(-1 * var(--safe-b))
+    calc(-1 * var(--safe-l));
+  /* Height of the software keyboard, real px (touch/keyboard.ts; `html.has-keyboard` while it is up). */
+  --kb: 0px;
+  /* How far „Herní nabídka“ gives way to the three buttons of a window on the home screen, local px. */
+  --window-buttons: 0px;
+}
+
+/* An iPad: 20 px below in Safari and in the icon, 10 px in a small window, 0 elsewhere (index.html: `viewport-fit=cover`). */
+html.is-touch {
+  --safe-t: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
+  --safe-r: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+  --safe-b: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
+  --safe-l: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
+}
+
+/* touch/window-buttons.ts */
+html.is-touch.in-window {
+  --window-buttons: calc(72px / var(--ui-scale, 1));
+}
+
+/* The world keeps clear of the edges by itself (hud.css). The screens before it paint their picture to the edge. */
+html.is-touch .screen:not(.screen--world) {
+  top: var(--safe-t);
+  right: var(--safe-r);
+  left: var(--safe-l);
+}
+
+html.is-touch .hud__version {
+  right: calc(10px + var(--safe-r));
+  bottom: calc(20px + var(--safe-b));
+}
+
+html.is-touch .title__news {
+  bottom: calc(42px + var(--safe-b));
+}
+
+html.is-touch .title__account {
+  bottom: calc(12px + var(--safe-b));
+}
+
+/* The buttons of a small window lie over the heading of the lobby as well. */
+html.is-touch .lobby__header {
+  padding-left: var(--window-buttons);
+}

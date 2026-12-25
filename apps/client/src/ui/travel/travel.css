@@ -21,11 +21,11 @@
 .travel-slot {
   /* Bottom cluster: its bottom gap (8 px more while stacked), bar, vitals row and 10 px of air. */
   --travel-cluster: calc(
-    40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
-      var(--medal, 42px) + 10px
+    var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) +
+      var(--vital-bar-gap, 7px) + var(--medal, 42px) + 10px
   );
   --travel-room: calc(
-    100vh / var(--ui-scale, 1) - var(--topright-bottom, 250px) - var(--travel-cluster)
+    var(--hud-height, 100vh) - var(--topright-bottom, 250px) - var(--travel-cluster)
   );
   /* M4.13: 1px where all stones and the hint fit, 0px in a shorter column (1280 × 720): there the
      hint goes and the rows get lower. */
@@ -404,8 +404,8 @@
   );
   position: absolute;
   bottom: calc(
-    40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
-      var(--medal, 42px) + 62px
+    var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) +
+      var(--vital-bar-gap, 7px) + var(--medal, 42px) + 62px
   );
   left: max(
     calc(var(--chat-edge, 436px) + var(--channel-width) / 2),
@@ -492,7 +492,7 @@
 
 .travel-veil {
   position: absolute;
-  inset: 0;
+  inset: var(--whole-page, 0);
   z-index: 1;
   opacity: 0;
   background: radial-gradient(ellipse at 50% 55%, transparent 40%, rgb(79 227 210 / 30%) 100%);
@@ -547,7 +547,7 @@
       calc(56px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--target-frame-h, 0px))
     ),
     calc(
-      100vh / var(--ui-scale, 1) - var(--bar-h, 60px) - var(--medal, 42px) -
+      var(--hud-height, 100vh) - var(--bar-h, 60px) - var(--medal, 42px) -
         var(--cluster-stacked, 0px) * 8 - 47px - var(--discovery-toast-h)
     )
   );
@@ -774,5 +774,40 @@
   .travel-veil--flash {
     animation: none;
     opacity: 0;
+  }
+}
+
+/* --- fingers (M6.7) ---------------------------------------------------------------------------------------- */
+
+/* Every stone is 44 px high, the list scrolls under the finger. */
+html.is-touch :is(.travel-panel__go, .travel-panel__more, .travel-panel__map) {
+  min-height: var(--tap);
+}
+
+html.is-touch :is(.travel-panel__go, .travel-panel__more) {
+  align-items: center;
+}
+
+html.is-touch .travel-panel__go:active:not(:disabled) {
+  background: linear-gradient(90deg, rgb(79 227 210 / 45%), rgb(79 227 210 / 16%));
+}
+
+/* Beside a window the buttons of the thumb keep their place and the panel ends over them (touch/action-grid.css); on a
+   low page nothing of it is left and it waits until the window is closed. */
+html.is-touch .travel-slot {
+  --travel-cluster: max(
+    calc(var(--topright-floor, 0px) + 6px),
+    calc(
+      var(--cluster-floor) + var(--cluster-stacked) * 8 + var(--bar-h) + var(--vital-bar-gap) +
+        var(--medal) + 10px
+    )
+  );
+}
+
+@media (height < 760px) {
+  html.is-touch
+    .screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden]))
+    .travel-panel {
+    display: none;
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createFullscreen, installHint, type FullscreenPage } from './fullscreen';
+import type { ClientSystem } from '../desktop/client-system';
+import { createFullscreen, inOwnWindow, installHint, type FullscreenPage } from './fullscreen';
 import { fullscreenHintKey } from './settings/fullscreen-row';
 
 function setup(
@@ -121,20 +122,40 @@ describe('own window of the browser', () => {
   const safari = `${base} Version/27.0 Safari/605.1.15`;
   const chrome = `${base} Chrome/140.0.0.0 Safari/537.36`;
 
+  const hint = (client: ClientSystem, userAgent: string, ownWindow: boolean) =>
+    installHint(client, { userAgent, maxTouchPoints: 0 }, ownWindow);
+
   it('knows the way of Safari, Chrome and Edge', () => {
-    expect(installHint(mac, safari, false)).toBe('safari');
-    expect(installHint(mac, chrome, false)).toBe('chromium');
-    expect(installHint({ kind: 'browser', system: 'win' }, `${chrome} Edg/140.0`, false)).toBe(
-      'chromium',
-    );
+    expect(hint(mac, safari, false)).toBe('safari');
+    expect(hint(mac, chrome, false)).toBe('chromium');
+    expect(hint({ kind: 'browser', system: 'win' }, `${chrome} Edg/140.0`, false)).toBe('chromium');
   });
 
   it('says nothing where it does not apply', () => {
-    expect(installHint(mac, safari, true)).toBeNull();
-    expect(installHint({ kind: 'shell', version: '1.0.0' }, chrome, false)).toBeNull();
-    expect(installHint({ kind: 'other' }, safari, false)).toBeNull();
-    expect(
-      installHint(mac, 'Mozilla/5.0 (Macintosh) Gecko/20100101 Firefox/140.0', false),
-    ).toBeNull();
+    expect(hint(mac, safari, true)).toBeNull();
+    expect(hint({ kind: 'shell', version: '1.0.0' }, chrome, false)).toBeNull();
+    expect(hint({ kind: 'other' }, safari, false)).toBeNull();
+    expect(hint(mac, 'Mozilla/5.0 (Macintosh) Gecko/20100101 Firefox/140.0', false)).toBeNull();
+  });
+
+  it('an iPad has a way of its own, in Safari and outside the icon (M6.7)', () => {
+    const pad = (userAgent: string, ownWindow = false) =>
+      installHint({ kind: 'other' }, { userAgent, maxTouchPoints: 5 }, ownWindow);
+    expect(pad(safari)).toBe('ipad');
+    expect(pad(safari, true)).toBeNull();
+    // Safari that asks for pages of a phone, and Chrome, which has other menus.
+    const mobile = 'Mozilla/5.0 (iPad; CPU OS 27_3 like Mac OS X) AppleWebKit/605.1.15';
+    expect(pad(`${mobile} Version/27.3 Mobile/15E148 Safari/604.1`)).toBe('ipad');
+    expect(pad(`${mobile} CriOS/140.0 Mobile/15E148 Safari/604.1`)).toBeNull();
+  });
+
+  it('is its own window as an app of the browser and as an icon on an iPad', () => {
+    const win = (matches: boolean) => ({
+      matchMedia: () => ({ matches }) as unknown as MediaQueryList,
+    });
+    expect(inOwnWindow(win(true), { maxTouchPoints: 0 })).toBe(true);
+    expect(inOwnWindow(win(false), { maxTouchPoints: 0 })).toBe(false);
+    expect(inOwnWindow(win(false), { maxTouchPoints: 5, standalone: false })).toBe(false);
+    expect(inOwnWindow(win(false), { maxTouchPoints: 5, standalone: true })).toBe(true);
   });
 });

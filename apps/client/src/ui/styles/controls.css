@@ -19,7 +19,7 @@
 
 .hud__meta {
   position: absolute;
-  bottom: 22px;
+  bottom: calc(22px - var(--safe-b, 0px));
   left: 12px;
   display: flex;
   gap: 8px;
@@ -319,4 +319,15 @@
   .keybind__action {
     grid-column: 1 / -1;
   }
+}
+
+/* --- fingers (M6.7): the buttons of the left thumb take the place of the run pill (ui/touch/stance-row.ts) ----- */
+
+/* 20 px over the edge of the page; over the stacked cluster it stands with the chat. */
+html.is-touch .hud__meta {
+  bottom: calc(var(--left-floor) + var(--cluster-lift, 0px) - var(--tap) - 6px);
+}
+
+html.is-touch .hud__meta:has(> .stance) > .hud__run {
+  display: none;
 }

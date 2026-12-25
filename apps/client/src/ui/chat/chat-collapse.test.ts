@@ -13,7 +13,22 @@ import {
   type ChatCollapseStorage,
   type ChatToggleKeyEvent,
 } from './chat-collapse';
-import type { ChatSettings, ChatSettingsStore } from '../../chat/chat-settings';
+import {
+  createChatSettingsStore,
+  type ChatSettings,
+  type ChatSettingsStore,
+} from '../../chat/chat-settings';
+import { bindTouchMode } from '../../input/touch-mode';
+
+const TOUCH_PAGE: Parameters<typeof bindTouchMode>[0] = {
+  touchPoints: 0,
+  finePointer: true,
+  search: '',
+  root: { classList: { add: () => undefined } as unknown as DOMTokenList },
+  window: { addEventListener: () => undefined, removeEventListener: () => undefined },
+  gameKey: () => false,
+  isTyping: () => false,
+};
 
 function memory(initial = false): ChatCollapseStorage & { saved: boolean[] } {
   let value = initial;
@@ -235,6 +250,21 @@ describe('chatSettingsCollapseStorage', () => {
     expect(storage.load()).toBe(false);
     storage.save(true);
     expect(storage.load()).toBe(true);
+  });
+
+  it('under fingers starts folded and keeps a choice of its own (M6.7)', () => {
+    bindTouchMode({ ...TOUCH_PAGE, search: '?touch=1' });
+    const settings = createChatSettingsStore({ storage: null });
+    const storage = chatSettingsCollapseStorage(settings);
+    expect(storage.load()).toBe(true);
+    storage.save(false);
+    expect(storage.load()).toBe(false);
+    // The computer of the same player shows what it showed.
+    expect(settings.get().collapsed).toBe(false);
+    storage.save(true);
+    bindTouchMode(TOUCH_PAGE);
+    expect(storage.load()).toBe(false);
+    expect(settings.get().collapsedTouch).toBe(true);
   });
 
   it('treats a missing field as expanded', () => {

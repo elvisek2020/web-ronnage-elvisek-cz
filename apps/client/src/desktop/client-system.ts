@@ -12,6 +12,16 @@ export type ClientSystem =
 /** The development build is „RonnAge Dev“; Electron leaves the space out. */
 const SHELL = /\bRonnAge(?: ?Dev)?\/(\d+\.\d+\.\d+)/;
 
+/** A tablet or a phone, by what the device is and not by who touches it: a notebook with a touch screen is none. */
+export const isTablet = (client: { userAgent: string; maxTouchPoints: number }): boolean =>
+  client.maxTouchPoints > 1 &&
+  clientSystem(client).kind === 'other' &&
+  !/X11|CrOS|Windows/.test(client.userAgent);
+
+/** An iPad or an iPhone: every browser there is Safari inside. */
+export const isPad = (client: { userAgent: string; maxTouchPoints: number }): boolean =>
+  isTablet(client) && !/Android/.test(client.userAgent);
+
 export function clientSystem(client: { userAgent: string; maxTouchPoints: number }): ClientSystem {
   const { userAgent, maxTouchPoints } = client;
   const shell = SHELL.exec(userAgent)?.[1];

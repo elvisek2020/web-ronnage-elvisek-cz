@@ -1477,3 +1477,111 @@
       0 0 18px rgb(169 194 93 / 90%);
   }
 }
+
+/* --- fingers (M6.7, docs/modules/client-touch.md „Okna“) --- what all windows share is in ../touch/touch.css. */
+@container rl-room (max-width: 1499px) {
+  html.is-touch .shop-bag .shop-grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(44px, var(--tap)), 1fr));
+    gap: 4px;
+    padding-inline: 8px;
+  }
+}
+html.is-touch .shop-row {
+  min-height: max(calc(var(--slot) + 8px + var(--stretch, 0px)), var(--tap));
+}
+html.is-touch .shop-row:hover:not([aria-selected='true'], :active) {
+  border-color: transparent;
+  background: rgb(255 240 205 / 4%);
+}
+html.is-touch .shop-more,
+html.is-touch .sale-pick {
+  min-height: var(--tap);
+}
+html.is-touch .sale-pick {
+  min-width: var(--tap);
+  border-radius: 22px;
+}
+/* The tick is a sign only: with the list open the whole place takes the thing in or out (shop-window.ts), without it a
+   second tap on the corner would open the list by accident. */
+html.is-touch .shop-grid:not(.is-listing) .shop-cell__tick {
+  display: none;
+}
+/* The hover of the last tap would leave a tick, a ring and a price on the thing that was just taken out. */
+html.is-touch .shop-grid.is-listing .shop-cell:not(.is-in, :active) .shop-cell__tick {
+  border-color: #d8c391;
+  color: transparent;
+}
+html.is-touch
+  .shop-grid.is-listing
+  .shop-cell:hover:not(.is-in, [aria-disabled='true'], :active)
+  .rl-slot {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 65%),
+    inset 0 0 9px rgb(0 0 0 / 70%);
+}
+html.is-touch .shop-grid.is-listing:not(.is-prices) .shop-cell:hover:not(.is-in) .shop-cell__price {
+  opacity: 0;
+}
+html.is-touch .shop-junk.is-quiet {
+  border-color: var(--rl-line);
+  background: rgb(255 240 205 / 4%);
+  box-shadow: none;
+}
+/* A line of the list: the thing, its name and what it brings, under them its pieces in the whole width. */
+html.is-touch .sale-row {
+  display: grid;
+  grid-template:
+    'thing name sum out' var(--tap) 'pieces pieces pieces pieces' auto / auto minmax(0, 1fr)
+    auto var(--tap);
+  gap: 0 0.55em;
+  min-height: 0;
+  padding: 0 0 4px;
+}
+html.is-touch .sale-row__text {
+  display: contents;
+}
+html.is-touch .sale-row__text > b {
+  grid-area: name;
+}
+html.is-touch .sale-row__out {
+  width: 100%;
+  height: 100%;
+}
+html.is-touch .sale-row__qty {
+  flex-wrap: nowrap;
+  grid-area: pieces;
+  gap: 4px;
+  margin: 0;
+}
+html.is-touch .sale-row__qty :is(button, input) {
+  min-width: var(--tap);
+  height: var(--tap);
+}
+html.is-touch .sale-row__qty input {
+  flex: 0 1 64px;
+}
+html.is-touch .sale-row__qty .sale-row__all {
+  margin-left: auto;
+  padding-inline: 0.9em;
+}
+/* What the merchant sells does not matter now: the list gets its room, the bag stays where it is. */
+@container rl-room (min-width: 1001px) and (max-width: 1299px) {
+  html.is-touch .shop-window[data-sale='true'] {
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  html.is-touch [data-sale='true'] .shop-row__meta {
+    display: none;
+  }
+  html.is-touch [data-sale='true'] .shop-row__name {
+    white-space: normal;
+  }
+  html.is-touch .sale-pick {
+    padding-inline: 0.45em;
+  }
+}
+/* On a low page the row of the worn pieces makes room for the bag, too. */
+@container rl-room (max-height: 620px) {
+  html.is-touch .shop-window[data-sale='true'] .shop-worn {
+    display: none;
+  }
+}

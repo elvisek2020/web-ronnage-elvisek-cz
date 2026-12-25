@@ -20,10 +20,13 @@
  * M4.5: the keys come from the key binding registry (`keymap.ts`, settings `controls.bindings`)
  * through the pure router in `world-keys.ts`; new actions: run (hold/toggle), zone map, minimap
  * zoom.
- * Fingers (`pointerType` `touch`): tap = left click, two fingers = camera (`touch-gestures.ts`).
+ * Fingers (`pointerType` `touch`): tap = left click, a rest = what is this, two fingers = camera (`touch-gestures.ts`), a
+ * moving finger at the lower left = the stick (`touch-stick.ts`), which steers like the movement keys.
  * The pure parts (ray/plane math, throttle, key routing) are exported for tests.
  */
 import { Raycaster, Vector2, type Camera, type Ray } from 'three';
+import { HOLD_MS } from '../ui/drag/contracts';
+import { LATE_CLICK_MS, swallowClick } from '../ui/drag/late-click';
 import { LOOT_LABEL_ID_ATTRIBUTE, isClick } from '../util/targeting';
 import { isWorldThrough } from './world-through';
 import type { ClickAttackMode } from '../settings/settings-schema';
@@ -36,7 +39,8 @@ import {
 import { isKeyboardWidget } from './keyboard-focus';
 import { hotbarSlotOfAction, type KeyActionId, type KeyBindings } from './keymap';
 import { NO_MOVE_AXES, hasMove, moveAxesOf, type MoveAxes } from './steer-keys';
-import { TouchGestures } from './touch-gestures';
+import { TouchGestures, holdRule } from './touch-gestures';
+import { worldStick } from './touch-stick';
 import { WorldKeys, pitchDirection, yawDirection, type HoldChanges } from './world-keys';
 
 export interface GroundHit {
@@ -120,6 +124,9 @@ export function pointerNdc(
     y: -((clientY - rect.top) / rect.height) * 2 + 1,
   };
 }
+
+/** Least radius of anything on the screen for a finger (px): half of the 44 px every button has. */
+export const FINGER_REACH_PX = 22;
 
 /** Client-side cap below the server's 10 move_to/s (CLIENT_MESSAGE_RATE_LIMITS). */
 export const MAX_MOVES_PER_SECOND = 8;
@@ -212,8 +219,11 @@ export interface WorldInputTarget {
   rotateByPixels(dx: number): void;
   /** Tilts the camera by vertical right-drag pixels (radians are computed by the rig). */
   tiltByPixels(dy: number): void;
-  /** Entity under a point in normalised device coordinates, or null (M3); people included (M6). */
-  pick(ndcX: number, ndcY: number): number | null;
+  /**
+   * Entity under a point in normalised device coordinates, or null (M3); people included (M6). `reachPx` = least radius
+   * of a thing on the screen: a finger hits less exactly (`FINGER_REACH_PX`), a mouse gives none.
+   */
+  pick(ndcX: number, ndcY: number, reachPx?: number): number | null;
   /**
    * M4.8: kind of a picked entity from the zone state (mob, other player, own character) and
    * whether it is dead; null when it is not known (then the click falls through to the ground).
@@ -232,6 +242,11 @@ export interface WorldInputTarget {
    * (M5), talks to a person (M6, also the left click), otherwise selects it.
    */
   interact(entityId: number): void;
+  /**
+   * M6.7: a finger rests on something (docs/modules/client-touch.md): its name, or the menu of a player. Letting go is no
+   * tap then. `at` = client px. Selecting a creature or a player goes through `select`.
+   */
+  held?(entity: ClickedEntity, at: { readonly x: number; readonly y: number }): void;
   /** M5 §10.6: left click on a ground drop picks it up (`App.pickupAt`). */
   pickup(entityId: number): void;
   /** M4.8 `sit`: sit down or stand up (the server decides, `sit_state` answers). */
@@ -253,7 +268,7 @@ export interface WorldInputTarget {
   /** M4.5 `run_toggle`: flip "always run". */
   toggleRun(): void;
   /**
-   * M4.6: the set of held movement keys changed (press, release, window blur, overlay): poll
+   * M4.6: the set of held movement keys changed (press, release, window blur, overlay), or the stick did: poll
    * `moveAxes()` now instead of waiting for the next frame.
    */
   moveKeysChanged(): void;
@@ -273,7 +288,7 @@ export interface WorldInput {
   /** A `run_hold` key is held now. */
   runHeld(): boolean;
   /**
-   * M4.6: direction of the held `move_*` keys (opposite keys cancel); 0/0 while the world input is
+   * M4.6: direction of the held `move_*` keys (opposite keys cancel), else of the stick; 0/0 while the world input is
    * disabled or an overlay is open.
    */
   moveAxes(): MoveAxes;
@@ -306,6 +321,13 @@ export function bindWorldInput(
   } | null = null;
 
   const touch = new TouchGestures();
+  /** The newest event of the finger that may rest, and the canvas under it. */
+  let resting: { event: PointerEvent; readonly canvas: HTMLCanvasElement } | null = null;
+  let restTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The finger whose `touchstart` comes next. */
+  let newest: { readonly event: PointerEvent; readonly canvas: HTMLCanvasElement } | null = null;
+  /** Fingers on the glass, as the last touch event of the world said. */
+  let onGlass = 0;
 
   const canvasOf = (eventTarget: EventTarget | null): HTMLCanvasElement | null => {
     if (eventTarget instanceof HTMLCanvasElement) {
@@ -346,7 +368,11 @@ export function bindWorldInput(
   /** The classified entity under the pointer (null: none, or not in the zone state). */
   const entityAt = (event: PointerEvent, canvas: HTMLCanvasElement): ClickedEntity | null => {
     const point = ndcOf(event, canvas);
-    const id = point ? target.pick(point.x, point.y) : null;
+    if (!point) return null;
+    const id =
+      event.pointerType === 'touch'
+        ? target.pick(point.x, point.y, FINGER_REACH_PX)
+        : target.pick(point.x, point.y);
     return id === null ? null : target.classify(id);
   };
 
@@ -383,19 +409,91 @@ export function bindWorldInput(
   /** A left click, or the tap of a finger. */
   const leftClick = (event: PointerEvent, canvas: HTMLCanvasElement) => {
     const entity = entityAt(event, canvas);
-    // The ground ray is only needed when no entity was hit.
-    const ground = entity === null ? groundHit(event, canvas) : null;
+    // The ground ray is only needed when no entity was hit. Whoever holds the stick walks by it.
+    const ground = entity === null && !worldStick.held ? groundHit(event, canvas) : null;
     dispatch(leftClickIntent(entity, ground, target.targetId(), target.clickAttackMode()));
+  };
+
+  /** The finger has rested on the same place for `HOLD_MS`. */
+  const rested = (nowMs: number) => {
+    const { event, canvas } = resting ?? {};
+    if (!event || !canvas || touch.due(nowMs) === null || !target.enabled()) return;
+    const entity = entityAt(event, canvas);
+    const rule = holdRule(entity);
+    if (!entity || !rule) return;
+    touch.answer();
+    if (rule.select) target.select(entity.id);
+    if (rule.tell) target.held?.(entity, { x: event.clientX, y: event.clientY });
+  };
+  /** Only while a finger is on the world: another one presses a button, and this one just rested meanwhile. */
+  const onOtherFinger = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' && !canvasOf(event.target)) touch.otherFinger();
+  };
+  const forgetFingers = () => {
+    touch.clear();
+    worldStick.release();
+  };
+  const fingerDown = (event: PointerEvent, canvas: HTMLCanvasElement) => {
+    // The only finger on the glass: one still counted was never reported as lifted, and with it no tap would be a tap.
+    // While others are there `onTouch` decides: the thumb must not lose the stick because of what a browser calls first.
+    if (event.isPrimary && onGlass === 0) forgetFingers();
+    newest = { event, canvas };
+    const { pointerId, clientX: x, clientY: y, timeStamp } = event;
+    // Not over the empty part of the chat.
+    const inArea = event.target === canvas && worldStick.covers(x, y);
+    const first = touch.down(pointerId, x, y, timeStamp, inArea);
+    canvas.setPointerCapture(pointerId);
+    window.addEventListener('pointerdown', onOtherFinger, true);
+    // A thumb beside a finger that rests: that one goes on resting.
+    if (!first && touch.count === 1) return;
+    clearTimeout(restTimer);
+    resting = first ? { event, canvas } : null;
+    // The clock of the timer may be a little behind that of the events.
+    const dueMs = timeStamp + HOLD_MS;
+    if (resting) restTimer = setTimeout(() => rested(Math.max(dueMs, performance.now())), HOLD_MS);
+  };
+  const fingerMove = (event: PointerEvent) => {
+    const { pointerId, clientX, clientY } = event;
+    if (resting?.event.pointerId === pointerId) resting.event = event;
+    const move = touch.move(pointerId, clientX, clientY);
+    if (move && 'from' in move && target.enabled()) {
+      if (touch.count === 0) fingersGone();
+      // As with a movement key: a click still waiting in the throttle would cancel it.
+      throttle.clear();
+      endWriting();
+      worldStick.begin(pointerId, move.from);
+    }
+    worldStick.move(pointerId, clientX, clientY);
+    if (!move || 'from' in move || !target.enabled()) return;
+    if (move.dx !== 0) target.rotateByPixels(move.dx);
+    if (move.dy !== 0) target.tiltByPixels(move.dy);
+  };
+  const fingerUp = (event: PointerEvent) => {
+    worldStick.release(event.pointerId);
+    const was = touch.up(event.pointerId, event.timeStamp, event.type !== 'pointerup');
+    // The hold may have opened a menu under the finger, and a browser sends its click there.
+    if (was === 'told') swallowClick(window, LATE_CLICK_MS);
+    if (touch.count === 0) fingersGone();
+    const canvas = was === 'tap' && target.enabled() ? canvasOf(event.target) : null;
+    if (!canvas) return;
+    leftClick(event, canvas);
+    endWriting();
+  };
+  /** Safari leaves the focus in the text field, and with it the keyboard over half of the page. */
+  const endWriting = () => {
+    if (typeof document !== 'undefined' && isTypingTarget(document.activeElement))
+      (document.activeElement as HTMLElement).blur();
+  };
+  const fingersGone = () => {
+    clearTimeout(restTimer);
+    resting = null;
+    window.removeEventListener('pointerdown', onOtherFinger, true);
   };
 
   const onPointerDown = (event: PointerEvent) => {
     const canvas = canvasOf(event.target);
     if (event.pointerType === 'touch') {
-      if (!canvas || !target.enabled()) return;
-      // The only finger on the glass: one still counted was never reported as lifted, and with it no tap would be a tap.
-      if (event.isPrimary) touch.clear();
-      touch.down(event.pointerId, event.clientX, event.clientY);
-      canvas.setPointerCapture(event.pointerId);
+      if (canvas && target.enabled()) fingerDown(event, canvas);
       return;
     }
     if (!canvas) {
@@ -430,10 +528,7 @@ export function bindWorldInput(
   };
   const onPointerMove = (event: PointerEvent) => {
     if (touch.has(event.pointerId)) {
-      const move = touch.move(event.pointerId, event.clientX, event.clientY);
-      if (!move || !target.enabled()) return;
-      if (move.dx !== 0) target.rotateByPixels(move.dx);
-      if (move.dy !== 0) target.tiltByPixels(move.dy);
+      fingerMove(event);
       return;
     }
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -448,9 +543,7 @@ export function bindWorldInput(
   };
   const onPointerUp = (event: PointerEvent) => {
     if (touch.has(event.pointerId)) {
-      const tap = touch.up(event.pointerId, event.type !== 'pointerup');
-      const canvas = tap && target.enabled() ? canvasOf(event.target) : null;
-      if (canvas) leftClick(event, canvas);
+      fingerUp(event);
       return;
     }
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -561,6 +654,23 @@ export function bindWorldInput(
   const typingFocused = () =>
     typeof document !== 'undefined' && isTypingTarget(document.activeElement);
   const active = () => target.enabled() && !target.overlayOpen() && !typingFocused();
+  const moveAxes = () => {
+    if (!active()) return NO_MOVE_AXES;
+    const held = moveAxesOf((id) => keys.holding(id));
+    return hasMove(held) ? held : worldStick.axes;
+  };
+  // `touches` knows who is on the glass, also when Safari does not say that a finger was lifted: nobody runs on without a
+  // thumb, and a finger that is alone is alone.
+  const onTouch = ({ type, touches }: TouchEvent) => {
+    onGlass = touches.length;
+    if (onGlass === 0) worldStick.release();
+    if (type !== 'touchstart') return;
+    const down = newest;
+    newest = null;
+    if (onGlass > 1 || !touch.hasOther(down?.event.pointerId)) return;
+    forgetFingers();
+    if (down) fingerDown(down.event, down.canvas);
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     const decision = keys.keyDown(
@@ -580,7 +690,10 @@ export function bindWorldInput(
     for (const action of decision.presses) press(action);
   };
   const onKeyUp = (event: KeyboardEvent) => holdsChanged(keys.keyUp(event.code));
-  const onBlur = () => holdsChanged(keys.clear());
+  const onBlur = () => {
+    worldStick.release();
+    holdsChanged(keys.clear());
+  };
   // M4.16: releases can get lost while the tab is hidden or the window changes to full screen.
   const onHidden = () => {
     if (document.hidden) onBlur();
@@ -590,6 +703,10 @@ export function bindWorldInput(
     if (isTypingTarget(event.target)) holdsChanged(keys.textFocus());
   };
 
+  const unwatchStick = worldStick.watch(() => target.moveKeysChanged());
+  viewport.addEventListener('touchstart', onTouch, { passive: true });
+  viewport.addEventListener('touchend', onTouch);
+  viewport.addEventListener('touchcancel', onTouch);
   viewport.addEventListener('pointerdown', onPointerDown);
   viewport.addEventListener('pointermove', onPointerMove);
   viewport.addEventListener('pointerup', onPointerUp);
@@ -611,7 +728,7 @@ export function bindWorldInput(
     yawDirection: () => (active() ? yawDirection((id) => keys.holding(id)) : 0),
     pitchDirection: () => (active() ? pitchDirection((id) => keys.holding(id)) : 0),
     runHeld: () => keys.holding('run_hold'),
-    moveAxes: () => (active() ? moveAxesOf((id) => keys.holding(id)) : NO_MOVE_AXES),
+    moveAxes,
     cameraRotating: () =>
       active() &&
       ((drag !== null && drag.travel > 0) ||
@@ -620,7 +737,12 @@ export function bindWorldInput(
         keys.holding('camera_right')),
     dispose() {
       if (timer) clearTimeout(timer);
-      touch.clear();
+      unwatchStick();
+      forgetFingers();
+      viewport.removeEventListener('touchstart', onTouch);
+      viewport.removeEventListener('touchend', onTouch);
+      viewport.removeEventListener('touchcancel', onTouch);
+      fingersGone();
       viewport.removeEventListener('pointerdown', onPointerDown);
       viewport.removeEventListener('pointermove', onPointerMove);
       viewport.removeEventListener('pointerup', onPointerUp);

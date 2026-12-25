@@ -10,11 +10,14 @@
  * - `unseen` counts the lines that arrived while the panel was hidden (badge on the tab, across
  *   every channel): incoming chat messages and system lines; own echoes, local notices and the
  *   Deník are not messages and never count. Showing the panel (expand or peek) resets it.
+ * - M6.7: under fingers a folded panel is its line for writing instead of the tab, and that is how it starts; the choice
+ *   there is a field of its own (`collapsedTouch`), so the computer of the same player keeps its own.
  * - Speech bubbles are not affected (they follow the `bubbles` setting only).
  */
 import type { ChatLine } from '../../chat/chat-model';
 import type { ChatSettingsStore } from '../../chat/chat-settings';
 import { isBindableCode, type KeyBindings } from '../../input/keymap';
+import { isTouchMode } from '../../input/touch-mode';
 import { isWorldThrough } from '../../input/world-through';
 
 /** Badge text cap (like the tab badges of the panel). */
@@ -26,11 +29,15 @@ export interface ChatCollapseStorage {
   save(collapsed: boolean): void;
 }
 
-/** The collapse choice in the chat settings (`ronnage.chat.v1` field `collapsed`). */
+/** The collapse choice in the chat settings (`ronnage.chat.v1` fields `collapsed`, under fingers `collapsedTouch`). */
 export function chatSettingsCollapseStorage(settings: ChatSettingsStore): ChatCollapseStorage {
   return {
-    load: () => settings.get().collapsed,
-    save: (collapsed) => settings.update({ collapsed }),
+    load: () => {
+      const { collapsed, collapsedTouch } = settings.get();
+      return isTouchMode() ? (collapsedTouch ?? true) : collapsed;
+    },
+    save: (collapsed) =>
+      settings.update(isTouchMode() ? { collapsedTouch: collapsed } : { collapsed }),
   };
 }
 

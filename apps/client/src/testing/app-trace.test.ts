@@ -20,7 +20,7 @@ import { NPC_TALK } from '../features/npc/public';
 import { WALKERS } from '../features/walkers/public';
 import type { ClientFeature, WorldContext } from '../host/context';
 import { on } from '../host/messages';
-import { QUEST_GUIDE } from '../host/tokens';
+import { DROPS, PLAYER_ACTIONS, QUEST_GUIDE } from '../host/tokens';
 import type { MessageParams } from '../i18n/translator';
 import type { CharacterPreviewOptions } from '../render/character-preview';
 import {
@@ -3479,6 +3479,351 @@ describe('client trace (M4.20)', () => {
       play.finger('pointermove', MEADOW, { dx: 40 });
     });
     await play.release('KeyW');
+
+    /** A finger on a part of the HUD; `at` in points of the screen (without a layout the bar lies at 0, 0). */
+    const onHud = (type: string, selector: string, id = 1, at = { clientX: 0, clientY: 0 }) => {
+      const part = play.page.hud.querySelector<TraceElement>(selector);
+      if (!part) throw new Error(`no ${selector} on the page`);
+      const finger = { pointerType: 'touch', pointerId: id, isPrimary: id === 1 };
+      dispatch(part, type, { ...finger, button: 0, buttons: type === 'pointerup' ? 0 : 1, ...at });
+    };
+    /** What Safari sends after a finger that was alone. */
+    const click = (selector: string) => {
+      const part = play.page.hud.querySelector<TraceElement>(selector);
+      if (part) dispatch(part, 'click', { isTrusted: true, detail: 1, button: 0 });
+    };
+    const bubble = () => {
+      const text = play.page.hud.querySelector<TraceElement>('.touch-bubble')?.textContent;
+      play.trace.log(`bubble: ${text?.replaceAll('\n', ' / ') ?? '-'}`);
+    };
+    const hold = async (what: string, at: At) => {
+      await play.act(`a finger rests on ${what}`, () => play.finger('pointerdown', at));
+      await play.wait(450);
+      await play.act('look for the bubble', bubble);
+      await play.act('it is lifted', () => play.finger('pointerup', at));
+      await play.act('look for the bubble', bubble);
+    };
+    const tablet = { search: '?touch=1' };
+    const SLOT = '[data-slot="1"]';
+
+    play = await world(trace, 'a finger that rests asks what is there', tablet);
+    await hold('a creature', { x: 32, z: 40 });
+    await hold('a drop', { x: 80, z: 60 });
+    await hold('the reeve', REEVE);
+    await hold('the ground', { x: 50, z: 80 });
+    await hold('a friend', { x: 34, z: 44 });
+    await play.press('Escape', 'the menu of the friend');
+    await play.act('a creature dies', () =>
+      play.room.state.change('mobs', WOLF, { dead: true, hpPct: 0 }),
+    );
+    await hold('a dead creature', { x: 32, z: 40 });
+
+    play = await world(trace, 'a button under a second finger', tablet);
+    await play.tap('a creature', { x: 32, z: 40 });
+    await play.act('a finger rests on the ground', () => play.finger('pointerdown', MEADOW));
+    await play.act('a thumb comes down on the first slot', () => onHud('pointerdown', SLOT, 2));
+    await play.act('the thumb is lifted', () => onHud('pointerup', SLOT, 2));
+    await play.wait(450);
+    await play.act('the first finger is lifted', () => play.finger('pointerup', MEADOW));
+    await play.wait(300);
+    await play.act('a thumb rests on the first slot', () => onHud('pointerdown', SLOT));
+    await play.act('a second finger taps the ground', () => {
+      play.finger('pointerdown', MEADOW, { id: 2 });
+      play.finger('pointerup', MEADOW, { id: 2 });
+    });
+    await play.act('the thumb is lifted', () => onHud('pointerup', SLOT));
+
+    play = await world(
+      trace,
+      'a finger that rests on the bar reads, and one that moves carries',
+      tablet,
+    );
+    await play.act('a finger rests on the first slot', () => onHud('pointerdown', SLOT));
+    await play.wait(450);
+    await play.act('look for the bubble', bubble);
+    await play.act('it is lifted', () => {
+      onHud('pointerup', SLOT);
+      click(SLOT);
+    });
+    await play.act('look for the bubble', bubble);
+    await play.act('a finger rests on the first slot', () => onHud('pointerdown', SLOT));
+    await play.wait(450);
+    const away = { clientX: 600, clientY: 400 };
+    await play.act('it carries the skill away', () => {
+      onHud('pointermove', SLOT, 1, away);
+      bubble();
+    });
+    await play.act('a second finger comes', () => onHud('pointerdown', SLOT, 2));
+    await play.act('both are lifted', () => {
+      onHud('pointerup', SLOT, 1, away);
+      onHud('pointercancel', SLOT, 2);
+    });
+    await play.act('a finger rests on the first slot', () => onHud('pointerdown', SLOT));
+    await play.wait(450);
+    await play.act('it carries the skill away', () => onHud('pointermove', SLOT, 1, away));
+    await play.act('and lets go', () => onHud('pointerup', SLOT, 1, away));
+
+    play = await world(trace, 'a tap on the world ends the writing', tablet);
+    const writes = () =>
+      play.trace.log(`the focus: ${document.activeElement?.tagName.toLowerCase() ?? '-'}`);
+    await play.act('the chat is being written', () => play.focusChat());
+    await play.act('look at the focus', writes);
+    await play.act('a finger is dragged', () => {
+      play.finger('pointerdown', MEADOW);
+      play.finger('pointermove', MEADOW, { dx: 60 });
+      play.finger('pointerup', MEADOW, { dx: 60 });
+    });
+    await play.act('look at the focus', writes);
+    await play.tap('the ground', { x: 50, z: 80 });
+    await play.act('look at the focus', writes);
+    await play.leftovers();
+  });
+
+  /** M6.7: the touch mode (`input/touch-mode.ts`) and what the app does only in it. */
+  file('touch-hud', async (trace) => {
+    const mode = (play: Play) => {
+      const { classList } = document.documentElement;
+      const on = ['is-touch', 'has-keys'].filter((name) => classList.contains(name));
+      play.trace.log(`the page is: ${on.join(' ') || '-'}`);
+    };
+    /** The line is cut while the page sleeps and the first new try fails; then the page is in front again. */
+    const sleep = async (play: Play) => {
+      await play.act('the page goes to the background', () => play.page.setHidden(true));
+      play.server.refusals.push(4500, 4500, 4500);
+      await play.act('the connection is over', () => play.room.close(1006));
+      await play.wait(8000, 'some tries fail');
+      await play.act('the page is in front again', () => play.page.setHidden(false));
+      await play.wait(300);
+    };
+    let play = await world(trace, 'a tablet: no key counts until one of the game is pressed', {
+      search: '?touch=1',
+    });
+    await play.act('look at the mode', () => mode(play));
+    await play.tap('a creature', { x: 32, z: 40 });
+    await play.press('KeyZ', 'no key of the game');
+    await play.act('look at the mode', () => mode(play));
+    await play.press('KeyX', 'stop');
+    await play.act('look at the mode', () => mode(play));
+    await play.leftovers();
+
+    /** A tap on a button; `ms` = the finger rests on it. */
+    const press = async (what: string, id: string, ms = 60) => {
+      const button = play.page.hud.querySelector<TraceElement>(`[data-testid="${id}"]`);
+      if (!button) throw new Error(`no ${id}`);
+      const finger = { pointerType: 'touch', pointerId: 1, isPrimary: true, button: 0 };
+      await play.act(`press ${what}`, () => dispatch(button, 'pointerdown', finger));
+      if (ms > 60) await play.wait(ms, 'the finger rests');
+      await play.act('let go', () => {
+        dispatch(button, 'pointerup', finger);
+        dispatch(button, 'click', { detail: 1 });
+      });
+    };
+    play = await world(trace, 'the buttons under the thumbs', { search: '?touch=1' });
+    await press('attack: nobody is chosen', 'touch-attack');
+    await press('next target', 'touch-next');
+    await press('attack', 'touch-attack');
+    await play.say('auto_attack', { target: play.world.targetId });
+    await press('stop', 'touch-stop');
+    await play.say('auto_attack', { target: null, reason: 'command' });
+    await press('×', 'target-clear');
+    await play.say('run_state', { run: true, locked: false });
+    await press('walk or run', 'touch-run');
+    await play.say('sit_state', { sitting: false, regenFactor: 3 });
+    await press('sit', 'touch-sit');
+    await play.tap('a friend', { x: 34, z: 44 });
+    await press('the menu of the friend', 'target-menu');
+    await play.press('Escape');
+
+    play = await world(trace, 'what is at hand, a long way and its end', { search: '?touch=1' });
+    await play.tap('the ground far away', { x: 80, z: 58 });
+    await play.say('path', { seq: play.seq, tick: 1, speed: 9, points: [30, 40, 80, 58] });
+    await play.wait(300);
+    await play.act('the character is at the drops', () => {
+      play.world.pose = { x: 80, z: 58, heading: 0 };
+    });
+    await play.wait(300);
+    await press('take', 'touch-take');
+    await press('take, for the names of all drops', 'touch-take', 500);
+    await play.wait(3100, 'they go again');
+
+    play = await world(trace, 'the chat starts as its line', { search: '?touch=1' });
+    await play.button('.chat__fold');
+    await play.button('.chat__fold');
+    await play.act('a tap into the line', () =>
+      play.page.hud.querySelector<TraceElement>('.chat__input')?.focus(),
+    );
+    await play.press('Escape');
+
+    play = await world(trace, 'a tablet comes back at once', { search: '?touch=1' });
+    await sleep(play);
+
+    play = await world(trace, 'a computer waits for its turn');
+    await play.act('look at the mode', () => mode(play));
+    await sleep(play);
+  });
+
+  /** M6.7: the walking stick under the left thumb (`input/touch-stick.ts`). */
+  file('touch-stick', async (trace) => {
+    const tablet = { search: '?touch=1' };
+    let play = await world(trace, 'the stick walks, runs and stops', tablet);
+    const MIDDLE = { x: 150, y: 680 };
+    /** The thumb, `dx`, `dy` points from where it came down. */
+    const thumb = (type: string, dx = 0, dy = 0, id = 1) =>
+      dispatch(play.page.canvas, type, {
+        pointerType: 'touch',
+        pointerId: id,
+        isPrimary: id === 1,
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: MIDDLE.x + dx,
+        clientY: MIDDLE.y + dy,
+      });
+    const push = (dx: number, dy: number) => {
+      thumb('pointerdown');
+      thumb('pointermove', dx, dy);
+    };
+    const look = () =>
+      play.act('look at the stick', () => {
+        const { hud } = play.page;
+        const on = (selector: string) => hud.querySelector(selector) !== null;
+        const outline = on('.stick-area.is-new') ? ', the outline shows' : '';
+        const speed = on('.stick__ring.is-running') ? 'runs' : 'walks';
+        play.trace.log(`stick: ${on('.stick.is-held') ? speed : '-'}${outline}`);
+      });
+    await look();
+    await play.act('a thumb comes down', () => thumb('pointerdown'));
+    await play.act('and trembles', () => thumb('pointermove', 5, 5));
+    await play.act('it is lifted: a tap', () => thumb('pointerup', 5, 5));
+    await play.wait(300);
+    await play.act('a thumb comes down and moves up a little', () => push(0, -30));
+    await look();
+    await play.wait(450);
+    await play.say('steer_ack', steerAck(play.seq, {}));
+    await play.act('further out', () => thumb('pointermove', 0, -60));
+    await play.say('run_state', { run: true, locked: false });
+    await play.wait(100);
+    await play.act('to the right', () => thumb('pointermove', 60, 0));
+    await look();
+    await play.wait(100);
+    await play.act('back to the middle', () => thumb('pointermove', 4, 0));
+    await play.wait(100);
+    await play.act('to the left', () => thumb('pointermove', -20, 0));
+    await play.say('run_state', { run: false, locked: false });
+    await play.wait(100);
+    await play.press('KeyR', 'the button of the run: the stick decides, the button remembers');
+    await play.wait(100);
+    await play.press('KeyR', 'and back');
+    await play.act('the thumb is lifted', () => thumb('pointerup', -20, 0));
+    await play.say('run_state', { run: true, locked: false });
+    await look();
+    await play.wait(300);
+
+    play = await world(trace, 'the same way by the stick and by a key', tablet);
+    for (const yaw of [0, 0.7, 1.571, -2.4]) {
+      await play.act(`the camera looks from ${yaw}`, () =>
+        Object.assign(play.world.view.rig, { currentYaw: yaw }),
+      );
+      await play.hold('KeyW');
+      await play.wait(100);
+      await play.release('KeyW');
+      await play.wait(100);
+      await play.act('the stick', () => push(0, -60));
+      await play.wait(100);
+      await play.act('is let go', () => thumb('pointerup', 0, -60));
+      await play.wait(100);
+    }
+
+    play = await world(trace, 'the other hand while the stick is held', tablet);
+    await play.act('a thumb pushes the stick', () => push(0, -60));
+    await play.wait(100);
+    const other = async (what: string, at: At) => {
+      await play.act(`another finger taps ${what}`, () => {
+        play.finger('pointerdown', at, { id: 2 });
+        play.finger('pointerup', at, { id: 2 });
+      });
+      await play.wait(100);
+    };
+    await other('the ground', { x: 50, z: 80 });
+    await play.act('it is dragged: the camera', () => {
+      play.finger('pointerdown', MEADOW, { id: 2 });
+      play.finger('pointermove', MEADOW, { id: 2, dx: 40, dy: 10 });
+      play.finger('pointerup', MEADOW, { id: 2, dx: 40, dy: 10 });
+    });
+    await other('a creature', { x: 32, z: 40 });
+    await play.act('the thumb trembles: the attack goes on', () => thumb('pointermove', 6, -60));
+    await play.wait(300);
+    await play.act('the thumb turns the stick', () => thumb('pointermove', 60, 0));
+    await play.wait(100);
+    await play.act('a finger presses the first slot', () => {
+      const slot = play.page.hud.querySelector<TraceElement>('[data-slot="1"]');
+      if (!slot) throw new Error('no slot');
+      const finger = { pointerType: 'touch', pointerId: 2, isPrimary: false, button: 0 };
+      dispatch(slot, 'pointerdown', { ...finger, clientX: 0, clientY: 0 });
+      dispatch(slot, 'pointerup', { ...finger, clientX: 0, clientY: 0 });
+    });
+    await play.wait(100);
+    await other('the reeve', REEVE);
+
+    play = await world(
+      trace,
+      'a slow stick, then the server walks the character: as fast as chosen',
+      tablet,
+    );
+    await play.rightClick('a far creature', { x: 60, z: 60 });
+    await play.act('a thumb pushes the stick a little', () => push(0, -30));
+    await play.wait(100);
+    await play.press('Digit1', 'a skill');
+    await play.say('skill_approach', {
+      approach: { skillId: 'skill.heavy_blow', targetId: FAR_WOLF, seq: play.seq },
+    });
+    await play.act('the thumb is lifted', () => thumb('pointerup', 0, -30));
+    await play.wait(300);
+    await play.act('a thumb pushes the stick a little', () => push(0, -30));
+    await play.wait(400);
+    await play.say('steer_ack', steerAck(play.seq, { active: false, ended: 'immobile' }));
+    await play.act('the thumb is lifted', () => thumb('pointerup', 0, -30));
+    await play.wait(300);
+
+    play = await world(trace, 'the thumb still pushes when the attack is over', tablet);
+    await play.act('a thumb pushes the stick', () => push(0, -60));
+    await play.wait(100);
+    await other('a creature', { x: 32, z: 40 });
+    await play.say('auto_attack', { target: WOLF });
+    await play.wait(1500);
+    await play.say('auto_attack', { target: null, reason: 'target_died' });
+    await play.wait(400);
+    await play.wait(400);
+    await play.act('the thumb is lifted', () => thumb('pointerup', 0, -60));
+
+    const ends: Readonly<Record<string, () => Promise<void> | void>> = {
+      'the browser takes the finger': () =>
+        play.act('it is taken', () => thumb('pointercancel', 0, -60)),
+      'the page is left': () => play.act('it is hidden', () => play.page.setHidden(true)),
+      'a map opens': () => play.press('KeyM', 'map'),
+      'a window that dims the world opens': () => play.press('KeyJ', 'quests'),
+      'the character dies': () => play.say('died', { killerId: WOLF }),
+      'the connection is lost': () => play.act('it is over', () => play.room.close(1006)),
+      'the character sits': () =>
+        play.say('sit_state', { sitting: true, regenFactor: 3, reason: 'command' }),
+    };
+    for (const [what, end] of Object.entries(ends)) {
+      play = await world(trace, `${what} while the stick is held`, tablet);
+      await play.act('a thumb pushes the stick', () => push(0, -60));
+      await play.wait(100);
+      await end();
+      await play.wait(100);
+      await look();
+      await play.act('the thumb goes on', () => thumb('pointermove', 60, 0));
+      await play.wait(100);
+      await play.act('and is lifted', () => thumb('pointerup', 60, 0));
+      await play.wait(100);
+    }
+    play = await world(trace, 'a character that sits', tablet);
+    await play.quietly(() => play.say('sit_state', { sitting: true, regenFactor: 3 }));
+    await play.act('a thumb pushes the stick', () => push(0, -60));
+    await play.wait(300);
+    await play.act('the thumb is lifted', () => thumb('pointerup', 0, -60));
+    await play.leftovers();
   });
 
   /** Release 20261224.1900: up to seven tracked quests. */
@@ -4241,6 +4586,71 @@ describe('client trace (M4.20)', () => {
       await play.wait(3000);
       expect(before).toContain('translate');
       expect(ring()).not.toBe(before);
+    } finally {
+      vi.doUnmock('../features');
+      closePage();
+    }
+  });
+
+  it('a button orders exactly what the key does (M6.7), and knows the way and the menu of a player', async () => {
+    type Before = 'nothing' | 'target' | 'fight';
+    let ctx!: WorldContext;
+    withFeature({
+      id: 'touch',
+      create(given) {
+        ctx = given;
+        return {};
+      },
+    });
+    const visit = async (does: (play: Play) => void, before: Before) => {
+      const trace = new Trace();
+      const play = await world(trace, 'orders', { search: '?touch=1' });
+      await play.quietly(async () => {
+        if (before === 'nothing') return;
+        await play.rightClick('a creature', { x: 32, z: 40 });
+        if (before === 'fight') await play.press('KeyE');
+        await play.wait(600);
+      });
+      await play.act('it is ordered', () => does(play));
+      await play.wait(600);
+      return trace
+        .text()
+        .split('\n')
+        .filter((line) => !line.startsWith('>') && !line.includes('the key is taken'));
+    };
+    const key = (code: string) => (play: Play) => {
+      dispatch(play.page.hud, 'keydown', { code, key: keyOf(code), repeat: false });
+      dispatch(play.page.hud, 'keyup', { code, key: keyOf(code) });
+    };
+    const orders = () => ctx.use(PLAYER_ACTIONS);
+    try {
+      const pairs: readonly [string, () => void, string, Before][] = [
+        ['attack', () => orders().attack(), 'KeyE', 'target'],
+        ['nextTarget', () => orders().nextTarget(), 'Tab', 'nothing'],
+        ['clearTarget', () => orders().clearTarget(), 'Escape', 'fight'],
+        ['stop', () => orders().stop(), 'KeyX', 'fight'],
+        ['takeOrTalk', () => orders().takeOrTalk(), 'KeyF', 'nothing'],
+        ['toggleSit', () => orders().toggleSit(), 'KeyV', 'nothing'],
+        ['toggleRun', () => orders().toggleRun(), 'KeyR', 'nothing'],
+      ];
+      for (const [name, order, code, before] of pairs) {
+        const byButton = await visit(order, before);
+        expect(byButton, name).toEqual(await visit(key(code), before));
+        expect(byButton.join('\n'), name).toMatch(/send |notice /u);
+      }
+
+      const play = await world(new Trace(), 'the way and the menu', { search: '?touch=1' });
+      expect(orders().destination()).toBeNull();
+      await play.click('the ground', { x: 50, z: 80 });
+      await play.say('path', { seq: play.seq, tick: 1, speed: 9, points: [30, 40, 50, 80] });
+      expect(orders().destination()).toMatchObject({ x: 50, z: 80 });
+      const drops = ctx.use(DROPS);
+      expect(drops.mine({ x: 80, z: 60 }, 12)).toBe(true);
+      expect(drops.mine({ x: 10, z: 10 }, 1)).toBe(false);
+      await play.act('the menu of a player', () => orders().playerMenu('Vlasta'));
+      expect(words(play.page.hud.querySelector('.hud__overlays') ?? undefined)).toContain(
+        'ui.chat.context_whisper',
+      );
     } finally {
       vi.doUnmock('../features');
       closePage();

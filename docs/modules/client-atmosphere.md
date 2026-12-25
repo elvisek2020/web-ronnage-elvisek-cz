@@ -238,7 +238,8 @@ postprocessingu, částic, počasí a bodových světel. Nastavení klienta (ver
 **Dynamické rozlišení (kolo 1, `render/dynamic-resolution.ts`):** na předvolbách
 s postprocessingem renderer drží 55 fps změnou poměru pixelů mezi 0,75 a 1 předvolby (okno 1 s,
 dolů po 0,08 pod 92 % cíle, nahoru po 0,04 nad 58 fps, okna se zásekem nad 0,2 s se přeskočí).
-`RenderView.resolutionScale`, `setDynamicResolution(false)` (režim fotografie před snímkem).
+`RenderView.resolutionScale`, `setDynamicResolution(false)` (režim fotografie před snímkem). V dotykovém režimu smí „Střední“ vyrůst až na 1,25
+a menší obraz, který nepomohl, se vrátí ([client-touch.md](client-touch.md#rychlost)).
 **Svět za neprůhledným překryvem (`render/world-occlusion.ts`):** otevřený atlas volá
 `occludeWorld()`; renderer svět mezitím jen aktualizuje a kreslí nejvýš 5× za sekundu.
 **Stínová kamera:** nejvýš ±75 m kolem ohniska (dřív 120 m), 0,6 × vzdálenost kamery,

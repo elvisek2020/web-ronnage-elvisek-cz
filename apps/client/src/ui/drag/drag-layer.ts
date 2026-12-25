@@ -3,7 +3,8 @@
  * events only. A press arms a source, `DRAG_START_PX` of travel starts the drag: a copy of the icon
  * follows the pointer, the target under it lights up. `App.escape` asks `current` first, so `Esc` ends a
  * drag before it closes a window; the right button, `pointercancel` and a lost window do the same.
- * A finger needs more travel, or a rest first where the source says so (`DragSource.finger`).
+ * A finger needs more travel, or a rest first where the source says so (`DragSource.finger`); a second finger or a window
+ * that dims the world ends what it does.
  *
  * All listeners of a press stand on `window` in the capture phase and only while it lasts: the source
  * may be redrawn meanwhile and nobody below can swallow the release.
@@ -21,12 +22,10 @@ import {
   type DragSource,
   type DropTarget,
 } from './contracts';
+import { LATE_CLICK_MS, swallowClick } from './late-click';
 
 /** Not passive: a listener on the window would otherwise not be allowed to cancel `touchmove`. */
 const CAPTURE = { capture: true, passive: false };
-
-/** How long (ms) the click of a lifted finger may take: Safari on an iPad sends it 10 to 25 ms after `pointerup`. */
-const LATE_CLICK_MS = 500;
 
 export interface DragLayerOptions {
   t: Translate;
@@ -45,6 +44,9 @@ interface Press {
   readonly y: number;
   /** Travel that starts the drag, null = only the rest of a finger does. */
   readonly startPx: number | null;
+  readonly finger: boolean;
+  /** A window was open when it began (only asked for a finger). */
+  readonly inWindow: boolean;
   /** Up and down scrolls the list under the finger, only to the side lifts. */
   readonly aside: boolean;
   /** `timeStamp` of the press. */
@@ -85,6 +87,7 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
     ['pointermove', (event) => onMove(event as PointerEvent)],
     ['pointerup', (event) => onUp(event as PointerEvent)],
     ['pointercancel', (event) => onLost(event as PointerEvent)],
+    ['pointerdown', (event) => onOther(event as PointerEvent)],
     [
       'blur',
       (event) => {
@@ -143,22 +146,6 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
     return from.startPx === null && event.timeStamp - from.atMs < HOLD_MS;
   }
 
-  /** The browser sends the click of a press right after its `pointerup`, of a finger in a later task. The next press ends the wait. */
-  function swallowClick(finger: boolean): void {
-    const swallow = (event: Event) => {
-      stop(event);
-      end();
-    };
-    const end = () => {
-      clearTimeout(timer);
-      view.removeEventListener('click', swallow, true);
-      view.removeEventListener('pointerdown', end, true);
-    };
-    const timer = setTimeout(end, finger ? LATE_CLICK_MS : 0);
-    view.addEventListener('click', swallow, true);
-    view.addEventListener('pointerdown', end, true);
-  }
-
   /** Where the thing is carried: a finger that has only rested leaves it in its place, however it trembles. */
   function spot(from: Press, event: PointerEvent): { x: number; y: number } {
     const at = { x: event.clientX, y: event.clientY };
@@ -194,7 +181,7 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
       if (travel >= HOLD_TRAVEL_PX) release();
       return;
     }
-    if (press.phase === 'dragging') {
+    if (press.phase === 'dragging' && !covered()) {
       const { x, y } = spot(press, event);
       follow(x, y);
     }
@@ -203,8 +190,8 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
   function onUp(event: PointerEvent): void {
     if (!press || event.pointerId !== press.pointerId) return;
     const carried = press.phase !== 'armed' && !tooSoon(press, event);
-    if (carried) swallowClick(event.pointerType === 'touch');
-    if (carried && press.phase === 'dragging') {
+    if (carried) swallowClick(view, press.finger ? LATE_CLICK_MS : 0);
+    if (carried && press.phase === 'dragging' && !covered()) {
       const at = spot(press, event);
       follow(at.x, at.y);
       finish(at);
@@ -215,6 +202,21 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
   function onLost(event: PointerEvent | null): void {
     if (event === null || event.pointerId === press?.pointerId) release();
   }
+
+  /** Two fingers carry nothing: a drag ends, a press that only waited is a plain one again (`ui/touch/second-finger.ts`). */
+  function onOther(event: PointerEvent): void {
+    if (press?.finger && event.pointerId !== press.pointerId) cancel();
+  }
+
+  /** A window has come over the bar meanwhile: letting go on it must not take the thing off. */
+  function covered(): boolean {
+    if (!press?.finger || press.inWindow || !windowOpen()) return false;
+    cancel();
+    return true;
+  }
+
+  /** A window lies over the darkened world (`ui/window-stage.ts`). */
+  const windowOpen = () => host.querySelector('.rl-scrim')?.classList.contains('is-on') === true;
 
   // --- the drag ---------------------------------------------------------------------------------------
 
@@ -298,11 +300,25 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
         // Ctrl + click is the right button of a Mac.
         if (!event.isPrimary || event.button !== 0 || event.ctrlKey) return;
         const { pointerId, clientX: x, clientY: y, timeStamp: atMs } = event;
-        const finger = event.pointerType === 'touch' ? (source.finger ?? 'move') : null;
+        const finger = event.pointerType === 'touch';
+        const lifts = finger ? (source.finger ?? 'move') : null;
         let startPx: number | null = DRAG_START_PX;
-        if (finger) startPx = finger === 'hold' ? null : FINGER_DRAG_START_PX;
-        const aside = finger === 'aside';
-        arm({ element, source, pointerId, x, y, startPx, aside, atMs, phase: 'armed' });
+        if (lifts) startPx = lifts === 'hold' ? null : FINGER_DRAG_START_PX;
+        const aside = lifts === 'aside';
+        const inWindow = finger && windowOpen();
+        arm({
+          element,
+          source,
+          pointerId,
+          x,
+          y,
+          startPx,
+          finger,
+          inWindow,
+          aside,
+          atMs,
+          phase: 'armed',
+        });
       };
       const noNative = (event: Event) => event.preventDefault();
       element.classList.add('drag-source');

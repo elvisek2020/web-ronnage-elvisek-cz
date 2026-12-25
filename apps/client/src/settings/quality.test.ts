@@ -8,6 +8,7 @@ import { sameRenderQuality } from '../render/renderer';
 import {
   QUALITY_PROFILES,
   firstQuality,
+  lowerQuality,
   needsReload,
   nextQualityPreset,
   qualityProfile,
@@ -246,4 +247,8 @@ describe('firstQuality', () => {
       'high',
     );
   });
+});
+
+it('lowerQuality goes one step down and ends at „Nízká“ (M6.7)', () => {
+  expect(QUALITY_PRESETS.map(lowerQuality)).toEqual([null, 'low', 'medium']);
 });

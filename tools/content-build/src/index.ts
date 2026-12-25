@@ -68,6 +68,7 @@ import {
   isPlainObject,
   REQUIRED_I18N_KEYS,
 } from './i18n';
+import { checkTouchTexts } from './touch-texts';
 import { checkAppearance } from './appearance';
 import { bodyOptions, checkAssetManifest, checkVisuals } from './assets';
 import { formatPath, type ContentIssue } from './issues';
@@ -836,6 +837,8 @@ async function loadCatalog(
       issues.push({ file, message: `missing required key "${key}" (used by code)` });
     }
   }
+  // M6.7: a text for fingers may stand in any part of the catalog.
+  for (const [path, message] of checkTouchTexts(catalog)) issues.push({ file, path, message });
   // Returned even when invalid so content references can still be checked against it.
   return { catalog, file };
 }

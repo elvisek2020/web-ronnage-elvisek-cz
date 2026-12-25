@@ -151,6 +151,15 @@ export class LootModel {
     return [...this.drops.values()].some(({ x, z }) => Math.hypot(x - at.x, z - at.z) <= radiusM);
   }
 
+  /** The own character may pick one up within `radiusM` of a point (`near` counts what belongs to others, too). */
+  mineNear(
+    at: { readonly x: number; readonly z: number },
+    radiusM: number,
+    selfId: number | null,
+  ): boolean {
+    return this.pickable(selfId).some(({ x, z }) => Math.hypot(x - at.x, z - at.z) <= radiusM);
+  }
+
   /** Drops the own character may pick up now. */
   pickable(selfId: number | null): LootSnapshot[] {
     return [...this.drops.values()].filter((loot) => isMine(loot, selfId));

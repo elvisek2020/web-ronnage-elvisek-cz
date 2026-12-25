@@ -1,0 +1,70 @@
+# Nástroje pro dotykové ovládání
+
+Dva místní nástroje, které pouštějí **skutečnou hru** a sahají na ni prsty ([M6.7](milestones/M6.7.md), [client-touch.md](modules/client-touch.md)).
+Nejsou součástí CI ani `pnpm check`, nic neinstalují a nemají vlastní závislosti.
+
+|             | `tools/touch-check`                                         | `tools/ipad-sim`                                                       |
+| ----------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Prohlížeč   | Chrome z tohoto počítače, bez okna, s dotykem               | skutečné Safari v simulátoru iPadu, bez okna                           |
+| Co dokáže   | rozměry, překryvy, texty, porovnání obrázků, prsty v Chromu | kliknutí a dva prsty tak, jak je dělá Safari, klávesnice, ikona, lišty |
+| Co nedokáže | Safari                                                      | rychlost, paměť, zastavení na pozadí, jak to sedí v ruce               |
+| Potřebuje   | Google Chrome, `pnpm install`, `pnpm content:build`         | navíc Xcode se simulátorem iOS 26 nebo novějším a `xcodegen` (`brew`)  |
+| Jak dlouho  | asi 40 s na jeden rozměr                                    | 2–3 minuty, poprvé navíc minuta stavby                                 |
+
+Oba spouštějí tutéž hru (`tools/touch-check/lab/`): klienta z Vite a skutečný kód serveru s úložištěm v paměti, jen na `127.0.0.1`. Účet
+s postavou si vyrobí samy, po skončení nic nezůstane. Databáze ani Docker nejsou potřeba. Porty začínají na 5870 (`--port`).
+
+## `tools/touch-check`
+
+```bash
+node tools/touch-check/check.mjs                              # všechny rozměry a okna, výpis toho, co je špatně
+node tools/touch-check/check.mjs --sizes 11,13 --scenes hud,bag --out <složka>
+node tools/touch-check/check.mjs --fingers --sizes 13         # ťuknutí, tažení, druhý prst
+node tools/touch-check/check.mjs --strict                     # skončí chybou, když něco nesedí
+```
+
+- **Rozměry** `13` (1373 × 889), `13-home` (ikona na ploše), `11` (Safari s víc kartami), `11-air`, `mini`, `portrait`. S `--mouse` 1920, 1440, 1280, 1024.
+- **Obrazovky před světem** `login`, `register`, `title`, `news`, `about`, `logout`, `lobby`, `delete`, `create`.
+- **Okna** `hud`, `bag` (`-thing`, `-worn`, `-destroy`), `skills`, `quests`, `map`, `menu`, `settings` (`-audio`, `-interface`, `-controls`, `-camera`), `feedback`,
+  `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
+  přenese `goTo` (`lab.move`).
+- U každého vypíše ovládací prvky, které prstu nedají 44 × 44 px (měří se skutečné místo, ne kresba), prvky mimo stránku, zakryté prvky
+  a texty, které mluví o klávese nebo myši. Co už o rozměru řekl, neopakuje, jen spočítá.
+- `--ui-scale 1.3` velikost rozhraní, `--quality medium` kvalita, `--tree <složka>` hra z jiného stromu.
+- Na jednom počítači smí běžet jen jeden Chrome naráz: kdo pracuje ve víc stromech, dá všem stejnou složku zámku v `CHROME_LOCK`.
+
+**Důkaz, že se počítač nezměnil:** tytéž obrázky z původního stromu a z nového, bod po bodu. `--still` schová svět a mapy a zastaví pohyb.
+
+```bash
+node tools/touch-check/check.mjs --mouse --still --tree <původní strom> --out <a>
+node tools/touch-check/check.mjs --mouse --still --out <b>
+node tools/touch-check/compare.mjs <a> <b>
+```
+
+Okno `first-steps` pustí průvodce znovu z Nastavení a ukáže jeho kartu s prvním krokem.
+
+Popisky atlasu (`map`) se občas rozmístí jinak i dvakrát v témže stromu. Když se liší, pusť oba stromy znovu.
+
+## `tools/ipad-sim`
+
+```bash
+node tools/ipad-sim/check.mjs --pad 11 --out <složka>         # 13, 11 nebo mini; --upright = na výšku
+```
+
+Vypíše, co udělaly dva prsty na světě a na chatu, prst, který leží, slot pod druhým prstem a psaní do chatu. Čte to člověk, odpovědi se s dráhami
+mění. Vlastní zkoušku napiš nad `startPad` (`pad.mjs`): `open`, `tap`, `tapOn`, `fingers`, `type`, `js`, `picture`, `system` (prvek systému podle nápisu).
+
+**Jak to funguje:** `UITests/Driver.m` je test XCUITest, který nic netestuje. Bere si příkazy z `hub.mjs` a hraje je jako události XCTest, protože jen ty umějí
+víc prstů s vlastními časy. Do stránky vloží Vite `probe.js`, který hlásí události a spouští, na co se Mac zeptá. Projekt pro Xcode vyrábí
+`xcodegen` do `~/Library/Caches/ronnage-ipad-sim`.
+
+**Pasti:**
+
+- Simulátor se na konci vždy vypne. Po násilném ukončení ho vypne `xcrun simctl shutdown all`.
+- Druhý prst, který začne později, dostane od XCTest na začátku ještě jeden dotyk dlouhý 0 ms.
+- Schování klávesnice jejím tlačítkem zapne simulátoru natrvalo automatické schovávání a dál se ukazuje jen malá lišta (kolem 70 px). `pad.mjs` ho při každém
+  startu vypne. Kdo klávesnici schová uprostřed zkoušky, dostane lištu až do dalšího startu.
+- Když se zvedne první prst dřív než druhý, XCTest jejich čísla (`pointerId`) prohodí. Zkouška, která na tom stojí
+  (palec pustí páčku, druhá ruka drží dál), z toho nesmí soudit nic o hře. Na skutečném skle to nikdo neviděl.
+- Dvě karty se stejnou adresou odpovídají obě, proto má každá otevřená stránka v adrese vlastní značku.
+- Události XCTest nemají veřejnou hlavičku. Když je nový Xcode přejmenuje, mění se jen `Driver.m`.

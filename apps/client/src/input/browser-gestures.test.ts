@@ -54,11 +54,15 @@ function setup(touchPoints = 5) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.stubGlobal('HTMLElement', Field);
   vi.stubGlobal('HTMLInputElement', Input);
   vi.stubGlobal('HTMLTextAreaElement', TextArea);
 });
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('two fingers', () => {
   it('never zoom the page, one finger scrolls a list as before', () => {
@@ -94,6 +98,9 @@ describe('the page after writing', () => {
     page.resize();
     expect(page.scrollTo).not.toHaveBeenCalled();
     page.leave(line);
+    // The tap on a button took the focus, its click comes after that: a page that moves now would lose it.
+    expect(page.scrollTo).not.toHaveBeenCalled();
+    vi.runAllTimers();
     expect(page.scrollTo).toHaveBeenCalledTimes(1);
     page.resize();
     expect(page.scrollTo).toHaveBeenCalledTimes(2);
@@ -105,6 +112,7 @@ describe('the page after writing', () => {
     page.leave(new Input('email'), new Input('password'));
     page.resize();
     page.leave(new Input('text'), new TextArea());
+    vi.runAllTimers();
     expect(page.scrollTo).not.toHaveBeenCalled();
   });
 
@@ -118,8 +126,10 @@ describe('the page after writing', () => {
   it('a switch or a slider is no writing', () => {
     const page = setup();
     page.leave(new Input('range'));
+    vi.runAllTimers();
     expect(page.scrollTo).not.toHaveBeenCalled();
     page.leave(new TextArea(), new Input('checkbox'));
+    vi.runAllTimers();
     page.resize();
     expect(page.scrollTo).toHaveBeenCalledTimes(2);
   });
@@ -128,6 +138,7 @@ describe('the page after writing', () => {
     const page = setup();
     page.visualViewport.scale = 1.5;
     page.leave(new Input('text'));
+    vi.runAllTimers();
     page.resize();
     expect(page.scrollTo).not.toHaveBeenCalled();
   });

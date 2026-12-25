@@ -27,6 +27,7 @@ import { CON_BANDS } from '@ronnage/content-schema';
 import type { SitStateMessage, VitalsMessage } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
 import { primaryKeyText, type KeyBindings } from '../input/keymap';
+import { isTouchMode } from '../input/touch-mode';
 import {
   boundKeyText,
   createActionBar,
@@ -36,6 +37,7 @@ import {
 } from './action-bar';
 import { createBasicActions } from './basic-actions';
 import { botSign } from './bot-sign';
+import type { PlayerActions } from '../input/player-actions';
 import { button, el } from './dom';
 import type { DragLayer, DragPayload } from './drag';
 import { createHudMenu, type HudMenu, type HudMenuItemId } from './hud-menu';
@@ -44,6 +46,7 @@ import type { EffectIconModel, Timer } from '../skills/skill-state';
 import './styles/gauges.css';
 import './styles/skills.css';
 import { targetOfLine, type TargetOf } from './target-model';
+import { createTargetButtons, type TargetButtons } from './touch/target-buttons';
 import { createVitalGauge } from './vital-gauge';
 
 /** What the target frame shows. */
@@ -89,6 +92,14 @@ export interface CombatHudOptions {
   slots?: number;
   /** M4.11: a window button next to the bar was clicked (absent = the buttons do nothing). */
   openWindow?: (id: HudMenuItemId) => void;
+  /** M6.7: what the buttons beside the target frame order (clear it, the menu of a player); only for fingers. */
+  actions?: Pick<PlayerActions, 'clearTarget' | 'playerMenu'>;
+}
+
+/** M6.7: buttons elsewhere that show the same state as the bar (attack, target, seated, dead). */
+export interface BarView {
+  /** After every change and ten times a second while timers run: write only what differs. */
+  render(state: Readonly<ActionBarState>): void;
 }
 
 /** M7: the slow-changing skill context of the action bar (M4.10: + the item slot inventory). */
@@ -135,6 +146,8 @@ export interface CombatHud {
   setSkillContext(context: SkillBarContext): void;
   /** M7: where cooldowns, casts and effects are read from (null = none: static bar). */
   setSkillSource(source: SkillHudSource | null): void;
+  /** M6.7: one more view of the state of the bar, drawn at once. Returns how to take it away. */
+  addView(view: BarView): () => void;
   /** M7: the current bar entries (what a slot key activates). */
   readonly entries: ActionBarState['entries'];
   /**
@@ -294,6 +307,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     targetEffects.element,
   );
   target.hidden = true;
+  let targetButtons: TargetButtons | null = null;
 
   const deathText = el('p', { className: 'death__text' });
   const respawnButton = button(
@@ -315,10 +329,11 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   own.style.setProperty('--bar-slots', String(slots.entries.length));
   const unbound = t('ui.keybind.unbound');
   let source: SkillHudSource | null = null;
+  const views = new Set<BarView>([basics]);
   const render = () => {
     if (source) Object.assign(slots, source.timers(performance.now()));
     actionBar.render(slots);
-    basics.render(slots);
+    for (const view of views) view.render(slots);
     own.classList.toggle('combat-hud--attacking', slots.autoAttacking && !slots.dead);
     own.classList.toggle('combat-hud--sitting', slots.sitState?.sitting === true && !slots.dead);
     own.classList.toggle('combat-hud--dead', slots.dead);
@@ -385,6 +400,10 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       render();
       target.hidden = info === null;
       if (!info) return;
+      if (options.actions && isTouchMode()) {
+        targetButtons ??= createTargetButtons(t, options.actions, target);
+        targetButtons.show(info);
+      }
       target.dataset.kind = info.kind;
       targetName.textContent = info.name;
       targetLevel.textContent = t('ui.combat.nameplate_level', { level: info.level });
@@ -456,6 +475,11 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
         targetEffects.set([], slots.catalog);
       }
       render();
+    },
+    addView(view) {
+      views.add(view);
+      view.render(slots);
+      return () => void views.delete(view);
     },
     get entries() {
       return slots.entries;

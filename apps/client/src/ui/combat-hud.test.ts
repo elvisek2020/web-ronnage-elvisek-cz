@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SitStateMessage } from '@ronnage/protocol';
 import {
   ACTION_BAR_SLOTS,
@@ -8,7 +8,8 @@ import {
   initialActionBarState,
   type ActionBarState,
 } from './action-bar';
-import { barPercent, levelMedallionTooltip } from './combat-hud';
+import { installFakeDocument } from './admin/test-dom';
+import { barPercent, createCombatHud, levelMedallionTooltip } from './combat-hud';
 
 describe('barPercent', () => {
   it('maps value/max to 0..100', () => {
@@ -204,4 +205,32 @@ describe('actionBarModel', () => {
     expect(slots.every((s) => s.disabled)).toBe(true);
     expect(slots.every((s) => s.keyHint === null)).toBe(true);
   });
+});
+
+it('more views get the state of the bar, at once and after every change, until they are taken away (M6.7)', () => {
+  vi.stubGlobal('requestAnimationFrame', undefined);
+  installFakeDocument();
+  const hud = createCombatHud({ t: (key) => key, attack() {}, respawn() {}, toggleSit() {} });
+  const seen: string[] = [];
+  const remove = hud.addView({
+    render: ({ hasTarget, attackable, autoAttacking, dead }) =>
+      void seen.push([hasTarget, attackable, autoAttacking, dead].map(Number).join('')),
+  });
+  hud.setTarget({
+    name: 'Vlk',
+    level: 3,
+    hpPct: 100,
+    dead: false,
+    kind: 'mob',
+    con: null,
+    aggressive: false,
+    targetOf: null,
+  });
+  hud.setAutoAttacking(true);
+  hud.showDeath(null);
+  expect(seen).toEqual(['0000', '1100', '1110', '1111']);
+  remove();
+  hud.hideDeath();
+  expect(seen).toHaveLength(4);
+  vi.unstubAllGlobals();
 });

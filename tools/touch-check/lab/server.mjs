@@ -1,0 +1,200 @@
+// The real server code with storage in memory and the real content, for the tools of the touch control only
+// (docs/touch-tools.md). Started by `lab.mjs` through tsx; nothing of it is kept after the end.
+//
+// Beside the game it listens on a control port: POST a body of JavaScript, it runs with `lab` and answers JSON.
+import http from 'node:http';
+
+const tree = process.env.LAB_TREE;
+const port = Number(process.env.LAB_PORT);
+const src = `${tree}/apps/server/src`;
+const { createGameServer } = await import(`${src}/app.ts`);
+const { loadContent, startZoneId } = await import(`${src}/content.ts`);
+const store = await import(`${src}/persistence/index.ts`);
+const { createLogger } = await import(`${src}/logger.ts`);
+const { createAccessTokenService } = await import(`${src}/auth/tokens.ts`);
+const { createEmailVerificationGate } = await import(`${src}/auth/email-verification.ts`);
+const { CharacterDeletionGate } = await import(`${src}/characters/presence-gate.ts`);
+const { CharacterSaveBarrier } = await import(`${src}/characters/save-barrier.ts`);
+const { DEFAULT_HTTP_RATE_LIMITS, scaleRateLimits } = await import(`${src}/http/rate-limit.ts`);
+const { createMetrics } = await import(`${src}/metrics/index.ts`);
+const { inventoryRulesOf } = await import(`${src}/inventory/index.ts`);
+const tokensOf = await import(`${src}/rooms/host/tokens.ts`);
+const { APP_VERSION } = await import(`${src}/version.ts`);
+const { createMailer } = await import(`${src}/mail/index.ts`);
+const { GAME_MODULES } = await import(`${tree}/packages/sim/src/index.ts`);
+const { matchMaker } = await import(
+  `${tree}/apps/server/node_modules/@colyseus/core/build/index.mjs`
+);
+
+const { bundle: content, hash } = await loadContent(`${tree}/content/dist/content.bundle.json`);
+const logger = createLogger({ LOG_LEVEL: 'warn', NODE_ENV: 'development' });
+const metrics = createMetrics();
+// Only this process on 127.0.0.1 ever sees it.
+const tokens = createAccessTokenService({ secret: `lab-only-${'0'.repeat(40)}`, ttlS: 900 });
+const accounts = store.createMemoryAccountRepository();
+const sessions = store.createMemorySessionRepository();
+const quests = store.createMemoryQuestStore();
+const accountSettings = store.createMemoryAccountSettingsStore();
+const characters = store.createMemoryCharacterRepository({ quests, settings: accountSettings });
+const emailVerifications = store.createMemoryEmailVerificationRepository(accounts);
+const moderation = store.createMemoryModerationRepository();
+
+/** Character id -> account id. */
+const owners = new Map();
+const inventory = store.createMemoryInventoryRepository(inventoryRulesOf(content), {
+  quests,
+  accountOf: (id) => owners.get(id) ?? id,
+});
+const create = characters.create.bind(characters);
+characters.create = async (input, limit) => {
+  const result = await create(input, limit);
+  if (result.ok) owners.set(result.character.id, input.accountId);
+  return result;
+};
+
+const publicBaseUrl = `http://127.0.0.1:${port}`;
+const server = createGameServer({
+  zoneId: startZoneId(content),
+  content,
+  contentHash: hash,
+  enforceContentHash: false,
+  requireStores: false,
+  modules: GAME_MODULES,
+  tickRateHz: 10,
+  serverVersion: APP_VERSION,
+  logger,
+  metrics,
+  tokens,
+  characters,
+  emailGate: createEmailVerificationGate(accounts, false),
+  reconnectWindowS: 20,
+  autosaveIntervalS: 60,
+  saveBarrier: new CharacterSaveBarrier(),
+  characterGate: new CharacterDeletionGate(),
+  moderation,
+  moderationPollIntervalS: 0,
+  inventory,
+  hotbars: store.createMemoryHotbarRepository(),
+  stores: new tokensOf.TokenMap()
+    .set(tokensOf.DISCOVERY_STORE, store.createMemoryDiscoveryRepository())
+    .set(tokensOf.QUEST_STORE, store.createMemoryQuestRepository(quests))
+    .set(tokensOf.EVENT_STORE, store.createMemoryEventRepository()),
+  eventsPollIntervalS: 0,
+  eventsScheduleEnabled: false,
+  pingDb: () => Promise.resolve(true),
+  gracefulShutdown: false,
+  api: {
+    accounts,
+    sessions,
+    emailVerifications,
+    mailer: createMailer({ transport: 'disabled' }, logger, 'development'),
+    composeVerificationEmail: () => ({}),
+    passwordResets: store.createMemoryPasswordResetRepository({
+      accounts,
+      sessions,
+      emailVerifications,
+    }),
+    composePasswordResetEmail: () => ({}),
+    bugReports: store.createMemoryBugReportRepository(),
+    moderation,
+    accountSettings: store.createMemoryAccountSettingsRepository(characters, accountSettings),
+    hallOfFame: store.createMemoryHallOfFameRepository(),
+    characters,
+    tokens,
+    content,
+    metrics,
+    logger,
+    settings: {
+      serverVersion: APP_VERSION,
+      refreshTokenTtlS: 2_592_000,
+      refreshReuseGraceS: 10,
+      cookieSecure: 'auto',
+      rateLimits: scaleRateLimits(DEFAULT_HTTP_RATE_LIMITS, 100),
+      emailVerification: {
+        required: false,
+        tokenTtlS: 86_400,
+        publicBaseUrl,
+        resendCooldownS: 60,
+        resendMaxPerDay: 5,
+      },
+      passwordReset: {
+        enabled: false,
+        tokenTtlS: 3600,
+        publicBaseUrl,
+        cooldownS: 60,
+        maxPerDay: 5,
+      },
+    },
+  },
+});
+await server.listen(port + 2, '127.0.0.1');
+
+const lab = {
+  content,
+  characters,
+  inventory,
+  quests,
+  /** The room of the zone, once somebody is in it. */
+  async room() {
+    const [found] = await matchMaker.query({ name: 'zone' });
+    return found && matchMaker.getLocalRoomById(found.roomId);
+  },
+  /** Puts the character that came into the game last to a place, at once. */
+  async move(x, z) {
+    const room = await lab.room();
+    const entity = [...room.byEntity.keys()].at(-1);
+    room.sim.enqueue({ type: 'gm.teleport', actor: null, payload: { entity, x, z } });
+  },
+  /** Puts a character that is not in the game to a place, with a level, things in the bag and gold. */
+  async prepare(id, { x, z, level = 1, gold = 0, things = [] }) {
+    const accountId = owners.get(id);
+    const all = await characters.listByAccount(accountId);
+    const one = all.find((character) => character.id === id);
+    await characters.saveState({
+      characterId: id,
+      expectedVersion: one.version,
+      zoneId: one.zoneId,
+      x,
+      z,
+      heading: 0,
+      hp: 5000,
+      mp: 5000,
+      level,
+      xp: 0,
+      sp: 0,
+      leftWorld: false,
+    });
+    const { revision } = await inventory.load(id, { items: [], gold: 0 });
+    const ops = things.map(([itemId, qty], n) => ({
+      op: 'create',
+      itemId,
+      qty,
+      slot: `bag:${n}`,
+    }));
+    if (gold > 0) ops.push({ op: 'currency', delta: gold });
+    if (ops.length === 0) return;
+    const given = await inventory.apply({
+      characterId: id,
+      reason: 'gm_grant',
+      expectedRevision: revision,
+      ops,
+    });
+    if (!given.ok) throw new Error(JSON.stringify(given));
+  },
+};
+
+const AsyncFunction = (async () => {}).constructor;
+http
+  .createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    try {
+      const value = await new AsyncFunction('lab', body)(lab);
+      response.end(JSON.stringify(value ?? null));
+    } catch (error) {
+      response.statusCode = 500;
+      response.end(String(error?.stack ?? error));
+    }
+  })
+  .listen(port + 1, '127.0.0.1');
+process.on('SIGTERM', () => process.exit(0));

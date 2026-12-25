@@ -44,6 +44,9 @@ a oslovují hráče bez rozlišení rodu. Akce v `keys` musí být z `TUTORIAL_K
 test hlídá, že každá existuje v registru kláves (`KEY_ACTION_IDS`). Přemapovaná klávesa se v textu
 změní hned (`TutorialHud.refreshKeys`).
 
+**Prsty (M6.7).** V dotykovém režimu má každý krok vlastní text `touch.ui.tutorial.step.<id>.text` (`cs.touch.yaml`, [client-touch.md](client-touch.md#texty)): páčka
+a kamera dvěma prsty, ťuknutí na člověka a podržení kvůli jménu, tlačítka pod palci. Kroky, jejich pořadí i spouštěče jsou společné.
+
 **Kontrola obsahu.** Content-build ověří odkazy `title_key`/`text_key` v každém katalogu
 a `checkTutorial` (`tools/content-build/src/tutorial.ts`) navíc to, že ICU argumenty textu kroku
 jsou přesně názvy parametrů `keys` (chybějící parametr by se vykreslil jako `{forward}`, nadbytečný

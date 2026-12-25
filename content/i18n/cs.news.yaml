@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_2030:
+    title: Celá hra jen prsty na iPadu
+    l1: Vlevo dole je páčka. Polož palec na zem a táhni, postava jde za ním. Malý tah je chůze, velký běh.
+    l2: Vpravo jsou velká kulatá tlačítka Útok, Další cíl a podle situace třeba Vzít nebo Promluvit. Jdou tisknout i při běhu s páčkou.
+    l3: Podrž prst na tlačítku, předmětu nebo člověku a hra řekne, co to je. Na tvorovi podržení jen vybere cíl.
+    l4: Chat je na iPadu složený do jednoho řádku. Ťukni do něj a piš, hra při psaní zůstane vidět.
+    l5: Okna mají na iPadu větší tlačítka a věci v batohu, obchodě i truhle se líp trefují.
+    l6: Hra na iPadu sama hlídá plynulost. Když nestačí, jednou nabídne nižší kvalitu obrazu.
+    l7: První kroky i Nastavení, Ovládání na iPadu popisují, co dělají prsty.
+    l8: Na počítači se hraje jako dřív.
   v20261225_1630:
     title: Nové efekty a boj, který jde dál
     l1: Kouzla a údery vypadají jinak. Runy se píšou na zem, střely letí k cíli a po těžké ráně praskne půda.

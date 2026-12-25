@@ -7,6 +7,7 @@
 import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
 import type { HotbarEntry } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
+import { whenTouch } from '../../input/touch-mode';
 import { currencyAmountText } from '../../inventory/item-catalog';
 import {
   bagSlotKey,
@@ -44,12 +45,15 @@ export interface BagViewOptions {
 export interface BagView {
   readonly element: HTMLElement;
   readonly slots: readonly SlotView[];
+  /** The bag is higher than its window: up and down scrolls it, only to the side a finger lifts a thing (M6.7). */
+  readonly scrolls: boolean;
   /** Adds places up to the size the server reports. */
   resize(bagSlots: number): void;
   renderHeader(model: InventoryModel): void;
   renderActions(selection: BagSelection | null, state: { busy: boolean; dead: boolean }): void;
   /** Share of the shared use cooldown still left (0 = ready). */
   setCooldown(fraction: number): void;
+  destroy(): void;
 }
 
 const ACTIONS: readonly (ItemAction | 'to_bar')[] = [
@@ -131,15 +135,28 @@ export function createBagView(options: BagViewOptions): BagView {
     el('div', { className: 'cw-bag__actions' }, line, buttonRow, hint, deadText),
   );
 
+  // The rule of the chests (ui/chest/chest-grid.ts); a mouse has a wheel.
+  let sized: ResizeObserver | null = null;
+  const measure = () => grid.classList.toggle('is-long', grid.scrollHeight > grid.clientHeight + 2);
+  const noTouch = whenTouch(() => {
+    sized = new ResizeObserver(measure);
+    sized.observe(grid);
+  });
+
   return {
     element,
     slots,
+    get scrolls() {
+      return grid.classList.contains('is-long');
+    },
     resize(bagSlots) {
       for (let index = slots.length; index < bagSlots; index += 1) {
         const view = createSlotView(bagSlotKey(index), null, options.hooks, options.drag);
         slots.push(view);
         grid.append(view.element);
       }
+      // More places do not change the box of the grid, so the observer would not tell.
+      if (sized) measure();
     },
     renderHeader(model) {
       used.hidden = !model.loaded;
@@ -187,6 +204,10 @@ export function createBagView(options: BagViewOptions): BagView {
     setCooldown(fraction) {
       grid.classList.toggle('character-window__grid--cooldown', fraction > 0);
       grid.style.setProperty('--sweep', fraction.toFixed(3));
+    },
+    destroy() {
+      noTouch();
+      sized?.disconnect();
     },
   };
 }

@@ -65,8 +65,16 @@
      but the fixed paddings and gaps grow with the slot). */
   --cluster-full: 827;
   --cluster-min: calc(16.09 * var(--slot-min) + 60px);
-  /* Local width of the zoomed HUD. */
-  --hud-width: calc(100vw / var(--ui-scale, 1));
+  /* The slot and its gap at the full size of the cluster, px without a unit (they are multiplied by `--fit`). */
+  --slot-full: 46;
+  --slot-gap-full: 5;
+  /* Local size of the zoomed HUD without the edges a tablet keeps for itself (touch/page.css). */
+  --hud-width: calc(100vw / var(--ui-scale, 1) - var(--safe-l, 0px) - var(--safe-r, 0px));
+  --hud-height: calc(100vh / var(--ui-scale, 1) - var(--safe-t, 0px) - var(--safe-b, 0px));
+  /* What stands at the bottom counts from the edge of the page, not of the safe area: the cluster and, in the left
+     corner, the lowest edge of the chat and „Monitor výkonu“ (the run pill has its place under it). */
+  --cluster-floor: calc(40px - var(--safe-b, 0px));
+  --left-floor: calc(50px - var(--safe-b, 0px));
   /* The action bar at the full size of the current breakpoint. */
   --bar-width-max: calc(
     var(--bar-slots) * var(--slot-max) + (var(--bar-slots) - 1) * var(--slot-gap-max) + 2 *
@@ -102,8 +110,8 @@
   --cluster-edge: max(8px, calc(var(--chat-edge) - var(--cluster-stacked) * 100000));
   /* The room per px of the full-size cluster; a length, e.g. 0.6px = 60 % of the full size. */
   --fit: calc((var(--hud-width) - var(--cluster-edge) - 14px) / var(--cluster-full));
-  --slot-size: max(var(--slot-min), min(var(--slot-max), 46 * var(--fit)));
-  --slot-gap: max(2px, min(var(--slot-gap-max), 5 * var(--fit)));
+  --slot-size: max(var(--slot-min), min(var(--slot-max), var(--slot-full) * var(--fit)));
+  --slot-gap: max(2px, min(var(--slot-gap-max), var(--slot-gap-full) * var(--fit)));
   --bar-pad: max(3px, min(var(--bar-pad-max), 6 * var(--fit)));
   /* Outer height of the action bar (a slot, the padding and the 1 px border). */
   --bar-h: calc(var(--slot-size) + 2 * var(--bar-pad) + 2px);
@@ -127,12 +135,14 @@
   );
   /* Room between the vitals row and the bar frame. */
   --vital-bar-gap: 7px;
-  /* How far the left column rises above its usual bottom (50 px) while stacked: the cluster
-     (bottom 48 px, the bar, 7 px, the vitals row, one 26 px effect icon row and gaps) plus 8 px,
-     minus 50 px. */
+  /* How far the left column rises above its usual bottom (`--left-floor`) while stacked: the cluster
+     (its floor and 8 px, the bar, 7 px, the vitals row, one 26 px effect icon row and gaps) plus 8 px. */
   --cluster-lift: max(
     0px,
-    calc(var(--bar-h) + var(--medal) + 43px - (1px - var(--cluster-stacked)) * 100000)
+    calc(
+      var(--cluster-floor) + 53px - var(--left-floor) + var(--bar-h) + var(--medal) -
+        (1px - var(--cluster-stacked)) * 100000
+    )
   );
 }
 
@@ -150,7 +160,7 @@
 
   position: absolute;
   /* 8 px higher while stacked: the run pill and ping (bottom left) then sit under the HP bar. */
-  bottom: calc(40px + var(--cluster-stacked) * 8);
+  bottom: calc(var(--cluster-floor) + var(--cluster-stacked) * 8);
   /* The bar centred on the screen, but right of the chat (or of the 8 px edge while stacked), and
      the right edge (the window buttons) always stays 14 px inside the screen (round 3: 8 px read
      as touching the edge at UI scale 1.2) (100% = local HUD
@@ -490,7 +500,7 @@
    carries the stronger signal (red frame, pulsing liquid and an ember edge on the glass). */
 .low-hp-vignette {
   position: absolute;
-  inset: 0;
+  inset: var(--whole-page, 0);
   z-index: -1;
   background:
     linear-gradient(
@@ -911,4 +921,66 @@
   .action-slot--attack.action-slot--active {
     animation: none;
   }
+}
+
+/*
+ * --- fingers (M6.7, docs/modules/client-touch.md „Rozložení“) ----------------------------------------------
+ *
+ * Attack and sit stand under the thumbs (ui/touch), so the bar gets their room: slots and window buttons are 52 px
+ * and never under 44 px of the screen. These tokens win over the media queries above. `--touch-small` and `--touch-low`
+ * are steps (0px or 1px) like `--cluster-stacked`; `--thumb` is one px of a round button of the full size.
+ */
+html.is-touch .screen--world {
+  --touch-small: max(
+    clamp(0px, calc((1240px - var(--hud-width)) * 1000), 1px),
+    clamp(0px, calc((720px - var(--hud-height)) * 1000), 1px)
+  );
+  --touch-low: clamp(0px, calc((640px - var(--hud-height)) * 1000), 1px);
+  --thumb: calc(1px - 0.08 * var(--touch-small) - 0.17 * var(--touch-low));
+  --basics-block: 0px;
+  --basics-block-max: 0px;
+  --slot-max: 52px;
+  --slot-gap-max: 6px;
+  --bar-pad-max: 6px;
+  --slot-full: 52;
+  --slot-gap-full: 6;
+  /* A page too narrow for fourteen places of 44 px (a telephone) shares what there is. */
+  --slot-min: min(calc(44px / var(--ui-scale, 1)), calc((var(--hud-width) - 120px) / 14));
+  --menu-btn: var(--slot-size);
+  --cluster-full: 838;
+  --cluster-min: calc(14 * var(--slot-min) + 98px);
+  /* The row of the left thumb (`--tap`) has its place under the chat, also when both stand over the stacked cluster. */
+  --left-floor: calc(var(--tap) + 26px - var(--safe-b, 0px));
+  --cluster-lift: max(
+    0px,
+    calc(
+      var(--cluster-floor) + 57px + var(--tap) - var(--left-floor) + var(--bar-h) + var(--medal) -
+        (1px - var(--cluster-stacked)) * 100000
+    )
+  );
+  /* Smaller only where the page is. */
+  --chat-w-legacy: min(calc(400px - 80 * var(--touch-small)), calc(var(--hud-width) - 24px));
+}
+
+@media (orientation: portrait) {
+  html.is-touch .screen--world {
+    --cluster-stacked: 1px;
+    --chat-w-legacy: min(328px, calc(var(--hud-width) - 24px));
+  }
+}
+
+/* The two of them are the round button and the row of the left thumb. */
+html.is-touch .hud-menu.basics {
+  display: none;
+}
+
+html.is-touch:not(.has-keys) .action-slot__key {
+  display: none;
+}
+
+/* What a slot answers has to be seen beside the finger that lies on it. */
+html.is-touch .action-slot:not(.action-slot--disabled, .action-slot--empty):active {
+  border-color: #ffe9ad;
+  box-shadow: 0 0 0 2px #ffe9ad;
+  transform: scale(0.95);
 }

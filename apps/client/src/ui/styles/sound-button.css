@@ -87,3 +87,13 @@
     box-shadow: 0 0 10px 2px rgb(217 180 90 / 60%);
   }
 }
+
+/* M6.7: 44 px for a finger in the row of „Herní nabídka“, in the settings and on the title screen. */
+html.is-touch .sound-button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
+html.is-touch .sound-button--hud {
+  height: 100%;
+}

@@ -352,6 +352,11 @@ export class LootFigures {
     return false;
   }
 
+  /** M6.7: the words of its label, shown or not. */
+  nameOf(id: number): string | null {
+    return this.figures.get(id)?.element.textContent ?? null;
+  }
+
   /** Appends the shown labels to `out` (shared nameplate declutter). */
   collectLabels(out: NameplateRef[]): void {
     for (const figure of this.figures.values()) if (figure.label.visible) out.push(figure.plate);

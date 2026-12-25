@@ -93,10 +93,16 @@ export function renderTooltip(view: TooltipView, t: Translate): HTMLElement {
   return el('div', { className: 'item-tooltip__body' }, ...parts);
 }
 
+/** Width of a tooltip that lies over a column of this width: its own 280 px, in a slim column a little wider than it. Pure. */
+export const tooltipWidthOver = (columnPx: number): number =>
+  Math.min(280, Math.max(220, columnPx + 16));
+
 export interface TooltipHost {
   readonly element: HTMLElement;
   /** Shows `view` next to `anchor` (inside the host's positioned container). */
   show(view: TooltipView, anchor: HTMLElement): void;
+  /** M6.7: shows `view` over the column `over`, from its upper edge down (a finger would lie on a neighbour of the thing). */
+  showOver(view: TooltipView, anchor: HTMLElement, over: HTMLElement): void;
   hide(): void;
   readonly shownFor: HTMLElement | null;
 }
@@ -110,6 +116,26 @@ export function createTooltipHost(container: HTMLElement, t: Translate): Tooltip
   element.hidden = true;
   container.append(element);
   let shownFor: HTMLElement | null = null;
+
+  /** What the room and the shown tooltip measure, in the container's own (UI-scaled) units. */
+  const measure = (node: HTMLElement) => {
+    const box = container.getBoundingClientRect();
+    const at = node.getBoundingClientRect();
+    // Client rects are in screen pixels.
+    const scale = container.offsetWidth > 0 ? box.width / container.offsetWidth : 1;
+    return {
+      left: (at.left - box.left) / scale,
+      right: (at.right - box.left) / scale,
+      top: (at.top - box.top) / scale,
+      roomWidth: box.width / scale,
+      roomHeight: box.height / scale,
+    };
+  };
+  const place = (left: number, top: number) => {
+    element.style.left = `${Math.max(0, left)}px`;
+    element.style.top = `${top}px`;
+  };
+
   return {
     element,
     get shownFor() {
@@ -118,22 +144,26 @@ export function createTooltipHost(container: HTMLElement, t: Translate): Tooltip
     show(view, anchor) {
       shownFor = anchor;
       element.replaceChildren(renderTooltip(view, t));
+      element.style.width = '';
       element.hidden = false;
-      const box = container.getBoundingClientRect();
-      const at = anchor.getBoundingClientRect();
-      // Client rects are in screen pixels; `left`/`top` in the container's own (UI-scaled) units.
-      const scale = container.offsetWidth > 0 ? box.width / container.offsetWidth : 1;
+      const at = measure(anchor);
       const width = element.offsetWidth;
-      const height = element.offsetHeight;
-      const boxWidth = box.width / scale;
-      const boxHeight = box.height / scale;
       const gap = 8;
-      let left = (at.right - box.left) / scale + gap;
-      if (left + width > boxWidth) left = (at.left - box.left) / scale - gap - width;
-      let top = (at.top - box.top) / scale;
-      top = Math.max(0, Math.min(top, boxHeight - height));
-      element.style.left = `${Math.max(0, left)}px`;
-      element.style.top = `${top}px`;
+      let left = at.right + gap;
+      if (left + width > at.roomWidth) left = at.left - gap - width;
+      place(left, Math.max(0, Math.min(at.top, at.roomHeight - element.offsetHeight)));
+    },
+    showOver(view, anchor, over) {
+      shownFor = anchor;
+      element.replaceChildren(renderTooltip(view, t));
+      const at = measure(over);
+      const width = tooltipWidthOver(at.right - at.left);
+      element.style.width = `${width}px`;
+      element.hidden = false;
+      place(
+        (at.left + at.right - width) / 2,
+        Math.max(0, Math.min(at.top, at.roomHeight - element.offsetHeight)),
+      );
     },
     hide() {
       shownFor = null;

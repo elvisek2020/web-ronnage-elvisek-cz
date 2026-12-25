@@ -290,6 +290,79 @@ it('a click: a thing like an object before a corpse and behind a creature, a pos
   expect(pick(free)).toBe(CHEST.id);
 });
 
+/** `px` right of the place, for a finger. */
+const touch = (at: { x: number; z: number }, px = 0) => {
+  const [x, y] = ndc(at);
+  return view.pick(x + (px * 2) / SIZE_PX, y, 22);
+};
+
+it('a finger: of two creatures under it the nearer one on the screen, a mouse takes the nearer one to the camera', () => {
+  // Seen from above the tall one reaches up to the camera and covers its neighbour.
+  view.upsertMob(mob({ id: 21, x: 5, scale: 3 }));
+  view.upsertMob(mob({ id: 22, x: 6.2 }));
+  seam.frame(0.1);
+  expect(pick({ x: 6.2, z: 0 })).toBe(21);
+  expect(touch({ x: 6.2, z: 0 })).toBe(22);
+  expect(touch({ x: 5, z: 0 })).toBe(21);
+  // A dead one is no rival.
+  view.upsertMob(mob({ id: 22, x: 6.2, dead: true, hpPct: 0 }));
+  seam.frame(0.1);
+  expect(touch({ x: 6.2, z: 0 })).toBe(21);
+});
+
+it('a finger beside something small still hits it, up to 22 px, and what can be used before a corpse', () => {
+  const [chest, post] = [chests(), posts()];
+  view.addLayer(() => chest.layer);
+  view.addLayer(() => post.layer);
+  expect(touch(CHEST, 20)).toBe(CHEST.id);
+  expect(touch(CHEST, 23)).toBeNull();
+  expect(touch(POST, -20)).toBe(POST.id);
+  // The corpse is nearer to the finger than the chest.
+  view.upsertMob(mob({ id: 21, x: 3, dead: true, hpPct: 0 }));
+  seam.frame(0.1);
+  const between = { x: 1.9, z: 0 };
+  expect(pick(between)).toBeNull();
+  expect(touch(between)).toBe(CHEST.id);
+  view.removeLayer(chest.layer);
+  expect(touch(between)).toBe(21);
+});
+
+it('a bot of the server takes a finger only on its body, and after everything else', () => {
+  view.upsertPlayer(player({ id: 9, x: 5, bot: true }));
+  seam.frame(0.1);
+  expect(touch({ x: 5, z: 0 })).toBe(9);
+  expect(touch({ x: 5, z: 0 }, 15)).toBeNull();
+  view.upsertMob(mob({ id: 21, x: 6.8 }));
+  seam.frame(0.1);
+  expect(pick({ x: 5, z: 0 })).toBe(9);
+  expect(touch({ x: 5, z: 0 })).toBe(21);
+});
+
+it('says the name of what one can use: a drop and the things of the layers', () => {
+  const chest = chests();
+  Object.assign(chest.layer.picks!, {
+    nameOf: (id: number) => (id === CHEST.id ? 'the chest' : null),
+  });
+  view.addLayer(() => posts().layer);
+  view.addLayer(() => chest.layer);
+  expect(view.nameOf(CHEST.id)).toBe('the chest');
+  expect(view.nameOf(POST.id)).toBeNull();
+  view.upsertLoot({
+    id: 31,
+    itemId: 'item.wolf_pelt',
+    nameKey: 'item.wolf_pelt.name',
+    rarity: 'common',
+    qty: 1,
+    x: 0,
+    z: 0,
+    ownerId: 0,
+    isProtected: false,
+    expiring: false,
+  });
+  expect(view.nameOf(31)).toBeTruthy();
+  expect(view.nameOf(-1000)).toBeNull();
+});
+
 it('the resting pointer lights the thing under it and becomes a hand, over a creature it does not', () => {
   const post = posts();
   view.addLayer(() => post.layer);

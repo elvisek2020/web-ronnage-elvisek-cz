@@ -4029,6 +4029,18 @@ entity, at: {x, z} | null}` (a new `entity` = the announcement; every 5 s after 
   server for older clients, but neither read nor sent any more; `ronnage.mappin.v1.*` is deleted at start.
 - **Tools:** E2E scenario `wilds` (cracks and a whole rare hunt, in `game` and `all`), `settings` step 4b, `shop` step 8b.
 
+## M6.7 contracts: touch (client only; protocol v11, content v13, settings v7, no migration)
+
+Spec `docs/milestones/M6.7.md` (§4 = the frozen contracts), module `docs/modules/client-touch.md`.
+
+- **Client:** `input/touch-mode.ts` (`isTouchMode`, `whenTouch`, `html.is-touch`, `html.has-keys`, `?touch=1|0`), tokens `PLAYER_ACTIONS` (`PlayerActions`) and `DEVICE_STORAGE`, `DROPS.mine`,
+  `CombatHud.addView(BarView)`, `ChatUi.openPlayerMenu(name)`, `WorldInputTarget.pick(x, y, reachPx?)` and `held?`, `WorldView.picture` (`resolutionScale`, `strained`,
+  `picturesLost`, `onPictureLost`) and `setAllDropLabels`, feature `touch` with its pieces (`TouchPart`), `createTranslator(locale, catalog, touch?)`.
+- **Item catalogue of the build:** `ItemCatalog.loot.nearestRadiusM` (`balance.loot.nearest_radius_m`).
+- **Content texts:** `touch.<key>` in any part of the catalogue stands in for `<key>` in the touch mode; `content:check` (`checkTouchTexts`) refuses one without its original
+  and one with an argument the original does not have. Words only for fingers: `ui.touch.*` (`TOUCH_I18N_KEYS`).
+- **Tools:** `tools/touch-check` and `tools/ipad-sim` (`docs/touch-tools.md`), local, not in CI.
+
 ## Looks of the actions (client only; protocol v11, content v13 and settings v7 unchanged)
 
 - **Content (optional):** `content/visuals/effects.yaml` → `ContentBundle.visuals.effects` (`EffectsVisualsSchema`): `pool`, `few_motes`,

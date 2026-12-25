@@ -31,7 +31,7 @@ export interface WindowPart {
   /** No names of people and layers (`render/world-layer.ts`) beside it. */
   readonly hidesPlates?: true;
   /** Of the chat only the line for writing stays; `when_narrow` = only where the window lies over it. */
-  readonly coversChat?: 'always' | 'when_narrow';
+  readonly coversChat?: 'always' | 'when_narrow' | undefined;
   /** `F` and Space do not reach what stands around the character. */
   readonly takesKey?: true;
   /** The focus is inside. For a window with a text field, where `Esc` still closes the window. */

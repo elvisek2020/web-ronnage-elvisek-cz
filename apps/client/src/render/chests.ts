@@ -142,6 +142,8 @@ export class Chests implements WorldLayer {
     rank: 'object',
     candidates: () => this.candidates(),
     plateAt: (clientX, clientY) => this.plateAt(clientX, clientY),
+    nameOf: (pickId) =>
+      PICK_IDS.chest.indexOf(pickId) === null ? null : this.ctx.t('ui.chest.place'),
     setHovered: (pickId) => this.setHovered(pickId),
   };
   private chests: Chest[] = [];

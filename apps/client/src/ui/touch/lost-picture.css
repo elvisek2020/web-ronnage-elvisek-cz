@@ -1,0 +1,30 @@
+/* M6.7 (ui/touch/lost-picture.ts): over everything, there is nothing under it to play. */
+.lost-picture {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+  background: rgb(6 9 11 / 97%);
+  pointer-events: auto;
+}
+
+/* Before the world the page has pictures of its own and nothing is missing. */
+.hud:not(:has(.screen--world)) > .lost-picture {
+  display: none;
+}
+
+.lost-picture__text {
+  margin: 0;
+  font-family: var(--shell-serif);
+  font-size: 22px;
+  color: var(--shell-gold);
+}
+
+.lost-picture__reload {
+  min-width: 180px;
+  min-height: var(--tap, 44px);
+}

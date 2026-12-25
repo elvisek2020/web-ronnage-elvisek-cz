@@ -55,4 +55,18 @@ export interface PerfPlace {
   /** Browser and system in short („Safari 26.4, macOS“, „aplikace 1.0.0 (Chromium 150), macOS“). */
   browser: string;
   viewport: { width: number; height: number; pixelRatio: number };
+  /** M6.7: only for fingers. */
+  tablet?: PerfTablet;
+}
+
+/** What a measurement on a tablet says beside the numbers. */
+export interface PerfTablet {
+  touchPoints: number;
+  /** Icon of the home screen, else a tab of the browser. */
+  ownWindow: boolean;
+  /** Scale of the dynamic resolution now, null = nothing is drawn. */
+  scale: number | null;
+  /** How many times the browser took the picture away, and the longest time in the background (s). */
+  picturesLost: number;
+  backgroundS: number;
 }

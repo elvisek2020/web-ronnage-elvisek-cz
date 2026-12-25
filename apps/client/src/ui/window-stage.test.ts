@@ -3,7 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WorldView } from '../render';
 import { FakeElement, installFakeDocument } from './admin/test-dom';
 import { leftInHud } from './dom';
+import { keyboardLift } from './touch/keyboard';
 import { createWindowStage } from './window-stage';
+
+vi.mock('./touch/keyboard', () => ({ keyboardLift: vi.fn(() => 0) }));
 
 beforeEach(() => {
   installFakeDocument();
@@ -76,6 +79,23 @@ it('puts the own figure beside the window and leaves it in the middle without on
   const { stage } = setup();
   expect(stage.beside(null)).toEqual({ x: 0, y: 0 });
   expect(stage.beside({ left: 720, top: 140 } as DOMRect)).toEqual({ x: 100, y: 0 });
+});
+
+it('lifts the picture above the software keyboard, beside what the window asks for', () => {
+  const { stage, setViewShift } = setup();
+  vi.mocked(keyboardLift).mockReturnValueOnce(214);
+  stage.arrange({ x: 100, y: 0 }, null, null);
+  expect(setViewShift).toHaveBeenLastCalledWith({ x: 100, y: 214 }, false);
+  stage.arrange({ x: 100, y: 0 }, null, null);
+  expect(setViewShift).toHaveBeenLastCalledWith({ x: 100, y: 0 }, false);
+});
+
+it('counts with the whole page while the keyboard makes the window smaller', () => {
+  const { stage } = setup();
+  Object.assign(document, { documentElement: { clientHeight: 900 } });
+  vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 402 });
+  vi.mocked(keyboardLift).mockReturnValueOnce(249);
+  expect(stage.beside({ left: 720, top: 400 } as DOMRect)).toEqual({ x: 100, y: 0 });
 });
 
 it('hides the names in the world for a window that asks for it', () => {

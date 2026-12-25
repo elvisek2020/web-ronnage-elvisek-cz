@@ -147,7 +147,8 @@ function settingsSection(name: SettingsSection, settings: ClientSettings): Secti
 }
 
 function chatData(raw: string | null): SectionData {
-  const { version: _version, ...data } = parseChatSettings(raw);
+  // How the chat stands under fingers belongs to the device.
+  const { version: _version, collapsedTouch: _touch, ...data } = parseChatSettings(raw);
   return data;
 }
 

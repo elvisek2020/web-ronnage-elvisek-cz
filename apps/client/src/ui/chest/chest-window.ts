@@ -18,6 +18,7 @@ import { ChestNet } from '../../chest/chest-net';
 import type { QuickPick } from '../../chest/chest-rules';
 import type { Translate } from '../../i18n/translator';
 import { keyText } from '../../input/keymap';
+import { isTouchMode } from '../../input/touch-mode';
 import {
   bagIndexOf,
   bagSlotKey,
@@ -266,7 +267,7 @@ export function createChestWindow(options: ChestWindowOptions): ChestWindow {
   gold.addEventListener('click', () => {
     desk.choose({ side: 'gold' });
     // On a tablet the field would call the keyboard at once.
-    if (root.classList.contains('is-touch')) return;
+    if (isTouchMode()) return;
     focusOn(leaf.input, false);
     leaf.input?.select();
   });
@@ -542,11 +543,6 @@ export function createChestWindow(options: ChestWindowOptions): ChestWindow {
     if (!at || !entry || event.pointerType === 'touch') return;
     desk.transfer(at.side, entry.instanceId, event.shiftKey ? 'half' : 'all');
   });
-  const onTouch = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') root.classList.add('is-touch');
-  };
-  root.addEventListener('pointerdown', onTouch);
-  root.classList.toggle('is-touch', window.matchMedia('(pointer: coarse)').matches);
   window.addEventListener('pointermove', onPointer, true);
   window.addEventListener('pointerup', onPointer, true);
 

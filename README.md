@@ -8,11 +8,15 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261225.1630** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261225.2030** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**M6.7 – ovládání prsty na iPadu**: páčku, kulatá tlačítka, podržení, větší okna a softwarovou klávesnici ([client-touch.md](docs/modules/client-touch.md),
+[ADR 0087](docs/adr/0087-touch-tap-hold-carry.md)). Na počítači se nic nezměnilo.
+
+Předchozí vydání **20261225.1630** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **nové efekty** kouzel, úderů, cestovních kamenů, úkolů a kořisti ([client-effects.md](docs/modules/client-effects.md)) a po zabití
 **přechod na dalšího útočníka** ([client-mouse.md](docs/modules/client-mouse.md)).
 
-Předchozí vydání **20261225.1330** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) opravilo
+Vydání **20261225.1330** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) opravilo
 dvě chyby na iPadu: po ťuknutí do chatu přestal svět poslouchat prsty a zvětšená stránka nešla zmenšit ([client-mouse.md](docs/modules/client-mouse.md)).
 
 Vydání **20261225.1200** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
@@ -414,6 +418,19 @@ Specifikace a výsledky v [docs/milestones/M6.4.md](docs/milestones/M6.4.md), kr
 - **Hlasy:** všech 56 lidí pozdraví nahlas. Hudba se při tom ztlumí, „Hlasy“ mají vlastní posuvník a ztlumené se ani nestahují ([ADR 0086](docs/adr/0086-voices.md)).
 
 Specifikace, výsledky a co zbývá před vydáním v [docs/milestones/M6.5.md](docs/milestones/M6.5.md).
+
+### Ovládání prsty (M6.7)
+
+**M6.7** (zatím nevydáno; jen klient, protokol v11, obsah formátu 13, žádná migrace): na iPadu jde hrát bez klávesnice a myši. Na počítači se nic nemění.
+
+- **Jedno pravidlo:** ťuknutí věc udělá, podržení (0,4 s) o ní řekne, podržení s tažením ji přenese ([ADR 0087](docs/adr/0087-touch-tap-hold-carry.md)).
+- **Chůze:** ťuknutí na zem, nebo páčka, která se objeví pod palcem vlevo dole: malé vychýlení je chůze, větší běh.
+- **Kamera:** tažení dvěma prsty. Dokud levá ruka drží páčku, stačí jeden prst. Její vzdálenost prsty změnit nejde.
+- **Pod pravým palcem** jsou kulatá tlačítka Útok a Další cíl, vedle nich se podle potřeby ukáže Vzít (Promluvit, Použít, Číst) a Stát. Vlevo dole je sezení a běh.
+- **Stránka:** hra uhne softwarové klávesnici, obrazovka při hraní nezhasne, a když tablet vezme stránce obraz, hra to řekne a obnoví ho.
+- **Texty** v prvních krocích, v nápovědách i v Nastavení mluví o prstech. Přehled gest je v Nastavení → Ovládání, „Prsty“.
+
+Pravidla v [client-touch.md](docs/modules/client-touch.md), specifikace v [docs/milestones/M6.7.md](docs/milestones/M6.7.md), zkušební nástroje v [docs/touch-tools.md](docs/touch-tools.md).
 
 ### Průchozí starý svět, mapy a rozhovory (M4.17)
 
@@ -1087,6 +1104,7 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <id>`, `stop`, `xp <násobek\|off>`, `history` (viz [Události](#události-m51))                                                                                                                                                                                                  |
 | `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--bbox x0,z0,x1,z1] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                                                                      |
 | `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--quests 0.5] [--spread \| --gather kotvin]`, `tools/loadtest/README.md`)                                                                                          |
+| `node tools/touch-check/check.mjs`          | jen lokálně: hra pod prsty v Chromu, rozměry a obrázky; `node tools/ipad-sim/check.mjs` totéž ve skutečném Safari v simulátoru iPadu ([docs/touch-tools.md](docs/touch-tools.md))                                                                                                                                |
 
 ## Struktura
 
@@ -1402,6 +1420,9 @@ změny):
 - Tvorů v zóně přibylo o 288, střední doba tiku se 100 boty vzrostla asi o 1,7 ms. Paměť serveru roste asi o 30 MiB, limit kontejneru stačí.
 - **Návrat ke staršímu image:** s databází se nic nedělá. Postava uložená v nových krajích vstoupí v Lipovci, nové kameny a předměty
   (`item.brine_crystal`, `item.basalt_shard`) starší server nezná a po novém povýšení zase platí.
+
+**Před nasazením 20261225.2030** (M6.7, ovládání prsty; protokol v11, obsah formátu 13, nastavení klienta 7, žádná migrace ani nová proměnná): změnil se jen klient a texty,
+postup je stejný jako u 20261225.1200. Volba složeného chatu, použitá páčka a odpověď na nabídku nižší kvality zůstávají v zařízení. Návrat ke staršímu image nic nepotřebuje.
 
 **Před nasazením 20261225.1630** (nové efekty, další útočník; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná): změnil se klient a obsah
 (`content/visuals/effects.yaml`), postup je stejný jako u 20261225.1200. Nastavení části `controls` v účtu má formát 2: starší klient ho nepřepíše. Návrat ke staršímu image nic nepotřebuje.
@@ -2172,6 +2193,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M4.18  | ★ připomínky z hraní: žhavá země pálí, dvojnásobek tvorů, hony na vzácná zvířata s jistým koncem, prodej čehokoli najednou, útok a sednutí vedle lišty, nová výchozí lišta, sledované úkoly nikdy nezmizí, kód polohy pro správce ([spec](docs/milestones/M4.18.md))                                                        | průchod prasklinou, celý hon na jelena a hromadný prodej (E2E `wilds`, `shop`, `skills`)                           | hotovo, vydáno ve verzi 20261224.0130                                                                                                                      |
 | M6.4   | ★ pobřeží v celé šířce: Slaniska a Vraní útesy s osadami, kameny, lidmi, úkoly a 288 tvory, Hraniční vrchy místo zdi, mosty a palisády průchozí tak, jak jsou nakreslené ([spec](docs/milestones/M6.4.md))                                                                                                                  | ze starého kraje pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`), audity `join`, `decks`         | hotovo, vydáno ve verzi 20261224.0700                                                                                                                      |
 | M6.5   | truhla postavy a společná truhla účtu, viditelná zbroj, stráže, lidé na cestách a namluvené pozdravy všech 56 lidí ([spec](docs/milestones/M6.5.md))                                                                                                                                                                        | dvě postavy jednoho účtu si předají věc přes společnou truhlu (E2E `chest`), `inventory verify` bez nesouladu      | hotovo, vydáno ve verzi 20261225.1100                                                                                                                      |
+| M6.7   | ★ ovládání prsty na iPadu: páčka a kulatá tlačítka u palců, podržení, velká místa v oknech, softwarová klávesnice, texty bez kláves ([spec](docs/milestones/M6.7.md), [ADR 0087](docs/adr/0087-touch-tap-hold-carry.md))                                                                                                    | celá hra na iPadu bez klávesnice a myši, na počítači beze změny                                                    | hotové zatím bez větších oken (C), nevydáno                                                                                                                |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |

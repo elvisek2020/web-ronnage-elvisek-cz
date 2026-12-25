@@ -5,7 +5,7 @@
  */
 import { BUG_REPORT_LIMITS } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../../i18n/translator';
-import type { PerfPlace, PerfSnapshot } from './contracts';
+import type { PerfPlace, PerfSnapshot, PerfTablet } from './contracts';
 
 /** One line of the monitor: what it is and its values; the first value is the main one. */
 export interface PerfLine {
@@ -99,6 +99,19 @@ export function perfLines(snapshot: PerfSnapshot, staff: boolean, t: Translate):
   return lines;
 }
 
+/** M6.7: the line only fingers have. */
+function tabletLine(tablet: PerfTablet, t: Translate): string {
+  const { touchPoints, ownWindow, scale, picturesLost, backgroundS } = tablet;
+  const values = [
+    t('ui.touch.measured_points', { count: touchPoints }),
+    t(ownWindow ? 'ui.touch.measured_icon' : 'ui.touch.measured_tab'),
+    ...(scale === null ? [] : [t('ui.touch.measured_scale', { scale })]),
+    t('ui.touch.measured_lost', { count: picturesLost }),
+    t('ui.touch.measured_background', { seconds: backgroundS }),
+  ];
+  return `${t('ui.touch.measured')}: ${values.join(', ')}`;
+}
+
 /** Text of „Zkopírovat měření“, at most `BUG_REPORT_LIMITS.performanceMaxLength` characters. */
 export function perfText(
   snapshot: PerfSnapshot,
@@ -116,6 +129,7 @@ export function perfText(
     `${t('ui.monitor.place')}: ${spot || t('ui.monitor.unknown')}`,
     `${t('ui.monitor.browser')}: ${place.browser}`,
     `${t('ui.monitor.window')}: ${width} × ${height} @ ${Math.round(pixelRatio * 100) / 100}`,
+    ...(place.tablet ? [tabletLine(place.tablet, t)] : []),
     ...perfLines(snapshot, staff, t).map(({ label, values }) => `${label}: ${values.join(', ')}`),
   ];
   // Code points: the server counts them.

@@ -1,0 +1,57 @@
+/*
+ * Fingers (docs/modules/client-touch.md, docs/milestones/M6.7.md): what all windows have in common, always under
+ * `html.is-touch` (input/touch-mode.ts). What belongs to one window stands beside it, under the same class. The last
+ * sheet of the page.
+ */
+
+/* Nothing to press is lower than 44 px on the screen, whatever the size of the interface. */
+html.is-touch {
+  --tap: max(36px, calc(44px / var(--ui-scale, 1)));
+}
+
+/* --- buttons, fields and tabs of every screen (hud.css) ------------------------------------------------------- */
+/* „Herní nabídka“ has a panel around it that is the place to tap (styles/hud-layout.css). */
+html.is-touch .button:not(.hud__menu-button),
+html.is-touch .field__input,
+html.is-touch .tabs__tab {
+  min-height: var(--tap);
+}
+
+html.is-touch .button:not(.hud__menu-button) {
+  min-width: var(--tap);
+}
+
+/* --- parts of the ledger windows (ledger.css, shop.css) ----------------------------------------------------- */
+html.is-touch .rl-tab,
+html.is-touch .rl-btn,
+html.is-touch .rl-link,
+html.is-touch .rl-filter,
+html.is-touch .deal-actions .rl-btn {
+  min-height: var(--tap);
+}
+
+html.is-touch .rl-filter {
+  min-width: var(--tap);
+  padding-inline: 1.1em;
+  border-radius: 22px;
+}
+
+html.is-touch .rl-close,
+html.is-touch .deal-qty__step button,
+html.is-touch .deal-qty__quick button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
+html.is-touch
+  .deal-qty
+  :is(.deal-qty__step, .deal-qty__step input, .deal-qty__quick, .deal-qty__quick button) {
+  flex: 1 1 auto;
+}
+
+/* The keys of a keyboard are of no use, until one of them is pressed. */
+html.is-touch:not(.has-keys) .shop-keys,
+html.is-touch:not(.has-keys) .dlg-actions__keys,
+html.is-touch:not(.has-keys) .rl-key {
+  display: none;
+}

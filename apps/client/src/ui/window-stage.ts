@@ -8,6 +8,7 @@ import { viewShiftFor } from './character-window/character-window-model';
 import type { ChatUi } from './chat';
 import { gradients, h, setVars } from './ledger';
 import type { WorldHud } from './screens/world-hud';
+import { keyboardLift } from './touch/keyboard';
 
 export interface WindowStageOptions {
   hud: Pick<WorldHud, 'element' | 'mountScrim'>;
@@ -19,6 +20,10 @@ export interface WindowStageOptions {
   world: Pick<WorldView, 'setPlatesHidden' | 'setViewShift'> | null;
   changed: () => void;
 }
+
+/** Safari makes `innerHeight` smaller while its keyboard pushes the page up; the page stays as high as it was. */
+const pageHeight = () =>
+  keyboardLift() > 0 ? document.documentElement.clientHeight : window.innerHeight;
 
 export function createWindowStage(options: WindowStageOptions): WindowStage {
   const { hud, slot, world } = options;
@@ -34,13 +39,13 @@ export function createWindowStage(options: WindowStageOptions): WindowStage {
     hidePlates: (hidden) => world?.setPlatesHidden(hidden),
     coverChat: (covered) => options.chat.setCovered(covered),
     changed: options.changed,
-    beside: (rect) => viewShiftFor(rect, window.innerWidth, window.innerHeight),
+    beside: (rect) => viewShiftFor(rect, window.innerWidth, pageHeight()),
     arrange(shift, lit, left) {
       scrim.classList.toggle('is-lit', lit !== null);
       if (lit) {
         setVars(scrim, {
           '--lit-x': `${((lit.x / window.innerWidth) * 100).toFixed(1)}%`,
-          '--lit-y': `${((lit.y / window.innerHeight) * 100).toFixed(1)}%`,
+          '--lit-y': `${((lit.y / pageHeight()) * 100).toFixed(1)}%`,
         });
       }
       // The figure stands where the notices are: they go beside it (character-window.css).
@@ -48,8 +53,10 @@ export function createWindowStage(options: WindowStageOptions): WindowStage {
       setPx('--character-window-h', options.toastsAbove());
       // The chat ends left of the window (chat.css).
       if (left !== null) setPx('--character-window-left', left);
+      // The software keyboard covers the lower part of the page, the own figure with it.
+      const lift = keyboardLift();
       world?.setViewShift(
-        shift,
+        lift === 0 ? shift : { x: shift.x, y: shift.y + lift },
         typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
       );
     },

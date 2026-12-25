@@ -9,9 +9,13 @@
   position: absolute;
   top: var(--topright-bottom, 250px);
   right: 8px;
-  bottom: calc(
-    40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
-      var(--medal, 42px) + 4px
+  /* `--topright-floor`: something else stands in the corner under it (0 = nothing). */
+  bottom: max(
+    var(--topright-floor, 0px),
+    calc(
+      var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) +
+        var(--vital-bar-gap, 7px) + var(--medal, 42px) + 4px
+    )
   );
   z-index: 4;
   display: flex;
@@ -306,6 +310,36 @@
   .quest-tracker:not([data-place='dock'])
   .qt__way.is-here {
   display: none;
+}
+
+/* --- fingers (M6.7) --- a whole quest is one place to tap, no line is lower than 44 px. */
+html.is-touch .quest-tracker__head {
+  min-height: var(--tap);
+}
+html.is-touch:not(.has-keys) .quest-tracker__head > .rl-key {
+  display: none;
+}
+html.is-touch .qt {
+  position: relative;
+}
+html.is-touch .qt__name::after {
+  content: '';
+  position: absolute;
+  inset: -1px 0 0;
+}
+html.is-touch .qt.is-short .qt__name {
+  min-height: calc(var(--tap) - 5px);
+}
+html.is-touch .quest-tracker__list {
+  touch-action: pan-y;
+}
+/* Beside sit and run the line takes what is left up to the bar. */
+html.is-touch .hud__meta {
+  max-width: var(--chat-w);
+}
+html.is-touch .quest-tracker[data-place='foot'] {
+  flex: 0 1 260px;
+  min-width: 0;
 }
 
 /* The rows above the bars („Získáno“, goals) would look out from behind a window. */

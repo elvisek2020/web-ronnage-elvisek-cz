@@ -54,6 +54,8 @@ export interface LayerPicks {
   readonly candidates: () => Iterable<PickCandidate>;
   /** Pick id of the thing whose drawn plate is under a point of the page. */
   readonly plateAt?: (clientX: number, clientY: number) => number | null;
+  /** M6.7: its name for a finger that rests on it; null = not one of this layer. */
+  readonly nameOf?: (pickId: number) => string | null;
   /** The thing under the pointer, maybe one of another layer; null = none. */
   readonly setHovered: (pickId: number | null) => void;
 }
@@ -127,6 +129,14 @@ export class WorldLayers {
       if (layer.picks?.rank !== rank) continue;
       const id = this.ask(layer, ({ picks }) => picks!.plateAt?.(clientX, clientY) ?? null, null);
       if (id !== null) return id;
+    }
+    return null;
+  }
+
+  nameOf(pickId: number): string | null {
+    for (const layer of this.layers) {
+      const name = this.ask(layer, ({ picks }) => picks?.nameOf?.(pickId) ?? null, null);
+      if (name !== null) return name;
     }
     return null;
   }

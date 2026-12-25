@@ -1004,3 +1004,43 @@
     transform: none;
   }
 }
+
+/* --- fingers (M6.7, docs/modules/client-touch.md „Okna“): what `.button` does not cover (touch/touch.css) ------- */
+
+html.is-touch .round-toggle {
+  width: max(2.75em, var(--tap));
+  height: max(2.75em, var(--tap));
+}
+
+html.is-touch .title__news {
+  min-height: var(--tap);
+  padding-inline: 1.1em;
+}
+
+html.is-touch .about__contact {
+  align-items: center;
+}
+
+html.is-touch .about__contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding-inline: 0.5em;
+}
+
+html.is-touch .news__head {
+  min-height: var(--tap);
+}
+
+/* The hover of the last tap would still light the item when its window closes again. */
+html.is-touch .menu-item:hover:not(:focus-visible, :active) {
+  border-left-color: transparent;
+  background: linear-gradient(90deg, rgb(8 12 15 / 74%), rgb(8 12 15 / 30%));
+  transform: none;
+}
+
+html.is-touch
+  .menu-item:not(.menu-item--primary):hover:not(:focus-visible, :active)
+  .menu-item__icon {
+  color: var(--hud-muted);
+}

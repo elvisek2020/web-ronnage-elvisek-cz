@@ -647,3 +647,31 @@
     opacity: 0;
   }
 }
+
+/* --- fingers (M6.7) --- only the light of the window shows a row, never the hover of the last tap. */
+html.is-touch .npc-dialogue > .rl-close {
+  /* `::after` gives it `--tap`; drawn larger it would lie on the leaf. */
+  min-width: 36px;
+  min-height: 36px;
+}
+html.is-touch .rl-choice:hover:not(.is-lit, :active) {
+  border-color: var(--rl-line-2);
+  background: rgb(255 236 190 / 7%);
+  color: var(--rl-fg);
+}
+html.is-touch .rl-choice--story:hover:not(.is-lit, :active) {
+  border-color: rgb(230 196 111 / 60%);
+  background: linear-gradient(90deg, rgb(230 190 100 / 27%), rgb(230 190 100 / 8%));
+}
+html.is-touch .rl-choice:is(.rl-choice--shop, .rl-choice--chest):hover:not(.is-lit, :active) {
+  border-color: rgb(230 196 111 / 75%);
+  background: linear-gradient(90deg, rgb(230 190 100 / 27%), rgb(230 190 100 / 8%));
+}
+/* On an 11″ the buttons of the minimap stay free. */
+@container rl-room (min-width: 1100px) and (max-width: 1239px) {
+  html.is-touch .rl-frame.npc-dialogue {
+    right: 172px;
+    left: auto;
+    margin: 0;
+  }
+}

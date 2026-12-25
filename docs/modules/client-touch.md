@@ -1,0 +1,357 @@
+# Ovládání prsty (`apps/client`, M6.7)
+
+> Část klienta, ne modul simulace. Zadání, dráhy a kdo vlastní který soubor: [M6.7](../milestones/M6.7.md). Nástroje, které prsty
+> zkoušejí: [touch-tools.md](../touch-tools.md). Co dělá Safari samo od sebe a ikona na ploše: [client-shell.md](client-shell.md#prsty-a-prohlížeč).
+
+## Účel
+
+Hra jde na iPadu hrát bez klávesnice a myši. **Jedno pravidlo pro všechno: ťuknutí věc udělá, podržení (0,4 s) o ní řekne, podržení
+s tažením ji nese.** Dva tažené prsty otáčejí kamerou, jeden tažený prst ve světě nedělá nic, jen vlevo dole je z něj páčka na chůzi.
+
+**Stav:** hotové, všechny dráhy A až G. Proč je to takhle: [ADR 0087](../adr/0087-touch-tap-hold-carry.md).
+
+## Dotykový režim (`input/touch-mode.ts`)
+
+Jeden stav pro celého klienta. Bez něj se na počítači nezmění ani bod obrazu, ani řádek záznamu.
+
+| Kdy                                                             | Co platí                            |
+| --------------------------------------------------------------- | ----------------------------------- |
+| víc než jeden dotykový bod a žádná myš ani trackpad (iPad)      | zapnuto od začátku                  |
+| dotyková obrazovka a vedle ní myš (notebook, iPad s trackpadem) | zapne ho první dotyk prstu          |
+| bez dotykové obrazovky                                          | nikdy, a ani se nic neposlouchá     |
+| `?touch=1`, `?touch=0`                                          | rozhodne adresa (zkoušky a obrázky) |
+
+- Zapnutý zůstane do zavření stránky. Rozložení, které skáče podle toho, co hráč právě drží, vadí víc než pár velkých tlačítek vedle myši.
+- V kódu `isTouchMode()`; co se má spustit jen pro prsty, jde přes `whenTouch(…)`: hned, nebo až režim přijde. V CSS **vždy**
+  `html.is-touch`, nikdy třída na okně (hlídá `ui/touch/touch-css.test.ts`).
+- `html.has-keys` přibude, když hráč na tabletu stiskne klávesu, kterou hra zná: pak se zase ukážou znaky kláves. Psaní do pole se nepočítá.
+- `isTablet` (`desktop/client-system.ts`) je něco jiného: čím zařízení je. Podle něj se volí první kvalita, a na iPadu (`isPad`) chybí přepínač „Celá obrazovka“
+  (v Safari ji ukončí tažení dolů i klávesnice, v ikoně neexistuje).
+
+## Soubory
+
+| Soubor                                                       | Co dělá                                                                                        | Stav   |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------ |
+| `input/touch-mode.ts`                                        | režim: rozhodnutí, první prst, klávesy                                                         | hotovo |
+| `input/player-actions.ts`                                    | co smí hráč nařídit tlačítkem; stejné metody `App` jako klávesy (token `PLAYER_ACTIONS`)       | hotovo |
+| `ui/touch/index.ts`                                          | `startTouch`: co poslouchá prsty mimo svět, jednou za stránku                                  | hotovo |
+| `ui/touch/touch.css`                                         | společné rozměry všech oken a obrazovek, `--tap`; poslední styl stránky                        | hotovo |
+| `ui/touch/page.css`                                          | okraje a tlačítka okna jako tokeny; místo pro okraje na obrazovkách před světem                | hotovo |
+| `ui/touch/keyboard.ts`, `keyboard.css`                       | softwarová klávesnice: její výška, co se před ní posune, stránka zůstane stát                  | hotovo |
+| `input/touch-gestures.ts`                                    | co prst ve světě znamená: ťuknutí, podržení, kamera; čistý, čas dostává                        | hotovo |
+| `input/touch-stick.ts`                                       | páčka: úhel, chůze nebo běh, kdo ji drží; čistá, jedna na stránku (`worldStick`)               | hotovo |
+| `ui/touch/stick.ts`, `stick.css`                             | páčka: kde smí začít, jak vypadá, kdy se pustí sama                                            | hotovo |
+| `ui/touch/second-finger.ts`                                  | tlačítko pod druhým prstem                                                                     | hotovo |
+| `ui/touch/hold.ts`, `held.ts`                                | podržení na prvku HUD a na věci ve světě                                                       | hotovo |
+| `ui/touch/bubble.ts`, `bubble.css`                           | bublina se slovy nad prstem, jedna pro HUD i svět                                              | hotovo |
+| `ui/touch/window-buttons.ts`                                 | místo pro tři tlačítka malého okna iPadOS (`html.in-window`)                                   | hotovo |
+| `ui/touch/lost-picture.ts`, `.css`, `render/lost-context.ts` | závoj, když prohlížeč vezme obraz světa (`WorldView.picture.onPictureLost`), a počítadlo ztrát | hotovo |
+| `ui/touch/install-note.ts`, `.css`                           | řádek „Přidat na plochu“ na úvodní obrazovce                                                   | hotovo |
+| `ui/touch/action-grid.ts`, `.css`                            | kulatá tlačítka pod pravým palcem: Útok, Další cíl, Vzít, Stát                                 | hotovo |
+| `ui/touch/stance-row.ts`, `.css`                             | Sednout a Běh pod levým palcem, místo štítku běhu                                              | hotovo |
+| `ui/touch/target-buttons.ts`, `.css`                         | × a „⋯“ vedle rámečku cíle; dělá je `ui/combat-hud.ts`                                         | hotovo |
+| `ui/touch/{press,icons}.ts`                                  | stisk, který je vidět vedle prstu; čárové ikony těchto tlačítek                                | hotovo |
+| `ui/touch/wake-lock.ts`                                      | obrazovka nezhasne, dokud někdo hraje                                                          | hotovo |
+| `ui/touch/slow-offer.ts`, `.css`                             | nabídka nižší kvality, když je obraz pomalý i nejmenší                                         | hotovo |
+| `ui/settings/finger-guide.css`                               | karta „Prsty“ nahoře v Nastavení → Ovládání (dělá ji `controls-section.ts`)                    | hotovo |
+| `render/dynamic-resolution.ts`                               | velikost obrazu podle plynulosti; pravidla pro prsty jsou níž („Rychlost“)                     | hotovo |
+| `ui/perf-monitor/background.ts`                              | nejdelší pobyt stránky na pozadí, do „Zkopírovat měření“                                       | hotovo |
+| `features/touch/feature.ts`                                  | připojí poslední čtyři k hostiteli ([client-host.md](client-host.md)), jen v dotykovém režimu  | hotovo |
+
+## Prsty ve světě, podržení a druhý prst
+
+Podržení je všude stejné: `HOLD_MS` (0,4 s) bez pohybu o `HOLD_TRAVEL_PX` (10 px), obojí v `ui/drag/contracts.ts`.
+
+| Pod prstem            | Ťuknutí (jako levé tlačítko) | Podržení                                             |
+| --------------------- | ---------------------------- | ---------------------------------------------------- |
+| živý tvor             | útok, nebo výběr             | jen výběr                                            |
+| hráč                  | výběr                        | výběr a nabídka z chatu (šeptat, blokovat, nahlásit) |
+| kořist, člověk, věc   | sebrat, promluvit, použít    | bublina se jménem, puštění nic neudělá               |
+| zem, mrtvý tvor       | jít tam, výběr               | nic; **puštění platí jako ťuknutí** (pomalé ťuknutí) |
+| prvek HUD s `title`   | jeho kliknutí                | bublina s tímtéž textem, puštění nic neudělá         |
+| prvek HUD bez `title` | jeho kliknutí                | nic; puštění platí jako ťuknutí                      |
+
+- **Pravidlo podržení ve světě** je `holdRule` (`input/touch-gestures.ts`), jména říká `WorldView.nameOf`. Vrstva 3D světa k tomu má
+  nepovinné `picks.nameOf` (`render/world-layer.ts`, dnes truhly a totemy); bez něj se u její věci bublina neukáže.
+- **Co prst trefí** (`WorldView.pick` s `reachPx` 22, čistě `touchHit` v `util/targeting.ts`): nejdřív přesný paprsek se všemi pravidly myši.
+  Z víc živých tvorů pod prstem vyhraje ten, jehož střed je na obrazovce nejblíž, ne ten, co je nejblíž ke kameře. Když paprsek netrefí nic,
+  platí nejbližší věc do 22 px; mrtvý tvor a totem až po všem ostatním, bot serveru jen přesně a jako poslední. Myš velikost neposílá a jde původní cestou.
+- **Druhý prst.** Safari udělá `click` jen z doteku, který byl celou dobu sám. `second-finger.ts` proto tlačítko pod prstem, který se s jiným překryl,
+  stiskne samo (`button.click()`, nejvýš 24 px) a případné kliknutí prohlížeče do 500 ms spolkne. Na době nezáleží: tlačítko se slovy po 0,4 s
+  řekne bublinu a `hold.ts` kliknutí spolkne, tlačítko beze slov („Další cíl“, „Stát“) bere i pomalé ťuknutí, stejně jako bez palce na páčce. Kliknutí tu
+  přijde **dřív** než `pointerup` tlačítka: kdo má vlastní podržení, musí poznat, že prst ještě leží („Vzít“). Poslouchá na rodiči `.hud`,
+  aby viděl i prsty ve světě. Kdo je na skle, řekne `touchstart` (`touches`): prst, který posouvá seznam, přišel o ukazatel (`pointercancel`),
+  ale kliknutí ostatním v Safari bere dál. Prst ve světě, který mezitím jen ležel, už není ťuknutí ani podržení (`TouchGestures.otherFinger`),
+  jinak by postava došla k palci a přerušila sesílání.
+- **Tlačítko s vlastním podržením** nesmí mít `title`: `hold.ts` by přes něj ukázal bublinu a spolkl kliknutí. Vlastní tooltip hry (`role="tooltip"`
+  uvnitř tlačítka) se čte také. Kdo po podržení nechce kliknutí, zavolá `swallowClick` (`ui/drag/late-click.ts`).
+- **Zapomenutý prst** (`pointer.ts`): `isPrimary` platí, jen když na skle nikdo další není, jinak rozhodne `touches`. Palec na páčce tak
+  nepřijde o směr, ani kdyby prohlížeč označil za první prst druhé ruky.
+- **Tažení** (`ui/drag`) ukončí druhý prst a u prstu i okno, které mezitím ztmavilo svět (`.rl-scrim.is-on`): puštění nad ním nesmí nic odebrat z lišty.
+- **Ťuknutí do světa bere fokus textovému poli** (`blur()` v `input/pointer.ts`, nikde jinde), a tím schová klávesnici. Tažení dvěma prsty ne; jen chat otevřený na
+  jedno psaní ze sbaleného řádku se zavře každým dotykem světa, stejně jako u myši (`pressLeavesPanel`).
+- Časy se berou z `timeStamp` událostí, ne z hodin: když stránka stála a časovač podržení přišel před zvednutím prstu, pořád je to ťuknutí.
+
+## Páčka
+
+Prst, který ve světě dosedne vlevo dole a pohne se o `HOLD_TRAVEL_PX` (10 px), je páčka; její střed je tam, kde dosedl. Kdo se nepohne, ťuká nebo
+drží jako kdekoli jinde, takže na tvora v té ploše jde pořád ťuknout. Na holé zemi smí palec před pohybem ležet, jak dlouho chce. Když podržení
+něco řeklo nebo vybralo, páčka už z prstu nebude.
+
+- **Kudy jde rozkaz:** `WorldInput.moveAxes()` vrací místo kláves osy páčky a dál je všechno jako u WASD ([client-steer.md](client-steer.md)): `SteerController`,
+  `steer` s heartbeatem, `null` na konci, predikce. Držená klávesa má přednost. Hlídá to test: stejný úhel jako WASD ze čtyř stran kamery.
+- **Dvě rychlosti,** protože je má server: do 55 % poloměru (76 px při velikosti rozhraní 1) chůze, dál běh; zpátky do chůze až pod 45 %, střed 14 % stojí.
+  `MoveAxes.run` platí jen během držení, tlačítko běhu ukazuje pořád volbu hráče (`App.showRun`) a po puštění platí zase ona.
+  Když pohyb převezme server (cesta k dovednosti, znehybnění), řekne mu ji klient sám (`App.restKeys` → `set_run`): poslední, co od páčky slyšel, mohla být chůze.
+- **Směr** se počítá od kamery, jak stojí právě teď, a kamera se za postavou sama netočí: točí ji druhá ruka. Kruh má 256 směrů, chvění prstu tedy není
+  nový záměr.
+- **Co přebije páčku** (ťuknutí na tvora, Útok, sesílání), platí, dokud ji palec nepustí, nevrátí do středu nebo neotočí o 30° (`STICK_TURN`),
+  a taky jen dokud rozkaz trvá: 0,6 s po jeho konci (mrtvý tvor, sebraná kořist, dokončené kouzlo) páčka, na kterou palec pořád tlačí, platí zase sama
+  (`isObeying`, `STICK_REST_MS`). Cestu kamenem palec takhle nepřeruší nikdy.
+  U kláves je to změna držených kláves, jenže palec se chvěje pořád.
+- **Druhá ruka:** ťuknutí na tvora, kořist, člověka a věc jako vždy, na zem nic, tlačítka přes `second-finger.ts`. Jeden tažený prst jinde ve světě otáčí
+  kamerou a točí dál, i když palec mezitím páčku pustí a zase chytí.
+- **Dva prsty najednou, jeden v ploše:** dokud se nepohnou, je každý sám za sebe (`TouchGestures`, `Thumb`). Pohne-li se jen palec, je to páčka, a druhý
+  prst smí ťuknout; pohnou-li se oba, je to kamera. Palec proto vedle jiného prstu čeká o jeden pohyb déle.
+- **Pustí se** zvednutím, `pointercancel`, ztrátou okna nebo skrytím stránky (`pointer.ts`), smrtí, změnou nebo ztrátou spojení, vším modálním a oknem,
+  které ztmaví svět (`stick.ts`, žádné okno se nejmenuje). Pojistka: `touchend` posledního prstu, kdyby Safari zvednutí neohlásilo. Prst, který
+  zůstal ležet, musí dosednout znovu. Vsedě platí totéž co u kláves: „Nejdřív vstaň“.
+- **Plocha** (`.stick-area`) je díl levého sloupce hned nad řádkem chatu: 313 × 313 px na stránce 13″ iPadu, na menší méně, nejméně 200 na šířku a 160 na výšku
+  (s průvodcem prvními kroky 96, jeho text má přednost).
+  Průvodce prvními kroky stojí ve sloupci nad ní. Pod otevřeným chatem a za oknem, které ztmaví svět, není.
+- Čárkovaný obrys je vidět, dokud hráč páčku na tomto zařízení jednou nepoužije (`ronnage.stick.v1`, `DEVICE_STORAGE`).
+- **Vzhled:** kroužek z tmavého skla, uprostřed průhledný, se světlou linkou mezi dvěma tmavými (vidět na soli i v noci) a zlatý knoflík. Při běhu
+  se rozsvítí okraj ve směru cesty, protože knoflík je pod palcem.
+
+## Kde co přidat
+
+- **Tlačítko ve světě:** díl v `ui/touch`, typ `TouchPart` (`part.ts`): dostane `WorldContext`, vrátí háčky. Vzniká jen v dotykovém režimu, klidně
+  uprostřed návštěvy, ale při vstupu do světa vzniká dřív než spojení: `ctx.me`, `ctx.keys` ani `ctx.windows` při vzniku dílu
+  nečti (vyhodí chybu a celá funkce se nepřipojí), jen v háčku nebo při prvním vykreslení z `addView`.
+  Co si má zařízení pamatovat, jde přes `ctx.use(DEVICE_STORAGE)`. Rozkaz jde přes `ctx.use(PLAYER_ACTIONS)`, stav lišty (útok běží, cíl, sedí, mrtvá) přes
+  `ctx.hud.combat.addView(view)`: `render` přijde hned a po každé změně, stejný objekt jako liště. Vlastní kořist na dosah řekne
+  `ctx.use(DROPS).mine(místo, poloměr)`, poloměr klávesy `F` je `ctx.items.loot.nearestRadiusM`.
+- **Pravidlo pro všechna okna:** `touch.css`. **Pro jedno okno:** jeho styl, pod `html.is-touch`. Výška i šířka místa na ťuknutí je `var(--tap)`:
+  44 px na obrazovce při každé velikosti rozhraní.
+- **Rozložení:** tokeny, ne čísla (tabulka níž). Dotykové hodnoty patří na `html.is-touch .screen--world`.
+- **Text:** viz níž.
+
+## Okna
+
+Nic, na co se ťuká, nemá na 13″ ani 11″ méně než 44 × 44 px (`--tap`). Počítá se **místo**, ne kresba: × okna Postava má 34 px a kolem sebe neviditelný okraj
+(`::before`, `::after`). Kdo přidá tlačítko, dá mu `.button` nebo `.rl-btn` a má hotovo; vlastní druh prvku dostane pravidlo do svého stylu.
+
+- **Tooltip věci patří tomu, co hráč vybral,** ne tomu, nad čím je prst (`character-window.ts`, `TooltipHost.showOver`). Leží přes sloupec okna: u lektvarů a surovin přes
+  postavu, u výbavy přes vlastnosti, protože postava si ji právě zkouší a má být vidět. Ťuknutí na tooltip ho schová, další ťuknutí na věc ho vrátí; jiná vybraná věc má zase svůj.
+  Vybraná věc rozhoduje i o ▲▼ u vlastností. Myši zůstává najetí.
+- **Okno Postava** má od místnosti široké 1150 px velikost jako na 13″: místo 47 px, okno 971 × 405, i přes chat a stavový panel, ale nikdy pod kulatá tlačítka. Nad oknem zbývá
+  aspoň 100 px pro postavu. V menší místnosti (na výšku, mini, velké rozhraní) platí dosavadní velikost, jen místo nemá méně než 36 px.
+- **Batoh vyšší než jeho okno** (`is-long`) má pravidlo truhly: nahoru a dolů posouvá, do strany zvedá (`BagView.scrolls`, `SlotHooks.finger`). Se 40 místy se neposouvá nikdy.
+- **V Nastavení reaguje jen samotný přepínač, nikdy text vedle něj** (rozhodnutí majitele). U prstů to platí i pro karty kvality: jen kruh, ne celá karta.
+- **Obchod:** soupis k prodeji má u prstů každou věc na dvou řádcích (jméno a cena, pod nimi počet) a na 11″ si vezme místo od zboží. Zaškrtávátko v rohu věci je bez
+  otevřeného soupisu skryté, druhé ťuknutí do rohu by ho jinak otevřelo omylem; v soupisu přidává a vyřazuje celé místo.
+- **Kniha dovedností:** hlavička s × zůstává nahoře, i když se kniha posune. Leží nad kulatými tlačítky, která by jí při velkém rozhraní × zakryla.
+- **Nová postava:** barvy mají místa vedle sebe bez mezer, na 11″ stojí dvojice tlačítek vedle svého názvu a zbytek se posouvá.
+- **`:hover`** po ťuknutí v Safari zůstane viset. Vypnuté je jen to, co by pak klamalo: řádky rozhovoru, obchodu a úkolů, položky nabídek, popisek koše
+  a zaškrtávátko, rámeček a cena u věci, kterou hráč právě vyřadil ze soupisu k prodeji.
+- Texty: `touch.<klíč>` v části „Windows (C)“ souboru `cs.touch.yaml`. U × oken se místo „(Esc)“ neříká nic.
+
+## Tokeny rozložení
+
+Výchozí hodnota je vždy to, co platí na počítači.
+
+| Token                                          | Kde vzniká       | Výchozí                  | Kdo ho čte                                                                 |
+| ---------------------------------------------- | ---------------- | ------------------------ | -------------------------------------------------------------------------- |
+| `--slot-full`, `--slot-gap-full`               | `gauges.css`     | 46, 5 (bez jednotky)     | velikost slotu a mezery: násobí se `--fit`                                 |
+| `--left-floor`                                 | `gauges.css`     | 50 px                    | spodek chatu a „Monitoru výkonu“, `--chat-h`, `--cluster-lift`             |
+| `--cluster-floor`                              | `gauges.css`     | 40 px                    | spodek lišty a vše, co se nad ní zastaví (okna, pravý sloupec, cestování)  |
+| `--topright-floor`                             | nikde (0)        | 0 px                     | nejnižší spodek pravého sloupce, když pod ním něco stojí                   |
+| `--hud-width`, `--hud-height`                  | `gauges.css`     | okno ÷ velikost rozhraní | rozložení světa; bez okrajů, které si nechává tablet                       |
+| `--safe-t`, `--safe-r`, `--safe-b`, `--safe-l` | `touch/page.css` | 0 px                     | `.screen--world` se o ně zmenší, proužek zkušeností o spodní vyroste       |
+| `--whole-page`                                 | `touch/page.css` | 0                        | `inset` vrstev přes celou stránku (červený okraj, ztmavení, závoj, údržba) |
+| `--kb`                                         | `touch/page.css` | 0 px                     | `keyboard.css`: výška klávesnice ve skutečných px                          |
+| `--window-buttons`                             | `touch/page.css` | 0 px                     | o kolik se posune řada s „Herní nabídkou“                                  |
+
+- `--left-floor` a `--cluster-floor` se počítají od okraje **stránky**: `--safe-b` se v nich odečítá, takže lišta zůstane, kde je.
+- Nová vrstva přes celou stránku v `.screen--world` má `inset: var(--whole-page, 0)`, ne `0`.
+- Okraje platí jen pro svět. Úvod, přihlášení a lobby mají pozadí až do kraje a odsazují se samy.
+
+## Stránka: klávesnice, okraje, okno, ztracený obraz
+
+Všechno změřené ve skutečné hře v Safari 27.3 v simulátoru iPadu 13″ a 11″.
+
+**Klávesnice.** Safari ji položí přes stránku a pak celou stránku vystrčí nahoru, až je pole vidět; hra přitom zmizí. `bindKeyboard` proto při
+každém `resize` a `scroll` z `visualViewport` a při změně fokusu spočítá `--kb` = `clientHeight − visualViewport.height`, přidá
+`html.has-keyboard` a stránku vrátí na místo. `innerHeight` měřítko není, s vystrčenou stránkou se zmenší. Plátno se nepřepočítává.
+
+- Pod 200 px to klávesnice není: malá lišta systému má 69 px a po schování klávesnice může Safari hlásit až 185 px.
+- **Chat** se posune nad klávesnici (`html.in-chat`), zmenší se na tři řádky (průvodce prvními kroky na šířku a úkol připnutý k chatu se zatím schovají) a obraz světa se zvedne o půlku klávesnice
+  (`keyboardLift`, čte ho `ui/window-stage.ts`), takže je vlastní postava vidět. Lišta a tlačítka zůstanou pod klávesnicí.
+- **Okna s polem** (`.hud__overlays`, `.screen--center`) končí nad klávesnicí a posouvají se uvnitř; pole se k ruce posune samo, i když se
+  přechází z pole do pole. Přihlášení schová logo, takže se nad klávesnici iPadu 11″ (274 px) vejde e-mail, heslo i tlačítko.
+- **Pole jinde** (jméno nové postavy, počet kusů v obchodě): když by zůstalo pod klávesnicí, posune se stránka jen o tolik, aby bylo vidět i s řádkem pod
+  ním. Nové okno s polem proto nemusí dělat nic.
+- Klávesa, která klávesnici schová, ukončí i psaní do chatu: v poli, které fokus má, už další ťuknutí klávesnici nevyvolá. Chat otevřený na jedno
+  psaní se tím zase složí, jinak by zůstal ležet přes plochu páčky.
+- Přepnout kanál chatu jde uprostřed věty: tlačítko poli fokus nevezme (`preventDefault` na `mousedown`), klávesnice zůstane.
+- **Ťuknutí na tlačítko vedle pole** (Vytvořit postavu, „−“ u počtu, záložka chatu) vezme poli fokus **dřív**, než z něj vznikne kliknutí, obojí v jedné
+  úloze. Co se mezi tím pohne, o kliknutí přijde. Proto se po změně fokusu nic neposouvá hned, ale až v další úloze (`setTimeout`; i v
+  `input/browser-gestures.ts`), a polohu při psaní nikdy neurčuje `:focus-within`.
+- Zvětšené stránky (systém, trackpad) si modul nevšímá.
+
+**Okraje.** `viewport-fit=cover` a `--safe-*` z `env(safe-area-inset-*)`, dělené velikostí rozhraní, jen v dotykovém režimu. V Safari i v ikoně je dole 20 px, v malém
+okně 10 px, jinde nula. Úvod, přihlášení a lobby mají obrázek až do kraje a odsazují jen to, co leží dole. Nikdy nedávej
+`apple-mobile-web-app-status-bar-style: black-translucent`: stránka pak dole nechá prázdný pruh.
+
+**Malé okno.** Ikona na ploše jde na iPadu zmenšit na okno. Jeho tři tlačítka leží v levém horním rohu **přes stránku** a žádný okraj o nich neví.
+`bindWindowButtons` (jen `navigator.standalone`) porovná `outerWidth` a `outerHeight` se `screen`, který na iPadu vždy říká rozměry na výšku, a `html.in-window`
+nastaví `--window-buttons` 72 px: ustoupí řada s „Herní nabídkou“ a nadpis lobby. Ikona přes celou obrazovku má na 13″ `outer` 1376 × 1032, tedy přesně `screen`.
+
+**Ikona na ploše.** `installHint` vrací `'ipad'` jen v Safari a mimo ikonu. Text je v Nastavení a na úvodní obrazovce, tam s ×, po kterém se už
+neukáže (`ronnage.install.v1`, jen v zařízení). Přihlášení v ikoně: [client-shell.md](client-shell.md#ikona-na-ploše).
+
+**Ztracený obraz.** Tablet, kterému dojde paměť, vezme stránce WebGL. `watchContext` (`render/lost-context.ts`) to spočítá a řekne; přes celou stránku se položí
+„Obnovuji obraz…“ a po 5 s i „Načíst znovu“ (čas na pozadí se nepočítá). Svět mezitím běží dál, jen se nekreslí. Závoj zmizí po prvním znovu nakresleném snímku, a v lobby nebo
+pod načítací obrazovkou hned: tam se nekreslí a nic nechybí. Co je
+namalované jen v paměti grafiky, se po návratu maluje znovu: dnes obrázky vzdálených stromů (`render/world/tree-impostors.ts`). **Nová věc, která se jednou
+upeče na GPU, potřebuje totéž.**
+
+**Obrazovka nezhasne** (`wakeLock`): ptá se při vstupu do světa, po 10 minutách bez doteku a klávesy ji nechá zhasnout, další dotek nebo návrat na stránku se zeptá znovu.
+Odmítnutí (slabá baterie) nic neznamená.
+
+## Texty
+
+`content/i18n/cs.touch.yaml`. `touch.<klíč>` je tentýž text pro někoho bez myši a kláves; překladač (`i18n/translator.ts`) ho v dotykovém režimu
+vezme místo `<klíč>`, volající o tom neví. `content:check` hlídá, že původní text existuje a že dotykový nechce parametr, který původní nemá
+(méně jich mít smí). Slova jen pro prsty jsou `ui.touch.*` a patří do `tools/content-build/src/touch-i18n-keys.ts`. Místo „Klikni“ se píše „Ťukni“,
+všude, nebo nikde. Text, který už stojí na obrazovce, když režim přijde, se nepřekreslí: na iPadu přijde dřív než první text.
+
+**Kdy text potřebuje svou podobu:** jmenuje klávesu, myš, kliknutí nebo `Esc`, nebo posílá na místo, které pod prsty není (útok „vlevo od lišty“). Text
+s parametrem `{key}` ji potřebuje také, klávesa se v ní prostě vynechá. Beze změny zůstává, co mluví o klávesnici právem: tabulka kláves, celá obrazovka na počítači,
+klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily, ty píše server.
+
+- **První kroky** (`touch.ui.tutorial.step.<id>.text`): všech sedm má text pro prsty, krok nepřibyl žádný a plní se stejnými událostmi. Dvě nastavení hráče
+  (`click_attack`, `always_run`) v nich platí dál. Klávesy z `content/tutorial.yaml` smí text vynechat, protože `checkTutorial` čte původní.
+- **„Prsty“** je karta úplně nahoře v Nastavení → Ovládání (`FINGER_GESTURES` v `ui/controls-model.ts`, slova `ui.touch.keys_<id>` a `ui.touch.keys_<id>_text`), jen v dotykovém
+  režimu a jen ke čtení. Nové gesto = id a dva texty. Roztažení prstů tam je proto, že ho zkusí každý a nic nedělá.
+- **Tabulka kláves** pod ní zůstává kvůli klávesnici u tabletu. Pevné řádky myši v ní říkají, co dělá prst; čekání na klávesu zruší druhé ťuknutí (klávesnice iPadu nemusí mít `Esc`).
+- **Novinky:** nová zpráva se píše tak, aby platila pro oba. Kde to nejde, dostane řádek `touch.news.v….l…`.
+
+## Tlačítka pod palci
+
+```
+ pravý palec                         levý palec
+     (Stát)   (Další cíl)
+     (Vzít)   ((Útok))               [Sednout] [Běh]
+```
+
+- **Rozkaz a stav:** všechna volají `PLAYER_ACTIONS`, tedy totéž co klávesy. Stav lišty (útok běží, cíl, společné přebíjení, smrt) mají
+  z `CombatHud.addView`, běh z `WorldHud.watchRun`. Žádné z nich nemá vlastní model.
+- **Útok** nese malovanou ikonu zbraně třídy. Bez cíle je ztlumený a ťuknutí řekne proč (stejná slova jako u tlačítka na počítači). Když útok
+  běží, má žhavý prstenec s obíhajícím světlem; modrý oblouk je to, co zbývá ze **společného přebíjení** (`gcd`). Rytmus vlastních úderů klient
+  nezná, proto ho tlačítko neukazuje.
+- **Vzít** říká, co by teď udělala klávesa `F`: `grabKind` se ptá `ctx.keys.taken` v pořadí `KEY_ORDER` (Použít, Promluvit, Číst, Použít) a nakonec
+  `DROPS.mine`. Podržené ukáže na 3 s jména vší kořisti a nic nesebere. Protože má vlastní podržení, nemá `title`.
+- **Stát** je vidět při útoku a na cestě delší než 20 m, a pak už až do cíle (`LongWalk`): tlačítko, které zmizí pod palcem, pustí ťuknutí na zem.
+  Ze stejného důvodu obě mizející tlačítka berou prst ještě 0,35 s poté, co je oko nevidí.
+- **Stisk** (`pressable`): třída `is-down` hned s `pointerdown`, nejméně 140 ms. `:active` na to nestačí: u rychlého ťuknutí by stisk nebyl vidět. Po prstu, který
+  ležel přes dvě vteřiny, Safari `click` nepošle (změřeno v simulátoru). Prst, o kterém Safari nikdy neřekne, že se zvedl, pustí další první prst.
+- **Co zmizelo, nic nezakrývá:** „Vzít“ a „Stát“ mají `data-hud-solid`, jen když jsou vidět, jinak by pod prázdným místem mizela jména ze světa
+  a „Další cíl“ by tvora pod ním přeskočil.
+- **Rohy patří iPadOS.** Ve čtverci 48 × 48 px v levém i pravém dolním rohu vezme systém stránce každý dotyk, který se pohne o 4 px (`pointercancel`,
+  jeho tažení z rohu, změřeno v simulátoru): ťuknutí se ztratí. Řada pod levým palcem proto začíná 52 px od kraje (`stance-row.css`), jen nad složenou
+  lištou (na výšku) u kraje. Do těch rohů nepatří nic na ťuknutí.
+- Mřížka zmizí za oknem, které ztmaví svět (`.rl-scrim.is-on`), a po smrti. Obojí dělá CSS, žádné okno se nejmenuje. Mezi kruhy patří ťuknutí světu.
+- „⋯“ je jen u hráče, ne u bota: ten nemluví ani neposlouchá.
+
+### Rozložení
+
+Čísla jsou tokeny na `html.is-touch .screen--world` (`gauges.css`, `hud-layout.css`, `touch/action-grid.css`).
+
+| Token                             | Hodnota                                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--touch-small`, `--touch-low`    | skok 0px/1px: HUD užší než 1240 nebo nižší než 720 px; nižší než 640 px (iPad mini s kartami)              |
+| `--thumb`                         | jeden px kulatého tlačítka: 1px, na malé stránce 0,92px, na nízké 0,75px. Útok 101, ostatní 77 × `--thumb` |
+| `--grid-bottom`, `--grid-right`   | pravý dolní roh mřížky: 11 px nad řadou životů, 12 px od kraje; u cestovního kamene vlevo od jeho panelu   |
+| `--grid-beside`                   | skok 0px/1px: mřížka se pod minimapu nevejde (malý iPad s velkým rozhraním), stojí vlevo od ní             |
+| `--topright-floor`                | sledované úkoly končí 8 px nad mřížkou; s panelem kamene 0, panel potřebuje celý sloupec                   |
+| `--slot-full`, `--slot-min`       | slot i tlačítko okna 52 px, nejméně 44 px obrazovky                                                        |
+| `--left-floor`, `--cluster-lift`  | chat `--tap` + 26 px nad krajem, pod ním řada levého palce; na výšku obojí nad lištou                      |
+| `--chat-w-legacy`, `--chat-h-max` | chat 400 × 480, na malé stránce 320 × 210, na výšku 328 × 300                                              |
+
+Vlevo dole nad řádkem chatu zůstává volné místo 313 × 313 px pro páčku. Pravý dolní roh drží iPadOS i úchytem okna,
+proto se ve světě neukazuje ani verze.
+
+### Chat
+
+Začíná složený do svého řádku. Ťuknutí do řádku ho otevře na dobu psaní, tlačítko na konci řádku ho otevře nebo složí natrvalo a nikdy se
+nehne; ukazuje i počet nepřečtených. Volba je `collapsedTouch` v `ronnage.chat.v1`, zvlášť od počítače (`collapsed`) a **jen v zařízení**: část `chat`
+účtu ji nenese (`account-settings/sections.ts`), takže se nemění ani její formát.
+
+## Rychlost
+
+Velikost obrazu řídí `DynamicResolution` (`render/dynamic-resolution.ts`): jednou za sekundu rozhodne, jestli obraz zmenšit, nebo zvětšit. Bez dotykového
+režimu platí jen původní pravidla (0,75 až 1). **Pro prsty navíc:**
+
+- **Pomohlo to?** Dva kroky dolů musí přinést aspoň o 3 % víc snímků. Když ne, vrátí se velikost před nimi a 30 s se nic nemění: snímky drží něco jiného
+  (úsporný režim iPadu, procesor) a menší obraz by byl zbytečně neostrý. Začíná se až po dvou pomalých sekundách a měří se od té lepší, jinak by
+  po jediném ztraceném snímku „pomohla“ každá velikost. Návrat je zároveň protidůkaz: když má menší obraz aspoň o 10 % víc snímků než vrácený, během pokusu
+  jen přibylo co kreslit (přišlo stádo) a menší se hned vrátí.
+- **Po skoku na mapě** začíná měření znovu od plné velikosti a obraz ji opravdu dostane. S myší platí dál původní chování: zůstane menší, dokud se velikost znovu nezmění.
+- **`strained`:** 20 s na nejmenší velikosti pod 45 snímky. Sekunda se zásekem nad 0,2 s se nepočítá ani pro, ani proti.
+- **Ostřejší „Střední“:** kde předvolba končí na jednom bodu na CSS px a displej jich má víc (`fit`), smí obraz po třech klidných sekundách (aspoň 57
+  snímků) vyrůst ve dvou krocích na 1,25. První sekunda pod 55 snímky ho vezme zpátky a tatáž velikost se další půlhodinu nezkouší. „Vysoká“ ani „Nízká“ nerostou.
+
+**Nabídka nižší kvality** (`slowOffer`) se ptá jednou za sekundu na `WorldView.picture.strained`. Ukáže se na místě krátkých oznámení (třída `.hud__toast`, takže ji
+posouvají tytéž bannery i rámeček cíle; oznámení se pod ni posune). V boji, po smrti, s otevřeným oknem a pod věncem úkolu čeká, i když už byla vidět. Zůstane, dokud hráč
+neodpoví; sama nikdy nic nepřepne. Pro každou kvalitu jen jednou na zařízení (`ronnage.slow.v1`, seznam kvalit s čárkami).
+
+**„Zkopírovat měření“** má v dotykovém režimu řádek „Tablet“: dotykové body, ikona nebo karta, měřítko obrazu, kolikrát se ztratil obraz a nejdelší čas na pozadí (počítá
+se od prvního vstupu do světa, dokud se stránka nenačte znovu, i s vypnutým monitorem). Tlačítko má pro prst místo 44 px, kresba je stejná.
+
+### Co stojí obraz a efekty akcí
+
+Čas grafiky na snímek (`EXT_disjoint_timer_query`), Mac mini M4, stránka 1373 × 889:
+
+| Obraz | Lipovec | Kotvín |
+| „Střední“ 1373 × 889 | 3,2 ms | 3,6 ms |
+| „Střední“ v nejmenším měřítku | – | 2,5 ms |
+| „Střední“ v měřítku 1,25 | – | 5,3 ms |
+| „Vysoká“ 2059 × 1333 | 7,0 ms | 8,0 ms |
+| „Vysoká“ v nejmenším měřítku | 4,6 ms | 4,9 ms |
+
+- Skoro tři čtvrtiny času „Střední“ rostou s počtem bodů. Dva kroky dolů (0,84) proto ušetří pětinu, hranici 3 % tedy bezpečně překročí.
+- **Efekty akcí** (`render/fx`, každý vzhled zvlášť ve čtyřech okamžicích, dvacetkrát přes sebe, aby byl vidět): nejdražší je Nová úroveň a Bitevní
+  pokřik, asi 0,05 ms, medián pod hranicí měření. 25 výbuchů naráz stojí 0,75 ms, 25 pokřiků naráz 1,4 ms. Na tabletu se proto nic nevypíná.
+- **Světla efektů** nic nepřidají: půjčují si lampy, které se počítají pořád. Odebrání všech lamp nezměnilo čas víc než šum.
+
+**Co odpoví jen skutečný iPad:** kolik snímků dá „Střední“ v Lipovci, ve stádu a v Kotvíně, jestli na něm ostřejší obraz vydrží, odkud jsou dlouhé snímky
+nejhoršího 1 %, zahřívání, úsporný režim a jak dlouho stránka přežije na pozadí. Simulátor kreslí grafikou Macu a nic z toho neukáže.
+
+## Návrat z pozadí
+
+Tablet stránky na pozadí po čase zastaví. Když se hra v dotykovém režimu vrátí dopředu a zrovna čeká na další pokus o spojení, zkusí to
+hned (`App.visibilityChanged` → `ZoneConnection.retryNow`). Pravidla serveru se nemění.
+
+## Testy
+
+- `input/touch-mode.test.ts` (kdy se režim zapne, klávesy), `i18n/translator.test.ts`, `input/attack-intent.test.ts`, `ui/combat-hud.test.ts` (`addView`),
+  `features/touch/feature.test.ts` (díly jen pro prsty), `tools/content-build/src/touch-texts.test.ts`.
+- `tools/content-build/src/touch-words.test.ts` nad skutečnými texty: žádný text, který jde potkat pod prsty, nejmenuje myš ani klávesu (výjimky jmenovitě s důvodem)
+  a všech sedm prvních kroků má text pro prsty.
+- `input/touch-gestures.test.ts`, `input/pointer-mouse.test.ts` („fingers“), `ui/touch/fingers.test.ts` (druhý prst, podržení, bublina),
+  `ui/drag/finger.test.ts`, `util/targeting.test.ts` (`touchHit`), `render/world-view-layers.test.ts` (co prst trefí ve skutečném `WorldView`).
+- `input/touch-stick.test.ts` (úhel proti WASD, rychlosti, kdo ji drží), `input/steer-controller.test.ts` („the stick of a finger“), „the stick“
+  v `input/touch-gestures.test.ts` a `input/pointer-mouse.test.ts`.
+- `ui/chat/chat-writing.test.ts`: psaní ze složeného řádku, kanál uprostřed věty, schovaná klávesnice.
+- `render/dynamic-resolution.test.ts`, `ui/touch/slow-offer.test.ts`, `ui/perf-monitor/perf-monitor.test.ts` (řádek „Tablet“, čas na pozadí).
+- `ui/touch/touch-css.test.ts`: žádné pravidlo z těchto stylů se nesmí dostat na počítač.
+- Záznamy klienta `client-touch` (prsty ve světě), `client-touch-stick` (páčka, každý způsob, jak se pustí) a `client-touch-hud` (režim, návrat z pozadí). **Všechny ostatní se nesmějí změnit.**
+- `ui/character-window/chosen-tooltip.test.ts` (tooltip vybrané věci, dlouhý batoh), `ui/touch/windows-css.test.ts` (44 px, přepínače, velikost okna Postava).
+- Rozměry, překryvy a obrázky: `tools/touch-check`, skutečné Safari: `tools/ipad-sim` ([touch-tools.md](../touch-tools.md)).
+
+## Omezení
+
+- Pro telefony se rozložení nedělá, režim se na nich ale zapne také.
+- Panel správy se pro prsty nezvětšuje.
+- Nikde není nastavení režimu pro hráče, jen adresa.

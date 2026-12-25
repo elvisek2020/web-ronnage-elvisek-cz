@@ -2,6 +2,8 @@ import { BUG_REPORT_LIMITS, type ServerPerfMessage } from '@ronnage/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageParams } from '../../i18n/translator';
 import { byClass, findAll, installFakeDocument, type FakeElement } from '../admin/test-dom';
+import { watchBackground } from './background';
+import { createWorldMonitor } from './world-monitor';
 import { browserName } from './browser-name';
 import { FRAME_WINDOW, type PerfPlace, type PerfSnapshot } from './contracts';
 import { createPerfMonitor, type PerfView } from './monitor';
@@ -174,6 +176,66 @@ describe('the texts', () => {
     const long = perfText(SNAPSHOT, { ...PLACE, browser: 'x'.repeat(5000) }, true, t);
     expect([...long]).toHaveLength(BUG_REPORT_LIMITS.performanceMaxLength);
   });
+
+  it('a tablet has one line more, a computer never (M6.7)', () => {
+    const tablet = {
+      touchPoints: 5,
+      ownWindow: true,
+      scale: 0.75,
+      picturesLost: 1,
+      backgroundS: 600,
+    };
+    const lines = (more: Partial<PerfPlace>) =>
+      perfText(SNAPSHOT, { ...PLACE, ...more }, false, t).split('\n');
+    const computer = lines({});
+    const line = [
+      'ui.touch.measured: ui.touch.measured_points(5)',
+      'ui.touch.measured_icon',
+      'ui.touch.measured_scale(0.75)',
+      'ui.touch.measured_lost(1)',
+      'ui.touch.measured_background(600)',
+    ].join(', ');
+    expect(lines({ tablet })).toEqual([...computer.slice(0, 4), line, ...computer.slice(4)]);
+    expect(lines({ tablet: { ...tablet, ownWindow: false, scale: null } })[4]).toContain(
+      'measured_tab, ui.touch.measured_lost',
+    );
+  });
+});
+
+it('watchBackground keeps the longest time away, by the clock of the day', () => {
+  let nowMs = 1_000_000;
+  let tell = () => undefined as void;
+  const page = {
+    hidden: false,
+    addEventListener: (_type: string, listener: () => void) => void (tell = listener),
+  };
+  const background = watchBackground(page as unknown as Document, () => nowMs);
+  const away = (ms: number) => {
+    for (const hidden of [true, false]) {
+      page.hidden = hidden;
+      tell();
+      nowMs += ms;
+    }
+  };
+  expect(background.longestS()).toBe(0);
+  away(600_400);
+  away(20_000);
+  expect(background.longestS()).toBe(600);
+});
+
+it('a page without a finger keeps nothing of an old visit for the first one (M6.7)', async () => {
+  installFakeDocument();
+  const waiting = new Set<unknown>();
+  const mode = await import('../../input/touch-mode');
+  vi.spyOn(mode, 'whenTouch').mockImplementation((run) => {
+    waiting.add(run);
+    return () => undefined;
+  });
+  const options = { t, view: null, hud: { mountMonitor: () => undefined } };
+  for (let visits = 0; visits < 3; visits++)
+    createWorldMonitor(options as unknown as Parameters<typeof createWorldMonitor>[0]);
+  vi.restoreAllMocks();
+  expect(waiting.size).toBe(1);
 });
 
 describe('browserName', () => {

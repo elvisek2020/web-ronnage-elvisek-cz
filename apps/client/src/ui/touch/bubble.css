@@ -1,0 +1,27 @@
+/*
+ * The words about the thing under a resting finger (bubble.ts), above every window and overlay. It exists only in the
+ * touch mode.
+ */
+html.is-touch .touch-bubble-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+html.is-touch .touch-bubble {
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, 100% - 16px);
+  padding: 8px 12px;
+  border: 1px solid var(--hud-accent, #d9b45a);
+  border-radius: 6px;
+  background: rgb(18 17 14 / 96%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 60%);
+  color: var(--hud-fg);
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

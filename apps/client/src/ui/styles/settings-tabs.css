@@ -622,3 +622,52 @@
       transform 0.12s ease-out;
   }
 }
+
+/* --- fingers (M6.7) ------------------------------------------------------------------------------ */
+
+html.is-touch .settings--tabbed .settings__range {
+  height: var(--tap);
+}
+
+/* Room around the switch up to `--tap`, whatever its size. */
+html.is-touch
+  .settings--tabbed
+  .settings__toggle
+  > :is(.settings__checkbox, .settings__radio)::after {
+  inset: calc((100% - max(100%, var(--tap))) / 2);
+}
+
+/* Only the switch itself reacts, never the text beside it (the owner, 25 December 2026): also where the row is a label
+   and on the cards of the quality, whose button is drawn by hand like the others. */
+html.is-touch .settings--tabbed :is(label.settings__toggle, .settings__option) {
+  pointer-events: none;
+}
+
+html.is-touch .settings--tabbed :is(label.settings__toggle, .settings__option) > input {
+  pointer-events: auto;
+}
+
+html.is-touch .settings--tabbed .settings__option > .settings__radio {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid rgb(233 228 216 / 45%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 35%);
+  appearance: none;
+}
+
+html.is-touch .settings--tabbed .settings__option > .settings__radio::after {
+  position: absolute;
+  inset: calc((100% - var(--tap)) / 2);
+  content: '';
+}
+
+html.is-touch .settings--tabbed .settings__option > .settings__radio:checked {
+  border-color: var(--hud-accent);
+  background: radial-gradient(
+    circle,
+    var(--shell-gold, var(--hud-accent)) 0 42%,
+    rgb(0 0 0 / 35%) 48%
+  );
+}

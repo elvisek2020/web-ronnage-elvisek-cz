@@ -139,9 +139,10 @@ a znovu po opravě. Na počítači bez dotykové obrazovky se nic z toho nezapne
 - **Po psaní** mohla stránka zůstat posunutá nahoru. Stránka nikdy není vyšší než okno, takže se vrací na `scrollTo(0, 0)`, když pole ztratí
   fokus (ne když ho jen předá dalšímu poli) a když se změní `visualViewport` a nikdo nepíše. Pole, které zmizí i s oknem, totiž `focusout` nepošle.
   Stránku zvětšenou systémem nebo trackpadem nechá být.
-- Dokud je klávesnice nahoře, posouvá hru Safari samo a horní půlka není vidět. To řeší až další krok dotykového ovládání.
+- **Klávesnice:** Safari kvůli poli vystrčí nahoru celou stránku. `bindKeyboard` (`ui/touch/keyboard.ts`) ji hned vrátí a posune jen to, do čeho se píše
+  ([client-touch.md](client-touch.md) „Stránka“).
 
-Tažení věcí prstem popisuje [client-hud.md](client-hud.md) „Přetahování“, ťuknutí do světa [client-mouse.md](client-mouse.md).
+Dotykový režim, rozměry a texty pro prsty jsou v [client-touch.md](client-touch.md). Tažení věcí prstem popisuje [client-hud.md](client-hud.md) „Přetahování“, ťuknutí do světa [client-mouse.md](client-mouse.md).
 
 ## Ikona na ploše
 
@@ -654,7 +655,8 @@ smazané, `RenderCatalog.packs` také.
   (`navigator.keyboard.lock`), zůstane `Esc` hře, jinak celou obrazovku ukončí; nápověda to říká. Když je na celé
   obrazovce celé okno (`fills: 'window'`), `Esc` nic neukončí a nápověda jmenuje klávesu systému. Hned pod
   ním je řádek „Hra ve vlastním okně: …“ s návodem pro Safari nebo Chrome a Edge (`installHint`); jinde,
-  v aplikaci a v nainstalované hře chybí.
+  v aplikaci a v nainstalované hře chybí (`inOwnWindow`: i ikona na ploše iPadu). Na iPadu přepínač není vůbec (`isPad`, M6.7): v Safari
+  celou obrazovku ukončí tažení prstem i klávesnice.
 - Kvalita `low|medium|high` (`settings/quality.ts`) mapuje na `RenderQuality` (strop pixel
   ratio, stíny, velikost stínové mapy, mlha, dohled; tabulka v M4.4.md §4.3). Vše se mění za
   běhu. Jen vyhlazování plátna (`usesCanvasAntialias`: `antialias` bez post-processingu) by
@@ -669,7 +671,7 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
 - **Záložky (M4.11, ADR 0043; obsah M4.15):** sloupec záložek vlevo – Grafika (tři karty kvality
   s popisem, poznámka o obnovení stránky, celá obrazovka s návodem k instalaci, monitor výkonu), Zvuk (stav zvuku s tlačítkem, šest hlasitostí se
   ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy, skrytá přilba (M6.5)
-  | klávesy oken jen ke čtení), Ovládání (Vždy běžet, Automaticky sbírat kořist, Po zabití přejít na dalšího útočníka, Útok levým
+  | klávesy oken jen ke čtení), Ovládání (pod prsty nejdřív karta „Prsty“, [client-touch.md](client-touch.md#texty), pak Vždy běžet, Automaticky sbírat kořist, Po zabití přejít na dalšího útočníka, Útok levým
   tlačítkem, Průvodce prvními kroky | Výchozí a Původní klávesy, tabulka kláves, pevné ovládání) a Kamera
   (citlivost, obrácení, dotáčení | klávesy kamery jen ke čtení).
   `ui/settings/settings-tabs.ts` je čistý modul: pořadí a popisky (`SETTINGS_TABS`,
@@ -693,7 +695,7 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   a dole (kulatá tlačítka vpravo nahoře), pod 1500 px nabídku zakryje a kulatá tlačítka se skryjí.
   Záložka je sloupec karet (`settingsCard`) nebo dva sloupce (`settingsColumns`, vedle sebe od 1000 px
   šířky panelu, container query `settings`); žádná záložka nemá víc než asi 35 % prázdné plochy.
-  Zaškrtávátka jsou přepínače na konci řádku (celý řádek jde kliknout, výška aspoň 44 px), nápověda
+  Zaškrtávátka jsou přepínače na konci řádku (přepíná jen samotný přepínač, řádek je vysoký aspoň 44 px), nápověda
   je pod nimi. Klávesy jen ke čtení (`createKeyOverview`, model `keyOverviewModel`) mají tlačítko
   „Změnit klávesy“, které přejde na Ovládání. Pod 620 px je seznam záložek jedna vodorovná řada
   posouvaná do strany (`ResizeObserver` přepne `aria-orientation`, `select` vybranou záložku posune do

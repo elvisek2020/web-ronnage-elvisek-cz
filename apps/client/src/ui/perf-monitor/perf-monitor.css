@@ -8,7 +8,7 @@
 
 .perf {
   position: absolute;
-  bottom: calc(50px + var(--cluster-lift, 0px));
+  bottom: calc(var(--left-floor, 50px) + var(--cluster-lift, 0px));
   left: 12px;
   display: flex;
   flex-direction: column;
@@ -123,6 +123,20 @@
 .perf__copy:focus-visible {
   border-color: var(--hud-accent);
   outline: none;
+}
+
+/* A finger gets 44 px (`--tap`, ui/touch/touch.css) within the plate, which cuts what stands out of it. */
+html.is-touch .perf__copy {
+  position: relative;
+}
+
+html.is-touch .perf__copy::after {
+  position: absolute;
+  right: -9px;
+  bottom: -5px;
+  width: max(100% + 18px, var(--tap));
+  height: var(--tap);
+  content: '';
 }
 
 /* Narrow (beside a window): the main numbers stay; „Zkopírovat měření“ has everything. */

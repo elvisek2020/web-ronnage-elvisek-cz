@@ -46,7 +46,11 @@ export function keepPageStill({ document: doc, window: win, touchPoints }: Touch
   doc.addEventListener(
     'focusout',
     (event) => {
-      if (isWritingField(event.target) && !isWritingField(event.relatedTarget)) settle();
+      // After the click of the tap that took the focus: Safari makes none when the page moves before it.
+      if (isWritingField(event.target) && !isWritingField(event.relatedTarget))
+        setTimeout(() => {
+          if (!isWritingField(doc.activeElement)) settle();
+        });
     },
     true,
   );

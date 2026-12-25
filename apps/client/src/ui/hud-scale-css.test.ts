@@ -23,12 +23,116 @@ function rule(source: string, selector: string): string {
 
 const flat = (text: string) => text.replace(/\s+/g, ' ');
 
+/** M6.7 (docs/milestones/M6.7.md §5 B): the numbers of the layout for fingers; how they lie shows `tools/touch-check`. */
+describe('HUD for fingers', () => {
+  const TOUCH = 'html.is-touch .screen--world';
+  const gauges = flat(rule(css('./styles/gauges.css'), TOUCH));
+
+  it('the bar gets the room of attack and sit, no place in it is under 44 px of the screen', () => {
+    for (const token of [
+      '--basics-block: 0px;',
+      '--basics-block-max: 0px;',
+      '--slot-max: 52px;',
+      '--slot-full: 52;',
+      '--slot-gap-full: 6;',
+      '--menu-btn: var(--slot-size);',
+      '--slot-min: min(calc(44px / var(--ui-scale, 1)), ',
+      '--cluster-min: calc(14 * var(--slot-min) + 98px);',
+      '--left-floor: calc(var(--tap) + 26px - var(--safe-b, 0px));',
+    ])
+      expect(gauges).toContain(token);
+    // Bar 10 × 52 + 9 × 6 + 14, gap 10, box of the window buttons 4 × 52 + 3 × 6 + 14.
+    expect(gauges).toContain(`--cluster-full: ${10 * 52 + 9 * 6 + 14 + 10 + 4 * 52 + 3 * 6 + 14};`);
+  });
+
+  it('the round buttons are a third larger than first drawn and none lies on another', () => {
+    const grid = css('./touch/action-grid.css');
+    const sizeOf = (block: string) => Number(/--size: calc\((\d+) \*/.exec(block)?.[1] ?? 77);
+    const circle = (id: string) => {
+      const block = rule(grid, `.round--${id}`);
+      const at = (side: string) =>
+        Number(new RegExp(`${side}: (?:calc\\()?(\\d+)`).exec(block)?.[1]);
+      const size = sizeOf(block);
+      return { size, x: at('right') + size / 2, y: at('bottom') + size / 2 };
+    };
+    expect(sizeOf(rule(grid, '.round'))).toBe(77);
+    const all = ['attack', 'next', 'take', 'stop'].map(circle);
+    expect(all.map(({ size }) => size)).toEqual([101, 77, 77, 77]);
+    for (const [n, a] of all.entries())
+      for (const b of all.slice(n + 1))
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual((a.size + b.size) / 2 + 8);
+    // 101 → 93 and 77 → 71 on an 11″ iPad and upright.
+    expect(gauges).toContain('--thumb: calc(1px - 0.08 * var(--touch-small)');
+    expect(flat(grid)).toContain('calc(var(--grid-bottom) + 195 * var(--thumb) + 8px - ');
+  });
+
+  it('nothing to tap stands in the corner of iPadOS, whatever the size of the interface', () => {
+    // Measured in the simulator: 48 px of the screen; 12 px is where the row (`.hud__meta`) begins.
+    expect(flat(rule(css('./touch/stance-row.css'), '.stance'))).toContain(
+      'calc(52px / var(--ui-scale, 1) - 12px - var(--safe-l, 0px) - 1000 * var(--cluster-stacked))',
+    );
+    // The row under the chat is as high as its buttons, so nothing of it reaches the chat at another size.
+    expect(flat(css('./styles/controls.css'))).toContain(
+      'bottom: calc(var(--left-floor) + var(--cluster-lift, 0px) - var(--tap) - 6px);',
+    );
+  });
+
+  it('the round buttons step beside the minimap where they do not fit under it', () => {
+    const grid = flat(css('./touch/action-grid.css'));
+    expect(grid).toContain(
+      '(var(--topright-bottom) + 8px + var(--grid-bottom) + 195 * var(--thumb) - var(--hud-height)) * 1000',
+    );
+    expect(grid).toContain('--grid-right: calc(12px + 220 * var(--grid-beside));');
+  });
+
+  it('the first steps stay readable over the area of the stick, which gives way first', () => {
+    const stick = css('./touch/stick.css');
+    expect(rule(stick, 'html.is-touch .stick-area')).toContain('flex: 0 100000 max(200px');
+    // 48 px were left of a card of 105 on an iPad mini with the monitor on.
+    expect(
+      rule(stick, 'html.is-touch .hud__left:has(> .hud__tutorial:not(:empty)) > .stick-area'),
+    ).toContain('min-height: 96px;');
+  });
+
+  it('the offer of a lower quality leaves the first steps free also upright', () => {
+    // Frame 240 px in the middle, the card ends 20 px beside it (`.hud__tutorial`).
+    expect(flat(css('./touch/slow-offer.css'))).toContain(
+      '@media (orientation: portrait) { .hud__toast.slow-offer { max-width: 240px; }',
+    );
+    expect(flat(rule(css('./hud.css'), '.hud__tutorial'))).toContain('/ 2 - 140px)');
+  });
+
+  it('the chat is smaller only on a small page', () => {
+    expect(gauges).toContain('clamp(0px, calc((1240px - var(--hud-width)) * 1000), 1px)');
+    expect(gauges).toContain('clamp(0px, calc((720px - var(--hud-height)) * 1000), 1px)');
+    expect(gauges).toContain('calc(400px - 80 * var(--touch-small))');
+    expect(flat(rule(css('./styles/hud-layout.css'), TOUCH))).toContain(
+      '--chat-h-max: calc(480px - 270 * var(--touch-small));',
+    );
+    // Lines are 19 px high: a place that reaches over the next one opens the menu of the wrong player.
+    expect(flat(css('./chat/chat.css'))).toMatch(
+      /button\.chat__name::before \{[^}]*inset: 0 -8px;/,
+    );
+  });
+});
+
 describe('HUD sizes under the UI scale', () => {
   const gauges = css('./styles/gauges.css');
   const tokens = flat(rule(gauges, '.screen--world'));
 
   it('sizes the cluster from the local HUD width (tokens shared on the world screen)', () => {
-    expect(tokens).toContain('--hud-width: calc(100vw / var(--ui-scale, 1));');
+    // M6.7: without the edges a tablet keeps for itself (zero elsewhere, touch/page.css).
+    expect(tokens).toContain(
+      '--hud-width: calc(100vw / var(--ui-scale, 1) - var(--safe-l, 0px) - var(--safe-r, 0px));',
+    );
+    expect(tokens).toContain(
+      '--hud-height: calc(100vh / var(--ui-scale, 1) - var(--safe-t, 0px) - var(--safe-b, 0px));',
+    );
+    expect(tokens).toContain('--cluster-floor: calc(40px - var(--safe-b, 0px));');
+    expect(tokens).toContain('--left-floor: calc(50px - var(--safe-b, 0px));');
+    // The full size itself is a token, so a touch layout can ask for bigger slots.
+    expect(tokens).toContain('--slot-full: 46;');
+    expect(tokens).toContain('--slot-gap-full: 5;');
     // Fix round 4: the stacking test asks for 8 px of air next to the chat (the cluster sits 14 px
     // inside the right edge), not the full 24 px of `--chat-air`.
     expect(tokens).toContain(
@@ -38,14 +142,14 @@ describe('HUD sizes under the UI scale', () => {
       /--fit: calc\(\(var\(--hud-width\) - var\(--cluster-edge\) - 14px\) \/ var\(--cluster-full\)\);/,
     );
     const sized = [
-      ['--slot-size', 'var\\(--slot-min\\)', '--slot-max'],
-      ['--slot-gap', '\\d+px', '--slot-gap-max'],
-      ['--bar-pad', '\\d+px', '--bar-pad-max'],
+      ['--slot-size', 'var\\(--slot-min\\)', '--slot-max', 'var\\(--slot-full\\)'],
+      ['--slot-gap', '\\d+px', '--slot-gap-max', 'var\\(--slot-gap-full\\)'],
+      ['--bar-pad', '\\d+px', '--bar-pad-max', '\\d+'],
     ];
-    for (const [token, floor, max] of sized) {
+    for (const [token, floor, max, full] of sized) {
       expect(tokens, token).toMatch(
         new RegExp(
-          `${token}: max\\(${floor}, min\\(var\\(${max}\\), \\d+ \\* var\\(--fit\\)\\)\\);`,
+          `${token}: max\\(${floor}, min\\(var\\(${max}\\), ${full} \\* var\\(--fit\\)\\)\\);`,
         ),
       );
     }
@@ -85,7 +189,7 @@ describe('HUD sizes under the UI scale', () => {
     expect(tokens).not.toContain('--cluster-gap');
     expect(tokens).toContain('--vital-bar-gap: 7px;');
     expect(tokens).toContain(
-      'calc(var(--bar-h) + var(--medal) + 43px - (1px - var(--cluster-stacked)) * 100000)',
+      'calc( var(--cluster-floor) + 53px - var(--left-floor) + var(--bar-h) + var(--medal) - (1px - var(--cluster-stacked)) * 100000 )',
     );
   });
 
@@ -114,10 +218,10 @@ describe('HUD sizes under the UI scale', () => {
     expect(cluster).not.toMatch(/\b5 \* var\(--slot-size\)/);
     // The left column and the chat list rise by the same lift while stacked.
     expect(rule(css('./hud.css'), '.hud__left')).toContain(
-      'bottom: calc(50px + var(--cluster-lift, 0px) + var(--perf-h, 0px));',
+      'bottom: calc(var(--left-floor, 50px) + var(--cluster-lift, 0px) + var(--perf-h, 0px));',
     );
     expect(flat(css('./styles/hud-layout.css'))).toContain(
-      '- 50px - var(--cluster-lift, 0px) - var(--perf-h, 0px)',
+      'var(--hud-height) - var(--left-floor) - var(--cluster-lift, 0px) - var(--perf-h, 0px)',
     );
   });
 
@@ -363,7 +467,9 @@ describe('HUD sizes under the UI scale', () => {
   });
 
   it('moves the run pill and ping down once the controls hint line is gone (M4.9)', () => {
-    expect(rule(css('./styles/controls.css'), '.hud__meta')).toContain('bottom: 22px;');
+    expect(rule(css('./styles/controls.css'), '.hud__meta')).toContain(
+      'bottom: calc(22px - var(--safe-b, 0px));',
+    );
     expect(css('./hud.css')).not.toContain('.hud__hint');
     expect(css('./styles/gauges.css')).not.toContain('.hud__rest');
   });
@@ -436,10 +542,10 @@ describe('HUD sizes under the UI scale', () => {
     expect(panel).toContain('overflow-y: auto;');
     // Ends above the bottom cluster, the window height divided by the scale.
     expect(slot).toContain(
-      '40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 10px',
+      'var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 10px',
     );
     expect(slot).toContain(
-      '--travel-room: calc( 100vh / var(--ui-scale, 1) - var(--topright-bottom, 250px) - var(--travel-cluster) );',
+      '--travel-room: calc( var(--hud-height, 100vh) - var(--topright-bottom, 250px) - var(--travel-cluster) );',
     );
     expect(panel).toContain(
       'max-height: max( 5em, calc(var(--travel-room) - 2px - clamp(0px, (var(--travel-room) - 294px) * 1000, 28px)) );',
@@ -496,7 +602,7 @@ describe('HUD sizes under the UI scale', () => {
     const file = css('./character-window/character-window.css');
     const slot = flat(rule(file, '.hud__character-slot'));
     expect(slot).toContain(
-      '40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 8px',
+      'var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 8px',
     );
     expect(slot).toContain('container: character-room rl-room / size;');
     // The room beside the window stays with the world.

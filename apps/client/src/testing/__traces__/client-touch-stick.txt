@@ -1,0 +1,600 @@
+=== the stick walks, runs and stops
+> look at the stick
+  stick: -, the outline shows
+  = windows: -; target: -
+> a thumb comes down
+  = windows: -; target: -
+> and trembles
+  = windows: -; target: -
+> it is lifted: a tap
+  send move_to {"x":21.528,"z":152.222,"seq":1,"run":true}
+  world.moveIntent(21.528, 152.222, 1)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> a thumb comes down and moves up a little
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":2,"run":false}
+  world.steerIntent(2, 32768, 5)
+  = windows: -; target: -
+> look at the stick
+  stick: walks
+  = windows: -; target: -
+> 450 ms pass
+  send steer {"angle":32768,"seq":2,"run":false}
+  send steer {"angle":32768,"seq":2,"run":false}
+  = windows: -; target: -
+> server steer_ack {"seq":2,"steps":1,"tick":5,"x":30,"z":40,"active":true}
+  world.steerAck({seq:2,steps:1,tick:5,x:30,z:40,active:true})
+  = windows: -; target: -
+> further out
+  send steer {"angle":32768,"seq":3,"run":true}
+  world.steerIntent(3, 32768, 9)
+  = windows: -; target: -
+> server run_state {"run":true,"locked":false}
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> to the right
+  world.setCameraFollow({heading:1.571,forward:false})
+  send steer {"angle":16384,"seq":4,"run":true}
+  world.steerIntent(4, 16384, 9)
+  = windows: -; target: -
+> look at the stick
+  stick: runs
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> back to the middle
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":5,"run":true}
+  world.steerIntent(5, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> to the left
+  world.setCameraFollow({heading:4.712,forward:false})
+  send steer {"angle":49152,"seq":6,"run":false}
+  world.steerIntent(6, 49152, 5)
+  = windows: -; target: -
+> server run_state {"run":false,"locked":false}
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> key KeyR (the button of the run: the stick decides, the button remembers)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  hud run: ui.run.walking
+  hud under the left thumb: ui.basics.sit, ui.run.walking
+  = windows: -; target: -
+> 100 ms pass
+  send steer {"angle":49152,"seq":6,"run":false}
+  = windows: -; target: -
+> key KeyR (and back)
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.applyQuality(<quality full>)
+  notice ui.run.always_on
+  hud toast: ui.run.always_on
+  hud run: ui.run.running
+  hud under the left thumb: ui.basics.sit, ui.run.running
+  = windows: -; target: -
+> the thumb is lifted
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":7,"run":true}
+  world.steerIntent(7, null, 9)
+  = windows: -; target: -
+> server run_state {"run":true,"locked":false}
+  = windows: -; target: -
+> look at the stick
+  stick: -
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+
+=== the same way by the stick and by a key
+> the camera looks from 0
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:3.142,forward:true})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":3,"run":true}
+  world.steerIntent(3, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> is let go
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":4,"run":true}
+  world.steerIntent(4, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> the camera looks from 0.7
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:3.842,forward:true})
+  send steer {"angle":40069,"seq":5,"run":true}
+  world.steerIntent(5, 40069, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":6,"run":true}
+  world.steerIntent(6, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> the stick
+  world.setCameraFollow({heading:3.842,forward:false})
+  send steer {"angle":40069,"seq":7,"run":true}
+  world.steerIntent(7, 40069, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> is let go
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":8,"run":true}
+  world.steerIntent(8, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> the camera looks from 1.571
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:4.713,forward:true})
+  send steer {"angle":49154,"seq":9,"run":true}
+  world.steerIntent(9, 49154, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":10,"run":true}
+  world.steerIntent(10, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> the stick
+  world.setCameraFollow({heading:4.713,forward:false})
+  send steer {"angle":49154,"seq":11,"run":true}
+  world.steerIntent(11, 49154, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> is let go
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":12,"run":true}
+  world.steerIntent(12, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> the camera looks from -2.4
+  = windows: -; target: -
+> hold KeyW
+  world.setCameraFollow({heading:0.742,forward:true})
+  send steer {"angle":7735,"seq":13,"run":true}
+  world.steerIntent(13, 7735, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> let go of KeyW
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":14,"run":true}
+  world.steerIntent(14, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> the stick
+  world.setCameraFollow({heading:0.742,forward:false})
+  send steer {"angle":7735,"seq":15,"run":true}
+  world.steerIntent(15, 7735, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> is let go
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":16,"run":true}
+  world.steerIntent(16, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+
+=== the other hand while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> another finger taps the ground
+  = windows: -; target: -
+> 100 ms pass
+  send steer {"angle":32768,"seq":1,"run":true}
+  = windows: -; target: -
+> it is dragged: the camera
+  rig.rotateByPixels(40)
+  rig.tiltByPixels(10)
+  = windows: -; target: -
+> another finger taps a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  send attack {"entityId":21,"seq":3}
+  world.expectPath(3)
+  world.setCameraFollow(null)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> 100 ms pass
+  = windows: -; target: 21
+> the thumb trembles: the attack goes on
+  = windows: -; target: 21
+> 300 ms pass
+  = windows: -; target: 21
+> the thumb turns the stick
+  world.setCameraFollow({heading:1.571,forward:false})
+  send steer {"angle":16384,"seq":4,"run":true}
+  world.steerIntent(4, 16384, 9)
+  = windows: -; target: 21
+> 100 ms pass
+  = windows: -; target: 21
+> a finger presses the first slot
+  audio.ui("click")
+  send skill_use {"skillId":"skill.heavy_blow","targetId":21,"seq":5}
+  = windows: -; target: 21
+> 100 ms pass
+  send steer {"angle":16384,"seq":4,"run":true}
+  = windows: -; target: 21
+> another finger taps the reeve
+  send steer {"angle":null,"seq":6,"run":true}
+  world.steerIntent(6, null, 9)
+  send npc_interact {"npcId":"npc.reeve","seq":7}
+  world.expectPath(7)
+  world.setCameraFollow(null)
+  = windows: -; target: 21
+> 100 ms pass
+  = windows: -; target: 21
+
+=== a slow stick, then the server walks the character: as fast as chosen
+> right click a far creature
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> a thumb pushes the stick a little
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":false}
+  world.steerIntent(1, 32768, 5)
+  = windows: -; target: 22
+> 100 ms pass
+  = windows: -; target: 22
+> key Digit1 (a skill)
+  send skill_use {"skillId":"skill.heavy_blow","targetId":22,"seq":2}
+  = windows: -; target: 22
+> server skill_approach {"approach":{"skillId":"skill.heavy_blow","targetId":22,"seq":2}}
+  send set_run {"run":true}
+  world.expectPath(2)
+  world.setCameraFollow(null)
+  = windows: -; target: 22
+> the thumb is lifted
+  = windows: -; target: 22
+> 300 ms pass
+  = windows: -; target: 22
+> a thumb pushes the stick a little
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":3,"run":false}
+  world.steerIntent(3, 32768, 5)
+  = windows: -; target: 22
+> 400 ms pass
+  send steer {"angle":32768,"seq":3,"run":false}
+  send steer {"angle":32768,"seq":3,"run":false}
+  = windows: -; target: 22
+> server steer_ack {"seq":3,"steps":1,"tick":5,"x":30,"z":40,"active":false,"ended":"immobile"}
+  world.steerAck({seq:3,steps:1,tick:5,x:30,z:40,active:false,ended:"immobile"})
+  send set_run {"run":true}
+  world.setCameraFollow(null)
+  = windows: -; target: 22
+> the thumb is lifted
+  = windows: -; target: 22
+> 300 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: 22
+
+=== the thumb still pushes when the attack is over
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> another finger taps a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  send attack {"entityId":21,"seq":3}
+  world.expectPath(3)
+  world.setCameraFollow(null)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> 100 ms pass
+  = windows: -; target: 21
+> server auto_attack {"target":21}
+  audio.setAutoAttacking(true)
+  hud attack and sit: attack
+  hud under the right thumb: ui.basics.attack (runs), ui.touch.next_target, ui.touch.stop
+  = windows: -; target: 21
+> 1500 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: 21
+> server auto_attack {"target":null,"reason":"target_died"}
+  audio.setAutoAttacking(false)
+  hud attack and sit: -
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target
+  = windows: -; target: 21
+> 400 ms pass
+  = windows: -; target: 21
+> 400 ms pass
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":4,"run":true}
+  world.steerIntent(4, 32768, 9)
+  send steer {"angle":32768,"seq":4,"run":true}
+  hud area: -
+  = windows: -; target: 21
+> the thumb is lifted
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":5,"run":true}
+  world.steerIntent(5, null, 9)
+  = windows: -; target: 21
+
+=== the browser takes the finger while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> it is taken
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at the stick
+  stick: -
+  = windows: -; target: -
+> the thumb goes on
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> and is lifted
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+
+=== the page is left while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> it is hidden
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  http PUT /api/settings tracking
+  http PUT /api/settings fog
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at the stick
+  stick: -
+  = windows: -; target: -
+> the thumb goes on
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> and is lifted
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+
+=== a map opens while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> key KeyM (map)
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  hud buttons: map
+  = windows: map; target: -
+> 100 ms pass
+  = windows: map; target: -
+> look at the stick
+  stick: -
+  = windows: map; target: -
+> the thumb goes on
+  = windows: map; target: -
+> 100 ms pass
+  = windows: map; target: -
+> and is lifted
+  = windows: map; target: -
+> 100 ms pass
+  = windows: map; target: -
+
+=== a window that dims the world opens while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> key KeyJ (quests)
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  audio.ui("menu_open")
+  the key is taken
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  hud scrim: is-on
+  hud chat: chat--covered
+  hud buttons: quests
+  = windows: quests; target: -
+> 100 ms pass
+  world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
+  hud room left of a window: 300px
+  = windows: quests; target: -
+> look at the stick
+  stick: -
+  = windows: quests; target: -
+> the thumb goes on
+  = windows: quests; target: -
+> 100 ms pass
+  = windows: quests; target: -
+> and is lifted
+  = windows: quests; target: -
+> 100 ms pass
+  = windows: quests; target: -
+
+=== the character dies while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> server died {"killerId":21}
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  audio.died()
+  hud death: ui.death.killed
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at the stick
+  stick: -
+  = windows: -; target: -
+> the thumb goes on
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> and is lifted
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+
+=== the connection is lost while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> it is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setCameraFollow(null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud under the left thumb: ui.basics.sit
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at the stick
+  stick: -
+  = windows: -; target: -
+> the thumb goes on
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> and is lifted
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+
+=== the character sits while the stick is held
+> a thumb pushes the stick
+  world.setCameraFollow({heading:3.142,forward:false})
+  send steer {"angle":32768,"seq":1,"run":true}
+  world.steerIntent(1, 32768, 9)
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> server sit_state {"sitting":true,"regenFactor":3,"reason":"command"}
+  world.setCameraFollow(null)
+  send steer {"angle":null,"seq":2,"run":true}
+  world.steerIntent(2, null, 9)
+  hud attack and sit: sit
+  hud under the left thumb: ui.basics.stand, ui.run.running
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> look at the stick
+  stick: runs
+  = windows: -; target: -
+> the thumb goes on
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> and is lifted
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+
+=== a character that sits
+> a thumb pushes the stick
+  notice ui.rest.stand_first
+  hud toast: ui.rest.stand_first(V)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> the thumb is lifted
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* pointerup* resize storage unhandledrejection wheel wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
+  timers: 6, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

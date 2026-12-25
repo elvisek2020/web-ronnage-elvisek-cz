@@ -141,3 +141,12 @@
 .viewport--person canvas {
   cursor: pointer;
 }
+
+/* M6.7: a finger taps the plate itself, no key is named. */
+html.is-touch:not(.has-keys) .npc-plate__key {
+  display: none;
+}
+
+html.is-touch:not(.has-keys) .npc-plate__prompt {
+  padding-left: 12px;
+}

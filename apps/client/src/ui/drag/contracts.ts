@@ -71,7 +71,7 @@ export interface DragLayer {
 export const DRAG_START_PX = 6;
 /** The same for a finger, which rests less calmly than a mouse. */
 export const FINGER_DRAG_START_PX = 12;
-/** A finger that rests this long (ms) on a source with `finger: 'hold'` lifts its thing. */
+/** M6.7: a finger that rests this long (ms) holds, everywhere: it lifts a source with `finger: 'hold'` and asks what is under it. */
 export const HOLD_MS = 400;
 /** Travel (px) that ends the wait: the finger slipped, it does not rest. */
 export const HOLD_TRAVEL_PX = 10;

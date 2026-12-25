@@ -1,0 +1,126 @@
+/*
+ * The walking stick (ui/touch/stick.ts, docs/modules/client-touch.md „Páčka“). Nothing of it takes a finger: a press
+ * belongs to the world under it (input/pointer.ts).
+ */
+
+/* 313 px on the page of a 13" iPad, 8 px over the line of the chat. On a low page it gives up height for the first steps,
+   which stand at the top of the same column. */
+html.is-touch .stick-area {
+  --side: min(313px, calc(0.228 * var(--hud-width, 100vw)), calc(0.352 * var(--hud-height, 100vh)));
+  position: relative;
+  flex: 0 100000 max(200px, var(--side));
+  box-sizing: border-box;
+  width: max(200px, var(--side));
+  min-height: 160px;
+  margin-left: 2px;
+  pointer-events: none;
+}
+
+/* Where even that is too much (a small iPad with a big interface or the performance monitor) the text of a step comes
+   first: a stick goes on outside the place where it began. */
+html.is-touch .hud__left:has(> .hud__tutorial:not(:empty)) > .stick-area {
+  min-height: 96px;
+}
+
+html.is-touch .hud__left:has(.chat:not(.chat--collapsed)) > .stick-area,
+html.is-touch .screen--world:has(> .rl-scrim.is-on) .stick-area {
+  display: none;
+}
+
+/* Only until somebody has used it once. */
+html.is-touch .stick-area.is-new::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px dashed rgb(255 246 224 / 62%);
+  border-radius: 22px;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 85%));
+}
+
+html.is-touch .stick {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease-out;
+}
+
+html.is-touch .stick.is-held {
+  opacity: 1;
+  transition-duration: 0.05s;
+}
+
+/* Dark glass, clear in the middle; a pale line between two dark ones is seen on salt as well as at night. Its middle is
+   the origin of the transform of `stick.ts`. */
+html.is-touch .stick__ring {
+  position: absolute;
+  top: -76px;
+  left: -76px;
+  box-sizing: border-box;
+  width: 152px;
+  height: 152px;
+  border: 2px solid rgb(226 214 186 / 78%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(14 15 18 / 16%) 0 42%,
+    rgb(14 15 18 / 34%) 74%,
+    rgb(14 15 18 / 54%) 100%
+  );
+  box-shadow:
+    0 0 0 1.5px rgb(10 10 12 / 60%),
+    inset 0 0 0 1.5px rgb(10 10 12 / 50%),
+    0 3px 14px rgb(0 0 0 / 35%);
+}
+
+/* Running: the rim glows where the character goes, beside the thumb that hides the knob. */
+html.is-touch .stick__ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 18deg,
+    transparent 0deg,
+    #ffd884 36deg,
+    #fff0c4 72deg,
+    #ffd884 108deg,
+    transparent 144deg
+  );
+  opacity: 0;
+  transform: rotate(var(--turn, 0rad));
+  transition: opacity 0.12s ease-out;
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+}
+
+html.is-touch .stick__ring.is-running::before {
+  opacity: 1;
+}
+
+html.is-touch .stick__knob {
+  position: absolute;
+  top: 41px;
+  left: 41px;
+  box-sizing: border-box;
+  width: 66px;
+  height: 66px;
+  border: 1.5px solid rgb(92 58 18 / 90%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 42% 34%,
+    #ffeab8 0%,
+    #f1c46d 38%,
+    #cf9440 72%,
+    #a86f2b 100%
+  );
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 35%),
+    inset 0 1px 1px rgb(255 248 224 / 80%),
+    0 3px 9px rgb(0 0 0 / 50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.is-touch :is(.stick, .stick__ring::before) {
+    transition: none;
+  }
+}

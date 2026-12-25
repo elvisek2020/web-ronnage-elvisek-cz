@@ -1,0 +1,238 @@
+=== a tablet: no key counts until one of the game is pressed
+> look at the mode
+  the page is: is-touch
+  = windows: -; target: -
+> tap a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  send attack {"entityId":21,"seq":1}
+  world.expectPath(1)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> key KeyZ (no key of the game)
+  = windows: -; target: 21
+> look at the mode
+  the page is: is-touch
+  = windows: -; target: 21
+> key KeyX (stop)
+  send stop {"seq":2}
+  world.stopMove(2)
+  = windows: -; target: 21
+> look at the mode
+  the page is: is-touch has-keys
+  = windows: -; target: 21
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* pointerup* resize storage unhandledrejection wheel wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
+  timers: 5, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: 21
+
+=== the buttons under the thumbs
+> press attack: nobody is chosen
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  notice ui.action_bar.attack_no_target
+  hud toast: ui.action_bar.attack_no_target
+  = windows: -; target: -
+> press next target
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  send target {"entityId":22}
+  world.setTarget(22)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> press attack
+  = windows: -; target: 22
+> let go
+  audio.ui("click")
+  send attack {"entityId":22,"seq":1}
+  world.expectPath(1)
+  = windows: -; target: 22
+> server auto_attack {"target":22}
+  audio.setAutoAttacking(true)
+  hud attack and sit: attack
+  hud under the right thumb: ui.basics.attack (runs), ui.touch.next_target, ui.touch.stop
+  = windows: -; target: 22
+> press stop
+  = windows: -; target: 22
+> let go
+  audio.ui("click")
+  send stop {"seq":2}
+  world.stopMove(2)
+  = windows: -; target: 22
+> server auto_attack {"target":null,"reason":"command"}
+  audio.setAutoAttacking(false)
+  hud attack and sit: -
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target
+  = windows: -; target: 22
+> press ×
+  = windows: -; target: 22
+> let go
+  audio.ui("click")
+  send target {"entityId":null}
+  world.setTarget(null)
+  hud target: -
+  = windows: -; target: -
+> server run_state {"run":true,"locked":false}
+  = windows: -; target: -
+> press walk or run
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: -
+> server sit_state {"sitting":false,"regenFactor":3}
+  = windows: -; target: -
+> press sit
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  send sit {"sit":true}
+  = windows: -; target: -
+> tap a friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> press the menu of the friend
+  = windows: -; target: 8
+> let go
+  audio.ui("click")
+  = windows: menu; target: 8
+> key Escape
+  the key is taken
+  = windows: -; target: 8
+
+=== what is at hand, a long way and its end
+> tap the ground far away
+  send move_to {"x":80.417,"z":58.444,"seq":1,"run":true}
+  world.moveIntent(80.417, 58.444, 1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,80,58]}
+  world.followPath([30,40,80,58], 9, 1, false, null)
+  = windows: -; target: -
+> 300 ms pass
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, ui.touch.stop
+  = windows: -; target: -
+> the character is at the drops
+  = windows: -; target: -
+> 300 ms pass
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(45) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, ui.touch.take, ui.touch.stop
+  = windows: -; target: -
+> press take
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  send loot_pickup_nearest {"seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> press take, for the names of all drops
+  = windows: -; target: -
+> 500 ms pass (the finger rests)
+  world.setAllDropLabels(true)
+  http PUT /api/settings tracking
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: -
+> let go
+  audio.ui("click")
+  = windows: -; target: -
+> 3100 ms pass (they go again)
+  world.setAllDropLabels(false)
+  = windows: -; target: -
+
+=== the chat starts as its line
+> button .chat__fold
+  audio.ui("click")
+  hud line of the chat: -
+  = windows: -; target: -
+> button .chat__fold
+  audio.ui("click")
+  hud line of the chat: alone
+  = windows: -; target: -
+> a tap into the line
+  hud line of the chat: -
+  = windows: -; target: -
+> key Escape
+  the key is taken
+  hud line of the chat: alone
+  = windows: -; target: -
+
+=== a tablet comes back at once
+> the page goes to the background
+  http PUT /api/settings tracking
+  http PUT /api/settings fog
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  hud under the left thumb: ui.basics.sit
+  = windows: -; target: -
+> 8000 ms pass (some tries fail)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  hud notice: error.server_error
+  = windows: -; target: -
+> the page is in front again
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+
+=== a computer waits for its turn
+> look at the mode
+  the page is: -
+  = windows: -; target: -
+> the page goes to the background
+  http PUT /api/settings tracking
+  http PUT /api/settings fog
+  = windows: -; target: -
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 8000 ms pass (some tries fail)
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  hud notice: error.server_error
+  = windows: -; target: -
+> the page is in front again
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -

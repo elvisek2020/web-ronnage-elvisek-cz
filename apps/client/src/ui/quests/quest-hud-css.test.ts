@@ -7,7 +7,7 @@ const css = readFileSync(new URL('./quest-hud.css', import.meta.url), 'utf8').re
 describe('quest-hud.css (M6.1)', () => {
   it('ends the right column 4 px above the vitals row, on the tokens of the bottom cluster', () => {
     expect(css).toContain(
-      'bottom: calc( 40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 4px );',
+      'bottom: max( var(--topright-floor, 0px), calc( var(--cluster-floor, 40px) + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 4px ) );',
     );
     expect(css).toContain('width: var(--tracker-w, 216px); min-height: 28px;');
   });

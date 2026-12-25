@@ -105,6 +105,12 @@ body {
   inset: 0;
 }
 
+/* The HUD of the world keeps clear of the edges a tablet keeps for itself; what covers the whole page (a red edge, a
+   shade, a veil) goes back out by `--whole-page` (touch/page.css). Without such edges both are zero. */
+.screen--world {
+  inset: var(--safe-t, 0px) var(--safe-r, 0px) var(--safe-b, 0px) var(--safe-l, 0px);
+}
+
 .screen--center {
   display: grid;
   place-items: center;
@@ -143,6 +149,11 @@ body {
 
 /* The label comes after the screens in the DOM, so it would lie over the world atlas. */
 .hud:has(.overlay--fullscreen) .hud__version {
+  visibility: hidden;
+}
+
+/* M6.7: on a tablet the corner belongs to the system (its handle for the size of the window); the title says the version. */
+html.is-touch .hud:has(.screen--world) .hud__version {
   visibility: hidden;
 }
 
@@ -734,10 +745,10 @@ body {
 /* Thin full-width XP bar along the bottom edge (the controls hint sits above it). */
 .xpbar {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 14px;
+  right: calc(-1 * var(--safe-r, 0px));
+  bottom: calc(-1 * var(--safe-b, 0px));
+  left: calc(-1 * var(--safe-l, 0px));
+  height: calc(14px + var(--safe-b, 0px));
   border-top: 1px solid var(--hud-line);
   background: rgb(0 0 0 / 60%);
   font-size: 10px;
@@ -807,7 +818,7 @@ body {
   position: absolute;
   top: var(--topleft-bottom, 160px);
   /* M4.16: „Monitor výkonu“ stands under the column (`--perf-h`, 0 when off). */
-  bottom: calc(50px + var(--cluster-lift, 0px) + var(--perf-h, 0px));
+  bottom: calc(var(--left-floor, 50px) + var(--cluster-lift, 0px) + var(--perf-h, 0px));
   left: 12px;
   display: flex;
   flex-direction: column;

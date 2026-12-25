@@ -439,6 +439,14 @@ export function createImpostorAtlas(
     renderer.shadowMap.autoUpdate = previousShadows;
   };
 
+  // M6.7: the atlas lives on the GPU only. When the browser takes the picture away, it is painted again after the return
+  // (three's own listener comes first), else every far tree is gone.
+  const painted: (() => void)[] = [];
+  const onContextRestored = () => {
+    for (const paint of painted) paint();
+  };
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
   return {
     material,
     bake(kind, sources) {
@@ -453,12 +461,14 @@ export function createImpostorAtlas(
       } catch {
         return null;
       }
+      painted.push(() => renderCells(usable, frames, firstRow));
       const variants = frames.map((frame, v) => ({ ...frame, row: firstRow + v }));
       baked.set(kind, variants);
       return variants;
     },
     variantsOf: (kind) => baked.get(kind) ?? null,
     dispose() {
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       albedo.dispose();
       normals.dispose();
       material.dispose();

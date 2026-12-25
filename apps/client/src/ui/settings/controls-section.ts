@@ -17,6 +17,7 @@
 import type { Translate } from '../../i18n/translator';
 import { bakedItemCatalog } from '../../inventory/item-catalog';
 import { beginKeyCapture } from '../../input/key-capture';
+import { isTouchMode } from '../../input/touch-mode';
 import {
   KEY_SETS,
   keyActionDef,
@@ -27,8 +28,9 @@ import {
 } from '../../input/keymap';
 import type { ClientSettings } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
-import { isFixedKey } from '../controls-model';
+import { FINGER_GESTURES, isFixedKey } from '../controls-model';
 import { button, el } from '../dom';
+import './finger-guide.css';
 import { settingsCard, settingsColumns } from './settings-layout';
 import { createRadioRow, createSwitchRow } from './switch-row';
 import {
@@ -86,6 +88,22 @@ export interface ControlsSettingsSection extends SettingsSection {
 }
 
 const slotId = (ref: SlotRef) => `${ref.action}:${ref.slot}`;
+
+/** M6.7 „Prsty“: what the fingers do, read-only (docs/modules/client-touch.md). */
+function fingerGuide(t: Translate): HTMLElement {
+  const guide = settingsCard(t('ui.touch.keys_title'), [
+    el(
+      'dl',
+      { className: 'finger-guide' },
+      ...FINGER_GESTURES.flatMap((id) => [
+        el('dt', { text: t(`ui.touch.keys_${id}`) }),
+        el('dd', { text: t(`ui.touch.keys_${id}_text`) }),
+      ]),
+    ),
+  ]);
+  guide.setAttribute('data-testid', 'finger-guide');
+  return guide;
+}
 
 /** "Ovládání": always run + key bindings. */
 export function createControlsSection(
@@ -412,6 +430,7 @@ export function createControlsSection(
     // M4.15: options and guide | key table (one column below 1000 px panel width).
     settingsColumns(
       [
+        ...(isTouchMode() ? [fingerGuide(t)] : []),
         settingsCard(t('ui.settings_panel.options'), [
           alwaysRun.element,
           alwaysRunHint,

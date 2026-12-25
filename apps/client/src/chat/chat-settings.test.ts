@@ -63,6 +63,17 @@ describe('chat collapse field', () => {
     });
   });
 
+  it('has a choice for fingers only when one was made (M6.7)', () => {
+    expect(parseChatSettings(JSON.stringify({ version: 1, collapsed: true }))).not.toHaveProperty(
+      'collapsedTouch',
+    );
+    const chosen = parseChatSettings(JSON.stringify({ version: 1, collapsedTouch: false }));
+    expect(chosen).toEqual({ ...DEFAULT_CHAT_SETTINGS, collapsedTouch: false });
+    expect(parseChatSettings(JSON.stringify({ collapsedTouch: 'no' }))).toEqual(
+      DEFAULT_CHAT_SETTINGS,
+    );
+  });
+
   it('persists `collapsed` under the same key', () => {
     const storage = memoryStorage();
     const store = createChatSettingsStore({ storage });

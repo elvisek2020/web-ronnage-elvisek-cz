@@ -94,6 +94,8 @@
   gap: 6px;
   align-items: stretch;
   height: 34px;
+  /* The buttons of a small window of iPadOS lie in this corner (touch/page.css). */
+  margin-left: var(--window-buttons, 0px);
 }
 
 .hud__toprow > .hud__panel {
@@ -197,7 +199,7 @@
     min(
       var(--chat-h-max),
       calc(
-        100vh / var(--ui-scale, 1) - 50px - var(--cluster-lift, 0px) - var(--perf-h, 0px) -
+        var(--hud-height) - var(--left-floor) - var(--cluster-lift, 0px) - var(--perf-h, 0px) -
           max(var(--chat-under-target), var(--chat-under-banner))
       )
     )
@@ -509,4 +511,54 @@
    up all but its first two rows, so the line still fits between the two. */
 .screen--world:has(.chat--covered:not([data-open], .chat--collapsed)):has(> .perf:not([hidden])) {
   --perf-h: calc(2 * var(--perf-row) + 14px);
+}
+
+/* --- fingers (M6.7, docs/modules/client-touch.md „Rozložení“) ---------------------------------------------- */
+
+/* The menu row is 44 px high, the buttons of the minimap make its plinth 6 px higher (nav.css). */
+html.is-touch .screen--world {
+  --topleft-bottom: 194px;
+  --chat-h-max: calc(480px - 270 * var(--touch-small));
+}
+
+html.is-touch .screen--world[data-status-box='off'] {
+  --topleft-bottom: 68px;
+}
+
+html.is-touch .screen--world:not(:has(.nav-minimap--label-only)) {
+  --topright-bottom: 256px;
+}
+
+@media (orientation: portrait) {
+  html.is-touch .screen--world {
+    --chat-h-max: 300px;
+  }
+}
+
+html.is-touch .hud__toprow {
+  height: 44px;
+  height: var(--tap);
+}
+
+/* The place to tap is the whole panel around the button. */
+html.is-touch .hud__menu-button::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+/* No pointer hovers here; the keys are of use only to somebody who has them. */
+html.is-touch .hud-menu__tip,
+html.is-touch:not(.has-keys) .hud-menu__key {
+  display: none;
+}
+
+html.is-touch .hud-menu__fill {
+  font-size: 11px;
+}
+
+html.is-touch .hud-menu__button:active {
+  border-color: #ffe9ad;
+  box-shadow: 0 0 0 2px #ffe9ad;
+  transform: scale(0.95);
 }

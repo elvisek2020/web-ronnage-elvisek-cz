@@ -102,6 +102,12 @@ describe('LootModel', () => {
     // Whoever it belongs to.
     expect(model.near({ x: drop.x + 3, z: drop.z }, 4)).toBe(true);
     expect(model.near({ x: drop.x + 300, z: drop.z }, 4)).toBe(false);
+    // Only what the character may take.
+    expect(model.mineNear({ x: drop.x + 3, z: drop.z }, 4, 8)).toBe(true);
+    expect(model.mineNear({ x: drop.x + 5, z: drop.z }, 4, 8)).toBe(false);
+    model.remove(51);
+    expect(model.mineNear({ x: drop.x, z: drop.z }, 4, 8)).toBe(false);
+    model.upsert({ ...drop, id: 51, ownerId: 0, isProtected: false });
     model.upsert({ ...drop, ownerId: 0, isProtected: false });
     expect(model.get(50)?.ownerId).toBe(0);
     expect(model.remove(50)).toBe(true);

@@ -1,4 +1,5 @@
 import type { MessageParams, Translate } from '../../i18n/translator';
+import type { PlayerActions } from '../../input/player-actions';
 import type { ConnectionStatus } from '../../net/connection';
 import { renderCatalog } from '../../render/assets/catalog';
 import { attackStyleOf } from '../action-bar';
@@ -16,12 +17,10 @@ export interface WorldHudOptions {
   characterName: string;
   /** M4.4: "Herní nabídka" button (the menu offers leaving the world). */
   openMenu: () => void;
-  /** Attack button (M3): auto-attack the current target. */
-  attack: () => void;
+  /** What the buttons of the HUD order: attack, sit or stand (M4.8), and for fingers the rest (M6.7). */
+  actions: PlayerActions;
   /** Respawn button of the death overlay (M3). */
   respawn: () => void;
-  /** M4.8: sit / stand (M4.8.1: slot 2 of the action bar). */
-  toggleSit: () => void;
   /**
    * M4.8.1: class of the character; its `appearance.attack_anim` (render catalog) picks the
    * attack slot icon (sword for melee, staff for casters). Missing = sword.
@@ -80,6 +79,10 @@ export interface WorldHud extends Screen {
   mountNav(element: HTMLElement): void;
   /** M4.5: run pill from `run_state`; null hides it (before the first message). */
   setRunState(state: { run: boolean; locked: boolean } | null): void;
+  /** M6.7: what the run pill says, at once and after every change, for a button in its place. Returns how to end it. */
+  watchRun(view: (pill: RunPill | null) => void): () => void;
+  /** M6.7: the buttons of the left thumb, first in the row of the run pill (`.hud__meta`). */
+  mountStance(element: HTMLElement): void;
   /** M4.16: „Monitor výkonu“ at the bottom left, between the run pill and the chat. */
   mountMonitor(element: HTMLElement): void;
   /**
@@ -130,11 +133,10 @@ export interface WorldHud extends Screen {
   mountMoments(element: HTMLElement): void;
 }
 
+export type RunPill = 'walking' | 'running' | 'locked';
+
 /** M4.5: run pill state: `locked` wins while the intent is on (ADR 0016). */
-export function runPillState(state: {
-  run: boolean;
-  locked: boolean;
-}): 'walking' | 'running' | 'locked' {
+export function runPillState(state: { run: boolean; locked: boolean }): RunPill {
   if (!state.run) return 'walking';
   return state.locked ? 'locked' : 'running';
 }
@@ -193,6 +195,8 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     attrs: { 'aria-live': 'off' },
   });
   runPill.hidden = true;
+  let runShown: RunPill | null = null;
+  const runViews = new Set<(pill: RunPill | null) => void>();
   // M4.6 dev-only badge of the simulated latency (`?lag=<ms>`).
   const lagBadge = el('span', { className: 'hud__lag' });
   lagBadge.hidden = true;
@@ -291,9 +295,10 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   const drag = createDragLayer({ t, host: element });
   const combat = createCombatHud({
     t,
-    attack: options.attack,
+    attack: options.actions.attack,
     respawn: options.respawn,
-    toggleSit: options.toggleSit,
+    toggleSit: options.actions.toggleSit,
+    actions: options.actions,
     attackStyle: attackStyleOf(options.classId, renderCatalog()?.classes),
     ...(options.activateSlot ? { activateSlot: options.activateSlot } : {}),
     ...(options.clearSlot ? { clearSlot: options.clearSlot } : {}),
@@ -420,11 +425,21 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
       eventsSlot.replaceChildren(...elements);
     },
     setRunState(state) {
-      runPill.hidden = state === null;
-      if (!state) return;
-      const pill = runPillState(state);
+      const pill = state && runPillState(state);
+      runPill.hidden = pill === null;
+      runShown = pill;
+      for (const view of runViews) view(pill);
+      if (pill === null) return;
       runPill.dataset.state = pill;
       runPill.textContent = t(`ui.run.${pill}`);
+    },
+    watchRun(view) {
+      runViews.add(view);
+      view(runShown);
+      return () => void runViews.delete(view);
+    },
+    mountStance(stance) {
+      meta.prepend(stance);
     },
     mountMonitor(monitor) {
       meta.after(monitor);

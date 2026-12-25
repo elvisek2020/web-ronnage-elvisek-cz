@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { defaultBindings, FIXED_CONTROLS, keyLabel } from '../input/keymap';
-import { controlsI18nKeys, fixedControlKeysKey } from './controls-model';
+import { controlsI18nKeys, FINGER_GESTURES, fixedControlKeysKey } from './controls-model';
 import { keybindModel } from './settings/settings-model';
 
 /**
@@ -11,8 +11,8 @@ import { keybindModel } from './settings/settings-model';
  * must not import the content tools, so the file is read as text.
  */
 function catalogKeys(): Set<string> {
-  // M6.1: the quests have a catalog of their own.
-  const source = ['cs.yaml', 'cs.quests.yaml']
+  // M6.1: the quests have a catalog of their own, M6.7: the fingers, too.
+  const source = ['cs.yaml', 'cs.quests.yaml', 'cs.touch.yaml']
     .map((file) =>
       readFileSync(new URL(`../../../../content/i18n/${file}`, import.meta.url), 'utf8'),
     )
@@ -85,6 +85,14 @@ describe('controls texts (key table of the Ovládání tab)', () => {
     // M4.11: the panel title and close button went with the separate panel.
     expect(controlsI18nKeys()).not.toContain('ui.controls.title');
     expect(controlsI18nKeys()).not.toContain('ui.controls.close');
+  });
+
+  it('M6.7: every gesture of „Prsty“ has its name and what it does', () => {
+    const catalog = catalogKeys();
+    for (const id of FINGER_GESTURES) {
+      expect(catalog).toContain(`ui.touch.keys_${id}`);
+      expect(catalog).toContain(`ui.touch.keys_${id}_text`);
+    }
   });
 
   it('uses only keys that exist in cs.yaml', () => {

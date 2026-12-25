@@ -12,10 +12,12 @@
  */
 import type { KeyActionId } from './keymap';
 
-/** Direction of the held movement keys. */
+/** Direction of the held movement keys (-1, 0 or 1 each) or of the stick of a finger. */
 export interface MoveAxes {
-  forward: -1 | 0 | 1;
-  right: -1 | 0 | 1;
+  forward: number;
+  right: number;
+  /** Only the stick (`touch-stick.ts`): how far it is pushed says whether to run, not the setting. */
+  run?: boolean;
 }
 
 /** No movement key held. */
