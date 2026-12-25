@@ -7,15 +7,17 @@
  */
 import { parseArgs } from 'node:util';
 import { EQUIP_SLOTS } from '@ronnage/content-schema';
-import { parseSlotKey, type InventorySnapshot } from '@ronnage/shared';
+import { parseSlotKey, type ChestKind, type InventorySnapshot } from '@ronnage/shared';
 import {
   LEDGER_REASONS,
+  type ChestsRecord,
+  type ChestVerifyResult,
   type EconomyData,
   type EconomyFlow,
   type EconomyItem,
   type InventoryAdminRepository,
   type InventoryCharacterRef,
-  type InventoryVerifyResult,
+  type InventoryVerifyReport,
   type LedgerReason,
   type LedgerRecord,
 } from '../inventory/types';
@@ -37,13 +39,16 @@ export const ECONOMY_TOP = 10;
 export const INVENTORY_USAGE = `Usage: inventory <command> [options]   (read-only)
 
 Commands:
-  show   <character name|id> [--json]          bag, paper doll and money (no starter kit grant)
-  ledger <character> [--limit N] [--reason R] [--json]
+  show   <character name|id> [--json]          bag, paper doll, money and both chests (no starter kit grant)
+  ledger <character> [--limit N] [--reason R] [--chest own|shared] [--json]
                                                newest ledger rows (default ${DEFAULT_LEDGER_LIMIT}, max ${LEDGER_LIMIT_MAX}),
                                                --reason = only one of: ${LEDGER_REASONS.slice(0, 7).join(', ')},
-                                               ${LEDGER_REASONS.slice(7).join(', ')}
-  verify [<character>] [--json]                ledger sums == held items and money
-                                               (every character with ledger rows when omitted)
+                                               ${LEDGER_REASONS.slice(7).join(', ')};
+                                               --chest = every row of that chest, also those of the
+                                               other characters of the account
+  verify [<character>] [--json]                ledger sums == held items and money, of the character
+                                               and its chests; chest transactions add up to zero
+                                               (all characters, chests and transactions when omitted)
   economy [--since <7d|24h|ISO>] [--json]      money in and out per reason, sink ratio, top ${ECONOMY_TOP} bought
                                                and sold items of all players (default ${DEFAULT_ECONOMY_SINCE});
                                                the money of the server's bots is one extra line
@@ -76,6 +81,8 @@ export type InventoryCommand =
       readonly limit: number;
       /** M6: only rows of this ledger reason; null = all. */
       readonly reason: LedgerReason | null;
+      /** M6.5: the rows of this chest instead of those the character wrote; null = the latter. */
+      readonly chest: ChestKind | null;
       readonly json: boolean;
     }
   | { readonly kind: 'economy'; readonly since: Date; readonly json: boolean }
@@ -89,7 +96,7 @@ const usageError = (error: string): InventoryParseResult => ({ ok: false, error 
 
 const ALLOWED_OPTIONS: Record<Exclude<InventoryCommand['kind'], 'help'>, readonly string[]> = {
   show: ['json'],
-  ledger: ['limit', 'reason', 'json'],
+  ledger: ['limit', 'reason', 'chest', 'json'],
   verify: ['json'],
   economy: ['since', 'json'],
 };
@@ -108,6 +115,7 @@ export function parseInventoryArgs(
       options: {
         limit: { type: 'string' },
         reason: { type: 'string' },
+        chest: { type: 'string' },
         since: { type: 'string' },
         json: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -146,7 +154,11 @@ export function parseInventoryArgs(
       if (values.reason !== undefined && reason === null) {
         return usageError(`--reason must be one of ${LEDGER_REASONS.join(', ')}`);
       }
-      return { ok: true, command: { kind, ref, limit, reason, json } };
+      const chest = values.chest ?? null;
+      if (chest !== null && chest !== 'own' && chest !== 'shared') {
+        return usageError('--chest must be own or shared');
+      }
+      return { ok: true, command: { kind, ref, limit, reason, chest, json } };
     }
     case 'verify':
       return { ok: true, command: { kind, ref: ref.length > 0 ? ref : null, json } };
@@ -174,6 +186,44 @@ export function characterLine(ref: InventoryCharacterRef): string {
   return `${terminalSafe(ref.name)}${deleted}  ${ref.id}  ${terminalSafe(ref.classId)}  level ${ref.level}`;
 }
 
+/** An account in the output: never an e-mail, never the whole id. */
+const accountLabel = (accountId: string): string => accountId.slice(0, 8);
+
+function placeLines(
+  items: InventorySnapshot['items'],
+  itemName: ItemNameOf,
+  width: number,
+): string[] {
+  if (items.length === 0) return ['  (empty)'];
+  return items.map((item) => {
+    const qty = item.qty > 1 ? `${item.qty}× ` : '';
+    return `  ${item.slot.padEnd(width)}  ${qty}${itemLabel(item.itemId, itemName)}`;
+  });
+}
+
+/** M6.5: both chests, the shared one with its account and money. */
+export function formatChests(chests: ChestsRecord, itemName: ItemNameOf): string {
+  const lines: string[] = [];
+  const titles = {
+    own: 'Chest',
+    shared: `Shared chest (account ${accountLabel(chests.accountId)})`,
+  };
+  for (const kind of ['own', 'shared'] as const) {
+    const chest = chests[kind];
+    if (!chest) {
+      lines.push('', `${titles[kind]}: never opened`);
+      continue;
+    }
+    const money = kind === 'shared' ? `   money ${chest.currency}` : '';
+    lines.push(
+      '',
+      `${titles[kind]}, ${chest.items.length} used, revision ${chest.revision}${money}:`,
+    );
+    lines.push(...placeLines(chest.items, itemName, 8));
+  }
+  return lines.join('\n') + '\n';
+}
+
 /** Human-readable inventory: header, paper doll (every slot), bag places in order, money. */
 export function formatShow(
   ref: InventoryCharacterRef,
@@ -190,12 +240,7 @@ export function formatShow(
     lines.push(`  ${slot.padEnd(10)}  ${item ? itemLabel(item.itemId, itemName) : '-'}`);
   }
   const bag = snapshot.items.filter((item) => parseSlotKey(item.slot)?.kind === 'bag');
-  lines.push('', `Bag (${bag.length} used):`);
-  if (bag.length === 0) lines.push('  (empty)');
-  for (const item of bag) {
-    const qty = item.qty > 1 ? `${item.qty}× ` : '';
-    lines.push(`  ${item.slot.padEnd(7)}  ${qty}${itemLabel(item.itemId, itemName)}`);
-  }
+  lines.push('', `Bag (${bag.length} used):`, ...placeLines(bag, itemName, 7));
   const other = snapshot.items.filter((item) => parseSlotKey(item.slot) === null);
   if (other.length > 0) {
     lines.push('', 'Unknown slots:');
@@ -220,13 +265,22 @@ export function ledgerToJson(record: LedgerRecord): Record<string, unknown> {
     fromSlot: record.fromSlot,
     toSlot: record.toSlot,
     sourceRef: record.sourceRef,
+    chest: record.chest,
+    characterName: record.characterName,
   };
 }
 
 const signed = (value: number): string => (value > 0 ? `+${value}` : String(value));
 
-export function formatLedger(records: readonly LedgerRecord[], itemName: ItemNameOf): string {
+/** `who` (M6.5): the rows are of one chest, so say which character of the account did it. */
+export function formatLedger(
+  records: readonly LedgerRecord[],
+  itemName: ItemNameOf,
+  who = false,
+): string {
   if (records.length === 0) return 'No ledger rows.\n';
+  // The column is there only where a chest is.
+  const chests = records.some((record) => record.chest !== null);
   const lines = records.map((record) => {
     const what =
       record.op === 'currency'
@@ -239,25 +293,59 @@ export function formatLedger(records: readonly LedgerRecord[], itemName: ItemNam
         ? `  ${record.fromSlot ?? '-'} -> ${record.toSlot ?? '-'}`
         : '';
     const source = record.sourceRef ? `  [${terminalSafe(record.sourceRef)}]` : '';
-    return `${isoMinute(record.createdAt)}  tx ${record.txId.slice(0, 8)}  ${record.reason.padEnd(12)}  ${record.op.padEnd(8)}  ${what}${slots}${source}`;
+    const side = chests ? `${(record.chest ? `chest ${record.chest}` : '').padEnd(12)}  ` : '';
+    const name = who ? `  by ${terminalSafe(record.characterName ?? record.characterId)}` : '';
+    return `${isoMinute(record.createdAt)}  tx ${record.txId.slice(0, 8)}  ${record.reason.padEnd(12)}  ${record.op.padEnd(8)}  ${side}${what}${slots}${source}${name}`;
   });
   return lines.join('\n') + '\n';
 }
 
-export function formatVerify(results: readonly InventoryVerifyResult[]): string {
-  if (results.length === 0) return 'No characters with ledger rows.\n';
+const chestLine = (chest: ChestVerifyResult): string => {
+  const of =
+    chest.kind === 'own'
+      ? `chest of ${chest.character ? characterLine(chest.character) : '?'}`
+      : `shared chest of account ${accountLabel(chest.accountId ?? '?')}`;
+  return `${of}  ${chest.chestId}`;
+};
+
+export function formatVerify(report: InventoryVerifyReport): string {
+  const { characters, chests, transactions } = report;
+  if (characters.length === 0 && chests.length === 0) return 'No characters with ledger rows.\n';
   const lines: string[] = [];
-  for (const result of results) {
-    lines.push(`${result.ok ? 'ok      ' : 'MISMATCH'}  ${characterLine(result.character)}`);
-    for (const mismatch of result.mismatches) {
-      lines.push(
-        `          ${terminalSafe(mismatch.itemId)}: ledger ${mismatch.ledger}, held ${mismatch.held}`,
-      );
+  const add = (result: Pick<ChestVerifyResult, 'ok' | 'mismatches'>, what: string): void => {
+    lines.push(`${result.ok ? 'ok      ' : 'MISMATCH'}  ${what}`);
+    for (const { itemId, ledger, held } of result.mismatches) {
+      lines.push(`          ${terminalSafe(itemId)}: ledger ${ledger}, held ${held}`);
+    }
+  };
+  for (const result of characters) add(result, characterLine(result.character));
+  for (const chest of chests) add(chest, chestLine(chest));
+  for (const { txId, characterId, sums } of transactions.broken) {
+    lines.push(`MISMATCH  chest transaction ${txId} of ${characterId}`);
+    for (const { itemId, sum } of sums) {
+      lines.push(`          ${terminalSafe(itemId)}: adds up to ${signed(sum)} instead of 0`);
     }
   }
-  const bad = results.filter((result) => !result.ok).length;
-  lines.push(`${results.length} checked, ${bad} mismatching`);
+  const bad = (list: ReadonlyArray<{ ok: boolean }>) => list.filter((entry) => !entry.ok).length;
+  lines.push(`${characters.length} checked, ${bad(characters)} mismatching`);
+  if (chests.length > 0) lines.push(`${chests.length} chests checked, ${bad(chests)} mismatching`);
+  if (transactions.checked > 0) {
+    lines.push(
+      `${transactions.checked} chest transactions checked, ${transactions.broken.length} not adding up to zero`,
+    );
+  }
   return lines.join('\n') + '\n';
+}
+
+/** The report for `--json`: the account shortened like everywhere else. */
+export function verifyToJson(report: InventoryVerifyReport): Record<string, unknown> {
+  return {
+    ...report,
+    chests: report.chests.map(({ accountId, ...chest }) => ({
+      ...chest,
+      account: accountId === null ? null : accountLabel(accountId),
+    })),
+  };
 }
 
 // --- economy (M6, ADR 0050) -------------------------------------------------------------------
@@ -380,16 +468,25 @@ async function execute(command: InventoryCommand, deps: InventoryCliDeps): Promi
         return EXIT_ERROR;
       }
       const starterKitAt = await deps.starterKitAt(ref.id);
+      const chests = await deps.admin.chestsOf(ref.id);
       if (command.json) {
         deps.out(
           terminalSafeJson({
             character: ref,
             starterKitAt: starterKitAt?.toISOString() ?? null,
             ...snapshot,
+            chests: chests && {
+              account: accountLabel(chests.accountId),
+              own: chests.own,
+              shared: chests.shared,
+            },
           }) + '\n',
         );
       } else {
-        deps.out(formatShow(ref, snapshot, starterKitAt, deps.itemName));
+        deps.out(
+          formatShow(ref, snapshot, starterKitAt, deps.itemName) +
+            (chests ? formatChests(chests, deps.itemName) : ''),
+        );
       }
       return EXIT_OK;
     }
@@ -397,26 +494,31 @@ async function execute(command: InventoryCommand, deps: InventoryCliDeps): Promi
     case 'ledger': {
       const ref = await resolve(deps, command.ref);
       if (!ref) return EXIT_ERROR;
-      const records = await deps.admin.ledger(ref.id, command.limit, command.reason ?? undefined);
+      const records = await deps.admin.ledger(
+        ref.id,
+        command.limit,
+        command.reason ?? undefined,
+        command.chest ?? undefined,
+      );
       deps.out(
         command.json
           ? terminalSafeJson(records.map(ledgerToJson)) + '\n'
-          : `${characterLine(ref)}\n${formatLedger(records, deps.itemName)}`,
+          : `${characterLine(ref)}\n${formatLedger(records, deps.itemName, command.chest !== null)}`,
       );
       return EXIT_OK;
     }
 
     case 'verify': {
-      let results: InventoryVerifyResult[];
+      let report: InventoryVerifyReport;
       if (command.ref !== null) {
         const ref = await resolve(deps, command.ref);
         if (!ref) return EXIT_ERROR;
-        results = await deps.admin.verify(ref.id);
+        report = await deps.admin.verify(ref.id);
       } else {
-        results = await deps.admin.verify();
+        report = await deps.admin.verify();
       }
-      deps.out(command.json ? terminalSafeJson(results) + '\n' : formatVerify(results));
-      return results.every((result) => result.ok) ? EXIT_OK : EXIT_ERROR;
+      deps.out(command.json ? terminalSafeJson(verifyToJson(report)) + '\n' : formatVerify(report));
+      return report.ok ? EXIT_OK : EXIT_ERROR;
     }
 
     case 'economy': {

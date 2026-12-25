@@ -160,6 +160,7 @@ Prompt pill „G Promluvit“ right of the mark, only on the nearest NPC in `pro
 > **Changed in M4.20 (24 December 2026):** the numbered rows below are void. Under the portrait stand the same three tabs at every person, „Úkoly“ `1`, „Obchod“ `2`,
 > „Zeptat se“ `3`, and „Odejít“ `Esc`; right of them the leaf and the rows of the chosen tab, or a page of a quest. Rows have no numbers, one is lit and carries the key of
 > `pickup`; running and locked quests are grey lines. A row, a tab and a button of a page are at least 48 px of the screen high. Cards of a reward are picked with the arrows.
+> M6.5: a keeper of the chests has a fourth tab, „Úschova“ `4`.
 > U8 (sizes), U9 and U10 (order of the rows) end with it. Binding now: [client-npc.md](../modules/client-npc.md) „Záložky“, reasons in ADR 0049. Offer, hand-in, texts and motion below still hold.
 
 Head: name, pennant, close. Greeting: leaf with the spoken text (min 5.6 em high), below it the numbered rows. Offer and hand-in: the leaf fills the body, buttons under it.

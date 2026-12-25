@@ -6,6 +6,7 @@
 import type { AppearanceCatalog } from './appearance';
 import type {
   Npc,
+  NpcCompanion,
   NpcGarment,
   NpcIdle,
   NpcKit,
@@ -14,7 +15,10 @@ import type {
   NpcRole,
   NpcRules,
   ShopRules,
+  WalkAnimal,
 } from './npcs';
+import type { ChestRules } from './chest';
+import type { WalkPlan } from './walks';
 
 export interface NpcGuideLook {
   /** Key of `appearance.outfits`. */
@@ -32,6 +36,22 @@ export interface NpcGuideLook {
   offhand: string | null;
 }
 
+/** M6.5: who walks behind somebody, `behindM` metres further back on the same path. */
+export type NpcGuideCompanion =
+  | { kind: 'animal'; model: WalkAnimal; behindM: number }
+  | { kind: 'person'; look: NpcGuideLook; behindM: number };
+
+/** M6.5: somebody who walks. `x`, `z` and `heading` of the entry are its first stop. */
+export interface NpcGuideWalk {
+  /** The same data as in the bundle of the server: both sides ask `walkPoseAt` (@ronnage/shared) about it. */
+  plan: WalkPlan;
+  /** Where it can be met („mezi Lipovcem a Smolnou hutí“). */
+  nameKey: string;
+  /** Stop id → name of the place. */
+  stopKeys: Record<string, string>;
+  companion: NpcGuideCompanion | null;
+}
+
 export interface NpcGuideEntry {
   id: string;
   nameKey: string;
@@ -46,6 +66,10 @@ export interface NpcGuideEntry {
   kit: NpcKit;
   /** Has a shop (minimap, atlas, plate icon). */
   sells: boolean;
+  /** M6.5: keeps the chests (the chest itself, sign on the atlas and the plate); absent = no, or `balance.chest` is off. */
+  chest?: true;
+  /** M6.5: absent = stands for good. */
+  walk?: NpcGuideWalk;
 }
 
 export interface NpcGuide {
@@ -69,7 +93,8 @@ export interface NpcGuideSource {
   npcs: Readonly<Record<string, Npc>>;
   zones: Readonly<Record<string, { readonly npcs: readonly NpcPlacement[] }>>;
   appearance: AppearanceCatalog;
-  balance: { npc: NpcRules; shop: ShopRules };
+  balance: { npc: NpcRules; shop: ShopRules; chest?: Pick<ChestRules, 'enabled'> | undefined };
+  walks?: Readonly<Record<string, WalkPlan>> | undefined;
 }
 
 /** Heading from the NPC towards its `face` point (0 when both are the same point). */
@@ -97,6 +122,28 @@ export function npcGuideLookOf(look: NpcLook, catalog: AppearanceCatalog): NpcGu
   };
 }
 
+function walkOf(
+  { npc, route }: NpcPlacement,
+  { walks, appearance }: NpcGuideSource,
+): NpcGuideWalk | null {
+  const plan = walks?.[npc];
+  if (!route || !plan) return null;
+  const { companion } = route;
+  return {
+    plan,
+    nameKey: route.name_key,
+    stopKeys: Object.fromEntries(route.stops.map(({ id, name_key }) => [id, name_key])),
+    companion: companion ? companionOf(companion, appearance) : null,
+  };
+}
+
+function companionOf(companion: NpcCompanion, catalog: AppearanceCatalog): NpcGuideCompanion {
+  const { behind_m: behindM } = companion;
+  return companion.kind === 'animal'
+    ? { kind: 'animal', model: companion.model, behindM }
+    : { kind: 'person', look: npcGuideLookOf(companion.look, catalog), behindM };
+}
+
 /** Builds the guide from a (validated) bundle; zones sorted for a deterministic build. */
 export function npcGuideOf(bundle: NpcGuideSource): NpcGuide {
   const zones: Record<string, NpcGuideEntry[]> = {};
@@ -104,6 +151,7 @@ export function npcGuideOf(bundle: NpcGuideSource): NpcGuide {
     zones[zoneId] = (bundle.zones[zoneId]?.npcs ?? []).flatMap((placement) => {
       const npc = bundle.npcs[placement.npc];
       if (!npc) return [];
+      const walk = walkOf(placement, bundle);
       return [
         {
           id: npc.id,
@@ -117,6 +165,8 @@ export function npcGuideOf(bundle: NpcGuideSource): NpcGuide {
           idle: npc.idle,
           kit: npc.kit,
           sells: npc.shop !== undefined,
+          ...(npc.chest && bundle.balance.chest?.enabled ? { chest: true as const } : {}),
+          ...(walk ? { walk } : {}),
         },
       ];
     });

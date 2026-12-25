@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { entry, logOf, spell, testStore } from './quest-fixture';
-import { directionTo, distanceText, isHere, metresTo, shownMetres } from './quest-target';
+import type { NpcGuide, NpcGuideEntry, QuestCatalog } from '@ronnage/content-schema';
+import { InventoryModel } from '../inventory/inventory-model';
+import { trackedPlaces } from '../ui/nav/quest-map';
+import { TEST_WORLD_GUIDE } from '../world-guide';
+import { entry, logOf, spell, TEST_NPCS, TEST_QUESTS, testStore, testWords } from './quest-fixture';
+import { QuestLogStore } from './quest-store';
+import {
+  directionTo,
+  distanceText,
+  isHere,
+  metresTo,
+  shownMetres,
+  withWalkers,
+} from './quest-target';
+import { QuestWords } from './quest-text';
+import { QuestTracking } from './quest-tracking';
 
 const at = (x: number, z: number) => ({ x, z });
 
@@ -78,5 +92,80 @@ describe('where a quest goes on (M6.1)', () => {
       'west',
       'north_west',
     ]);
+  });
+});
+
+describe('people who walk (M6.5)', () => {
+  /** The herbalist is on the road; `quest.hello` begins at the reeve and wants a talk with her. */
+  const setup = () => {
+    let place = { x: 10, z: 10 };
+    const people = TEST_NPCS.zones['zone.test']!.map((person) =>
+      person.id === 'npc.herbalist'
+        ? ({ ...person, walk: { nameKey: 'route.herbalist' } } as unknown as NpcGuideEntry)
+        : person,
+    );
+    const words = new QuestWords({
+      ...{ t: spell, items: null, world: TEST_WORLD_GUIDE, zoneId: () => 'zone.test' },
+      npcs: { zones: { 'zone.test': people } } as unknown as NpcGuide,
+      personAt: (npcId) =>
+        npcId === 'npc.herbalist' ? { ...place, heading: 0, moving: true, to: 'inn' } : null,
+    });
+    const store = new QuestLogStore({
+      ...{ words, classId: 'class.warden', bag: new InventoryModel(), level: 3 },
+      ...{ tracking: new QuestTracking(null, 'test'), now: () => 0 },
+    });
+    const npc = 'npc.herbalist';
+    const catalog: QuestCatalog = {
+      ...TEST_QUESTS,
+      quests: TEST_QUESTS.quests.map((quest) =>
+        quest.id === 'quest.hello' ? { ...quest, giver: npc } : quest,
+      ),
+      hints: {
+        ...TEST_QUESTS.hints,
+        'quest.hello': { a: [{ shape: 'point', zone: 'zone.test', x: 10, z: 10, npc }] },
+      },
+    };
+    store.setCatalog(catalog);
+    return { store, words, move: (x: number, z: number) => (place = { x, z }) };
+  };
+
+  it('the goal goes with them, also without a new log: tracker, compass and maps', () => {
+    const { store, move } = setup();
+    store.applyLog(logOf({ active: [entry('quest.hello')] }));
+    const leads = store.leads();
+    const places = trackedPlaces(store);
+    const goal = () => leads[0]!.target(at(0, 0));
+    expect(goal()).toMatchObject({
+      x: 10,
+      z: 10,
+      label: 'npc.herbalist.name',
+      npc: 'npc.herbalist',
+    });
+    move(33, 44);
+    expect(goal()).toMatchObject({ x: 33, z: 44 });
+    expect(store.leads()).toBe(leads);
+    expect(places[0]!.hint).toMatchObject({ x: 33, z: 44 });
+  });
+
+  it('the next step of the story leads to a giver who is on the road', () => {
+    const { store, move } = setup();
+    store.applyLog(logOf());
+    const [lead] = store.leads();
+    expect(lead).toMatchObject({ questId: 'quest.hello', kind: 'main' });
+    move(50, 5);
+    expect(lead!.target(at(0, 0))).toMatchObject({ x: 50, z: 5, npc: 'npc.herbalist' });
+  });
+
+  it('words name the road, not the village somebody passes just now', () => {
+    const { words } = setup();
+    expect(words.personAtPlace('npc.herbalist')).toBe(
+      'ui.quests.offered_by(npc.herbalist.name,route.herbalist)',
+    );
+    expect(testWords().walks('npc.herbalist')).toBe(false);
+    expect(testWords().personAtPlace('npc.herbalist')).not.toContain('route.');
+  });
+
+  it('a catalog without them stays the very same object', () => {
+    expect(withWalkers(TEST_QUESTS, testWords())).toBe(TEST_QUESTS);
   });
 });

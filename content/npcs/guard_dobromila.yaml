@@ -1,0 +1,19 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.guard_dobromila
+name_key: npc.guard_dobromila.name
+role: guard
+role_key: npc.guard_dobromila.role
+look:
+  outfit: ranger
+  color: '#33589c'
+  legs: '#34363c'
+  wear:
+    - { piece: cloak, color: '#2a4680' }
+    - { piece: bun }
+  appearance:
+    { body: slender, skin: olive, hair: short, hair_color: black, beard: none, outfit_color: sky }
+  weapon: asset.weapon_sword
+  offhand: asset.shield_heater
+idle: fold_arms
+kit: none
+dialogue: dialogue.guard_dobromila

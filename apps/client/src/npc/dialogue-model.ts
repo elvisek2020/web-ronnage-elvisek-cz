@@ -1,8 +1,8 @@
 /**
  * M4.20 (docs/modules/client-npc.md, ADR 0049): what the dialogue window shows. Pure. The same three tabs at every
- * person, „Úkoly“, „Obchod“ and „Zeptat se“ (keys 1, 2, 3), are only a picture of the groups of M4.17: the server
- * sends its nodes and options as ever, the quests come from an extension. A tab holds rows to press, one of them
- * lit, and grey lines that only say something.
+ * person, „Úkoly“, „Obchod“ and „Zeptat se“ (keys 1, 2, 3), and „Úschova“ (key 4) at a keeper of the chests are only
+ * a picture of the groups of M4.17: the server sends its nodes and options as ever, the quests come from an extension.
+ * A tab holds rows to press, one of them lit, and grey lines that only say something.
  */
 import type { NpcRole } from '@ronnage/content-schema';
 import type { NpcDialogueMessage } from '@ronnage/protocol';
@@ -14,8 +14,11 @@ import {
   type QuestPlace,
 } from './contracts';
 
-/** In the order on screen; the key of a tab is its place, 1–3. */
-export const TALK_TABS = ['quests', 'shop', 'ask'] as const;
+/**
+ * In the order on screen; the key of a tab is its place, 1–4, at everybody: a keeper without a shop has „Úschova“ on 4
+ * too. M6.5: that one stands only at a keeper, the other three also when they are empty.
+ */
+export const TALK_TABS = ['quests', 'shop', 'ask', 'chest'] as const;
 export type TalkTab = (typeof TALK_TABS)[number];
 
 export const TAB_OF_GROUP = {
@@ -24,6 +27,7 @@ export const TAB_OF_GROUP = {
   contracts: 'quests',
   shop: 'shop',
   ask: 'ask',
+  chest: 'chest',
 } as const satisfies Record<DialogueGroup, TalkTab>;
 
 /** An i18n key, or words an extension translated already. */
@@ -67,7 +71,7 @@ export function talkView(
   heard: ReadonlySet<string>,
 ): TalkView {
   const plain = { mark: null, state: null, heard: false };
-  const of = (kind: 'shop' | 'goto') => options.filter((option) => option.kind === kind);
+  const of = (kind: 'shop' | 'goto' | 'chest') => options.filter((option) => option.kind === kind);
   // Stable: inside a group the order of the extension stays.
   const quests = [...extension].sort(
     (a, b) => DIALOGUE_GROUPS.indexOf(a.group) - DIALOGUE_GROUPS.indexOf(b.group),
@@ -113,6 +117,16 @@ export function talkView(
             state: known ? { key: 'ui.npc.heard' } : null,
           };
         }),
+      ),
+      grey: [],
+    },
+    chest: {
+      sections: section(
+        null,
+        of('chest').map(({ id }) => ({
+          ...{ ...plain, group: 'chest', id, text: { key: 'ui.npc.open_chest' } },
+          state: { key: 'ui.npc.open_chest_note' },
+        })),
       ),
       grey: [],
     },
@@ -168,4 +182,6 @@ export const ROLE_ICONS = {
   innkeeper: 'mug',
   trader: 'scales',
   keeper: 'lantern',
+  guard: 'watch',
+  traveller: 'bundle',
 } as const satisfies Record<NpcRole, string>;

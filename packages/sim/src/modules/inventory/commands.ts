@@ -5,7 +5,6 @@
  */
 import { EquipSlotSchema } from '@ronnage/content-schema';
 import {
-  applyInventoryOps,
   equipSlotKey,
   firstFreeBagSlot,
   isBagSlotKey,
@@ -27,7 +26,7 @@ import {
 import { Inventory, PendingMutation, UseCooldown } from './components';
 import {
   applyEquipmentChanges,
-  applyOptionsOf,
+  applyMutation,
   changedSlots,
   findInstance,
   isBagPlace,
@@ -380,24 +379,16 @@ export const commitCommand: CommandHandler<CommitPayload> = {
     };
     if (!inventory || inventory.revision !== mutation.expectedRevision) return notApplied();
     const ids = new Map(payload.created.map((c) => [c.opIndex, c.instanceId]));
-    const result = applyInventoryOps(
-      {
-        revision: inventory.revision,
-        currency: inventory.currency,
-        items: Object.values(inventory.items),
-      },
-      mutation.ops,
-      applyOptionsOf(content, (opIndex) => ids.get(opIndex) ?? ''),
-    );
-    if (!result.ok) return notApplied();
+    const result = applyMutation(content, inventory, mutation, (opIndex) => ids.get(opIndex) ?? '');
+    if (!result) return notApplied();
 
-    const items = itemsBySlot(result.snapshot.items);
+    const items = itemsBySlot(result.bag.items);
     const changed = changedSlots(inventory.items, items);
     const usedItem = mutation.effect ? usedItemId(mutation, inventory) : undefined;
     world.add(entity, Inventory, {
       characterId: inventory.characterId,
       revision: payload.revision,
-      currency: result.snapshot.currency,
+      currency: result.bag.currency,
       items,
     });
     applyEquipmentChanges(ctx, entity, changed, items);
@@ -421,7 +412,8 @@ export const commitCommand: CommandHandler<CommitPayload> = {
       applied: true,
       revision: payload.revision,
       changed,
-      currency: result.snapshot.currency,
+      currency: result.bag.currency,
+      ...(result.chest && { chest: result.chest }),
     });
     return { ok: true };
   },

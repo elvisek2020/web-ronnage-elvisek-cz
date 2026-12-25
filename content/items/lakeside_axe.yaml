@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: uncommon
 icon: axe
-visual: asset.weapon_axe
+visual: asset.weapon_lakeside_axe
 classes: [class.warden]
 req_level: 10
 stats: { patk: 23 }

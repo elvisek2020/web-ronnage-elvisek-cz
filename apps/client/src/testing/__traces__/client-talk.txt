@@ -45,7 +45,7 @@
   the key is taken
   = windows: dialogue; target: -
 > look at the window
-  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.keybind.key.enter ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) F ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
   chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
   = windows: dialogue; target: -
 
@@ -101,7 +101,7 @@
   the key is taken
   = windows: dialogue; target: -
 > look at the window
-  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.keybind.key.enter ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) F ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
   chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
   = windows: dialogue; target: -
 > key Digit1
@@ -118,13 +118,13 @@
   the key is taken
   = windows: dialogue; target: -
 > look at the window
-  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) ui.keybind.key.enter ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.reeve.name npc.reeve.role ui.quests.completed quest.herbs.name quest.herbs.complete ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) 2 item.draught.name ui.quests.pieces(2) F ui.quests.complete ui.quests.not_yet ui.keybind.key.escape ui.npc.key_back npc_text.npc.reeve.start
   chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
   = windows: dialogue; target: -
 
 === the shop from the paper of a quest
 > look at the window
-  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.stag.name quest.stag.offer ui.quests.kill(mob.stag.name) ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) ui.keybind.key.enter ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.stag.name quest.stag.offer ui.quests.kill(mob.stag.name) ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) F ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
   chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
   = windows: dialogue; target: -
 > key Digit2 („Obchod“)
@@ -165,7 +165,7 @@
   audio.ui("click")
   = windows: dialogue; target: -
 > look at the window
-  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.stag.name quest.stag.offer ui.quests.kill(mob.stag.name) ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) ui.keybind.key.enter ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.stag.name quest.stag.offer ui.quests.kill(mob.stag.name) ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) F ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
   chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
   = windows: dialogue; target: -
 > key Enter (at once)
@@ -356,7 +356,7 @@
 > server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
   = windows: dialogue; target: -
 > look at the window
-  reads: 1 ui.npc.tab.quests 7 ui.npc.waiting(7) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.errand2.name quest.errand2.offer ui.quests.kill(mob.wolf.name) 2× ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) ui.keybind.key.enter ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
+  reads: 1 ui.npc.tab.quests 7 ui.npc.waiting(7) 2 ui.npc.tab.shop 3 ui.npc.tab.ask ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role ui.quests.tag.new · ui.quests.kind.side · ui.quests.level(1) quest.errand2.name quest.errand2.offer ui.quests.kill(mob.wolf.name) 2× ui.quests.reward 100 ui.quests.xp_word 10 ui.quests.gold_word(10) F ui.quests.accept ui.quests.not_now ui.keybind.key.escape ui.npc.key_back npc_text.npc.smith.start
   chosen: 1 ui.npc.tab.quests 7 ui.npc.waiting(7)
   = windows: dialogue; target: -
 

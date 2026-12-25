@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -40,7 +40,9 @@
  * fresh character runs Lipovec → Návrší → Rákosná → Sedlo, discovers the stones, travels by
  * waystone, cooldown refusal, discoveries after a relog exactly once), `shop` (M6 NPC dialogue and
  * trading: walk to a trader, conditions, buy, sell, buy back once, refusals, walking away, a rejoin,
- * ledger with the NPC as source; needs the moderation and inventory CLIs), `quest` (M6.1: the first four
+ * ledger with the NPC as source; needs the moderation and inventory CLIs), `chest` (M6.5: the own and the shared chest
+ * with two characters of one account: level rule, parts of stacks, a race for one thing, leaving in the middle, zero-sum
+ * ledger; same CLIs plus the database for the level), `quest` (M6.1: the first four
  * quests of the story, a double hand-in, an interrupted object, leaving in the middle, a full bag, daily
  * contracts, the log against the `quests` CLI; same CLIs as `shop`), `town` (M6.3: the port town Kotvín: by
  * waystone there, on foot over quay, pier and bridge to the lighthouse, a second client, WASD along the
@@ -51,7 +53,7 @@
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
  * play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world +
- * shop + quest + town + wilds + maintenance),
+ * shop + chest + quest + town + wilds + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -75,6 +77,7 @@ import { parseEnv } from 'node:util';
 import { runAdmin } from './admin-scenario';
 import { runBotsScenario } from './bots';
 import { runChat } from './chat-scenario';
+import { runChest } from './chest-scenario';
 import { runDelete } from './delete-scenario';
 import { runEntrypoint } from './entrypoint';
 import { runEvents } from './events-scenario';
@@ -141,6 +144,8 @@ const SCENARIOS = {
   world: [runWorld],
   /** M6: NPC dialogue and trading (buy, sell, buy back, refusals, ledger); before `maintenance`. */
   shop: [runShop],
+  /** M6.5: the chests with two characters of one account; before `maintenance`. */
+  chest: [runChest],
   /** M6.1: the first quests of the story, contracts, exactly-once hand-ins; before `maintenance`. */
   quest: [runQuest],
   /** M6.3: Kotvín: travel, walk, shops, quests, relog on the pier; before `maintenance`. */
@@ -173,6 +178,7 @@ const SCENARIOS = {
     runAdmin,
     runWorld,
     runShop,
+    runChest,
     runQuest,
     runTown,
     runWilds,
@@ -213,6 +219,7 @@ const SCENARIOS = {
     runAdmin,
     runWorld,
     runShop,
+    runChest,
     runQuest,
     runTown,
     runWilds,
@@ -222,7 +229,7 @@ const SCENARIOS = {
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

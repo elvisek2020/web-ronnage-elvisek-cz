@@ -12,11 +12,11 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { type AssetFile, AssetManifestSchema } from '@ronnage/content-schema';
 import { parse, stringify } from 'yaml';
-import { formatYaml, ownArchives, packEntry } from './build';
+import { existingEntry, formatYaml, ownArchives, packEntry } from './build';
 import { imageSize, toWebp } from './image';
-import { manifestYaml, parseEvidence, renderCredits, sha256 } from './manifest';
+import { evidenceWith, manifestYaml, parseEvidence, renderCredits, sha256 } from './manifest';
 import { CREDITS_FILE, LICENSES_DIR, MANIFEST_FILE, PUBLIC_DIR, RECIPES_DIR } from './paths';
-import { type AssetRecipe, loadIconRecipes, PacksFileSchema, recipeSources } from './recipes';
+import { loadGeneratedRecipes, PacksFileSchema, recipeSources } from './recipes';
 
 export const ICON_KINDS = ['item', 'skill', 'portrait'] as const;
 export type IconKind = (typeof ICON_KINDS)[number];
@@ -142,7 +142,9 @@ export async function importIcons(options: IconImportOptions): Promise<IconImpor
     converted.push({ id, file, data, source: `${basename(from)}/${name}`, hash: sha256(source) });
   }
 
-  const recipes = new Map(Object.entries(await loadIconRecipes(paths.recipesDir)));
+  const recipes = new Map(
+    Object.entries(await loadGeneratedRecipes(paths.recipesDir, 'icons.yaml')),
+  );
   for (const icon of converted) {
     recipes.set(icon.id, {
       file: icon.file,
@@ -168,8 +170,7 @@ export async function importIcons(options: IconImportOptions): Promise<IconImpor
     [...hashes].map(([file, hash]) => ({ file, sha256: hash })),
     used,
   );
-  const statement = evidenceText.split(/^sha256:/m)[0]?.trimEnd() ?? '';
-  const evidence = `${statement}\n\n${archives.map((a) => `sha256: ${a.sha256}  ${a.file}`).join('\n')}\n`;
+  const evidence = evidenceWith(evidenceText, archives);
 
   const written = converted.map(({ id, file, data }) => ({ id, file, bytes: data.byteLength }));
   const fresh = new Map(converted.map((icon) => [icon.id, icon.data]));
@@ -181,7 +182,7 @@ export async function importIcons(options: IconImportOptions): Promise<IconImpor
   for (const [id, recipe] of sorted) {
     const bytes =
       fresh.get(id) ?? new Uint8Array(await readFile(join(paths.publicDir, recipe.file)));
-    files[id] = iconEntry(recipe, bytes);
+    files[id] = existingEntry(recipe, bytes);
     iconBytes += bytes.byteLength;
   }
   const manifest = AssetManifestSchema.parse({
@@ -202,18 +203,4 @@ export async function importIcons(options: IconImportOptions): Promise<IconImpor
   await writeFile(paths.manifestFile, await formatYaml(manifestYaml(manifest), paths.manifestFile));
   await writeFile(paths.creditsFile, renderCredits(manifest));
   return { written, iconCount: sorted.length, iconBytes };
-}
-
-/** The same manifest entry `pnpm assets:build` writes for the recipe. */
-function iconEntry(recipe: AssetRecipe, bytes: Uint8Array): AssetFile {
-  return {
-    file: recipe.file,
-    kind: recipe.kind,
-    pack: recipe.pack,
-    sources: recipeSources(recipe.process),
-    max_bytes: recipe.max_bytes,
-    group: recipe.group,
-    sha256: sha256(bytes),
-    bytes: bytes.byteLength,
-  };
 }

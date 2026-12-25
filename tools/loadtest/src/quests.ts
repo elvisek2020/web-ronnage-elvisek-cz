@@ -56,7 +56,7 @@ const FULL_LOG = 6;
 export interface QuestWorld {
   quests: QuestsContent;
   items: ContentBundle['items'];
-  /** Givers and takers per zone. */
+  /** Givers and takers per zone; those who walk (M6.5) belong to players. */
   people: Readonly<Record<string, readonly { npcId: string; x: number; z: number }[]>>;
   /** Straight distance from which `npc_interact` walks on its own (a little below the limit). */
   approachM: number;
@@ -77,7 +77,7 @@ export function questWorldOf(content: ContentBundle): QuestWorld | undefined {
       Object.values(content.zones).map((zone) => [
         zone.id,
         zone.npcs
-          .filter((placement) => wanted.has(placement.npc))
+          .filter(({ npc, route }) => !route && wanted.has(npc))
           .map(({ npc, x, z }) => ({ npcId: npc, x, z })),
       ]),
     ),

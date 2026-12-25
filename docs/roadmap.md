@@ -373,9 +373,16 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
   a 40 vedlejších úkolů, 25 denních zakázek na pěti tabulích, 22 předmětů ve světě, migrace `0015_m6_1_quests`,
   CLI `quests`, E2E `quest`. V klientovi značky nad lidmi, na minimapě a v atlasu, nabídka a odevzdání
   v rozhovoru, okno Úkoly na `J`, sledování pod minimapou a předměty ve světě ([client-quests](modules/client-quests.md)).
-- **Nezařazeno:** doprovod, úkoly na čas, větvení a pověst. Hostinec, úspěchy a centrum oznámení jsou v M6.5.
+- **Nezařazeno:** doprovod, úkoly na čas, větvení a pověst. Hostinec, úspěchy a centrum oznámení jsou v M6.6.
 
-### M6.5 Hostinec a úspěchy (návrh)
+### M6.5 Truhly, viditelná zbroj, lidé na cestách a hlasy
+
+- Vlastní truhla postavy a společná truhla účtu u správců úschovy, zbroj vidět na postavě, stráže a lidé, kteří chodí po cestách,
+  namluvené pozdravy ([spec](milestones/M6.5.md), ADR [0083](adr/0083-chests.md) až [0086](adr/0086-voices.md)).
+- **Stav:** hotovo, vydáno ve verzi 20261225.1100 (25. 12. 2026, migrace `0018_m6_5_chests`).
+- **Vyňato:** lampářka, která rozsvěcí lucerny, šest bezejmenných kolemjdoucích, bubliny s řečí u brány a stráž, která se otočí za nájezdem.
+
+### M6.6 Hostinec a úspěchy (návrh)
 
 - Hostinec s odpočinkem (bonus XP po offline době), úspěchy a tituly, centrum oznámení. Původně část M6.1.
 
@@ -549,7 +556,8 @@ nové se vloží v tomto pořadí.
 | M6.3 | jižní pobřeží a město Kotvín (zóna 1024 × 1536 m) | z Lipovce kamenem na náměstí, pěšky na molo a k majáku | hotovo, vydáno ve verzi 20261223.2200 |
 | M10/M11 | více zón s přechody, svitek návratu, mlha mapy na serveru (návrh) | přechod do 2. zóny a zpět bez duplikace | plán |
 | M6.4 | pobřeží v celé šířce: Slaniska, Vraní útesy, Hraniční vrchy místo zdi, mosty a palisády jako na obraze | pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`) | hotovo, vydáno ve verzi 20261224.0700 |
-| M6.5 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
+| M6.5 | truhla postavy a společná truhla účtu, viditelná zbroj, stráže a lidé na cestách, namluvené pozdravy | dvě postavy jednoho účtu si předají věc přes společnou truhlu (E2E `chest`), `inventory verify` bez nesouladu | hotovo, vydáno ve verzi 20261225.1100, [spec](milestones/M6.5.md) |
+| M6.6 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

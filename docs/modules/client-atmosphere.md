@@ -37,8 +37,9 @@ Nízká kvalita zůstává levná (lineární mlha, jednoduchá obloha, bez post
 
 ## Denní cyklus
 
-- `t = timeOfDayAt(Date.now(), day_length_s, time_offset_s)`, den trvá 48 minut (2880 s).
-  0 = půlnoc, 0,25 = východ slunce, 0,5 = poledne, 0,75 = západ.
+- `t = timeOfDayAt(čas světa, day_length_s, time_offset_s)`, den trvá 48 minut (2880 s).
+  0 = půlnoc, 0,25 = východ slunce, 0,5 = poledne, 0,75 = západ. Čas světa jsou hodiny serveru, jakmile je řekne (M6.5, `ctx.clock`,
+  [client-host.md](client-host.md)), do té doby hodiny počítače.
 - Slunce vychází na východě (+x), v poledne stojí 60° vysoko na jihu (+z), zapadá na západě (−x);
   měsíc je přesně naproti. Klíčové snímky v YAML (noc, předúsvit, úsvit, ráno, poledne, zlatá
   hodinka, západ, soumrak) se interpolují s vyhlazením (smoothstep), barvy lineárně v lineárním

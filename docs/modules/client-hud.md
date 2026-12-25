@@ -318,7 +318,7 @@ dřív: fungují, jdou přesunout i odebrat, ale ne vrátit (`error.hotbar_basic
   `--sweep` přes slot se zbývajícími sekundami, globální obnovení (GCD) světlejší stín všech
   připravených slotů dovedností, nedostatek many modrý nádech (`slot_no_mana`), sesílaná dovednost
   fialově zvýrazněná. Všechno platí pro všech 10 slotů. Obnovení slot nevypíná, rozhoduje server.
-- Pravé tlačítko na slotu ho vyprázdní (`hotbar_set {slot, entry: null}`), přetažení položky
+- Pravé tlačítko na slotu (ne dlouhé podržení prstu) ho vyprázdní (`hotbar_set {slot, entry: null}`), přetažení položky
   knihy dovedností na slot ho nastaví, přetažení slotu na slot je prohodí (dvě `hotbar_set`), od M4.16
   tažení víc než 24 px mimo lištu slot vyprázdní (viz Přetahování). Změna
   se ukáže hned (optimisticky), `hotbar` ji potvrdí, `hotbar_rejected` vrátí jen tu odmítnutou
@@ -393,6 +393,16 @@ by navíc spolklo puštění kláves chůze a „pustit mimo“ by nešlo odliš
 - Jedna vrstva na návštěvu světa (`WorldHud.drag`) pro lištu, knihu dovedností i okno Postava. Stisk levým
   tlačítkem zdroj připraví, po 6 px začne tažení: kopie obrázku jde za ukazatelem, zdroj zesvětlá a místo,
   kam věc jde pustit, se rozsvítí. Kratší pohyb zůstává klikem, klik po tažení se zahodí.
+- **Prst** (`pointerType` `touch`) začíná jinak, myš a pero beze změny. Zdroj to říká sám (`DragSource.finger`):
+  - `hold` (sloty lišty): prst musí na slotu 0,4 s klidně ležet (`HOLD_MS`, do 10 px pohybu), pak se slot zvedne a obrázek je hned pod
+    prstem. Dřív se nezvedne nic: ťuknutí, i když o pár px ujede, dovednost použije, švihnutí neudělá nic. Prst zvednutý po podržení na
+    místě také neudělá nic, ani když se u kraje slotu o pár px zachvěje. Důvod: prst, který při boji ujel nahoru, dřív dovednost z lišty natrvalo odebral.
+  - `move` (výchozí: batoh, kniha dovedností): tažení začne po 12 px (`FINGER_DRAG_START_PX`), bez čekání.
+  - Klik po tažení prstem přijde v Safari na iPadu až 10–25 ms po `pointerup` (myš ho pošle hned). Vrstva na něj čeká do dalšího
+    stisku, nejdéle 0,5 s (`LATE_CLICK_MS`), jinak by podržený slot při zvednutí prstu dovednost použil.
+  - Na zaseknuté stránce může časovač přijít dřív než to, co prst stihl udělat; rozhoduje proto čas události, ne časovač.
+- Dlouhé podržení prstu není pravé tlačítko: `contextmenu` s `pointerType` `touch` slot nevyprázdní a věc v batohu nenasadí ani nevypije,
+  jen se neotevře nabídka prohlížeče.
 - Cíl je nejvnitřnější registrované místo pod ukazatelem, které věc přijme. Jinde rozhoduje zdroj:
   slot lišty se víc než 24 px od ní (`REMOVE_DISTANCE_PX`) vyprázdní a u obrázku je předem napsáno
   „Odebrat z lišty“; v mezeře nebo těsně vedle se nestane nic.

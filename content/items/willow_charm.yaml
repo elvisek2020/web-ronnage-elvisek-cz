@@ -6,6 +6,7 @@ type: armor
 slot: left_hand
 rarity: common
 icon: focus
+visual: asset.willow_charm
 classes: [class.rune_mage]
 stats: { matk: 2 }
 price: 25

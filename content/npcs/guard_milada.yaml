@@ -1,0 +1,18 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.guard_milada
+name_key: npc.guard_milada.name
+role: guard
+role_key: npc.guard_milada.role
+look:
+  outfit: ranger
+  color: '#33589c'
+  legs: '#34363c'
+  wear:
+    - { piece: cloak, color: '#2a4680' }
+  appearance:
+    { body: slender, skin: fair, hair: buns, hair_color: copper, beard: none, outfit_color: sky }
+  weapon: asset.weapon_sword
+  offhand: asset.shield_heater
+idle: stand
+kit: none
+dialogue: dialogue.guard_milada

@@ -172,6 +172,7 @@ describe('messages', () => {
     const answered: ClientMessageType[] = [
       ...ROOM_MESSAGES.filter((type) => MESSAGE_COMMANDS[type] === undefined),
       'waystone_travel',
+      'set_look',
     ];
     expect(answered).toEqual([
       'chat',
@@ -181,6 +182,7 @@ describe('messages', () => {
       'report_player',
       'hotbar_set',
       'waystone_travel',
+      'set_look',
     ]);
     const all = [...answered, ...Object.keys(MESSAGE_COMMANDS)];
     expect(all.sort()).toEqual([...CLIENT_MESSAGE_TYPES].sort());

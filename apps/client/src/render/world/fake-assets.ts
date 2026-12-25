@@ -52,7 +52,9 @@ export function fakeRegistry(
       const texture = textureCache.get(assetId);
       return texture ? Promise.resolve(texture) : Promise.reject(new Error(`no ${assetId}`));
     },
+    atlas: (assetId) => Promise.reject(new Error(`no ${assetId}`)),
     peekModel: (assetId) => models[assetId] ?? null,
+    peekAtlas: () => null,
     prefetch(group) {
       prefetched.push(group);
     },

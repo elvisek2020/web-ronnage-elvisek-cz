@@ -5,6 +5,7 @@ type: armor
 slot: legs
 rarity: uncommon
 icon: legs
+look: highland
 req_level: 14
 stats: { pdef: 12, mdef: 5 }
 price: 1410

@@ -1,7 +1,8 @@
 /** M6: people layer, plates, workplaces and the glue for the app (no WebGL, fake document). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NpcGuideEntry } from '@ronnage/content-schema';
-import { Scene, type Object3D } from 'three';
+import type { WalkerPlace } from '../npc/walkers';
+import { Object3D, Scene, Vector3 } from 'three';
 import { installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
 import { MIN_PICK_RADIUS_M, pickHit } from '../util/targeting';
 import type { AssetRegistry } from './assets/asset-registry';
@@ -10,6 +11,7 @@ import {
   nightLightSources,
   registerNightLight,
 } from './atmosphere/night-lights';
+import { PersonFigure } from './figures/npc-figure';
 import type { NameplateRef } from './nameplate-declutter';
 import { isShape, shapeParts } from './npc-kit-shapes';
 import {
@@ -63,6 +65,8 @@ const NO_FILES: AssetRegistry = {
   model: () => Promise.reject(new Error('none')),
   peekModel: () => null,
   texture: () => Promise.reject(new Error('none')),
+  atlas: () => Promise.reject(new Error('none')),
+  peekAtlas: () => null,
   prefetch() {},
   dispose() {},
 };
@@ -104,7 +108,7 @@ describe('people of the world', () => {
   it('limits the figures by the preset and keeps a shown one a little longer', () => {
     expect(npcLimits(LOW)).toEqual({ count: 6, distanceM: 40 });
     expect(npcLimits({ models: true, maxAnimatedFigures: 24 })).toEqual({
-      count: 8,
+      count: 10,
       distanceM: 60,
     });
     expect(npcLimits(DEFAULT_RENDER_QUALITY)).toEqual({ count: 12, distanceM: 80 });
@@ -555,5 +559,189 @@ describe('workplaces of the people', () => {
       true,
     ]);
     expect(blockedAt(null)(3, 3)).toBe(false);
+  });
+});
+
+describe('people who walk (M6.5)', () => {
+  const walk = {
+    ...{ plan: {} as never, nameKey: 'route.carter', stopKeys: {} },
+    companion: { kind: 'animal' as const, model: 'donkey' as const, behindM: 2 },
+  };
+  const carter: NpcGuideEntry = { ...person('carter', 100, 100), walk };
+  let scene: Scene;
+  let people: NpcFigures;
+  let place: WalkerPlace;
+  let behind: { x: number; z: number; heading: number; moving: boolean };
+  const source = {
+    placeOf: (id: string) => (id === carter.id ? place : null),
+    companionOf: () => behind,
+  };
+  const self = { x: 12, z: 6 };
+  const step = (dtS = 0.02, at: { x: number; z: number } | null = self) =>
+    people.update(dtS, 0, flat, at ?? self, at);
+  const drawn = () => scene.getObjectByName(carter.id)!;
+  const beast = () => scene.getObjectByName(`companion:${carter.id}`);
+  const go = (x: number, z = 10, over: Partial<WalkerPlace> = {}) => {
+    place = { x, z, heading: Math.PI / 2, moving: true, to: 'inn', ...over };
+    behind = { x: x - 2, z, heading: Math.PI / 2, moving: place.moving };
+  };
+
+  beforeEach(() => {
+    installFakeDocument();
+    scene = new Scene();
+    people = new NpcFigures(scene, (key) => key, {
+      ...{ registry: NO_FILES, catalog: null, quality: LOW, promptRangeM: 5 },
+    });
+    people.setPeople([person('radim', 10, 14), carter]);
+    people.setWalkers(source);
+    go(10);
+    step();
+  });
+  afterEach(() => {
+    people.clear();
+    clearNightLightsForTests();
+    delete (globalThis as { document?: unknown }).document;
+  });
+
+  it('everything asks for the place of this moment: figure, plate, click, key', () => {
+    expect(people.stats().figures).toBe(3);
+    for (let i = 1; i <= 50; i++) {
+      go(10 + i * 0.03);
+      step();
+    }
+    expect(drawn().position).toMatchObject({ x: 11.5, z: 10 });
+    expect(scene.getObjectByName(`npc-plate:${carter.id}`)!.position.x).toBe(11.5);
+    expect(people.positionOf(carter.id)).toEqual({ x: 11.5, z: 10 });
+    const volume = [...people.pickCandidates()].find(({ id }) => id === PICK_IDS.person.id(1));
+    expect(volume).toMatchObject({ x: 11.5, z: 10 });
+    expect(people.nearest(12, 8, 5)).toBe(carter.id);
+    expect(people.nearest(100, 100, 5)).toBeNull();
+    // Without the feature she stays where she was last.
+    people.setWalkers(null);
+    step();
+    expect(drawn().position.x).toBe(11.5);
+  });
+
+  it('looks along the road while she walks and turns to the player when she stands', () => {
+    step(1);
+    expect(drawn().rotation.y).toBeCloseTo(Math.PI / 2, 3);
+    go(10, 10, { moving: false });
+    people.setTalking(carter.id, true);
+    for (let i = 0; i < 10; i++) step(0.2);
+    expect(Math.abs(drawn().rotation.y - Math.PI / 2)).toBeGreaterThan(0.1);
+  });
+
+  it('goes round a player on the road and comes back to its middle', () => {
+    const rock = { x: 14, z: 10 };
+    let nearest = Infinity;
+    for (let i = 0; i <= 270; i++) {
+      go(10 + i * 0.03);
+      step(0.02, rock);
+      const { x, z } = drawn().position;
+      nearest = Math.min(nearest, Math.hypot(x - rock.x, z - rock.z));
+    }
+    expect(nearest).toBeGreaterThan(0.6);
+    expect(drawn().position.z).toBeCloseTo(10, 2);
+  });
+
+  it('the donkey behind her goes round the player, too, and waits beside it when she stops', () => {
+    const rock = { x: 14, z: 10 };
+    let nearest = Infinity;
+    const walkTo = (from: number, to: number) => {
+      for (let i = from; i <= to; i++) {
+        go(10 + i * 0.03);
+        step(0.02, rock);
+        const { x, z } = beast()!.position;
+        // Its body reaches 0.9 m before and behind its middle.
+        const along = Math.max(0, Math.abs(x - rock.x) - 0.9);
+        nearest = Math.min(nearest, Math.hypot(along, z - rock.z));
+      }
+    };
+    walkTo(0, 200);
+    const beside = beast()!.position.z;
+    expect(Math.abs(beside - rock.z)).toBeGreaterThan(0.6);
+    // A talk: nobody jumps into the player.
+    go(16, 10, { moving: false });
+    for (let i = 0; i < 50; i++) step(0.02, rock);
+    expect(beast()!.position.z).toBeCloseTo(beside, 5);
+    walkTo(200, 340);
+    expect(nearest).toBeGreaterThan(0.6);
+    expect(beast()!.position.z).toBeCloseTo(10, 2);
+  });
+
+  it('two who walk and meet in a gate pass each other, and the donkey, too', () => {
+    const courier: NpcGuideEntry = {
+      ...person('courier', 100, 100),
+      walk: { ...walk, companion: null },
+    };
+    people.setPeople([carter, courier]);
+    let other = { ...place };
+    people.setWalkers({
+      placeOf: (id) => (id === carter.id ? place : other),
+      companionOf: (id) => (id === carter.id ? behind : null),
+    });
+    const gaps = { walker: Infinity, donkey: Infinity };
+    for (let i = 0; i <= 400; i++) {
+      go(10 + i * 0.03);
+      other = { x: 19 - i * 0.034, z: 10, heading: -Math.PI / 2, moving: true, to: 'home' };
+      step();
+      const him = scene.getObjectByName(courier.id)!.position;
+      const { x, z } = drawn().position;
+      gaps.walker = Math.min(gaps.walker, Math.hypot(x - him.x, z - him.z));
+      gaps.donkey = Math.min(gaps.donkey, Math.hypot(behind.x - him.x, behind.z - him.z));
+    }
+    expect(gaps.walker).toBeGreaterThan(0.65);
+    expect(gaps.donkey).toBeGreaterThan(0.6);
+    expect(drawn().position.z).toBeCloseTo(10, 2);
+    expect(scene.getObjectByName(courier.id)!.position.z).toBeCloseTo(10, 2);
+  });
+
+  it('by night the glow is on the lantern in her hand, the light works from before it', () => {
+    const lantern = new Object3D();
+    lantern.position.set(0.3, 0.9, 0.2);
+    drawn().add(lantern);
+    vi.spyOn(PersonFigure.prototype, 'carriedLantern', 'get').mockReturnValue(lantern);
+    try {
+      for (const x of [10, 10.5]) {
+        go(x);
+        step();
+        const at = lantern.getWorldPosition(new Vector3());
+        const [light] = [...nightLightSources()];
+        expect(light!.glow!.x).toBeCloseTo(at.x, 6);
+        expect(light!.glow!.z).toBeCloseTo(at.z, 6);
+        // She walks towards +x.
+        expect(light!.x - at.x).toBeCloseTo(0.35, 1);
+      }
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('has who walks behind only while she is drawn, and gives nobody a second click', () => {
+    expect(beast()!.position).toMatchObject({ x: 8, z: 10 });
+    expect([...people.pickCandidates()]).toHaveLength(2);
+    go(400);
+    step(0.3);
+    expect(beast()).toBeUndefined();
+    expect(people.stats().figures).toBe(1);
+    // She comes back, somewhere else, at once with her new place.
+    go(12);
+    step(0.3);
+    expect(drawn().position.x).toBe(12);
+    expect(beast()!.position.x).toBe(10);
+  });
+
+  it('gets no post with a lantern beside her and does not keep the loading screen up', async () => {
+    const world = new NpcFigures(scene, (key) => key, {
+      ...{ registry: NO_FILES, catalog: null, quality: DEFAULT_RENDER_QUALITY, promptRangeM: 5 },
+    });
+    world.setPeople([carter]);
+    world.setWalkers(source);
+    world.update(0.1, 0, flat, self, self);
+    await vi.waitFor(() => expect(world.loadingNear(10, 10, 60)).toBe(0));
+    world.update(0.1, 0, flat, self, self);
+    expect(nightLightSources().size).toBe(0);
+    world.clear();
+    expect(scene.getObjectByName('person-lantern')).toBeUndefined();
   });
 });

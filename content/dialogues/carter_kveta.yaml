@@ -1,0 +1,21 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): every node carries the same rows (`*hub`). `road` = met between two stops; it comes
+# before `after`, so the road keeps its own line also once the story is over.
+id: dialogue.carter_kveta
+start:
+  - { when: { first_visit: true }, node: first }
+  - { when: { at_stop: road }, node: road }
+  - { when: { quest_done: quest.ninth_voice }, node: after }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.carter_kveta.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: wagon, kind: goto, node: wagon, text_key: npc_text.carter_kveta.q_wagon }
+      - { id: road_east, kind: goto, node: road_east, text_key: npc_text.carter_kveta.q_road_east }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  road: { text_key: npc_text.carter_kveta.road, options: *hub }
+  again: { text_key: npc_text.carter_kveta.again, options: *hub }
+  after: { text_key: npc_text.carter_kveta.after, options: *hub }
+  wagon: { text_key: npc_text.carter_kveta.a_wagon, options: *hub }
+  road_east: { text_key: npc_text.carter_kveta.a_road_east, options: *hub }

@@ -11,6 +11,7 @@ import { DefaultLoadingManager, MathUtils, Mesh, RingGeometry, Vector3 } from 't
 import type { Translate } from '../../i18n/translator';
 import { createWorldAtlas } from '../../ui/atlas';
 import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
+import { WalkerStore, walksOf } from '../../npc/walkers';
 import { bakedWorldGuide, zoneGuideOf } from '../../world-guide';
 import type { PlayerSnapshot } from '../../net';
 import type { OpenQuestObject } from '../../quests/contracts';
@@ -18,6 +19,7 @@ import { setSharedTextureMaxPx } from '../assets/asset-registry';
 import { renderCatalog } from '../assets/catalog';
 import { CameraRig, yawOfLookHeading } from '../camera-rig';
 import { NpcFigures } from '../npcs';
+import { bakedItemCatalog } from '../../inventory/item-catalog';
 import { PlayerFigures } from '../players';
 import { QuestObjects } from '../quest-objects';
 import type { RenderQuality } from '../render-quality';
@@ -26,6 +28,7 @@ import { Townsfolk } from '../townsfolk';
 import { createWorldScene } from '../world-scene';
 import { loadMapCollision } from '../zone-collision';
 import { loadZoneScene } from '../zone-scenes';
+import { assignCrowdLod, crowdOf, CrowdWalk } from './photo-crowd';
 import type { PhotoParams, PhotoReadiness } from './photo-params';
 import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
 
@@ -38,6 +41,8 @@ const FIGURE_SPEED: Readonly<Record<'walk' | 'run', number>> = { walk: 5, run: 9
 /** Fixed frame step of the figure under `freeze=1` (deterministic pose per frame). */
 const FROZEN_FIGURE_DT_S = 1 / 60;
 const FIGURE_ID = 1;
+/** The animation rate and the shadows of a crowd are shared out as often as in the game (s). */
+const LOD_INTERVAL_S = 0.25;
 
 export interface PhotoModeOptions {
   readonly container: HTMLElement;
@@ -182,13 +187,21 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   // Optional character figure (the game's own player figure code, models per quality).
   const catalog = renderCatalog();
   const classIds = catalog ? Object.keys(catalog.classes) : [];
-  const classId = classIds[0] ?? 'class.warrior';
-  const classColor = catalog?.classes[classId]?.color ?? '#c8a060';
+  const { person } = params;
+  const classId =
+    person.classId !== null && classIds.includes(person.classId)
+      ? person.classId
+      : (classIds[0] ?? 'class.warrior');
+  const items = bakedItemCatalog();
+  const crowd =
+    params.crowd > 0 && items && catalog ? crowdOf(params.crowd, items, catalog, params) : [];
   const figures =
     params.figure === 'none'
       ? null
-      : new PlayerFigures(world.scene, () => classColor, t, { models: quality.models });
-  const heading = (params.look * Math.PI) / 180;
+      : new PlayerFigures(world.scene, (id) => catalog?.classes[id]?.color ?? '#c8a060', t, {
+          models: quality.models,
+        });
+  const heading = ((params.look + params.turn) * Math.PI) / 180;
   const dirX = Math.sin(heading);
   const dirZ = Math.cos(heading);
   const moving = params.figure === 'walk' || params.figure === 'run';
@@ -208,12 +221,13 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     hpPct: 100,
     dead: false,
     sitting: false,
-    appearance: '',
-    weapon: '',
-    offhand: '',
+    appearance: person.appearance,
+    weapon: person.weapon,
+    offhand: person.offhand,
     casting: '',
     castMs: 0,
     targetId: 0,
+    ...(person.worn === null ? {} : { worn: person.worn }),
   });
   if (figures) {
     figures.upsert(snapshot(), performance.now());
@@ -226,11 +240,20 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     });
   }
 
+  const walk = new CrowdWalk(crowd, params, moving ? speed : 0);
+  let lodInS = 0;
+
   // M6: the people of the zone, as in the game (without plates, the picture stays clean).
   const people = params.people
     ? new NpcFigures(world.scene, t, { quality, promptRangeM: 0 })
     : null;
   people?.setPeople(npcsOfZone(bakedNpcGuide(), PHOTO_ZONE_ID));
+  // M6.5: who walks is where the hour of the picture (`time`) puts it and sets off once the picture is ready; the camera stays with `npc`.
+  const walks = walksOf(bakedNpcGuide());
+  let walkMs = params.time * (walks[0]?.[1].plan.cycle_ms ?? 0);
+  const walkers = new WalkerStore(walks, () => walkMs);
+  people?.setWalkers(walkers);
+  const cameraIsFree = new URLSearchParams(location.search).has('x');
   const folk = params.people ? new Townsfolk(world.scene, { quality }) : null;
   if (people && params.npc && params.talk) people.setTalking(params.npc, true);
 
@@ -276,6 +299,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
           figure.z += dirZ * speed * dtS;
         }
         const now = performance.now();
+        for (const player of walk.step(now)) figures.upsert(player, now);
         const onSpot = moving && params.hold;
         if (onSpot) {
           // Half a step back and half a step forth: the stride plays at walking speed, the figure
@@ -295,7 +319,15 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         // The camera follows the walking figure.
         if (moving) lookAt.set(figure.x, 0, figure.z);
       }
+      if (state.ready) walkMs += dtS * 1000;
+      const walker = cameraIsFree || !params.npc ? null : walkers.placeOf(params.npc);
+      if (walker) lookAt.set(walker.x, 0, walker.z);
       placeTarget();
+      lodInS -= dtRealS;
+      if (figures && crowd.length > 0 && lodInS <= 0) {
+        lodInS = LOD_INTERVAL_S;
+        assignCrowdLod(figures, view.camera, lookAt, quality);
+      }
       people?.update(dtS, performance.now(), (x, z) => world.heightAt(x, z), lookAt, null);
       people?.assignLod(lookAt, () => true, quality.shadows);
       questObjects?.update(
@@ -326,6 +358,9 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       quality,
       questObjects,
       rig,
+      // M6.5: people that come and go while somebody measures the frames and the memory.
+      figures,
+      people,
     };
   }
   globalThis.__ronnagePhotoFullRes = () => view.setDynamicResolution(false);
@@ -413,6 +448,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       sceneReady,
       pendingLoads:
         loads.pending() +
+        (quality.models ? (figures?.waiting ?? 0) : 0) +
         (people?.loadingNear(params.x, params.z, 60) ?? 0) +
         (folk?.loadingNear(params.x, params.z, 60) ?? 0),
       // A figure that walks away keeps opening new terrain: only a standing view waits for it.

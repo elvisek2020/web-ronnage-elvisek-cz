@@ -1,0 +1,20 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): every node carries the same rows (`*hub`). `road` = met between two stops; it comes
+# before `after`, so the road keeps its own line also once the story is over.
+id: dialogue.salter_vilem
+start:
+  - { when: { first_visit: true }, node: first }
+  - { when: { at_stop: road }, node: road }
+  - { when: { quest_done: quest.ninth_voice }, node: after }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.salter_vilem.first
+    options: &hub
+      - { id: cart, kind: goto, node: cart, text_key: npc_text.salter_vilem.q_cart }
+      - { id: solnicky, kind: goto, node: solnicky, text_key: npc_text.salter_vilem.q_solnicky }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  road: { text_key: npc_text.salter_vilem.road, options: *hub }
+  again: { text_key: npc_text.salter_vilem.again, options: *hub }
+  after: { text_key: npc_text.salter_vilem.after, options: *hub }
+  cart: { text_key: npc_text.salter_vilem.a_cart, options: *hub }
+  solnicky: { text_key: npc_text.salter_vilem.a_solnicky, options: *hub }

@@ -262,7 +262,7 @@ describe('cast_not_moving', () => {
         (m) =>
           ![
             ...['skills', 'effects', 'ai', 'rest', 'locomotion', 'events', 'travel'],
-            ...['npc', 'shop', 'quests'],
+            ...['npc', 'shop', 'quests', 'chest'],
           ].includes(m.id),
       ),
       content: real,

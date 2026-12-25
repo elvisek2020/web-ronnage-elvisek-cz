@@ -64,6 +64,15 @@
   --cloth: #876a20;
   --cloth-lo: #38290c;
 }
+/* M6.5 */
+.cloth--guard {
+  --cloth: #34506b;
+  --cloth-lo: #15222f;
+}
+.cloth--traveller {
+  --cloth: #6d5436;
+  --cloth-lo: #2d2215;
+}
 
 .rl-defs {
   position: absolute;

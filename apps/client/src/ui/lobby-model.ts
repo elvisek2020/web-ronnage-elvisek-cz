@@ -3,7 +3,10 @@
  * character, list keyboard handling, slot text params and the preview subject. Unit-tested; the
  * screen (`screens/characters-screen.ts`) only wires it to the DOM.
  */
+import type { ItemCatalog } from '@ronnage/content-schema';
 import { confirmNameMatches, type CharacterSummary, type PlayableClass } from '@ronnage/protocol';
+import { equippedGearOf, type EquippedGear } from '../render/figures/appearance-render';
+import { ownCharacterOf } from '../render/figures/own-character';
 import { safeColor } from '../util/color';
 
 /**
@@ -230,6 +233,8 @@ export interface PreviewSubject {
   color: string;
   /** `slot -> option`; absent = the class defaults (also for an empty map from an old server). */
   appearance?: Readonly<Record<string, string>>;
+  equipped?: EquippedGear;
+  worn?: string;
 }
 
 /** What the 3D preview shows for a class id (unknown class → neutral colour). */
@@ -242,4 +247,33 @@ export function previewSubjectOf(
   const subject: PreviewSubject = { classId, color: safeColor(playable?.color) };
   if (appearance && Object.keys(appearance).length > 0) subject.appearance = { ...appearance };
   return subject;
+}
+
+/** M6.5: a character of the list with what it holds and wears. */
+export function characterSubjectOf(
+  character: Pick<CharacterSummary, 'classId' | 'appearance' | 'gear'>,
+  classes: readonly PlayableClass[],
+  items: ItemCatalog | null,
+  hideHead: boolean,
+): PreviewSubject {
+  const subject = previewSubjectOf(character.classId, classes, character.appearance);
+  const { gear } = ownCharacterOf(character, hideHead);
+  if (!gear) return subject;
+  return {
+    ...subject,
+    equipped: equippedGearOf(gear.weapon, gear.offhand, items),
+    worn: gear.worn,
+  };
+}
+
+/**
+ * M6.5: a character that is being made: simple clothes and the weapon of the class, but never a cap or hood
+ * (every class starts with one): it would cover the hair that is just being chosen.
+ */
+export function newCharacterSubject(
+  classId: string,
+  classes: readonly PlayableClass[],
+  appearance?: Readonly<Record<string, string>> | null,
+): PreviewSubject {
+  return { ...previewSubjectOf(classId, classes, appearance), worn: '' };
 }

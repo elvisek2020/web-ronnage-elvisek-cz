@@ -8,7 +8,8 @@ Kód: `packages/sim/src/modules/npc/`. Rozhodnutí: ADR 0049 (postavy a dialogy)
 
 Rozhovory hráčů s postavami, které stojí v zóně (`zone.npcs`): dojití k postavě, uzly dialogu
 s podmínkami, otevření obchodu a všechno, co rozhovor ukončí. NPC **není entita simulace**: je to
-statický obsah adresovaný id (`npc.smith_radim`), nemá stav, AOI, životy ani kolizi. Modul neřeší úkoly
+statický obsah adresovaný id (`npc.smith_radim`), nemá stav, AOI, životy ani kolizi. Platí to i o lidech, kteří
+chodí (M6.5): co je u nich jinak, popisuje [walkers.md](walkers.md). Modul neřeší úkoly
 (M6.1 na něm závisí a dodá mu fakta), vzhled postav (klient) ani to, co vidí ostatní hráči (o rozhovoru
 se nic nevysílá).
 
@@ -30,36 +31,42 @@ se nic nevysílá).
 | `npcModule`                                                 | Definice modulu pro `modules/registry.ts`.                                                                                    |
 | `NpcSession`, `NpcApproach`                                 | Komponenty (mimo modul jen ke čtení).                                                                                         |
 | `npcSessionOf(world, entity)`                               | Běžící rozhovor, jinak `undefined`.                                                                                           |
-| `npcAt(zone, npcId)`                                        | Umístění postavy v zóně.                                                                                                      |
+| `npcAt(zone, npcId)`                                        | Řádek postavy v obsahu.                                                                                                       |
+| `placeOf(world, zone, npcId)`                               | M6.5: tentýž řádek s místem, kde postava je teď ([walkers.md](walkers.md)). Na vzdálenost se ptej vždy jím.                   |
+| `walkerPoseOf`, `walkersOf`, `worldMsOf`                    | M6.5: póza chodce, stav všech chodců a čas světa.                                                                             |
 | `dialogueViewOf(ctx, entity)`                               | Zobrazený uzel s právě viditelnými volbami (server z něj staví `npc_dialogue`).                                               |
 | `tradeStateOf(world, content, entity, npcId)`               | `ok`, `no_session` (bez otevřeného obchodu právě této postavy), `out_of_range` (dál než `leave_range_m`).                     |
 | `isTradingWith(…)`                                          | Totéž jako ano/ne.                                                                                                            |
+| `chestStateOf(world, content, entity, npcId)`               | M6.5: totéž o otevřených truhlách správce.                                                                                    |
+| `keepsChestsFor(ctx, entity, npcId)`                        | M6.5: otevře tahle postava truhly tomuhle hráči? `npc.chest`, zapnuté `balance.chest.enabled` a ne bot.                       |
 | `registerDialogueFacts(world, provider)`                    | Další zdroj faktů pro podmínky (M6.1 ze svého `subscribe`); běží při každém vyhodnocení po vestavěném, pozdější přebíjí pole. |
 | `NPC_COMMANDS`, `NPC_ERRORS`, `SIM_NPC_CLOSE_REASONS`, typy | Kontrakt (zmražený v kroku 0).                                                                                                |
 
-Interní soubory: `helpers.ts` (otevření a zavření rozhovoru, plán cesty), `facts.ts`, `state.ts`
+Interní soubory: `walkers.ts` a `walk-system.ts` (kdo chodí), `helpers.ts` (otevření a zavření rozhovoru, plán cesty), `facts.ts`, `state.ts`
 (ve `WeakMap<World, …>`: `met` = id postavy hráče → NPC, se kterými už mluvil; zdroje faktů).
 
 ## Komponenty
 
-| Komponenta     | Pole                                   | Popis                                                                                                                                                                                        |
-| -------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npc.session`  | `npcId`, `node`, `shop`, `firstVisit?` | Rozhovor, nejvýš jeden. `shop` = hráč zvolil řádek obchodu, smí obchodovat až do konce rozhovoru (i na dalších uzlech). `firstVisit` = první rozhovor s touto postavou, platí do jeho konce. |
-| `npc.approach` | `npcId`, `seq`, `retryUntilMs`         | Hráč jde k postavě. `retryUntilMs` není null, dokud hledání cesty nemá kredit (`busy`): plánuje se znovu každý tick, nejdéle 1 s.                                                            |
+| Komponenta     | Pole                                             | Popis                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npc.session`  | `npcId`, `node`, `shop`, `firstVisit?`, `chest?` | Rozhovor, nejvýš jeden. `shop` = hráč zvolil řádek obchodu, smí obchodovat až do konce rozhovoru (i na dalších uzlech). `firstVisit` = první rozhovor s touto postavou, platí do jeho konce. |
+| `npc.approach` | `npcId`, `seq`, `retryUntilMs`, `open?`          | Hráč jde k postavě. `retryUntilMs` není null, dokud hledání cesty nemá kredit (`busy`): plánuje se znovu každý tick, nejdéle 1 s.                                                            |
 
 Nic se neukládá. `met` přežije odchod a návrat do zóny, restart serveru ne.
 
 ## Příkazy
 
-| Typ příkazu    | Payload                   | Zdroj (C→S)               | Chyby (`reason`)                       |
-| -------------- | ------------------------- | ------------------------- | -------------------------------------- |
-| `npc.interact` | `{ npcId, seq? }`         | `npc_interact` (3/s)      | viz níže                               |
-| `npc.choose`   | `{ npcId, node, option }` | `npc_choose` (4/s)        | `invalid`                              |
-| `npc.close`    | `{}`                      | `npc_close` (2/s)         | jen `invalid` bez hráče, jinak vždy ok |
-| `npc.cancel`   | `{ entity }`              | jen server (actor `null`) | `forbidden`, `invalid`                 |
+| Typ příkazu       | Payload                   | Zdroj (C→S)               | Chyby (`reason`)                                  |
+| ----------------- | ------------------------- | ------------------------- | ------------------------------------------------- |
+| `npc.interact`    | `{ npcId, seq?, open? }`  | `npc_interact` (3/s)      | viz níže                                          |
+| `npc.choose`      | `{ npcId, node, option }` | `npc_choose` (4/s)        | `invalid`                                         |
+| `npc.close`       | `{}`                      | `npc_close` (2/s)         | jen `invalid` bez hráče, jinak vždy ok            |
+| `npc.cancel`      | `{ entity }`              | jen server (actor `null`) | `forbidden`, `invalid`                            |
+| `npc.world_clock` | `{ epochMs }`             | jen server (actor `null`) | `forbidden`, `invalid` ([walkers.md](walkers.md)) |
 
 `npc.interact` kontroluje v pořadí: hráč a payload (`invalid`) → postava stojí v zóně hráče
-(`not_found`) → `dead` → `travelling` (sesílá cestu kamenem) → `in_combat` → vzdálenost.
+(`not_found`) → `dead` → `travelling` (sesílá cestu kamenem) → `in_combat` → vzdálenost (`too_far`) → `walking_on` (M6.5: chodec na
+cestě, kterého teď zastavit nejde).
 
 - Do `talk_range_m` (2,5 m) se rozhovor hned otevře. Vsedě hráč zůstane sedět.
 - Do `approach_max_m` (40 m vzdušnou čarou) hráč nejdřív dojde (`planMove` s `by: 'npc'` a `seq`
@@ -76,23 +83,36 @@ přitom skončí (`ended`), s toutéž začne znovu od `start` (obchod je zase z
 nepřijde.
 
 `npc.choose` přijme jen volbu zobrazeného uzlu, která je právě vidět: `goto` ukáže další uzel, `shop`
-otevře obchod, `end` rozhovor ukončí.
+otevře obchod, `chest` truhly, `end` rozhovor ukončí.
+
+**Truhly (M6.5, ADR 0083).** Truhly otevírá člověk s `chest: true`, dokud je zapnuté `balance.chest.enabled` a hráč není bot (`keepsChestsFor`). Jinak nikdo o ničem neví:
+řádek `chest` v uzlu není a `open: 'chest'` je obyčejný rozhovor. Otevřít je jde dvěma způsoby, obojí nastaví `session.chest` a vydá `npc.chest_opened`:
+
+- řádkem rozhovoru (`first: false`),
+- klikem na truhlu, tedy `npc.interact` s `open: 'chest'` (`first: true`): cesta i zastavení všeho rozdělaného je stejné jako u rozhovoru, ale **nepřijde `npc.dialogue` a `met` se
+  nezapíše**, takže první pozdrav na hráče teprve čeká. **Nepřijde ani `npc.talked`** a rozhovor nese `silent`: úkol, který chce
+  s tím člověkem mluvit (Johana v „Dopisu bez adresy“), se klikem na její truhlu nesplní. Přijde až s prvním slovem, i když hráč přejde z truhly rovnou do rozhovoru.
+
+`chest` platí do konce rozhovoru jako `shop`, nový začátek téhož rozhovoru je zavře. **Kdo něco končí při `npc.dialogue` s `first`, musí totéž udělat při `npc.chest_opened`
+s `first`** (dnes `loot` a `skills`), jinak by postava od truhly odešla za kořistí nebo za tvorem. Co se s truhlami děje dál, řeší modul `chest` ([chest.md](chest.md)).
 
 ## Události
 
-| Událost (`SimEvents`) | Payload                           | Kdo ji emituje               | Kdo poslouchá                                                     |
-| --------------------- | --------------------------------- | ---------------------------- | ----------------------------------------------------------------- |
-| `npc.dialogue`        | `{ entity, npcId, node, first }`  | otevření, `goto`             | server (`npc_dialogue`), `loot` (`first`: konec cesty ke kořisti) |
-| `npc.talked`          | `{ entity, npcId }`               | otevření, jednou za rozhovor | M6.1 (úkoly)                                                      |
-| `npc.option_chosen`   | `{ entity, npcId, node, option }` | `npc.choose` před účinkem    | M6.1, metriky                                                     |
-| `npc.shop_opened`     | `{ entity, npcId, shopId }`       | volba `shop`                 | server (`shop_open`)                                              |
-| `npc.closed`          | `{ entity, npcId, reason }`       | konec rozhovoru              | server (`npc_closed`)                                             |
-| `npc.approach_failed` | `{ entity, npcId, reason, seq }`  | `npc.approach`               | server (`npc_rejected`)                                           |
+| Událost (`SimEvents`) | Payload                           | Kdo ji emituje                           | Kdo poslouchá                                                     |
+| --------------------- | --------------------------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| `npc.dialogue`        | `{ entity, npcId, node, first }`  | otevření, `goto`                         | server (`npc_dialogue`), `loot` (`first`: konec cesty ke kořisti) |
+| `npc.talked`          | `{ entity, npcId }`               | první slovo, jednou za rozhovor          | M6.1 (úkoly)                                                      |
+| `npc.option_chosen`   | `{ entity, npcId, node, option }` | `npc.choose` před účinkem                | M6.1, metriky                                                     |
+| `npc.shop_opened`     | `{ entity, npcId, shopId }`       | volba `shop`                             | server (`shop_open`)                                              |
+| `npc.chest_opened`    | `{ entity, npcId, first }`        | volba `chest`, příchod s `open: 'chest'` | `loot`, `skills` (`first`), modul `chest` (M6.5)                  |
+| `npc.closed`          | `{ entity, npcId, reason }`       | konec rozhovoru                          | server (`npc_closed`)                                             |
+| `npc.approach_failed` | `{ entity, npcId, reason, seq }`  | `npc.approach`, `npc.walk`               | server (`npc_rejected`)                                           |
+| `npc.walker_changed`  | `{ npcId }`                       | `npc.walk`                               | server (`walker_state`)                                           |
 
 **Konec rozhovoru:** `ended` (volba `end`, `npc.close`, rozhovor s jinou postavou), `left` (dál než
 `leave_range_m` 6 m, i přesun), `attacked` (zásah, i minutý, nebo nepřátelský efekt; ne v super režimu s nekonečným zdravím), `action` (vlastní
 auto-útok, dovednost s `target: enemy`, začátek cesty kamenem), `died`, `cancelled` (server: převzetí,
-obnovení spojení, linger, údržba). Smrtelný zásah hlásí `died`. Výbava, lektvar, sezení, dovednost na
+obnovení spojení, linger, údržba), `walked_on` (M6.5: chodce někdo držel moc dlouho). Smrtelný zásah hlásí `died`. Výbava, lektvar, sezení, dovednost na
 sebe ani chat rozhovor neukončí. Odchod ze zóny ho zahodí bez události.
 
 **Konec cesty k postavě** beze zprávy: vlastní jiná cesta, stop, řízení, útok, sesílání, sednutí,
@@ -104,6 +124,7 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
 | -------------- | -------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `npc.approach` | `update` | 22     | Do `talk_range_m` otevře rozhovor (v boji `in_combat`), při `busy` plánuje znovu, cesta, která skončila dřív, = `npc.approach_failed unreachable`. Po `loot.auto_pickup` (21). |
 | `npc.leash`    | `update` | 23     | Dál než `leave_range_m` zavře rozhovor (`left`).                                                                                                                               |
+| `npc.walk`     | `update` | 24     | Kdo chodí: zastaví ho rozhovor z tohoto ticku, pustí ho dál, dožene zpoždění.                                                                                                  |
 
 ## Data a balanc
 
@@ -118,6 +139,7 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
 - `npc/npc.test.ts` (seed 42, zkušební zóna s obchodníkem a strážkyní): pořadí odmítnutí, každý řádek
   tabulky `planMove` včetně `busy` na 3 ticky a déle než 1 s, příchod, tiché konce cesty, konce rozhovoru,
   opuštění za 6 m, sezení, `first_visit` přes návrat, druhý zdroj faktů, determinismus.
+- `npc/walkers.test.ts`: lidé, kteří chodí ([walkers.md](walkers.md)).
 - `npc/npc-contract.test.ts`: dotazy a fakta. Fixture `withTestPeople(content, zoneId)`
   z `@ronnage/sim/testing`, pro testy uvnitř simu `testing/trade-fixture.ts`.
 - `pnpm sim:run -- --scenario shop` (invariant `session_in_range`), `pnpm e2e -- shop`.

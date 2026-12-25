@@ -1,7 +1,8 @@
-import type { NpcGuideEntry } from '@ronnage/content-schema';
+import type { NpcGuide, NpcGuideEntry } from '@ronnage/content-schema';
 import { openCollisionGrid } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import { AROUND_M, IN_FRONT_M, mapWalkPoint } from './map-walk';
+import { peopleNow } from './npc-guide';
 
 const people = [{ id: 'npc.a', x: 50, z: 60, heading: Math.PI / 2 }] as unknown as NpcGuideEntry[];
 
@@ -23,6 +24,18 @@ describe('mapWalkPoint (M6.1)', () => {
     const at = mapWalkPoint({ x: 50.4, z: 59.2 }, people, null, null);
     expect(at.x).toBeCloseTo(50 + IN_FRONT_M);
     expect(at.z).toBeCloseTo(60);
+  });
+
+  it('knows somebody who walks where they are now (M6.5)', () => {
+    const guide = { zones: { 'zone.a': people } } as unknown as NpcGuide;
+    expect(peopleNow(guide, 'zone.a', () => null)).toEqual(people);
+    const now = peopleNow(guide, 'zone.a', () => ({
+      ...{ x: 10, z: 20, heading: 0 },
+      moving: true,
+      to: 'inn',
+    }));
+    expect(mapWalkPoint({ x: 50, z: 60 }, now, null, null)).toEqual({ x: 50, z: 60 });
+    expect(mapWalkPoint({ x: 10, z: 20 }, now, null, null)).toEqual({ x: 10, z: 20 + IN_FRONT_M });
   });
 
   it('leaves every click on free ground alone', () => {

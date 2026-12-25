@@ -15,6 +15,12 @@ declare module '../../core/events' {
     'npc.option_chosen': { entity: EntityId; npcId: string; node: string; option: string };
     /** M6: an option of kind `shop` opened the trade (`shop_open`). */
     'npc.shop_opened': { entity: EntityId; npcId: string; shopId: string };
+    /**
+     * M6.5 (ADR 0083): a keeper opened the chests, by an option of kind `chest`, or straight away (`open: 'chest'`): then
+     * `first`, the conversation began with it, without `npc.dialogue`, and it does not count as a first visit. Whoever ends
+     * something at `npc.dialogue` with `first` ends it here, too.
+     */
+    'npc.chest_opened': { entity: EntityId; npcId: string; first: boolean };
     /** M6: the conversation (and its trade) ended; the entity still exists. */
     'npc.closed': { entity: EntityId; npcId: string; reason: SimNpcCloseReason };
     /**
@@ -27,5 +33,7 @@ declare module '../../core/events' {
       reason: NpcError;
       seq: number;
     };
+    /** M6.5: somebody who walks was stopped, goes on or has caught up (`walkersOf`); server: `walker_state`. */
+    'npc.walker_changed': { npcId: string };
   }
 }

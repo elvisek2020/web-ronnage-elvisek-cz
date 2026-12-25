@@ -30,7 +30,7 @@
 > right click on place 1 of the bar
   send hotbar_set {"slot":0,"entry":null}
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character; target: -
 > right click on place 2 of the bar
   send hotbar_set {"slot":1,"entry":null}
@@ -46,20 +46,20 @@
 > right click on place 6 of the bar
   = windows: character; target: -
 > key KeyR (walk)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":false}
   notice ui.run.always_off
   hud toast: ui.run.always_off
   = windows: character; target: -
 > key KeyR (and run)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_on
   hud toast: ui.run.always_on
   = windows: character; target: -
 > key KeyR (and walk)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_off
   hud toast: ui.run.always_off
@@ -90,6 +90,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   figure.window.setActive(false)
@@ -158,7 +159,9 @@
   world.setChatBubbles(true)
   world.setLootClick(fn)
   world.setQuestSpot(fn)
+  chests.setRules(rules)
   totems.setRules(rules)
+  world.setOwnHeadHidden(false)
   world.setFrameMeter(fn)
   world.renderStats()
   world.cover()
@@ -185,6 +188,7 @@
   world.setDiscoveredWaystoneIds({})
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":false}
@@ -238,6 +242,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -292,6 +297,6 @@
   = windows: side panel ui.settings.title; target: -
 > button [data-testid="setting-minimapRotate"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   = windows: side panel ui.settings.title; target: -

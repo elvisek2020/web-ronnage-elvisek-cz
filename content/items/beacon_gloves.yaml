@@ -5,6 +5,7 @@ type: armor
 slot: hands
 rarity: rare
 icon: gloves
+look: beacon
 req_level: 18
 stats: { pdef: 10, matk: 8, mdef: 8, atk_speed_pct: 5 }
 price: 1800

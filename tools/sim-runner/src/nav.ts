@@ -111,3 +111,35 @@ export function reachableFrom(grid: ScenarioGrid, x: number, z: number): Uint8Ar
   }
   return reachable;
 }
+
+/** Cells at most `metres` of 4-neighbour steps from (x, z): what is really near, not behind a long wall. */
+export function cellsWithin(
+  grid: ScenarioGrid,
+  x: number,
+  z: number,
+  metres: number,
+): ReadonlySet<number> {
+  const start = cellIndexAt(grid, x, z);
+  const found = new Set<number>();
+  if (start < 0 || grid.blocked[start] !== 0) return found;
+  let edge = [start];
+  found.add(start);
+  for (let step = 0; step < metres / grid.cellSize && edge.length > 0; step++) {
+    const next: number[] = [];
+    for (const index of edge) {
+      const col = index % grid.cols;
+      for (const other of [
+        col > 0 ? index - 1 : -1,
+        col < grid.cols - 1 ? index + 1 : -1,
+        index - grid.cols,
+        index + grid.cols,
+      ]) {
+        if (other < 0 || grid.blocked[other] !== 0 || found.has(other)) continue;
+        found.add(other);
+        next.push(other);
+      }
+    }
+    edge = next;
+  }
+  return found;
+}

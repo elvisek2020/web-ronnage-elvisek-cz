@@ -78,6 +78,15 @@ export interface GameAudio {
   levelUp(): void;
   /** Own `died` (also ends combat music). */
   died(): void;
+  /**
+   * M6.5: spoken clips (paths below `audio/`) that may be needed soon, instead of the ones before; empty = none. While
+   * „Hlasy“ or the whole sound is off, nothing is downloaded until it is on again.
+   */
+  prepareSpeech(files: readonly string[]): void;
+  /** M6.5: speaks one clip and cuts off who spoke before. False = it was not heard (off, held, no file, too late, hushed). */
+  speak(file: string): Promise<boolean>;
+  /** M6.5: whoever speaks fades out. True = nothing was heard of the last one: it waited for the one before to fade. */
+  hush(): boolean;
   /** Stops everything and removes listeners (page teardown, tests). */
   dispose(): void;
 }

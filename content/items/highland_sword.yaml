@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: uncommon
 icon: sword
-visual: asset.weapon_sword
+visual: asset.weapon_highland_sword
 classes: [class.warden]
 req_level: 14
 stats: { patk: 34 }

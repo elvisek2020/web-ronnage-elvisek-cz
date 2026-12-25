@@ -2,7 +2,7 @@
  * M4.20 (docs/modules/client-host.md): the numbers below zero. Entities of the server are positive; whatever the client
  * draws itself and a click, a hover or the layout of the plates has to name takes its id from a range of its own here.
  * An id has one owner (`golden-pick-ids.test.ts`) and never goes to the server.
- * Free: -100 … -299 (planned for the chests of M6.5) and -903 … -999.
+ * Free: -903 … -999.
  */
 export interface PickIds {
   /** Id of the thing at `index` (from 0). */
@@ -24,6 +24,8 @@ const range = (first: number, count: number): PickIds => ({
 export const PICK_IDS = {
   /** The name above a waystone; only laid out, never picked. */
   waystoneLabel: range(-1, 99),
+  /** M6.5: chests beside their keepers, in the order of the keepers in the guide (`chests.ts`). */
+  chest: range(-100, 200),
   /** Order of the totems in the map (`fame/totems.ts`). */
   totem: range(-300, 200),
   /** Running number of the shown points, begins again at the end (`quest-objects.ts`). */

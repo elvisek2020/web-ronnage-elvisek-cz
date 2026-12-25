@@ -1,7 +1,7 @@
 # M6.1 (ADR 0049, docs/milestones/M6.1.md §2): placed by zones/greenhollow.yaml `npcs`.
 id: npc.guard_hynek
 name_key: npc.guard_hynek.name
-role: keeper
+role: guard
 role_key: npc.guard_hynek.role
 look:
   outfit: ranger

@@ -9,11 +9,11 @@
 Co si hráč nastaví v jednom prohlížeči, má i v druhém a v aplikaci. Bez přihlášení a bez spojení se nic nemění:
 platí kopie v prohlížeči.
 
-| Jde s hráčem                                                                                                               | Zůstává v zařízení                             |
-| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `controls` (klávesy, běh, útok kliknutím, automatické sbírání), `camera`, `view` (stavový panel, kompas, minimapa), `chat` | kvalita grafiky (`graphics`), celá obrazovka   |
-| `audio` (pět hlasitostí i s vypínači), `display` (velikost rozhraní, monitor výkonu)                                       | boti na mapě správců (`interface.showMapBots`) |
-| na postavu `tutorial` (průvodce), `tracking` (sledované úkoly), `fog` (prozkoumaná mapa)                                   |                                                |
+| Jde s hráčem                                                                                                                              | Zůstává v zařízení                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `controls` (klávesy, běh, útok kliknutím, automatické sbírání), `camera`, `view` (stavový panel, kompas, minimapa, skrytá přilba), `chat` | kvalita grafiky (`graphics`), celá obrazovka   |
+| `audio` (šest hlasitostí i s vypínači), `display` (velikost rozhraní, monitor výkonu)                                                     | boti na mapě správců (`interface.showMapBots`) |
+| na postavu `tutorial` (průvodce), `tracking` (sledované úkoly), `fog` (prozkoumaná mapa)                                                  |                                                |
 
 ## Soubory
 
@@ -73,6 +73,12 @@ neznámou část přeskočí a svoje části synchronizuje dál, s vyšším for
   s příští vlastní změnou zvuku; přijde-li dřív odpověď účtu, platí účet.
 - **Zvuk se přizpůsobí hned:** kodek píše přes obchod nastavení, `main.ts` volá `audio.setVolumes`. Před prvním gestem si
   zvuk hodnotu jen zapamatuje, `AudioContext` tím nevznikne.
+
+### Formát 2 u `view` a `audio` (M6.5)
+
+`view` má navíc `hideHead` (skrytá přilba, [client-armour.md](client-armour.md)), `audio` kanál `voice` ([hlasy](client-voice.md)). Obě části mají proto formát 2:
+otevřená stránka staršího vydání je nechá být. Záznam bez těchto polí nechá hodnoty zařízení, výchozí jsou `false` a 85 %.
+Odložený záznam jiného hráče ze stejného prohlížeče (`parked`) si místo nich vezme výchozí hodnoty, nikdy volbu toho, kdo hrál před ním.
 
 ## Jak přidat pole nebo část
 

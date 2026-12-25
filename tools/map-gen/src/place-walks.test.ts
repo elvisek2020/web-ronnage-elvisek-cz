@@ -180,6 +180,28 @@ describe('places are found on foot', () => {
   }, 60_000);
 });
 
+describe('people are found on foot (M6.5)', () => {
+  it('one walks up to everybody with the keys from most sides that are open', () => {
+    const hard: string[] = [];
+    for (const { npc, x, z } of content.zones[ZONE_ID]!.npcs) {
+      const arrived = (p: Point) =>
+        Math.hypot(p.x - x, p.z - z) <= content.balance.npc.talk_range_m;
+      let sides = 0;
+      let reached = 0;
+      for (let k = 0; k < 36; k++) {
+        const angle = (k * Math.PI) / 18;
+        const from = { x: x + 14 * Math.sin(angle), z: z + 14 * Math.cos(angle) };
+        if (closed(from.x, from.z) || shutOff(from, { x, z })) continue;
+        sides++;
+        if (keyWalk(from, arrived, { x, z }) !== null) reached++;
+      }
+      // The rest begins behind a palisade or the wall beside a gate: one goes round. Ondra on the pier has three sides.
+      if (reached < 3 || reached < sides * 0.6) hard.push(`${npc}: ${reached} of ${sides} sides`);
+    }
+    expect(hard).toEqual([]);
+  }, 60_000);
+});
+
 describe('ground that hurts', () => {
   it('lies nowhere people have to stand still: quest objects, people, stones, places of return', () => {
     const { npcs, waystones = [], respawn_points: returns = [] } = content.zones[ZONE_ID]!;

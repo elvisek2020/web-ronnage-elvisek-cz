@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: rare
 icon: hood
+look: beacon
 classes: [class.rune_mage]
 req_level: 18
 stats: { pdef: 7, mdef: 14, max_mp: 46 }

@@ -11,22 +11,24 @@
  * it was cached or the world is covered. Models turned on while the figure is on screen (`low` →
  * `medium`) keep the procedural body until the model is in.
  *
+ * M6.5: a look with `worn` pieces wears those instead of the outfit of its class and is one mesh
+ * (`wardrobe/dressed-character.ts`).
+ *
  * M4.8 (ADR 0025 §12): `setSitting` blends a seated pose in and out (`sit-pose.ts`): the GLB plays
  * idle with bent thighs, knees and spine and a lowered root, the procedural figure sits down on a
  * shortened torso. Death wins over sitting (the death clip plays standing up from the seat).
  */
-import type { CharacterClip, FigureRules, TintTarget } from '@ronnage/content-schema';
+import type { FigureRules, TintTarget } from '@ronnage/content-schema';
 import {
+  type Bone,
   Color,
   Group,
   type Material,
-  MathUtils,
   Mesh,
   MeshLambertMaterial,
   type Object3D,
   Skeleton,
   SkinnedMesh,
-  type Bone,
 } from 'three';
 import {
   cloneModel,
@@ -40,57 +42,42 @@ import {
   CHARACTER_MODEL_HEIGHT,
   proceduralSitDrop,
   type CharacterModel,
+  type ProceduralColors,
 } from '../character-model';
 import { EntityFx } from '../entity-fx';
 import { bobOffset, bobPhaseStep } from '../walk-bob';
 import { worldCovered } from '../world-cover';
-import { deadElapsedS, type LogicalClip } from './anim-state';
-import { Animator, type ClipSet } from './animator';
+import { deadElapsedS } from './anim-state';
+import { Animator } from './animator';
 import {
   clipRefCandidates,
   lookModelKey,
   multiplyColors,
   type CharacterLook,
-  type GearPiece,
 } from './appearance-render';
-import { clipForBody } from './clips';
+import { meshesOf, type AssembledCharacter, type CharacterAssets } from './assembled-character';
+import { animationAssetIds, characterClips } from './character-clips';
+import { attachGear, loadGear, patchSurface, peekGear, type LoadedGear } from './character-gear';
+import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS, setCullingSphere } from './culling';
+import { animRulesOf, figureRulesOf, STAND_IN_AFTER_S } from './figure-rules';
 import {
   OUTFIT_TINT_ATTRIBUTE,
   patchOutfitTint,
   setOutfitTint,
   type OutfitTintUniforms,
 } from './outfit-tint';
-import { mergedGear } from './gear-merge';
-import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS, setCullingSphere } from './culling';
-import { animRulesOf, figureRulesOf, STAND_IN_AFTER_S } from './figure-rules';
 import { patchShadeFill } from './shade-fill';
+import { ReadyPoseApplier } from './ready-pose';
 import { SitPoseApplier, sitBlend, sitPoseOf } from './sit-pose';
+import { dressCacheOf } from './wardrobe/dress-cache';
+import { dressKey } from './wardrobe/dressed-body';
+import { assembleDressed, dressedParts, isDressed } from './wardrobe/dressed-character';
+import { loadWorn, peekWorn } from './wardrobe/worn-parts';
 
 /** How quickly the walk bob of the procedural figure fades in/out (1/s). */
 const BOB_FADE_RATE = 10;
 /** A drawn step longer than this is a snap (spawn, teleport), not walking (m). */
 const SNAP_M = 2;
-
-/** Everything a character model needs, loaded. */
-export interface CharacterAssets {
-  readonly body: LoadedModel;
-  readonly parts: readonly LoadedModel[];
-  readonly gear: readonly { readonly piece: GearPiece; readonly model: LoadedModel }[];
-  /** Animation asset id -> loaded animation set. */
-  readonly animations: ReadonlyMap<string, LoadedModel>;
-}
-
-export interface AssembledCharacter {
-  /** Body clone root (skeleton owner) with parts and gear attached; feet at y = 0, facing +Z. */
-  readonly object: Group;
-  readonly materials: readonly Material[];
-  readonly clips: ClipSet;
-  /** Number of meshes (draw calls without shadows). */
-  readonly meshCount: number;
-  /** Re-tints the materials by role. */
-  setTints(tints: Readonly<Record<TintTarget, string>>): void;
-  dispose(): void;
-}
 
 const TINTED_ROLES: ReadonlySet<string> = new Set<TintTarget>(['skin', 'hair', 'outfit']);
 
@@ -100,14 +87,6 @@ function bonesByName(root: Object3D): Map<string, Bone> {
     if ((node as Bone).isBone && !bones.has(node.name)) bones.set(node.name, node as Bone);
   });
   return bones;
-}
-
-function meshesOf(root: Object3D): Mesh[] {
-  const meshes: Mesh[] = [];
-  root.traverse((node) => {
-    if (node instanceof Mesh) meshes.push(node as Mesh);
-  });
-  return meshes;
 }
 
 /**
@@ -129,18 +108,6 @@ export function rebindToBody(mesh: SkinnedMesh, bones: ReadonlyMap<string, Bone>
     mesh.bindMatrix,
   );
   return true;
-}
-
-/** The logical clips of a character (attack = the class attack clip). */
-export function characterClipNames(look: CharacterLook): Record<LogicalClip, CharacterClip> {
-  return {
-    idle: 'idle',
-    walk: 'walk',
-    run: 'run',
-    attack: look.attackClip,
-    hit: 'hit',
-    death: 'death',
-  };
 }
 
 /** Builds the model of a look from loaded assets (three.js only, no I/O). */
@@ -166,22 +133,9 @@ export function assembleCharacter(
     }
   }
 
-  for (const { piece, model } of assets.gear) {
-    const socket = bones.get(piece.mount.socket);
-    if (!socket) continue;
-    const gear = cloneModel(mergedGear(model));
-    const [x, y, z] = piece.mount.position;
-    const [rx, ry, rz] = piece.mount.rotation_deg;
-    gear.position.set(x, y, z);
-    gear.rotation.set(MathUtils.degToRad(rx), MathUtils.degToRad(ry), MathUtils.degToRad(rz));
-    gear.scale.setScalar(piece.mount.scale);
-    gear.traverse((node) => {
-      if (node instanceof Mesh) node.userData.role = 'gear';
-    });
-    socket.add(gear);
-  }
+  const hanging = attachGear(object, bones, assets.gear);
 
-  // Materials by role: a material shared by meshes of different roles is split per role (outfit
+  // Materials by role: a material shared by meshes of different roles is split per role (cloth
   // materials also per presence of the cloth mask attribute, which picks the shader variant).
   const rules = figureRulesOf(catalog);
   const recolour = rules.outfit_tint_strength !== undefined;
@@ -193,7 +147,7 @@ export function assembleCharacter(
   for (const mesh of meshes) {
     const role = typeof mesh.userData.role === 'string' ? mesh.userData.role : 'outfit';
     const hasMask = role === 'outfit' && mesh.geometry.hasAttribute(OUTFIT_TINT_ATTRIBUTE);
-    const key = hasMask ? `${role}:mask` : role;
+    const key = hasMask ? 'outfit:mask' : role;
     const register = (material: Material): Material => {
       keyOf.set(material, key);
       materials.push(material);
@@ -232,6 +186,8 @@ export function assembleCharacter(
   for (const material of materials) {
     if (material instanceof MeshLambertMaterial) patchShadeFill(material);
   }
+  // M6.5: weapons and shields with an atlas have the surface of armour, on top of everything else.
+  for (const mesh of meshes) patchSurface(mesh);
 
   const setTints = (tints: Readonly<Record<TintTarget, string>>): void => {
     for (const [role, list] of byRole) {
@@ -254,23 +210,7 @@ export function assembleCharacter(
   };
   setTints(look.tints);
 
-  // Clips: the shared animation sets, adapted to this body.
-  // The class override first (M4.3.1 §6.2), the shared clip when the override is unavailable.
-  const clips: ClipSet = {};
-  const visuals = catalog.visuals.characters;
-  for (const [logical, name] of Object.entries(characterClipNames(look)) as [
-    LogicalClip,
-    CharacterClip,
-  ][]) {
-    for (const ref of clipRefCandidates(visuals, look.classId, name)) {
-      const source = assets.animations.get(ref.asset);
-      const clip = source?.animations.find((candidate) => candidate.name === ref.clip);
-      if (!source || !clip) continue;
-      clips[logical] = clipForBody(assets.body.scene, source.scene, clip);
-      break;
-    }
-  }
-
+  const clips = characterClips(look, assets.body, assets.animations, catalog);
   let disposed = false;
   return {
     object,
@@ -278,6 +218,7 @@ export function assembleCharacter(
     clips,
     meshCount: meshes.length,
     setTints,
+    steady: () => hanging.steady(),
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -286,16 +227,6 @@ export function assembleCharacter(
       disposeClone(object);
     },
   };
-}
-
-/** Animation asset ids a look may use (class overrides and shared clips), in first-use order. */
-export function animationAssetIds(look: CharacterLook, catalog: RenderCatalog): string[] {
-  const visuals = catalog.visuals.characters;
-  const ids = new Set<string>();
-  for (const name of Object.values(characterClipNames(look))) {
-    for (const ref of clipRefCandidates(visuals, look.classId, name)) ids.add(ref.asset);
-  }
-  return [...ids];
 }
 
 /** Loads every asset of a look; rejects when a required one (body, outfit, idle clip) fails. */
@@ -311,20 +242,18 @@ export async function loadCharacterAssets(
   // The shared idle set is required; class overrides are optional (they fall back to it).
   const idleAsset = visuals.animations.idle.asset;
   const required = new Set(look.required);
+  const bodyModel = registry.model(look.body);
 
-  const [body, parts, gear, animations] = await Promise.all([
-    registry.model(look.body),
-    Promise.all(
-      look.parts.map((id) =>
-        required.has(id) ? registry.model(id) : optional(registry.model(id)),
-      ),
-    ),
-    Promise.all(
-      look.gear.map(async (piece) => {
-        const model = await optional(registry.model(piece.assetId));
-        return model ? { piece, model } : null;
-      }),
-    ),
+  const [body, clothes, gear, animations] = await Promise.all([
+    bodyModel,
+    look.worn
+      ? loadWorn(look.worn, look.parts, registry, bodyModel)
+      : Promise.all(
+          look.parts.map((id) =>
+            required.has(id) ? registry.model(id) : optional(registry.model(id)),
+          ),
+        ).then((parts) => ({ parts: parts.filter((part) => part !== null), pieces: [] })),
+    Promise.all(look.gear.map((piece) => loadGear(piece, registry))),
     Promise.all(
       animationIds.map(async (id) => {
         const model = await (id === idleAsset ? registry.model(id) : optional(registry.model(id)));
@@ -340,8 +269,9 @@ export async function loadCharacterAssets(
   if (!idle) throw new Error(`idle clip ${visuals.animations.idle.clip} missing`);
   return {
     body,
-    parts: parts.filter((part): part is LoadedModel => part !== null),
-    gear: gear.filter((entry): entry is NonNullable<typeof entry> => entry !== null),
+    parts: clothes.parts,
+    worn: clothes.pieces,
+    gear: gear.filter((entry) => entry !== null),
     animations: sets,
   };
 }
@@ -355,17 +285,19 @@ function peekCharacterAssets(
   if (look.body === null) return null;
   const body = registry.peekModel(look.body);
   if (!body) return null;
+  const worn = look.worn ? peekWorn(look.worn, look.parts, registry, body) : null;
+  if (look.worn && !worn) return null;
   const parts: LoadedModel[] = [];
-  for (const id of look.parts) {
+  for (const id of worn ? [] : look.parts) {
     const part = registry.peekModel(id);
     if (!part) return null;
     parts.push(part);
   }
-  const gear: { piece: GearPiece; model: LoadedModel }[] = [];
+  const gear: LoadedGear[] = [];
   for (const piece of look.gear) {
-    const model = registry.peekModel(piece.assetId);
-    if (!model) return null;
-    gear.push({ piece, model });
+    const loaded = peekGear(piece, registry);
+    if (!loaded) return null;
+    gear.push(loaded);
   }
   const animations = new Map<string, LoadedModel>();
   for (const id of animationAssetIds(look, catalog)) {
@@ -373,7 +305,23 @@ function peekCharacterAssets(
     if (!model) return null;
     animations.set(id, model);
   }
-  return { body, parts, gear, animations };
+  return { body, parts: worn?.parts ?? parts, worn: worn?.pieces ?? [], gear, animations };
+}
+
+/** M6.5: whoever wears pieces is one mesh; the first one in those clothes joins it, which takes a while. */
+function needsJoining(assets: CharacterAssets, registry: AssetRegistry): boolean {
+  return isDressed(assets) && !dressCacheOf(registry).has(dressKey(dressedParts(assets)));
+}
+
+function assemble(
+  look: CharacterLook,
+  assets: CharacterAssets,
+  registry: AssetRegistry,
+  catalog: RenderCatalog,
+): AssembledCharacter {
+  return isDressed(assets)
+    ? assembleDressed(look, assets, catalog, dressCacheOf(registry))
+    : assembleCharacter(look, assets, catalog);
 }
 
 export interface CharacterFigureOptions {
@@ -385,6 +333,8 @@ export interface CharacterFigureOptions {
   readonly shadows?: boolean;
   /** Called when the GLB model was swapped in (or out), M4.15: also when the fallback appears. */
   readonly onModelChange?: () => void;
+  /** M6.5: a class that strikes holds its weapon up for the viewer (`rules.ready_pose`; lobby, character window). */
+  readonly showWeapon?: boolean;
   /** M4.15: may a late model fade in? No = at once (a figure without a frame loop). Default yes. */
   readonly fade?: () => boolean;
 }
@@ -428,6 +378,12 @@ export class CharacterFigure {
   /** M4.8: blend weight of the seated pose (0 standing … 1 seated). */
   private sitWeight = 0;
   private sitPose: SitPoseApplier | null = null;
+  private readyPose: ReadyPoseApplier | null = null;
+  /**
+   * M6.5: the model that was just replaced and the updates it has left. Its materials go only after the new ones were
+   * drawn: a material nobody uses takes its shader along, and the only person around would compile it again.
+   */
+  private outgoing: { readonly model: AssembledCharacter; updates: number } | null = null;
 
   constructor(
     look: CharacterLook,
@@ -539,6 +495,7 @@ export class CharacterFigure {
 
   update(dtS: number, nowMs: number, frame: FigureFrame): void {
     this.lastNowMs = nowMs;
+    if (this.outgoing && --this.outgoing.updates <= 0) this.freeOutgoing();
     if (this.waiting && (this.waitedS += dtS) >= STAND_IN_AFTER_S) this.setWaiting(false);
     // M4.8: death wins over sitting (the corpse lies where the figure stood up from).
     const pose = sitPoseOf(this.rules);
@@ -552,6 +509,8 @@ export class CharacterFigure {
       const full = frame.full || wasSeated || this.sitWeight > 0;
       this.animator.update(dtS, nowMs, speed, this.dead, full);
       this.sitPose?.apply(this.sitWeight);
+      this.readyPose?.apply();
+      this.model.steady();
       this.modelFx.apply(nowMs);
       return;
     }
@@ -577,6 +536,7 @@ export class CharacterFigure {
     this.disposed = true;
     this.loading += 1;
     this.dropModel();
+    this.freeOutgoing();
     this.procedural.dispose();
     this.root.removeFromParent();
   }
@@ -589,25 +549,38 @@ export class CharacterFigure {
       return;
     }
     const look = this.look;
+    const wanted = () => token === this.loading && !this.disposed;
     const ready = peekCharacterAssets(look, registry, catalog);
-    if (ready) {
-      this.showModel(assembleCharacter(look, ready, catalog), false);
+    if (ready && !needsJoining(ready, registry)) {
+      this.showModel(assemble(look, ready, registry, catalog), false);
       return;
     }
-    loadCharacterAssets(look, registry, catalog).then(
-      (assets) => {
-        if (token !== this.loading || this.disposed) return;
-        // A changed look replaces the shown model without a fade (no flicker).
-        this.showModel(assembleCharacter(this.look, assets, catalog), this.waiting);
-      },
-      () => {
+    (ready ? Promise.resolve(ready) : loadCharacterAssets(look, registry, catalog))
+      .then(async (assets) => {
+        if (!wanted()) return;
+        const show = () => {
+          let model: AssembledCharacter;
+          try {
+            // Tints may have changed meanwhile.
+            model = assemble(this.look, assets, registry, catalog);
+          } catch (error) {
+            // eslint-disable-next-line no-console -- files that load but do not fit together: a broken build
+            console.warn(`[figure] ${lookModelKey(look)}: ${String(error)}`);
+            throw error;
+          }
+          // A changed look replaces the shown model without a fade.
+          this.showModel(model, this.waiting);
+        };
+        if (needsJoining(assets, registry)) await dressCacheOf(registry).queue.run(show, wanted);
+        else show();
+      })
+      .catch(() => {
         // Logged once by the registry; the procedural figure is the fallback.
-        if (token !== this.loading || this.disposed) return;
+        if (!wanted()) return;
         const appeared = this.waiting;
         this.dropModel();
         if (appeared) this.options.onModelChange?.();
-      },
-    );
+      });
   }
 
   private setWaiting(waiting: boolean): void {
@@ -615,8 +588,13 @@ export class CharacterFigure {
     this.procedural.root.visible = !waiting && this.model === null;
   }
 
+  private freeOutgoing(): void {
+    this.outgoing?.model.dispose();
+    this.outgoing = null;
+  }
+
   private showModel(model: AssembledCharacter, late: boolean): void {
-    this.dropModel(false);
+    this.dropModel(true);
     model.setTints(this.look.tints);
     this.model = model;
     this.animator = new Animator(model.object, model.clips, animRulesOf(this.rules), {
@@ -624,6 +602,7 @@ export class CharacterFigure {
     });
     this.modelFx = new EntityFx(model.object, model.materials, { fade: false, motion: false });
     this.sitPose = new SitPoseApplier(model.object, sitPoseOf(this.rules));
+    this.readyPose = this.readyPoseOf(model.object);
     this.modelFx.setDead(this.dead, 0, this.proceduralFx.deadSinceMs);
     this.root.add(model.object);
     this.setWaiting(false);
@@ -632,7 +611,17 @@ export class CharacterFigure {
     // First pose right away (no T-pose frame), seated when the figure already sits.
     this.animator.update(0, 0, 0, this.dead, true);
     this.sitPose.apply(this.sitWeight);
+    this.readyPose?.apply();
+    model.steady();
     this.options.onModelChange?.();
+  }
+
+  private readyPoseOf(object: Object3D): ReadyPoseApplier | null {
+    const { appearance, attackClip, gear } = this.look;
+    const pose = this.rules.ready_pose?.[appearance.body ?? ''];
+    const strikes =
+      attackClip === 'attack_melee' && gear.some(({ mount }) => mount.socket === 'hand_r');
+    return this.options.showWeapon && pose && strikes ? new ReadyPoseApplier(object, pose) : null;
   }
 
   /** Seconds since death for a model swapped in now (null alive, Infinity when unknown). */
@@ -652,33 +641,36 @@ export class CharacterFigure {
     });
   }
 
-  private dropModel(notify = true): void {
+  /** `replaced` = the next model is there already. */
+  private dropModel(replaced = false): void {
     if (!this.model) {
       this.setWaiting(false);
       return;
     }
     this.animator?.dispose();
-    this.model.dispose();
+    if (replaced) {
+      this.freeOutgoing();
+      this.model.object.removeFromParent();
+      // Updates come before the picture: the one after the next picture frees it.
+      this.outgoing = { model: this.model, updates: 2 };
+    } else this.model.dispose();
     this.model = null;
     this.animator = null;
     this.modelFx = null;
     this.sitPose = null;
+    this.readyPose = null;
     this.setWaiting(false);
-    if (notify) this.options.onModelChange?.();
+    if (!replaced) this.options.onModelChange?.();
   }
 }
 
 /** Colours of the procedural figure for a look. */
-export function proceduralColorsOf(look: CharacterLook): {
-  classColor: string;
-  outfitTint: string;
-  skin: string;
-  hair: string | null;
-} {
+export function proceduralColorsOf(look: CharacterLook): ProceduralColors {
   return {
     classColor: look.classColor,
     outfitTint: look.tints.outfit,
     skin: look.tints.skin,
     hair: look.hasHair ? look.tints.hair : null,
+    ...(look.worn ? { armour: look.worn.low } : {}),
   };
 }

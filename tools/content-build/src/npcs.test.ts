@@ -92,17 +92,17 @@ describe('people, dialogues and shops (M6)', () => {
     ]);
   }, 60_000);
 
-  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4) and the camp in the alder wood (1), twenty-eight with a shop', async () => {
+  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4), the camp in the alder wood (1) and M6.5 (nine of the watch, five who walk), twenty-nine with a shop', async () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(formatIssues(result.issues));
     const { bundle } = result;
-    expect(Object.keys(bundle.npcs)).toHaveLength(42);
-    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(42);
+    expect(Object.keys(bundle.npcs)).toHaveLength(56);
+    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(56);
     const shops = Object.values(bundle.npcs).flatMap((npc) => npc.shop ?? []);
     expect([...new Set(shops)].sort()).toEqual(Object.keys(bundle.shops).sort());
     // M4.17: Kramářka Salomena sells the same as Zvěd Vít (`shop.ferry_trader`), the only shared shop.
-    expect(shops).toHaveLength(28);
-    expect(new Set(shops).size).toBe(27);
+    expect(shops).toHaveLength(29);
+    expect(new Set(shops).size).toBe(28);
     // The beacon tier has one shop (ADR 0050).
     const beacon = Object.values(bundle.shops).filter((shop) =>
       shop.stock.some((entry) => entry.item.startsWith('item.beacon_')),
@@ -191,10 +191,12 @@ describe('people, dialogues and shops (M6)', () => {
         '\n',
       ),
     ).toEqual(['npcs/smith_radim.yaml shop: no option of dialogue.smith_radim opens the shop']);
-    const line = 'Kovadlina je teplá. Co to bude?';
+    // An answer, not a greeting: those are recorded and may not change without a new recording (M6.5).
+    const line =
+      'Nedívej se na lesk. Podívej se na útok a na úroveň, od které se dá zbraň unést. Věci, které najdeš u zvěře na pasekách, bývají lepší než moje. Jenže moje jsou tady hned.';
     expect(await issuesWith('i18n/cs.yaml', line, 'á'.repeat(240))).toEqual([]);
     expect(await issuesWith('i18n/cs.yaml', line, 'á'.repeat(241))).toEqual([
-      'dialogues/smith_radim.yaml nodes.again.text_key: "npc_text.smith_radim.again" has 241 characters in i18n/cs.yaml (max 240)',
+      'dialogues/smith_radim.yaml nodes.edge.text_key: "npc_text.smith_radim.a_edge" has 241 characters in i18n/cs.yaml (max 240)',
     ]);
   }, 60_000);
 
@@ -204,7 +206,7 @@ describe('people, dialogues and shops (M6)', () => {
       (await issuesWith(zone, `npc.${npc}, ${from},`, `npc.${npc}, ${to},`)).map((issue) =>
         issue.replace(/^zones\/greenhollow\.yaml npcs\.\d+: /, ''),
       );
-    // Next to the waystone of Lipovec (70, 128), next to the spawn (60, 140), next to Božena.
+    // Next to the waystone of Lipovec (70, 128), next to the spawn (60, 140), next to Vesna.
     expect(await move('keeper_alzbeta', 'x: 75, z: 125.5', 'x: 73, z: 129')).toEqual([
       'npc.keeper_alzbeta is 3.2 m from waystone "lipovec" (min 4.5 m)',
     ]);
@@ -212,9 +214,9 @@ describe('people, dialogues and shops (M6)', () => {
       'npc.keeper_alzbeta is 2.0 m from the spawn point (min 3 m)',
       'npc.keeper_alzbeta is 2.0 m from respawn point "lipovec" (min 3 m)',
     ]);
-    // The later of the two in the list gets the message (Božena comes after Radim).
-    expect(await move('smith_radim', 'x: 51.5, z: 144.5', 'x: 57, z: 146')).toEqual([
-      'npc.armourer_bozena is 2.5 m from npc.smith_radim (min 4 m)',
+    // The later of the two in the list gets the message (Vesna comes after Radim).
+    expect(await move('smith_radim', 'x: 43.5, z: 153', 'x: 52, z: 118')).toEqual([
+      'npc.herbalist_vesna is 2.5 m from npc.smith_radim (min 4 m)',
     ]);
     // A merchant in the wild, a keeper too close to aggressive mobs.
     expect(await move('shepherd_zdena', 'x: 204, z: 315', 'x: 204, z: 330')).toEqual([

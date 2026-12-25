@@ -5,6 +5,7 @@ type: armor
 slot: legs
 rarity: uncommon
 icon: legs_hide
+look: guild
 req_level: 6
 stats: { pdef: 5, mdef: 2 }
 price: 310

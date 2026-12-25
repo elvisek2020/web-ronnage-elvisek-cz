@@ -26,6 +26,7 @@ import {
 } from '@ronnage/loadtest/kit';
 import { areaAt } from '@ronnage/shared';
 import { withoutRareHunts } from '../rare';
+import { withoutWalkers } from '../walkers';
 
 /** Half extents, like a rectangle; a round spawn has both equal to its radius. */
 export interface Ground extends Point {
@@ -104,7 +105,7 @@ export class LifeWorld {
   private readonly invaded: ReadonlyMap<string, Rect>;
 
   constructor(bundle: ContentBundle, zoneId: string, rules: BotsLife) {
-    const content = withoutRareHunts(bundle);
+    const content = withoutWalkers(withoutRareHunts(bundle));
     this.zoneId = zoneId;
     this.rules = rules;
     const grid = botGridFor(content, zoneId);
@@ -185,13 +186,17 @@ export class LifeWorld {
       ...zone.areas.filter((area) => area.kind === 'landmark').map((area) => place(middle(area))),
     ].filter((at) => this.near(at, 6, () => 0.5) !== null);
     this.towns = this.townAreas.map((area) => place(middle(area)));
-    this.people = zone.npcs.map((npc) => ({
-      ...place(npc),
-      npcId: npc.npc,
-      trader: content.npcs[npc.npc]?.shop !== undefined,
-    }));
+    // Nobody visits people who walk (M6.5): a bot would hold them, and the road belongs to players. Their stops stay free.
+    this.people = zone.npcs
+      .filter(({ route }) => !route)
+      .map((npc) => ({
+        ...place(npc),
+        npcId: npc.npc,
+        trader: content.npcs[npc.npc]?.shop !== undefined,
+      }));
     this.clickable = [
       ...this.people,
+      ...zone.npcs.flatMap(({ route }) => route?.stops ?? []),
       ...(zone.waystones ?? []),
       ...(content.quests?.objects ?? []).flatMap((object) => object.points),
     ].map(({ x, z }) => ({ x, z }));

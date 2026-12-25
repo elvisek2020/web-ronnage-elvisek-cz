@@ -226,6 +226,10 @@ export const LEDGER_REASONS = [
   'shop_sell',
   'shop_buyback',
   'quest_reward',
+  // M6.5 (ADR 0083, migration 0018_m6_5_chests): between a bag and a chest, and inside a chest.
+  'chest_put',
+  'chest_take',
+  'chest_move',
 ] as const;
 export type LedgerReason = (typeof LEDGER_REASONS)[number];
 
@@ -234,19 +238,48 @@ export const LEDGER_ROW_OPS = ['create', 'delete', 'qty', 'move', 'currency'] as
 export type LedgerRowOp = (typeof LEDGER_ROW_OPS)[number];
 
 /**
+ * M6.5 (ADR 0083): a chest, of ONE character (`character_id`, only its own) or of an account
+ * (`account_id`, shared by all its characters). Created at the first opening. `revision` +1 per committed
+ * change = the guard of a move planned on an older picture. Money lies only in a shared chest. Lock
+ * order for ever: `character` row, then ONE `item_chest` row; a move never touches the account row.
+ */
+export const itemChest = pgTable(
+  'item_chest',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    characterId: uuid('character_id').references(() => character.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id').references(() => account.id, { onDelete: 'cascade' }),
+    revision: integer('revision').notNull().default(0),
+    currency: bigint('currency', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('item_chest_character_id_uq').on(table.characterId),
+    unique('item_chest_account_id_uq').on(table.accountId),
+    check('item_chest_owner_ck', sql`num_nonnulls(${table.characterId}, ${table.accountId}) = 1`),
+    check(
+      'item_chest_currency_ck',
+      sql`${table.currency} >= 0 and (${table.accountId} is not null or ${table.currency} = 0)`,
+    ),
+  ],
+);
+
+/**
  * M5 (ADR 0027): one item stack of a character in a bag place (`bag:<n>`) or on the paper doll
- * (`equip:<slot>`), slot key format of @ronnage/shared. Written ONLY by the InventoryService inside
- * its transaction, which holds the character row lock, so rows need no `version` (the character's
- * `inventory_version` is the optimistic guard). `tmp:<id>` slots exist only inside a transaction
+ * (`equip:<slot>`), slot key format of @ronnage/shared, or (M6.5) in a place `chest:<n>` of a chest;
+ * exactly one of `character_id` and `chest_id` is set, and a thing that changes hands keeps its row and
+ * id. Written ONLY by the InventoryService inside its transaction, which holds the lock of the
+ * character row (and of the chest), so rows need no `version` (the character's `inventory_version` and
+ * the chest's `revision` are the optimistic guards). `tmp:<id>` slots exist only inside a transaction
  * (swaps under the unique index). Destroyed stacks are deleted; `item_ledger` keeps their history.
  */
 export const itemInstance = pgTable(
   'item_instance',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    characterId: uuid('character_id')
-      .notNull()
-      .references(() => character.id, { onDelete: 'cascade' }),
+    characterId: uuid('character_id').references(() => character.id, { onDelete: 'cascade' }),
+    /** M6.5: the chest it lies in; null = a character has it. */
+    chestId: uuid('chest_id').references(() => itemChest.id, { onDelete: 'cascade' }),
     /** Content id (`item.oak_cudgel`). */
     itemId: text('item_id').notNull(),
     qty: integer('qty').notNull(),
@@ -258,10 +291,17 @@ export const itemInstance = pgTable(
   },
   (table) => [
     uniqueIndex('item_instance_character_slot_uq').on(table.characterId, table.slot),
+    uniqueIndex('item_instance_chest_slot_uq')
+      .on(table.chestId, table.slot)
+      .where(sql`${table.chestId} is not null`),
     check('item_instance_qty_ck', sql`${table.qty} >= 1`),
     check(
       'item_instance_slot_ck',
-      sql`${table.slot} ~ '^(bag:(0|[1-9][0-9]?)|equip:(right_hand|left_hand|head|chest|legs|hands|feet)|tmp:.+)$'`,
+      sql`${table.slot} ~ '^(bag:(0|[1-9][0-9]?)|equip:(right_hand|left_hand|head|chest|legs|hands|feet)|chest:(0|[1-9][0-9]?)|tmp:.+)$'`,
+    ),
+    check(
+      'item_instance_owner_ck',
+      sql`(${table.characterId} is not null and ${table.chestId} is null and ${table.slot} !~ '^chest:') or (${table.characterId} is null and ${table.chestId} is not null and ${table.slot} ~ '^(chest|tmp):')`,
     ),
   ],
 );
@@ -270,7 +310,10 @@ export const itemInstance = pgTable(
  * M5 (ADR 0027): append-only audit of every item and currency movement. One InventoryService
  * transaction = one `tx_id` with one row per `LedgerEntry` (@ronnage/shared `applyInventoryOps`).
  * Per character and item the sum of `qty_delta` equals the quantity held, the sum of
- * `currency_delta` equals `character.currency` (DB test + `inventory verify` CLI). A trigger in
+ * `currency_delta` equals `character.currency` (DB test + `inventory verify` CLI). M6.5: a row with
+ * `chest_id` belongs to the side of that chest, so EVERY sum of a character needs `chest_id is null`;
+ * per chest the sums equal what lies in it, and the rows of one `chest_*` transaction add up to zero.
+ * `character_id` is always who did it. A trigger in
  * migration 0007 rejects UPDATE, DELETE and TRUNCATE. No foreign keys (the audit outlives
  * characters and items).
  */
@@ -290,15 +333,20 @@ export const itemLedger = pgTable(
     toSlot: text('to_slot'),
     /** Loot key (`<room instance>:<drop entity>`), `gm:<audit id>`, … (null when none). */
     sourceRef: text('source_ref'),
+    /** M6.5: the row belongs to the side of this chest; null = to the character. */
+    chestId: uuid('chest_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('item_ledger_character_id_id_idx').on(table.characterId, table.id),
     index('item_ledger_tx_id_idx').on(table.txId),
     index('item_ledger_created_at_idx').on(table.createdAt),
+    index('item_ledger_chest_id_id_idx')
+      .on(table.chestId, table.id)
+      .where(sql`${table.chestId} is not null`),
     check(
       'item_ledger_reason_ck',
-      sql`${table.reason} in ('loot', 'equip', 'unequip', 'move', 'destroy', 'use', 'gm_grant', 'starter_kit', 'event_reward', 'shop_buy', 'shop_sell', 'shop_buyback', 'quest_reward')`,
+      sql`${table.reason} in ('loot', 'equip', 'unequip', 'move', 'destroy', 'use', 'gm_grant', 'starter_kit', 'event_reward', 'shop_buy', 'shop_sell', 'shop_buyback', 'quest_reward', 'chest_put', 'chest_take', 'chest_move')`,
     ),
     check('item_ledger_op_ck', sql`${table.op} in ('create', 'delete', 'qty', 'move', 'currency')`),
   ],

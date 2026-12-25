@@ -54,6 +54,8 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 - **Pořadí sledovaných** (`trackedOrder`, čisté): úkol, na který hráč klikl (`picked`, uložené), k odevzdání, příběh,
   ostatní podle přijetí. Přijetí příběhu nebo nový úkol k odevzdání klik zruší. Mapy, kompas a řádek u cestovního kamene berou totéž pořadí
   z `leads()` (bez sledovaných úkolů další krok příběhu) a ukazují na první, u kterého postava ještě nestojí.
+- **Člověk, který chodí (M6.5):** cíl jde s ním, i když se deník nezmění. Nápověda na něj má v katalogu `npc` a `withWalkers` jí po načtení dá živé `x` a `z`, takže tracker, kompas,
+  minimapa ani atlas o chodcích nevědí. Slova řeknou trasu („Posel Bohouš, mezi Lipovcem a Rákosnou“), ne ves, kterou zrovna prochází. Kdo si cíl opíše (`{...target}`), má místo té chvíle.
 - **Jedna značka na cíl:** `runningMark(druh, připraveno)` v `@ronnage/shared`: běžící příběh `main_run` (zlatý obrys
   s kosočtvercem), vedlejší `active` (obrys), zakázka `daily_run` (obrys květu), `ready` jen u skutečného odevzdání. Stejnou
   má tracker, seznam, malá mapa, minimapa, kompas, atlas i člověk, se kterým se má mluvit (`npcMark`).
@@ -66,11 +68,11 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 - Úkoly stojí na záložce „Úkoly“ (M4.20, [client-npc.md](client-npc.md)): k odevzdání, k převzetí, a šedě bez tlačítka rozdělané a „Od úrovně N“ (jen když chybí
   pouze úroveň). Kam který patří, říká `PLACE` v `quests/dialogue-rows.ts`; uvnitř je pořadí příběh, vedlejší, zakázky (`QUEST_GROUP`).
 - Stránky se kreslí vpravo od záložek (`DialogueHost.openPage`), mají jednu velikost, dlouhý text se posouvá
-  na listu. `Enter` = zlaté tlačítko (i z vybrané karty), šipky vybírají odměnu, `Esc` jde zpět, `1`–`3` jsou záložky.
+  na listu. Zlaté tlačítko tiskne klávesa akce `pickup` (`F`, stojí na něm: `DialogueHost.confirmKey`), mezerník i `Enter` (i z vybrané karty), šipky vybírají odměnu, `Esc` jde zpět, `1`–`3` jsou záložky (u správce truhel i `4`).
 - U volby není nic předem vybrané; tlačítko do té doby říká „Vyber si odměnu“. Nabízí se jen to, co povolání
   unese (`rewardChoice`); jediný takový kus je mezi jistými odměnami a zpráva `choice` se neposílá.
 - Po přijetí řekne postava text `progress` na stejné stránce: „Úkol přijat“, „Co dál“ (značka, krok, vzdálenost a směr) a zlaté
-  „Vyrazit“ (`Enter`), které rozhovor ukončí (`DialogueHost.leave`). Má-li pro hráče ještě něco nového nebo k odevzdání (u přijaté
+  „Vyrazit“ (`F`), které rozhovor ukončí (`DialogueHost.leave`). Má-li pro hráče ještě něco nového nebo k odevzdání (u přijaté
   zakázky i další zakázky), jde zpět na záložku „Úkoly“. Po odevzdání **příběhu** se otevře nabídka dalšího příběhového úkolu
   téže postavy (`next`); po vedlejším úkolu a zakázce vždy záložka „Úkoly“ (M4.17). `bag_full` napíše důvod vedle tlačítka a nabídne „Otevřít batoh“.
 - Po návratu ze stránky (odevzdání, nabídka, `Esc`) řekne postava větu `.again`, nikdy znovu tu z prvního setkání

@@ -56,6 +56,259 @@ gear:
     { socket: hand_l, position: [0.03, -0.06, 0], rotation_deg: [90, -90, 0], scale: 1 }
   asset.shield_crest:
     { socket: hand_l, position: [0.03, -0.06, 0], rotation_deg: [90, -90, 0], scale: 1 }
+  # M6.5: one model per item (docs/modules/client-armour.md). The numbers belong to these models: the bend
+  # of the staffs and the lean of the weapons are part of the files. `texture` = the atlas they share.
+  # Weapons of the warden: the fist of the slender body sits 29 mm nearer to the wrist.
+  asset.weapon_oak_cudgel:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_iron_studded_club:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_boar_tusk_mace:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_stoneshell_maul:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_guild_mace:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_glade_mace:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_lakeside_axe:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_ridge_mace:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_highland_sword:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_ashen_mace:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_beacon_hammer:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  asset.weapon_ninth_voice_mace:
+    socket: hand_r
+    position: [-0.025, 0.085, 0.01]
+    rotation_deg: [58, 0, -24]
+    texture: asset.tex_wear_weapons
+    by_body: { slender: { position: [-0.022, 0.056, 0.005], rotation_deg: [52, 0, -24] } }
+  # Shields like the round one; the shell shield came with the weapons and shares their atlas.
+  asset.shield_buckler:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_hide:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_guild:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_glade:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_lakeside:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_ridge:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_highland:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_ashen:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_beacon:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_warden
+  asset.shield_stoneshell:
+    socket: hand_l
+    position: [0.03, -0.06, 0]
+    rotation_deg: [90, -90, 0]
+    texture: asset.tex_wear_weapons
+  # Staffs stand upright in the idle pose of the mage, one mount for both bodies.
+  asset.apprentice_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.ashwood_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.weaver_silk_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.runecarved_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.guild_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.glade_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.lakeside_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.ridge_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.highland_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.ashen_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.beacon_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  asset.ninth_voice_staff:
+    socket: hand_r
+    position: [0.002, 0.09, 0.045]
+    rotation_deg: [-11.4, 2.1, -172.3]
+    texture: asset.tex_wear_staffs
+  # Foci: held by a grip, hovering beside the hand, or hanging on a cord through the fist (`hang`).
+  asset.guild_focus:
+    socket: hand_l
+    position: [0.018, 0.085, -0.004]
+    rotation_deg: [-89.6, -1.7, 101.8]
+    scale: 1.15
+    texture: asset.tex_wear_staffs
+  asset.lakeside_focus:
+    socket: hand_l
+    position: [0.018, 0.085, -0.004]
+    rotation_deg: [-89.6, -1.7, 101.8]
+    scale: 1.15
+    texture: asset.tex_wear_staffs
+  asset.highland_focus:
+    socket: hand_l
+    position: [0.018, 0.085, -0.004]
+    rotation_deg: [-89.6, -1.7, 101.8]
+    scale: 1.15
+    texture: asset.tex_wear_staffs
+  asset.beacon_focus:
+    socket: hand_l
+    position: [0.018, 0.085, -0.004]
+    rotation_deg: [-89.6, -1.7, 101.8]
+    scale: 1.15
+    texture: asset.tex_wear_staffs
+  asset.glade_focus:
+    socket: hand_l
+    position: [-0.082, 0.13, -0.133]
+    rotation_deg: [-69.2, -9.9, 147.3]
+    scale: 1.28
+    texture: asset.tex_wear_staffs
+  asset.ridge_focus:
+    socket: hand_l
+    position: [-0.082, 0.13, -0.133]
+    rotation_deg: [-69.2, -9.9, 147.3]
+    scale: 1.28
+    texture: asset.tex_wear_staffs
+  asset.ashen_focus:
+    socket: hand_l
+    position: [-0.082, 0.13, -0.133]
+    rotation_deg: [-69.2, -9.9, 147.3]
+    scale: 1.28
+    texture: asset.tex_wear_staffs
+  asset.willow_charm:
+    socket: hand_l
+    position: [-0.014, 0.08, 0.01]
+    rotation_deg: [-62.9, -70.9, 144.1]
+    texture: asset.tex_wear_staffs
+    hang: { yaw_deg: 50, out_deg: 4 }
+    by_body:
+      slender:
+        position: [-0.03, 0.068, 0.006]
+        rotation_deg: [-37.1, -73.9, 171.7]
+        hang: { yaw_deg: 50, out_deg: 13 }
+  asset.chalk_rune_focus:
+    socket: hand_l
+    position: [-0.014, 0.08, 0.01]
+    rotation_deg: [-62.9, -70.9, 144.1]
+    scale: 1.1
+    texture: asset.tex_wear_staffs
+    hang: { yaw_deg: 50, out_deg: 4 }
+    by_body:
+      slender:
+        position: [-0.03, 0.068, 0.006]
+        rotation_deg: [-37.1, -73.9, 171.7]
+        hang: { yaw_deg: 50, out_deg: 13 }
 
 # One entry per mob model id (MOB_MODELS). Without `asset` the procedural model draws it (and it
 # is the fallback while a model loads or when it fails).
@@ -178,6 +431,14 @@ creatures:
         hit: Idle_HitReact1,
         death: Death,
       }
+  # M6.5 (ADR 0085): walks behind people of the road (`route.companion`), no mob has it. It eats whenever it stands.
+  donkey:
+    asset: asset.creature_donkey
+    height_m: 1.5
+    radius_m: 0.8
+    yaw_deg: 0
+    tint: false
+    clips: { idle: Eating, walk: Walk, attack: Attack_Kick, death: Death }
 
 rules:
   # Player speed is 5 m/s (balance.movement.player_speed_mps): full speed plays `run`.
@@ -199,6 +460,16 @@ rules:
   # forward, knees bend a little (ankles stay just above the ground), the back leans slightly.
   sit_pose:
     { drop_m: 0.7, thigh_pitch_deg: 85, knee_bend_deg: 15, spine_lean_deg: -8, blend_s: 0.3 }
+  # M6.5: lobby and window „Postava“ only: the forearm raised, the weapon upright beside the head. Made for the grips of `gear`.
+  ready_pose:
+    sturdy:
+      upperarm_r: [-0.1792, -0.6068, 0.5490, 0.5461]
+      lowerarm_r: [0.6769, 0.3134, -0.3358, 0.5752]
+      hand_r: [0.1289, 0.1551, -0.0204, 0.9792]
+    slender:
+      upperarm_r: [-0.1764, -0.5899, 0.5688, 0.5453]
+      lowerarm_r: [0.6772, 0.3220, -0.3351, 0.5705]
+      hand_r: [0.1288, 0.1625, -0.0214, 0.9780]
 
 # M4.3.1 (§6.2): per-class clip replacements (both clips ship in the animation sets already).
 # The rune mage keeps Idle_Loop: Spell_Simple_Idle_Loop holds the left arm stretched forward all

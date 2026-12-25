@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PlayerSnapshot } from '../net';
 import { toEventState } from '../net/event-messages';
 import { startFeatures, type ClientFeature, type CoreContext } from './context';
+import { reportLater } from '../util/report-later';
 import { on } from './messages';
 import { KEY_ORDER, oneWindow, type ClientFeaturePart, type KeyOffer } from './parts';
-import { reportLater, WorldHost } from './world-host';
+import { WorldHost } from './world-host';
 import type { WindowStage } from './windows';
 
 const STAGE: WindowStage = {

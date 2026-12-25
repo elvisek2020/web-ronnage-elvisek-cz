@@ -1,0 +1,16 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.soldier_jaros
+name_key: npc.soldier_jaros.name
+role: guard
+role_key: npc.soldier_jaros.role
+look:
+  outfit: ranger
+  color: '#7a6246'
+  legs: '#433a31'
+  appearance:
+    { body: sturdy, skin: tan, hair: short, hair_color: copper, beard: none, outfit_color: sand }
+  weapon: asset.weapon_axe
+  offhand: asset.shield_round
+idle: fold_arms
+kit: none
+dialogue: dialogue.soldier_jaros

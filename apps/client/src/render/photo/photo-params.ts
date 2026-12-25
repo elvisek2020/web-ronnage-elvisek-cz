@@ -21,10 +21,19 @@
  * - `ui=atlas` opens the world atlas over the scene; `discover=all|none` (default all) decides
  *   which waystones/landmarks count as discovered in the atlas and the waystone glow.
  * - `figure=walk|idle|run|none` (default none) puts one character figure at (x, z) facing `look`.
+ * - `worn=<head>,<chest>,<legs>,<hands>,<feet>` (M6.5) dresses the figure in five items without the
+ *   prefix (`worn=guild_helm,guild_armor,guild_leggings,guild_gloves,guild_boots`); an empty place shows
+ *   simple clothes, an empty head the hair. Without `worn` the figure wears the outfit of its class.
+ *   `weapon=`, `offhand=` = item ids (absent = nothing in that hand), `class=rune_mage`
+ *   and one parameter per slot of the appearance (`body=slender&hair=long&beard=full&skin=&hair_color=
+ *   &outfit_color=`). Any of them puts an idle figure there when `figure` is absent.
+ *   `turn=<deg>` turns the figure away from the direction of the camera (180 = it shows its face).
+ * - `crowd=<n>` (M6.5, 0–200) = that many people around the figure in random clothes (the same ones every
+ *   time); they walk in circles with `figure=walk|run`.
  * - `hold=1` (M6.3) keeps a walking or running figure on the spot (its animation plays on).
  * - `people=1` (M6) puts the people of the zone into their places; `npc=<name>` (`smith_radim`) does
  *   the same and looks at that person from the front (`look`, `x`, `z` still win), `talk=1` lets it
- *   talk.
+ *   talk. Somebody who walks (M6.5) is where the hour of `time` puts it and the camera goes along.
  * - `quest=<object>` (M6.1, `wild_thyme`) shows that quest object at all its points and looks at point
  *   `point=<n>` (default 0) from the front (`look`, `x`, `z` still win).
  * - `freeze=1` pins animation time (water, clouds, wind, particles) to 100 s for repeatable shots.
@@ -38,12 +47,30 @@
  * `globalThis.__ronnagePhotoFullRes()` turns it off for a full-resolution screenshot.
  */
 import { WEATHER_KINDS, type WeatherKind } from '@ronnage/content-schema';
+import { encodeWorn, WORN_SLOTS } from '@ronnage/protocol';
 import type { RenderQuality } from '../render-quality';
 import { photoModeRequested } from './photo-flag';
 import { PHOTO_ZONE_SIZE_M, PHOTO_VIEWS, type PhotoView } from './views';
 
 export type PhotoQuality = 'low' | 'medium' | 'high';
 export type PhotoFigure = 'walk' | 'idle' | 'run' | 'none';
+
+/** Appearance slots with a parameter of their own (content/appearance.yaml). */
+const APPEARANCE_PARAMS = ['body', 'skin', 'hair', 'hair_color', 'beard', 'outfit_color'] as const;
+const MAX_CROWD = 200;
+
+/** M6.5: who the figure is and what it wears. */
+export interface PhotoPerson {
+  /** `class.warden`; null = the first class of the catalog. */
+  classId: string | null;
+  /** Encoded selection (`body=slender;hair=long`), the class defaults for the rest. */
+  appearance: string;
+  /** What it wears (`encodeWorn`), '' = nothing; null = not said, the outfit of the class. */
+  worn: string | null;
+  /** Item ids, '' = nothing in that hand. */
+  weapon: string;
+  offhand: string;
+}
 
 export interface PhotoParams {
   /** Name of the preset used (`custom` without `view`). */
@@ -62,6 +89,12 @@ export interface PhotoParams {
   ui: 'atlas' | null;
   discover: 'all' | 'none';
   figure: PhotoFigure;
+  /** M6.5: the figure's class, look, clothes and weapons. */
+  person: PhotoPerson;
+  /** M6.5: turn of the figure against the direction of the camera (degrees). */
+  turn: number;
+  /** M6.5: number of people around the figure. */
+  crowd: number;
   /** M6.3: the figure walks on the spot (`hold=1` or the preset). */
   hold: boolean;
   freeze: boolean;
@@ -110,6 +143,38 @@ function num(raw: string | null, min: number, max: number, fallback: number): nu
   return Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
 }
 
+/** `guild_helm` → `item.guild_helm`; anything that is no id counts as empty. */
+function idOf(kind: string, raw: string): string {
+  return /^[a-z0-9_]{1,60}$/.test(raw) ? `${kind}.${raw}` : '';
+}
+
+/** M6.5: the person of the figure. */
+function personOf(params: URLSearchParams): PhotoPerson {
+  const slots = APPEARANCE_PARAMS.flatMap((slot) => {
+    const option = params.get(slot);
+    return option !== null && /^[a-z0-9_]{1,32}$/.test(option) ? [`${slot}=${option}`] : [];
+  });
+  const worn = params.get('worn')?.split(',') ?? null;
+  return {
+    classId: idOf('class', params.get('class') ?? '') || null,
+    appearance: slots.join(';'),
+    worn:
+      worn &&
+      encodeWorn(
+        Object.fromEntries(WORN_SLOTS.map((slot, i) => [slot, idOf('item', worn[i] ?? '')])),
+      ),
+    weapon: idOf('item', params.get('weapon') ?? ''),
+    offhand: idOf('item', params.get('offhand') ?? ''),
+  };
+}
+
+/** The URL says who the figure is, so it wants to see one. */
+function describesPerson(params: URLSearchParams): boolean {
+  return ['class', 'worn', 'weapon', 'offhand', 'crowd', ...APPEARANCE_PARAMS].some((name) =>
+    params.has(name),
+  );
+}
+
 /** Parses the photo parameters (null when photo mode is off). Unknown values fall back. Pure. */
 export function parsePhotoParams(search: string): PhotoParams | null {
   if (!photoModeRequested(search)) return null;
@@ -147,7 +212,10 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     figure:
       figureRaw === 'walk' || figureRaw === 'idle' || figureRaw === 'run' || figureRaw === 'none'
         ? figureRaw
-        : (preset.figure ?? 'none'),
+        : (preset.figure ?? (describesPerson(params) ? 'idle' : 'none')),
+    person: personOf(params),
+    turn: num(params.get('turn'), -360, 720, 0),
+    crowd: Math.round(num(params.get('crowd'), 0, MAX_CROWD, 0)),
     hold: params.has('hold') ? params.get('hold') === '1' : (preset.hold ?? false),
     people: params.get('people') === '1' || person !== null,
     npc: person,

@@ -1,0 +1,3 @@
+# M6.5: the required keys of cs.voice.yaml; none of them is part of the broken cases.
+ui.settings.voice: x
+ui.about.authors.voices: x

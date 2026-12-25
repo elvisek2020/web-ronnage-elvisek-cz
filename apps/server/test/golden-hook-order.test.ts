@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolveFeatures } from '@ronnage/shared';
 import type { Simulation } from '@ronnage/sim';
+import { TEST_WALK_PLAN } from '@ronnage/sim/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SERVER_FEATURES } from '../src/features';
+import { ZoneWalkers } from '../src/features/walkers/zone-walkers';
+import { ZoneWorn } from '../src/features/worn/zone-worn';
 import {
   type JoinCause,
   type Member,
@@ -19,6 +22,7 @@ import {
   STORES,
   TokenMap,
 } from '../src/rooms/host/tokens';
+import { ZoneChest } from '../src/features/chest/zone-chest';
 import { ZoneEvents } from '../src/rooms/zone-events';
 import { ZoneHazards } from '../src/rooms/zone-hazards';
 import { ZoneInventory } from '../src/rooms/zone-inventory';
@@ -29,7 +33,7 @@ import { testDeps } from './fixtures';
 
 /**
  * Golden list of M4.20 (docs/milestones/M4.20.md §3): in which order the areas of the room run, at every hook. The
- * real host calls the real features here and the methods of the six adapters write down that they were called. The
+ * real host calls the real features here and the methods of their adapters write down that they were called. The
  * list was taken from the text of `ZoneRoom.ts` before the host existed: a changed line is a changed order in the
  * game and needs its reason in the commit.
  */
@@ -40,6 +44,10 @@ const AREAS = {
   npc: ZoneNpc,
   quests: ZoneQuests,
   hazards: ZoneHazards,
+  chest: ZoneChest, // M6.5
+  // M6.5: only while somebody walks.
+  walkers: ZoneWalkers,
+  worn: ZoneWorn,
 };
 
 afterEach(() => {
@@ -65,6 +73,7 @@ function realHost(): RoomHost {
   const deps = testDeps();
   const room = {
     ...deps,
+    content: { ...deps.content, walks: { 'npc.test_carter': TEST_WALK_PLAN } },
     sim: { bus: {} } as Simulation,
     log: deps.logger,
     now: () => 0,

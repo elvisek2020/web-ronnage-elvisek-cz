@@ -61,7 +61,7 @@ Důvěryhodné příkazy (`actor: null`, jinak `forbidden`):
 | Cíl        | Zdroj                                                                                                                                                                                               |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `kill`     | `loot.kill_shares`: postavy s podílem aspoň `credit_min_share` a ten, kdo dorazil, jejichž **současná** entita je do `credit_radius_m` od mrtvoly, živá i mrtvá. Jedno zabití posune všechny úkoly. |
-| `talk`     | `npc.talked` a právě otevřený rozhovor s danou osobou                                                                                                                                               |
+| `talk`     | `npc.talked` a právě otevřený rozhovor s danou osobou (ne jen její truhla)                                                                                                                          |
 | `visit`    | `quests.scan`: živá postava v obdélníku oblasti (všechny oblasti, ne jen první shoda)                                                                                                               |
 | `waystone` | `quests.scan`: postava kámen zná, i když ho našla dávno                                                                                                                                             |
 | `use`      | doběhlé sesílání u předmětu; každý bod se počítá jednou                                                                                                                                             |

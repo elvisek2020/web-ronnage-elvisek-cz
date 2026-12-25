@@ -3,7 +3,17 @@
  * handful of items as plain content, shared by the sim (`npc`, `shop`), server room and tool tests.
  * Never the real game content. Pure data: imports nothing from `./index`.
  */
-import type { ContentBundle, Dialogue, Item, Npc, Shop } from '@ronnage/content-schema';
+import type {
+  ChestRules,
+  ContentBundle,
+  Dialogue,
+  Item,
+  Npc,
+  NpcWalkRules,
+  Shop,
+  WalkLeg,
+  WalkPlan,
+} from '@ronnage/content-schema';
 
 export const TEST_TRADER_ID = 'npc.test_trader';
 /** A person without a shop. */
@@ -157,6 +167,165 @@ export function withTestPeople(
           { npc: TEST_KEEPER_ID, ...keeper, face },
         ],
       },
+    },
+  };
+}
+
+/** M6.5: `balance.chest` of the tests, switched on. */
+export const TEST_CHEST_RULES: ChestRules = {
+  enabled: true,
+  own_slots: 48,
+  shared_slots: 48,
+  shared_put_min_level: 5,
+  ledger_burst: 240,
+  ledger_per_s: 4,
+};
+
+/** M6.5: the trader of `withTestPeople` also keeps the chests: its flag, the first row in every node, `balance.chest`. */
+export function withTestChests(
+  content: ContentBundle,
+  rules: Partial<ChestRules> = {},
+): ContentBundle {
+  const trader = content.npcs[TEST_TRADER_ID];
+  const dialogue = trader && content.dialogues[trader.dialogue];
+  if (!trader || !dialogue) throw new Error('withTestChests: no test trader');
+  const row = { id: 'chest', kind: 'chest', text_key: 'npc_text.test.chest' } as const;
+  const nodes = Object.entries(dialogue.nodes).map(
+    ([id, node]): [string, Dialogue['nodes'][string]] => [
+      id,
+      { ...node, options: [row, ...node.options] },
+    ],
+  );
+  return {
+    ...content,
+    balance: { ...content.balance, chest: { ...TEST_CHEST_RULES, ...rules } },
+    npcs: { ...content.npcs, [TEST_TRADER_ID]: { ...trader, chest: true } },
+    dialogues: {
+      ...content.dialogues,
+      [trader.dialogue]: { ...dialogue, nodes: Object.fromEntries(nodes) },
+    },
+  };
+}
+
+// --- M6.5: somebody who walks (ADR 0085) -----------------------------------------------------------
+
+/** A carter with the shop of the trader; she says something else at `east`, on the road and at home. */
+export const TEST_WALKER_ID = 'npc.test_carter';
+/** Her stops: 60 m of straight road, 30 s of walking at 2 m/s. */
+export const TEST_WALK_STOPS = { west: { x: 20, z: 80 }, east: { x: 80, z: 80 } } as const;
+/** As in content/balance.yaml. */
+export const TEST_WALK_RULES: NpcWalkRules = {
+  min_stay_s: 10,
+  hold_max_s: 180,
+  hold_pause_s: 60,
+  hold_min_s: 1,
+  late_max_s: 600,
+  reset_range_m: 150,
+  raid_range_m: 60,
+  clock_jump_s: 2,
+  clock_slew_ms: 50,
+};
+
+const [WEST, EAST] = [TEST_WALK_STOPS.west, TEST_WALK_STOPS.east];
+const leg = (depart_ms: number, from: 'west' | 'east'): WalkLeg => ({
+  depart_ms,
+  arrive_ms: depart_ms + 30_000,
+  from,
+  to: from === 'west' ? 'east' : 'west',
+  path:
+    from === 'west'
+      ? [
+          [WEST.x, WEST.z],
+          [EAST.x, EAST.z],
+        ]
+      : [
+          [EAST.x, EAST.z],
+          [WEST.x, WEST.z],
+        ],
+});
+
+/** East at 0:10 and 3:20, back at 1:40 and 5:00, then the rest of the game day (48 min) at `west`. */
+export const TEST_WALK_PLAN: WalkPlan = {
+  cycle_ms: 2_880_000,
+  min_stay_ms: 10_000,
+  stops: [
+    { id: 'west', ...WEST, heading: 0 },
+    { id: 'east', ...EAST, heading: 0 },
+  ],
+  legs: [leg(10_000, 'west'), leg(100_000, 'east'), leg(200_000, 'west'), leg(300_000, 'east')],
+};
+
+const WALKER_ROWS = [{ id: 'shop', kind: 'shop', text_key: 'npc_text.test.shop' } as const, BYE];
+
+/** `content` (after `withTestPeople`) with the carter on her road; `rules` change those of the walk. */
+export function withTestWalker(
+  content: ContentBundle,
+  zoneId: string,
+  rules: Partial<NpcWalkRules> = {},
+): ContentBundle {
+  const zone = content.zones[zoneId];
+  if (!zone) throw new Error(`withTestWalker: no zone ${zoneId}`);
+  const face = { ...zone.spawn_point };
+  const stops = Object.entries(TEST_WALK_STOPS).map(([id, at]) => ({
+    ...{ id, ...at, face },
+    name_key: `area.test.${id}`,
+  }));
+  return {
+    ...content,
+    npcs: {
+      ...content.npcs,
+      [TEST_WALKER_ID]: person(TEST_WALKER_ID, {
+        role: 'traveller',
+        dialogue: 'dialogue.test_carter',
+        shop: TEST_SHOP_ID,
+      }),
+    },
+    dialogues: {
+      ...content.dialogues,
+      'dialogue.test_carter': {
+        id: 'dialogue.test_carter',
+        start: [
+          { when: { at_stop: 'road' }, node: 'road' },
+          { when: { at_stop: 'east' }, node: 'east' },
+          { node: 'home' },
+        ],
+        nodes: Object.fromEntries(
+          ['home', 'road', 'east'].map((node) => [
+            node,
+            { text_key: `npc_text.test.${node}`, options: WALKER_ROWS },
+          ]),
+        ),
+      },
+    },
+    walks: { ...content.walks, [TEST_WALKER_ID]: TEST_WALK_PLAN },
+    zones: {
+      ...content.zones,
+      [zoneId]: {
+        ...zone,
+        npcs: [
+          ...zone.npcs,
+          {
+            npc: TEST_WALKER_ID,
+            ...WEST,
+            face,
+            route: {
+              speed_mps: 2,
+              name_key: 'route.test_carter',
+              stops,
+              trips: [
+                { to: 'east', departs: 10 / 120 },
+                { to: 'west', departs: 100 / 120 },
+                { to: 'east', departs: 200 / 120 },
+                { to: 'west', departs: 300 / 120 },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    balance: {
+      ...content.balance,
+      npc: { ...content.balance.npc, walk: { ...TEST_WALK_RULES, ...rules } },
     },
   };
 }

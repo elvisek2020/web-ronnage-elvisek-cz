@@ -189,6 +189,7 @@ function salvageAudio(value: unknown): AudioSettings {
     sfx: channel('sfx'),
     ui: channel('ui'),
     ambient: channel('ambient'),
+    voice: channel('voice'),
   };
 }
 
@@ -599,6 +600,8 @@ function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
     showMapBots: salvageBoolean(source.showMapBots, fallback.showMapBots),
     // M4.11: added inside v6; missing = default (shown).
     showStatus: salvageBoolean(source.showStatus, fallback.showStatus),
+    // M6.5: added inside v7; missing = default (shown).
+    hideHead: salvageBoolean(source.hideHead, fallback.hideHead),
   };
 }
 

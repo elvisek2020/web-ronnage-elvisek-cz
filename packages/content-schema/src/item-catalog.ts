@@ -28,6 +28,8 @@ export interface ItemCatalogEntry {
   icon: ItemIcon;
   /** 3D model asset id in the hand when equipped (render catalog `gear`), null = none. */
   visual: string | null;
+  /** M6.5: family an armour piece is drawn as (`visuals.wardrobe`), absent = none. */
+  look?: string;
   /** Classes that may equip it; null = every class. */
   classes: string[] | null;
   reqLevel: number;
@@ -114,6 +116,7 @@ function entryOf(
     rarity: item.rarity,
     icon: item.icon,
     visual: item.visual ?? null,
+    ...(item.look ? { look: item.look } : {}),
     classes: item.classes ? [...item.classes] : null,
     reqLevel: item.req_level,
     stats: item.stats ? { ...item.stats } : null,

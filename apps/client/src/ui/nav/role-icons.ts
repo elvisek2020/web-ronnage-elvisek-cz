@@ -40,6 +40,18 @@ export const ROLE_ICON_PATHS: Readonly<Record<NpcRole, readonly string[]>> = {
     'M9 4.5h6l.5 3h-7zM7 20h10v-3H7z',
     'M12 10.5c1.5 1.5 1.5 3 0 4-1.5-1-1.5-2.5 0-4z',
   ],
+  // M6.5: a round shield with its boss before a spear.
+  guard: [
+    'M12 1.8l1.9 3.2-1.9 2.5-1.9-2.5z',
+    'M17.7 13a5.7 5.7 0 1 1-11.4 0 5.7 5.7 0 0 1 11.4 0z',
+    'M12 11.2v3.6M10.2 13h3.6M12 18.7V22',
+  ],
+  // M6.5: a bundle on a stick.
+  traveller: [
+    'M4.5 21.5L15.4 9.6',
+    'M15.4 9.6c-2.2-2.3-1.4-6.3 1.8-6.9 2.9-.5 5 2.3 3.9 4.9-.9 2.1-3.6 2.9-5.7 2z',
+    'M15.4 9.6l-3-.7M15.4 9.6l.5 3',
+  ],
 };
 
 /** Cloth of the role (pennant, plate, map marks). */
@@ -51,6 +63,8 @@ export const ROLE_COLORS: Readonly<Record<NpcRole, string>> = {
   innkeeper: '#a35a2c',
   trader: '#7a5a80',
   keeper: '#876a20',
+  guard: '#34506b',
+  traveller: '#6d5436',
 };
 
 export function roleIcon(role: NpcRole, className = 'role-icon'): SVGSVGElement {

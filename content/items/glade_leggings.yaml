@@ -5,6 +5,7 @@ type: armor
 slot: legs
 rarity: rare
 icon: legs_hide
+look: glade
 req_level: 8
 stats: { pdef: 7, mdef: 3 }
 price: 450

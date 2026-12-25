@@ -11,6 +11,8 @@
     "check": "tsx src/cli.ts check",
     "credits": "tsx src/cli.ts credits",
     "icons": "tsx src/cli.ts icons",
+    "wardrobe": "tsx src/cli.ts wardrobe",
+    "voices": "tsx src/cli.ts voices",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --root ../.. --project asset-pipeline"
   },

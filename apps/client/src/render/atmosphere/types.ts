@@ -85,8 +85,11 @@ export interface Atmosphere {
   readonly dynamic: boolean;
   /** Keeps the sun's shadow frustum around (x, y, z) - y = ground height at the focus. */
   focus(x: number, z: number, y?: number): void;
-  /** Once per frame: sky follows the camera, day cycle, weather, mood blending, uniforms. */
-  update(camera: Vector3, focus: Vector3, nowMs: number): void;
+  /**
+   * Once per frame: sky follows the camera, day cycle, weather, mood blending, uniforms. `worldMs` (M6.5) = the time of
+   * the world the day and the weather follow, absent = the clock of the computer.
+   */
+  update(camera: Vector3, focus: Vector3, nowMs: number, worldMs?: number): void;
   /** Quality preset (shadows, fog distances, sky, effect levels). Recompiles materials if needed. */
   setQuality(quality: RenderQuality): void;
   /** Biome at a world point (from the zone scene); null = everything `valley`. */

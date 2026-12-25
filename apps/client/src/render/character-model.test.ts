@@ -86,6 +86,30 @@ describe('buildCharacterModel', () => {
     expect(hair.visible).toBe(false);
   });
 
+  it('wears the colours of armour on low (M6.5), simple clothes keep the class and the chosen colour', () => {
+    const base = { classColor: '#808080', outfitTint: '#ff8000', skin: '#5a3b2c', hair: null };
+    const model = buildCharacterModel({
+      ...base,
+      armour: { cloth: '#000000', trim: '#c0a060', head: '#445566' },
+    });
+    const [torso, shoulders, , nose, hair] = meshesOf(model) as [Mesh, Mesh, Mesh, Mesh, Mesh];
+    // 85 % of the armour over the class colour; the colour chosen for the simple clothes is under it.
+    expect(materialOf(torso).color.getHexString()).toBe('131313');
+    expect(materialOf(shoulders).color.getHexString()).toBe('c0a060');
+    expect(materialOf(nose)).toBe(materialOf(shoulders));
+    // Something on the head shows also without hair and hides its colour.
+    expect(hair.visible).toBe(true);
+    expect(materialOf(hair).color.getHexString()).toBe('445566');
+
+    model.setColors({ ...base, hair: '#cfac68', armour: { cloth: null, trim: null, head: null } });
+    const cloth = new Color('#808080').multiply(new Color('#ff8000'));
+    expect(materialOf(torso).color.getHexString()).toBe(cloth.getHexString());
+    expect(materialOf(shoulders).color.getHexString()).toBe(
+      cloth.clone().multiplyScalar(0.6).getHexString(),
+    );
+    expect(materialOf(hair).color.getHexString()).toBe('cfac68');
+  });
+
   it('owns its materials (two models share none) and shares the geometries', () => {
     const a = meshesOf(buildCharacterModel('#808080'));
     const b = meshesOf(buildCharacterModel('#808080'));

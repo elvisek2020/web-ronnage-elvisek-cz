@@ -207,6 +207,39 @@ it('a layer gets the map, every frame and the news about names and quality until
   expect(post.update).toHaveBeenCalledTimes(length);
 });
 
+it('a layer that throws in a frame is gone, the frame is drawn to its end and so is the next one (M6.5)', () => {
+  vi.useFakeTimers();
+  try {
+    const chest = chests();
+    const post = posts();
+    chest.update.mockImplementation(() => {
+      throw new Error('no lid');
+    });
+    view.addLayer(() => chest.layer);
+    view.addLayer(() => post.layer);
+    const drawn = vi.spyOn(view.world, 'updateView');
+    seam.frame(0.1);
+    // The way of every uncaught error: the console and the bug report, after the frame.
+    expect(() => vi.runAllTimers()).toThrow('layer "chests" failed: Error: no lid');
+    seam.frame(0.1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(
+      [chest.update, chest.dispose, post.update, drawn].map((it) => it.mock.calls.length),
+    ).toEqual([1, 1, 2, 2]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('the sky follows the time of the world once somebody says it, before that the clock of the computer', () => {
+  const sky = vi.spyOn(view.world.atmosphere, 'update');
+  seam.frame(0.1);
+  expect(sky.mock.lastCall![3]).toBeUndefined();
+  view.setWorldClock(() => 5_000);
+  seam.frame(0.1);
+  expect(sky.mock.lastCall![3]).toBe(5_000);
+});
+
 it('the end of the view is the end of its layers', () => {
   const chest = chests();
   view.addLayer(() => chest.layer);

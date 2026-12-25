@@ -10,6 +10,9 @@
  * the attribute count as cloth everywhere. `strength` = `rules.outfit_tint_strength`; the
  * `natural` colour (#ffffff) means "the original texture" and turns the tint off.
  *
+ * M6.5: dyed cloth of worn pieces uses the same formula, but without the lift below (`toe: false`): the undyed
+ * part keeps exactly its painted colours.
+ *
  * M4.14: near-black cloth (the warden's trousers, linear luminance under ~0.01) lost every fold to
  * the tone mapping whatever the light, so its darkest tones get a small lift (`OUTFIT_TOE`), with
  * any outfit colour, `natural` included.
@@ -46,6 +49,7 @@ export interface OutfitTintUniforms {
 interface OutfitTintState {
   readonly uniforms: OutfitTintUniforms;
   readonly masked: boolean;
+  readonly toe: boolean;
 }
 
 const WHITE = /^#?f{6}$/i;
@@ -61,14 +65,19 @@ const VERTEX_BODY = '#include <begin_vertex>';
 const FRAGMENT_HEADER = '#include <common>';
 const FRAGMENT_MAP = '#include <map_fragment>';
 
+const TOE = `
+  float outfitToe = 1.0 - smoothstep(0.0, ${OUTFIT_TOE.end.toFixed(3)}, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  diffuseColor.rgb += outfitToe * (vec3(${OUTFIT_TOE.base.toFixed(3)}) + diffuseColor.rgb * ${OUTFIT_TOE.gain.toFixed(3)});`;
+
 /**
  * Injects the cloth re-colouring into Lambert (or any built-in material with `map_fragment`)
- * shader sources. `masked`: read the `_tint_mask` attribute, else the mask is 1. Pure; throws
- * when a chunk it hooks is missing (a three.js upgrade changed the shader).
+ * shader sources. `masked`: read the `_tint_mask` attribute, a text = GLSL of the fragment shader that gives the
+ * mask, else it is 1; `toe`: lift near-black cloth. Pure; throws when a chunk it hooks is missing (a three.js upgrade changed the shader).
  */
 export function outfitTintShader(
   source: { readonly vertexShader: string; readonly fragmentShader: string },
-  masked: boolean,
+  masked: boolean | string,
+  toe = true,
 ): { vertexShader: string; fragmentShader: string } {
   for (const [shader, chunk] of [
     [source.vertexShader, VERTEX_HEADER],
@@ -78,15 +87,19 @@ export function outfitTintShader(
   ] as const) {
     if (!shader.includes(chunk)) throw new Error(`outfit tint: shader chunk ${chunk} missing`);
   }
-  const vertexShader = masked
-    ? source.vertexShader
-        .replace(
-          VERTEX_HEADER,
-          `${VERTEX_HEADER}\nattribute float ${OUTFIT_TINT_ATTRIBUTE};\nvarying float vOutfitTintMask;`,
-        )
-        .replace(VERTEX_BODY, `${VERTEX_BODY}\nvOutfitTintMask = ${OUTFIT_TINT_ATTRIBUTE};`)
-    : source.vertexShader;
-  const maskDeclaration = masked ? 'varying float vOutfitTintMask;' : '#define vOutfitTintMask 1.0';
+  const vertexShader =
+    masked === true
+      ? source.vertexShader
+          .replace(
+            VERTEX_HEADER,
+            `${VERTEX_HEADER}\nattribute float ${OUTFIT_TINT_ATTRIBUTE};\nvarying float vOutfitTintMask;`,
+          )
+          .replace(VERTEX_BODY, `${VERTEX_BODY}\nvOutfitTintMask = ${OUTFIT_TINT_ATTRIBUTE};`)
+      : source.vertexShader;
+  const maskDeclaration =
+    masked === true
+      ? 'varying float vOutfitTintMask;'
+      : `#define vOutfitTintMask ${masked === false ? '1.0' : masked}`;
   const fragmentShader = source.fragmentShader
     .replace(
       FRAGMENT_HEADER,
@@ -100,9 +113,7 @@ export function outfitTintShader(
   float outfitLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
   float outfitShade = pow(max(outfitLuma, 0.0), ${OUTFIT_TINT_GAMMA.toFixed(3)}) * ${OUTFIT_TINT_GAIN.toFixed(3)};
   vec3 outfitCloth = min(uOutfitTint * outfitShade, vec3(1.0));
-  diffuseColor.rgb = mix(diffuseColor.rgb, outfitCloth, outfitMix);
-  float outfitToe = 1.0 - smoothstep(0.0, ${OUTFIT_TOE.end.toFixed(3)}, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
-  diffuseColor.rgb += outfitToe * (vec3(${OUTFIT_TOE.base.toFixed(3)}) + diffuseColor.rgb * ${OUTFIT_TOE.gain.toFixed(3)});
+  diffuseColor.rgb = mix(diffuseColor.rgb, outfitCloth, outfitMix);${toe ? TOE : ''}
 }`,
     );
   return { vertexShader, fragmentShader };
@@ -118,23 +129,28 @@ export function outfitTintOf(material: Material): OutfitTintUniforms | null {
  * Patches an outfit material once (idempotent): `masked` = its mesh has the `_tint_mask`
  * attribute. Returns the uniforms to drive with `setOutfitTint`.
  */
-export function patchOutfitTint(material: Material, masked: boolean): OutfitTintUniforms {
+export function patchOutfitTint(
+  material: Material,
+  masked: boolean,
+  toe = true,
+): OutfitTintUniforms {
   const existing = material.userData.outfitTint as OutfitTintState | undefined;
-  if (existing && existing.masked === masked) return existing.uniforms;
+  if (existing?.masked === masked && existing.toe === toe) return existing.uniforms;
   const uniforms: OutfitTintUniforms = {
     uOutfitTint: { value: new Color(1, 1, 1) },
     uOutfitTintStrength: { value: 0 },
   };
-  const state: OutfitTintState = { uniforms, masked };
+  const state: OutfitTintState = { uniforms, masked, toe };
   material.userData.outfitTint = state;
   material.onBeforeCompile = (shader) => {
-    const patched = outfitTintShader(shader, masked);
+    const patched = outfitTintShader(shader, masked, toe);
     shader.vertexShader = patched.vertexShader;
     shader.fragmentShader = patched.fragmentShader;
     shader.uniforms.uOutfitTint = uniforms.uOutfitTint;
     shader.uniforms.uOutfitTintStrength = uniforms.uOutfitTintStrength;
   };
-  material.customProgramCacheKey = () => (masked ? 'outfit-tint-mask' : 'outfit-tint');
+  material.customProgramCacheKey = () =>
+    `outfit-tint${masked ? '-mask' : ''}${toe ? '' : '-no-toe'}`;
   material.needsUpdate = true;
   return uniforms;
 }

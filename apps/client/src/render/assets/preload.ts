@@ -2,7 +2,14 @@
  * M4.15 (docs/milestones/M4.15.md §5): what the loading screen waits for before the game connects,
  * and what is fetched quietly while the player looks at the lobby or already plays.
  */
-import type { AssetLoadGroup } from '@ronnage/content-schema';
+import type { AssetLoadGroup, ItemCatalog } from '@ronnage/content-schema';
+import type { CharacterSummary } from '@ronnage/protocol';
+import { bakedItemCatalog } from '../../inventory/item-catalog';
+import { qualityProfile, type ClientSettings } from '../../settings';
+import { equippedGearOf, resolveLook, type CharacterLook } from '../figures/appearance-render';
+import { loadCharacterAssets } from '../figures/character-figure';
+import { ownCharacterOf, type OwnCharacter } from '../figures/own-character';
+import { piecesOfWorn } from '../figures/wardrobe/pieces';
 import type { RenderQuality } from '../render-quality';
 import { preloadZoneCollision } from '../zone-collision';
 import { loadZoneScene } from '../zone-scenes';
@@ -67,12 +74,65 @@ export function trackGroups(
   }
 }
 
-/** Everything the first picture needs: the zone's map and collision grid and the asset groups. */
-export function preloadFirstEntry(quality: RenderQuality, zoneId: string): LoadTracker {
+export interface OwnFigureSources {
+  readonly catalog?: RenderCatalog | null;
+  readonly registry?: AssetRegistry;
+  readonly items?: ItemCatalog | null;
+}
+
+/**
+ * M6.5: loads the body, clothes and weapons of the own character: they are in no group of the first entry (`wear` holds
+ * the sets of everybody). The same look and the same loader as its figure, so nothing is left to fetch when the
+ * zone shows it. Without `gear` it is what a figure shows until somebody says more: the outfit and weapon of the class.
+ */
+export function trackOwnFigure(
+  tracker: LoadTracker,
+  { classId, appearance, gear }: OwnCharacter,
+  {
+    catalog = renderCatalog(),
+    registry = sharedAssetRegistry(),
+    items = bakedItemCatalog(),
+  }: OwnFigureSources = {},
+): void {
+  if (!catalog) return;
+  const look = resolveLook(
+    catalog,
+    classId,
+    '#ffffff',
+    appearance,
+    gear && equippedGearOf(gear.weapon, gear.offhand, items),
+    piecesOfWorn(gear?.worn, classId, catalog.visuals.wardrobe, items),
+  );
+  if (look.body === null) return;
+  tracker.add(loadCharacterAssets(look, registry, catalog), ownBytes(look, catalog));
+}
+
+/** Bytes of a look that the groups of the first entry do not bring. */
+function ownBytes({ parts, worn, gear }: CharacterLook, catalog: RenderCatalog): number {
+  const ids = new Set([
+    ...parts,
+    ...(worn?.pieces ?? []).flatMap(({ asset, atlas }) => [asset, atlas]),
+    ...gear.flatMap(({ assetId, mount: { texture } }) =>
+      texture ? [assetId, texture] : [assetId],
+    ),
+  ]);
+  return [...ids]
+    .map((id) => catalog.assets[id])
+    .filter((asset) => asset && asset.group !== 'lobby' && asset.group !== 'world')
+    .reduce((sum, asset) => sum + (asset?.bytes ?? 0), 0);
+}
+
+/** Everything the first picture needs: the zone's map and collision grid, the asset groups, the own character. */
+export function preloadFirstEntry(
+  { graphics, interface: view }: ClientSettings,
+  character: CharacterSummary,
+): LoadTracker {
+  const quality = qualityProfile(graphics.quality);
   const tracker = new LoadTracker();
-  tracker.add(loadZoneScene(zoneId), ZONE_CHUNK_BYTES);
+  tracker.add(loadZoneScene(character.zoneId), ZONE_CHUNK_BYTES);
   tracker.add(preloadZoneCollision(), ZONE_CHUNK_BYTES);
   trackGroups(tracker, firstEntryGroups(quality));
+  if (quality.models) trackOwnFigure(tracker, ownCharacterOf(character, view.hideHead));
   return tracker;
 }
 
@@ -88,7 +148,8 @@ function whenIdle(job: () => void): () => void {
 
 /**
  * Loads creature and region models one after another while the page is idle, so later ones appear
- * complete. Creatures first (they come up to the player). Returns a function that stops it.
+ * complete. Creatures first (they come up to the player). Never the group `wear` (M6.5): it would download the clothes
+ * of everybody, 7 MB. Returns a function that stops it.
  * While the network is down the registry repeats the current download, so the queue waits with it.
  */
 export function prefetchQuietly(
@@ -128,14 +189,17 @@ function savesData(): boolean {
 }
 
 /** Lobby: fetches the first picture of the world while the player looks at the characters. */
-export function prefetchWorldWhenIdle(quality: RenderQuality, zoneId: string): () => void {
+export function prefetchWorldWhenIdle(
+  settings: ClientSettings,
+  character: CharacterSummary,
+): () => void {
   let cancel: () => void = () => {};
   let stopped = false;
   // The figure on the pedestal first, everything else when it is in.
   const lobby = new LoadTracker();
-  if (quality.models) trackGroups(lobby, ['lobby']);
+  if (qualityProfile(settings.graphics.quality).models) trackGroups(lobby, ['lobby']);
   void lobby.done().then(() => {
-    if (!stopped) cancel = whenIdle(() => void preloadFirstEntry(quality, zoneId));
+    if (!stopped) cancel = whenIdle(() => void preloadFirstEntry(settings, character));
   });
   return () => {
     stopped = true;

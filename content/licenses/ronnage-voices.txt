@@ -1,0 +1,52 @@
+Pack: spoken greetings of the people of RonnAge (146 clips, 56 people)
+Author: RonnAge (own work of the project, not a download)
+Made: 2026-12-24 (99 clips, 42 people) and 2026-12-25 (47 clips, 14 people), generated for this
+  project with OpenArt (https://openart.ai/), model Eleven v4 of ElevenLabs, on the project owner's account, one
+  recording per voice and run; then cut into lines, levelled and encoded by `pnpm assets:voices`
+  (tools/asset-pipeline/recipes/voices.yaml holds the words, the directions and the cuts)
+Voices: ready voices of the library of the service, by their names there: Jessica (W1), Matilda (W2), Sarah (W3),
+  Bella (W4), Samantha (W5), Alice (W6), Lily (W7), Laura (W8), Harry (M1), Bill (M2), Daniel (M3), Will (M4),
+  Brian (M5), Callum (M6), Roger (M7), Eric (M8), Charlie (M9). The second run used eleven of the same voices, its
+  recordings carry a „b“: Jessica (W1b), Matilda (W2b), Alice (W6b), Laura (W8b), Bill (M2b), Daniel (M3b), Will (M4b),
+  Callum (M6b), Roger (M7b), Eric (M8b), Charlie (M9b)
+Voices of real people: the voices are synthetic. The project cloned no voice, uploaded no recording of a person and
+  asked for no imitation of a real or known person.
+Words: written by the project, they are pieces of its own texts in content/i18n.
+License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
+Statement: These recordings were made for RonnAge and ship only as part of the game. They are not released under a
+  public licence; only the project owner can decide otherwise.
+Limit: the terms of OpenArt (https://openart.ai/terms, section 4.1, read on 2026-12-24) claim no ownership of the output;
+  every plan may use it for non-commercial purposes, commercial use begins with the plan Plus. The recordings were made
+  on the plan Starter. That fits a free game. Before the game earns money they need another plan or new recordings;
+  the terms do not say whether a higher plan covers older output.
+Source files: not in the repository; date/name and sha256 of every recording as it was downloaded are listed below. The
+  list is written by `pnpm assets:voices`, the text above by hand.
+
+sha256: 5be2ea3b61c61624208819ff9a8d01daeac67037b1a0a28933551f6e0196275b  2026-12-24/M1.mp3
+sha256: 96aa9b19e6c1ffa3b595092deba1e952321f1ec04acbec8643a28a90aec337e1  2026-12-24/M2.mp3
+sha256: 5868b18c1ed3ab46ba636fd6c1fcb3df54a5187ab29bb7e1b79eba950467b65b  2026-12-24/M3.mp3
+sha256: 12c6c72edeea3ed9911989a11c2422dd17fce22fbeb41de674d469a7a93e56c6  2026-12-24/M4.mp3
+sha256: 7e96665a711c57c82f8dae66b73c4ca2c8264943918b03ec9edb71a179647806  2026-12-24/M5.mp3
+sha256: 44bf57a49cd61eeb88d82abc884315086981e01cfddeb2db6fa3009a46f74ee0  2026-12-24/M6.mp3
+sha256: 2d9035087e7c2c845a08e1120a6647abc68c14ab55ef827eb851a2b984c70763  2026-12-24/M7.mp3
+sha256: 3f72b502f12a8f373d7923d8994223d52adbf1ac39c1cd1f184c1e199481689f  2026-12-24/M8.mp3
+sha256: bde3314dd58a638127a5c538d2dac3926a3cd83abcbc7630ca3271c6fbf0444a  2026-12-24/M9.mp3
+sha256: a5bcefce74b4b5ab99382abb8cb97638df76130df027316ce7922658b31fe51f  2026-12-24/W1.mp3
+sha256: 2e753199acdc642e12d7560292e79534701ef39a2d015017a8dc7a751d620ade  2026-12-24/W2.mp3
+sha256: b147d4eef845c27a1cf587bf250f823873dc99e3eb499c706232862bf4efc325  2026-12-24/W3.mp3
+sha256: f85138f4c648e26da9918d8cc5a6dfe9f0fa9ae33bfef48786eba74b0e83a22a  2026-12-24/W4.mp3
+sha256: a6dd91661f552979b51b6811be45fe989ab1d1de17e00631663b697e8403399d  2026-12-24/W5.mp3
+sha256: e4e4ca09ddb6f5b79300ed7b673740329988b750476106f2ed53a825e503c2fc  2026-12-24/W6.mp3
+sha256: 04946eee7fb89ece50705c3a001c7eb30e5d394e973fba956ea19565c9a04f45  2026-12-24/W7.mp3
+sha256: 97e2ce78b0dc79cf9ef04e7cf4983003ff676d0eb8ae7fd86ea90661ef456bd0  2026-12-24/W8.mp3
+sha256: c8ad42fb39b7f24682dae8ea07dadfc1acdccaea807bc45ae0e98b405c3c584f  2026-12-25/M2b.mp3
+sha256: a3c6aed1ea0f7cb60ac87b4939e72251f714f2b1ec22e383e1a1d07de3984d01  2026-12-25/M3b.mp3
+sha256: 7054a1111d15c08e6b07bf5a4e7aac9215748e3257799e346e48f0098216263f  2026-12-25/M4b.mp3
+sha256: d5c96d1b8f5d02c902c17a7cb56b31e69abee42309d72a6b7a2c26e0b2b97c65  2026-12-25/M6b.mp3
+sha256: bf55d50a803dee0216a57367203d92fce65f09bd192d3a9e80b1bd550f4bcbdf  2026-12-25/M7b.mp3
+sha256: a3d989c8a97ac24f683e044f08d197e060839af7b490c1c14ba5d9fabd3509f5  2026-12-25/M8b.mp3
+sha256: 28999c6f7d5148bff573b258f9b6218424ea93cc2ffd24e9fa054ff94e6858b2  2026-12-25/M9b.mp3
+sha256: 4801f7ef1ca40edfc72f87190cfa81e8bd96d2df6cd905645cadb54182099589  2026-12-25/W1b.mp3
+sha256: ed3c67bb9a17bb192e35d1e75d20bac9739946f5f019f1f86d7cbdf8477c84b8  2026-12-25/W2b.mp3
+sha256: 0076f96c80c906361f8afd6ee847d8f25d66a60be38c8a457aba787f3962d9e8  2026-12-25/W6b.mp3
+sha256: 7f028eec01a54849ba7e462d6c22b9b0497fdc91ff49ca2ebc0b8340bf3ea351  2026-12-25/W8b.mp3

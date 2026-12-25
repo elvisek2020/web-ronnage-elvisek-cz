@@ -44,7 +44,7 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 - Odmítnutý `npc_interact` **nechá otevřený** rozhovor s někým jiným; `npc_closed` zavře jen okno té
   postavy, kterou jmenuje.
 - Zavření je okamžité (`npc_close`); odpovědi, které byly ještě na cestě, se do `npc_closed` ignorují.
-- Uzel se zodpoví jednou; bez odpovědi jdou řádky znovu po 1,5 s.
+- Uzel se zodpoví jednou; bez odpovědi jdou řádky znovu po 1,5 s, po odmítnutí (i `chest_rejected`) hned.
 - Obchod se zavírá i s rozhovorem (M4.16): `Esc` i × pošlou `npc_close`, cesta zpět do rozhovoru není.
 - Oba rozhovory zavře `self`, vlastní smrt, nová místnost i odchod (`reset`; drain údržby `npc_closed`
   neposílá). Jen po `attacked` přijde oznámení „Rozhovor přerušil útok.“
@@ -61,9 +61,9 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 - Chat za oknem schová seznam i záložky, zůstane řádek pro psaní s počtem nových zpráv
   ([client-chat.md](client-chat.md)).
 
-### Záložky (M4.20)
+### Záložky (M4.20, M6.5)
 
-Vlevo pod portrétem jsou u každého člověka stejné tři záložky se stejnými klávesami a pod nimi „Odejít“, vpravo jen obsah té vybrané. Server
+Vlevo pod portrétem jsou u každého člověka stejné tři záložky se stejnými klávesami, u správce truhel navíc čtvrtá, a pod nimi „Odejít“, vpravo jen obsah té vybrané. Server
 ani drát o nich nevědí: jsou to obraz skupin `DIALOGUE_GROUPS` (`TAB_OF_GROUP`). Proč záložky: [ADR 0049](../adr/0049-npcs-dialogue.md), dodatek.
 
 | Záložka       | Klávesa | Obsah                                                                                                                                           |
@@ -71,22 +71,30 @@ ani drát o nich nevědí: jsou to obraz skupin `DIALOGUE_GROUPS` (`TAB_OF_GROUP
 | **Úkoly**     | `1`     | „K odevzdání“, „K převzetí“ (příběh, vedlejší, zakázky; druh říká značka a slovo vpravo), pod nimi šedě rozdělané a zamčené („Od úrovně 8: …“)  |
 | **Obchod**    | `2`     | stisk nebo klik obchod rovnou otevře; když na záložce rozhovor začne, je tu jedno velké „Otevřít obchod“. Víc obchodů u jednoho člověka = řádky |
 | **Zeptat se** | `3`     | otázky; odpověď stojí na listu i se svou otázkou, otázky zůstanou pod ní                                                                        |
+| **Úschova**   | `4`     | jen u deseti správců truhel (`NpcGuideEntry.chest`): stisk hned otevře [okno truhel](client-chest.md), jinak jedno velké „Otevřít truhly“       |
 | Odejít        | `Esc`   | konec; dokud je otevřená stránka úkolu, vede `Esc` o krok zpět a jeho klávesa stojí tam                                                         |
 
 - **Odznak** na „Úkoly“ = kolik věcí tu jde udělat teď (odevzdat a převzít). Šedé řádky se nepočítají a nejsou to tlačítka.
 - **Začátek** (`openingTab`): první záložka, na které jde něco stisknout; jinak „Úkoly“ s šedými řádky.
-- **Prázdná záložka** drží své místo a je `aria-disabled` (nikdy `disabled`). Její klávesa nedělá nic, klik nebo ťuknutí řekne dole proč (`ui.npc.none.*`).
+- **Prázdná záložka** drží své místo a je `aria-disabled` (nikdy `disabled`). Její klávesa nedělá nic, klik nebo ťuknutí řekne dole proč (`ui.npc.none.*`)
+  a fokus nechá na řádku se světlem, takže `F` dál odpovídá.
   Vybraná záložka zůstane vybraná, i když z ní zmizí poslední úkol.
+- **„Úschova“ u nikoho jiného není**, ani zašedlá: rozhovor ostatních lidí vypadá jako dřív a `4` v něm nedělá nic. Čísla patří záložkám napevno: hejtman Rostislav nemá
+  obchod, `2` je u něj zašedlý „Obchod“ a truhly má na `4` jako každý správce. Když nemá ani úkol, rozhovor na „Úschově“ začne.
+- **Zpátky z truhel** se nechodí, stejně jako z obchodu: `Esc`, × i odchod ukončí celý rozhovor, další začne znovu pozdravem.
 - **Světlo:** jeden řádek svítí a nese klávesu akce `pickup` (`confirmKey`, bez přiřazené klávesy `Enter`). Začíná na prvním úkolu k odevzdání, u otázek na první, kterou
   hráč ještě nepoložil. Šipky, `Home` a `End` s ním hýbou, na šedý řádek nikdy nepřijde. Kde je světlo, tam je i fokus; dokud má fokus jiné tlačítko okna (`Tab`), řádek nesvítí.
-- **`1`, `2`, `3` platí v celém rozhovoru**, i nad stránkou úkolu a nad odpovědí: vrátí se k pozdravu (věta `.again`) a na svou záložku. Ostatní čísla nedělají nic a k liště akcí se nedostanou.
+- **`1`–`4` platí v celém rozhovoru**, i nad stránkou úkolu a nad odpovědí: vrátí se k pozdravu (věta `.again`) a na svou záložku. Ostatní čísla nedělají nic a k liště akcí se nedostanou.
 - **Stejný uzel znovu** (něco se změnilo) nechá záložku, světlo i otevřenou stránku. Odpověď na otázku, od které hráč mezitím odešel jinam, ho zpátky nepřetáhne.
-  Otázka stisknutá dřív, než přišla odpověď na předchozí, se neodešle (`choose` vrátí `false`) a svůj text nad cizí odpověď nedá. Pozdrav (`.first`, `.again`, `.after`) není nikdy odpověď.
+  Otázka stisknutá dřív, než přišla odpověď na předchozí, se neodešle (`choose` vrátí `false`) a svůj text nad cizí odpověď nedá. „Obchod“ a „Úschova“
+  stisknuté před odpovědí se otevřou hned s ní (`asked.door`), pokud hráč mezitím nešel jinam. Pozdrav (`.first`, `.again`, `.after`) není nikdy odpověď.
   Uzel, o který si nikdo neřekl (nový začátek rozhovoru), začíná jako nové okno.
-- **Prst:** záložky, řádky i tlačítka stránky mají aspoň 48 px obrazovky při každé velikosti rozhraní (`--tap` = 48 px / `--ui-scale`).
+- **Prst:** záložky, řádky i tlačítka stránky mají aspoň 48 px obrazovky při každé velikosti rozhraní (`--tap` = 48 px / `--ui-scale`), × má stejně velkou plochu kolem sebe.
 - **Dlouhý seznam** se posouvá pod měkkým okrajem a vedle šipky stojí, kolik řádků ještě je (`ui.npc.more`).
 - **Místnosti:** do 700 místních px jsou záložky v řadě nad obsahem, bez kláves, portrét je malý vedle jména a okno má celou šířku (drží od 360 px).
   Pod 330 px výšky portrét zmizí a list úkolu se posouvá celý, pod 250 px stojí jméno a záložky v jednom řádku.
+  U správce (`is-keeper`) je okno o jednu záložku vyšší (`--fourth`), aby portrét zůstal stejně velký. Kde se pět tlačítek nevejde (do 340 px šířky, do 305 px výšky), chybí
+  „Odejít“ a zastoupí ho ×.
 - **Čtečky:** `tablist`, `tab`, `tabpanel`; `Tab` se zastaví na vybrané záložce, „Odejít“, světle a ×. Na záložce s fokusem šipky přecházejí mezi záložkami, otevře ji až stisk
   (jinak by šipka otevřela obchod). Číslo záložky čtečka slyší jako klávesu (`aria-keyshortcuts`), ne jako část jména.
 - **Pravidlo pro obsah:** odpověď nese stejné volby jako uzel, ve kterém otázka stála, protože k pozdravu se okno vrací bez serveru. Hlídá `talk-content.test.ts`.
@@ -185,8 +193,8 @@ zlaté tlačítko stránky úkolu nebo řádek se světlem. Nikdy z držené kl�
 nebo co se změnil seznam řádků. Platí pro klávesu, `Enter`, myš i prst (jeden posluchač `click` na panelu): stisk, který rozhovor otevřel, zároveň neodpoví
 a druhá půlka dvojťuknutí na úkol ho nepřijme. Záložky, „Odejít“ a × pojistku nemají.
 
-**Dvojklik a dvojí `Enter` na „Obchod“:** druhá půlka už potká nové okno. Kliky se v obchodu počítají až od prvního, který v nich začal
-(`dropRestOfClick`), a `Enter` v obchodu platí 250 ms po otevření. Jinak by koupil věc, na které se obchod otevřel.
+**Dvojklik a dvojí `Enter` na „Obchod“ nebo „Úschova“:** druhá půlka už potká nové okno. Kliky se v obchodu a v truhlách počítají až od prvního, který v nich začal
+(`dropRestOfClick`), a `Enter` v obchodu platí 250 ms po otevření. Jinak by koupil věc, na které se obchod otevřel, nebo odnesl hromádku pod kurzorem.
 
 Rozhovor, obchod, Úkoly, síň slávy ([client-fame.md](client-fame.md)), okno Postava a kniha dovedností se navzájem vylučují (skupina `large`, [client-host.md](client-host.md)); WASD a klik do světa fungují pořád.
 Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro stránky úkolů (`DialogueHost.focus`).
@@ -201,7 +209,7 @@ a `NO_NEEDED_ITEMS`:
 - `NeededItems.questFor(itemId)`: odznak v batohu a otázka před prodejem jedné věci; `pieces` (kolik kusů rozdělané úkoly ještě chtějí)
   a `asked` (chce ji vůbec nějaký úkol hry) pro soupis.
 
-## Přípojka pro hlasy a další funkce (`NPC_TALK`, M4.20)
+## Přípojka pro hlasy, truhly a další funkce (`NPC_TALK`, M4.20, M6.5)
 
 | Odběr                        | Kdy                                                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -209,12 +217,15 @@ a `NO_NEEDED_ITEMS`:
 | `onEnd()`                    | konec, ať ho způsobí cokoli: `Esc`, ×, jiné okno, jiný člověk, `npc_closed`, `self`, smrt, nová místnost, odchod. Obchod k rozhovoru patří |
 | `onNear(npcId)`              | nejbližší člověk do 14 m (`NEAR_M`, jako portréty) je jiný, `null` = nikdo. Bez posluchače se nic nepočítá                                 |
 
-Každý vrací funkci, která odběr ukončí; chyba posluchače rozhovor nezastaví. Kdo je používá, má `after: ['npc']`.
+Prvním hostem jsou truhly ([client-chest.md](client-chest.md)). Tokenem jde rozhovor i začít (`talk`), ukončit (`close`) a dát do něj okno jiné funkce (`registerView`, `showView`, `viewRefused`), viz
+[Okno jako host rozhovoru](client-host.md#okno-jako-host-rozhovoru-npcviewpart). Rozhovor otevřený jen kvůli takovému oknu nemá `onGreeting`.
+
+Každý odběr vrací funkci, která ho ukončí; chyba posluchače rozhovor nezastaví. Kdo je používá, má `after: ['npc']`.
 
 ## Testy
 
 `net/npc-messages.test.ts`, `npc/{npc-controller,dialogue-model,talk-view}.test.ts`,
-`ui/npc/dialogue-window.test.ts` (záložky, světlo, klávesy, odpovědi, stránka nad falešným DOM),
+`ui/npc/dialogue-window.test.ts` (záložky, světlo, klávesy, odpovědi, stránka nad falešným DOM), `ui/npc/npc-windows.test.ts` (zbytek dvojkliku),
 `ui/npc/talk-content.test.ts` (všichni lidé a uzly skutečného obsahu a náhodné rozhovory proti pomalému serveru, potřebuje `pnpm content:build`), záznam `testing/__traces__/client-talk.txt`
 (skutečný klient),
 `shop/{shop-model,shop-desk,shop-net,bag-grid}.test.ts`, `inventory/{mutation-budget,inventory-controller}.test.ts`

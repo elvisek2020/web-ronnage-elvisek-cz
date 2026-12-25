@@ -59,8 +59,15 @@ export interface AssetRegistry {
   model(assetId: string): Promise<LoadedModel>;
   /** A texture asset (kind `texture`), shared (never dispose it yourself). Rejects on error. */
   texture(assetId: string): Promise<Texture>;
+  /**
+   * M6.5: a texture that is the atlas of GLB models (glTF UVs, edges clamped), shared like `texture`.
+   * It may be larger than other textures: all clothes of a class share one picture.
+   */
+  atlas(assetId: string): Promise<Texture>;
   /** The model if it is already loaded (synchronous swap-in), else null. */
   peekModel(assetId: string): LoadedModel | null;
+  /** M6.5: the atlas if it is already loaded, else null. */
+  peekAtlas(assetId: string): Texture | null;
   /** Starts loading every asset of a group in the background (errors are swallowed and cached). */
   prefetch(group: AssetLoadGroup): void;
   /** Frees every cached geometry, material and texture (page teardown, tests). */
@@ -97,6 +104,13 @@ export interface AssetRegistryInternals extends AssetRegistryOptions {
 
 /** Default texture limit when no preset is known (= the `high` preset). */
 const DEFAULT_MAX_TEXTURE_PX = 1024;
+/**
+ * M6.5: an atlas may be this many times larger than the preset's texture limit: 2048 px on `high`, 1024 px
+ * on `medium`. The general limit would blur the faces of plates and the embroidery of robes.
+ */
+export const ATLAS_LIMIT_FACTOR = 2;
+/** The atlas covers a body seen at a slant from 17 m. */
+const ATLAS_ANISOTROPY = 8;
 
 // --- helpers (exported for tests) ---------------------------------------------------------------
 
@@ -157,6 +171,13 @@ function prepareTexture(texture: Texture, maxPx: number, repeat: boolean): void 
   texture.generateMipmaps = true;
   limitTextureSize(texture, maxPx);
   texture.needsUpdate = true;
+}
+
+/** M6.5: an atlas of GLB models: glTF UVs start at the top left, cells must not wrap round the edge. */
+function prepareAtlas(texture: Texture, maxPx: number): void {
+  prepareTexture(texture, maxPx * ATLAS_LIMIT_FACTOR, false);
+  texture.flipY = false;
+  texture.anisotropy = ATLAS_ANISOTROPY;
 }
 
 /** Lambert copy of a PBR material (flat look of the scene; normal/ORM maps are dropped). */
@@ -286,6 +307,8 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
   const loadedModels = new Map<string, LoadedModel>();
   const textures = new Map<string, Promise<Texture>>();
   const loadedTextures = new Map<string, Texture>();
+  const atlases = new Map<string, Promise<Texture>>();
+  const loadedAtlases = new Map<string, Texture>();
   let generation = 0;
 
   const injected = internals.loadModel !== undefined || internals.loadTexture !== undefined;
@@ -345,14 +368,18 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
     return cached;
   };
 
-  const startTexture = (assetId: string): Promise<Texture> => {
+  const startTexture = (
+    assetId: string,
+    prepare: (texture: Texture) => void,
+    loaded: Map<string, Texture>,
+  ): Promise<Texture> => {
     const started = generation;
     let promise: Promise<Texture>;
     try {
       const url = urlOf(assetId, ['texture']);
       promise = fetchAsset(url, loadTexture).then((texture) => {
-        prepareTexture(texture, maxPx(), true);
-        if (started === generation) loadedTextures.set(assetId, texture);
+        prepare(texture);
+        if (started === generation) loaded.set(assetId, texture);
         else texture.dispose();
         return texture;
       });
@@ -378,13 +405,28 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
     texture(assetId) {
       let promise = textures.get(assetId);
       if (!promise) {
-        promise = startTexture(assetId);
+        promise = startTexture(
+          assetId,
+          (texture) => prepareTexture(texture, maxPx(), true),
+          loadedTextures,
+        );
         textures.set(assetId, promise);
+      }
+      return promise;
+    },
+    atlas(assetId) {
+      let promise = atlases.get(assetId);
+      if (!promise) {
+        promise = startTexture(assetId, (texture) => prepareAtlas(texture, maxPx()), loadedAtlases);
+        atlases.set(assetId, promise);
       }
       return promise;
     },
     peekModel(assetId) {
       return loadedModels.get(assetId) ?? null;
+    },
+    peekAtlas(assetId) {
+      return loadedAtlases.get(assetId) ?? null;
     },
     prefetch(group) {
       if (!catalog) return;
@@ -398,10 +440,13 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
       generation += 1;
       for (const loaded of loadedModels.values()) disposeTree(loaded.scene);
       for (const texture of loadedTextures.values()) texture.dispose();
+      for (const texture of loadedAtlases.values()) texture.dispose();
       models.clear();
       loadedModels.clear();
       textures.clear();
       loadedTextures.clear();
+      atlases.clear();
+      loadedAtlases.clear();
     },
   };
 }

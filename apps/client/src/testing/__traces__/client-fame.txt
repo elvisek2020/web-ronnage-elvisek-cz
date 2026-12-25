@@ -14,6 +14,7 @@
   world.upsert player 7 {x:39.1,z:21.2}
   audio.setSelfPosition(39.1, 21.2)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -41,6 +42,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   hud scrim: -
@@ -62,6 +64,7 @@
   = windows: -; target: -
 > key KeyF
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -138,6 +141,7 @@
   = windows: -; target: 22
 > click the totem
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -152,6 +156,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   world.expectPath(1)
@@ -172,6 +177,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   world.showSwing(7, 21, false)
@@ -189,6 +195,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   notice ui.fame.interrupted
@@ -222,6 +229,7 @@
   send stop {"seq":1}
   world.stopMove(1)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")

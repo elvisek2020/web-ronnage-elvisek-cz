@@ -11,6 +11,7 @@ nodes:
     text_key: npc_text.innkeeper_matous.first
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: news, kind: goto, node: news, text_key: npc_text.innkeeper_matous.q_news }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.innkeeper_matous.again, options: *hub }
@@ -19,6 +20,7 @@ nodes:
     text_key: npc_text.innkeeper_matous.first
     options: &after
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: news, kind: goto, node: news_after, text_key: npc_text.innkeeper_matous.q_news }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again_after: { text_key: npc_text.innkeeper_matous.again, options: *after }

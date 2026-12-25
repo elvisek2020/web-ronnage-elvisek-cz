@@ -12,18 +12,23 @@
   --dh: min(516px, 100cqh - 120px);
   --min-h: 372px;
   --page-h: 412px;
+  --fourth: 0px;
   top: auto;
   bottom: 6px;
   width: 880px;
   height: auto;
-  min-height: min(var(--min-h), var(--dh));
+  min-height: min(var(--min-h) + var(--fourth), var(--dh));
   max-height: var(--dh);
   grid-template: minmax(0, 1fr) / var(--side) minmax(0, 1fr);
   column-gap: calc(var(--gap) * 1.4);
 }
+/* M6.5: „Úschova“ stands on top of the three tabs of everybody, the portrait keeps its height. */
+.rl-frame.npc-dialogue.is-keeper {
+  --fourth: calc(var(--tap) + 5px);
+}
 /* A page of a quest keeps one height: its text and buttons change under the cursor. */
 .rl-frame.npc-dialogue[data-page='extension'] {
-  --dh: min(var(--page-h), 100cqh - 14px);
+  --dh: min(var(--page-h) + var(--fourth), 100cqh - 14px);
   height: var(--dh);
 }
 
@@ -134,6 +139,9 @@
   color: var(--rl-fg-3);
   cursor: default;
 }
+.dlg-tab[hidden] {
+  display: none;
+}
 .dlg-tab[aria-disabled='true'] .rl-key {
   border-color: rgb(241 214 142 / 18%);
   color: var(--rl-fg-3);
@@ -173,6 +181,16 @@
   z-index: 4;
   top: calc(var(--pad) - 2px);
   right: calc(var(--pad) - 2px);
+}
+/* A finger hits it all around; on a phone it stands in for „Odejít“ of a keeper. */
+.npc-dialogue > .rl-close::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--tap));
+  height: max(100%, var(--tap));
+  transform: translate(-50%, -50%);
 }
 .dlg-panel {
   display: flex;
@@ -351,8 +369,8 @@
 .rl-choice.is-heard {
   color: var(--rl-fg-2);
 }
-/* The one big button of „Obchod“. */
-.rl-choice--shop {
+/* The one big button of „Obchod“ and of „Úschova“. */
+.rl-choice:is(.rl-choice--shop, .rl-choice--chest) {
   min-height: calc(var(--tap) * 1.35);
   border: 2px solid rgb(230 196 111 / 75%);
   background: linear-gradient(90deg, rgb(230 190 100 / 27%), rgb(230 190 100 / 8%));
@@ -502,7 +520,10 @@
   .dlg-why {
     grid-area: why;
   }
-  .rl-choice--shop .rl-choice__note {
+  .rl-frame.npc-dialogue.is-keeper {
+    --fourth: 0px;
+  }
+  .rl-choice:is(.rl-choice--shop, .rl-choice--chest) .rl-choice__note {
     display: none;
   }
 }
@@ -514,6 +535,12 @@
   }
   .dlg-head .rl-title {
     font-size: 1.35em;
+  }
+}
+/* Four tabs of a finger's height and „Odejít“ do not fit; × does the same. */
+@container rl-room (max-height: 305px) and (min-width: 701px) {
+  .is-keeper .dlg-tab--leave {
+    display: none;
   }
 }
 /* A phone on its side: name and tabs share one row. */
@@ -593,6 +620,19 @@
     gap: 0.25em;
     padding-inline: 0.2em;
     font-size: 0.92em;
+  }
+}
+
+@container rl-room (max-width: 380px) {
+  .is-keeper .dlg-tab {
+    gap: 0.25em;
+    padding-inline: 0.2em;
+    font-size: 0.92em;
+  }
+}
+@container rl-room (max-width: 340px) {
+  .is-keeper .dlg-tab--leave {
+    display: none;
   }
 }
 

@@ -1,10 +1,17 @@
 import type { CharacterSummary, PlayableClass } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
+import { equippedGearOf } from '../render/figures/appearance-render';
+import {
+  hasContent,
+  shippedCatalogs,
+  starterGear,
+} from '../render/figures/wardrobe/shipped-fixture';
 import { FALLBACK_CLASS_COLOR } from '../util/color';
 import {
   applyListKey,
   canCreateCharacter,
   canDeleteCharacter,
+  characterSubjectOf,
   deleteDialogHint,
   deleteDialogState,
   DELETE_DIALOG_HINT_KEYS,
@@ -13,6 +20,7 @@ import {
   lobbyCreateEntry,
   lobbyScreenOf,
   lobbyView,
+  newCharacterSubject,
   previewSubjectOf,
   slotParams,
   wrapIndex,
@@ -291,5 +299,42 @@ describe('deleteDialogHint (M4.11 round 3)', () => {
       ready: 'ui.character_delete.ready',
       none: null,
     });
+  });
+});
+
+describe.skipIf(!hasContent)('the figure in the lobby (M6.5)', () => {
+  const { render, items } = hasContent ? shippedCatalogs() : ({} as never);
+  const dressed = {
+    ...character(1, 'Lada'),
+    gear: { weapon: 'item.oak_cudgel', offhand: '', worn: 'guild_helm,guild_armor,,,' },
+  };
+
+  it('has on it what the character of the list has', () => {
+    expect(characterSubjectOf(dressed, CLASSES, items, false)).toEqual({
+      classId: 'class.warrior',
+      color: '#aa3322',
+      equipped: { weapon: 'asset.weapon_oak_cudgel', offhand: null },
+      worn: 'guild_helm,guild_armor,,,',
+    });
+    expect(characterSubjectOf(dressed, CLASSES, items, true).worn).toBe(',guild_armor,,,');
+  });
+
+  it('claims nothing when the server does not say', () => {
+    const silent = characterSubjectOf(character(1, 'Lada'), CLASSES, items, true);
+    expect(silent).toEqual(previewSubjectOf('class.warrior', CLASSES));
+  });
+
+  it('shows a character that is being made in all it begins with, only without the cap or hood', () => {
+    for (const [classId, gear] of Object.entries(starterGear())) {
+      const [head, ...rest] = gear.worn.split(',');
+      expect(head, classId).not.toBe('');
+      expect(rest.join(''), classId).toBe('');
+      expect(newCharacterSubject(classId, CLASSES).worn).toBe('');
+      const { weapon, offhand } = render.classes[classId]!;
+      expect(equippedGearOf(gear.weapon, gear.offhand, items)).toEqual({
+        weapon: weapon ?? null,
+        offhand: offhand ?? null,
+      });
+    }
   });
 });

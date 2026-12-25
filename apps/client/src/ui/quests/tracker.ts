@@ -143,6 +143,7 @@ export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
     const element_ = h('li', 'qt', {}, button, goals);
     element_.addEventListener('contextmenu', (event) => {
       event.preventDefault();
+      if (event.pointerType === 'touch') return; // A long press of a finger is no right button.
       store.setTracked(questId, false);
     });
     let kind: QuestMarkKind | null = null;

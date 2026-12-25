@@ -87,6 +87,16 @@ import {
   type QuestUpdateMessage,
   type QuestUseStateMessage,
   type RareSightingMessage,
+  // M6.5 (chest.ts).
+  type ChestDeltaMessage,
+  type ChestKind,
+  type ChestLine,
+  type ChestOpenMessage,
+  type ChestRejectedMessage,
+  // M6.5 (walkers.ts).
+  type WalkerEntry,
+  type WalkersMessage,
+  type WalkerStateMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
@@ -268,6 +278,20 @@ export class ZoneClient {
     buybacks: ShopBuybackListMessage[];
     refusals: ShopRejectedMessage[];
   } = { dialogues: [], closed: [], rejected: [], shops: [], buybacks: [], refusals: [] };
+  /** M6.5: the messages of the chests in arrival order; `log` = with the bag changes between them. */
+  readonly chest: {
+    opens: ChestOpenMessage[];
+    deltas: ChestDeltaMessage[];
+    refusals: ChestRejectedMessage[];
+    log: ('inventory_delta' | 'chest_open' | 'chest_delta' | 'chest_rejected')[];
+  } = { opens: [], deltas: [], refusals: [], log: [] };
+  /** M6.5: people who walk, as a client keeps them; `states` in arrival order. */
+  readonly walkers: {
+    /** Epoch time of the server minus `Date.now()`; undefined before the first `walkers`. */
+    offsetMs: number | undefined;
+    list: Map<string, WalkerEntry>;
+    states: WalkerStateMessage[];
+  } = { offsetMs: undefined, list: new Map(), states: [] };
   /** M6.1: every quest message in arrival order, and the log as a client keeps it. */
   readonly quest: {
     view: QuestView | undefined;
@@ -402,6 +426,7 @@ export class ZoneClient {
     });
     room.onMessage('inventory_delta', (message: InventoryDeltaMessage) => {
       this.inventoryDeltas.push(message);
+      this.chest.log.push('inventory_delta');
       if (!this.inventory) {
         this.inventoryGaps.push(`delta r${message.revision} before the first inventory`);
         return;
@@ -482,6 +507,19 @@ export class ZoneClient {
     room.onMessage('npc_dialogue', (message: NpcDialogueMessage) => {
       this.npc.dialogues.push(message);
     });
+    room.onMessage('walkers', ({ worldMs, list }: WalkersMessage) => {
+      this.walkers.offsetMs = worldMs - Date.now();
+      this.walkers.list = new Map(list.map((entry) => [entry.npcId, entry]));
+    });
+    room.onMessage('walker_state', (message: WalkerStateMessage) => {
+      const { npcId, delayMs, heldAtMs } = message;
+      this.walkers.states.push(message);
+      this.walkers.list.set(npcId, {
+        npcId,
+        delayMs,
+        ...(heldAtMs === null ? {} : { heldAtMs }),
+      });
+    });
     room.onMessage('npc_closed', (message: NpcClosedMessage) => {
       this.npc.closed.push(message);
     });
@@ -496,6 +534,18 @@ export class ZoneClient {
     });
     room.onMessage('shop_rejected', (message: ShopRejectedMessage) => {
       this.npc.refusals.push(message);
+    });
+    room.onMessage('chest_open', (message: ChestOpenMessage) => {
+      this.chest.opens.push(message);
+      this.chest.log.push('chest_open');
+    });
+    room.onMessage('chest_delta', (message: ChestDeltaMessage) => {
+      this.chest.deltas.push(message);
+      this.chest.log.push('chest_delta');
+    });
+    room.onMessage('chest_rejected', (message: ChestRejectedMessage) => {
+      this.chest.refusals.push(message);
+      this.chest.log.push('chest_rejected');
     });
     room.onMessage('quest_log', (message: QuestLogMessage) => {
       this.quest.logs.push(message);
@@ -754,10 +804,15 @@ export class ZoneClient {
   }
 
   /** M6: `npc_interact` with a fresh `seq` from the movement counter; returns it. */
-  npcInteract(npcId: string): number {
+  npcInteract(npcId: string, open?: 'chest'): number {
     this.seq = (this.seq + 1) >>> 0;
-    this.room.send('npc_interact', { npcId, seq: this.seq });
+    this.room.send('npc_interact', { npcId, seq: this.seq, ...(open && { open }) });
     return this.seq;
+  }
+
+  /** M6: ends the conversation (and the trade). */
+  npcClose(): void {
+    this.room.send('npc_close', {});
   }
 
   /** M6: `npc_choose` and the three trades (`shop_buy`, `shop_sell`, `shop_buyback`). */
@@ -775,6 +830,25 @@ export class ZoneClient {
 
   shopBuyback(npcId: string, entryId: string): void {
     this.room.send('shop_buyback', { npcId, entryId });
+  }
+
+  /** M6.5: a move between the bag and one chest. */
+  chestTransfer(
+    kind: 'put' | 'take',
+    npcId: string,
+    chest: ChestKind,
+    lines: ChestLine[],
+    gold?: number,
+  ): void {
+    this.room.send(`chest_${kind}`, { npcId, chest, lines, ...(gold !== undefined && { gold }) });
+  }
+
+  chestMove(npcId: string, chest: ChestKind, from: string, to: string, qty: number): void {
+    this.room.send('chest_move', { npcId, chest, from, to, qty });
+  }
+
+  chestSort(npcId: string, chest: ChestKind): void {
+    this.room.send('chest_sort', { npcId, chest });
   }
 
   /** M6.1: the four quest messages. */

@@ -8,12 +8,13 @@
  * game rules). Every asset/clip reference is checked by content-build against `assets.yaml`.
  */
 import { z } from 'zod';
-import { AssetId } from './appearance';
+import { AppearanceId, AssetId } from './appearance';
 import { ClassId, HexColor, NonNegative, Positive, Probability, Vec2 } from './common';
 import { AtmosphereSchema } from './atmosphere';
 import { GROUND_TYPES, PROP_MODELS } from './maps';
 import { NPC_IDLES, NpcLookSchema } from './npcs';
 import { MOB_MODELS } from './schemas';
+import { WardrobeSchema } from './wardrobe';
 
 /**
  * Logical clips of a player character. `attack_melee`/`attack_cast` follow the class
@@ -58,12 +59,37 @@ const Vec3 = z.tuple([z.number(), z.number(), z.number()]);
 export const ClipRefSchema = z.strictObject({ asset: AssetId, clip: z.string().min(1) });
 export type ClipRef = z.output<typeof ClipRefSchema>;
 
+/**
+ * M6.5: a piece on a cord stands upright whatever the hand does: turned by `yaw_deg` about the figure's own up
+ * axis, its lower end `out_deg` away from the body. `rotation_deg` of the mount is then only its rest pose.
+ */
+export const GearHangSchema = z.strictObject({
+  yaw_deg: z.number().min(-180).max(180),
+  out_deg: z.number().min(-45).max(45),
+});
+export type GearHang = z.output<typeof GearHangSchema>;
+
 /** How a weapon/shield asset sits on its socket bone (local to the bone, metres/degrees). */
 export const GearMountSchema = z.strictObject({
   socket: z.enum(GEAR_SOCKETS),
   position: Vec3.default([0, 0, 0]),
   rotation_deg: Vec3.default([0, 0, 0]),
   scale: Positive.default(1),
+  /** M6.5: the atlas a model without a picture of its own is drawn with (alpha = surface, as for armour). */
+  texture: AssetId.optional(),
+  /** M6.5: the piece hangs on a cord. */
+  hang: GearHangSchema.optional(),
+  /** M6.5: what differs in the hand of another body (option id of the appearance slot `body`). */
+  by_body: z
+    .record(
+      AppearanceId,
+      z.strictObject({
+        position: Vec3.optional(),
+        rotation_deg: Vec3.optional(),
+        hang: GearHangSchema.optional(),
+      }),
+    )
+    .optional(),
 });
 export type GearMount = z.output<typeof GearMountSchema>;
 
@@ -107,6 +133,17 @@ export const SitPoseSchema = z.strictObject({
 });
 export type SitPose = z.output<typeof SitPoseSchema>;
 
+const Turn = z.tuple([
+  z.number().min(-1).max(1),
+  z.number().min(-1).max(1),
+  z.number().min(-1).max(1),
+  z.number().min(-1).max(1),
+]);
+
+/** M6.5: the right arm of a figure that shows its weapon: local rotation (x, y, z, w) of three bones. */
+export const ReadyPoseSchema = z.strictObject({ upperarm_r: Turn, lowerarm_r: Turn, hand_r: Turn });
+export type ReadyPose = z.output<typeof ReadyPoseSchema>;
+
 /** Presentation tuning of animated figures (players and creatures). */
 export const FigureRulesSchema = z.strictObject({
   /** Interpolated ground speed above which `walk` turns into `run` (m/s). */
@@ -138,6 +175,11 @@ export const FigureRulesSchema = z.strictObject({
    * (`DEFAULT_SIT_POSE` in apps/client/src/render/figures/sit-pose.ts).
    */
   sit_pose: SitPoseSchema.optional(),
+  /**
+   * M6.5: per body option, only in the lobby and the character window and only for classes that strike
+   * (`attack_anim: melee`) with something in the right hand. Absent = the plain idle clip.
+   */
+  ready_pose: z.record(z.string(), ReadyPoseSchema).optional(),
 });
 export type FigureRules = z.output<typeof FigureRulesSchema>;
 
@@ -402,5 +444,10 @@ export const VisualsSchema = z.strictObject({
    * clouds and post-processing looks from content/visuals/atmosphere.yaml (atmosphere.ts).
    */
   atmosphere: AtmosphereSchema.optional(),
+  /**
+   * M6.5 (ADR 0084), optional like `environment`: the clothes of the players from content/visuals/wardrobe.yaml.
+   * Absent, or without the class of a character = the outfit of its class.
+   */
+  wardrobe: WardrobeSchema.optional(),
 });
 export type Visuals = z.output<typeof VisualsSchema>;

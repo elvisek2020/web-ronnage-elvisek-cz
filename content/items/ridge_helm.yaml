@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: rare
 icon: helmet
+look: ridge
 classes: [class.warden]
 req_level: 12
 stats: { pdef: 9, mdef: 4, max_hp: 40 }

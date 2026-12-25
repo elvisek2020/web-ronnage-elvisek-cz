@@ -1,0 +1,80 @@
+# Clothes of the players (M6.5, ADR 0084, docs/modules/client-armour.md, client only).
+# An armour item names its family (`look` in content/items); here stands which model draws it for whom.
+# A family the class of the wearer does not have comes from the class that has it; an empty slot is `plain`.
+# `low` = colours of the procedural figure of the preset `low`: `cloth` is mixed into the class colour of the body,
+# `trim` = shoulders, `head` = cap of whoever wears something on the head. The simple clothes have no `cloth`: they
+# keep the class colour and the cloth colour the player chose.
+
+classes:
+  class.warden:
+    atlas: asset.tex_wear_warden
+    families:
+      plain:
+        asset: asset.wear_warden_plain
+        low: { head: '#7a4a28' }
+      hide:
+        asset: asset.wear_warden_hide
+        low: { cloth: '#5a3d28', trim: '#8a7860', head: '#6b6762' }
+      ringmail:
+        asset: asset.wear_warden_ringmail
+        low: { cloth: '#7d858c', trim: '#5c3f2b' }
+      guild:
+        asset: asset.wear_warden_guild
+        low: { cloth: '#3a4c7c', trim: '#8d8f93', head: '#808184' }
+      glade:
+        asset: asset.wear_warden_glade
+        low: { cloth: '#43561f', trim: '#8a5a30', head: '#47602a' }
+      lakeside:
+        asset: asset.wear_warden_lakeside
+        low: { cloth: '#1f6660', trim: '#8f9a9a', head: '#7a8a8e' }
+      ridge:
+        asset: asset.wear_warden_ridge
+        low: { cloth: '#5d6570', trim: '#8d949b', head: '#656c74' }
+      highland:
+        asset: asset.wear_warden_highland
+        low: { cloth: '#6a1d1b', trim: '#c2bdb4', head: '#80868c' }
+      ashen:
+        asset: asset.wear_warden_ashen
+        low: { cloth: '#241d20', trim: '#8a3a18', head: '#2a2124' }
+      beacon:
+        asset: asset.wear_warden_beacon
+        low: { cloth: '#24366a', trim: '#b5872f', head: '#2c4478' }
+  class.rune_mage:
+    atlas: asset.tex_wear_mage
+    families:
+      plain:
+        asset: asset.wear_mage_plain
+        low: { head: '#b0a384' }
+      hide:
+        asset: asset.wear_mage_hide
+        low: { cloth: '#5a3d28', trim: '#8a887f', head: '#7d7b76' }
+      rune:
+        asset: asset.wear_mage_rune
+        low: { cloth: '#5c7186', trim: '#86724e' }
+      guild:
+        asset: asset.wear_mage_guild
+        low: { cloth: '#39475f', trim: '#7d5436', head: '#414c63' }
+      glade:
+        asset: asset.wear_mage_glade
+        low: { cloth: '#4c5a2a', trim: '#8a7c3a', head: '#4e5c2c' }
+      lakeside:
+        asset: asset.wear_mage_lakeside
+        low: { cloth: '#1c6462', trim: '#b5a983', head: '#216e6d' }
+      ridge:
+        asset: asset.wear_mage_ridge
+        low: { cloth: '#565a66', trim: '#9aa6ba', head: '#6b6766' }
+      highland:
+        asset: asset.wear_mage_highland
+        low: { cloth: '#5a1c22', trim: '#91806f', head: '#55232a' }
+      ashen:
+        asset: asset.wear_mage_ashen
+        low: { cloth: '#2e2325', trim: '#8a3a18', head: '#3d3032' }
+      beacon:
+        asset: asset.wear_mage_beacon
+        low: { cloth: '#1f2c5e', trim: '#b98f3e', head: '#20306a' }
+
+# Things that exist in the set of one class only: whoever wears one, sees what its name and icon say.
+drawn_by:
+  item.leather_cap: class.warden
+  item.linen_hood: class.rune_mage
+  item.weaver_silk_gloves: class.rune_mage

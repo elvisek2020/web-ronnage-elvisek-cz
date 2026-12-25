@@ -832,6 +832,13 @@
   color: var(--hud-muted);
 }
 
+.appearance__hint {
+  margin: 5px 0 0;
+  color: var(--hud-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .appearance__options--swatches {
   display: flex;
   flex-wrap: wrap;

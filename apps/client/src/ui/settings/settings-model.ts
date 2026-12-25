@@ -219,7 +219,8 @@ export function withBindings(settings: ClientSettings, bindings: KeyBindings): C
 }
 
 /** One of the boolean `interface` toggles (M4.11: `showStatus`, the top-left status box). */
-export type InterfaceToggle = 'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate';
+export type InterfaceToggle =
+  'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate' | 'hideHead';
 
 export function withInterfaceToggle(
   settings: ClientSettings,
@@ -255,6 +256,8 @@ export const INTERFACE_TOGGLES: ReadonlyArray<{
   { toggle: 'showCompass', labelKey: 'ui.interface.show_compass' },
   { toggle: 'showMinimap', labelKey: 'ui.interface.show_minimap' },
   { toggle: 'minimapRotate', labelKey: 'ui.interface.minimap_rotate' },
+  // M6.5: also at the head place of the window „Postava“.
+  { toggle: 'hideHead', labelKey: 'ui.armour.hide_head', hintKey: 'ui.armour.hide_head_hint' },
 ];
 
 /** A binding slot: action and slot index (0 = primary, 1 = secondary). */

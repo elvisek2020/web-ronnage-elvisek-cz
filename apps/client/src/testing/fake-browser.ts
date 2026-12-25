@@ -736,7 +736,7 @@ export function openPage(options: PageOptions): Page {
     },
     cancelAnimationFrame: (id: number) => void frames.delete(id),
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    getComputedStyle: () => ({ getPropertyValue: () => '', gridTemplateColumns: '1px '.repeat(8) }),
     ResizeObserver: Nothing,
     IntersectionObserver: Nothing,
     MutationObserver: Nothing,

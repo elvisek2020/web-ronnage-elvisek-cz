@@ -9,6 +9,7 @@ nodes:
     text_key: npc_text.scout_vit.first
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: barrows, kind: goto, node: barrows, text_key: npc_text.scout_vit.q_barrows }
       - { id: stone, kind: goto, node: stone, text_key: npc_text.scout_vit.q_stone }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }

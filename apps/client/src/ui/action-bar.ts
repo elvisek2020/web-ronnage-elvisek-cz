@@ -571,9 +571,12 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
     });
     slot.addEventListener('contextmenu', (event) => {
       event.preventDefault();
+      if (event.pointerType === 'touch') return; // A long press of a finger is no right button.
       if (views[i]?.model?.kind !== 'empty') options.clear?.(i);
     });
     drag?.source(slot, {
+      // A finger that slips while it uses a skill must not take it off the bar.
+      finger: 'hold',
       payload: () => {
         const entry = entryOf(views[i]?.model);
         return entry && { entry, fromSlot: i };

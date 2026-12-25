@@ -2,23 +2,26 @@
 
 Modely, textury, písma a zvuky třetích stran (M4.3, [ADR 0014](adr/0014-asset-pipeline-licensing.md),
 [docs/milestones/M4.3.md](milestones/M4.3.md) §4). Smí se doručovat jen díla pod **CC0-1.0**
-a **OFL-1.1** (a vlastní díla projektu pod `LicenseRef-RonnAge`); cokoli jiného vyžaduje nový ADR.
+a **OFL-1.1** (a vlastní díla projektu pod `LicenseRef-RonnAge` a `LicenseRef-RonnAge-NC`); cokoli jiného vyžaduje nový ADR.
 
 ## Kde co leží
 
-| Cesta                                      | Obsah                                                                         | Commit |
-| ------------------------------------------ | ----------------------------------------------------------------------------- | ------ |
-| `assets/vendor/`                           | stažené archivy (zip, volné soubory) + `_evidence/*.txt` (důkazy licence)     | **ne** |
-| `tools/asset-pipeline/recipes/packs.yaml`  | balíčky: název, autor, URL, licence, citace, datum, cesta k archivu, důkaz    | ano    |
-| `tools/asset-pipeline/recipes/assets.yaml` | recepty: id assetu → doručený soubor a jak vznikne                            | ano    |
-| `tools/asset-pipeline/recipes/icons.yaml`  | **generované** recepty malovaných ikon (`pnpm assets:icons`, M4.15)           | ano    |
-| `apps/client/public/game/`                 | vygenerované GLB a WebP (Vite je kopíruje do buildu beze změny)               | ano    |
-| `apps/client/public/fonts/`                | podmnožiny písem WOFF2 + texty licence OFL                                    | ano    |
-| `apps/client/public/audio/`                | hudba a zvuky z M4.4 (pipeline je jen eviduje)                                | ano    |
-| `content/assets.yaml`                      | **generovaný** manifest licencí (balíčky, soubory, SHA-256, velikosti, klipy) | ano    |
-| `content/licenses/*.txt`                   | kopie důkazů licence použitých balíčků (s SHA-256 archivů)                    | ano    |
-| `apps/client/public/CREDITS.md`            | **generované** titulky (na `/CREDITS.md`, panel „O hře“ ukazuje balíčky)      | ano    |
-| `apps/client/src/ui/styles/fonts.css`      | `@font-face` pro písma (rodiny `RonnAge Cinzel`, `RonnAge Alegreya Sans`)     | ano    |
+| Cesta                                        | Obsah                                                                               | Commit |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- | ------ |
+| `assets/vendor/`                             | stažené archivy (zip, volné soubory) + `_evidence/*.txt` (důkazy licence)           | **ne** |
+| `tools/asset-pipeline/recipes/packs.yaml`    | balíčky: název, autor, URL, licence, citace, datum, cesta k archivu, důkaz          | ano    |
+| `tools/asset-pipeline/recipes/assets.yaml`   | recepty: id assetu → doručený soubor a jak vznikne                                  | ano    |
+| `tools/asset-pipeline/recipes/icons.yaml`    | **generované** recepty malovaných ikon (`pnpm assets:icons`, M4.15)                 | ano    |
+| `tools/asset-pipeline/recipes/wardrobe.yaml` | **generované** recepty viditelné výbavy (`pnpm assets:wardrobe`, M6.5)              | ano    |
+| `tools/asset-pipeline/recipes/voices.yaml`   | scénář hlasů: nahrávky, slova a střihy, píše se ručně (`pnpm assets:voices`, M6.5)  | ano    |
+| `tools/wardrobe/`                            | generátor viditelné výbavy (čistý JavaScript, M6.5)                                 | ano    |
+| `apps/client/public/game/`                   | vygenerované GLB a WebP (Vite je kopíruje do buildu beze změny)                     | ano    |
+| `apps/client/public/fonts/`                  | podmnožiny písem WOFF2 + texty licence OFL                                          | ano    |
+| `apps/client/public/audio/`                  | hudba a zvuky z M4.4 (pipeline je jen eviduje), `voices/` namluvené pozdravy (M6.5) | ano    |
+| `content/assets.yaml`                        | **generovaný** manifest licencí (balíčky, soubory, SHA-256, velikosti, klipy)       | ano    |
+| `content/licenses/*.txt`                     | kopie důkazů licence použitých balíčků (s SHA-256 archivů)                          | ano    |
+| `apps/client/public/CREDITS.md`              | **generované** titulky (na `/CREDITS.md`, panel „O hře“ ukazuje balíčky)            | ano    |
+| `apps/client/src/ui/styles/fonts.css`        | `@font-face` pro písma (rodiny `RonnAge Cinzel`, `RonnAge Alegreya Sans`)           | ano    |
 
 ## Příkazy
 
@@ -29,6 +32,8 @@ pnpm assets:build -- --only asset.tree_oak_1,asset.staff   # jen vybrané recept
 pnpm assets:check      # CI (součást pnpm check): soubory ↔ manifest, bez assets/vendor, < 1 s
 pnpm assets:credits    # znovu vygeneruje CREDITS.md z content/assets.yaml
 pnpm assets:icons -- --from <složka s PNG> --kind item|skill|portrait   # malované obrázky (viz níže), bez assets/vendor
+pnpm assets:wardrobe   # jen lokálně: zbroje, štíty, zbraně, hole a vlasy pod kápě (viz níže), asi minuta
+pnpm assets:voices     # jen lokálně na macOS: namluvené pozdravy z nahrávek (viz níže), asi 20 s
 ```
 
 Rozbalování: archivy jsou **nedůvěryhodná data**. Pipeline čte zip přímo (yauzl) do paměti,
@@ -46,7 +51,7 @@ v `git status` nic změnit.
    `assets/vendor/_evidence/<slug>.txt` zapiš URL stránky, čas, citaci licence a řádek
    `sha256: <hex>  <soubor>` pro každý archiv (u volných souborů pro každý soubor).
 2. **Balíček** (jen poprvé) přidej do `tools/asset-pipeline/recipes/packs.yaml`: `title`,
-   `author`, `url`, `license` (`CC0-1.0` | `OFL-1.1`, vlastní dílo `LicenseRef-RonnAge`), `license_quote`, `downloaded`,
+   `author`, `url`, `license` (`CC0-1.0` | `OFL-1.1`, vlastní dílo `LicenseRef-RonnAge` nebo `LicenseRef-RonnAge-NC`), `license_quote`, `downloaded`,
    `evidence` (název souboru důkazu bez `.txt`), `vendor` (zip nebo složka v `assets/vendor/`).
 3. **Recept** přidej do `tools/asset-pipeline/recipes/assets.yaml` pod novým id `asset.<snake_case>`:
    `file` (cesta pod `apps/client/public/`, malá písmena), `kind`, `pack`, `group`, `max_bytes`,
@@ -87,7 +92,7 @@ YAML předmětu se nemění). Vektorová ikona z pole `icon` zůstává jako oka
    chyba, nový obsah smí předběhnout obrázky), pak `pnpm assets:check`.
 
 Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `packs.yaml` `own: true` (vlastní dílo
-projektu místo stažení) a licenci `LicenseRef-RonnAge` (práva vyhrazena, jen pro `own: true`): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
+projektu místo stažení) a licenci `LicenseRef-RonnAge-NC` (práva vyhrazena, jen pro `own: true` a jen pro nekomerční užití, viz „Viditelná výbava“): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
 první vstup. Stav M6.3: 156 ikon, 1 MB (129 předmětů, 16 dovedností a akcí, 11 pro rozhraní).
@@ -95,9 +100,81 @@ první vstup. Stav M6.3: 156 ikon, 1 MB (129 předmětů, 16 dovedností a akcí
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
 souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
 `game/portraits/smith_radim.webp`), 480 × 640 px nebo větší ve stejném poměru, nejvýš 90 kB. Vlastní balíček
-`ronnage_painted_portraits`, taky `own: true` s `LicenseRef-RonnAge` (stejně jako `ronnage_window_textures`,
-povrchy oken). Klient je hledá podle id NPC (`npc/portraits.ts`), bez portrétu ukáže znak role.
-Stav: 37 portrétů, 2,4 MB (M6, M6.1 a třináct lidí Kotvína z M6.3).
+`ronnage_painted_portraits`, taky `own: true` s `LicenseRef-RonnAge-NC` (povrchy oken `ronnage_window_textures` kreslí vlastní skript, ty mají `LicenseRef-RonnAge`). Klient je hledá podle id NPC (`npc/portraits.ts`), bez portrétu ukáže znak role.
+Stav: 56 portrétů, 3,6 MB (M6 až M6.5): má ho každý člověk ve světě a hlídá to `m6.test.ts`, nový člověk bez portrétu test shodí.
+
+## Viditelná výbava (M6.5)
+
+Zbroje, štíty, zbraně, hole a runy staví generátor `tools/wardrobe/` a příkaz `pnpm assets:wardrobe` (`tools/asset-pipeline/src/wardrobe.ts`)
+zapíše soubory do `game/wear/`, recepty `recipes/wardrobe.yaml`, manifest, SHA-256 použitých maleb do důkazů a `CREDITS.md`. Stejný vstup dá
+stejné bajty.
+
+```bash
+pnpm assets:wardrobe                                  # potřebuje assets/vendor (dva balíčky CC0) a assets/pilot (malby)
+pnpm assets:wardrobe --assets <složka assets>         # archivy z jiného stromu (worktree)
+pnpm assets:wardrobe --only asset.shield_guild        # zapíše jen vyjmenované, ostatní nechá
+pnpm assets:wardrobe --check                          # jen porovná s tím, co je v repozitáři
+```
+
+| Soubory `game/wear/`            | Assety                                                                   | Co to je                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `warden/`, `mage/` (20)         | `asset.wear_<třída>_<rodina>`                                            | sada jedné rodiny, obě těla v jednom souboru                                    |
+| `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                 | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                      |
+| `shields/` (10)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell` | štíty s atlasem strážce, krunýřový s atlasem zbraní                             |
+| `weapons/`, `staffs/` (12 + 21) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                 | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px             |
+| `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                        | účes sestřižený pod kápi a pod čepici, bez textury: klient mu dá materiál účesu |
+
+- Skupina `wear` se stahuje jen pro lidi, kteří jsou opravdu vidět, a nikdy do zásoby (`lazy` a `region` ano). Do prvního vstupu se nepočítá.
+- Manifest u sady říká, které sloty kreslí a pro která těla (`pieces`), aby `content:check` nemusel otvírat soubory. Píše ho pipeline z `extras`, `assets:check` ho porovná.
+- Staré čtyři oděvy, obušek, kulatý štít a hůl zůstaly jen lidem ve světě, proto jsou ve skupině `region`.
+- `extras` uzlu sady: `role` (`armour` = atlas třídy, `skin` = holá kůže), `slot`, `body`, rozsahy trojúhelníků `[první index, počet, …]`
+  `omit` (ukazuje je jen druhé tělo), `mirror` (levá půlka, pravou dodělá klient) a `dye` (látka v barvě hráče, jen rodina `plain`), dál
+  `hair` (`none`, `hood`, `cap`; bez něj celý účes), `beard: false` a `cover` (v metrech: nad ním se nohavice a boty nekreslí). Pořadí v
+  klientovi: označit `dye` → tvar těla → `omit` → `mirror`, protože všechny rozsahy platí pro index v souboru.
+- **Vzhled schválil majitel.** Jeho podobu drží `tools/wardrobe/approved.json` (SHA-256) a test `wardrobe.test.ts`; ten také hlídá, že žádný
+  účes nevyčnívá z kápě ani čepice o víc než 1 mm. Změna vzhledu = nové schválení a nové otisky. Otisky `guild`, `ridge`, `ringmail` strážce a
+  `plain` mága se změnily v kroku Z5: přibyla látka pod pláty a na lýtkách, kterou bylo vidět skrz ([client-armour.md](modules/client-armour.md#známé-vady-zblízka)).
+- Generátor je záměrně čistý JavaScript bez typů a bez vlastního `package.json` (balíčky bere z `tools/asset-pipeline`): jeho důkazem jsou stejné
+  bajty. Čísla `clothes/idle-*.json` jsou změřený klidový postoj obou těl, `BEND` v `staffs/build.js` patří k úchytům holí.
+- **Licence:** část povrchů je z vlastních maleb na předplatném OpenArt Starter, které podle poznámky majitele dovoluje jen nekomerční užití. Proto
+  mají balíčky `ronnage_wardrobe`, `ronnage_weapons`, malované ikony, portréty i hlasy id `LicenseRef-RonnAge-NC`: pro hru zdarma v pořádku; než začne
+  vydělávat, potřebují jiné předplatné nebo náhradu ([ADR 0086](adr/0086-voices.md)). V atlasech tříd je i přebarvená textura balíčku `quaternius_outfits_fantasy` (CC0), říkají to `notes` a důkaz. Vlasy jsou jen sestřižené modely CC0 a zůstávají `CC0-1.0`.
+
+## Hlasy obyvatel (M6.5)
+
+Pozdravy 56 lidí (146 klipů, 7,8 minuty) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
+[ADR 0086](adr/0086-voices.md).
+
+```bash
+pnpm assets:voices                                    # nahrávky z assets/vendor/voices → klipy, manifest, důkaz, titulky
+pnpm assets:voices --from <složka voices>             # nahrávky z jiného stromu (worktree)
+pnpm assets:voices --check                            # nic nezapíše: vyrobí klipy a porovná je s repozitářem
+pnpm assets:voices --probe <nahrávka.mp3>             # pauzy v nahrávce a návrh střihů pro její řádky
+```
+
+| Co                                             | Kde                                                                                           |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| surová nahrávka `<datum>/<nahrávka>.mp3`       | `assets/vendor/voices/`, nikdy v gitu; nepřejmenovat, nemazat, nepřepsat                      |
+| hlas, pokyny, slova a střihy                   | `tools/asset-pipeline/recipes/voices.yaml`                                                    |
+| klip `<jméno>_<first\|again\|after\|road>.m4a` | `apps/client/public/audio/voices/`, asset `asset.voice_<jméno>_<pozdrav>`                     |
+| co a kdy klient přehraje                       | `content/voices.yaml` (klíč textu → stejná slova), [client-voice.md](modules/client-voice.md) |
+| původ, jména hlasů, SHA-256 nahrávek           | `content/licenses/ronnage-voices.txt`                                                         |
+
+- **Slova jsou jeden kus textu `npc_text.<jméno>.<pozdrav>`.** Když se text změní, spadne test `voices.test.ts` i příkaz a řeknou který. Pak buď nová nahrávka, nebo řádek odebrat.
+- **CI klip neposlechne, jen pozná, že je jiný:** `voices.test.ts` drží otisk všech klipů (`APPROVED`) a porovná délku a formát každého s jeho střihem. Který se liší,
+  řekne `--check`. Po nové, poslechnuté nahrávce otisk přepiš (test ho vypíše).
+- **Střihy v `cut` schválil majitel poslechem (99 klipů 24. 12., 47 klipů lidí z cest a stráží 25. 12.), neposouvat.** Klip je ten výřez × jedno číslo: −22,5 LUFS (jeden kanál) a nejvýš −1,5 dBTP, kraje 10 ms do ticha.
+- Klip, kterému by špička přelezla −1,5 dBTP, příkaz **ztiší přesně o to, co špička potřebuje, nejvýš o 1 dB** (`VOICE_QUIETER_DB`), nikdy ji nestlačí; víc = chyba, chce to jinou nahrávku.
+  Dnes dva: `soldier_jaros.again` o 0,6 dB, `guard_milada.again` o 0,1 dB.
+- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 5 MB dohromady (`VOICES_MAX_BYTES`, dnes 4,6 MB), skupina `lazy`.
+- Příkaz odmítne řádek bez střihu, klip delší než 7 s nebo mimo 9–22 znaků za sekundu (špatný střih), špatnou hlasitost po zakódování a jinou nahrávku pod stejným
+  jménem. Dokud neprojde všechno, nezapíše nic. Klip, který zní stejně, nechá beze změny.
+- `afconvert` běží s prázdným prostředím a pevnými jmény souborů: délka proměnných prostředí měnila zaokrouhlení kodéru a `--check` pak hlásil jiné klipy, i když se nic nezměnilo.
+- Klient si sám ztlumí hudbu a klip hraje tak, jak je (`rules.volume` 1). Po změně hlasitosti klipů nebo hudby změř poměr znovu ([client-voice.md](modules/client-voice.md#hlasitost)).
+- `content:check` vypíše řádky `content/voices.yaml` bez klipu jako jedno varování (ten člověk mlčí), klip bez řádku odmítne. Lidi, kteří nahraní nejsou, shrne do dalšího (dnes nikdo).
+
+**Další nahrávka:** jeden hlas = jedna nahrávka, řádky oddělené prázdným řádkem. Soubor do `assets/vendor/voices/<datum>/`, do `voices.yaml` záznam bez `cut`, `--probe` navrhne
+střihy, zapsat je, spustit příkaz a **dát klipy poslechnout majiteli**: špatný přízvuk žádný test nepozná. Jméno nového hlasu doplnit do důkazu.
 
 ## Typy receptů (`process.type`)
 
@@ -113,7 +190,7 @@ Stav: 37 portrétů, 2,4 MB (M6, M6.1 a třináct lidí Kotvína z M6.3).
 | `far_tree`      | (M4.3.1) vzdálená verze stromu: koruna z elipsoidů podle k-means listů (`shape: blobs`) nebo z kuželů (`cones`), kmen jako zúžená trubka, vertex colors                      |
 | `planned`       | (M4.3.1) plánovaný soubor bez dat: záznam manifestu `planned: true`, 0 B, nulové SHA-256, žádný soubor                                                                       |
 | `texture`       | obrázek → WebP (`image.px`, `quality`)                                                                                                                                       |
-| `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4, ikony M4.15) – jen se eviduje                                                                                              |
+| `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4, ikony M4.15, výbava M6.5) – jen se eviduje                                                                                 |
 | `font`          | písmo → podmnožina WOFF2 (latinka + čeština), u proměnných písem `axes`                                                                                                      |
 | `copy`          | kopie bajt po bajtu (licenční texty OFL)                                                                                                                                     |
 
@@ -209,7 +286,8 @@ Doplňky M4.3.1 (ADR 0017, `docs/milestones/M4.3.1.md` §3):
 ## Rozpočty
 
 `budget` v `recipes/assets.yaml` (přenáší se do manifestu): všechny doručené soubory ≤ 40 MB,
-první vstup (skupiny `lobby` + `world`) ≤ 5 MB; každý soubor má `max_bytes`. Skupina `detail`
+první vstup (skupiny `lobby` + `world`) ≤ 5 MB, `content:check` k nim přičítá startovní oblečení a zbraně nejdražší třídy (M6.5:
+2 792 624 + 1 105 942 B); každý soubor má `max_bytes`. Skupina `detail`
 (M4.3.1: porost, vzdálené stromy, drobné dekorace) se stahuje po vstupu do světa jen na
 předvolbách, které ji používají, a do prvního vstupu se nepočítá. Skupina `lazy` (tvorové, zvuky,
 licenční texty) se stahuje až podle potřeby. `content:check` i `assets:check`

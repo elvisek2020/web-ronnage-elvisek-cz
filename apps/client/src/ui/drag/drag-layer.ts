@@ -3,6 +3,7 @@
  * events only. A press arms a source, `DRAG_START_PX` of travel starts the drag: a copy of the icon
  * follows the pointer, the target under it lights up. `App.escape` asks `current` first, so `Esc` ends a
  * drag before it closes a window; the right button, `pointercancel` and a lost window do the same.
+ * A finger needs more travel, or a rest first where the source says so (`DragSource.finger`).
  *
  * All listeners of a press stand on `window` in the capture phase and only while it lasts: the source
  * may be redrawn meanwhile and nobody below can swallow the release.
@@ -12,11 +13,17 @@ import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
 import {
   DRAG_START_PX,
+  FINGER_DRAG_START_PX,
+  HOLD_MS,
+  HOLD_TRAVEL_PX,
   type DragLayer,
   type DragPayload,
   type DragSource,
   type DropTarget,
 } from './contracts';
+
+/** How long (ms) the click of a lifted finger may take: Safari on an iPad sends it 10 to 25 ms after `pointerup`. */
+const LATE_CLICK_MS = 500;
 
 export interface DragLayerOptions {
   t: Translate;
@@ -33,6 +40,10 @@ interface Press {
   readonly pointerId: number;
   readonly x: number;
   readonly y: number;
+  /** Travel that starts the drag, null = only the rest of a finger does. */
+  readonly startPx: number | null;
+  /** `timeStamp` of the press. */
+  readonly atMs: number;
   /** `over`: the drag ended while the button is still down; its release and click are swallowed. */
   phase: 'armed' | 'dragging' | 'over';
 }
@@ -54,6 +65,7 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
   const targets = new Map<Element, DropTarget>();
   let press: Press | null = null;
   let running: Running | null = null;
+  let hold: ReturnType<typeof setTimeout> | undefined;
 
   /** `<html>`: the closed hand over everything (drag.css). */
   const page = () => host.ownerDocument.documentElement as HTMLElement | undefined;
@@ -87,19 +99,60 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
   function arm(next: Press): void {
     if (press) release();
     press = next;
+    if (next.startPx === null) hold = setTimeout(rested, HOLD_MS);
     for (const [type, listener] of listeners) view.addEventListener(type, listener, true);
   }
 
   function release(): void {
+    clearTimeout(hold);
     if (running) finish(null);
     press = null;
     for (const [type, listener] of listeners) view.removeEventListener(type, listener, true);
   }
 
-  /** The browser sends the click of a press right after its `pointerup`, in the same task. */
-  function swallowClick(): void {
-    view.addEventListener('click', stop, true);
-    setTimeout(() => view.removeEventListener('click', stop, true));
+  /** Takes the thing of the press along; without one it stays a click. */
+  function lift(): boolean {
+    const payload = press?.source.payload();
+    if (press && payload) {
+      begin(press, payload);
+      return true;
+    }
+    release();
+    return false;
+  }
+
+  /** The finger has rested: the picture appears under it at once, before it moves. */
+  function rested(): void {
+    if (press && lift()) follow(press.x, press.y);
+  }
+
+  /** On a page that stood still the timer of the rest comes before what the finger did in time: it did not rest. */
+  function tooSoon(from: Press, event: PointerEvent): boolean {
+    return from.startPx === null && event.timeStamp - from.atMs < HOLD_MS;
+  }
+
+  /** The browser sends the click of a press right after its `pointerup`, of a finger in a later task. The next press ends the wait. */
+  function swallowClick(finger: boolean): void {
+    const swallow = (event: Event) => {
+      stop(event);
+      end();
+    };
+    const end = () => {
+      clearTimeout(timer);
+      view.removeEventListener('click', swallow, true);
+      view.removeEventListener('pointerdown', end, true);
+    };
+    const timer = setTimeout(end, finger ? LATE_CLICK_MS : 0);
+    view.addEventListener('click', swallow, true);
+    view.addEventListener('pointerdown', end, true);
+  }
+
+  /** Where the thing is carried: a finger that has only rested leaves it in its place, however it trembles. */
+  function spot(from: Press, event: PointerEvent): { x: number; y: number } {
+    const at = { x: event.clientX, y: event.clientY };
+    const rests =
+      from.startPx === null && Math.hypot(at.x - from.x, at.y - from.y) < HOLD_TRAVEL_PX;
+    return rests ? { x: from.x, y: from.y } : at;
   }
 
   function onMove(event: PointerEvent): void {
@@ -115,24 +168,33 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
         return;
       }
     }
+    const travel = Math.hypot(event.clientX - press.x, event.clientY - press.y);
     if (press.phase === 'armed') {
-      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_START_PX) return;
-      const payload = press.source.payload();
-      if (!payload) {
+      if (travel < (press.startPx ?? HOLD_TRAVEL_PX)) return;
+      if (press.startPx === null) {
+        // It slipped before it had rested: a tap or nothing, as the browser decides.
         release();
         return;
       }
-      begin(press, payload);
+      if (!lift()) return;
+    } else if (tooSoon(press, event)) {
+      if (travel >= HOLD_TRAVEL_PX) release();
+      return;
     }
-    if (press.phase === 'dragging') follow(event.clientX, event.clientY);
+    if (press.phase === 'dragging') {
+      const { x, y } = spot(press, event);
+      follow(x, y);
+    }
   }
 
   function onUp(event: PointerEvent): void {
     if (!press || event.pointerId !== press.pointerId) return;
-    if (press.phase !== 'armed') swallowClick();
-    if (press.phase === 'dragging') {
-      follow(event.clientX, event.clientY);
-      finish({ x: event.clientX, y: event.clientY });
+    const carried = press.phase !== 'armed' && !tooSoon(press, event);
+    if (carried) swallowClick(event.pointerType === 'touch');
+    if (carried && press.phase === 'dragging') {
+      const at = spot(press, event);
+      follow(at.x, at.y);
+      finish(at);
     }
     release();
   }
@@ -222,8 +284,12 @@ export function createDragLayer(options: DragLayerOptions): DragLayer {
       const onDown = (event: PointerEvent) => {
         // Ctrl + click is the right button of a Mac.
         if (!event.isPrimary || event.button !== 0 || event.ctrlKey) return;
-        const { pointerId, clientX: x, clientY: y } = event;
-        arm({ element, source, pointerId, x, y, phase: 'armed' });
+        const { pointerId, clientX: x, clientY: y, timeStamp: atMs } = event;
+        let startPx: number | null = DRAG_START_PX;
+        if (event.pointerType === 'touch') {
+          startPx = source.finger === 'hold' ? null : FINGER_DRAG_START_PX;
+        }
+        arm({ element, source, pointerId, x, y, startPx, atMs, phase: 'armed' });
       };
       const noNative = (event: Event) => event.preventDefault();
       element.classList.add('drag-source');

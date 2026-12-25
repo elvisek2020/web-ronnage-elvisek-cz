@@ -1,0 +1,23 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.soldier_pribik
+name_key: npc.soldier_pribik.name
+role: guard
+role_key: npc.soldier_pribik.role
+look:
+  outfit: ranger
+  color: '#7a6246'
+  legs: '#433a31'
+  appearance:
+    {
+      body: sturdy,
+      skin: fair,
+      hair: none,
+      hair_color: dark_brown,
+      beard: full,
+      outfit_color: sand,
+    }
+  weapon: asset.weapon_war_hammer
+  offhand: asset.shield_round
+idle: stand
+kit: none
+dialogue: dialogue.soldier_pribik

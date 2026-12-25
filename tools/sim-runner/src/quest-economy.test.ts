@@ -48,9 +48,9 @@ const objectivesOf = (quest: Quest) => quest.stages.flatMap((stage) => stage.obj
 const percent = (value: number) => `${(100 * value).toFixed(1)} %`;
 
 describe('pace (M6.1.md §12.1)', () => {
-  it('has the 64 quests of the story and its regions', () => {
+  it('has the 65 quests of the story and its regions', () => {
     expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24);
-    expect(inland.filter((quest) => quest.category === 'side')).toHaveLength(40);
+    expect(inland.filter((quest) => quest.category === 'side')).toHaveLength(41);
   });
 
   it.each(CLASSES)('%s: quests carry every level and never replace the hunting', (classId) => {

@@ -7,7 +7,8 @@ ui.atlas.jump:
 # Without {name}: the chat shows the parameter as the raw key of the stone.
 ui.gm.result.travelled: Přesun ke kameni se povedl.
 ui.gm.result.travel_unavailable: Přesun ke kameni se teď nepovedl. Zkus to znovu ve světě.
-# M4.20: the tabs of a conversation, the same three at everybody (keys 1–3), and the way out under them.
+# M4.20: the tabs of a conversation, the same three at everybody (keys 1–3), and the way out under them. The fourth of a
+# keeper of the chests is in cs.chest.yaml.
 ui.npc.tabs: Co tu jde dělat
 ui.npc.tab:
   quests: Úkoly

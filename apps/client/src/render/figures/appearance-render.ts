@@ -20,6 +20,8 @@ import {
   type AppearanceRules,
 } from '@ronnage/shared';
 import type { RenderCatalog } from '../assets/catalog';
+import { wornKey, type WornPieces } from './wardrobe/pieces';
+import type { WornLook } from './wardrobe/worn-parts';
 
 /** Default colours of a look without catalog data (match the pre-M4.3 figure). */
 export const DEFAULT_SKIN_COLOR = '#e2c29f';
@@ -41,6 +43,10 @@ export interface CharacterLook {
   readonly body: string | null;
   /** Skinned parts re-bound to the body skeleton: outfit first, then hair/beard (slot order). */
   readonly parts: readonly string[];
+  /**
+   * M6.5: the pieces of its clothes; then `parts` holds no outfit. Absent = the outfit of the class.
+   */
+  readonly worn?: WornLook;
   /** Asset ids that must load for the model to be shown (body + outfit parts). */
   readonly required: readonly string[];
   readonly tints: Readonly<Record<TintTarget, string>>;
@@ -100,10 +106,24 @@ const DEFAULT_MOUNTS: Record<'weapon' | 'offhand', GearMount> = {
   offhand: { socket: 'hand_l', position: [0, 0, 0], rotation_deg: [0, 0, 0], scale: 1 },
 };
 
+/** The mount in the hand of a body. Pure. */
+export function mountFor(mount: GearMount, body: string | undefined): GearMount {
+  const { by_body: byBody, ...common } = mount;
+  const own = byBody && body !== undefined && Object.hasOwn(byBody, body) ? byBody[body] : null;
+  if (!own) return common;
+  return {
+    ...common,
+    ...(own.position ? { position: own.position } : {}),
+    ...(own.rotation_deg ? { rotation_deg: own.rotation_deg } : {}),
+    ...(own.hang ? { hang: own.hang } : {}),
+  };
+}
+
 /**
  * Resolves a selection (object from HTTP/meta or an encoded `PlayerState.appearance` string) for
  * `classId`. Never throws; unknown slots/options fall back to the class defaults. M5: `equipped`
- * replaces the class default gear per hand (world figures; the lobby passes nothing).
+ * replaces the class default gear per hand (world figures; the lobby passes nothing). M6.5: `worn`
+ * replaces the outfit of the class (`piecesOf`); null or absent = that outfit.
  */
 export function resolveLook(
   catalog: RenderCatalog | null,
@@ -111,6 +131,7 @@ export function resolveLook(
   classColor: string,
   selection: unknown,
   equipped?: EquippedGear,
+  worn: WornPieces | null = null,
 ): CharacterLook {
   const source = typeof selection === 'string' ? decodeAppearance(selection) : selection;
   if (!catalog) {
@@ -140,6 +161,7 @@ export function resolveLook(
   let body: string | null = null;
   let bodyOption: string | undefined;
   const extraParts: string[] = [];
+  const partsOf: Record<'hair' | 'beard', string[]> = { hair: [], beard: [] };
   let hasHair = false;
 
   for (const slot of catalog.appearance.slots) {
@@ -157,6 +179,7 @@ export function resolveLook(
         option.parts ??
         [];
       extraParts.push(...parts);
+      if (slot.id === 'hair' || slot.id === 'beard') partsOf[slot.id].push(...parts);
       if (slot.id === 'hair' && parts.length > 0) hasHair = true;
     }
   }
@@ -183,16 +206,20 @@ export function resolveLook(
     const mount = Object.hasOwn(mounts, assetId)
       ? mounts[assetId as keyof typeof mounts]
       : undefined;
-    gear.push({ assetId, mount: mount ?? DEFAULT_MOUNTS[slot] });
+    gear.push({ assetId, mount: mount ? mountFor(mount, bodyOption) : DEFAULT_MOUNTS[slot] });
   }
+
+  const dressed: WornLook | null =
+    worn && bodyOption !== undefined ? { ...worn, body: bodyOption, ...partsOf } : null;
 
   return {
     classId,
     classColor,
     appearance,
     body,
-    parts: [...outfitParts, ...extraParts],
-    required: body === null ? [] : [body, ...outfitParts],
+    parts: dressed ? extraParts : [...outfitParts, ...extraParts],
+    ...(dressed ? { worn: dressed } : {}),
+    required: body === null ? [] : [body, ...(dressed ? [] : outfitParts)],
     tints,
     gear,
     attackClip: classVisual?.attack_anim === 'cast' ? 'attack_cast' : 'attack_melee',
@@ -202,7 +229,10 @@ export function resolveLook(
 
 /** Identity of the models a look needs (equal keys = only tints differ, update in place). */
 export function lookModelKey(look: CharacterLook): string {
-  return [look.body ?? '-', ...look.parts, '|', ...look.gear.map((g) => g.assetId)].join(',');
+  const worn = look.worn ? ['|', wornKey(look.worn)] : [];
+  return [look.body ?? '-', ...look.parts, '|', ...look.gear.map((g) => g.assetId), ...worn].join(
+    ',',
+  );
 }
 
 /** Multiplies two `#rrggbb` colours channel by channel (tint over a base colour). */

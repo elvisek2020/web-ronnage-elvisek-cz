@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: uncommon
 icon: hood
+look: highland
 classes: [class.rune_mage]
 req_level: 14
 stats: { pdef: 6, mdef: 12, max_mp: 40 }

@@ -33,7 +33,7 @@ import { createNpcWindows } from './npc-windows';
 const FILE = new URL('../../../../../content/dist/content.bundle.json', import.meta.url);
 interface Option {
   id: string;
-  kind: 'goto' | 'shop' | 'end';
+  kind: 'goto' | 'shop' | 'chest' | 'end';
   node?: string;
   text_key: string;
 }
@@ -44,7 +44,7 @@ interface Talk {
 const bundle = existsSync(FILE)
   ? (JSON.parse(readFileSync(FILE, 'utf8')) as {
       dialogues: Record<string, Talk>;
-      npcs: Record<string, { dialogue: string; shop?: string }>;
+      npcs: Record<string, { dialogue: string; shop?: string; chest?: boolean }>;
       i18n: { cs: Record<string, string> };
     })
   : null;
@@ -59,7 +59,12 @@ const messageOf = (npcId: string, node: string) => {
 const PEOPLE = Object.keys(bundle?.npcs ?? {});
 const DAYS = ['2026-12-10', '2026-12-24', '2026-12-25'];
 const LEVELS = [1, 4, 8, 12, 16, 20];
-const TAB: Record<Option['kind'], TalkTab | null> = { goto: 'ask', shop: 'shop', end: null };
+const TAB: Record<Option['kind'], TalkTab | null> = {
+  goto: 'ask',
+  shop: 'shop',
+  chest: 'chest',
+  end: null,
+};
 
 function player(classId: string, level: number) {
   const bag = new InventoryModel();
@@ -111,6 +116,8 @@ describe.skipIf(!bundle || !catalog)('everybody of the content', () => {
         // The key 2 opens it at once.
         expect(rowsOf(view.shop).length).toBeLessThanOrEqual(1);
         expect(rowsOf(view.shop)).toHaveLength(bundle!.npcs[npcId]!.shop === undefined ? 0 : 1);
+        // M6.5: and the key 4 the chests, at every keeper and in every node.
+        expect(rowsOf(view.chest)).toHaveLength(bundle!.npcs[npcId]!.chest ? 1 : 0);
       }
     }
   });
@@ -126,6 +133,14 @@ describe.skipIf(!bundle || !catalog)('everybody of the content', () => {
         }
       }
     }
+  });
+
+  it('ten keep the chests, one of them has no shop (M6.5)', () => {
+    const keepers = PEOPLE.filter((npcId) => bundle!.npcs[npcId]!.chest);
+    expect(keepers).toHaveLength(10);
+    expect(keepers.filter((npcId) => bundle!.npcs[npcId]!.shop === undefined)).toEqual([
+      'npc.captain_rostislav',
+    ]);
   });
 
   it('every quest of a person stands on „Úkoly“ once, in one of its four places', () => {
@@ -179,6 +194,9 @@ describe.skipIf(!bundle || !catalog)('everybody of the content', () => {
   });
 });
 
+/** Options a tab opens at once. */
+const DOORS = ['shop', 'chest'];
+
 /** One player who presses anything against a server that answers 0–400 ms later. */
 async function randomTalks(seed: number, steps: number): Promise<void> {
   const page = openPage({ now: new Date('2026-12-24T12:00:00Z') });
@@ -213,7 +231,7 @@ async function randomTalks(seed: number, steps: number): Promise<void> {
     history.push(`> ${type} ${JSON.stringify(payload)}`);
     const body = payload as Record<string, string>;
     // Whatever takes, asks or trades needs a press on something that was there to be seen.
-    if (type.startsWith('quest_') || (type === 'npc_choose' && body.option !== 'shop')) {
+    if (type.startsWith('quest_') || (type === 'npc_choose' && !DOORS.includes(body.option!))) {
       expect(performance.now() - changedMs).toBeGreaterThanOrEqual(250);
     }
     if (type === 'npc_interact') {
@@ -242,6 +260,8 @@ async function randomTalks(seed: number, steps: number): Promise<void> {
         later('shop', () =>
           controller.onShopOpen({ npcId, shopId, nameKey: shopId, offers: [], buyback: [] }),
         );
+      } else if (option.kind === 'chest') {
+        later('chests', () => void windows.showView('chest', npcId));
       } else {
         session = { ...session, node: option.node! };
         tell(session.npcId, session.node);
@@ -303,6 +323,22 @@ async function randomTalks(seed: number, steps: number): Promise<void> {
     quests: () => ({ extension: quests, needed: NO_NEEDED_ITEMS }),
   });
   const { controller, part } = windows;
+  /** M6.5: how often the chests stood there. */
+  let chests = 0;
+  windows.registerView({
+    id: 'chest',
+    mount(into) {
+      chests++;
+      const element = document.createElement('div');
+      element.className = 'chest-window';
+      into.append(element);
+      return element;
+    },
+    unmount() {},
+    key: () => 'pass',
+    escape: () => false,
+    focusBag() {},
+  });
 
   const all = (selector: string) => slot.querySelectorAll(selector) as TraceElement[];
   /** What can be pressed by F or by a finger beside the tabs. */
@@ -331,9 +367,13 @@ async function randomTalks(seed: number, steps: number): Promise<void> {
 
   function check(): void {
     const dialogue = slot.querySelector('.npc-dialogue');
-    expect([dialogue !== null, all('.shop-window').length]).toEqual([
+    expect([
+      dialogue !== null,
+      ...['shop', 'chest'].map((id) => all(`.${id}-window`).length),
+    ]).toEqual([
       controller.view === 'dialogue',
       controller.view === 'shop' ? 1 : 0,
+      controller.view === 'chest' ? 1 : 0,
     ]);
     if (!dialogue) return;
     const chosen = all('.dlg-tab').filter((tab) => tab.getAttribute('aria-selected') === 'true');
@@ -372,7 +412,8 @@ async function randomTalks(seed: number, steps: number): Promise<void> {
   }
 
   store.applyLog(logOf(day));
-  const near = Array.from({ length: 3 }, () => pick(PEOPLE));
+  const keepers = PEOPLE.filter((npcId) => bundle!.npcs[npcId]!.chest);
+  const near = [pick(PEOPLE), pick(PEOPLE), pick(keepers)];
   const acts: [weight: number, run: () => void][] = [
     [6, () => controller.view === 'none' && (world.focus(), controller.talk(pick(near)))],
     [1, () => controller.talk(pick(near))],
@@ -432,6 +473,7 @@ async function randomTalks(seed: number, steps: number): Promise<void> {
     line = line.filter(({ atMs }) => atMs > performance.now());
     page.frame();
   }
+  expect(chests).toBeGreaterThan(0);
   // However the talk ended up, two steps back lead out of it.
   for (let step = 0; step < 4 && controller.view !== 'none'; step++) escape();
   expect(controller.view).toBe('none');

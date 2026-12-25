@@ -1,4 +1,5 @@
 import type { EquipSlot } from '@ronnage/content-schema';
+import type { ChestSnapshot } from '@ronnage/shared';
 import type { EntityId } from '../../core';
 import type { CommitFailure, InventoryMutation } from './types';
 
@@ -23,6 +24,8 @@ declare module '../../core/events' {
       revision: number;
       changed: string[];
       currency: number;
+      /** M6.5: the chest of `mutation.chest` after the move; absent when nothing was applied. */
+      chest?: ChestSnapshot;
     };
     /** The DB refused or failed the mutation; nothing changed (loot releases its claim). */
     'inventory.mutation_failed': { mutation: InventoryMutation; reason: CommitFailure };

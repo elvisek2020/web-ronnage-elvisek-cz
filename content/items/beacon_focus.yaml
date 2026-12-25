@@ -5,6 +5,7 @@ type: armor
 slot: left_hand
 rarity: rare
 icon: focus_orb
+visual: asset.beacon_focus
 classes: [class.rune_mage]
 req_level: 18
 stats: { matk: 18, mdef: 8 }

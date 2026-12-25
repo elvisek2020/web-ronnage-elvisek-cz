@@ -129,6 +129,8 @@ export function createApiRouter(deps: ApiDeps): Router {
     characters: deps.characters,
     ...(deps.characterGate ? { gate: deps.characterGate } : {}),
     content: deps.content,
+    ...(deps.inventory ? { inventory: deps.inventory } : {}),
+    logger,
   });
 
   // M4.1 (ADR 0011): verification state is read from the DB on every gated request.

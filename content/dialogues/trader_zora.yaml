@@ -9,6 +9,7 @@ nodes:
     text_key: npc_text.trader_zora.first
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: cliffs, kind: goto, node: cliffs, text_key: npc_text.trader_zora.q_cliffs }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   after: { text_key: npc_text.trader_zora.after, options: *hub }

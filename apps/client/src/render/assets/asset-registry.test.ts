@@ -2,6 +2,7 @@ import {
   AnimationClip,
   Bone,
   BoxGeometry,
+  ClampToEdgeWrapping,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -141,6 +142,49 @@ describe('createAssetRegistry', () => {
     expect(texture.wrapT).toBe(RepeatWrapping);
     expect(texture.generateMipmaps).toBe(true);
     expect(await assets.texture('asset.tex_grass_a')).toBe(texture);
+  });
+
+  it('M6.5: prepares an atlas for glTF UVs, larger than other textures, and shares it', async () => {
+    const image = { width: 2048, height: 2048 };
+    vi.stubGlobal('document', {
+      createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage: () => {} }) }),
+    });
+    try {
+      const atlasAt = async (maxTexturePx: number) => {
+        const { registry: assets } = registry({
+          maxTexturePxRef: () => maxTexturePx,
+          loadTexture: () => {
+            const texture = new Texture();
+            texture.image = image;
+            return Promise.resolve(texture);
+          },
+        });
+        expect(assets.peekAtlas('asset.tex_grass_a')).toBeNull();
+        const atlas = await assets.atlas('asset.tex_grass_a');
+        expect(await assets.atlas('asset.tex_grass_a')).toBe(atlas);
+        expect(assets.peekAtlas('asset.tex_grass_a')).toBe(atlas);
+        return { assets, atlas };
+      };
+      // `high`: 1024 px for others, the whole atlas; `medium`: 512 px for others, half the atlas.
+      const { atlas: high } = await atlasAt(1024);
+      expect(high.image).toBe(image);
+      const { assets, atlas: medium } = await atlasAt(512);
+      expect(medium.image).toMatchObject({ width: 1024, height: 1024 });
+      expect(medium).toMatchObject({
+        flipY: false,
+        wrapS: ClampToEdgeWrapping,
+        wrapT: ClampToEdgeWrapping,
+        generateMipmaps: true,
+        colorSpace: SRGBColorSpace,
+      });
+      const disposed = vi.fn();
+      medium.addEventListener('dispose', disposed);
+      assets.dispose();
+      expect(disposed).toHaveBeenCalledTimes(1);
+      expect(assets.peekAtlas('asset.tex_grass_a')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('prefetches every model, animation set and texture of a group', async () => {

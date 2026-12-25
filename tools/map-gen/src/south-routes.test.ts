@@ -102,7 +102,7 @@ describe('the coast is reachable', () => {
     for (const [id, { x, z }] of points) expect(open(x, z), `${id} (${x}, ${z})`).toBe(true);
   });
 
-  it('has every shop of the square within 45 m of the stone on foot', () => {
+  it('has the shops around the square and in the two streets to it within 45 m of the stone on foot', () => {
     const stone = SOUTH_WAYSTONES[0]!;
     const walk = walkFrom({ x: stone.x + 1.5, z: stone.z }, MAX_SHOP_WALK_M);
     for (const id of SHOPS) {

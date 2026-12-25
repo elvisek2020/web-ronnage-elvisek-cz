@@ -1,10 +1,14 @@
 Pack: painted item and skill icons of RonnAge
 Author: RonnAge (own work of the project, not a download)
-Made: 2026-12-22, generated for this project with OpenArt (https://openart.ai/) on the project
-  owner's account, then cut out and scaled to 128 x 128 px PNG
-License: LicenseRef-RonnAge (own work, all rights reserved)
+Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24; generated for this
+  project with OpenArt (https://openart.ai/) on the project owner's account, then
+  cut out and scaled to 128 x 128 px PNG
+License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
 Statement: These images were made for RonnAge and ship only as part of the game. They are not released
   under a public licence; only the project owner can decide otherwise.
+Limit: the OpenArt plan they were made on (Starter) allows its output for non-commercial purposes only
+  (https://openart.ai/terms, section 4.1, read on 2026-12-23 and 2026-12-24). That fits a free game. Before
+  the game earns money these images need another plan or new pictures.
 Source files: not in the repository; folder/name and sha256 of every PNG are listed below. The list is
   written by `pnpm assets:icons`, the text above by hand.
 

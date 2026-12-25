@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: uncommon
 icon: chest_heavy
+look: guild
 classes: [class.warden]
 req_level: 6
 stats: { pdef: 10, mdef: 2, max_hp: 22 }

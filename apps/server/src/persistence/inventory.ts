@@ -14,15 +14,23 @@
  *     `character_quest_done` row the same way and deletes the running `character_quest` row,
  *  4. the character's `item_instance` rows → snapshot → `applyInventoryOps` with `randomUUID()`
  *     (refused → `invalid_state`, the whole transaction rolls back incl. the claim),
- *  5. writes: deletions, then changed slots through `tmp:<id>`, then final slots/quantities, then
- *     inserts (`created_reason` = reason), so the unique (character, slot) index never trips,
+ *  5. writes: deletions, then changed slots through `tmp:<id>`, then final owners, slots and quantities,
+ *     then inserts (`created_reason` = reason), so the unique (owner, slot) indexes never trip. At most
+ *     one statement each, however many things move,
  *  6. one `item_ledger` row per recorded `LedgerEntry` with one fresh `tx_id` (pure in-bag
  *     rearrangements are not recorded, `recordedLedgerEntries`, ADR 0027),
  *  7. `UPDATE character SET currency, inventory_version = inventory_version + 1` (never `version`:
  *     position/HP saves and inventory changes never conflict).
  *
- * Database errors roll back and answer `db_error` (logged through `loggableError` with the
- * character id, never thrown). `load` errors propagate (the room maps them to 4500).
+ * M6.5 (ADR 0083), `apply` with `chest`: between 2 and 3 the row of that ONE `item_chest` is locked, in 4 and 5
+ * bag and chest are one state (`applyChestOps`), a ledger row of the chest's side carries its `chest_id`, and 7 also
+ * writes the chest (`revision + 1`, `currency`). LOCK ORDER FOR EVER: `character`, then one `item_chest`, nothing after
+ * it; never the account row (`softDelete` locks account → character, so that would be a cycle). Two characters of an
+ * account meet only at the shared chest, the last lock of both, hence no deadlock.
+ *
+ * Database errors answer `db_error` (logged through `loggableError` with the character id, never thrown): the
+ * transaction is whole or not there at all (also when neither a statement nor the rollback gets an answer, see
+ * `transactionsOf` in db.ts), and after a lost answer to the commit it is whole: read again. `load` errors propagate (the room maps them to 4500).
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -30,24 +38,49 @@ import {
   characterNameKey,
   recordedLedgerEntries,
   compareSlotKeys,
+  parseSlotKey,
+  type ChestKind,
+  type ChestSnapshot,
   type InventoryItem,
   type InventorySnapshot,
   type LedgerEntry,
 } from '@ronnage/shared';
-import { and, asc, desc, eq, gte, inArray, lt, ne, not, sql } from 'drizzle-orm';
+import type { EquipSlot } from '@ronnage/content-schema';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  like,
+  lt,
+  ne,
+  not,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { applyMutation, CHEST_REASONS, chestInputError } from '../inventory/chest-move';
 import type {
+  BrokenTransaction,
+  CharacterChests,
+  ChestsRecord,
+  ChestVerifyResult,
   CommitFailure,
   EconomyItem,
   InventoryAdminRepository,
   InventoryApplyResult,
-  InventoryCharacterRef,
   InventoryMutationInput,
   InventoryOp,
   InventoryRepository,
   InventoryRules,
-  InventoryVerifyResult,
+  InventoryVerifyReport,
   LedgerReason,
   LedgerRecord,
+  VerifyMismatches,
 } from '../inventory/types';
 import { loggableError, type Logger } from '../logger';
 import type { Db } from './db';
@@ -57,6 +90,7 @@ import {
   character,
   characterQuest,
   characterQuestDone,
+  itemChest,
   itemInstance,
   itemLedger,
   lootClaim,
@@ -91,6 +125,7 @@ async function lockCharacter(tx: Tx, characterId: string) {
       currency: character.currency,
       inventoryVersion: character.inventoryVersion,
       starterKitAt: character.starterKitAt,
+      accountId: character.accountId,
     })
     .from(character)
     .where(eq(character.id, characterId))
@@ -98,64 +133,143 @@ async function lockCharacter(tx: Tx, characterId: string) {
   return row ?? null;
 }
 
+const itemColumns = {
+  slot: itemInstance.slot,
+  instanceId: itemInstance.id,
+  itemId: itemInstance.itemId,
+  qty: itemInstance.qty,
+};
+
 async function readItems(tx: Tx | Db, characterId: string): Promise<InventoryItem[]> {
   const rows = await tx
-    .select({
-      slot: itemInstance.slot,
-      instanceId: itemInstance.id,
-      itemId: itemInstance.itemId,
-      qty: itemInstance.qty,
-    })
+    .select(itemColumns)
     .from(itemInstance)
     .where(eq(itemInstance.characterId, characterId));
   return sortItems(rows);
 }
 
 /**
- * Writes the difference between two snapshots of one character (inside the locked transaction):
- * deletions, temporary slots for every moved row, final slots and quantities, inserts.
+ * M6.5: the chest a move is about, locked; the caller holds the character row. Its things are read after the lock, in a
+ * statement of their own: that one sees what the holder before us committed.
+ */
+async function lockChest(
+  tx: Tx,
+  chestId: string,
+  who: { characterId: string; accountId: string },
+): Promise<ChestSnapshot | null> {
+  if (!isUuid(chestId)) return null;
+  const [row] = await tx.select().from(itemChest).where(eq(itemChest.id, chestId)).for('update');
+  if (!row || (row.characterId !== who.characterId && row.accountId !== who.accountId)) return null;
+  const items = await tx
+    .select(itemColumns)
+    .from(itemInstance)
+    .where(eq(itemInstance.chestId, chestId));
+  return {
+    chestId,
+    kind: row.characterId === null ? 'shared' : 'own',
+    revision: row.revision,
+    currency: row.currency,
+    items: sortItems(items),
+  };
+}
+
+/** M6.5: both chests with their things in ONE statement, so nobody's commit can come between. */
+async function readChests(
+  tx: Tx | Db,
+  who: { characterId: string; accountId: string },
+): Promise<Pick<ChestsRecord, 'own' | 'shared'>> {
+  const rows = await tx
+    .select({ chest: itemChest, item: itemColumns })
+    .from(itemChest)
+    .leftJoin(itemInstance, eq(itemInstance.chestId, itemChest.id))
+    .where(or(eq(itemChest.characterId, who.characterId), eq(itemChest.accountId, who.accountId)));
+  const chests: Pick<ChestsRecord, 'own' | 'shared'> = { own: null, shared: null };
+  for (const { chest, item } of rows) {
+    const kind: ChestKind = chest.characterId === null ? 'shared' : 'own';
+    const { id: chestId, revision, currency } = chest;
+    const snapshot = (chests[kind] ??= { chestId, kind, revision, currency, items: [] });
+    if (item) snapshot.items.push(item);
+  }
+  for (const chest of [chests.own, chests.shared]) if (chest) sortItems(chest.items);
+  return chests;
+}
+
+/** A thing with the side it belongs to, as `item_instance` has it. */
+interface StoredItem extends InventoryItem {
+  readonly characterId: string | null;
+  readonly chestId: string | null;
+}
+const ofCharacter = (items: readonly InventoryItem[], characterId: string): StoredItem[] =>
+  items.map((item) => ({ ...item, characterId, chestId: null }));
+const ofChest = (items: readonly InventoryItem[], chestId: string): StoredItem[] =>
+  items.map((item) => ({ ...item, characterId: null, chestId }));
+
+/** The locks make another number impossible; if it happens all the same, nothing may be written. */
+function expectRows(what: string, wanted: number, rowCount: number | null): void {
+  if (rowCount !== wanted) throw new Error(`${what}: ${rowCount} rows instead of ${wanted}`);
+}
+
+/**
+ * Writes the difference between two states (inside the locked transaction): deletions, temporary slots for every moved
+ * row, final owners, slots and quantities, inserts. A thing that goes from a bag into a chest is one row that changes its
+ * owner and slot in one UPDATE (its id and `created_at` stay).
  */
 async function writeDifference(
   tx: Tx,
-  characterId: string,
-  before: readonly InventoryItem[],
-  after: readonly InventoryItem[],
+  before: readonly StoredItem[],
+  after: readonly StoredItem[],
   reason: LedgerReason,
 ): Promise<void> {
   const old = new Map(before.map((item) => [item.instanceId, item]));
-  const next = new Map(after.map((item) => [item.instanceId, item]));
+  const next = new Set(after.map((item) => item.instanceId));
   const deleted = before.filter((item) => !next.has(item.instanceId)).map((i) => i.instanceId);
-  const changed: InventoryItem[] = [];
-  const moved: InventoryItem[] = [];
-  const inserted: InventoryItem[] = [];
+  const moved: StoredItem[] = [];
+  const updated: StoredItem[] = [];
+  const inserted: StoredItem[] = [];
   for (const item of after) {
     const previous = old.get(item.instanceId);
-    if (!previous) inserted.push(item);
-    else if (previous.slot !== item.slot) moved.push(item);
-    else if (previous.qty !== item.qty) changed.push(item);
+    if (!previous) {
+      inserted.push(item);
+      continue;
+    }
+    const elsewhere = previous.slot !== item.slot || previous.chestId !== item.chestId;
+    if (elsewhere) moved.push(item);
+    if (elsewhere || previous.qty !== item.qty) updated.push(item);
   }
   if (deleted.length > 0) {
-    await tx
-      .delete(itemInstance)
-      .where(and(eq(itemInstance.characterId, characterId), inArray(itemInstance.id, deleted)));
+    const { rowCount } = await tx.delete(itemInstance).where(inArray(itemInstance.id, deleted));
+    expectRows('items deleted', deleted.length, rowCount);
   }
-  for (const item of moved) {
-    await tx
+  if (moved.length > 0) {
+    const { rowCount } = await tx
       .update(itemInstance)
-      .set({ slot: `tmp:${item.instanceId}` })
-      .where(eq(itemInstance.id, item.instanceId));
+      .set({ slot: sql`'tmp:' || ${itemInstance.id}::text` })
+      .where(
+        inArray(
+          itemInstance.id,
+          moved.map((item) => item.instanceId),
+        ),
+      );
+    expectRows('items lifted', moved.length, rowCount);
   }
-  for (const item of [...moved, ...changed]) {
-    await tx
-      .update(itemInstance)
-      .set({ slot: item.slot, qty: item.qty, updatedAt: sql`now()` })
-      .where(eq(itemInstance.id, item.instanceId));
+  if (updated.length > 0) {
+    const rows = updated.map(
+      ({ instanceId, slot, qty, characterId, chestId }) =>
+        sql`(${instanceId}::uuid, ${slot}::text, ${qty}::integer, ${characterId}::uuid, ${chestId}::uuid)`,
+    );
+    const { rowCount } = await tx.execute(sql`
+      UPDATE ${itemInstance} AS i
+      SET slot = v.slot, qty = v.qty, character_id = v.character_id, chest_id = v.chest_id, updated_at = now()
+      FROM (VALUES ${sql.join(rows, sql`, `)}) AS v(id, slot, qty, character_id, chest_id)
+      WHERE i.id = v.id`);
+    expectRows('items updated', updated.length, rowCount);
   }
   if (inserted.length > 0) {
     await tx.insert(itemInstance).values(
       inserted.map((item) => ({
         id: item.instanceId,
-        characterId,
+        characterId: item.characterId,
+        chestId: item.chestId,
         itemId: item.itemId,
         qty: item.qty,
         slot: item.slot,
@@ -168,7 +282,13 @@ async function writeDifference(
 async function writeLedger(
   tx: Tx,
   entries: readonly LedgerEntry[],
-  meta: { txId: string; characterId: string; reason: LedgerReason; sourceRef: string | null },
+  meta: {
+    txId: string;
+    characterId: string;
+    reason: LedgerReason;
+    sourceRef: string | null;
+    chestId?: string;
+  },
 ): Promise<void> {
   const recorded = recordedLedgerEntries(entries);
   if (recorded.length === 0) return;
@@ -185,6 +305,7 @@ async function writeLedger(
       fromSlot: entry.fromSlot,
       toSlot: entry.toSlot,
       sourceRef: meta.sourceRef,
+      chestId: entry.owner === 'chest' ? (meta.chestId ?? null) : null,
     })),
   );
 }
@@ -225,7 +346,12 @@ export function createInventoryRepository(
           );
         }
         if (result?.ok) {
-          await writeDifference(tx, characterId, items, result.snapshot.items, 'starter_kit');
+          await writeDifference(
+            tx,
+            ofCharacter(items, characterId),
+            ofCharacter(result.snapshot.items, characterId),
+            'starter_kit',
+          );
           await writeLedger(tx, result.ledger, {
             txId: randomUUID(),
             characterId,
@@ -252,6 +378,8 @@ export function createInventoryRepository(
     async apply(input: InventoryMutationInput): Promise<InventoryApplyResult> {
       const { characterId } = input;
       if (!isUuid(characterId)) return { ok: false, reason: 'not_found' };
+      const wrong = chestInputError(input);
+      if (wrong !== null) return { ok: false, reason: 'invalid_state', detail: wrong };
       try {
         return await db.transaction(async (tx): Promise<InventoryApplyResult> => {
           const row = await lockCharacter(tx, characterId);
@@ -262,6 +390,19 @@ export function createInventoryRepository(
               reason: 'conflict',
               detail: `revision ${row.inventoryVersion} != ${input.expectedRevision}`,
             });
+          }
+          const chest = input.chest
+            ? await lockChest(tx, input.chest.chestId, { characterId, accountId: row.accountId })
+            : null;
+          if (input.chest) {
+            if (!chest) throw new Abort({ ok: false, reason: 'not_found', detail: 'chest' });
+            if (chest.revision !== input.chest.expectedRevision) {
+              throw new Abort({
+                ok: false,
+                reason: 'chest_conflict',
+                detail: `chest revision ${chest.revision} != ${input.chest.expectedRevision}`,
+              });
+            }
           }
           const txId = randomUUID();
           if (input.lootKey !== undefined) {
@@ -295,7 +436,7 @@ export function createInventoryRepository(
             currency: row.currency,
             items,
           };
-          const result = applyInventoryOps(before, input.ops, applyOptions());
+          const result = applyMutation(before, chest, input.ops, rules, randomUUID);
           if (!result.ok) {
             throw new Abort({
               ok: false,
@@ -303,23 +444,37 @@ export function createInventoryRepository(
               detail: `op ${result.opIndex}: ${result.detail}`,
             });
           }
-          await writeDifference(tx, characterId, items, result.snapshot.items, input.reason);
+          const { bag } = result;
+          const stored = ofCharacter(items, characterId);
+          const changed = ofCharacter(bag.items, characterId);
+          if (chest && result.chest) {
+            stored.push(...ofChest(chest.items, chest.chestId));
+            changed.push(...ofChest(result.chest.items, chest.chestId));
+          }
+          await writeDifference(tx, stored, changed, input.reason);
           await writeLedger(tx, result.ledger, {
             txId,
             characterId,
             reason: input.reason,
             sourceRef: input.sourceRef ?? input.lootKey ?? null,
+            ...(chest ? { chestId: chest.chestId } : {}),
           });
           await tx
             .update(character)
             .set({
-              currency: result.snapshot.currency,
+              currency: bag.currency,
               inventoryVersion: sql`${character.inventoryVersion} + 1`,
             })
             .where(eq(character.id, characterId));
+          if (chest && result.chest) {
+            await tx
+              .update(itemChest)
+              .set({ currency: result.chest.currency, revision: result.chest.revision })
+              .where(eq(itemChest.id, chest.chestId));
+          }
           return {
             ok: true,
-            revision: result.snapshot.revision,
+            revision: bag.revision,
             created: result.created,
             txId,
           };
@@ -333,6 +488,51 @@ export function createInventoryRepository(
         const failure: CommitFailure = 'db_error';
         return { ok: false, reason: failure };
       }
+    },
+
+    async openChests(characterId): Promise<CharacterChests | null> {
+      if (!isUuid(characterId)) return null;
+      // Two statements on their own, each with ONE parent row (a foreign key takes a share lock on it): the
+      // account must never be touched by a transaction that holds a character.
+      const me = sql`FROM ${character} WHERE ${character.id} = ${characterId} ON CONFLICT DO NOTHING`;
+      await db.execute(sql`INSERT INTO ${itemChest} (character_id) SELECT ${character.id} ${me}`);
+      await db.execute(
+        sql`INSERT INTO ${itemChest} (account_id) SELECT ${character.accountId} ${me}`,
+      );
+      return db.transaction(async (tx) => {
+        const row = await lockCharacter(tx, characterId);
+        if (!row) return null;
+        const bag: InventorySnapshot = {
+          revision: row.inventoryVersion,
+          currency: row.currency,
+          items: await readItems(tx, characterId),
+        };
+        const { own, shared } = await readChests(tx, { characterId, accountId: row.accountId });
+        if (!own || !shared) throw new Error('a chest is missing right after it was created');
+        return { bag, own, shared };
+      });
+    },
+
+    async equippedOf(characterIds) {
+      const worn = new Map<string, Partial<Record<EquipSlot, string>>>();
+      const ids = characterIds.filter(isUuid);
+      if (ids.length === 0) return worn;
+      const rows = await db
+        .select({
+          characterId: itemInstance.characterId,
+          slot: itemInstance.slot,
+          itemId: itemInstance.itemId,
+        })
+        .from(itemInstance)
+        .where(and(inArray(itemInstance.characterId, ids), like(itemInstance.slot, 'equip:%')));
+      for (const { characterId, slot, itemId } of rows) {
+        const place = parseSlotKey(slot);
+        if (characterId === null || place?.kind !== 'equip') continue;
+        const mine = worn.get(characterId) ?? {};
+        mine[place.slot] = itemId;
+        worn.set(characterId, mine);
+      }
+      return worn;
     },
   };
 }
@@ -367,24 +567,218 @@ const toNumber = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-export function createInventoryAdminRepository(db: Db): InventoryAdminRepository {
-  const refColumns = {
-    id: character.id,
-    name: character.name,
-    classId: character.classId,
-    level: character.level,
-    deletedAt: character.deletedAt,
-  };
+const refColumns = {
+  id: character.id,
+  name: character.name,
+  classId: character.classId,
+  level: character.level,
+  deletedAt: character.deletedAt,
+};
 
-  async function characterRefs(ids: readonly string[]): Promise<InventoryCharacterRef[]> {
-    if (ids.length === 0) return [];
-    return db
-      .select(refColumns)
-      .from(character)
-      .where(inArray(character.id, [...ids]))
-      .orderBy(asc(character.nameKey));
+async function chestsOf(db: Db, characterId: string): Promise<ChestsRecord | null> {
+  if (!isUuid(characterId)) return null;
+  const [row] = await db
+    .select({ accountId: character.accountId })
+    .from(character)
+    .where(eq(character.id, characterId));
+  if (!row) return null;
+  return { ...row, ...(await readChests(db, { characterId, accountId: row.accountId })) };
+}
+
+// --- verify (M5; M6.5: chests and chest transactions) ---------------------------------------------
+
+const NOTHING: InventoryVerifyReport = {
+  ok: true,
+  characters: [],
+  chests: [],
+  transactions: { checked: 0, broken: [] },
+};
+
+/** Sums per owner and item; money under `CURRENCY_VERIFY_ID`. */
+type Sums = Map<string, Map<string, number>>;
+
+function addTo(sums: Sums, owner: string | null, itemId: string, amount: number): void {
+  if (owner === null || amount === 0) return;
+  const mine = sums.get(owner) ?? new Map<string, number>();
+  mine.set(itemId, (mine.get(itemId) ?? 0) + amount);
+  sums.set(owner, mine);
+}
+
+/** Items in the order of their ids, money last. */
+function mismatchesOf(owner: string, ledger: Sums, held: Sums): VerifyMismatches {
+  const booked = ledger.get(owner) ?? new Map<string, number>();
+  const real = held.get(owner) ?? new Map<string, number>();
+  const ids = [...new Set([...booked.keys(), ...real.keys()])].sort(
+    (a, b) =>
+      Number(a === CURRENCY_VERIFY_ID) - Number(b === CURRENCY_VERIFY_ID) || (a < b ? -1 : 1),
+  );
+  return ids
+    .map((itemId) => ({ itemId, ledger: booked.get(itemId) ?? 0, held: real.get(itemId) ?? 0 }))
+    .filter((row) => row.ledger !== row.held);
+}
+
+/**
+ * The three sums of ADR 0083, the statements one after another on the connection of the transaction:
+ *  - per character: rows WITHOUT a chest = bag, paper doll and money,
+ *  - per chest: rows of that chest = what lies in it and its money,
+ *  - per chest transaction: every item and the money add up to zero.
+ */
+async function verifyIn(tx: Tx, characterId: string | undefined): Promise<InventoryVerifyReport> {
+  const refs = await tx
+    .select({ ...refColumns, accountId: character.accountId, currency: character.currency })
+    .from(character)
+    .where(characterId === undefined ? undefined : eq(character.id, characterId))
+    .orderBy(asc(character.nameKey));
+  const [one] = refs;
+  if (!one) return NOTHING;
+  const chests = await tx
+    .select()
+    .from(itemChest)
+    .where(
+      characterId === undefined
+        ? undefined
+        : or(eq(itemChest.characterId, one.id), eq(itemChest.accountId, one.accountId)),
+    )
+    .orderBy(asc(itemChest.createdAt), asc(itemChest.id));
+  const chestIds = chests.map((chest) => chest.id);
+  /** Rows of the characters (chest null) and of the chests that are looked at. */
+  const wanted = (owner: typeof itemLedger | typeof itemInstance, mine: SQL | undefined) =>
+    characterId === undefined
+      ? undefined
+      : or(mine, chestIds.length > 0 ? inArray(owner.chestId, chestIds) : undefined);
+
+  const ledgerRows = await tx
+    .select({
+      // Rows of a chest belong to the chest, whoever wrote them.
+      characterId: sql<
+        string | null
+      >`case when ${itemLedger.chestId} is null then ${itemLedger.characterId} end`.as('owner'),
+      chestId: itemLedger.chestId,
+      itemId: itemLedger.itemId,
+      qty: sql<string>`sum(${itemLedger.qtyDelta})`,
+      currency: sql<string>`sum(${itemLedger.currencyDelta})`,
+    })
+    .from(itemLedger)
+    .where(
+      wanted(
+        itemLedger,
+        and(isNull(itemLedger.chestId), eq(itemLedger.characterId, characterId ?? '')),
+      ),
+    )
+    .groupBy(sql`1`, itemLedger.chestId, itemLedger.itemId);
+  const heldRows = await tx
+    .select({
+      characterId: itemInstance.characterId,
+      chestId: itemInstance.chestId,
+      itemId: itemInstance.itemId,
+      qty: sql<string>`sum(${itemInstance.qty})`,
+    })
+    .from(itemInstance)
+    .where(wanted(itemInstance, eq(itemInstance.characterId, characterId ?? '')))
+    .groupBy(itemInstance.characterId, itemInstance.chestId, itemInstance.itemId);
+
+  const ledger: Sums = new Map();
+  const held: Sums = new Map();
+  /** Characters without a trace of things or money are not reported (M5). */
+  const traced = new Set<string>();
+  for (const row of ledgerRows) {
+    const owner = row.chestId ?? row.characterId;
+    if (owner !== null) traced.add(owner);
+    if (row.itemId !== null) addTo(ledger, owner, row.itemId, toNumber(row.qty));
+    addTo(ledger, owner, CURRENCY_VERIFY_ID, toNumber(row.currency));
+  }
+  for (const row of heldRows) {
+    const owner = row.chestId ?? row.characterId;
+    if (owner !== null) traced.add(owner);
+    addTo(held, owner, row.itemId, toNumber(row.qty));
+  }
+  for (const { id, currency } of [...refs, ...chests]) {
+    if (currency !== 0) traced.add(id);
+    addTo(held, id, CURRENCY_VERIFY_ID, currency);
   }
 
+  const refOf = new Map(
+    refs.map(({ accountId: _account, currency: _currency, ...ref }) => [ref.id, ref]),
+  );
+  const characters = [...refOf.values()]
+    .filter((ref) => characterId !== undefined || traced.has(ref.id))
+    .map((ref) => {
+      const mismatches = mismatchesOf(ref.id, ledger, held);
+      return { character: ref, ok: mismatches.length === 0, mismatches };
+    });
+  const checkedChests = chests.map((chest): ChestVerifyResult => {
+    const mismatches = mismatchesOf(chest.id, ledger, held);
+    return {
+      chestId: chest.id,
+      kind: chest.characterId === null ? 'shared' : 'own',
+      character: chest.characterId === null ? null : (refOf.get(chest.characterId) ?? null),
+      accountId: chest.accountId,
+      ok: mismatches.length === 0,
+      mismatches,
+    };
+  });
+  const transactions = await verifyChestTransactions(tx, characterId, chestIds);
+  return {
+    ok:
+      [...characters, ...checkedChests].every((result) => result.ok) &&
+      transactions.broken.length === 0,
+    characters,
+    chests: checkedChests,
+    transactions,
+  };
+}
+
+async function verifyChestTransactions(
+  tx: Tx,
+  characterId: string | undefined,
+  chestIds: readonly string[],
+): Promise<InventoryVerifyReport['transactions']> {
+  // Every row of a transaction, also the side of a chest or character that is not looked at.
+  const ofChests = and(
+    inArray(itemLedger.reason, [...CHEST_REASONS]),
+    characterId === undefined
+      ? undefined
+      : or(
+          eq(itemLedger.characterId, characterId),
+          chestIds.length > 0 ? inArray(itemLedger.chestId, [...chestIds]) : undefined,
+        ),
+  );
+  const [count] = await tx
+    .select({ checked: sql<string>`count(distinct ${itemLedger.txId})` })
+    .from(itemLedger)
+    .where(ofChests);
+  const checked = toNumber(count?.checked ?? 0);
+  if (checked === 0) return { checked, broken: [] };
+  const rows = await tx
+    .select({
+      txId: itemLedger.txId,
+      characterId: sql<string>`min(${itemLedger.characterId}::text)`,
+      itemId: itemLedger.itemId,
+      qty: sql<string>`sum(${itemLedger.qtyDelta})`,
+      currency: sql<string>`sum(${itemLedger.currencyDelta})`,
+    })
+    .from(itemLedger)
+    .where(
+      inArray(
+        itemLedger.txId,
+        tx.select({ txId: itemLedger.txId }).from(itemLedger).where(ofChests),
+      ),
+    )
+    .groupBy(itemLedger.txId, itemLedger.itemId)
+    .having(sql`sum(${itemLedger.qtyDelta}) <> 0 or sum(${itemLedger.currencyDelta}) <> 0`)
+    .orderBy(asc(itemLedger.txId), asc(itemLedger.itemId));
+  const broken = new Map<string, BrokenTransaction>();
+  for (const { txId, characterId: who, itemId, qty, currency } of rows) {
+    const found = broken.get(txId) ?? { txId, characterId: who, sums: [] };
+    if (itemId !== null && toNumber(qty) !== 0) found.sums.push({ itemId, sum: toNumber(qty) });
+    if (toNumber(currency) !== 0)
+      found.sums.push({ itemId: CURRENCY_VERIFY_ID, sum: toNumber(currency) });
+    broken.set(txId, found);
+  }
+  return { checked, broken: [...broken.values()] };
+}
+
+export function createInventoryAdminRepository(db: Db): InventoryAdminRepository {
   return {
     async findCharacter(ref) {
       const trimmed = ref.trim();
@@ -422,20 +816,24 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
       };
     },
 
-    async ledger(characterId, limit, reason) {
+    async ledger(characterId, limit, reason, chest) {
       if (!isUuid(characterId)) return [];
+      let side = eq(itemLedger.characterId, characterId);
+      if (chest !== undefined) {
+        const chests = await chestsOf(db, characterId);
+        const chestId = chests?.[chest]?.chestId;
+        if (chestId === undefined) return [];
+        side = eq(itemLedger.chestId, chestId);
+      }
       const rows = await db
-        .select()
+        .select({ row: itemLedger, ofCharacter: itemChest.characterId, name: character.name })
         .from(itemLedger)
-        .where(
-          and(
-            eq(itemLedger.characterId, characterId),
-            reason === undefined ? undefined : eq(itemLedger.reason, reason),
-          ),
-        )
+        .leftJoin(itemChest, eq(itemChest.id, itemLedger.chestId))
+        .leftJoin(character, eq(character.id, itemLedger.characterId))
+        .where(and(side, reason === undefined ? undefined : eq(itemLedger.reason, reason)))
         .orderBy(desc(itemLedger.id))
         .limit(clampLedgerLimit(limit));
-      return rows.map((row): LedgerRecord => ({
+      return rows.map(({ row, ofCharacter, name }): LedgerRecord => ({
         id: row.id,
         txId: row.txId,
         characterId: row.characterId,
@@ -449,11 +847,19 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
         toSlot: row.toSlot,
         sourceRef: row.sourceRef,
         createdAt: row.createdAt,
+        chest: row.chestId === null ? null : ofCharacter === null ? 'shared' : 'own',
+        characterName: name,
       }));
     },
 
+    chestsOf: (characterId) => chestsOf(db, characterId),
+
     async economy(since) {
-      const recent = gte(itemLedger.createdAt, since);
+      // M6.5: money that goes into a chest and out of it is neither earned nor spent.
+      const recent = and(
+        gte(itemLedger.createdAt, since),
+        notInArray(itemLedger.reason, [...CHEST_REASONS]),
+      );
       const moneyIn = sql<string>`coalesce(sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} > 0), 0)`;
       const moneyOut = sql<string>`coalesce(-sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} < 0), 0)`;
       // M4.19 (ADR 0064): what the server's bots earn and spend says nothing about the players.
@@ -519,79 +925,13 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
       };
     },
 
-    async verify(characterId) {
-      let ids: string[];
-      if (characterId !== undefined) {
-        if (!isUuid(characterId)) return [];
-        ids = [characterId];
-      } else {
-        // Every character with ledger rows, held items or a non-zero balance: an item or balance
-        // written outside the InventoryService (no ledger rows at all) is a mismatch too.
-        const [ledgerIds, heldIds, balanceIds] = await Promise.all([
-          db.selectDistinct({ id: itemLedger.characterId }).from(itemLedger),
-          db.selectDistinct({ id: itemInstance.characterId }).from(itemInstance),
-          db.select({ id: character.id }).from(character).where(ne(character.currency, 0)),
-        ]);
-        ids = [...new Set([...ledgerIds, ...heldIds, ...balanceIds].map((row) => row.id))];
-      }
-      const refs = await characterRefs(ids);
-      if (refs.length === 0) return [];
-      const existing = refs.map((ref) => ref.id);
-
-      const ledgerRows = await db
-        .select({
-          characterId: itemLedger.characterId,
-          itemId: itemLedger.itemId,
-          qty: sql<string>`coalesce(sum(${itemLedger.qtyDelta}), 0)`,
-          currency: sql<string>`coalesce(sum(${itemLedger.currencyDelta}), 0)`,
-        })
-        .from(itemLedger)
-        .where(inArray(itemLedger.characterId, existing))
-        .groupBy(itemLedger.characterId, itemLedger.itemId);
-      const heldRows = await db
-        .select({
-          characterId: itemInstance.characterId,
-          itemId: itemInstance.itemId,
-          qty: sql<string>`sum(${itemInstance.qty})`,
-        })
-        .from(itemInstance)
-        .where(inArray(itemInstance.characterId, existing))
-        .groupBy(itemInstance.characterId, itemInstance.itemId);
-      const balances = await db
-        .select({ id: character.id, currency: character.currency })
-        .from(character)
-        .where(inArray(character.id, existing));
-
-      const results: InventoryVerifyResult[] = [];
-      for (const ref of refs) {
-        const ledgerItems = new Map<string, number>();
-        let ledgerCurrency = 0;
-        for (const row of ledgerRows) {
-          if (row.characterId !== ref.id) continue;
-          ledgerCurrency += toNumber(row.currency);
-          if (row.itemId !== null) {
-            ledgerItems.set(row.itemId, (ledgerItems.get(row.itemId) ?? 0) + toNumber(row.qty));
-          }
-        }
-        const held = new Map<string, number>();
-        for (const row of heldRows) {
-          if (row.characterId === ref.id) held.set(row.itemId, toNumber(row.qty));
-        }
-        const balance = balances.find((row) => row.id === ref.id)?.currency ?? 0;
-        const mismatches: InventoryVerifyResult['mismatches'] = [];
-        const keys = [...new Set([...ledgerItems.keys(), ...held.keys()])].sort();
-        for (const itemId of keys) {
-          const fromLedger = ledgerItems.get(itemId) ?? 0;
-          const holding = held.get(itemId) ?? 0;
-          if (fromLedger !== holding)
-            mismatches.push({ itemId, ledger: fromLedger, held: holding });
-        }
-        if (ledgerCurrency !== balance) {
-          mismatches.push({ itemId: CURRENCY_VERIFY_ID, ledger: ledgerCurrency, held: balance });
-        }
-        results.push({ character: ref, ok: mismatches.length === 0, mismatches });
-      }
-      return results;
+    verify(characterId) {
+      if (characterId !== undefined && !isUuid(characterId)) return Promise.resolve(NOTHING);
+      // ONE snapshot for all statements: a move committed between two of them would look like a loss.
+      return db.transaction((tx) => verifyIn(tx, characterId), {
+        isolationLevel: 'repeatable read',
+        accessMode: 'read only',
+      });
     },
   };
 }

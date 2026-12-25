@@ -5,18 +5,24 @@
  * writes) and tools (sim-runner invariants, CLI). No I/O, no randomness: new instance ids come from
  * the caller (`ApplyOptions.newInstanceId`).
  *
- * Slot keys: `bag:<n>` (0 <= n < bag size, no leading zeros) and `equip:<slot>` (`EQUIP_SLOTS`).
+ * Slot keys: `bag:<n>` (0 <= n < bag size, no leading zeros), `equip:<slot>` (`EQUIP_SLOTS`) and, since
+ * M6.5 (ADR 0083), `chest:<n>` of a chest. A chest key is valid only for a caller that names
+ * `ApplyOptions.chestSlots` (`applyChestOps` of chest.ts), so everything else keeps to one inventory.
  * The same strings are the DB column `item_instance.slot` and the wire format (@ronnage/protocol).
  */
 import { EQUIP_SLOTS, type EquipSlot, type Item } from '@ronnage/content-schema';
 
-/** A slot key string (`bag:3`, `equip:right_hand`); validate with `parseSlotKey`. */
+/** A slot key string (`bag:3`, `equip:right_hand`, `chest:7`); validate with `parseSlotKey`. */
 export type SlotKey = string;
 
-export type ParsedSlot = { kind: 'bag'; index: number } | { kind: 'equip'; slot: EquipSlot };
+export type ParsedSlot =
+  | { kind: 'bag'; index: number }
+  | { kind: 'equip'; slot: EquipSlot }
+  | { kind: 'chest'; index: number };
 
-const BAG_RE = /^bag:(0|[1-9][0-9]*)$/;
+const NUMBERED_RE = /^(bag|chest):(0|[1-9][0-9]*)$/;
 const EQUIP_PREFIX = 'equip:';
+const CHEST_PREFIX = 'chest:';
 
 export function bagSlotKey(index: number): SlotKey {
   return `bag:${index}`;
@@ -26,12 +32,13 @@ export function equipSlotKey(slot: EquipSlot): SlotKey {
   return `${EQUIP_PREFIX}${slot}`;
 }
 
-/** Parses a slot key; null when malformed (bag size is not checked here). */
+/** Parses a slot key; null when malformed (the size of the bag or chest is not checked here). */
 export function parseSlotKey(key: string): ParsedSlot | null {
-  const bag = BAG_RE.exec(key);
-  if (bag) {
-    const index = Number(bag[1]);
-    return Number.isSafeInteger(index) ? { kind: 'bag', index } : null;
+  const numbered = NUMBERED_RE.exec(key);
+  if (numbered) {
+    const index = Number(numbered[2]);
+    if (!Number.isSafeInteger(index)) return null;
+    return { kind: numbered[1] === 'bag' ? 'bag' : 'chest', index };
   }
   if (key.startsWith(EQUIP_PREFIX)) {
     const slot = key.slice(EQUIP_PREFIX.length);
@@ -46,6 +53,17 @@ export function parseSlotKey(key: string): ParsedSlot | null {
 export function isBagSlotKey(key: string, bagSlots: number): boolean {
   const parsed = parseSlotKey(key);
   return parsed?.kind === 'bag' && parsed.index < bagSlots;
+}
+
+/** True for a well-formed chest key below `chestSlots`. */
+export function isChestSlotKey(key: string, chestSlots: number): boolean {
+  const parsed = parseSlotKey(key);
+  return parsed?.kind === 'chest' && parsed.index < chestSlots;
+}
+
+/** Whose place a (well-formed) slot key is. */
+export function ownerOfSlot(key: SlotKey): LedgerOwner {
+  return key.startsWith(CHEST_PREFIX) ? 'chest' : 'character';
 }
 
 export function isEquipSlotKey(key: string): boolean {
@@ -81,7 +99,8 @@ export interface InventorySnapshot {
  * - `remove`: shrink a stack by `qty`; reaching 0 deletes the instance.
  * - `move`: instance at `from` to the EMPTY `to`.
  * - `swap`: instance `a.instanceId` at `a.slot` and `b.instanceId` at `b.slot` trade places.
- * - `currency`: add `delta` (negative = spend); the balance must stay >= 0.
+ * - `currency`: add `delta` (negative = spend); the balance must stay >= 0. `purse: 'chest'` (M6.5) = the
+ *   money of the chest instead of the character's; only with `ApplyOptions.chestCurrency`.
  */
 export type InventoryOp =
   | { op: 'create'; itemId: string; qty: number; slot: SlotKey }
@@ -93,17 +112,24 @@ export type InventoryOp =
       a: { instanceId: string; slot: SlotKey };
       b: { instanceId: string; slot: SlotKey };
     }
-  | { op: 'currency'; delta: number };
+  | { op: 'currency'; delta: number; purse?: 'chest' };
 
 export const LEDGER_OPS = ['create', 'delete', 'qty', 'move', 'currency'] as const;
 export type LedgerOp = (typeof LEDGER_OPS)[number];
 
+/** M6.5: whose side of a move a ledger row belongs to. */
+export type LedgerOwner = 'character' | 'chest';
+
 /**
  * One ledger row (DB `item_ledger`, without tx id, reason and timestamps, which the service adds).
  * Item rows: `qtyDelta` > 0 created/added, < 0 removed/deleted, 0 for moves. Currency rows:
- * `currencyDelta`, item fields null.
+ * `currencyDelta`, item fields null. M6.5: a move between a character and a chest is TWO rows of op
+ * `move`, `-qty` of the side it left and `+qty` of the side it came to, so that the sums of each side
+ * stay equal to what it holds.
  */
 export interface LedgerEntry {
+  /** M6.5: present only when a chest takes part (`ApplyOptions.chestSlots`); absent = the character. */
+  owner?: LedgerOwner;
   op: LedgerOp;
   instanceId: string | null;
   itemId: string | null;
@@ -115,16 +141,16 @@ export interface LedgerEntry {
 
 /**
  * Whether a ledger entry is stored (ADR 0027, review security-1): a pure rearrangement inside the
- * bag (`move` between two `bag:*` places, also each half of a bag swap) moves nothing between
- * owners and changes no quantity, so it is not written to the append-only `item_ledger` (ledger
+ * bag (`move` between two `bag:*` places, also each half of a bag swap) or inside a chest (M6.5) moves
+ * nothing between owners and changes no quantity, so it is not written to the append-only `item_ledger` (ledger
  * sums are unchanged; the new places are still written in the same transaction). Equip / unequip
  * moves, creations, quantity changes and currency are always stored.
  */
 export function isLedgerRecorded(entry: Pick<LedgerEntry, 'op' | 'fromSlot' | 'toSlot'>): boolean {
   if (entry.op !== 'move') return true;
-  return !(
-    entry.fromSlot?.startsWith('bag:') === true && entry.toSlot?.startsWith('bag:') === true
-  );
+  const inside = (prefix: string): boolean =>
+    entry.fromSlot?.startsWith(prefix) === true && entry.toSlot?.startsWith(prefix) === true;
+  return !inside('bag:') && !inside(CHEST_PREFIX);
 }
 
 /** The ledger entries of a mutation that are stored (`isLedgerRecorded`). */
@@ -139,6 +165,13 @@ export interface ApplyOptions {
   maxStackOf(itemId: string): number;
   /** Id of the instance a `create` op at `opIndex` makes (server: UUID, tests: deterministic). */
   newInstanceId(opIndex: number): string;
+  /**
+   * M6.5: places of the chest that takes part (`chest.ts applyChestOps`, nobody else). Absent = no
+   * chest: every chest key and `purse: 'chest'` is refused.
+   */
+  chestSlots?: number;
+  /** M6.5: the money of that chest before the steps. */
+  chestCurrency?: number;
 }
 
 export type ApplyResult =
@@ -149,17 +182,22 @@ export type ApplyResult =
       ledger: LedgerEntry[];
       /** Instance ids made by `create` ops. */
       created: Array<{ opIndex: number; instanceId: string }>;
+      /** M6.5: the money of the chest afterwards, present with `ApplyOptions.chestCurrency`. */
+      chestCurrency?: number;
     }
   | { ok: false; reason: 'invalid_state'; opIndex: number; detail: string };
 
 const isQty = (value: number): boolean => Number.isSafeInteger(value) && value > 0;
 
-/** Stable order of items for snapshots (bag by index, then equip slots in `EQUIP_SLOTS` order). */
+/** Stable order of items for snapshots (bag by index, equip slots in `EQUIP_SLOTS` order, chest by index). */
 export function compareSlotKeys(a: SlotKey, b: SlotKey): number {
   const pa = parseSlotKey(a);
   const pb = parseSlotKey(b);
-  const rank = (p: ParsedSlot | null): number =>
-    p === null ? 1e9 : p.kind === 'bag' ? p.index : 1e6 + EQUIP_SLOTS.indexOf(p.slot);
+  const rank = (p: ParsedSlot | null): number => {
+    if (p === null) return 1e9;
+    if (p.kind === 'equip') return 1e6 + EQUIP_SLOTS.indexOf(p.slot);
+    return p.kind === 'bag' ? p.index : 2e6 + p.index;
+  };
   return rank(pa) - rank(pb) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
@@ -183,6 +221,8 @@ export function applyInventoryOps(
     byId.set(copy.instanceId, copy);
   }
   let currency = snapshot.currency;
+  let chestCurrency = options.chestCurrency;
+  const { chestSlots } = options;
   const ledger: LedgerEntry[] = [];
   const created: Array<{ opIndex: number; instanceId: string }> = [];
   const fail = (opIndex: number, detail: string): ApplyResult => ({
@@ -192,8 +232,15 @@ export function applyInventoryOps(
     detail,
   });
   const validSlot = (key: SlotKey): boolean =>
-    isBagSlotKey(key, options.bagSlots) || isEquipSlotKey(key);
-  const entry = (partial: Partial<LedgerEntry> & Pick<LedgerEntry, 'op'>): LedgerEntry => ({
+    isBagSlotKey(key, options.bagSlots) ||
+    isEquipSlotKey(key) ||
+    (chestSlots !== undefined && isChestSlotKey(key, chestSlots));
+  /** `owner` is written only when a chest takes part: all other ledgers stay as they always were. */
+  const entry = (
+    owner: LedgerOwner,
+    partial: Partial<LedgerEntry> & Pick<LedgerEntry, 'op'>,
+  ): LedgerEntry => ({
+    ...(chestSlots === undefined ? {} : { owner }),
     instanceId: null,
     itemId: null,
     qtyDelta: 0,
@@ -202,6 +249,20 @@ export function applyInventoryOps(
     toSlot: null,
     ...partial,
   });
+  /** Between a character and a chest two rows (what one side loses the other gains), otherwise one. */
+  const pushMove = (item: InventoryItem, from: SlotKey, to: SlotKey): void => {
+    const { instanceId, itemId, qty } = item;
+    const row = { op: 'move', instanceId, itemId, fromSlot: from, toSlot: to } as const;
+    const [left, right] = [ownerOfSlot(from), ownerOfSlot(to)];
+    if (left === right) ledger.push(entry(left, row));
+    else
+      ledger.push(entry(left, { ...row, qtyDelta: -qty }), entry(right, { ...row, qtyDelta: qty }));
+  };
+  /** M6.5: a place above the size of the chest (fewer places after an update) can only be emptied. */
+  const outOfReach = (slot: SlotKey): boolean => ownerOfSlot(slot) === 'chest' && !validSlot(slot);
+  /** M6.5: a chest takes from the bag and gives into it, never from or onto the paper doll. */
+  const crossesPaperDoll = (from: SlotKey, to: SlotKey): boolean =>
+    ownerOfSlot(from) !== ownerOfSlot(to) && (isEquipSlotKey(from) || isEquipSlotKey(to));
 
   if (ops.length === 0) return fail(0, 'empty mutation');
   for (let i = 0; i < ops.length; i++) {
@@ -223,19 +284,31 @@ export function applyInventoryOps(
         byId.set(instanceId, item);
         created.push({ opIndex: i, instanceId });
         ledger.push(
-          entry({ op: 'create', instanceId, itemId: op.itemId, qtyDelta: op.qty, toSlot: op.slot }),
+          entry(ownerOfSlot(op.slot), {
+            op: 'create',
+            instanceId,
+            itemId: op.itemId,
+            qtyDelta: op.qty,
+            toSlot: op.slot,
+          }),
         );
         break;
       }
       case 'add': {
         const item = byId.get(op.instanceId);
         if (!item) return fail(i, `unknown instance ${op.instanceId}`);
+        if (outOfReach(item.slot)) return fail(i, `bad slot ${item.slot}`);
         if (!isQty(op.qty) || item.qty + op.qty > options.maxStackOf(item.itemId)) {
           return fail(i, `bad qty ${op.qty}`);
         }
         item.qty += op.qty;
         ledger.push(
-          entry({ op: 'qty', instanceId: item.instanceId, itemId: item.itemId, qtyDelta: op.qty }),
+          entry(ownerOfSlot(item.slot), {
+            op: 'qty',
+            instanceId: item.instanceId,
+            itemId: item.itemId,
+            qtyDelta: op.qty,
+          }),
         );
         break;
       }
@@ -250,7 +323,7 @@ export function applyInventoryOps(
           byId.delete(item.instanceId);
         }
         ledger.push(
-          entry({
+          entry(ownerOfSlot(item.slot), {
             op: deleted ? 'delete' : 'qty',
             instanceId: item.instanceId,
             itemId: item.itemId,
@@ -266,18 +339,11 @@ export function applyInventoryOps(
         if (!validSlot(op.to)) return fail(i, `bad slot ${op.to}`);
         if (op.to === op.from) return fail(i, 'move to the same slot');
         if (bySlot.has(op.to)) return fail(i, `slot ${op.to} occupied`);
+        if (crossesPaperDoll(op.from, op.to)) return fail(i, 'worn items never meet a chest');
         bySlot.delete(op.from);
         item.slot = op.to;
         bySlot.set(op.to, item);
-        ledger.push(
-          entry({
-            op: 'move',
-            instanceId: item.instanceId,
-            itemId: item.itemId,
-            fromSlot: op.from,
-            toSlot: op.to,
-          }),
-        );
+        pushMove(item, op.from, op.to);
         break;
       }
       case 'swap': {
@@ -286,36 +352,29 @@ export function applyInventoryOps(
         if (!a || a.slot !== op.a.slot) return fail(i, `instance a not at ${op.a.slot}`);
         if (!b || b.slot !== op.b.slot) return fail(i, `instance b not at ${op.b.slot}`);
         if (a === b) return fail(i, 'swap with itself');
+        for (const slot of [a.slot, b.slot]) {
+          if (outOfReach(slot)) return fail(i, `bad slot ${slot}`);
+        }
+        if (crossesPaperDoll(a.slot, b.slot)) return fail(i, 'worn items never meet a chest');
         a.slot = op.b.slot;
         b.slot = op.a.slot;
         bySlot.set(a.slot, a);
         bySlot.set(b.slot, b);
-        ledger.push(
-          entry({
-            op: 'move',
-            instanceId: a.instanceId,
-            itemId: a.itemId,
-            fromSlot: op.a.slot,
-            toSlot: op.b.slot,
-          }),
-          entry({
-            op: 'move',
-            instanceId: b.instanceId,
-            itemId: b.itemId,
-            fromSlot: op.b.slot,
-            toSlot: op.a.slot,
-          }),
-        );
+        pushMove(a, op.a.slot, op.b.slot);
+        pushMove(b, op.b.slot, op.a.slot);
         break;
       }
       case 'currency': {
         if (!Number.isSafeInteger(op.delta) || op.delta === 0) {
           return fail(i, `bad delta ${op.delta}`);
         }
-        const next = currency + op.delta;
+        const balance = op.purse === 'chest' ? chestCurrency : currency;
+        if (balance === undefined) return fail(i, 'no chest');
+        const next = balance + op.delta;
         if (next < 0 || !Number.isSafeInteger(next)) return fail(i, 'currency out of range');
-        currency = next;
-        ledger.push(entry({ op: 'currency', currencyDelta: op.delta }));
+        if (op.purse === 'chest') chestCurrency = next;
+        else currency = next;
+        ledger.push(entry(op.purse ?? 'character', { op: 'currency', currencyDelta: op.delta }));
         break;
       }
     }
@@ -326,6 +385,7 @@ export function applyInventoryOps(
     snapshot: { revision: snapshot.revision + 1, currency, items },
     ledger,
     created,
+    ...(chestCurrency === undefined ? {} : { chestCurrency }),
   };
 }
 
@@ -359,7 +419,10 @@ export function snapshotTotals(
   return { items, currency: snapshot.currency };
 }
 
-/** Sum of ledger entries (from an empty inventory) per item and currency. */
+/**
+ * Sum of ledger entries (from an empty inventory) per item and currency. The rows must be of ONE owner:
+ * with a chest in the ledger filter by `owner` (rows of the service: by chest id) first.
+ */
 export function ledgerTotals(
   entries: Iterable<Pick<LedgerEntry, 'itemId' | 'qtyDelta' | 'currencyDelta'>>,
 ): InventoryTotals {

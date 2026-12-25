@@ -63,7 +63,8 @@ náhrady, dokud se skutečné modely načítají.
 **Vstup do světa**
 
 1. Lobby v klidu stáhne nejdřív figurku, pak mapu, kolize a skupiny `world` a `detail`.
-2. `openWorld` ukáže obrazovku a načítá mapu, kolize, skupiny `lobby`, `world`, `detail` a ikony lišty.
+2. `openWorld` ukáže obrazovku a načítá mapu, kolize, skupiny `lobby`, `world`, `detail` a ikony lišty, od M6.5 i oblečení a zbraně
+   vlastní postavy (`trackOwnFigure`, [client-armour.md](client-armour.md)).
    Scénu staví předem kolem města (`CharacterSummary.zoneId`). Připojí se, až je vše hotové, nejpozději
    za `PREJOIN_MAX_MS` 10 s. Chybějící soubor se počítá jako hotový.
 3. Po `self` se svět staví kolem vlastní postavy: zakrytý svět nic nekreslí a smí stavět až
@@ -364,35 +365,48 @@ Postavy, se kterými se mluví, jsou statický obsah buildu (`__NPC_GUIDE__`), n
 (`WorldView.placeZone`), aplikace s nimi mluví přes `render/npc-world.ts` (`attachNpcWorld`). Okna
 rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
 
-| Soubor                                            | Co dělá                                                                                                                                      |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npcs.ts`                                         | kdo má postavu (6 / 8 / 12 nejbližších do 40 / 60 / 80 m podle kvality), natočení, úroveň animace, stíny, lucerny, připravenost pro načítání |
-| `figures/npc-look.ts`, `npc-figure.ts`            | vzhled z obsahu, model, smyčky a gesta                                                                                                       |
-| `figures/character-merge.ts`, `person-cloth.ts`   | sloučení devíti meshů do dvou, barvy látky ve vrcholech                                                                                      |
-| `figures/garments.ts`                             | sukně, zástěra, plášť, přehoz, šátek a drdol                                                                                                 |
-| `figures/stance.ts`, `head-look.ts`, `lantern.ts` | klidný postoj, pohled za hráčem, lucerna                                                                                                     |
-| `npc-kits.ts`, `npc-kit-shapes.ts`                | pracoviště (kovadlina, stůl) a zboží bez modelu (`shape:<jméno>`: lahve, kronika, svitky, ingoty, štít, kůže), jen dekorace                  |
-| `npc-plates.ts`, `ui/styles/npc-plate.css`        | jmenovka s rolí, výzva „G Promluvit“, „Jdeš k: …“                                                                                            |
-| `person-hover.ts`                                 | rozsvícená jmenovka a kurzor `pointer`                                                                                                       |
+| Soubor                                            | Co dělá                                                                                                                                       |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npcs.ts`                                         | kdo má postavu (6 / 10 / 12 nejbližších do 40 / 60 / 80 m podle kvality), natočení, úroveň animace, stíny, lucerny, připravenost pro načítání |
+| `figures/npc-look.ts`, `npc-figure.ts`            | vzhled z obsahu, model, smyčky a gesta                                                                                                        |
+| `figures/character-merge.ts`, `person-cloth.ts`   | sloučení devíti meshů do dvou, barvy látky ve vrcholech                                                                                       |
+| `figures/garments.ts`                             | sukně, zástěra, plášť, přehoz, šátek a drdol                                                                                                  |
+| `figures/stance.ts`, `head-look.ts`, `lantern.ts` | klidný postoj, pohled za hráčem, lucerna                                                                                                      |
+| `npc-kits.ts`, `npc-kit-shapes.ts`                | pracoviště (kovadlina, stůl) a zboží bez modelu (`shape:<jméno>`: lahve, kronika, svitky, ingoty, štít, kůže), jen dekorace                   |
+| `figures/stride.ts`                               | krok toho, kdo chodí (M6.5): kolik metrů je cyklus a kolik je v něm běhu                                                                      |
+| `walk-companion.ts`                               | kdo jde za ním: druhý člověk nebo osel (M6.5)                                                                                                 |
+| `npc-plates.ts`, `ui/styles/npc-plate.css`        | jmenovka s rolí, výzva „G Promluvit“, „Jdeš k: …“                                                                                             |
+| `person-hover.ts`                                 | rozsvícená jmenovka a kurzor `pointer`                                                                                                        |
 
 - **Vzhled:** těla, vlasy a oděvy jsou stejné modely jako u hráčů, hlavy a dlouhé vlasy v lehčí variantě
   `*_lite`. Košile má barvu `look.color`, kalhoty `look.legs` (bez ní stálý zemitý tón podle id). Přes
   oděv jdou kusy `look.wear`: `skirt` (na mohutné postavě roucho), `apron`, `cloak`, `shawl`, `scarf`,
   `bun`. Model nemají, `garments.ts` je ušije podle obrysu oblečeného těla, takže sedí na obě postavy.
-  Visí na páteři a pánvi: lidé jen stojí, nikdy nechodí. Trojúhelníky oděvu pod sukní se vynechají.
+  Visí na páteři a pánvi, proto kdo chodí, nesmí mít sukni, zástěru, hůl ani oštěp (`content:check`); plášť při chůzi vypadá dobře. Trojúhelníky oděvu pod sukní se vynechají.
 - **Postoj:** knihovna klipů má jen bojový postoj, `RelaxedStance` po každém kroku mixeru narovná nohy
   a srovná výšku. Smyčky `npc_*` jsou nepovinné (chybějící = `idle`), každý má jinou fázi a tempo. Nářadí
   a zbraně visí na opasku nebo na zádech, hůl a oštěp stojí na zemi vedle ruky.
 - **Rozhovor:** `NpcWorld.conversation(id)` spustí mluvení, postava se otočí k hráči (0,35 s) a zůstane
   k němu natočená, jmenovky zmizí; potom se vrátí. Kdo přijde na 7 m, za tím se člověk otočí hlavou i rameny.
 - **Natočení:** doma stojí nejvýš asi 60° od výchozí kamery (`face` v `zones/*.yaml`), takže nikdo není zády. Výjimku mají
-  Vendula a Prokop: všichni k nim přicházejí z jedné strany, tak se dívají tam (`FACES_THE_WAY_IN` v `coast.test.ts`).
+  Vendula, Prokop a dvě stráže Horní brány: všichni k nim přicházejí z jedné strany, tak se dívají tam (`FACES_THE_WAY_IN` v `coast.test.ts`).
   K hráči do 7 m se tělo pootočí nejvýš o 35°, zbytek udělá hlava. Hrudník přitom nikdy není
   dál než 52° a obličej 78° od směru ke kameře (`stageHeading`), ani v rozhovoru: s hráčem za zády bylo vidět
   jen vlasy. Kdo doma stojí dál, ten se aspoň neotočí víc.
 - **Místo (M6.3, `npc-space.ts`):** lidé nemají kolizi, proto uhne nakreslená postava: 0,75 m od toho, kdo prochází, 1,45 m
   při rozhovoru, na volné místo mimo své pracoviště. Obsah, dosahy ani server se nemění.
-- **Lidé bez jména (M6.3, `townsfolk.ts`):** prodavači, dvojice u kašny a pět lidí na nábřeží (natěrač u lodi, síťařka, nosič, dvojice u laviček) z `townsfolk` v `content/visuals/world.yaml`. Stejné postavy
+- **Kdo chodí (M6.5, [walkers.md](walkers.md)):** kde je, říká `WalkerSource` (`setWalkers`), vrstva čte jen `Person.home`.
+  - **Nohy nekloužou:** klipy `walk` a `run` neběží podle času, ale podle ujitých metrů (`stride.ts`), i pozpátku. Samotný `walk` nad 1,4 m/s cupitá, proto se do něj
+    podle rychlosti přimíchá až 20 % běhu o 0,82 cyklu napřed. Změřeno ve hře: při 1,5 m/s ujíždí došlápnutá noha v průměru o 0,08 m/s, při 1,7 o 0,12, při 1,9 už o 0,3, takže
+    **obsah má chodit 1,4 až 1,7 m/s**. `RelaxedStance` se při chůzi vypne (přechod 0,3 s).
+  - **Kolem hráče na cestě jde obloukem** (`roundTheWay`): na té straně, kde už je, jinak vpravo, u zdi na druhé. Stejně obejde vlastního osla a stejným obloukem jde kolem hráče i ten, kdo ho následuje (osel, Tomeš); když chodec stojí, zůstane, kde je. Tělo se za chůze za
+    hráčem neotáčí, jen hlava; otočí se, až když stojí.
+  - **Lucerna:** na cestě ji má v ruce, dokud noční světla svítí aspoň napůl (`nightLightLevel`), na zastávce ne. Pod lampou
+    sklo svítí dál, jen vlastní světlo zhasne. Záře je vždy na skle, světlo na zem svítí kousek před ním (`CarriedLight`, `glow`). Tyč s lucernou vedle něj nikdy nestojí.
+  - **Osel** (`asset.creature_donkey`, `creatures.donkey`) je z balíčku zvířat CC0, který v archivu ležel. Krok má klip nerovný (přední nohy kratší než zadní), rychlost klipu
+    je proto průměr 1 m/s; když stojí, žere.
+  - Na `low` je chodec i osel procedurální, s houpáním jako hráči.
+- **Lidé bez jména (M6.3, `townsfolk.ts`):** prodavači, dvojice u kašny, pět lidí na nábřeží (natěrač u lodi, síťařka, nosič, dvojice u laviček) a dva u stánků v Lipovci (M6.5) z `townsfolk` v `content/visuals/world.yaml`. Stejné postavy
   a smyčky, ale jen obrázek: bez jmenovky, výběru i rozhovoru, nikdo nechodí. Z těch do 45 m ukáže vysoká kvalita **šest**,
   střední čtyři, nízká nikoho: **nejdřív prodavači** (`sellersOf`, jejich stánek je otevřený), pak nejbližší (kdo už stojí, má náskok 6 m, `KEEP_M`), takže stejný strop slouží náměstí i nábřeží; dál než 90 m od kamery nikdo. Jeden stojí 2 volání a asi 7 tisíc trojúhelníků.
 - **Noc:** lucerna v ruce, jinak na tyči **vedle postavy a kousek za ní** (`LANTERN_PLACES`: 1,35 m do strany dál od kamery, první
@@ -411,6 +425,7 @@ rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
   v mapě neprůchozí, se vynechá. Na `low` nejsou, postavy jsou procedurální. Zboží je větší než ve
   skutečnosti, aby šlo poznat z 22 m. Stánek na mapě do 5 m od kováře nebo platnéřky má na bedně ingoty
   nebo kůži místo ovoce (`stallGoods`); mapa ani kolize se nemění.
+  Vedle správce truhel drží `freePieces` volné místo pro truhlu (vozu proto chybí pytel), tu kreslí vlastní vrstva ([client-chest.md](client-chest.md)).
 - **Načítací obrazovka** (M4.15) čeká na těla i pracoviště lidí do 60 m (`loadingNear`); nic z toho se
   neobjeví až po ní. Po skoku o víc než 20 m se postavy vybírají hned v prvním snímku. Procedurální postava je jen na `low` a po chybě nebo 15 s čekání, jako u ostatních.
 - **Výběr:** id `-1000 − index`, stejné pořadí zásahů jako tvorové, hráči a kořist (bližší vyhraje). Klik
@@ -420,6 +435,8 @@ rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
   úkolů a totemem síně slávy je níž v „Úkoly ve světě“.
 - **Rozpočet, naměřeno v Lipovci** (všech pět lidí s pracovišti, lucernami i stíny, 1600 × 900): střední
   kvalita 34 volání a 87 tis. trojúhelníků, vysoká 37 a 94 tis.; aktualizace vrstvy 0,02 ms na snímek.
+- **Strop na střední kvalitě je od M6.5 deset** (dřív osm): v nejplnějších místech (Kotvín 11 lidí do 60 m, Lipovec 9 a k nim chodec s oslem) měřeno střídavě v jedné stránce, 1920 × 1080 bez
+  omezení snímků na Apple M4: 5,19 a 5,22 ms na snímek v Kotvíně, 4,80 a 4,87 ms v Lipovci, o 6 až 9 volání víc. Vysoká zůstává na 12, víc lidí pohromadě nikde není.
 - Prohlížení: režim fotografie `?debug=photo&npc=smith_radim` ([client-photo-mode.md](client-photo-mode.md)).
 
 ## Úkoly ve světě (M6.1)

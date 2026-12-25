@@ -38,6 +38,14 @@ describe('dialogue conditions (M6)', () => {
     expect(conditionHolds({ ...done, level_min: 6 }, facts)).toBe(false);
   });
 
+  it('asks where a walker is and never holds for somebody who stands (M6.5)', () => {
+    const inn = { at_stop: 'lipovec' } as const;
+    expect(conditionHolds(inn, FACTS)).toBe(false);
+    expect(conditionHolds(inn, { ...FACTS, atStop: 'lipovec' })).toBe(true);
+    expect(conditionHolds(inn, { ...FACTS, atStop: 'road' })).toBe(false);
+    expect(conditionHolds({ at_stop: 'road' }, { ...FACTS, atStop: 'road' })).toBe(true);
+  });
+
   it('opens with the first start entry that holds', () => {
     const start = [{ when: { first_visit: true as const }, node: 'first' }, { node: 'again' }];
     expect(startNodeOf({ start }, { ...FACTS, firstVisit: true })).toBe('first');

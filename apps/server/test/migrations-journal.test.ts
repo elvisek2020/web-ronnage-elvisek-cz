@@ -56,6 +56,8 @@ describe('drizzle migration journal', () => {
       '0016_m4_16_account_settings',
       // M4.19 (ADR 0064): account.kind, bot_profile, bot_control, bot_load_run.
       '0017_m4_19_bots',
+      // M6.5 (ADR 0083): item_chest, `chest_id` of things and ledger rows, three ledger reasons.
+      '0018_m6_5_chests',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
@@ -80,6 +82,8 @@ describe('drizzle migration journal', () => {
       // M6.1
       'public.character_quest',
       'public.character_quest_done',
+      // M6.5
+      'public.item_chest',
     ]) {
       expect(last.tables).toHaveProperty([table]);
     }
@@ -130,6 +134,22 @@ describe('drizzle migration journal', () => {
     expect(last.tables['public.character']?.columns).toHaveProperty(['deleted_at']);
     expect(last.tables['public.character']?.indexes).toHaveProperty(['character_name_key_live_uq']);
     expect(last.tables['public.character']?.indexes).not.toHaveProperty(['character_name_key_uq']);
+  });
+
+  it('0018 is additive and never checks the old ledger again (M6.5)', () => {
+    const sql = readFileSync(`${DIR}/0018_m6_5_chests.sql`, 'utf8');
+    const touched = [...sql.matchAll(/(?:CREATE|ALTER) TABLE "([a-z_]+)"/g)].map((m) => m[1]);
+    expect(new Set(touched)).toEqual(new Set(['item_chest', 'item_instance', 'item_ledger']));
+    // Only the two checks that get wider are replaced; no row is written or deleted.
+    expect(sql).not.toMatch(/^\s*(DELETE|UPDATE|TRUNCATE|INSERT|DROP)\b/im);
+    expect([...sql.matchAll(/ DROP (?!NOT NULL)([^;]+);/g)].map((m) => m[1])).toEqual([
+      'CONSTRAINT "item_instance_slot_ck"',
+      'CONSTRAINT "item_ledger_reason_ck"',
+    ]);
+    expect(sql).toMatch(
+      /ADD CONSTRAINT "item_ledger_reason_ck" CHECK \(.*'chest_move'\)\) NOT VALID;/,
+    );
+    expect(sql.match(/NOT VALID;/g)).toHaveLength(1);
   });
 
   it('0015 only adds the two quest tables (M6.1)', () => {

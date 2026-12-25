@@ -39,7 +39,7 @@ const MAX_LINES = 10;
 
 /** What a trading bot needs to know from the content bundle. */
 export interface ShopWorld {
-  /** Traders per zone. */
+  /** Traders per zone; those who walk (M6.5) belong to players. */
   traders: Readonly<Record<string, readonly { npcId: string; x: number; z: number }[]>>;
   items: Readonly<Record<string, Item>>;
   rules: ShopRules;
@@ -53,7 +53,7 @@ export function shopWorldOf(content: ContentBundle): ShopWorld {
       Object.values(content.zones).map((zone) => [
         zone.id,
         zone.npcs
-          .filter((placement) => content.npcs[placement.npc]?.shop !== undefined)
+          .filter(({ npc, route }) => !route && content.npcs[npc]?.shop !== undefined)
           .map(({ npc, x, z }) => ({ npcId: npc, x, z })),
       ]),
     ),

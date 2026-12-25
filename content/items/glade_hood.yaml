@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: rare
 icon: hood
+look: glade
 req_level: 8
 stats: { pdef: 3, mdef: 6, max_mp: 20 }
 price: 480

@@ -5,6 +5,7 @@ type: armor
 slot: hands
 rarity: rare
 icon: gloves
+look: ridge
 req_level: 12
 stats: { pdef: 7, matk: 6, mdef: 6, atk_speed_pct: 5 }
 price: 860

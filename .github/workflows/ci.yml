@@ -93,6 +93,10 @@ jobs:
       - name: Headless simulation (shop scenario, M6)
         run: pnpm --filter @ronnage/sim-runner run start -- --scenario shop
 
+      # M6.5: chests of characters and accounts, also with lost answers (nothing made or lost, ledger = things).
+      - name: Headless simulation (chest scenario, M6.5)
+        run: pnpm --filter @ronnage/sim-runner run start -- --scenario chest
+
   db-tests:
     name: Server tests with PostgreSQL
     runs-on: ubuntu-latest

@@ -25,7 +25,8 @@ import type { QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
 import { totemsOf, type FameTotem } from '../../fame/totems';
-import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
+import { bakedNpcGuide, npcsOfZone, placed } from '../../npc/npc-guide';
+import type { WalkerSource } from '../../npc/walkers';
 import type { ClientSettings, InterfaceSettings, SettingsStore } from '../../settings';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import {
@@ -194,6 +195,8 @@ export interface NavHud extends Screen {
   setNearWaystone(waystoneId: string | null): void;
   /** M6.3: the stones recharge (null = ready): the atlas offers the trip but waits like the panel. */
   setTravelRest(rest: { readonly seconds: number; readonly share: number } | null): void;
+  /** M6.5: where the people who walk are now (feature `walkers`); without it everybody stands where the guide says. */
+  setWalkers(source: Pick<WalkerSource, 'placeOf'> | null): void;
   /** M6.2: the world atlas of the current zone (null before its scene is loaded). */
   readonly atlas: WorldAtlas | null;
   /**
@@ -211,6 +214,8 @@ export interface NavHud extends Screen {
 export const NAV_TICK_MS = 100;
 /** M6.3: so long after an arrival (or the end of its veil) the banner of the place may still come. */
 export const ARRIVAL_BANNER_MS = 700;
+/** M6.5: the marks of people who walk move in the open atlas this often. */
+const ATLAS_PEOPLE_MS = 500;
 /** Fastest minimap redraw while the camera turns in rotating mode. */
 export const MINIMAP_TURN_MS = 33;
 
@@ -272,6 +277,12 @@ export function createNavHud(options: NavHudOptions): NavHud {
   let travelRest: { readonly seconds: number; readonly share: number } | null = null;
   /** M6: the people of the zone (marks of the minimap and the atlas). */
   let people: readonly NpcGuideEntry[] = [];
+  let walkers: Pick<WalkerSource, 'placeOf'> | null = null;
+  const peopleHere = () => {
+    const source = walkers;
+    return source ? placed(people, (npcId) => source.placeOf(npcId)) : people;
+  };
+  let atlasPeopleAt = Number.NEGATIVE_INFINITY;
   /** ADR 0065: the totems of the hall of fame of the zone (its map says where). */
   let totems: readonly FameTotem[] = [];
   const announcer = new AreaAnnouncer();
@@ -427,7 +438,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
           targetId: source.targetId(),
           town: model.zoneGuide.town,
           destination: source.destination(),
-          people,
+          people: peopleHere(),
           totems,
           questMarks,
           goal: goals.next,
@@ -471,6 +482,10 @@ export function createNavHud(options: NavHudOptions): NavHud {
     }
     dots.sort((a, b) => Number(a.ring) - Number(b.ring));
     atlas.setDots(dots);
+    if (walkers && now() - atlasPeopleAt >= ATLAS_PEOPLE_MS) {
+      atlasPeopleAt = now();
+      atlas.setPeople(peopleHere());
+    }
     atlas.setRares(quests ? rareSightings(quests) : []);
     atlas.setDestination(source.destination());
     atlas.setSelfLevel(selfLevel);
@@ -679,6 +694,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     // M4.15: known before the first frame, which is then already centred on the character.
     const pose = source.selfPose();
     if (pose) view.setSelf(pose.x, pose.z, pose.heading);
+    atlasPeopleAt = Number.NEGATIVE_INFINITY;
     // Shown before the overlay opens: focus cannot move into a hidden element (M4.14).
     view.open();
     atlasHandle = options.overlays.open({
@@ -792,6 +808,11 @@ export function createNavHud(options: NavHudOptions): NavHud {
     setTravelRest(rest) {
       travelRest = rest;
       atlas?.setTravelRest(rest);
+    },
+    setWalkers(source) {
+      walkers = source;
+      lastTick = Number.NEGATIVE_INFINITY;
+      schedule();
     },
     setMapRights(rights) {
       mapRights = rights;

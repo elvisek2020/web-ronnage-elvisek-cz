@@ -149,13 +149,3 @@ export class WorldHost implements Keys {
     }
   }
 }
-
-/**
- * The error of a part goes the way of every uncaught one: to the console and the bug report (`diagnostics/capture.ts`),
- * and in a test it is a failure. It must not stop what called the hook.
- */
-export function reportLater(error: Error): void {
-  setTimeout(() => {
-    throw error;
-  });
-}

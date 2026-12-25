@@ -1,0 +1,15 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): every node carries the same rows (`*hub`); the watch has no shop and gives no quests.
+id: dialogue.guard_dobromila
+start:
+  - { when: { first_visit: true }, node: first }
+  - { when: { quest_done: quest.ninth_voice }, node: after }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.guard_dobromila.first
+    options: &hub
+      - { id: work, kind: goto, node: work, text_key: npc_text.guard_dobromila.q_work }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.guard_dobromila.again, options: *hub }
+  after: { text_key: npc_text.guard_dobromila.after, options: *hub }
+  work: { text_key: npc_text.guard_dobromila.a_work, options: *hub }

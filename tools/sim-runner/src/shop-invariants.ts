@@ -3,7 +3,7 @@
  * keep state between ticks: one fresh set per run. They read only the public sim API and events.
  */
 import type { ContentBundle } from '@ronnage/content-schema';
-import { Dead, InZone, Inventory, NpcSession, Position } from '@ronnage/sim';
+import { Dead, InZone, Inventory, NpcSession, placeOf, Position } from '@ronnage/sim';
 import type { AutoCommitInventory } from '@ronnage/sim/testing';
 import type { Invariant } from './index';
 
@@ -77,7 +77,7 @@ function buybackOnce(): Invariant {
 
 /**
  * `session_in_range`: at the end of a tick everybody in a conversation is alive and stands within
- * `balance.npc.leave_range_m` of that NPC in the same zone.
+ * `balance.npc.leave_range_m` of that NPC in the same zone, also of one who walks (M6.5).
  */
 function sessionInRange(content: ContentBundle): Invariant {
   const range = content.balance.npc.leave_range_m;
@@ -89,7 +89,7 @@ function sessionInRange(content: ContentBundle): Invariant {
         const { npcId } = world.require(entity, NpcSession);
         const position = world.get(entity, Position);
         const zone = content.zones[world.get(entity, InZone)?.zoneId ?? ''];
-        const npc = zone?.npcs.find((placement) => placement.npc === npcId);
+        const npc = zone && placeOf(world, zone, npcId);
         if (!npc || !position) offenders.push(`#${entity} talks to ${npcId}, who is not here`);
         else if (world.has(entity, Dead)) offenders.push(`#${entity} talks while dead`);
         else {

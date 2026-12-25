@@ -7,6 +7,7 @@ import type { ZoneScene } from '@ronnage/content-schema';
 import type { CollisionGrid } from '@ronnage/shared';
 import type { Scene } from 'three';
 import type { Translate } from '../i18n/translator';
+import { reportLater } from '../util/report-later';
 import type { PickCandidate } from '../util/targeting';
 import type { NameplateRef } from './nameplate-declutter';
 import type { RenderQuality } from './render-quality';
@@ -79,12 +80,18 @@ export interface WorldLayer {
 
 export type CreateLayer<T extends WorldLayer> = (ctx: LayerContext) => T;
 
-/** The layers of a `WorldView`, in the order they came. */
+/**
+ * The layers of a `WorldView`, in the order they came. One that throws while it is asked something is reported and taken
+ * down (M6.5), so it happens once: the picture, the clicks and the other layers go on, also when a frame asks.
+ */
 export class WorldLayers {
   private layers: readonly WorldLayer[] = [];
   private zone: Parameters<NonNullable<WorldLayer['setScene']>> | null = null;
 
-  constructor(private readonly ctx: LayerContext) {}
+  constructor(
+    private readonly ctx: LayerContext,
+    private readonly failed: (error: Error) => void = reportLater,
+  ) {}
 
   add<T extends WorldLayer>(create: CreateLayer<T>): T {
     const layer = create(this.ctx);
@@ -105,52 +112,76 @@ export class WorldLayers {
   }
 
   update(frame: LayerFrame): void {
-    for (const layer of this.layers) layer.update(frame);
+    this.each((layer) => layer.update(frame));
   }
 
   *candidates(rank: PickRank): Iterable<PickCandidate> {
-    for (const { picks } of this.layers) if (picks?.rank === rank) yield* picks.candidates();
+    for (const layer of this.layers) {
+      if (layer.picks?.rank !== rank) continue;
+      yield* this.ask(layer, ({ picks }) => [...picks!.candidates()], []);
+    }
   }
 
   plateAt(rank: PickRank, clientX: number, clientY: number): number | null {
-    for (const { picks } of this.layers) {
-      const id = picks?.rank === rank ? (picks.plateAt?.(clientX, clientY) ?? null) : null;
+    for (const layer of this.layers) {
+      if (layer.picks?.rank !== rank) continue;
+      const id = this.ask(layer, ({ picks }) => picks!.plateAt?.(clientX, clientY) ?? null, null);
       if (id !== null) return id;
     }
     return null;
   }
 
   setHovered(pickId: number | null): void {
-    for (const { picks } of this.layers) picks?.setHovered(pickId);
+    this.each(({ picks }) => picks?.setHovered(pickId));
   }
 
   collectPlates(out: NameplateRef[]): void {
-    for (const layer of this.layers) layer.collectPlates?.(out);
+    this.each((layer) => layer.collectPlates?.(out));
   }
 
   setPlatesHidden(hidden: boolean): void {
-    for (const layer of this.layers) layer.setPlatesHidden?.(hidden);
+    this.each((layer) => layer.setPlatesHidden?.(hidden));
   }
 
   setScene(scene: ZoneScene | null, collision: CollisionGrid | null): void {
     this.zone = [scene, collision];
-    for (const layer of this.layers) layer.setScene?.(scene, collision);
+    this.each((layer) => layer.setScene?.(scene, collision));
   }
 
   loadingNear(x: number, z: number, radiusM: number): number {
-    return this.layers.reduce((sum, layer) => sum + (layer.loadingNear?.(x, z, radiusM) ?? 0), 0);
+    const near = (layer: WorldLayer) => layer.loadingNear?.(x, z, radiusM) ?? 0;
+    return this.layers.reduce((sum, layer) => sum + this.ask(layer, near, 0), 0);
   }
 
   applyQuality(quality: RenderQuality): void {
-    for (const layer of this.layers) layer.applyQuality?.(quality);
+    this.each((layer) => layer.applyQuality?.(quality));
   }
 
   leave(): void {
-    for (const layer of this.layers) layer.leave();
+    this.each((layer) => layer.leave());
   }
 
   dispose(): void {
-    for (const layer of this.layers) layer.dispose();
+    const { layers } = this;
     this.layers = [];
+    this.each((layer) => layer.dispose(), layers);
+  }
+
+  private each(run: (layer: WorldLayer) => void, layers = this.layers): void {
+    for (const layer of layers) this.ask(layer, run, undefined);
+  }
+
+  private ask<T>(layer: WorldLayer, question: (layer: WorldLayer) => T, otherwise: T): T {
+    try {
+      return question(layer);
+    } catch (cause) {
+      this.failed(new Error(`layer "${layer.id}" failed: ${String(cause)}`, { cause }));
+      try {
+        this.remove(layer);
+      } catch {
+        // It is out of the list; what it could not take down stays in the scene.
+      }
+      return otherwise;
+    }
   }
 }

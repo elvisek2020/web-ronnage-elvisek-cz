@@ -22,9 +22,11 @@ export type SyncedSectionName = Exclude<SettingsSectionName, 'pins'>;
 export const SECTION_FORMATS: Readonly<Record<SyncedSectionName, number>> = {
   controls: 1,
   camera: 1,
-  view: 1,
+  // 2 (M6.5): `hideHead`.
+  view: 2,
   chat: 1,
-  audio: 1,
+  // 2 (M6.5): the channel `voice`.
+  audio: 2,
   display: 1,
   tutorial: 1,
   tracking: 1,

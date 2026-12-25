@@ -21,6 +21,8 @@ import { NPC_TALK, OPEN_SHOP, QUESTS_IN_TALK } from './public';
 
 export const npcFeature = defineClientFeature({
   id: 'npc',
+  // Nothing of them is used: a feature behind npc whose name comes early (chest) must not turn them around.
+  after: ['combat', 'events'],
   create(ctx) {
     const { t, me, world, audio, walk, settings } = ctx;
     const people = ctx.use(PEOPLE);
@@ -53,7 +55,8 @@ export const npcFeature = defineClientFeature({
       viewChanged(view) {
         if (view === 'none') ctx.windows.closed('npc');
         else {
-          firstSteps.talked();
+          // A click straight on a chest is no talk.
+          if (view !== 'chest') firstSteps.talked();
           ctx.windows.opened('npc');
         }
       },
@@ -65,7 +68,16 @@ export const npcFeature = defineClientFeature({
       quests: () => ctx.find(QUESTS_IN_TALK),
     });
     const { controller } = talk;
-    ctx.provide(NPC_TALK, { onGreeting: greeting.on, onEnd: end.on, onNear: near.on });
+    ctx.provide(NPC_TALK, {
+      onGreeting: greeting.on,
+      onEnd: end.on,
+      onNear: near.on,
+      talk: (npcId, options) => controller.talk(npcId, options),
+      registerView: talk.registerView,
+      showView: talk.showView,
+      viewRefused: () => controller.guestRefused(),
+      close: () => controller.close(),
+    });
     ctx.provide(OPEN_SHOP, {
       refused: (message) => talk.onInventoryRejected(message),
       focusBag: () => talk.focusBag(),

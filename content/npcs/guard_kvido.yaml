@@ -1,0 +1,18 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.guard_kvido
+name_key: npc.guard_kvido.name
+role: guard
+role_key: npc.guard_kvido.role
+look:
+  outfit: ranger
+  color: '#33589c'
+  legs: '#3a3c42'
+  wear:
+    - { piece: cloak, color: '#2a4680' }
+  appearance:
+    { body: sturdy, skin: tan, hair: parted, hair_color: ash, beard: full, outfit_color: sky }
+  weapon: asset.weapon_sword
+  offhand: asset.shield_heater
+idle: stand
+kit: none
+dialogue: dialogue.guard_kvido

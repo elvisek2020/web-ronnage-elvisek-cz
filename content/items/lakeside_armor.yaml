@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: uncommon
 icon: chest_heavy
+look: lakeside
 classes: [class.warden]
 req_level: 10
 stats: { pdef: 14, mdef: 5, max_hp: 36 }

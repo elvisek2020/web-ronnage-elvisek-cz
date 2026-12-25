@@ -5,6 +5,7 @@ type: armor
 slot: left_hand
 rarity: epic
 icon: focus_orb
+visual: asset.ashen_focus
 classes: [class.rune_mage]
 req_level: 16
 stats: { matk: 18, mdef: 8 }

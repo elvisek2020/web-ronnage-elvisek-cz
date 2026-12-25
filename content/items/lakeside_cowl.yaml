@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: uncommon
 icon: hood
+look: lakeside
 classes: [class.rune_mage]
 req_level: 10
 stats: { pdef: 3, mdef: 8, max_mp: 26 }

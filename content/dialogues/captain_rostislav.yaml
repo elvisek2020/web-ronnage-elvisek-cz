@@ -8,6 +8,7 @@ nodes:
   first:
     text_key: npc_text.captain_rostislav.first
     options: &hub
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.captain_rostislav.again, options: *hub }
   after: { text_key: npc_text.captain_rostislav.after, options: *hub }

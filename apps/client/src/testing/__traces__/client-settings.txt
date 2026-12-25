@@ -17,23 +17,23 @@
   = windows: menu, panel ui.settings.title; target: -
 > button [data-testid="setting-auto-loot"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_auto_loot {"on":false}
   = windows: menu, panel ui.settings.title; target: -
 > button [data-testid="setting-auto-loot"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   = windows: menu, panel ui.settings.title; target: -
 > button [data-testid="setting-auto-loot"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   = windows: menu, panel ui.settings.title; target: -
 > button [data-testid="setting-auto-loot"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   = windows: menu, panel ui.settings.title; target: -
 > 1000 ms pass (the last word goes out)
@@ -42,12 +42,12 @@
   = windows: menu, panel ui.settings.title; target: -
 > button [data-testid="setting-auto-loot"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   = windows: menu, panel ui.settings.title; target: -
 > button [data-testid="keys-classic"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":false}
   = windows: menu, panel ui.settings.title; target: -
@@ -56,7 +56,7 @@
   = windows: menu, panel ui.settings.title; target: -
 > button [data-testid="setting-monitor"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   world.setFrameMeter(fn)
   world.renderStats()
@@ -112,6 +112,7 @@
   world.setDiscoveredWaystoneIds({})
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -139,7 +140,7 @@
 > the picture is complete
   notice ui.steer.stop_moved
   notice ui.keys.notice
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   hud toast: ui.keys.notice
   hud area: area.trace.town ui.nav.area_safe
@@ -169,6 +170,7 @@
   = windows: -; target: -
 > key KeyP (quests)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -179,6 +181,7 @@
 > key KeyO (skill book)
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   hud scrim: -
   hud chat: -
@@ -198,7 +201,7 @@
   = windows: skills, menu, panel ui.settings.title; target: -
 > „Přepsat“
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(75) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
   = windows: skills, menu, panel ui.settings.title; target: -
@@ -333,7 +336,7 @@
   = windows: character; target: 22
 > 3000 ms pass
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   = windows: character; target: 22
 > click the reeve

@@ -1,10 +1,14 @@
 Pack: painted portraits of the people of RonnAge
 Author: RonnAge (own work of the project, not a download)
-Made: 2026-12-22, generated for this project with OpenArt (https://openart.ai/) on the project
-  owner's account, then cropped and scaled to 480 x 640 px PNG
-License: LicenseRef-RonnAge (own work, all rights reserved)
+Made: 2026-12-22, the four portraits of the folder add-p by 2026-12-24, the fourteen of the folder
+  portraits-m65 by 2026-12-25; generated for this project with OpenArt (https://openart.ai/)
+  on the project owner's account, then cropped and scaled to 480 x 640 px PNG
+License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
 Statement: These images were made for RonnAge and ship only as part of the game. They are not released
   under a public licence; only the project owner can decide otherwise.
+Limit: the OpenArt plan they were made on (Starter) allows its output for non-commercial purposes only
+  (https://openart.ai/terms, section 4.1, read on 2026-12-23 and 2026-12-24). That fits a free game. Before
+  the game earns money these images need another plan or new pictures.
 Source files: not in the repository; folder/name and sha256 of every PNG are listed below. The list is
   written by `pnpm assets:icons`, the text above by hand.
 
@@ -12,6 +16,20 @@ sha256: 81459c94c2f741731b3225742698cce51d786fd65951c2070bd0ae4e4a8b4863  add-p/
 sha256: 2d908a5a156439c646af31e965318ece363bc45fdc1b0f1033274fc2f5b8ccc2  add-p/trader_blazena.png
 sha256: 35b60c9ab5d062d25d17c48de4729a78db751812c6983f382dd6e0d00b1e8b6b  add-p/trader_libuse.png
 sha256: eb775d1c60d8baaa68b57e39a1df242dfdd88286961f230172e2db471e01f269  add-p/trader_zora.png
+sha256: b92c378cf2b4d6248c6f857bdebe59456af187dd6599b0be422280116bc066ad  portraits-m65/carter_kveta.png
+sha256: e31053bfaa3b323272f2751ec2bf705275beb6b5a4c10d258d4276b781e7acdd  portraits-m65/courier_bohous.png
+sha256: dffd2ab5e64695f70734cbb180b91044de92750273e3c2ee3ab231598dcf179d  portraits-m65/gatherer_tonka.png
+sha256: e3ed29af49596dfe93f7a352335a29d5c4c5dbb6b1da4bab869b4ea8f5020f85  portraits-m65/guard_bara.png
+sha256: 896a9221a2c4f05bd22dcabbb17eb1046d25867176a0dcaae4b85029b7434628  portraits-m65/guard_dobromila.png
+sha256: 58544b4cd4245634eabead0b2ef4d22f1d1bc3319bf9546bda8f6acbe03c1eca  portraits-m65/guard_kvido.png
+sha256: d36ae5c7539984ec5cce84a30189704bdcd3f5aa808d06c8d464f1924ee8a022  portraits-m65/guard_milada.png
+sha256: 20f641f22a4877f356eee2476546bc5a34ac03ca00003fee33d6de6af61ed9b2  portraits-m65/guard_simon.png
+sha256: da46c6e9b6dbf58563acc82af672a3318ca3a88cc37370dab5b721739ebb4bdc  portraits-m65/patrol_slavek.png
+sha256: d9816b020fdefd1c2352c294b739f288e8bd62fd38425996994a035f89aea96e  portraits-m65/salter_vilem.png
+sha256: 5d339fb295356cf761a2220a2e49f95b225db6013a1ea117adc2d01cccc2d148  portraits-m65/soldier_bela.png
+sha256: a5c54fe5631ef53397fc01b6d78535b5f769b096db56f0b158c123420c258437  portraits-m65/soldier_hanus.png
+sha256: 49e5fe8905057cc9876db959b381bbf4adeeb02d5aadc4424035cca47ae58dcf  portraits-m65/soldier_jaros.png
+sha256: 871e932bba9c5b7f2d51870512101d248e422d12a8e36eed77edcf474b66fac0  portraits-m65/soldier_pribik.png
 sha256: 5a20a12700d6574402658c640dd1a3efefe43b74caaab5cd446280c2cb56e992  portraits/alchemist_dorota.png
 sha256: d27d641e8e4caffddce68e51d53c7baa70eb2b523bf50b1cf3f7f04f754f7962  portraits/alchemist_oldrich.png
 sha256: 17d6948ef816462eeb1e2042a5ed068e49958ca2a52c15473482b02478bbdd1e  portraits/alchemist_radka.png

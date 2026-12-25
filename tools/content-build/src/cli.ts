@@ -8,6 +8,7 @@ import { CONTENT_COLLECTIONS, type ContentBundle } from '@ronnage/content-schema
 import { buildContent, checkContent, formatIssues } from './index';
 import { missingPaintedIcons } from './painted-icons';
 import { unusedQuestTexts } from './quest-texts';
+import { silentVoiceLines, unrecordedGreetings } from './voices';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const { positionals, values } = parseArgs({
@@ -55,6 +56,19 @@ if (unpainted.length > 0) {
 const unused = unusedQuestTexts(result.bundle.quests, result.bundle.i18n.cs);
 if (unused.length > 0) {
   console.warn(`Warning: ${unused.length} quest texts without an owner: ${unused.join(', ')}`);
+}
+// M6.5: allowed, so a text may be released before its recording.
+const silent = silentVoiceLines(result.bundle);
+if (silent.length > 0) {
+  console.warn(
+    `Warning: ${silent.length} spoken lines without a clip (the person is silent, see docs/assets.md): ${silent.join(', ')}`,
+  );
+}
+const unrecorded = unrecordedGreetings(result.bundle);
+if (unrecorded.greetings > 0) {
+  console.warn(
+    `Warning: ${unrecorded.greetings} greetings of ${unrecorded.people.length} people not recorded yet (they are silent): ${unrecorded.people.join(', ')}`,
+  );
 }
 if (command === 'build')
   console.log(`Bundle written to ${relative(process.cwd(), outFile) || outFile}`);

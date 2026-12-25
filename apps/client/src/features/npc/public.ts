@@ -2,19 +2,60 @@
 import type { InventoryRejectedMessage } from '@ronnage/protocol';
 import { serviceToken } from '@ronnage/shared';
 import type { DialogueExtension, NeededItems } from '../../npc/contracts';
+import type { NpcGuestView } from '../../npc/npc-controller';
+import type { KeyUse } from '../../ui/ledger';
 
 type Stop = () => void;
 
-/** The conversation as somebody beside it hears it (voices, a guide). Each returns how to stop listening. */
+/** The conversation for the other features. What listens returns how to stop. */
 export interface NpcTalk {
-  /** Once per conversation, when its window is there: who speaks, and the text of the first node. */
+  /**
+   * Once per conversation, when its window is there: who speaks, and the text of the first node. Never for a talk that
+   * was opened only for a guest window.
+   */
   onGreeting(listener: (npcId: string, textKey: string) => void): Stop;
-  /** It is over, whatever ended it; the shop belongs to the conversation. */
+  /** It is over, whatever ended it, also one without a greeting; the shop and a guest window belong to it. */
   onEnd(listener: () => void): Stop;
   /** The nearest person within `NEAR_M` is another one now, null = nobody is. */
   onNear(listener: (npcId: string | null) => void): Stop;
+  /** Like a click on the person: walks there first. `open` = straight to what the keeper has beside him, without a word. */
+  talk(npcId: string, options?: { readonly open?: 'chest' }): void;
+  /** Once, while the feature is created. */
+  registerView(view: NpcViewPart): void;
+  /**
+   * The server opened what the view shows for this person (`chest_open`): it stands in the place of the talk now. True
+   * without a change when it does already. False = this talk was closed here meanwhile, or nobody registered the view: the
+   * message is of no use.
+   */
+  showView(id: NpcViewPart['id'], npcId: string): boolean;
+  /** The server could not open it (`chest_rejected`): the rows of the talk can be pressed again at once. */
+  viewRefused(): void;
+  /** The × of a guest window: the talk is over, the server hears of it. */
+  close(): void;
 }
 export const NPC_TALK = serviceToken<NpcTalk>('npc.talk');
+
+/**
+ * M6.5: a window of another feature as a guest of the conversation, exactly like the shop. The npc feature keeps the place in
+ * the HUD, the dimmed world, „only one large window“, `Esc`, the sounds, `F` (does nothing) and every end: `self`, death, another
+ * room or window, a blow, leaving the world. The guest only draws, and tells its own messages.
+ */
+export interface NpcViewPart {
+  readonly id: NpcGuestView;
+  /**
+   * Builds the window (`frame` of ui/ledger) for this person, puts it into `slot` and returns it. `takeFocus` false = the
+   * player writes somewhere, the focus stays there.
+   */
+  mount(slot: HTMLElement, npcId: string, takeFocus: boolean): HTMLElement;
+  /** It is out of the slot, for whatever reason: forget it, end a drag. Also after the own `dispose` when the world is left. */
+  unmount(): void;
+  /** Every key before the world gets it. `native` = the browser's (a letter in its search), `pass` = the world's, but for `F`. */
+  key(event: KeyboardEvent): KeyUse;
+  /** `Esc`: true = closed something inside (a search), false = the npc feature closes the whole talk. */
+  escape(): boolean;
+  /** Key `I`: the focus moves into its bag. */
+  focusBag(): void;
+}
 
 /** The open shop for the bag and the keys of the character window. */
 export interface OpenShop {

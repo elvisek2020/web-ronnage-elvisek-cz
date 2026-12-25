@@ -34,7 +34,9 @@ export type CreatureModel =
   | 'stag'
   | 'deer'
   | 'fox'
-  | 'bull';
+  | 'bull'
+  // M6.5: the donkey of the carter on `low`.
+  | 'donkey';
 
 /** How a leg swings while walking. */
 export interface LegRig {
@@ -153,9 +155,9 @@ const geometry = {
     leg: box(0.18, 0.62, 0.18),
     tail: box(0.06, 0.5, 0.06),
   },
-} satisfies Record<Exclude<CreatureModel, 'stag'>, Record<string, BufferGeometry>>;
+} satisfies Record<Exclude<CreatureModel, 'stag' | 'donkey'>, Record<string, BufferGeometry>>;
 
-const KNOWN_MODELS: ReadonlySet<string> = new Set([...Object.keys(geometry), 'stag']);
+const KNOWN_MODELS: ReadonlySet<string> = new Set([...Object.keys(geometry), 'stag', 'donkey']);
 
 /** Model id from the state, falling back to the wolf for an unknown one (never crashes). */
 export function creatureModelOf(model: string): CreatureModel {
@@ -551,6 +553,7 @@ const BUILDERS: Record<
   stag: { build: (b, m, t) => buildDeer(b, m, t, true, 1.18), height: 2.3, radius: 0.7 },
   fox: { build: buildFox, height: 0.8, radius: 0.45 },
   bull: { build: buildBull, height: 1.7, radius: 0.95 },
+  donkey: { build: (b, m, t) => buildDeer(b, m, t, false, 0.95), height: 1.5, radius: 0.55 },
 };
 
 /** Watercolour paper tone the M4.3 palette leans towards (matches the painted terrain). */

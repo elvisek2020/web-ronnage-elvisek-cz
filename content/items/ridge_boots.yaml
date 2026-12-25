@@ -5,6 +5,7 @@ type: armor
 slot: feet
 rarity: rare
 icon: boots
+look: ridge
 req_level: 12
 stats: { pdef: 8, mdef: 4, max_hp: 15 }
 price: 840

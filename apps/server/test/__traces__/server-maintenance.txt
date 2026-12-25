@@ -148,10 +148,10 @@ Spravce.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skil
 Spravce.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
 Spravce.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
 Spravce.1 < effects {entity: 6, list: [], moveFactor: 1}
-state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 57.001, z: 51.001}
-state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 80.001, z: 60.001}
-state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 1, moving: false, name: "Cyril", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 50.001, z: 30}
-state + players 6 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 6, level: 1, moving: false, name: "Spravce", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 48.001, z: 40.001}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 57.001, z: 51.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 80.001, z: 60.001}
+state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 1, moving: false, name: "Cyril", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 50.001, z: 30}
+state + players 6 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 6, level: 1, moving: false, name: "Spravce", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 48.001, z: 40.001}
 state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
 state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
 state zone {characterCount: 4, playerCount: 4}
@@ -328,7 +328,7 @@ Dana.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.t
 Dana.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
 Dana.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
 Dana.1 < effects {entity: 9, list: [], moveFactor: 1}
-state + players 9 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 9, level: 1, moving: false, name: "Dana", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 57.001, z: 51.001}
+state + players 9 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 9, level: 1, moving: false, name: "Dana", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 57.001, z: 51.001}
 state mobs 7 {x: 61.188, z: 40.594}
 state mobs 8 {x: 61.345, z: 40.469}
 state zone {characterCount: 5, playerCount: 5}
@@ -472,7 +472,7 @@ Alfa.2 < effects {entity: 10, list: [], moveFactor: 1}
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
 db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
 cmd quests.restore - {active: [], done: [], doneToday: [], entity: 10, unpaid: []}
-state + players 10 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 2.356, hpPct: 100, id: 10, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 57.001, z: 51.001}
+state + players 10 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 2.356, hpPct: 100, id: 10, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 57.001, z: 51.001}
 state zone {characterCount: 1, playerCount: 1}
 view Alfa.2 +players 10, +mobs 1, +mobs 2
 

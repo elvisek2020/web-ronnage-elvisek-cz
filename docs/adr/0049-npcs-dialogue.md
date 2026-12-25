@@ -71,4 +71,5 @@ Seznam se od M4.17 dělil na pět skupin s nadpisy a čísla řádků běžela p
 - **Server se nemění** (bod 2 a 3): záložky jsou jen obraz skupin, uzly, volby i drát zůstaly. Protože každý uzel nese stejné řádky, vrací se klient k pozdravu bez zprávy serveru.
 - **Zamítnuto:** jedna velká karta „co teď“ se zbytkem v krátkém seznamu (příběh, vedlejší úkol a zakázku rozliší jen značka a u více věcí je z ní zase seznam), tři velké
   dlaždice (název úkolu je vidět až po dalším stisku) a čísla na řádcích vedle záložek (stejná klávesa by jednou znamenala záložku a jednou řádek).
-- **Důsledek:** další služba (truhla, portál) je nová skupina a záložka, ne další řádek. Rozdělaný úkol je v rozhovoru jen šedý řádek, podrobnosti má okno Úkoly (`J`).
+- **Důsledek:** další služba (truhla, portál) je nová skupina a záložka, ne další řádek. První je „Úschova“ `4` z M6.5: jen u správců truhel, zašedlá
+  u ostatních není, protože je to místo ve světě, ne něco, co by každý mohl mít. Rozdělaný úkol je v rozhovoru jen šedý řádek, podrobnosti má okno Úkoly (`J`).

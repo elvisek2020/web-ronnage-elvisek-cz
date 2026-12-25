@@ -42,7 +42,7 @@ export const SIM_RESTRICTED_PROPERTIES = [
  * needs a hook of the host, not more lines.
  */
 export const LINE_RATCHET = {
-  'apps/client/src/app.ts': 4208,
+  'apps/client/src/app.ts': 4202,
   'apps/server/src/rooms/ZoneRoom.ts': 3229,
 };
 

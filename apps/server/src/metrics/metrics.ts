@@ -1,5 +1,6 @@
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 import { type BotMetrics, createBotMetrics } from './bot-metrics'; // M4.19
+import { createChestMetrics, type ChestMetrics } from './chest-metrics'; // M6.5
 import { createNpcMetrics, type NpcMetrics } from './npc-metrics'; // M6
 import { createQuestMetrics, type QuestMetrics } from './quest-metrics'; // M6.1
 import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
@@ -225,8 +226,8 @@ export interface ServerMetrics {
   /** M4.10 (ADR 0035): committed pickups; mode: auto (automatic pickup) | manual */
   readonly lootPickups: Counter<'mode'>;
   /**
-   * InventoryService transactions; reason: ledger reason, result: ok | conflict | already_claimed |
-   * invalid_state | not_found | db_error
+   * InventoryService transactions; reason: ledger reason, result: ok | conflict | chest_conflict |
+   * already_claimed | invalid_state | not_found | db_error
    */
   readonly inventoryTx: Counter<'reason' | 'result'>;
   /** Duration of one InventoryService transaction (ms), by ledger reason. */
@@ -270,6 +271,8 @@ export interface ServerMetrics {
   readonly world: WorldMetrics;
   /** M6: conversations and shop trades (npc-metrics.ts). */
   readonly npc: NpcMetrics;
+  /** M6.5: chests (chest-metrics.ts). */
+  readonly chest: ChestMetrics;
   /** M6.1: quests and daily contracts (quest-metrics.ts). */
   readonly quests: QuestMetrics;
   /** M4.15: long walks and the staff test mode (comfort-metrics.ts). */
@@ -821,6 +824,7 @@ export function createMetrics(): ServerMetrics {
     }),
     world: createWorldMetrics(registers), // M6.2
     npc: createNpcMetrics(registers), // M6
+    chest: createChestMetrics(registers), // M6.5
     quests: createQuestMetrics(registers), // M6.1
     comfort: createComfortMetrics(registers), // M4.15
     bots: createBotMetrics(registers), // M4.19

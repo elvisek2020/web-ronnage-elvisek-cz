@@ -22,6 +22,8 @@ export const CHARACTER_WINDOW_TEST_IDS = {
   stats: 'character-window-stats',
   figure: 'character-window-figure',
   bag: 'character-window-bag',
+  /** M6.5: the eye at the head place. */
+  hideHead: 'character-window-hide-head',
   /** Kept from M4.10. */
   toBar: 'inventory-to-bar',
 } as const;

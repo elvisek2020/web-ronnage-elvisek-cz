@@ -16,3 +16,4 @@
 15 castMs uint16
 16 targetId uint32
 17 bot boolean
+18 worn string

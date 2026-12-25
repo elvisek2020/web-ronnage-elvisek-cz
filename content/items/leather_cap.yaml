@@ -4,6 +4,7 @@ type: armor
 slot: head
 rarity: common
 icon: cap
+look: plain
 stats: { pdef: 2 }
 price: 20
 stackable: false

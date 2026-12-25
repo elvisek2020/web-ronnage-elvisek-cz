@@ -4,6 +4,7 @@ type: armor
 slot: feet
 rarity: common
 icon: boots
+look: plain
 stats: { pdef: 1 }
 price: 15
 stackable: false

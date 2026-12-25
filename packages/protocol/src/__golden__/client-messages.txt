@@ -1,6 +1,10 @@
 attack 5/s
 block 2/s
 chat 4/s
+chest_move 4/s
+chest_put 3/s
+chest_sort 1/s
+chest_take 3/s
 gm_command 2/s
 hotbar_set 4/s
 item_destroy 2/s
@@ -21,6 +25,7 @@ quest_use 2/s
 report_player 1/s
 respawn 1/s
 set_auto_loot 2/s
+set_look 2/s
 set_run 4/s
 shop_buy 4/s
 shop_buyback 3/s

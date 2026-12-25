@@ -84,6 +84,7 @@ export class FakeBufferSource extends FakeNode implements AudioBufferSourceNodeL
   loop = false;
   onended: ((event: Event) => void) | null = null;
   started = false;
+  startedAt = 0;
   stoppedAt: number | null = null;
   constructor() {
     super('source');
@@ -91,8 +92,9 @@ export class FakeBufferSource extends FakeNode implements AudioBufferSourceNodeL
   get label(): string | null {
     return this.buffer instanceof FakeAudioBuffer ? this.buffer.label : null;
   }
-  start(): void {
+  start(when = 0): void {
     this.started = true;
+    this.startedAt = when;
   }
   stop(when = 0): void {
     this.stoppedAt = when;

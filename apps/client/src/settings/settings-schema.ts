@@ -56,8 +56,8 @@ import {
 export const SETTINGS_STORAGE_KEY = 'ronnage.settings.v1';
 export const SETTINGS_VERSION = 7;
 
-/** Mixer channels: master on top, the other four are buses below it. */
-export const AUDIO_CHANNELS = ['master', 'music', 'sfx', 'ui', 'ambient'] as const;
+/** Mixer channels: master on top, the others are buses below it (`voice` = spoken greetings, M6.5). */
+export const AUDIO_CHANNELS = ['master', 'music', 'sfx', 'ui', 'ambient', 'voice'] as const;
 export type AudioChannel = (typeof AUDIO_CHANNELS)[number];
 
 export const QUALITY_PRESETS = ['low', 'medium', 'high'] as const;
@@ -86,6 +86,7 @@ export const AudioSettingsSchema = z.strictObject({
   sfx: AudioChannelSettingsSchema,
   ui: AudioChannelSettingsSchema,
   ambient: AudioChannelSettingsSchema,
+  voice: AudioChannelSettingsSchema,
 });
 export type AudioSettings = z.output<typeof AudioSettingsSchema>;
 
@@ -179,6 +180,11 @@ export const InterfaceSettingsSchema = z.strictObject({
    * stored v6 record without it the default, so `SETTINGS_VERSION` stays 6.
    */
   showStatus: z.boolean(),
+  /**
+   * M6.5 (ADR 0084): nobody sees the helmet or hood of the own character (`set_look`). Added inside v7 like `showStatus`;
+   * follows the account in the section `view`.
+   */
+  hideHead: z.boolean(),
 });
 export type InterfaceSettings = z.output<typeof InterfaceSettingsSchema>;
 
@@ -203,6 +209,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     sfx: { volume: 80, muted: false },
     ui: { volume: 60, muted: false },
     ambient: { volume: 50, muted: false },
+    voice: { volume: 85, muted: false },
   },
   graphics: { quality: 'high' },
   camera: { sensitivity: 1, invert: false, autoFollow: true },
@@ -222,5 +229,6 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     monitor: false,
     showMapBots: true,
     showStatus: true,
+    hideHead: false,
   },
 };

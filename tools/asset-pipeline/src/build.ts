@@ -13,6 +13,7 @@ import {
 } from '@ronnage/content-schema';
 import { parse } from 'yaml';
 import { openSource, type PackSource } from './archive';
+import { wearPiecesOf } from './gltf-io';
 import { manifestYaml, parseEvidence, renderCredits, sha256 } from './manifest';
 import {
   CREDITS_FILE,
@@ -165,6 +166,27 @@ export function packEntry(pack: PackRecipe, archives: AssetPack['archives']): As
   };
 }
 
+/** Manifest entry of an `existing` recipe: the same one a full `pnpm assets:build` writes. */
+export function existingEntry(recipe: AssetRecipe, bytes: Uint8Array): AssetFile {
+  return {
+    file: recipe.file,
+    kind: recipe.kind,
+    pack: recipe.pack,
+    sources: recipeSources(recipe.process),
+    max_bytes: recipe.max_bytes,
+    group: recipe.group,
+    ...(recipe.notes ? { notes: recipe.notes } : {}),
+    ...piecesOf(recipe, bytes),
+    sha256: sha256(bytes),
+    bytes: bytes.byteLength,
+  };
+}
+
+function piecesOf({ kind }: AssetRecipe, bytes: Uint8Array): Pick<AssetFile, 'pieces'> {
+  const pieces = kind === 'model' ? wearPiecesOf(bytes) : undefined;
+  return pieces ? { pieces } : {};
+}
+
 async function readPreviousManifest(): Promise<AssetManifest | undefined> {
   try {
     return AssetManifestSchema.parse(parse(await readFile(MANIFEST_FILE, 'utf8')));
@@ -243,7 +265,13 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
       if (only && !only.has(id)) {
         const old = previousFiles[id];
         if (!old) throw new Error(`${id}: not built yet, run a full assets:build`);
-        files[id] = { ...base, sha256: old.sha256, bytes: old.bytes, ...clipsOf(old.clips) };
+        files[id] = {
+          ...base,
+          sha256: old.sha256,
+          bytes: old.bytes,
+          ...clipsOf(old.clips),
+          ...(old.pieces ? { pieces: old.pieces } : {}),
+        };
         continue;
       }
       const pack = packs[recipe.pack];
@@ -260,6 +288,7 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
         sha256: sha256(result.bytes),
         bytes: result.bytes.byteLength,
         ...clipsOf(result.clips),
+        ...piecesOf(recipe, result.bytes),
       };
       written.push({ file: recipe.file, bytes: result.bytes.byteLength });
       const over = result.bytes.byteLength > recipe.max_bytes ? '  OVER BUDGET' : '';

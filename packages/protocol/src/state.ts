@@ -77,6 +77,11 @@ export interface PlayerStateView {
    * plate and „Pocestný“ in the target frame. Static. Absent on an older server = a player.
    */
   readonly bot?: boolean;
+  /**
+   * M6.5 (ADR 0084, additive in v11, LAST field of the Schema after `bot`): the worn clothes as `encodeWorn` text
+   * (worn.ts), '' = nothing at all. Absent = the server does not say: the clothes of the class.
+   */
+  readonly worn?: string;
 }
 
 /**

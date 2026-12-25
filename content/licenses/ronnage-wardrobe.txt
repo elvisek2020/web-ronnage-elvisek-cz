@@ -1,0 +1,26 @@
+Pack: visible armour, robes and shields of RonnAge (two atlases, 20 sets, nine shields)
+Author: RonnAge (own work of the project, not a download)
+Made: 2026-12-24 by the project's own modelling code (tools/wardrobe). Chests, capes and shield faces of
+  the warden carry the project's own paintings of the item icons, generated for this project with OpenArt
+  (https://openart.ai/) on the project owner's account; the cloth and leather of the parts named below
+  come from their CC0 textures in new colours; the other surfaces are painted by the code
+License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
+Statement: These files were made for RonnAge and ship only as part of the game. They are not released
+  under a public licence; only the project owner can decide otherwise.
+Limit: the OpenArt plan of the paintings (Starter) allows its output for non-commercial purposes only, by
+  the project owner's note of 2026-12-23. That fits a free game. Before the game earns money the painted
+  surfaces need another plan or new pictures.
+Parts of others: gloves, boots, trousers, hoods and the tight cloth under the plates are made from
+  "Modular Character Outfits - Fantasy" and "Universal Base Characters" by Quaternius, both CC0 1.0
+  (quaternius-modular-outfits-fantasy.txt, quaternius-universal-base-characters.txt). Both atlases hold
+  recoloured outfit textures of the first of them. These parts stay CC0.
+Source files: the paintings are not in the repository; folder/name and sha256 of every used sheet are
+  listed below. The list is written by `pnpm assets:wardrobe`, the text above by hand.
+
+sha256: 1634e9bc8ddfae064cfcac2963cd9a46b07f4ad79cc9be0c96b756ee8fe9f490  icons-2026-12-22/raw/armor1.png
+sha256: 317982959c8b1fba710db991baecd2cf9fa09eefd4e3b0fdb497cd3be6be0e27  icons-2026-12-22/raw/armor2.png
+sha256: 02cf1bd5fca2c2ec8d9681eb3f7a4e09a5e878f3773e734f0c620f2a227877d1  icons-2026-12-22/raw/beacon.png
+sha256: 8a75849fe5477189376f7a5ce5800c5c44414a6f7261a168df8366875d05e44f  icons-2026-12-22/raw/guild.png
+sha256: b048d9ff0fecf952e77cebfba17618ac67019cfea7590a0b263aa744a3bdde96  icons-2026-12-22/raw/highland.png
+sha256: 0fd0142f3e8036c9747562bec239515211fb85c19137e16093204051b1bddb56  icons-2026-12-22/raw/lakeside.png
+sha256: 18a2cf078257efbdc712d71c3d771c07d8d18551daa2d81d441af9b66612d831  icons-2026-12-22/raw/weapons.png

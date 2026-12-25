@@ -42,9 +42,10 @@ export type AppearanceSlotKind = (typeof APPEARANCE_SLOT_KINDS)[number];
 /**
  * Mesh roles of character model parts. The asset pipeline writes the role of every mesh into the
  * glTF node `extras.role` (three.js: `object.userData.role`); the client tints by role and never by
- * mesh name. `gear` = weapons and shields (never tinted).
+ * mesh name. `gear` = weapons and shields (never tinted). `armour` (M6.5) = a piece of a worn set, drawn
+ * with the atlas of its class; only the triangles of `extras.dye` take the outfit colour.
  */
-export const MESH_ROLES = ['skin', 'eyes', 'hair', 'outfit', 'gear'] as const;
+export const MESH_ROLES = ['skin', 'eyes', 'hair', 'outfit', 'gear', 'armour'] as const;
 export type MeshRole = (typeof MESH_ROLES)[number];
 
 /** Roles a `tint` slot may target. */

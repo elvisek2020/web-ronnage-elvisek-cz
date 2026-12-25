@@ -59,6 +59,17 @@ describe('sheets of the dialogue and trade windows', () => {
     expect(read('../fame/fame.css')).toContain('.rl-frame.fame-window {');
   });
 
+  /** M6.5: the fourth tab makes the window higher, never the portrait smaller; where „Odejít“ goes, × is a finger wide. */
+  it('the talk has room for the tab of a keeper', () => {
+    const css = read('../npc/npc-dialogue.css');
+    expect(css).toMatch(/\.is-keeper \{\s*--fourth: calc\(var\(--tap\) \+ 5px\);/);
+    for (const height of ['--min-h', '--page-h']) {
+      expect(css).toContain(`min(var(${height}) + var(--fourth), `);
+    }
+    expect(css).toMatch(/\.dlg-tab\[hidden\] \{\s*display: none;/);
+    expect(css).toMatch(/> \.rl-close::after \{[^}]*width: max\(100%, var\(--tap\)\);/);
+  });
+
   /** M4.20: `--tap` is a finger at every size of the interface. */
   it('a finger hits the tabs, the rows and the buttons of the talk', () => {
     const block = (sheet: string, selector: string) =>

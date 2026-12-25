@@ -4,6 +4,7 @@ type: armor
 slot: left_hand
 rarity: uncommon
 icon: focus
+visual: asset.chalk_rune_focus
 classes: [class.rune_mage]
 req_level: 2
 stats: { matk: 4, mdef: 2 }

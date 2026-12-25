@@ -512,6 +512,15 @@ export class ZoneInventory {
         ...(mutation.sourceRef !== undefined ? { sourceRef: mutation.sourceRef } : {}),
         // M6.1 (ADR 0051): the done row of a hand-in is its claim.
         ...(mutation.quest ? { quest: mutation.quest } : {}),
+        // M6.5 (ADR 0083): the one chest that takes part.
+        ...(mutation.chest
+          ? {
+              chest: {
+                chestId: mutation.chest.before.chestId,
+                expectedRevision: mutation.chest.before.revision,
+              },
+            }
+          : {}),
       });
     } catch (err) {
       log.error(
@@ -526,12 +535,14 @@ export class ZoneInventory {
       const known = this.committedRevisions.get(mutation.characterId) ?? -1;
       if (result.revision > known)
         this.committedRevisions.set(mutation.characterId, result.revision);
-      // M4.19: money of the server's bots is no economy of players.
-      const ofBot = this.host.isBotCharacter(mutation.characterId);
-      const delta = ofBot ? 0 : currencyDeltaOf(mutation.ops);
+      // M4.19: money of the server's bots is no economy of players. M6.5: with a chest it only changes its place.
+      const uncounted =
+        mutation.chest !== undefined || this.host.isBotCharacter(mutation.characterId);
+      const delta = uncounted ? 0 : currencyDeltaOf(mutation.ops);
       if (delta > 0) metrics.currencyFlow.inc({ direction: 'in', reason }, delta);
       else if (delta < 0) metrics.currencyFlow.inc({ direction: 'out', reason }, -delta);
-    } else if (result.reason !== 'already_claimed') {
+    } else if (result.reason !== 'already_claimed' && result.reason !== 'chest_conflict') {
+      // Neither is a fault: somebody else was faster.
       log.warn(
         { characterId: mutation.characterId, reason, failure: result.reason },
         'inventory transaction refused',
@@ -592,7 +603,8 @@ export class ZoneInventory {
     } else {
       this.retryReload(entity);
     }
-    // Loot failures reach the picker as `loot.pickup_failed`; GM grants as `gm_result`.
+    // Loot failures reach the picker as `loot.pickup_failed`, GM grants as `gm_result`, chests as `chest_rejected` (and what
+    // else a lost answer of theirs needs is asked for by the module: features/chest).
     if (!PLAYER_ACTIONS.has(mutation.reason)) return;
     const owner = this.host.ownerOf(entity);
     if (!owner) return;

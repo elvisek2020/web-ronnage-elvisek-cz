@@ -1,13 +1,14 @@
 id: class.warden
 name_key: class.warden.name
 description_key: class.warden.description
-# M4.3: colour = nameplate/UI/procedural fallback; ranger outfit with a cudgel and a round shield;
+# M4.3: colour = nameplate/UI/procedural fallback; `weapon`, `offhand` = what the hands of a preview hold;
+# `outfit` = the clothes without a wardrobe (content/visuals/wardrobe.yaml);
 # defaults = the look of a new warden (content/appearance.yaml slots).
 appearance:
   color: '#b5532f'
   outfit: ranger
-  weapon: asset.weapon_cudgel
-  offhand: asset.shield_round
+  weapon: asset.weapon_oak_cudgel
+  offhand: asset.shield_buckler
   attack_anim: melee
   defaults:
     {

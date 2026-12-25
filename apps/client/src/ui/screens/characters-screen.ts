@@ -1,6 +1,8 @@
+import type { ItemCatalog } from '@ronnage/content-schema';
 import type { CharacterSummary, MetaResponse } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { createCharacterPreview, type CharacterPreview } from '../../render/character-preview';
+import { qualityProfile, type SettingsStore } from '../../settings';
 import { el, errorBox, showError, type Screen } from '../dom';
 import type { FormError } from '../forms';
 import { icon } from '../icons';
@@ -9,10 +11,11 @@ import { createSelectView, type SelectView } from '../lobby/select-view';
 import {
   canCreateCharacter,
   canDeleteCharacter,
+  characterSubjectOf,
   initialSelection,
   lobbyScreenOf,
   lobbyView,
-  previewSubjectOf,
+  newCharacterSubject,
   slotParams,
   type LobbySelectionHint,
   type LobbyView,
@@ -52,10 +55,15 @@ export interface CharactersScreenOptions {
    * is gone from the lobby; signing out is on the title screen).
    */
   backToTitle?: () => void;
-  /** M4.4: pixel ratio cap of the 3D preview (`qualityProfile(settings).pixelRatioCap`). */
-  previewPixelRatioCap?: number;
-  /** M4.3: rigged GLB model in the preview (`qualityProfile(settings).models`); default true. */
-  previewModels?: boolean;
+  /**
+   * M4.4: graphics of the 3D preview (default: the best). M6.5: `hideHead` = no helmets and hoods, also when the settings
+   * of the account come only after the screen.
+   */
+  settings?: Pick<SettingsStore, 'get' | 'subscribe'>;
+  /** M6.5: the figures wear what the characters have on them. */
+  items?: ItemCatalog | null;
+  /** M6.5: this character stands on the platform now: the app fetches its world and its clothes. */
+  onShown?: (character: CharacterSummary) => void;
   /** P1.2: the app's maintenance note (ui/maintenance-note.ts), shown over the top of the stage. */
   maintenanceNote?: HTMLElement | null;
 }
@@ -99,14 +107,12 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   const previewBox = el('div', { className: 'lobby__preview' });
   const rotateHint = el('p', { className: 'lobby__hint', text: t('ui.appearance.rotate_hint') });
   const stage = el('div', { className: 'lobby__stage' }, previewBox, rotateHint);
+  const quality = options.settings && qualityProfile(options.settings.get().graphics.quality);
   const preview: CharacterPreview | null = createCharacterPreview({
     container: previewBox,
     label: t('ui.lobby.preview_new'),
     framing: 'lobby',
-    ...(options.previewPixelRatioCap !== undefined
-      ? { pixelRatioCap: options.previewPixelRatioCap }
-      : {}),
-    ...(options.previewModels !== undefined ? { models: options.previewModels } : {}),
+    ...(quality ? { pixelRatioCap: quality.pixelRatioCap, models: quality.models } : {}),
   });
   if (!preview) {
     rotateHint.hidden = true;
@@ -124,18 +130,22 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   });
 
   /** The figure of the current view: the selected character, or the look being created. */
+  let headHidden = options.settings?.get().interface.hideHead === true;
   const showFigure = (): void => {
     if (currentView() === 'list') {
       const character = characters[selectView?.selected ?? -1];
       if (!character) return;
       preview?.setLabel(t('ui.lobby.preview_label', { name: character.name }));
-      preview?.show(previewSubjectOf(character.classId, meta.classes, character.appearance));
+      preview?.show(characterSubjectOf(character, meta.classes, options.items ?? null, headHidden));
+      options.onShown?.(character);
       return;
     }
     const classId = createView?.selectedClass() ?? null;
     preview?.setLabel(t('ui.lobby.preview_new'));
     preview?.show(
-      classId === null ? null : previewSubjectOf(classId, meta.classes, createView?.appearance()),
+      classId === null
+        ? null
+        : newCharacterSubject(classId, meta.classes, createView?.appearance()),
     );
   };
 
@@ -317,11 +327,17 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     setCreating(false);
   };
   window.addEventListener('keydown', onKeyDown);
+  const unsubscribe = options.settings?.subscribe((next) => {
+    if (next.interface.hideHead === headHidden) return;
+    headHidden = next.interface.hideHead;
+    showFigure();
+  });
   render();
 
   return {
     element,
     destroy() {
+      unsubscribe?.();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointerup', hideRotateHint);
       window.clearTimeout(rotateHintTimer);

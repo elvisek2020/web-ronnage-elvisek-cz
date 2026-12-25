@@ -15,3 +15,5 @@ idle: fold_arms
 kit: inn
 dialogue: dialogue.innkeeper_matous
 shop: shop.port_inn
+# M6.5 (ADR 0083): keeps the chests; such a person never walks.
+chest: true

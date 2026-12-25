@@ -1,6 +1,6 @@
 === from the title screen into the world and back
 > the page is opened
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.setCameraFollowEnabled(true)
   world.setRendering(false)
   audio.setScreen("title")
@@ -40,7 +40,9 @@
   world.setChatBubbles(true)
   world.setLootClick(fn)
   world.setQuestSpot(fn)
+  chests.setRules(rules)
   totems.setRules(rules)
+  world.setOwnHeadHidden(false)
   world.cover()
   world.setHome(40, 40)
   world.setZoneScene(<map.trace>, <grid 400x400>)
@@ -72,6 +74,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -130,6 +133,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -176,7 +180,9 @@
   world.setChatBubbles(true)
   world.setLootClick(fn)
   world.setQuestSpot(fn)
+  chests.setRules(rules)
   totems.setRules(rules)
+  world.setOwnHeadHidden(false)
   world.cover()
   world.setHome(40, 40)
   world.setZoneScene(<map.trace>, <grid 400x400>)
@@ -199,6 +205,7 @@
   world.setDiscoveredWaystoneIds({})
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -241,6 +248,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -292,7 +300,7 @@
 
 === the server does not answer, then it has another protocol
 > the page is opened
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.setCameraFollowEnabled(true)
   world.setRendering(false)
   audio.setScreen("title")
@@ -312,7 +320,7 @@
 
 === nobody is signed in
 > the page is opened
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.setCameraFollowEnabled(true)
   world.setRendering(false)
   audio.setScreen("title")
@@ -348,7 +356,9 @@
   world.setChatBubbles(true)
   world.setLootClick(fn)
   world.setQuestSpot(fn)
+  chests.setRules(rules)
   totems.setRules(rules)
+  world.setOwnHeadHidden(false)
   world.cover()
   world.setHome(40, 40)
   world.setZoneScene(<map.trace>, <grid 400x400>)
@@ -399,6 +409,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -432,7 +443,9 @@
   world.setChatBubbles(true)
   world.setLootClick(fn)
   world.setQuestSpot(fn)
+  chests.setRules(rules)
   totems.setRules(rules)
+  world.setOwnHeadHidden(false)
   world.cover()
   world.setHome(40, 40)
   world.setZoneScene(<map.trace>, <grid 400x400>)
@@ -474,7 +487,9 @@
   world.setChatBubbles(true)
   world.setLootClick(fn)
   world.setQuestSpot(fn)
+  chests.setRules(rules)
   totems.setRules(rules)
+  world.setOwnHeadHidden(false)
   world.cover()
   world.setHome(40, 40)
   world.setZoneScene(<map.trace>, <grid 400x400>)
@@ -509,6 +524,7 @@
   world.setDiscoveredWaystoneIds({})
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(1, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}

@@ -19,12 +19,15 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `host/context.ts`    | co funkce dostane (`WorldContext`), `defineClientFeature`, `startFeatures`                                    |
 | `host/messages.ts`   | zprávy serveru pro funkce: vlastní (`on(kontrola, obsluha)`) a společné s jádrem (`HeardMessage`)             |
 | `host/tokens.ts`     | služby, které dává jádro jedné funkci; `ServiceToken`, `TokenMap`, `resolveFeatures` jsou v `@ronnage/shared` |
+| `host/clock.ts`      | `WorldClock`: čas světa, tedy čas serveru (`ctx.clock`, token `WORLD_CLOCK`)                                  |
 | `host/signal.ts`     | `Signal`: odběry, které funkce nabízí jiným (chyba jednoho posluchače nezastaví ostatní)                      |
 | `features/index.ts`  | seznam funkcí; jen on smí importovat `features/<id>/feature.ts`                                               |
 | `ui/window-stage.ts` | provedení v HUD: ztmavení (`.rl-scrim`), místo pro chat a oznámení, posun obrazu                              |
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
-Funkce ve složkách (`features/<id>/`): `combat` (proč útok skončil sám), `events`, `fame`, `hazards`, `npc` (rozhovor a obchod), `travel`. `App.enterWorld` zatím sám skládá části
+Funkce ve složkách (`features/<id>/`): `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (proč útok skončil sám), `events`, `fame`, `hazards`,
+`look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
+a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zatím sám skládá části
 `quests`, `skills`, `character` a `map`: stejný tvar `ClientFeature`, jen bez vlastní složky. Co funkce kreslí ve 3D světě, je její
 [vrstva](#vrstva-3d-světa) (`render/world-layer.ts`).
 
@@ -38,12 +41,25 @@ Funkce ve složkách (`features/<id>/`): `combat` (proč útok skončil sám), `
      id: 'chest',
      after: ['npc'],
      create(ctx) {
-       const desk = createChestDesk({ t: ctx.t, slot: ctx.slot, bag: ctx.use(BAG).model });
+       const talk = ctx.use(NPC_TALK);
+       const desk = createChestDesk({
+         t: ctx.t,
+         bag: ctx.use(BAG).model,
+         close: () => talk.close(),
+       });
+       talk.registerView(desk.view); // okno je host rozhovoru, viz níž
+       const layer = ctx.world?.addLayer((world) => new Chests(world)) ?? null;
        return {
-         messages: { chest_open: on(toChestOpen, (message) => desk.open(message)) },
-         picks: { owns: (id) => chestOf(id) !== null, interact: (id) => desk.walkTo(chestOf(id)) },
-         selfReady: () => desk.close(),
-         dispose: () => desk.destroy(),
+         messages: {
+           chest_open: on(toChestOpen, (message) => {
+             if (talk.showView('chest', message.npcId)) desk.fill(message);
+           }),
+         },
+         picks: {
+           owns: (id) => keeperOf(id) !== null,
+           interact: (id) => talk.talk(keeperOf(id)!, { open: 'chest' }),
+         },
+         dispose: () => layer && ctx.world?.removeLayer(layer),
        };
      },
    });
@@ -53,7 +69,8 @@ Funkce ve složkách (`features/<id>/`): `combat` (proč útok skončil sám), `
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → quests → fame → hazards → map → skills → travel.
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → quests → fame → hazards → look → map → skills →
+travel → voices → walkers. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
 
@@ -61,6 +78,8 @@ se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo
 
 - `me`: vlastní postava, jak ji řekl server (`id`, `level`, `dead`, `zoneId`, `fighting`, `unhurt`,
   `pose()` = kde je nakreslená). Mezi dvěma místnostmi je `id` null.
+- `clock.worldMs()`: čas světa v ms epochy. Vždy místo `Date.now()`, když na něm záleží, kde kdo je nebo kolik je hodin ve hře. Nikdy ne
+  `state.tick`: ticky serveru se po zaškobrtnutí opožďují. Dokud server svůj čas neřekne, jsou to hodiny počítače.
 - `intents` (viz níž), `walk` (`to`, `halt`, `refused(seq)`, `standFirst()`, `grid()`), `send`, `api` (požadavek s tokenem účtu).
 - `windows`, `keys` až když se něco děje, ne během `create`. `ready()` = klávesy a kliky patří světu.
 - `hud`, `slot` (vrstva velkých oken), `nav`, `world` (null bez WebGL), `audio`, `settings`, `items`, `guide`, `t`, `notice`, `journal`, `keyText(akce)`.
@@ -73,7 +92,9 @@ se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo
 | `PEOPLE`                                                                | jádro         | lidé ve 3D světě (`render/npc-world.ts`): kdo je na dosah, kdo mluví                  |
 | `MAP`, `VEIL`, `STAFF_COMMANDS`, `DROPS`, `CLASS_COLORS`, `FIRST_STEPS` | jádro         | přepnutí mapy, závoj před skokem, příkazy správců, kořist kolem, barvy tříd, průvodce |
 | `QUEST_GUIDE`, `QUESTS_IN_TALK`                                         | jádro (úkoly) | fronta oznámení a cíl úkolů pro cestování; stránky úkolů a potřebné věci pro rozhovor |
-| `NPC_TALK`                                                              | npc           | kdo je do 14 m, začátek a konec rozhovoru (viz [client-npc.md](client-npc.md))        |
+| `WORLD_CLOCK`                                                           | jádro         | `sync(časServeru, Date.now() při příchodu)`: posune `ctx.clock` i oblohu; jen walkers |
+| `NPC_TALK`                                                              | npc           | kdo je do 14 m, začátek a konec rozhovoru, okno jako jeho host (viz níž)              |
+| `WALKERS`                                                               | walkers       | kde je člověk, který chodí; ptají se úkoly, klik do mapy a monitor výkonu             |
 | `OPEN_SHOP`                                                             | npc           | odmítnutá změna batohu patří obchodu, `I` dá fokus do jeho batohu                     |
 | `TRAVEL`                                                                | travel        | cesta z atlasu, řada objevů                                                           |
 | `EVENTS`                                                                | events        | stav invaze pro panel správy                                                          |
@@ -86,7 +107,7 @@ se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo
 - Předává je `ZoneConnection` (`routes`) jen z místnosti, která platí, a **se zpožděním `?lag=` jako všechny ostatní**.
 - **Zprávu jádra** (`path`, `combat_events`, `died`, `inventory_delta`) funkce uslyší přes `hears`. Jádro ji přečte a zavolá `host.hear` na místě,
   kde na pořadí záleží: postava, ke které se jde, před první kresbou cesty, obchod až po batohu, čtení u totemu skončí před kresbou úderu.
-- Že každou zprávu serveru někdo čte, hlídá `app-trace.test.ts`.
+- Že každou zprávu serveru někdo čte, hlídá `app-trace.test.ts`. Zpráva, kterou nikdo nečte, do seznamu nepatří: přidej ji spolu s funkcí.
 
 ## Vlastní záměr
 
@@ -134,11 +155,33 @@ když zpráva opravdu odešla, číslo platí a zbytek skončí. Dvoukrokové `i
 
 - Okno, které se ukázalo, zavolá `windows.opened(id)`, okno, které zmizelo, `windows.closed(id)`. `opened` nejdřív zavře ostatní velká okna. Kdo
   potřebuje, aby zmizela dřív, než se samo ukáže (Postava, kniha dovedností), volá před tím `makeWay(id)`.
-- Rozhovor a obchod jsou pro hostitele **jedno** okno (`npc`): při přechodu mezi nimi se jen znovu změří. Nový pohled uvnitř rozhovoru
+- Rozhovor, obchod a okno hosta (níž) jsou pro hostitele **jedno** okno (`npc`): při přechodu mezi nimi se jen znovu změří. Nový pohled uvnitř rozhovoru
   (záložky, truhla) proto nové okno nepotřebuje.
 - `windows.arrange()` běží i pětkrát za sekundu (`App.syncLabelOccluders`), protože okno se může pohnout i samo.
 - Co má v HUD zakrývat jmenovky světa, dostane atribut `data-hud-solid`; seznam v `ui/hud-occluders.ts` se už nerozšiřuje.
 - Po odchodu ze světa (`windows.leave()`) se okna ještě zavřou, ale kolem sebe už nic nemění.
+
+### Okno jako host rozhovoru (`NpcViewPart`)
+
+Samostatné velké okno by při otevření zavřelo rozhovor, a s ním na serveru i to, co ukazuje. Truhla je proto **host** rozhovoru, stejně jako obchod:
+`npc` drží místo v HUD, ztmavení, jediné velké okno, `Esc`, zvuky, „`F` nic nedělá“ i každý konec (`self`, smrt, jiná místnost, jiné okno, zásah,
+`npc_closed`, odchod ze světa). Host jen kreslí a čte vlastní zprávy.
+
+| Krok                            | Kdo        | Co se stane                                                                                                       |
+| ------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
+| `talk.registerView(view)`       | host       | jednou v `create`                                                                                                 |
+| `talk.talk(npcId, {open})`      | host       | klik na truhlu: postava dojde ke správci a server otevře rovnou truhlu. Bez `open` je to obyčejný klik na člověka |
+| záložka „Úschova“ v rozhovoru   | hráč       | `npc_choose`, jako u obchodu                                                                                      |
+| `talk.showView('chest', npcId)` | host       | přišlo `chest_open`. `true` = okno stojí (i když už stálo), `false` = hráč ho mezitím zavřel, zprávu zahoď        |
+| `talk.viewRefused()`            | host       | server obsah nepřečetl (`chest_rejected` s `open`): řádky rozhovoru jdou stisknout hned znovu                     |
+| `mount(slot, npcId, takeFocus)` | npc → host | postav okno z `frame()`, vlož ho do `slot` a vrať. `takeFocus` false = hráč jinde píše                            |
+| `key`, `escape`, `focusBag`     | npc → host | klávesy dřív než svět (`native` pro písmeno ve vlastním hledání), `Esc` uvnitř okna, `I`                          |
+| `talk.close()`                  | host       | vlastní ×                                                                                                         |
+| `unmount()`                     | npc → host | okno je pryč, ať skončilo jakkoli: ukonči tažení. Při odchodu ze světa přijde až po `dispose` hosta               |
+
+- Rozhovor otevřený jen kvůli truhle **nikoho nezdraví** (`onGreeting` mlčí, ani průvodce ho nepočítá), ale `onEnd` má. Když se hráč správce potom na něco
+  zeptá, pozdrav přijde s prvním uzlem.
+- Okno, které nejde postavit, rozhovor zase zavře; chyba se ohlásí.
 
 ## `Esc`
 
@@ -178,26 +221,27 @@ dispose: () => layer && world?.removeLayer(layer),
 
 - **Přednost kliku** (`picks.rank`): `object` jako předmět úkolu (`preferObjectHit`: tvor, člověk a vlastní kořist u věci vyhrají, mrtvola ne), `last` jen tam,
   kde nic ze hry není (`lastTakesClick`: před mrtvolou a před hráčem, který stojí za věcí). Vrstva říká, **kde** věc je, co klik udělá, říká `picks` funkce.
-- **Id** jsou v jediné tabulce `render/pick-ids.ts` (`PICK_IDS`): záporná, každý druh má svůj rozsah a na server nikdy nejdou. Volné je −100 … −299 (truhly) a
-  −903 … −999. Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
+- **Id** jsou v jediné tabulce `render/pick-ids.ts` (`PICK_IDS`): záporná, každý druh má svůj rozsah a na server nikdy nejdou. −100 … −299 patří
+  truhlám správců (`render/chests.ts`), volné je −903 … −999. Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
 - `setHovered` dostane i id cizí věci; kdo ho nezná, prostě nic nerozsvítí.
 - Dvě vrstvy se stejným `id` naráz jsou chyba. Zapomenuté `removeLayer` se proto ukáže při druhé návštěvě světa.
-- **`update` nesmí vyhodit chybu:** jako u postav by se svět přestal kreslit. Háčky hostitele chráněné jsou, snímek 3D světa ne.
+- **Vrstva, která vyhodí chybu** (v kterémkoli háčku), se ohlásí jednou, uklidí se (`dispose`) a do konce návštěvy chybí; svět se kreslí dál a její funkce běží bez ní.
+  Postavy, lidé a předměty úkolů tuhle ochranu nemají.
 - Lidé a předměty úkolů mají stejné háčky, ale zatím vlastní pole ve `WorldView` (odejdou s úkoly, Q1). Sloupy totemů patří mapě, ne vrstvě.
 
 ## Ostatní háčky
 
-| Háček                    | Kdy                                                                 | Kdo ho má dnes                                         |
-| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------ |
-| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                          |
-| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy                                  |
-| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel |
-| `zoneChanged(zóna)`      | `welcome`                                                           | travel                                                 |
-| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat                          |
-| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                        |
-| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly                                             |
-| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, combat, hazards, travel                |
-| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                                    |
+| Háček                    | Kdy                                                                 | Kdo ho má dnes                                               |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                                |
+| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy, look                                  |
+| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel, look |
+| `zoneChanged(zóna)`      | `welcome`                                                           | travel, chest                                                |
+| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat                                |
+| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                              |
+| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly, chest                                            |
+| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, combat, hazards, travel, walkers             |
+| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                                          |
 
 - **Stav, na kterém záleží, nikdy neber z `frame`:** skrytá karta nic nekreslí a funkce by o něj přišla. `frame` je jen pro to, co je vidět.
 - Chyba v jednom háčku ostatní nezastaví. Jde cestou každé nezachycené chyby (`reportLater`): do konzole a do hlášení chyb, v testu test shodí.
@@ -205,15 +249,17 @@ dispose: () => layer && world?.removeLayer(layer),
 - Umírání a popáleniny zatím kreslí jádro (`App.showCombatEvents`), proto token `BURNS`. Zmizí s bojem jako funkcí.
 - **Nový háček** vzniká, až ho potřebují dvě funkce, jedné stačí token.
 
-## Co čeká na další funkce
+## Co přibylo s M6.5
 
-Zmrazené rozhraní příštího vydání jmenuje i věci, které tu záměrně ještě nejsou, protože by je dnes nikdo nepoužil. Přidá je společný přípravný commit (R7),
-ne jednotlivé funkce:
+Krok R7 přidal všechno, co funkce M6.5 potřebují od `app.ts`:
 
-- `ctx.clock.worldMs()` a token `WORLD_CLOCK`: hodiny serveru pro chodící lidi;
-- `NPC_TALK.talk(npcId, …)`, `registerView` a `showView`: truhla jako další pohled uvnitř okna rozhovoru. Pro hostitele zůstane jedno okno `npc`, stejně
-  jako pevné záložky vlevo;
-- rozsah id truhel v `PICK_IDS`.
+- **Hodiny:** `walkers` volá `WORLD_CLOCK.sync(čas, Date.now())` po své zprávě a každý snímek (malá oprava se vyrovná plynule). Obloha čte tytéž hodiny (`WorldView.setWorldClock`), jinak by člověk
+  chodil v jinou hodinu, než je vidět. Čas platí dál i po odchodu ze světa.
+- **Kde kdo je:** `walkers` dodává `WALKERS.placeOf(npcId)` (`null` = stojí, kde říká průvodce). Úkoly (`QuestWords.whereIs`), klik do atlasu a monitor výkonu se
+  už ptají. Postavy ve světě dostanou místo přes `PEOPLE` (`render/npc-world.ts`), mapy přes `ctx.nav`; bezejmenní kolemjdoucí mohou být
+  vlastní vrstva funkce.
+- **Hlasy:** `onNear`, `onGreeting`, `onEnd` a `ctx.audio`, nic dalšího.
+- **Truhly:** okno je host rozhovoru (`registerView`, `showView`), truhla ve světě vlastní vrstva (`ctx.world.addLayer`).
 
 Místo `UsePart` z návrhu jsou `picks` (klik) a `keys` (`F`), háček `hit` nahradilo `hears.combat_events`.
 
@@ -221,6 +267,6 @@ Místo `UsePart` z návrhu jsou `picks` (klik) a `keys` (`F`), háček `hit` nah
 
 - `host/intents.test.ts`: každý druh ukončí totéž co před přestavbou, čísla, mrtvá postava, neodeslaná zpráva.
 - `host/world-host.test.ts`: pořadí háčků, zprávy, `F`, klik, služby, funkce, která nejde vytvořit. `features/index.test.ts`: pořadí funkcí hry.
-- `host/windows.test.ts`, `ui/window-stage.test.ts`, `ui/escape.test.ts` (všechny stavy `Esc`).
+- `host/clock.test.ts`, `host/windows.test.ts`, `ui/window-stage.test.ts`, `ui/escape.test.ts` (všechny stavy `Esc`).
 - `render/world-layer.test.ts` (háčky vrstev), `render/world-view-layers.test.ts` (skutečný `WorldView` bez kreslení: kdy se vrstev ptá a pořadí kliků), `render/fame-totems.test.ts` (jmenovky totemů), `render/golden-pick-ids.test.ts`.
-- `testing/app-trace.test.ts`: skutečný klient, i s funkcí navíc, která poslouchá rozhovor nebo má věc ve světě; totéž se skutečnými okny a klávesami ([M4.20, „The trace of the client“](../milestones/M4.20.md#the-trace-of-the-client)).
+- `testing/app-trace.test.ts`: skutečný klient, i s funkcí navíc, která poslouchá rozhovor, má věc ve světě, je hostem rozhovoru (všechny konce) nebo nastaví hodiny; totéž se skutečnými okny a klávesami ([M4.20, „The trace of the client“](../milestones/M4.20.md#the-trace-of-the-client)).

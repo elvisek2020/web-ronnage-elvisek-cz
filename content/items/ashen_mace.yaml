@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: epic
 icon: mace
-visual: asset.weapon_cudgel
+visual: asset.weapon_ashen_mace
 classes: [class.warden]
 req_level: 16
 stats: { patk: 42, atk_speed_pct: 8 }

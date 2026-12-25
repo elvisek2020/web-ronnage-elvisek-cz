@@ -22,8 +22,10 @@ import {
   ZoneId,
 } from './common';
 import { AssetId, ClassAppearanceSchema } from './appearance';
+import { LookId, WEAR_SLOTS } from './wardrobe';
 import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
 import { GroundTypeSchema, MapId } from './maps';
+import { ChestRulesSchema } from './chest';
 import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
 import {
   AiDormancySchema,
@@ -78,6 +80,8 @@ export const MOB_MODELS = [
   'deer',
   'fox',
   'bull',
+  // --- M6.5: walks with people of the road (`WALK_ANIMALS`) ---
+  'donkey',
 ] as const;
 export const MobModelSchema = z.enum(MOB_MODELS);
 export type MobModel = z.output<typeof MobModelSchema>;
@@ -277,9 +281,11 @@ export const ItemSchema = z
     icon: ItemIconSchema,
     /**
      * M5: 3D model shown in the character's hand when equipped (an asset with a
-     * `visuals.characters.gear` mount; content-build checks). Absent = no model (armour, focus).
+     * `visuals.characters.gear` mount; content-build checks). Every item of the two hand slots has its own.
      */
     visual: AssetId.optional(),
+    /** M6.5: family of clothes an armour piece is drawn as (`visuals.wardrobe`; content-build checks). */
+    look: LookId.optional(),
     /** M5: equippable only by these classes; absent = every class. */
     classes: z.array(ClassId).min(1).optional(),
     /** M5: minimum character level to equip (or use). */
@@ -310,6 +316,9 @@ export const ItemSchema = z
     if (!equipment && item.slot) issue('slot', `only weapon/armor may have a slot`);
     if (!equipment && item.stats) issue('stats', `only weapon/armor may have stats`);
     if (!equipment && item.visual) issue('visual', `only weapon/armor may have a visual`);
+    if (item.look !== undefined && !(WEAR_SLOTS as readonly unknown[]).includes(item.slot)) {
+      issue('look', `only armor worn on ${WEAR_SLOTS.join(', ')} may have a look`);
+    }
     if (!equipment && item.classes) issue('classes', `only weapon/armor may be class-bound`);
     if (equipment && item.stackable) issue('stackable', `${item.type} must not be stackable`);
     if (!equipment && item.enchantable) issue('enchantable', `only weapon/armor are enchantable`);
@@ -1037,6 +1046,8 @@ export const BalanceSchema = z.strictObject({
   world: WorldRulesSchema.optional(),
   /** M4.18 (ADR 0070, optional): ground that hurts; absent = every open ground is harmless. */
   hazards: HazardRulesSchema.optional(),
+  /** M6.5 (ADR 0083, optional): chests of characters and accounts; absent or `enabled: false` = none. */
+  chest: ChestRulesSchema.optional(),
 });
 
 /**

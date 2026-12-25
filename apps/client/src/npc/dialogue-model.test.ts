@@ -30,7 +30,8 @@ const ASK = [
 ] as const;
 const BYE = { id: 'bye', kind: 'end', textKey: 'bye' } as const;
 const SHOP = { id: 'shop', kind: 'shop', textKey: 'show_me' } as const;
-type Option = (typeof ASK)[number] | typeof BYE | typeof SHOP;
+const CHEST = { id: 'chest', kind: 'chest', textKey: 'chests' } as const;
+type Option = (typeof ASK)[number] | typeof BYE | typeof SHOP | typeof CHEST;
 
 const MARKS: Record<QuestPlace, NpcMark> = {
   hand_in: 'ready',
@@ -50,11 +51,11 @@ const view = (
 const ids = (tab: Parameters<typeof rowsOf>[0]) => rowsOf(tab).map(({ id }) => id);
 
 describe('tabs of a conversation', () => {
-  it('are the same three for every group a person can have', () => {
-    expect(TALK_TABS).toEqual(['quests', 'shop', 'ask']);
+  it('one for every group a person can have; „Úschova“ is the fourth', () => {
+    expect(TALK_TABS).toEqual(['quests', 'shop', 'ask', 'chest']);
     expect(DIALOGUE_GROUPS.map((group) => TAB_OF_GROUP[group])).toEqual([
       ...['quests', 'quests', 'quests'],
-      ...['shop', 'ask'],
+      ...['shop', 'ask', 'chest'],
     ]);
   });
 
@@ -104,6 +105,22 @@ describe('tabs of a conversation', () => {
     ]);
   });
 
+  it('„Úschova“ is one button at a keeper, with a shop or without, and nowhere else', () => {
+    const wanted = [
+      {
+        ...{ id: 'chest', group: 'chest', mark: null, heard: false },
+        ...{ text: { key: 'ui.npc.open_chest' }, state: { key: 'ui.npc.open_chest_note' } },
+      },
+    ];
+    expect(rowsOf(view([CHEST, BYE]).chest)).toEqual(wanted);
+    const keeper = view([SHOP, CHEST, ...ASK, BYE], [quest('a', 'story')]);
+    expect(rowsOf(keeper.chest)).toEqual(wanted);
+    expect([ids(keeper.quests), ids(keeper.shop), ids(keeper.ask)]).toEqual([
+      ...[['a'], ['shop'], ['gear', 'road']],
+    ]);
+    expect(isEmpty(view([SHOP, ...ASK, BYE]).chest)).toBe(true);
+  });
+
   it('marks a question asked before, of this person only', () => {
     const heard = new Set([heardKey(NPC, 'gear')]);
     expect(rowsOf(view(ASK, [], heard).ask)).toMatchObject([
@@ -113,8 +130,8 @@ describe('tabs of a conversation', () => {
     expect(rowsOf(view(ASK, [], heard, 'npc.other').ask)[0]?.heard).toBe(false);
   });
 
-  it('leaving is no row: a person without anything has three empty tabs', () => {
-    expect(TALK_TABS.map((tab) => isEmpty(view([BYE])[tab]))).toEqual([true, true, true]);
+  it('leaving is no row: a person without anything has only empty tabs', () => {
+    expect(TALK_TABS.map((tab) => isEmpty(view([BYE])[tab]))).toEqual(Array(4).fill(true));
     const { quests, shop, ask } = view([SHOP], [quest('later', 'side', 'locked')]);
     expect([quests, shop, ask].map(isEmpty)).toEqual([false, false, true]);
   });
@@ -132,6 +149,10 @@ describe('where a conversation begins', () => {
     expect(opens([...ASK, BYE], grey)).toBe('ask');
     expect(opens([BYE], grey)).toBe('quests');
     expect(opens([BYE])).toBe('quests');
+    // M6.5: a keeper; his chests come last.
+    expect(opens([CHEST, BYE], grey)).toBe('chest');
+    expect(opens([...ASK, CHEST, BYE], grey)).toBe('ask');
+    expect(opens([CHEST, BYE], [quest('a', 'side')])).toBe('quests');
   });
 });
 
@@ -175,8 +196,10 @@ describe('the light', () => {
   });
 });
 
-it('1, 2 and 3 are the tabs, every other number is nothing', () => {
-  expect([0, 1, 2, 3, 4, 9].map(tabOfDigit)).toEqual([null, 'quests', 'shop', 'ask', null, null]);
+it('1–4 are the tabs, every other number is nothing', () => {
+  expect([0, 1, 2, 3, 4, 5, 9].map(tabOfDigit)).toEqual([
+    ...[null, 'quests', 'shop', 'ask', 'chest', null, null],
+  ]);
 });
 
 it('has an icon for every role', () => {

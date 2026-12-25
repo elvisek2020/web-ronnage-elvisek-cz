@@ -9,6 +9,7 @@ nodes:
     text_key: npc_text.quartermaster_jitka.first
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: ashen, kind: goto, node: ashen, text_key: npc_text.quartermaster_jitka.q_ashen }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.quartermaster_jitka.again, options: *hub }

@@ -2,7 +2,8 @@
 # manifest; `vendor` is the archive (or folder of loose files) under assets/vendor/, `evidence` the
 # download evidence in assets/vendor/_evidence/ (copied to content/licenses/ when the pack ships).
 # The archive sha256 values are read from the evidence and re-verified against the vendor files on
-# every `pnpm assets:build`. Only CC0-1.0 and OFL-1.1 may ship (anything else needs a new ADR).
+# every `pnpm assets:build`. Only CC0-1.0 and OFL-1.1 may ship (anything else needs a new ADR); `own: true` = own work of the
+# project, LicenseRef-RonnAge, or LicenseRef-RonnAge-NC when a service made it that allows only non-commercial use (ADR 0086).
 
 quaternius_base_characters:
   title: 'Universal Base Characters'
@@ -271,8 +272,8 @@ ronnage_painted_icons:
   title: 'Malované ikony předmětů a dovedností'
   author: RonnAge
   url: https://openart.ai/
-  license: LicenseRef-RonnAge
-  license_quote: 'Own work of the RonnAge project, all rights reserved'
+  license: LicenseRef-RonnAge-NC
+  license_quote: 'Own work of the RonnAge project for non-commercial use only, all rights reserved'
   downloaded: '2026-12-22'
   evidence: ronnage-painted-icons
   own: true
@@ -281,8 +282,8 @@ ronnage_painted_portraits:
   title: 'Malované portréty obyvatel'
   author: RonnAge
   url: https://openart.ai/
-  license: LicenseRef-RonnAge
-  license_quote: 'Own work of the RonnAge project, all rights reserved'
+  license: LicenseRef-RonnAge-NC
+  license_quote: 'Own work of the RonnAge project for non-commercial use only, all rights reserved'
   downloaded: '2026-12-22'
   evidence: ronnage-painted-portraits
   own: true
@@ -295,4 +296,34 @@ ronnage_window_textures:
   license_quote: 'Own work of the RonnAge project, all rights reserved'
   downloaded: '2026-12-22'
   evidence: ronnage-window-textures
+  own: true
+# M6.5: visible armour (docs/assets.md „Viditelná výbava“), written by `pnpm assets:wardrobe`. Own models with parts of
+# quaternius_outfits_fantasy and quaternius_base_characters (CC0), surfaces from the paintings of the item icons.
+ronnage_wardrobe:
+  title: 'Zbroje, roucha a štíty'
+  author: RonnAge
+  url: https://openart.ai/
+  license: LicenseRef-RonnAge-NC
+  license_quote: 'Own work of the RonnAge project for non-commercial use only, all rights reserved'
+  downloaded: '2026-12-24'
+  evidence: ronnage-wardrobe
+  own: true
+ronnage_weapons:
+  title: 'Zbraně, hole a runy'
+  author: RonnAge
+  url: https://openart.ai/
+  license: LicenseRef-RonnAge-NC
+  license_quote: 'Own work of the RonnAge project for non-commercial use only, all rights reserved'
+  downloaded: '2026-12-24'
+  evidence: ronnage-weapons
+  own: true
+# M6.5: spoken greetings of the people (ADR 0086), cut from the recordings by `pnpm assets:voices`.
+ronnage_voices:
+  title: 'Hlasy obyvatel (umělé, bez skutečného herce)'
+  author: RonnAge
+  url: https://openart.ai/
+  license: LicenseRef-RonnAge-NC
+  license_quote: 'Own work of the RonnAge project for non-commercial use only, all rights reserved'
+  downloaded: '2026-12-24'
+  evidence: ronnage-voices
   own: true

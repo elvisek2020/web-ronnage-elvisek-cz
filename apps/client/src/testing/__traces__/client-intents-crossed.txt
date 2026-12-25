@@ -516,6 +516,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -570,6 +571,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -636,6 +638,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -673,6 +676,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -693,6 +697,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -719,6 +724,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -1830,6 +1836,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   world.expectPath(1)
@@ -1851,6 +1858,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   world.expectPath(1)
@@ -1871,6 +1879,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   key in the world: totem 0
@@ -1890,6 +1899,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   key in the world: totem 0
@@ -1913,6 +1923,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   key in the world: totem 0
@@ -1974,6 +1985,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   key in the world: totem 0
@@ -2004,6 +2016,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken

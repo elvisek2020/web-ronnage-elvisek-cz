@@ -12,7 +12,7 @@ quest.first_steps:
   name: 'První kroky v Lipovci'
   summary: 'Rychtář Matěj posílá nové tváře nejdřív za Vesnou a pak k bráně za Hynkem.'
   offer: 'Vítej v Lipovci! Bránu máme zavřenou, sklep plný medu a nad věží nám v noci svítí. Každé šikovné ruce se hodí. Zastav se u Vesny pro něco na rány a pak zajdi za Hynkem k bráně.'
-  progress: 'Vesna stojí u stánku s bylinkami, Hynek hlídá východní bránu.'
+  progress: 'Vesna má stůl s bylinkami před domem na severním kraji tržiště, Hynek hlídá východní bránu.'
   complete: 'Takže Matěj zase někoho přemluvil. Dobře. Vezmi si odvar od Vesny a měj ho po ruce, venku se bude hodit.'
   say:
     a: 'Matěj tě posílá? Dobře. Odvar pro tebe už má Hynek u brány, ráno jsem mu nechala celou brašnu. Jdi rovnou za ním.'

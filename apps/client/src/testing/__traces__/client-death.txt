@@ -38,7 +38,7 @@
 > key KeyJ (quests)
   the key is taken
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character; target: 21
 > key Escape
   figure.window.setActive(false)
@@ -275,7 +275,7 @@
 > look at the character window
   reads: ui.inventory.bag ui.inventory.slots_used(2,40) currency.gold.amount(500) 3 5 ui.character_window.dead
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character; target: -
 > button .hud__death button
   audio.ui("click")
@@ -284,7 +284,7 @@
 > server: it stands in the town again
   world.upsert player 7 {x:37,z:27,hpPct:100,dead:false}
   audio.setSelfPosition(37, 27)
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud death: -
   = windows: character; target: -
 > the figure is drawn elsewhere
@@ -331,6 +331,7 @@
 > server: it comes back
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(30, 40)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})

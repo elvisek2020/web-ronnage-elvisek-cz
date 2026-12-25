@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: epic
 icon: helm_full
+look: ashen
 classes: [class.warden]
 req_level: 16
 stats: { pdef: 13, mdef: 5, max_hp: 57 }

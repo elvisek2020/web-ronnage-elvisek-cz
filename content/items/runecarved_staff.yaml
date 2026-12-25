@@ -4,7 +4,7 @@ type: weapon
 slot: right_hand
 rarity: epic
 icon: staff_rune
-visual: asset.staff
+visual: asset.runecarved_staff
 classes: [class.rune_mage]
 req_level: 6
 stats: { patk: 13, matk: 16 }

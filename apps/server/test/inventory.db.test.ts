@@ -416,7 +416,7 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
         expectedRevision: 1,
         ops: [{ op: 'currency', delta: 40 }],
       });
-      const [ok] = await admin.verify(id);
+      const [ok] = (await admin.verify(id)).characters;
       expect(ok).toMatchObject({ ok: true, mismatches: [], character: { id } });
       // Tamper outside the service (what verify exists to catch).
       await database.db
@@ -427,16 +427,16 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
         .update(schema.character)
         .set({ currency: 41 })
         .where(eq(schema.character.id, id));
-      const [bad] = await admin.verify(id);
+      const [bad] = (await admin.verify(id)).characters;
       expect(bad?.ok).toBe(false);
       expect(bad?.mismatches).toEqual([
         { itemId: 'item.test_herb', ledger: 2, held: 9 },
         { itemId: 'item.test_sword', ledger: 1, held: 9 },
         { itemId: '$currency', ledger: 40, held: 41 },
       ]);
-      const all = await admin.verify();
+      const all = (await admin.verify()).characters;
       expect(all.find((result) => result.character.id === id)?.ok).toBe(false);
-      expect(await admin.verify(randomUUID())).toEqual([]);
+      expect((await admin.verify(randomUUID())).characters).toEqual([]);
     });
 
     it('verify without an argument also checks characters with no ledger rows at all', async () => {
@@ -454,7 +454,7 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
         .update(schema.character)
         .set({ currency: 5000 })
         .where(eq(schema.character.id, coins));
-      const all = await admin.verify();
+      const all = (await admin.verify()).characters;
       expect(all.find((result) => result.character.id === items)).toMatchObject({
         ok: false,
         mismatches: [{ itemId: 'item.test_sword', ledger: 0, held: 1 }],

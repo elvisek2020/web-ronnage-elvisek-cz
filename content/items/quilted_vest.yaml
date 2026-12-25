@@ -4,6 +4,7 @@ type: armor
 slot: chest
 rarity: common
 icon: chest_quilt
+look: plain
 stats: { pdef: 4 }
 price: 35
 stackable: false

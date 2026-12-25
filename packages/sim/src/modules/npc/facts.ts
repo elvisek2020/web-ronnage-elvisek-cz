@@ -4,6 +4,7 @@ import { Player } from '../presence';
 import { Level } from '../progression';
 import { NpcSession } from './components';
 import { npcStateOf, type DialogueFactsProvider } from './state';
+import { stopOf } from './walkers';
 
 /**
  * Adds a source of dialogue facts (M6.1: the `quests` module from its own `subscribe`, so `npc` never
@@ -19,6 +20,7 @@ export function dialogueFactsOf(ctx: SimContext, entity: EntityId, npcId: string
   const player = world.get(entity, Player);
   const state = npcStateOf(world);
   const session = world.get(entity, NpcSession);
+  const atStop = stopOf(world, npcId);
   let facts: DialogueFacts = {
     level: world.get(entity, Level)?.level ?? 1,
     classId: player?.classId ?? '',
@@ -27,6 +29,7 @@ export function dialogueFactsOf(ctx: SimContext, entity: EntityId, npcId: string
       session?.npcId === npcId
         ? session.firstVisit === true
         : !player || !state.met.get(player.characterId)?.has(npcId),
+    ...(atStop !== undefined && { atStop }),
   };
   for (const provider of state.providers) facts = { ...facts, ...provider(ctx, entity, npcId) };
   return facts;

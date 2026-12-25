@@ -21,8 +21,10 @@ import {
   type BufferAttribute,
 } from 'three';
 import type { AssetRegistry, LoadedModel } from './assets/asset-registry';
+import { DEFAULT_CAMERA_RIG } from './camera-rig';
 import { patchShadeFill } from './figures/shade-fill';
 import { isShape, shapeParts } from './npc-kit-shapes';
+import { angleDelta } from './smoothing';
 import { templateParts, type TemplatePart } from './world/model-instances';
 
 /** One piece in the person's own space: +x to the left hand, +z ahead (m); `turn` in degrees. */
@@ -152,6 +154,9 @@ export interface KitPlace {
   readonly z: number;
   /** Home heading of the person (0 = +z). */
   readonly heading: number;
+  /** M6.5: a keeper; the chest beside him (`chestPlace`) takes the room of a piece. */
+  readonly chest?: true;
+  readonly kit?: NpcKit;
 }
 
 /** World place of a piece. Pure, tested. */
@@ -162,6 +167,29 @@ export function piecePlace(place: KitPlace, piece: Pick<KitPiece, 'x' | 'z'>) {
     x: place.x + piece.x * cos + piece.z * sin,
     z: place.z - piece.x * sin + piece.z * cos,
   };
+}
+
+/** Middle of the chest beside a keeper (m); behind the front row where a wagon stands there. */
+const CHEST_X_M = 1.35;
+const CHEST_Z_M = -0.1;
+const CHEST_BACK_Z_M = -0.6;
+/** No piece nearer than this to the chest (m, between the middles). */
+const CHEST_ROOM_M = 0.8;
+/** The room of the chest among the pieces: nothing is drawn, `render/chests.ts` does that. */
+const CHEST_SPOT = 'shape:chest_spot';
+
+/**
+ * M6.5: where the chest of a keeper stands, on the side of the workplace that is turned from the default camera; `side` = 1 on
+ * the left hand (+x), else -1. The places of all ten keepers are free ground of the map (test). Pure.
+ */
+export function chestPlace(keeper: Omit<KitPlace, 'chest'>): {
+  x: number;
+  z: number;
+  side: 1 | -1;
+} {
+  const side = angleDelta(DEFAULT_CAMERA_RIG.yaw, keeper.heading) < 0 ? 1 : -1;
+  const z = keeper.kit === 'wagon' ? CHEST_BACK_Z_M : CHEST_Z_M;
+  return { ...piecePlace(keeper, { x: side * CHEST_X_M, z }), side };
 }
 
 /** Pieces that stand on free ground; what lies on a table goes with the table. Pure, tested. */
@@ -175,13 +203,25 @@ export function freePieces(
       const at = piecePlace(place, { x: piece.x + x, z: piece.z + z });
       return !blocked(at.x, at.z);
     });
-  const standing = pieces.filter((piece) => piece.y === undefined && free(piece));
+  const chest = place.chest ? chestPlace(place) : null;
+  const besideChest = (piece: KitPiece) => {
+    const at = piecePlace(place, piece);
+    return chest === null || Math.hypot(at.x - chest.x, at.z - chest.z) >= CHEST_ROOM_M;
+  };
+  const standing = pieces.filter(
+    (piece) => piece.y === undefined && free(piece) && besideChest(piece),
+  );
   const lying = pieces.filter(
     (piece) =>
       piece.y !== undefined &&
       standing.some((base) => Math.hypot(base.x - piece.x, base.z - piece.z) < 1.1),
   );
-  return [...standing, ...lying];
+  const room = chest && {
+    asset: CHEST_SPOT,
+    x: chest.side * CHEST_X_M,
+    z: place.kit === 'wagon' ? CHEST_BACK_Z_M : CHEST_Z_M,
+  };
+  return [...standing, ...lying, ...(room ? [room] : [])];
 }
 
 /** Blocked cells of the zone's map; nothing is blocked without a grid. */
@@ -207,7 +247,9 @@ export async function buildKit(
   mirrored = false,
 ): Promise<Mesh | null> {
   if (kit === 'none') return null;
-  const pieces = freePieces(kitPieces(kit, mirrored), place, blocked);
+  const pieces = freePieces(kitPieces(kit, mirrored), place, blocked).filter(
+    ({ asset }) => asset !== CHEST_SPOT,
+  );
   const models = new Map<string, readonly TemplatePart[]>();
   await Promise.all(
     [...new Set(pieces.map(({ asset }) => asset))].map(async (id) => {

@@ -43,6 +43,7 @@ import {
   QuestRulesSchema,
   MAP_CELL_SIZE_M,
   ModerationSchema,
+  VoicesContentSchema,
   pathSearchAreaCells,
   type Balance,
   type ContentBundle,
@@ -51,6 +52,7 @@ import {
   type Locale,
   type ZoneMap,
   TutorialSchema,
+  WardrobeSchema,
   WorldVisualsSchema,
 } from '@ronnage/content-schema';
 import { PROTOCOL_LIMITS, STATE_POSITION_MAX_M } from '@ronnage/protocol';
@@ -66,7 +68,7 @@ import {
   REQUIRED_I18N_KEYS,
 } from './i18n';
 import { checkAppearance } from './appearance';
-import { checkAssetManifest, checkVisuals } from './assets';
+import { bodyOptions, checkAssetManifest, checkVisuals } from './assets';
 import { formatPath, type ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 import {
@@ -78,6 +80,10 @@ import {
   type MapLabelRef,
 } from './maps';
 import { checkBots } from './bots';
+// M6.5 (docs/milestones/M6.5.md §3).
+import { checkChests } from './chests';
+import { checkVoices } from './voices';
+import { compileWalks } from './walkers';
 import { checkEvents } from './events';
 import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
@@ -86,6 +92,7 @@ import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './que
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
+import { checkWardrobe } from './wardrobe'; // M6.5
 import { checkWilds } from './wilds'; // M4.18
 import { checkWorldIds } from './world-ids'; // M4.17
 import { checkDiscoveryLimits } from './world-limits';
@@ -151,6 +158,8 @@ const MODERATION_FILE = 'moderation.yaml';
 const EVENTS_FILE = 'events.yaml';
 /** M4.19: optional rules of the server's bots. */
 const BOTS_FILE = 'bots.yaml';
+/** M6.5: optional spoken greetings. */
+const VOICES_FILE = 'voices.yaml';
 /** M4.3: customisation catalog, licence manifest and render mapping (all required). */
 const APPEARANCE_FILE = 'appearance.yaml';
 const ASSETS_FILE = 'assets.yaml';
@@ -160,6 +169,8 @@ const WORLD_VISUALS_FILE = 'visuals/world.yaml';
 const ENVIRONMENT_VISUALS_FILE = 'visuals/environment.yaml';
 /** M6.2: optional day cycle, moods, weather, fog and post looks (docs/milestones/M6.2.md §11). */
 const ATMOSPHERE_VISUALS_FILE = 'visuals/atmosphere.yaml';
+/** M6.5: optional clothes of the players. */
+const WARDROBE_VISUALS_FILE = 'visuals/wardrobe.yaml';
 /** M4.6: first-steps guide (required, client only). */
 const TUTORIAL_FILE = 'tutorial.yaml';
 
@@ -186,6 +197,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   );
   const events = await loadOptionalSingle(contentDir, EVENTS_FILE, EventsContentSchema, issues);
   const bots = await loadOptionalSingle(contentDir, BOTS_FILE, BotsContentSchema, issues); // M4.19
+  const voices = await loadOptionalSingle(contentDir, VOICES_FILE, VoicesContentSchema, issues); // M6.5
   const quests = await loadQuests(contentDir, issues); // M6.1
   const appearance = await loadSingle(contentDir, APPEARANCE_FILE, AppearanceCatalogSchema, issues);
   const assets = await loadSingle(contentDir, ASSETS_FILE, AssetManifestSchema, issues);
@@ -206,6 +218,12 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     contentDir,
     ATMOSPHERE_VISUALS_FILE,
     AtmosphereSchema,
+    issues,
+  );
+  const wardrobe = await loadOptionalSingle(
+    contentDir,
+    WARDROBE_VISUALS_FILE,
+    WardrobeSchema,
     issues,
   );
   const tutorial = await loadSingle(contentDir, TUTORIAL_FILE, TutorialSchema, issues);
@@ -273,6 +291,36 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       quests: quests.content && new Set(quests.content.quests.map((quest) => quest.id)), // M6.1
     }),
   );
+  // M6.5 (docs/milestones/M6.5.md §3): chests, people who walk, spoken greetings.
+  issues.push(
+    ...checkChests({
+      npcs: loaded.npcs,
+      dialogues: loaded.dialogues,
+      zones: loaded.zones,
+      balance,
+    }),
+  );
+  const { walks, issues: walkIssues } = compileWalks({
+    npcs: loaded.npcs,
+    dialogues: loaded.dialogues,
+    zones: loaded.zones,
+    mobs: loaded.mobs,
+    maps,
+    balance: balance?.value,
+    atmosphere: atmosphereVisuals?.value,
+    quests: quests.content,
+  });
+  issues.push(...walkIssues);
+  if (voices) {
+    issues.push(
+      ...checkVoices({
+        voices,
+        dialogues: loaded.dialogues,
+        assets,
+        catalogs: [...catalogs.values()],
+      }),
+    );
+  }
   // M6.1 (docs/milestones/M6.1.md §4).
   if (quests.content) {
     issues.push(
@@ -344,6 +392,20 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         ...(environmentVisuals ? { environment: environmentVisuals } : {}),
         assets: assets?.value,
         classes: loaded.classes,
+        ...(appearance ? { bodies: bodyOptions(appearance.value) } : {}),
+      }),
+    );
+  }
+  // M6.5: clothes, weapons and what a new character downloads first.
+  if (wardrobe) {
+    issues.push(
+      ...checkWardrobe({
+        wardrobe,
+        items: loaded.items,
+        classes: loaded.classes,
+        bodies: appearance && bodyOptions(appearance.value),
+        assets,
+        gear: characterVisuals?.value.gear,
       }),
     );
   }
@@ -412,6 +474,8 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ...(events ? { events: events.value } : {}),
     ...(quests.content ? { quests: quests.content } : {}),
     ...(bots ? { bots: bots.value } : {}),
+    ...(Object.keys(walks).length > 0 ? { walks } : {}),
+    ...(voices ? { voices: voices.value } : {}),
     appearance: appearance.value,
     assets: assets.value,
     visuals: {
@@ -419,6 +483,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       world: worldVisuals.value,
       ...(environmentVisuals ? { environment: environmentVisuals.value } : {}),
       ...(atmosphereVisuals ? { atmosphere: atmosphereVisuals.value } : {}),
+      ...(wardrobe ? { wardrobe: wardrobe.value } : {}),
     },
     tutorial: tutorial.value,
     i18n,

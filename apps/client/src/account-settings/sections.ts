@@ -69,6 +69,7 @@ const VIEW_FIELDS = [
   'showMinimap',
   'minimapRotate',
   'minimapZoom',
+  'hideHead',
 ] as const;
 const DISPLAY_FIELDS = ['uiScale', 'monitor'] as const;
 

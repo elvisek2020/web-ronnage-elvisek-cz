@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: epic
 icon: hood
+look: ashen
 classes: [class.rune_mage]
 req_level: 16
 stats: { pdef: 7, mdef: 14, max_mp: 48 }

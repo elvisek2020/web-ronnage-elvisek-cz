@@ -467,6 +467,11 @@ describe('skills.approach: every other intent ends it silently', () => {
       endsAtMs: 1,
     })),
     talking: emit('npc.dialogue', (entity) => ({ entity, npcId: 'n', node: 'a', first: true })),
+    'opening the chests': emit('npc.chest_opened', (entity) => ({
+      entity,
+      npcId: 'n',
+      first: true,
+    })),
     death: (sim, { player }) => void applyDamage(contextOf(sim), player, 5000, null),
     'the death of the target': (sim, { mob }) => void applyDamage(contextOf(sim), mob, 5000, null),
     'a target that is gone': (sim, { mob }) => sim.world.destroyEntity(mob),

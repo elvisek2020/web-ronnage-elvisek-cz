@@ -40,6 +40,7 @@ import {
   NPC_COMMANDS,
   NpcApproach,
   npcSessionOf,
+  placeOf,
   PendingTurnIn,
   Position,
   QUESTS_COMMANDS,
@@ -274,7 +275,7 @@ export function playStep(
   /** Talks to a person; true while the conversation is open. */
   const talkTo = (npcId: string): boolean => {
     if (npcSessionOf(world, entity)?.npcId === npcId) return true;
-    const npc = map.zone.npcs.find((placement) => placement.npc === npcId);
+    const npc = placeOf(world, map.zone, npcId);
     if (!npc || world.has(entity, NpcApproach) || isInCombat(sim, entity)) return false;
     if (gap(own, npc) > APPROACH_M) walkTo(npc);
     else send(NPC_COMMANDS.interact, { npcId, seq: ++player.seq });
@@ -353,8 +354,7 @@ export function playStep(
     const task = questTaskOf(quests, id);
     return task ? [{ task, progress, ready: isReady(task, progress, bagCount) }] : [];
   });
-  const distanceTo = (npcId: string): number =>
-    gap(own, map.zone.npcs.find((placement) => placement.npc === npcId) ?? own);
+  const distanceTo = (npcId: string): number => gap(own, placeOf(world, map.zone, npcId) ?? own);
 
   // Hand in, then take what is offered, then the work: what is near first, the story before the rest.
   const ready = running

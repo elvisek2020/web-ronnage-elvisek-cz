@@ -1,8 +1,14 @@
 /** M4.19: what the bots of the life read from the real content (`pnpm content:build` first). */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parseContentBundle, rareHuntsOf } from '@ronnage/content-schema';
-import { botGridFor, isReachable, seededRandom } from '@ronnage/loadtest/kit';
+import { parseContentBundle, rareHuntsOf, type NpcRoute } from '@ronnage/content-schema';
+import {
+  botGridFor,
+  isReachable,
+  questWorldOf,
+  seededRandom,
+  shopWorldOf,
+} from '@ronnage/loadtest/kit';
 import type { InventoryItemView, QuestLogMessage } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { questSteps, wantedItems, withEntry } from '../src/life/errand';
@@ -89,9 +95,11 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     expect(hunts.length).toBeGreaterThan(0);
     // Contracts are drawn from the whole board: one of them could not just be left out.
     expect(hunts.every((id) => id.startsWith('quest.'))).toBe(true);
+    // M6.5: nor one that needs somebody on the road.
+    const left = [...hunts, 'quest.letter_without_address'];
     for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
-      expect(quests).toHaveLength(content.quests!.quests.length - hunts.length);
-      for (const id of hunts) expect(JSON.stringify(quests)).not.toContain(id);
+      expect(quests).toHaveLength(content.quests!.quests.length - left.length);
+      for (const id of left) expect(JSON.stringify(quests)).not.toContain(id);
     }
   });
 
@@ -108,6 +116,31 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
       const spots = Array.from({ length: 40 }, () => world.near(town, 24, random, 4));
       expect(spots.filter((at) => at && !world.isInTheWay(at)).length).toBeGreaterThan(8);
     }
+  });
+
+  it('visits nobody who walks, takes no quest that needs them and keeps their stops free (M6.5)', () => {
+    const side = content.quests!.quests.filter(({ category }) => category === 'side');
+    const npc = side[0]!.giver;
+    const stops = [
+      { x: 300, z: 300 },
+      { x: 340, z: 300 },
+    ];
+    const npcs = zone.npcs.map((row) =>
+      row.npc === npc ? { ...row, route: { stops } as unknown as NpcRoute } : row,
+    );
+    const walking = { ...content, zones: { ...content.zones, [zone.id]: { ...zone, npcs } } };
+    const other = new LifeWorld(walking, zone.id, rules);
+    expect(world.people.some((person) => person.npcId === npc)).toBe(true);
+    expect(other.people).toHaveLength(world.people.length - 1);
+    expect(other.people.some((person) => person.npcId === npc)).toBe(false);
+    for (const quests of [other.quests!.quests, other.questWorld!.quests.quests]) {
+      expect(JSON.stringify(quests)).not.toContain(`"${npc}"`);
+      expect(quests.length).toBeGreaterThan(0);
+    }
+    expect(stops.map((at) => other.isInTheWay({ x: at.x + 1, z: at.z }))).toEqual([true, true]);
+    // The load test visits people by the same lists.
+    const lists = JSON.stringify([shopWorldOf(walking).traders, questWorldOf(walking)!.people]);
+    expect(lists).not.toContain(`"${npc}"`);
   });
 
   it('has places to walk to and people to talk to in reach of a beginner', () => {

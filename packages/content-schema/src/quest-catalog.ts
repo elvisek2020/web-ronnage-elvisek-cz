@@ -17,8 +17,11 @@ export type QuestHint =
   | { shape: 'circle'; zone: string; x: number; z: number; radius: number }
   /** `x`, `z` = the lowest corner, like `ZoneArea.rect`. */
   | { shape: 'rect'; zone: string; x: number; z: number; width: number; depth: number }
-  /** A stone, a person or (kind `use`, in the order of `QuestObject.points`) one object point. */
-  | { shape: 'point'; zone: string; x: number; z: number };
+  /**
+   * A stone, a person or (kind `use`, in the order of `QuestObject.points`) one object point. `npc` (M6.5) = somebody who
+   * walks: `x` and `z` are the first stop, the client puts the place of the moment there.
+   */
+  | { shape: 'point'; zone: string; x: number; z: number; npc?: string };
 
 export interface QuestCatalog extends QuestsContent {
   /**
@@ -125,7 +128,10 @@ const personHints = (zones: readonly ZoneEntry[], npcId: string): PointHint[] =>
   zones.flatMap(({ id, zone }) =>
     zone.npcs
       .filter((placement) => placement.npc === npcId)
-      .map(({ x, z }): PointHint => ({ shape: 'point', zone: id, x, z })),
+      .map(({ npc, x, z, route }): PointHint => ({
+        ...{ shape: 'point', zone: id, x, z },
+        ...(route && { npc }),
+      })),
   );
 
 const areaHints = (zones: readonly ZoneEntry[], areaId: string) =>

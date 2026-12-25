@@ -308,3 +308,19 @@ quests:
       sp: 200
       currency: 55
       items: [{ item: item.herb_tea, qty: 1 }]
+
+  # M6.5: the only quest of somebody who walks. Two talks on his own way and back to him, wherever he is.
+  - id: quest.letter_without_address
+    category: side
+    min_level: 6
+    giver: npc.courier_bohous
+    stages:
+      - objectives:
+          - { id: a, kind: talk, npc: npc.shepherd_zdena }
+      - objectives:
+          - { id: b, kind: talk, npc: npc.armourer_johana }
+    rewards:
+      xp: 600
+      sp: 50
+      currency: 10 # level 6 is near the band for gold (quest-economy.test.ts), so one bottle more instead
+      items: [{ item: item.healing_draught, qty: 2 }, { item: item.mana_tonic, qty: 1 }]

@@ -41,6 +41,7 @@ describe('GAME_MODULES', () => {
     // progression by id); travel needs rest, skills and discovery, so it comes after them.
     // M6 (ADR 0049, ADR 0050): npc needs travel, shop needs npc and inventory: both last.
     // M6.1 (ADR 0051): quests needs npc (right before shop by id).
+    // M6.5 (ADR 0083): chest needs npc and inventory (right after npc by id).
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -67,6 +68,7 @@ describe('GAME_MODULES', () => {
         'rest',
         'travel',
         'npc',
+        'chest',
         'quests',
         'shop',
       ]);
@@ -106,6 +108,8 @@ describe('GAME_MODULES', () => {
       // M6 (ADR 0049): talking on arrival, then the leash of a conversation.
       ['npc.approach', 'update', 22],
       ['npc.leash', 'update', 23],
+      // M6.5 (ADR 0085): a talk opened in this tick stops a walker in this tick.
+      ['npc.walk', 'update', 24],
       // M4.18 (ADR 0070): the ground burns after the fights, before the channels it interrupts.
       ['hazards.burn', 'update', 30],
       ['travel.channel', 'update', 50],

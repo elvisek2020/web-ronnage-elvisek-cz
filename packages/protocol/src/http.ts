@@ -332,6 +332,11 @@ export const CharacterSummarySchema = z.object({
    * never been played. The lobby opens with the one played last, on every device.
    */
   lastPlayedAt: z.iso.datetime().optional(),
+  /**
+   * M6.5 (ADR 0084): what the character holds (item ids, '' = nothing) and wears (`encodeWorn`), for the picture in the
+   * lobby. Absent = the server does not say.
+   */
+  gear: z.object({ weapon: z.string(), offhand: z.string(), worn: z.string() }).optional(),
 });
 export type CharacterSummary = z.output<typeof CharacterSummarySchema>;
 

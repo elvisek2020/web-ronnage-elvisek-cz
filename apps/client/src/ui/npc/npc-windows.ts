@@ -7,6 +7,7 @@
  */
 import type { ItemCatalog, NpcGuide, NpcGuideEntry } from '@ronnage/content-schema';
 import type { InventoryDeltaMessage, InventoryRejectedMessage } from '@ronnage/protocol';
+import type { NpcTalk, NpcViewPart } from '../../features/npc/public';
 import { endsWalk, type MoveIntentSource } from '../../host/intents';
 import { ESCAPE_ORDER, type ClientFeaturePart, type EscapePart } from '../../host/parts';
 import type { MessageParams, Translate } from '../../i18n/translator';
@@ -26,6 +27,7 @@ import { talkShift, type Box } from '../../npc/talk-view';
 import type { ShopLayer } from '../../shop/shop-desk';
 import type { Buyer } from '../../shop/shop-model';
 import { ShopNet, type ShopOutcome } from '../../shop/shop-net';
+import { reportLater } from '../../util/report-later';
 import { leftInHud } from '../dom';
 import { bindWindowKeys, type KeyUse } from '../ledger';
 import { createShopWindow, type ShopWindow } from '../shop';
@@ -71,9 +73,12 @@ export interface NpcWindowsOptions {
 
 export interface NpcWindowsLayer {
   readonly controller: NpcController;
-  /** M4.20: the talk and the shop are one window for the host. */
+  /** M4.20: the talk, the shop and a guest are one window for the host. */
   readonly part: ClientFeaturePart;
-  /** Key `I`: the focus moves into the bag of the open shop; false = no shop. */
+  /** M6.5: windows of other features in the place of the talk (`NPC_TALK`). */
+  readonly registerView: NpcTalk['registerView'];
+  readonly showView: NpcTalk['showView'];
+  /** Key `I`: the focus moves into the bag of the open shop (or guest window); false = there is none. */
   focusBag(): boolean;
   onInventoryDelta(message: InventoryDeltaMessage): void;
   /** True = shown on the leaf. */
@@ -91,8 +96,8 @@ const DEFAULT_SHOP_RULES: NpcGuide['shop'] = {
 };
 
 /**
- * A double click on „Obchod“: its second half lands on the window that came up in between, where it would
- * buy the thing under the pointer. Clicks count here from the first one that began here.
+ * A double click on „Obchod“ or „Úschova“: its second half lands on the window that came up in between, where it would
+ * buy the thing or carry off the stack under the pointer. Clicks count here from the first one that began here.
  */
 function dropRestOfClick(element: HTMLElement): void {
   let began = false;
@@ -114,6 +119,9 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
   );
   let dialogue: { npcId: string; window: DialogueWindow } | null = null;
   let shop: ShopWindow | null = null;
+  /** M6.5 */
+  const views = new Map<NpcViewPart['id'], NpcViewPart>();
+  let guest: { readonly part: NpcViewPart; readonly element: HTMLElement } | null = null;
   let shopSinceMs = 0;
 
   /** Somebody of a newer content still gets a window with the names by convention. */
@@ -207,6 +215,15 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
         } else shop.open(message, false, false);
       },
       setBuyback: (entries) => shop?.setBuyback(entries),
+      showGuest(id, npcId) {
+        const part = views.get(id)!;
+        const takeFocus = mayFocus();
+        dropShop();
+        dropDialogue();
+        guest = { part, element: part.mount(slot, npcId, takeFocus) };
+        dropRestOfClick(guest.element);
+        guest.element.classList.add('is-entering');
+      },
       hide() {
         const { activeElement } = document;
         const focused = activeElement instanceof HTMLElement && slot.contains(activeElement);
@@ -239,7 +256,17 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
     slot.append(element);
   }
 
+  /** The shop, or the guest: what stands in the place of the dialogue. */
   function dropShop(): void {
+    const left = guest;
+    guest = null;
+    left?.element.remove();
+    try {
+      left?.part.unmount();
+    } catch (cause) {
+      // Its fault must not keep the talk open.
+      reportLater(new Error(`view ${left?.part.id} unmount failed: ${String(cause)}`, { cause }));
+    }
     shop?.element.remove();
     shop?.destroy();
     shop = null;
@@ -253,15 +280,18 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
 
   const openWindow = (): { element: HTMLElement; key(event: KeyboardEvent): KeyUse } | null => {
     if (controller.view === 'none' || !options.keysEnabled()) return null;
-    if (controller.view !== 'shop') return dialogue?.window ?? null;
-    const desk = shop;
+    if (controller.view === 'dialogue') return dialogue?.window ?? null;
+    const host = guest;
+    const desk = host
+      ? { element: host.element, key: (event: KeyboardEvent) => host.part.key(event) }
+      : shop;
     return (
       desk && {
         element: desk.element,
         // M4.16: nobody buys by accident, and nobody talks to somebody else behind the shop.
         key(event) {
           // The second of two quick presses on „Obchod“ would buy what the shop opened on.
-          const soon = performance.now() - shopSinceMs < CONFIRM_AFTER_MS;
+          const soon = !host && performance.now() - shopSinceMs < CONFIRM_AFTER_MS;
           if (soon && event.key === 'Enter') return 'used';
           const use = desk.key(event);
           return use === 'pass' && options.confirms(event.code) ? 'used' : use;
@@ -278,9 +308,11 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
       ? dialogue.window.element.getBoundingClientRect()
       : null;
 
-  /** `Esc`: a step back inside, then out of the shop (M4.16: and the talk with it) or the talk. */
+  /** `Esc`: a step back inside, then out of the shop or the guest (M4.16: and the talk with it) or the talk. */
   function escape(): void {
-    if (shop) {
+    if (guest) {
+      if (!guest.part.escape()) controller.close();
+    } else if (shop) {
       if (!shop.escape()) controller.close();
     } else if (dialogue && !dialogue.window.escape()) controller.close();
   }
@@ -302,7 +334,9 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
           rect: dialogueRect,
           left: () =>
             leftInHud(
-              shop?.element ?? (controller.view === 'dialogue' ? dialogue?.window.element : null),
+              shop?.element ??
+                guest?.element ??
+                (controller.view === 'dialogue' ? dialogue?.window.element : null),
             ),
           // Above the dialogue stand the two who talk, not only the own figure, and in the light.
           picture() {
@@ -316,16 +350,22 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
           dims: true,
           coversChat: 'always',
           takesKey: true,
-          // The count field of the shop.
+          // The count field of the shop, a field of the guest.
           hasFocus: () =>
-            (shop?.element ?? dialogue?.window.element)?.contains(document.activeElement) === true,
+            (shop?.element ?? guest?.element ?? dialogue?.window.element)?.contains(
+              document.activeElement,
+            ) === true,
         },
       ],
       escape: [
         inShop(ESCAPE_ORDER.question, 'question'),
         inShop(ESCAPE_ORDER.inside, 'sale_list'),
         inShop(ESCAPE_ORDER.window, 'window'),
-        { order: ESCAPE_ORDER.window, active: () => controller.view === 'dialogue', run: escape },
+        {
+          order: ESCAPE_ORDER.window,
+          active: () => guest !== null || controller.view === 'dialogue',
+          run: escape,
+        },
       ],
       otherIntent: (kind) => {
         if (endsWalk(kind)) controller.otherIntent();
@@ -335,9 +375,15 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
       roomChanged: reset,
       died: reset,
     },
+    registerView(view) {
+      if (views.has(view.id)) throw new Error(`the view "${view.id}" is registered twice`);
+      views.set(view.id, view);
+    },
+    showView: (id, npcId) => views.has(id) && controller.showGuest(id, npcId),
     focusBag() {
       shop?.focusBag();
-      return shop !== null;
+      guest?.part.focusBag();
+      return shop !== null || guest !== null;
     },
     onInventoryDelta: (message) => net.onDelta(message),
     onInventoryRejected: (message) => net.onInventoryRejected(message),

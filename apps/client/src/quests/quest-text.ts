@@ -7,11 +7,13 @@ import {
   questTextKey,
   type ItemCatalog,
   type NpcGuide,
+  type NpcGuideEntry,
   type QuestObjective,
   type QuestText,
   type WorldGuide,
 } from '@ronnage/content-schema';
 import { areaAt, type QuestTask } from '@ronnage/shared';
+import type { Walkers } from '../features/walkers/public';
 import type { MessageParams, Translate } from '../i18n/translator';
 import type { GroundPoint } from '../npc/contracts';
 import { npcsOfZone } from '../npc/npc-guide';
@@ -23,6 +25,8 @@ export interface QuestTextSource {
   npcs: NpcGuide | null;
   world: WorldGuide | null;
   zoneId: () => string;
+  /** M6.5: where somebody who walks is now, null = as in the guide. */
+  personAt?: Walkers['placeOf'];
 }
 
 export class QuestWords {
@@ -74,17 +78,28 @@ export class QuestWords {
     return this.source.t('ui.quests.talk', { name: this.person(npcId) });
   }
 
-  /** Where a person stands, null for somebody who is not in the zone. */
-  whereIs(npcId: string): GroundPoint | null {
+  private entryOf(npcId: string): NpcGuideEntry | undefined {
     const { npcs, zoneId } = this.source;
-    return npcsOfZone(npcs, zoneId()).find((entry) => entry.id === npcId) ?? null;
+    return npcsOfZone(npcs, zoneId()).find(({ id }) => id === npcId);
   }
 
-  /** „Kovář Radim, Lipovec“. */
+  /** M6.5: it goes from place to place. */
+  walks(npcId: string): boolean {
+    return this.entryOf(npcId)?.walk !== undefined;
+  }
+
+  /** Where a person is now, null for somebody who is not in the zone. */
+  whereIs(npcId: string): GroundPoint | null {
+    const entry = this.entryOf(npcId);
+    return entry ? (this.source.personAt?.(npcId) ?? entry) : null;
+  }
+
+  /** „Kovář Radim, Lipovec“; M6.5: for somebody who walks „Posel Bohouš, mezi Lipovcem a Rákosnou“. */
   personAtPlace(npcId: string, key = 'ui.quests.offered_by'): string {
+    const walk = this.entryOf(npcId)?.walk;
     const at = this.whereIs(npcId);
     const npc = this.person(npcId);
-    const place = at ? this.place(at) : '';
+    const place = walk ? this.source.t(walk.nameKey) : at ? this.place(at) : '';
     return place === '' ? npc : this.source.t(key, { npc, place });
   }
 

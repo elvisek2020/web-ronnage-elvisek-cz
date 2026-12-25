@@ -1,7 +1,7 @@
 /**
  * M6.2 (docs/milestones/M6.2.md §11.3, §11.6): deterministic time of day and weather from the wall
  * clock - every client shows the same sky without any server message. Pure; `epochMs` is passed
- * in (callers use `Date.now()`, tests fixed numbers).
+ * in (`WorldContext.clock`, M6.5; the clock of the computer until the server says its time).
  */
 import { WEATHER_KINDS, type WeatherKind } from '@ronnage/content-schema';
 

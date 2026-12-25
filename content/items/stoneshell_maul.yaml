@@ -4,7 +4,7 @@ type: weapon
 slot: right_hand
 rarity: epic
 icon: mace
-visual: asset.weapon_cudgel
+visual: asset.weapon_stoneshell_maul
 classes: [class.warden]
 req_level: 6
 stats: { patk: 17, pdef: 3 }

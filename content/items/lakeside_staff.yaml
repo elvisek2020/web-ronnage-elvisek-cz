@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: uncommon
 icon: staff_rune
-visual: asset.staff
+visual: asset.lakeside_staff
 classes: [class.rune_mage]
 req_level: 10
 stats: { patk: 17, matk: 24 }

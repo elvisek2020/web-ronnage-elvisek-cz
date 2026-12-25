@@ -46,11 +46,13 @@ import {
   type TooltipView,
 } from '../../inventory/tooltip-model';
 import type { CharacterPreviewSubject } from '../../render/character-preview';
+import type { SettingsStore } from '../../settings';
 import { timerFraction, type Timer } from '../../skills/skill-state';
 import { itemArt } from '../art-icon';
 import { el, leftInHud } from '../dom';
 import type { DragLayer, DragPayload } from '../drag';
 import { icon } from '../icons';
+import { withInterfaceToggle } from '../settings/settings-model';
 import { createTooltipHost } from '../inventory/item-tooltip';
 import { createBagView } from './bag-view';
 import {
@@ -99,7 +101,10 @@ export interface CharacterWindowOptions {
   /** The running shared use cooldown, null = ready. */
   cooldown: () => Timer | null;
   createFigure: CreateFigure;
-  figureSubject: () => CharacterPreviewSubject | null;
+  /** `tryOn` = item id the figure wears only for a look (M6.5). */
+  figureSubject: (tryOn: string | null) => CharacterPreviewSubject | null;
+  /** M6.5: the switch at the head place (`interface.hideHead`). */
+  settings: SettingsStore;
   /** The × button (the app closes the window like Esc). */
   close: () => void;
   sounds?: { open(): void; close(): void } | null;
@@ -139,6 +144,8 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   let dead = false;
   /** The selected item follows its instance through equip and unequip. */
   let selected: string | null = null;
+  /** Whether it lay in the bag when the player picked it: what was just taken off is not tried on, or it would never look off. */
+  let pickedInBag = false;
   let pointed: string | null = null;
   let dragged: InventoryEntry | null = null;
   let rovingBag = bagSlotKey(0);
@@ -151,7 +158,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
 
   const hooks: SlotHooks = {
     select: (key) => {
-      selected = model.at(key)?.instanceId ?? null;
+      pick(model.at(key));
       refresh();
     },
     primary: (key) => runPrimary(key),
@@ -175,7 +182,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       const intent = bagDrop(key);
       const entry = dragged;
       if (!intent || !entry || !canAct()) return;
-      selected = entry.instanceId;
+      pick(entry);
       if (intent.kind === 'move') net.move(intent.from, intent.to);
       else if (intent.kind === 'unequip') net.unequip(intent.slot, intent.toSlot);
     },
@@ -187,7 +194,11 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     hooks,
     drag: options.drag,
     createFigure: options.createFigure,
-    subject: options.figureSubject,
+    subject: () => options.figureSubject(triedOn()?.id ?? null),
+    toggleHead: () => {
+      const now = options.settings.get();
+      options.settings.set(withInterfaceToggle(now, 'hideHead', !now.interface.hideHead));
+    },
     drop: () => dropOnFigure(),
     dropped: () => {
       if (dragged) perform('equip', dragged);
@@ -267,7 +278,22 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
 
   const itemOf = (entry: InventoryEntry | undefined): ItemCatalogEntry | undefined =>
     entry && catalog ? catalogItem(catalog, entry.itemId) : undefined;
+  const pick = (entry: InventoryEntry | undefined) => {
+    selected = entry?.instanceId ?? null;
+    pickedInBag = entry !== undefined && bagIndexOf(entry.slot) !== null;
+  };
   const selectedEntry = () => (selected === null ? undefined : model.byInstance(selected));
+  /**
+   * M6.5: the selected thing lies in the bag and belongs on the body: the figure tries it on, also above its level. Never a
+   * thing of another class: there is no such picture on this one, and never what the player has just taken off.
+   */
+  const triedOn = (): ItemCatalogEntry | null => {
+    if (!pickedInBag) return null;
+    const entry = selectedEntry();
+    const item = itemOf(entry);
+    if (!entry || !item || item.slot === null || bagIndexOf(entry.slot) === null) return null;
+    return item.classes === null || item.classes.includes(options.classId) ? item : null;
+  };
   const canAct = () => !dead && !net.busy;
   const barEntryOf = (entry: InventoryEntry) =>
     bagIndexOf(entry.slot) === null ? null : options.hotbar.entryOf(entry.itemId);
@@ -276,7 +302,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
 
   function perform(action: ItemAction, entry: InventoryEntry): void {
     if (!canAct()) return;
-    selected = entry.instanceId;
+    pick(entry);
     const item = itemOf(entry);
     if ((action === 'equip' || action === 'use') && item) {
       const reason = unusableReason(item, options.viewer());
@@ -437,6 +463,9 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     }
     panel.classList.toggle('character-window--busy', busy);
     panel.classList.toggle('character-window--dead', dead);
+    const tried = triedOn();
+    equipment.showTryOn(tried && t(tried.nameKey));
+    equipment.setHeadHidden(options.settings.get().interface.hideHead);
     equipment.refreshFigure();
     showPointed();
     syncCooldown();
@@ -575,6 +604,12 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   }
 
   const unsubscribe = model.subscribe(refresh);
+  let headHidden = options.settings.get().interface.hideHead;
+  const unsubscribeSettings = options.settings.subscribe((next) => {
+    if (next.interface.hideHead === headHidden) return;
+    headHidden = next.interface.hideHead;
+    refresh();
+  });
 
   return {
     element,
@@ -615,6 +650,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     resetFigure: () => equipment.resetFigure(),
     destroy() {
       unsubscribe();
+      unsubscribeSettings();
       this.close();
       if (busyTimer) clearTimeout(busyTimer);
       if (glowTimer) clearTimeout(glowTimer);

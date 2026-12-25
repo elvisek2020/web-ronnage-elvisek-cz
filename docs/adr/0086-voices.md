@@ -1,0 +1,66 @@
+# ADR 0086: Namluvené pozdravy obyvatel a licence nekomerčního díla
+
+- Stav: přijato (M6.5, 24. 12. 2026)
+- Souvisí: [ADR 0014](0014-asset-pipeline-licensing.md) (licence a pipeline), [0013](0013-client-shell-settings-audio.md) (zvuk), [0049](0049-npcs-dialogue.md) (rozhovory), [docs/assets.md](../assets.md#hlasy-obyvatel-m65)
+
+## Kontext
+
+Lidé ve světě mají jen psané texty. Majitel projektu chtěl, aby mluvili, zkusil hlas Vesny a 24. 12. 2026 schválil 99 pozdravů 42 lidí. Nahrávky vznikly
+v modelu Eleven v4 přes službu OpenArt. Její podmínky (bod 4.1) si na výstup nedělají nárok, komerční užití ale dovolují až od tarifu Plus; projekt má Starter.
+Totéž platí pro malované ikony, portréty a povrchy výbavy, které do té doby nesly jen „vlastní dílo, práva vyhrazena“.
+
+## Rozhodnutí
+
+1. **Mluví se jen pozdrav** (`first`, `again`, `after`, od 25. 12. 2026 i `road`), jedna nahrávka na textový klíč, předem vyrobená. Za hry se nic negeneruje ani neposílá ven.
+2. **Namluvená slova jsou jeden nepřerušený kus textu, který je na obrazovce**, nikdy jiná slova. Psaný text je tak titulek, hlas a text si nemůžou
+   odporovat a po změně textu se zastaralá nahrávka najde sama: hlídá to test pipeline nad `recipes/voices.yaml` a `content:check` nad `content/voices.yaml`.
+   Na koncové znaménko se nehledí, tři pozdravy končí uprostřed věty. Chybějící nahrávka není chyba, člověk prostě mlčí.
+3. **Klip je přesně ten výřez, který majitel slyšel a schválil.** Střihy (v ms) drží `tools/asset-pipeline/recipes/voices.yaml`. Nástroj je jen srovná na
+   stejnou hlasitost jedním násobkem a zakóduje: žádný limiter, ozvěna ani úprava barvy.
+4. **Hlasitost −22,5 LUFS** (jeden kanál, z obou reproduktorů je slyšet jako −19,5), špička nejvýš −1,5 dBTP. Návrh počítal s −16 LUFS: na to by se
+   93 z 99 klipů musely stlačit špičky a schválený zvuk by se změnil. Hudbu pod hlasem klient ztlumí, takže hlas vyniká i tak. Klip, kterému by špička i tak
+   přelezla, je tišší přesně o to, co potřebuje, nejvýš o 1 dB (dodatek 25. 12.).
+5. **AAC-LC v `.m4a`, mono, 44,1 kHz, 64 kbit/s, jediný formát.** Přehraje ho každý prohlížeč včetně Safari; Ogg Opus umí `decodeAudioData` v Safari až od
+   verze 18.4 a druhý formát by jen zdvojil soubory. Kóduje `afconvert`, který je v každém macOS; měření hlasitosti (ITU-R BS.1770), pauzy a střih jsou vlastní
+   výpočet (`pcm.ts`). Čas, který kodér do souboru zapisuje, nástroj nuluje, aby stejný vstup dal stejné bajty. ffmpeg ani jiná závislost není potřeba, CI
+   jen porovnává otisky.
+6. **Nové id licence `LicenseRef-RonnAge-NC`** = vlastní dílo vyrobené službou, která dovoluje jen nekomerční užití; jen s `own: true`, nikdy CC0. Mají ho hlasy,
+   malované ikony, portréty, výbava a zbraně. Povrchy oken kreslí vlastní skript, zůstává jim `LicenseRef-RonnAge`.
+7. **Hlasy jsou umělé a hra to řekne.** Vznikly z hotových hlasů knihovny služby; projekt žádný hlas neklonoval a o napodobení skutečného člověka nežádal. Jména použitých
+   hlasů, tarif a SHA-256 nahrávek jsou v `content/licenses/ronnage-voices.txt`. Řádek „Hlasy: umělé hlasy Eleven v4 přes OpenArt, žádný skutečný herec“
+   je v „O hře“ (`ui.about.authors.voices`).
+8. **Pozdrav je přídavek, nikdy překážka** ([client-voice.md](../modules/client-voice.md)). Hraje jen klient, server o něm neví. Jeden hlas naráz, bez fronty; konec rozhovoru ho
+   utne, stejný člověk pozdraví nahlas nejdřív za minutu, klip, který nestihne přijít do 400 ms, nezazní. Klipy se stahují, až když je člověk do 14 m, a se
+   ztlumenými hlasy vůbec. Hudba a okolí pod hlasem ustoupí vlastními uzly, posuvníky hráče se nehýbají.
+
+## Zvažované možnosti
+
+- **Jiná, kratší slova než v textu:** přirozenější, ale hráč by četl něco jiného, než slyší, a změnu textu by nic nepohlídalo.
+- **Hlas generovaný za hry:** cena, zpoždění, data hráčů ven a nikdo by ho předem neslyšel.
+- **Nechat `LicenseRef-RonnAge`:** neřekl by, že výstup nejde použít komerčně.
+
+## Dodatek 25. 12. 2026: pozdrav na cestě
+
+Lidé, kteří chodí ([ADR 0085](0085-people-of-the-road-and-the-watch.md)), mají vlastní pozdrav `road` pro setkání mezi dvěma zastávkami. Platí pro něj totéž co pro
+ostatní: jeden kus textu na obrazovce, jeden hlas, minuta mezi pozdravy téhož člověka bez ohledu na místo. Seznam pozdravů je na jediném místě
+(`VOICE_GREETINGS`), berou ho kontrola obsahu, recept nahrávek i katalog klienta.
+
+## Dodatek 25. 12. 2026: čtrnáct nových lidí
+
+Lidé z cest a stráží mají portrét i hlas: 47 pozdravů (42 a 5 na cestě) stejnými hlasy knihovny jako ostatní, dohromady 146 klipů 56 lidí.
+
+- Majitel je poslechl a schválil 25. 12. 2026, bod 3 platí i pro ně; otisk `APPROVED` v `voices.test.ts` kryje všechny.
+- **Špička nad limitem = tišší klip.** Dva nové klipy by při −22,5 LUFS přelezly −1,5 dBTP (o 0,1 a 0,6 dB). Limiter by změnil zvuk a tišší celek kvůli dvěma
+  klipům by změnil i 99 schválených. Proto je jen ten klip tišší přesně o to, co špička potřebuje, nejvýš o 1 dB. Větší rozdíl je chyba
+  a chce jinou nahrávku.
+- Strop všech klipů je 5 MB místo 4 MB.
+
+## Důsledky
+
+- **Než hra začne vydělávat,** musí všechno s `LicenseRef-RonnAge-NC` dostat jiný tarif, nebo náhradu; najde to jedno hledání v `content/assets.yaml`. Jestli vyšší
+  tarif platí i na starší výstup, podmínky neříkají. Stejného původu jsou i obrázky `art/title.webp` a `art/lobby.webp` (M4.4), které v manifestu nejsou.
+- Hlas stojí při výchozích hlasitostech 8–9 dB nad ztlumenou hudbou, v Lipovci s tišší skladbou 14,5 dB (změřeno). Nová hudba = změřit znovu.
+- Klipy mají 4,6 MB (celá hra 37,1 ze 40 MB), skupina `lazy`: první vstup se nezměnil a nic je nestahuje do zásoby.
+- Změna namluvené části textu = nová nahrávka, nebo odebrat řádek z `recipes/voices.yaml` i `content/voices.yaml`.
+- Surové nahrávky zůstávají v `assets/vendor/voices/` mimo repozitář. Bez nich nejde klipy vyrobit znovu, stejně jako u ostatních archivů.
+- Výchozí hlasy ElevenLabs (mezi nimi Jessica) končí 31. 12. 2026. Pozdější oprava Vesny, Nely, Zory nebo Milady by mohla znamenat jiný hlas pro všechny čtyři, proto je lepší poslechnout 47 nových klipů do té doby.

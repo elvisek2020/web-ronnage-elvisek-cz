@@ -1,0 +1,4 @@
+# M6.5: the required keys of cs.people.yaml; none of them is part of the broken cases.
+ui.walkers.on_the_way: x
+ui.walkers.walked_on: x
+error.npc.walking_on: x

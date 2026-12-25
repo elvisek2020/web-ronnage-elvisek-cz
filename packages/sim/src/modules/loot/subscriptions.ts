@@ -184,4 +184,8 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
   bus.on('npc.dialogue', ({ entity, first }) => {
     if (first) cancel(entity);
   });
+  // M6.5: … or to open the chests beside a keeper.
+  bus.on('npc.chest_opened', ({ entity, first }) => {
+    if (first) cancel(entity);
+  });
 }

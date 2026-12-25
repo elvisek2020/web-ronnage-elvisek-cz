@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: epic
 icon: robe
+look: ashen
 classes: [class.rune_mage]
 req_level: 16
 stats: { pdef: 14, matk: 9, mdef: 19, max_mp: 64 }

@@ -34,6 +34,8 @@ export interface QuestTarget {
   ready: boolean;
   /** M4.18: the rare creature of a hunt stands there now (star on the maps, moves on). */
   rare?: true;
+  /** M6.5: somebody who walks: the place was right when it was asked for. */
+  npc?: string;
 }
 
 /** M4.18 (docs/milestones/M4.18.md §4): a running quest that waits for a rare creature. */

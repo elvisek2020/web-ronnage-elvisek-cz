@@ -43,7 +43,7 @@ Metody `WorldAtlas`: `open/close/isOpen`, `setSelf(x, z, heading)`, `setDiscover
 místa)`, `setNearWaystone(id|null)`, `refreshFog()`, `baseCanvas()`, `dispose()`; přidané
 `ready` (promise po dokreslení), `painted`, `baseVersion`, `setFog`, `setDots`, `setPin`,
 `setSelfLevel(úroveň, pásma?)`, `focusSelf()`; M4.15 `setDestination(bod|null)` a `showNotice(text)`
-(zpráva uvnitř mapy, která zakrývá oznámení HUD); M4.17 `setRights(práva)` a `setFog(mlha, plynule?)`; `setCharacters(postavy)` pro správce.
+(zpráva uvnitř mapy, která zakrývá oznámení HUD); M4.17 `setRights(práva)` a `setFog(mlha, plynule?)`; `setCharacters(postavy)` pro správce; M6.5 `setPeople(lidé)`.
 
 ## Malování (`atlas-paint.ts`, čisté, testované)
 
@@ -163,7 +163,8 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
 - Lidé (M6, `WorldAtlasOptions.people`): od přiblížení 2× (`PERSON_MIN_ZOOM`) v prozkoumaných místech
   kotouč s kresbou role, popisek jméno a role; v legendě „Lidé a obchody“ s nejčastější kresbou. Popisek objeveného kamene
   vypíše, koho tam najdeš (do 40 m, `peopleAt`). Kotouče uhnou šipce, kamenům a sobě (`spreadPeople`); jméno
-  osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. V super režimu se postava poslaná na člověka, kámen nebo ruinu zastaví vedle (`npc/map-walk.ts`, M6.1).
+  osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. Kdo chodí (M6.5), je na mapě tam, kde právě je (`setPeople` dvakrát za vteřinu), jen
+  v prozkoumaných místech, a v bublině má „na cestě do: …“; místo z „Ukázat na mapě“ jde s ním. V super režimu se postava poslaná na člověka, kámen nebo ruinu zastaví vedle (`npc/map-walk.ts`, M6.1).
 - Totemy síně slávy (z mapy, `fame/totems.ts`): kotouč se sloupkem a třemi puntíky (`ui/nav/totem-mark.ts`) od stejného přiblížení jako lidé, uhýbají si navzájem, v bublině
   „Síň slávy“. Člověk vedle má v bublině přednost. Na minimapě jen uvnitř kruhu.
 - Mlha: buňky 8 m jako nevymalovaný papír s měkkými okraji.

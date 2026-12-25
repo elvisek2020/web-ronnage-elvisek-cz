@@ -1,0 +1,10 @@
+# M6.5 (docs/milestones/M6.5.md §3.5, ADR 0084): the clothes on the figure. The loader merges this file with cs.yaml.
+# Required keys: tools/content-build/src/armour-i18n-keys.ts. Informal, gender-neutral.
+ui.armour:
+  # Eye at the head slot of the window „Postava“ and a switch in the settings (`interface.hideHead`).
+  hide_head: Skrýt přilbu nebo kápi
+  hide_head_hint: Ostatní tě uvidí bez pokrývky hlavy. Obrana ti zůstává.
+  # A piece selected in the bag, shown on the figure of that window only.
+  try_on: 'Zkoušíš: {name}'
+  # Under the colours of the cloth when a character is made.
+  dye_hint: Barva košile, kápě a kalhot základního oblečení. Zbroje mají vlastní barvy.

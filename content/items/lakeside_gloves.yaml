@@ -5,6 +5,7 @@ type: armor
 slot: hands
 rarity: uncommon
 icon: gloves
+look: lakeside
 req_level: 10
 stats: { pdef: 5, matk: 5, mdef: 4, atk_speed_pct: 4 }
 price: 530

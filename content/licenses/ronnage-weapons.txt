@@ -1,0 +1,22 @@
+Pack: weapons, staffs and foci of RonnAge and the shell shield (two atlases, 34 models)
+Author: RonnAge (own work of the project, not a download)
+Made: 2026-12-24 by the project's own modelling code (tools/wardrobe). The shapes are own geometry, the
+  surfaces are cut from the project's own paintings of the item icons, generated for this project with
+  OpenArt (https://openart.ai/) on the project owner's account
+License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
+Statement: These files were made for RonnAge and ship only as part of the game. They are not released
+  under a public licence; only the project owner can decide otherwise.
+Limit: the OpenArt plan of the paintings (Starter) allows its output for non-commercial purposes only, by
+  the project owner's note of 2026-12-23. That fits a free game. Before the game earns money the painted
+  surfaces need another plan or new pictures.
+Source files: the paintings are not in the repository; folder/name and sha256 of every used sheet are
+  listed below. The list is written by `pnpm assets:wardrobe`, the text above by hand.
+
+sha256: 1634e9bc8ddfae064cfcac2963cd9a46b07f4ad79cc9be0c96b756ee8fe9f490  icons-2026-12-22/raw/armor1.png
+sha256: 02cf1bd5fca2c2ec8d9681eb3f7a4e09a5e878f3773e734f0c620f2a227877d1  icons-2026-12-22/raw/beacon.png
+sha256: 8a75849fe5477189376f7a5ce5800c5c44414a6f7261a168df8366875d05e44f  icons-2026-12-22/raw/guild.png
+sha256: b048d9ff0fecf952e77cebfba17618ac67019cfea7590a0b263aa744a3bdde96  icons-2026-12-22/raw/highland.png
+sha256: 575f759e2ee65f4f791ea09546f0a6c838858fd5741ceb6a8873aec2e67a9135  icons-2026-12-22/raw/items_misc2.png
+sha256: 0fd0142f3e8036c9747562bec239515211fb85c19137e16093204051b1bddb56  icons-2026-12-22/raw/lakeside.png
+sha256: 3dfd914514f1f652bcb3a911239c61357e69eed69651879fdf772eb3ec8f6152  icons-2026-12-22/raw/misc1.png
+sha256: 18a2cf078257efbdc712d71c3d771c07d8d18551daa2d81d441af9b66612d831  icons-2026-12-22/raw/weapons.png

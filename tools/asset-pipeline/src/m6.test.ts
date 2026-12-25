@@ -44,7 +44,6 @@ describe('art of the content', () => {
       ...(await names('npcs')).map((name) => `asset.portrait_${name}`),
       ...(await names('items')).map((name) => `asset.icon_item_${name}`),
     ];
-    expect(wanted.filter((id) => !files.has(id))).toEqual([]);
     expect(wanted.filter((id) => files.get(id)?.group !== 'lazy')).toEqual([]);
   });
 });

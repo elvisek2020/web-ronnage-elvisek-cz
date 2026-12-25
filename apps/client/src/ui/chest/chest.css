@@ -1,0 +1,527 @@
+/*
+ * M6.5 (ADR 0083, docs/modules/client-chest.md): the window of the chests. Frame, columns, cells and the leaf are those of the trade
+ * window (`../shop/shop.css`, every element carries its classes), so both look and shrink alike; here is only what differs:
+ * the tools over the chest, its money, dropping, a room for two grids under each other, and places for a finger.
+ */
+.rl-frame.chest-window {
+  grid-template-columns: minmax(0, 1.12fr) minmax(260px, 0.8fr) minmax(0, 1fr);
+}
+
+/* --- over and under the chest ------------------------------------------------------------------------------ */
+.chest-tools {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: stretch;
+  padding: 8px 10px 4px;
+}
+.chest-tools .rl-btn {
+  min-height: 34px;
+  padding-block: 0.2em;
+}
+.chest-search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 0.45em;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 34px;
+  padding-left: 0.6em;
+  border: 1px solid var(--rl-line-2);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 42%);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 60%);
+  color: var(--rl-fg-3);
+  cursor: text;
+}
+.chest-search:focus-within {
+  border-color: var(--rl-gold);
+  color: var(--rl-gold);
+}
+.chest-search input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--rl-fg);
+  font: inherit;
+  /* Smaller letters make Safari on a phone zoom the whole page. */
+  font-size: 16px;
+}
+.chest-search input::placeholder {
+  color: var(--rl-fg-3);
+  opacity: 1;
+}
+.chest-search__wipe {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: 34px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rl-fg-2);
+  cursor: pointer;
+}
+.chest-search__wipe:hover {
+  color: #fff1c9;
+}
+.chest-search__wipe[hidden] {
+  display: none;
+}
+.chest-search__wipe .rl-icon {
+  width: 1em;
+  height: 1em;
+}
+.chest-rule {
+  display: flex;
+  flex: none;
+  gap: 0.55em;
+  align-items: center;
+  margin: 4px 10px 2px;
+  padding: 0.35em 0.7em;
+  border-left: 3px solid var(--rl-bronze);
+  background: rgb(241 214 142 / 9%);
+  color: #e9ddbf;
+  line-height: 1.22;
+}
+.chest-rule[hidden] {
+  display: none;
+}
+.chest-rule .rl-icon {
+  color: var(--rl-gold);
+}
+.chest-gold {
+  display: flex;
+  flex: none;
+  gap: 0.8em;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  margin: auto 10px 9px;
+  padding: 0.2em 0.8em;
+  border: 1px solid var(--rl-line-2);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2c2d2e, #151618);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
+  color: var(--rl-fg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chest-gold[hidden] {
+  display: none;
+}
+.chest-gold .rl-money {
+  color: #f7e0a0;
+  font-size: 1.15em;
+}
+.chest-gold:hover {
+  border-color: var(--rl-gold);
+  background: linear-gradient(180deg, #423923, #1c1810);
+}
+.chest-gold[aria-pressed='true'] {
+  border-color: var(--rl-gold);
+  background: linear-gradient(90deg, rgb(230 190 100 / 13%), rgb(230 190 100 / 30%));
+  box-shadow: inset -4px 0 0 var(--rl-gold);
+}
+.chest-quick {
+  display: flex;
+  gap: 8px;
+}
+.chest-quick .rl-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.5em;
+}
+.chest-quick .rl-btn__label {
+  line-height: 1.12;
+  white-space: normal;
+  text-wrap: balance;
+}
+.chest-quick .rl-btn__amount {
+  color: var(--rl-gold);
+}
+
+/* --- places ---------------------------------------------------------------------------------------------------- */
+.chest-window .shop-cell {
+  transition: opacity 0.12s;
+}
+.chest-window .shop-cell.is-dim {
+  opacity: 0.22;
+}
+.chest-window .shop-cell.is-waiting {
+  opacity: 0.45;
+}
+/* Fewer places since an update: what lies here can only go out. */
+.chest-window .shop-cell.is-above .rl-slot {
+  border-style: dashed;
+  border-color: var(--rl-down);
+}
+.chest-window .shop-cell.is-target .rl-slot {
+  box-shadow:
+    0 0 0 2px var(--rl-linden),
+    0 0 14px rgb(169 194 93 / 75%);
+}
+.chest-window .rl-tab.is-target,
+.chest-grid.is-target {
+  background: rgb(169 194 93 / 16%);
+  box-shadow: inset 0 0 0 2px var(--rl-linden);
+}
+.is-dragging-thing .shop-cell__need {
+  opacity: 0;
+}
+/* A grid higher than its window: a finger up and down scrolls it, to the side it takes the thing along. */
+.chest-grid.is-long .shop-cell {
+  touch-action: pan-y;
+}
+
+/* --- the leaf ------------------------------------------------------------------------------------------------------ */
+.chest-paper .deal-item {
+  flex-direction: column;
+  gap: 0.55em;
+  padding-top: 6px;
+  text-align: center;
+}
+.chest-paper .deal-item .rl-slot--hero {
+  width: 106px;
+  height: 106px;
+}
+.chest-paper .rl-empty {
+  min-height: 0;
+}
+.chest-text {
+  margin: 0.7em 0 0;
+  color: var(--rl-ink-2);
+  text-align: center;
+  text-wrap: balance;
+}
+.chest-stats caption {
+  padding-bottom: 0.25em;
+  color: var(--rl-ink-2);
+  font-size: var(--fs-s);
+  text-align: left;
+}
+.chest-stats .deal-delta {
+  width: 3.6em;
+}
+.chest-paper .deal-qty[hidden] {
+  display: none;
+}
+.chest-paper .deal-qty__quick button {
+  padding: 0 0.8em;
+}
+.chest-why {
+  min-height: 2.4em;
+}
+.chest-why__usual {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+}
+.chest-paper--gold .deal-qty__step input {
+  width: 96px;
+}
+.chest-money {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1em;
+  align-items: center;
+  padding-top: 8px;
+}
+.chest-money .rl-slot--hero {
+  width: 106px;
+  height: 106px;
+}
+.chest-sums {
+  align-self: stretch;
+  flex: 1;
+  margin: 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.chest-sums > div {
+  display: flex;
+  align-items: center;
+  padding: 0.35em 0;
+  border-bottom: 1px solid var(--rl-ink-line);
+}
+.chest-sums dt {
+  white-space: nowrap;
+  color: var(--rl-ink-2);
+}
+.chest-sums dd {
+  display: flex;
+  gap: 0.35em;
+  align-items: center;
+  margin: 0 0 0 auto;
+  font-size: 1.1em;
+  font-weight: 700;
+}
+.chest-sums .chest-sums__all {
+  margin-left: 0.9em;
+}
+.chest-sums__all button {
+  min-width: 44px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 0.6em;
+  border: 1px solid rgb(74 55 28 / 45%);
+  border-radius: 4px;
+  background: none;
+  color: var(--rl-ink);
+  font: 400 var(--fs) / 1 var(--rl-text);
+  cursor: pointer;
+}
+.chest-sums__all button:hover:not([aria-disabled='true']) {
+  background: rgb(90 66 30 / 16%);
+}
+.chest-sums__all button[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* --- rooms ------------------------------------------------------------------------------------------------------------- */
+/* Two names with their counts stay on one line. */
+@container rl-room (max-width: 1240px) {
+  .chest-window .rl-tab {
+    gap: 0.3em;
+    padding-inline: 0.35em;
+    font-size: 0.92em;
+  }
+  .chest-window .rl-tab__count {
+    padding-inline: 0.35em;
+  }
+}
+@container rl-room (max-height: 620px) {
+  .chest-paper .deal-item {
+    flex-direction: row;
+    gap: 0.9em;
+    text-align: left;
+  }
+  .chest-paper .deal-item .rl-slot--hero {
+    width: 60px;
+    height: 60px;
+  }
+  .chest-money {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .chest-money .rl-slot--hero {
+    width: 60px;
+    height: 60px;
+  }
+  .chest-text {
+    text-align: left;
+  }
+  .chest-window .shop-worn {
+    display: none;
+  }
+}
+@container rl-room (max-width: 1000px) {
+  .rl-frame.chest-window {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  }
+  .chest-window .shop-bag__head {
+    display: none;
+  }
+  .chest-tools {
+    padding: 5px 8px 2px;
+  }
+  .chest-quick {
+    padding: 5px 8px 6px;
+  }
+  .chest-gold {
+    min-height: 34px;
+    margin: 4px 8px 6px;
+  }
+  .chest-paper .chest-why {
+    min-height: 0;
+  }
+  /* Over the bag nothing else says which of the two chests is meant. */
+  .chest-window .deal-kind {
+    display: block;
+  }
+}
+@container rl-room (min-width: 1001px) and (max-width: 1299px) and (max-height: 620px) {
+  .chest-money .rl-slot--hero {
+    display: none;
+  }
+}
+/* The whole chest and the whole bag without scrolling; a finger needs bigger places. */
+@container rl-room (min-width: 1100px) and (max-width: 1299px) {
+  .chest-window:not(.is-touch) .shop-wares .shop-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .chest-window:not(.is-touch) .shop-bag .shop-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container rl-room (min-width: 1240px) and (max-width: 1299px) {
+  .chest-window:not(.is-touch) .shop-wares .shop-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .chest-window:not(.is-touch) .shop-bag .shop-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+/* --- a finger ------------------------------------------------------------------------------------------------------------ */
+/* Nothing to press is lower than 44 px on the screen, whatever the size of the interface. The keys of a keyboard are of no use. */
+.chest-window.is-touch {
+  --tap: max(36px, calc(44px / var(--ui-scale, 1)));
+}
+.is-touch .rl-tab,
+.is-touch .chest-search,
+.is-touch .chest-gold,
+.is-touch .chest-tools .rl-btn,
+.is-touch .chest-quick .rl-btn,
+.is-touch .deal-actions .rl-btn {
+  min-height: var(--tap);
+}
+.is-touch .rl-close,
+.is-touch .chest-search__wipe,
+.is-touch .deal-qty__step button,
+.is-touch .deal-qty__quick button,
+.is-touch .chest-sums__all button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.is-touch
+  .deal-qty
+  :is(.deal-qty__step, .deal-qty__step input, .deal-qty__quick, .deal-qty__quick button) {
+  flex: 1 1 auto;
+}
+.is-touch .shop-keys,
+.is-touch .rl-key {
+  display: none;
+}
+@container rl-room (max-width: 1299px) {
+  .is-touch .shop-wares .shop-grid,
+  .is-touch .shop-bag .shop-grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(44px, var(--tap)), 1fr));
+  }
+}
+/* A tablet held upright: the chest and the leaf above, the bag in the whole width below. */
+@container rl-room (min-width: 561px) and (max-width: 1000px) and (min-height: 760px) {
+  .rl-frame.chest-window {
+    --slot: 46px;
+    grid-template:
+      'head head' auto 'strip deal' auto 'wares deal' minmax(0, 1fr) 'bag bag' auto / minmax(
+        0,
+        1.3fr
+      )
+      minmax(0, 1fr);
+    max-height: 1010px;
+    margin-block: auto 0;
+  }
+  .chest-window .shop-wares.shop-wares,
+  .chest-window .shop-bag.shop-bag {
+    display: flex;
+  }
+  .chest-window .shop-bag {
+    grid-area: bag;
+    margin-top: 12px;
+    border-radius: 4px;
+  }
+  .chest-window.chest-window .shop-bag .shop-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    padding-inline: 5%;
+  }
+  .chest-window .shop-bag__head {
+    position: static;
+    display: flex;
+    min-height: 34px;
+    padding: 5px 10px 2px 12px;
+  }
+  .chest-window .shop-bag__head :is(h3, .shop-bag__count) {
+    display: block;
+  }
+  .chest-window .shop-tab--bag {
+    display: none;
+  }
+  .chest-window .rl-tab {
+    padding-inline: 0.85em;
+    font-size: 1em;
+  }
+}
+/* Three tabs over a narrow chest: only the open one counts its places, a search counts on all of them. */
+@container rl-room (max-width: 860px) and (max-height: 759px) {
+  .chest-window:not([data-search]) .rl-tab[aria-selected='false'] .rl-tab__count {
+    display: none;
+  }
+}
+/* The width of a phone: the chest above, the leaf under it. */
+@container rl-room (max-width: 560px) {
+  .rl-frame.chest-window {
+    grid-template:
+      'head' auto 'strip' auto 'wares' minmax(0, 1.25fr) 'deal' minmax(0, 1fr)
+      / minmax(0, 1fr);
+  }
+  .chest-window .shop-quip,
+  .chest-window .rl-pennant,
+  .chest-window .deal-paper::before {
+    display: none;
+  }
+  .chest-window .shop-head__who {
+    flex: 1;
+    min-width: 0;
+  }
+  .chest-window .rl-title {
+    overflow: hidden;
+    font-size: 1.05em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chest-window .rl-tab {
+    padding-inline: 0.3em;
+    font-size: 0.86em;
+  }
+  .chest-window .shop-deal {
+    margin: 10px 0 0;
+  }
+  .chest-paper .deal-item {
+    flex-direction: row;
+    text-align: left;
+  }
+  .chest-paper .deal-item .rl-slot--hero {
+    width: 60px;
+    height: 60px;
+  }
+  .chest-money .rl-slot--hero {
+    display: none;
+  }
+}
+/* A phone held flat: every row of things counts, and the money scrolls whole. */
+@container rl-room (max-height: 330px) {
+  .chest-window .shop-quip,
+  .chest-window .chest-tools,
+  .chest-window .deal-kind,
+  .chest-money .rl-slot--hero {
+    display: none;
+  }
+  .chest-window .shop-head {
+    margin-bottom: 9px;
+  }
+  .chest-window .shop-purse {
+    margin-left: auto;
+  }
+  .chest-paper--gold > .rl-paper__body {
+    overflow-y: auto;
+  }
+  .chest-paper--gold > .rl-paper__body > * {
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chest-window .shop-cell {
+    transition: none;
+  }
+}

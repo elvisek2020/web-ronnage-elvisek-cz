@@ -56,9 +56,14 @@ export const BUYBACK_ENTRY_ID_PATTERN = /^[0-9]{1,16}-[0-9]{1,2}$/;
 /**
  * C->S `npc_interact`: walk to the NPC when needed (a `path` echoing `seq`, like a loot approach)
  * and open its dialogue. Answered by `npc_dialogue` (at once or on arrival) or `npc_rejected`.
- * `seq` comes from the movement intent counter.
+ * `seq` comes from the movement intent counter. `open: 'chest'` (M6.5) = a click on the chest beside a keeper: straight
+ * to the chests, without the talk; a person without a chest ignores it.
  */
-export const NpcInteractSchema = z.strictObject({ npcId: NpcRef, seq: IntentSeq.optional() });
+export const NpcInteractSchema = z.strictObject({
+  npcId: NpcRef,
+  seq: IntentSeq.optional(),
+  open: z.literal('chest').optional(),
+});
 /**
  * C->S `npc_choose`: pick a visible option of the shown node. `goto` answers with the next
  * `npc_dialogue`, `shop` with `shop_open`, `end` with `npc_closed`; a stale node, an unknown or
@@ -128,7 +133,8 @@ export const NPC_CLIENT_MESSAGE_RATE_LIMITS = {
 } as const satisfies Record<keyof typeof NPC_CLIENT_MESSAGE_SCHEMAS, number>;
 
 /** What an option does (content `DialogueOption.kind`; the client picks icon and place by it). */
-export const DIALOGUE_OPTION_KINDS = ['goto', 'shop', 'end'] as const;
+// M6.5: `chest` opens the chests of the character and of the account (chest.ts).
+export const DIALOGUE_OPTION_KINDS = ['goto', 'shop', 'end', 'chest'] as const;
 export type DialogueOptionKind = (typeof DIALOGUE_OPTION_KINDS)[number];
 
 export interface DialogueOptionView {
@@ -155,7 +161,8 @@ export interface NpcDialogueMessage {
  * - `attacked`: the character was hit (also a miss) or got a hostile effect;
  * - `action`: own auto-attack, own hostile skill or waystone travel;
  * - `died`: the character died;
- * - `cancelled`: the server ended it (takeover, reconnection, linger, maintenance).
+ * - `cancelled`: the server ended it (takeover, reconnection, linger, maintenance);
+ * - `walked_on`: M6.5, somebody on the road was held for too long and went on.
  */
 export const NPC_CLOSE_REASONS = [
   'ended',
@@ -164,6 +171,7 @@ export const NPC_CLOSE_REASONS = [
   'action',
   'died',
   'cancelled',
+  'walked_on',
 ] as const;
 export type NpcCloseReason = (typeof NPC_CLOSE_REASONS)[number];
 
@@ -189,6 +197,8 @@ export const NPC_REJECT_REASONS = {
   /** Channelling a waystone jump. */
   travelling: { i18nKey: 'error.npc.travelling' },
   dead: { i18nKey: 'error.you_are_dead' },
+  /** M6.5: on the road and not to be stopped for a while (at a stop it can always be talked to). */
+  walking_on: { i18nKey: 'error.npc.walking_on' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type NpcRejectReason = keyof typeof NPC_REJECT_REASONS;
 

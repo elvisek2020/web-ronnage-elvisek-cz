@@ -6,6 +6,7 @@ import { fakeEnvironment } from '../world/fake-environment';
 import { atmosphereOf, createAtmosphere, linearFogReach } from './atmosphere';
 import { fakeAtmosphere } from './fake-atmosphere';
 import { heightFogUniforms } from './height-fog';
+import { timeOfDayAt } from './world-time';
 
 const LOW = {
   ...DEFAULT_RENDER_QUALITY,
@@ -67,6 +68,18 @@ describe('day-cycle atmosphere (M6.2 §11)', () => {
     expect(atmosphere.uniforms.uSunDirection.value.y).toBeGreaterThan(0.8);
     const offset = sun!.position.clone().sub(sun!.target.position).normalize();
     expect(offset.y).toBeGreaterThan(Math.sin((6.9 * Math.PI) / 180));
+  });
+
+  it('shows the hour of the time it is given, without one that of the computer (M6.5)', () => {
+    const { atmosphere } = make();
+    const { day_length_s: day, time_offset_s: offset } = fakeAtmosphere();
+    const hourAt = (worldMs?: number) => {
+      atmosphere.update(new Vector3(0, 20, 30), new Vector3(), 1000, worldMs);
+      return atmosphere.state().timeOfDay;
+    };
+    expect(hourAt((day * 0.25 - offset) * 1000)).toBeCloseTo(0.25);
+    expect(hourAt((day * 0.75 - offset) * 1000)).toBeCloseTo(0.75);
+    expect(hourAt()).toBeCloseTo(timeOfDayAt(Date.now(), day, offset), 2);
   });
 
   it('keeps the exposure above the night floor and reports the state', () => {

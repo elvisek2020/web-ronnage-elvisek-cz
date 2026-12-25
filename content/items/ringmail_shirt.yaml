@@ -4,6 +4,7 @@ type: armor
 slot: chest
 rarity: rare
 icon: chest_heavy
+look: ringmail
 classes: [class.warden]
 req_level: 5
 stats: { pdef: 11, max_hp: 20 }

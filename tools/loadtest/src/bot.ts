@@ -258,6 +258,12 @@ export const BOT_SERVER_MESSAGES = {
   gm_bots: 'ignored', // M4.19
   gm_bots_reports: 'ignored',
   gm_map: 'ignored', // atlas of staff
+  // M6.5
+  chest_open: 'ignored',
+  chest_delta: 'ignored',
+  chest_rejected: 'ignored',
+  walkers: 'ignored',
+  walker_state: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */

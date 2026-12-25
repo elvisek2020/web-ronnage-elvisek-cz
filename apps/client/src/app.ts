@@ -39,7 +39,6 @@ import type { SkillCatalog, WorldGuide } from '@ronnage/content-schema';
 import {
   PROTOCOL_VERSION,
   SUPER_STATE_OFF,
-  decodeAppearance,
   isEmailVerificationTokenFormat,
   type AccountView,
   type CharacterSummary,
@@ -72,6 +71,7 @@ import { ApiError, isApiError, type ApiClient } from './api';
 import { createNullGameAudio, type GameAudio } from './audio';
 import type { ErrorBuffer } from './diagnostics/error-buffer';
 import { endsWalk, OwnIntents } from './host/intents'; // M4.20
+import { WorldClock } from './host/clock';
 import { startFeatures, type ClientFeature, type CoreContext } from './host/context';
 import { KEY_ORDER, oneWindow } from './host/parts';
 import {
@@ -84,13 +84,16 @@ import {
   QUEST_GUIDE,
   STAFF_COMMANDS,
   VEIL,
+  WORLD_CLOCK,
 } from './host/tokens';
-import { reportLater, type WorldHost } from './host/world-host';
+import type { WorldHost } from './host/world-host';
+import { reportLater } from './util/report-later';
 import { CLIENT_FEATURES } from './features';
 import { EVENTS } from './features/events/public';
 import { BURNS } from './features/hazards/public';
 import { OPEN_SHOP, QUESTS_IN_TALK } from './features/npc/public';
 import { TRAVEL } from './features/travel/public';
+import { WALKERS, type Walkers } from './features/walkers/public';
 import type { MessageParams, Translate } from './i18n/translator'; // M4.11: MessageParams
 import type { ClickedEntity } from './input/click-intent';
 import type { EscapeKeyContext } from './input/escape-key';
@@ -142,8 +145,8 @@ import {
   type CharacterWindowSection,
 } from './ui/character-window';
 import type { Buyer } from './shop/shop-model';
-import { createCharacterPreview, type CharacterPreviewSubject } from './render/character-preview';
-import { equippedGearOf } from './render/figures/appearance-render';
+import { createCharacterPreview } from './render/character-preview';
+import { figureSubject } from './inventory/figure-subject';
 import { firstEmptySlot } from './ui/skill-book-model';
 import { attackStyleOf } from './ui/action-bar';
 import { renderCatalog } from './render/assets/catalog';
@@ -270,7 +273,7 @@ import { createSuperBadge, type SuperBadge } from './ui/super-badge'; // M4.15
 // M6: people, dialogue, shops.
 import { MutationBudget } from './inventory/mutation-budget';
 import { mapWalkPoint } from './npc/map-walk';
-import { bakedNpcGuide, npcsOfZone } from './npc/npc-guide';
+import { bakedNpcGuide, peopleNow } from './npc/npc-guide';
 import { attachNpcWorld, type NpcWorld } from './render/npc-world';
 import { InventoryModel } from './inventory/inventory-model';
 // M6.1: quests.
@@ -562,6 +565,10 @@ export class App {
   private readonly itemCatalog = bakedItemCatalog();
   /** M6: people in the 3D world: picking, plates, the talk prompt. */
   private readonly npcWorld: NpcWorld;
+  /** M6.5: for the features and the sky. */
+  private readonly clock = new WorldClock();
+  private readonly walkerAt: Walkers['placeOf'] = (npcId) =>
+    this.active?.services.find(WALKERS)?.placeOf(npcId) ?? null;
   /** M4.15: stops the lobby's quiet prefetch. */
   private stopLobbyPrefetch: (() => void) | null = null;
   /** M4.15: the newest veil and the newest `restoreWorld` (an older timer or promise is void). */
@@ -608,6 +615,7 @@ export class App {
     deps.world?.setCameraFollowEnabled(previous.camera.autoFollow);
     deps.world?.setFrameHook(() => this.worldFrame());
     deps.world?.setRelocatedHook(() => this.relocated()); // M4.15
+    deps.world?.setWorldClock(this.clock.worldMs); // M6.5
     setTutorialRestartHandler(() => this.restartTutorial());
     this.settings.subscribe((next) => {
       const before = previous;
@@ -1109,26 +1117,6 @@ export class App {
     };
   }
 
-  /** M4.14: the figure of the character window: own look, weapon and off-hand from the inventory. */
-  private characterFigureSubject(
-    character: CharacterSummary,
-    active: ActiveWorld | null,
-    inventory: InventoryController,
-  ): CharacterPreviewSubject {
-    const self = active?.selfId == null ? undefined : active.players.get(active.selfId);
-    const { model } = inventory;
-    return {
-      classId: character.classId,
-      color: this.meta?.classes.find((entry) => entry.id === character.classId)?.color ?? '#808080',
-      appearance: self?.appearance ? decodeAppearance(self.appearance) : character.appearance,
-      equipped: equippedGearOf(
-        (model.loaded ? model.equipped('right_hand')?.itemId : self?.weapon) ?? '',
-        (model.loaded ? model.equipped('left_hand')?.itemId : self?.offhand) ?? '',
-        this.itemCatalog,
-      ),
-    };
-  }
-
   /**
    * `F`, Space: an own drop nearby → pickup (the server walks there first), else what the features offer
    * (`KEY_ORDER`): an object of a quest in reach (M6.1), a person (M6), a totem of the hall of fame or an object of a
@@ -1458,7 +1446,7 @@ export class App {
     if (now - this.lastMapMoveMs < 1000 / MAX_MOVES_PER_SECOND) return;
     this.lastMapMoveMs = now;
     // M6.1: a click on a person, a waystone or a ruin ends beside it.
-    const people = npcsOfZone(bakedNpcGuide(), this.active?.zoneId ?? '');
+    const people = peopleNow(bakedNpcGuide(), this.active?.zoneId ?? '', this.walkerAt);
     const self = this.deps.world?.selfPose() ?? null;
     const to = mapWalkPoint({ x, z }, people, this.mapGrid, self);
     this.moveTo(to.x, to.z);
@@ -1895,12 +1883,12 @@ export class App {
         },
         enter: (character) => void this.enterWhenSettled(character),
         backToTitle: () => this.showTitle(),
-        previewPixelRatioCap: qualityProfile(this.settings.get().graphics.quality).pixelRatioCap,
-        previewModels: qualityProfile(this.settings.get().graphics.quality).models,
+        settings: this.settings,
+        items: this.itemCatalog,
+        onShown: (character) => this.prefetchForEntry(character),
         maintenanceNote: this.maintenanceNote(nav, 'lobby__maintenance'),
       }),
     );
-    this.prefetchForEntry(list.characters[0]?.zoneId); // M4.15
   }
 
   /** M4.16: guide, tracked quests and fog are read when the world is built, so they come first. */
@@ -2008,6 +1996,7 @@ export class App {
         npcs: npcGuide,
         world: this.deps.worldGuide ?? null,
         zoneId,
+        personAt: this.walkerAt,
       }),
       classId: character.classId,
       level: character.level,
@@ -2136,7 +2125,14 @@ export class App {
           onContext,
         });
       },
-      figureSubject: () => this.characterFigureSubject(character, own(), inventory),
+      figureSubject: (tryOn) => {
+        const { model } = inventory;
+        const classes = this.meta?.classes ?? [];
+        const { itemCatalog: items, settings } = this;
+        const self = own()?.players.get(own()?.selfId ?? 0);
+        return figureSubject({ character, self, model, items, classes, settings }, tryOn);
+      },
+      settings: this.settings,
       close: () => this.closeCharacterWindow(),
       sounds: {
         open: () => this.audio.ui('menu_open'),
@@ -2212,6 +2208,7 @@ export class App {
         buyer: () => this.buyer(character, own()),
       })
       .set(PEOPLE, this.npcWorld)
+      .set(WORLD_CLOCK, this.clock)
       .set(FIRST_STEPS, { talked: () => tutorial?.talked() })
       .set(QUESTS_IN_TALK, quests)
       .set(CLASS_COLORS, {
@@ -2842,6 +2839,7 @@ export class App {
         },
         pose: () => world?.selfPose() ?? null,
       },
+      clock: this.clock,
       intents: this.intents,
       walk: {
         to: (x, z) => this.moveTo(x, z),
@@ -2874,14 +2872,11 @@ export class App {
   // --- M4.15: loading screen, veil (docs/milestones/M4.15.md §5) -------------------------------
 
   /** Lobby: the files of the first picture are fetched while the player looks around. */
-  private prefetchForEntry(zoneId: string | undefined): void {
+  private prefetchForEntry(character: CharacterSummary): void {
     this.stopLobbyPrefetch?.();
     this.stopLobbyPrefetch = null;
-    if (!this.deps.world || zoneId === undefined) return;
-    this.stopLobbyPrefetch = prefetchWorldWhenIdle(
-      qualityProfile(this.settings.get().graphics.quality),
-      zoneId,
-    );
+    if (!this.deps.world) return;
+    this.stopLobbyPrefetch = prefetchWorldWhenIdle(this.settings.get(), character);
   }
 
   /**
@@ -2893,8 +2888,7 @@ export class App {
     const { character, connection, skills } = active;
     this.coverWorld(active);
     if (world) {
-      const quality = qualityProfile(this.settings.get().graphics.quality);
-      const preload = preloadFirstEntry(quality, character.zoneId);
+      const preload = preloadFirstEntry(this.settings.get(), character);
       active.preload = preload;
       const style = attackStyleOf(character.classId, renderCatalog()?.classes);
       preload.add(
@@ -3651,7 +3645,7 @@ export class App {
         const active = own();
         const at = self(active);
         if (!active || !at) return null;
-        const people = npcsOfZone(bakedNpcGuide(), active.zoneId ?? '').filter(
+        const people = peopleNow(bakedNpcGuide(), active.zoneId ?? '', this.walkerAt).filter(
           (person) => Math.hypot(person.x - at.x, person.z - at.z) <= PEOPLE_NEARBY_M,
         );
         const bots = [...active.players.values()].filter((player) => player.bot).length; // M4.19

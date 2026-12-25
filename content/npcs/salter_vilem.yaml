@@ -1,0 +1,15 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): walks a route with a timetable (zones/greenhollow.yaml `npcs`, `route`), so no skirt,
+# apron, kit, staff or spear.
+id: npc.salter_vilem
+name_key: npc.salter_vilem.name
+role: traveller
+role_key: npc.salter_vilem.role
+look:
+  outfit: peasant
+  color: '#8f9aa8'
+  legs: '#57504a'
+  appearance:
+    { body: sturdy, skin: tan, hair: none, hair_color: ash, beard: full, outfit_color: slate }
+idle: stand
+kit: none
+dialogue: dialogue.salter_vilem

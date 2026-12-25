@@ -5,8 +5,7 @@ type: weapon
 slot: right_hand
 rarity: epic
 icon: staff_rune
-# Stand-in until the model ships (docs/milestones/M6.md §13): asset.staff_rune
-visual: asset.staff
+visual: asset.ninth_voice_staff
 classes: [class.rune_mage]
 req_level: 19
 stats: { patk: 33, matk: 46 }

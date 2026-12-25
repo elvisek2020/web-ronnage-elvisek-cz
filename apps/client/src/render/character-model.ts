@@ -18,6 +18,7 @@ import {
   Mesh,
   MeshLambertMaterial,
   SphereGeometry,
+  SRGBColorSpace,
 } from 'three';
 import { safeColor } from '../util/color';
 
@@ -27,6 +28,11 @@ const HEAD_RADIUS = 0.27;
 /** Skin colour of the figure before M4.3 (and without an appearance). */
 export const PROCEDURAL_SKIN = '#e2c29f';
 const TRIM_FACTOR = 0.6;
+/**
+ * M6.5: how much of the body takes the colour of the armour; the rest stays the colour of the class. With less the blue
+ * armour of the orange warden turns purple.
+ */
+const ARMOUR_SHARE = 0.85;
 
 /** Height of the top of the head above the feet (m); frames the preview camera. */
 export const CHARACTER_MODEL_HEIGHT = HEAD_Y + HEAD_RADIUS;
@@ -51,6 +57,16 @@ export function proceduralSitDrop(weight: number, dropM: number, characterHeight
 export const IDLE_BOB_AMPLITUDE_M = 0.008;
 export const IDLE_BOB_PERIOD_S = 3.2;
 
+/** M6.5: what the figure shows of the clothes, colours of `visuals.wardrobe` (`low`); null = nothing. */
+export interface ProceduralArmour {
+  /** Mixed into the body (`ARMOUR_SHARE`). */
+  readonly cloth: string | null;
+  /** Shoulders and nose instead of a darker shade of the body. */
+  readonly trim: string | null;
+  /** Something is on the head: the cap has its colour, also without hair. */
+  readonly head: string | null;
+}
+
 /** Colours of the procedural figure (all `#rrggbb`). */
 export interface ProceduralColors {
   readonly classColor: string;
@@ -59,6 +75,8 @@ export interface ProceduralColors {
   readonly skin: string;
   /** Hair cap colour; null hides the cap (no hair chosen, or no appearance at all). */
   readonly hair: string | null;
+  /** M6.5: absent = clothes unknown, only the class colour. */
+  readonly armour?: ProceduralArmour;
 }
 
 export interface CharacterModel {
@@ -150,11 +168,16 @@ export function buildCharacterModel(
     const base = new Color(safeColor(next.classColor)).multiply(
       new Color(safeHex(next.outfitTint, '#ffffff')),
     );
+    const { cloth = null, trim = null, head: cap = null } = next.armour ?? {};
+    // The colour the player chose is that of the simple clothes, armour covers it.
+    if (cloth !== null) base.copy(mixed(safeColor(next.classColor), cloth, ARMOUR_SHARE));
     bodyMaterial.color.copy(base);
-    trimMaterial.color.copy(base).multiplyScalar(TRIM_FACTOR);
+    if (trim !== null) trimMaterial.color.set(trim);
+    else trimMaterial.color.copy(base).multiplyScalar(TRIM_FACTOR);
     skinMaterial.color.set(safeHex(next.skin, PROCEDURAL_SKIN));
-    hair.visible = next.hair !== null;
-    if (next.hair !== null) hairMaterial.color.set(safeHex(next.hair, '#4b3526'));
+    const top = cap ?? next.hair;
+    hair.visible = top !== null;
+    if (top !== null) hairMaterial.color.set(safeHex(top, '#4b3526'));
   };
   if (typeof colors === 'string') setColor(colors);
   else setColors(colors);
@@ -187,6 +210,15 @@ export function buildCharacterModel(
       for (const material of materials) material.dispose();
     },
   };
+}
+
+/** Mixes as a painter sees it (sRGB): in light the orange of the warden would win over every blue. */
+function mixed(from: string, to: string, share: number): Color {
+  const [a, b] = [from, to].map((hex) =>
+    new Color(hex).getRGB({ r: 0, g: 0, b: 0 }, SRGBColorSpace),
+  );
+  const mix = (x = 0, y = 0) => x + (y - x) * share;
+  return new Color().setRGB(mix(a?.r, b?.r), mix(a?.g, b?.g), mix(a?.b, b?.b), SRGBColorSpace);
 }
 
 function safeHex(value: string, fallback: string): string {

@@ -33,7 +33,7 @@ export const QUEST_CONTENT = {
   matej: { id: 'npc.reeve_matej', x: 63, z: 132 },
   hynek: { id: 'npc.guard_hynek', x: 86, z: 137 },
   miluna: { id: 'npc.beekeeper_miluna', x: 88, z: 86 },
-  vesna: { id: 'npc.herbalist_vesna', x: 52, z: 128 },
+  vesna: { id: 'npc.herbalist_vesna', x: 54.5, z: 118 },
   /** Matěj → talk to Vesna → Hynek. */
   first: { id: 'quest.first_steps', xp: 40, gold: 5, item: 'item.healing_draught', qty: 2 },
   /** Hynek → 5 longears → Miluna. */

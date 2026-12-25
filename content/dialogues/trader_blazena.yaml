@@ -8,6 +8,7 @@ nodes:
     text_key: npc_text.trader_blazena.first
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: tide, kind: goto, node: tide, text_key: npc_text.trader_blazena.q_tide }
       - { id: sister, kind: goto, node: sister, text_key: npc_text.trader_blazena.q_sister }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }

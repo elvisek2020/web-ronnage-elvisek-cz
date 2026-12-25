@@ -46,6 +46,7 @@ function setup(npcId: string, items: ItemCatalog | null = null) {
     closePage: greet,
     refresh: () => {},
     leave: vi.fn(),
+    confirmKey: () => 'F',
     focus: (element) => {
       if (!writing) element?.focus();
     },
@@ -88,6 +89,7 @@ function setup(npcId: string, items: ItemCatalog | null = null) {
     title: () => text('rl-ink-title')[0] ?? null,
     reason: () => text('dlg-actions__reason')[0] ?? null,
     pressGold: () => find(frame, byClass('rl-btn--primary')).click(),
+    goldKey: () => find(find(frame, byClass('rl-btn--primary')), byClass('rl-key')).textContent,
     key: (code: string) => keys?.({ code, key: code, repeat: false } as KeyboardEvent),
     /** Like `quests-ui`: the store first, then the request, then the page. */
     complete(message: QuestCompletedMessage) {
@@ -139,6 +141,17 @@ describe('quest pages and answers that got lost', () => {
     page.complete(completed('quest.hello', { next: 'quest.wolves' }));
     await settle();
     expect(page.said).toHaveLength(1);
+  });
+
+  it('the gold button of every page carries the key the player talks with, not `Enter`', async () => {
+    const page = setup('npc.guard');
+    page.store.applyLog(READY);
+    page.dialogue.open('quest.hello', page.host);
+    expect(page.goldKey()).toBe('F');
+    page.pressGold();
+    page.complete(completed('quest.hello', { next: 'quest.wolves' }));
+    await settle();
+    expect([page.title(), page.goldKey()]).toEqual(['quest.wolves.name', 'F']);
   });
 
   it('a completion after the timeout goes on to the next quest of the same person', async () => {

@@ -1,4 +1,4 @@
-import type { ContentBundle, Item } from '@ronnage/content-schema';
+import type { ContentBundle, Item, NpcRoute } from '@ronnage/content-schema';
 import type { ShopOpenMessage } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
@@ -98,6 +98,14 @@ function open(shop: ShopController, message = OPEN) {
   shop.onShopOpen(message);
   return shop.tick(500, ZONE, near, true);
 }
+
+it('nobody shops at a trader who walks (M6.5)', () => {
+  const zone = content.zones[ZONE]!;
+  const npcs = zone.npcs.map((npc) => ({ ...npc, route: {} as NpcRoute }));
+  expect(world.traders[ZONE]).toHaveLength(1);
+  const walking = { ...content, zones: { [ZONE]: { ...zone, npcs } } };
+  expect(shopWorldOf(walking).traders[ZONE]).toEqual([]);
+});
 
 describe('ShopController', () => {
   it('sells the junk, buys the cheapest draught and leaves', () => {

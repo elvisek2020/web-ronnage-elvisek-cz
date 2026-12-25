@@ -1,0 +1,6 @@
+# M6.5 (docs/milestones/M6.5.md §3.4, ADR 0086): spoken greetings. The spoken words themselves are in content/voices.yaml.
+# The loader merges this file with cs.yaml. Required keys: tools/content-build/src/voice-i18n-keys.ts. Gender-neutral.
+# Row of the volumes in Nastavení → Zvuk.
+ui.settings.voice: Hlasy
+# Row of „O hře“.
+ui.about.authors.voices: 'Hlasy: umělé hlasy Eleven v4 přes OpenArt, žádný skutečný herec'

@@ -16,6 +16,8 @@ import { WorldLayers, type WorldLayer } from '../render/world-layer';
 import { qualityProfile } from '../settings/quality';
 import type { FakeElement } from '../ui/admin/test-dom';
 import { VIEW, classesOf, type TraceElement } from './fake-browser';
+import type { NpcGuideEntry } from '@ronnage/content-schema';
+import type { WalkerSource } from '../npc/walkers';
 import { ITEMS, NPCS, PEOPLE, SCENE, TOTEMS } from './fake-room';
 
 // --- log ------------------------------------------------------------------------------------------------
@@ -114,13 +116,18 @@ export interface WorldDouble {
   jumped(): void;
   /** A click on the name of a drop (its label is an element of the world view). */
   clickDropName(id: number): void;
+  /** The time the sky shows (M6.5). */
+  skyMs(): number;
   /** One frame: the hook of the app, then what the plates would show on the key. */
   frame(): void;
   /** Point of the screen above a point of the ground. */
   screen(at: Spot): { clientX: number; clientY: number };
 }
 
-export function createWorldDouble(trace: Trace): WorldDouble {
+export function createWorldDouble(
+  trace: Trace,
+  residents: readonly NpcGuideEntry[] = PEOPLE,
+): WorldDouble {
   const players = new Map<number, PlayerSnapshot>();
   const mobs = new Map<number, MobSnapshot>();
   const loot = new Map<number, LootSnapshot>();
@@ -128,6 +135,7 @@ export function createWorldDouble(trace: Trace): WorldDouble {
   let selfId: number | null = null;
   let target: number | null = null;
   let hook: Parameters<WorldView['setFrameHook']>[0] = null;
+  let skyMs = () => 0;
   let relocated: (() => void) | null = null;
   let lootClick: Parameters<WorldView['setLootClick']>[0] = null;
   let gate: Parameters<WorldView['setNpcGate']>[0] = null;
@@ -182,15 +190,23 @@ export function createWorldDouble(trace: Trace): WorldDouble {
     return best;
   };
 
+  /** M6.5: like the real figures, whoever walks is where the feature says. */
+  let walkers: WalkerSource | null = null;
+  const residentsNow = () =>
+    residents.map(({ id, x, z }) => ({ id, ...(walkers?.placeOf(id) ?? { x, z }) }));
   const people = recorder<WorldView['npcs']>(trace, 'people', {
+    setWalkers(source) {
+      walkers = source;
+      trace.log(`people.setWalkers(${source ? 'source' : 'null'})`);
+    },
     promptRangeM: NPCS.rules.promptRangeM,
-    ids: () => PEOPLE.map(({ id }) => id),
-    idAt: (index) => (index === null ? null : (PEOPLE[index]?.id ?? null)),
-    positionOf: (id) => PEOPLE.find((entry) => entry.id === id) ?? null,
+    ids: () => residents.map(({ id }) => id),
+    idAt: (index) => (index === null ? null : (residents[index]?.id ?? null)),
+    positionOf: (id) => residentsNow().find((entry) => entry.id === id) ?? null,
     nearest: (x, z, radius) =>
-      PEOPLE.filter((entry) => metres(entry, { x, z }) <= radius).sort(
-        (a, b) => metres(a, { x, z }) - metres(b, { x, z }),
-      )[0]?.id ?? null,
+      residentsNow()
+        .filter((entry) => metres(entry, { x, z }) <= radius)
+        .sort((a, b) => metres(a, { x, z }) - metres(b, { x, z }))[0]?.id ?? null,
   });
   const questObjects = recorder<WorldView['questObjects']>(trace, 'objects', {
     setObjects(open: readonly OpenQuestObject[]) {
@@ -311,7 +327,7 @@ export function createWorldDouble(trace: Trace): WorldDouble {
     pick(ndcX, ndcY) {
       const at = { x: HALF_M + ndcX * HALF_M, z: HALF_M - ndcY * HALF_M };
       const hit = <T extends Spot>(all: Iterable<T>) => [...all].find((it) => metres(it, at) <= 1);
-      const person = PEOPLE.findIndex((entry) => metres(entry, at) <= 1);
+      const person = residentsNow().findIndex((entry) => metres(entry, at) <= 1);
       return (
         hit(loot.values())?.id ??
         hit(mobs.values())?.id ??
@@ -329,6 +345,7 @@ export function createWorldDouble(trace: Trace): WorldDouble {
     setPitchInput: (next) => void (input.pitch = next),
     setUserRotating: (next) => void (input.rotating = next),
     setRelocatedHook: (next) => void (relocated = next),
+    setWorldClock: (next) => void (skyMs = next),
     setLootClick(next) {
       lootClick = next;
       trace.call('world.setLootClick', [next]);
@@ -419,6 +436,7 @@ export function createWorldDouble(trace: Trace): WorldDouble {
   const double: WorldDouble = {
     view: recorder<WorldView>(trace, 'world', answers),
     pose: null,
+    skyMs: () => skyMs(),
     get targetId() {
       return target;
     },
@@ -540,6 +558,8 @@ const WINDOWS = [
   ['quests', 'quest-window'],
   ['dialogue', 'npc-dialogue'],
   ['shop', 'shop-window'],
+  // M6.5: in the frame of the shop, so both are named.
+  ['chest', 'chest-window'],
   ['fame', 'fame-window'],
   ['map', 'overlay--fullscreen'],
   ['menu', 'overlay--menu'],

@@ -40,6 +40,7 @@ export {
   useCooldownLeftMs,
   type InventoryDraft,
 } from './api';
+export { applyOptionsOf, changedSlots, chestPlacesOf, itemsBySlot } from './rules'; // M6.5: for `chest`
 export {
   bagCountOf,
   planExchange,
@@ -51,6 +52,7 @@ export {
   COMMIT_FAILURES,
   INVENTORY_COMMANDS,
   INVENTORY_ERRORS,
+  type ChestMutation,
   type CommitFailure,
   type CommitPayload,
   type DestroyPayload,
@@ -78,6 +80,7 @@ export const inventoryModule: GameModule = {
     balance: z.looseObject({
       inventory: BalanceSchema.shape.inventory,
       currency: BalanceSchema.shape.currency,
+      chest: BalanceSchema.shape.chest,
     }),
   },
   components: [Inventory, PendingMutation, UseCooldown, DeferredIntent],

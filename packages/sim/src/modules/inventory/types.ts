@@ -4,7 +4,7 @@
  * listens to the events.
  */
 import type { EquipSlot } from '@ronnage/content-schema';
-import type { InventoryOp, SlotKey } from '@ronnage/shared';
+import type { ChestSnapshot, InventoryOp, SlotKey } from '@ronnage/shared';
 import type { EntityId } from '../../core';
 
 /**
@@ -59,6 +59,8 @@ export interface GrantPayload {
 export const COMMIT_FAILURES = [
   /** `character.inventory_version` differs from `expectedRevision` (stale sim view). */
   'conflict',
+  /** M6.5: `item_chest.revision` differs from the chest the move was planned on (`chest`). */
+  'chest_conflict',
   /** The loot key was claimed before (another transaction picked the drop up). */
   'already_claimed',
   /** `applyInventoryOps` refused a step against the DB rows. */
@@ -144,7 +146,11 @@ export type InventoryMutationReason =
   | 'shop_sell'
   | 'shop_buyback'
   // M6.1 (ADR 0051): quest hand-in, requested by the `quests` module.
-  | 'quest_reward';
+  | 'quest_reward'
+  // M6.5 (ADR 0083): moves between the bag and a chest and inside a chest, requested by the `chest` module.
+  | 'chest_put'
+  | 'chest_take'
+  | 'chest_move';
 
 /**
  * A planned change of one character's inventory, waiting for the DB (`inventory.mutation_requested`).
@@ -181,6 +187,11 @@ export interface InventoryMutation {
    */
   quest?: QuestCompletion;
   /**
+   * M6.5 (ADR 0083): the ONE chest that takes part, always with a reason `chest_*` (`sourceRef` = the keeper). `ops` then
+   * go through `applyChestOps`.
+   */
+  chest?: ChestMutation;
+  /**
    * What the character gains (loot, grant): for `inventory_delta.gained`. Currency uses
    * `balance.currency.id`.
    */
@@ -216,6 +227,13 @@ export interface QuestCompletion {
   sp: number;
 }
 
+/** M6.5: what a move with a chest is about. */
+export interface ChestMutation {
+  action: 'put' | 'take' | 'move' | 'sort';
+  /** The chest as it was when the move was planned; the DB must still have its revision (`chest_conflict`). */
+  before: ChestSnapshot;
+}
+
 /** Draft of a mutation for `requestMutation` (id, entity, character and revision are filled in). */
 export type MutationDraft = Pick<
   InventoryMutation,
@@ -229,4 +247,5 @@ export type MutationDraft = Pick<
   | 'background'
   | 'shop'
   | 'quest'
+  | 'chest'
 >;

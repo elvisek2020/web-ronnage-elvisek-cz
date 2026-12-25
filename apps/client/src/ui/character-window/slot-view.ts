@@ -66,6 +66,7 @@ export function createSlotView(
   element.addEventListener('dblclick', () => hooks.primary(key));
   element.addEventListener('contextmenu', (event) => {
     event.preventDefault();
+    if (event.pointerType === 'touch') return; // A long press of a finger is no right button.
     hooks.primary(key);
   });
   element.addEventListener('pointerenter', () => hooks.point(key));

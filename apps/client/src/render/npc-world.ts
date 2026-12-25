@@ -5,6 +5,7 @@
  */
 import type { NpcLayer } from '../npc/contracts';
 import { npcPortraitUrl } from '../npc/portraits';
+import type { WalkerSource } from '../npc/walkers';
 import type { WorldView } from './world-view';
 import { PICK_IDS } from './pick-ids';
 
@@ -33,6 +34,8 @@ export interface NpcWorld {
   atHand(): string | null;
   /** The conversation on screen, null = none: talking loop, faces the own character, plates hidden. */
   conversation(npcId: string | null): void;
+  /** M6.5: where the people who walk are (feature `walkers`), null = everybody stands. */
+  setWalkers(source: WalkerSource | null): void;
   /** Leaving the world: no conversation, no walk, no hover. */
   reset(): void;
 }
@@ -107,6 +110,7 @@ export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {
     personOf: (entityId) => world?.npcs.idAt(PICK_IDS.person.indexOf(entityId)) ?? null,
     atHand: () => (options.enabled() ? listener() : null),
     conversation,
+    setWalkers: (source) => world?.npcs.setWalkers(source),
     reset() {
       conversation(null);
       layer.setWalkingTo(null);

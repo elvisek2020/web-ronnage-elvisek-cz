@@ -229,6 +229,7 @@
 === the window of the quests
 > key KeyJ (quests)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -264,6 +265,7 @@
 > key Escape (the window)
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   hud scrim: -
@@ -282,6 +284,7 @@
 === from the quests to the map, and a full bag
 > key KeyJ (quests)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -293,6 +296,7 @@
   audio.ui("click")
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   hud scrim: -
   hud chat: -

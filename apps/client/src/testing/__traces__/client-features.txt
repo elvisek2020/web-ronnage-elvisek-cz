@@ -46,6 +46,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -127,6 +128,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -262,6 +264,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -322,6 +325,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(30, 40)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -350,6 +354,7 @@
   world.upsert player 7 {x:39,z:21.5}
   audio.setSelfPosition(39, 21.5)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")

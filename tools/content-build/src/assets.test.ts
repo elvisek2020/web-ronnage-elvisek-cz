@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
+  GearMountSchema,
   GROUND_TYPES,
   type AssetKind,
   type AssetManifest,
@@ -211,6 +212,7 @@ function visuals(): { characters: Visuals['characters']; world: Visuals['world']
         deer: {},
         fox: {},
         bull: {},
+        donkey: {},
       },
       rules: {
         run_speed_mps: 3,
@@ -293,6 +295,33 @@ describe('checkVisuals', () => {
       'visuals/world.yaml terrain.outer: asset asset.tree is a model, expected texture',
       'visuals/world.yaml props.tree_oak.variants.0: asset asset.tex is a texture, expected model',
     ]);
+  });
+
+  it('M6.5: checks the atlas and the bodies of a gear mount', () => {
+    const v = visuals();
+    const mount = GearMountSchema.parse({
+      socket: 'hand_r',
+      texture: 'asset.tex',
+      by_body: { slender: { position: [0, 0.1, 0] } },
+    });
+    v.characters.gear['asset.gear'] = mount;
+    const run = (bodies: readonly string[]) =>
+      checkVisuals({
+        characters: loaded(v.characters, 'visuals/characters.yaml'),
+        world: loaded(v.world, 'visuals/world.yaml'),
+        assets: visualAssets(),
+        bodies: new Set(bodies),
+      }).map((i) => `${i.path}: ${i.message}`);
+    expect(run(['sturdy', 'slender'])).toEqual([]);
+    v.characters.gear['asset.gear'] = { ...mount, texture: 'asset.tree' };
+    expect(run(['sturdy'])).toEqual([
+      'gear.asset.gear.texture: asset asset.tree is a model, expected texture',
+      'gear.asset.gear.by_body.slender: unknown body slender',
+    ]);
+    // Nothing else is allowed to differ between the bodies: one scale, one socket.
+    expect(
+      GearMountSchema.safeParse({ socket: 'hand_r', by_body: { slender: { scale: 2 } } }).success,
+    ).toBe(false);
   });
 
   it('reports missing creature entries and incomplete GLB creatures', () => {

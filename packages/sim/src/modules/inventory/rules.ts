@@ -1,16 +1,22 @@
 import type { ContentBundle, Item } from '@ronnage/content-schema';
 import {
+  applyChestOps,
+  applyInventoryOps,
   compareSlotKeys,
   gearBonusOf,
   isBagSlotKey,
   parseSlotKey,
   type ApplyOptions,
+  type ChestKind,
+  type ChestSnapshot,
   type InventoryItem,
+  type InventorySnapshot,
 } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { refreshStats } from '../progression';
 import { setGearBonus } from '../vitals';
 import type { Inventory } from './components';
+import type { InventoryMutation } from './types';
 
 /** Content item by id (own properties only), undefined for unknown ids. */
 export function itemOf(content: ContentBundle, itemId: string): Item | undefined {
@@ -32,6 +38,31 @@ export function applyOptionsOf(
     maxStackOf: (itemId) => maxStackOf(content, itemId),
     newInstanceId,
   };
+}
+
+/** M6.5: places of a chest (`balance.chest`), 0 without the rules. */
+export function chestPlacesOf(content: ContentBundle, kind: ChestKind): number {
+  return content.balance.chest?.[kind === 'own' ? 'own_slots' : 'shared_slots'] ?? 0;
+}
+
+/** What a mutation makes of the bag, and of its chest when it has one (M6.5); null = it does not fit the view. */
+export function applyMutation(
+  content: ContentBundle,
+  inventory: Readonly<Inventory>,
+  { ops, chest }: Pick<InventoryMutation, 'ops' | 'chest'>,
+  newInstanceId: (opIndex: number) => string,
+): { bag: Pick<InventorySnapshot, 'currency' | 'items'>; chest?: ChestSnapshot } | null {
+  const options = applyOptionsOf(content, newInstanceId);
+  const { revision, currency } = inventory;
+  const bag = { revision, currency, items: Object.values(inventory.items) };
+  if (!chest) {
+    const result = applyInventoryOps(bag, ops, options);
+    return result.ok ? { bag: result.snapshot } : null;
+  }
+  const { before } = chest;
+  const chestSlots = chestPlacesOf(content, before.kind);
+  const result = applyChestOps(bag, before, ops, { ...options, chestSlots });
+  return result.ok ? { bag: result.bag, chest: { ...before, ...result.chest } } : null;
 }
 
 /** Occupied places sorted by slot key (bag by index, then the paper doll). */

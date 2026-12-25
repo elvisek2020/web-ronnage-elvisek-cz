@@ -16,6 +16,9 @@ const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   chat_message: true,
   chat_rejected: true,
   chat_status: true,
+  chest_delta: true,
+  chest_open: true,
+  chest_rejected: true,
   combat_events: true,
   combat_rejected: true,
   cooldowns: true,
@@ -78,6 +81,8 @@ const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   travel_rejected: true,
   travel_state: true,
   vitals: true,
+  walker_state: true,
+  walkers: true,
   welcome: true,
   xp_gain: true,
 };

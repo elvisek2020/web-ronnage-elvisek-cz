@@ -11,7 +11,7 @@ import {
   SHIPPED_ASSET_ROOT,
 } from '@ronnage/content-schema';
 import { parse } from 'yaml';
-import { parseGlb } from './gltf-io';
+import { parseGlb, wearPiecesOf } from './gltf-io';
 import { renderCredits, sha256 } from './manifest';
 
 export interface AssetCheckIssue {
@@ -156,6 +156,9 @@ export async function checkAssets(options: CheckOptions): Promise<AssetCheckIssu
         const missing = entry.kind === 'model' ? glbNodesWithoutRole(bytes) : [];
         if (missing.length > 0) {
           issue(path, `${id}: skinned mesh nodes without extras.role: ${missing.join(', ')}`);
+        }
+        if (JSON.stringify(wearPiecesOf(bytes)) !== JSON.stringify(entry.pieces)) {
+          issue(path, `${id}: slots or bodies of the clothes differ from the manifest (pieces)`);
         }
       } catch (error) {
         issue(path, `${id}: not a valid GLB (${(error as Error).message})`);

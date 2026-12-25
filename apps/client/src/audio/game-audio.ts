@@ -1,9 +1,9 @@
 /**
- * `GameAudio` over Web Audio (M4.4 §6, ADR 0013): buses master → music/sfx/ui/ambient, unlock on
+ * `GameAudio` over Web Audio (M4.4 §6, ADR 0013): buses master → music/sfx/ui/ambient/voice, unlock on
  * a user gesture, music contexts with crossfade, ambient loops, positional one-shots.
  *
  * Glue only: the engine (`engine.ts`) owns the graph and the files, the director
- * (`music-director.ts`) decides music and ambient, `sfx.ts` maps events to one-shots. Every
+ * (`music-director.ts`) decides music and ambient, `sfx.ts` maps events to one-shots, `speech.ts` lets people speak. Every
  * method is safe before the unlock and with no audio files at all.
  *
  * M4.15 (docs/milestones/M4.15.md §3), measured in WebKit: a gesture without user activation (Esc)
@@ -12,7 +12,14 @@
  * resumed, the page also tries by itself when it becomes visible or the state changes, and a
  * context that does not come back is replaced on a later gesture.
  */
-import { SFX_IDS, type AudioManifest, type SfxId, type WorldGuide } from '@ronnage/content-schema';
+import {
+  SFX_IDS,
+  type AudioManifest,
+  type SfxId,
+  type VoiceRules,
+  type WorldGuide,
+} from '@ronnage/content-schema';
+import { bakedVoiceCatalog } from '../voice/catalog';
 import { bakedWorldGuide, zoneGuideOf } from '../world-guide';
 import {
   AudioEngine,
@@ -23,6 +30,7 @@ import {
 import { MusicDirector } from './music-director';
 import { createNullGameAudio } from './null-audio';
 import { LEVEL_UP_HOLD_MS, planCombatSfx, QUEST_MELODY_MS, uiSfx } from './sfx';
+import { Speech } from './speech';
 import { townSpots } from './town-bounds';
 import type { GameAudio, Point2 } from './types';
 
@@ -39,6 +47,8 @@ export interface GameAudioOptions {
   gestureTarget?: EventTarget | null;
   /** M6.3: settlements of the zones (tests). Default: the guide baked into the build. */
   guide?: WorldGuide | null;
+  /** M6.5: how people speak (tests), null = nobody does. Default: the rules baked into the build. */
+  voices?: VoiceRules | null;
   /**
    * M4.15: whether `event` carries user activation (the browser lets sound start). Default: a
    * trusted event while `navigator.userActivation` is active. `Escape` never counts.
@@ -127,6 +137,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
   });
   const director = new MusicDirector(rules);
   const guide = options.guide === undefined ? bakedWorldGuide() : options.guide;
+  const voices = options.voices === undefined ? bakedVoiceCatalog()?.rules : options.voices;
+  const speech = voices ? new Speech(engine, voices, now) : null;
   const sfxFiles = SFX_IDS.flatMap((id) => manifest.sfx[id]?.files ?? []);
   let listener: Point2 | null = null;
   let cancelLinger: (() => void) | null = null;
@@ -194,6 +206,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     }
     if (state !== lastState) {
       lastState = state;
+      speech?.soundChanged();
       for (const listener of [...stateListeners]) listener();
     }
     // An interruption ends in `suspended`, which is a change from `interrupted`, not of `state`.
@@ -219,7 +232,10 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       lastRestartAt = now();
       stuck = false;
       clockSample = null;
-      if (engine.restart()) refresh();
+      if (engine.restart()) {
+        speech?.reset();
+        refresh();
+      }
     } else {
       unlock();
     }
@@ -281,7 +297,9 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       return () => stateListeners.delete(listener);
     },
     setVolumes(settings) {
-      if (!disposed) engine.setVolumes(settings);
+      if (disposed) return;
+      engine.setVolumes(settings);
+      speech?.soundChanged();
     },
     setScreen(screen) {
       director.setScreen(screen);
@@ -335,6 +353,11 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       play('player_death', 1, null);
       refresh();
     },
+    prepareSpeech(files) {
+      if (!disposed) speech?.prepare(files);
+    },
+    speak: (file) => (disposed || !speech ? Promise.resolve(false) : speech.speak(file)),
+    hush: () => !disposed && speech?.hush() === true,
     dispose() {
       if (disposed) return;
       disposed = true;

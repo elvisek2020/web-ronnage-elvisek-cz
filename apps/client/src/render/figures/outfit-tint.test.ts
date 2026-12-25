@@ -99,4 +99,15 @@ describe('lift of near-black cloth (M4.14)', () => {
     // Only the darkest tones: cloth of a normal brightness keeps its texture.
     expect(OUTFIT_TOE.end).toBeLessThan(0.1);
   });
+
+  it('M6.5: can be left out, so painted armour beside dyed cloth stays as it is', () => {
+    const { fragmentShader } = outfitTintShader(lambert, true, false);
+    expect(fragmentShader).toContain('outfitCloth, outfitMix');
+    expect(fragmentShader).not.toContain('outfitToe');
+    const material = new MeshLambertMaterial();
+    const lifted = patchOutfitTint(material, true);
+    const key = material.customProgramCacheKey();
+    expect(patchOutfitTint(material, true, false)).not.toBe(lifted);
+    expect(material.customProgramCacheKey()).not.toBe(key);
+  });
 });

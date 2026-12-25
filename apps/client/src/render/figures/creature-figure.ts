@@ -71,6 +71,11 @@ export interface CreatureFigureOptions {
   readonly catalog: RenderCatalog | null;
   readonly models: boolean;
   readonly onModelChange?: () => void;
+  /**
+   * M6.5: ground speed (m/s) at which the clip `walk` treads without slipping. With it the walk goes quicker or slower with the
+   * ground speed, like `run` does; without it a creature walks at the one speed of its clip.
+   */
+  readonly walkClipMps?: number;
 }
 
 export class CreatureFigure {
@@ -249,7 +254,14 @@ export class CreatureFigure {
 
   private showModel(loaded: LoadedModel, visual: CreatureModelVisual, late: boolean): void {
     this.dropModel(false);
-    const clips = creatureClips(loaded.animations, visual.clips);
+    const { walkClipMps } = this.options;
+    const own = creatureClips(loaded.animations, visual.clips);
+    // The time of the clip `run` follows the ground: whoever only walks walks by it.
+    const clips = walkClipMps && own.walk ? { ...own, run: own.walk } : own;
+    const rules = animRulesOf(figureRulesOf(this.options.catalog));
+    const treads = walkClipMps
+      ? { ...rules, runSpeedMps: rules.idleSpeedMps, runClipSpeedMps: walkClipMps }
+      : rules;
     if (!clips.idle) return;
     const object = cloneModel(loaded);
     const height = templateHeight(loaded);
@@ -272,7 +284,7 @@ export class CreatureFigure {
         if (tint && color instanceof Color) color.multiply(tint);
       }
     });
-    const animator = new Animator(object, clips, animRulesOf(figureRulesOf(this.options.catalog)), {
+    const animator = new Animator(object, clips, treads, {
       deadElapsedS: this.deadElapsedS(),
     });
     const fx = new EntityFx(object, materials, { fade: true, motion: false });

@@ -600,7 +600,14 @@ export {
   TEST_TRADE_ITEMS,
   TEST_TRADER_AT,
   TEST_TRADER_ID,
+  TEST_CHEST_RULES,
+  withTestChests,
+  TEST_WALK_PLAN,
+  TEST_WALK_RULES,
+  TEST_WALK_STOPS,
+  TEST_WALKER_ID,
   withTestPeople,
+  withTestWalker,
   type TestPeopleOptions,
 } from './npc-fixture';
 // M6.1: quests of those people.

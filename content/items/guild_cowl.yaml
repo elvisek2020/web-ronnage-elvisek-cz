@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: uncommon
 icon: hood
+look: guild
 classes: [class.rune_mage]
 req_level: 6
 stats: { pdef: 2, mdef: 5, max_mp: 12 }

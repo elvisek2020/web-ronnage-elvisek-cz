@@ -5,6 +5,7 @@ type: armor
 slot: legs
 rarity: uncommon
 icon: legs
+look: lakeside
 req_level: 10
 stats: { pdef: 8, mdef: 3 }
 price: 670

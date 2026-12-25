@@ -13,11 +13,14 @@ import { readFileSync } from 'node:fs';
 import { openCollisionGrid } from '@ronnage/shared';
 import type { CombatEventMessage, ServerMessages, SteerAckMessage } from '@ronnage/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Tutorial, ZoneScene } from '@ronnage/content-schema';
+import type { NpcGuideWalk, Tutorial, VoiceCatalog, ZoneScene } from '@ronnage/content-schema';
 import type { GameAudio } from '../audio';
 import type * as Features from '../features';
 import { NPC_TALK } from '../features/npc/public';
-import type { ClientFeature } from '../host/context';
+import { WALKERS } from '../features/walkers/public';
+import type { ClientFeature, WorldContext } from '../host/context';
+import { on } from '../host/messages';
+import { QUEST_GUIDE } from '../host/tokens';
 import type { MessageParams } from '../i18n/translator';
 import type { CharacterPreviewOptions } from '../render/character-preview';
 import {
@@ -36,6 +39,7 @@ import {
 } from './fake-browser';
 import {
   CHARACTER,
+  CHEST,
   ERRANDS,
   FAME,
   FakeServer,
@@ -44,6 +48,7 @@ import {
   ITEMS,
   META,
   NPCS,
+  PEOPLE,
   QUESTS,
   SCENE,
   SELF,
@@ -208,6 +213,8 @@ interface Visit {
   readonly diary?: boolean;
   /** Running quests at the entry, „Bylinky“ (`quest.herbs`) by default. */
   readonly quests?: readonly string[];
+  /** M6.5: who of the people walks, by id. */
+  readonly walks?: Readonly<Record<string, NpcGuideWalk>>;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -227,7 +234,7 @@ class Play {
   constructor(
     readonly trace: Trace,
     title: string,
-    { guide, search, settings, records }: Visit = {},
+    { guide, search, settings, records, walks = {} }: Visit = {},
   ) {
     trace.scene(title);
     trace.muted = false;
@@ -249,7 +256,11 @@ class Play {
       },
     });
     this.server = new FakeServer((line) => trace.log(line));
-    this.world = createWorldDouble(trace);
+    const people = PEOPLE.map((one) => ({
+      ...one,
+      ...(walks[one.id] && { walk: walks[one.id] }),
+    }));
+    this.world = createWorldDouble(trace, people);
     this.api = new ApiDouble(trace, {
       'GET /api/meta': META,
       'POST /api/auth/refresh': SESSION,
@@ -275,7 +286,7 @@ class Play {
       __WORLD_GUIDE__: GUIDE,
       __SKILL_CATALOG__: SKILLS,
       __ITEM_CATALOG__: ITEMS,
-      __NPC_GUIDE__: NPCS,
+      __NPC_GUIDE__: { ...NPCS, zones: { [ZONE]: people } },
       __TUTORIAL__: guide ? FIRST_STEPS : null,
       __CHAT_FILTER__: null,
       __GM_CONTEXT_MUTE_MINUTES__: 15,
@@ -756,6 +767,45 @@ const greeting = (npcId: string): ServerMessages['npc_dialogue'] => ({
     { id: 'bye', kind: 'end', textKey: 'npc_text.bye' },
   ],
 });
+/** The smith with his chests, as the server really tells it (M6.5); `kinds` = what else he has. */
+const keeper = (kinds = ['shop', 'goto']): ServerMessages['npc_dialogue'] => {
+  const all = greeting('npc.smith');
+  const row = { id: 'chest', kind: 'chest', textKey: 'ui.npc.option.chest' } as const;
+  const rest = all.options.filter(({ kind }) => kinds.includes(kind));
+  const bye = all.options.filter(({ kind }) => kind === 'end');
+  return { ...all, options: [...rest, row, ...bye] };
+};
+/** M6.5: 60 s at home, 40 s on the way there, 60 s there, 40 s back, every ten minutes. */
+const roadOf = (from: At, to: At): NpcGuideWalk => {
+  const path = [
+    [from.x, from.z],
+    [to.x, to.z],
+  ] as [number, number][];
+  const [here, there] = ['here', 'there'];
+  return {
+    plan: {
+      cycle_ms: 600_000,
+      min_stay_ms: 10_000,
+      stops: [
+        { id: here, ...from, heading: 0 },
+        { id: there, ...to, heading: 0 },
+      ],
+      legs: [
+        { depart_ms: 60_000, arrive_ms: 100_000, from: here, to: there, path },
+        { depart_ms: 160_000, arrive_ms: 200_000, from: there, to: here, path: path.toReversed() },
+      ],
+    },
+    nameKey: 'route.trace',
+    stopKeys: { [here]: 'area.trace.town', [there]: 'area.trace.wood' },
+    companion: null,
+  };
+};
+/** The next moment after `ms` at which somebody has been on the way there for `seconds`. */
+const roadTime = (ms: number, seconds: number): number =>
+  (Math.floor(ms / 600_000) + 1) * 600_000 + 60_000 + seconds * 1000;
+const state = (
+  over: Partial<ServerMessages['walker_state']> & { worldMs: number },
+): ServerMessages['walker_state'] => ({ npcId: 'npc.reeve', delayMs: 0, heldAtMs: null, ...over });
 const wares = (price = 40): ServerMessages['shop_open'] => ({
   npcId: 'npc.smith',
   shopId: 'shop.smith',
@@ -786,6 +836,12 @@ const OPEN: Readonly<Record<string, (play: Play) => Promise<void>>> = {
   menu: (play) => play.button('[data-testid="hud-menu-button"]'),
 };
 const WINDOWS = Object.keys(OPEN);
+/** The next page has this feature too, instead of its stub; `vi.doUnmock('../features')` afterwards. */
+const withFeature = (mine: ClientFeature) =>
+  vi.doMock('../features', async (original) => {
+    const { CLIENT_FEATURES } = await original<typeof Features>();
+    return { CLIENT_FEATURES: [...CLIENT_FEATURES.filter(({ id }) => id !== mine.id), mine] };
+  });
 const openWindow = async (play: Play, id: string) => {
   await OPEN[id]?.(play);
 };
@@ -2360,7 +2416,9 @@ describe('client trace (M4.20)', () => {
       const all = greeting('npc.smith');
       return {
         ...all,
-        options: all.options.filter(({ kind }) => kind === 'end' || kinds.includes(kind)),
+        options: all.options.filter(
+          ({ kind }) => kind === 'end' || (kind !== 'chest' && kinds.includes(kind)),
+        ),
       };
     };
     const OWN_QUESTS = ['quest.stag', 'quest.well', 'quest.pelts'];
@@ -3592,9 +3650,7 @@ describe('client trace (M4.20)', () => {
         return {};
       },
     };
-    vi.doMock('../features', async (original) => ({
-      CLIENT_FEATURES: [...(await original<typeof Features>()).CLIENT_FEATURES, voices],
-    }));
+    withFeature(voices);
     const reeve = 'npc.reeve npc_text.npc.reeve.start';
     const smith = 'npc.smith npc_text.npc.smith.start';
     try {
@@ -3652,17 +3708,122 @@ describe('client trace (M4.20)', () => {
     }
   });
 
-  it('a thing of a new feature stands in the world (chest): map, frames, click, names, the way out', async () => {
+  it('people speak (M6.5): loaded when near, one greeting, every end hushes, a chest opened straight away is silent', async () => {
+    const did: string[] = [];
+    const what = () => did.splice(0);
+    const clipOf = (name: string) => ({ [`npc_text.npc.${name}.start`]: `voices/${name}.m4a` });
+    try {
+      const play = new Play(new Trace(), 'spoken greetings');
+      Object.assign(seam.audio, {
+        prepareSpeech: (files: readonly string[]) => void did.push(`prepare ${files.join(' ')}`),
+        speak: (file: string) => Promise.resolve(did.push(`speak ${file}`) > 0),
+        hush: () => void did.push('hush'),
+      });
+      const catalog: VoiceCatalog = {
+        rules: {
+          repeat_s: 0,
+          max_wait_ms: 400,
+          fade_ms: 250,
+          volume: 1,
+          duck: { music: 0.5, ambient: 0.7, in_ms: 150, out_ms: 600 },
+          keep_clips: 12,
+        },
+        people: { 'npc.reeve': clipOf('reeve'), 'npc.smith': clipOf('smith') },
+      };
+      vi.stubGlobal('__VOICE_CATALOG__', catalog);
+      await play.enter();
+      await play.stand('13 m from the reeve', { x: 20, z: 33 });
+      await play.stand('away', MEADOW);
+      expect(what()).toEqual(['prepare voices/reeve.m4a', 'prepare ']);
+
+      await openWindow(play, 'dialogue');
+      await play.say('npc_dialogue', { ...greeting('npc.reeve'), node: 'more', textKey: 'more' });
+      await play.say('npc_dialogue', greeting('npc.reeve'));
+      expect(what()).toEqual(['speak voices/reeve.m4a']);
+      // Somebody else: first quiet, then the new voice.
+      await play.say('npc_dialogue', greeting('npc.smith'));
+      expect(what()).toEqual(['hush', 'speak voices/smith.m4a']);
+      await play.press('Escape');
+      expect(what()).toEqual(['hush']);
+      await play.say('npc_closed', { npcId: 'npc.smith', reason: 'ended' });
+
+      // A click on the chest opens it without a word, also of who was loaded on the way there.
+      await play.stand('at the smith', { x: 60, z: 22 });
+      expect(what()).toEqual(['prepare voices/smith.m4a']);
+      await play.click('the chest of the smith', CHEST);
+      const side = { slots: 48, revision: 1, currency: 0, items: [] };
+      const both = { npcId: 'npc.smith', own: side, shared: side, sharedPutLevel: 5 };
+      await play.say('chest_open', both);
+      expect(play.page.hud.querySelector('.chest-window')).not.toBeNull();
+      expect(what()).toEqual([]);
+      await play.say('npc_closed', { npcId: 'npc.smith', reason: 'left' });
+      expect(what()).toEqual(['hush']);
+
+      // Out of the talk (key 4): the greeting goes on over the open chests and ends with them.
+      await play.click('the smith', SMITH);
+      await play.say('npc_dialogue', keeper());
+      expect(what()).toEqual(['speak voices/smith.m4a']);
+      await play.press('Digit4');
+      await play.say('chest_open', both);
+      expect(play.page.hud.querySelector('.chest-window')).not.toBeNull();
+      expect(what()).toEqual([]);
+      await play.press('Escape');
+      expect(what()).toEqual(['hush']);
+      await play.say('npc_closed', { npcId: 'npc.smith', reason: 'ended' });
+
+      await openWindow(play, 'shop');
+      expect(what()).toEqual(['speak voices/smith.m4a']);
+      // A trader who walks goes on while her shop is open.
+      await play.say('npc_closed', { npcId: 'npc.smith', reason: 'walked_on' });
+      expect(play.page.hud.querySelector('.shop-window')).toBeNull();
+      expect(what()).toEqual(['hush']);
+      await openWindow(play, 'shop');
+      expect(what()).toEqual(['speak voices/smith.m4a']);
+      await play.button('[data-testid="hud-menu-button"]');
+      await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+      expect(what()).toEqual(['prepare ', 'hush']);
+    } finally {
+      closePage();
+    }
+  });
+
+  it('what was taken off is off (M6.5): the figure of the window tries only a piece picked in the bag', async () => {
+    const play = new Play(new Trace(), 'taken off');
+    await play.enter();
+    await play.press('KeyC', 'character');
+    const slot = (key: string) =>
+      play.clickOn(`[data-testid="character-window"] .inv-slot[data-slot="${key}"]`);
+    const tried = () => {
+      const line = play.page.hud.querySelector<HTMLElement>('.cw-figure__try-on')!;
+      return line.hidden ? null : line.textContent;
+    };
+    slot('equip:right_hand');
+    await play.act('„Sundat“', () => play.textButton('ui.inventory.action_unequip'));
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'unequip',
+      upserted: [bagItem('bag:2', 'item.club', 3)],
+      removed: ['equip:right_hand'],
+    });
+    // Still the selected one, with its button, but no longer on the figure.
+    expect(play.page.hud.querySelector('.cw-bag__selected')!.textContent).toBe('item.club.name');
+    expect(tried()).toBeNull();
+    slot('bag:2');
+    expect(tried()).toBe('ui.armour.try_on(item.club.name)');
+  });
+
+  it('a thing of a new feature stands in the world: map, frames, click, names, the way out', async () => {
     const seen: string[] = [];
     const what = () => seen.splice(0);
-    const CHEST = { id: -100, x: 24, z: 44 };
-    const volume = { ...CHEST, y: 0, radius: 0.5, height: 0.8 };
+    // A free number (`pick-ids.ts`).
+    const WELL = { id: -950, x: 24, z: 44 };
+    const volume = { ...WELL, y: 0, radius: 0.5, height: 0.8 };
     let frames = 0;
-    const chests: ClientFeature = {
-      id: 'chests',
+    const wells: ClientFeature = {
+      id: 'wells',
       create({ world }) {
         const layer = world!.addLayer(() => ({
-          id: 'chests',
+          id: 'wells',
           picks: { rank: 'object' as const, candidates: () => [volume], setHovered: () => {} },
           update: ({ self }) => void (frames += self ? 1 : 0),
           setScene: (scene) => void seen.push(`map ${scene?.id}`),
@@ -3671,23 +3832,21 @@ describe('client trace (M4.20)', () => {
           dispose: () => void seen.push('dispose'),
         }));
         return {
-          picks: { owns: (id) => id === CHEST.id, interact: (id) => void seen.push(`use ${id}`) },
+          picks: { owns: (id) => id === WELL.id, interact: (id) => void seen.push(`use ${id}`) },
           dispose: () => world!.removeLayer(layer),
         };
       },
     };
-    vi.doMock('../features', async (original) => ({
-      CLIENT_FEATURES: [...(await original<typeof Features>()).CLIENT_FEATURES, chests],
-    }));
+    withFeature(wells);
     try {
       const trace = new Trace();
-      const play = await new Play(trace, 'chests').enter();
+      const play = await new Play(trace, 'wells').enter();
       expect(what()[0]).toBe('map map.trace');
       expect(frames).toBeGreaterThan(0);
       const sent = () => trace.text().match(/^ {2}send /gmu)?.length ?? 0;
       const before = sent();
-      await play.click('the chest', CHEST);
-      expect(what()).toEqual(['use -100']);
+      await play.click('the well', WELL);
+      expect(what()).toEqual(['use -950']);
       expect(sent()).toBe(before);
       await play.press('KeyJ', 'quests');
       expect(what()).toEqual(['names hidden']);
@@ -3700,6 +3859,554 @@ describe('client trace (M4.20)', () => {
       vi.doUnmock('../features');
       closePage();
     }
+  });
+
+  it('a window of another feature is a guest of the talk (chest): opened by a row or straight away, every way out', async () => {
+    const seen: string[] = [];
+    const what = () => seen.splice(0);
+    const SIDE = { slots: 48, revision: 1, currency: 0, items: [] };
+    const both = (npcId: string) => ({ npcId, own: SIDE, shared: SIDE, sharedPutLevel: 5 });
+    let ctx!: WorldContext;
+    let searching = false;
+    const chest: ClientFeature = {
+      id: 'chest',
+      after: ['npc'],
+      create(given) {
+        ctx = given;
+        const talk = ctx.use(NPC_TALK);
+        talk.onGreeting((npcId) => seen.push(`greeting ${npcId}`));
+        talk.onEnd(() => seen.push('end'));
+        talk.registerView({
+          id: 'chest',
+          mount(slot, npcId, takeFocus) {
+            const window = document.createElement('div');
+            window.className = 'rl-frame chest';
+            const search = document.createElement('input');
+            const close = document.createElement('button');
+            close.className = 'chest__close';
+            close.addEventListener('click', () => talk.close());
+            window.append(search, close);
+            slot.append(window);
+            if (takeFocus) search.focus();
+            seen.push(`chest ${npcId}`);
+            return window;
+          },
+          unmount: () => void seen.push('gone'),
+          key(event) {
+            seen.push(`key ${event.code}`);
+            // A letter of its search.
+            return document.activeElement?.tagName === 'INPUT' ? 'native' : 'pass';
+          },
+          escape() {
+            const before = searching;
+            searching = false;
+            return before;
+          },
+          focusBag: () => void seen.push('bag'),
+        });
+        return {
+          messages: {
+            chest_open: on(
+              (value) => value as ServerMessages['chest_open'],
+              ({ npcId }) => void seen.push(talk.showView('chest', npcId) ? 'open' : 'too late'),
+            ),
+          },
+          dispose: () => void seen.push('dispose'),
+        };
+      },
+    };
+    withFeature(chest);
+    const smith = 'npc.smith';
+    try {
+      const trace = new Trace();
+      // The guide waits for its last step, a talk.
+      const guideKey = `ronnage.tutorial.v1.${CHARACTER.id}`;
+      const done = FIRST_STEPS.steps.map(({ id }) => id).filter((id) => id !== 'talk');
+      const play = await new Play(trace, 'chest', {
+        guide: true,
+        records: { [guideKey]: JSON.stringify({ version: 1, done, dismissed: false }) },
+      }).enter();
+      const talked = () => localStorage.getItem(guideKey)?.includes('"talk"');
+      const sent = () => trace.text().match(/^ {2}send .*$/gmu) ?? [];
+      const straight = () =>
+        play.act('click the chest of the smith', () =>
+          ctx.use(NPC_TALK).talk(smith, { open: 'chest' }),
+        );
+      const inSlot = () => play.page.hud.querySelectorAll('.rl-frame').map((it) => it.className);
+
+      // Straight away: the character walks there, the window comes without a greeting.
+      await straight();
+      expect(sent().at(-1)).toBe(`  send npc_interact {"npcId":"${smith}","seq":1,"open":"chest"}`);
+      await play.path(SMITH);
+      expect(trace.text()).toContain(`people.setWalkingTo("${smith}")`);
+      await play.say('chest_open', both(smith));
+      expect(what()).toEqual([`chest ${smith}`, 'open']);
+      expect(inSlot()).toEqual(['rl-frame chest is-entering']);
+      expect(talked()).toBe(false);
+      expect(ctx.windows.isOpen('npc')).toBe(true);
+      // Read anew: the same window.
+      await play.say('chest_open', both(smith));
+      expect(what()).toEqual(['open']);
+
+      // The keys are the guest's, first of all in its search; what it leaves alone goes on, only `F` talks to nobody.
+      const before = sent().length;
+      const stopWriting = () =>
+        play.act('the player is not writing', () => (document.activeElement as HTMLElement).blur());
+      await play.press('KeyX');
+      expect(what()).toEqual(['key KeyX']);
+      await stopWriting();
+      await play.press('KeyF');
+      expect(what()).toEqual(['key KeyF']);
+      expect(sent()).toHaveLength(before);
+      await play.press('KeyI');
+      expect(what()).toEqual(['key KeyI', 'bag']);
+      await play.press('KeyX');
+      expect(sent().slice(before)).toEqual(['  send stop {"seq":2}']);
+
+      // `Esc` first inside, then the whole talk.
+      searching = true;
+      await play.press('Escape');
+      expect(inSlot()).toHaveLength(1);
+      await play.press('Escape');
+      expect(what().filter((line) => !line.startsWith('key'))).toEqual(['gone', 'end']);
+      expect(inSlot()).toEqual([]);
+      expect(sent().at(-1)).toBe('  send npc_close {}');
+      // An answer that was still under way.
+      await play.say('chest_open', both(smith));
+      expect(what()).toEqual(['too late']);
+      await play.say('npc_closed', { npcId: smith, reason: 'ended' });
+
+      const ends: Readonly<Record<string, () => Promise<void>>> = {
+        'its own ×': () => play.button('.chest__close'),
+        'the talk goes on with somebody else': () =>
+          play.say('npc_dialogue', greeting('npc.reeve')),
+        async 'another window'() {
+          await stopWriting();
+          await play.press('KeyJ');
+        },
+        'the server': () => play.say('npc_closed', { npcId: smith, reason: 'left' }),
+        'a new self': () => play.say('self', { entityId: SELF }),
+        'the end of the room': () => play.act('it is over', () => play.room.close()),
+      };
+      const closed = () => play.say('npc_closed', { npcId: smith, reason: 'ended' });
+      for (const [why, end] of Object.entries(ends)) {
+        // Once by its row, once straight away.
+        for (const byRow of [true, false]) {
+          if (byRow) {
+            await play.click('the smith', SMITH);
+            await play.say('npc_dialogue', greeting(smith));
+            expect(talked()).toBe(true);
+          } else await straight();
+          await play.say('chest_open', both(smith));
+          expect([why, ...what()].filter((line) => !line.startsWith('key'))).toEqual([
+            why,
+            ...(byRow ? [`greeting ${smith}`] : []),
+            `chest ${smith}`,
+            'open',
+          ]);
+          await end();
+          expect([why, ...what()].filter((line) => !line.startsWith('key')).slice(0, 3)).toEqual([
+            why,
+            'gone',
+            'end',
+          ]);
+          expect(inSlot().filter((name) => name.includes('chest'))).toEqual([]);
+          if (why === 'the end of the room') {
+            await play.wait(1500);
+            await play.arrive();
+          }
+          await closed();
+          await play.press('Escape');
+          if (play.page.hud.querySelector('.game-menu')) await play.press('Escape');
+          await play.say('npc_closed', { npcId: 'npc.reeve', reason: 'ended' });
+          what();
+        }
+      }
+
+      await straight();
+      await play.say('chest_open', both(smith));
+      what();
+      await play.say('died', { killerId: WOLF });
+      expect(what()).toEqual(['gone', 'end']);
+      await play.act('alive', () => play.room.state.change('players', SELF, { dead: false }));
+
+      await straight();
+      await play.say('chest_open', both(smith));
+      await play.button('[data-testid="hud-menu-button"]');
+      what();
+      await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+      // Whoever came last goes first: the guest is taken out after its feature.
+      expect(what()).toEqual(['dispose', 'gone', 'end']);
+    } finally {
+      vi.doUnmock('../features');
+      closePage();
+    }
+  });
+
+  it('the people who walk set the time of the world and take the goals of quests along', async () => {
+    let ctx!: WorldContext;
+    // Behind everybody else: it only looks.
+    withFeature({
+      id: 'witness',
+      after: ['walkers'],
+      create(given) {
+        ctx = given;
+        return {};
+      },
+    });
+    try {
+      const walks = { 'npc.reeve': roadOf(REEVE, { x: 20, z: 80 }) };
+      const play = await new Play(new Trace(), 'walkers', { walks }).enter();
+      const clock = () => ctx.clock.worldMs();
+      expect(clock()).toBe(Date.now());
+      expect(play.world.skyMs()).toBe(Date.now());
+      const worldMs = roadTime(Date.now() + 3 * 60_000, 20);
+      const ahead = worldMs - Date.now();
+      await play.say('walkers', { worldMs, list: [] });
+      expect(clock() - Date.now()).toBe(ahead);
+      expect(play.world.skyMs()).toBe(clock());
+      // A later message that was on its way longer moves nothing, a quicker one glides in.
+      await play.say('walker_state', state({ worldMs: clock() - 700 }));
+      expect(clock() - Date.now()).toBe(ahead);
+      await play.say('walker_state', state({ worldMs: clock() + 80 }));
+      expect(clock() - Date.now()).toBeLessThan(ahead + 80);
+      await play.wait(1000);
+      expect(clock() - Date.now()).toBe(ahead + 80);
+      // Somebody sets the clock of the computer an hour ahead: the time of the world goes on.
+      const until = clock();
+      vi.setSystemTime(Date.now() + 3_600_000);
+      await play.wait(100);
+      expect(clock() - until).toBeLessThan(300);
+      expect(clock()).toBeGreaterThan(until);
+
+      // A quest to hand in to somebody who is on the way: no new log is needed.
+      const done = questLog({ active: [questEntry('quest.herbs', { counts: { a: 2 } })] });
+      const goal = () => ctx.use(QUEST_GUIDE).goalFrom(MEADOW);
+      await play.say('quest_log', done);
+      const first = goal()!;
+      expect(first).toMatchObject({ x: 20, npc: 'npc.reeve' });
+      expect(first.z).toBeGreaterThan(50);
+      await play.wait(4000);
+      expect(goal()!.z - first.z).toBeCloseTo(6, 0);
+      expect(ctx.use(WALKERS).placeOf('npc.reeve')).toMatchObject({ moving: true, to: 'there' });
+      expect(ctx.use(WALKERS).placeOf('npc.smith')).toBeNull();
+
+      // The atlas: her mark moves, the bubble under a resting pointer says where to and goes when she has gone on.
+      await play.press('KeyM');
+      const map = play.page.hud.querySelector<TraceElement>('.world-atlas__viewport')!;
+      const bubble = play.page.hud.querySelector<TraceElement>('.world-atlas__tooltip')!;
+      const box = map.getBoundingClientRect();
+      const says = () => (bubble.isHiddenDeep ? '' : words(bubble));
+      const find = (): boolean => {
+        for (let dy = -300; dy <= 300; dy += 6)
+          for (let dx = -480; dx <= 0; dx += 6) {
+            const clientX = box.left + box.width / 2 + dx;
+            const clientY = box.top + box.height / 2 + dy;
+            dispatch(map, 'pointermove', { pointerId: 1, clientX, clientY });
+            // Not the bubble of the waystone near by, which names her too.
+            if (says().startsWith('npc.reeve.name')) return true;
+          }
+        return false;
+      };
+      await play.wait(600);
+      expect(find()).toBe(true);
+      expect(says()).toContain('ui.walkers.on_the_way(area.trace.wood)');
+      await play.wait(12_000);
+      expect(says()).not.toContain('npc.reeve.name');
+      // „Ukázat na mapě“ stays with her.
+      ctx.nav.showOnMap(goal()!);
+      const ring = () =>
+        String(
+          Reflect.get(play.page.hud.querySelector('.world-atlas__shown')?.style ?? {}, 'transform'),
+        );
+      await play.wait(100);
+      const before = ring();
+      await play.wait(3000);
+      expect(before).toContain('translate');
+      expect(ring()).not.toBe(before);
+    } finally {
+      vi.doUnmock('../features');
+      closePage();
+    }
+  });
+
+  /** M6.5: the real window of the chests in the real client; the server is the scene. */
+  file('chest', async (trace) => {
+    const smith = 'npc.smith';
+    const own = [bagItem('chest:0', 'item.club', 20), bagItem('chest:1', 'item.pelt', 21, 7)];
+    const shared = [bagItem('chest:0', 'item.pelt', 22, 9)];
+    const both = (
+      over: Partial<ServerMessages['chest_open']> = {},
+    ): ServerMessages['chest_open'] => ({
+      npcId: smith,
+      own: { slots: 12, revision: 3, currency: 0, items: own },
+      shared: { slots: 12, revision: 8, currency: 250, items: shared },
+      sharedPutLevel: 5,
+      ...over,
+    });
+    const open = async (play: Play, over: Partial<ServerMessages['chest_open']> = {}) => {
+      await play.click('the chest of the smith', CHEST);
+      await play.say('chest_open', both(over));
+    };
+    const inBag = (index: number) => `.shop-bag [data-index="${index}"]`;
+    const inChest = (index: number) => `.shop-wares [data-index="${index}"]`;
+    const see = async (play: Play) => {
+      await play.look('the chest', '.shop-wares');
+      await play.look('the leaf', '.shop-deal');
+      await play.look('the bag', '.shop-bag');
+    };
+
+    let play = await world(trace, 'a click on the chest: there, put a thing in, take one out');
+    await play.click('the chest of the smith', CHEST);
+    await play.path({ x: 60, z: 22 });
+    await play.stand('at the smith', { x: 60, z: 22 });
+    await play.say('chest_open', both());
+    await play.look('the head', '.shop-head');
+    await play.look('the tabs', '.rl-tabs');
+    await see(play);
+    await play.act('click the pelts', () => play.clickOn(inBag(1)));
+    await see(play);
+    await play.press('Minus', 'one less');
+    await play.press('Enter');
+    await play.act('a second press while it is on its way', () => play.doubleClick(inBag(1)));
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'chest_put',
+      upserted: [bagItem('bag:1', 'item.pelt', 2, 1)],
+      removed: [],
+    });
+    await play.say('chest_delta', {
+      chest: 'own',
+      revision: 4,
+      upserted: [bagItem('chest:1', 'item.pelt', 21, 11)],
+      removed: [],
+      mine: true,
+    });
+    await see(play);
+    await play.act('right button on the club', () => play.context(inChest(0)));
+    await play.wait(400);
+    await play.say('chest_rejected', {
+      action: 'take',
+      reason: 'bag_full',
+      i18nKey: 'error.chest.bag_full',
+      params: { missing: 1 },
+    });
+    await play.look('the leaf', '.shop-deal');
+    await play.say('chest_delta', {
+      chest: 'own',
+      revision: 5,
+      upserted: [],
+      removed: ['chest:0'],
+      mine: false,
+    });
+    await see(play);
+    await play.press('Escape');
+    await play.leftovers();
+
+    play = await world(trace, 'the shared chest: money, sorting, too low a level');
+    await open(play, { sharedPutLevel: 6 });
+    await play.button('[data-tab="shared"]');
+    await see(play);
+    await play.act('click the pelts of the bag', () => play.clickOn(inBag(1)));
+    await play.press('Enter');
+    await play.button('[data-testid="chest-gold"]');
+    await play.act('write 300', () => play.write('.deal-qty__step input', '300'));
+    await play.look('the leaf', '.shop-deal');
+    await play.act('write 200', () => play.write('.deal-qty__step input', '200'));
+    await play.button('.deal-actions .rl-btn--ink');
+    await play.say('inventory_delta', {
+      revision: 2,
+      reason: 'chest_take',
+      upserted: [],
+      removed: [],
+      currency: 700,
+    });
+    await play.say('chest_delta', {
+      chest: 'shared',
+      revision: 9,
+      upserted: [],
+      removed: [],
+      currency: 50,
+      mine: true,
+    });
+    await see(play);
+    await play.say('chest_open', both({ sharedPutLevel: 5 }));
+    await play.look('the leaf at level 5', '.shop-deal');
+    await play.button('[data-testid="chest-materials"]');
+    await play.wait(8500, 'nobody answers');
+    await play.look('the leaf', '.shop-deal');
+
+    play = await world(
+      trace,
+      'dragging: over to a place, to a tab, over the bar, a window that goes meanwhile',
+    );
+    await open(play);
+    await play.act('lift the club of the chest', () => play.lift(inChest(0)));
+    await play.act('over the bar', () => play.letGo(520, 850, '[data-slot="3"]'));
+    await play.wait(300);
+    await play.act('lift the club of the chest', () => play.lift(inChest(0)));
+    await play.act('let it go on a free place of the bag', () => play.letGo(700, 300, inBag(5)));
+    // Read again instead of a delta: it answers what is under way, because the chest went on.
+    await play.say('chest_open', both({ own: { ...both().own, revision: 4 } }));
+    await play.wait(400);
+    await play.act('lift the draughts of the bag', () => play.lift(inBag(0)));
+    await play.act('let them go on the tab of the shared chest', () =>
+      play.letGo(700, 300, '[data-tab="shared"]'),
+    );
+    await play.say('chest_open', both({ shared: { ...both().shared, revision: 9 } }));
+    await play.wait(400);
+    await play.act('lift the pelts of the shared chest', () => play.lift(inChest(0)));
+    await play.act('let them go two places further', () => play.letGo(700, 300, inChest(2)));
+    await play.say('chest_open', both({ shared: { ...both().shared, revision: 10 } }));
+    await play.act('lift the draughts of the bag', () => play.lift(inBag(0)));
+    await play.press('Escape', 'the drag');
+    await play.act('let go', () => play.letGo(700, 300, inChest(3)));
+    await play.act('lift the draughts of the bag', () => play.lift(inBag(0)));
+    await play.say('npc_closed', { npcId: smith, reason: 'attacked' });
+    await play.act('let go', () => play.letGo(700, 300));
+    await play.wait(300);
+    await play.lookAtBar();
+
+    play = await world(trace, 'keys: search, arrows, the bag, Esc');
+    await open(play);
+    await play.act('into the search', () => play.focus('[data-testid="chest-search"]'));
+    await play.press('KeyF', 'a letter');
+    await play.act('write „pel“', () => play.write('[data-testid="chest-search"]', 'pel'));
+    await play.look('the tabs', '.rl-tabs');
+    await play.press('Enter', 'the first one found');
+    await play.look('the leaf', '.shop-deal');
+    await play.press('ArrowRight', 'over to the bag');
+    await play.press('ArrowRight');
+    await play.look('the leaf', '.shop-deal');
+    await play.press('KeyF');
+    await play.press('Digit1', 'the bar');
+    await play.press('Escape', 'the search');
+    await play.press('Escape', 'the window');
+    await play.say('npc_closed', { npcId: smith, reason: 'ended' });
+
+    play = await world(trace, 'the chests cannot be read: straight away, then from the talk');
+    const failed = {
+      action: 'open',
+      reason: 'failed',
+      i18nKey: 'error.chest.failed',
+    } as const satisfies ServerMessages['chest_rejected'];
+    await play.click('the chest of the smith', CHEST);
+    await play.say('chest_rejected', failed);
+    await openWindow(play, 'dialogue');
+    await play.say('chest_rejected', failed);
+
+    const talk = async (play: Play) => {
+      await play.click('the smith', SMITH);
+      await play.say('npc_dialogue', keeper());
+      await play.read();
+    };
+    const ended = (play: Play) => play.say('npc_closed', { npcId: smith, reason: 'ended' });
+
+    play = await world(trace, 'the fourth tab of the talk: the key 4, and out like from the shop');
+    await talk(play);
+    await play.look('the tabs', '.dlg-tabs');
+    await play.press('Digit4', '„Úschova“');
+    await play.look('the window', '.npc-dialogue');
+    await play.say('chest_open', both());
+    await play.press('Digit4', 'the bar');
+    await play.press('KeyF');
+    await play.press('Escape', 'the chests and the talk');
+    await ended(play);
+    await talk(play);
+    await play.look('it begins on „Úkoly“ again', '.dlg-tabs');
+    await play.act('a tap on „Úschova“', () => play.tab('ui.npc.tab.chest'));
+    await play.say('chest_open', both());
+    await play.button('.chest-window .rl-close');
+    await ended(play);
+
+    play = await world(trace, 'a keeper without a shop: 2 is grey, 4 the chests');
+    await play.quietly(() =>
+      play.say(
+        'quest_log',
+        questLog({
+          done: [
+            ...['quest.stag', 'quest.well', 'quest.pelts'],
+            ...Array.from({ length: 7 }, (_, at) => `quest.errand${at + 1}`),
+          ],
+        }),
+      ),
+    );
+    await play.click('the smith', SMITH);
+    await play.say('npc_dialogue', keeper([]));
+    await play.look('it begins on „Úschova“', '.npc-dialogue');
+    await play.press('Digit2', 'he has no shop');
+    await play.press('KeyF', 'at once');
+    await play.read();
+    await play.press('KeyF', 'the one big button');
+    await play.say('chest_rejected', failed);
+    await play.look('he still stands there', '.npc-dialogue');
+    await play.press('Digit4', 'at once: this was an answer');
+    await play.press('Digit4', 'again: now the rows wait for one');
+    await play.wait(1500);
+    await play.press('Digit1', 'grey');
+    await play.press('Digit4', 'once more');
+    await play.say('chest_open', both());
+    await play.press('Escape');
+
+    play = await world(trace, 'the end of the room with a move under way');
+    await open(play);
+    await play.act('double click on the club', () => play.doubleClick(inChest(0)));
+    await play.act('it is over', () => play.room.close());
+    await play.wait(1500);
+    await play.arrive();
+    await open(play);
+    await see(play);
+    await play.button('[data-testid="hud-menu-button"]');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+  });
+
+  file('walkers', async (trace) => {
+    const walks = { 'npc.smith': roadOf(SMITH, { x: 60, z: 80 }) };
+    const play = await world(trace, 'a trader on the road: she stops for a talk and goes on', {
+      walks,
+    });
+    const start = roadTime(Date.now() + 5_000, 20);
+    const began = Date.now();
+    const worldMs = () => start + Date.now() - began;
+    await play.say('walkers', { worldMs: start, list: [] });
+    // Half of her 60 m are behind her.
+    await play.click('where she was', SMITH);
+    await play.click('where she is', { x: 60, z: 50 });
+    const heldAtMs = worldMs();
+    await play.path({ x: 58, z: 50 });
+    await play.say('walker_state', state({ worldMs: worldMs(), npcId: 'npc.smith', heldAtMs }));
+    await play.stand('beside her', { x: 58, z: 50 });
+    await play.say('npc_dialogue', greeting('npc.smith'));
+    await play.wait(3000, 'she stands');
+    await play.press('Digit2', 'the shop');
+    await play.say('shop_open', wares());
+    const delayMs = worldMs() - heldAtMs;
+    await play.sayAll('the road does not wait', (room) => {
+      room.emit('npc_closed', { npcId: 'npc.smith', reason: 'walked_on' });
+      room.emit(
+        'walker_state',
+        state({ worldMs: worldMs(), npcId: 'npc.smith', delayMs, heldAtMs: null }),
+      );
+    });
+    await play.press('KeyF', 'she is still in reach');
+    await play.say('npc_rejected', {
+      npcId: 'npc.smith',
+      reason: 'walking_on',
+      i18nKey: 'error.npc.walking_on',
+      seq: play.seq,
+    });
+    await play.wait(6000, 'she is gone');
+    await play.press('KeyF', 'nobody is in reach');
+    await play.press('KeyM', 'the map');
+    await play.wait(1000);
+    await play.press('Escape');
+
+    await play.sayAll('another room: she goes by the timetable', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('walkers', { worldMs: worldMs(), list: [] });
+    });
+    await play.button('[data-testid="hud-menu-button"]');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
   });
 
   /** Only a switch of developers. The messages of the features wait here like the rest (difference 3 of M4.20). */

@@ -131,6 +131,63 @@ describe('WorldLayers', () => {
     expect(totems.setScene).toHaveBeenCalledExactlyOnceWith(null, null);
   });
 
+  it('one that throws is taken down and reported once, the picture and the others go on (M6.5)', () => {
+    const { ctx, chests, totems } = setup();
+    const failed = vi.fn<(error: Error) => void>();
+    const layers = new WorldLayers(ctx, failed);
+    const frame = { dtS: 0.1 } as LayerFrame;
+    chests.update.mockImplementation(() => {
+      throw new Error('no lid');
+    });
+    for (const { layer } of [chests, totems]) layers.add(() => layer);
+    layers.update(frame);
+    layers.update(frame);
+    expect(chests.update).toHaveBeenCalledOnce();
+    expect(chests.dispose).toHaveBeenCalledOnce();
+    expect(totems.update).toHaveBeenCalledTimes(2);
+    expect(failed.mock.calls.map(([error]) => error.message)).toEqual([
+      'layer "chests" failed: Error: no lid',
+    ]);
+    expect(ids(layers.candidates('object'))).toEqual([]);
+    // Its feature leaves the world later and takes it down as ever.
+    layers.remove(chests.layer);
+    expect(chests.dispose).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, (layers: WorldLayers) => unknown, unknown]>([
+    ['candidates', (layers) => ids(layers.candidates('object')), [-101]],
+    ['plateAt', (layers) => layers.plateAt('object', 101, 0), -101],
+    ['setHovered', (layers) => layers.setHovered(-100), undefined],
+    ['loadingNear', (layers) => layers.loadingNear(0, 0, 60), 1],
+    ['collectPlates', (layers) => layers.collectPlates([]), undefined],
+    ['setPlatesHidden', (layers) => layers.setPlatesHidden(true), undefined],
+    ['setScene', (layers) => layers.setScene(SCENE, GRID), undefined],
+    ['applyQuality', (layers) => layers.applyQuality(qualityProfile('low')), undefined],
+    ['leave', (layers) => layers.leave(), undefined],
+    ['dispose', (layers) => layers.dispose(), undefined],
+  ])('also when it throws in %s, even if it cannot be taken down', (hook, ask, answer) => {
+    const failed = vi.fn();
+    const layers = new WorldLayers(setup().ctx, failed);
+    const broken = (): never => {
+      throw new Error('broken');
+    };
+    const bad = full('bad', 'object', [-100]).layer;
+    const picks = { ...bad.picks!, ...(hook in bad.picks! && { [hook]: broken }) };
+    const good = full('good', 'object', [-101]);
+    layers.add(() => ({
+      ...bad,
+      picks,
+      ...(!(hook in picks) && { [hook]: broken }),
+      dispose: broken,
+    }));
+    layers.add(() => good.layer);
+    expect(ask(layers)).toEqual(answer);
+    expect(failed).toHaveBeenCalledOnce();
+    layers.leave();
+    expect(failed).toHaveBeenCalledOnce();
+    expect(good.leave).toHaveBeenCalledTimes(hook === 'leave' ? 2 : hook === 'dispose' ? 0 : 1);
+  });
+
   it('takes a layer down once; the next visit may bring it again, but never two at a time', () => {
     const { layers, totems, chests } = setup();
     layers.add(() => totems.layer);

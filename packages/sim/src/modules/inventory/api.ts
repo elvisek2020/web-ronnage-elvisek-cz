@@ -248,6 +248,10 @@ export function requestMutation(
     if (entryId !== undefined) mutation.shop.entryId = entryId;
   }
   if (draft.quest) mutation.quest = { ...draft.quest };
+  if (draft.chest) {
+    const { action, before } = draft.chest;
+    mutation.chest = { action, before: { ...before, items: before.items.map((i) => ({ ...i })) } };
+  }
   world.add(entity, PendingMutation, { mutationId });
   state.pending.set(mutationId, mutation);
   bus.emit('inventory.mutation_requested', { mutation });

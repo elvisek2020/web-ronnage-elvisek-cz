@@ -114,6 +114,18 @@ export function preferObjectHit(
 }
 
 /**
+ * M6.5: the plate of a thing at a person (the chests of a keeper) hangs where his body often stands behind it. Whoever aims
+ * at the words means the thing, so the plate wins over a person; a creature, a player or a drop keeps the click.
+ */
+export function plateOverPerson(
+  hit: number | null,
+  isPerson: (id: number) => boolean,
+  plate: () => number | null,
+): number | null {
+  return hit !== null && isPerson(hit) ? (plate() ?? hit) : hit;
+}
+
+/**
  * A thing that only stands there (rank `last` of `render/world-layer.ts`: a totem of the hall of fame) against what the
  * click hits without it (`hit`, one of `entity`, a drop or an object): it never takes a click meant for a living
  * creature, a person, a drop or an object. It counts before a corpse, and before another player who stands behind it.

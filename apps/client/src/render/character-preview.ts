@@ -29,12 +29,14 @@ import {
   WebGLRenderer,
   type Object3D,
 } from 'three';
-import type { EnvironmentVisuals } from '@ronnage/content-schema';
+import type { EnvironmentVisuals, ItemCatalog } from '@ronnage/content-schema';
+import { bakedItemCatalog } from '../inventory/item-catalog';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CHARACTER_MODEL_HEIGHT } from './character-model';
 import { resolveLook, type EquippedGear } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
+import { piecesOfWorn } from './figures/wardrobe/pieces';
 import { applyColorPipeline, defaultEnvironment } from './lighting';
 
 export interface CharacterPreviewOptions {
@@ -66,6 +68,7 @@ export interface CharacterPreviewOptions {
   /** Tests / special cases: defaults to the shared registry and the baked catalog. */
   registry?: AssetRegistry;
   catalog?: RenderCatalog | null;
+  items?: ItemCatalog | null;
 }
 
 export interface CharacterPreviewSubject {
@@ -78,8 +81,10 @@ export interface CharacterPreviewSubject {
    * Changing only the appearance of the shown subject updates the model in place (no flicker).
    */
   appearance?: Readonly<Record<string, string>>;
-  /** M4.14: worn weapon and off-hand (`equippedGearOf`); absent = the class default gear (lobby). */
+  /** M4.14: worn weapon and off-hand (`equippedGearOf`); absent = the class default gear. */
   equipped?: EquippedGear;
+  /** M6.5: worn clothes (`encodeWorn`), '' = none; absent = nobody knows, the outfit of the class. */
+  worn?: string;
 }
 
 export interface CharacterPreview {
@@ -124,12 +129,12 @@ export interface PreviewPose {
 }
 
 /**
- * Staff: the raised head stays beside the face over a wide sway. Weapon and shield: a small sway well
- * away from the frontal view, where the shield covers the body and the weapon sticks out sideways
- * (polish round 2; `character-preview.test.ts` checks that nothing leaves the canvas).
+ * Staff: the raised head stays beside the face over a wide sway. Weapon and shield (M6.5): the weapon stands beside
+ * the head (`rules.ready_pose`), the shield covers one side of the body; a small sway keeps both beside the armour.
+ * `character-preview-reach.test.ts` checks that nothing leaves the canvas.
  */
 export const PREVIEW_POSES: Readonly<Record<'attack_melee' | 'attack_cast', PreviewPose>> = {
-  attack_melee: { yaw: 0.95, sway: (10 * Math.PI) / 180, middleX: 0 },
+  attack_melee: { yaw: 0.63, sway: (10 * Math.PI) / 180, middleX: -0.14 },
   attack_cast: { yaw: 0.3, sway: (25 * Math.PI) / 180, middleX: -0.04 },
 };
 /** Default pixel ratio cap when the caller passes none (= the "high" preset). */
@@ -179,10 +184,10 @@ export const PREVIEW_FRAMINGS: Readonly<
   Record<PreviewFraming, { frameHeight: number; frameWidth: number; targetY: number }>
 > = {
   lobby: { frameHeight: FRAME_HEIGHT, frameWidth: FRAME_WIDTH, targetY: TARGET_Y },
-  // Tight: head to feet with a small margin, wide enough for a held staff and shield.
+  // Tight: head to feet with a small margin, wide enough for the largest weapon and shield (M6.5).
   window: {
     frameHeight: CHARACTER_MODEL_HEIGHT * 1.25,
-    frameWidth: 1.3,
+    frameWidth: 1.45,
     targetY: CHARACTER_MODEL_HEIGHT * 0.52,
   },
 };
@@ -541,6 +546,7 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
 
   const catalog = options.catalog === undefined ? renderCatalog() : options.catalog;
   const registry = options.registry ?? sharedAssetRegistry();
+  const items = options.items === undefined ? bakedItemCatalog() : options.items;
   const models = options.models ?? true;
   if (models) registry.prefetch('lobby');
   let model: CharacterFigure | null = null;
@@ -765,13 +771,14 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
           subject.color,
           subject.appearance ?? {},
           subject.equipped,
+          piecesOfWorn(subject.worn, subject.classId, catalog?.visuals.wardrobe, items),
         );
         pose = PREVIEW_POSES[look.attackClip];
         changeFront(turn, pose);
         if (width > 0 && height > 0) {
           placePreviewCamera(camera, width, height, place, pose.middleX);
         }
-        // Changing the worn weapon (character window) leaves the view as the player turned it.
+        // Another weapon or other clothes (character window) leave the view as the player turned it.
         const next = JSON.stringify([subject.classId, look.appearance]);
         if (next !== shown) faceFront(shown === '');
         shown = next;
@@ -783,6 +790,7 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
             registry,
             catalog,
             models,
+            showWeapon: true,
             // M4.15: the first model fades in (the pawn is never drawn); a still picture shows it at once.
             fade: () => !reducedMotion && !still,
             // The GLB swapped in: redraw (the loop may be stopped with reduced motion).

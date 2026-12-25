@@ -1,0 +1,25 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): walks a route with a timetable (zones/greenhollow.yaml `npcs`, `route`), so no skirt,
+# apron, kit, staff or spear.
+id: npc.carter_kveta
+name_key: npc.carter_kveta.name
+role: traveller
+role_key: npc.carter_kveta.role
+look:
+  outfit: peasant
+  color: '#c08a3e'
+  legs: '#4f4030'
+  wear:
+    - { piece: scarf, color: '#a84f3b' }
+  appearance:
+    {
+      body: slender,
+      skin: tan,
+      hair: long,
+      hair_color: dark_brown,
+      beard: none,
+      outfit_color: sand,
+    }
+idle: stand
+kit: none
+dialogue: dialogue.carter_kveta
+shop: shop.kveta_bags

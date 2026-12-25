@@ -26,6 +26,8 @@ const NO_FILES: AssetRegistry = {
   model: () => Promise.reject(new Error('none')),
   peekModel: () => null,
   texture: () => Promise.reject(new Error('none')),
+  atlas: () => Promise.reject(new Error('none')),
+  peekAtlas: () => null,
   prefetch() {},
   dispose() {},
 };

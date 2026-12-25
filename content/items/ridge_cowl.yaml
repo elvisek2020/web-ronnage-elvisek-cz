@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: rare
 icon: hood
+look: ridge
 classes: [class.rune_mage]
 req_level: 12
 stats: { pdef: 5, mdef: 10, max_mp: 34 }

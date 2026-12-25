@@ -4,6 +4,7 @@ type: armor
 slot: hands
 rarity: rare
 icon: gloves
+look: rune
 req_level: 4
 stats: { matk: 3, mdef: 3, atk_speed_pct: 4 }
 price: 380

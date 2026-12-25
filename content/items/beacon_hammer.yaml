@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: rare
 icon: hammer
-visual: asset.weapon_war_hammer
+visual: asset.weapon_beacon_hammer
 classes: [class.warden]
 req_level: 18
 stats: { patk: 42 }

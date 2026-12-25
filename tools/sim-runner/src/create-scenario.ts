@@ -1,4 +1,5 @@
 /** Scenario factory of the CLI (separate file: combat-scenario.ts builds on scenario.ts). */
+import { createChestScenario } from './chest-scenario';
 import { createCombatScenario } from './combat-scenario';
 import { createInvasionScenario } from './invasion-scenario';
 import { createLootScenario } from './loot-scenario';
@@ -25,5 +26,6 @@ export function createScenario(name: ScenarioName, options: WalkersOptions): Sce
   if (name === 'world') return createWorldScenario(options);
   if (name === 'shop') return createShopScenario(options);
   if (name === 'quests') return createQuestScenario(options);
+  if (name === 'chest') return createChestScenario(options);
   return createWalkersScenario(options);
 }

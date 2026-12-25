@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: common
 icon: staff
-visual: asset.staff
+visual: asset.apprentice_staff
 classes: [class.rune_mage]
 stats: { patk: 3, matk: 4 }
 price: 30

@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: common
 icon: cudgel
-visual: asset.weapon_cudgel
+visual: asset.weapon_oak_cudgel
 classes: [class.warden]
 stats: { patk: 4 }
 price: 30

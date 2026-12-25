@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261225_1100:
+    title: Truhly, zbroj na postavě a lidé na cestách
+    l1: V každé osadě někdo hlídá truhlu. Klikni na ni, nebo v rozhovoru otevři záložku Úschova, klávesa 4.
+    l2: Každá postava má svou truhlu a všechny tvoje postavy mají jednu společnou. Věci a zlaťáky do ní jde ukládat od 5. úrovně.
+    l3: Zbroj, kterou máš na sobě, je vidět na postavě a vidí ji i ostatní. Přilbu nebo kápi jde skrýt okem v okně Postava.
+    l4: Mezi osadami chodí pět lidí. Formanka Květa prodává i cestou a posel Bohouš má od 6. úrovně úkol Dopis bez adresy.
+    l5: U bran, v táboře a v Sedle stojí stráže. Osm známých lidí se přestěhovalo o kousek vedle, najdeš je na mapě.
+    l6: Lidé tě pozdraví nahlas. Hlasitost má vlastní posuvník Hlasy v Nastavení, Zvuk.
+    l7: Tlačítko u úkolu ukazuje klávesu, kterou mluvíš s lidmi, obvykle F. Enter funguje dál.
+    l8: Na iPadu už dovednost z lišty nezmizí, když po ní prst ujede, a podržení prstu v obchodě nic neprodá.
   v20261225_0800:
     title: Přehlednější rozhovor s lidmi
     l1: Každý člověk má vlevo stejné tři záložky. Úkoly jsou na 1, Obchod na 2, Zeptat se na 3 a odejít jde klávesou Esc.

@@ -115,11 +115,12 @@ assets:
     process:
       <<: *hair
       source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf'
+  # M6.5: players wear the sets of recipes/wardrobe.yaml; the outfits stay for the people of the world (group region).
   asset.outfit_ranger_sturdy:
     file: game/characters/outfit_ranger_sturdy.glb
     kind: model
     pack: quaternius_outfits_fantasy
-    group: lobby
+    group: region
     max_bytes: 700000
     notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process: &outfit
@@ -137,7 +138,7 @@ assets:
     file: game/characters/outfit_ranger_slender.glb
     kind: model
     pack: quaternius_outfits_fantasy
-    group: lobby
+    group: region
     max_bytes: 700000
     notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process:
@@ -147,7 +148,7 @@ assets:
     file: game/characters/outfit_peasant_sturdy.glb
     kind: model
     pack: quaternius_outfits_fantasy
-    group: lobby
+    group: region
     max_bytes: 700000
     notes: 'forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process:
@@ -207,7 +208,7 @@ assets:
     file: game/characters/outfit_peasant_slender.glb
     kind: model
     pack: quaternius_outfits_fantasy
-    group: lobby
+    group: region
     max_bytes: 700000
     notes: 'upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process:
@@ -279,12 +280,12 @@ assets:
       keep_rest_channels: *rest_differs
       clips: [Hit_Knockback, Idle_Shield_Loop, Sword_Block, Sword_Regular_A, Sword_Regular_B]
 
-  # --- Gear (group lobby) -----------------------------------------------------------------------
+  # --- Gear (M6.5: people of the world only, so group region) -----------------------------------------------------------------------
   asset.weapon_cudgel:
     file: game/gear/cudgel.glb
     kind: model
     pack: quaternius_medieval_weapons
-    group: lobby
+    group: region
     max_bytes: 80000
     notes: 'converted from OBJ, 0.8 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)'
     process:
@@ -304,7 +305,7 @@ assets:
     file: game/gear/shield_round.glb
     kind: model
     pack: kaykit_adventurers
-    group: lobby
+    group: region
     max_bytes: 150000
     notes: 'scaled to 0.62 m, grip at the back centre, texture 256 px WebP'
     process:
@@ -318,7 +319,7 @@ assets:
     file: game/gear/staff.glb
     kind: model
     pack: kaykit_adventurers
-    group: lobby
+    group: region
     max_bytes: 120000
     notes: 'scaled to 1.7 m, grip at the origin'
     process:
@@ -1615,6 +1616,29 @@ assets:
         Eye_Black: '#1e1e1e'
         Eye_White: '#ffffff'
         Horns: '#f0e7c9'
+  # M6.5 (ADR 0085): the donkey of the carter. Never a mob, so it has its own coat instead of a neutral one.
+  asset.creature_donkey:
+    file: game/creatures/donkey.glb
+    kind: model
+    pack: quaternius_animated_animals_ultimate
+    group: region
+    max_bytes: 400000
+    notes: 'the donkey of the pack, five clips kept, scaled to 1.5 m, resampled, coat recoloured warm grey, vertex colours'
+    process:
+      type: creature
+      source: '1yJXdB/Donkey.gltf'
+      clips: [Attack_Kick, Death, Eating, Idle, Walk]
+      height_m: 1.5
+      vertex_colors: true
+      colors:
+        Main: '#b3a493'
+        Main_Light: '#e9e1d3'
+        Main_Dark: '#857767'
+        Hooves: '#3f3832'
+        Hair: '#5b4e43'
+        Muzzle: '#e4dccd'
+        Eye_Dark: '#1e1e1e'
+        Eye_White: '#dcdcdc'
 
   # Waystone (group world: the Lipovec stone stands in the start town).
   asset.waystone:

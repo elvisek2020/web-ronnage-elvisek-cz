@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: epic
 icon: staff_rune
-visual: asset.staff
+visual: asset.ashen_staff
 classes: [class.rune_mage]
 req_level: 16
 stats: { patk: 32, matk: 44 }

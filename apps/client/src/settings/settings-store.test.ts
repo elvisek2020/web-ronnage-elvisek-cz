@@ -94,7 +94,7 @@ describe('parseStoredSettings', () => {
         sfx: { volume: -5 },
         ui: 'loud',
         ambient: { volume: null, muted: false },
-        voice: { volume: 10, muted: false },
+        drums: { volume: 10, muted: false },
       },
       graphics: { quality: 'ultra', showFps: true },
       camera: { sensitivity: 0.33, invert: 1 },
@@ -107,6 +107,7 @@ describe('parseStoredSettings', () => {
         sfx: { volume: 0, muted: false },
         ui: { volume: 60, muted: false },
         ambient: { volume: 50, muted: false },
+        voice: { volume: 85, muted: false },
       },
       graphics: { quality: 'high' },
       camera: { sensitivity: 0.35, invert: false, autoFollow: true },
@@ -119,6 +120,18 @@ describe('parseStoredSettings', () => {
       // M4.16: the FPS counter was on, so the monitor is.
       interface: { ...DEFAULT_SETTINGS.interface, monitor: true },
     } satisfies ClientSettings);
+  });
+
+  it('gives a record from before M6.5 the voices and the shown helmet, and keeps the rest', () => {
+    const { voice: _voice, ...audio } = changed(DEFAULT_SETTINGS).audio;
+    const { hideHead: _hideHead, ...rest } = DEFAULT_SETTINGS.interface;
+    const parsed = parseStoredSettings(
+      JSON.stringify({ ...DEFAULT_SETTINGS, audio, interface: rest }),
+    );
+    expect(parsed.audio).toEqual({ ...audio, voice: { volume: 85, muted: false } });
+    expect(parsed.interface).toEqual({ ...rest, hideHead: false });
+    const hidden = { ...DEFAULT_SETTINGS, interface: { ...rest, hideHead: true } };
+    expect(parseStoredSettings(JSON.stringify(hidden)).interface.hideHead).toBe(true);
   });
 
   it('salvages when the version is missing and fills missing sections', () => {

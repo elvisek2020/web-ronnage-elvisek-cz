@@ -4,6 +4,7 @@ type: armor
 slot: chest
 rarity: uncommon
 icon: chest_light
+look: hide
 req_level: 3
 stats: { pdef: 7, max_hp: 10 }
 price: 160

@@ -5,6 +5,7 @@ type: armor
 slot: feet
 rarity: uncommon
 icon: boots
+look: lakeside
 req_level: 10
 stats: { pdef: 6, mdef: 3, max_hp: 8 }
 price: 530

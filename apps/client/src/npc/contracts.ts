@@ -57,7 +57,8 @@ export interface NpcLayer {
  * M4.17 (docs/milestones/M4.17.md §D): the groups of what a person offers, in their order. M4.20: the window
  * shows them as tabs (`TAB_OF_GROUP` of `npc/dialogue-model.ts`).
  */
-export const DIALOGUE_GROUPS = ['story', 'side', 'contracts', 'shop', 'ask'] as const;
+// M6.5: `chest` („Úschova“) is the last one, the fourth tab at a keeper of the chests.
+export const DIALOGUE_GROUPS = ['story', 'side', 'contracts', 'shop', 'ask', 'chest'] as const;
 export type DialogueGroup = (typeof DIALOGUE_GROUPS)[number];
 /** Groups of the quests; `story` is the main one (gold). */
 export type QuestGroup = Extract<DialogueGroup, 'story' | 'side' | 'contracts'>;
@@ -98,6 +99,11 @@ export interface DialogueHost {
   refresh(): void;
   /** M6.1: the talk is over, like the last row („Měj se“). */
   leave(): void;
+  /**
+   * What stands on the gold button of a page: the key the player talks with (`pickup`, usually „F“), `Enter` only when
+   * that action has none. Both press it; the whole talk goes by one key.
+   */
+  confirmKey(): string;
   /** M6.1: focus on a control of the page, but never out of a text the player is writing. */
   focus(element: HTMLElement | null | undefined): void;
 }

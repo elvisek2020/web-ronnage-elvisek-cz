@@ -1,0 +1,25 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): walks a route with a timetable (zones/greenhollow.yaml `npcs`, `route`), so no skirt,
+# apron, kit, staff or spear.
+id: npc.patrol_slavek
+name_key: npc.patrol_slavek.name
+role: guard
+role_key: npc.patrol_slavek.role
+look:
+  outfit: ranger
+  color: '#7a6246'
+  legs: '#433a31'
+  wear:
+    - { piece: cloak, color: '#5a4632' }
+  appearance:
+    {
+      body: sturdy,
+      skin: olive,
+      hair: parted,
+      hair_color: chestnut,
+      beard: full,
+      outfit_color: sand,
+    }
+  weapon: asset.weapon_sword
+idle: stand
+kit: none
+dialogue: dialogue.patrol_slavek

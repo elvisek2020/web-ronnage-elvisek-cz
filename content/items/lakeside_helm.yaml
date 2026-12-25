@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: uncommon
 icon: helmet
+look: lakeside
 classes: [class.warden]
 req_level: 10
 stats: { pdef: 7, mdef: 3, max_hp: 26 }

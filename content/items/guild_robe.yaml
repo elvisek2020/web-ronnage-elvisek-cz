@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: uncommon
 icon: robe
+look: guild
 classes: [class.rune_mage]
 req_level: 6
 stats: { pdef: 4, matk: 3, mdef: 7, max_mp: 18 }

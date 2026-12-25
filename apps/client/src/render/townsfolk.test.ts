@@ -70,9 +70,10 @@ describe.skipIf(!existsSync(BUNDLE_URL))('the market of Kotvín', () => {
     };
   };
 
-  it('has five open stalls on the square, the others are covered', () => {
+  it('has four open stalls on the square, the others are covered', () => {
+    // M6.5: Nela moved into the street to Horní brána. A fifth seller would be one more than `medium` draws.
     const square = stalls.filter((stall) => stall.z < 1385);
-    expect(square.filter((stall) => stallAttended(stall, people))).toHaveLength(5);
+    expect(square.filter((stall) => stallAttended(stall, people))).toHaveLength(4);
     expect(square.length).toBeGreaterThan(5);
     // The three of the quay sell the catch.
     expect(stalls.filter((s) => s.z >= 1385).every((s) => stallAttended(s, people))).toBe(true);

@@ -30,6 +30,11 @@ vyřadil, viz M5.md §1).
 `right_hand`, `left_hand`, `head`, `chest`, `legs`, `hands`, `feet`. Stejné řetězce používá DB
 (`item_instance.slot`) i protokol. Instance předmětů mají UUID z InventoryService.
 
+M6.5: `chest:<n>` je místo v truhle. Platí jen tam, kde volající předá `ApplyOptions.chestSlots`, tedy v `applyChestOps`; batohu, výstroji
+ani žádnému příkazu tohoto modulu se nic nezměnilo. Pravidla truhel, jejich databáze a zámky: [chest.md](chest.md). `COMMIT_FAILURES` mají navíc
+`chest_conflict` (jiná revize truhly) a důvody změn `chest_put`, `chest_take`, `chest_move`. Změna s truhlou má `InventoryMutation.chest {action, before}`: potvrzení
+ji přepočítá přes `applyChestOps` a `inventory.committed` nese truhlu po přesunu (`chest`). Odmítnutí a nové čtení řeší modul `chest`.
+
 ## Veřejné rozhraní (`index.ts`)
 
 | Export                                         | Popis                                                                                                                                                       |

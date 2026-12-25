@@ -13,6 +13,7 @@ import { createDialogueWindow } from './dialogue-window';
 const SHOP = { id: 'shop', kind: 'shop', textKey: 'show me' };
 const GEAR = { id: 'gear', kind: 'goto', textKey: 'about gear' };
 const ROAD = { id: 'road', kind: 'goto', textKey: 'about roads' };
+const CHEST = { id: 'chest', kind: 'chest', textKey: 'chests' };
 const BYE = { id: 'bye', kind: 'end', textKey: 'bye' };
 const HUB = [SHOP, GEAR, ROAD, BYE];
 
@@ -104,7 +105,8 @@ function setup({ quests = [], options = HUB, mayFocus = true, confirmKey = () =>
       repeat,
     } as KeyboardEvent);
   const texts = (name: string) => findAll(root, byClass(name)).map((node) => node.textContent);
-  const tabs = () => findAll(root, (node) => node.getAttribute('role') === 'tab');
+  /** Those that can be seen. */
+  const tabs = () => findAll(root, (node) => node.getAttribute('role') === 'tab' && !node.hidden);
   return {
     window,
     root,
@@ -145,11 +147,11 @@ describe('the tabs', () => {
     const list = find(root, (node) => node.getAttribute('role') === 'tablist');
     expect(tabs().map(({ dataset }) => dataset.tab)).toEqual(['quests', 'shop', 'ask']);
     expect(tabs().every((tab) => list.contains(tab))).toBe(true);
-    expect(texts('rl-key').slice(0, 4)).toEqual(['1', '2', '3', 'ui.keybind.key.escape']);
+    expect(texts('rl-key').slice(0, 5)).toEqual(['1', '2', '3', '4', 'ui.keybind.key.escape']);
     expect(find(root, byClass('dlg-tab--leave')).textContent).toContain('ui.npc.tab.leave');
     // The number is said as a key, not as a part of the name.
     expect(tabs().map((tab) => tab.getAttribute('aria-keyshortcuts'))).toEqual(['1', '2', '3']);
-    const caps = findAll(root, byClass('rl-key')).slice(0, 4);
+    const caps = findAll(root, byClass('rl-key')).slice(0, 5);
     expect(caps.every((cap) => cap.getAttribute('aria-hidden') === 'true')).toBe(true);
   });
 
@@ -241,13 +243,6 @@ describe('the tabs', () => {
     expect(talk.texts('dlg-why')).toEqual(['']);
   });
 
-  it('„Odejít“ and × end the talk', () => {
-    const { root, did } = setup();
-    find(root, byClass('dlg-tab--leave')).click();
-    find(root, byClass('rl-close')).click();
-    expect(did()).toEqual(['close', 'close']);
-  });
-
   it('a mouse or a finger on a grey tab leaves the focus where it was, so F still answers', () => {
     const talk = setup({ quests: QUESTS, options: [GEAR, BYE] });
     const kept = (tab: number) => {
@@ -256,6 +251,92 @@ describe('the tabs', () => {
       return preventDefault.mock.calls.length > 0;
     };
     expect([kept(0), kept(1), kept(2)]).toEqual([false, true, false]);
+  });
+
+  /** M6.5 */
+  describe('of a keeper of the chests', () => {
+    const KEEPER = [SHOP, CHEST, GEAR, BYE];
+
+    it('the fourth is „Úschova“; the key 4, a click and Enter open the chests at once', () => {
+      const talk = setup({ quests: QUESTS, options: KEEPER });
+      expect(talk.tabs().map(({ dataset }) => dataset.tab)).toEqual([
+        ...['quests', 'shop', 'ask', 'chest'],
+      ]);
+      expect(talk.tabs()[3]?.getAttribute('aria-keyshortcuts')).toBe('4');
+      expect(talk.root.classList.contains('is-keeper')).toBe(true);
+      talk.key('Digit4');
+      expect([talk.tab(), talk.rows(), talk.did()]).toEqual([
+        ...['chest', ['chest'], ['choose chest']],
+      ]);
+      expect(talk.texts('rl-choice__label')).toEqual(['ui.npc.open_chest']);
+      // The answer did not come: the button stands there.
+      nowMs += 300;
+      talk.key('KeyF');
+      expect(talk.did()).toEqual(['choose chest']);
+      talk.key('Digit1');
+      talk.press('chest');
+      expect(talk.did()).toEqual(['choose chest']);
+      talk.key('Digit4', true);
+      expect(talk.did()).toEqual([]);
+      talk.tabs()[3]?.focus();
+      expect(talk.key('Enter')).toBe('native');
+      talk.key('KeyF');
+      expect(talk.did()).toEqual([]); // not with the press that brought it
+      nowMs += 300;
+      talk.tabs()[3]?.focus();
+      talk.key('KeyF');
+      expect(talk.did()).toEqual(['choose chest']);
+    });
+
+    it('without a shop: 2 stays the shop he does not have, 4 the chests', () => {
+      const talk = setup({ options: [CHEST, BYE] });
+      expect([talk.tab(), talk.rows(), talk.did()]).toEqual(['chest', ['chest'], []]);
+      expect(talk.tabs().map((tab) => tab.getAttribute('aria-disabled'))).toEqual([
+        ...['true', 'true', 'true', 'false'],
+      ]);
+      talk.key('Digit2');
+      expect([talk.tab(), talk.did()]).toEqual(['chest', []]);
+      talk.press('shop');
+      expect(talk.texts('dlg-why')).toEqual(['ui.npc.none.shop']);
+      talk.key('Digit4');
+      expect(talk.did()).toEqual(['choose chest']);
+    });
+
+    it('the arrows reach it, at anybody else they pass over it', () => {
+      const walk = (options: typeof HUB) => {
+        const talk = setup({ quests: QUESTS, options });
+        talk.tabs()[0]?.focus();
+        return ['End', 'ArrowDown', 'ArrowUp', 'Home'].map((code) => {
+          talk.key(code);
+          return focused().dataset.tab;
+        });
+      };
+      expect(walk(KEEPER)).toEqual(['chest', 'quests', 'chest', 'quests']);
+      expect(walk(HUB)).toEqual(['ask', 'quests', 'ask', 'quests']);
+    });
+
+    it('leaves the page of a quest and an answer like the others', () => {
+      const talk = setup({ quests: QUESTS, options: KEEPER });
+      const { page } = talk.page();
+      talk.key('Digit4');
+      expect([talk.root.contains(page), talk.tab(), talk.did()]).toEqual([
+        ...[false, 'chest', ['choose chest']],
+      ]);
+    });
+
+    it('nobody else has it: 4 is nothing there, and the window is not higher', () => {
+      const talk = setup({ quests: QUESTS });
+      expect(talk.key('Digit4')).toBe('used');
+      expect([talk.tab(), talk.did(), talk.texts('dlg-why')]).toEqual(['quests', [], ['']]);
+      expect(talk.root.classList.contains('is-keeper')).toBe(false);
+    });
+  });
+
+  it('„Odejít“ and × end the talk', () => {
+    const { root, did } = setup();
+    find(root, byClass('dlg-tab--leave')).click();
+    find(root, byClass('rl-close')).click();
+    expect(did()).toEqual(['close', 'close']);
   });
 });
 
@@ -426,6 +507,63 @@ describe('an answer', () => {
   });
 });
 
+describe('„Obchod“ and „Úschova“ pressed before an answer came', () => {
+  const setOut = () => {
+    const talk = setup({ options: [SHOP, CHEST, GEAR, ROAD, BYE] });
+    talk.key('Digit3');
+    nowMs += 300;
+    talk.key('KeyF');
+    talk.block(true);
+    return talk;
+  };
+
+  it('open with the answer, once', () => {
+    for (const [code, door] of [
+      ['Digit4', 'chest'],
+      ['Digit2', 'shop'],
+    ] as const) {
+      const talk = setOut();
+      talk.key(code);
+      expect(talk.did()).toEqual(['choose gear', `choose ${door}`]);
+      // The same node once more is no answer, the next choice would not be sent.
+      talk.show('first');
+      expect(talk.did()).toEqual([]);
+      talk.block(false);
+      talk.show('gear');
+      expect([talk.tab(), talk.did()]).toEqual([door, [`choose ${door}`]]);
+      talk.show('gear');
+      expect(talk.did()).toEqual([]);
+    }
+  });
+
+  it('are forgotten when the player went on to something else', () => {
+    const talk = setOut();
+    talk.key('Digit4');
+    talk.key('Digit1');
+    talk.key('Digit3');
+    talk.did();
+    talk.block(false);
+    talk.show('gear');
+    expect([talk.tab(), talk.did()]).toEqual(['ask', []]);
+    const other = setOut();
+    other.key('Digit4');
+    other.page();
+    other.did();
+    other.block(false);
+    other.show('gear');
+    expect(other.did()).toEqual([]);
+  });
+
+  it('a new beginning of the talk opens nothing', () => {
+    const talk = setOut();
+    talk.key('Digit4');
+    talk.did();
+    talk.block(false);
+    talk.show('again');
+    expect(talk.did()).toEqual([]);
+  });
+});
+
 describe('a node of the server', () => {
   it('sent again leaves the tab and the light', () => {
     const talk = setup({ quests: QUESTS });
@@ -528,57 +666,5 @@ describe('a page of a quest', () => {
     const { page } = talk.page();
     talk.become([quest('chapter', 'story')]);
     expect([talk.root.contains(page), talk.texts('dlg-tab__badge')]).toEqual([true, ['1']]);
-  });
-});
-
-describe('„Obchod“ pressed before an answer came', () => {
-  const setOut = () => {
-    const talk = setup({ options: [SHOP, GEAR, ROAD, BYE] });
-    talk.key('Digit3');
-    nowMs += 300;
-    talk.key('KeyF');
-    talk.block(true);
-    return talk;
-  };
-
-  it('opens with the answer, once', () => {
-    const talk = setOut();
-    talk.key('Digit2');
-    expect(talk.did()).toEqual(['choose gear', 'choose shop']);
-    // The same node once more is no answer, the next choice would not be sent.
-    talk.show('first');
-    expect(talk.did()).toEqual([]);
-    talk.block(false);
-    talk.show('gear');
-    expect([talk.tab(), talk.did()]).toEqual(['shop', ['choose shop']]);
-    talk.show('gear');
-    expect(talk.did()).toEqual([]);
-  });
-
-  it('is forgotten when the player went on to something else', () => {
-    const talk = setOut();
-    talk.key('Digit2');
-    talk.key('Digit1');
-    talk.key('Digit3');
-    talk.did();
-    talk.block(false);
-    talk.show('gear');
-    expect([talk.tab(), talk.did()]).toEqual(['ask', []]);
-    const other = setOut();
-    other.key('Digit2');
-    other.page();
-    other.did();
-    other.block(false);
-    other.show('gear');
-    expect(other.did()).toEqual([]);
-  });
-
-  it('a new beginning of the talk opens nothing', () => {
-    const talk = setOut();
-    talk.key('Digit2');
-    talk.did();
-    talk.block(false);
-    talk.show('again');
-    expect(talk.did()).toEqual([]);
   });
 });

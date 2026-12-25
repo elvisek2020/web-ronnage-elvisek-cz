@@ -14,3 +14,5 @@ idle: fold_arms
 kit: wagon
 dialogue: dialogue.woodcutter_jarmil
 shop: shop.resin_trader
+# M6.5 (ADR 0083): keeps the chests; such a person never walks.
+chest: true

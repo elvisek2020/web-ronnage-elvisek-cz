@@ -19,6 +19,9 @@ counter ronnage_characters_deleted_total result
 counter ronnage_chat_announcements_total
 counter ronnage_chat_messages_total channel
 counter ronnage_chat_rejected_total reason
+counter ronnage_chest_items_moved_total chest direction
+counter ronnage_chest_opens_total
+counter ronnage_chest_rejected_total reason
 counter ronnage_combat_events_total kind
 counter ronnage_combat_rejected_total reason
 counter ronnage_currency_flow_total direction reason

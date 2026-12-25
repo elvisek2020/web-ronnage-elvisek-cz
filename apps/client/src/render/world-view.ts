@@ -16,7 +16,13 @@ import { bakedItemCatalog } from '../inventory/item-catalog';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
 import { inPicture, type CoverRect, type TabCandidate, type TabView } from '../util/tab-target';
-import { lastTakesClick, pickEntity, pickHit, preferObjectHit } from '../util/targeting';
+import {
+  lastTakesClick,
+  pickEntity,
+  pickHit,
+  plateOverPerson,
+  preferObjectHit,
+} from '../util/targeting';
 import type { QuestObjectRef } from '../quests/contracts';
 import { bakedNpcGuide, npcsOfZone } from '../npc/npc-guide';
 import { bakedWorldGuide, zoneGuideOf } from '../world-guide';
@@ -183,6 +189,8 @@ export class WorldView {
   private readiness: WorldReadiness | null = null;
   private readyListener: ((outcome: ReadinessOutcome) => void) | null = null;
   private relocatedHook: (() => void) | null = null;
+  /** M6.5 */
+  private worldMs: (() => number) | null = null;
   private readonly place = new SelfPlace();
 
   /** Throws when WebGL is unavailable. `quality` (M4.4) is the initial graphics profile. */
@@ -368,6 +376,11 @@ export class WorldView {
    */
   setRelocatedHook(hook: (() => void) | null): void {
     this.relocatedHook = hook;
+  }
+
+  /** M6.5: the time the day and the weather follow (`WorldContext.clock`), without it the clock of the computer. */
+  setWorldClock(worldMs: () => number): void {
+    this.worldMs = worldMs;
   }
 
   /** Where the scene is built before the own position is known (the town, from the world guide). */
@@ -590,7 +603,11 @@ export class WorldView {
     ]);
     const isCorpse = (id: number) => this.mobs.snapshot(id)?.dead === true;
     const isPlayer = (id: number) => this.players.snapshot(id) !== null;
-    const hit = preferObjectHit(object, entity, loot, isCorpse, isPlayer);
+    const hit = plateOverPerson(
+      preferObjectHit(object, entity, loot, isCorpse, isPlayer),
+      (id) => PICK_IDS.person.indexOf(id) !== null,
+      () => this.layers.plateAt('object', ...this.clientPoint(ndcX, ndcY)),
+    );
     // What only stands there (a totem) counts only where nothing of the game is, itself or its plate.
     const last = pickHit(origin, direction, this.layers.candidates('last'));
     if (last && lastTakesClick(last, hit, entity, isCorpse, isPlayer)) return last.id;
@@ -715,6 +732,11 @@ export class WorldView {
   /** A banner stands over the own character (discovery, finished quest): no name under it. */
   setOwnPlateHidden(hidden: boolean): void {
     this.players.setOwnPlateHidden(hidden);
+  }
+
+  /** M6.5: the player does not want to see the helmet or hood of the own character. */
+  setOwnHeadHidden(hidden: boolean): void {
+    this.players.setOwnHeadHidden(hidden);
   }
 
   /**
@@ -1246,7 +1268,8 @@ export class WorldView {
     // M4.3.1: sky, ground cover, tree LOD and roof fade follow the camera and the own figure.
     // M6.3: trees in front of the target and of attackers give way too, not only of the character.
     this.mobs.collectFoes(this.selfId, this.targetId, SEE_POINTS - 1, this.foes);
-    this.world.updateView(this.rig.position(this.cameraPosition), focus, this.foes, dtS);
+    const camera = this.rig.position(this.cameraPosition);
+    this.world.updateView(camera, focus, this.foes, dtS, this.worldMs?.());
     this.trackReadiness(dtS, hasSelf, focus.x, focus.z);
   }
 }

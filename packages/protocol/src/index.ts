@@ -33,8 +33,13 @@ export * from './account-settings';
 export * from './server-perf';
 // M4.18 (docs/milestones/M4.18.md §2): ground that hurts.
 export * from './hazards';
+// M6.5 (docs/milestones/M6.5.md §3): chests, how others see the clothes, walking people. `worn` stands last.
+export * from './chest';
+export * from './look';
+export * from './walkers';
 // M4.19 (docs/milestones/M4.19.md): bots in „Správa hry“ and the hall of fame. The internal API of the
 // service is only in `@ronnage/protocol/bots-service`.
 export * from './bots';
 export * from './hall-of-fame';
 export * from './staff-map';
+export * from './worn'; // M6.5

@@ -487,6 +487,8 @@ Specifikace: [M6.4](milestones/M6.4.md), rozhodnutí: [ADR 0080](adr/0080-hills-
 - **Brod přes Stříbrnici** (`STRIBRNICE_FORD`, asi (646, 1186)): mezi vodopádem a mostem Zářečí nebylo 240 m kudy přejít.
 - **Starý kraj pokračuje pod pobřežím** (`regionBase`) a ustoupí mu do 116–144 m (`JOIN_M`); dál než 110 m za z 1024 úroveň starých krajů neexistuje, proto od 92 m platí poslední (`OLD_LAND_M`).
 - **Kameny:** `solnicky` (180, 1236), `podmajaci` (796, 1350), `utesy` (912, 1242) a u zvěda Víta `rakosna_south` (463, 600). **Vyhlídka na Hřebeni** je na (813, 375) nad Sedlem.
+- **Přesun člověka** (M6.5): nejdřív obsah zóny, na pobřeží i `SOUTH_NPC_POINTS`, pak `pnpm map:generate` a pohled na rozdíl mapy. Smí ubýt jen to, co stálo na novém místě.
+  Štít obchodu jde za obchodníkem (`south-dressing.ts`, „Shop signs“). Rozestup 8 m a chůzi k obchodníkům do 60 m hlídá `town-people.test.ts`.
 - Body lidí, úkolů, oblasti a kruhy zvířat jsou v `west-layout.ts` a `east-layout.ts` a musí se rovnat obsahu (`south-people.test.ts`).
 
 ## Pevné body, na které spoléhají testy
@@ -495,7 +497,7 @@ E2E testy (`pnpm e2e -- m2`, `play`) a obsah zóny počítají s těmito místy 
 zachovejte:
 
 - spawn (60, 140) na tržišti, body (64, 140), (104, 136), místa všech lidí ze `zone.npcs` (M6, třeba
-  bylinkářka (52, 128)) a střed spawnu kňourů (190, 62) jsou průchozí;
+  bylinkářka (54.5, 118)) a střed spawnu kňourů (190, 62) jsou průchozí;
 - (M4.2) střed Medové louky (83, 76) a body brodu (106, 95), (114, 95), (120, 95) jsou průchozí
   a úsečka (106, 95) → (120, 95) vede jen průchozími buňkami (přes brod);
 - (M4.2) most a brod jsou jediné přechody potoka uvnitř úžlabiny (bez obou je východní břeh

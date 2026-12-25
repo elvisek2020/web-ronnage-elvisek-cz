@@ -286,15 +286,16 @@ function streets(ctx: SouthCtx): void {
       planter(ctx, round2(x), round2(z), 0.9);
     }
   }
-  // Shop signs hang over the doors (local +z = away from the wall).
+  // Shop signs hang over the doors (local +z = away from the wall), each where its trader stands (SOUTH_NPC_POINTS):
+  // M6.5 moved Markéta from the armoury at the square to a house (h039) on the way to the harbour.
   for (const [id, style] of [
     ['smithy', 'sign_weapons'],
-    ['armoury', 'sign_armour'],
+    ['h039', 'sign_armour'],
     ['alchemist', 'sign_potions'],
     ['inn', 'sign_inn'],
     ['harbour_office', 'sign_trade'],
   ] as const) {
-    const building = TOWN_SPECIAL.find((entry) => entry.id === id);
+    const building = [...TOWN_SPECIAL, ...TOWN_HOUSES].find((entry) => entry.id === id);
     if (!building) continue;
     const [dx, dz] = FRONT_DIR[building.front];
     const { depth } = buildingSize(building);

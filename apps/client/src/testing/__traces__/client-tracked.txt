@@ -63,6 +63,7 @@
   = windows: -; target: -
 > key KeyJ (quests)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -100,6 +101,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   hud scrim: -
@@ -114,6 +116,7 @@
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   hud tracker: ui.quests.title quest.errand7.name 7 J quest.errand7.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.herbs.name quest.herbs.name ui.quests.count(0,2) quest.errand2.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand3.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand4.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand5.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2) quest.errand6.name ui.quests.kill(mob.wolf.name) ui.quests.count(0,2)
@@ -124,6 +127,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   hud scrim: -

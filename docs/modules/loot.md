@@ -219,7 +219,7 @@ z `Loot.claimAuto` zabraného dropu.
   okamžitá dovednost cestu ani přiblížení neruší), `travel.started` hráče (M6.2: cestování ke
   kameni; odložené sebrání by jinak po commitu vyrazilo ke kořisti a cestování přerušilo),
   `gm.teleported` hráče (přesun správcem) a `npc.dialogue` s `first: true` (M6: hráč začal mluvit
-  s postavou, rozhovor cestu zastaví).
+  s postavou, rozhovor cestu zastaví), stejně `npc.chest_opened` s `first: true` (M6.5: truhla bez rozhovoru).
 
 ## Systémy
 

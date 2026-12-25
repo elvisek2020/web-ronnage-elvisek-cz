@@ -18,23 +18,21 @@
  * opening starts centred on the character (M4.15, H1). Nothing here is unit-tested (DOM, canvas, rAF);
  * the maths lives in `atlas-model.ts`, the painting in `atlas-paint.ts`.
  */
-import {
-  CON_BANDS,
-  type ConBandRules,
-  type NpcGuideEntry,
-  type QuestHint,
-} from '@ronnage/content-schema';
+import { CON_BANDS, type ConBandRules, type QuestHint } from '@ronnage/content-schema';
 import type { QuestMarkKind, QuestNpcMark } from '@ronnage/shared';
+import type { PersonNow } from '../../npc/npc-guide';
 import { occludeWorld } from '../../render/world-occlusion';
 import { totemsOf, type FameTotem } from '../../fame/totems';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import { distanceText, metresTo } from '../../quests/quest-target';
 import { button, el } from '../dom';
+import { icon } from '../icons';
 import { questMark, scrollFade } from '../ledger';
 import { drawMapText, drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
 import { isRevealed, type FogGrid } from '../nav/fog';
 import { paperOf, type ShownFog } from '../nav/known-regions';
 import { distance, headingOnScreen } from '../nav/geometry';
+import { drawChestSign } from '../nav/chest-mark';
 import { personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
 import { drawQuestArea } from '../nav/quest-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
@@ -679,7 +677,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const zoneDepth = scene.depth_m;
   const stones = guide.waystones ?? [];
   const respawnPoints = guide.respawnPoints ?? [];
-  const people = options.people ?? [];
+  /** M6.5: those who walk are somewhere else every time (`setPeople`). */
+  let people = options.people ?? [];
   const totems = totemsOf(scene.props);
   let fog: FogGrid | ShownFog | null = options.fog;
   let rights: MapRights = NO_MAP_RIGHTS;
@@ -969,6 +968,19 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
             el('span', { text: t('ui.npc.legend') }),
           )
         : null,
+      // M6.5: only while somebody keeps chests.
+      people.some(({ chest }) => chest)
+        ? el(
+            'li',
+            { className: 'world-atlas__legend-item' },
+            el(
+              'span',
+              { className: 'world-atlas__swatch world-atlas__swatch--person' },
+              icon('chest'),
+            ),
+            el('span', { text: t('ui.chest.legend') }),
+          )
+        : null,
       ...questItems,
       ...characters.legend,
     ),
@@ -1066,6 +1078,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   /** What `showSelected` drew last ('' = the bubble shows something else). */
   let selectedKey = '';
   let hoverPerson: string | null = null;
+  /** M6.5: that person and where it was going. */
+  let hoverPersonKey = '';
+
   let hoverTotem: number | null = null;
   /** Where the pointer rests over the map, and the characters its bubble names. */
   let pointer: { sx: number; sy: number } | null = null;
@@ -1822,7 +1837,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   type Placed<Thing> = Thing & { sx: number; sy: number };
   /** ADR 0065: the totems with them, from the same zoom on; all of them keep out of each other's way. */
   const placedMarks = (): {
-    persons: Placed<{ person: NpcGuideEntry }>[];
+    persons: Placed<{ person: PersonNow }>[];
     posts: Placed<{ totem: FameTotem }>[];
   } => {
     const persons = people
@@ -2003,6 +2018,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         ring: person.id === hoverPerson,
       };
       drawMark(ctx, sx, sy, style, personSize());
+      if (person.chest) drawChestSign(ctx, sx, sy, personSize());
     }
     for (const { at } of rares) {
       if (!at) continue;
@@ -2137,8 +2153,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     return best;
   };
 
-  const personAt = (sx: number, sy: number): NpcGuideEntry | null => {
-    let best: NpcGuideEntry | null = null;
+  const personAt = (sx: number, sy: number): PersonNow | null => {
+    let best: PersonNow | null = null;
     let bestD = PERSON_HIT_PX * PERSON_HIT_PX;
     for (const { person, ...at } of shownPeople()) {
       const d = (at.sx - sx) ** 2 + (at.sy - sy) ** 2;
@@ -2198,8 +2214,18 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     return [...new Set(names)];
   };
 
-  const personLine = (person: NpcGuideEntry) =>
-    el(
+  /** M6.5: „na cestě do: Smolná huť“, null = it stands. */
+  const wayOf = ({ walk, to }: PersonNow): string | null => {
+    const nameKey = to ? walk?.stopKeys[to] : undefined;
+    return nameKey === undefined ? null : t('ui.walkers.on_the_way', { place: t(nameKey) });
+  };
+
+  const personKey = (person: PersonNow | null): string =>
+    person ? `${person.id} ${person.to ?? ''}` : '';
+
+  const personLine = (person: PersonNow) => {
+    const way = wayOf(person);
+    return el(
       'span',
       { className: 'world-atlas__tooltip-person' },
       roleIcon(person.role),
@@ -2208,9 +2234,14 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         { className: 'world-atlas__tooltip-who' },
         el('b', { text: t(person.nameKey) }),
         el('span', { className: 'world-atlas__tooltip-role', text: t(person.roleKey) }),
+        person.chest
+          ? el('span', { className: 'world-atlas__tooltip-role', text: t('ui.chest.legend') })
+          : null,
+        way === null ? null : el('span', { className: 'world-atlas__tooltip-role', text: way }),
         markWords(person.id),
       ),
     );
+  };
 
   const placeTooltip = (sx: number, sy: number) => {
     tooltip.hidden = false;
@@ -2241,6 +2272,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     // A stone wins over the people around it: its tooltip names them all.
     const person = mark || !open || !at ? null : personAt(sx, sy);
     hoverPerson = person?.id ?? null;
+    hoverPersonKey = personKey(person);
     const totem = mark || person || !open || !at ? null : totemAt(sx, sy);
     hoverTotem = totem?.index ?? null;
     if (!mark) {
@@ -2590,6 +2622,21 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       renderQuests();
       showQuestLegend(true);
       if (open) requestRender();
+    },
+    setPeople(next) {
+      people = next;
+      if (shownPlace?.npc !== undefined) {
+        const { npc } = shownPlace;
+        const at = people.find(({ id }) => id === npc);
+        if (at) shownPlace = { ...shownPlace, x: at.x, z: at.z };
+      }
+      if (!open) return;
+      // Like `setCharacters`: somebody walked under the resting pointer, away from it, or set off there.
+      if (pointer && !drag && !stoneAt(pointer.sx, pointer.sy)) {
+        const key = personKey(personAt(pointer.sx, pointer.sy));
+        if (key !== hoverPersonKey) showTooltip(null, pointer.sx, pointer.sy);
+      }
+      requestRender();
     },
     setRares(next) {
       rares = next;

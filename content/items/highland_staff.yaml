@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: uncommon
 icon: staff_rune
-visual: asset.staff_rune
+visual: asset.highland_staff
 classes: [class.rune_mage]
 req_level: 14
 stats: { patk: 25, matk: 36 }

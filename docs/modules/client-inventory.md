@@ -98,9 +98,9 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   výbavy nebo kamkoli na postavu nasazení, výbava → batoh sundání, použitelný předmět → lišta.
   Během čekání na odpověď jsou akce vypnuté („Ukládám…“).
 - **Zbraň v ruce** podle `PlayerState.weapon/offhand` (vidí ji všichni): předmět s `visual`
-  ukáže svůj model (`asset.weapon_cudgel`, `asset.staff`, `asset.shield_round`), prázdná ruka nic,
-  předmět bez modelu výchozí model třídy. Kvalita `low` kreslí procedurální postavu bez zbraní
-  (jako dosud). Lobby dál ukazuje výchozí zbraň třídy (GET `/api/characters` výbavu nevrací).
+  ukáže svůj model (od M6.5 má každá věc do ruky vlastní, [client-armour.md](client-armour.md)), prázdná ruka nic,
+  předmět, který build nezná, výchozí model třídy. Kvalita `low` kreslí procedurální postavu bez zbraní
+  (jako dosud). Lobby ukazuje výbavu postavy ze seznamu (`gear`). Oblečení popisuje [client-armour.md](client-armour.md).
 - **Vzácní tvorové** mají před jménem hvězdičku a jméno barvou `balance.ui.rare_mob_color`.
 
 ## Pravidla
@@ -160,7 +160,7 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   a předmět se nasadí“ nebo důvod, proč to nejde. Nejjasnější je cílové místo: `character-window--dragging`
   během tažení ztlumí ostatní místa výbavy a zhasne rámečky najetí a výběru. Okno není překryv, takže lišta
   přijme předmět přímo. Od M4.16 jde o pointer events společné vrstvy `ui/drag`
-  ([client-hud.md](client-hud.md) „Přetahování“), funguje tedy i prstem.
+  ([client-hud.md](client-hud.md) „Přetahování“), funguje tedy i prstem (po 12 px); dlouhé podržení prstu není pravé tlačítko.
 - **Výběr** drží `instanceId`, takže předmět zůstane vybraný i po nasazení a sundání.
 - **Mrtvá postava** okno otevře a čte, akce a tažení jsou vypnuté (`ui.character_window.dead`),
   panel smrti zůstává nad oknem.
@@ -325,7 +325,7 @@ v prohlížeči.
 
 - Okno zakryje část chatu, pod místní šířkou 1100 px i minimapu (1280 × 720 při měřítku 1,4).
 - Na postavě je vidět jen zbraň a štít; ostatní výbava nemá model (jako ve světě).
-- Zbraň na kvalitě `low` (procedurální postava) se nekreslí; v lobby výchozí zbraň třídy.
+- Zbraň na kvalitě `low` (procedurální postava) se nekreslí.
 - Dělení stohů, vyhazování na zem a obchod nejsou (M5 §1 Cut, M6).
 - M4.10: na lištu jdou jen použitelné předměty (vybavení ne). Přebíjení předmětů po obnovení
   spojení klient nezná, dokud předmět znovu nepoužije nebo nedostane odmítnutí `cooldown`.

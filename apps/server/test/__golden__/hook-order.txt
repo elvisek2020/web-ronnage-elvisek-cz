@@ -1,20 +1,20 @@
-subscribe: inventory events world npc quests hazards
+subscribe: inventory events world npc quests hazards chest walkers worn
 stageJoin: world quests
 spawned: world quests
-joinState spawn: events world quests hazards
-joinState takeover: inventory events world quests hazards
-joinState reconnect: inventory events world quests hazards
+joinState spawn: events world quests hazards walkers
+joinState takeover: inventory events world quests hazards walkers
+joinState reconnect: inventory events world quests hazards walkers
 release drop: hazards
 release takeover: world npc quests
 release reconnect: npc
 release linger: hazards world npc quests
 release drain: world npc quests
-left: quests
-report: inventory events world npc quests
+left: quests worn
+report: inventory events world npc quests chest walkers
 afterStep: inventory events world quests
 autosave: world quests
 closing maintenance: events
 closing shutdown: events
 before the last step of a shutdown: inventory
 settle: quests inventory events world
-dispose: inventory events world quests
+dispose: inventory events world quests walkers

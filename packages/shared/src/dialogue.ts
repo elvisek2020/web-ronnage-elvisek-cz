@@ -21,6 +21,8 @@ export interface DialogueFacts {
    */
   questsDone?: Pick<ReadonlySet<string>, 'has'>;
   questsActive?: Pick<ReadonlySet<string>, 'has'>;
+  /** M6.5: the stop where this NPC stands now, `WALK_ROAD` on the way; absent = it does not walk. */
+  atStop?: string;
 }
 
 /** True when every given field of `when` holds; no condition always holds. */
@@ -35,6 +37,7 @@ export function conditionHolds(
   if (when.class !== undefined && facts.classId !== when.class) return false;
   if (when.quest_done !== undefined && !facts.questsDone?.has(when.quest_done)) return false;
   if (when.quest_active !== undefined && !facts.questsActive?.has(when.quest_active)) return false;
+  if (when.at_stop !== undefined && facts.atStop !== when.at_stop) return false;
   return true;
 }
 

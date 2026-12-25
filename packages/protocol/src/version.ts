@@ -96,6 +96,11 @@
  * optional fields of `gm_who` and `server_perf`, the social reject reason `bot` and the last field `bot` of
  * the player state (Schema reflection: an older client ignores it): additive.
  * After it `map_watch` and S->C `gm_map` (staff-map.ts): additive.
+ * M6.5 (ADR 0083–0086) adds, each with its feature: C->S `chest_*` (chest.ts) and `set_look` (look.ts), `npc_interact.open?`,
+ * S->C `chest_open`, `chest_delta`, `chest_rejected`, `walkers`, `walker_state`, the last field `worn` of the player state,
+ * `gear?` of the character list, and new values in the reasons of `inventory_delta`, `npc_rejected`, `npc_closed` and in the
+ * kinds of a dialogue option. An older tab would drop a value it does not know (a revision gap in the bag), but in
+ * production it is refused before that: other content = another `contentHash` = 4001. Therefore no bump.
  */
 export const PROTOCOL_VERSION = 11;
 

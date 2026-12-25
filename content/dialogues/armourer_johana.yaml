@@ -11,6 +11,7 @@ nodes:
     text_key: npc_text.armourer_johana.first
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_armor }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: isle, kind: goto, node: isle, text_key: npc_text.armourer_johana.q_isle }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.armourer_johana.again, options: *hub }

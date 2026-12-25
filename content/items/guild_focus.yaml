@@ -5,6 +5,7 @@ type: armor
 slot: left_hand
 rarity: uncommon
 icon: focus_orb
+visual: asset.guild_focus
 classes: [class.rune_mage]
 req_level: 6
 stats: { matk: 6, mdef: 3 }

@@ -20,6 +20,8 @@ import {
 import { SkillSchema } from './skills';
 import { TutorialSchema } from './tutorial';
 import { VisualsSchema } from './visuals';
+import { VoicesContentSchema } from './voices';
+import { WalkPlanSchema } from './walks';
 
 /**
  * Bump when the bundle shape changes incompatibly. v2 (M2): `maps`, `balance.movement`/`aoi`.
@@ -75,6 +77,8 @@ import { VisualsSchema } from './visuals';
  * M6.1; optional character clips `npc_*`; `MAX_ZONE_EXTENT_M` 2048. M6.1 (optional part `quests`)
  * and M6.3 build on it without another bump while it is unreleased.
  * M4.19 (ADR 0064) added the optional part `bots` (content/bots.yaml), additive: no format bump.
+ * M6.5 (ADR 0083, 0085, 0086) adds only optional things: parts `walks` and `voices`, `balance.chest`, `balance.npc.walk`,
+ * `npc.chest`, `npc.route` of a placement, the dialogue option `chest`, the condition `at_stop`, two roles.
  */
 export const CONTENT_FORMAT_VERSION = 13;
 
@@ -150,6 +154,13 @@ export const ContentBundleSchema = z.strictObject({
   quests: QuestsContentSchema.optional(),
   /** M4.19 (ADR 0064): bots of the server from content/bots.yaml; absent = the feature is off. */
   bots: BotsContentSchema.optional(),
+  /**
+   * M6.5 (ADR 0085): the routes of `zone.npcs` compiled by content-build, by NPC id; absent when nobody walks. Server and
+   * client ask the same functions about it (`walks.ts` of @ronnage/shared).
+   */
+  walks: z.record(z.string(), WalkPlanSchema).optional(),
+  /** M6.5 (ADR 0086): spoken greetings from content/voices.yaml (client only); absent = nobody speaks. */
+  voices: VoicesContentSchema.optional(),
   /** Character customisation catalog from content/appearance.yaml (M4.3, server + client). */
   appearance: AppearanceCatalogSchema,
   /** Licence manifest of shipped files from content/assets.yaml (M4.3; client credits, tools). */

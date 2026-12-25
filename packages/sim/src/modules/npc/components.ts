@@ -12,6 +12,10 @@ export interface NpcSession {
    * `first_visit`): it holds until the conversation ends or restarts. Absent = false.
    */
   firstVisit?: boolean;
+  /** M6.5: the chests are open at this keeper (until the session ends). Absent = false. */
+  chest?: boolean;
+  /** M6.5: begun by a click on the chest, nobody has said a word yet: no talk for a quest. Absent = false. */
+  silent?: boolean;
 }
 export const NpcSession = defineComponent<NpcSession>('npc.session');
 
@@ -22,5 +26,7 @@ export interface NpcApproach {
   seq: number;
   /** The path search had no credit: plan again every tick until this time (ms), then give up. */
   retryUntilMs: number | null;
+  /** M6.5: opens the chests on arrival instead of the talk. */
+  open?: 'chest';
 }
 export const NpcApproach = defineComponent<NpcApproach>('npc.approach');

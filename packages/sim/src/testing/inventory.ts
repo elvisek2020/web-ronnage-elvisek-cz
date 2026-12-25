@@ -7,13 +7,19 @@
  */
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
+  applyChestOps,
   applyInventoryOps,
   compareSlotKeys,
+  ledgerOfOwner,
+  type ChestKind,
+  type ChestSnapshot,
   type InventorySnapshot,
   type LedgerEntry,
 } from '@ronnage/shared';
-import type { EntityId, Simulation, TickReport } from '../core';
+import type { Command, EntityId, Simulation, TickReport } from '../core';
+import { CHEST_COMMANDS, type ChestLoadedPayload } from '../modules/chest';
 import {
+  chestPlacesOf,
   INVENTORY_COMMANDS,
   inventorySnapshotOf,
   type CommitFailure,
@@ -21,6 +27,7 @@ import {
   type InventoryMutation,
   type InventoryMutationReason,
 } from '../modules/inventory';
+import { Player } from '../modules/presence';
 
 /** One ledger row of the fake DB (the service adds the reason, the tx and the loot key). */
 export interface FakeLedgerRow extends LedgerEntry {
@@ -37,14 +44,24 @@ export interface AutoCommitOptions {
    * `requestTick + 1 + delayTicks` (default 0 = the next step, like a fast DB).
    */
   delayTicks?: number;
+  /** M6.5: the account of a character (its shared chest); default: every character has its own one. */
+  accountOf?: (characterId: string) => string;
 }
 
 export interface AutoCommitInventory {
   /** The next mutation fails with `reason` (nothing is written), e.g. `db_error`, `already_claimed`. */
   failNext(reason: CommitFailure): void;
+  /** M6.5: the next mutation is written, but its answer is lost (`db_error`). */
+  loseNextAnswer(): void;
+  /** M6.5: the next `chest.load_requested` finds no database (`chests: null`, no bag). */
+  failNextRead(): void;
+  /** M6.5: the stored chest (things sorted by place); it exists from the first use on. */
+  chestOf(characterId: string, kind: ChestKind): ChestSnapshot;
+  /** M6.5: every chest used so far with the ledger rows of its side, in commit order. */
+  chests(): ReadonlyArray<{ chest: ChestSnapshot; ledger: readonly FakeLedgerRow[] }>;
   /** Change the commit delay of later mutations. */
   setDelayTicks(ticks: number): void;
-  /** Ledger rows of a character in commit order (synthetic `create` rows for its spawn items). */
+  /** Ledger rows of the side of a character in commit order (synthetic `create` rows for its spawn items). */
   ledgerOf(characterId: string): readonly FakeLedgerRow[];
   /** The fake DB snapshot of a character (items sorted by slot), undefined when unknown. */
   snapshotOf(characterId: string): InventorySnapshot | undefined;
@@ -78,6 +95,11 @@ function cloneSnapshot(snapshot: InventorySnapshot): InventorySnapshot {
   };
 }
 
+const cloneChest = (chest: ChestSnapshot): ChestSnapshot => ({
+  ...chest,
+  items: cloneSnapshot(chest).items,
+});
+
 function maxStackOf(content: ContentBundle, itemId: string): number {
   const item = Object.hasOwn(content.items, itemId) ? content.items[itemId] : undefined;
   return item?.stackable === true ? content.balance.inventory.max_stack : 1;
@@ -88,7 +110,8 @@ function maxStackOf(content: ContentBundle, itemId: string): number {
  * `inventory.loaded` (with synthetic `create`/`currency` ledger rows, so ledger totals equal the
  * holdings from the start), applies every requested mutation at request time with
  * `applyInventoryOps` (conflict, loot key and failure checks like the real service) and enqueues
- * `inventory.commit` for the step `requestTick + 1 + delayTicks`. Wraps `sim.step` to enqueue
+ * `inventory.commit` for the step `requestTick + 1 + delayTicks`. M6.5: it reads the chests for `chest.load_requested` the same
+ * way (as they are at the request, answered after the delay). Wraps `sim.step` to enqueue
  * delayed commits right before the step that is due.
  */
 export function autoCommitInventory(
@@ -102,8 +125,11 @@ export function autoCommitInventory(
   let delayTicks = Math.max(0, Math.floor(options.delayTicks ?? 0));
   let nextInstance = 1;
   let failure: CommitFailure | null = null;
+  let answerLost = false;
+  let readFails = false;
+  const chests = new Map<string, { chest: ChestSnapshot; ledger: FakeLedgerRow[] }>();
   let attached = true;
-  const due: Array<{ tick: number; payload: CommitPayload }> = [];
+  const due: Array<{ tick: number; command: Command }> = [];
   const stats = { requested: 0, committed: 0, failed: {} as Record<string, number> };
 
   const rowsOf = (characterId: string): FakeLedgerRow[] => {
@@ -155,14 +181,23 @@ export function autoCommitInventory(
     }
   };
 
-  const schedule = (payload: CommitPayload): void => {
+  const schedule = (type: string, payload: unknown): void => {
     const tick = sim.clock.tick + 1 + delayTicks;
-    if (tick === sim.clock.tick + 1) {
-      // Enqueued during a step (or between steps): dispatched by the next step.
-      sim.enqueue({ type: INVENTORY_COMMANDS.commit, actor: null, payload });
-    } else {
-      due.push({ tick, payload });
+    const command: Command = { type, actor: null, payload };
+    // Enqueued during a step (or between steps): dispatched by the next step.
+    if (delayTicks === 0) sim.enqueue(command);
+    else due.push({ tick, command });
+  };
+
+  const storedChest = (characterId: string, kind: ChestKind) => {
+    const owner = kind === 'own' ? characterId : (options.accountOf?.(characterId) ?? characterId);
+    const chestId = `${kind}:${owner}`;
+    let stored = chests.get(chestId);
+    if (!stored) {
+      stored = { chest: { chestId, kind, revision: 0, currency: 0, items: [] }, ledger: [] };
+      chests.set(chestId, stored);
     }
+    return stored;
   };
 
   const transact = (mutation: InventoryMutation): CommitPayload => {
@@ -193,11 +228,16 @@ export function autoCommitInventory(
             ? `quest:${characterId}:${mutation.quest.questId}|${mutation.quest.period}`
             : null;
     if (lootKey !== null && keys.has(lootKey)) return reject('already_claimed');
+    const place = mutation.chest && storedChest(characterId, mutation.chest.before.kind);
+    if (place && place.chest.chestId !== mutation.chest?.before.chestId) return reject('not_found');
+    if (place && place.chest.revision !== mutation.chest?.before.revision) {
+      return reject('chest_conflict');
+    }
     const made = new Map<number, string>();
-    const result = applyInventoryOps(current, mutation.ops, {
+    const applyOptions = {
       bagSlots: sim.content.balance.inventory.slots,
-      maxStackOf: (itemId) => maxStackOf(sim.content, itemId),
-      newInstanceId: (opIndex) => {
+      maxStackOf: (itemId: string) => maxStackOf(sim.content, itemId),
+      newInstanceId: (opIndex: number) => {
         let id = made.get(opIndex);
         if (id === undefined) {
           id = fakeInstanceId(nextInstance++);
@@ -205,24 +245,44 @@ export function autoCommitInventory(
         }
         return id;
       },
-    });
-    if (!result.ok) return reject('invalid_state');
-    db.set(characterId, cloneSnapshot(result.snapshot));
+    };
+    let bag: InventorySnapshot;
+    let result: { ledger: LedgerEntry[]; created: Array<{ opIndex: number; instanceId: string }> };
+    if (place) {
+      const chestSlots = chestPlacesOf(sim.content, place.chest.kind);
+      const moved = applyChestOps(current, place.chest, mutation.ops, {
+        ...applyOptions,
+        chestSlots,
+      });
+      if (!moved.ok) return reject('invalid_state');
+      bag = moved.bag;
+      place.chest = cloneChest({ ...place.chest, ...moved.chest });
+      result = moved;
+    } else {
+      const applied = applyInventoryOps(current, mutation.ops, applyOptions);
+      if (!applied.ok) return reject('invalid_state');
+      bag = applied.snapshot;
+      result = applied;
+    }
+    db.set(characterId, cloneSnapshot(bag));
     if (lootKey !== null) {
       keys.add(lootKey);
       keyOrder.push(lootKey);
     }
-    const rows = rowsOf(characterId);
-    for (const entry of result.ledger) {
-      rows.push({
-        ...entry,
-        mutationId,
-        reason: mutation.reason,
-        sourceRef: mutation.loot ? lootKey : (mutation.sourceRef ?? null),
-      });
-    }
+    const rowOf = (entry: LedgerEntry): FakeLedgerRow => ({
+      ...entry,
+      mutationId,
+      reason: mutation.reason,
+      sourceRef: mutation.loot ? lootKey : (mutation.sourceRef ?? null),
+    });
+    rowsOf(characterId).push(...ledgerOfOwner(result.ledger, 'character').map(rowOf));
+    place?.ledger.push(...ledgerOfOwner(result.ledger, 'chest').map(rowOf));
     stats.committed++;
-    return { mutationId, ok: true, revision: result.snapshot.revision, created: result.created };
+    if (answerLost) {
+      answerLost = false;
+      return { mutationId, ok: false, reason: 'db_error' };
+    }
+    return { mutationId, ok: true, revision: bag.revision, created: result.created };
   };
 
   const unsubscribeLoaded = sim.bus.on('inventory.loaded', ({ entity, characterId }) => {
@@ -232,7 +292,35 @@ export function autoCommitInventory(
     if (!attached) return;
     stats.requested++;
     seed(mutation.characterId, mutation.entity);
-    schedule(transact(mutation));
+    schedule(INVENTORY_COMMANDS.commit, transact(mutation));
+  });
+  const unsubscribeRead = sim.bus.on('chest.load_requested', ({ entity, npcId, withBag }) => {
+    const characterId = sim.world.get(entity, Player)?.characterId;
+    if (!attached || characterId === undefined) return;
+    seed(characterId, entity);
+    const failed = readFails;
+    readFails = false;
+    const chestsNow = {
+      own: cloneChest(storedChest(characterId, 'own').chest),
+      shared: cloneChest(storedChest(characterId, 'shared').chest),
+    };
+    const snapshot = cloneSnapshot(db.get(characterId) as InventorySnapshot);
+    // Like the room: also when the bag turns out to be behind.
+    const behind = (inventorySnapshotOf(sim.world, entity)?.revision ?? 0) < snapshot.revision;
+    if ((withBag || behind) && !failed) {
+      schedule(INVENTORY_COMMANDS.reload, { entity, snapshot });
+    }
+    const loaded: ChestLoadedPayload = { entity, npcId, chests: failed ? null : chestsNow };
+    schedule(CHEST_COMMANDS.loaded, loaded);
+  });
+
+  // M6.5: like the room, which replaces a stale view after a `conflict` (ADR 0027); other scenarios reload themselves.
+  const unsubscribeFailed = sim.bus.on('inventory.mutation_failed', ({ mutation, reason }) => {
+    const { entity, characterId, chest } = mutation;
+    const stored = db.get(characterId);
+    if (!attached || !chest || reason !== 'conflict' || !stored) return;
+    if (!sim.world.exists(entity)) return;
+    schedule(INVENTORY_COMMANDS.reload, { entity, snapshot: cloneSnapshot(stored) });
   });
 
   const step = sim.step.bind(sim);
@@ -241,7 +329,7 @@ export function autoCommitInventory(
     for (let i = 0; i < due.length;) {
       const entry = due[i];
       if (entry && entry.tick <= upcoming) {
-        sim.enqueue({ type: INVENTORY_COMMANDS.commit, actor: null, payload: entry.payload });
+        sim.enqueue(entry.command);
         due.splice(i, 1);
       } else {
         i++;
@@ -254,6 +342,18 @@ export function autoCommitInventory(
     failNext(reason) {
       failure = reason;
     },
+    loseNextAnswer() {
+      answerLost = true;
+    },
+    failNextRead() {
+      readFails = true;
+    },
+    chestOf: (characterId, kind) => cloneChest(storedChest(characterId, kind).chest),
+    chests: () =>
+      [...chests.values()].map(({ chest, ledger: rows }) => ({
+        chest: cloneChest(chest),
+        ledger: [...rows],
+      })),
     setDelayTicks(ticks) {
       delayTicks = Math.max(0, Math.floor(ticks));
     },
@@ -268,6 +368,8 @@ export function autoCommitInventory(
       attached = false;
       unsubscribeLoaded();
       unsubscribeRequested();
+      unsubscribeRead();
+      unsubscribeFailed();
       sim.step = step;
     },
   };

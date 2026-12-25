@@ -6,6 +6,7 @@ import {
   pickEntity,
   pickHit,
   preferLootHit,
+  plateOverPerson,
   preferObjectHit,
   lastTakesClick,
   type PickCandidate,
@@ -127,5 +128,16 @@ describe('nameplateVisible / isClick', () => {
     expect(isClick(0)).toBe(true);
     expect(isClick(4.9)).toBe(true);
     expect(isClick(5)).toBe(false);
+  });
+});
+
+describe('plateOverPerson', () => {
+  const isPerson = (id: number) => id <= -1000;
+
+  it('the plate of the chests wins over the keeper behind it, not over a creature or a player', () => {
+    expect(plateOverPerson(-1003, isPerson, () => -104)).toBe(-104);
+    expect(plateOverPerson(-1003, isPerson, () => null)).toBe(-1003);
+    expect(plateOverPerson(7, isPerson, () => -104)).toBe(7);
+    expect(plateOverPerson(null, isPerson, () => -104)).toBeNull();
   });
 });

@@ -29,15 +29,19 @@ import { heardKey } from './dialogue-model';
 /** An unanswered choice blocks the rows this long (ms); the server drops messages over its rate. */
 export const CHOOSE_RETRY_MS = 1_500;
 
-export type NpcView = 'none' | 'dialogue' | 'shop';
+/** Windows of other features in the place of the talk (M6.5, `NpcViewPart` of features/npc/public.ts). */
+export type NpcGuestView = 'chest';
+export type NpcView = 'none' | 'dialogue' | 'shop' | NpcGuestView;
 
-/** The two windows (`ui/npc`, `ui/shop`). */
+/** The windows (`ui/npc`, `ui/shop`, a guest). */
 export interface NpcWindows {
   showDialogue(dialogue: NpcDialogueMessage): void;
   /** `first`: the shop opens; else only its goods were renewed. */
   showShop(shop: ShopOpenMessage, first: boolean): void;
   setBuyback(entries: readonly BuybackEntry[]): void;
-  /** Hides both. */
+  /** M6.5: the window of another feature opens for this person. */
+  showGuest(view: NpcGuestView, npcId: string): void;
+  /** Hides whichever is there. */
   hide(): void;
 }
 
@@ -62,6 +66,8 @@ export class NpcController {
   /** Questions asked in this visit („už víš“). */
   readonly heard = new Set<string>();
   private dialogue: NpcDialogueMessage | null = null;
+  /** Who the conversation is with; without a dialogue when it began with a guest window (M6.5). */
+  private partner: string | null = null;
   /** First text of the conversation: the merchant's line while nothing is picked. */
   private greetingKey: string | null = null;
   /** The last `npc_interact`; `walking` once the server sent its path. */
@@ -77,7 +83,7 @@ export class NpcController {
 
   /** The person of the open window. */
   get npcId(): string | null {
-    return this.view === 'none' ? null : (this.dialogue?.npcId ?? null);
+    return this.partner;
   }
 
   get walkingTo(): string | null {
@@ -90,10 +96,11 @@ export class NpcController {
 
   // --- intents --------------------------------------------------------------------------------------
 
-  /** Click, right click or `G` on a person. */
-  talk(npcId: string): void {
+  /** Click, right click or `F` on a person; `open` = straight to the chest beside a keeper (M6.5). */
+  talk(npcId: string, { open }: { readonly open?: 'chest' } = {}): void {
     const seq = this.options.movement.next();
-    if (seq === null || !this.options.send('npc_interact', { npcId, seq })) return;
+    if (seq === null) return;
+    if (!this.options.send('npc_interact', { npcId, seq, ...(open && { open }) })) return;
     this.options.movement.commit(seq);
     this.closing = null;
     this.setWalk({ npcId, seq, walking: false });
@@ -153,15 +160,18 @@ export class NpcController {
   onDialogue(message: NpcDialogueMessage): void {
     if (this.closing === message.npcId) return;
     const before = this.npcId;
-    const first = before !== message.npcId;
+    const other = before !== message.npcId;
+    // Also the first words after a guest window that was opened without any.
+    const first = other || this.greetingKey === null;
     if (this.walk?.npcId === message.npcId) this.setWalk(null);
     this.dialogue = message;
+    this.partner = message.npcId;
     this.choseAtMs = null;
     if (first) this.greetingKey = message.textKey;
     this.setView('dialogue');
     this.options.windows.showDialogue(message);
     this.options.world.conversation(message.npcId);
-    if (first && before !== null) this.options.ended?.();
+    if (other && before !== null) this.options.ended?.();
     if (first) this.options.began?.(message.npcId, message.textKey);
   }
 
@@ -170,6 +180,7 @@ export class NpcController {
     if (this.npcId !== message.npcId) return;
     this.end();
     if (message.reason === 'attacked') this.options.notice('ui.npc.interrupted');
+    if (message.reason === 'walked_on') this.options.notice('ui.walkers.walked_on'); // M6.5
   }
 
   /** `say` false: the app has its own words (the hint with the sit key). */
@@ -194,10 +205,41 @@ export class NpcController {
     if (this.npcId === message.npcId) this.options.windows.setBuyback(message.entries);
   }
 
+  /**
+   * M6.5: the server opened what a guest window shows: by a row of the talk, or without a word (`talk` with `open`), then
+   * nobody greets. Again for the same window = its content is new. False = this talk was closed here meanwhile.
+   */
+  showGuest(view: NpcGuestView, npcId: string): boolean {
+    if (this.closing === npcId) return false;
+    const before = this.npcId;
+    if (this.view === view && before === npcId) return true;
+    if (this.walk?.npcId === npcId) this.setWalk(null);
+    if (before !== npcId) this.dialogue = this.greetingKey = null;
+    this.partner = npcId;
+    this.choseAtMs = null;
+    this.setView(view);
+    try {
+      this.options.windows.showGuest(view, npcId);
+    } catch (cause) {
+      // Nobody may stand before a window that is not there.
+      this.close();
+      throw cause;
+    }
+    this.options.world.conversation(npcId);
+    if (before !== null && before !== npcId) this.options.ended?.();
+    return true;
+  }
+
+  /** M6.5: the server could not open what a row asked for: the rows answer again at once, as after `npc_rejected`. */
+  guestRefused(): void {
+    this.choseAtMs = null;
+  }
+
   // --- inside ----------------------------------------------------------------------------------------
 
   private end(): void {
     this.dialogue = null;
+    this.partner = null;
     this.greetingKey = null;
     this.choseAtMs = null;
     if (this.view === 'none') return;

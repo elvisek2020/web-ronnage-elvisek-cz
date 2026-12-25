@@ -1,0 +1,234 @@
+chests: opened by the row and straight away; put, take, split, sort, money; what Alfa does Beta sees at once
+
+=== Alfa joins
+db moderation.joinProfile "<account of Beta>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Beta>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Beta>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Beta>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 150, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 6, mp: 75, name: "Al…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 30, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test…
+db hotbars.load "<Alfa>"
+db hotbars.load -> []
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 30, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_hide", qty: 5, slot: "bag:4"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 2}, name: "Alfa", position: {heading: 0.5, x: 57, z: 51}, progress: {level: 6, sp: 0, xp: 0}, vitals: {hp: 150, mp: 75}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== Beta joins
+db moderation.joinProfile "<account of Beta>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Beta>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Beta>" "<Beta>"
+db characters.findOwned -> {accountId: "<account of Beta>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Beta>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Be…
+db inventory.load "<Beta>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#6", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#7", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#8", itemId: "item.test_…
+db hotbars.load "<Beta>"
+db hotbars.load -> []
+db discoveries.load "<Beta>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Beta>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Beta.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Beta>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#6", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#7", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#8", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#9", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Beta", position: {heading: 0.5, x: 58, z: 51}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Alfa.1 < self {entityId: 3}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Alfa.1 < inventory {bagSlots: 20, currency: 30, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_hide", qty: 5, slot: "bag:4"}, {instanceId: "#4", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#5", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 2}
+cmd discovery.restore - {entity: 4, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 4, unpaid: []}
+Beta.1 < self {entityId: 4}
+Beta.1 < chat_status {mutedUntil: null, role: "player"}
+Beta.1 < block_list {entries: [], max: 100}
+Beta.1 < system_msg {i18nKey: "system.welcome"}
+Beta.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Beta.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+Beta.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#6", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#7", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#8", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#9", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 150, maxHp: 150, maxMp: 75, mp: 75}
+Beta.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 6, sp: 0, xp: 0, xpToNext: 3600}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 6, matk: 0, maxHp: 150, maxMp: 75, mdef: 0, patk: 19, pdef: 13}
+Beta.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Beta.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Beta.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow", "skill.test_late"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 3, list: [], moveFactor: 1}
+Beta.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Beta.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow"]}
+Beta.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Beta.1 < effects {entity: 4, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 6, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 57.001, z: 51.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 58.001, z: 51.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 2, playerCount: 2}
+view Alfa.1 +players 3, +players 4, +mobs 1, +mobs 2
+view Beta.1 +players 3, +players 4, +mobs 1, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Beta.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Beta.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > npc_interact {npcId: "npc.test_trader", seq: 1}
+cmd npc.interact 3 {npcId: "npc.test_trader", seq: 1}
+
+--- step 4
+Alfa.1 < npc_dialogue {node: "first", npcId: "npc.test_trader", options: [{id: "chest", kind: "chest", textKey: "npc_text.test.chest"}, {id: "shop", kind: "shop", textKey: "npc_text.test.shop"}, {id: "news", kind: "goto", textKey: "npc_text.test.q_news"}, {id: "secret", kind: "goto", textKey: "npc_text.test.q_secret"}, {id: "bye", kind: "end", textKey: "npc_text.test.bye"}], textKey: "npc_text.test.first"}
+state players 3 {heading: 2.356}
+
+=== Alfa.1 > npc_choose {node: "first", npcId: "npc.test_trader", option: "chest"}
+cmd npc.choose 3 {node: "first", npcId: "npc.test_trader", option: "chest"}
+
+--- step 6
+db inventory.openChests "<Alfa>"
+db inventory.openChests -> {bag: {currency: 30, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "ite…
+cmd chest.loaded - {chests: {own: {chestId: "#10", currency: 0, items: [], kind: "own", revision: 0}, shared: {chestId: "#11", currency: 0, items: [], kind: "shared", revision: 0}}, entity: 3, npcId: "npc.test_trader"}
+
+--- step 7
+Alfa.1 < chest_open {npcId: "npc.test_trader", own: {currency: 0, items: [], revision: 0, slots: 48}, shared: {currency: 0, items: [], revision: 0, slots: 48}, sharedPutLevel: 5}
+
+=== Beta.1 > npc_interact {npcId: "npc.test_trader", open: "chest", seq: 1}
+cmd npc.interact 4 {npcId: "npc.test_trader", open: "chest", seq: 1}
+
+--- step 8
+db inventory.openChests "<Beta>"
+db inventory.openChests -> {bag: {currency: 0, items: [{instanceId: "#6", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#7", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#8", itemId: "item…
+cmd chest.loaded - {chests: {own: {chestId: "#12", currency: 0, items: [], kind: "own", revision: 0}, shared: {chestId: "#11", currency: 0, items: [], kind: "shared", revision: 0}}, entity: 4, npcId: "npc.test_trader"}
+state players 4 {heading: 3.142}
+
+--- step 9
+Beta.1 < chest_open {npcId: "npc.test_trader", own: {currency: 0, items: [], revision: 0, slots: 48}, shared: {currency: 0, items: [], revision: 0, slots: 48}, sharedPutLevel: 5}
+
+=== Alfa.1 > chest_put {chest: "shared", gold: 20, lines: [{instanceId: "#3", qty: 3}, {instanceId: "#2", qty: 1}], npcId: "npc.test_trader"}
+cmd chest.put 3 {chest: "shared", gold: 20, lines: [{instanceId: "#3", qty: 3}, {instanceId: "#2", qty: 1}], npcId: "npc.test_trader"}
+
+--- step 10
+db inventory.apply {characterId: "<Alfa>", chest: {chestId: "#11", expectedRevision: 0}, expectedRevision: 2, ops: [{itemId: "item.test_hide", op: "create", qty: 3, slot: "chest:0"}, {instanceId: "#3", op: "remove", qty: 3}, {from: "bag:1", instanceId: "#2", op: "move", to: "chest:1"}, {delta: -20, op: "currency"}, {delta: 20, op: "currency", purse: "chest"}], reason: "chest_put", sourceRef: "npc.test_trader"}
+db inventory.apply -> {created: [{instanceId: "#13", opIndex: 0}], ok: true, revision: 3, txId: "#14"}
+cmd inventory.commit - {created: [{instanceId: "#13", opIndex: 0}], mutationId: 1, ok: true, revision: 3}
+
+--- step 11
+Alfa.1 < inventory_delta {currency: 10, reason: "chest_put", removed: ["bag:1"], revision: 3, upserted: [{instanceId: "#3", itemId: "item.test_hide", qty: 2, slot: "bag:4"}]}
+Alfa.1 < chest_delta {chest: "shared", currency: 20, mine: true, removed: [], revision: 1, upserted: [{instanceId: "#13", itemId: "item.test_hide", qty: 3, slot: "chest:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "chest:1"}]}
+Beta.1 < chest_delta {chest: "shared", currency: 20, mine: false, removed: [], revision: 1, upserted: [{instanceId: "#13", itemId: "item.test_hide", qty: 3, slot: "chest:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "chest:1"}]}
+
+=== Beta.1 > chest_take {chest: "shared", gold: 5, lines: [{instanceId: "#2", qty: 1}], npcId: "npc.test_trader"}
+cmd chest.take 4 {chest: "shared", gold: 5, lines: [{instanceId: "#2", qty: 1}], npcId: "npc.test_trader"}
+
+--- step 13
+db inventory.apply {characterId: "<Beta>", chest: {chestId: "#11", expectedRevision: 1}, expectedRevision: 1, ops: [{from: "chest:1", instanceId: "#2", op: "move", to: "bag:2"}, {delta: 5, op: "currency"}, {delta: -5, op: "currency", purse: "chest"}], reason: "chest_take", sourceRef: "npc.test_trader"}
+db inventory.apply -> {created: [], ok: true, revision: 2, txId: "#15"}
+cmd inventory.commit - {created: [], mutationId: 2, ok: true, revision: 2}
+
+--- step 14
+Beta.1 < inventory_delta {currency: 5, reason: "chest_take", removed: [], revision: 2, upserted: [{instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:2"}]}
+Alfa.1 < chest_delta {chest: "shared", currency: 15, mine: false, removed: ["chest:1"], revision: 2, upserted: []}
+Beta.1 < chest_delta {chest: "shared", currency: 15, mine: true, removed: ["chest:1"], revision: 2, upserted: []}
+
+=== Alfa.1 > chest_put {chest: "own", lines: [{instanceId: "#3", qty: 2}], npcId: "npc.test_trader"}
+cmd chest.put 3 {chest: "own", lines: [{instanceId: "#3", qty: 2}], npcId: "npc.test_trader"}
+
+--- step 16
+db inventory.apply {characterId: "<Alfa>", chest: {chestId: "#10", expectedRevision: 0}, expectedRevision: 3, ops: [{from: "bag:4", instanceId: "#3", op: "move", to: "chest:0"}], reason: "chest_put", sourceRef: "npc.test_trader"}
+db inventory.apply -> {created: [], ok: true, revision: 4, txId: "#16"}
+cmd inventory.commit - {created: [], mutationId: 3, ok: true, revision: 4}
+
+--- step 17
+Alfa.1 < inventory_delta {reason: "chest_put", removed: ["bag:4"], revision: 4, upserted: []}
+Alfa.1 < chest_delta {chest: "own", mine: true, removed: [], revision: 1, upserted: [{instanceId: "#3", itemId: "item.test_hide", qty: 2, slot: "chest:0"}]}
+
+=== Alfa.1 > chest_move {chest: "own", from: "chest:0", npcId: "npc.test_trader", qty: 1, to: "chest:7"}
+cmd chest.move 3 {chest: "own", from: "chest:0", npcId: "npc.test_trader", qty: 1, to: "chest:7"}
+
+--- step 19
+db inventory.apply {characterId: "<Alfa>", chest: {chestId: "#10", expectedRevision: 1}, expectedRevision: 4, ops: [{itemId: "item.test_hide", op: "create", qty: 1, slot: "chest:7"}, {instanceId: "#3", op: "remove", qty: 1}], reason: "chest_move", sourceRef: "npc.test_trader"}
+db inventory.apply -> {created: [{instanceId: "#17", opIndex: 0}], ok: true, revision: 5, txId: "#18"}
+cmd inventory.commit - {created: [{instanceId: "#17", opIndex: 0}], mutationId: 4, ok: true, revision: 5}
+
+--- step 20
+Alfa.1 < inventory_delta {reason: "chest_move", removed: [], revision: 5, upserted: []}
+Alfa.1 < chest_delta {chest: "own", mine: true, removed: [], revision: 2, upserted: [{instanceId: "#3", itemId: "item.test_hide", qty: 1, slot: "chest:0"}, {instanceId: "#17", itemId: "item.test_hide", qty: 1, slot: "chest:7"}]}
+
+=== Alfa.1 > chest_sort {chest: "own", npcId: "npc.test_trader"}
+cmd chest.sort 3 {chest: "own", npcId: "npc.test_trader"}
+
+--- step 22
+db inventory.apply {characterId: "<Alfa>", chest: {chestId: "#10", expectedRevision: 2}, expectedRevision: 5, ops: [{instanceId: "#3", op: "add", qty: 1}, {instanceId: "#17", op: "remove", qty: 1}], reason: "chest_move", sourceRef: "npc.test_trader"}
+db inventory.apply -> {created: [], ok: true, revision: 6, txId: "#19"}
+cmd inventory.commit - {created: [], mutationId: 5, ok: true, revision: 6}
+
+--- step 23
+Alfa.1 < inventory_delta {reason: "chest_move", removed: [], revision: 6, upserted: []}
+Alfa.1 < chest_delta {chest: "own", mine: true, removed: ["chest:7"], revision: 3, upserted: [{instanceId: "#3", itemId: "item.test_hide", qty: 2, slot: "chest:0"}]}
+
+=== Alfa.1 > chest_sort {chest: "own", npcId: "npc.test_trader"}
+cmd chest.sort 3 {chest: "own", npcId: "npc.test_trader"}
+
+--- step 33
+Alfa.1 < chest_open {npcId: "npc.test_trader", own: {currency: 0, items: [{instanceId: "#3", itemId: "item.test_hide", qty: 2, slot: "chest:0"}], revision: 3, slots: 48}, shared: {currency: 15, items: [{instanceId: "#13", itemId: "item.test_hide", qty: 3, slot: "chest:0"}], revision: 2, slots: 48}, sharedPutLevel: 5}
+
+=== Beta.1 > npc_close {}
+cmd npc.close 4 {}
+
+--- step 35
+Beta.1 < npc_closed {npcId: "npc.test_trader", reason: "ended"}
+
+=== stored
+Alfa {hp: 150, level: 6, mp: 75, sp: 0, version: 1, x: 57, xp: 0, z: 51}
+Alfa has 10 gold, revision 6, bag:0 item.test_draught 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Alfa, own chest: 0 gold, revision 3, chest:0 item.test_hide 2
+Alfa, shared chest: 15 gold, revision 2, chest:0 item.test_hide 3
+Beta {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 58, xp: 0, z: 51}
+Beta has 5 gold, revision 2, bag:0 item.test_draught 1, bag:1 item.test_axe 1, bag:2 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Beta, own chest: 0 gold, revision 0, 
+Beta, shared chest: 15 gold, revision 2, chest:0 item.test_hide 3
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 36
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 8
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 2
+ronnage_chest_items_moved_total {chest: "own", direction: "in"} 2
+ronnage_chest_items_moved_total {chest: "shared", direction: "in"} 4
+ronnage_chest_items_moved_total {chest: "shared", direction: "out"} 1
+ronnage_chest_opens_total {} 2
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 4
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_inventory_tx_duration_ms {reason: "chest_move"} 2
+ronnage_inventory_tx_duration_ms {reason: "chest_put"} 2
+ronnage_inventory_tx_duration_ms {reason: "chest_take"} 1
+ronnage_inventory_tx_total {reason: "chest_move", result: "ok"} 2
+ronnage_inventory_tx_total {reason: "chest_put", result: "ok"} 2
+ronnage_inventory_tx_total {reason: "chest_take", result: "ok"} 1
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 10
+ronnage_npc_dialogues_total {npc: "npc.test_trader"} 1
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 36
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 36
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 2

@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: rare
 icon: chest_light
+look: glade
 req_level: 8
 stats: { pdef: 10, mdef: 4, max_hp: 25 }
 price: 620

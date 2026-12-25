@@ -77,7 +77,7 @@ describe('quest content', () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
     expect(main).toHaveLength(24);
-    expect(content!.quests).toHaveLength(64 + 6 + 4);
+    expect(content!.quests).toHaveLength(65 + 6 + 4);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(content!.boards).toHaveLength(5 + 1);
     expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4);
@@ -456,6 +456,23 @@ describe('hints of the quest catalog', () => {
       expect(gaps).toEqual([...gaps].sort((a, b) => a - b));
       expect(gaps).toHaveLength(3);
     }
+  });
+
+  it('say who it is when the person of a talk walks, so the client can follow (M6.5)', async () => {
+    const bundle = await bundleWith({});
+    const talks = bundle.quests!.quests.flatMap(({ id, stages }) =>
+      stages.flatMap(({ objectives }) =>
+        objectives.flatMap((goal) => (goal.kind === 'talk' ? [{ id, goal }] : [])),
+      ),
+    );
+    const { id, goal } = talks[0]!;
+    const hint = () => questCatalogOf(bundle)!.hints[id]![goal.id]![0];
+    expect(hint()).not.toHaveProperty('npc');
+    const person = bundle.zones['zone.greenhollow']!.npcs.find(({ npc }) => npc === goal.npc)!;
+    // Only that there is a route counts.
+    person.route = {} as NonNullable<typeof person.route>;
+    const { x, z } = person;
+    expect(hint()).toEqual({ shape: 'point', zone: 'zone.greenhollow', x, z, npc: goal.npc });
   });
 
   it('the direction shown: the ground the character stands in, else the one the quest means', () => {

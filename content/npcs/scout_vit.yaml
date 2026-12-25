@@ -21,3 +21,5 @@ idle: fold_arms
 kit: wagon
 dialogue: dialogue.scout_vit
 shop: shop.ferry_trader
+# M6.5 (ADR 0083): keeps the chests; such a person never walks.
+chest: true

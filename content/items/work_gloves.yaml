@@ -4,6 +4,7 @@ type: armor
 slot: hands
 rarity: common
 icon: gloves
+look: plain
 stats: { pdef: 1 }
 price: 15
 stackable: false

@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: rare
 icon: chest_heavy
+look: ridge
 classes: [class.warden]
 req_level: 12
 stats: { pdef: 18, mdef: 6, max_hp: 52 }

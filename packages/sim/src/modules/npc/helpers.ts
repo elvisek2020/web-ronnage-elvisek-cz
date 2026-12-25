@@ -6,16 +6,17 @@ import { MovePath, planMove, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { cancelCast } from '../skills';
 import { InZone, Position } from '../spatial';
-import { npcAt } from './api';
+import { keepsChestsFor } from './api';
 import { NpcApproach, NpcSession } from './components';
 import { dialogueFactsOf } from './facts';
 import { npcStateOf } from './state';
 import { NPC_ERRORS, NPC_MODULE_ID, type NpcError, type SimNpcCloseReason } from './types';
+import { placeOf } from './walkers';
 
 /** An accepted walk keeps asking for a path this long while the search has no credit (`busy`). */
 export const APPROACH_RETRY_MS = 1000;
 
-/** Where `npcId` stands in the entity's zone; undefined when it is not placed there. */
+/** Where `npcId` is now in the entity's zone; undefined when it is not placed there. */
 export function placementFor(
   ctx: SimContext,
   entity: EntityId,
@@ -27,7 +28,7 @@ export function placementFor(
     zoneId !== undefined && Object.hasOwn(content.zones, zoneId)
       ? content.zones[zoneId]
       : undefined;
-  return zone && Object.hasOwn(content.npcs, npcId) ? npcAt(zone, npcId) : undefined;
+  return zone && Object.hasOwn(content.npcs, npcId) ? placeOf(world, zone, npcId) : undefined;
 }
 
 /** Distance in the XZ plane from the entity to the NPC (infinite without a position). */
@@ -58,6 +59,13 @@ export function dropApproach(ctx: SimContext, entity: EntityId, halt = false): v
   if (halt && world.get(entity, MovePath)?.by === NPC_MODULE_ID) stopMoving(ctx, entity, 'halted');
 }
 
+/** Ends an accepted walk to an NPC for `reason` and says so (`npc.approach_failed`). */
+export function failApproach(ctx: SimContext, entity: EntityId, reason: NpcError): void {
+  const { npcId, seq } = ctx.world.require(entity, NpcApproach);
+  dropApproach(ctx, entity, true);
+  ctx.bus.emit('npc.approach_failed', { entity, npcId, reason, seq });
+}
+
 /** Turns the entity to the NPC (seated characters too). */
 function face(ctx: SimContext, entity: EntityId, npc: NpcPlacement): void {
   const position = ctx.world.require(entity, Position);
@@ -75,8 +83,17 @@ function face(ctx: SimContext, entity: EntityId, npc: NpcPlacement): void {
  * waystone channel does), turns it to the NPC and shows the start node. A conversation with another
  * NPC ends with `ended` first; one with the same NPC restarts (no second `npc.talked`). `invalid`
  * when no start entry holds (content-build forbids it).
+ *
+ * M6.5: `open: 'chest'` at a keeper opens the chests without a word: `npc.chest_opened` instead of `npc.dialogue`, no
+ * `npc.talked` (a quest that wants the words waits for them), and the first greeting is still to come (`met`). Anybody
+ * else is talked to as ever.
  */
-export function openSession(ctx: SimContext, entity: EntityId, npc: NpcPlacement): NpcError | null {
+export function openSession(
+  ctx: SimContext,
+  entity: EntityId,
+  npc: NpcPlacement,
+  open?: 'chest',
+): NpcError | null {
   const { world, bus, content } = ctx;
   const npcId = npc.npc;
   const template = content.npcs[npcId];
@@ -103,15 +120,22 @@ export function openSession(ctx: SimContext, entity: EntityId, npc: NpcPlacement
   stopSteering(ctx, entity, 'superseded');
   face(ctx, entity, npc);
 
-  const { met } = npcStateOf(world);
-  const known = met.get(player.characterId) ?? new Set<string>();
-  known.add(npcId);
-  met.set(player.characterId, known);
-
   // After the stops, so their events never end the new conversation.
-  world.add(entity, NpcSession, { npcId, node, shop: false, firstVisit: facts.firstVisit });
-  bus.emit('npc.dialogue', { entity, npcId, node, first: true });
-  if (!restarted) bus.emit('npc.talked', { entity, npcId });
+  const session: NpcSession = { npcId, node, shop: false, firstVisit: facts.firstVisit };
+  // Words said before the click on the chest still count.
+  const spoken = restarted && running.silent !== true;
+  if (open === 'chest' && keepsChestsFor(ctx, entity, npcId)) {
+    world.add(entity, NpcSession, { ...session, chest: true, ...(!spoken && { silent: true }) });
+    bus.emit('npc.chest_opened', { entity, npcId, first: true });
+  } else {
+    const { met } = npcStateOf(world);
+    const known = met.get(player.characterId) ?? new Set<string>();
+    known.add(npcId);
+    met.set(player.characterId, known);
+    world.add(entity, NpcSession, session);
+    bus.emit('npc.dialogue', { entity, npcId, node, first: true });
+    if (!spoken) bus.emit('npc.talked', { entity, npcId });
+  }
   return null;
 }
 

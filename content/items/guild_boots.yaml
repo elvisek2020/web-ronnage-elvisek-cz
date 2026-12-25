@@ -5,6 +5,7 @@ type: armor
 slot: feet
 rarity: uncommon
 icon: boots
+look: guild
 req_level: 6
 stats: { pdef: 4, mdef: 1 }
 price: 240

@@ -5,6 +5,7 @@ type: armor
 slot: legs
 rarity: rare
 icon: legs
+look: ridge
 req_level: 12
 stats: { pdef: 10, mdef: 4 }
 price: 1080

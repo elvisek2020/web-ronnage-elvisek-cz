@@ -23,6 +23,8 @@
  *   hunt, talk, sell, buy, take back, wear and disconnect in the middle of a sale.
  * - `quests` (M6.1, docs/milestones/M6.1.md §15, src/quest-scenario.ts): new characters play the first
  *   chapter of the story to its end; some lose the connection behind every hand-in.
+ * - `chest` (M6.5, docs/modules/chest.md, src/chest-scenario.ts): the two characters of every account
+ *   move things between their bags and chests, also at once and with lost connections and answers.
  * - `skills` (M7, docs/milestones/M7.md §7.4, src/skills-scenario.ts): the combat scenario whose
  *   fighters are of the classes with skills (in turn) and use their known skills on their target
  *   whenever the snapshot says ready, besides the auto-attack.
@@ -87,6 +89,8 @@ export const SCENARIOS = [
   'shop',
   // M6.1 (src/quest-scenario.ts)
   'quests',
+  // M6.5 (src/chest-scenario.ts)
+  'chest',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -331,6 +335,30 @@ export interface ShopStats {
   deaths: number;
 }
 
+/** M6.5: statistics of the `chest` scenario (src/chest-scenario.ts). */
+export interface ChestStats {
+  accounts: number;
+  /** `chest.opened` and how many different keepers did it. */
+  opened: number;
+  keepers: number;
+  /** Committed moves by action, and those with the shared chest. */
+  moves: { put: number; take: number; move: number; sort: number };
+  shared: { put: number; take: number };
+  /** Things (lines) moved between bag and chest, money put in and taken out. */
+  lines: number;
+  goldIn: number;
+  goldOut: number;
+  /** Changes a character saw that its sibling made. */
+  seenOfSibling: number;
+  /** Answers of the database that were lost, and characters that came back after a lost connection. */
+  lostAnswers: number;
+  /** Moves on a bag that such an answer had left behind. */
+  staleBags: number;
+  returns: number;
+  /** `chest.rejected` by reason. */
+  rejected: Record<string, number>;
+}
+
 /** M6.1: statistics of the `quests` scenario (src/quest-scenario.ts). */
 export interface QuestStats {
   characters: number;
@@ -413,10 +441,14 @@ export interface ScenarioSummary {
   shop?: ShopStats;
   /** M6.1: quest statistics (scenario `quests` only, src/quest-scenario.ts). */
   quests?: QuestStats;
+  /** M6.5: chest statistics (scenario `chest` only, src/chest-scenario.ts). */
+  chest?: ChestStats;
 }
 
 export interface Scenario {
   readonly name: ScenarioName;
+  /** M6.5: the content to run on when the scenario changes something of it (default: the given one). */
+  readonly content?: ContentBundle;
   /** Invariants of this scenario (fresh instances; add them to the run's invariant list). */
   readonly invariants: readonly Invariant[];
   beforeTick(sim: Simulation, tick: number): void;

@@ -11,6 +11,7 @@ import {
   TEST_TRADER_ID,
   withTestPeople,
   withTestQuests,
+  withTestWalker,
 } from '@ronnage/sim/testing';
 import { TEST_BALANCE, TEST_CLASS, TEST_ZONE, testContent, testMob } from './fixtures';
 import { TEST_BOTS } from './support-bots';
@@ -256,3 +257,7 @@ export function withLongWays(content: ContentBundle): ContentBundle {
     },
   };
 }
+
+/** The same world with a carter on the road along z = 80 (M6.5): at (20, 80) until 0:10 of the game day, then east. */
+export const withCarter = (content: ContentBundle): ContentBundle =>
+  withTestWalker(content, TRACE_ZONE_ID);

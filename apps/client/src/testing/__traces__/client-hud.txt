@@ -31,7 +31,7 @@
   audio.ui("menu_open")
   world.setViewShift({x:100,y:0}, false)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   hud room left of a window: 720px
   hud buttons: character
@@ -46,6 +46,7 @@
   = windows: skills; target: 21
 > button [data-testid="hud-menu-quests"]
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   world.setLabelOccluders([{left:300,top:90,right:1140,bottom:790}])
@@ -57,6 +58,7 @@
 > button [data-testid="hud-menu-character"]
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   figure.window.setActive(true)
   audio.ui("menu_open")
@@ -104,7 +106,7 @@
   audio.ui("menu_open")
   world.setViewShift({x:100,y:0}, false)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   hud room left of a window: 720px
   hud buttons: character
@@ -122,7 +124,7 @@
   world.setWantedMobs({})
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud status: ui.connected Trace ui.status_box.level(6) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
   = windows: character; target: -
 > look at the character window
@@ -318,6 +320,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(30, 40)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -338,15 +341,15 @@
   = windows: character; target: -
 > click place 0 of the bag
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character; target: -
 > „Na lištu“
   send hotbar_set {"slot":7,"entry":{"type":"item","id":"item.draught"}}
   = windows: character; target: -
 > „Použít“
   send item_use {"instanceId":"00000000-0000-4000-8000-000000000001"}
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character; target: -
 > server inventory_delta {"revision":2,"reason":"use","upserted":[{"slot":"bag:0","itemId":"item.draught","instanceId":"00000000-0000-4000-8000-000000000001","qty":2}],"removed":[]}
   people.setMarker("npc.reeve", "active")
@@ -354,13 +357,13 @@
   world.setWantedMobs({})
   objects.setObjects(herb 0+1)
   world.setBeacon(false)
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character; target: -
 > click place 1 of the bag
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character; target: -
 > „Zničit“
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   = windows: character, menu; target: -
 > key Escape (the question)
   the key is taken
@@ -607,7 +610,7 @@
   = windows: skills; target: -
 > button [data-testid="keys-classic"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":false}
   = windows: skills, menu, panel ui.settings.title; target: -
@@ -628,7 +631,7 @@
   = windows: skills, menu, panel ui.settings.title; target: -
 > button [data-testid="setting-showStatus"]
   audio.ui("click")
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1) (off)
   = windows: skills, menu, panel ui.settings.title; target: -
@@ -650,7 +653,7 @@
   send set_run {"run":false}
   = windows: skills; target: -
 > key Equal (the small map nearer)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   the key is taken
   = windows: skills; target: -

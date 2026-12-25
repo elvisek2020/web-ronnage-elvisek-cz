@@ -40,7 +40,7 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
   příčiny v `release` se naopak vypisují vždy.
 - Pohyb předmětů a měny jen přes InventoryService v DB transakci + ledger.
 - **Assety** (ADR 0014): do repa jen výstup `tools/asset-pipeline` (`apps/client/public/game/`)
-  se záznamem v `content/assets.yaml` (licence jen `CC0-1.0`/`OFL-1.1`, vlastní dílo `LicenseRef-RonnAge` s `own: true`, důkaz v `content/licenses/`).
+  se záznamem v `content/assets.yaml` (licence jen `CC0-1.0`/`OFL-1.1`, vlastní dílo `LicenseRef-RonnAge` nebo `LicenseRef-RonnAge-NC` s `own: true`, důkaz v `content/licenses/`).
   Surové archivy (`assets/vendor/`) nikdy necommitovat ani nespouštět, nové balíčky stahovat jen
   se souhlasem uživatele. Každá entita v klientovi má procedurální náhradu (jen `low`
   a po chybě, ne během načítání).
@@ -68,7 +68,7 @@ závisí:
 - `pre_update`: `spawn.respawn` 0, `ai.think` 10, `events.run` 15, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
-  `npc.approach` 22, `npc.leash` 23, `hazards.burn` 30, `travel.channel` 50, `quests.use` 51;
+  `npc.approach` 22, `npc.leash` 23, `npc.walk` 24, `hazards.burn` 30, `travel.channel` 50, `quests.use` 51;
 - `post_update`: `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20,
   `quests.scan` 21, `shop.sweep` 30.
 
@@ -108,25 +108,25 @@ Základ:
   `content/assets.yaml`, `content/licenses/`, `CREDITS.md`. `pnpm assets:check` – shoda doručených
   souborů s manifestem (SHA-256, rozpočty, důkazy, titulky; CI, bez vendor). `pnpm assets:credits` –
   jen přegenerovat `apps/client/public/CREDITS.md`. `pnpm assets:icons -- --from <složka> --kind item|skill|portrait` –
-  malované ikony z PNG (bez vendor, `docs/assets.md`).
+  malované ikony z PNG (bez vendor, `docs/assets.md`). `pnpm assets:voices` – namluvené pozdravy z nahrávek (jen macOS).
 
 Ověření běhu:
 
 - `pnpm sim:run` – content build + headless simulace s invarianty a moby, výchozí scénář `walkers`;
-  `-- --scenario idle|combat|steer|loot|skills|invasion|world|shop|quests` (`steer` měří odchylku predikce,
+  `-- --scenario idle|combat|steer|loot|skills|invasion|world|shop|quests|chest` (`steer` měří odchylku predikce,
   p95 < `--max-desync-m` 0,5 m; `loot` ruční i automatické sbírání, exit 1 bez jednoho z nich;
   `world` objevy, cestování a uspávání mobů; `shop` obchodování, exit 1, když nikdo neobchodoval;
-  `quests` 1. kapitola se 40 postavami, exit 1, když ji nedohraje 90 %;
+  `quests` 1. kapitola se 40 postavami, exit 1, když ji nedohraje 90 %; `chest` truhly u všech deseti správců, i se ztracenými odpověďmi databáze;
   `walkers --far` dlouhé cesty, `steer --super-factor 3` super režim). Invarianty mj. `steer_state_valid`, `route_state_valid`,
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, fame, delete, admin, world, shop, quest, town, wilds, maintenance (v tomto pořadí);
+  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `quest`, `town`, `wilds`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
   `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,QUESTS,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
@@ -174,9 +174,11 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 7** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0017_m4_19_bots`** (`apps/server/drizzle`).
+- poslední migrace **`0018_m6_5_chests`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
+
+**M6.5** (truhly, viditelná výbava, lidé na cestách, hlasy) je vydané: rozhraní drží `docs/milestones/M6.5.md` (§3, §8), postup nasazení README.
 
 Pravidla změn:
 
@@ -217,7 +219,7 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
   (vlastní hráč ve `state.players`). Po **každém** `self` (vstup, převzetí, obnovení spojení) server
   znovu pošle stav vlastníka: `run_state`, `sit_state`, `vitals`, `progress`, `stats`, `inventory`, `skills`,
   `cooldowns`, `hotbar`, `chat_status`, `discoveries`, `event_state`, `quest_log` (po obnovení spojení i běžící `skill_approach`). Klient po každém `self` posílá
-  `set_run` a `set_auto_loot` (server je neukládá) a zahodí vlastní sesílání (běžící server pošle znovu).
+  `set_run`, `set_auto_loot` a `set_look` (server je neukládá) a zahodí vlastní sesílání (běžící server pošle znovu).
 - Duplicitní přihlášení téže postavy: starší spojení dostane `error` 4006 a zavře se, nové převezme
   entitu. Automatický rejoin klienta posílá `resume: true` a nesmí převzít postavu, kterou hraje jiné
   připojené spojení (4006). Dvě postavy jednoho účtu smějí být online současně.
@@ -228,8 +230,8 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
   Klíč je id entity (`mobKey(id)`, `playerKey(id)`), jedinečné napříč druhy. `x`/`z` jsou kvantované
   (16 bitů na 0–2048 m, krok 3,1 cm), `heading` 16bitový úhel (0 = +Z, 16384 = +X).
 - `PlayerState`: `id, name, classId, x, z, heading, moving, level, hpPct, dead, sitting, appearance,
-weapon, offhand, casting, castMs, targetId`. `hpPct` 0–100 (ostatní vidí jen procenta), `sitting` nikdy
-  spolu s `dead`, `weapon`/`offhand` = id předmětu ('' = nic).
+weapon, offhand, casting, castMs, targetId, bot, worn`. `hpPct` 0–100 (ostatní vidí jen procenta), `sitting` nikdy
+  spolu s `dead`, `weapon`/`offhand` = id předmětu ('' = nic), `worn` = oblečení (viz „Viditelná výbava“).
 - `MobState`: `id, templateId, nameKey, level, model, color, scale, x, z, heading, moving, hpPct, dead,
 aggressive, targetId, rare, casting, castMs, eventMob`. `targetId` = cíl auto-útoku (0 = nikdo).
   Úrovně a staty server jen promítá ze simulace.
@@ -404,7 +406,7 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
   nevolej uvnitř jiného úkolu téže postavy**, čekal by sám na sebe.
 - Startovní výbava se udělí jednou při `load`, když je `starter_kit_at` null. Měna je `currency.gold`.
 - C→S `item_equip {instanceId}` (5/s), `item_unequip {slot, toSlot?}` (5/s), `item_move {from, to}`
-  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět, tři zprávy `shop_*` a `quest_turn_in` navíc sdílí
+  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět, tři zprávy `shop_*`, čtyři `chest_*` a `quest_turn_in` navíc sdílí
   `INVENTORY_MUTATION_RATE_LIMIT` (2/s, nárazově 6, klient ho zrcadlí).
 - S→C (jen vlastník) `inventory {revision, bagSlots, currency, items}` (i po resynchronizaci),
   `inventory_delta {revision, reason, upserted, removed, currency?, gained?}` po každé potvrzené
@@ -445,6 +447,10 @@ nejdřív „Step 0 result“ a výsledky stupňů; okna `M6-UI.md`).
 
 - NPC je **statický obsah, ne entita** (`npc.<jméno>`, umístění `zone.npcs`): bez stavu ve Schema, AOI
   a kolize. Rozhovor vede server (`NpcSession`): vyhodnotí podmínky a pošle uzel s viditelnými volbami.
+- **Kdo chodí (M6.5, ADR 0085, `docs/modules/walkers.md`), není entita:** jeho místo je funkce času světa a trasy z content-build (`walks.ts`). Vzdálenost
+  k člověku měř vždy přes `placeOf`, nikdy z `zone.npcs`. Přijatý klik ho zastaví v tomtéž ticku, nejdéle na 3 min (`walked_on`, `walking_on`). S→C `walkers`, `walker_state`.
+  V klientovi se na místo ptej jen `WALKERS.placeOf` (`WalkerStore`), nikdy `x`/`z` z průvodce; nohy jdou podle ujitých metrů, obsah chodí 1,4 až 1,7 m/s.
+  Chodí pět lidí (Květa s oslicí a obchodem, Bohouš s úkolem, Vilém, Tonka, Slávek): zastávka 8 m od každého stojícího, bez sukně, zástěry, hole a kopí.
 - C→S `npc_interact {npcId, seq?}` (3/s), `npc_choose {npcId, node, option}` (4/s), `npc_close {}` (2/s),
   `shop_buy {npcId, itemId, qty ≤ 99, total}` (4/s), `shop_sell {npcId, lines ≤ 40, total}` (3/s),
   `shop_buyback {npcId, entryId}` (3/s). `total` = cena, kterou hráč viděl.
@@ -470,13 +476,28 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   a nikdy nejde na server. Zapojení drží `features/npc/feature.ts`; vlastní záměr hráče jde vždy přes `intents.start(druh, …)`
   (`host/intents.ts`), cestu k postavě pak ukončí hostitel. Rozhovor slyší jiná funkce přes token `NPC_TALK`.
 - Rozhovor, obchod, Úkoly, síň slávy, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
-  cestovního kamene je pod nimi skrytý. V rozhovoru jsou `1`–`3` vždy záložky „Úkoly“, „Obchod“, „Zeptat se“ (i nad stránkou úkolu a odpovědí; jen obraz skupin `DIALOGUE_GROUPS`, server o nich neví), řádky čísla nemají; v obchodu čísla zůstávají liště a `I`
+  cestovního kamene je pod nimi skrytý. V rozhovoru jsou `1`–`3` vždy záložky „Úkoly“, „Obchod“, „Zeptat se“ a `4` „Úschova“ jen u správců truhel (čísla se nikdy nepřečíslují; i nad stránkou úkolu a odpovědí; jen obraz skupin `DIALOGUE_GROUPS`, server o nich neví), řádky čísla nemají; v obchodu čísla zůstávají liště a `I`
   dá fokus do batohu. Šipky hýbou světlem, `F` a mezerník stisknou řádek se světlem nebo zlaté tlačítko úkolu jako `Enter` (ne podržené, ne
   do 250 ms po novém uzlu, stránce nebo záložce; tatáž pojistka platí i pro klik a prst), v obchodu `F` nedělá nic. `Esc` i `×` v obchodu zavřou obchod i rozhovor. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
   queries, žádný druhý WebGL kontext: v oblouku je malovaný portrét). Vypnuté tlačítko okna je `aria-disabled`
   (`setOff`), nikdy `disabled`: fokus by spadl na stránku a další `Enter` by obchodoval.
 - Fakta pro podmínky rozhovoru dodává `registerDialogueFacts(world, provider)`; `first_visit` je jen
   v paměti zóny. Příjmy a ceny hlídá `economy.test.ts` v `tools/sim-runner`.
+
+### Truhly
+
+Před změnou čti: ADR 0083, `docs/modules/chest.md` (databáze, simulace, server), `client-chest.md` (okno, svět).
+
+- Správce v každé osadě (`npc.chest: true`) otevírá truhlu postavy a společnou truhlu účtu, 48 míst každou. Zlaťáky jen ve společné, **ukládá se do ní od 5. úrovně**, brát jde hned
+  (jinak by se vyplatilo zakládat postavy a vyprodávat je, `chest-economy.test.ts`). Boti truhly nemají. `balance.chest.enabled: false` je celé skryje, obsah zůstane.
+- **Přesun nic nevyrobí ani nezničí:** jedna transakce batoh ↔ jedna truhla přes `applyChestOps` (součet každého předmětu i peněz musí dát nulu). Zámky vždy `character` → jeden `item_chest`,
+  nikdy řádek účtu. Věc si nechá id. `db_error` neznamená, že se nic nestalo: pravdu řekne až nové čtení.
+- **Každý součet `item_ledger` za postavu potřebuje `chest_id IS NULL`.** Přechod má dva řádky se stejným `tx_id`; rozpočet knihy je na účet.
+- C→S `chest_put`, `chest_take` (3/s), `chest_move` (4/s), `chest_sort` (1/s), klik na truhlu = `npc_interact {open: 'chest'}` (bez pozdravu). S→C `chest_open`, `chest_delta` (**vždy až po
+  `inventory_delta`**), `chest_rejected` (`action: 'open'` = truhly nejdou přečíst). `chest.load_requested` musí server vždy zodpovědět.
+- Volba `kind: chest` (v klientovi čtvrtá záložka „Úschova“, otevírá hned jako obchod) je v **každém uzlu** rozhovoru správce hned za obchodem, správce nechodí; hlídá `content:check`.
+- Klient: okno je host rozhovoru (`NpcViewPart`) a nese třídy i styl obchodu, změna `ui/shop/shop.css` se týká obou. Co hráč nakliká během čekání, jde jako jedna dávka (`ChestNet`).
+  Truhla ve světě je vrstva `render/chests.ts` (id −100 …) na místě z `chestPlace`; `F` patří vždy člověku. Kdo přesune správce, jeho souseda nebo trasu chodce, spustí `chests.test.ts`.
 
 ### Dovednosti a lišta akcí
 
@@ -533,7 +554,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 24 hlavních a 50 vedlejších úkolů, 34 zakázek na 6 tabulích, 26 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 24 hlavních a 51 vedlejších úkolů, 34 zakázek na 6 tabulích, 26 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“.
@@ -872,7 +893,7 @@ M4.11.
 
 - Nejvýš `balance.character.max_per_account` (3) **živých** postav, jinak 409
   `character_limit_reached {max}`; vytvoření i smazání zamyká řádek účtu. `GET` vrací jen živé od
-  nejstarší s `maxCharacters`.
+  nejstarší s `maxCharacters` a `gear` (co má postava na sobě; kdo ve světě ještě nebyl, má tu startovní výbavu; bez odpovědi DB seznam bez `gear`).
 - `POST {name, classId, appearance?}` kontroluje v pořadí třída → vzhled → jméno; chybějící sloty doplní
   výchozí vzhled třídy, nepovolená možnost = 400 `appearance_invalid`.
 - Vzhled = mapa `slot → možnost` z `content/appearance.yaml`. **Id možností se nikdy nemažou ani
@@ -937,13 +958,13 @@ M4.13, M4.14.
   svět běží, lišta i klávesy fungují, předmět na lištu jde přetáhnout rovnou. Přepíná ho
   `App.toggleCharacterWindow('character'|'bag'|'button')`; s knihou dovedností se vylučují. Postavu kreslí
   druhý malý WebGL kontext (`render/character-preview.ts`), při zavřeném okně stojí; ve světě smí být
-  nejvýš dva kontexty. Jen zobrazuje zprávy serveru, žádný optimistický stav.
+  nejvýš dva kontexty. Jen zobrazuje zprávy serveru, žádný optimistický stav. Vybraný kus z batohu si postava v okně jen zkusí („Zkoušíš“), nic se neposílá.
 - Kamera (`render/camera-rig.ts`): vektor „nahoru“ se počítá z natočení a náklonu (90° je stabilní), při
   nízkém náklonu ji kopce a pod 25° i budovy (`render/world/camera-walls.ts`) zvednou nebo přitáhnou, domy a hradby Kotvína se místo toho rozplynou (`render/town/building-fade.ts`, i na `low`) a stromy v celém světě
   ustoupí celé před postavou, jejím cílem i útočníkem (`render/world/see-through.ts`, zůstane pařez);
   `currentPitch` hráče se tím nemění.
 - Lobby má dvě obrazovky kolem jednoho náhledu postavy (`ui/lobby/select-view.ts`, `create-view.ts`). Otevře se s naposledy hranou postavou
-  (`lastPlayedAt` ze serveru, `initialSelection`).
+  (`lastPlayedAt` ze serveru, `initialSelection`) v tom, co má na sobě; při tvorbě je bez čepice a kápě, aby bylo vidět vlasy.
 - Odhlásit se jde jen z úvodní obrazovky a obrazovky neověřeného e-mailu, vždy s otázkou (`ui/logout-dialog.ts`); herní nabídka má jen „Opustit svět“.
 - **Velké okno** (`WindowPart` se skupinou `large`) hlásí hostiteli `opened`/`closed` a o sobě řekne, co dělá kolem sebe: ztmaví svět, skryje
   jmenovky, zakryje chat, posune obraz. Žádné okno nezavírá jiné jménem. Co v HUD zakrývá jmenovky světa, má atribut `data-hud-solid`.
@@ -978,7 +999,7 @@ M4.13, M4.14.
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
-  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__TUTORIAL__`,
+  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`,
   `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu, kolize a úkoly z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
@@ -988,7 +1009,7 @@ M4.13, M4.14.
 
 ### Assety a grafika
 
-Před změnou čti: ADR 0014, 0017, 0039, 0041, `docs/assets.md`, `docs/modules/client-render-world.md`,
+Před změnou čti: ADR 0014, 0017, 0039, 0041, 0084, `docs/assets.md`, `docs/modules/client-render-world.md`,
 `client-atmosphere.md`, `client-photo-mode.md`, `client-shell.md` (části o vykreslování); milníky M4.3,
 M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.2.1, vizuální průchod
 (`docs/roadmap.md`).
@@ -1000,16 +1021,25 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
   `asset.icon_skill_<id>`, `currency.gold` → `asset.icon_ui_gold`); v UI vždy přes `itemArt`/`skillArt`/
   `actionArt` (`ui/art-icon.ts`), vektorová `icon` je náhrada. Nové přidá `pnpm assets:icons`; chybějící je jen
   varování `content:check`. Portréty lidí `asset.portrait_<jméno>` přidá `--kind portrait` (bez nich znak role).
-  Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, **nikdy CC0**:
+  Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, z OpenArtu `LicenseRef-RonnAge-NC` (jen nekomerční užití, ADR 0086), **nikdy CC0**:
   veřejně ho uvolnit smí jen majitel projektu.
-- Rozpočet: vše ≤ 40 MB, první vstup (skupiny `lobby` + `world`) ≤ 5 MB; moby líně (`lazy`), skupiny
+- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road>` (`VOICE_GREETINGS`), slova v `recipes/voices.yaml` jsou jeden kus textu
+  `npc_text.<jméno>.<pozdrav>`. Kdo ten kus textu změní, musí hlas nahrát znovu nebo odebrat (hlídá test). Střihy schválil majitel, neposouvat.
+  Moc vysoká špička = tišší klip, nejvýš o 1 dB, nikdy limiter. Nový člověk potřebuje portrét i nahrávku (hlídají testy).
+  Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav, bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
+- **Viditelná výbava** (ADR 0084, `docs/modules/client-armour.md`): `PlayerState.worn` = pět id předmětů (`encodeWorn`), píše ho jen funkce serveru `worn`.
+  Chybějící text = oblečení třídy, `''` = prosté oblečení a vlasy, neznámý kus = prosté oblečení, **nikdy díra**. Předmět nese rodinu (`look`) nebo model (`visual`),
+  soubory a barvy rodin `content/visuals/wardrobe.yaml`, zdroj `tools/wardrobe` (`pnpm assets:wardrobe`, jen lokálně). Postava je jedna síť, barvy jsou uniformy.
+  Skupina `wear` nesmí do žádné fronty na pozadí: stahuje se, co je na obrazovce, a vlastní postava **před** vstupem (`ownCharacterOf`), po `self` už nic.
+  Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
+- Rozpočet: vše ≤ 40 MB, první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - Kvalita `low|medium|high` (`settings/quality.ts`, přepínače v `RenderQuality`) se celá mění za běhu;
   obnovit stránku by potřeboval jen antialias plátna (`usesCanvasAntialias`), který dnes žádná předvolba
   nepoužívá (hrany od `medium` vyhlazuje post-processing). `low` = procedurální postavy a rekvizity, terén
   bez textur, žádný post-processing, částice ani průhledné střechy; modely, textury a LOD animací až `medium`/`high`.
-- Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters}.yaml`.
+- Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters,wardrobe}.yaml`.
   Post-processing jen z three addons. three r187 nemá `PCFSoftShadowMap` (`soft` = PCF s poloměrem z YAML).
 - Vzhled přidává jen klient, nikdy nemění herní geometrii: kolize a cesty patří mapě (viz Svět).
 - Kotvín (M6.3, ADR 0053, `client-town.md`, `client-town-life.md`): budovy, hradby a nábřeží staví procedurální
@@ -1026,8 +1056,8 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 (svět); schémata v `packages/content-schema/src/`.
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
-  `maps`, `balance.skills`; nepovinné `audio`, `moderation`, `events`, `quests`, `visuals.environment`,
-  `visuals.atmosphere`, `balance.world` (bez něj je cestování vypnuté) a `balance.ai.dormancy`.
+  `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `walks` (počítá content-build), `visuals.environment`,
+  `visuals.atmosphere`, `balance.world` (bez něj je cestování vypnuté), `balance.chest` a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
   při buildu.
@@ -1036,13 +1066,15 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
   1 490 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 488 i se dvěma doupaty, z toho 438 na pobřeží, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
+- **Lidé stojí u svého domu nebo věci, ne na hromadě** (ADR 0085): dva stojící aspoň 8 m od sebe, k obchodníkovi od kamene nebo návratu nejvýš 60 m chůze (`town-people.test.ts`),
+  štít obchodu jde za nimi. Stráže (role `guard`) jen mluví, nebojují a žádný text to nesmí slibovat. Kde kdo stojí, říkají i čísla v `tools/e2e` a pár textů.
 - Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
   40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,
   `scarf`, `bun`), promluva ≤ 240 znaků, volba `end` bez podmínky. Kusy `glade`, `ridge`,
   `ashen` a předměty `epic` se nikdy neprodávají, řada `beacon` jen v `shop.beacon_arms`.
 - Třída: `attributes` (vlastní neutrální názvy Síla, Obratnost, Odolnost, Intelekt, Moudrost, Vůle),
   `combat`, `growth`, `appearance {…, attack_anim: melee|cast, defaults}`, `skills`. Předmět: `rarity`, `icon`,
-  `visual`, `classes`, `req_level`, `stats`, `use`.
+  `look` (oblečení), `visual` (věc do ruky), `classes`, `req_level`, `stats`, `use`.
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Odmítá i `<…>` v textu (klient by místo něj ukázal klíč). Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
 - Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
@@ -1088,8 +1120,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014`
-  starší server snese beze změny.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0018`
+  starší server snese beze změny. `0018` při startu čeká na běžící zálohu: nikdy nenasazovat během ní.
 
 ## Workflow
 

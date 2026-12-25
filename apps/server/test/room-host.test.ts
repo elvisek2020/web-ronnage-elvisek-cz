@@ -56,8 +56,10 @@ describe('order of the features', () => {
 
   it('of the real ones is one chain: a new feature cannot slip in between', () => {
     const chain = ['inventory', 'events', 'world', 'npc', 'quests', 'hazards'];
-    expect(ids(SERVER_FEATURES)).toEqual(chain);
-    expect(ids([...SERVER_FEATURES].reverse())).toEqual(chain);
+    // M6.5: behind the chain, among themselves by id.
+    const all = [...chain, 'chest', 'walkers', 'worn'];
+    expect(ids(SERVER_FEATURES)).toEqual(all);
+    expect(ids([...SERVER_FEATURES].reverse())).toEqual(all);
   });
 
   it('refuses a double id, an unknown and a circular `after`', () => {

@@ -4,6 +4,7 @@
 import { posix } from 'node:path';
 import { type Document, type JSONDocument, Logger, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { type AssetFile, WEAR_SLOTS } from '@ronnage/content-schema';
 import type { PackSource } from './archive';
 import { safeEntryPath } from './archive';
 
@@ -47,6 +48,24 @@ export function parseGlb(bytes: Uint8Array): {
   }
   if (json === undefined) throw new Error('GLB without JSON chunk');
   return { json, bin };
+}
+
+/**
+ * M6.5: slots a set of clothes draws and the bodies it has them for (`extras.slot`, `extras.body` of its nodes);
+ * undefined for every other file.
+ */
+export function wearPiecesOf(bytes: Uint8Array): AssetFile['pieces'] {
+  const json = parseGlb(bytes).json as {
+    nodes?: { extras?: { slot?: unknown; body?: unknown } }[];
+  };
+  const pieces: NonNullable<AssetFile['pieces']> = {};
+  for (const slot of WEAR_SLOTS) {
+    const bodies = (json.nodes ?? []).flatMap(({ extras }) =>
+      extras?.slot === slot && typeof extras.body === 'string' ? [extras.body] : [],
+    );
+    if (bodies.length > 0) pieces[slot] = [...new Set(bodies)].sort();
+  }
+  return Object.keys(pieces).length > 0 ? pieces : undefined;
 }
 
 /** Read a `.gltf` (with external .bin/images from the same pack) or a `.glb` entry. */

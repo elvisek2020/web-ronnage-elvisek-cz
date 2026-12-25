@@ -58,10 +58,13 @@ export const PlayerState = schema(
     castMs: t.uint16(),
     /** M7: selected target (`combat.Target`), 0 = none; projected by ZoneRoom (W2). */
     targetId: t.uint32(),
-    /**
-     * M4.19 (additive, keep LAST): a bot of the server (`account.kind`); static, set in `onPlayerEntered`.
-     */
+    /** M4.19 (additive): a bot of the server (`account.kind`); static, set in `onPlayerEntered`. */
     bot: t.boolean(),
+    /**
+     * M6.5 (additive, keep LAST; ADR 0084): the clothes others see (`encodeWorn`), '' = none. Written by the feature `worn`,
+     * hence the default.
+     */
+    worn: t.string().default(''),
   },
   'PlayerState',
 );

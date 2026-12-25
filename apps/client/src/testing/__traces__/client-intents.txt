@@ -368,7 +368,7 @@
   world.steerAck({seq:1,steps:1,tick:5,x:30,z:40,active:true})
   = windows: -; target: -
 > key KeyR (walk instead of run, under way)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send steer {"angle":32768,"seq":2,"run":false}
   world.steerIntent(2, 32768, 5)
@@ -428,14 +428,14 @@
   world.steerIntent(8, null, 2.5)
   = windows: -; target: -
 > key KeyR (run again)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":true}
   notice ui.run.always_on
   hud toast: ui.run.always_on
   = windows: -; target: -
 > key KeyR (and not)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_off
   hud toast: ui.run.always_off
@@ -447,14 +447,14 @@
 
 === walk and run in a hurry, then a click
 > key KeyR (walk)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":false}
   notice ui.run.always_off
   hud toast: ui.run.always_off
   = windows: -; target: -
 > key KeyR (run)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_on
   hud toast: ui.run.always_on
@@ -464,7 +464,7 @@
   world.moveIntent(50, 80, 1)
   = windows: -; target: -
 > key KeyR (walk)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_off
   hud toast: ui.run.always_off
@@ -476,7 +476,7 @@
   world.moveIntent(52, 80, 2)
   = windows: -; target: -
 > key KeyR (run)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":true}
   notice ui.run.always_on

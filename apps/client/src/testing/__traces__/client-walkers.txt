@@ -1,0 +1,145 @@
+=== a trader on the road: she stops for a talk and goes on
+> server walkers {"worldMs":1798024280000,"list":[]}
+  = windows: -; target: -
+> click where she was
+  send move_to {"x":60,"z":20,"seq":1,"run":true}
+  world.moveIntent(60, 20, 1)
+  = windows: -; target: -
+> click where she is
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server path {"seq":2,"tick":1,"speed":9,"points":[30,40,58,50]}
+  people.setWalkingTo("npc.smith")
+  world.followPath([30,40,58,50], 9, 2, false, null)
+  = windows: -; target: -
+> server walker_state {"npcId":"npc.smith","delayMs":0,"heldAtMs":1798024280000,"worldMs":1798024280000}
+  = windows: -; target: -
+> the character stands beside her
+  world.upsert player 7 {x:58,z:50}
+  audio.setSelfPosition(58, 50)
+  key in the world: npc.smith F
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  people.setWalkingTo(null)
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> 3000 ms pass (she stands)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  http PUT /api/settings tracking
+  hud area: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(50) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key Digit2 (the shop)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"trade"}
+  the key is taken
+  = windows: dialogue; target: -
+> server shop_open {"npcId":"npc.smith","shopId":"shop.smith","nameKey":"shop.smith.name","offers":[{"itemId":"item.draught","price":40},{"itemId":"item.club","price":100}],"buyback":[]}
+  world.setViewShift({x:0,y:0}, false)
+  hud scrim: is-on
+  hud room left of a window: 320px
+  = windows: shop; target: -
+> server: the road does not wait
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  notice ui.walkers.walked_on
+  key in the world: npc.smith F
+  hud toast: ui.walkers.walked_on
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> key KeyF (she is still in reach)
+  send npc_interact {"npcId":"npc.smith","seq":3}
+  world.expectPath(3)
+  the key is taken
+  = windows: -; target: -
+> server npc_rejected {"npcId":"npc.smith","reason":"walking_on","i18nKey":"error.npc.walking_on","seq":3}
+  world.rejectMove(3)
+  notice error.npc.walking_on
+  hud toast: error.npc.walking_on
+  = windows: -; target: -
+> 6000 ms pass (she is gone)
+  world.setLabelOccluders([])
+  key in the world: -
+  hud toast: -
+  = windows: -; target: -
+> key KeyF (nobody is in reach)
+  send loot_pickup_nearest {"seq":4}
+  world.expectPath(4)
+  the key is taken
+  = windows: -; target: -
+> key KeyM (the map)
+  hud buttons: map
+  = windows: map; target: -
+> 1000 ms pass
+  = windows: map; target: -
+> key Escape
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> server: another room: she goes by the timetable
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(58, 50)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  = windows: -; target: -
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  people.setWalkers(null)
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud tracker: -
+  hud status: -
+  hud run: -
+  hud room left of a window: -
+  = windows: -; target: -

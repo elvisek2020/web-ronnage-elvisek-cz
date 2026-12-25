@@ -24,3 +24,4 @@ export * from './modules/npc';
 export * from './modules/shop';
 export * from './modules/quests';
 export * from './modules/hazards';
+export * from './modules/chest';

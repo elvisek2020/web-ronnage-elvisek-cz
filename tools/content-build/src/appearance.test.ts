@@ -176,14 +176,16 @@ describe('checkAppearance (M4.3 §5.4)', () => {
       const warden = classes.get('class.warden');
       if (warden) warden.appearance.offhand = 'asset.nothing_here';
       if (assets) {
-        const staff = assets.files['asset.staff'];
+        const staff = assets.files['asset.apprentice_staff'];
         if (staff) staff.kind = 'texture';
       }
     });
     const result = messages(broken);
     expect(result).toContain('unknown asset "asset.hair_missing" (not in assets.yaml)');
     expect(result).toContain('unknown asset "asset.nothing_here" (not in assets.yaml)');
-    expect(result).toContain('asset "asset.staff" must be of kind "model", not "texture"');
+    expect(result).toContain(
+      'asset "asset.apprentice_staff" must be of kind "model", not "texture"',
+    );
     const offhand = checkAppearance(broken).find((issue) => issue.message.includes('nothing_here'));
     expect(offhand).toMatchObject({ file: 'classes/warden.yaml', path: 'appearance.offhand' });
 
@@ -220,8 +222,8 @@ describe('checkAppearance (M4.3 §5.4)', () => {
         if (mage) mage.appearance.defaults.hair = 'buns';
         const buns = catalog.options.hair?.find((option) => option.id === 'buns');
         if (buns) buns.classes = ['class.warden'];
-        const sky = catalog.options.outfit_color?.find((option) => option.id === 'sky');
-        if (sky) sky.deprecated = true;
+        const natural = catalog.options.outfit_color?.find(({ id }) => id === 'natural');
+        if (natural) natural.deprecated = true;
       }),
     );
     expect(result).toContain('default for slot "beard" is missing');
@@ -230,7 +232,7 @@ describe('checkAppearance (M4.3 §5.4)', () => {
     expect(result).toContain(
       'option "buns" of slot "hair" is not allowed for class "class.rune_mage"',
     );
-    expect(result).toContain('option "sky" of slot "outfit_color" is deprecated');
+    expect(result).toContain('option "natural" of slot "outfit_color" is deprecated');
   });
 
   it('reports a class without any offered option in a slot', () => {

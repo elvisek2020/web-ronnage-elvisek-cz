@@ -1422,7 +1422,7 @@ ui.character_delete:
   action: Smazat postavu
   row_action: 'Smazat postavu {name}'
   title: Smazat postavu?
-  warning: 'Postava {name} zmizí ze seznamu i ze světa spolu se všemi svými předměty a zlaťáky. Smazání nepůjde vrátit.'
+  warning: 'Postava {name} zmizí ze seznamu i ze světa se všemi předměty, zlaťáky i svou truhlou. Co je ve společné truhle, zůstane. Smazání nepůjde vrátit.'
   prompt: 'Pro potvrzení napiš jméno postavy: {name}'
   input_label: Jméno postavy
   mismatch: Jméno se zatím neshoduje.

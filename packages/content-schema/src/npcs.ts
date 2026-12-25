@@ -50,6 +50,9 @@ export const NPC_ROLES = [
   'innkeeper',
   'trader',
   'keeper',
+  // M6.5: somebody of the watch, somebody on the road.
+  'guard',
+  'traveller',
 ] as const;
 export type NpcRole = (typeof NPC_ROLES)[number];
 
@@ -115,6 +118,11 @@ export const NpcSchema = z.strictObject({
   dialogue: DialogueId,
   /** Opened by a dialogue option of kind `shop`; absent = no trade. */
   shop: ShopId.optional(),
+  /**
+   * M6.5 (ADR 0083): keeps the chests, opened by a dialogue option of kind `chest`. Never somebody with a `route`: a chest
+   * is found where it was yesterday.
+   */
+  chest: z.literal(true).optional(),
 });
 export type Npc = z.output<typeof NpcSchema>;
 
@@ -140,6 +148,8 @@ export const DialogueConditionSchema = z
     quest_done: QuestId.optional(),
     /** M6.1: the character has this quest in its log (running or ready to hand in). */
     quest_active: QuestId.optional(),
+    /** M6.5: a walker stands at this stop of its route, or is on the way (`WALK_ROAD`). Never holds for somebody else. */
+    at_stop: DialogueRefId.optional(),
   })
   .refine((when) => Object.values(when).some((value) => value !== undefined), {
     error: 'a condition needs at least one field',
@@ -158,6 +168,8 @@ export const DialogueOptionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...optionBase, kind: z.literal('shop') }),
   /** Ends the conversation. */
   z.strictObject({ ...optionBase, kind: z.literal('end') }),
+  /** M6.5: opens the chests of the character and of its account (`npc.chest`), right after the shop. */
+  z.strictObject({ ...optionBase, kind: z.literal('chest') }),
 ]);
 export type DialogueOption = z.output<typeof DialogueOptionSchema>;
 
@@ -191,6 +203,89 @@ export const ShopSchema = z.strictObject({
 });
 export type Shop = z.output<typeof ShopSchema>;
 
+// --- M6.5: people who walk (ADR 0085, docs/milestones/M6.5.md §3.3) --------------------------------
+
+/** Value of the condition `at_stop` between two stops; no stop may have this id. */
+export const WALK_ROAD = 'road';
+/** Slowest and fastest walk (m/s): slower looks like a stroll in a dream, faster like flight. */
+export const WALK_SPEED_MPS = { min: 1.2, max: 2.6 } as const;
+/** Animals that walk with somebody. */
+export const WALK_ANIMALS = ['donkey'] as const;
+export type WalkAnimal = (typeof WALK_ANIMALS)[number];
+
+export const NpcRouteStopSchema = z.strictObject({
+  id: DialogueRefId.refine((id) => id !== WALK_ROAD, { error: `"${WALK_ROAD}" is not a stop` }),
+  x: z.number(),
+  z: z.number(),
+  /** Point it looks at while it waits. */
+  face: Vec2,
+  /** Name of the place (atlas: „na cestě do: …“). */
+  name_key: I18nKey,
+});
+export type NpcRouteStop = z.output<typeof NpcRouteStopSchema>;
+
+/** From where the trip before it ended to the stop `to`. */
+export const NpcRouteTripSchema = z.strictObject({
+  to: DialogueRefId,
+  /** Hour of the game day (`visuals.atmosphere`), 6.5 = 6:30. */
+  departs: z.number().min(0).lt(24),
+  /** Points it must pass, in this order (a round, a detour with a view). */
+  via: z.array(Vec2).min(1).max(12).optional(),
+});
+export type NpcRouteTrip = z.output<typeof NpcRouteTripSchema>;
+
+/** Who walks behind it on the same path (client only). */
+export const NpcCompanionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('animal'),
+    model: z.enum(WALK_ANIMALS),
+    behind_m: z.number().min(1).max(6),
+  }),
+  z.strictObject({
+    kind: z.literal('person'),
+    look: NpcLookSchema,
+    behind_m: z.number().min(1).max(6),
+  }),
+]);
+export type NpcCompanion = z.output<typeof NpcCompanionSchema>;
+
+/**
+ * A timetable of one game day, compiled by content-build into `bundle.walks` (walks.ts). The day ends at the first stop,
+ * where the next one begins.
+ */
+export const NpcRouteSchema = z
+  .strictObject({
+    speed_mps: z.number().min(WALK_SPEED_MPS.min).max(WALK_SPEED_MPS.max),
+    /** Where it can be met („mezi Lipovcem a Smolnou hutí“). */
+    name_key: I18nKey,
+    /** The first one is the place of the placement itself. */
+    stops: z.array(NpcRouteStopSchema).min(1).max(8),
+    trips: z.array(NpcRouteTripSchema).min(1).max(24),
+    companion: NpcCompanionSchema.optional(),
+  })
+  .superRefine(({ stops, trips }, ctx) => {
+    const issue = (path: PropertyKey[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message });
+    const first = stops[0]?.id;
+    let from = first;
+    stops.forEach(({ id }, i) => {
+      if (stops.findIndex((other) => other.id === id) !== i)
+        issue(['stops', i, 'id'], `duplicate stop "${id}"`);
+      if (!trips.some((trip) => trip.to === id))
+        issue(['stops', i, 'id'], `no trip goes to "${id}"`);
+    });
+    trips.forEach(({ to, departs, via }, i) => {
+      if (!stops.some(({ id }) => id === to)) issue(['trips', i, 'to'], `unknown stop "${to}"`);
+      else if (to === from && !via) issue(['trips', i, 'to'], `it is at "${to}" already`);
+      if (i > 0 && departs <= (trips[i - 1]?.departs ?? 0))
+        issue(['trips', i, 'departs'], 'must be later than the trip before');
+      from = to;
+    });
+    if (from !== first && stops.some(({ id }) => id === from))
+      issue(['trips', trips.length - 1, 'to'], `the day must end at the first stop "${first}"`);
+  });
+export type NpcRoute = z.output<typeof NpcRouteSchema>;
+
 /** Where a person stands in a zone (`zone.npcs`), on walkable ground; NPCs have no collision. */
 export const NpcPlacementSchema = z.strictObject({
   npc: NpcId,
@@ -198,8 +293,33 @@ export const NpcPlacementSchema = z.strictObject({
   z: z.number(),
   /** Point the NPC looks at when nobody talks to it. */
   face: Vec2,
+  /** M6.5: it walks; `x`, `z` and `face` are then its first stop. */
+  route: NpcRouteSchema.optional(),
 });
 export type NpcPlacement = z.output<typeof NpcPlacementSchema>;
+
+/** `balance.npc.walk`: how people on the road wait for those who talk to them (M6.5). */
+export const NpcWalkRulesSchema = z.strictObject({
+  /** Shortest stay at a stop, also for somebody who is late (s). */
+  min_stay_s: Positive,
+  /** Somebody on the road can be held this long in one piece … (s) */
+  hold_max_s: Positive,
+  /** … and then not for this long (s). */
+  hold_pause_s: Positive,
+  /** A hold lasts at least this long, however fast the talk is over (s). */
+  hold_min_s: Positive,
+  /** Later than this nobody can stop it on the road until it has caught up (s). */
+  late_max_s: Positive,
+  /** Nobody this near when it arrives: it is on time again (m). */
+  reset_range_m: Positive,
+  /** Whoever stands this near to an announced or running invasion does not set off (m). */
+  raid_range_m: Positive,
+  /** A larger error of the clock is set right at once … (s) */
+  clock_jump_s: Positive,
+  /** … a smaller one by at most this much a tick (ms). */
+  clock_slew_ms: Positive,
+});
+export type NpcWalkRules = z.output<typeof NpcWalkRulesSchema>;
 
 /** `balance.npc`: distances of a conversation (m). */
 export const NpcRulesSchema = z
@@ -212,6 +332,8 @@ export const NpcRulesSchema = z
     leave_range_m: Positive,
     /** Client: the talk prompt and the key `G` reach this far. */
     prompt_range_m: Positive,
+    /** M6.5, optional: needed as soon as somebody has a `route` (content-build). */
+    walk: NpcWalkRulesSchema.optional(),
   })
   .superRefine((rules, ctx) => {
     if (rules.leave_range_m <= rules.talk_range_m) {

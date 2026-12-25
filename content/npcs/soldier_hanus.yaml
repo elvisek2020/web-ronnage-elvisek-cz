@@ -1,0 +1,16 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.soldier_hanus
+name_key: npc.soldier_hanus.name
+role: guard
+role_key: npc.soldier_hanus.role
+look:
+  outfit: ranger
+  color: '#8d2f36'
+  legs: '#3f3636'
+  appearance:
+    { body: sturdy, skin: deep, hair: short, hair_color: black, beard: full, outfit_color: wine }
+  weapon: asset.weapon_axe
+  offhand: asset.shield_crest
+idle: stand
+kit: none
+dialogue: dialogue.soldier_hanus

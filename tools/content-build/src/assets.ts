@@ -7,6 +7,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
+  type AppearanceCatalog,
   ASSET_LICENSES,
   type AssetFile,
   type AssetKind,
@@ -142,6 +143,17 @@ export interface VisualsCheckInput {
    * the class check (unit tests of the other rules).
    */
   readonly classes?: ReadonlyMap<string, unknown>;
+  /** M6.5: body options of the appearance (`by_body` of a gear mount); undefined = skip the check. */
+  readonly bodies?: ReadonlySet<string>;
+}
+
+/** Option ids of the slots that choose the body. */
+export function bodyOptions(appearance: AppearanceCatalog): ReadonlySet<string> {
+  return new Set(
+    appearance.slots
+      .filter(({ kind }) => kind === 'body')
+      .flatMap(({ id }) => (appearance.options[id] ?? []).map((option) => option.id)),
+  );
 }
 
 /** Creature clips every GLB creature must map. */
@@ -202,8 +214,16 @@ export function checkVisuals(input: VisualsCheckInput): ContentIssue[] {
     const clips = ref(characters, ['animations', logical, 'asset'], entry.asset, 'animations');
     clip(characters, ['animations', logical, 'clip'], entry.asset, clips, entry.clip);
   }
-  for (const assetId of Object.keys(ch.gear)) {
+  for (const [assetId, mount] of Object.entries(ch.gear)) {
     ref(characters, ['gear', assetId], assetId, 'model');
+    if (mount?.texture) ref(characters, ['gear', assetId, 'texture'], mount.texture, 'texture');
+    for (const body of Object.keys(mount?.by_body ?? {})) {
+      if (input.bodies && !input.bodies.has(body)) {
+        issues.push(
+          issueAt(characters.source, ['gear', assetId, 'by_body', body], `unknown body ${body}`),
+        );
+      }
+    }
   }
   for (const model of MOB_MODELS) {
     const creature = ch.creatures[model];

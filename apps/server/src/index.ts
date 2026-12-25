@@ -239,6 +239,7 @@ async function main(config: Config, log: Logger): Promise<void> {
       accountSettings: createAccountSettingsRepository(database.db), // M4.16
       hallOfFame: createHallOfFameRepository(database.db), // M4.19
       characters,
+      inventory, // M6.5: what the characters of the lobby wear
       tokens,
       content,
       metrics,

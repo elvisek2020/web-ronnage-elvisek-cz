@@ -18,9 +18,16 @@ export interface DragPayload {
   fromSlot?: number;
   /** Place of the character window it comes from (`bag:3`, `equip:head`). */
   fromBag?: string;
+  /** M6.5: place of the open chest it comes from (`chest:3`). The bar takes nothing from there: `entry` is null. */
+  fromChest?: string;
 }
 
 export interface DragSource {
+  /**
+   * What makes a finger lift the thing (mouse and pen always `DRAG_START_PX` of travel): `move` (default) =
+   * `FINGER_DRAG_START_PX` of travel, `hold` = a rest of `HOLD_MS`; there a slip or a flick lifts nothing.
+   */
+  readonly finger?: 'move' | 'hold';
   /** Read when the pointer has moved far enough; null = nothing to drag (the press stays a click). */
   payload(): DragPayload | null;
   /** The picture that follows the pointer (a copy, never the source itself). */
@@ -45,7 +52,7 @@ export interface DropTarget {
 export interface DragLayer {
   /**
    * Makes `element` a source: `pointerdown` of the primary button (mouse, touch, pen) arms it, more than
-   * `DRAG_START_PX` of travel starts it. A press without a drag stays an ordinary click; the click after
+   * `DRAG_START_PX` of travel starts it (a finger: `DragSource.finger`). A press without a drag stays an ordinary click; the click after
    * a drag is swallowed. Returns the unbind function.
    */
   source(element: HTMLElement, source: DragSource): () => void;
@@ -60,5 +67,11 @@ export interface DragLayer {
 
 /** Travel (px) that makes a press a drag. */
 export const DRAG_START_PX = 6;
+/** The same for a finger, which rests less calmly than a mouse. */
+export const FINGER_DRAG_START_PX = 12;
+/** A finger that rests this long (ms) on a source with `finger: 'hold'` lifts its thing. */
+export const HOLD_MS = 400;
+/** Travel (px) that ends the wait: the finger slipped, it does not rest. */
+export const HOLD_TRAVEL_PX = 10;
 /** How far (px) outside the bar the pointer must be let go to remove the thing. */
 export const REMOVE_DISTANCE_PX = 24;

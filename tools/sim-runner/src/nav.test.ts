@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cellIndexAt, isWalkablePoint, reachableFrom, ScenarioError, scenarioGrid } from './nav';
+import {
+  cellIndexAt,
+  cellsWithin,
+  isWalkablePoint,
+  reachableFrom,
+  ScenarioError,
+  scenarioGrid,
+} from './nav';
 import { MAZE_ZONE, OPEN_ZONE, testContent, testMap } from './testing';
 
 describe('scenarioGrid', () => {
@@ -63,5 +70,16 @@ describe('reachableFrom', () => {
 
   it('is empty from a blocked start', () => {
     expect(reachableFrom(grid, 5.2, 5).every((r) => r === 0)).toBe(true);
+  });
+});
+
+describe('cellsWithin', () => {
+  it('counts the way round a wall, not the distance through it', () => {
+    const grid = scenarioGrid(testContent(true), MAZE_ZONE.id);
+    const behind = cellIndexAt(grid, 6.5, 5);
+    expect(cellsWithin(grid, 4, 5, 5).has(behind)).toBe(false);
+    expect(cellsWithin(grid, 4, 5, 15).has(behind)).toBe(true);
+    expect(cellsWithin(grid, 2, 2, 100).has(cellIndexAt(grid, 8.2, 8.2))).toBe(false);
+    expect(cellsWithin(grid, 5.2, 5, 5).size).toBe(0);
   });
 });

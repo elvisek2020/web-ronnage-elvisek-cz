@@ -66,6 +66,34 @@ describe('photo mode URL contract (M6.2)', () => {
     expect(parsePhotoParams('?debug=photo&quest=../x')?.quest).toBeNull();
   });
 
+  it('dresses the figure and puts people around it (M6.5)', () => {
+    expect(parsePhotoParams('?debug=photo')).toMatchObject({
+      figure: 'none',
+      crowd: 0,
+      person: { classId: null, appearance: '', worn: null, weapon: '', offhand: '' },
+    });
+    const params = parsePhotoParams(
+      '?debug=photo&class=rune_mage&worn=guild_cowl,,guild_leggings,../x&weapon=guild_staff' +
+        '&body=slender&hair=long&hair_color=<b>',
+    );
+    // Whoever describes a person wants to see one.
+    expect(params?.figure).toBe('idle');
+    expect(params?.person).toEqual({
+      classId: 'class.rune_mage',
+      appearance: 'body=slender;hair=long',
+      worn: 'guild_cowl,,guild_leggings,,',
+      weapon: 'item.guild_staff',
+      offhand: '',
+    });
+    expect(parsePhotoParams('?debug=photo&worn=&figure=run')).toMatchObject({
+      figure: 'run',
+      person: { worn: '' },
+    });
+    expect(parsePhotoParams('?debug=photo&class=warden&turn=180')?.turn).toBe(180);
+    expect(parsePhotoParams('?debug=photo&crowd=50')).toMatchObject({ figure: 'idle', crowd: 50 });
+    expect(parsePhotoParams('?debug=photo&crowd=9999')?.crowd).toBe(200);
+  });
+
   it('parses the awakening burst (W4)', () => {
     expect(parsePhotoParams('?debug=photo')?.awaken).toBeNull();
     expect(parsePhotoParams('?debug=photo&awaken=1.5')?.awaken).toBe(1.5);

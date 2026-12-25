@@ -19,5 +19,8 @@ export * from './event-reward';
 export * from './hazards';
 export * from './draughts';
 export * from './bot-identity';
+// M6.5 (ADR 0083, 0085)
+export * from './chest';
+export * from './walks';
 // M4.20 (ADR 0082)
 export * from './features';

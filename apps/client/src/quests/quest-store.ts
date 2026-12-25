@@ -39,7 +39,7 @@ import type {
   QuestStore,
   QuestTarget,
 } from './contracts';
-import { targetOfGiver, targetOfTask } from './quest-target';
+import { targetOfGiver, targetOfTask, withWalkers } from './quest-target';
 import type { QuestWords } from './quest-text';
 import { trackedOrder, type QuestTracking } from './quest-tracking';
 
@@ -145,7 +145,7 @@ export class QuestLogStore implements QuestStore {
 
   /** The catalog chunk has loaded (messages that came before are kept). */
   setCatalog(catalog: QuestCatalog | null): void {
-    this.catalogValue = catalog;
+    this.catalogValue = catalog && withWalkers(catalog, this.words);
     this.readyBefore = null;
     this.changed();
   }
@@ -488,10 +488,9 @@ export class QuestLogStore implements QuestStore {
     switch (questAvailability(next, who, this.catalogValue.rules)) {
       case 'active':
         return running(next.id);
-      case 'available': {
-        const target = targetOfGiver(task, this.words);
-        return [{ questId: next.id, kind: 'main', target: () => target }];
-      }
+      case 'available':
+        // Asked every time: the giver may be on the road (M6.5).
+        return [{ questId: next.id, kind: 'main', target: () => targetOfGiver(task, this.words) }];
       default:
         return [];
     }

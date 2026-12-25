@@ -4,6 +4,8 @@ import { CHOOSE_RETRY_MS, NpcController } from './npc-controller';
 
 const A = 'npc.smith_radim';
 const B = 'npc.herbalist_vesna';
+/** Its guest window cannot be built. */
+const BROKEN = 'npc.broken';
 
 const dialogue = (npcId: string, node = 'first'): NpcDialogueMessage => ({
   npcId,
@@ -27,6 +29,8 @@ function setup() {
   let now = 0;
   let seq = 0;
   const log: string[] = [];
+  /** What the other features hear. */
+  const told: string[] = [];
   const sent: [string, unknown][] = [];
   const talk = new NpcController({
     send: (type, payload) => {
@@ -38,6 +42,10 @@ function setup() {
       showDialogue: (message) => log.push(`dialogue ${message.npcId} ${message.node}`),
       showShop: (message, first) => log.push(`shop ${message.npcId} ${first}`),
       setBuyback: () => log.push('buyback'),
+      showGuest: (view, npcId) => {
+        if (npcId === BROKEN) throw new Error('no window');
+        log.push(`${view} ${npcId}`);
+      },
       hide: () => log.push('hide'),
     },
     world: {
@@ -46,10 +54,13 @@ function setup() {
     },
     notice: (key) => log.push(key),
     viewChanged: (view, before) => log.push(`${before}>${view}`),
+    began: (npcId, textKey) => told.push(`${npcId} ${textKey}`),
+    ended: () => told.push('end'),
     now: () => now,
   });
   const take = () => log.splice(0);
-  return { talk, sent, take, wait: (ms: number) => (now += ms) };
+  const heard = () => told.splice(0);
+  return { talk, sent, take, heard, wait: (ms: number) => (now += ms) };
 }
 
 describe('NpcController', () => {
@@ -180,5 +191,71 @@ describe('NpcController', () => {
     expect(s.sent.some(([type]) => type === 'npc_close')).toBe(false);
     s.talk.reset();
     expect(s.take()).toEqual([]);
+  });
+
+  it('a click straight on a chest walks there like to a person and opens without a word (M6.5)', () => {
+    s.talk.talk(A, { open: 'chest' });
+    expect(s.sent).toEqual([['npc_interact', { npcId: A, seq: 1, open: 'chest' }]]);
+    s.talk.path(1);
+    s.take();
+    expect(s.talk.showGuest('chest', A)).toBe(true);
+    expect(s.take()).toEqual(['walk null', 'none>chest', `chest ${A}`, `talk ${A}`]);
+    expect([s.talk.npcId, s.talk.greeting, s.heard()]).toEqual([A, null, []]);
+    // Its content came anew.
+    expect(s.talk.showGuest('chest', A)).toBe(true);
+    expect(s.take()).toEqual([]);
+    // Now the keeper is asked something: these are the first words.
+    s.talk.onDialogue(dialogue(A));
+    expect(s.take()).toEqual(['chest>dialogue', `dialogue ${A} first`, `talk ${A}`]);
+    expect(s.heard()).toEqual([`${A} npc_text.x.first`]);
+  });
+
+  it('a guest window takes the place of the talk like the shop, and ends with it', () => {
+    s.talk.onDialogue(dialogue(A));
+    s.talk.choose('shop');
+    s.heard();
+    s.take();
+    s.talk.showGuest('chest', A);
+    expect(s.take()).toEqual(['dialogue>chest', `chest ${A}`, `talk ${A}`]);
+    // No row of the node behind it can be picked.
+    s.wait(CHOOSE_RETRY_MS);
+    s.talk.choose('edge');
+    expect(s.sent).toHaveLength(1);
+    expect(s.heard()).toEqual([]);
+    s.talk.close();
+    expect(s.sent.at(-1)).toEqual(['npc_close', {}]);
+    expect(s.take()).toEqual(['hide', 'talk null', 'chest>none']);
+    expect(s.heard()).toEqual(['end']);
+    // What was still under way does not bring it back, until the server has closed it too.
+    expect(s.talk.showGuest('chest', A)).toBe(false);
+    s.talk.onClosed({ npcId: A, reason: 'ended' });
+    expect(s.talk.showGuest('chest', A)).toBe(true);
+  });
+
+  it('chests that could not be read free the rows at once', () => {
+    s.talk.onDialogue(dialogue(A));
+    s.talk.choose('edge');
+    expect(s.talk.choose('edge')).toBe(false);
+    s.talk.guestRefused();
+    expect(s.talk.choose('edge')).toBe(true);
+  });
+
+  it('the chest of another keeper ends the talk with the first one', () => {
+    s.talk.onDialogue(dialogue(A));
+    s.heard();
+    s.talk.showGuest('chest', B);
+    expect([s.talk.npcId, s.heard()]).toEqual([B, ['end']]);
+    s.take();
+    s.talk.showGuest('chest', A);
+    expect(s.take()).toEqual([`chest ${A}`, `talk ${A}`]);
+    expect(s.heard()).toEqual(['end']);
+    s.talk.onClosed({ npcId: A, reason: 'walked_on' });
+    expect(s.take()).toEqual(['hide', 'talk null', 'chest>none', 'ui.walkers.walked_on']);
+  });
+
+  it('a guest window that cannot be built leaves no talk behind', () => {
+    expect(() => s.talk.showGuest('chest', BROKEN)).toThrow('no window');
+    expect([s.talk.view, s.talk.npcId]).toEqual(['none', null]);
+    expect(s.sent).toEqual([['npc_close', {}]]);
   });
 });

@@ -392,7 +392,8 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     } else if (event.detail < 2) pickCell(index, event.detail === 0);
   });
   bag.grid.addEventListener('contextmenu', (event) => {
-    if (desk.busy) return;
+    // A long press of a finger is no right button: it must not sell.
+    if (desk.busy || event.pointerType === 'touch') return;
     if (desk.isListing || event.ctrlKey) {
       // Ctrl + click of a Mac is the right button: it must not sell at once.
       if (event.ctrlKey) menuPressMs = event.timeStamp;

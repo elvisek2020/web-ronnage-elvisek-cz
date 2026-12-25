@@ -50,7 +50,7 @@ import { autoCommitInventory, type AutoCommitInventory } from '@ronnage/sim/test
 import { nearestLivingMob } from './combat-scenario';
 import { createInventoryInvariants } from './invariants';
 import { starterInventory } from './loot-scenario';
-import { cellIndexAt, reachableFrom, ScenarioError, scenarioGrid } from './nav';
+import { cellIndexAt, cellsWithin, ScenarioError, scenarioGrid } from './nav';
 import {
   pickScenarioZone,
   populateTracker,
@@ -124,7 +124,10 @@ export function createShopScenario(options: WalkersOptions): Scenario {
   const zoneId = pickScenarioZone(content);
   const zone = content.zones[zoneId];
   if (!zone) throw new ScenarioError(`unknown zone ${zoneId}`);
-  const homes = zone.npcs.filter((placement) => content.npcs[placement.npc]?.shop !== undefined);
+  // Who walks (M6.5) has no home to come back to.
+  const homes = zone.npcs.filter(
+    ({ npc, route }) => !route && content.npcs[npc]?.shop !== undefined,
+  );
   if (homes.length === 0) throw new ScenarioError(`zone ${zoneId} has no NPC with a shop`);
   const classIds = Object.keys(content.classes).sort();
   const { items } = content;
@@ -134,15 +137,16 @@ export function createShopScenario(options: WalkersOptions): Scenario {
 
   const rng = createRng(options.seed ^ SCENARIO_SEED_SALT ^ SHOP_SEED_SALT);
   const grid = scenarioGrid(content, zoneId);
-  const reachable = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
   const startNear = (npc: NpcPlacement): { x: number; z: number } => {
     const { min, max } = SHOP_DEFAULTS.startRingM;
+    // Not on the other side of a palisade: the way round is longer than a click walks.
+    const near = cellsWithin(grid, npc.x, npc.z, 2 * max);
     for (let attempt = 0; attempt < 200; attempt++) {
       const dx = rng.float(-max, max);
       const dz = rng.float(-max, max);
       const distance = Math.hypot(dx, dz);
       const cell = cellIndexAt(grid, npc.x + dx, npc.z + dz);
-      if (distance >= min && distance <= max && cell >= 0 && reachable[cell] === 1) {
+      if (distance >= min && distance <= max && near.has(cell)) {
         return { x: npc.x + dx, z: npc.z + dz };
       }
     }

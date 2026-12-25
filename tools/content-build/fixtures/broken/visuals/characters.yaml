@@ -22,6 +22,7 @@ creatures:
     deer: {},
     fox: {},
     bull: {},
+    donkey: {},
   }
 rules:
   {

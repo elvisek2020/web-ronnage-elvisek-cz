@@ -10,12 +10,16 @@ import {
 } from './about-panel';
 
 /**
- * Flat catalog of content/i18n/cs.yaml (plain nested maps of scalars; dotted top-level blocks like
+ * Flat catalog of content/i18n/cs.yaml and cs.voice.yaml (plain nested maps of scalars; dotted top-level blocks like
  * `ui.about:` prefix their children). The client must not import the content tools, so the file is
  * read as text; single-quoted values are unquoted.
  */
 function catalog(): Record<string, string> {
-  const source = readFileSync(new URL('../../../../content/i18n/cs.yaml', import.meta.url), 'utf8');
+  const source = ['cs', 'cs.voice']
+    .map((name) =>
+      readFileSync(new URL(`../../../../content/i18n/${name}.yaml`, import.meta.url), 'utf8'),
+    )
+    .join('\n');
   const entries: Record<string, string> = {};
   const stack: Array<{ indent: number; key: string }> = [];
   for (const line of source.split('\n')) {
@@ -52,6 +56,7 @@ describe('about panel model', () => {
         'ui.about.authors.textures',
         'ui.about.authors.music',
         'ui.about.authors.sounds',
+        'ui.about.authors.voices',
         'ui.about.authors.fonts',
       ],
       contact: 'ui.about.contact',

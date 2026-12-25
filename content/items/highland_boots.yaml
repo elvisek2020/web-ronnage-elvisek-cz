@@ -5,6 +5,7 @@ type: armor
 slot: feet
 rarity: uncommon
 icon: boots
+look: highland
 req_level: 14
 stats: { pdef: 9, mdef: 4, max_hp: 18 }
 price: 1100

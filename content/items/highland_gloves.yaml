@@ -5,6 +5,7 @@ type: armor
 slot: hands
 rarity: uncommon
 icon: gloves
+look: highland
 req_level: 14
 stats: { pdef: 8, matk: 7, mdef: 7, atk_speed_pct: 5 }
 price: 1100

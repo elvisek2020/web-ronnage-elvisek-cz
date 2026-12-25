@@ -127,6 +127,13 @@
       "when": 1798050982886,
       "tag": "0017_m4_19_bots",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798152336234,
+      "tag": "0018_m6_5_chests",
+      "breakpoints": true
     }
   ]
 }

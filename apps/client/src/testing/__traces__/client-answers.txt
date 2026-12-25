@@ -74,14 +74,14 @@
 
 === a walk carries the run, so nobody says it again
 > key KeyR (walk)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":false}
   notice ui.run.always_off
   hud toast: ui.run.always_off
   = windows: -; target: -
 > key KeyR (run: it waits for its turn)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_on
   hud toast: ui.run.always_on

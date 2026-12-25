@@ -30,12 +30,14 @@ import {
   setImmobile,
   steerStateOf,
 } from '../movement';
+import { Player } from '../presence';
 import { isSitting, REST_COMMANDS } from '../rest';
 import { castingOf, SKILLS_COMMANDS } from '../skills';
 import { Position } from '../spatial';
 import { TRAVEL_COMMANDS } from '../travel';
 import { applyDamage, setEndless } from '../vitals';
 import {
+  chestStateOf,
   dialogueViewOf,
   NPC_COMMANDS,
   NpcApproach,
@@ -124,6 +126,16 @@ describe('npc.interact', () => {
     world.sim.world.add(other, Position, { x: 98.5, z: 50, heading: 0 });
     expect(reason(TALK, other)).toBe('too_far');
     expect(eventsOf(world.log, 'npc.dialogue')).toEqual([]);
+  });
+
+  it('a click on a chest beside a person without one is an ordinary talk (M6.5)', () => {
+    const [plain, chest] = [{}, { open: 'chest' }].map((extra) => {
+      const world = tradeWorld();
+      const player = world.spawn('char-a', NEAR);
+      expect(world.run(NPC_COMMANDS.interact, player, { ...TALK, ...extra })).toEqual({ ok: true });
+      return [world.log, npcSessionOf(world.sim.world, player)];
+    });
+    expect(chest).toEqual(plain);
   });
 
   it('refuses during a waystone channel', () => {
@@ -329,6 +341,148 @@ describe('npc: the walk', () => {
     runTicks(world.sim, 3);
     expect(ecs.has(player, LootApproach)).toBe(false);
     expect(eventsOf(world.log, 'loot.pickup_failed')).toEqual([]);
+  });
+});
+
+describe('chests of a keeper (M6.5)', () => {
+  const RULES = {
+    ...{ enabled: true, own_slots: 48, shared_slots: 48, shared_put_min_level: 5 },
+    ...{ ledger_burst: 240, ledger_per_s: 4 },
+  };
+  /** The trader keeps the chests, unless `off` takes something of it away. */
+  const keeperWorld = (off: 'nothing' | 'the switch' | 'the rules' | 'the flag' = 'nothing') =>
+    tradeWorld({
+      tweak(content) {
+        const trader = content.npcs[TEST_TRADER_ID]!;
+        const nodes = Object.entries(content.dialogues['dialogue.test_trader']!.nodes);
+        const row = { id: 'chest', kind: 'chest', text_key: 'npc_text.test.chest' } as const;
+        const { chest: _none, ...balance } = content.balance;
+        const chest = off === 'the switch' ? { ...RULES, enabled: false } : RULES;
+        return {
+          ...content,
+          balance: off === 'the rules' ? balance : { ...balance, chest },
+          npcs: {
+            ...content.npcs,
+            ...(off !== 'the flag' && { [TEST_TRADER_ID]: { ...trader, chest: true as const } }),
+          },
+          dialogues: {
+            ...content.dialogues,
+            'dialogue.test_trader': {
+              ...content.dialogues['dialogue.test_trader']!,
+              nodes: Object.fromEntries(
+                nodes.map(([id, node]) => [id, { ...node, options: [row, ...node.options] }]),
+              ),
+            },
+          },
+        };
+      },
+    });
+  const straight = (world: TradeWorld, player: EntityId, seq = 1) =>
+    world.run(NPC_COMMANDS.interact, player, { ...TALK, seq, open: 'chest' });
+  const options = (world: TradeWorld, player: EntityId) =>
+    dialogueViewOf(contextOf(world.sim), player)?.options.map(({ id }) => id);
+  const state = (world: TradeWorld, player: EntityId, npcId = TEST_TRADER_ID) =>
+    chestStateOf(world.sim.world, world.sim.content, player, npcId);
+
+  it('open by a row of the talk until it ends', () => {
+    const world = keeperWorld();
+    const player = world.spawn('char-a', NEAR);
+    interact(world, player);
+    expect(options(world, player)).toEqual(['chest', 'shop', 'news', 'bye']);
+    expect(state(world, player)).toBe('no_session');
+    expect(choose(world, player, 'first', 'chest')).toEqual({ ok: true });
+    expect(eventsOf(world.log, 'npc.chest_opened')).toEqual([
+      { entity: player, npcId: TEST_TRADER_ID, first: false },
+    ]);
+    expect([state(world, player), state(world, player, TEST_KEEPER_ID)]).toEqual([
+      'ok',
+      'no_session',
+    ]);
+    // Other nodes keep them, the shop stays closed.
+    choose(world, player, 'first', 'news');
+    expect(npcSessionOf(world.sim.world, player)).toMatchObject({ chest: true, shop: false });
+    world.sim.world.add(player, Position, { x: 51, z: 50, heading: 0 });
+    expect(state(world, player)).toBe('out_of_range');
+    world.sim.step();
+    expect([closed(world), state(world, player)]).toEqual([['left'], 'no_session']);
+  });
+
+  it('open straight away without a word: the walk is the same, the first greeting is still to come', () => {
+    const world = keeperWorld();
+    const player = world.spawn('char-a', { x: 40, z: 50 });
+    expect(straight(world, player, 7)).toEqual({ ok: true });
+    expect(world.sim.world.get(player, MovePath)).toMatchObject({ by: 'npc', seq: 7 });
+    arrive(world, player);
+    expect(eventsOf(world.log, 'npc.chest_opened')).toEqual([
+      { entity: player, npcId: TEST_TRADER_ID, first: true },
+    ]);
+    expect(eventsOf(world.log, 'npc.dialogue')).toEqual([]);
+    expect(eventsOf(world.log, 'npc.talked')).toEqual([]);
+    expect([state(world, player), isMoving(world.sim.world, player)]).toEqual(['ok', false]);
+    // Another click on the chest: still not a word.
+    straight(world, player);
+    expect(eventsOf(world.log, 'npc.talked')).toEqual([]);
+    interact(world, player);
+    expect(eventsOf(world.log, 'npc.talked')).toHaveLength(1);
+    expect(eventsOf(world.log, 'npc.dialogue')).toMatchObject([{ node: 'first', first: true }]);
+    // The talk began anew, so the chests are closed again, like the shop.
+    expect(state(world, player)).toBe('no_session');
+    expect(closed(world)).toEqual([]);
+    // The chest clicked in the middle of a talk, and back: one talk.
+    straight(world, player);
+    interact(world, player);
+    expect(eventsOf(world.log, 'npc.talked')).toHaveLength(1);
+    straight(world, player);
+    world.run(NPC_COMMANDS.close, player, {});
+    interact(world, player);
+    expect(eventsOf(world.log, 'npc.dialogue').at(-1)).toMatchObject({ node: 'again' });
+  });
+
+  it('a walk that waits for the path search still opens the chests', () => {
+    const world = keeperWorld();
+    const player = world.spawn('char-a', { x: 40, z: 50 });
+    straight(world, player);
+    const walk = world.sim.world.require(player, NpcApproach);
+    world.sim.world.add(player, NpcApproach, { ...walk, retryUntilMs: 10_000 });
+    arrive(world, player);
+    expect(eventsOf(world.log, 'npc.chest_opened')).toHaveLength(1);
+  });
+
+  it('opening them ends a walk to a drop without a complaint, as talking does', () => {
+    const world = keeperWorld();
+    const player = world.spawn('char-a', NEAR);
+    const drop = placeDrop(world, { x: 57, z: 40 });
+    world.run(LOOT_COMMANDS.pickup, player, { lootId: drop });
+    expect(world.sim.world.has(player, LootApproach)).toBe(true);
+    straight(world, player);
+    runTicks(world.sim, 3);
+    expect(world.sim.world.has(player, LootApproach)).toBe(false);
+    expect(eventsOf(world.log, 'loot.pickup_failed')).toEqual([]);
+    expect(state(world, player)).toBe('ok');
+  });
+
+  it.each(['the switch', 'the rules', 'the flag'] as const)(
+    'without %s there is no row, and a click on a chest is an ordinary talk',
+    (off) => {
+      const world = keeperWorld(off);
+      const player = world.spawn('char-a', NEAR);
+      expect(straight(world, player)).toEqual({ ok: true });
+      expect(options(world, player)).toEqual(['shop', 'news', 'bye']);
+      expect(choose(world, player, 'first', 'chest')).toEqual({ ok: false, reason: 'invalid' });
+      expect(npcSessionOf(world.sim.world, player)?.node).toBe('first');
+      expect(eventsOf(world.log, 'npc.dialogue')).toHaveLength(1);
+      expect(eventsOf(world.log, 'npc.chest_opened')).toEqual([]);
+    },
+  );
+
+  it('a bot has none', () => {
+    const world = keeperWorld();
+    const bot = world.spawn('char-a', NEAR);
+    const player = world.sim.world.require(bot, Player);
+    world.sim.world.add(bot, Player, { ...player, bot: true });
+    straight(world, bot);
+    expect(options(world, bot)).toEqual(['shop', 'news', 'bye']);
+    expect(eventsOf(world.log, 'npc.chest_opened')).toEqual([]);
   });
 });
 

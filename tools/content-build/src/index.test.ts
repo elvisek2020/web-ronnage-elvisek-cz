@@ -158,7 +158,7 @@ describe('checkContent edge cases', () => {
     const zone = await readFile(join(REAL_CONTENT, 'zones/greenhollow.yaml'), 'utf8');
     const blocked = zone
       .replace('spawn_point: { x: 60, z: 140 }', 'spawn_point: { x: 36, z: 111 }')
-      .replace('herbalist_vesna, x: 52, z: 128,', 'herbalist_vesna, x: 122, z: 60,')
+      .replace('herbalist_vesna, x: 54.5, z: 118,', 'herbalist_vesna, x: 122, z: 60,')
       .replace('area: honey_meadow }', 'area: no_such_area }');
     // M6.2: with the spawn point blocked, nothing is reachable any more (world rules report the
     // waystones, respawn points and discoveries too); count only the classic zone <-> map issues.
@@ -203,7 +203,8 @@ describe('checkContent edge cases', () => {
       // Inside a town house: (36, 111) is blocked (see the test above).
       .replace(ford, 'rect: { x: 36, z: 111, width: 0.4, depth: 0.4 }');
     const all = await issuesOf(await contentWith('zones/greenhollow.yaml', broken));
-    // M6: the merchants of Lipovec are now outside a settlement as well (npcs.test.ts).
+    // M6: three merchants of Lipovec are now outside a settlement as well (npcs.test.ts), and so is the first stop of Květa; the smith
+    // stays inside (M6.5).
     const issues = all.filter((issue) => !issue.path?.startsWith('npcs.'));
     expect(all.length - issues.length).toBe(4);
     expect(issues.map((issue) => [issue.file, issue.path, issue.message])).toEqual([
@@ -216,6 +217,8 @@ describe('checkContent edge cases', () => {
         'quests.3.stages.0.objectives.0.area',
         'area "ford" has no reachable cell',
       ],
+      // M6.5: Hedvika keeps the chests of Lipovec.
+      ['zones/greenhollow.yaml', 'areas.0.id', 'town "town" has nobody who keeps the chests'],
       [
         'zones/greenhollow.yaml',
         'areas.0.rect',

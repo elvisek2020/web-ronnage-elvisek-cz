@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: uncommon
 icon: helm_full
+look: highland
 classes: [class.warden]
 req_level: 14
 stats: { pdef: 11, mdef: 4, max_hp: 46 }

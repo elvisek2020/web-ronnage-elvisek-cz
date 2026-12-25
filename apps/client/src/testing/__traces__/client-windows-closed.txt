@@ -34,6 +34,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -149,6 +150,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -239,6 +241,7 @@
 > server died {"killerId":21}
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   audio.died()
   key in the world: -
@@ -255,6 +258,7 @@
   audio.setSelfPosition(39, 21.5)
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   key in the world: -
   world.setLabelOccluders([])
@@ -268,6 +272,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -291,6 +296,7 @@
   world.uncover()
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setUsing(false)
   objects.setActive(null, null)
@@ -335,6 +341,7 @@
   world.uncover()
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setUsing(false)
   objects.setActive(null, null)
@@ -411,6 +418,7 @@
   world.setViewShift({x:0,y:0}, false)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -554,6 +562,7 @@
   audio.ui("menu_close")
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -651,6 +660,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   notice ui.fame.interrupted
@@ -668,6 +678,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   audio.died()
@@ -684,6 +695,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   hud death: ui.death.killed
@@ -699,8 +711,10 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -731,6 +745,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   world.clearLoot()
@@ -764,6 +779,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(70) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
@@ -782,6 +798,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   world.clearLoot()
@@ -831,6 +848,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -931,6 +949,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(39, 21.5)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -1026,6 +1045,7 @@
 > button .quest-window .rl-close
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setLabelOccluders([])
   hud scrim: -
@@ -1067,6 +1087,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   key in the world: totem 0

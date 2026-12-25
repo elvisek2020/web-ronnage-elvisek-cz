@@ -657,6 +657,31 @@ export function describeInventoryRepository(
       });
     });
 
+    // M6.5: what the list of characters shows.
+    describe('equippedOf', () => {
+      it('names what each character has on its body, never what lies in the bag', async () => {
+        const h = await create();
+        const [worn, bare, gone] = [
+          await h.newCharacter(),
+          await h.newCharacter(),
+          await h.newCharacter(),
+        ];
+        await h.repo.load(worn, [
+          ...CASE_KIT,
+          { op: 'create', itemId: 'item.test_cap', qty: 1, slot: equipSlotKey('head') },
+        ]);
+        await h.repo.load(bare, [CASE_KIT[1]!]);
+        const ids = [worn, bare, gone, await h.missingCharacter(), 'no uuid'];
+        const equipped = await h.repo.equippedOf(ids);
+        expect([...equipped]).toEqual([
+          [worn, { right_hand: 'item.test_sword', head: 'item.test_cap' }],
+        ]);
+        // Only asked: a character that never entered the world still gets its starter kit there.
+        expect((await h.repo.load(gone, CASE_KIT))?.items).toHaveLength(2);
+        expect(await h.repo.equippedOf([])).toEqual(new Map());
+      });
+    });
+
     // M6 (ADR 0050, docs/milestones/M6.md §9.3, §15): shop trades happen exactly once.
     describe('trades', () => {
       const NPC = 'npc.test_trader';

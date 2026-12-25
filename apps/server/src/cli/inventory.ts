@@ -2,7 +2,7 @@
  * Operator CLI for inventories (M5, ADR 0027, docs/milestones/M5.md §6.7), READ-ONLY:
  *
  *   pnpm --filter @ronnage/server inventory show <character name|id>          (dev, tsx)
- *   pnpm --filter @ronnage/server inventory ledger <character> [--limit N] [--reason R] [--json]
+ *   pnpm --filter @ronnage/server inventory ledger <character> [--limit N] [--reason R] [--chest own|shared] [--json]
  *   pnpm --filter @ronnage/server inventory verify [<character>]
  *   pnpm --filter @ronnage/server inventory economy [--since 7d] [--json]          (M6)
  *   docker compose exec server node dist/inventory.js show Bořivoj              (production image)

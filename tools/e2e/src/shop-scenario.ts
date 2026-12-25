@@ -15,6 +15,7 @@
  *    is still there and works.
  * 8b. M4.18: things of four kinds and parts of stacks sold in one message (14 lines): one delta, the exact sum,
  *    the rest of the stacks stays; the merchant keeps the last ten lines and gives one back.
+ * 8c. M6.5: Formanka Květa wherever she is on the road, a second client (./shop-walkers.ts).
  * 9. `inventory verify` is clean, the ledger has the three reasons with the NPC as the source.
  *
  * Needs the mail sink, the moderation CLI (`chat` settings) and the inventory CLI (`events` settings),
@@ -46,6 +47,8 @@ import {
   SHOP_LIMITS,
   tradeLedger,
 } from './shop';
+import { runShopWalkers } from './shop-walkers';
+import { WALKER_CONTENT } from './walkers';
 import type { ZoneClient } from './zone';
 
 const { vesna, radim, jarmil, draught, club, pelt } = SHOP_CONTENT;
@@ -402,6 +405,18 @@ export async function runShop(options: E2eOptions): Promise<void> {
     await trade(zone, 'shop_buyback', () => zone.shopBuyback(radim.id, again.entryId));
     gold -= again.price;
     checkMoney(zone, gold, 'taking one line of it back');
+
+    // 8c. On the road ---------------------------------------------------------------------------------
+    log('8c. Květa on the road: a loaf from the bags, a talk stops her, a second client hears it');
+    const watcher = await join(
+      baseUrl,
+      'W',
+      await prepareActor(http, { ...freshShopPlayer(), label: 'W' }, e2ePassword(), log),
+    );
+    open.push(watcher.zone);
+    const onTheRoad = await runShopWalkers(k, watcher, log);
+    gold -= onTheRoad;
+    checkMoney(zone, gold, 'the loaf of Květa');
     check(zone.errors.length === 0, `K2: error messages ${JSON.stringify(zone.errors)}`);
     check(zone.inventoryGaps.length === 0, `K2: ${zone.inventoryGaps.join('; ')}`);
     await zone.leave();
@@ -411,10 +426,10 @@ export async function runShop(options: E2eOptions): Promise<void> {
     await inventoryCli(['verify', actor.character.name]);
     const ledger = tradeLedger(
       (await inventoryCli(['ledger', actor.character.name, '--limit', '100', '--json'])).stdout,
-      [vesna.id, radim.id],
+      [vesna.id, radim.id, WALKER_CONTENT.kveta.npcId],
     );
     const expected = {
-      shop_buy: -(2 * draught.price + club.price),
+      shop_buy: -(2 * draught.price + club.price + onTheRoad),
       shop_sell: sum + bulk,
       shop_buyback: -sum - again.price,
     };

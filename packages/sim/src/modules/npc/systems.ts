@@ -1,32 +1,36 @@
 import type { EntityId, SimContext, SystemDef } from '../../core';
-import { isMoving, MovePath, stopMoving } from '../movement';
+import { isMoving } from '../movement';
 import { isInCombat } from '../vitals';
 import { NpcApproach, NpcSession } from './components';
-import { closeSession, distanceToNpc, openSession, placementFor, planApproach } from './helpers';
-import { NPC_ERRORS, NPC_MODULE_ID, type NpcError } from './types';
+import {
+  closeSession,
+  distanceToNpc,
+  failApproach,
+  openSession,
+  placementFor,
+  planApproach,
+} from './helpers';
+import { NPC_ERRORS, type NpcError } from './types';
 
 /** One tick of a walk to an NPC. */
 function approach(ctx: SimContext, entity: EntityId): void {
-  const { world, content, clock, bus } = ctx;
-  const { npcId, seq, retryUntilMs } = world.require(entity, NpcApproach);
-  const failed = (reason: NpcError): void => {
-    world.remove(entity, NpcApproach);
-    if (world.get(entity, MovePath)?.by === NPC_MODULE_ID) stopMoving(ctx, entity, 'halted');
-    bus.emit('npc.approach_failed', { entity, npcId, reason, seq });
-  };
+  const { world, content, clock } = ctx;
+  const walk = world.require(entity, NpcApproach);
+  const { npcId, seq, retryUntilMs, open } = walk;
+  const failed = (reason: NpcError): void => failApproach(ctx, entity, reason);
   const npc = placementFor(ctx, entity, npcId);
   if (!npc) return failed(NPC_ERRORS.not_found);
   if (distanceToNpc(ctx, entity, npc) <= content.balance.npc.talk_range_m) {
     // Death, travel, sitting and every other own intent dropped the approach by their events.
     if (isInCombat(ctx, entity)) return failed(NPC_ERRORS.in_combat);
-    const error = openSession(ctx, entity, npc);
+    const error = openSession(ctx, entity, npc, open);
     if (error) failed(error);
     return;
   }
   if (retryUntilMs !== null) {
     const planned = planApproach(ctx, entity, npc, seq);
     if (planned === 'walking') {
-      world.add(entity, NpcApproach, { npcId, seq, retryUntilMs: null });
+      world.add(entity, NpcApproach, { ...walk, retryUntilMs: null });
     } else if (planned !== 'busy') {
       failed(planned);
     } else if (clock.nowMs >= retryUntilMs) {

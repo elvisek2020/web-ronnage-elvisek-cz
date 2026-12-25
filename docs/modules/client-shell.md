@@ -59,7 +59,7 @@ a obrazovku nové postavy se vzhledem; vzhled sám je jediná změna protokolu (
 | Lobby                     | `ui/screens/characters-screen.ts`, `ui/lobby/` (M4.14), `ui/lobby-model.ts`, `render/character-preview.ts`, `render/character-model.ts`                                         |
 | Nastavení                 | `settings/settings-schema.ts` (kontrakt), `settings-store.ts`, `quality.ts`, `camera-input.ts`                                                                                  |
 | Kvalita grafiky           | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`)                                           |
-| Zvuk                      | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                                           |
+| Zvuk                      | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `speech.ts` (hlasy, M6.5), `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                |
 | Tlačítko zvuku (M4.15)    | `ui/sound-model.ts` (stav a kliknutí, čisté), `ui/sound-button.ts`, `ui/styles/sound-button.css`                                                                                |
 | Monitor výkonu            | `ui/perf-monitor/` (M4.16, místo ukazatele FPS a odezvy; [client-hud](client-hud.md))                                                                                           |
 | Klávesy (M4.5)            | `input/keymap.ts` (registr akcí, výchozí klávesy, `findConflicts`, `actionsByCode`, `keyLabel`), `input/world-keys.ts` (čisté směrování), `input/pointer.ts`                    |
@@ -233,7 +233,7 @@ svět ─Herní nabídka: Opustit svět─▶ lobby
   figurka je jen na `low` a po chybě), přehrává `idle` (s `prefers-reduced-motion` stojí na prvním snímku). Změna jen
   vzhledu u stejného povolání přebarví nebo vymění díly bez probliknutí. Při otevření lobby se
   přednačte skupina assetů `lobby`. Rozhraní pro UI zůstává `show({classId, color, appearance})`,
-  `setLabel`, `dispose`.
+  `setLabel`, `dispose`; od M6.5 i `equipped` a `worn` (co má postava na sobě, [client-armour.md](client-armour.md)).
 - Hlavní renderer světa se mimo svět pozastaví, takže v lobby kreslí jen náhled.
 
 ## Vzhled postavy (M4.3)
@@ -621,8 +621,8 @@ smazané, `RenderCatalog.packs` také.
 context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazovka varianta
   `side`, herní nabídka `center`).
 - **Záložky (M4.11, ADR 0043; obsah M4.15):** sloupec záložek vlevo – Grafika (tři karty kvality
-  s popisem, poznámka o obnovení stránky, celá obrazovka s návodem k instalaci, monitor výkonu), Zvuk (stav zvuku s tlačítkem, pět hlasitostí se
-  ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy
+  s popisem, poznámka o obnovení stránky, celá obrazovka s návodem k instalaci, monitor výkonu), Zvuk (stav zvuku s tlačítkem, šest hlasitostí se
+  ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy, skrytá přilba (M6.5)
   | klávesy oken jen ke čtení), Ovládání (Vždy běžet, Automaticky sbírat kořist, Útok levým
   tlačítkem, Průvodce prvními kroky | Výchozí a Původní klávesy, tabulka kláves, pevné ovládání) a Kamera
   (citlivost, obrácení, dotáčení | klávesy kamery jen ke čtení).
@@ -716,7 +716,8 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
 
 - Aplikace mluví se zvukem jen přes rozhraní `GameAudio` (`audio/types.ts`); bez Web Audio
   a v testech je to tichá `createNullGameAudio()`.
-- Graf: `destination ← master ← {music, sfx, ui, ambient}` (GainNode); hlasitost v procentech se
+- Graf: `destination ← master ← {music, sfx, ui, ambient, voice}` (GainNode; `music` a `ambient` jdou přes vlastní uzel ztlumení, který
+  je stáhne, když někdo mluví: [client-voice.md](client-voice.md)); hlasitost v procentech se
   převádí kvadraticky, ztlumení = 0, změny s krátkým náběhem (bez lupnutí).
 - **Odemčení a návrat zvuku (M4.15, ověřeno ve WebKitu i Chrome):** `AudioContext` vzniká až v události
   s aktivací uživatele (`isTrusted`, `navigator.userActivation.isActive`; `Esc` se nepočítá nikdy).
@@ -806,7 +807,7 @@ nezvyšuje (změnu zapiš do `docs/CONTRACTS.md`).
 Čisté moduly mají testy vedle kódu (`*.test.ts`, projekt `client`): `lobby-model`,
 `character-preview` (otáčení, tažení, pixel ratio, kamera), `character-model` (primitiva,
 barva, uvolnění), `escape`, `screen-presentation`, `controls-model`, `settings-store`, `quality`,
-`camera-input`, `settings-model`, `escape-key` a zvuk (`game-audio`,
+`camera-input`, `settings-model`, `escape-key` a zvuk (`game-audio`, `speech`,
 `music-director`, `sfx`, `town-bounds`). M4.3: `asset-registry` (falešný loader), `anim-state`,
 `animator`, `appearance-render`, `character-figure`, `creature-figure`, `terrain-material`
 (váhy povrchů), `prop-placement`/`prop-layer`, `appearance-model`, `about-panel`, `quality`.

@@ -20,7 +20,10 @@ import {
   createTestMob,
   createTestSimulation,
   TEST_TRADER_ID,
+  TEST_WALK_STOPS,
+  TEST_WALKER_ID,
   withTestPeople,
+  withTestWalker,
 } from '@ronnage/sim/testing';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_INVARIANTS, runSimulation } from './index';
@@ -60,8 +63,7 @@ function shopContent(): ContentBundle {
   );
 }
 
-function runShop(ticks: number) {
-  const content = shopContent();
+function runShop(ticks: number, content = shopContent()) {
   const scenario = createShopScenario({ content, seed: 42, walkers: 6 });
   const result = runSimulation({
     ticks,
@@ -93,6 +95,12 @@ describe('scenario shop', () => {
     expect(formatShopStats(shop)).toMatch(/shops opened 1\/1, talks \d+, bought \d+, sold \d+/);
   });
 
+  it('with somebody on the road (M6.5) trades as before: who walks is nobody’s home shop', () => {
+    const { result, summary } = runShop(600, withTestWalker(shopContent(), OPEN_ZONE.id));
+    expect(result.violations).toEqual([]);
+    expect((summary.shop as ShopStats).shops).toBe(1);
+  });
+
   it('is deterministic (same digest for the same seed)', () => {
     expect(runShop(500).result.digest).toBe(runShop(500).result.digest);
   });
@@ -115,8 +123,7 @@ describe('scenario shop', () => {
 describe('createShopInvariants', () => {
   const REPORT: TickReport = { tick: 1, nowMs: 100, commands: [], events: [] };
 
-  function setup() {
-    const content = shopContent();
+  function setup(content = shopContent()) {
     const sim = createTestSimulation({ modules: GAME_MODULES, content });
     const db = autoCommitInventory(sim);
     const invariants = createShopInvariants(content, { get: () => db });
@@ -154,6 +161,19 @@ describe('createShopInvariants', () => {
     expect(check('session_in_range')).toBeNull();
     sim.world.add(entity, Position, { x: 51, z: 50, heading: 0 });
     expect(check('session_in_range')).toMatch(/7\.00 m from npc\.test_trader/);
+  });
+
+  it('session_in_range measures to where somebody who walks is now', () => {
+    const { sim, check, entity } = setup(withTestWalker(shopContent(), OPEN_ZONE.id));
+    const { west } = TEST_WALK_STOPS;
+    sim.world.add(entity, Position, { x: west.x, z: west.z + 2, heading: 0 });
+    sim.world.add(entity, NpcSession, { npcId: TEST_WALKER_ID, node: 'home', shop: false });
+    expect(check('session_in_range')).toBeNull();
+    // A quarter of the way to the other stop: she left at 0:10, nobody holds her.
+    sim.world.remove(entity, NpcSession);
+    for (let i = 0; i < 175; i++) sim.step();
+    sim.world.add(entity, NpcSession, { npcId: TEST_WALKER_ID, node: 'road', shop: false });
+    expect(check('session_in_range')).toMatch(/15\.\d\d m from npc\.test_carter/);
   });
 
   it('buyback_once catches a second, a foreign and a mispriced buy-back', () => {

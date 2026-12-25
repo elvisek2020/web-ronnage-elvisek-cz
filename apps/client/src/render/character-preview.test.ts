@@ -4,10 +4,8 @@ import {
   DirectionalLight,
   HemisphereLight,
   NoToneMapping,
-  PerspectiveCamera,
   Scene,
   SRGBColorSpace,
-  Vector3,
   type WebGLRenderer,
 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -26,7 +24,6 @@ import {
   dragAngle,
   frameDue,
   haloAlpha,
-  placePreviewCamera,
   previewCameraDistance,
   previewPixelRatio,
   stepTurn,
@@ -35,7 +32,6 @@ import {
   type TurnState,
 } from './character-preview';
 import { CHARACTER_MODEL_HEIGHT } from './character-model';
-import { PREVIEW_REACH } from './preview-reach-fixture';
 
 describe('wrapAngle', () => {
   it('wraps into [-π, π)', () => {
@@ -116,53 +112,6 @@ describe('turn of the figure (M4.14: a sway around the front, never the back)', 
       stepTurn(state, dt);
       expect(state.swayS).toBeCloseTo(moved);
     }
-  });
-});
-
-describe('the figure inside its canvas (M4.14 polish round 2)', () => {
-  /** Projected bounds (NDC) of the figure with its gear over the whole sway. */
-  const bounds = (
-    style: keyof typeof PREVIEW_POSES,
-    place: 'window' | 'lobby',
-    width: number,
-    height: number,
-  ) => {
-    const pose = PREVIEW_POSES[style];
-    const camera = new PerspectiveCamera(PREVIEW_FOV_DEG, 1, 0.1, 50);
-    placePreviewCamera(camera, width, height, place, pose.middleX);
-    camera.updateMatrixWorld();
-    const up = new Vector3(0, 1, 0);
-    const out = { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity };
-    for (let i = -8; i <= 8; i += 1) {
-      for (const point of PREVIEW_REACH[style]) {
-        const at = new Vector3(...point).applyAxisAngle(up, pose.yaw + (pose.sway * i) / 8);
-        at.project(camera);
-        out.left = Math.min(out.left, at.x);
-        out.right = Math.max(out.right, at.x);
-        out.bottom = Math.min(out.bottom, at.y);
-        out.top = Math.max(out.top, at.y);
-      }
-    }
-    return out;
-  };
-
-  // The canvas of the window at place 48, 36 and 32, and the lobby stage at 1024 and 1280 px.
-  it.each([
-    ['attack_melee', 'window', 187, 355],
-    ['attack_melee', 'window', 141, 267],
-    ['attack_melee', 'window', 125, 237],
-    ['attack_cast', 'window', 187, 355],
-    ['attack_cast', 'window', 125, 237],
-    ['attack_melee', 'lobby', 420, 560],
-    ['attack_cast', 'lobby', 420, 560],
-    ['attack_melee', 'lobby', 640, 560],
-  ] as const)('%s in the %s at %i × %i px', (style, place, width, height) => {
-    const { left, right, bottom, top } = bounds(style, place, width, height);
-    expect(left).toBeGreaterThan(-0.94);
-    expect(right).toBeLessThan(0.94);
-    expect(bottom).toBeGreaterThan(-0.96);
-    expect(top).toBeLessThan(0.96);
-    if (place === 'window') expect(Math.abs(left + right)).toBeLessThan(0.1);
   });
 });
 

@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: uncommon
 icon: robe
+look: lakeside
 classes: [class.rune_mage]
 req_level: 10
 stats: { pdef: 7, matk: 4, mdef: 11, max_mp: 32 }

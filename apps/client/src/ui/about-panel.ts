@@ -22,6 +22,7 @@ export const ABOUT_AUTHOR_ROLES = [
   'textures',
   'music',
   'sounds',
+  'voices',
   'fonts',
 ] as const;
 

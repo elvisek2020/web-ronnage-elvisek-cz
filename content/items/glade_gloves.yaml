@@ -5,6 +5,7 @@ type: armor
 slot: hands
 rarity: rare
 icon: gloves
+look: glade
 req_level: 8
 stats: { pdef: 4, matk: 4, mdef: 4, atk_speed_pct: 4 }
 price: 380

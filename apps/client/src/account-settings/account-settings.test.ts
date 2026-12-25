@@ -37,6 +37,7 @@ import {
   type AccountSettingsApi,
 } from './contracts';
 import { fitsLimit, sectionCodec } from './sections';
+import { parseMeta } from './sync-model';
 import { createSyncedStorage } from './synced-storage';
 
 const ANNA = '00000000-0000-4000-8000-00000000000a';
@@ -701,6 +702,29 @@ describe('settings that follow the player', () => {
       expect(mac.settings.get().interface).toMatchObject({ uiScale: 1.2, monitor: true });
     });
 
+    it('M6.5: sections from before leave helmet and voices as they are here, a change sends the new format', async () => {
+      const at = Date.now() - DAY;
+      const { hideHead: _hideHead, ...view } = DEFAULT_SETTINGS.interface;
+      const { voice: _voice, ...audio } = loud(DEFAULT_SETTINGS).audio;
+      const { showCompass, showMinimap, showStatus, minimapRotate, minimapZoom } = view;
+      const data = { showCompass, showMinimap, showStatus, minimapRotate, minimapZoom };
+      server.rows(ANNA).set('view', { format: 1, at, data });
+      server.rows(ANNA).set('audio', { format: 1, at, data: audio });
+      const mac = browser(server).open();
+      await mac.signIn(ANNA);
+      expect(mac.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(mac.settings.get().interface.hideHead).toBe(false);
+      const { settings } = mac;
+      settings.set({
+        ...settings.get(),
+        interface: { ...settings.get().interface, hideHead: true },
+      });
+      await later(2000);
+      expect(server.saves.flat()).toEqual([
+        expect.objectContaining({ section: 'view', format: 2, data: { ...data, hideHead: true } }),
+      ]);
+    });
+
     it('a server of the release before refuses them, everything else is stored', async () => {
       server.refuse = ['audio', 'display'];
       const mac = browser(server).open();
@@ -767,6 +791,37 @@ describe('settings that follow the player', () => {
       expect(page.settings.get().interface.uiScale).toBe(1.2);
       expect(server.rows(BOB).get('audio')?.data).toMatchObject({ music: { volume: 70 } });
       expect(server.rows(BOB).has('display')).toBe(false);
+    });
+
+    it('M6.5: who was put aside by the release before does not get the voices and the helmet of the other', async () => {
+      const mac = browser(server);
+      const page = mac.open();
+      await page.signIn(BOB, []);
+      page.settings.set(loud(page.settings.get()));
+      page.signOut();
+      await later(10);
+      await page.signIn(ANNA);
+      // As the client before M6.5 wrote it, in the browser and in the account.
+      const meta = parseMeta(mac.raw!.getItem(SYNC_STORAGE_KEY));
+      const { audio, view } = meta.parked[BOB]!.sections as Record<
+        string,
+        { data: Record<string, unknown> }
+      >;
+      delete audio!.data.voice;
+      delete view!.data.hideHead;
+      mac.raw!.setItem(SYNC_STORAGE_KEY, JSON.stringify(meta));
+      server.rows(BOB).set('audio', { format: 1, at: Date.now(), data: audio!.data });
+      const { interface: shown, audio: own } = page.settings.get();
+      page.settings.set({
+        ...page.settings.get(),
+        audio: { ...own, voice: { volume: 3, muted: true } },
+        interface: { ...shown, hideHead: true },
+      });
+      page.signOut();
+      await later(10);
+      await page.signIn(BOB, []);
+      expect(page.settings.get().audio).toEqual(loud(DEFAULT_SETTINGS).audio);
+      expect(page.settings.get().interface.hideHead).toBe(false);
     });
 
     it('two players of the release before shared them: neither loses them', async () => {
@@ -891,8 +946,8 @@ describe('settings that follow the player', () => {
 
       gestures.dispatchEvent(new Event('pointerdown'));
       await later(0);
-      const master = context.gains.find((gain) => gain.connections.includes(context.destination));
-      const music = context.gains.find((gain) => master && gain.connections.includes(master));
+      // Master, the ducks of music and ambient (M6.5), then the buses.
+      const music = context.gains[3];
       expect(music?.gain.value).toBe(0.25);
       // Running: a change that comes from another device is heard without a click.
       const row = server.rows(ANNA).get('audio');

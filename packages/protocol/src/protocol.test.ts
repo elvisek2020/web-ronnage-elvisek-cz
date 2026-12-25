@@ -116,6 +116,21 @@ describe('parseClientMessage', () => {
     quest_turn_in: { npcId: 'npc.reeve_matej', questId: 'quest.first_steps' },
     quest_abandon: { questId: 'quest.first_steps' },
     quest_use: { objectId: 'wild_thyme' },
+    // M6.5
+    chest_put: {
+      npcId: 'npc.innkeeper_hedvika',
+      chest: 'own',
+      lines: [{ instanceId: ITEM_UUID, qty: 3 }],
+    },
+    chest_take: { npcId: 'npc.innkeeper_hedvika', chest: 'shared', lines: [], gold: 50 },
+    chest_move: {
+      npcId: 'npc.innkeeper_hedvika',
+      chest: 'own',
+      from: 'chest:0',
+      to: 'chest:7',
+    },
+    chest_sort: { npcId: 'npc.innkeeper_hedvika', chest: 'own' },
+    set_look: { hideHead: true },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {

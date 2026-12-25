@@ -679,9 +679,11 @@ spawns:
 # nobody stands with the back to the player; the workplace is behind the person.
 npcs:
   # Lipovec
-  - { npc: npc.smith_radim, x: 51.5, z: 144.5, face: { x: 57.5, z: 144 } }
-  - { npc: npc.armourer_bozena, x: 59.5, z: 146.5, face: { x: 65.5, z: 145.5 } }
-  - { npc: npc.herbalist_vesna, x: 52, z: 128, face: { x: 58, z: 134 } }
+  # M6.5: everybody at an own house or thing (docs/milestones/M6.5.md §3.9): the smith in the south-west, the row
+  # of houses in the north (armourer, herbalist, inn), reeve at the well, keeper at the stone.
+  - { npc: npc.smith_radim, x: 43.5, z: 153, face: { x: 50, z: 152 } }
+  - { npc: npc.armourer_bozena, x: 38, z: 118.7, face: { x: 43, z: 124 } }
+  - { npc: npc.herbalist_vesna, x: 54.5, z: 118, face: { x: 58, z: 126 } }
   - { npc: npc.innkeeper_hedvika, x: 66, z: 118.5, face: { x: 64, z: 128 } }
   - { npc: npc.keeper_alzbeta, x: 75, z: 125.5, face: { x: 74, z: 131.5 } }
   # M6.1: Miluna stands on her meadow outside the walls.
@@ -695,7 +697,7 @@ npcs:
   # Rákosná
   - { npc: npc.smith_tadeas, x: 385.5, z: 403.5, face: { x: 392, z: 404 } }
   - { npc: npc.armourer_johana, x: 397.5, z: 392.8, face: { x: 396.8, z: 398.8 } }
-  - { npc: npc.alchemist_dorota, x: 393, z: 396.8, face: { x: 392, z: 404 } }
+  - { npc: npc.alchemist_dorota, x: 388, z: 414.8, face: { x: 393, z: 418 } }
   # Blata
   - { npc: npc.mirewife_otylie, x: 154, z: 603, face: { x: 153.5, z: 609 } }
   # Rákosná jih
@@ -713,14 +715,14 @@ npcs:
   # U Hlásky
   - { npc: npc.warden_drahomira, x: 829, z: 737, face: { x: 829, z: 746 } }
   - { npc: npc.quartermaster_jitka, x: 838.5, z: 740.5, face: { x: 837.5, z: 746.5 } }
-  - { npc: npc.alchemist_oldrich, x: 824, z: 733.5, face: { x: 828, z: 742 } }
-  # Kotvín (M6.3)
+  - { npc: npc.alchemist_oldrich, x: 823.8, z: 751, face: { x: 828, z: 754 } }
+  # Kotvín (M6.3). M6.5: three people at the square (town hall, smithy, inn), the others in the streets that lead to it.
   - { npc: npc.mayor_ctirad, x: 505, z: 1291.5, face: { x: 508, z: 1300 } }
   - { npc: npc.smith_krystof, x: 499.5, z: 1318.5, face: { x: 508, z: 1318 } }
-  - { npc: npc.armourer_marketa, x: 541, z: 1319, face: { x: 539, z: 1326 } }
-  - { npc: npc.alchemist_stela, x: 498.5, z: 1294, face: { x: 506, z: 1300 } }
+  - { npc: npc.armourer_marketa, x: 518, z: 1331.5, face: { x: 524, z: 1333 } }
+  - { npc: npc.alchemist_stela, x: 490, z: 1305.3, face: { x: 493, z: 1311 } }
   - { npc: npc.innkeeper_matous, x: 541, z: 1298.5, face: { x: 538.5, z: 1307 } }
-  - { npc: npc.trader_nela, x: 528, z: 1296.5, face: { x: 527, z: 1303 } }
+  - { npc: npc.trader_nela, x: 517.5, z: 1262.5, face: { x: 523, z: 1264 } }
   # Just inside Horní brána: she looks at whoever comes in (exception in coast.test.ts, like Prokop).
   - { npc: npc.captain_vendula, x: 523, z: 1239.5, face: { x: 520.5, z: 1230 } }
   - { npc: npc.priestess_judita, x: 470, z: 1287, face: { x: 478, z: 1287 } }
@@ -739,6 +741,155 @@ npcs:
   - { npc: npc.elder_ambroz, x: 166, z: 1238, face: { x: 171, z: 1242 } }
   - { npc: npc.trader_zora, x: 780, z: 1363, face: { x: 786, z: 1366 } }
   - { npc: npc.trader_libuse, x: 905, z: 1246, face: { x: 910, z: 1250 } }
+  # M6.5: the watch, outside the gates (the points of Kotvín: SOUTH_NPC_POINTS of tools/map-gen).
+  - { npc: npc.guard_bara, x: 98, z: 132, face: { x: 104, z: 134 } }
+  - { npc: npc.guard_simon, x: 513.5, z: 1224.5, face: { x: 519, z: 1219 } }
+  - { npc: npc.guard_dobromila, x: 526.5, z: 1224.5, face: { x: 521, z: 1219 } }
+  - { npc: npc.guard_kvido, x: 426, z: 1302.3, face: { x: 424, z: 1308 } }
+  - { npc: npc.guard_milada, x: 621, z: 1303, face: { x: 628, z: 1306 } }
+  - { npc: npc.soldier_pribik, x: 788.5, z: 394.5, face: { x: 792, z: 389 } }
+  - { npc: npc.soldier_jaros, x: 797, z: 394, face: { x: 793.5, z: 388 } }
+  - { npc: npc.soldier_hanus, x: 812, z: 737, face: { x: 804, z: 740 } }
+  - { npc: npc.soldier_bela, x: 812, z: 747, face: { x: 804, z: 744 } }
+  # M6.5: people on the road (docs/milestones/M6.5.md §3.12). x, z, face = the first stop, where the day begins and ends; hours of
+  # the game day (120 s each). Stops keep 8 m from everybody who stands (town-people.test.ts), the rest is up to content:check.
+  - npc: npc.carter_kveta
+    x: 84
+    z: 123
+    face: { x: 89, z: 129 }
+    route:
+      speed_mps: 1.5
+      name_key: route.kveta
+      stops:
+        - { id: lipovec, x: 84, z: 123, face: { x: 89, z: 129 }, name_key: waystone.lipovec.name }
+        - { id: hut, x: 476, z: 130.5, face: { x: 481, z: 136 }, name_key: waystone.paseky.name }
+      # She comes to her stop from the east, so Fíka stands beside her and not between her and the player.
+      trips:
+        - { to: hut, departs: 6 }
+        - { to: lipovec, departs: 8.5, via: [{ x: 91, z: 124.5 }] }
+        - { to: hut, departs: 11 }
+        - { to: lipovec, departs: 13.5, via: [{ x: 91, z: 124.5 }] }
+        - { to: hut, departs: 16 }
+        - { to: lipovec, departs: 18.5, via: [{ x: 91, z: 124.5 }] }
+      companion: { kind: animal, model: donkey, behind_m: 2.2 }
+  - npc: npc.courier_bohous
+    x: 66
+    z: 141
+    face: { x: 71, z: 146 }
+    route:
+      speed_mps: 1.7
+      name_key: route.bohous
+      stops:
+        - { id: lipovec, x: 66, z: 141, face: { x: 71, z: 146 }, name_key: waystone.lipovec.name }
+        - { id: navrsi, x: 197, z: 321, face: { x: 202, z: 326 }, name_key: waystone.navrsi.name }
+        - {
+            id: rakosna,
+            x: 395.5,
+            z: 406.5,
+            face: { x: 400, z: 410 },
+            name_key: waystone.rakosna.name,
+          }
+      trips:
+        - { to: navrsi, departs: 5 }
+        - { to: rakosna, departs: 7 }
+        - { to: navrsi, departs: 9 }
+        - { to: lipovec, departs: 11 }
+        - { to: navrsi, departs: 13 }
+        - { to: rakosna, departs: 15 }
+        - { to: navrsi, departs: 17 }
+        - { to: lipovec, departs: 19 }
+  - npc: npc.salter_vilem
+    x: 500
+    z: 1308
+    face: { x: 506, z: 1314 }
+    route:
+      speed_mps: 1.5
+      name_key: route.vilem
+      stops:
+        - { id: kotvin, x: 500, z: 1308, face: { x: 506, z: 1314 }, name_key: waystone.kotvin.name }
+        - {
+            id: solnicky,
+            x: 181,
+            z: 1249,
+            face: { x: 186, z: 1254 },
+            name_key: waystone.solnicky.name,
+          }
+      trips:
+        - { to: solnicky, departs: 7 }
+        - { to: kotvin, departs: 10 }
+        - { to: solnicky, departs: 13 }
+        - { to: kotvin, departs: 16 }
+  - npc: npc.gatherer_tonka
+    x: 667
+    z: 1309
+    face: { x: 673, z: 1315 }
+    route:
+      speed_mps: 1.6
+      name_key: route.tonka
+      stops:
+        - {
+            id: zareci,
+            x: 667,
+            z: 1309,
+            face: { x: 673, z: 1315 },
+            name_key: area.greenhollow.zareci,
+          }
+        - {
+            id: podmajaci,
+            x: 788,
+            z: 1354,
+            face: { x: 793, z: 1360 },
+            name_key: waystone.podmajaci.name,
+          }
+      trips:
+        - { to: podmajaci, departs: 6 }
+        - { to: zareci, departs: 8 }
+        - { to: podmajaci, departs: 10 }
+        - { to: zareci, departs: 12 }
+        - { to: podmajaci, departs: 14 }
+        - { to: zareci, departs: 16 }
+  - npc: npc.patrol_slavek
+    x: 791
+    z: 405
+    face: { x: 797, z: 411 }
+    route:
+      speed_mps: 1.6
+      name_key: route.slavek
+      stops:
+        - { id: sedlo, x: 791, z: 405, face: { x: 797, z: 411 }, name_key: waystone.sedlo.name }
+        - {
+            id: camp,
+            x: 819,
+            z: 742,
+            face: { x: 824, z: 747 },
+            name_key: area.greenhollow.hlaska_camp,
+          }
+      trips:
+        - { to: camp, departs: 0 }
+        - { to: sedlo, departs: 3 }
+        - { to: camp, departs: 6 }
+        - { to: sedlo, departs: 9 }
+        - { to: camp, departs: 12 }
+        - { to: sedlo, departs: 15 }
+        - { to: camp, departs: 18 }
+        - { to: sedlo, departs: 21 }
+      companion:
+        kind: person
+        behind_m: 2
+        look:
+          outfit: ranger
+          color: '#6a5136'
+          legs: '#433a31'
+          appearance:
+            {
+              body: sturdy,
+              skin: fair,
+              hair: short,
+              hair_color: black,
+              beard: none,
+              outfit_color: sand,
+            }
+          weapon: asset.weapon_sword
 # M4.5: named areas (area banner, map labels, compass town marker; docs/milestones/M4.5.md §5.3).
 # Rectangles x/z = north-west corner (x east, z south). The FIRST area containing a point wins,
 # so small landmarks come before the large areas around them. Level ranges follow the mobs.

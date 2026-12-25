@@ -257,7 +257,7 @@ describe.skipIf(!url)('quests on PostgreSQL', () => {
           unpaid: [],
         });
       });
-      const [verdict] = await inventoryAdmin.verify(character.id);
+      const [verdict] = (await inventoryAdmin.verify(character.id)).characters;
       expect(verdict).toMatchObject({ ok: true, mismatches: [] });
       const rewards = (await ledgerOf(character.id)).filter((r) => r.reason === 'quest_reward');
       expect(new Set(rewards.map((row) => row.txId)).size).toBe(1);

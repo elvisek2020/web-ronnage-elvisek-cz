@@ -11,6 +11,7 @@ import type { MutationBudget } from '../inventory/mutation-budget';
 import type { NpcWorld } from '../render/npc-world';
 import type { Buyer } from '../shop/shop-model';
 import type { QuestGoal } from '../ui/nav/quest-map';
+import type { WorldClock } from './clock';
 import type { Ground } from './parts';
 
 /** The map (`M`), the first-steps guide and the window buttons follow. */
@@ -50,6 +51,9 @@ export const BAG = serviceToken<Bag>('app.bag');
 
 /** The people in the picture: who is at hand, who talks. */
 export const PEOPLE = serviceToken<NpcWorld>('app.people');
+
+/** Sets `WorldContext.clock` and the sky. Only for `walkers`: its messages carry the time of the server. */
+export const WORLD_CLOCK = serviceToken<Pick<WorldClock, 'sync'>>('app.world_clock');
 
 /** The first-steps guide waits for a talk. */
 export const FIRST_STEPS = serviceToken<{ talked(): void }>('app.first_steps');

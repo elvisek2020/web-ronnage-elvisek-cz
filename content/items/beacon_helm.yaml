@@ -5,6 +5,7 @@ type: armor
 slot: head
 rarity: rare
 icon: helm_full
+look: beacon
 classes: [class.warden]
 req_level: 18
 stats: { pdef: 13, mdef: 5, max_hp: 54 }

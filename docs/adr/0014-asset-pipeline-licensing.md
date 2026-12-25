@@ -93,6 +93,8 @@ a první vstup do světa má být rychlý.
   ikony). Licence je `LicenseRef-RonnAge` (vlastní dílo, práva vyhrazena; veřejně ho uvolnit smí
   jen vlastník projektu), důkazem je ručně psané prohlášení
   s původem a SHA-256 zdrojových souborů v `content/licenses/`; stahování ani `assets/vendor/` se netýká.
+- _Dodatek M6.5 ([ADR 0086](0086-voices.md)):_ vlastní dílo vyrobené službou, která dovoluje jen nekomerční užití (malované ikony, portréty, výbava, hlasy),
+  má licenci `LicenseRef-RonnAge-NC`.
 - Kdo přidává asset: schválené stažení (jen se souhlasem uživatele) → důkaz v `_evidence` →
   recept → `pnpm assets:build` → commit výstupu, `content/assets.yaml`, `content/licenses/`
   a `CREDITS.md`. Postup popisuje `docs/assets.md`.

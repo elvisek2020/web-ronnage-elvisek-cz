@@ -604,7 +604,7 @@ describe('a server killed between commit and answer', () => {
     const stored = newRepository();
     // Commits, but the answer never reaches the room: what a kill -9 at that moment leaves behind.
     const dying: InventoryRepository = {
-      load: (id, kit) => stored.load(id, kit),
+      ...stored,
       apply: async (input) => {
         await stored.apply(input);
         return new Promise(() => {});

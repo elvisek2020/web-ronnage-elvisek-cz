@@ -1,0 +1,26 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): every node carries the same rows (`*hub`). `road` = met between two stops; it comes
+# before `after`, so the road keeps its own line also once the story is over.
+id: dialogue.courier_bohous
+start:
+  - { when: { first_visit: true }, node: first }
+  - { when: { at_stop: road }, node: road }
+  - { when: { quest_done: quest.ninth_voice }, node: after }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.courier_bohous.first
+    options: &hub
+      - { id: route, kind: goto, node: route, text_key: npc_text.courier_bohous.q_route }
+      - {
+          id: mail,
+          kind: goto,
+          node: mail,
+          text_key: npc_text.courier_bohous.q_mail,
+          when: { quest_done: quest.letter_without_address },
+        }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  road: { text_key: npc_text.courier_bohous.road, options: *hub }
+  again: { text_key: npc_text.courier_bohous.again, options: *hub }
+  after: { text_key: npc_text.courier_bohous.after, options: *hub }
+  route: { text_key: npc_text.courier_bohous.a_route, options: *hub }
+  mail: { text_key: npc_text.courier_bohous.a_mail, options: *hub }

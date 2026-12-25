@@ -1,0 +1,25 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.guard_bara
+name_key: npc.guard_bara.name
+role: guard
+role_key: npc.guard_bara.role
+look:
+  outfit: ranger
+  color: '#56677a'
+  legs: '#3c4048'
+  wear:
+    - { piece: bun }
+  appearance:
+    {
+      body: slender,
+      skin: fair,
+      hair: short,
+      hair_color: chestnut,
+      beard: none,
+      outfit_color: slate,
+    }
+  weapon: asset.weapon_spear
+  offhand: asset.shield_round
+idle: stand
+kit: none
+dialogue: dialogue.guard_bara

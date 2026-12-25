@@ -11,6 +11,7 @@ import { equipSlotKey } from '../../inventory/inventory-model';
 import type { CharacterPreview, CharacterPreviewSubject } from '../../render/character-preview';
 import { el } from '../dom';
 import type { DragLayer } from '../drag';
+import { icon } from '../icons';
 import { EQUIP_LEFT, EQUIP_RIGHT, type FigureDrop } from './character-window-model';
 import { createSlotView, type SlotHooks, type SlotView } from './slot-view';
 import { CHARACTER_WINDOW_TEST_IDS } from './types';
@@ -31,6 +32,8 @@ export interface EquipmentViewOptions {
   createFigure: CreateFigure;
   /** What the figure looks like now. */
   subject: () => CharacterPreviewSubject | null;
+  /** M6.5: the eye at the head place was pressed (`interface.hideHead`); absent = there is no eye. */
+  toggleHead?: () => void;
   /** The dragged item over the figure: what a drop would do (null = not a target). */
   drop: () => FigureDrop | null;
   /** The item was dropped onto the figure column. */
@@ -46,6 +49,10 @@ export interface EquipmentView {
   refreshFigure(): void;
   /** The graphics quality changed: the figure is built anew (at once when shown). */
   resetFigure(): void;
+  /** M6.5: others and the own figure see the helmet or hood, or do not. */
+  setHeadHidden(hidden: boolean): void;
+  /** M6.5: name of the piece the figure only tries on, null = it wears its own things. */
+  showTryOn(name: string | null): void;
   /** A drag started (what a drop here would do) or ended (null). */
   showDrop(drop: FigureDrop | null): void;
   destroy(): void;
@@ -67,6 +74,20 @@ export function createEquipmentView(options: EquipmentViewOptions): EquipmentVie
     text: t('ui.character_window.figure_unavailable'),
   });
   unavailable.hidden = true;
+  // M6.5: beside the head place, the first thing somebody who misses their hair looks at.
+  const headButton = el('button', {
+    className: 'cw-figure__head',
+    attrs: {
+      type: 'button',
+      title: t('ui.armour.hide_head_hint'),
+      'aria-label': t('ui.armour.hide_head'),
+      'aria-pressed': 'false',
+      'data-testid': CHARACTER_WINDOW_TEST_IDS.hideHead,
+    },
+  });
+  headButton.addEventListener('click', () => options.toggleHead?.());
+  const tryOn = el('p', { className: 'cw-figure__try-on', attrs: { role: 'status' } });
+  tryOn.hidden = true;
   const dropText = el('p', { className: 'cw-figure__drop-text' });
   const dropHint = el('div', { className: 'cw-figure__drop' }, dropText);
   dropHint.hidden = true;
@@ -78,7 +99,9 @@ export function createEquipmentView(options: EquipmentViewOptions): EquipmentVie
     },
     canvasHost,
     unavailable,
+    tryOn,
     dropHint,
+    options.toggleHead ? headButton : null,
   );
   const left = column(EQUIP_LEFT, 'cw-figure__slots');
   const right = column(EQUIP_RIGHT, 'cw-figure__slots cw-figure__slots--right');
@@ -153,6 +176,14 @@ export function createEquipmentView(options: EquipmentViewOptions): EquipmentVie
     resetFigure() {
       freeFigure();
       ensureFigure();
+    },
+    setHeadHidden(hidden) {
+      headButton.setAttribute('aria-pressed', String(hidden));
+      headButton.replaceChildren(icon(hidden ? 'eye_off' : 'eye'));
+    },
+    showTryOn(name) {
+      tryOn.hidden = name === null;
+      tryOn.textContent = name === null ? '' : t('ui.armour.try_on', { name });
     },
     showDrop(drop) {
       dropHint.hidden = drop === null;

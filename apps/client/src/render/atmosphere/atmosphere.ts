@@ -402,11 +402,10 @@ function createDynamicAtmosphere(
     post,
     dynamic: true,
     focus,
-    update(camera, target, nowMs) {
+    update(camera, target, nowMs, epochMs = Date.now()) {
       const dtS = lastNowMs === null ? 0 : Math.min(Math.max((nowMs - lastNowMs) / 1000, 0), 0.25);
       lastNowMs = nowMs;
       const timeS = frozenTime ?? nowMs / 1000;
-      const epochMs = Date.now();
       uniforms.uTime.value = timeS;
       // Focus height: the target's y (entities stand on the terrain; 0 on a flat map).
       if (Number.isFinite(target.y)) focusGround = target.y;

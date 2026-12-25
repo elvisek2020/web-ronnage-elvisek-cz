@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { CHEST_DEFAULTS } from './chest-scenario';
 import { INVASION_DEFAULTS } from './invasion-scenario';
 import { QUEST_DEFAULTS } from './quest-scenario';
 import { SCENARIOS, WALKER_DEFAULTS, type ScenarioName } from './scenario';
@@ -28,15 +29,15 @@ export interface CliOptions {
 export const MAX_WALKERS = 10_000;
 
 export const USAGE = `Usage: pnpm sim:run [-- options]
-  --ticks <n>      ticks to simulate (default 1000, shop ${SHOP_DEFAULTS.ticks}; invasion: ${INVASION_DEFAULTS.maxTicks} and
+  --ticks <n>      ticks to simulate (default 1000, shop ${SHOP_DEFAULTS.ticks}, chest ${CHEST_DEFAULTS.ticks}; invasion: ${INVASION_DEFAULTS.maxTicks} and
                    quests: ${QUEST_DEFAULTS.ticks}, both stop earlier when they are done)
   --seed <n>       RNG seed, integer (default 42)
   --tick-ms <n>    tick length in ms, integer (default 100 = 10 Hz)
   --hz <n>         tick rate like the server's TICK_RATE_HZ, integer 1-1000 (tick length 1000/n ms);
                    use instead of --tick-ms
   --bundle <path>  content bundle (default content/dist/content.bundle.json; run pnpm content:build)
-  --scenario <s>   idle | walkers | combat | steer | loot | skills | invasion | world | shop | quests
-                   (default walkers): walkers
+  --scenario <s>   idle | walkers | combat | steer | loot | skills | invasion | world | shop | quests |
+                   chest (default walkers): walkers
                    spawns players that keep walking to random walkable targets (movement + AOI on
                    the zone map); combat makes every 2nd walker fight the nearest mob (attack every
                    2 s, respawn when dead); steer (M4.6) makes the walkers steer with movement.steer
@@ -65,10 +66,15 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
                    too, every 4th loses its connection behind each hand-in (fake InventoryService
                    and quest rows; invariants quest_log_valid, quest_use_still,
                    quest_turn_in_bounded, quest_paid_once).
+                   chest (M6.5) puts the two characters of every account beside keepers of the chests: they
+                   put, take, split, sort and move money, also both at once, lose their connection behind a
+                   move and now and then the answer of the database (chests are switched on whatever
+                   balance.chest.enabled says; invariants chest_nothing_made_or_lost,
+                   chest_ledger_matches, chest_view_matches_db).
                    Every scenario populates the zone with its mobs (spawn.populate) and checks the
                    skill invariants (mp_non_negative, cooldown_respected, effects_capped,
                    cast_not_moving, skill_approach_valid).
-  --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers}, world ${WORLD_DEFAULTS.walkers}, shop ${SHOP_DEFAULTS.walkers}, quests ${QUEST_DEFAULTS.walkers})
+  --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers}, world ${WORLD_DEFAULTS.walkers}, shop ${SHOP_DEFAULTS.walkers}, quests ${QUEST_DEFAULTS.walkers}, chest ${CHEST_DEFAULTS.walkers})
   --max-desync-m <m>
                    scenario steer: fail when the desync p95 is >= m metres (default ${STEER_DEFAULTS.maxDesyncM})
   --far            scenario walkers (M4.15): targets anywhere in the zone (long walks, ADR 0048)
@@ -88,7 +94,7 @@ none was accepted, or, in scenario loot, when drops fell but the automatic or th
 pickup never committed one, or, in scenario invasion, when the invasion did not succeed or its rewards,
 ledger or leaver checks failed, or, in scenario shop, when a kind of trade never happened, a shop never
 opened or a transaction failed, or, in scenario quests, when somebody got stuck, fewer than 90 % finished
-the chapter or a reward did not come exactly once.`;
+the chapter or a reward did not come exactly once, or, in scenario chest, when a kind of move never happened.`;
 
 export class CliArgsError extends Error {
   override name = 'CliArgsError';
@@ -185,6 +191,7 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
 export function defaultWalkers(scenario: ScenarioName): number {
   if (scenario === 'quests') return QUEST_DEFAULTS.walkers;
   if (scenario === 'shop') return SHOP_DEFAULTS.walkers;
+  if (scenario === 'chest') return CHEST_DEFAULTS.walkers;
   return scenario === 'world' ? WORLD_DEFAULTS.walkers : WALKER_DEFAULTS.walkers;
 }
 
@@ -192,6 +199,7 @@ export function defaultWalkers(scenario: ScenarioName): number {
 export function defaultTicks(scenario: ScenarioName): number {
   if (scenario === 'quests') return QUEST_DEFAULTS.ticks;
   if (scenario === 'shop') return SHOP_DEFAULTS.ticks;
+  if (scenario === 'chest') return CHEST_DEFAULTS.ticks;
   return scenario === 'invasion' ? INVASION_DEFAULTS.maxTicks : DEFAULT_TICKS;
 }
 

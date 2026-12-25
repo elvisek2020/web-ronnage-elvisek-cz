@@ -5,7 +5,7 @@ type: armor
 slot: left_hand
 rarity: rare
 icon: shield
-visual: asset.shield_round
+visual: asset.shield_glade
 classes: [class.warden]
 req_level: 8
 stats: { pdef: 13, mdef: 4 }

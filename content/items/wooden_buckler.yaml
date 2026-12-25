@@ -5,7 +5,7 @@ type: armor
 slot: left_hand
 rarity: common
 icon: shield_round
-visual: asset.shield_round
+visual: asset.shield_buckler
 classes: [class.warden]
 stats: { pdef: 3 }
 price: 25

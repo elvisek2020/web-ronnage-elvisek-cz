@@ -34,6 +34,8 @@ export interface PlayerSnapshot {
   targetId: number;
   /** M4.19: a bot of the server (`PlayerStateView.bot`). */
   bot?: boolean;
+  /** M6.5: worn clothes (`encodeWorn`), '' = none; undefined = the server does not say (docs/modules/client-armour.md). */
+  worn?: string;
 }
 
 /** Copy of one `state.mobs` entry (see `MobStateView`, M3). */
@@ -171,6 +173,8 @@ export function snapshotOf(player: PlayerStateView): PlayerSnapshot {
     castMs: typeof player.castMs === 'number' ? player.castMs : 0,
     targetId: typeof player.targetId === 'number' ? player.targetId : 0,
     ...(player.bot === true ? { bot: true } : {}),
+    // M6.5: absent = a server that does not say, never „wears nothing“.
+    ...(typeof player.worn === 'string' ? { worn: player.worn } : {}),
   };
 }
 

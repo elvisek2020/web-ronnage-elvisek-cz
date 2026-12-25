@@ -7,18 +7,29 @@
  * budgets, orphans, evidence, generated credits).
  */
 import { z } from 'zod';
-import { AssetId } from './appearance';
+import { AppearanceId, AssetId } from './appearance';
 import { NonNegativeInt, PositiveInt } from './common';
+import { WEAR_SLOTS } from './wardrobe';
 
 /**
  * SPDX ids of the only licences that may ship (anything else needs a new ADR).
  * `LicenseRef-RonnAge` = the project's own work (`own: true`), all rights reserved: it ships with the
  * game but is not released to anybody. Releasing it (CC0) is the owner's decision.
+ * `LicenseRef-RonnAge-NC` (M6.5, ADR 0086) = own work made with a service whose terms allow only non-commercial
+ * use (spoken greetings, painted icons, portraits and everything whose surface is cut from those paintings): fine while the
+ * game is free, to be replaced or licensed anew before it earns money.
  */
-export const ASSET_LICENSES = ['CC0-1.0', 'OFL-1.1', 'LicenseRef-RonnAge'] as const;
-/** Only packs with `own: true` may carry it (assets.ts, recipes.ts). */
-export const OWN_WORK_LICENSE = 'LicenseRef-RonnAge' satisfies (typeof ASSET_LICENSES)[number];
+export const ASSET_LICENSES = [
+  'CC0-1.0',
+  'OFL-1.1',
+  'LicenseRef-RonnAge',
+  'LicenseRef-RonnAge-NC',
+] as const;
 export type AssetLicense = (typeof ASSET_LICENSES)[number];
+export const OWN_WORK_LICENSE = 'LicenseRef-RonnAge' satisfies AssetLicense;
+export const OWN_WORK_NC_LICENSE = 'LicenseRef-RonnAge-NC' satisfies AssetLicense;
+/** Only packs with `own: true` may carry these (assets.ts, recipes.ts). */
+export const OWN_WORK_LICENSES: readonly AssetLicense[] = [OWN_WORK_LICENSE, OWN_WORK_NC_LICENSE];
 
 /**
  * - `model`: GLB with meshes (characters parts, gear, creatures, props, structures)
@@ -49,8 +60,10 @@ export type AssetKind = (typeof ASSET_KINDS)[number];
  * creatures, landmark and settlement props), fetched when the camera focus comes within
  * 400 m of where they are used; a procedural stand-in is drawn until they arrive. Outside the
  * first entry, inside `budget.total_bytes`.
+ * M6.5 appends `wear`: visible armour, weapons and staffs of players, fetched only for people who are
+ * really on the screen. Never part of a prefetch of everything (`lazy` and `region` are).
  */
-export const ASSET_LOAD_GROUPS = ['lobby', 'world', 'detail', 'lazy', 'region'] as const;
+export const ASSET_LOAD_GROUPS = ['lobby', 'world', 'detail', 'lazy', 'region', 'wear'] as const;
 export type AssetLoadGroup = (typeof ASSET_LOAD_GROUPS)[number];
 
 /** Folder (relative to the repo root) that `AssetFile.file` paths are relative to. */
@@ -113,8 +126,8 @@ export const AssetPackSchema = z
      */
     own: z.literal(true).optional(),
   })
-  .refine((pack) => pack.license !== OWN_WORK_LICENSE || pack.own === true, {
-    error: 'LicenseRef-RonnAge is only for packs with own: true',
+  .refine((pack) => !OWN_WORK_LICENSES.includes(pack.license) || pack.own === true, {
+    error: 'LicenseRef-RonnAge and LicenseRef-RonnAge-NC are only for packs with own: true',
     path: ['license'],
   });
 export type AssetPack = z.output<typeof AssetPackSchema>;
@@ -135,6 +148,8 @@ export const AssetFileSchema = z.strictObject({
   group: z.enum(ASSET_LOAD_GROUPS),
   /** `model` / `animations`: animation clip names inside the file (visuals clip references are checked against it). */
   clips: z.array(z.string().min(1)).optional(),
+  /** M6.5: slots a set of clothes draws, for each body inside of the file (`visuals.wardrobe` is checked against it). */
+  pieces: z.partialRecord(z.enum(WEAR_SLOTS), z.array(AppearanceId).min(1)).optional(),
   /** What the pipeline changed (derivative-work note shown in the credits). */
   notes: z.string().max(300).optional(),
   /**

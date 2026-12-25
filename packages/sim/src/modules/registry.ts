@@ -1,6 +1,7 @@
 import type { GameModule } from '../core';
 import { aiModule } from './ai';
 import { aoiModule } from './aoi';
+import { chestModule } from './chest';
 import { combatModule } from './combat';
 import { discoveryModule } from './discovery';
 import { effectsModule } from './effects';
@@ -62,4 +63,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   questsModule,
   // M4.18 (ADR 0070): ground that hurts; resolves right after gm (ties by id).
   hazardsModule,
+  // M6.5 (ADR 0083): chests at a keeper; resolves right after npc (ties by id).
+  chestModule,
 ];

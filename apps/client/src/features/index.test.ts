@@ -15,11 +15,15 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'combat',
     'events',
     'npc',
+    'chest',
     'quests',
     'fame',
     'hazards',
+    'look',
     'map',
     'skills',
     'travel',
+    'voices',
+    'walkers',
   ]);
 });

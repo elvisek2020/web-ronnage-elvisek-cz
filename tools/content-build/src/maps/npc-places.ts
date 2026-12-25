@@ -70,10 +70,25 @@ export function checkNpcPlaces({ zone, map, sells, mobs }: NpcPlacesInput): Zone
     ...(zone.respawn_points ?? []).map((p) => ({ label: `respawn point "${p.id}"`, at: p.point })),
   ];
 
-  zone.npcs.forEach((npc, i) => {
-    const at = (message: string) => problems.push({ path: ['npcs', i], message });
+  // M6.5: whoever walks has to stand well at every stop, not only at the first one.
+  const spots: Spot[] = zone.npcs.flatMap(({ npc, x, z, route }, i) =>
+    route
+      ? route.stops.map((stop, k) => ({
+          id: npc,
+          npc: `${npc} (stop "${stop.id}")`,
+          x: stop.x,
+          z: stop.z,
+          path: ['npcs', i, 'route', 'stops', k],
+        }))
+      : [{ id: npc, npc, x, z, path: ['npcs', i] }],
+  );
+  spots.forEach((npc, i) => {
+    const at = (message: string) => problems.push({ path: npc.path, message });
     const metres = (value: number) => `${value.toFixed(1)} m`;
 
+    if (nav && npc.id !== npc.npc && !isWalkableAt(nav, npc.x, npc.z)) {
+      at(`${npc.npc} is not on walkable ground`); // the others: `checkZoneAgainstMap`
+    }
     if (nav && isWalkableAt(nav, npc.x, npc.z)) {
       const { radius_m: radius, points, min } = NPC_FREE_RING;
       let free = 0;
@@ -106,9 +121,9 @@ export function checkNpcPlaces({ zone, map, sells, mobs }: NpcPlacesInput): Zone
         at(`${npc.npc} is ${metres(d)} from ${label} (min ${NPC_SPAWN_CLEARANCE_M} m)`);
       }
     }
-    zone.npcs.slice(0, i).forEach((other) => {
+    spots.slice(0, i).forEach((other) => {
       const d = distance(other, npc);
-      if (other.npc !== npc.npc && d < NPC_SPACING_M) {
+      if (other.id !== npc.id && d < NPC_SPACING_M) {
         at(`${npc.npc} is ${metres(d)} from ${other.npc} (min ${NPC_SPACING_M} m)`);
       }
     });
@@ -117,7 +132,7 @@ export function checkNpcPlaces({ zone, map, sells, mobs }: NpcPlacesInput): Zone
       towns.some((town) => rectDistance(town.rect, npc) === 0) ||
       waystones.some((stone) => distance(stone, npc) <= NPC_MERCHANT_WAYSTONE_M);
     if (settled) return;
-    if (sells(npc.npc)) {
+    if (sells(npc.id)) {
       at(
         `${npc.npc} has a shop and must stand inside a town area or within ${NPC_MERCHANT_WAYSTONE_M} m of a waystone`,
       );
@@ -131,16 +146,18 @@ export function checkNpcPlaces({ zone, map, sells, mobs }: NpcPlacesInput): Zone
     }
   });
 
+  // Somebody on the road is no help to whoever comes meanwhile.
+  const standing = zone.npcs.filter(({ route }) => !route);
   zone.areas.forEach((area, i) => {
     if (area.kind !== 'town') return;
-    if (zone.npcs.some((npc) => rectDistance(area.rect, npc) <= NPC_COVERAGE_M)) return;
+    if (standing.some((npc) => rectDistance(area.rect, npc) <= NPC_COVERAGE_M)) return;
     problems.push({
       path: ['areas', i, 'id'],
       message: `town "${area.id}" has no NPC within ${NPC_COVERAGE_M} m`,
     });
   });
   waystones.forEach((stone, i) => {
-    if (zone.npcs.some((npc) => distance(stone, npc) <= NPC_COVERAGE_M)) return;
+    if (standing.some((npc) => distance(stone, npc) <= NPC_COVERAGE_M)) return;
     problems.push({
       path: ['waystones', i],
       message: `waystone "${stone.id}" has no NPC within ${NPC_COVERAGE_M} m`,
@@ -149,11 +166,19 @@ export function checkNpcPlaces({ zone, map, sells, mobs }: NpcPlacesInput): Zone
   return problems;
 }
 
+/** One place somebody stands at. */
+interface Spot extends Point {
+  id: string;
+  /** With the name of the stop. */
+  npc: string;
+  path: PropertyKey[];
+}
+
 /** The aggressive mob (also a rare one) whose spawn area plus aggro range comes closest to a point. */
-function nearestThreat(
+export function nearestThreat(
   zone: Zone,
   map: ZoneMap | undefined,
-  mobs: NpcPlacesInput['mobs'],
+  mobs: ReadonlyMap<string, { value: Mob }>,
   point: Point,
 ): { mob: string; gap: number } | undefined {
   let nearest: { mob: string; gap: number } | undefined;

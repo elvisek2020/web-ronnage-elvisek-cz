@@ -6,7 +6,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import type { InventorySnapshot } from '@ronnage/shared';
+import type { ChestKind, InventorySnapshot } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LEDGER_LIMIT,
@@ -22,10 +22,12 @@ import {
   type InventoryCliDeps,
 } from '../src/cli/inventory-command';
 import type {
+  ChestsRecord,
   EconomyData,
   EconomyItem,
   InventoryAdminRepository,
   InventoryCharacterRef,
+  InventoryVerifyReport,
   InventoryVerifyResult,
   LedgerRecord,
 } from '../src/inventory/types';
@@ -61,6 +63,8 @@ const LEDGER: LedgerRecord[] = [
     fromSlot: null,
     toSlot: null,
     sourceRef: 'room:7',
+    chest: null,
+    characterName: 'Bořivoj',
     createdAt: new Date(Date.UTC(2026, 11, 21, 10, 15)),
   },
   {
@@ -76,6 +80,8 @@ const LEDGER: LedgerRecord[] = [
     fromSlot: null,
     toSlot: 'bag:3',
     sourceRef: 'room:7',
+    chest: null,
+    characterName: 'Bořivoj',
     createdAt: new Date(Date.UTC(2026, 11, 21, 10, 15)),
   },
 ];
@@ -98,6 +104,25 @@ const ECONOMY: EconomyData = {
 };
 const NOW = Date.UTC(2026, 11, 23, 12, 0);
 
+const ACCOUNT_ID = '99999999-aaaa-4bbb-8ccc-dddddddddddd';
+const CHESTS: ChestsRecord = {
+  accountId: ACCOUNT_ID,
+  own: null,
+  shared: {
+    chestId: '77777777-aaaa-4bbb-8ccc-dddddddddddd',
+    kind: 'shared',
+    revision: 6,
+    currency: 250,
+    items: [{ slot: 'chest:4', instanceId: 'd', itemId: 'item.wolf_pelt', qty: 30 }],
+  },
+};
+const verified = (...characters: InventoryVerifyResult[]): InventoryVerifyReport => ({
+  ok: characters.every((result) => result.ok),
+  characters,
+  chests: [],
+  transactions: { checked: 0, broken: [] },
+});
+
 function fakeAdmin(overrides: Partial<InventoryAdminRepository> = {}) {
   const calls: string[] = [];
   const admin: InventoryAdminRepository = {
@@ -106,13 +131,14 @@ function fakeAdmin(overrides: Partial<InventoryAdminRepository> = {}) {
       return Promise.resolve(ref === CHAR.id || ref.toLowerCase() === 'bořivoj' ? CHAR : null);
     },
     snapshot: (id) => Promise.resolve(id === CHAR.id ? SNAPSHOT : null),
-    ledger(id, limit, reason) {
-      calls.push(`ledger:${limit}${reason ? `:${reason}` : ''}`);
+    chestsOf: (id) => Promise.resolve(id === CHAR.id ? CHESTS : null),
+    ledger(id, limit, reason, chest) {
+      calls.push(`ledger:${limit}${reason ? `:${reason}` : ''}${chest ? `:${chest}` : ''}`);
       return Promise.resolve(id === CHAR.id ? LEDGER.slice(0, limit) : []);
     },
     verify(id) {
       calls.push(`verify:${id ?? 'all'}`);
-      return Promise.resolve([{ character: CHAR, ok: true, mismatches: [] }]);
+      return Promise.resolve(verified({ character: CHAR, ok: true, mismatches: [] }));
     },
     economy(since) {
       calls.push(`economy:${since.toISOString()}`);
@@ -151,6 +177,7 @@ describe('parseInventoryArgs', () => {
         ref: CHAR.id,
         limit: DEFAULT_LEDGER_LIMIT,
         reason: null,
+        chest: null,
         json: false,
       },
     });
@@ -211,7 +238,7 @@ describe('inventory CLI commands', () => {
     const gone: InventoryCharacterRef = { ...CHAR, deletedAt };
     const { admin } = fakeAdmin({
       findCharacter: () => Promise.resolve(gone),
-      verify: () => Promise.resolve([{ character: gone, ok: true, mismatches: [] }]),
+      verify: () => Promise.resolve(verified({ character: gone, ok: true, mismatches: [] })),
     });
     const show = await run(['show', 'Bořivoj'], admin);
     expect(show.code).toBe(EXIT_OK);
@@ -255,11 +282,105 @@ describe('inventory CLI commands', () => {
       ok: false,
       mismatches: [{ itemId: '$currency', ledger: 30, held: 37 }],
     };
-    const { admin } = fakeAdmin({ verify: () => Promise.resolve([bad]) });
+    const { admin } = fakeAdmin({ verify: () => Promise.resolve(verified(bad)) });
     const result = await run(['verify', 'Bořivoj'], admin);
     expect(result.code).toBe(EXIT_ERROR);
     expect(result.out).toContain('MISMATCH');
     expect(result.out).toContain('$currency: ledger 30, held 37');
+  });
+
+  it('chests (M6.5): show, the rows of one chest and who wrote them', async () => {
+    const show = await run(['show', CHAR.id]);
+    expect(show.out).toContain('Chest: never opened');
+    expect(show.out).toContain('Shared chest (account 99999999), 1 used, revision 6   money 250:');
+    expect(show.out).toMatch(/chest:4\s+30× item\.wolf_pelt/);
+    const json = await run(['show', CHAR.id, '--json']);
+    expect(JSON.parse(json.out)).toMatchObject({
+      chests: { account: '99999999', own: null, shared: { revision: 6, currency: 250 } },
+    });
+
+    const row: LedgerRecord = {
+      ...(LEDGER[1] as LedgerRecord),
+      reason: 'chest_put',
+      op: 'move',
+      qtyDelta: 30,
+      fromSlot: 'bag:3',
+      toSlot: 'chest:4',
+      sourceRef: 'npc.hedvika',
+      chest: 'shared',
+      characterName: 'Vlasta',
+    };
+    const asked: Array<ChestKind | undefined> = [];
+    const { admin } = fakeAdmin({
+      ledger(_id, _limit, _reason, chest) {
+        asked.push(chest);
+        return Promise.resolve([row, { ...row, chest: null, qtyDelta: -30 }]);
+      },
+    });
+    const ofChest = await run(['ledger', CHAR.id, '--chest', 'shared'], admin);
+    expect(ofChest.out).toMatch(
+      /chest_put {5}move {6}chest shared {2}item\.wolf_pelt \+30 {2}bag:3 -> chest:4 {2}\[npc\.hedvika\] {2}by Vlasta/,
+    );
+    const own = await run(['ledger', CHAR.id, '--reason', 'chest_put'], admin);
+    expect(own.out).toMatch(/move {20}item\.wolf_pelt -30/);
+    expect(own.out).not.toContain('by Vlasta');
+    expect(asked).toEqual(['shared', undefined]);
+    for (const argv of [
+      ['ledger', 'x', '--chest', 'both'],
+      ['verify', '--chest', 'own'],
+    ]) {
+      expect(parseInventoryArgs(argv).ok, argv.join(' ')).toBe(false);
+    }
+    // Without a chest the lines are what they always were.
+    expect((await run(['ledger', CHAR.id])).out).toMatch(/create {4}item\.wolf_pelt/);
+  });
+
+  it('verify (M6.5) names a wrong chest and a transaction that is not zero-sum', async () => {
+    const report: InventoryVerifyReport = {
+      ok: false,
+      characters: [{ character: CHAR, ok: true, mismatches: [] }],
+      chests: [
+        {
+          chestId: 'c-own',
+          kind: 'own',
+          character: CHAR,
+          accountId: null,
+          ok: true,
+          mismatches: [],
+        },
+        {
+          chestId: 'c-shared',
+          kind: 'shared',
+          character: null,
+          accountId: ACCOUNT_ID,
+          ok: false,
+          mismatches: [{ itemId: 'item.wolf_pelt', ledger: 30, held: 31 }],
+        },
+      ],
+      transactions: {
+        checked: 12,
+        broken: [
+          { txId: 'tx-1', characterId: CHAR.id, sums: [{ itemId: 'item.wolf_pelt', sum: 1 }] },
+        ],
+      },
+    };
+    const { admin } = fakeAdmin({ verify: () => Promise.resolve(report) });
+    const { code, out } = await run(['verify'], admin);
+    expect(code).toBe(EXIT_ERROR);
+    expect(out).toContain('ok        chest of Bořivoj');
+    expect(out).toContain('MISMATCH  shared chest of account 99999999  c-shared');
+    expect(out).toContain('item.wolf_pelt: ledger 30, held 31');
+    expect(out).toContain(`MISMATCH  chest transaction tx-1 of ${CHAR.id}`);
+    expect(out).toContain('item.wolf_pelt: adds up to +1 instead of 0');
+    expect(out).toContain('2 chests checked, 1 mismatching');
+    expect(out).toContain('12 chest transactions checked, 1 not adding up to zero');
+    const json = await run(['verify', '--json'], admin);
+    expect(json.code).toBe(EXIT_ERROR);
+    expect(json.out).not.toContain(ACCOUNT_ID);
+    expect(JSON.parse(json.out)).toMatchObject({
+      ok: false,
+      chests: [{}, { account: '99999999' }],
+    });
   });
 
   it('a repository error prints a reduced message and exits 1 (never throws)', async () => {

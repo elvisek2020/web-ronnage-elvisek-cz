@@ -9,9 +9,15 @@ export * from './audio';
 export * from './moderation';
 export * from './events';
 export * from './bots';
+// M6.5 (docs/milestones/M6.5.md §3).
+export * from './chest';
+export * from './voices';
+export * from './voice-catalog';
+export * from './walks';
 export * from './appearance';
 export * from './assets';
 export * from './visuals';
+export * from './wardrobe'; // M6.5
 export * from './bundle';
 export * from './server-i18n';
 export * from './guide';

@@ -5,7 +5,7 @@ type: armor
 slot: left_hand
 rarity: uncommon
 icon: shield
-visual: asset.shield_heater
+visual: asset.shield_highland
 classes: [class.warden]
 req_level: 14
 stats: { pdef: 22, mdef: 7 }

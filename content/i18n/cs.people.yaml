@@ -1,0 +1,147 @@
+# M6.5 (docs/milestones/M6.5.md §3.3, ADR 0085): people of the watch and people who walk: names, lines, routes. The loader
+# merges this file with cs.yaml. Required keys: tools/content-build/src/people-i18n-keys.ts; names (`npc.<name>`), lines
+# (`npc_text.<name>`) and routes (`route.<name>`) are required by the content that uses them. Informal, gender-neutral.
+ui.walkers:
+  # Bubble on the atlas while somebody is on the road.
+  on_the_way: 'na cestě do: {place}'
+  # The talk ended because they had to go on (`npc_closed` with `walked_on`).
+  walked_on: Cesta nepočká. Promluvíte si příště.
+# Refusal of `NPC_REJECT_REASONS`.
+error.npc.walking_on: 'Teď to nejde, cesta nepočká. Zkus to za chvíli nebo na zastávce.'
+# The watch (P0): Lipovec outside the gate, the three gates of Kotvín, the northern way into Sedlo, the west of the camp.
+npc:
+  guard_bara: { name: Strážná Bára, role: Hlídka před branou }
+  guard_simon: { name: Strážný Šimon, role: Horní brána }
+  guard_dobromila: { name: Strážná Dobromila, role: Horní brána }
+  guard_kvido: { name: Strážný Kvido, role: Solná brána }
+  guard_milada: { name: Strážná Milada, role: Říční brána }
+  soldier_pribik: { name: Voják Přibík, role: Hlídka Sedla }
+  soldier_jaros: { name: Voják Jaroš, role: Hlídka Sedla }
+  soldier_hanus: { name: Voják Hanuš, role: Hlídka tábora }
+  soldier_bela: { name: Vojačka Běla, role: Hlídka tábora }
+  # Who walks (P5): the stops and the timetable are in zones/greenhollow.yaml.
+  carter_kveta: { name: Formanka Květa, role: Zboží na cestách }
+  courier_bohous: { name: Posel Bohouš, role: Pošta }
+  salter_vilem: { name: Nosič Vilém, role: Nosí sůl }
+  gatherer_tonka: { name: Sběračka Tonka, role: Naplavené poklady }
+  patrol_slavek: { name: Voják Slávek, role: Obchůzka hřebene }
+npc_text:
+  guard_bara:
+    first: Hynek říká, že se tu nic neděje. Proto tu stojím já. Bára, stráž.
+    beginner: Drž se u Medové louky, je to kousek podél hradby. Vlci jsou až za brodem a ti se na nic neptají.
+    again: Tráva, most, tráva. Kdyby se něco z toho pohnulo, křič.
+    after: Tráva, most, tráva. A nad tím vším svítí Hláska. Hned se to hlídá veseleji.
+    q_roads: Kudy se kam jde?
+    a_roads: Rovně přes most na rozcestí. Vlevo je Kotlina, vpravo Skalnatý svah. A Medová louka? Tu máš hned tady, vlevo podél hradby.
+  guard_simon:
+    first: Vítej v Kotvíně. Ryby doleva, řeči doprava.
+    again: Ryby pořád doleva. Řečí přibylo.
+    after: Vítej zpátky. Světlo z Hlásky je vidět až sem. Dobromila tvrdí, že ho viděla první.
+    q_where: Kde co najdu?
+    a_where: Boty a rukavice má Nela v téhle ulici. Kámen, radnice, kovář i hostinec jsou na náměstí. Stela vaří lektvary hned za rohem od kamene. A zbroj má Markéta cestou k přístavu.
+  guard_dobromila:
+    first: On to říká každému. Já taky, jen rychleji. Dobromila.
+    again: Šimon mluví, já hlídám. Máme to spravedlivě rozdělené.
+    after: To světlo na severu? Zahlédla jsem ho první. Šimon zrovna mluvil.
+    q_work: Kde je tu práce?
+    a_work: V přístavu u Vavřince. Pořád rovně ulicí, až ucítíš ryby. Každý den má na tabuli tři zakázky a na každou si stěžuje.
+  guard_kvido:
+    first: Sesuv na solné cestě odklidili. Hlídal jsem ho rád, nikam nespěchal.
+    again: Sůl dovnitř, prázdné pytle ven. Živější to tu nebude.
+    after: Prý zase svítí Hláska. Od Solné brány ji nevidím, ale sůl je od té doby nějak bělejší.
+    q_road: Kam vede tahle cesta?
+    a_road: Do Solniček, pořád po ní na západ. V luzích kolem ryjí kanci, tak z ní moc neuhýbej. Až bude země bílá, sníh to není.
+  guard_milada:
+    first: Za mostem je zelí, za zelím maják. Víc toho hlídat neumím.
+    again: Řeka teče, most stojí. Zatím mi to vychází.
+    after: Vraní oko a Hláska si večer povídají. Já stojím mezi nimi a dělám, že nerozumím.
+    q_bridge: Kam se dostanu přes most?
+    a_bridge: Do Zářečí k Vojtovi. Odtamtud vpravo k majáku, nebo pořád dál do Podmajáčí a na útesy. Tam nahoře si přivaž klobouk.
+  soldier_pribik:
+    first: Sever hlídám já. Zimu taky, ta prošla.
+    again: Na severu nic. A to nic hlídám pořádně.
+    after: Dřív jsem v noci hlídal tmu. Teď svítí Hláska a já hlídám vlastní stín.
+    q_north: Kam vede cesta na sever?
+    a_north: Dolů ze sedla a pak do Šerého hvozdu. Jdi po ní a nahlas, ať o tobě pavouci vědí. Anebo potichu. Na tom se tu neshodneme.
+  soldier_jaros:
+    first: Hejtman říká, že je nás pět. Počítá i prapor.
+    again: Přepočítáno. Čtyři a prapor.
+    after: Hejtman prý po té noci u Hlásky zkusil spát. Prapor zatím velel a nikdo si nestěžoval.
+    q_men: A co dělá ten prapor?
+    a_men: Stojí rovně, mlčí a nežádá o volno. Hejtman nám ho dává za vzor. Já ho taky obdivuju, hlavně když sněží.
+  soldier_hanus:
+    first: Kolos v horách prý spí. Prý.
+    again: Slyšíš? Nic. To je ta lepší možnost.
+    after: Hláska svítí, Kotel spí a kolos prý taky. Tolik spáčů a já mám noční.
+    q_colossus: Proč na něj nejdete?
+    a_colossus: Sám tam nikdo nechodí a nám se ještě nikdy nechtělo všem naráz. Až budeš shánět partu, já mám hlídku. Vždycky.
+  soldier_bela:
+    first: Když uvidíš jiskru, dupni. Když uvidíš dvě, utíkej.
+    again: Propálené mám jen jedny boty. Tady se tomu říká úspěch.
+    after: Kotel spí, jiskry ne. Dupu dál, jen u toho si už pískám.
+    q_embers: Jak se nespálit?
+    a_embers: Dívej se pod nohy. Kde země svítí, tam pálí. Zdejší šelmy to necítí, ty ano. Tak je vytáhni na tmavou zem a tam si to vyřiďte.
+  # `road` = met between two stops.
+  carter_kveta:
+    first: Květa, formanka. Tohle je Fíka. Cestu zná líp než já, já jdu jen kvůli té konverzaci.
+    road: Zastavit umí hned. Rozjet se, to je horší. Tak co to bude?
+    again: Chleba tam, smola zpátky. Fíka chce podíl z obojího.
+    after: Od té doby, co svítí Hláska, má Fíka v noci dva stíny. Zatím se snášejí.
+    q_wagon: Kde máš vůz?
+    a_wagon: Prodala jsem ho. Fíka ho odmítala tahat a měla pravdu. Na zádech unese skoro totéž, nevrže a v zatáčkách se nepřevrací. Formanka jsem zůstala, na oslařku mám moc pěkný šátek.
+    q_road_east: Jaká je cesta do Smolné huti?
+    a_road_east: Rovně na východ po kupecké cestě a Lipovou branou. Kdo z ní neuhýbá, toho si zvěř nevšimne, Fíka to zkouší od rána do večera. Na noc jsme zase v Lipovci.
+  courier_bohous:
+    first: Bohouš, pošta. Dopis pro tebe nemám. Zatím. Ale tvoje jméno už umím napsat.
+    road: Povídej za chůze! Ne? Tak aspoň rychle.
+    again: Tři zastávky, dvě nohy a žádné zpoždění. Skoro.
+    after: Celý kraj si píše o jednom hlase a devíti kamenech. Mám z toho puchýře.
+    q_route: Kudy chodíš?
+    a_route: Lipovec, Návrší, Rákosná a zpátky, dvakrát denně. Na Návrší dýchám, v Rákosné mě krmí Dorota a v Lipovci spím. Když mě budeš shánět, počkej na kterékoli zastávce. Já přijdu, pošta chodí.
+    q_mail: Čekáš ještě na nějaký dopis?
+    a_mail: Od rána do večera. Ten první nosím v levé kapse a čtu si ho na Návrší, je tam na něj dobré světlo. A odpověď už mám skoro napsanou. Chybí jen začátek, prostředek a konec.
+  salter_vilem:
+    first: Vilém, nosím sůl. Když prší, nosím slanou polévku.
+    road: Stojím. Nohy se diví, už na to nejsou zvyklé. Co potřebuješ?
+    again: Do Solniček je to po rovině. Rovina je nejhorší, není na co nadávat.
+    after: Kraj je prý zachráněný a sůl váží pořád stejně. Něco by se taky mohlo zlepšit.
+    q_cart: Proč ji nevozíš na voze?
+    a_cart: Vozil jsem. Kolo zapadlo, sůl navlhla a z celého nákladu byl jeden velký kámen. Odnesl jsem ho domů na zádech a už u toho zůstal. Aspoň vím, na koho si stěžovat.
+    q_solnicky: Co najdu v Solničkách?
+    a_solnicky: Pět domů, bílé pánve a Blaženu s vozem. Ambrož tam sedí a čeká, až se vrátí moře. Já čekám, až se ta vesnice přistěhuje blíž. Uvidíme, kdo to vyhraje.
+  gatherer_tonka:
+    first: Tonka. Co moře vyhodí, to já zvednu. Dneska prkno, kbelík a půlka židle.
+    road: Nesu poklad! Teda hřebík. Ale úplně rovný!
+    again: Na druhou půlku židle pořád čekám.
+    after: Vraní oko a Hláska na sebe v noci mrkají. Určitě jedno z nich něco ztratilo. Já to najdu.
+    q_finds: Co se dá na břehu najít?
+    a_finds: Dřevo, provazy, jednou i nová bota. Jen jedna, moře je na páry líné. Nejlepším pokladům dávám jména, ať se necítí vyhozené. Ten kbelík je Hubert.
+    q_route: Kam to všechno nosíš?
+    a_route: Ze Zářečí do Podmajáčí a zase zpátky. Vojta chce prkna na plot, Zora provazy na sítě. A co nechce nikdo, to chci já.
+  patrol_slavek:
+    first: Slávek, hlídka ze Sedla. Pět set kroků tam, pět set zpátky. Jednou mi to nevyšlo a hledali jsme ten krok do rána.
+    road: Tři sta dvanáct… a teď nevím. Řekni rychle, co potřebuješ, ať můžu začít znova.
+    again: Pět set tam, pět set zpátky. Tomeš to po mně přepočítává.
+    after: Hláska svítí na celý hřeben, teď vidím i v noci na nohy. Vychází mi to na čtyři sta devadesát osm.
+    q_night: Chodíte i v noci?
+    a_night: Ve dne v noci, do Tábora u Hlásky a zpátky. V noci mluv potichu, lucerna všechno slyší. Tomeš taky, ale ten to nikdy nikomu neřekne. Mně taky ne.
+    q_safe: Je ta cesta bezpečná?
+    a_safe: Cesta ano, zkratky ne. Vlci koukají ze skal a taky počítají, jen ne kroky. A kdyby tě honili, my se nezastavíme. Rozkaz zní chodit, ne zachraňovat.
+# „Kovář Radim, Lipovec“ of the quest windows says the way of somebody who walks: „Posel Bohouš, mezi Lipovcem a Rákosnou“.
+route:
+  kveta: mezi Lipovcem a Smolnou hutí
+  bohous: mezi Lipovcem a Rákosnou
+  vilem: mezi Kotvínem a Solničkami
+  tonka: mezi Zářečím a Podmajáčím
+  slavek: mezi Sedlem a Táborem u Hlásky
+shop.kveta_bags.name: Fíčiny brašny
+# The first quest of somebody who walks: taken from Bohouš and handed in to him wherever he is.
+quest.letter_without_address:
+  name: Dopis bez adresy
+  summary: Posel Bohouš nosí už třetí týden dopis bez jména. Je na něm jen nakreslená ovce.
+  offer: 'Nosím ho třetí týden. Žádné jméno, žádná vesnice, jen nakreslená ovce. Zahodit dopis pošta neumí a já to neumím taky. Vezmi ho, prosím tě. Ovce patří na Vřesové návrší, tak začni u Zdeny. A nečti ho! Já to taky vydržel. Skoro.'
+  progress: 'Zdena stojí u kamene na Vřesovém návrší, Johana před domem v Rákosné. Bohouš chodí mezi Lipovcem, Návrším a Rákosnou, nejdéle stojí v noci v Lipovci.'
+  complete: 'Pro mě? Ale já poštu jen nosím! Počkej. „Zastav se na polévku. A nové boty máš hotové.“ To mi vlítlo něco do oka. Do obou. Tady máš a běž, než tě obejmu.'
+  say:
+    a: 'Tohle že je ovce? Ovce má čtyři nohy a nespěchá. Kdepak. Ale ten provázek znám, takhle utahuje uzly jen Johana v Rákosné. Zeptej se jí.'
+    b: 'To není ovce, to je Bohouš. V běhu. Ten dopis je jeho. Roznáší cizí radost a sám ještě žádnou nedostal. Jméno jsem vynechala schválně. Jinak by ho nesl sám sobě a ani by u toho nezastavil.'

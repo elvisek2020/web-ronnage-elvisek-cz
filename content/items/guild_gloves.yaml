@@ -5,6 +5,7 @@ type: armor
 slot: hands
 rarity: uncommon
 icon: gloves
+look: guild
 req_level: 6
 stats: { pdef: 3, matk: 3, mdef: 2, atk_speed_pct: 3 }
 price: 240

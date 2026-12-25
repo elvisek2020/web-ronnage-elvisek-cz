@@ -25,11 +25,17 @@ const PEOPLE = [
   'elder_ambroz',
   'farmer_vojta',
   'fishmonger_alois',
+  'gatherer_tonka',
+  'guard_dobromila',
+  'guard_kvido',
+  'guard_milada',
+  'guard_simon',
   'harbormaster_vavrinec',
   'innkeeper_matous',
   'keeper_prokop',
   'mayor_ctirad',
   'priestess_judita',
+  'salter_vilem',
   'smith_krystof',
   'trader_blazena',
   'trader_libuse',
@@ -38,11 +44,14 @@ const PEOPLE = [
 ];
 
 /**
- * The exception to the rule of the default camera (docs/milestones/M6.3.md §17.5): these two greet whoever
- * arrives, and everybody arrives from here (the passage of the north gate, the road from the town).
+ * The exception to the rule of the default camera (docs/milestones/M6.3.md §17.5): these greet whoever arrives, and
+ * everybody arrives from here (the passage of the north gate, the road from the town). M6.5: the two guards of Horní brána
+ * look over the road that comes from the north; those of the other two gates can show their faces.
  */
 const FACES_THE_WAY_IN: Readonly<Record<string, { x: number; z: number }>> = {
   'npc.captain_vendula': { x: 520, z: 1231 },
+  'npc.guard_dobromila': { x: 520, z: 1215 },
+  'npc.guard_simon': { x: 520, z: 1215 },
   'npc.keeper_prokop': { x: 700, z: 1405 },
 };
 
@@ -100,7 +109,7 @@ describe('texts of the coast', () => {
 });
 
 describe('people of the coast', () => {
-  it('are seventeen, all with a place, a question of their own and the same rows in every node', () => {
+  it('are twenty-three, all with a place, a question of their own and the same rows in every node', () => {
     const placed = bundle.zones[ZONE_ID]!.npcs.filter(({ z }) => z >= COAST_Z);
     expect(placed.map(({ npc }) => npc.slice('npc.'.length)).sort()).toEqual(PEOPLE);
     for (const { npc: id } of placed) {

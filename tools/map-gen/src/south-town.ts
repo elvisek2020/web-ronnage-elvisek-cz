@@ -1152,10 +1152,10 @@ export const BOATS: readonly {
 /** People and quest objects of stage 2: the ground here stays free and reachable (id: position). */
 export const SOUTH_NPC_POINTS: Readonly<Record<string, Point>> = {
   smith_krystof: { x: 499.5, z: 1318.5 },
-  armourer_marketa: { x: 541, z: 1319 },
-  alchemist_stela: { x: 498.5, z: 1294 },
+  armourer_marketa: { x: 518, z: 1331.5 },
+  alchemist_stela: { x: 490, z: 1305.3 },
   innkeeper_matous: { x: 541, z: 1298.5 },
-  trader_nela: { x: 528, z: 1296.5 },
+  trader_nela: { x: 517.5, z: 1262.5 },
   mayor_ctirad: { x: 505, z: 1291.5 },
   captain_vendula: { x: 523, z: 1239.5 },
   harbormaster_vavrinec: { x: 532, z: 1391.5 },
@@ -1164,6 +1164,14 @@ export const SOUTH_NPC_POINTS: Readonly<Record<string, Point>> = {
   boatman_ondra: { x: 516, z: 1434 },
   farmer_vojta: { x: 676, z: 1306.5 },
   keeper_prokop: { x: 705.5, z: 1421 },
+  // M6.5: the watch outside the three gates.
+  guard_simon: { x: 513.5, z: 1224.5 },
+  guard_dobromila: { x: 526.5, z: 1224.5 },
+  guard_kvido: { x: 426, z: 1302.3 },
+  guard_milada: { x: 621, z: 1303 },
+  // M6.5: first stops of those who walk (the other stops are in the zone file).
+  salter_vilem: { x: 500, z: 1308 },
+  gatherer_tonka: { x: 667, z: 1309 },
   ...WEST_NPC_POINTS,
   ...EAST_NPC_POINTS,
 };

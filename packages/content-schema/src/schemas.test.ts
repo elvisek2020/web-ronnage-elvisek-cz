@@ -105,6 +105,12 @@ describe('ItemSchema', () => {
     expect(issuePaths(ItemSchema.safeParse({ ...hide, visual: 'asset.staff' }))).toEqual([
       'visual',
     ]);
+    // M6.5: a family of clothes only for what the body wears.
+    expect(issuePaths(ItemSchema.safeParse({ ...hide, look: 'guild' }))).toEqual(['look']);
+    const worn = { ...hide, type: 'armor', stackable: false, look: 'guild' };
+    expect(issuePaths(ItemSchema.safeParse({ ...worn, slot: 'left_hand' }))).toEqual(['look']);
+    expect(ItemSchema.safeParse({ ...worn, slot: 'chest' }).success).toBe(true);
+    expect(ItemSchema.safeParse({ ...worn, slot: 'chest', look: 'Guild' }).success).toBe(false);
   });
 
   it('enforces type-specific fields', () => {

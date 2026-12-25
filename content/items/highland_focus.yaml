@@ -5,6 +5,7 @@ type: armor
 slot: left_hand
 rarity: uncommon
 icon: focus_orb
+visual: asset.highland_focus
 classes: [class.rune_mage]
 req_level: 14
 stats: { matk: 15, mdef: 7 }

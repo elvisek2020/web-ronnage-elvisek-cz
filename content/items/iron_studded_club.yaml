@@ -4,7 +4,7 @@ type: weapon
 slot: right_hand
 rarity: uncommon
 icon: club
-visual: asset.weapon_cudgel
+visual: asset.weapon_iron_studded_club
 classes: [class.warden]
 req_level: 3
 stats: { patk: 8 }

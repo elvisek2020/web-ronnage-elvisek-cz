@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: rare
 icon: robe
+look: beacon
 classes: [class.rune_mage]
 req_level: 18
 stats: { pdef: 14, matk: 9, mdef: 19, max_mp: 62 }

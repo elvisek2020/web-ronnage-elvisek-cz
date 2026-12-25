@@ -8,6 +8,7 @@ import type {
   GmResultMessage,
   SocialResultMessage,
 } from './chat';
+import type { ChestServerMessages } from './chest';
 import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from './events';
 import type { InventoryServerMessages } from './inventory';
 import type { HazardServerMessages } from './hazards';
@@ -31,6 +32,7 @@ import type {
   SkillApproachMessage,
 } from './skills';
 import type { SteerAckMessage } from './steer';
+import type { WalkerServerMessages } from './walkers';
 import type { PathRoute, RouteServerMessages } from './route';
 import type { SuperModeServerMessages } from './super-mode';
 
@@ -393,7 +395,9 @@ export interface ServerMessages
     HazardServerMessages,
     ServerPerfServerMessages,
     BotsServerMessages,
-    StaffMapServerMessages {
+    StaffMapServerMessages,
+    ChestServerMessages,
+    WalkerServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

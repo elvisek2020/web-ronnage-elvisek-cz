@@ -1,0 +1,712 @@
+=== a click on the chest: there, put a thing in, take one out
+> click the chest of the smith
+  send npc_interact {"npcId":"npc.smith","seq":1,"open":"chest"}
+  world.expectPath(1)
+  = windows: -; target: -
+> server path {"seq":1,"tick":1,"speed":9,"points":[30,40,60,22]}
+  people.setWalkingTo("npc.smith")
+  world.followPath([30,40,60,22], 9, 1, false, null)
+  = windows: -; target: -
+> the character stands at the smith
+  world.upsert player 7 {x:60,z:22}
+  audio.setSelfPosition(60, 22)
+  key in the world: npc.smith F
+  = windows: -; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  people.setWalkingTo(null)
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  key in the world: -
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: shop, chest; target: -
+> look at the head
+  reads: npc.smith.name npc.smith.role ui.chest.own_note ui.shop.purse 500
+  = windows: shop, chest; target: -
+> look at the tabs
+  reads: ui.chest.own ui.chest.used(2,12) ui.chest.shared ui.chest.used(1,12) ui.chest.bag ui.chest.used(2,40)
+  chosen: ui.chest.own ui.chest.used(2,12)
+  = windows: shop, chest; target: -
+> look at the chest
+  reads: ui.chest.sort 7
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.empty_pick ui.chest.empty_hint
+  = windows: shop, chest; target: -
+> look at the bag
+  reads: ui.chest.bag ui.chest.used(2,40) 3 5 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.chest.put_materials 1 ui.chest.fill_stacks 1
+  = windows: shop, chest; target: -
+> click the pelts
+  audio.ui("click")
+  = windows: shop, chest; target: -
+> look at the chest
+  reads: ui.chest.sort 7
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.to_own 5 item.pelt.name ui.inventory.rarity.common · ui.inventory.type.material − + ui.chest.half ui.chest.all ui.keybind.key.enter ui.chest.put 5×
+  chosen: ui.chest.all
+  = windows: shop, chest; target: -
+> look at the bag
+  reads: ui.chest.bag ui.chest.used(2,40) 3 5 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.chest.put_materials 1 ui.chest.fill_stacks 1
+  chosen: 5
+  = windows: shop, chest; target: -
+> key Minus (one less)
+  the key is taken
+  = windows: shop, chest; target: -
+> key Enter
+  send chest_put {"npcId":"npc.smith","chest":"own","lines":[{"instanceId":"00000000-0000-4000-8000-000000000002","qty":4}]}
+  the key is taken
+  = windows: shop, chest; target: -
+> a second press while it is on its way
+  audio.ui("click")
+  audio.ui("click")
+  = windows: shop, chest; target: -
+> server inventory_delta {"revision":2,"reason":"chest_put","upserted":[{"slot":"bag:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000002","qty":1}],"removed":[]}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(40) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: shop, chest; target: -
+> server chest_delta {"chest":"own","revision":4,"upserted":[{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":11}],"removed":[],"mine":true}
+  = windows: shop, chest; target: -
+> look at the chest
+  reads: ui.chest.sort 11
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.to_own item.pelt.name ui.inventory.rarity.common · ui.inventory.type.material ui.keybind.key.enter ui.chest.put
+  chosen: ui.chest.all
+  = windows: shop, chest; target: -
+> look at the bag
+  reads: ui.chest.bag ui.chest.used(2,40) 3 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.chest.put_materials 1 ui.chest.fill_stacks 1
+  chosen: 
+  = windows: shop, chest; target: -
+> right button on the club
+  = windows: shop, chest; target: -
+> 400 ms pass
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  send chest_take {"npcId":"npc.smith","chest":"own","lines":[{"instanceId":"00000000-0000-4000-8000-000000000020","qty":1}]}
+  hud room left of a window: 260px
+  = windows: shop, chest; target: -
+> server chest_rejected {"action":"take","reason":"bag_full","i18nKey":"error.chest.bag_full","params":{"missing":1}}
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.to_own item.pelt.name ui.inventory.rarity.common · ui.inventory.type.material error.chest.bag_full(1) ui.keybind.key.enter ui.chest.put
+  chosen: ui.chest.all
+  = windows: shop, chest; target: -
+> server chest_delta {"chest":"own","revision":5,"upserted":[],"removed":["chest:0"],"mine":false}
+  = windows: shop, chest; target: -
+> look at the chest
+  reads: ui.chest.sort 11
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.to_own item.pelt.name ui.inventory.rarity.common · ui.inventory.type.material ui.chest.changed_elsewhere ui.keybind.key.enter ui.chest.put
+  chosen: ui.chest.all
+  = windows: shop, chest; target: -
+> look at the bag
+  reads: ui.chest.bag ui.chest.used(2,40) 3 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.chest.put_materials 1 ui.chest.fill_stacks 1
+  chosen: 
+  = windows: shop, chest; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  key in the world: npc.smith F
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* resize storage unhandledrejection wheel wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 5, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -
+
+=== the shared chest: money, sorting, too low a level
+> click the chest of the smith
+  send npc_interact {"npcId":"npc.smith","seq":1,"open":"chest"}
+  world.expectPath(1)
+  = windows: -; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":6}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: shop, chest; target: -
+> button [data-tab="shared"]
+  audio.ui("click")
+  = windows: shop, chest; target: -
+> look at the chest
+  reads: ui.chest.sort error.chest.level_too_low(6) 9 ui.chest.gold 250
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.empty_pick ui.chest.empty_hint
+  = windows: shop, chest; target: -
+> look at the bag
+  reads: ui.chest.bag ui.chest.used(2,40) 3 5 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.chest.put_materials 1 ui.chest.fill_stacks 1
+  = windows: shop, chest; target: -
+> click the pelts of the bag
+  audio.ui("click")
+  = windows: shop, chest; target: -
+> key Enter
+  the key is taken
+  = windows: shop, chest; target: -
+> button [data-testid="chest-gold"]
+  audio.ui("click")
+  = windows: shop, chest; target: -
+> write 300
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: currency.gold.name ui.shop.in_purse 500 ui.chest.all ui.chest.in_chest 250 ui.chest.all − + ui.chest.from_level(6) ui.chest.take
+  = windows: shop, chest; target: -
+> write 200
+  = windows: shop, chest; target: -
+> button .deal-actions .rl-btn--ink
+  audio.ui("click")
+  send chest_take {"npcId":"npc.smith","chest":"shared","lines":[],"gold":200}
+  = windows: shop, chest; target: -
+> server inventory_delta {"revision":2,"reason":"chest_take","upserted":[],"removed":[],"currency":700}
+  = windows: shop, chest; target: -
+> server chest_delta {"chest":"shared","revision":9,"upserted":[],"removed":[],"currency":50,"mine":true}
+  audio.ui("coins")
+  = windows: shop, chest; target: -
+> look at the chest
+  reads: ui.chest.sort error.chest.level_too_low(6) 9 ui.chest.gold 50
+  chosen: ui.chest.gold 50
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: currency.gold.name ui.shop.in_purse 700 ui.chest.all ui.chest.in_chest 50 ui.chest.all − + ui.chest.from_level(6) ui.chest.take
+  = windows: shop, chest; target: -
+> look at the bag
+  reads: ui.chest.bag ui.chest.used(2,40) 3 5 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.chest.put_materials 1 ui.chest.fill_stacks 1
+  = windows: shop, chest; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  = windows: shop, chest; target: -
+> look at the leaf at level 5
+  reads: currency.gold.name ui.shop.in_purse 700 ui.chest.all ui.chest.in_chest 50 ui.chest.all − + ui.chest.gold_none ui.chest.take
+  = windows: shop, chest; target: -
+> button [data-testid="chest-materials"]
+  audio.ui("click")
+  = windows: shop, chest; target: -
+> 8500 ms pass (nobody answers)
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  send chest_put {"npcId":"npc.smith","chest":"shared","lines":[{"instanceId":"00000000-0000-4000-8000-000000000002","qty":5}]}
+  http PUT /api/settings tracking
+  hud area: -
+  hud room left of a window: 260px
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: currency.gold.name ui.shop.in_purse 700 ui.chest.all ui.chest.in_chest 50 ui.chest.all − + ui.chest.no_answer ui.chest.gold_none ui.chest.take
+  = windows: shop, chest; target: -
+
+=== dragging: over to a place, to a tab, over the bar, a window that goes meanwhile
+> click the chest of the smith
+  send npc_interact {"npcId":"npc.smith","seq":1,"open":"chest"}
+  world.expectPath(1)
+  = windows: -; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: shop, chest; target: -
+> lift the club of the chest
+  hud in the hand: ?
+  = windows: shop, chest; target: -
+> over the bar
+  hud in the hand: -
+  = windows: shop, chest; target: -
+> 300 ms pass
+  world.setLabelOccluders([{left:260,top:90,right:1180,bottom:790}])
+  hud room left of a window: 260px
+  = windows: shop, chest; target: -
+> lift the club of the chest
+  hud in the hand: ?
+  = windows: shop, chest; target: -
+> let it go on a free place of the bag
+  send chest_take {"npcId":"npc.smith","chest":"own","lines":[{"instanceId":"00000000-0000-4000-8000-000000000020","qty":1,"to":"bag:5"}]}
+  hud in the hand: -
+  = windows: shop, chest; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":4,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  = windows: shop, chest; target: -
+> 400 ms pass
+  = windows: shop, chest; target: -
+> lift the draughts of the bag
+  hud in the hand: ?
+  = windows: shop, chest; target: -
+> let them go on the tab of the shared chest
+  send chest_put {"npcId":"npc.smith","chest":"shared","lines":[{"instanceId":"00000000-0000-4000-8000-000000000001","qty":3}]}
+  hud in the hand: -
+  = windows: shop, chest; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":9,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  = windows: shop, chest; target: -
+> 400 ms pass
+  http PUT /api/settings tracking
+  = windows: shop, chest; target: -
+> lift the pelts of the shared chest
+  hud in the hand: ?
+  = windows: shop, chest; target: -
+> let them go two places further
+  send chest_move {"npcId":"npc.smith","chest":"shared","from":"chest:0","to":"chest:2"}
+  hud in the hand: -
+  = windows: shop, chest; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":10,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  = windows: shop, chest; target: -
+> lift the draughts of the bag
+  hud in the hand: ?
+  = windows: shop, chest; target: -
+> key Escape (the drag)
+  the key is taken
+  hud in the hand: -
+  = windows: shop, chest; target: -
+> let go
+  = windows: shop, chest; target: -
+> lift the draughts of the bag
+  hud in the hand: ?
+  = windows: shop, chest; target: -
+> server npc_closed {"npcId":"npc.smith","reason":"attacked"}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  notice ui.npc.interrupted
+  hud toast: ui.npc.interrupted
+  hud in the hand: -
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> let go
+  = windows: -; target: -
+> 300 ms pass
+  world.setLabelOccluders([])
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+
+=== keys: search, arrows, the bag, Esc
+> click the chest of the smith
+  send npc_interact {"npcId":"npc.smith","seq":1,"open":"chest"}
+  world.expectPath(1)
+  = windows: -; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: shop, chest; target: -
+> into the search
+  = windows: shop, chest; target: -
+> key KeyF (a letter)
+  = windows: shop, chest; target: -
+> write „pel“
+  = windows: shop, chest; target: -
+> look at the tabs
+  reads: ui.chest.own 1 ui.chest.shared 1 ui.chest.bag 1
+  chosen: ui.chest.own 1
+  = windows: shop, chest; target: -
+> key Enter (the first one found)
+  the key is taken
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.to_bag 7 item.pelt.name ui.inventory.rarity.common · ui.inventory.type.material − + ui.chest.half ui.chest.all ui.keybind.key.enter ui.chest.take 7×
+  chosen: ui.chest.all
+  = windows: shop, chest; target: -
+> key ArrowRight (over to the bag)
+  the key is taken
+  = windows: shop, chest; target: -
+> key ArrowRight
+  the key is taken
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.to_own 5 item.pelt.name ui.inventory.rarity.common · ui.inventory.type.material − + ui.chest.half ui.chest.all ui.keybind.key.enter ui.chest.put 5×
+  chosen: ui.chest.all
+  = windows: shop, chest; target: -
+> key KeyF
+  the key is taken
+  = windows: shop, chest; target: -
+> key Digit1 (the bar)
+  notice error.skill_no_target
+  hud toast: error.skill_no_target
+  = windows: shop, chest; target: -
+> key Escape (the search)
+  the key is taken
+  = windows: shop, chest; target: -
+> key Escape (the window)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> server npc_closed {"npcId":"npc.smith","reason":"ended"}
+  = windows: -; target: -
+
+=== the chests cannot be read: straight away, then from the talk
+> click the chest of the smith
+  send npc_interact {"npcId":"npc.smith","seq":1,"open":"chest"}
+  world.expectPath(1)
+  = windows: -; target: -
+> server chest_rejected {"action":"open","reason":"failed","i18nKey":"error.chest.failed"}
+  notice error.chest.failed
+  send npc_close {}
+  hud toast: error.chest.failed
+  = windows: -; target: -
+> click the reeve
+  send npc_interact {"npcId":"npc.reeve","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.reeve","node":"start","textKey":"npc_text.npc.reeve.start","options":[{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.reeve", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.reeve")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> server chest_rejected {"action":"open","reason":"failed","i18nKey":"error.chest.failed"}
+  notice error.chest.failed
+  = windows: dialogue; target: -
+
+=== the fourth tab of the talk: the key 4, and out like from the shop
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"chest","kind":"chest","textKey":"ui.npc.option.chest"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> look at the tabs
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 4 ui.npc.tab.chest ui.keybind.key.escape ui.npc.tab.leave
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> key Digit4 („Úschova“)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"chest"}
+  the key is taken
+  = windows: dialogue; target: -
+> look at the window
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 4 ui.npc.tab.chest ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start ui.npc.open_chest ui.npc.open_chest_note F npc_text.npc.smith.start
+  chosen: 4 ui.npc.tab.chest
+  = windows: dialogue; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  world.setViewShift({x:0,y:0}, false)
+  hud scrim: is-on
+  hud room left of a window: 320px
+  = windows: shop, chest; target: -
+> key Digit4 (the bar)
+  send skill_use {"skillId":"skill.ward_rune"}
+  = windows: shop, chest; target: -
+> key KeyF
+  the key is taken
+  = windows: shop, chest; target: -
+> key Escape (the chests and the talk)
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> server npc_closed {"npcId":"npc.smith","reason":"ended"}
+  = windows: -; target: -
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":2}
+  world.expectPath(2)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"trade","kind":"shop","textKey":"npc_text.trade"},{"id":"ask","kind":"goto","textKey":"npc_text.ask"},{"id":"chest","kind":"chest","textKey":"ui.npc.option.chest"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> look at it begins on „Úkoly“ again
+  reads: 1 ui.npc.tab.quests 1 ui.npc.waiting(1) 2 ui.npc.tab.shop 3 ui.npc.tab.ask 4 ui.npc.tab.chest ui.keybind.key.escape ui.npc.tab.leave
+  chosen: 1 ui.npc.tab.quests 1 ui.npc.waiting(1)
+  = windows: dialogue; target: -
+> a tap on „Úschova“
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"chest"}
+  = windows: dialogue; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  world.setViewShift({x:0,y:0}, false)
+  hud scrim: is-on
+  hud room left of a window: 320px
+  = windows: shop, chest; target: -
+> button .chest-window .rl-close
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+> server npc_closed {"npcId":"npc.smith","reason":"ended"}
+  = windows: -; target: -
+
+=== a keeper without a shop: 2 is grey, 4 the chests
+> click the smith
+  send npc_interact {"npcId":"npc.smith","seq":1}
+  world.expectPath(1)
+  = windows: -; target: -
+> server npc_dialogue {"npcId":"npc.smith","node":"start","textKey":"npc_text.npc.smith.start","options":[{"id":"chest","kind":"chest","textKey":"ui.npc.option.chest"},{"id":"bye","kind":"end","textKey":"npc_text.bye"}]}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: dialogue; target: -
+> look at it begins on „Úschova“
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask 4 ui.npc.tab.chest ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start ui.npc.open_chest ui.npc.open_chest_note F npc_text.npc.smith.start
+  chosen: 4 ui.npc.tab.chest
+  = windows: dialogue; target: -
+> key Digit2 (he has no shop)
+  the key is taken
+  = windows: dialogue; target: -
+> key KeyF (at once)
+  the key is taken
+  = windows: dialogue; target: -
+> 300 ms pass (it is read)
+  world.setLabelOccluders([{left:320,top:540,right:1120,bottom:840}])
+  world.setViewShift({x:0,y:98}, false)
+  hud scrim: is-on is-lit
+  hud room left of a window: 320px raised
+  = windows: dialogue; target: -
+> key KeyF (the one big button)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"chest"}
+  the key is taken
+  = windows: dialogue; target: -
+> server chest_rejected {"action":"open","reason":"failed","i18nKey":"error.chest.failed"}
+  notice error.chest.failed
+  hud toast: error.chest.failed
+  = windows: dialogue; target: -
+> look at he still stands there
+  reads: 1 ui.npc.tab.quests 2 ui.npc.tab.shop 3 ui.npc.tab.ask 4 ui.npc.tab.chest ui.keybind.key.escape ui.npc.tab.leave npc.smith.name npc.smith.role npc_text.npc.smith.start ui.npc.open_chest ui.npc.open_chest_note F npc_text.npc.smith.start
+  chosen: 4 ui.npc.tab.chest
+  = windows: dialogue; target: -
+> key Digit4 (at once: this was an answer)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"chest"}
+  the key is taken
+  = windows: dialogue; target: -
+> key Digit4 (again: now the rows wait for one)
+  audio.ui("click")
+  the key is taken
+  = windows: dialogue; target: -
+> 1500 ms pass
+  = windows: dialogue; target: -
+> key Digit1 (grey)
+  the key is taken
+  = windows: dialogue; target: -
+> key Digit4 (once more)
+  audio.ui("click")
+  send npc_choose {"npcId":"npc.smith","node":"start","option":"chest"}
+  the key is taken
+  = windows: dialogue; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  world.setViewShift({x:0,y:0}, false)
+  hud scrim: is-on
+  hud room left of a window: 320px
+  = windows: shop, chest; target: -
+> key Escape
+  send npc_close {}
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  the key is taken
+  hud scrim: -
+  hud chat: -
+  = windows: -; target: -
+
+=== the end of the room with a move under way
+> click the chest of the smith
+  send npc_interact {"npcId":"npc.smith","seq":1,"open":"chest"}
+  world.expectPath(1)
+  = windows: -; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: shop, chest; target: -
+> double click on the club
+  audio.ui("click")
+  audio.ui("click")
+  send chest_take {"npcId":"npc.smith","chest":"own","lines":[{"instanceId":"00000000-0000-4000-8000-000000000020","qty":1}]}
+  = windows: shop, chest; target: -
+> it is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  hud notice: error.server_unavailable
+  hud area: -
+  hud scrim: -
+  hud chat: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> 1500 ms pass
+  join zone {"protocolVersion":11,"accessToken":"token","characterId":"00000000-0000-4000-8000-0000000000c1","resume":true,"contentHash":"content"}
+  world.clearPlayers()
+  world.setTarget(null)
+  world.cover(4)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  http PUT /api/settings tracking
+  hud notice: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: welcome and self
+  world.placeZone(<zone.trace>)
+  world.setPlayerSpeed(5)
+  world.setTickRate(10)
+  audio.setZone(<zone.trace>, null)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  world.setDiscoveredWaystoneIds({"far","near"})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  world.upsert player 7 {id:7,name:"Trace",classId:"class.trace",x:30,z:40,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:0}
+  audio.setSelfPosition(30, 40)
+  world.upsert mob 21 {id:21,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:32,z:40,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 22 {id:22,templateId:"mob.wolf",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:60,z:60,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:7,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert player 8 {id:8,name:"Player8",classId:"class.trace",x:34,z:44,heading:0,moving:false,level:5,hpPct:100,dead:false,sitting:false,appearance:"",weapon:"",offhand:"",casting:"",castMs:0,targetId:21}
+  world.upsert drop 31 {id:31,itemId:"item.pelt",nameKey:"item.pelt.name",rarity:"common",qty:1,x:80,z:60,ownerId:7,isProtected:true,expiring:false}
+  world.setCollisionGrid(<grid 400x400>)
+  world.setZoneScene(<map.trace>, <grid 400x400>)
+  audio.setZone(<zone.trace>, <map.trace>)
+  hud run: ui.run.running
+  = windows: -; target: -
+> the picture is complete
+  = windows: -; target: -
+> click the chest of the smith
+  send npc_interact {"npcId":"npc.smith","seq":2,"open":"chest"}
+  world.expectPath(2)
+  = windows: -; target: -
+> server chest_open {"npcId":"npc.smith","own":{"slots":12,"revision":3,"currency":0,"items":[{"slot":"chest:0","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000020","qty":1},{"slot":"chest:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000021","qty":7}]},"shared":{"slots":12,"revision":8,"currency":250,"items":[{"slot":"chest:0","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000022","qty":9}]},"sharedPutLevel":5}
+  audio.ui("menu_open")
+  people.setTalking("npc.smith", true)
+  people.setPlatesHidden(true)
+  world.setTalk("npc.smith")
+  hud scrim: is-on
+  hud chat: chat--covered
+  = windows: shop, chest; target: -
+> look at the chest
+  reads: ui.chest.sort 7
+  = windows: shop, chest; target: -
+> look at the leaf
+  reads: ui.chest.empty_pick ui.chest.empty_hint
+  = windows: shop, chest; target: -
+> look at the bag
+  reads: ui.chest.bag ui.chest.used(2,40) 3 5 ui.shop.worn_row ui.inventory.slot.right_hand: item.club.name ui.inventory.slot.left_hand: ui.inventory.empty_slot ui.inventory.slot.head: ui.inventory.empty_slot ui.inventory.slot.chest: ui.inventory.empty_slot ui.inventory.slot.hands: ui.inventory.empty_slot ui.inventory.slot.legs: ui.inventory.empty_slot ui.inventory.slot.feet: ui.inventory.empty_slot ui.chest.put_materials 1 ui.chest.fill_stacks 1
+  = windows: shop, chest; target: -
+> button [data-testid="hud-menu-button"]
+  audio.ui("menu_open")
+  = windows: shop, chest, menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  chests.setRules(null)
+  people.setTalking("npc.smith", false)
+  people.setPlatesHidden(false)
+  world.setTalk(null)
+  audio.ui("menu_close")
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room2 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  hud screen: screen screen--lobby
+  hud tracker: -
+  hud scrim: -
+  hud chat: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -

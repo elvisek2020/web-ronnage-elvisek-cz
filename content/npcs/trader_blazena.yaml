@@ -25,3 +25,5 @@ idle: stand
 kit: wagon
 dialogue: dialogue.trader_blazena
 shop: shop.salt_trader
+# M6.5 (ADR 0083): keeps the chests; such a person never walks.
+chest: true

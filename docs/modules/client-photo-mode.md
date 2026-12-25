@@ -21,12 +21,13 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 | Parametry    | `render/photo/photo-params.ts` – `parsePhotoParams`, `PhotoParams`, `PhotoReadiness`, `globalThis.__ronnagePhoto`                                                |
 | Záběry       | `render/photo/views.ts` – `PHOTO_VIEWS` (10 posuzovaných záběrů M6.2 §17, 15 záběrů pobřeží M6.3 §12, 12 M6.4 §14)                                               |
 | Režim        | `render/photo/photo-mode.ts` – `startPhotoMode` (svět, kamera, postava, atlas, statistiky)                                                                       |
+| Oblečení     | `render/photo/photo-crowd.ts` (lidé pro `crowd=`); co kdo nosí, jde stejnou cestou jako ve hře (`PlayerSnapshot.worn`)                                           |
 | Připravenost | `render/photo/photo-readiness.ts` – `PhotoReadinessTracker`, `FpsWindow` (čisté)                                                                                 |
-| Testy        | `render/photo/photo-params.test.ts`, `render/photo/photo-readiness.test.ts`                                                                                      |
+| Testy        | `render/photo/photo-params.test.ts`, `photo-crowd.test.ts`, `photo-readiness.test.ts`                                                                            |
 
 ## Parametry URL
 
-`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&hold=&freeze=]`
+`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&hold=&worn=&weapon=&offhand=&class=&body=&hair=&crowd=&freeze=]`
 
 - `debug=photo` (i v seznamu, např. `debug=render,photo`) zapne režim.
 - `view` – předvolba z `views.ts`; ostatní parametry ji přepíší, bez `view` platí
@@ -44,10 +45,19 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - `figure=walk|idle|run` postaví postavu hráče (kód postav ze hry, modely podle kvality) na
   (x, z) čelem ve směru `look`; při chůzi a běhu jde a kamera ji sleduje. S postavou platí
   i pravidlo budov z M4.14 (`CameraRig.setWalls`) jako ve hře, bez ní si záběry drží kompozici.
+- `worn=<hlava>,<tělo>,<nohy>,<ruce>,<boty>` (M6.5) oblékne postavu do pěti předmětů, id bez předpony
+  (`worn=guild_helm,guild_armor,guild_leggings,guild_gloves,guild_boots`). Prázdné místo = prosté oblečení,
+  prázdná hlava = vlasy; bez `worn` má postava oblečení své třídy jako dosud. `weapon=` a `offhand=` = předměty v rukou
+  (nové modely M6.5), `class=rune_mage` = třída, `body=`, `hair=`, `beard=`, `skin=`,
+  `hair_color=`, `outfit_color=` = vzhled. Kterýkoli z těchto parametrů postaví stojící postavu, i když chybí `figure`.
+  `turn=<stupně>` ji otočí proti směru kamery (180 = tváří k ní).
+- `crowd=<n>` (M6.5, nejvýš 200) = tolik lidí kolem postavy, každý v jiné směsi oblečení, vždy stejní. S `figure=walk|run`
+  chodí dokola (postavě dej `hold=1`, jinak s kamerou odejde). Animace a stíny se jim přidělují jako ve hře, takže se na nich dá měřit.
 - `quest=<objekt>` a `point=<n>` (M6.1): předmět úkolu na všech svých místech, kamera na daném bodě.
 - `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
   udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají
-  přednost), `talk=1` ho nechá mluvit. Jmenovky v záběru nejsou.
+  přednost), `talk=1` ho nechá mluvit. Jmenovky v záběru nejsou. Kdo chodí (M6.5), je tam, kde ho má hodina `time`; jakmile je scéna hotová, vyrazí a kamera jde s ním
+  (s vlastním `x` zůstane stát). Bez `freeze=1`, jinak se nehne.
 - `hold=1` (M6.3) nechá jdoucí nebo běžící postavu na místě, jen přehrává animaci. Předvolby
   `kotvin_street` a `kotvin_lane` ho mají zapnuté: bez něj postava odešla podle doby načítání až za
   město. `road_walk` zůstává jako dřív.

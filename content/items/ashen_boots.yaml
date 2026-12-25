@@ -5,6 +5,7 @@ type: armor
 slot: feet
 rarity: epic
 icon: boots
+look: ashen
 req_level: 16
 stats: { pdef: 11, mdef: 5, max_hp: 25 }
 price: 1925

@@ -42,6 +42,7 @@
   figure.window.setActive(false)
   audio.ui("menu_close")
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:0}, false)
   audio.ui("menu_open")
@@ -55,6 +56,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   http PUT /api/settings tracking
@@ -162,6 +164,7 @@
   figure.window.setActive(false)
   audio.ui("menu_close")
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -178,6 +181,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -238,7 +242,7 @@
   audio.ui("menu_open")
   world.setViewShift({x:100,y:0}, false)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   hud room left of a window: 720px
   hud buttons: character
@@ -277,6 +281,7 @@
 === skills, then quests
 > key KeyJ (quests)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -289,6 +294,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   http PUT /api/settings tracking
@@ -388,6 +394,7 @@
 === skills, then fame
 > click the totem
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -403,6 +410,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -454,11 +462,12 @@
 > key KeyC (character)
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   audio.ui("menu_open")
   world.setViewShift({x:100,y:0}, false)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   hud scrim: -
   hud chat: -
@@ -484,6 +493,7 @@
 > key KeyK (skill book)
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setLabelOccluders([])
   hud scrim: -
@@ -505,6 +515,7 @@
 > key KeyJ (quests)
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   world.setLabelOccluders([])
@@ -533,6 +544,7 @@
   audio.ui("menu_open")
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   people.setTalking("npc.reeve", true)
   people.setPlatesHidden(true)
@@ -574,6 +586,7 @@
   audio.ui("menu_open")
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   people.setTalking("npc.smith", true)
   people.setPlatesHidden(true)
@@ -614,9 +627,11 @@
 > click the totem
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:260}, false)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   world.lookAt({index:0,x:40,z:20})
@@ -630,6 +645,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -659,6 +675,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   world.setLabelOccluders([])
@@ -681,6 +698,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   world.setLabelOccluders([])
@@ -702,7 +720,7 @@
   key in the world: totem 0
   http PUT /api/settings tracking
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   hud scrim: -
   hud chat: -
@@ -758,6 +776,7 @@
   audio.ui("menu_close")
   world.setViewShift({x:0,y:0}, false)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -771,6 +790,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   world.setLabelOccluders([])
@@ -857,6 +877,7 @@
   audio.ui("menu_close")
   world.setViewShift({x:0,y:260}, false)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   world.lookAt({index:0,x:40,z:20})
@@ -870,6 +891,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -943,7 +965,7 @@
   world.setViewShift({x:100,y:0}, false)
   key in the world: totem 0
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   hud scrim: -
   hud chat: -
@@ -995,6 +1017,7 @@
   world.setTalk(null)
   audio.ui("menu_close")
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -1006,6 +1029,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   world.setLabelOccluders([])
@@ -1100,6 +1124,7 @@
   audio.ui("menu_close")
   world.setViewShift({x:0,y:260}, false)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   world.lookAt({index:0,x:40,z:20})
@@ -1111,6 +1136,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -1172,13 +1198,14 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   audio.ui("menu_open")
   world.setViewShift({x:100,y:0}, false)
   key in the world: totem 0
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
   hud scrim: -
   hud chat: -
@@ -1205,6 +1232,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   key in the world: totem 0
@@ -1229,9 +1257,11 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   audio.ui("menu_open")
   the key is taken
@@ -1243,6 +1273,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   http PUT /api/settings tracking
@@ -1267,6 +1298,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   people.setTalking("npc.reeve", true)
@@ -1308,6 +1340,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   people.setTalking("npc.smith", true)
@@ -1350,6 +1383,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -1378,6 +1412,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -1400,6 +1435,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken

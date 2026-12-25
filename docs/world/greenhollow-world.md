@@ -450,13 +450,27 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
 | U Hlásky    | 16–20  | velitelka Drahomíra (velí táboru), zbrojířka Jitka (zbraně a zbroj), zásobovač Oldřich (lektvary)                                |
 
 - **M6.1 přidalo čtyři lidi bez obchodu**, kteří zadávají úkoly:
-  - **rychtář Matěj** (Lipovec, vedle tržiště): ustaraný a laskavý. Rok zavírá bránu před něčím, čemu nerozumí.
+  - **rychtář Matěj** (Lipovec, u studny na tržišti): ustaraný a laskavý. Rok zavírá bránu před něčím, čemu nerozumí.
     Začíná u něj i končí hlavní příběh.
   - **strážný Hynek** (Lipovec, východní brána): suchý humor a bolavé nohy.
   - **včelařka Miluna** (Medová louka, mimo hradby): tichá, mluví pomalu a poslouchá včely.
   - **hejtman Rostislav** (Sedlo): voják, který má hradbu plnou děr a radši hlásí než naříká.
 - Po hlavním příběhu Matěj, Hynek, Miluna, Rostislav, Vesna, Alžběta, Zdena, Otylie, Johana, Zdislav a Drahomíra
   zdraví jinak (uzel `after`, podmínka `quest_done: quest.ninth_voice`).
+- **M6.5 přidalo stráže** (role `guard`, bez obchodu a bez úkolů). Každá zná cestu a má jeden vlastní vtip:
+  - **strážná Bára** (Lipovec, před branou): přísná a stručná, hlídá trávu a most a Hynkovi nevěří ani klid,
+  - **voják Přibík** a **voják Jaroš** (Sedlo, severní cesta): Přibík hlídá „nic“ a bere to vážně, Jaroš počítá prapor za pátého muže,
+  - **voják Hanuš** a **vojačka Běla** (tábor U Hlásky, západ): Hanuš má vždycky zrovna hlídku, Běla dupe na jiskry.
+    Stráže **nebojují a nikoho nechrání**, žádný text to nesmí slibovat.
+- **M6.5 přidalo i lidi, kteří chodí** (jízdní řád a pravidla: [walkers.md](../modules/walkers.md)). Na cestě mají jinou větu (`road`) než na zastávce:
+  - **formanka Květa** a oslice **Fíka** (Lipovec – Smolná huť): suchá, o Fíce mluví jako o starší společnici. Vůz prodala, protože ho Fíka odmítala tahat.
+    Prodává z brašen kdekoli, i na cestě,
+  - **posel Bohouš** (Lipovec – Návrší – Rákosná): rychlý, o půl věty napřed. Poštu všem nosí a sám žádnou nedostal, až přišel **Dopis bez adresy** (kapitola 10.1),
+  - **voják Slávek** a za ním mlčenlivý **Tomeš** (Sedlo – Tábor u Hlásky, ve dne v noci): počítá kroky a pokaždé se splete. Nikoho nevodí ani nechrání a sám to řekne,
+  - Vilém a Tonka z pobřeží jsou v kapitole 17.6.
+- **Kde kdo stojí (M6.5):** u svého domu nebo věci, ne všichni na tržišti. V Lipovci má kovář Radim dům na jihozápadě, Božena, Vesna
+  a Hedvika řadu domů na severu, Matěj je u studny a Alžběta u kamene. Stánky obsluhují dva lidé beze jména. V Rákosné vaří Dorota u ohniště,
+  v táboře má Oldřich jižní stan.
 - **M6.3 přidalo třináct lidí v Kotvíně a okolí, M6.4 čtyři ve Slaniskách a na Vraních útesech**, jsou v kapitole 17.6.
 - M6.4: Vít vypráví o svém kameni, Oldřich o Popelném průsmyku a o Zoře z Podmajáčí.
 - Alžběta a Drahomíra neprodávají, zato radí: jak fungují kameny, kam se vydat a co čeká v pustině.
@@ -471,7 +485,8 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
    (`&hub` / `*hub`), obchod první, konec bez podmínky,
 3. místo v zóně `npcs: { npc, x, z, face }`,
 4. texty `npc.<jméno>.name`, `.role` a `npc_text.<jméno>.*` (promluva nejvýš 240 znaků),
-5. obchodník ještě `content/shops/<jméno>.yaml` a `shop.<jméno>.name` (čí a co, nejvýš 28 znaků).
+5. obchodník ještě `content/shops/<jméno>.yaml` a `shop.<jméno>.name` (čí a co, nejvýš 28 znaků),
+6. kdo chodí, má místo jednoho místa trasu: návod je ve [walkers.md](../modules/walkers.md#jak-přidat-člověka-který-chodí).
 
 Zbytek ohlídá `pnpm content:check` (volné místo, odstupy, pokrytí osad, graf rozhovoru, sortiment).
 
@@ -743,7 +758,7 @@ a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další t
 | 5   | Kruh a oblouk         | skály, mohyly  | 13–15  | klíč se naladí a oblouk ukáže, co se děje v Kotli        |
 | 6   | Devátý hlas           | pustina        | 16–19  | maják svítí, oheň usíná, zpráva se vrací domů do Lipovce |
 
-K 24 hlavním úkolům patří 40 vedlejších a pět míst s denními zakázkami: Matěj (Lipovec), Jarmil (Smolná huť), Johana (Rákosná),
+K 24 hlavním úkolům patří 41 vedlejších a pět míst s denními zakázkami: Matěj (Lipovec), Jarmil (Smolná huť), Johana (Rákosná),
 Rostislav (Sedlo) a Drahomíra (U Hlásky). Hlavní příběh nikdy nečeká na vzácného tvora, skupinu ani jiného hráče.
 
 **Jak mluví zadavatelé** (jeden člověk = jeden hlas):
@@ -753,7 +768,11 @@ Rostislav (Sedlo) a Drahomíra (U Hlásky). Hlavní příběh nikdy nečeká na 
 - Johana mluví krátce a rozhodně, k jelenovi s úctou. Tadeáš má průšvihy a směje se jim.
 - Vít všechno poslouchá. Otylie je drsně laskavá a mluví s věcmi, které nikdo jiný nevidí.
 - Bořek šetří slovy a lituje zvířat. Zdislav je roztržitý učenec, zapisuje úplně všechno.
+- Bohouš mluví rychleji, než chodí, a dojme se jen jednou.
 - Havel a Ctibor jsou vojáci od řemesla. Drahomíra velí, nechválí nahlas a záleží jí na lidech. Oldřich počítá vozy.
+
+**Dopis bez adresy** (vedlejší, od úrovně 6, `cs.people.yaml`) je jediný úkol od člověka, který chodí: Bohouš nosí třetí týden dopis, na kterém je jen nakreslená
+„ovce“. Zdena pozná Johanin uzel na provázku a Johana přizná, že na obálce je Bohouš v běhu a dopis je jeho. Kdo úkol splnil, může se Bohouše zeptat na další poštu.
 
 **Pravidla textů:**
 
@@ -1115,7 +1134,8 @@ nikdo nikdy nezvedl. Žije ze soli, ryb a lodí, které nepřivážejí zprávy 
 - **Brány:** Horní (sever, soutěska), Solná (západ), Říční (východ, most do Zářečí). K moři je město
   otevřené: Nábřeží se třemi moly, jeřáb, sítě, čluny a plachetnice na kotvách.
 - **Náměstí:** radnice s věží, hostinec U Zlaté kotvy, kovárna, zbrojnice, alchymistka, deset stánků,
-  cestovní kámen a bod oživení. Od kamene je ke každému obchodu nejvýš 45 m chůze.
+  cestovní kámen a bod oživení. Od kamene je ke každému obchodu kolem něj nejvýš 45 m chůze. Od M6.5 tu stojí jen starosta, kovář
+  a hostinský, ostatní obchodníci jsou v ulicích, které na náměstí vedou.
 - **Svatyně Světlé kotvy** se zahradou lamp rozsvěcí světlo za každého, kdo se nevrátil z moře.
 - **Zahrady u Valů:** park pod severovýchodní hradbou. Dvorky mezi domy mají stromy, záhony a kůlny.
 - **Zářečí:** osm přízemních domů se zahradami a sadem za kamenným mostem přes Stříbrnici.
@@ -1139,17 +1159,17 @@ v Kotvíně. Kameny Vraní útesy a Rákosná jih bod oživení nemají.
 
 ### 17.6 Lidé a jejich hlasy
 
-Sedmnáct lidí, každý s vlastní otázkou a jedním hlasem. Doma se dívají na jihovýchod, tedy do
+Dvacet tři lidí, každý s vlastní otázkou a jedním hlasem. Doma se dívají na jihovýchod, tedy do
 výchozí kamery. Kdo přidá řádek textu, ať ho nejdřív přečte nahlas tímhle hlasem:
 
 | Kdo                       | Kde                       | Co dělá                              | Jak mluví                                                                  |
 | ------------------------- | ------------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
 | Starosta Ctirad           | před radnicí              | vede město, úkol                     | důstojně, a pak se sám shodí; kotvu zkoušel zvednout dvakrát, proto ta hůl |
 | Kovář Kryštof             | kovárna, západ náměstí    | zbraně                               | krátké věty, suché vtipy o řemesle                                         |
-| Platnéřka Markéta         | zbrojnice, východ náměstí | zbroj a štíty                        | přesně a přísně, nepřítel číslo jedna je rez                               |
-| Alchymistka Stela         | západ náměstí             | lektvary                             | věcně s kapkou jedu, kapitánům nevěří                                      |
+| Platnéřka Markéta         | ulice k přístavu          | zbroj a štíty                        | přesně a přísně, nepřítel číslo jedna je rez                               |
+| Alchymistka Stela         | za rohem svého domu       | lektvary                             | věcně s kapkou jedu, kapitánům nevěří                                      |
 | Hostinský Matouš          | U Zlaté kotvy             | jídlo, pití a drby                   | hlučně, vesele, a všechno rovnou prozradí                                  |
-| Obchodnice Nela           | sever náměstí             | boty, rukavice, nohavice             | rychle a prakticky, vidí lidi podle bot                                    |
+| Obchodnice Nela           | ulice k Horní bráně       | boty, rukavice, nohavice             | rychle a prakticky, vidí lidi podle bot                                    |
 | Kapitánka Vendula         | strážnice u Horní brány   | velí stráži, úkol                    | hlášení, stručně, bez velkých slov; o svých lidech s láskou                |
 | Kněžka Judita             | svatyně Světlé kotvy      | lucerny za ztracené, úkol            | tiše a klidně, nikdy nestraší                                              |
 | Správce přístavu Vavřinec | přístavní správa, nábřeží | tabule denních zakázek               | úředně; loď, racek, všechno je řádek v knize                               |
@@ -1161,6 +1181,12 @@ výchozí kamery. Kdo přidá řádek textu, ať ho nejdřív přečte nahlas t�
 | Stařešina Ambrož          | Solničky                  | úkol                                 | čeká a má na to čas; moudrost odmítá, jen je nejstarší                     |
 | Rybářka Zora              | Podmajáčí                 | bedna se zbožím, úkol                | stručně a otužile, vítr nebere na vědomí                                   |
 | Poutnice Libuše           | u kamene na útesech       | ranec se zbožím                      | zvídavě a klidně, zlehčuje sama sebe                                       |
+| Strážný Šimon             | před Horní branou         | stráž, ukáže, kde co je              | mluví rád a hodně, vítá každého stejnou větou                              |
+| Strážná Dobromila         | před Horní branou         | stráž, pošle za zakázkami            | rychle a suše, Šimona opravuje                                             |
+| Strážný Kvido             | před Solnou branou        | stráž                                | klidně, nejradši hlídal sesuv, protože nespěchal                           |
+| Strážná Milada            | u mostu před Říční branou | stráž                                | vesele a skromně, „víc toho hlídat neumím“                                 |
+| Nosič Vilém               | Kotvín – Solničky, chodí  | nosí sůl                             | naříká s potěšením, rovina je nejhorší, protože není na co nadávat         |
+| Sběračka Tonka            | Zářečí – Podmajáčí, chodí | sbírá, co moře vyhodí                | mladě a nadšeně, nálezům dává jména (kbelík je Hubert)                     |
 
 Vojta, Prokop, Ambrož a Zora zdraví po svém úkolu jinak (uzel `after`). Alžběta v Lipovci má čtvrtou otázku: proč každý zná
 kámen v Kotvíně.

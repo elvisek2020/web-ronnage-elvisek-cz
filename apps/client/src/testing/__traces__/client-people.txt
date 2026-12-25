@@ -29,6 +29,7 @@
   = windows: -; target: -
 > key KeyF
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")

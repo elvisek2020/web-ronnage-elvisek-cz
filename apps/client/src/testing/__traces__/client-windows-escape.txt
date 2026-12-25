@@ -38,6 +38,7 @@
 > key Escape
   audio.ui("menu_close")
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   the key is taken
   hud scrim: -
@@ -109,6 +110,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -298,7 +300,7 @@
   = windows: character; target: 21
 > key KeyM (map)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud buttons: character map
   = windows: character, map; target: 21
 > button [data-testid="hud-menu-button"]

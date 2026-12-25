@@ -2,8 +2,9 @@
  * Web Audio engine (M4.4 §6.1–6.3): the bus graph, volumes, file loading with a missing-file
  * memory, looping tracks with crossfade (music, ambient) and capped one-shot voices.
  *
- * `destination ← master ← { music, sfx, ui, ambient }`. Music/ambient tracks:
- * `source → trackGain → bus`; one-shots: `source → voiceGain (→ panner) → sfx | ui`.
+ * `destination ← master ← { duck ← music, sfx, ui, duck ← ambient, voice }`. Music/ambient tracks:
+ * `source → trackGain → bus`; one-shots: `source → voiceGain (→ panner) → sfx | ui`. The two ducks (M6.5) step back
+ * while somebody speaks (`speech.ts`); the gain of a bus belongs to its slider.
  *
  * The engine only knows the minimal `AudioContextLike` surface below, so tests run it against a
  * fake context in node (`testing/fake-audio-context.ts`). Nothing here throws on a missing or
@@ -146,8 +147,15 @@ function idleLoop(): LoopState {
   return { key: null, generation: 0, track: null, failed: false };
 }
 
+/** A playing clip of the bus „voice“ (M6.5). */
+export interface Clip {
+  /** Fades out and stops; one that has not begun yet never does. False = nothing of it was heard. */
+  stop(fadeS: number): boolean;
+}
+
 interface Graph {
   master: GainNodeLike;
+  ducks: Record<LoopSlot, GainNodeLike>;
   buses: Record<Bus, GainNodeLike>;
 }
 
@@ -284,6 +292,11 @@ export class AudioEngine {
     for (const path of paths) void this.load(path);
   }
 
+  /** Forgets a decoded file; the next `load` asks for it again. What plays goes on. */
+  release(path: string): void {
+    this.buffers.delete(path);
+  }
+
   isMissing(path: string): boolean {
     return this.missing.has(path);
   }
@@ -398,6 +411,53 @@ export class AudioEngine {
     return true;
   }
 
+  /** Whether a sound on `bus` would be heard now: the context runs, neither the bus nor the whole is at 0. */
+  audible(bus: Bus): boolean {
+    const { volumes } = this;
+    if (this.state !== 'running') return false;
+    return !volumes || channelGain(volumes.master) * channelGain(volumes[bus]) > 0;
+  }
+
+  /**
+   * M6.5: a loaded clip on the bus „voice“, not before `atS` of the audio clock. Null = it is not loaded or the context is
+   * held.
+   */
+  playClip(path: string, volume: number, atS: number, onEnded: () => void): Clip | null {
+    const { context, graph } = this;
+    const buffer = this.buffers.get(path);
+    if (!context || !graph || !buffer || context.state !== 'running') return null;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const gain = context.createGain();
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(graph.buses.voice);
+    this.track(source, () => {
+      source.disconnect();
+      gain.disconnect();
+      onEnded();
+    });
+    const beginsAt = Math.max(context.currentTime, atS);
+    source.start(beginsAt);
+    return {
+      stop: (fadeS) => {
+        const begun = context.currentTime >= beginsAt;
+        this.fadeOut(context, { source, gain }, begun ? fadeS : 0);
+        return begun;
+      },
+    };
+  }
+
+  /** M6.5: music and surroundings go to these parts of their volume, almost there after `overS`. */
+  duck(parts: Readonly<Record<LoopSlot, number>>, overS: number): void {
+    const { context, graph } = this;
+    if (!context || !graph) return;
+    for (const slot of ['music', 'ambient'] as const) {
+      // Three time constants are 95 % of the way; it starts from wherever the last change has got to.
+      graph.ducks[slot].gain.setTargetAtTime(parts[slot], context.currentTime, overS / 3);
+    }
+  }
+
   /** Number of playing voices of `id` (tests, debugging). */
   voiceCount(id: SfxId): number {
     return this.voices.get(id) ?? 0;
@@ -435,14 +495,24 @@ export class AudioEngine {
   /** Builds the bus graph in a new context, applies the volumes and asks it to run. */
   private adopt(context: AudioContextLike): void {
     this.context = context;
-    const master = context.createGain();
-    master.connect(context.destination);
-    const bus = (): GainNodeLike => {
+    const into = (target: AudioNodeLike): GainNodeLike => {
       const node = context.createGain();
-      node.connect(master);
+      node.connect(target);
       return node;
     };
-    this.graph = { master, buses: { music: bus(), sfx: bus(), ui: bus(), ambient: bus() } };
+    const master = into(context.destination);
+    const ducks = { music: into(master), ambient: into(master) };
+    this.graph = {
+      master,
+      ducks,
+      buses: {
+        music: into(ducks.music),
+        sfx: into(master),
+        ui: into(master),
+        ambient: into(ducks.ambient),
+        voice: into(master),
+      },
+    };
     if (this.volumes) this.applyVolumes(this.volumes, false);
     context.onstatechange = () => this.options.onState?.();
     this.resume();

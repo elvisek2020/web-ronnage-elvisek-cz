@@ -173,6 +173,8 @@ Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazards
   schůdné mřížky vyřízne, takže ji nezná procházka, loviště, odpočinek, ústup ani místo v zátěžovém testu. Tvora, který na ní stojí, bot nenapadne.
 - **Kdo na ní přesto stojí** (dobojoval tam, vstoupil do hry, dal ho tam server), sejde nejkratší cestou dřív než cokoli jiného: reflex `StepOff`, v oživení
   do 0,4 s, v testu do 0,25 s od zprávy `hazard_state`. Kdo přes prasklinu jde, jde dál. Reflex je v těle bota, hlava vidí jen přerušenou cestu.
+- **Za lidmi, kteří chodí, boti nejdou** (M6.5, `src/walkers.ts`): rozhovor by je na cestě zdržel. Neberou ani úkol, který takového člověka potřebuje, a na jejich zastávkách
+  nestojí.
 - **Vzácného tvora nenapadne nikdo,** ani když ho přivolal lovec a stojí hned vedle; před útočícím bot oživení odejde. Úkoly, které vzácného tvora
   chtějí (`rareHuntsOf`), boti neznají (`src/rare.ts`): svými úlovky by ho přivolali a nechali stát.
 

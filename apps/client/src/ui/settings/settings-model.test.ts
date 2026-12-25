@@ -37,6 +37,7 @@ describe('status box toggle (M4.11)', () => {
       'showCompass',
       'showMinimap',
       'minimapRotate',
+      'hideHead',
     ]);
   });
 
@@ -171,6 +172,7 @@ describe('settingsPanelModel', () => {
       'sfx',
       'ui',
       'ambient',
+      'voice',
     ]);
     expect(model.audio[1]).toEqual({
       channel: 'music',
@@ -183,9 +185,18 @@ describe('settingsPanelModel', () => {
     });
   });
 
+  it('M6.5: has a row „Hlasy“', () => {
+    expect(settingsPanelModel(BASE, BASE).audio.at(-1)).toMatchObject({
+      channel: 'voice',
+      labelKey: 'ui.settings.voice',
+      volume: 85,
+      muted: false,
+    });
+  });
+
   it('dims the other rows while master is muted', () => {
     const model = settingsPanelModel(withMuted(BASE, 'master', true), BASE);
-    expect(model.audio.map((row) => row.dimmed)).toEqual([false, true, true, true, true]);
+    expect(model.audio.map((row) => row.dimmed)).toEqual([false, true, true, true, true, true]);
     expect(model.audio[0]?.muted).toBe(true);
   });
 
@@ -241,6 +252,7 @@ describe('settingsPanelModel', () => {
       'ui.settings.sfx',
       'ui.settings.ui',
       'ui.settings.ambient',
+      'ui.settings.voice',
     ]);
     expect(model.sensitivityValueKey).toBe('ui.settings.camera_sensitivity_value');
   });

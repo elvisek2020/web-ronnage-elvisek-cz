@@ -153,7 +153,7 @@ export const KEEP_FREE_POINTS: readonly Point[] = [
   PLAYER_SPAWN,
   { x: 64, z: 140 },
   { x: 104, z: 136 },
-  { x: 52, z: 128 }, // NPC npc.herbalist_vesna
+  { x: 52, z: 128 }, // where Vesna stood until M6.5: stays free, so the valley stays byte-identical
   { x: 190, z: 62 }, // mob spawn centre (zone YAML spawns[0])
   // M4.2: beginner meadow centre, the ford approach (west bank, middle, east bank).
   HONEY_MEADOW_CENTRE,

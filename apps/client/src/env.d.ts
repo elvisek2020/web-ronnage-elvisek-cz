@@ -16,6 +16,8 @@ type RonnageItemCatalog = import('@ronnage/content-schema').ItemCatalog;
 type RonnageAdminCatalog = import('@ronnage/content-schema').AdminCatalog;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageNpcGuide = import('@ronnage/content-schema').NpcGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageVoiceCatalog = import('@ronnage/content-schema').VoiceCatalog;
 
 /** Injected by Vite `define` from /version.json (CalVer RRRRMMDD.HHMM). */
 declare const __APP_VERSION__: string;
@@ -96,6 +98,12 @@ declare const __ADMIN_CATALOG__: RonnageAdminCatalog | null;
  * null for a bundle without them. Read it through `npc/npc-guide.ts` (`bakedNpcGuide`).
  */
 declare const __NPC_GUIDE__: RonnageNpcGuide | null;
+
+/**
+ * M6.5: clips of the spoken greetings (`voiceCatalogOf`, vite.config.ts); null when nobody speaks. Read it through
+ * `voice/catalog.ts` (`bakedVoiceCatalog`).
+ */
+declare const __VOICE_CATALOG__: RonnageVoiceCatalog | null;
 
 /**
  * Zone scenes compiled from the content bundle by the `ronnageZoneScenes()` Vite plugin

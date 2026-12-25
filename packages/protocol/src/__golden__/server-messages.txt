@@ -5,6 +5,9 @@ cast_end
 chat_message
 chat_rejected
 chat_status
+chest_delta
+chest_open
+chest_rejected
 combat_events
 combat_rejected
 cooldowns
@@ -67,5 +70,7 @@ system_msg
 travel_rejected
 travel_state
 vitals
+walker_state
+walkers
 welcome
 xp_gain

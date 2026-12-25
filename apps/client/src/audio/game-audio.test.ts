@@ -112,14 +112,13 @@ async function unlocked(options: Parameters<typeof setup>[0] = {}): Promise<Harn
   return harness;
 }
 
-/** master (connected to the destination) and the four buses (connected to master). */
+/** Master, the two ducks (M6.5) and the buses, in the order the engine creates them. */
 function graphOf(context: FakeAudioContext) {
-  const master = context.gains.find((gain) => gain.connections.includes(context.destination));
-  if (!master) throw new Error('no master');
-  const buses = context.gains.filter((gain) => gain.connections.includes(master));
-  const [music, sfx, ui, ambient] = buses;
-  if (!music || !sfx || !ui || !ambient) throw new Error('missing bus');
-  return { master, music, sfx, ui, ambient };
+  const [master, musicDuck, ambientDuck, music, sfx, ui, ambient, voice] = context.gains;
+  if (!master || !musicDuck || !ambientDuck || !music || !sfx || !ui || !ambient || !voice) {
+    throw new Error('missing bus');
+  }
+  return { master, musicDuck, ambientDuck, music, sfx, ui, ambient, voice };
 }
 
 /** The gain node a source plays through. */
@@ -407,13 +406,16 @@ describe('dead context', () => {
 });
 
 describe('graph and volumes', () => {
-  it('wires destination ← master ← music, sfx, ui, ambient', async () => {
+  it('wires destination ← master ← sfx, ui, voice and, through their ducks, music and ambient', async () => {
     const { context } = await unlocked();
     const graph = graphOf(context);
     expect(graph.master.connections).toEqual([context.destination]);
-    for (const bus of [graph.music, graph.sfx, graph.ui, graph.ambient]) {
-      expect(bus.connections).toEqual([graph.master]);
+    const { musicDuck, ambientDuck, sfx, ui, voice } = graph;
+    for (const node of [musicDuck, ambientDuck, sfx, ui, voice]) {
+      expect(node.connections).toEqual([graph.master]);
     }
+    expect(graph.music.connections).toEqual([musicDuck]);
+    expect(graph.ambient.connections).toEqual([ambientDuck]);
   });
 
   it('applies volumes remembered before the unlock', async () => {

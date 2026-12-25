@@ -43,7 +43,7 @@
   send target {"entityId":21}
   world.setTarget(21)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
   = windows: character; target: 21
 > lift the first place
@@ -70,7 +70,7 @@
   send target {"entityId":21}
   world.setTarget(21)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
   = windows: character; target: 21
 > lift the first place
@@ -97,7 +97,7 @@
   send target {"entityId":21}
   world.setTarget(21)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
   = windows: character; target: 21
 > lift the first place
@@ -128,7 +128,7 @@
   send target {"entityId":21}
   world.setTarget(21)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
   = windows: character; target: 21
 > lift the first place
@@ -160,7 +160,7 @@
   send target {"entityId":21}
   world.setTarget(21)
   figure window created
-  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null}})
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
   = windows: character; target: 21
 > lift the first place

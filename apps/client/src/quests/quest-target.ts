@@ -24,7 +24,9 @@ const personTarget = (
   words: QuestWords,
 ): QuestTarget | null => {
   const at = words.whereIs(npcId);
-  return at && { questId, x: at.x, z: at.z, area: null, label: words.person(npcId), goal, ready };
+  const label = words.person(npcId);
+  const walker = words.walks(npcId) && { npc: npcId };
+  return at && { questId, x: at.x, z: at.z, area: null, label, goal, ready, ...walker };
 };
 
 function hintTarget(questId: string, hint: QuestHint, label: string, goal: string): QuestTarget {
@@ -41,8 +43,10 @@ function hintTarget(questId: string, hint: QuestHint, label: string, goal: strin
         area: { shape: 'rect', x, z, width, depth },
       };
     }
-    case 'point':
-      return { ...common, x: hint.x, z: hint.z, area: null };
+    case 'point': {
+      const { x, z, npc } = hint;
+      return { ...common, x, z, area: null, ...(npc && { npc }) };
+    }
   }
 }
 
@@ -56,6 +60,40 @@ export function openHints(
   const hints = catalog.hints[questId]?.[objectiveId] ?? [];
   const used = progress?.points[objectiveId];
   return used ? hints.filter((_, index) => !used.includes(index)) : hints;
+}
+
+/**
+ * M6.5: the hints of people who walk answer with the place of this moment (`QuestWords.whereIs`), so that tracker, compass and
+ * maps need not know that somebody walks. The same catalog when nobody does.
+ */
+export function withWalkers(
+  catalog: QuestCatalog,
+  words: Pick<QuestWords, 'whereIs'>,
+): QuestCatalog {
+  const live = (hint: QuestHint): QuestHint => {
+    if (hint.shape !== 'point' || hint.npc === undefined) return hint;
+    const { npc, x, z } = hint;
+    return {
+      ...hint,
+      get x() {
+        return words.whereIs(npc)?.x ?? x;
+      },
+      get z() {
+        return words.whereIs(npc)?.z ?? z;
+      },
+    };
+  };
+  const walks = (hints: readonly QuestHint[]) =>
+    hints.some((hint) => hint.shape === 'point' && hint.npc !== undefined);
+  if (!Object.values(catalog.hints).some((goals) => Object.values(goals).some(walks)))
+    return catalog;
+  const hints = Object.fromEntries(
+    Object.entries(catalog.hints).map(([questId, goals]) => [
+      questId,
+      Object.fromEntries(Object.entries(goals).map(([id, own]) => [id, own.map(live)])),
+    ]),
+  );
+  return { ...catalog, hints };
 }
 
 /** Target of a running quest: the hand-in person, else the first open objective with a hint. */

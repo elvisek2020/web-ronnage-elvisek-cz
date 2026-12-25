@@ -8,6 +8,7 @@
  * appearance (`PlayerSnapshot.appearance`, decoded and resolved against the render catalog), with
  * idle/walk/run/attack or cast/hit/death clips; the procedural figure tinted with the appearance
  * colours shows while the model loads, on load errors and on the `low` preset.
+ * M6.5: `PlayerSnapshot.worn` names the clothes; undefined = nobody said, the outfit of the class.
  * M4.8: `PlayerSnapshot.sitting` drives the seated pose of the figure (`CharacterFigure.setSitting`).
  * M4.9 (docs/milestones/M4.9.md §5.2): a seated player's nameplate shows a status line above the
  * name ("Odpočíváš" on the own character, "Odpočívá" on others, `sittingLabelKey`); the nameplate
@@ -24,6 +25,7 @@ import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { equippedGearOf, resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
+import { piecesOfWorn, withoutHead } from './figures/wardrobe/pieces';
 import { InterpolationBuffer, type Pose } from './interpolation';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { FadeIns } from './fade-in';
@@ -121,6 +123,7 @@ export class PlayerFigures {
   private selfId: number | null = null;
   private quiet = false;
   private ownPlateHidden = false;
+  private ownHeadHidden = false;
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
   private readonly itemCatalog: ItemCatalog | null;
@@ -141,6 +144,13 @@ export class PlayerFigures {
 
   get count(): number {
     return this.figures.size;
+  }
+
+  /** M6.5: figures without a body on screen yet (their models load); the photo mode waits for them. */
+  get waiting(): number {
+    let count = 0;
+    for (const figure of this.figures.values()) if (!figure.character.bodyShown) count += 1;
+    return count;
   }
 
   /** Latest server snapshot of a figure, if it is in view. */
@@ -174,7 +184,9 @@ export class PlayerFigures {
       previous.classId !== player.classId ||
       // M5: the equipped weapon / off-hand item is drawn in the hands.
       previous.weapon !== player.weapon ||
-      previous.offhand !== player.offhand
+      previous.offhand !== player.offhand ||
+      // M6.5: so are the clothes.
+      previous.worn !== player.worn
     ) {
       figure.character.setLook(this.lookOf(player));
     }
@@ -217,6 +229,23 @@ export class PlayerFigures {
   setOwnPlateHidden(on: boolean): void {
     this.ownPlateHidden = on;
     this.showPlates();
+  }
+
+  /** M6.5 (`interface.hideHead`): the own helmet goes at once; the server says it to the others (`set_look`). */
+  setOwnHeadHidden(on: boolean): void {
+    if (on === this.ownHeadHidden) return;
+    this.ownHeadHidden = on;
+    this.dressAnew(this.selfId);
+  }
+
+  /** Draws a figure's helmet again or takes it off (`lookOf`); null = nobody knows the own one yet: all of them. */
+  private dressAnew(id: number | null): void {
+    for (const figureId of id === null ? this.figures.keys() : [id]) {
+      const figure = this.figures.get(figureId);
+      if (figure && figure.last.worn !== undefined) {
+        figure.character.setLook(this.lookOf(figure.last));
+      }
+    }
   }
 
   private showPlates(): void {
@@ -297,8 +326,12 @@ export class PlayerFigures {
   }
 
   setSelf(id: number | null): void {
+    const before = this.selfId;
     this.selfId = id;
     for (const [figureId, figure] of this.figures) this.markSelf(figure, figureId === id);
+    if (!this.ownHeadHidden || before === id) return;
+    this.dressAnew(before);
+    this.dressAnew(id);
   }
 
   /** `RenderQuality.models` changed: figures swap between GLB and procedural. */
@@ -365,12 +398,20 @@ export class PlayerFigures {
   }
 
   private lookOf(player: PlayerSnapshot) {
+    // The state comes before `self`: until then any figure may be the own one, whose helmet must not flash up or load.
+    const headHidden = this.ownHeadHidden && (this.selfId === null || player.id === this.selfId);
     return resolveLook(
       this.catalog,
       player.classId,
       this.colorOf(player.classId),
       player.appearance,
       equippedGearOf(player.weapon, player.offhand, this.itemCatalog),
+      piecesOfWorn(
+        headHidden ? withoutHead(player.worn) : player.worn,
+        player.classId,
+        this.catalog?.visuals.wardrobe,
+        this.itemCatalog,
+      ),
     );
   }
 

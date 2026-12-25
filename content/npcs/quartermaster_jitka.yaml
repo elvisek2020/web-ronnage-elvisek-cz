@@ -14,3 +14,5 @@ idle: fold_arms
 kit: smithy
 dialogue: dialogue.quartermaster_jitka
 shop: shop.beacon_arms
+# M6.5 (ADR 0083): keeps the chests; such a person never walks.
+chest: true

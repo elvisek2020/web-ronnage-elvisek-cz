@@ -152,8 +152,8 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
       .join(' · ');
 
   /** Buttons under the leaf: the gold one, the way back, the reason or the keys. */
-  function actionBar(press: () => void, back: string, keys: HTMLElement[]) {
-    const gold = primaryButton(keyText('Enter', t), press);
+  function actionBar(host: DialogueHost, press: () => void, back: string, keys: HTMLElement[]) {
+    const gold = primaryButton(host.confirmKey(), press);
     const away = textButton('iron', () => open?.host.closePage(), back);
     const bag = textButton('iron', options.openBag, t('ui.quests.open_bag'));
     bag.hidden = true;
@@ -275,7 +275,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
       bar.say(null);
       bar.gold.set({ text: t('ui.shop.saving'), busy: true });
     };
-    const bar = actionBar(accept, t('ui.quests.not_now'), escKeys());
+    const bar = actionBar(host, accept, t('ui.quests.not_now'), escKeys());
     bar.gold.set({ text: t('ui.quests.accept') });
     const root = mount(host, leafNode, bar.element);
     host.openPage(
@@ -385,7 +385,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
         : []),
       ...escKeys(),
     ];
-    const bar = actionBar(finish, t('ui.quests.not_yet'), keys);
+    const bar = actionBar(host, finish, t('ui.quests.not_yet'), keys);
     label();
     const root = mount(host, leafNode, bar.element);
     host.openPage(
@@ -514,7 +514,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
   /** Just taken: where to go, and the gold button is the way out. */
   function showTaken(host: DialogueHost, task: QuestTask): void {
     const leafNode = heardPaper(task, t('ui.quests.taken'), progressWords(task));
-    const bar = actionBar(() => host.leave(), t('ui.shop.back_to_talk'), escKeys());
+    const bar = actionBar(host, () => host.leave(), t('ui.shop.back_to_talk'), escKeys());
     bar.gold.set({ text: t('ui.quests.set_off') });
     const root = mount(host, leafNode, bar.element);
     host.openPage(
@@ -526,7 +526,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
 
   function showSay(host: DialogueHost, task: QuestTask, text: string): void {
     const leafNode = heardPaper(task, t('ui.quests.heard'), text);
-    const gold = primaryButton(keyText('Enter', t), () => host.closePage());
+    const gold = primaryButton(host.confirmKey(), () => host.closePage());
     gold.set({ text: t('ui.quests.go_on') });
     const root = mount(host, leafNode, h('div', 'dlg-actions', {}, gold.element));
     host.openPage(

@@ -44,6 +44,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(30, 40)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -88,6 +89,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}

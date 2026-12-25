@@ -91,6 +91,8 @@ function fakeRegistry(
       });
     },
     texture: () => Promise.reject(new Error('no textures')),
+    atlas: () => Promise.reject(new Error('no textures')),
+    peekAtlas: () => null,
     peekModel: (assetId) => loaded.get(assetId) ?? null,
     prefetch: () => {},
     dispose: () => {},

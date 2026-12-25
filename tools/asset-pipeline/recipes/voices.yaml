@@ -1,0 +1,616 @@
+# Script of the spoken greetings (M6.5, ADR 0086, docs/assets.md „Hlasy“): what was typed into Eleven v4 on OpenArt, one
+# recording per voice, and which piece of it is whose greeting. Written by hand; `pnpm assets:voices` cuts the clips,
+# `pnpm assets:voices --probe <recording>` prints the pauses and proposes the cuts of its lines.
+# The words are ONE unbroken piece of `npc_text.<of>` in content/i18n (test and command check it).
+# The owner heard and approved the cuts of the first run (W1 to M9) on 24 December 2026: do not move them.
+
+W1:
+  voice: Jessica
+  file: 2026-12-24/W1.mp3
+  lines:
+    - of: herbalist_vesna.first
+      tone: playful
+      words: 'Pojď blíž, mezi bylinky vítr nefouká. Jsem Vesna.'
+      cut: [10, 3920]
+    - of: herbalist_vesna.again
+      words: 'Voní to, viď? Zrovna jsem slila čerstvý odvar.'
+      cut: [4100, 7310]
+    - of: herbalist_vesna.after
+      words: 'Vezmi si snítku, je pro štěstí.'
+      cut: [7440, 9460]
+    - of: trader_nela.first
+      tone: 'brisk, cheerful'
+      words: 'Nela, zboží na cestu. Boty, rukavice, nohavice.'
+      cut: [9750, 13310]
+    - of: trader_nela.again
+      words: 'Kam to bude tentokrát?'
+      cut: [13410, 14650]
+    - of: trader_zora.first
+      tone: amused
+      words: 'Co potřebuješ nahoru na útesy?'
+      cut: [14840, 16830]
+    - of: trader_zora.again
+      words: 'Že fouká? Tohle nic není. Počkej na podzim.'
+      cut: [16900, 20250]
+    - of: trader_zora.after
+      words: 'Sítě visí, blesky ne.'
+      cut: [20300, 22090]
+W2:
+  voice: Matilda
+  file: 2026-12-24/W2.mp3
+  lines:
+    - of: innkeeper_hedvika.first
+      tone: 'motherly, smiling'
+      words: 'Dál, dál, u mě se platí až po jídle. No dobře, hned.'
+      cut: [40, 4700]
+    - of: innkeeper_hedvika.again
+      words: 'Lavice je volná a chleba čerstvý.'
+      cut: [5040, 7540]
+    - of: alchemist_dorota.first
+      tone: 'hearty, busy'
+      words: 'Rybí polévku, nebo něco na rány? V obojím je kopr.'
+      cut: [7750, 11150]
+    - of: alchemist_dorota.again
+      words: 'Hrnec je plný. Nastav čutoru.'
+      cut: [11310, 13400]
+    - of: trader_salomena.first
+      tone: 'bold, lively'
+      words: 'Oheň hoří, vůz stojí, zboží je suché.'
+      cut: [13640, 17000]
+    - of: trader_salomena.again
+      words: 'Pořád v jednom kuse? Tak to se tu dá ještě něco koupit.'
+      cut: [17250, 20530]
+W3:
+  voice: Sarah
+  file: 2026-12-24/W3.mp3
+  lines:
+    - of: armourer_bozena.first
+      tone: 'strict, dry'
+      words: 'Stůj rovně, ať tě změřím. Dobře.'
+      cut: [0, 2890]
+    - of: armourer_bozena.again
+      words: 'Švy drží? Tak se podíváme na něco lepšího.'
+      cut: [3130, 6270]
+    - of: armourer_marketa.first
+      tone: matter-of-fact
+      words: 'Zbroj v přístavu musí vydržet ránu i sůl.'
+      cut: [6480, 9300]
+    - of: armourer_marketa.again
+      words: 'Rez je horší než kanec. Ukaž, co máš na sobě.'
+      cut: [9450, 12490]
+    - of: armourer_johana.first
+      tone: teasing
+      words: 'Síť nebo zbroj, uzel je pořád uzel.'
+      cut: [12690, 15650]
+    - of: armourer_johana.again
+      words: 'Ukaž loket. Tak tohle chce novou vrstvu.'
+      cut: [15810, 18790]
+    - of: armourer_johana.after
+      words: 'Jelen na ostrůvku se dívá zase na východ slunce.'
+      cut: [19020, 22180]
+    - of: quartermaster_jitka.first
+      tone: 'tired, sardonic'
+      words: 'Jitka. Mám zbraně i zbroj, protože druhý zbrojíř utekl.'
+      cut: [22420, 26770]
+    - of: quartermaster_jitka.again
+      words: 'Popel dolů, peníze na stůl.'
+      cut: [26940, 28960]
+    - of: trader_blazena.first
+      tone: 'weary, dry'
+      words: 'Sůl mám, kupce ne.'
+      cut: [29190, 30950]
+    - of: trader_blazena.again
+      words: 'Sůl se nezkazí. Nálada ano. Co to bude?'
+      cut: [31200, 34370]
+W4:
+  voice: Bella
+  file: 2026-12-24/W4.mp3
+  lines:
+    - of: keeper_alzbeta.first
+      tone: 'quiet, mysterious'
+      words: 'Slyšíš ho? Kámen přede.'
+      cut: [110, 2480]
+    - of: keeper_alzbeta.again
+      words: 'Kámen je vzhůru. A ty taky, jak vidím.'
+      cut: [3000, 6010]
+    - of: keeper_alzbeta.after
+      words: 'Kámen už nevolá. Teď si brouká.'
+      cut: [6490, 9050]
+W5:
+  voice: Samantha
+  file: 2026-12-24/W5.mp3
+  lines:
+    - of: mirewife_otylie.first
+      tone: 'eerie, amused'
+      words: 'Šlápni sem. Ne, sem. Tam už stojí někdo jiný, jen není vidět.'
+      cut: [20, 5720]
+    - of: mirewife_otylie.again
+      words: 'Ještě se nepropadáš? Výborně.'
+      cut: [6130, 8550]
+    - of: mirewife_otylie.after
+      words: 'Zvon zvoní každý večer a já konečně spím.'
+      cut: [8520, 12250]
+W6:
+  voice: Alice
+  file: 2026-12-24/W6.mp3
+  lines:
+    - of: captain_vendula.first
+      tone: 'crisp, commanding'
+      words: 'Kapitánka Vendula. Na polích je klid.'
+      cut: [40, 2670]
+    - of: captain_vendula.again
+      words: 'Hlídka drží. Něco k hlášení?'
+      cut: [2770, 4970]
+    - of: warden_drahomira.first
+      tone: 'stern, dry'
+      words: 'Dál už je jen Hláska a za ní Kotel.'
+      cut: [5270, 7850]
+    - of: warden_drahomira.again
+      words: 'Palisáda stojí, my taky. Co potřebuješ vědět?'
+      cut: [8110, 11360]
+    - of: warden_drahomira.after
+      words: 'Pokrok se nedá zastavit.'
+      cut: [11580, 13220]
+    - of: alchemist_radka.first
+      tone: 'brisk, deadpan'
+      words: 'Radka, felčarka. Omrzliny, zlomeniny, pýcha.'
+      cut: [13460, 17230]
+    - of: alchemist_radka.again
+      words: 'Všechny prsty? Spočítej je znovu.'
+      cut: [17410, 19460]
+W7:
+  voice: Lily
+  file: 2026-12-24/W7.mp3
+  lines:
+    - of: trader_libuse.first
+      tone: 'wistful, curious'
+      words: 'Klid tu není, ale vítr je zadarmo.'
+      cut: [0, 2960]
+    - of: trader_libuse.again
+      words: 'Kámen hučí, vítr hučí, já prodávám.'
+      cut: [3300, 6740]
+    - of: priestess_judita.first
+      tone: 'serene, solemn'
+      words: 'Vítej ve světle. Jsem Judita.'
+      cut: [7160, 9760]
+    - of: priestess_judita.again
+      words: 'Světlo hoří. To pro dnešek stačí.'
+      cut: [10150, 12980]
+    - of: beekeeper_miluna.first
+      tone: 'soft, unhurried'
+      words: 'Pomalu, prosím. Včely nemají rády spěch a já taky ne.'
+      cut: [13410, 17780]
+    - of: beekeeper_miluna.again
+      words: 'Slyšíš, jak bzučí? Dneska jsou spokojené.'
+      cut: [18230, 21570]
+    - of: beekeeper_miluna.after
+      words: 'Letos bude med jako nikdy.'
+      cut: [21850, 23830]
+W8:
+  voice: Laura
+  file: 2026-12-24/W8.mp3
+  lines:
+    - of: alchemist_stela.first
+      tone: 'quick, distracted'
+      words: 'Stela. Červené jsou na rány, modré na manu a zelené na odvahu.'
+      cut: [30, 4680]
+    - of: alchemist_stela.again
+      words: 'Opatrně u police, to modré ještě bublá.'
+      cut: [5010, 7610]
+    - of: shepherd_zdena.first
+      tone: 'whispers, then wry'
+      words: 'Ticho, ať nevyplašíš ovce. Žádné tu nejsou? No právě.'
+      cut: [7830, 12500]
+    - of: shepherd_zdena.again
+      words: 'Vítr se točí. Vezmi si aspoň čaj.'
+      cut: [12730, 15290]
+    - of: shepherd_zdena.after
+      words: 'Maminčina píseň má konec a já ho umím.'
+      cut: [15450, 18160]
+M1:
+  voice: Harry
+  file: 2026-12-24/M1.mp3
+  lines:
+    - of: smith_radim.first
+      tone: 'gruff, friendly'
+      words: 'Vítej v Lipovci. Já jsem Radim a tohle kladivo zvonilo dřív, než se probudily kameny.'
+      cut: [10, 5790]
+    - of: smith_radim.again
+      words: 'Kovadlina je teplá. Co to bude?'
+      cut: [6080, 8150]
+    - of: smith_krystof.first
+      tone: blunt
+      words: 'Co má být ostré a co těžké?'
+      cut: [8410, 10500]
+    - of: smith_krystof.again
+      words: 'Výheň hučí, moře taky. Co ti ukážu?'
+      cut: [10710, 13550]
+    - of: smith_havel.first
+      tone: 'clipped, military'
+      words: 'Meče nahoře jsou ukázkové, ty dole sekají.'
+      cut: [13840, 16680]
+    - of: smith_havel.again
+      words: 'Hlášení? Žádné. Tak nakupuj.'
+      cut: [16930, 19290]
+M2:
+  voice: Bill
+  file: 2026-12-24/M2.mp3
+  lines:
+    - of: reeve_matej.first
+      tone: 'kind, tired humour'
+      words: 'Matěj, zdejší rychtář. Zvolili mě, protože jsem se nestihl schovat.'
+      cut: [130, 5850]
+    - of: reeve_matej.again
+      words: 'Tak co je nového? Dobré zprávy první, prosím.'
+      cut: [6360, 9950]
+    - of: reeve_matej.after
+      words: 'Brána je otevřená a já nevím, co s rukama.'
+      cut: [10250, 13440]
+    - of: elder_ambroz.first
+      tone: 'slow, gentle'
+      words: 'Ambrož, v Solničkách nejstarší. Ne nejmoudřejší, to je rozdíl.'
+      cut: [13830, 19520]
+    - of: elder_ambroz.again
+      words: 'Moře se zase nevrátilo. Posaď se, počkáme spolu.'
+      cut: [20010, 24050]
+    - of: elder_ambroz.after
+      words: 'Polévka je slaná a dcera psala.'
+      cut: [24500, 27130]
+    - of: keeper_prokop.first
+      tone: 'hoarse, uneasy'
+      words: 'Prokop, majáčník. Co ho hlídám, Vraní oko nezhaslo ani jednou.'
+      cut: [27510, 33560]
+    - of: keeper_prokop.again
+      words: 'Světlo se zase dívá na sever. A já s ním nehnu.'
+      cut: [33990, 37790]
+    - of: keeper_prokop.after
+      words: 'Povídají si každou noc.'
+      cut: [38240, 40090]
+M3:
+  voice: Daniel
+  file: 2026-12-24/M3.mp3
+  lines:
+    - of: chronicler_zdislav.first
+      tone: 'scholarly, dry'
+      words: 'Pozor, stojíš na někom z devátého pokolení.'
+      cut: [50, 3580]
+    - of: chronicler_zdislav.again
+      words: 'Další řádek hotový. Zbývá jich jen pár tisíc.'
+      cut: [3970, 7910]
+    - of: chronicler_zdislav.after
+      words: 'Do kroniky jsem připsal celou stránku.'
+      cut: [8200, 10870]
+    - of: harbormaster_vavrinec.first
+      tone: bored clerk
+      words: 'Vavřinec, správa přístavu. Zapisuji každou loď, která připluje.'
+      cut: [11280, 16080]
+    - of: harbormaster_vavrinec.again
+      words: 'Žádná loď. Racků sedm.'
+      cut: [16370, 18420]
+M4:
+  voice: Will
+  file: 2026-12-24/M4.mp3
+  lines:
+    - of: guard_hynek.first
+      tone: 'startled, then easy'
+      words: 'Stůj, kdo tam? Aha, jdeš zevnitř.'
+      cut: [10, 3040]
+    - of: guard_hynek.again
+      words: 'Brána drží. Já taky, jen mě bolí nohy.'
+      cut: [3290, 6420]
+    - of: guard_hynek.after
+      words: 'Je to krásná nuda, nech ji tak.'
+      cut: [6860, 9060]
+    - of: scout_vit.first
+      tone: 'low, alert'
+      words: 'Zvěd Vít. Hlídám most přes Mlžnou.'
+      cut: [9340, 12040]
+    - of: scout_vit.again
+      words: 'Voda teče, most vrže. Co ti podám?'
+      cut: [12290, 15300]
+    - of: boatman_ondra.first
+      tone: dreamy
+      words: 'Dál už je jen voda. Jsem Ondra a loď mám támhle. Nepluje.'
+      cut: [15610, 20430]
+    - of: boatman_ondra.again
+      words: 'Pořád ta samá mlha. Jenže dneska se hýbe.'
+      cut: [20740, 23960]
+M5:
+  voice: Brian
+  file: 2026-12-24/M5.mp3
+  lines:
+    - of: captain_rostislav.first
+      tone: 'calm, ironic'
+      words: 'Hejtman Rostislav. Mám pět mužů, dva stany a nejhezčí výhled v celém kraji.'
+      cut: [20, 6030]
+    - of: captain_rostislav.again
+      words: 'Průsmyk je klidný. Zatím. Co potřebuješ?'
+      cut: [6500, 9740]
+    - of: captain_rostislav.after
+      words: 'Z Hlásky je teď vidět na každý krok.'
+      cut: [10030, 12290]
+    - of: mayor_ctirad.first
+      tone: 'proud, warm'
+      words: 'Ctirad, starosta. Město stojí kolem kotvy, kterou nikdo nikdy neuzvedl.'
+      cut: [12580, 17950]
+    - of: mayor_ctirad.again
+      words: 'Kotva drží, město taky. Co tě přivádí na radnici?'
+      cut: [18300, 22000]
+M6:
+  voice: Callum
+  file: 2026-12-24/M6.mp3
+  lines:
+    - of: ranger_borek.first
+      tone: 'hushed, gruff'
+      words: 'Tenhle les má svoje pravidla.'
+      cut: [150, 2250]
+    - of: ranger_borek.again
+      words: 'Zase živé kroky. To slyším rád.'
+      cut: [2630, 5410]
+M7:
+  voice: Roger
+  file: 2026-12-24/M7.mp3
+  lines:
+    - of: innkeeper_matous.first
+      tone: 'booming, jolly'
+      words: 'Vítej U Zlaté kotvy! Kotva je mosazná, ale kdo by chodil k Mosazné?'
+      cut: [0, 5470]
+    - of: innkeeper_matous.again
+      words: 'Chleba je čerstvý, čaj horký a lavice volná. Co si dáš?'
+      cut: [5670, 10010]
+    - of: woodcutter_jarmil.first
+      tone: 'loud, cheerful'
+      words: 'Pozor na prkno, je čerstvě natřené smolou.'
+      cut: [10290, 13330]
+    - of: woodcutter_jarmil.again
+      words: 'Smola lepí, obchod taky. Co potřebuješ?'
+      cut: [13430, 16410]
+    - of: smith_tadeas.first
+      tone: boastful
+      words: 'Harpuny jsou vyprodané, sekery ne.'
+      cut: [16700, 19250]
+    - of: smith_tadeas.again
+      words: 'Ostří je mokré, ale ostré.'
+      cut: [19400, 21510]
+M8:
+  voice: Eric
+  file: 2026-12-24/M8.mp3
+  lines:
+    - of: fishmonger_alois.first
+      tone: street crier
+      words: 'Alois! Čerstvé ryby! Tedy, včera byly čerstvé.'
+      cut: [40, 4190]
+    - of: fishmonger_alois.again
+      words: 'Rybu, nebo řeči? Řeči mám zadarmo.'
+      cut: [4520, 7170]
+    - of: alchemist_oldrich.first
+      tone: 'nervous, wry'
+      words: 'Oldřich, zásobovač. Lahve třídím podle barvy, protože štítky shořely.'
+      cut: [7500, 12860]
+    - of: alchemist_oldrich.again
+      words: 'Ještě pár kusů zbylo. Ber.'
+      cut: [13240, 15050]
+M9:
+  voice: Charlie
+  file: 2026-12-24/M9.mp3
+  lines:
+    - of: farmer_vojta.first
+      tone: 'slow, content'
+      words: 'Ve městě se perou o ryby, já pěstuju zelí. Zelí neuplave.'
+      cut: [100, 5120]
+    - of: farmer_vojta.again
+      words: 'Zelí roste a mlčí. Lepšího souseda nenajdeš.'
+      cut: [5390, 9350]
+    - of: farmer_vojta.after
+      words: 'V sadu je zase slyšet jenom vítr.'
+      cut: [9540, 11650]
+    - of: armourer_ctibor.first
+      tone: 'gruff, cold'
+      words: 'Vítr tady řeže víc než nože.'
+      cut: [11970, 14190]
+    - of: armourer_ctibor.again
+      words: 'Zavři za sebou vítr. Co to bude?'
+      cut: [14410, 16570]
+
+# Second run, 25 December 2026: the fourteen people of the road and of the watch, by the same voices (W1b = the voice of W1).
+# The owner heard and approved these very cuts on 25 December 2026: do not move them.
+
+W1b:
+  voice: Jessica
+  file: 2026-12-25/W1b.mp3
+  lines:
+    - of: guard_milada.first
+      tone: 'bright, modest'
+      words: 'Za mostem je zelí, za zelím maják.'
+      cut: [90, 2990]
+    - of: guard_milada.again
+      words: 'Řeka teče, most stojí. Zatím mi to vychází.'
+      cut: [3180, 7080]
+    - of: guard_milada.after
+      words: 'Vraní oko a Hláska si večer povídají.'
+      cut: [7210, 10140]
+W2b:
+  voice: Matilda
+  file: 2026-12-25/W2b.mp3
+  lines:
+    - of: guard_dobromila.first
+      tone: 'quick, dry'
+      words: 'On to říká každému. Já taky, jen rychleji.'
+      cut: [80, 3320]
+    - of: guard_dobromila.again
+      words: 'Šimon mluví, já hlídám.'
+      cut: [3640, 5340]
+    - of: guard_dobromila.after
+      words: 'Zahlédla jsem ho první. Šimon zrovna mluvil.'
+      cut: [5520, 8260]
+W6b:
+  voice: Alice
+  file: 2026-12-25/W6b.mp3
+  lines:
+    - of: guard_bara.first
+      tone: 'crisp, unimpressed'
+      words: 'Hynek říká, že se tu nic neděje. Proto tu stojím já.'
+      cut: [40, 3330]
+    - of: guard_bara.again
+      words: 'Tráva, most, tráva. Kdyby se něco z toho pohnulo, křič.'
+      cut: [3540, 8000]
+    - of: guard_bara.after
+      words: 'A nad tím vším svítí Hláska.'
+      cut: [8240, 10170]
+W8b:
+  voice: Laura
+  file: 2026-12-25/W8b.mp3
+  lines:
+    - of: soldier_bela.first
+      tone: 'brisk, matter-of-fact'
+      words: 'Když uvidíš jiskru, dupni. Když uvidíš dvě, utíkej.'
+      cut: [0, 3920]
+    - of: soldier_bela.again
+      words: 'Propálené mám jen jedny boty. Tady se tomu říká úspěch.'
+      cut: [4210, 7900]
+    - of: soldier_bela.after
+      words: 'Kotel spí, jiskry ne.'
+      cut: [8070, 9840]
+    - of: carter_kveta.first
+      tone: 'dry, affectionate'
+      words: 'Tohle je Fíka. Cestu zná líp než já, já jdu jen kvůli té konverzaci.'
+      cut: [10200, 14590]
+    - of: carter_kveta.again
+      words: 'Chleba tam, smola zpátky. Fíka chce podíl z obojího.'
+      cut: [14930, 18670]
+    - of: carter_kveta.after
+      words: 'Od té doby, co svítí Hláska, má Fíka v noci dva stíny.'
+      cut: [19030, 22630]
+    - of: carter_kveta.road
+      words: 'Zastavit umí hned. Rozjet se, to je horší.'
+      cut: [22780, 25930]
+    - of: gatherer_tonka.first
+      tone: 'excited, young'
+      words: 'Tonka. Co moře vyhodí, to já zvednu.'
+      cut: [26250, 29060]
+    - of: gatherer_tonka.again
+      words: 'Na druhou půlku židle pořád čekám.'
+      cut: [29300, 31450]
+    - of: gatherer_tonka.after
+      words: 'Určitě jedno z nich něco ztratilo. Já to najdu.'
+      cut: [31620, 34270]
+    - of: gatherer_tonka.road
+      words: 'Nesu poklad! Teda hřebík. Ale úplně rovný!'
+      cut: [34560, 38340]
+M2b:
+  voice: Bill
+  file: 2026-12-25/M2b.mp3
+  lines:
+    - of: guard_kvido.first
+      tone: 'slow, content'
+      words: 'Hlídal jsem ho rád, nikam nespěchal.'
+      cut: [120, 3310]
+    - of: guard_kvido.again
+      words: 'Sůl dovnitř, prázdné pytle ven. Živější to tu nebude.'
+      cut: [3850, 8420]
+    - of: guard_kvido.after
+      words: 'Prý zase svítí Hláska.'
+      cut: [8710, 10350]
+M3b:
+  voice: Daniel
+  file: 2026-12-25/M3b.mp3
+  lines:
+    - of: patrol_slavek.first
+      tone: 'precise, slightly lost'
+      words: 'Slávek, hlídka ze Sedla. Pět set kroků tam, pět set zpátky.'
+      cut: [20, 5030]
+    - of: patrol_slavek.again
+      words: 'Pět set tam, pět set zpátky. Tomeš to po mně přepočítává.'
+      cut: [5310, 9460]
+    - of: patrol_slavek.after
+      words: 'Vychází mi to na čtyři sta devadesát osm.'
+      cut: [9690, 12420]
+    - of: patrol_slavek.road
+      words: 'Tři sta dvanáct… a teď nevím.'
+      cut: [12730, 15290]
+M4b:
+  voice: Will
+  file: 2026-12-25/M4b.mp3
+  lines:
+    - of: soldier_pribik.first
+      tone: 'deadpan, solemn'
+      words: 'Sever hlídám já. Zimu taky, ta prošla.'
+      cut: [80, 3590]
+    - of: soldier_pribik.again
+      words: 'Na severu nic. A to nic hlídám pořádně.'
+      cut: [4050, 7210]
+    - of: soldier_pribik.after
+      words: 'Teď svítí Hláska a já hlídám vlastní stín.'
+      cut: [7730, 10980]
+M6b:
+  voice: Callum
+  file: 2026-12-25/M6b.mp3
+  lines:
+    - of: guard_simon.first
+      tone: 'cheerful, talkative'
+      words: 'Vítej v Kotvíně. Ryby doleva, řeči doprava.'
+      cut: [10, 3530]
+    - of: guard_simon.again
+      words: 'Ryby pořád doleva. Řečí přibylo.'
+      cut: [3680, 6590]
+    - of: guard_simon.after
+      words: 'Dobromila tvrdí, že ho viděla první.'
+      cut: [6780, 9040]
+    - of: soldier_hanus.first
+      tone: 'hushed, uneasy'
+      words: 'Kolos v horách prý spí. Prý.'
+      cut: [9450, 12020]
+    - of: soldier_hanus.again
+      words: 'Slyšíš? Nic. To je ta lepší možnost.'
+      cut: [12550, 16090]
+    - of: soldier_hanus.after
+      words: 'Tolik spáčů a já mám noční.'
+      cut: [16430, 18560]
+M7b:
+  voice: Roger
+  file: 2026-12-25/M7b.mp3
+  lines:
+    - of: soldier_jaros.first
+      tone: 'jovial, conspiratorial'
+      words: 'Hejtman říká, že je nás pět. Počítá i prapor.'
+      cut: [20, 3510]
+    - of: soldier_jaros.again
+      words: 'Přepočítáno. Čtyři a prapor.'
+      cut: [3720, 6230]
+    - of: soldier_jaros.after
+      words: 'Prapor zatím velel a nikdo si nestěžoval.'
+      cut: [6550, 9390]
+M8b:
+  voice: Eric
+  file: 2026-12-25/M8b.mp3
+  lines:
+    - of: courier_bohous.first
+      tone: 'fast, out of breath'
+      words: 'Bohouš, pošta. Dopis pro tebe nemám. Zatím.'
+      cut: [0, 3470]
+    - of: courier_bohous.again
+      words: 'Tři zastávky, dvě nohy a žádné zpoždění. Skoro.'
+      cut: [3870, 7530]
+    - of: courier_bohous.after
+      words: 'Mám z toho puchýře.'
+      cut: [7920, 9150]
+    - of: courier_bohous.road
+      words: 'Povídej za chůze! Ne? Tak aspoň rychle.'
+      cut: [9420, 12100]
+M9b:
+  voice: Charlie
+  file: 2026-12-25/M9b.mp3
+  lines:
+    - of: salter_vilem.first
+      tone: 'grumbling with pleasure'
+      words: 'Vilém, nosím sůl. Když prší, nosím slanou polévku.'
+      cut: [70, 5200]
+    - of: salter_vilem.again
+      words: 'Do Solniček je to po rovině. Rovina je nejhorší, není na co nadávat.'
+      cut: [5620, 10110]
+    - of: salter_vilem.after
+      words: 'Kraj je prý zachráněný a sůl váží pořád stejně.'
+      cut: [10450, 13910]
+    - of: salter_vilem.road
+      words: 'Stojím. Nohy se diví, už na to nejsou zvyklé.'
+      cut: [14260, 17620]

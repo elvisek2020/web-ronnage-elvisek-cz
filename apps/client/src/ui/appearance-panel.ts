@@ -21,6 +21,9 @@ import {
 } from './appearance-model';
 import { button, el } from './dom';
 
+/** The appearance slot whose colour goes on the cloth of the simple clothes. */
+const DYE_SLOT = 'outfit_color';
+
 export interface AppearancePanelOptions {
   t: Translate;
   meta: Pick<MetaResponse, 'appearance' | 'classes'>;
@@ -128,6 +131,15 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
     }
     controls.set(row.id, { radios, value });
     syncValue(row.id);
+    // M6.5: armour has colours of its own, so nobody is promised a green knight.
+    const hint =
+      row.id === DYE_SLOT
+        ? el('p', {
+            className: 'appearance__hint',
+            text: t('ui.armour.dye_hint'),
+            attrs: { id: `${id}-${row.id}-hint` },
+          })
+        : null;
     return el(
       'div',
       {
@@ -136,7 +148,11 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
           !row.swatches && columns === 2
             ? 'appearance__slot appearance__slot--pair'
             : 'appearance__slot',
-        attrs: { role: 'radiogroup', 'aria-labelledby': labelId },
+        attrs: {
+          role: 'radiogroup',
+          'aria-labelledby': labelId,
+          ...(hint ? { 'aria-describedby': hint.id } : {}),
+        },
       },
       el(
         'div',
@@ -149,6 +165,7 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
         value,
       ),
       optionsBox,
+      hint,
     );
   }
 

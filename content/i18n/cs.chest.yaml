@@ -1,0 +1,74 @@
+# M6.5 (docs/milestones/M6.5.md §3.2, ADR 0083): the chest of a character and the shared chest of its account. The loader
+# merges this file with cs.yaml. Required keys: tools/content-build/src/chest-i18n-keys.ts. Informal, gender-neutral.
+ui.chest:
+  title: Truhly
+  # Above a chest in the world and on the plate of its keeper.
+  place: Úschova
+  # Of the small chest at a keeper on the atlas.
+  legend: Truhly
+  own: Moje truhla
+  shared: Společná truhla
+  # Under the name of the keeper, for the open chest.
+  own_note: Patří jen téhle postavě.
+  shared_note: Dosáhnou do ní všechny tvoje postavy.
+  bag: Batoh
+  # Places taken, on the tabs and above the bag.
+  used: '{used}/{slots}'
+  # What the leaf is about: where the thing goes.
+  to_own: Do tvojí truhly
+  to_shared: Do společné truhly
+  to_bag: Do batohu
+  put: Uložit
+  take: Vyzvednout
+  half: půlka
+  all: vše
+  sort: Srovnat
+  search: Hledat…
+  search_clear: Smazat hledání
+  # In place of the places taken while something is searched.
+  hits: '{count, plural, one {# nález} few {# nálezy} other {# nálezů}}'
+  put_materials: Uložit suroviny
+  fill_stacks: Doplnit hromádky
+  quick_left: 'Na {count, plural, one {# hromádku} few {# hromádky} other {# hromádek}} už v truhle není místo.'
+  gold: Zlaťáky v truhle
+  amount: Kolik zlaťáků
+  in_chest: V truhle
+  gold_none: Zadej částku
+  gold_short: V měšci tolik není
+  gold_less: V truhle tolik není
+  # Labels of the gold button while it is off.
+  from_level: 'Až od {level}. úrovně'
+  chest_full: Truhla je plná
+  bag_full: Batoh je plný
+  # Above the numbers of a piece of gear.
+  compared: 'proti tomu, co máš na sobě: {item}'
+  empty_pick: Vyber věc z truhly nebo z batohu
+  empty_chest: Truhla je zatím prázdná
+  empty_hint: Věc přesuneš tažením nebo dvojklikem, zlatým tlačítkem i jen část hromádky.
+  # On the leaf of a thing a running quest wants.
+  quest_note: V truhle se do úkolu nepočítá.
+  changed_elsewhere: Obsah změnila tvoje další postava.
+  saving: Ukládá se…
+  no_answer: Server neodpověděl. Zkus to znovu.
+  close: Zavřít truhly
+  # Line of the keys under the window.
+  hint_move: přesunout
+  hint_half: půlku
+  hint_dbl: 'Dvojklik nebo pravé tlačítko: celá hromádka'
+# The option of a keeper on the wire, the fourth tab of the conversation (key 4) and its one big button.
+ui.npc.option.chest: Truhly
+ui.npc.tab.chest: Úschova
+ui.npc.open_chest: Otevřít truhly
+ui.npc.open_chest_note: Tvoje i společná
+ui.npc.none.chest: Tady se nic neuschovává.
+# Refusals: `CHEST_REJECT_REASONS` of @ronnage/protocol.
+error.chest:
+  no_session: Truhla je moc daleko. Přijď blíž.
+  level_too_low: 'Do společné truhly se ukládá od {level}. úrovně. Brát z ní jde hned.'
+  equipped: Nejdřív si to sundej.
+  not_enough_gold: 'Chybí {missing, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}.'
+  chest_full: 'V truhle už není místo. {missing, plural, one {Chybí # přihrádka.} few {Chybí # přihrádky.} other {Chybí # přihrádek.}}'
+  bag_full: 'V batohu není dost místa. {missing, plural, one {Chybí # přihrádka.} few {Chybí # přihrádky.} other {Chybí # přihrádek.}}'
+  too_fast: Moc rychle po sobě. Chvilku počkej.
+  changed: Obsah truhly se mezitím změnil. Zkus to znovu.
+  failed: S truhlou se něco nepovedlo. Zkus to za chvíli.

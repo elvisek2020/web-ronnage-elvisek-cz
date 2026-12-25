@@ -20,9 +20,23 @@ export const NPC_COMMANDS = {
   cancel: 'npc.cancel',
 } as const;
 
+/** M6.5 (ADR 0085): trusted commands of people who walk (walk-system.ts). */
+export const NPC_WALK_COMMANDS = {
+  /**
+   * `{epochMs}` (actor null), when the room begins and every 60 s: what time it is. The first one and every error above
+   * `balance.npc.walk.clock_jump_s` count at once, a smaller error glides. Without it the offset is 0.
+   */
+  worldClock: 'npc.world_clock',
+} as const;
+export interface NpcWorldClockPayload {
+  epochMs: number;
+}
+
 export interface NpcInteractPayload {
   npcId: string;
   seq?: number;
+  /** M6.5: straight to the chests of a keeper. Whoever keeps none is talked to as ever. */
+  open?: 'chest';
 }
 export interface NpcChoosePayload {
   npcId: string;
@@ -57,6 +71,8 @@ export const NPC_ERRORS = {
   unreachable: 'unreachable',
   /** `npc.cancel` with an actor. */
   forbidden: 'forbidden',
+  /** M6.5: a walker on the road that cannot be stopped for a while (checked right after `too_far`). */
+  walking_on: 'walking_on',
 } as const;
 export type NpcError = (typeof NPC_ERRORS)[keyof typeof NPC_ERRORS];
 
@@ -68,5 +84,7 @@ export const SIM_NPC_CLOSE_REASONS = [
   'action',
   'died',
   'cancelled',
+  // M6.5: a walker was held for too long and went on.
+  'walked_on',
 ] as const;
 export type SimNpcCloseReason = (typeof SIM_NPC_CLOSE_REASONS)[number];

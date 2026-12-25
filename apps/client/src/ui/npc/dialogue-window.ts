@@ -1,6 +1,6 @@
 /**
  * M6 (docs/milestones/M6-UI.md §8, docs/modules/client-npc.md): the dialogue window. M4.20: under the portrait in
- * the arch the same three tabs at every person (`talk-tabs.ts`), right of them the spoken words on the leaf and the
+ * the arch the tabs, the same three at every person and a fourth at a keeper of the chests (`talk-tabs.ts`), right of them the spoken words on the leaf and the
  * rows of the chosen tab, or a page of the extension (quest offer, hand-in) in place of both. Drawing and keys only:
  * the node comes from `NpcController`, what stands in a tab and which row is lit from `npc/dialogue-model.ts`.
  *
@@ -14,7 +14,12 @@ import type { NpcGuideEntry } from '@ronnage/content-schema';
 import type { NpcDialogueMessage } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { keyText } from '../../input/keymap';
-import type { DialogueExtension, DialogueHost, DialogueRow } from '../../npc/contracts';
+import type {
+  DialogueExtension,
+  DialogueGroup,
+  DialogueHost,
+  DialogueRow,
+} from '../../npc/contracts';
 import {
   isEmpty,
   keptRow,
@@ -31,6 +36,7 @@ import {
   type TalkView,
   type TalkWords,
 } from '../../npc/dialogue-model';
+import type { IconName } from '../icons';
 import {
   bindShort,
   closeButton,
@@ -68,6 +74,8 @@ const GREETING = /\.(?:first|again|after)$/;
 export const CONFIRM_AFTER_MS = 250;
 /** How far an arrow moves the text of a page that is longer than its leaf (px). */
 const SCROLL_PX = 60;
+/** Rows without a mark; a question has the speech bubble. */
+const ROW_ICONS: Partial<Record<DialogueGroup, IconName>> = { shop: 'purse', chest: 'chest' };
 const PANEL_ID = 'dlg-panel';
 const ENTER = { key: 'Enter', code: 'Enter' } as KeyboardEvent;
 
@@ -76,7 +84,7 @@ export interface DialogueWindowOptions {
   person: Pick<NpcGuideEntry, 'id' | 'nameKey' | 'role' | 'roleKey'>;
   extension: DialogueExtension;
   heard: ReadonlySet<string>;
-  /** A question or the shop was picked (option id of the node); false = not sent, an answer is still out. */
+  /** A question, the shop or the chests were picked (option id of the node); false = not sent, an answer is still out. */
   choose: (optionId: string) => boolean;
   close: () => void;
   /** False while the player writes a text elsewhere (chat): the window leaves the focus there. */
@@ -172,7 +180,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   let said: { text: string; question: string | null } = { text: '', question: null };
   /**
    * A question on its way to the server; `wanted` false = the player went elsewhere before the answer came, and `door`
-   * = the shop he pressed meanwhile: nothing else is sent before the answer, so it opens with it.
+   * = the shop or the chests he pressed meanwhile: nothing else is sent before the answer, so they open with it.
    */
   let asked: { id: string; question: string; wanted: boolean; door: string | null } | null = null;
   let page: { keys: (event: KeyboardEvent) => boolean } | null = null;
@@ -182,14 +190,10 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
 
   // --- drawing ----------------------------------------------------------------------------------------
 
+  const confirmKey = (): string => options.confirmKey?.() ?? keyText('Enter', t);
   /** The key at the end of a row; seen on the lit one only (npc-dialogue.css). */
   const confirmCap = (): HTMLElement =>
-    h(
-      'span',
-      'rl-choice__confirm',
-      { 'aria-hidden': true },
-      keyCap(options.confirmKey?.() ?? keyText('Enter', t)),
-    );
+    h('span', 'rl-choice__confirm', { 'aria-hidden': true }, keyCap(confirmKey()));
 
   function rowView(row: TalkRow): HTMLButtonElement {
     const button = h(
@@ -200,9 +204,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
         'span',
         'rl-choice__icon',
         {},
-        row.mark === null
-          ? lineIcon(row.group === 'shop' ? 'purse' : 'speech')
-          : questMark(row.mark),
+        row.mark === null ? lineIcon(ROW_ICONS[row.group] ?? 'speech') : questMark(row.mark),
       ),
       h('span', 'rl-choice__label', {}, wordsOf(row.text, t)),
       row.state && h('span', 'rl-choice__note', {}, wordsOf(row.state, t)),
@@ -293,6 +295,8 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     tabs.set({ selected: tab, empty: (one) => isEmpty(view[one]), waiting: waitingCount(view) });
     panel.setAttribute('aria-labelledby', tabs.idOf(tab));
     root.dataset.tab = tab;
+    // One tab more needs a higher window (npc-dialogue.css).
+    root.classList.toggle('is-keeper', !isEmpty(view.chest));
     if (page) return;
     const leaf = JSON.stringify(said);
     if (leaf !== leafText || list.parentElement !== panel) {
@@ -407,8 +411,8 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     shownAtMs = now();
     draw();
     if (options.mayFocus()) focusLit();
-    // „Obchod“ opens it at once; only several shops have to be told apart.
-    const [door, ...others] = to === 'shop' ? rowsOf(view.shop) : [];
+    // „Obchod“ and „Úschova“ open theirs at once; only several shops have to be told apart.
+    const [door, ...others] = to === 'shop' || to === 'chest' ? rowsOf(view[to]) : [];
     if (!door || others.length > 0) return;
     if (!options.choose(door.id) && asked) asked.door = door.id;
   }
@@ -438,6 +442,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     },
     refresh: draw,
     leave: options.close,
+    confirmKey,
     focus(element) {
       if (options.mayFocus()) focusOn(element, false);
     },

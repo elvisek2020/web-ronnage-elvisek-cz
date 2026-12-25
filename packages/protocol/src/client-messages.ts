@@ -5,10 +5,12 @@ import {
   AUTO_LOOT_CLIENT_MESSAGE_SCHEMAS,
 } from './auto-loot';
 import { BlockSchema, CHAT_LIMITS, ChatSchema, GmCommandSchema, ReportPlayerSchema } from './chat';
+import { CHEST_CLIENT_MESSAGE_RATE_LIMITS, CHEST_CLIENT_MESSAGE_SCHEMAS } from './chest';
 import {
   INVENTORY_CLIENT_MESSAGE_RATE_LIMITS,
   INVENTORY_CLIENT_MESSAGE_SCHEMAS,
 } from './inventory';
+import { LOOK_CLIENT_MESSAGE_RATE_LIMITS, LOOK_CLIENT_MESSAGE_SCHEMAS } from './look';
 import { NPC_CLIENT_MESSAGE_RATE_LIMITS, NPC_CLIENT_MESSAGE_SCHEMAS } from './npc';
 import { QUEST_CLIENT_MESSAGE_RATE_LIMITS, QUEST_CLIENT_MESSAGE_SCHEMAS } from './quests';
 import { SIT_RATE_LIMIT, SitMessageSchema } from './rest';
@@ -144,6 +146,9 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   ...NPC_CLIENT_MESSAGE_SCHEMAS,
   // --- M6.1 quests (quests.ts, ADR 0051; additive in v11); one spread at the END ---
   ...QUEST_CLIENT_MESSAGE_SCHEMAS,
+  // --- M6.5 chests and clothes (chest.ts, look.ts; additive in v11) ---
+  ...CHEST_CLIENT_MESSAGE_SCHEMAS,
+  ...LOOK_CLIENT_MESSAGE_SCHEMAS,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -195,4 +200,7 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   ...NPC_CLIENT_MESSAGE_RATE_LIMITS,
   /** M6.1 (quests.ts). */
   ...QUEST_CLIENT_MESSAGE_RATE_LIMITS,
+  /** M6.5 (chest.ts, look.ts). */
+  ...CHEST_CLIENT_MESSAGE_RATE_LIMITS,
+  ...LOOK_CLIENT_MESSAGE_RATE_LIMITS,
 } as const satisfies Record<ClientMessageType, number>;

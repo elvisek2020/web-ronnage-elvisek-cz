@@ -1,4 +1,5 @@
-/** A double click or a double press on „Obchod“: its second half meets the window that came up in between. */
+/** A double click or a double press on „Obchod“ or „Úschova“: its second half meets the window that came up in between. */
+import type { InventoryItemView } from '@ronnage/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryModel } from '../../inventory/inventory-model';
 import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
@@ -9,11 +10,11 @@ import { createNpcWindows } from './npc-windows';
 const npcId = 'npc.x';
 const itemId = Object.keys(TEST_ITEM_CATALOG.items)[0]!;
 
-function setup() {
+function setup(items: InventoryItemView[] = []) {
   const page = openPage({ now: new Date('2026-12-24T12:00:00Z') });
   const slot = page.hud;
   const model = new InventoryModel();
-  model.applyFull({ revision: 1, bagSlots: 40, currency: 5000, items: [] });
+  model.applyFull({ revision: 1, bagSlots: 40, currency: 5000, items });
   const sent: string[] = [];
   const windows = createNpcWindows({
     ...{ t: (key: string) => key, guide: null, catalog: TEST_ITEM_CATALOG, model },
@@ -68,6 +69,48 @@ describe('the rest of a double click that opened the window', () => {
     vi.advanceTimersByTime(60);
     key('Enter');
     expect(sent).toEqual(['shop_buy']);
+    windows.destroy();
+  });
+
+  it('reaches no window of another feature, however long the hand goes on', () => {
+    const { slot, windows } = setup();
+    const heard = vi.fn();
+    windows.registerView({
+      id: 'chest',
+      mount(into) {
+        const element = document.createElement('div');
+        const cell = document.createElement('button');
+        element.append(cell);
+        element.addEventListener('click', ({ detail }) => void heard(detail));
+        into.append(element);
+        return element;
+      },
+      unmount() {},
+      ...{ key: () => 'pass', escape: () => false, focusBag() {} },
+    });
+    windows.showView('chest', npcId);
+    const cell = slot.querySelector('button') as TraceElement;
+    for (const detail of [2, 3, 4]) click(cell, detail);
+    expect(heard).not.toHaveBeenCalled();
+    for (const detail of [1, 2, 0]) click(cell, detail);
+    expect(heard.mock.calls).toEqual([[1], [2], [0]]);
+    windows.destroy();
+  });
+});
+
+describe('a long press of a finger in the shop', () => {
+  afterEach(closePage);
+
+  it('sells nothing, the right button of the mouse does', () => {
+    const { slot, windows, sent } = setup([{ instanceId: 'i-1', itemId, qty: 1, slot: 'bag:0' }]);
+    windows.controller.onShopOpen({
+      ...{ npcId, shopId: 'shop.x', nameKey: 'x', offers: [], buyback: [] },
+    });
+    const cell = slot.querySelector('.shop-bag [data-index="0"]') as TraceElement;
+    dispatch(cell, 'contextmenu', { button: 2, pointerType: 'touch' });
+    expect(sent).toEqual([]);
+    dispatch(cell, 'contextmenu', { button: 2, pointerType: 'mouse' });
+    expect(sent).toEqual(['shop_sell']);
     windows.destroy();
   });
 });

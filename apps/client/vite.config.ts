@@ -29,6 +29,9 @@ import type {
 // M6: same reason (pure, type-only imports): the people of the zones.
 import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
 import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
+// M6.5: same reason (pure, type-only imports): the clips of the spoken greetings.
+import { voiceCatalogOf } from '../../packages/content-schema/src/voice-catalog.ts';
+import type { VoiceCatalogSource } from '../../packages/content-schema/src/voice-catalog.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // M6.1: `virtual:ronnage-quests` (shared with the Vitest project `client`).
 import { ronnageQuests } from './vite-quests.ts';
@@ -92,6 +95,8 @@ interface ClientBundleView {
   };
   /** M5.1: optional events part (content/events.yaml), validated by content-build. */
   events?: unknown;
+  /** M6.5: optional spoken greetings (content/voices.yaml), validated by content-build. */
+  voices?: unknown;
 }
 
 /**
@@ -383,6 +388,8 @@ export default defineConfig(({ mode }) => {
       __ADMIN_CATALOG__: JSON.stringify(adminCatalogOfBundle(bundle)),
       // M6: people of the zones (figures, plates, maps, trade window limits).
       __NPC_GUIDE__: JSON.stringify(npcGuideOfBundle(bundle)),
+      // M6.5: clips of the spoken greetings, null = nobody speaks.
+      __VOICE_CATALOG__: JSON.stringify(voiceCatalogOf(bundle as unknown as VoiceCatalogSource)),
     },
     server: {
       host: '127.0.0.1',

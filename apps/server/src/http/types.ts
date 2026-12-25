@@ -17,6 +17,7 @@ import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRepository } from '../characters/types';
 import type { HallOfFameRepository } from '../fame/types';
+import type { InventoryRepository } from '../inventory/types';
 import type { Logger } from '../logger';
 import type { MaintenanceMonitor } from '../maintenance/types';
 import type { Mailer, PasswordResetEmailComposer, VerificationEmailComposer } from '../mail';
@@ -102,6 +103,8 @@ export interface ApiDeps {
   readonly accounts: AccountRepository;
   readonly sessions: SessionRepository;
   readonly characters: CharacterRepository;
+  /** M6.5 (ADR 0084): what the characters of the list wear; absent (HTTP-only tests) = it does not say. */
+  readonly inventory?: Pick<InventoryRepository, 'equippedOf'>;
   readonly tokens: AccessTokenService;
   readonly content: ContentBundle;
   readonly metrics: ServerMetrics;

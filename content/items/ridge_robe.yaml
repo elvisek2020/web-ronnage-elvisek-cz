@@ -5,6 +5,7 @@ type: armor
 slot: chest
 rarity: rare
 icon: robe
+look: ridge
 classes: [class.rune_mage]
 req_level: 12
 stats: { pdef: 10, matk: 6, mdef: 14, max_mp: 45 }

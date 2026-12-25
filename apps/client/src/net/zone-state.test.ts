@@ -164,6 +164,13 @@ describe('watchZoneState', () => {
     expect(snapshotOf(view).bot).toBeUndefined();
   });
 
+  it('tells clothes nobody spoke of from wearing nothing (M6.5)', () => {
+    const view = { id: 1, name: 'Vlypryka' } as PlayerStateView;
+    expect(snapshotOf(view)).not.toHaveProperty('worn');
+    expect(snapshotOf({ ...view, worn: '' }).worn).toBe('');
+    expect(snapshotOf({ ...view, worn: 'guild_helm,,,,' }).worn).toBe('guild_helm,,,,');
+  });
+
   it('unsubscribes everything, including per-player change handlers', () => {
     const callbacks = new FakeCallbacks();
     const unwatch = watchZoneState(room, listener(), () => callbacks);

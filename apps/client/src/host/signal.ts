@@ -2,7 +2,7 @@
  * M4.20 (docs/modules/client-host.md): something a service tells whoever listens. One that throws is reported, the
  * others and the caller go on.
  */
-import { reportLater } from './world-host';
+import { reportLater } from '../util/report-later';
 
 export class Signal<Args extends readonly unknown[]> {
   private readonly listeners = new Set<(...args: Args) => void>();

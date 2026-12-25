@@ -1,0 +1,20 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): every node carries the same rows (`*hub`). `road` = met between two stops; it comes
+# before `after`, so the road keeps its own line also once the story is over.
+id: dialogue.patrol_slavek
+start:
+  - { when: { first_visit: true }, node: first }
+  - { when: { at_stop: road }, node: road }
+  - { when: { quest_done: quest.ninth_voice }, node: after }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.patrol_slavek.first
+    options: &hub
+      - { id: night, kind: goto, node: night, text_key: npc_text.patrol_slavek.q_night }
+      - { id: safe, kind: goto, node: safe, text_key: npc_text.patrol_slavek.q_safe }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  road: { text_key: npc_text.patrol_slavek.road, options: *hub }
+  again: { text_key: npc_text.patrol_slavek.again, options: *hub }
+  after: { text_key: npc_text.patrol_slavek.after, options: *hub }
+  night: { text_key: npc_text.patrol_slavek.a_night, options: *hub }
+  safe: { text_key: npc_text.patrol_slavek.a_safe, options: *hub }

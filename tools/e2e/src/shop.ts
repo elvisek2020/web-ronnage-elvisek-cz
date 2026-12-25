@@ -10,10 +10,10 @@ import type { E2ePlayer } from './config';
 /** Content the scenario relies on (checked against the YAML by shop.test.ts). */
 export const SHOP_CONTENT = {
   spawn: { x: 60, z: 140 },
-  /** Potions, 14 m from the spawn: the character has to walk. */
-  vesna: { id: 'npc.herbalist_vesna', shop: 'shop.lipovec_potions', x: 52, z: 128 },
-  /** Weapons; the spawn is 9.6 m away, beyond `leaveRangeM`. */
-  radim: { id: 'npc.smith_radim', shop: 'shop.lipovec_weapons', x: 51.5, z: 144.5 },
+  /** Potions, 23 m from the spawn: the character has to walk. */
+  vesna: { id: 'npc.herbalist_vesna', shop: 'shop.lipovec_potions', x: 54.5, z: 118 },
+  /** Weapons, 37 m from Vesna (`approach_max_m` 40); the spawn is 21 m away, beyond `leaveRangeM`. */
+  radim: { id: 'npc.smith_radim', shop: 'shop.lipovec_weapons', x: 43.5, z: 153 },
   /** In another settlement, far beyond `approach_max_m`. */
   jarmil: { id: 'npc.woodcutter_jarmil', x: 465, z: 123 },
   leaveRangeM: 6,
@@ -44,8 +44,8 @@ export const SHOP_LIMITS = {
   /** GM gifts. */
   gold: 500,
   pelts: 3,
-  /** Walk of at most ~25 m plus the dialogue. */
-  walk: 12_000,
+  /** Walk of at most ~40 m plus the dialogue. */
+  walk: 15_000,
   /** A trade: transaction and `inventory_delta`. */
   trade: 6_000,
   /**

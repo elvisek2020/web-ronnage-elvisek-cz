@@ -4,6 +4,7 @@ type: armor
 slot: chest
 rarity: rare
 icon: robe
+look: rune
 classes: [class.rune_mage]
 req_level: 4
 stats: { matk: 3, mdef: 6, max_mp: 15 }

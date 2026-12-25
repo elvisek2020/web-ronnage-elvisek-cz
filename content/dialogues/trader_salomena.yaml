@@ -8,6 +8,7 @@ nodes:
     text_key: npc_text.trader_salomena.first
     options: &hub
       - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: chest, kind: chest, text_key: ui.npc.option.chest }
       - { id: salt, kind: goto, node: salt, text_key: npc_text.trader_salomena.q_salt }
       - { id: stone, kind: goto, node: stone, text_key: npc_text.trader_salomena.q_stone }
       - { id: night, kind: goto, node: night, text_key: npc_text.trader_salomena.q_night }

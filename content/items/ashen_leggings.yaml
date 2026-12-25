@@ -5,6 +5,7 @@ type: armor
 slot: legs
 rarity: epic
 icon: legs
+look: ashen
 req_level: 16
 stats: { pdef: 15, mdef: 6 }
 price: 2475

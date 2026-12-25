@@ -27,7 +27,12 @@ export interface NightLightSource {
   readonly color: Color;
   /** Point light intensity at full night (three physically based units, candela-like). */
   readonly intensity: number;
+  /** Where the glow is seen when the light works from somewhere else (a lantern in a hand), same height. */
+  glow: { readonly x: number; readonly z: number } | null;
 }
+
+/** The place of the glass of a carried lantern. */
+type GlowPlace = NonNullable<NightLightSource['glow']>;
 
 const sources = new Set<NightLightSource>();
 let version = 0;
@@ -50,17 +55,21 @@ export function registerNightLight(
 }
 
 export interface CarriedLight {
-  readonly move: (x: number, y: number, z: number) => void;
+  readonly move: (x: number, y: number, z: number, glow?: GlowPlace) => void;
   readonly remove: () => void;
 }
 
-/** M6: a night light in somebody's hand; the glow and the point light follow `move`. */
+/**
+ * M6: a night light in somebody's hand; the glow and the point light follow `move`. M6.5: the glow stays at `glow`, on the glass,
+ * when the light works from a little before it.
+ */
 export function registerCarriedLight(
   x: number,
   y: number,
   z: number,
   color: ColorRepresentation,
   intensity: number,
+  glow?: GlowPlace,
 ): CarriedLight {
   const source: NightLightSource = {
     x,
@@ -68,12 +77,17 @@ export function registerCarriedLight(
     z,
     color: new Color(color),
     intensity: Math.max(0, intensity),
+    glow: glow ? { x: glow.x, z: glow.z } : null,
   };
   sources.add(source);
   version++;
   return {
-    move(toX, toY, toZ) {
-      if (Math.hypot(toX - source.x, toY - source.y, toZ - source.z) < MOVE_MIN_M) return;
+    move(toX, toY, toZ, to) {
+      const seen = source.glow ?? source;
+      const seenM = to ? Math.hypot(to.x - seen.x, to.z - seen.z) : 0;
+      const metres = Math.hypot(toX - source.x, toY - source.y, toZ - source.z);
+      if (Math.max(metres, seenM) < MOVE_MIN_M) return;
+      source.glow = to ? { x: to.x, z: to.z } : null;
       source.x = toX;
       source.y = toY;
       source.z = toZ;
@@ -88,6 +102,10 @@ export function registerCarriedLight(
 /** A light in a swaying hand stays where it is below this (m). */
 const MOVE_MIN_M = 0.03;
 
+let level = 0;
+/** Brightness of the night lights as they were drawn last, 0 = day, 1 = full night (M6.5: who takes a lantern along). */
+export const nightLightLevel = (): number => level;
+
 /** Currently registered sources (tests, debug). */
 export function nightLightSources(): ReadonlySet<NightLightSource> {
   return sources;
@@ -97,6 +115,7 @@ export function nightLightSources(): ReadonlySet<NightLightSource> {
 export function clearNightLightsForTests(): void {
   sources.clear();
   version++;
+  level = 0;
 }
 
 /** How often the pool is reassigned (s). */
@@ -233,9 +252,10 @@ export function createNightLightPool(): NightLightPool {
     const colors = new Float32Array(list.length * 3);
     const seeds = new Float32Array(list.length);
     list.forEach((source, i) => {
-      positions[i * 3] = source.x;
+      const at = source.glow ?? source;
+      positions[i * 3] = at.x;
       positions[i * 3 + 1] = source.y;
-      positions[i * 3 + 2] = source.z;
+      positions[i * 3 + 2] = at.z;
       const k = Math.min(source.intensity / 8, 1.5);
       colors[i * 3] = source.color.r * k;
       colors[i * 3 + 1] = source.color.g * k;
@@ -252,7 +272,7 @@ export function createNightLightPool(): NightLightPool {
   const moveGlow = () => {
     builtMoves = moves;
     const position = geometry.getAttribute('position');
-    drawn.forEach(({ x, y, z }, i) => position.setXYZ(i, x, y, z));
+    drawn.forEach(({ x, y, z, glow }, i) => position.setXYZ(i, glow?.x ?? x, y, glow?.z ?? z));
     position.needsUpdate = true;
   };
 
@@ -272,6 +292,7 @@ export function createNightLightPool(): NightLightPool {
       sinceAssignS = Infinity;
     },
     update(lights, focusX, focusZ, timeS, dtS) {
+      level = lights;
       if (builtVersion !== version) rebuildGlow();
       else if (builtMoves !== moves) moveGlow();
       const halo = glowStrength(lights);

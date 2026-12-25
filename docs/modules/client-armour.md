@@ -1,0 +1,201 @@
+# Viditelná výbava (`apps/client`, M6.5)
+
+> Nejde o herní modul simulace, ale o kreslení: postava má na sobě to, co má v batohu nasazené. Soubory staví
+> [docs/assets.md](../assets.md#viditelná-výbava-m65), postavu skládá `CharacterFigure`
+> ([client-render-world.md](client-render-world.md)). Rozhodnutí: [ADR 0084](../adr/0084-visible-armour.md). Hotové je všechno: kreslení, obsah (`look`, `visual`,
+> `wardrobe.yaml`), stav na drátě, okno Postava, lobby a skrytí přilby.
+
+## Od předmětu k modelu
+
+```text
+nasazené předměty + třída ─► pieces.ts ─► piece-store.ts ─► worn-parts.ts ─► dress.ts ─► dressed-character.ts
+      (id, rodina)          pět kusů     hotová geometrie   vlasy, vousy,    jedna        kostra, materiál,
+                                         pro jedno tělo     nohy pod róbou   geometrie    věci v rukou, klipy
+```
+
+| Soubor (`render/figures/wardrobe/`) | Co dělá                                                                                        |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `pieces.ts`                         | čistá funkce `piecesOf(wardrobe, třída, předměty)`: který soubor kreslí který slot             |
+| `piece-store.ts`                    | převede sadu jednou na hotové geometrie, drží je pro všechny; `pieceStoreOf(registry)`         |
+| `piece.ts`                          | typ hotového kusu a jeho pravidel pro sousedy                                                  |
+| `both-bodies.ts`                    | tvar těla z cíle morfování, světlo štíhlého těla, vynechání trojúhelníků druhého těla (`omit`) |
+| `mirror.ts`                         | pravá půlka z levé                                                                             |
+| `cover.ts`                          | nohavice a boty pod dlouhou róbou                                                              |
+| `worn-parts.ts`                     | načte kusy a uplatní pravidla `extras` na sousedy                                              |
+| `body-rig.ts`                       | kostra těla bez sítí, klidová póza a jedny inverzní matice pro všechny části                   |
+| `head-atlas.ts`                     | obličeje, oči a vlasy obou těl na jedné textuře (canvas 1024 px)                               |
+| `dress.ts`                          | `joinDress`: všechny části jedné postavy v jedné geometrii, 28 bajtů na vrchol                 |
+| `dress-cache.ts`                    | hotové geometrie sdílené a počítané, fronta spojování; `dressCacheOf(registry)`                |
+| `person-material.ts`                | jeden Lambert se dvěma texturami, barva kůže, vlasů a látky v uniformách                       |
+| `dressed-body.ts`                   | kostra a síť oblečené postavy, klíč tvaru `dressKey`                                           |
+| `dressed-character.ts`              | celá postava: síť, věci v rukou, stíny, klipy                                                  |
+| `armour-material.ts`                | lesk, odraz oblohy a záře z alfy atlasu (zbroje i zbraně)                                      |
+| `gear-skin.ts`                      | model zbraně s atlasem ze svého úchytu a lineárními barvami                                    |
+| `frame-queue.ts`                    | jedna úloha za snímek, pod načítací obrazovkou všechny naráz                                   |
+| `shipped-fixture.ts`                | jen pro testy: skutečné soubory z `public/` a obsah z `content/dist`                           |
+
+Obsah: předmět nese rodinu (`look` u 61 kusů pěti slotů) nebo vlastní model (`visual` u 43 věcí do rukou),
+`content/visuals/wardrobe.yaml` (`visuals.wardrobe`, nepovinná část, schéma `packages/content-schema/src/wardrobe.ts`) říká, který soubor a atlas
+rodinu kreslí na které třídě, a barvy pro `low`. Nový kus staré rodiny = jen `look`; nová rodina = sada z `tools/wardrobe`, záznam ve `wardrobe.yaml`.
+
+O patro výš leží společné díly s postavou bez kusů (`assembleCharacter`): `character-gear.ts` (úchyty, atlas, závěs), `character-clips.ts`
+a `assembled-character.ts` (typy).
+
+## Co postava nosí a kdo to říká
+
+`PlayerSnapshot.worn` je text o pěti jménech předmětů (`guild_helm,guild_armor,,,`, `encodeWorn` a `decodeWorn` v `packages/protocol/src/worn.ts`).
+`PlayerFigures.upsert` ho porovnává jako zbraň a předá ho `piecesOfWorn`:
+
+- **`undefined` = nikdo neřekl, co má na sobě:** oblečení své třídy (`outfits`) jako před M6.5, se skutečnými zbraněmi v rukou. Vypadá celá a o zbroji
+  netvrdí nic. Prosté oblečení by tvrdilo, že nic nenosí, proto se tu nepoužije.
+- **`''` = nemá nic:** rodina `plain` a celý účes.
+- Předmět, který build nezná, se kreslí jako `plain` (i na hlavě); předmět v cizím slotu neplatí.
+
+**Kdo to říká.** Na serveru jediná funkce `worn` (`apps/server/src/features/worn/zone-worn.ts`): při vstupu a po každé změně výbavy přepíše text z inventáře
+simulace, ještě před prvním odesláním stavu. Nikdo tedy postavu neuvidí svlečenou, než si klient přečte batoh. Seznam postav nese totéž v `gear`
+(`GET /api/characters`); postava, která ve světě ještě nebyla, v něm má startovní výbavu, jakou při vstupu dostane.
+
+**První snímek:** `preloadFirstEntry(settings, character)` a `prefetchWorldWhenIdle(settings, character)` načtou i vlastní postavu (`trackOwnFigure`) týmž
+kódem, kterým ji pak staví svět, takže po `self` už nic nestahuje. Obojí i lobby bere postavu z `ownCharacterOf` (`render/figures/own-character.ts`), bez `gear` se načte oblečení třídy.
+Přednačtení v lobby patří postavě, která právě stojí na plošině (`onShown`), ne první v seznamu.
+Skupina `wear` nesmí do žádné fronty na pozadí (`prefetchQuietly`), stáhla by oblečení všech (7,5 MB).
+
+**`low`:** žádné modely ani zbraně. Procedurální postava má trup z 85 % v barvě látky rodiny na hrudi (`low.cloth`, zbytek barva třídy, míchá se
+v sRGB; s menším podílem modrá zbroj oranžového strážce zfialoví), ramena `low.trim`, a kdo má něco na hlavě, čepičku `low.head`.
+Prosté oblečení `cloth` a `trim` nemá: drží barvu třídy a barvu vybranou při tvorbě.
+
+**`content:check`** (`tools/content-build/src/wardrobe.ts`): každý kus má rodinu a každá třída, která ho smí nosit, soubor s tím slotem pro obě těla (`pieces`
+v `content/assets.yaml`, píše ho pipeline a hlídá `assets:check`); každá věc do ruky vlastní model; první vstup i se startovním oblečením a zbraněmi
+nejdražší třídy do rozpočtu. Třída bez šatníku (nová, jen z YAML) nosí `outfits` a její vlastní věci nic z toho nepotřebují.
+
+## Skrytá přilba, okno Postava a lobby
+
+- **`interface.hideHead`** („Skrýt přilbu nebo kápi“) přepíná oko u místa hlavy v okně Postava a Nastavení → Rozhraní. Funkce klienta `look`
+  ho pošle po každém `self` a při změně (`set_look`, nejvýš 1,5/s, platí poslední); server si ho pamatuje jen s entitou. Vlastní postava poslechne
+  hned (`WorldView.setOwnHeadHidden`), ostatní po zprávě serveru. Obrana se nemění. Server vlastní `worn` posílá už bez hlavy, proto se po odkrytí přilba vrátí až s jeho odpovědí.
+  Stav zóny může přijít dřív než `self`. Dokud klient neví, která postava je vlastní, a má přilbu skrývat, nekreslí ji nikomu (`lookOf` v `players.ts`): vlastní by
+  se jinak mihla a stáhla.
+- **Okno Postava** (`inventory/figure-subject.ts`) skládá všech sedm míst z batohu, nikdy z třídy. Kus z batohu, který je vybraný, si postava v okně
+  **zkouší** (řádek „Zkoušíš: …“): i kus vyšší úrovně a přilbu i při skrytých přilbách, nikdy kus jiného povolání (na téhle třídě obrázek nemá). Nic se neposílá a s výběrem to končí.
+  Co hráč právě sundal, je vybrané dál, ale postava to nezkouší, jinak by sundaná přilba na hlavě zůstala; zkusí ho až po novém kliknutí v batohu.
+- **Postoj se zbraní** (`rules.ready_pose` v `characters.yaml`, `figures/ready-pose.ts`): v lobby a v okně Postava drží strážce zbraň vedle hlavy; klidový klip ji míří do obrazu.
+  Ve světě se nepoužívá. Že se do okna vejde každá zbraň, štít a hůl na obou tělech, měří `character-preview-reach.test.ts` na skutečných modelech.
+- **Lobby:** vybraná postava má na sobě své věci (`characterSubjectOf`), i se skrytou přilbou, i když nastavení z účtu dorazí až po otevření lobby (obrazovka sleduje `settings`). **Nová postava** (`newCharacterSubject`) má prosté oblečení a zbraň třídy, ale nikdy
+  čepici ani kápi: zakryly by účes, který se právě vybírá. Že jinak ukazuje přesně to, s čím třída začíná, hlídá `lobby-model.test.ts` nad skutečným obsahem.
+
+## Pravidla
+
+- **Prázdný slot** = rodina `plain` třídy, i na rukou; holá hlava = celý účes. Neznámý předmět nebo soubor, který nejde
+  načíst, se kreslí jako `plain`; když nejde ani ta, zůstane procedurální postava. Bez šatníku třídy platí oblečení třídy (`outfits`).
+- **Kus druhé třídy:** `drawn_by` (kožená čepice = strážce, lněná kápě a rukavice z tkalcova hedvábí = mág) má přednost, pak třída
+  nositele, pak kterákoli třída, která rodinu má. Takový kus má atlas své třídy.
+- **Kusy říkají samy, co mění na sousedech** (`extras`): `hair` (`none`, `hood`, `cap`), `beard: false`, `cover` (výška v metrech). Střih
+  vlasů je hotový soubor bez textury, dostane materiál účesu, ze kterého vznikl. Tabulka směsí proto neexistuje a nepřidávej ji.
+- **Pořadí převodu:** tvar těla → označit `dye` → `omit` → `mirror`. Rozsahy v `extras` platí pro index tak, jak je v souboru.
+- **Šablona z registru, hotový kus ani spojená geometrie se s postavou nikdy nemění ani neruší.** Postavě patří jen materiály a textura kostí;
+  geometrii vrací přes `release()` a `DressCache` drží nejvýš `UNUSED_DRESSES` (24) geometrií, které nikdo nenosí.
+- **Barva z tvorby postavy** (`outfit_color`) barví jen označenou látku rodiny `plain` (vzorec `outfit-tint.ts` bez zesvětlení tmavé látky),
+  `natural` = barvy z malby. Zbroje mají barvy vlastní.
+- **Povrch se čte jen z textury** (`sampledDiffuseColor.a`), nikdy z `diffuseColor.a`: ta nese i průhlednost, takže by se postava při
+  roztmívání rozzářila.
+- **Atlas** (`AssetRegistry.atlas`) má dvojnásobek obecného limitu textur: 2048 px na `high`, 1024 px na `medium`.
+
+## Jedna síť na postavu
+
+- **Volání kreslení:** postava 1, s věcmi v rukou nejvýš 3, kus druhé třídy přidá jednu síť s jejím atlasem na téže kostře. Ve stínu se počítají znovu.
+- **Klíč geometrie** (`dressKey`) = tělo, soubory vlasů a vousů a pět kusů (výška róby plyne z kusu na těle). **Barvy v něm nejsou:** kůže, vlasy a látka jsou uniformy, takže
+  dva lidé ve stejném oblečení sdílejí geometrii. Nová barevná volba patří do uniformy, ne do klíče.
+- **Tón** (čtvrtý bajt atributu `aDress`): 0 látka a zbroj, 1 látka v barvě hráče, od 2 části hlavy podle tabulky `Dress.tones`. Tón vybírá texturu, barvu a to,
+  jestli platí povrch z alfy: obličej má alfu 1, což by na zbroji znamenalo leštěný kov.
+- **Obě textury se čtou pro každý pixel** a vybírá se až potom. Čtení uvnitř větve by nemělo určenou mipmapu.
+- **Hlavy se kreslí z obou stran, oblečení jen zvenku:** materiál je oboustranný a shader zadní strany látky zahodí. Stín se bere ze zadních stran
+  (`shadowSide`), jinak by měl jiný tvar než schválený.
+- **Roztmívání v jednom průchodu** (`forceSinglePass`): průhledný oboustranný materiál kreslí three.js nadvakrát a při prvním průchodu vydává zadní strany
+  za přední. Shader by je nezahodil a zády by prosvítal vnitřek zbroje.
+- **Pořadí úprav shaderu** je barvení → výplň stinné strany → povrch zbroje, stejné jako u jednotlivých sítí. `personShader` po změně three.js raději spadne.
+- **Klidová póza:** každá část musí být svázaná v póze těla, na které se obléká (`restMatrix` jinou odmítne). Proto stačí jedna sada inverzních matic.
+- Poloha je šestnáctibitová v krychli o hraně 2,6 m (`DRESS_BIND`, krok 0,04 mm). Co by z ní vyčnívalo, `joinDress` odmítne.
+- **Svlečený model se uvolní až po snímku s novým** (`CharacterFigure.outgoing`): s posledním materiálem zmizí i shader a jediná postava v dohledu by ho při každém
+  převléknutí překládala znovu.
+- **Jeden převod rodiny a jedno spojení za snímek**, pod načítací obrazovkou bez omezení. Kdo mezitím odešel, snímek nestojí. Tvar, který už někdo nosí,
+  se objeví hned. Do té doby zůstává staré oblečení.
+- **Atlas hlav** pozná obrázek podle jména textury (soubory účesů nesou kopie týchž dvou) a drží kolem každého 32 px okraje. Nový účes se stejným jménem textury musí
+  mít i stejný obrázek; když se nová hlava nevejde, otevře se druhá stránka.
+
+## Věci v rukou
+
+`gear` v `content/visuals/characters.yaml` má pro modely M6.5 tři nepovinná pole:
+
+- `texture`: atlas, protože soubor vlastní obrázek nemá. Takový model dostane povrch zbroje (`patchSurface`); starší modely beze změny. Bez atlasu zůstane ruka prázdná.
+- `by_body`: poloha, otočení a závěs pro jiné tělo (pěst štíhlého těla je o 29 mm blíž k zápěstí). Slučuje `mountFor`.
+- `hang { yaw_deg, out_deg }`: věc na šňůrce visí svisle, ať dělá ruka cokoli. `HangingGear.steady()` se volá po všem, co hýbe kostmi (klip, sezení).
+
+Čísla patří k těmto modelům (ohyb holí je v souboru), jeden bez druhého neměň.
+
+## Naměřeno (M4, Chrome bez omezení snímků, 1280 × 720, 50 lidí ve směsi zbrojí se zbraněmi, režim fotografie)
+
+Střídavě tři běhy dneška (oblečení třídy, staré zbraně) a tři běhy zbrojí. Na stroji běžely i jiné programy (zátěž 4–6), proto platí hlavně poměr:
+
+|                                                     | dnes, `high`    | zbroje, `high`  | dnes, `medium`  | zbroje, `medium` |
+| --------------------------------------------------- | --------------- | --------------- | --------------- | ---------------- |
+| volání kreslení, stojí / běží                       | 600 / 611       | 311 / 314       | 543 / 554       | 282 / 285        |
+| snímek, průměr, stojí (ms)                          | 7,3 / 6,3 / 7,2 | 5,2 / 5,0 / 4,9 | 5,4 / 7,2 / 6,1 | 4,3 / 4,2 / 4,1  |
+| snímek, p99, stojí (ms)                             | 8,1 / 8,1 / 7,9 | 6,2 / 5,9 / 6,3 | 6,1 / 8,2 / 7,5 | 6,0 / 5,5 / 5,5  |
+| snímek, průměr, běží (ms)                           | 7,6 / 7,5 / 6,1 | 5,3 / 5,4 / 5,5 | 5,6 / 6,3 / 7,9 | 4,5 / 5,2 / 4,1  |
+| nejdelší snímek, 50 cizích poprvé (ms)              | 217 / 220 / 214 | 191 / 185 / 175 | 196 / 207 / 199 | 24 / 23 / 22     |
+| nejdelší snímek, 50 cizích, soubory už načtené (ms) | 213–221         | 19–20           | 193–204         | 17–19            |
+
+Těch 175–190 ms na `high` je jediný snímek, ve kterém se do karty poprvé nahraje atlas druhé třídy (2048 px).
+Dekódování předem (`image.decode()`) nepomohlo. Vlastní třída se nahraje pod načítací obrazovkou.
+
+- Trojúhelníky postavy bez zbraní: ve směsi 60 lidí průměr 12 900, nejvíc 16 500. **Strop je průměr 14 000 a 17 000 na postavu ve směsi**, hlídá ho
+  `worn-figure.test.ts`. Schválně poskládané maximum je 17 800 (štíhlý mág v majákovém rouchu, plnovous a drdoly pod koženou čepicí); test ho drží pod 18 000.
+  Vrcholů asi 11 500.
+- Geometrie 50 různých lidí: 20 MB, 0,4 MB na postavu. Převedené kusy všech rodin obou tříd pro obě těla drží v paměti nejvýš dalších asi 11 MB, na kartu nejdou.
+- Spojení jedné postavy: v Node medián 2,3 ms včetně prvních běhů, v prohlížeči asi 1 ms.
+- Textury na kartě s mipmapami (počítáno z rozměrů): atlas třídy 22 MB na `high`, 5,6 MB na `medium`, atlas zbraní nebo holí 5,6 MB, atlas hlav 5,6 MB. Okno s vlastním kontextem má kopie.
+- Úklid: po 200 lidech zůstane 179 geometrií a 81 textur, po dalších 200 stejně. Je v tom nejvýš 24 nenošených postav a šablony zbraní.
+
+- Stažené soubory při prvním vstupu do Lipovce s prázdnou mezipamětí (`high`, velikosti z manifestu, režim fotografie s obyvateli a `preloadFirstEntry`):
+
+|                                             | nový strážce | nový mág  | vydání 20261224.1900 |
+| ------------------------------------------- | ------------ | --------- | -------------------- |
+| skupiny `lobby` + `world`                   | 2 792 624    | 2 792 624 | 4 257 612            |
+| vlastní oblečení, zbraně a sestřih          | 1 028 458    | 730 742   | –                    |
+| porost (`detail`)                           | 364 872      | 364 872   | 364 872              |
+| okolí Lipovce (`region`) i s oděvy obyvatel | 2 754 452    | 2 754 452 | 1 306 256            |
+| dohromady                                   | 6 940 406    | 6 642 690 | 5 928 740            |
+
+Tvorba postavy začíná na první třídě v seznamu, teď na mágovi. Kdo si v ní vybere strážce, stáhne navíc prosté oblečení a hůl mága (693 kB, v tabulce není).
+
+Obyvatelé dál nosí staré oděvy (4 soubory, 1 370 340 B), proto je vstup o 0,7–1,0 MB větší, ne menší. Poslední sloupec je dopočet: starých sedm souborů
+bylo v `lobby`, jinak se okolí nezměnilo.
+
+## Ověření
+
+- Od vstupu po obraz: `preload.test.ts` (nová postava obou tříd a těl, se skrytou přilbou i bez, bere skutečné soubory: po `self` ani jeden požadavek navíc),
+  `worn-figure.test.ts` (změněný kus, neznámé a nesmyslné texty, vlastní přilba), `figure-subject.test.ts`, `features/look/feature.test.ts`; na serveru `zone-room-worn.test.ts`,
+  `character-gear.test.ts` a scéna `clothes` v záznamu.
+- Testy: `render/figures/wardrobe/*.test.ts` a `character-gear.test.ts`. Všech 61 kusů × 2 třídy × 2 těla, každá směs hlavy a trupu; spojená síť stojí v ohnuté póze do 0,1 mm
+  tam, kde by stály jednotlivé kusy; podržení starého oblečení; 200 lidí, kteří přijdou, převléknou se a odejdou, po sobě nic nenechá.
+- Pohledem: režim fotografie s `worn=`, `weapon=`, `offhand=` a `crowd=` ([client-photo-mode.md](client-photo-mode.md)). Ve vývojovém serveru drží
+  `__ronnagePhotoDebug` i `figures` pro měření příchodů a paměti (`upsert` se změněným `worn` postavu převlékne).
+
+## Známé vady zblízka
+
+Tvary schválil majitel. Vada se opravuje jen tehdy, když je vidět ze 17 m nebo v okně postavy. V kroku Z5 opravené (`Soup.stay` v `tools/wardrobe`: látku, kterou zakrývá
+jen klidová póza nebo vlastní boty, generátor nesmí vyhodit):
+
+- díra v lýtku prostých kalhot mága s botami `lakeside` a skulinka vedle ní (`shell(…, whole)`: rohy na jednom místě se posouvají stejně),
+- průhled tělem mezi hrudním a zádovým plátem u `guild` (i v klidu z boku), `ridge` a u kroužkové košile,
+- tmavá skvrna na sukni uprostřed úderu u `plain`, `ringmail`, `guild`, `glade` a `highland`: bok nohy, která zůstala vzadu, procházel sukní půl švihu a na světlé
+  látce byl vidět i ze 17 m. Sukně teď jde se stehny už těsně pod opaskem (`SHORT_SKIRT`), tvar v klidu se nemění. Hlídá `short-skirt.test.ts`.
+
+Zůstávají:
+
+- V nápřahu, když je trup v předklonu, je mezi ramenem a zádovým dílem vidět skrz (prošívaná vesta, `ringmail`, `guild`, `lakeside`, `ridge`), jen zblízka.
+- Nohavice a rukavice mága jsou prosté: `guild`, `ridge`, `highland`, `ashen` a `beacon` mají místo plátů z ikony hladkou látku, `highland` rukavice hnědou manžetu
+  s kožešinou. Pod dlouhou róbou nohavice vidět nejsou, s prošívanou vestou ano.
+- Tmavé tečky v kožešině `highland`: mezi chomáči je vidět rukáv a stín pod límcem, v okně 2–4 body.
+- Strážce s mohutným tělem: při ohnutém zápěstí prosvítá obarvený rukáv manžetou rukavic (`work`, `hide`, tkalcovo hedvábí), jen zblízka.
+- Prosté kalhoty strážce přepadávají zezadu přes kožešinu bot `ridge` a `hide`; košile mága drobně prosvítá vestou pod paží.

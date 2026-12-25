@@ -1,4 +1,4 @@
-import type { ContentBundle, QuestsContent } from '@ronnage/content-schema';
+import type { ContentBundle, NpcRoute, QuestsContent } from '@ronnage/content-schema';
 import type { QuestLogMessage } from '@ronnage/protocol';
 import { contractsOfDay } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
@@ -194,6 +194,15 @@ describe('QuestController', () => {
       'quests: unexpected refusals (requires 1)',
     ]);
   });
+});
+
+it('nobody visits a giver who walks (M6.5)', () => {
+  const zone = content.zones[ZONE]!;
+  const npcs = zone.npcs.map((npc) =>
+    npc.npc === GIVER ? { ...npc, route: {} as NpcRoute } : npc,
+  );
+  const walking = questWorldOf({ ...content, zones: { [ZONE]: { ...zone, npcs } } })!;
+  expect(walking.people[ZONE]?.map(({ npcId }) => npcId)).toEqual([TAKER]);
 });
 
 describe('quest counters', () => {

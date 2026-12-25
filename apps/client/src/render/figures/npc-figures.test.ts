@@ -59,7 +59,11 @@ const MODELS: ReadonlyMap<string, LoadedModel> = new Map(
     riggedModel('asset.hair_short_sturdy', [['Hair', 'hair']]),
     riggedModel('asset.beard_full', [['Beard', 'hair']]),
     gearModel('asset.weapon_cudgel'),
-    animationSet('asset.anim_ual1', [libraryClip('Idle_Loop')]),
+    animationSet('asset.anim_ual1', [
+      libraryClip('Idle_Loop'),
+      libraryClip('Walk_Loop', 1.3),
+      libraryClip('Jog_Fwd_Loop', 0.9),
+    ]),
     animationSet('asset.anim_npc', [libraryClip('Idle_FoldArms_Loop', 2), libraryClip('Yes', 1)]),
   ].map((model) => [model.assetId, model]),
 );
@@ -73,6 +77,8 @@ function registry(missing: readonly string[] = []): AssetRegistry {
     },
     peekModel: (id) => of(id) ?? null,
     texture: () => Promise.reject(new Error('none')),
+    atlas: () => Promise.reject(new Error('none')),
+    peekAtlas: () => null,
     prefetch() {},
     dispose() {},
   };
@@ -299,6 +305,12 @@ describe('pose of a person', () => {
     // The clip did not move the leg this time: nothing changes.
     stance.apply(0.1);
     expect(thigh.quaternion.angleTo(relaxed)).toBeCloseTo(0, 5);
+    // Whoever walks keeps the legs of the clip (M6.5).
+    bend(thigh, -0.7);
+    const walking = thigh.quaternion.clone();
+    stance.apply(5, 0);
+    expect(thigh.quaternion.angleTo(walking)).toBeCloseTo(0, 5);
+    expect(root.position.y).toBeCloseTo(0, 5);
   });
 });
 
@@ -333,6 +345,56 @@ describe('PersonFigure', () => {
     for (let i = 0; i < 40; i += 1) figure.update(0.05, i * 50, frame);
     figure.dispose();
     expect(figure.root.children).toHaveLength(0);
+  });
+
+  it('steps by the metres it walks, takes the lantern along when asked and stands again (M6.5)', async () => {
+    const figure = new PersonFigure(resolvePersonLook(catalog, entry()), {
+      ...{ registry: registry(), catalog, models: true, variation: 0.4, walks: true },
+    });
+    await settle();
+    figure.update(0.1, 0, frame);
+    const lantern = () => figure.root.getObjectByName('person-lantern')!;
+    expect(figure.carriedLantern).toBeNull();
+    expect(lantern().visible).toBe(false);
+    figure.setLantern(true);
+    expect(figure.carriedLantern).toBe(lantern());
+    expect(lantern().visible).toBe(true);
+
+    // The hip of the test clips rises from the first to the last moment.
+    const hip = () => figure.root.getObjectByName('pelvis')!.position.y;
+    const go = (walkedM: number, times: number) => {
+      for (let i = 0; i < times; i += 1)
+        figure.update(0.05, i * 50, { ...frame, walking: true, walkedM });
+    };
+    go(0, 80);
+    const rest = hip();
+    // Time alone moves no foot, a jump is no step.
+    go(0, 7);
+    go(50, 7);
+    expect(hip()).toBeCloseTo(rest, 6);
+    go(0.05, 5);
+    const ahead = hip();
+    expect(ahead).toBeGreaterThan(rest);
+    go(-0.05, 3);
+    expect(hip()).toBeLessThan(ahead);
+    for (let i = 0; i < 40; i += 1) figure.update(0.05, i * 50, frame);
+    expect(figure.modelShown).toBe(true);
+    figure.dispose();
+  });
+
+  it('asks for the clips of the walk only for people who walk', () => {
+    const look = resolvePersonLook(catalog, entry());
+    const own = { ...catalog.visuals.characters.animations };
+    own.walk = { asset: 'asset.anim_walks', clip: 'Walk' };
+    const other = {
+      ...catalog,
+      visuals: {
+        ...catalog.visuals,
+        characters: { ...catalog.visuals.characters, animations: own },
+      },
+    };
+    expect(personAssetIds(look, other)).not.toContain('asset.anim_walks');
+    expect(personAssetIds(look, other, true)).toContain('asset.anim_walks');
   });
 
   it('lives without the optional clips and stands in procedurally without a body or on low', async () => {

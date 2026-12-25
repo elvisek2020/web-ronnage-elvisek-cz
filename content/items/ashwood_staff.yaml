@@ -4,7 +4,7 @@ type: weapon
 slot: right_hand
 rarity: uncommon
 icon: staff_leaf
-visual: asset.staff
+visual: asset.ashwood_staff
 classes: [class.rune_mage]
 req_level: 3
 stats: { patk: 6, matk: 7 }

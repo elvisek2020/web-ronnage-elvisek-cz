@@ -43,8 +43,8 @@ export class RelaxedStance {
     this.feet = FOOT_BONES.flatMap((name) => object.getObjectByName(name) ?? []);
   }
 
-  /** After every mixer step. */
-  apply(dtS: number): void {
+  /** After every mixer step. `amount` (M6.5) = how much of it: 1 standing, 0 walking, between them the change. */
+  apply(dtS: number, amount = 1): void {
     for (const leg of this.legs) {
       const { quaternion } = leg.bone;
       // A clip leaves out a joint that never moves: do not relax the relaxed pose again.
@@ -53,7 +53,7 @@ export class RelaxedStance {
     }
     const before = this.lowestFoot();
     for (const leg of this.legs) {
-      leg.bone.quaternion.slerp(leg.rest, RELAXED);
+      leg.bone.quaternion.slerp(leg.rest, RELAXED * amount);
       leg.written = (leg.written ?? new Quaternion()).copy(leg.bone.quaternion);
     }
     const after = this.lowestFoot();

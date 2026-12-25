@@ -52,6 +52,14 @@
   --cloth: #876a20;
 }
 
+.npc-plate--guard {
+  --cloth: #34506b;
+}
+
+.npc-plate--traveller {
+  --cloth: #6d5436;
+}
+
 .npc-plate__name {
   font-size: 15px;
   font-weight: 700;

@@ -83,7 +83,10 @@ function townPeople(folk: readonly { x: number; z: number }[] | undefined) {
   const guide = bakedNpcGuide();
   // (every zone's people, like the other guide lookups: there is one zone).
   if (!guide) return {};
-  const residents = Object.values(guide.zones).flat();
+  // M6.5: whoever walks keeps no stall open; it may be far away.
+  const residents = Object.values(guide.zones)
+    .flat()
+    .filter(({ walk }) => !walk);
   return { residents, people: [...residents, ...(folk ?? [])] };
 }
 
@@ -239,9 +242,15 @@ export interface WorldScene {
    * position and the point the camera follows (own character, else the zone's home point). The
    * sky dome follows the camera, ground cover cells follow the focus, props get tree LOD and roof
    * fade (`PropLayer.updateView`). Cheap; never allocates per frame. M6.3: `others` = the target and
-   * the attackers of the own character, trees in front of them dissolve too.
+   * the attackers of the own character, trees in front of them dissolve too. M6.5: `worldMs` = the time the sky shows.
    */
-  updateView(camera: Vector3, focus: Vector3, others?: readonly SeePoint[], dtS?: number): void;
+  updateView(
+    camera: Vector3,
+    focus: Vector3,
+    others?: readonly SeePoint[],
+    dtS?: number,
+    worldMs?: number,
+  ): void;
   /**
    * Graphics quality (M4.4 §4.3): sun shadows on/off, shadow map size, fog distances; M4.3:
    * textured terrain, water and outer meadow, GLB props, vegetation density, water animation.
@@ -804,8 +813,8 @@ export function createWorldScene(
       );
     },
     focus,
-    updateView(camera, target, others, dtS) {
-      atmosphere.update(camera, target, performance.now());
+    updateView(camera, target, others, dtS, worldMs) {
+      atmosphere.update(camera, target, performance.now(), worldMs);
       if (map) {
         // M6.2: lazy terrain tiles and vegetation sectors around the focus (≤ 1 job each per frame).
         // M4.15: behind the loading screen or the travel veil as many as fit into the budget.

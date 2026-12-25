@@ -5,8 +5,7 @@ type: weapon
 slot: right_hand
 rarity: epic
 icon: hammer
-# Stand-in until the model ships (docs/milestones/M6.md §13): asset.weapon_war_hammer
-visual: asset.weapon_cudgel
+visual: asset.weapon_ninth_voice_mace
 classes: [class.warden]
 req_level: 19
 stats: { patk: 44, atk_speed_pct: 8 }

@@ -5,6 +5,7 @@ type: armor
 slot: feet
 rarity: rare
 icon: boots
+look: beacon
 req_level: 18
 stats: { pdef: 11, mdef: 5, max_hp: 24 }
 price: 1800

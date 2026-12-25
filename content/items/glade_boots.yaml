@@ -5,6 +5,7 @@ type: armor
 slot: feet
 rarity: rare
 icon: boots
+look: glade
 req_level: 8
 stats: { pdef: 5, mdef: 2 }
 price: 360

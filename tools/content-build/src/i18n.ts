@@ -8,6 +8,7 @@ import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messagefor
 import { SERVER_I18N_KEYS } from '@ronnage/content-schema';
 import {
   CHAT_REJECT_REASONS,
+  CHEST_REJECT_REASONS,
   COMBAT_REJECT_REASONS,
   INVENTORY_REJECT_REASONS,
   LOOT_REJECT_REASONS,
@@ -59,6 +60,11 @@ import { ATLAS_DIALOGUE_I18N_KEYS } from './atlas-dialogue-i18n-keys'; // M4.17
 import { BASICS_I18N_KEYS } from './basics-i18n-keys';
 import { TRADE_I18N_KEYS } from './trade-i18n-keys';
 import { WILDS_I18N_KEYS } from './wilds-i18n-keys';
+// M6.5
+import { ARMOUR_I18N_KEYS } from './armour-i18n-keys';
+import { CHEST_I18N_KEYS } from './chest-i18n-keys';
+import { PEOPLE_I18N_KEYS } from './people-i18n-keys';
+import { VOICE_I18N_KEYS } from './voice-i18n-keys';
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -217,6 +223,11 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...BOTS_I18N_KEYS,
     ...FAME_I18N_KEYS,
     ...STAFF_MAP_I18N_KEYS,
+    // M6.5 (chest-, armour-, people-, voice-i18n-keys.ts).
+    ...CHEST_I18N_KEYS,
+    ...ARMOUR_I18N_KEYS,
+    ...PEOPLE_I18N_KEYS,
+    ...VOICE_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),
@@ -244,6 +255,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...Object.values(SHOP_REJECT_REASONS).map((reason) => reason.i18nKey),
     // M6.1 (docs/milestones/M6.1.md §8).
     ...Object.values(QUEST_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // M6.5 (docs/milestones/M6.5.md §3.1).
+    ...Object.values(CHEST_REJECT_REASONS).map((reason) => reason.i18nKey),
   ]),
 ];
 

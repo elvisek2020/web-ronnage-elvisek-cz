@@ -403,3 +403,38 @@ townsfolk:
           outfit_color: sand,
         }
     talks_to: helmsman
+  # M6.5: the stalls of Lipovec, since the smith and the armourer went to their houses.
+  - id: valley_grocer
+    x: 58.6
+    z: 147.6
+    face: { x: 64, z: 150 }
+    look:
+      outfit: peasant
+      color: '#a9b26a'
+      legs: '#5a4634'
+      wear:
+        - { piece: skirt, color: '#7b5a3c' }
+        - { piece: apron, color: '#e8dcc0' }
+        - { piece: scarf, color: '#b4553f' }
+      appearance:
+        {
+          body: slender,
+          skin: fair,
+          hair: short,
+          hair_color: chestnut,
+          beard: none,
+          outfit_color: moss,
+        }
+  - id: valley_cooper
+    x: 72.7
+    z: 148.6
+    face: { x: 78, z: 152 }
+    look:
+      outfit: peasant
+      color: '#7a6248'
+      legs: '#3f3a34'
+      wear:
+        - { piece: apron, color: '#5a4030' }
+      appearance:
+        { body: sturdy, skin: tan, hair: short, hair_color: ash, beard: full, outfit_color: sand }
+    idle: fold_arms

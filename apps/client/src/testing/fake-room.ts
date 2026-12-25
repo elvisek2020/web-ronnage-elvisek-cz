@@ -35,6 +35,7 @@ import {
 import { TEST_ITEM_CATALOG } from '../inventory/item-catalog';
 import type { RoomLike } from '../net/connection';
 import type { ZoneStateCallbacks } from '../net/zone-state';
+import { chestPlace } from '../render/npc-kits';
 import { TEST_SKILL_CATALOG } from '../skills/catalog';
 
 // --- state ----------------------------------------------------------------------------------------------
@@ -256,6 +257,8 @@ const person = (id: string, x: number, z: number, sells = false): NpcGuideEntry 
   idle: 'stand',
   kit: 'none',
   sells,
+  // M6.5: whoever sells keeps the chests, too; the chest stands beside him (`CHEST`).
+  ...(sells && { chest: true as const }),
 });
 
 /** Order = pick id: `-1000 - index`. */
@@ -265,6 +268,8 @@ export const NPCS: NpcGuide = {
   shop: { maxBuyQty: 99, buybackSlots: 10, confirmPriceShare: 0.5 },
   zones: { [ZONE]: [...PEOPLE] },
 };
+/** The chest of the smith; pick id -100. */
+export const CHEST = chestPlace(PEOPLE[1]);
 /** Totems of the hall of fame; pick id `-300 - index`. */
 export const TOTEMS = [
   { index: 0, x: 40, z: 20 },

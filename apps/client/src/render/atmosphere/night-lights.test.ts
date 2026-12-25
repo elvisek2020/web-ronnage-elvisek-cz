@@ -42,6 +42,11 @@ describe('night lights (M6.2 §11.6)', () => {
     expect(place()).toEqual([5.5, 2, 5]);
     const light = pool.group.getObjectByName('night-lights:point')!;
     expect(light.position.x).toBe(5.5);
+    // M6.5: the light works from before the hand, the glow stays on the glass.
+    lantern.move(5.5, 2, 5, { x: 5.1, z: 5 });
+    pool.update(1, 0, 0, 0, 0.01);
+    expect(place()).toEqual([Math.fround(5.1), 2, 5]);
+    expect(light.position.x).toBe(5.5);
     lantern.remove();
     expect(nightLightSources().size).toBe(1);
     pool.dispose();

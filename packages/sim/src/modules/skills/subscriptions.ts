@@ -112,6 +112,10 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   bus.on('npc.dialogue', ({ entity, first }) => {
     if (first) dropWalk({ entity });
   });
+  // M6.5
+  bus.on('npc.chest_opened', ({ entity, first }) => {
+    if (first) dropWalk({ entity });
+  });
   bus.on('movement.teleported', dropWalk);
   bus.on('gm.teleported', dropWalk);
 

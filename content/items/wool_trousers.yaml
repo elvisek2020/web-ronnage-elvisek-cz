@@ -4,6 +4,7 @@ type: armor
 slot: legs
 rarity: common
 icon: legs
+look: plain
 stats: { pdef: 2 }
 price: 20
 stackable: false

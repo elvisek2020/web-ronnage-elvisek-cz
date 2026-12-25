@@ -1,0 +1,17 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): walks a route with a timetable (zones/greenhollow.yaml `npcs`, `route`), so no skirt,
+# apron, kit, staff or spear.
+id: npc.courier_bohous
+name_key: npc.courier_bohous.name
+role: traveller
+role_key: npc.courier_bohous.role
+look:
+  outfit: peasant
+  color: '#9c3b44'
+  legs: '#3d4450'
+  wear:
+    - { piece: cloak, color: '#55606e' }
+  appearance:
+    { body: sturdy, skin: fair, hair: short, hair_color: copper, beard: none, outfit_color: wine }
+idle: stand
+kit: none
+dialogue: dialogue.courier_bohous

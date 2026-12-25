@@ -200,7 +200,7 @@ describe.skipIf(!url)('character deletion on PostgreSQL', () => {
       .from(schema.itemLedger)
       .where(eq(schema.itemLedger.characterId, id));
     expect(ledgerAfter).toEqual(ledgerBefore);
-    const [verified] = await inventoryAdmin.verify(id);
+    const [verified] = (await inventoryAdmin.verify(id)).characters;
     expect(verified).toMatchObject({ ok: true, character: { id } });
     expect(verified?.character.deletedAt).toBeInstanceOf(Date);
 

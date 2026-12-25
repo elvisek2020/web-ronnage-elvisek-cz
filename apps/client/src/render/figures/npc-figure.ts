@@ -5,6 +5,9 @@
  * while the player's conversation is open, nods or gestures once, and turns the head to the player
  * who comes close.
  *
+ * M6.5: whoever walks also has the clips `walk` and `run` (`PersonFigureOptions.walks`): they are moved by the metres walked
+ * (`stride.ts`), the stance of standing people is off meanwhile, and at night a lantern hangs from the hand.
+ *
  * Optional clips `npc_*` of content/visuals/characters.yaml: a missing loop is the plain idle, a
  * missing gesture is skipped. `low` and a failed load draw the procedural figure in the person's
  * colours; while the model loads nothing is drawn (M4.15 rule), only the plate stands there.
@@ -38,6 +41,7 @@ import {
   type CharacterModel,
 } from '../character-model';
 import { EntityFx } from '../entity-fx';
+import { bobOffset } from '../walk-bob';
 import { worldCovered } from '../world-cover';
 import { reducedStep } from './animator';
 import { assembleCharacter, proceduralColorsOf } from './character-figure';
@@ -53,6 +57,7 @@ import { buildLantern } from './lantern';
 import { patchPersonCloth } from './person-cloth';
 import { NIGHT_FILL, patchShadeFill } from './shade-fill';
 import { RelaxedStance } from './stance';
+import { cycleM, cyclePart, RUN_AHEAD, runShare } from './stride';
 
 export type PersonGesture = 'yes' | 'interact';
 
@@ -64,9 +69,14 @@ const LEG_BONE = /^(thigh|calf|foot|ball)_/;
 const GRIP_M = 0.085;
 /** Playback speed of the loops varies by this much between people. */
 const TEMPO_SPREAD = 0.08;
+/** How quickly the share of `run` follows the speed (1/s). */
+const SPEED_RATE = 6;
+/** More metres in one frame than this are a jump, no step. */
+const STEP_MAX_M = 1.5;
 
-type Loop = 'idle' | 'talk';
-type ClipName = Loop | PersonGesture;
+type Loop = 'idle' | 'talk' | 'walk';
+/** `run` never plays alone, only along with `walk`. */
+type ClipName = Loop | 'run' | PersonGesture;
 
 interface PersonAssets {
   readonly body: LoadedModel;
@@ -76,7 +86,11 @@ interface PersonAssets {
 }
 
 /** Clip refs to try per logical clip, best first. */
-function clipRefs(look: PersonLook, catalog: RenderCatalog): Record<ClipName, ClipRef[]> {
+function clipRefs(
+  look: PersonLook,
+  catalog: RenderCatalog,
+  walks: boolean,
+): Record<ClipName, ClipRef[]> {
   const clips = catalog.visuals.characters.animations;
   const optional = (name: NpcClip | null): ClipRef[] => {
     const ref = name === null ? undefined : clips[name];
@@ -88,14 +102,18 @@ function clipRefs(look: PersonLook, catalog: RenderCatalog): Record<ClipName, Cl
     talk: [...optional('npc_talk'), ...idle],
     yes: optional('npc_yes'),
     interact: optional('npc_interact'),
+    walk: walks ? [clips.walk] : [],
+    run: walks ? [clips.run] : [],
   };
 }
 
 /** Every model a person needs. */
-export function personAssetIds(look: PersonLook, catalog: RenderCatalog): string[] {
+export function personAssetIds(look: PersonLook, catalog: RenderCatalog, walks = false): string[] {
   const { body, parts } = look.character;
   if (body === null) return [];
-  const clips = Object.values(clipRefs(look, catalog)).flatMap((refs) => refs.map((r) => r.asset));
+  const clips = Object.values(clipRefs(look, catalog, walks)).flatMap((refs) =>
+    refs.map((r) => r.asset),
+  );
   return [...new Set([body, ...parts, ...look.gear.map((g) => g.assetId), ...clips])];
 }
 
@@ -103,13 +121,14 @@ async function loadPerson(
   look: PersonLook,
   registry: AssetRegistry,
   catalog: RenderCatalog,
+  walks: boolean,
 ): Promise<PersonAssets> {
   const { body, parts, required } = look.character;
   if (body === null) throw new Error('person without a body model');
   const loaded = new Map<string, LoadedModel>();
   const must = new Set([...required, catalog.visuals.characters.animations.idle.asset]);
   await Promise.all(
-    personAssetIds(look, catalog).map(async (id) => {
+    personAssetIds(look, catalog, walks).map(async (id) => {
       try {
         loaded.set(id, await registry.model(id));
       } catch (error) {
@@ -161,7 +180,12 @@ interface PersonModel {
   readonly fx: EntityFx;
 }
 
-function buildPerson(look: PersonLook, assets: PersonAssets, catalog: RenderCatalog): PersonModel {
+function buildPerson(
+  look: PersonLook,
+  assets: PersonAssets,
+  catalog: RenderCatalog,
+  walks: boolean,
+): PersonModel {
   const rules = figureRulesOf(catalog);
   const assembled = assembleCharacter(
     look.character,
@@ -229,7 +253,8 @@ function buildPerson(look: PersonLook, assets: PersonAssets, catalog: RenderCata
       if (material instanceof MeshLambertMaterial) patchShadeFill(material, NIGHT_FILL);
     });
   }
-  if (look.lantern) {
+  // Whoever walks takes one along at night (`setLantern`).
+  if (look.lantern || walks) {
     const lantern = buildLantern();
     const hand = object.getObjectByName(LANTERN_BONE);
     if (hand) {
@@ -242,7 +267,10 @@ function buildPerson(look: PersonLook, assets: PersonAssets, catalog: RenderCata
 
   const mixer = new AnimationMixer(object);
   const actions = new Map<ClipName, AnimationAction>();
-  for (const [name, refs] of Object.entries(clipRefs(look, catalog)) as [ClipName, ClipRef[]][]) {
+  for (const [name, refs] of Object.entries(clipRefs(look, catalog, walks)) as [
+    ClipName,
+    ClipRef[],
+  ][]) {
     for (const ref of refs) {
       const source = assets.animations.get(ref.asset);
       const clip = source?.animations.find((candidate) => candidate.name === ref.clip);
@@ -281,6 +309,8 @@ export interface PersonFigureOptions {
   readonly models: boolean;
   /** 0–1, another value per person: phase and tempo of the loops. */
   readonly variation: number;
+  /** M6.5: it walks now and then (`PersonFrame.walkedM`). */
+  readonly walks?: boolean;
 }
 
 export interface PersonFrame {
@@ -290,6 +320,10 @@ export interface PersonFrame {
   readonly lookYaw: number | null;
   /** A loaded model may be put together now (a few ms each: one per frame while the player looks). */
   readonly mayBuild: boolean;
+  /** M6.5: it is on the way. */
+  readonly walking?: boolean;
+  /** M6.5: metres since the last frame along the direction it looks, below 0 = backwards. */
+  readonly walkedM?: number;
 }
 
 export class PersonFigure {
@@ -298,7 +332,7 @@ export class PersonFigure {
   private readonly procedural: CharacterModel;
   private model: PersonModel | null = null;
   private loop: Loop = 'idle';
-  private playing: ClipName | null = null;
+  private playing: Loop | PersonGesture | null = null;
   private gestureEndsS = 0;
   private timeS = 0;
   private pendingS = 0;
@@ -309,12 +343,19 @@ export class PersonFigure {
   private loaded: { assets: PersonAssets; cached: boolean } | null = null;
   private models: boolean;
   private castShadow = true;
+  private talking = false;
+  /** M6.5: cycles of the step so far, the ground speed (m/s) and how much of the standing pose there is. */
+  private stride = 0;
+  private speedMps = 0;
+  private standing = 1;
+  private lantern: boolean;
 
   constructor(
     private readonly look: PersonLook,
     private readonly options: PersonFigureOptions,
   ) {
     this.models = options.models;
+    this.lantern = look.lantern;
     this.procedural = buildCharacterModel(proceduralColorsOf(look.character), true);
     this.root.add(this.procedural.root);
     this.setWaiting(true);
@@ -343,7 +384,7 @@ export class PersonFigure {
 
   /** The lantern in the hand (its ring), null while there is none on the screen. */
   get carriedLantern(): Object3D | null {
-    return this.model?.hanging[0]?.part ?? null;
+    return this.lantern ? (this.model?.hanging[0]?.part ?? null) : null;
   }
 
   /** Draw calls without shadows (budget of docs/milestones/M6.md §11). */
@@ -368,7 +409,14 @@ export class PersonFigure {
   }
 
   setTalking(on: boolean): void {
-    this.loop = on ? 'talk' : 'idle';
+    this.talking = on;
+  }
+
+  /** M6.5: somebody who walks takes the lantern into the hand, or puts it away. */
+  setLantern(on: boolean): void {
+    if (on === this.lantern) return;
+    this.lantern = on;
+    this.showLantern();
   }
 
   gesture(name: PersonGesture): void {
@@ -383,12 +431,20 @@ export class PersonFigure {
     const { catalog } = this.options;
     if (this.loaded && frame.mayBuild && catalog) {
       const { assets, cached } = this.loaded;
-      this.showModel(buildPerson(this.look, assets, catalog), cached);
+      this.showModel(buildPerson(this.look, assets, catalog, this.options.walks === true), cached);
     }
+    this.step(dtS, frame);
+    const { walking = false } = frame;
+    this.loop = walking ? 'walk' : this.talking ? 'talk' : 'idle';
     if (this.waiting && (this.waitedS += dtS) >= STAND_IN_AFTER_S) this.setWaiting(false);
     const { model } = this;
     if (!model) {
       this.procedural.animate(this.timeS + this.options.variation * 10);
+      // The bounce of the players on `low`.
+      if (this.standing < 1) {
+        const phase = this.stride * 2 * Math.PI;
+        this.procedural.body.position.y = bobOffset(phase, 1 - this.standing);
+      }
       return;
     }
     const gesturing = this.playing === 'yes' || this.playing === 'interact';
@@ -398,8 +454,9 @@ export class PersonFigure {
     const [step, rest] = reducedStep(this.pendingS, dtS, frame.full);
     this.pendingS = rest;
     if (step !== null) {
+      this.placeFeet(model);
       model.mixer.update(step);
-      model.stance.apply(step);
+      model.stance.apply(step, this.standing);
       followHands(model, this.playing === 'idle');
       model.head.follow(frame.lookYaw, step);
     }
@@ -413,10 +470,51 @@ export class PersonFigure {
     this.root.removeFromParent();
   }
 
-  private play(name: ClipName): void {
+  /** The step goes on by the metres walked. */
+  private step(dtS: number, { walking = false, walkedM = 0 }: PersonFrame): void {
+    const walked = walking && Math.abs(walkedM) <= STEP_MAX_M ? walkedM : 0;
+    const speed = dtS > 0 ? walked / dtS : this.speedMps;
+    this.speedMps += (speed - this.speedMps) * (1 - Math.exp(-SPEED_RATE * dtS));
+    this.stride = cyclePart(this.stride + walked / cycleM(runShare(this.speedMps)));
+    const change = dtS / FADE_S;
+    this.standing = MathUtils.clamp(this.standing + (walking ? -change : change), 0, 1);
+  }
+
+  /** Puts `walk` and `run` to the place of the step; the mixer only blends them. */
+  private placeFeet({ actions }: PersonModel): void {
+    const [walk, run] = [actions.get('walk'), actions.get('run')];
+    if (!walk) return;
+    const share = run ? runShare(this.speedMps) : 0;
+    walk.time = this.stride * walk.getClip().duration;
+    walk.weight = 1 - share;
+    if (!run) return;
+    run.time = cyclePart(this.stride + RUN_AHEAD) * run.getClip().duration;
+    run.weight = share;
+  }
+
+  private showLantern(): void {
+    const { model } = this;
+    for (const { part } of model?.hanging ?? []) part.visible = this.lantern;
+  }
+
+  private play(name: Loop | PersonGesture): void {
     const { model } = this;
     const next = model?.actions.get(name);
     if (!model || !next || name === this.playing) return;
+    // `run` goes with `walk`, whatever its share is.
+    const run = model.actions.get('run');
+    if (this.playing === 'walk') run?.fadeOut(FADE_S);
+    if (name === 'walk') {
+      for (const action of [next, ...(run ? [run] : [])]) {
+        action.reset();
+        action.setEffectiveTimeScale(0);
+        action.play();
+        if (this.playing !== null) action.fadeIn(FADE_S);
+      }
+      if (this.playing !== null) model.actions.get(this.playing)?.fadeOut(FADE_S);
+      this.playing = name;
+      return;
+    }
     const previous = this.playing === null ? null : model.actions.get(this.playing);
     const loop = name === 'idle' || name === 'talk';
     next.reset();
@@ -440,9 +538,10 @@ export class PersonFigure {
       this.dropModel();
       return;
     }
-    const ids = personAssetIds(this.look, catalog);
+    const walks = this.options.walks === true;
+    const ids = personAssetIds(this.look, catalog, walks);
     const cached = ids.every((id) => registry.peekModel(id) !== null);
-    loadPerson(this.look, registry, catalog).then(
+    loadPerson(this.look, registry, catalog, walks).then(
       (assets) => {
         if (token === this.loading) this.loaded = { assets, cached };
       },
@@ -458,9 +557,11 @@ export class PersonFigure {
     this.root.add(model.object);
     this.procedural.root.visible = false;
     this.applyShadow();
+    this.showLantern();
     this.play(this.loop);
+    this.placeFeet(model);
     model.mixer.update(0);
-    model.stance.apply(0);
+    model.stance.apply(0, this.standing);
     followHands(model, true);
     if (!cached && !worldCovered()) model.fx.fadeIn();
   }

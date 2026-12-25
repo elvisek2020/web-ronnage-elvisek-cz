@@ -339,6 +339,21 @@ npc:
   approach_max_m: 40
   leave_range_m: 6
   prompt_range_m: 5
+  # M6.5 (ADR 0085): people on the road (`route` in content/zones). Whoever talks to one stops it for hold_max_s at most, then
+  # it cannot be stopped for hold_pause_s; at a stop it can always be talked to. Late by more than late_max_s it does not stop on
+  # the road at all; a stay gets shorter by the lateness, never below min_stay_s. With nobody within reset_range_m on arrival it
+  # is on time again. Near an announced or running invasion (raid_range_m) it does not set off. An error of the clock above
+  # clock_jump_s is set right at once, a smaller one by clock_slew_ms a tick.
+  walk:
+    min_stay_s: 10
+    hold_max_s: 180
+    hold_pause_s: 60
+    hold_min_s: 1
+    late_max_s: 600
+    reset_range_m: 150
+    raid_range_m: 60
+    clock_jump_s: 2
+    clock_slew_ms: 50
 
 # M6 (ADR 0050): shops charge item.price x the shop's price_factor (rounded up) and every trader pays
 # item.price x sell_factor of the item type (rounded down, at least 1; price 0 = unsellable).
@@ -351,3 +366,15 @@ shop:
   buyback_keep_s: 900
   # Client: a double click asks before spending more than this share of the money.
   confirm_price_share: 0.5
+
+# M6.5 (ADR 0083, docs/milestones/M6.5.md §3.2): the chest of a character and the shared chest of its account at every
+# keeper. `enabled: false` = no row at the keepers and no chests, what lies in them stays there. Money and things go into
+# the shared chest only from shared_put_min_level (otherwise the starter kits of deleted characters would earn more than
+# hunting), taking is free. An account may write ledger_burst ledger rows at once and ledger_per_s more every second.
+chest:
+  enabled: true
+  own_slots: 48
+  shared_slots: 48
+  shared_put_min_level: 5
+  ledger_burst: 240
+  ledger_per_s: 4

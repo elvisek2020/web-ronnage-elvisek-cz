@@ -1,4 +1,5 @@
 waystone label -1 and below, one per stone
+chest -100 … -299
 totem -300 … -499
 quest object -500 … -899
 person -1000 …

@@ -96,8 +96,10 @@ function holdsNow(ctx: SimContext, entity: EntityId, objective: QuestObjective):
   switch (objective.kind) {
     case 'waystone':
       return hasDiscoveredWaystone(world, content, entity, objective.waystone);
-    case 'talk':
-      return npcSessionOf(world, entity)?.npcId === objective.npc;
+    case 'talk': {
+      const session = npcSessionOf(world, entity);
+      return session?.npcId === objective.npc && session.silent !== true;
+    }
     case 'visit': {
       const zone = zoneOf(ctx, entity);
       const position = world.get(entity, Position);

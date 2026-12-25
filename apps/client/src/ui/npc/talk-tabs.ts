@@ -1,7 +1,7 @@
 /**
  * M4.20 (docs/modules/client-npc.md): the column left of a conversation: „Úkoly“, „Obchod“, „Zeptat se“ with the
  * keys 1–3 and „Odejít“ (`Esc`) under them, the same at every person. A tab without anything keeps its place and
- * can still be asked why. Drawing and focus only; what a tab does is the window's.
+ * can still be asked why. M6.5: „Úschova“ (4) comes behind them at a keeper of the chests only. Drawing and focus only; what a tab does is the window's.
  */
 import type { Translate } from '../../i18n/translator';
 import { keyText } from '../../input/keymap';
@@ -63,6 +63,7 @@ export function createTalkTabs(options: {
       silentCap(String(index + 1)),
       h('span', 'dlg-tab__label', {}, t(`ui.npc.tab.${tab}`)),
       tab === 'quests' && [badge, waiting],
+      tab === 'chest' && lineIcon('chest'),
     );
     button.addEventListener('click', () => options.press(tab));
     // A pointer on a grey tab only asks why: the focus stays with the lit row, else `F` would press this tab again.
@@ -81,7 +82,7 @@ export function createTalkTabs(options: {
     lineIcon('leave'),
   );
   leave.addEventListener('click', options.leave);
-  const focused = () => buttons.findIndex((button) => button === document.activeElement);
+  const reachable = () => buttons.filter(({ hidden }) => !hidden);
 
   return {
     element: h(
@@ -101,22 +102,22 @@ export function createTalkTabs(options: {
       for (const { tab, button } of views) {
         button.setAttribute('aria-selected', String(tab === selected));
         button.tabIndex = tab === selected ? 0 : -1;
-        setOff(button, tab !== selected && empty(tab));
+        const off = tab !== selected && empty(tab);
+        setOff(button, off);
+        button.hidden = off && tab === 'chest';
       }
       badge.hidden = count === 0;
       setText(badge, String(count));
       setText(waiting, count === 0 ? '' : t('ui.npc.waiting', { count }));
     },
     press: (tab) => views.find((view) => view.tab === tab)?.button.click(),
-    hasFocus: () => focused() >= 0,
+    hasFocus: () => buttons.some((button) => button === document.activeElement),
     step(step) {
+      const all = reachable();
+      const at = all.findIndex((button) => button === document.activeElement);
       const to =
-        step === 'first'
-          ? 0
-          : step === 'last'
-            ? buttons.length - 1
-            : (focused() + step + buttons.length) % buttons.length;
-      focusOn(buttons[to]);
+        step === 'first' ? 0 : step === 'last' ? -1 : (at + step + all.length) % all.length;
+      focusOn(all.at(to));
     },
   };
 }

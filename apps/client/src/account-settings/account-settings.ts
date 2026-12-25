@@ -292,7 +292,8 @@ export function createAccountSettings(options: AccountSettingsOptions): AccountS
         if (parked) {
           const { data, ...rest } = parked;
           meta.sections[key] = rest;
-          records.set(key, data);
+          // Parked by an older client: a field it did not know is not the one of the player before.
+          records.set(key, { ...defaultData(key), ...data });
         } else if (before !== null && !nobodys) records.set(key, defaultData(key));
       }
       // The new owner first: a tab of the one before must not follow the records that come now.

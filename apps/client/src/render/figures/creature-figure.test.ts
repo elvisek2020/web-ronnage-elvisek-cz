@@ -49,6 +49,8 @@ function registry(fail = false): AssetRegistry & { flush(): Promise<void>; calls
       });
     },
     texture: () => Promise.reject(new Error('no')),
+    atlas: () => Promise.reject(new Error('no')),
+    peekAtlas: () => null,
     peekModel: () => loaded,
     prefetch: () => {},
     dispose: () => {},

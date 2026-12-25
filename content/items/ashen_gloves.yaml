@@ -5,6 +5,7 @@ type: armor
 slot: hands
 rarity: epic
 icon: gloves
+look: ashen
 req_level: 16
 stats: { pdef: 10, matk: 8, mdef: 8, atk_speed_pct: 6 }
 price: 1980

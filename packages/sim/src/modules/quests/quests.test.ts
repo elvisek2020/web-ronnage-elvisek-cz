@@ -4,7 +4,7 @@
  * `quest-fixture.ts` and both people in reach. Never the real game content.
  */
 import { contractsOfDay } from '@ronnage/shared';
-import type { Quest } from '@ronnage/content-schema';
+import type { ContentBundle, Quest } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { EntityId, SimEvents, SimEventType } from '../../core';
 import { contextOf, createTestSimulation, runTicks, TEST_QUEST_AREA } from '../../testing';
@@ -50,6 +50,18 @@ const side = (id: string, stages: Quest['stages'], rest: Partial<Quest> = {}): Q
   stages,
   rewards: reward,
   ...rest,
+});
+/** The person of the talk goal keeps chests. */
+const withChests = (content: ContentBundle): ContentBundle => ({
+  ...content,
+  balance: {
+    ...content.balance,
+    chest: {
+      ...{ enabled: true, own_slots: 48, shared_slots: 48, shared_put_min_level: 5 },
+      ...{ ledger_burst: 240, ledger_per_s: 4 },
+    },
+  },
+  npcs: { ...content.npcs, [TEST_KEEPER_ID]: { ...content.npcs[TEST_KEEPER_ID]!, chest: true } },
 });
 const logOf = (world: QuestWorld, entity: EntityId) => questLogOf(world.sim.world, entity)!;
 const progressOf = (world: QuestWorld, entity: EntityId, questId: string) =>
@@ -298,6 +310,37 @@ describe('quests: progress', () => {
       stage: 1,
       counts: { a: 1, b: 1 },
     });
+  });
+
+  it('a click on the chest of the wanted person is no talk (M6.5): the words are still to come', () => {
+    const chat = side('test_chat', [
+      { objectives: [{ id: 'a', kind: 'kill', mobs: [MOB], count: 1 }] },
+      { objectives: [{ id: 'b', kind: 'talk', npc: TEST_KEEPER_ID }] },
+    ]);
+    const world = questWorld({ change: withChests, extra: [chat] });
+    const chest = (player: EntityId) =>
+      world.run(NPC_COMMANDS.interact, player, { npcId: TEST_KEEPER_ID, open: 'chest' });
+    const player = world.join('char-a');
+    world.accept(player, 'quest.test_talk', TEST_TRADER_ID);
+    chest(player);
+    expect(events(world, 'npc.chest_opened')).toHaveLength(1);
+    expect(progressOf(world, player, 'quest.test_talk')?.counts).toEqual({});
+    // Straight from the chest into the talk, without closing it.
+    world.talk(player, TEST_KEEPER_ID);
+    expect(progressOf(world, player, 'quest.test_talk')?.counts).toEqual({ a: 1 });
+    expect(events(world, 'quests.ready')).toHaveLength(1);
+
+    // Nor when the goal opens while the silent chests are there.
+    const other = world.join('char-b');
+    world.accept(other, 'quest.test_chat');
+    world.run(NPC_COMMANDS.close, other, {});
+    chest(other);
+    world.kill(other);
+    expect(progressOf(world, other, 'quest.test_chat')).toMatchObject({
+      stage: 1,
+      counts: { a: 1 },
+    });
+    expect(progressOf(world, other, 'quest.test_chat')?.counts).not.toHaveProperty('b');
   });
 
   it('a stone counts whenever it was found, a place where the character stands now', () => {

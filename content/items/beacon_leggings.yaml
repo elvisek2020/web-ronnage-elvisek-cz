@@ -5,6 +5,7 @@ type: armor
 slot: legs
 rarity: rare
 icon: legs
+look: beacon
 req_level: 18
 stats: { pdef: 15, mdef: 6 }
 price: 2300

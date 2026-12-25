@@ -1,0 +1,11 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): what a donkey carries between Lipovec and Smolná huť. Sells wherever Květa stands,
+# also on the road. Small like every post outside the towns: 15 % more (`price_factor`).
+id: shop.kveta_bags
+name_key: shop.kveta_bags.name
+price_factor: 1.15
+stock:
+  - { item: item.healing_draught }
+  - { item: item.mana_tonic }
+  - { item: item.road_bread }
+  - { item: item.guild_gloves }
+  - { item: item.guild_boots }

@@ -1,0 +1,5 @@
+# M6.5: the required keys of cs.armour.yaml; none of them is part of the broken cases.
+ui.armour.hide_head: x
+ui.armour.hide_head_hint: x
+ui.armour.try_on: x
+ui.armour.dye_hint: x

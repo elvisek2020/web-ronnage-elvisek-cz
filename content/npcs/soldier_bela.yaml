@@ -1,0 +1,25 @@
+# M6.5 (docs/milestones/M6.5.md §3.9): the watch. Stands and talks, never fights; placed by zones/greenhollow.yaml `npcs`.
+id: npc.soldier_bela
+name_key: npc.soldier_bela.name
+role: guard
+role_key: npc.soldier_bela.role
+look:
+  outfit: ranger
+  color: '#8d2f36'
+  legs: '#3f3636'
+  wear:
+    - { piece: scarf, color: '#5c4a44' }
+  appearance:
+    {
+      body: slender,
+      skin: fair,
+      hair: long,
+      hair_color: dark_brown,
+      beard: none,
+      outfit_color: wine,
+    }
+  weapon: asset.weapon_sword
+  offhand: asset.shield_crest
+idle: stand
+kit: none
+dialogue: dialogue.soldier_bela

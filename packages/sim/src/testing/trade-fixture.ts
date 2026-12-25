@@ -4,9 +4,10 @@
  * fake InventoryService and a character placed next to the trader. Internal to the sim package's
  * tests; never the real game content.
  */
-import type { Balance, ContentBundle, ZoneMap } from '@ronnage/content-schema';
+import type { Balance, ChestRules, ContentBundle, ZoneMap } from '@ronnage/content-schema';
 import type { InventorySnapshot } from '@ronnage/shared';
 import type { Command, CommandResult, EmittedEvent, EntityId, Simulation } from '../core';
+import { chestModule } from '../modules/chest';
 import { inventoryModule } from '../modules/inventory';
 import { Loot, lootModule } from '../modules/loot';
 import { NPC_COMMANDS, npcModule } from '../modules/npc';
@@ -21,6 +22,7 @@ import {
   createWorldTestContent,
   testEffect,
   TEST_TRADER_ID,
+  withTestChests,
   withTestPeople,
   WORLD_TEST_CLASS_ID,
   WORLD_TEST_MODULES,
@@ -60,6 +62,10 @@ export interface TradeWorldOptions extends TestPeopleOptions {
   /** Duration of the fake DB commit. */
   delayTicks?: number;
   seed?: number;
+  /** M6.5: `withTestChests` on the content and the module `chest`; overrides of `balance.chest`. */
+  chests?: Partial<ChestRules>;
+  /** M6.5: the account of a character (its shared chest). */
+  accountOf?: (characterId: string) => string;
   /** M6.1: adds the module `quests`. */
   quests?: true;
   /** Last change of the content (M6.1: `withTestQuests`). */
@@ -131,7 +137,8 @@ export function tradeContent(options: TradeWorldOptions = {}): ContentBundle {
     dialogues: copyOf(content.dialogues),
     shops: copyOf(content.shops),
   };
-  return options.tweak?.(own) ?? own;
+  const kept = options.chests ? withTestChests(own, options.chests) : own;
+  return options.tweak?.(kept) ?? kept;
 }
 
 export function tradeWorld(options: TradeWorldOptions = {}): TradeWorld {
@@ -142,12 +149,16 @@ export function tradeWorld(options: TradeWorldOptions = {}): TradeWorld {
       lootModule,
       npcModule,
       shopModule,
+      ...(options.chests ? [chestModule] : []),
       ...(options.quests ? [questsModule] : []),
     ],
     seed: options.seed ?? 42,
     content: tradeContent(options),
   });
-  const db = autoCommitInventory(sim, { delayTicks: options.delayTicks ?? 0 });
+  const db = autoCommitInventory(sim, {
+    delayTicks: options.delayTicks ?? 0,
+    ...(options.accountOf && { accountOf: options.accountOf }),
+  });
   const log: EmittedEvent[] = [];
   sim.bus.onAny((event) => log.push(event));
   if (options.mobAt) {

@@ -8,11 +8,15 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261225.0800** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**Stav:** aktuální vydání je **20261225.1100** (25. 12. 2026, protokol v11, obsah formátu 13, migrace `0018_m6_5_chests`). Přináší
+**M6.5**: truhlu postavy a společnou truhlu účtu, zbroj vidět na postavě, stráže a lidi, kteří chodí po cestách, a namluvené pozdravy
+(viz [níže](#truhly-viditelná-zbroj-a-lidé-na-cestách-m65)). Zlaté tlačítko úkolu nese klávesu `F` a prst na iPadu už nesebere dovednost z lišty.
+
+Předchozí vydání **20261225.0800** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **nové okno rozhovoru** se stálými záložkami Úkoly, Obchod a Zeptat se ([client-npc.md](docs/modules/client-npc.md)), hlášku, když
 se k cíli útoku nedá dojít, a jména ve světě, která se nepřekrývají.
 
-Předchozí vydání **20261225.0430** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
+Vydání **20261225.0430** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M4.20 – přestavbu kódu**: funkce se připojují k hostiteli na klientovi i na serveru ([ADR 0082](docs/adr/0082-feature-hosts.md)),
 hráč nepozná nic. Navíc mají Pocestní nová jména ze seznamu a okna nad úvodní obrazovkou drží stálou velikost.
 
@@ -384,6 +388,22 @@ které se dá na mnoha místech přejít, a vedle Kupecké soutěsky dvě nové 
 
 Specifikace a výsledky v [docs/milestones/M6.4.md](docs/milestones/M6.4.md), kraje v [bibli světa](docs/world/greenhollow-world.md) (kapitola 17).
 
+### Truhly, viditelná zbroj a lidé na cestách (M6.5)
+
+**M6.5** (hotovo, zatím nevydáno; protokol v11 a obsah formátu 13 beze změny, migrace `0018_m6_5_chests`):
+
+- **Truhly:** v každé osadě je jeden správce a vedle něj truhla. Každá postava má vlastní a všechny postavy účtu jednu společnou, po 48 místech;
+  zlaťáky leží jen ve společné a ukládat do ní jde od 5. úrovně. Otevře je klik na truhlu nebo záložka „Úschova“ (`4`) v rozhovoru. Každý přesun je jedna
+  databázová transakce, která nic nevyrobí ani nezničí ([ADR 0083](docs/adr/0083-chests.md)).
+- **Zbroj je vidět** na každé postavě, ve výběru postav i v okně Postava, zbraně a hole mají vlastní modely. Přilba jde skrýt okem v okně Postava
+  nebo v Nastavení → Rozhraní, vybraný kus z batohu si postava v okně jen zkusí ([ADR 0084](docs/adr/0084-visible-armour.md)).
+- **Lidé na cestách:** Květa s oslicí a obchodem, Bohouš s novým úkolem Dopis bez adresy, Vilém, Tonka a hlídka od Sedla chodí podle denní doby mezi osadami.
+  Klik je zastaví, nejdéle na tři minuty, a mapa je ukazuje tam, kde právě jsou ([ADR 0085](docs/adr/0085-people-of-the-road-and-the-watch.md)). Přibylo devět strážných
+  a lidé v osadách stojí u svých domů, ne na hromadě.
+- **Hlasy:** všech 56 lidí pozdraví nahlas. Hudba se při tom ztlumí, „Hlasy“ mají vlastní posuvník a ztlumené se ani nestahují ([ADR 0086](docs/adr/0086-voices.md)).
+
+Specifikace, výsledky a co zbývá před vydáním v [docs/milestones/M6.5.md](docs/milestones/M6.5.md).
+
 ### Průchozí starý svět, mapy a rozhovory (M4.17)
 
 **M4.17** (připomínky z hraní vydání 20261223.1230, vydáno 23. 12. 2026 ve verzi 20261223.2200 spolu s M6.3):
@@ -646,6 +666,7 @@ Specifikace v [docs/milestones/M4.16.md](docs/milestones/M4.16.md).
 | `R`                                        | přepnout běh a chůzi; postava od M4.16 běží sama (9 m/s, v boji a 4 s po posledním úderu jen chůze), i s WASD                                                                                          |
 | `M`                                        | atlas světa (M6.2): tažení posouvá, kolečko a `+`/`−` přibližují, `Home` najde postavu; levé vybere kámen a ukáže jména (M4.17); klik do minimapy ho otevře také; `M` nebo `Esc` ho zase zavře (M4.14) |
 | u probuzeného cestovního kamene            | panel „Cestovní kámen“ vpravo pod minimapou: klik na cíl (nebo na kámen v atlasu) spustí 4 s cestu; pohyb, útok nebo zásah ji přeruší (M6.2)                                                           |
+| truhla vedle správce, nebo `4` v rozhovoru | otevře vlastní a společnou truhlu (M6.5): klik, tažení nebo dvojklik přenáší věci mezi ní a batohem, ve společné leží i zlaťáky                                                                        |
 | `Num +` / `Num −`                          | přiblížení a oddálení minimapy                                                                                                                                                                         |
 | `Esc`                                      | zavře horní překryv nebo mapu, pak obchod a rozhovor, okno Úkoly, knihu dovedností, okno Postava, výběr cíle, jinak otevře herní nabídku                                                               |
 | tlačítko „Vrátit se do města“              | po smrti návrat na spawn ve městečku s plnými životy                                                                                                                                                   |
@@ -1026,34 +1047,35 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 
 ## Skripty
 
-| Příkaz                                      | Co dělá                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                                                                                                                                                                                                                 |
-| `pnpm build`                                | content bundle + produkční build serveru (tsup) a klienta (Vite)                                                                                                                                                                                                                                 |
-| `pnpm typecheck`                            | kontrola typů ve všech balíčcích                                                                                                                                                                                                                                                                 |
-| `pnpm lint`                                 | ESLint                                                                                                                                                                                                                                                                                           |
-| `pnpm lint:boundaries`                      | hranice mezi balíčky a moduly (dependency-cruiser)                                                                                                                                                                                                                                               |
-| `pnpm test`                                 | unit testy (Vitest)                                                                                                                                                                                                                                                                              |
-| `pnpm content:check`                        | validace obsahu: schémata, křížové reference, i18n klíče                                                                                                                                                                                                                                         |
-| `pnpm content:build`                        | zápis `content/dist/content.bundle.json`                                                                                                                                                                                                                                                         |
-| `pnpm sim:run`                              | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer`, `loot`, `skills`, `invasion`, `world`, `shop`, `quests` (M6.1) nebo `idle`                                                                                                                 |
-| `pnpm format`                               | Prettier (`pnpm format:check` jen kontroluje)                                                                                                                                                                                                                                                    |
-| `pnpm db:generate`                          | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                                                                                                                                                                                                                            |
-| `pnpm db:migrate`                           | aplikuje migrace (server je jinak aplikuje sám při startu)                                                                                                                                                                                                                                       |
-| `pnpm check`                                | vše, co spouští CI: typecheck, lint, boundaries, format, content, assets, content:build, test, build, sim:run                                                                                                                                                                                    |
-| `pnpm assets:build`                         | jen lokálně: z archivů v `assets/vendor/` vyrobí modely a textury v `apps/client/public/game/`                                                                                                                                                                                                   |
-| `pnpm assets:check`                         | ověří doručené soubory proti `content/assets.yaml` (SHA-256, rozpočty, licence, `CREDITS.md`)                                                                                                                                                                                                    |
-| `pnpm assets:credits`                       | přegeneruje `apps/client/public/CREDITS.md` z manifestu                                                                                                                                                                                                                                          |
-| `pnpm assets:icons`                         | malované ikony z PNG (`-- --from <složka>` a `--kind item`, `skill` nebo `portrait`): WebP, recepty, manifest, důkaz, titulky                                                                                                                                                                    |
-| `pnpm map:generate`                         | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)                                                                                                                                                                                                      |
-| `pnpm e2e`                                  | E2E `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills` (M7), `events` (M5.1), `delete` (M4.11), `admin` (M4.10–12), `world` (M6.2), `shop`, `quest`, `maintenance` (P1.2), `game`, `shell`, `assets`, `manifest`, `all` |
-| `pnpm --filter @ronnage/server reports`     | hlášení chyb z databáze: `list`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge` (P1)                                                                                                                                                                                                        |
-| `pnpm --filter @ronnage/server moderation`  | moderace (M4.7): nahlášení hráčů, umlčení, ban, role GM, sankce, audit (viz [Moderace](#moderace-m47))                                                                                                                                                                                           |
-| `pnpm --filter @ronnage/server inventory`   | inventář jen pro čtení (M5): `show <postava>`, `ledger <postava>`, `verify [<postava>]` (viz [Inventář](#inventář-m5))                                                                                                                                                                           |
-| `pnpm --filter @ronnage/server maintenance` | ohlášená údržba (P1.2): `announce --in 10m [--reason …]`, `cancel`, `status`, `history` (viz [Údržba](#údržba-p12))                                                                                                                                                                              |
-| `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <id>`, `stop`, `xp <násobek\|off>`, `history` (viz [Události](#události-m51))                                                                                                                                                                                  |
-| `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--bbox x0,z0,x1,z1] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                                                      |
-| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--quests 0.5] [--spread \| --gather kotvin]`, `tools/loadtest/README.md`)                                                                          |
+| Příkaz                                      | Co dělá                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                                                                                                                                                                                                                                 |
+| `pnpm build`                                | content bundle + produkční build serveru (tsup) a klienta (Vite)                                                                                                                                                                                                                                                 |
+| `pnpm typecheck`                            | kontrola typů ve všech balíčcích                                                                                                                                                                                                                                                                                 |
+| `pnpm lint`                                 | ESLint                                                                                                                                                                                                                                                                                                           |
+| `pnpm lint:boundaries`                      | hranice mezi balíčky a moduly (dependency-cruiser)                                                                                                                                                                                                                                                               |
+| `pnpm test`                                 | unit testy (Vitest)                                                                                                                                                                                                                                                                                              |
+| `pnpm content:check`                        | validace obsahu: schémata, křížové reference, i18n klíče                                                                                                                                                                                                                                                         |
+| `pnpm content:build`                        | zápis `content/dist/content.bundle.json`                                                                                                                                                                                                                                                                         |
+| `pnpm sim:run`                              | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer`, `loot`, `skills`, `invasion`, `world`, `shop`, `quests` (M6.1), `chest` (M6.5) nebo `idle`                                                                                                                 |
+| `pnpm format`                               | Prettier (`pnpm format:check` jen kontroluje)                                                                                                                                                                                                                                                                    |
+| `pnpm db:generate`                          | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                                                                                                                                                                                                                                            |
+| `pnpm db:migrate`                           | aplikuje migrace (server je jinak aplikuje sám při startu)                                                                                                                                                                                                                                                       |
+| `pnpm check`                                | vše, co spouští CI: typecheck, lint, boundaries, format, content, assets, content:build, test, build, sim:run                                                                                                                                                                                                    |
+| `pnpm assets:build`                         | jen lokálně: z archivů v `assets/vendor/` vyrobí modely a textury v `apps/client/public/game/`                                                                                                                                                                                                                   |
+| `pnpm assets:check`                         | ověří doručené soubory proti `content/assets.yaml` (SHA-256, rozpočty, licence, `CREDITS.md`)                                                                                                                                                                                                                    |
+| `pnpm assets:credits`                       | přegeneruje `apps/client/public/CREDITS.md` z manifestu                                                                                                                                                                                                                                                          |
+| `pnpm assets:icons`                         | malované ikony z PNG (`-- --from <složka>` a `--kind item`, `skill` nebo `portrait`): WebP, recepty, manifest, důkaz, titulky                                                                                                                                                                                    |
+| `pnpm assets:voices`                        | jen lokálně na macOS: namluvené pozdravy z nahrávek v `assets/vendor/voices/` (`--check`, `--probe`, [docs/assets.md](docs/assets.md#hlasy-obyvatel-m65))                                                                                                                                                        |
+| `pnpm map:generate`                         | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)                                                                                                                                                                                                                      |
+| `pnpm e2e`                                  | E2E `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills` (M7), `events` (M5.1), `delete` (M4.11), `admin` (M4.10–12), `world` (M6.2), `shop`, `chest` (M6.5), `quest`, `maintenance` (P1.2), `game`, `shell`, `assets`, `manifest`, `all` |
+| `pnpm --filter @ronnage/server reports`     | hlášení chyb z databáze: `list`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge` (P1)                                                                                                                                                                                                                        |
+| `pnpm --filter @ronnage/server moderation`  | moderace (M4.7): nahlášení hráčů, umlčení, ban, role GM, sankce, audit (viz [Moderace](#moderace-m47))                                                                                                                                                                                                           |
+| `pnpm --filter @ronnage/server inventory`   | inventář jen pro čtení (M5): `show <postava>`, `ledger <postava>`, `verify [<postava>]` (viz [Inventář](#inventář-m5))                                                                                                                                                                                           |
+| `pnpm --filter @ronnage/server maintenance` | ohlášená údržba (P1.2): `announce --in 10m [--reason …]`, `cancel`, `status`, `history` (viz [Údržba](#údržba-p12))                                                                                                                                                                                              |
+| `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <id>`, `stop`, `xp <násobek\|off>`, `history` (viz [Události](#události-m51))                                                                                                                                                                                                  |
+| `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--bbox x0,z0,x1,z1] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                                                                      |
+| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--quests 0.5] [--spread \| --gather kotvin]`, `tools/loadtest/README.md`)                                                                                          |
 
 ## Struktura
 
@@ -1370,6 +1392,32 @@ změny):
 - **Návrat ke staršímu image:** s databází se nic nedělá. Postava uložená v nových krajích vstoupí v Lipovci, nové kameny a předměty
   (`item.brine_crystal`, `item.basalt_shard`) starší server nezná a po novém povýšení zase platí.
 
+**Před nasazením M6.5** (20261225.1100; truhly, viditelná výbava, lidé na cestách, namluvené pozdravy; protokol v11, obsah formátu 13, nastavení klienta verze 7,
+migrace **`0018_m6_5_chests`**, žádná nová proměnná ani tajemství):
+
+1. **Nikdy nenasazuj, když běží záloha.** Migrace mění tabulky předmětů a účetní knihy a na běžící `pg_dump` čeká. Server do té doby nenaslouchá a hra stojí.
+   Zálohu si proto udělej sám těsně předem a počkej na její konec (`docker compose --profile backup run --rm -e BACKUP_ONCE=1 backup`), pravidelná běží
+   každých `BACKUP_INTERVAL_S` a začátek i konec píše do `docker compose logs backup`.
+2. **Před vydáním** ještě na starém image `docker compose exec server node dist/inventory.js verify`: musí skončit nulou, jinak nejdřív najdi příčinu.
+3. Ohlas údržbu a nasaď server, klienta i boty z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`): změnil se obsah, mapa (6 buněk) i assety. Boti ze staršího
+   image by lidi na cestách neznali. Soubory `docker-compose*.yml` se nemění. Zkopíruj jen nový
+   `ops/backup/restore-test.sh`, zkouška obnovy teď počítá i truhly.
+4. Migrace je jedna transakce a nic nepřepočítává. Na zkoušku trvala 3 s pro 200 tisíc předmětů a 2 miliony řádků knihy; přerušená nenechá nic a další start ji udělá znovu.
+5. **Hned po vydání a znovu za den** `inventory verify`: teď počítá postavy, truhly i přesuny mezi nimi, `inventory show <postava>` ukáže obě truhly.
+
+- **Změny pro hráče:** v každé osadě má někdo truhly (vlastní a společnou pro postavy účtu, ukládat do společné jde od 5. úrovně). Přilbu nebo kápi, se kterou obě povolání
+  začínají, je vidět a jde skrýt okem v okně Postava nebo v Nastavení → Rozhraní. Osm lidí stojí jinde: Radim, Božena a Vesna v Lipovci, Dorota v Rákosné, Oldřich v táboře
+  U Hlásky, Stela, Markéta a Nela v Kotvíně. Přibylo devět strážných a pět lidí, kteří chodí mezi osadami, ty ukazuje mapa tam, kde právě jsou.
+- **Hlasy:** nový posuvník „Hlasy“ v Nastavení → Zvuk (výchozí 85 %). Klipy (4,6 MB) se stahují jen u člověka, ke kterému hráč přijde. Nahrávky i malované obrázky smí
+  sloužit jen nekomerčně ([ADR 0086](docs/adr/0086-voices.md)).
+- **První vstup do světa:** skupiny `lobby` a `world` se startovní výbavou mají 3,9 MB z povolených 5 MB. S obyvateli Lipovce a prázdnou mezipamětí jde po síti
+  12,1 MB (strážce) a 11,9 MB (mág) proti dosavadním 11,3 MB; hudba a zvuky z toho mají 4,6 MB (měření v [M6.5 §3.18](docs/milestones/M6.5.md)).
+- `GET /api/characters` čte jedním dotazem navíc nasazené předměty postav; když selže, seznam přijde bez nich a v logu je „equipment of the character list not read“.
+- **Kdyby truhly zlobily,** `balance.chest.enabled: false` v obsahu a nové vydání je celé skryje. Co v nich leží, zůstane.
+- **Návrat ke staršímu image:** s databází se nic nedělá, starší server s ní běží dál. Věci a zlaťáky v truhlách počkají, dokud se nová verze nevrátí, a nikdo k nim do té doby nemůže.
+  Starý `inventory verify` mezitím hlásí **falešné** nesoulady u každého, kdo něco uložil, a starý `inventory economy` počítá peníze v truhlách jako pohyb peněz: neopravuj podle nich nic.
+  Volba skryté přilby zůstane v účtu a starší klient si jí nevšímá.
+
 **Před nasazením 20261225.0800** (okno rozhovoru se záložkami; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná):
 
 - Změnil se klient, texty a zacházení serveru se spojením k databázi: server, klient i boti jen z jednoho commitu (`RONNAGE_TAG`, `check-images.sh`).
@@ -1459,7 +1507,7 @@ nastavení klienta verze 6):
 - **Super režim (M4.15)** mají hned všichni s rolí `gm` a `admin`. Zapnutí i vypnutí najdeš v
   `moderation audit` jako `super_mode`; XP a kořist z takových zabití zůstávají.
 - **Ikony (M4.15):** `/game/icons/**` je 84 nových souborů (0,5 MB) v image klienta. Jsou vlastní dílo
-  projektu s vyhrazenými právy (`LicenseRef-RonnAge`, `content/licenses/ronnage-painted-icons.txt`).
+  projektu s vyhrazenými právy (dnes `LicenseRef-RonnAge-NC`, `content/licenses/ronnage-painted-icons.txt`).
 
 **Před nasazením M4.9 + M4.10 + M4.11 + M4.12 + M6.2** (jedno společné vydání: dávka rozhraní
 a lobby, automatické sbírání kořisti, předměty na liště a správcovské menu, HUD v2 a mazání
@@ -1944,7 +1992,7 @@ nabídka, od M4.11 vlevo nahoře) otevře nabídku Pokračovat ve hře, Nastaven
 (odhlásit se jde jen z úvodní obrazovky, s potvrzením); hra mezitím běží dál, jen klik do světa a herní klávesy
 nereagují.
 
-Nastavení (hlasitost hlavní, hudby, efektů, rozhraní a okolí se ztlumením, kvalita grafiky
+Nastavení (hlasitost hlavní, hudby, efektů, rozhraní, okolí a od M6.5 hlasů se ztlumením, kvalita grafiky
 nízká/střední/vysoká, od M4.16 celá obrazovka a monitor výkonu, citlivost a obrácení kamery; od M4.11 v záložkách Grafika,
 Zvuk, Rozhraní, Ovládání a Kamera) se ukládá do `localStorage`
 pod klíčem `ronnage.settings.v1` a projeví se hned; od M4.16 jde ovládání, kamera a zobrazení přihlášeného hráče i do účtu. Jen vyhlazování hran (součást kvality) se
@@ -1953,7 +2001,7 @@ platné hodnoty zůstanou a zbytek dostane výchozí hodnoty. Zvuk začne hrát 
 nebo stisku klávesy (pravidla prohlížečů pro automatické přehrávání).
 
 **Dodané soubory a jejich formát** (vše pod `apps/client/public/`, každý jde nahradit, žádný není
-povinný; zvuky jsou CC0, autoři od M4.3 v `apps/client/public/CREDITS.md` a `content/assets.yaml`):
+povinný; zvuky jsou CC0, hlasy vlastní dílo projektu, autoři od M4.3 v `apps/client/public/CREDITS.md` a `content/assets.yaml`):
 
 | Soubor (kontext v `content/audio.yaml`)                                                     | Formát pro náhradu                                                                                              |
 | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -1965,6 +2013,7 @@ povinný; zvuky jsou CC0, autoři od M4.3 v `apps/client/public/CREDITS.md` a `c
 | `audio/ambient/river.m4a` (`town`), `birds.ogg` (`field`)                                   | smyčky okolí 30–90 s, ≈ −24 LUFS                                                                                |
 | `audio/sfx/{hit_1,hit_2,hit_3,crit,death,level_up}.ogg`, `{miss_1,miss_2,player_death}.m4a` | krátké efekty (< 2 s, level_up < 4 s, player_death ≈ 7 s), mono, špička ≤ −1 dBFS                               |
 | `audio/ui/{click,hover,menu_open,menu_close}.ogg`                                           | velmi krátké zvuky rozhraní (< 0,3 s), mono                                                                     |
+| `audio/voices/<jméno>_<first\|again\|after\|road>.m4a`                                      | namluvené pozdravy, jen přes `pnpm assets:voices` ([docs/assets.md](docs/assets.md#hlasy-obyvatel-m65))         |
 
 Jiné názvy nebo formáty (ogg, mp3, m4a, opus, wav, webm) nastavíš v `content/audio.yaml`; skript
 `pnpm e2e -- shell` ověří, že každý soubor z manifestu jde stáhnout. Starší Safari Ogg
@@ -2025,6 +2074,7 @@ docker compose exec server node dist/inventory.js show Jméno                  #
 docker compose exec server node dist/inventory.js ledger Jméno --limit 20     # nejnovější pohyby (i --json)
 docker compose exec server node dist/inventory.js verify                       # účetní kniha = inventáře, 1 = nesoulad
 docker compose exec server node dist/inventory.js verify Jméno
+docker compose exec server node dist/inventory.js ledger Jméno --chest shared  # řádky společné truhly (own = vlastní, M6.5)
 docker compose exec server node dist/inventory.js ledger Jméno --reason shop_sell   # jen jeden důvod (M6)
 docker compose exec server node dist/inventory.js economy --since 7d           # peníze podle důvodu, podíl odčerpaných, nejčastější zboží (M6)
 pnpm --filter @ronnage/server inventory show Jméno                             # vývoj (DATABASE_URL z .env)
@@ -2045,7 +2095,8 @@ DELETE FROM item_ledger;   -- selže: účetní kniha je jen pro přidávání (
 Předmět hráči dá správce ve hře `/gm give Jméno item.<id> [počet]` (zlaťáky `currency.gold`);
 příkaz je v GM auditu a v účetní knize s důvodem `gm_grant`. Ruční `UPDATE` inventáře v SQL
 účetní knihu obchází a `inventory verify` ho ohlásí jako nesoulad (bez argumentu kontroluje každou
-postavu s řádky v účetní knize, s předměty nebo s nenulovými zlaťáky).
+postavu s řádky v účetní knize, s předměty nebo s nenulovými zlaťáky; od M6.5 i truhly a každý přesun mezi nimi a batohem). Vlastní
+součet v SQL potřebuje od M6.5 `chest_id IS NULL`, jinak se do postavy započítá i strana truhly.
 
 **Úkoly** (M6.1): `quests` ukáže deník postavy a umí zahodit rozdělaný úkol postavě, která není ve hře (zapíše se do
 GM auditu, postup se ztratí, úkol jde vzít znovu). Hotový úkol znovu otevřít nejde, jeho odměna už byla vyplacená.
@@ -2097,6 +2148,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M4.17  | ★ připomínky z hraní: starý svět průchozí tam, kde tak vypadá, řidší lesy, rovná voda a Kamenná lávka, kámen v Olšinách, mapy jen k prohlížení, přesun GM ke kamenům, skupiny v rozhovoru ([spec](docs/milestones/M4.17.md))                                                                                                | audit chůze klávesami: nejvýš 1 % konců bez viditelné překážky (`north-solid.test.ts`), E2E `game`                 | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.2200                                                                                                         |
 | M4.18  | ★ připomínky z hraní: žhavá země pálí, dvojnásobek tvorů, hony na vzácná zvířata s jistým koncem, prodej čehokoli najednou, útok a sednutí vedle lišty, nová výchozí lišta, sledované úkoly nikdy nezmizí, kód polohy pro správce ([spec](docs/milestones/M4.18.md))                                                        | průchod prasklinou, celý hon na jelena a hromadný prodej (E2E `wilds`, `shop`, `skills`)                           | hotovo, vydáno ve verzi 20261224.0130                                                                                                                      |
 | M6.4   | ★ pobřeží v celé šířce: Slaniska a Vraní útesy s osadami, kameny, lidmi, úkoly a 288 tvory, Hraniční vrchy místo zdi, mosty a palisády průchozí tak, jak jsou nakreslené ([spec](docs/milestones/M6.4.md))                                                                                                                  | ze starého kraje pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`), audity `join`, `decks`         | hotovo, vydáno ve verzi 20261224.0700                                                                                                                      |
+| M6.5   | truhla postavy a společná truhla účtu, viditelná zbroj, stráže, lidé na cestách a namluvené pozdravy všech 56 lidí ([spec](docs/milestones/M6.5.md))                                                                                                                                                                        | dvě postavy jednoho účtu si předají věc přes společnou truhlu (E2E `chest`), `inventory verify` bez nesouladu      | hotovo, vydáno ve verzi 20261225.1100                                                                                                                      |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |

@@ -4,6 +4,7 @@ type: armor
 slot: head
 rarity: uncommon
 icon: hood_fur
+look: hide
 req_level: 3
 stats: { pdef: 3, mdef: 2 }
 price: 120

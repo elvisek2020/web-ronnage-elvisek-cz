@@ -37,3 +37,49 @@ export function roomBeside(
   }
   return home;
 }
+
+/** Something on the road that somebody who walks goes round. */
+export interface InTheWay extends GroundPoint {
+  /** Room beside it (m). */
+  readonly room: number;
+  /** Half of its length along the road (m); 0 = somebody who stands. */
+  readonly halfM?: number;
+  /** The bow begins and ends so far before and behind it (m), at most `ROUND_M`. */
+  readonly roundM?: number;
+}
+
+export const ROUND_M = 1.6;
+
+/**
+ * M6.5: the step to the side of somebody who walks from `home` towards `heading` past what is in the way: a soft bow, on the side
+ * it is on already, else to the right. When that side is blocked it takes the other one; between two walls it goes straight on
+ * (nobody has a collision). Pure; the result is what to add to `home`.
+ */
+export function roundTheWay(
+  home: GroundPoint,
+  heading: number,
+  obstacles: readonly InTheWay[],
+  blocked: (x: number, z: number) => boolean,
+): GroundPoint {
+  const [dirX, dirZ] = [Math.sin(heading), Math.cos(heading)];
+  let widest = 0;
+  // The two ways round: to the right and to the left.
+  let ways: readonly number[] = [];
+  for (const { x, z, room, halfM = 0, roundM = ROUND_M } of obstacles) {
+    const dx = home.x - x;
+    const dz = home.z - z;
+    const along = Math.abs(dx * dirX + dz * dirZ) - halfM;
+    // The right hand of somebody who looks towards +z is −x.
+    const right = -dx * dirZ + dz * dirX;
+    const near = Math.min(1, Math.max(0, 1 - along / Math.min(ROUND_M, roundM)));
+    const wanted = room * near * near * (3 - 2 * near);
+    if (wanted - Math.abs(right) <= widest) continue;
+    widest = wanted - Math.abs(right);
+    ways = right >= -0.05 ? [wanted - right, -wanted - right] : [-wanted - right, wanted - right];
+  }
+  for (const right of ways) {
+    const step = { x: -dirZ * right, z: dirX * right };
+    if (!blocked(home.x + step.x, home.z + step.z)) return step;
+  }
+  return { x: 0, z: 0 };
+}

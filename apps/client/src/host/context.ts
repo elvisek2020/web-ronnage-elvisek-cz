@@ -14,6 +14,7 @@ import type { WorldView } from '../render';
 import type { SettingsStore } from '../settings';
 import type { NavHud } from '../ui/nav';
 import type { WorldHud } from '../ui/screens/world-hud';
+import type { Clock } from './clock';
 import type { Intents } from './intents';
 import type { ClientFeaturePart, Ground, Keys } from './parts';
 import type { WindowStage, Windows } from './windows';
@@ -53,6 +54,8 @@ export interface CoreContext {
   readonly t: Translate;
   readonly character: Readonly<CharacterSummary>;
   readonly me: Me;
+  /** The time of the world, never `Date.now()` and never the ticks of the state (they fall behind). */
+  readonly clock: Clock;
   readonly intents: Intents;
   readonly walk: Walk;
   readonly hud: WorldHud;

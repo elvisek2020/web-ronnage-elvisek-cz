@@ -115,6 +115,11 @@ export const INVENTORY_MUTATION_RATE_LIMIT = {
     'shop_buyback',
     // M6.1 (quests.ts): so is a hand-in.
     'quest_turn_in',
+    // M6.5 (chest.ts): so is every move between the bag and a chest.
+    'chest_put',
+    'chest_take',
+    'chest_move',
+    'chest_sort',
   ],
 } as const satisfies {
   perSecond: number;
@@ -123,6 +128,8 @@ export const INVENTORY_MUTATION_RATE_LIMIT = {
     | keyof typeof INVENTORY_CLIENT_MESSAGE_SCHEMAS
     | keyof typeof NPC_CLIENT_MESSAGE_SCHEMAS
     | keyof typeof QUEST_CLIENT_MESSAGE_SCHEMAS
+    // `CHEST_CLIENT_MESSAGE_SCHEMAS`: chest.ts imports this file, its test compares the names.
+    | `chest_${'put' | 'take' | 'move' | 'sort'}`
   )[];
 };
 
@@ -154,6 +161,11 @@ export const INVENTORY_REASONS = [
   'shop_buyback',
   // Reserved in v11 for M6.1 (quest turn-in); M6 never writes it.
   'quest_reward',
+  // M6.5 (ADR 0083): moves between the bag and a chest; no `gained`, nothing was earned. The database takes them from
+  // migration 0018 on, together with `LEDGER_REASONS` of the server.
+  'chest_put',
+  'chest_take',
+  'chest_move',
 ] as const;
 export type InventoryReason = (typeof INVENTORY_REASONS)[number];
 

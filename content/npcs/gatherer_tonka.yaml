@@ -1,0 +1,17 @@
+# M6.5 (docs/milestones/M6.5.md §3.12): walks a route with a timetable (zones/greenhollow.yaml `npcs`, `route`), so no skirt,
+# apron, kit, staff or spear.
+id: npc.gatherer_tonka
+name_key: npc.gatherer_tonka.name
+role: traveller
+role_key: npc.gatherer_tonka.role
+look:
+  outfit: peasant
+  color: '#5b93b8'
+  legs: '#5c4a38'
+  wear:
+    - { piece: shawl, color: '#c9a24a' }
+  appearance:
+    { body: slender, skin: fair, hair: buns, hair_color: blond, beard: none, outfit_color: sky }
+idle: stand
+kit: none
+dialogue: dialogue.gatherer_tonka

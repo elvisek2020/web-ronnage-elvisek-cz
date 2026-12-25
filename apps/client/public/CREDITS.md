@@ -222,6 +222,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Soubory:
   - `game/creatures/bull.glb` (model) – the bull of the pack, six clips kept, scaled to 1.6 m, resampled, hide recoloured neutral for the mob tint, horns kept light, vertex colours
   - `game/creatures/deer.glb` (model) – six clips kept, scaled to 1.45 m, resampled, coat recoloured neutral for the mob tint, vertex colours
+  - `game/creatures/donkey.glb` (model) – the donkey of the pack, five clips kept, scaled to 1.5 m, resampled, coat recoloured warm grey, vertex colours
   - `game/creatures/fox.glb` (model) – six clips kept, scaled to 0.65 m, resampled, fur recoloured neutral for the mob tint, vertex colours
   - `game/creatures/stag.glb` (model) – six clips kept, scaled to 1.9 m with the antlers, resampled, coat recoloured neutral for the mob tint, vertex colours
   - `game/creatures/wolf.glb` (model) – six clips kept, scaled to 0.95 m, resampled, colours as vertex colours (one draw call)
@@ -277,6 +278,16 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/characters/hair_parted.glb` (model) – hair texture desaturated for tinting
   - `game/characters/hair_short_slender.glb` (model) – hair texture desaturated for tinting
   - `game/characters/hair_short_sturdy.glb` (model) – hair texture desaturated for tinting
+  - `game/wear/hair/buns_cap.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/buns_hood.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/long_cap.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/long_hood.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/parted_cap.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/parted_hood.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/short_slender_cap.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/short_slender_hood.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/short_sturdy_cap.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
+  - `game/wear/hair/short_sturdy_hood.glb` (model) – haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from
 
 ### Medieval: Battle – RandomMind
 
@@ -365,10 +376,26 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 
 ## Vlastní díla projektu RonnAge (všechna práva vyhrazena)
 
+### Povrchy oken rozhovoru a obchodu – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://github.com/elvisek2020/web-ronnage-elvisek-cz>
+- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-window-textures.txt`
+- Soubory:
+  - `game/ui/` (počet obrázků: 3)
+
+## Vlastní díla projektu RonnAge jen pro nekomerční užití (všechna práva vyhrazena)
+
+### Hlasy obyvatel (umělé, bez skutečného herce) – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-24, nástroj: <https://openart.ai/>
+- Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-voices.txt`
+- Soubory:
+  - `audio/voices/` (počet souborů: 146)
+
 ### Malované ikony předmětů a dovedností – RonnAge
 
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
-- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
+- Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
   - `game/icons/item/` (počet obrázků: 131)
   - `game/icons/skill/` (počet obrázků: 16)
@@ -377,16 +404,29 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 ### Malované portréty obyvatel – RonnAge
 
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
-- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-portraits.txt`
+- Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-portraits.txt`
 - Soubory:
-  - `game/portraits/` (počet obrázků: 42)
+  - `game/portraits/` (počet obrázků: 56)
 
-### Povrchy oken rozhovoru a obchodu – RonnAge
+### Zbraně, hole a runy – RonnAge
 
-- Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://github.com/elvisek2020/web-ronnage-elvisek-cz>
-- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-window-textures.txt`
+- Vlastní dílo projektu, vytvořeno: 2026-12-24, nástroj: <https://openart.ai/>
+- Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-weapons.txt`
 - Soubory:
-  - `game/ui/` (počet obrázků: 3)
+  - `game/wear/` (počet souborů: 2)
+  - `game/wear/shields/` (počet souborů: 1)
+  - `game/wear/staffs/` (počet souborů: 21)
+  - `game/wear/weapons/` (počet souborů: 12)
+
+### Zbroje, roucha a štíty – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-24, nástroj: <https://openart.ai/>
+- Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-wardrobe.txt`
+- Soubory:
+  - `game/wear/` (počet souborů: 2)
+  - `game/wear/mage/` (počet souborů: 10)
+  - `game/wear/shields/` (počet souborů: 9)
+  - `game/wear/warden/` (počet souborů: 10)
 
 ## SIL Open Font License 1.1
 

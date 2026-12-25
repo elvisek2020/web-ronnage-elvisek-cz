@@ -63,6 +63,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -147,6 +148,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -274,6 +276,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -342,6 +345,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -405,6 +409,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -453,6 +458,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -493,6 +499,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -535,6 +542,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -600,6 +608,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -647,6 +656,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -689,6 +699,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -741,6 +752,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -764,6 +776,7 @@
   = windows: -; target: -
 > click the totem
   people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
   totems.setPlatesHidden(true)
   world.setViewShift({x:0,y:260}, false)
   audio.ui("menu_open")
@@ -779,6 +792,7 @@
   audio.ui("menu_close")
   world.lookAt(null)
   people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
   totems.setPlatesHidden(false)
   world.setViewShift({x:0,y:0}, false)
   the key is taken
@@ -803,6 +817,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -845,6 +860,7 @@
 > server self {"entityId":7}
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   audio.setSelfPosition(30, 40)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
@@ -947,6 +963,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -997,6 +1014,7 @@
   world.setBeacon(false)
   objects.leave()
   totems.setRules(null)
+  chests.setRules(null)
   people.setWalkingTo(null)
   people.setHovered(null)
   world.setLootClick(null)
@@ -1059,6 +1077,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -1170,6 +1189,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
@@ -1242,20 +1262,20 @@
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
   = windows: -; target: 22
 > key KeyR (walk)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   send set_run {"run":false}
   notice ui.run.always_off
   hud toast: ui.run.always_off
   = windows: -; target: 22
 > key KeyR (and run)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_on
   hud toast: ui.run.always_on
   = windows: -; target: 22
 > key KeyR (and walk)
-  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false}})
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
   world.applyQuality(<quality full>)
   notice ui.run.always_off
   hud toast: ui.run.always_off
@@ -1296,6 +1316,7 @@
   audio.setZone(<zone.trace>, null)
   world.setUsing(false)
   objects.setActive(null, null)
+  send set_look {"hideHead":false}
   world.setSelf(7)
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":false}

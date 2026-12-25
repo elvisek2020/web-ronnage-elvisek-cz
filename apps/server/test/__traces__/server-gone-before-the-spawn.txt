@@ -78,7 +78,7 @@ Alfa.2 < effects {entity: 4, list: [], moveFactor: 1}
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
 db quests.load -> {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], contractsDone: [], done: [], unpaid: []}
 cmd quests.restore - {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], done: [], doneToday: [], entity: 4, unpaid: []}
-state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 50.001, z: 50.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 50.001, z: 50.001}
 state zone {characterCount: 1, playerCount: 1}
 view Alfa.2 +players 4, +mobs 1, +mobs 2
 
@@ -154,7 +154,7 @@ Alfa.4 < effects {entity: 5, list: [], moveFactor: 1}
 db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
 db quests.load -> {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], contractsDone: [], done: [], unpaid: []}
 cmd quests.restore - {active: [{counts: {}, period: "", points: {}, questId: "quest.test_hunt", stage: 0}], done: [], doneToday: [], entity: 5, unpaid: []}
-state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", x: 50.001, z: 50.001}
+state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 5, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 50.001, z: 50.001}
 state zone {characterCount: 1, playerCount: 1}
 view Alfa.4 +players 5, +mobs 1, +mobs 2
 

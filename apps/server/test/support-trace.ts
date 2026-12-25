@@ -42,7 +42,10 @@ import { inventoryRulesOf } from '../src/inventory';
 import { createMemoryDiscoveryRepository } from '../src/persistence/memory-discoveries';
 import { createMemoryEventRepository } from '../src/persistence/memory-events';
 import { createMemoryHotbarRepository } from '../src/persistence/memory-hotbars';
-import { createMemoryInventoryRepository } from '../src/persistence/memory-inventory';
+import {
+  createMemoryInventoryRepository,
+  type MemoryInventoryRepository,
+} from '../src/persistence/memory-inventory';
 import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
 import {
   createMemoryQuestRepository,
@@ -227,9 +230,7 @@ export class Trace {
   readonly tokens = new FakeTokens();
   readonly questStore = createMemoryQuestStore();
   readonly quests = createMemoryQuestRepository(this.questStore);
-  readonly inventory = createMemoryInventoryRepository(inventoryRulesOf(TRACE_CONTENT), {
-    quests: this.questStore,
-  });
+  readonly inventory: MemoryInventoryRepository;
   readonly moderation = createMemoryModerationRepository();
   readonly discoveries = createMemoryDiscoveryRepository();
   readonly hotbars = createMemoryHotbarRepository();
@@ -267,6 +268,12 @@ export class Trace {
   constructor(private readonly options: TraceOptions) {
     this.writer = new Writer(options.startMs ?? WEDNESDAY_NOON);
     this.characters.quests = this.questStore;
+    const rules = inventoryRulesOf(options.deps?.content ?? TRACE_CONTENT);
+    this.inventory = createMemoryInventoryRepository(rules, {
+      quests: this.questStore,
+      // M6.5: whose shared chest it is.
+      accountOf: (id) => this.characters.records.get(id)?.accountId ?? id,
+    });
   }
 
   // --- the log ---------------------------------------------------------------------------------------
@@ -899,6 +906,13 @@ export class Trace {
       if (bag) {
         const items = bag.items.map(({ slot, itemId, qty }) => `${slot} ${itemId} ${qty}`);
         this.log(`${name} has ${bag.currency} gold, revision ${bag.revision}, ${items.join(', ')}`);
+      }
+      for (const kind of ['own', 'shared'] as const) {
+        const chest = this.inventory.chestOf(id, kind);
+        if (!chest) continue;
+        const items = chest.items.map(({ slot, itemId, qty }) => `${slot} ${itemId} ${qty}`);
+        const holds = `${chest.currency} gold, revision ${chest.revision}, ${items.join(', ')}`;
+        this.log(`${name}, ${kind} chest: ${holds}`);
       }
       const active = [...(this.questStore.active.get(id)?.values() ?? [])];
       if (active.length > 0) this.log(`${name} does ${this.show(active)}`);

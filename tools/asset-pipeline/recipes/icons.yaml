@@ -1703,6 +1703,16 @@ assets:
       type: existing
       sources:
         - portraits/captain_vendula.png
+  asset.portrait_carter_kveta:
+    file: game/portraits/carter_kveta.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/carter_kveta.png
   asset.portrait_chronicler_zdislav:
     file: game/portraits/chronicler_zdislav.webp
     kind: texture
@@ -1713,6 +1723,16 @@ assets:
       type: existing
       sources:
         - portraits/chronicler_zdislav.png
+  asset.portrait_courier_bohous:
+    file: game/portraits/courier_bohous.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/courier_bohous.png
   asset.portrait_elder_ambroz:
     file: game/portraits/elder_ambroz.webp
     kind: texture
@@ -1743,6 +1763,36 @@ assets:
       type: existing
       sources:
         - portraits/fishmonger_alois.png
+  asset.portrait_gatherer_tonka:
+    file: game/portraits/gatherer_tonka.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/gatherer_tonka.png
+  asset.portrait_guard_bara:
+    file: game/portraits/guard_bara.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/guard_bara.png
+  asset.portrait_guard_dobromila:
+    file: game/portraits/guard_dobromila.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/guard_dobromila.png
   asset.portrait_guard_hynek:
     file: game/portraits/guard_hynek.webp
     kind: texture
@@ -1753,6 +1803,36 @@ assets:
       type: existing
       sources:
         - portraits/guard_hynek.png
+  asset.portrait_guard_kvido:
+    file: game/portraits/guard_kvido.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/guard_kvido.png
+  asset.portrait_guard_milada:
+    file: game/portraits/guard_milada.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/guard_milada.png
+  asset.portrait_guard_simon:
+    file: game/portraits/guard_simon.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/guard_simon.png
   asset.portrait_harbormaster_vavrinec:
     file: game/portraits/harbormaster_vavrinec.webp
     kind: texture
@@ -1833,6 +1913,16 @@ assets:
       type: existing
       sources:
         - portraits/mirewife_otylie.png
+  asset.portrait_patrol_slavek:
+    file: game/portraits/patrol_slavek.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/patrol_slavek.png
   asset.portrait_priestess_judita:
     file: game/portraits/priestess_judita.webp
     kind: texture
@@ -1873,6 +1963,16 @@ assets:
       type: existing
       sources:
         - portraits/reeve_matej.png
+  asset.portrait_salter_vilem:
+    file: game/portraits/salter_vilem.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/salter_vilem.png
   asset.portrait_scout_vit:
     file: game/portraits/scout_vit.webp
     kind: texture
@@ -1933,6 +2033,46 @@ assets:
       type: existing
       sources:
         - portraits/smith_tadeas.png
+  asset.portrait_soldier_bela:
+    file: game/portraits/soldier_bela.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/soldier_bela.png
+  asset.portrait_soldier_hanus:
+    file: game/portraits/soldier_hanus.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/soldier_hanus.png
+  asset.portrait_soldier_jaros:
+    file: game/portraits/soldier_jaros.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/soldier_jaros.png
+  asset.portrait_soldier_pribik:
+    file: game/portraits/soldier_pribik.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-m65/soldier_pribik.png
   asset.portrait_trader_blazena:
     file: game/portraits/trader_blazena.webp
     kind: texture

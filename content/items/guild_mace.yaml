@@ -5,7 +5,7 @@ type: weapon
 slot: right_hand
 rarity: uncommon
 icon: mace
-visual: asset.weapon_cudgel
+visual: asset.weapon_guild_mace
 classes: [class.warden]
 req_level: 6
 stats: { patk: 14 }
