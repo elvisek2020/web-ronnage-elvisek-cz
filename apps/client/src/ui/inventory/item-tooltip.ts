@@ -4,9 +4,10 @@
  * CSS custom properties set from script (CSP: no inline style attributes in markup).
  */
 import type { Translate } from '../../i18n/translator';
-import type { TooltipText, TooltipView } from '../../inventory/tooltip-model';
+import type { GearSetView, TooltipText, TooltipView } from '../../inventory/tooltip-model';
 import { itemArt } from '../art-icon';
 import { el } from '../dom';
+import { renderGearSet, renderGearSetChanges } from './gear-set-view';
 
 function text(t: Translate, line: TooltipText): string {
   return t(line.i18nKey, line.params);
@@ -79,6 +80,7 @@ export function renderTooltip(view: TooltipView, t: Translate): HTMLElement {
     }
     parts.push(compare);
   }
+  parts.push(...renderGearSetChanges(view.setChanges, t));
   for (const requirement of view.requirements) {
     parts.push(
       el('p', {
@@ -90,6 +92,7 @@ export function renderTooltip(view: TooltipView, t: Translate): HTMLElement {
   if (view.descriptionKey) {
     parts.push(el('p', { className: 'item-tooltip__desc', text: t(view.descriptionKey) }));
   }
+  if (view.set) parts.push(renderGearSet(view.set, t));
   return el('div', { className: 'item-tooltip__body' }, ...parts);
 }
 
@@ -101,6 +104,8 @@ export interface TooltipHost {
   readonly element: HTMLElement;
   /** Shows `view` next to `anchor` (inside the host's positioned container). */
   show(view: TooltipView, anchor: HTMLElement): void;
+  /** R2.4: a set of clothes instead of one item, next to `anchor`, or over the column `over` for a finger. */
+  showSet(view: GearSetView, anchor: HTMLElement, over: HTMLElement | null): void;
   /** M6.7: shows `view` over the column `over`, from its upper edge down (a finger would lie on a neighbour of the thing). */
   showOver(view: TooltipView, anchor: HTMLElement, over: HTMLElement): void;
   hide(): void;
@@ -136,35 +141,43 @@ export function createTooltipHost(container: HTMLElement, t: Translate): Tooltip
     element.style.top = `${top}px`;
   };
 
+  const showBeside = (content: HTMLElement, anchor: HTMLElement) => {
+    shownFor = anchor;
+    element.replaceChildren(content);
+    element.style.width = '';
+    element.hidden = false;
+    const at = measure(anchor);
+    const width = element.offsetWidth;
+    const gap = 8;
+    let left = at.right + gap;
+    if (left + width > at.roomWidth) left = at.left - gap - width;
+    place(left, Math.max(0, Math.min(at.top, at.roomHeight - element.offsetHeight)));
+  };
+  const showOver = (content: HTMLElement, anchor: HTMLElement, over: HTMLElement) => {
+    shownFor = anchor;
+    element.replaceChildren(content);
+    const at = measure(over);
+    const width = tooltipWidthOver(at.right - at.left);
+    element.style.width = `${width}px`;
+    element.hidden = false;
+    place(
+      (at.left + at.right - width) / 2,
+      Math.max(0, Math.min(at.top, at.roomHeight - element.offsetHeight)),
+    );
+  };
+
   return {
     element,
     get shownFor() {
       return shownFor;
     },
-    show(view, anchor) {
-      shownFor = anchor;
-      element.replaceChildren(renderTooltip(view, t));
-      element.style.width = '';
-      element.hidden = false;
-      const at = measure(anchor);
-      const width = element.offsetWidth;
-      const gap = 8;
-      let left = at.right + gap;
-      if (left + width > at.roomWidth) left = at.left - gap - width;
-      place(left, Math.max(0, Math.min(at.top, at.roomHeight - element.offsetHeight)));
+    show: (view, anchor) => showBeside(renderTooltip(view, t), anchor),
+    showSet(view, anchor, over) {
+      const content = el('div', { className: 'item-tooltip__body' }, renderGearSet(view, t));
+      if (over) showOver(content, anchor, over);
+      else showBeside(content, anchor);
     },
-    showOver(view, anchor, over) {
-      shownFor = anchor;
-      element.replaceChildren(renderTooltip(view, t));
-      const at = measure(over);
-      const width = tooltipWidthOver(at.right - at.left);
-      element.style.width = `${width}px`;
-      element.hidden = false;
-      place(
-        (at.left + at.right - width) / 2,
-        Math.max(0, Math.min(at.top, at.roomHeight - element.offsetHeight)),
-      );
-    },
+    showOver: (view, anchor, over) => showOver(renderTooltip(view, t), anchor, over),
     hide() {
       shownFor = null;
       element.hidden = true;

@@ -98,6 +98,11 @@ import {
   type WalkerEntry,
   type WalkersMessage,
   type WalkerStateMessage,
+  // R2.4 (encounters.ts).
+  type EncounterFightersMessage,
+  type EncounterRejectedMessage,
+  type EncounterStateMessage,
+  type GroundMarkMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
@@ -304,6 +309,14 @@ export class ZoneClient {
     rejections: QuestRejectedMessage[];
     useStates: QuestUseStateMessage[];
   } = { view: undefined, logs: [], updates: [], completions: [], rejections: [], useStates: [] };
+  /** R2.1: every `ground_mark` in arrival order; how it ended is not kept. */
+  readonly groundMarks: GroundMarkMessage[] = [];
+  /** R2.4: the own private fight and who else fights something unseen, in arrival order. */
+  readonly encounter: {
+    states: EncounterStateMessage[];
+    rejections: EncounterRejectedMessage[];
+    fighters: EncounterFightersMessage[];
+  } = { states: [], rejections: [], fighters: [] };
   /** M4.18: `hazard_state` (own character on ground that hurts) and `rare_sighting` in arrival order. */
   readonly hazardStates: HazardStateMessage[] = [];
   readonly rareSightings: RareSightingMessage[] = [];
@@ -571,6 +584,19 @@ export class ZoneClient {
     room.onMessage('quest_use_state', (message: QuestUseStateMessage) => {
       this.quest.useStates.push(message);
     });
+    room.onMessage('ground_mark', (message: GroundMarkMessage) => {
+      this.groundMarks.push(message);
+    });
+    room.onMessage('ground_mark_end', () => undefined);
+    room.onMessage('encounter_state', (message: EncounterStateMessage) => {
+      this.encounter.states.push(message);
+    });
+    room.onMessage('encounter_rejected', (message: EncounterRejectedMessage) => {
+      this.encounter.rejections.push(message);
+    });
+    room.onMessage('encounter_fighters', (message: EncounterFightersMessage) => {
+      this.encounter.fighters.push(message);
+    });
     room.onMessage('hazard_state', (message: HazardStateMessage) => {
       this.hazardStates.push(message);
     });
@@ -807,6 +833,16 @@ export class ZoneClient {
     this.seq = (this.seq + 1) >>> 0;
     this.room.send('waystone_travel', { to, seq: this.seq });
     return this.seq;
+  }
+
+  /** R2.4: `portal_use` with a fresh `seq` from the movement counter. */
+  portalUse(portalId: string): void {
+    this.seq = (this.seq + 1) >>> 0;
+    this.room.send('portal_use', { portalId, seq: this.seq });
+  }
+
+  encounterStart(id: string): void {
+    this.room.send('encounter_start', { id });
   }
 
   /** M6: `npc_interact` with a fresh `seq` from the movement counter; returns it. */

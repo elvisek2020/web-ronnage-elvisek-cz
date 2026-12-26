@@ -195,6 +195,13 @@ cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
 - `respawn_s` je 60 s (jinde v pustině 35): runový mág bojuje s Popelmistrem a zvoníkem i 66 s a první z nich se nesmí vrátit dřív, než je po boji.
 - Kanci u jezera (dřív (671, 611)) se posunuli na (653, 608): u oblouku stojí Ignác a mimo osadu musí být 30 m od dosahu každého útočníka.
 
+## R2.4: stádo pod Černou Hláskou
+
+Tři krunýři a čtyři tuři žili 6 m od hrany útesu, na jehož vrchol teď vede portál. Jejich dva řádky `zone.spawns` se na svém místě posunuly na (794, 629) (`SCATTER_THIN_CIRCLES`
+s nimi). Počítá se i toulání 6 m kolem domova: blíž než 19 m k hraně žádný tvor nepřijde, takže ho shora nikdo nepostřílí (mág dosáhne 18,5 m) a sám nikomu nezabrání
+zavolat strážce („mimo boj“). Hlídá `watch-top.test.ts` v map-gen.
+Strážce (`mob.kept_flame`) není v žádném řádku: volá ho modul [encounters](encounters.md).
+
 ## R2.3: sloty, které čekají ([events.md](events.md#řetěz-r23))
 
 `holdRespawns(world, sloty)` zastaví návrat právě těchto slotů (nahradí předchozí množinu, prázdná = nikdo nečeká). Kdo žije, zůstává; čas návratu běží dál, takže po

@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -51,12 +51,14 @@
  * `ashfolk` (R2.2: the camps of the Popeláři and three quests of chapter 7; about 5 minutes, the same needs and the events CLI),
  * `chain` (R2.3: a drill of a chain of events: start by the CLI, put the fire out, one reward, stop; about 1 minute, the needs of
  * `events` and the test database),
+ * `summit` (R2.4: the arch to the top of Černá Hláska, everybody's own guardian, the last quest of chapter 7; about 1 minute, the needs
+ * of `ashfolk`),
  * `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
  * play + look + nav + steer + chat + rest + loot + skills + events + settings + fame + delete + admin + world +
- * shop + chest + quest + town + wilds + ashfolk + chain + maintenance),
+ * shop + chest + quest + town + wilds + ashfolk + chain + summit + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -81,6 +83,7 @@ import { runAdmin } from './admin-scenario';
 import { runAshfolk } from './ashfolk-scenario';
 import { runBotsScenario } from './bots';
 import { runChain } from './chain-scenario';
+import { runSummit } from './summit-scenario';
 import { runChat } from './chat-scenario';
 import { runChest } from './chest-scenario';
 import { runDelete } from './delete-scenario';
@@ -161,6 +164,8 @@ const SCENARIOS = {
   ashfolk: [runAshfolk],
   /** R2.3: a drill of a chain of events (CLI), one fire, one reward; before `maintenance`. */
   chain: [runChain],
+  /** R2.4: the portal of Černá Hláska, a private fight, the end of chapter 7; before `maintenance`. */
+  summit: [runSummit],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -193,6 +198,7 @@ const SCENARIOS = {
     runWilds,
     runAshfolk,
     runChain,
+    runSummit,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -236,13 +242,14 @@ const SCENARIOS = {
     runWilds,
     runAshfolk,
     runChain,
+    runSummit,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|bots|fame|settings|delete|admin|world|shop|chest|quest|town|wilds|ashfolk|chain|summit|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

@@ -26,3 +26,5 @@ export * from './walks';
 export * from './features';
 // R2.1 (ADR 0088)
 export * from './ground-marks';
+// R2.4
+export * from './gear-sets';

@@ -783,6 +783,76 @@ assets:
       type: existing
       sources:
         - items/iron_studded_club.png
+  asset.icon_item_keeper_armor:
+    file: game/icons/item/keeper_armor.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r24/keeper_armor.png
+  asset.icon_item_keeper_boots:
+    file: game/icons/item/keeper_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r24/keeper_boots.png
+  asset.icon_item_keeper_cowl:
+    file: game/icons/item/keeper_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r24/keeper_cowl.png
+  asset.icon_item_keeper_gloves:
+    file: game/icons/item/keeper_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r24/keeper_gloves.png
+  asset.icon_item_keeper_helm:
+    file: game/icons/item/keeper_helm.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r24/keeper_helm.png
+  asset.icon_item_keeper_leggings:
+    file: game/icons/item/keeper_leggings.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r24/keeper_leggings.png
+  asset.icon_item_keeper_robe:
+    file: game/icons/item/keeper_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r24/keeper_robe.png
   asset.icon_item_lakeside_armor:
     file: game/icons/item/lakeside_armor.webp
     kind: texture

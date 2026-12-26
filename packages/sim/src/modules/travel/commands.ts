@@ -1,22 +1,24 @@
 import { WORLD_LIMITS } from '@ronnage/content-schema';
 import { z } from 'zod';
-import type { CommandHandler, CommandResult } from '../../core';
+import type { Command, CommandHandler, CommandResult, EntityId, SimContext } from '../../core';
 import { stopAutoAttack } from '../combat';
 import { discoveriesOf } from '../discovery';
 import { stopMoving, stopSteering, teleport } from '../movement';
-import { Player } from '../presence';
+import { isBot, Player } from '../presence';
 import { isSitting, standUp } from '../rest';
 import { cancelCast } from '../skills';
 import { Position } from '../spatial';
 import { Dead, Health, isInCombat } from '../vitals';
 import { TravelChannel, TravelCooldown } from './components';
-import { interruptChannel, landingAt, nearestKnownStone, zoneOf } from './helpers';
+import { isPortalOpen } from './gate';
+import { distance, interruptChannel, landingAt, nearestKnownStone, zoneOf } from './helpers';
 import {
   TRAVEL_COMMANDS,
   TRAVEL_ERRORS,
   TRAVEL_JUMP_ERRORS,
   type TravelCancelPayload,
   type TravelJumpPayload,
+  type TravelPortalPayload,
   type TravelStartPayload,
 } from './types';
 
@@ -29,9 +31,48 @@ const StoneIdSchema = z
 const EntitySchema = z.number().int().min(1);
 const StartPayloadSchema = z.strictObject({ to: StoneIdSchema });
 const CancelPayloadSchema = z.strictObject({ entity: EntitySchema });
+const PortalPayloadSchema = z.strictObject({ portalId: StoneIdSchema });
 const JumpPayloadSchema = z.strictObject({ entity: EntitySchema, to: StoneIdSchema });
 
 const reject = (reason: string): CommandResult => ({ ok: false, reason });
+
+/** The living-world character behind a client's command with its zone, null = `invalid_actor`. */
+function travellerOf(ctx: SimContext, { actor }: Command<unknown>) {
+  const { world } = ctx;
+  if (actor === null || !world.exists(actor)) return null;
+  if (![Player, Health, Position].every((def) => world.has(actor, def))) return null;
+  const zone = zoneOf(ctx, actor);
+  return zone ? { actor, zone } : null;
+}
+
+/** What keeps a character from any channel now, null = nothing. */
+function notReady(ctx: SimContext, actor: EntityId): CommandResult | null {
+  const { world } = ctx;
+  if (world.has(actor, Dead)) return reject(TRAVEL_ERRORS.dead);
+  if (isSitting(world, actor)) return reject(TRAVEL_ERRORS.sitting);
+  if (world.has(actor, TravelChannel)) return reject(TRAVEL_ERRORS.busy);
+  return isInCombat(ctx, actor) ? reject(TRAVEL_ERRORS.in_combat) : null;
+}
+
+/** Ends whatever the character does, then the channel begins (after the stops, so their events do not interrupt it). */
+function startChannel(
+  ctx: SimContext,
+  entity: EntityId,
+  way: Pick<TravelChannel, 'from' | 'to' | 'portal'>,
+  seconds: number,
+): CommandResult {
+  const { world, bus, clock } = ctx;
+  cancelCast(ctx, entity, 'moved');
+  stopAutoAttack(ctx, entity, 'command');
+  stopMoving(ctx, entity, 'halted');
+  stopSteering(ctx, entity, 'superseded');
+  const castMs = Math.round(seconds * 1000);
+  const startedMs = clock.nowMs;
+  const endsMs = startedMs + castMs;
+  world.add(entity, TravelChannel, { ...way, startedMs, endsMs });
+  bus.emit('travel.started', { entity, ...way, castMs, endsAtMs: endsMs });
+  return { ok: true };
+}
 
 /**
  * `travel.start` (M6.2.md §6.3). Check order = `TRAVEL_ERRORS` order: actor → payload →
@@ -47,18 +88,9 @@ export const startCommand: CommandHandler<TravelStartPayload> = {
   type: TRAVEL_COMMANDS.start,
   handle(command, ctx) {
     const { world, content, clock } = ctx;
-    const actor = command.actor;
-    if (
-      actor === null ||
-      !world.exists(actor) ||
-      !world.has(actor, Player) ||
-      !world.has(actor, Health) ||
-      !world.has(actor, Position)
-    ) {
-      return reject(TRAVEL_ERRORS.invalid_actor);
-    }
-    const zone = zoneOf(ctx, actor);
-    if (!zone) return reject(TRAVEL_ERRORS.invalid_actor);
+    const traveller = travellerOf(ctx, command);
+    if (!traveller) return reject(TRAVEL_ERRORS.invalid_actor);
+    const { actor, zone } = traveller;
     const parsed = StartPayloadSchema.safeParse(command.payload);
     if (!parsed.success) return reject(TRAVEL_ERRORS.invalid_payload);
     const { to } = parsed.data;
@@ -66,10 +98,8 @@ export const startCommand: CommandHandler<TravelStartPayload> = {
     if (!rules) return reject(TRAVEL_ERRORS.disabled);
     const target = (zone.waystones ?? []).find((s) => s.id === to);
     if (!target) return reject(TRAVEL_ERRORS.unknown);
-    if (world.has(actor, Dead)) return reject(TRAVEL_ERRORS.dead);
-    if (isSitting(world, actor)) return reject(TRAVEL_ERRORS.sitting);
-    if (world.has(actor, TravelChannel)) return reject(TRAVEL_ERRORS.busy);
-    if (isInCombat(ctx, actor)) return reject(TRAVEL_ERRORS.in_combat);
+    const refused = notReady(ctx, actor);
+    if (refused) return refused;
     const now = clock.nowMs;
     const cooldown = world.get(actor, TravelCooldown);
     if (cooldown && cooldown.untilMs > now) return reject(TRAVEL_ERRORS.cooldown);
@@ -81,20 +111,36 @@ export const startCommand: CommandHandler<TravelStartPayload> = {
     if (from.id === to) return reject(TRAVEL_ERRORS.same);
 
     if (cooldown) world.remove(actor, TravelCooldown);
-    cancelCast(ctx, actor, 'moved');
-    stopAutoAttack(ctx, actor, 'command');
-    stopMoving(ctx, actor, 'halted');
-    stopSteering(ctx, actor, 'superseded');
-    const castMs = Math.round(rules.waystone_channel_s * 1000);
-    world.add(actor, TravelChannel, { from: from.id, to, startedMs: now, endsMs: now + castMs });
-    ctx.bus.emit('travel.started', {
-      entity: actor,
-      from: from.id,
-      to,
-      castMs,
-      endsAtMs: now + castMs,
-    });
-    return { ok: true };
+    return startChannel(ctx, actor, { from: from.id, to }, rules.waystone_channel_s);
+  },
+};
+
+/**
+ * R2.4 `travel.portal` (docs/adr/0091-portals.md): through a portal of the zone. Checks in the order of `TRAVEL_ERRORS`: those of a stone
+ * without cooldown and discoveries, then `not_at_portal` and last `locked` (`isPortalOpen`). A bot of the server has no business behind
+ * any of them. Works without `balance.world`.
+ */
+export const portalCommand: CommandHandler<TravelPortalPayload> = {
+  type: TRAVEL_COMMANDS.portal,
+  handle(command, ctx) {
+    const { world } = ctx;
+    const traveller = travellerOf(ctx, command);
+    if (!traveller) return reject(TRAVEL_ERRORS.invalid_actor);
+    const { actor, zone } = traveller;
+    const parsed = PortalPayloadSchema.safeParse(command.payload);
+    if (!parsed.success) return reject(TRAVEL_ERRORS.invalid_payload);
+    const portal = zone.portals?.find(({ id }) => id === parsed.data.portalId);
+    if (!portal) return reject(TRAVEL_ERRORS.unknown);
+    const refused = notReady(ctx, actor);
+    if (refused) return refused;
+    const { x, z } = world.require(actor, Position);
+    if (distance(portal.at.x, portal.at.z, x, z) > portal.use_radius_m) {
+      return reject(TRAVEL_ERRORS.not_at_portal);
+    }
+    if (isBot(world, actor) || !isPortalOpen(ctx, actor, portal))
+      return reject(TRAVEL_ERRORS.locked);
+    const { id, channel_s } = portal;
+    return startChannel(ctx, actor, { from: id, to: id, portal: true }, channel_s);
   },
 };
 

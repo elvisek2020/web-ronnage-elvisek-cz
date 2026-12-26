@@ -3,11 +3,14 @@ import { join, resolve } from 'node:path';
 import {
   BalanceSchema,
   ClassSchema,
+  EncounterSchema,
+  encounterSkillsOf,
   HOTBAR_SLOT_BOUNDS,
   MobSchema,
   SkillSchema,
   type Balance,
   type CharacterClass,
+  type Encounter,
   type MarkShape,
   type Mob,
   type Skill,
@@ -41,12 +44,19 @@ let skillSources: Map<string, YamlFile>;
 let classSources: Map<string, YamlFile>;
 let mobSources: Map<string, YamlFile>;
 let balanceSource: YamlFile;
+let encounters: Map<string, Loaded<Encounter>>;
 
 beforeAll(async () => {
   skillSources = await loadDir('skills');
   classSources = await loadDir('classes');
   mobSources = await loadDir('mobs');
   balanceSource = await load('balance.yaml');
+  encounters = new Map(
+    [...(await loadDir('encounters'))].map(([id, source]) => [
+      id,
+      { value: EncounterSchema.parse(source.data), source },
+    ]),
+  );
 });
 
 interface Draft {
@@ -81,6 +91,7 @@ function input(edit: (draft: Draft) => void = () => {}): SkillCheckInput {
     classes: wrap(draft.classes, classSources),
     mobs: wrap(draft.mobs, mobSources),
     balance: { value: draft.balance, source: balanceSource },
+    encounters,
     invalidIds: draft.invalidIds,
   };
 }
@@ -101,7 +112,9 @@ describe('checkSkills on the real content', () => {
 
   it('every class has its own skills and every skill is used', () => {
     const draft = input();
-    const used = new Set<string>();
+    const used = new Set<string>(
+      [...encounters.values()].flatMap(({ value }) => encounterSkillsOf(value)),
+    );
     for (const { value } of [...draft.classes.values(), ...draft.mobs.values()]) {
       for (const id of value.skills) used.add(id);
     }
@@ -268,8 +281,10 @@ describe('checkSkills rules (M7.md §7.1)', () => {
       delete d.balance.marks;
       delete d.balance.hazards;
       mustGet(d.skills, 'skill.rune_burst').ground = { shape, at: 'target' };
-      // R2.2: the only one that leaves burning ground, which nobody knows without `hazards`.
-      delete mustGet(d.skills, 'skill.ash_brand').ground!.leaves;
+      // The two that leave burning ground, which nobody knows without `hazards`.
+      for (const id of ['skill.ash_brand', 'skill.kept_cinder'] as const) {
+        delete mustGet(d.skills, id).ground!.leaves;
+      }
       marked = [...d.skills.values()].filter(({ ground }) => ground).map(({ id }) => id.slice(6));
     });
     expect(marked).toEqual(expect.arrayContaining(['rune_burst', 'snare_rune', 'foreman_sweep']));

@@ -76,7 +76,10 @@ export const OPEN_SHOP = serviceToken<OpenShop>('npc.open_shop');
 export interface QuestsInTalk {
   readonly extension: DialogueExtension;
   readonly needed: NeededItems;
-  /** R2.3: tells the goals where the step of an event runs now. Only `event-chains`; a talk has no use for it. */
-  readonly store: Pick<QuestLogStore, 'setEventPlace'>;
+  /** The own quest log for features without a talk: R2.3 tells its goals where an event runs, R2.4 asks what runs and is done. */
+  readonly store: Pick<
+    QuestLogStore,
+    'setEventPlace' | 'subscribe' | 'who' | 'task' | 'isDone' | 'bagCount'
+  >;
 }
 export const QUESTS_IN_TALK = serviceToken<QuestsInTalk>('npc.quests');

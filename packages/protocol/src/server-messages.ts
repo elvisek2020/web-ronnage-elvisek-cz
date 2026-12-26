@@ -11,6 +11,7 @@ import type {
 import type { ChestServerMessages } from './chest';
 import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from './events';
 import type { InventoryServerMessages } from './inventory';
+import type { EncounterServerMessages } from './encounters'; // R2.4
 import type { EventChainServerMessages } from './event-chains';
 import type { FightServerMessages } from './fights';
 import type { HazardServerMessages } from './hazards';
@@ -388,6 +389,7 @@ export interface SelfMessage {
  * M4.19 (protocol v11, additive): `gm_bots`, `gm_bots_reports` (./bots.ts); then `gm_map` (./staff-map.ts).
  * M6 (protocol v11): `npc_*` and `shop_*` come from ./npc.ts (`NpcServerMessages`).
  * R2.1 (protocol v11, additive): `ground_mark`, `ground_mark_end`, `shield_state` (./fights.ts).
+ * R2.4 (protocol v11, additive): `encounter_state`, `encounter_rejected`, `encounter_fighters` (./encounters.ts).
  */
 export interface ServerMessages
   extends
@@ -406,7 +408,8 @@ export interface ServerMessages
     ChestServerMessages,
     WalkerServerMessages,
     FightServerMessages,
-    EventChainServerMessages {
+    EventChainServerMessages,
+    EncounterServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

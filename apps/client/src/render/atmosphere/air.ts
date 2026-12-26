@@ -3,15 +3,25 @@
  * quiet night, the fires of the camps low; `smoke` = smoke that keeps to the ground. Only numbers over what is drawn anyway (fog,
  * light, the ambient particles, the glow of open fires): no light, no mesh, no draw call of its own, so also `low` has it; the
  * particles need a preset that has them. Pure. Presentation tuning in code like `WEATHER_LOOKS` (moods.ts).
+ *
+ * R2.4 `summit` (docs/modules/client-encounters.md): the top of Černá Hláska from dusk to dawn: warm light on the bare stone, so whoever fights
+ * there sees the ground. By day nothing changes. While he fights the sky closes over him, more with every phase (`guardian`, `strength`), and
+ * once the fire was let go the air up there is the clearest of the whole land (`released`).
  */
 import type { AftermathLook, ParticleKind } from '@ronnage/content-schema';
 import { Color } from 'three';
 import type { BlendedWeather } from './moods';
 
+export type AirLook = AftermathLook | 'summit' | 'guardian' | 'released';
+
 export interface Air {
-  readonly look: AftermathLook;
+  readonly look: AirLook;
   /** World metres. */
   readonly places: readonly { readonly x: number; readonly z: number; readonly radius: number }[];
+  /** From the edge of a place it thins out over this way (m); absent = `AIR_EDGE_M`. */
+  readonly edgeM?: number;
+  /** Share of the look at most (0-1); absent = all of it. */
+  readonly strength?: number;
 }
 
 /** From the edge of a place the air changes over this way (m): nobody walks through a wall of smoke. */
@@ -30,6 +40,8 @@ export interface AirShape {
   readonly tint: Color;
   readonly tintAmount: number;
   readonly grey: number;
+  /** Only from dusk to dawn (`regionDayShare`). */
+  readonly dark?: true;
   /** How high open fires burn. */
   readonly fires: number;
   readonly particles: Readonly<
@@ -37,7 +49,7 @@ export interface AirShape {
   >;
 }
 
-export const AIR_LOOKS: readonly { readonly look: AftermathLook; readonly shape: AirShape }[] = [
+export const AIR_LOOKS: readonly { readonly look: AirLook; readonly shape: AirShape }[] = [
   {
     look: 'calm',
     shape: {
@@ -70,19 +82,75 @@ export const AIR_LOOKS: readonly { readonly look: AftermathLook; readonly shape:
       particles: { mist: { add: 0.3 }, ash: { add: 0.18 }, embers: { keep: 1.2 } },
     },
   },
+  {
+    look: 'summit',
+    shape: {
+      weather: 0.5,
+      light: 1.35,
+      ambient: 2.1,
+      fog: 0.7,
+      exposure: 1.22,
+      clouds: -0.05,
+      tint: new Color('#ffb27a'),
+      tintAmount: 0.16,
+      grey: 0,
+      dark: true,
+      fires: 1,
+      particles: { embers: { add: 0.2 }, mist: { keep: 0.4 } },
+    },
+  },
+  {
+    // Darker than the evening, never so dark that a mark or a face is lost: he, his marks and the hem give the light.
+    look: 'guardian',
+    shape: {
+      weather: 0.35,
+      light: 0.5,
+      ambient: 0.74,
+      fog: 1.5,
+      exposure: 0.94,
+      clouds: 0.4,
+      tint: new Color('#b4461c'),
+      tintAmount: 0.34,
+      grey: 0.12,
+      fires: 1.15,
+      particles: { embers: { add: 0.75 }, ash: { add: 0.3 }, mist: { keep: 0 } },
+    },
+  },
+  {
+    look: 'released',
+    shape: {
+      weather: 0.25,
+      light: 1.12,
+      ambient: 1.1,
+      fog: 0.3,
+      exposure: 1.03,
+      clouds: -0.25,
+      tint: new Color('#c9f7ee'),
+      tintAmount: 0.08,
+      grey: 0,
+      fires: 1,
+      particles: { embers: { keep: 0 }, ash: { keep: 0 }, mist: { keep: 0.3 } },
+    },
+  },
 ];
 
-export const NO_AIR: Readonly<Record<AftermathLook, number>> = { calm: 0, smoke: 0 };
+export const NO_AIR: Readonly<Record<AirLook, number>> = {
+  calm: 0,
+  smoke: 0,
+  summit: 0,
+  guardian: 0,
+  released: 0,
+};
 
 /** How much of a look lies over (x, z): 1 inside one of its places, 0 farther than `AIR_EDGE_M` from all of them. */
-export function airShare(airs: readonly Air[], look: AftermathLook, x: number, z: number): number {
+export function airShare(airs: readonly Air[], look: AirLook, x: number, z: number): number {
   let best = 0;
   for (const air of airs) {
     if (air.look !== look) continue;
     for (const place of air.places) {
       const away = Math.hypot(place.x - x, place.z - z) - place.radius;
-      const near = Math.min(Math.max(1 - away / AIR_EDGE_M, 0), 1);
-      best = Math.max(best, near * near * (3 - 2 * near));
+      const near = Math.min(Math.max(1 - away / (air.edgeM ?? AIR_EDGE_M), 0), 1);
+      best = Math.max(best, near * near * (3 - 2 * near) * (air.strength ?? 1));
     }
   }
   return best;

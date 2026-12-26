@@ -7,9 +7,11 @@ import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
 import { catalogItem } from '../../inventory/item-catalog';
 import { rarityColor } from '../../inventory/loot-model';
+import { gearSetChanges, gearSetOfItem, type WornGear } from '../../inventory/tooltip-model';
 import type { ShopDesk, ShopPage, Sold, Stamp } from '../../shop/shop-desk';
 import {
   askText,
+  isTooHigh,
   isUsableClass,
   statDeltas,
   type Buyer,
@@ -39,6 +41,7 @@ import {
   textButton,
   type PrimaryButton,
 } from '../ledger';
+import { renderGearSet, renderGearSetChanges } from '../inventory/gear-set-view';
 import { createSaleList } from './sale-list';
 
 /** So many icons of a sale stand in the row, the rest is a number. */
@@ -56,6 +59,8 @@ export interface DeedOptions {
   catalog: ItemCatalog;
   desk: ShopDesk;
   buyer: () => Buyer;
+  /** R2.4: the sets and what is worn now. */
+  gear: () => WornGear;
   enterKey: string;
   /** Click with this key takes a thing of the bag into the sale list. */
   modifier: string;
@@ -182,6 +187,17 @@ export function createDeed(options: DeedOptions): Deed {
       h('thead', '', {}, h('tr', '', {}, h('th', '', { scope: 'col' }, title), heads)),
       h('tbody', '', {}, lines.map(row)),
     );
+  }
+
+  /** R2.4: the set the piece belongs to and what putting it on would do to the bonuses. */
+  function setWords(item: ItemCatalogEntry): HTMLElement[] {
+    const [gear, buyer] = [options.gear(), options.buyer()];
+    const set = gearSetOfItem(item.id, buyer.classId, gear);
+    const wears = isUsableClass(item, buyer) && !isTooHigh(item, buyer);
+    return [
+      ...renderGearSetChanges(wears ? gearSetChanges(item, desk.worn(item), gear) : [], t),
+      ...(set ? [renderGearSet(set, t)] : []),
+    ];
   }
 
   // --- pages --------------------------------------------------------------------------------------------
@@ -482,7 +498,7 @@ export function createDeed(options: DeedOptions): Deed {
         const worn = `${dressed ? 'gained' : ''}:${desk.worn(item)?.id ?? ''}`;
         if (tableFor !== worn) {
           tableFor = worn;
-          setKids(table, statTable(item, dressed?.deltas ?? null));
+          setKids(table, statTable(item, dressed?.deltas ?? null), setWords(item));
         }
         wornSign.hidden = !deal.worn;
         // Nothing is being paid while a worn piece is only looked at.

@@ -1,12 +1,15 @@
 import type { EntityId, SystemDef, World } from '../../core';
+import { Private } from '../presence';
 import { Position } from '../spatial';
 import { AoiCell, AoiObserver, cellKey } from './components';
+import { hiddenByCharacter } from './queries';
 
 /**
  * Step 1: (re)assigns AoiCell for every entity with a Position. The raw cell is
  * floor(x / size), floor(z / size); an entity that already has a cell switches only after leaving
  * that cell expanded by `hysteresis` on every side. Entities that lost their Position lose
- * their cell. Returns cell -> entities (ascending).
+ * their cell. Returns cell -> entities (ascending); R2.4: without the private ones, which hardly anybody may see and
+ * nobody has to be asked about for every other pair.
  */
 function assignCells(world: World, size: number, hysteresis: number): Map<number, EntityId[]> {
   for (const entity of world.query(AoiCell)) {
@@ -35,6 +38,7 @@ function assignCells(world: World, size: number, hysteresis: number): Map<number
       }
     }
     if (!cell) continue; // non-finite position and never placed: not tracked
+    if (world.has(entity, Private)) continue;
     const key = cellKey(cell.cx, cell.cz);
     const list = index.get(key);
     if (list) list.push(entity);
@@ -46,7 +50,8 @@ function assignCells(world: World, size: number, hysteresis: number): Map<number
 /**
  * Once per tick after movement: assigns AoiCell to every entity with Position (hysteresis), then
  * recomputes each observer's visible set (cells within `radius_cells`, incl. itself) and emits
- * `aoi.left` (first) and `aoi.entered`, observers ascending, entities ascending (M2.md §5.4).
+ * `aoi.left` (first) and `aoi.entered`, observers ascending, entities ascending (M2.md §5.4). R2.4: a private entity is seen
+ * only by those it belongs to (`mayMeet`, here for all at once).
  */
 export const updateSystem: SystemDef = {
   id: 'aoi.update',
@@ -59,6 +64,7 @@ export const updateSystem: SystemDef = {
       hysteresis_m: hysteresis,
     } = content.balance.aoi;
     const index = assignCells(world, size, hysteresis);
+    const hiddenOf = hiddenByCharacter(world, world.query(Private, AoiCell));
 
     for (const observer of world.query(AoiObserver, AoiCell)) {
       const { cx, cz } = world.require(observer, AoiCell);
@@ -68,6 +74,11 @@ export const updateSystem: SystemDef = {
           const list = index.get(cellKey(cx + dx, cz + dz));
           if (list) for (const entity of list) visible.push(entity);
         }
+      }
+      for (const entity of hiddenOf(observer)) {
+        const cell = world.require(entity, AoiCell);
+        const isNear = Math.abs(cell.cx - cx) <= radius && Math.abs(cell.cz - cz) <= radius;
+        if (isNear) visible.push(entity);
       }
       visible.sort((a, b) => a - b);
 

@@ -103,6 +103,8 @@
  * production it is refused before that: other content = another `contentHash` = 4001. Therefore no bump.
  * R2.3 adds the kind `chain` and five optional fields of `event_state`, `event_reward.partial?`, `event_stop.eventId?` and S->C
  * `event_aftermath` (event-chains.ts): additive.
+ * R2.4 adds C->S `portal_use` (portals.ts) and `encounter_start`, S->C `encounter_state`, `encounter_rejected` and
+ * `encounter_fighters` (encounters.ts), `travel_state.portal?` and two reasons of `travel_rejected`: additive.
  */
 export const PROTOCOL_VERSION = 11;
 

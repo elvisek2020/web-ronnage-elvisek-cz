@@ -29,7 +29,7 @@ interface Framing {
 /** What the camera shows when the last point of an object was used. */
 interface Moment {
   readonly seconds: number;
-  /** The nine stones answer with their beams. */
+  /** The stones answer with their beams. */
   readonly stones: boolean;
   /** Chosen in the scene, one per point of the object. */
   readonly views: readonly Framing[];
@@ -50,6 +50,12 @@ export const QUEST_MOMENTS: Readonly<Record<string, Moment>> = {
       { lookDeg: 222, tiltDeg: 4, distanceM: 14 },
       { lookDeg: 210, tiltDeg: 4, distanceM: 30 },
     ],
+  },
+  // R2.4: the things of Eliáš lie in the fire: the watch over it, the mountains behind, and all the stones of the land answer.
+  hlaska_bowl: {
+    seconds: 8.5,
+    stones: true,
+    views: [{ lookDeg: 215, tiltDeg: 6, distanceM: 12.5 }],
   },
 };
 

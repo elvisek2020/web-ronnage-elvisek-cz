@@ -16,6 +16,8 @@ interface PersonUniforms extends OutfitTintUniforms {
   readonly uHeadMap: { value: Texture | null };
   /** Linear colour per tone. */
   readonly uTones: { value: Color[] };
+  /** R2.4: how bright the lines of the clothes shine, 1 = as painted (`breath.ts`). */
+  readonly uGlow: { value: number };
 }
 
 const VERTEX_HEADER = '#include <common>';
@@ -53,11 +55,16 @@ vPaint = mix(${DRESS_ATTRIBUTE}.rgb / 12.92, pow((${DRESS_ATTRIBUTE}.rgb + 0.055
 vPaint *= uTones[int(vTone)];`,
     );
   // The patches look for the chunk of the texture, so it is replaced last.
-  const fragmentShader = armourShader(shadeFillShader(dyed.fragmentShader), `(1.0 - ${HEAD})`)
+  const fragmentShader = armourShader(
+    shadeFillShader(dyed.fragmentShader),
+    `(1.0 - ${HEAD})`,
+    'uGlow',
+  )
     .replace(
       VERTEX_HEADER,
       `${VERTEX_HEADER}
 uniform sampler2D uHeadMap;
+uniform float uGlow;
 varying vec3 vPaint;
 varying float vTone;`,
     )
@@ -78,6 +85,8 @@ export interface PersonMaterial {
   readonly material: MeshLambertMaterial;
   /** Colours of the head by tone (`#rrggbb`, from `TONE_HEAD` on) and the dye with its strength. */
   setColors(head: readonly string[], dye: string, strength: number): void;
+  /** Brightness of glowing lines, 1 = as painted. */
+  setGlow(light: number): void;
 }
 
 /** One material per figure (hit flash and fade belong to it); all of them share one program. */
@@ -85,6 +94,7 @@ export function createPersonMaterial(atlas: Texture, heads: Texture | null): Per
   const uniforms: PersonUniforms = {
     uHeadMap: { value: heads },
     uTones: { value: Array.from({ length: MAX_TONES }, () => new Color(1, 1, 1)) },
+    uGlow: { value: 1 },
     uOutfitTint: { value: new Color(1, 1, 1) },
     uOutfitTintStrength: { value: 0 },
   };
@@ -104,6 +114,9 @@ export function createPersonMaterial(atlas: Texture, heads: Texture | null): Per
     setColors(head, dye, strength) {
       head.forEach((color, i) => uniforms.uTones.value[TONE_HEAD + i]?.set(color));
       setOutfitTint(uniforms, dye, strength);
+    },
+    setGlow(light) {
+      uniforms.uGlow.value = light;
     },
   };
 }

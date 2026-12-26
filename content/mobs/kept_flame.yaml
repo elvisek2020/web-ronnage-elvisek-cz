@@ -1,0 +1,56 @@
+# R2.4 (docs/milestones/R2.md §25, docs/modules/encounters.md): the guardian of the fire on Černá Hláska, everybody's own. He lives in no
+# zone: content/encounters/kept_flame.yaml calls him, holds his skills and says when they come. No experience and no drop, the reward
+# belongs to the quest or the contract. His numbers are measured, not calculated: sim-runner guardian.test.ts says for whom he is too much.
+id: mob.kept_flame
+name_key: mob.kept_flame.name
+level: 20
+appearance:
+  model: person
+  color: '#2b3a40'
+  scale: 1.08
+  person:
+    class: class.warden
+    body: sturdy
+    hair: long
+    hair_color: ash
+    beard: full
+    skin_color: '#8d7a6b'
+    worn:
+      {
+        head: item.keeper_helm,
+        chest: item.keeper_armor,
+        legs: item.keeper_leggings,
+        hands: item.keeper_gloves,
+        feet: item.keeper_boots,
+      }
+    weapon: asset.weapon_beacon_hammer
+    defeat: fade
+    calls:
+      {
+        fight:
+          [
+            { text_key: mob_call.ember_guardian.call1 },
+            { text_key: mob_call.ember_guardian.call2 },
+            { text_key: mob_call.ember_guardian.call3 },
+            { text_key: mob_call.ember_guardian.call4 },
+          ],
+        end: { text_key: mob_call.ember_guardian.end },
+      }
+stats:
+  {
+    hp: 5300,
+    mp: 0,
+    patk: 62,
+    pdef: 75,
+    matk: 53,
+    mdef: 45,
+    atk_speed: 0.7,
+    move_speed: 3.8,
+    attack_range: 2.4,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 40, leash_reset: true }
+xp: 0
+sp: 0
+# Nobody brings him back, the schema wants a number.
+respawn_s: 60
+hazard_proof: [ember]

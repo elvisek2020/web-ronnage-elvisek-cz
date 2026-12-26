@@ -131,6 +131,9 @@ describe('parseClientMessage', () => {
     },
     chest_sort: { npcId: 'npc.innkeeper_hedvika', chest: 'own' },
     set_look: { hideHead: true },
+    // R2.4
+    portal_use: { portalId: 'hlaska_up', seq: 8 },
+    encounter_start: { id: 'encounter.kept_flame' },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {

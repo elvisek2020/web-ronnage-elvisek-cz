@@ -44,4 +44,6 @@ export * from './bots';
 export * from './hall-of-fame';
 export * from './staff-map';
 export * from './worn'; // M6.5
+export * from './portals'; // R2.4 (docs/milestones/R2.md)
+export * from './encounters';
 export * from './fights'; // R2.1 (docs/milestones/R2.md): marks on the ground, shield

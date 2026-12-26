@@ -40,7 +40,7 @@ import {
 } from '../ledger';
 import { rarityColor } from '../../inventory/loot-model';
 import { comparisonChip } from '../shop/goods-column';
-import { itemName, rewardList, rewardSlot } from './parts';
+import { itemName, rewardList, rewardSlot, setWordsOf } from './parts';
 import { wayText, type SelfPose } from './quest-map';
 import './quest-page.css';
 
@@ -244,7 +244,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
             'dlg-quest__side',
             {},
             h('h4', 'rl-ink-h', {}, t('ui.quests.reward')),
-            rewardList(reward, items, t),
+            rewardList(reward, items, t, '', (id) => setWordsOf(id, store, t)),
             reward.choice.length > 0 &&
               h(
                 'div',
@@ -257,9 +257,11 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
                   {},
                   reward.choice.map((id) => {
                     const slot = rewardSlot(id, 1, items);
-                    slot.setAttribute('title', itemName(id, items, t));
+                    const name = itemName(id, items, t);
+                    const set = setWordsOf(id, store, t);
+                    slot.setAttribute('title', set === null ? name : `${name}\n${set}`);
                     slot.setAttribute('role', 'img');
-                    slot.setAttribute('aria-label', itemName(id, items, t));
+                    slot.setAttribute('aria-label', name);
                     return slot;
                   }),
                 ),
@@ -373,7 +375,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
             'dlg-quest__side',
             {},
             h('h4', 'rl-ink-h', {}, t('ui.quests.reward')),
-            rewardList(reward, items, t),
+            rewardList(reward, items, t, '', (id) => setWordsOf(id, store, t)),
           ),
         ),
       ),
@@ -455,6 +457,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
         tabindex: index === 0 ? 0 : -1,
         'data-id': itemId,
         'data-ui-sound': 'off',
+        title: setWordsOf(itemId, store, t),
       },
       rewardSlot(itemId, 1, items),
       h('span', 'pick-card__text', {}, name, chip),

@@ -216,6 +216,25 @@ export const PeopleVisualsSchema = z.strictObject({
     scarf_lies_s: Positive,
     fade_s: Positive,
   }),
+  /**
+   * R2.4 `defeat: fade`: somebody made of a fire. Embers glow in him, he comes out of the fire from the feet up, and beaten he kneels
+   * down and goes out the same way. `kneel_s` + `out_s` shorter than `balance.spawn.corpse_s`.
+   */
+  fade: z
+    .strictObject({
+      /** The pose he goes down into and stays in; absent = he only goes out. */
+      kneel: ClipRefSchema.optional(),
+      /** So long on his knees before he begins to go out (s), and how long that takes. */
+      kneel_s: NonNegative,
+      out_s: Positive,
+      /** Comes out of the fire in this time (s). */
+      rise_s: Positive,
+      /** The veins in his clothes when the fight begins and at its end, and the hem where he burns away. */
+      vein: HexColor,
+      vein_late: HexColor,
+      hem: HexColor,
+    })
+    .optional(),
 });
 export type PeopleVisuals = z.output<typeof PeopleVisualsSchema>;
 

@@ -632,6 +632,10 @@ W1c:
       tone: 'quiet, honest'
       words: 'Co shoří, to nebolí. Tomu jsem věřila.'
       cut: [5860, 8990]
+    - of: runaway_blanka.after
+      tone: 'moved, smiling'
+      words: 'Dneska mi došlo, jak se jmenovala naše kočka.'
+      cut: [9270, 11810]
 W8c:
   voice: Laura
   file: 2026-12-25b/W8.mp3
@@ -647,6 +651,10 @@ W8c:
       tone: 'shouting, frightened'
       words: 'Pryč, do kouře!'
       cut: [21590, 22830]
+    - of: soldier_bela.ember
+      tone: 'relieved'
+      words: 'V noci je tma. Normální, obyčejná tma. Paráda.'
+      cut: [8960, 12680]
 M1c:
   voice: Harry
   file: 2026-12-25b/M1.mp3
@@ -680,6 +688,10 @@ M2c:
       tone: 'low, uneasy'
       words: 'Nahoře zase něco svítí. A není to tvoje světlo.'
       cut: [7390, 11210]
+    - of: hermit_ignac.after
+      tone: 'quiet, relieved'
+      words: 'Slyším, jak to nahoře zhaslo. Potichu.'
+      cut: [11690, 14400]
 M9c:
   voice: Charlie
   file: 2026-12-25b/M9.mp3
@@ -695,3 +707,58 @@ M9c:
       tone: 'shouting, frightened'
       words: 'Do kouře! Rychle!'
       cut: [11540, 13100]
+# R2.4: what the guardian of Černá Hláska says. The same recordings, cuts of the approved listening page.
+M5c:
+  voice: Brian
+  file: 2026-12-25b/M5.mp3
+  lines:
+    - of: ember_guardian.call1
+      tone: 'deep, very slow, whispering'
+      words: 'Ještě jedno poleno.'
+      cut: [7500, 9030]
+    - of: ember_guardian.call2
+      words: 'Kdo je tam dole?'
+      cut: [9590, 10530]
+    - of: ember_guardian.call3
+      words: 'Nesmí zhasnout.'
+      cut: [11060, 12180]
+    - of: ember_guardian.call4
+      words: 'Zůstaň. Je tu teplo.'
+      cut: [12670, 14580]
+    - of: ember_guardian.end
+      tone: 'deep, exhausted, sad'
+      words: 'Už neunesu dříví.'
+      cut: [15080, 16580]
+# R2.4: after the last ember.
+W4c:
+  voice: Bella
+  file: 2026-12-25b/W4.mp3
+  lines:
+    - of: keeper_alzbeta.ember
+      tone: 'relieved'
+      words: 'Devátý kámen přestal kašlat.'
+      cut: [3840, 6200]
+W6c:
+  voice: Alice
+  file: 2026-12-25b/W6.mp3
+  lines:
+    - of: warden_drahomira.ember
+      tone: 'quiet, proud'
+      words: 'Ta deska se jmény zase visí. Četla jsem ji nahlas.'
+      cut: [6270, 9760]
+M4c:
+  voice: Will
+  file: 2026-12-25b/M4.mp3
+  lines:
+    - of: guard_hynek.ember
+      tone: 'thoughtful'
+      words: 'Prý nebyli zlí, jen smutní. To je skoro horší.'
+      cut: [4040, 7830]
+M8c:
+  voice: Eric
+  file: 2026-12-25b/M8.mp3
+  lines:
+    - of: alchemist_oldrich.ember
+      tone: 'puzzled'
+      words: 'Dneska nic nehoří. Nevím, co si počít.'
+      cut: [5890, 8680]

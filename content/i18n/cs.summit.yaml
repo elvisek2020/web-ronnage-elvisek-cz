@@ -1,0 +1,74 @@
+# R2.4 (docs/milestones/R2.md §25, §27.2): the top of Černá Hláska, the end of chapter 7, the exchange of the embers and what people say
+# afterwards. The loader merges this file with cs.yaml. Informal, gender-neutral. The guardian is no villain: he is let go, nobody
+# dies in any of these texts, and the fire in the Kotel only sleeps. Rules, refusals and shouts: cs.encounters.yaml.
+
+area.greenhollow.hlaska_top: Vrchol Hlásky
+portal.hlaska_up.name: Na vrchol Hlásky
+portal.hlaska_down.name: Dolů k Ignácovi
+
+quest.three_things:
+  name: 'Tři věci po Eliášovi'
+  summary: 'Ignác chce ohni na věži ukázat, kdo tu zůstal. Potřebuje k tomu hrnek, řemen a jeden list papíru.'
+  offer: 'Oheň nahoře si pamatuje jen toho, kdo odešel. My mu ukážeme, kdo zůstal. Eliáš měl hrnek, řemen od zvonu a deník, ze kterého vytrhl jeden list. Ta místa už znáš líp než já. Já si pamatuju jen ten hrnek. Čaj v něm pokaždé vystydl.'
+  progress: 'Hrnek je v Poustevníkově sluji v Šerém hvozdu, řemen u Utopené kaple v blatech a list u truhly v Liščím doupěti. Nejblíž jsou kameny Hvozd, Blata a Olšiny.'
+  complete: 'Ten hrnek. Vidíš to ucho? To jsem ulomil já, první zimu, a on neřekl ani slovo. Nech si ty věci u sebe a ten list mi nečti, ještě to neumím poslouchat. Slyšíš? Oblouk brní. Ví, co neseš.'
+  obj:
+    a: 'Najdi Eliášův hrnek ve sluji'
+    b: 'Najdi řemen od zvonu u kaple'
+    c: 'Najdi vytržený list v doupěti'
+
+quest.last_ember:
+  name: 'Poslední uhlík'
+  summary: 'Oblouk pod Hláskou je vzhůru. Nahoře přikládá někdo, kdo tam už třicet let není.'
+  offer: 'Kámen tě pustí nahoru. Uvidíš ho, jak přikládá. Není to on, jen uhlík, který se naučil jeho podobu. Vezmi si aspoň pět léčivých lektvarů a od značek na zemi vždy utíkej. Až si klekne, dej mu ty věci. Nikdo se s ním nerozloučil. Já taky ne.'
+  progress: 'Projdi obloukem u Ignáce a nahoře se postav k ohništi. Kde se rozsvítí zem, odtud uhni, a přikládání mu přeruš. Když to nevyjde, nic neztrácíš a můžeš to hned zkusit znovu.'
+  complete: 'Ani to nezasyčelo. Tak se má odcházet. Řekl něco? Neříkej mi to hned, nech mi to na zítra. Tohle po něm schovávám třicet let, vezmi si to. Mně je to velké. Tobě to padne.'
+  obj:
+    a: 'Projdi obloukem na vrchol Hlásky'
+    b: 'Usmiř strážce, který zůstal'
+    c: 'Vlož Eliášovy věci do ohniště'
+
+contract.kept_flame:
+  name: 'Ještě jedno poleno'
+  summary: 'Uhlík na Hlásce se občas rozpomene a přikládá zas. Popřej mu dobrou noc. Oblouk nahoru otevírá Ignácův úkol Poslední uhlík.'
+  obj:
+    a: 'Usmiř strážce na vrcholu Hlásky'
+
+# Exchange of the embers: four times once, in any order.
+quest.embers_for_boots:
+  name: 'Boty u dveří'
+  summary: 'Ignác schovává boty posledního strážce. Vymění je za šest tyrkysových uhlíků.'
+  offer: 'Tyhle boty nechal Eliáš u dveří, jako by si jen odskočil pro dříví. Zlato za ně nechci, co bych s ním tady dělal. Dones mi šest uhlíků. Pouštím je do jezera, jeden po druhém, a ono si vždycky trochu oddechne.'
+  progress: 'Uhlíky dávají Ignácovy denní zakázky: tři za strážce na Hlásce, dva za Cizí oheň. Do odevzdání je měj v batohu.'
+  complete: 'Šest. Jezero bude mít dneska o čem přemýšlet. Boty jsou tvoje a nevržou, to jsem si pohlídal. Nahoru tě povedou samy. Dolů si dávej pozor, tam ještě nikdy samy nešly.'
+quest.embers_for_gloves:
+  name: 'Rukavice, které zbyly'
+  summary: 'Ignác ušil strážci rukavice a on je nenosil. Vymění je za šest tyrkysových uhlíků.'
+  offer: 'Třetí rok jsem mu ušil rukavice. Řekl, že v nich nepozná mokré dřevo od suchého, a nenosil je. A já nosil žár dál holýma rukama, protože jsem byl uražený. Dej mi šest uhlíků a ať aspoň jedny ruce zachrání.'
+  progress: 'Uhlíky dávají Ignácovy denní zakázky: tři za strážce na Hlásce, dva za Cizí oheň. Do odevzdání je měj v batohu.'
+  complete: 'Padnou ti? To je dobře. Deset prstů, počítej si je každé ráno, já to dělám taky. Jednou ti to přijde k smíchu a to bude moc hezký den.'
+quest.embers_for_leggings:
+  name: 'Záplaty na kolenou'
+  summary: 'Nohavice posledního strážce mají záplaty na kolenou. Ignác je vymění za sedm tyrkysových uhlíků.'
+  offer: 'Tyhle nohavice mají záplaty na kolenou. Klečel v nich u ohniště každou noc a foukal do žáru, aby nás nemusel budit. Poznal jsem to až po letech. Sedm uhlíků. A nezlob se, že je dávám nerad, loučit se teprve učím.'
+  progress: 'Uhlíky dávají Ignácovy denní zakázky: tři za strážce na Hlásce, dva za Cizí oheň. Do odevzdání je měj v batohu.'
+  complete: 'Záplaty nech, jak jsou, jsou to ty nejpevnější kusy. U lidí to bývá stejně, jen se to hůř zašívá. Vidíš, a ani to tolik nebolelo.'
+quest.embers_for_head:
+  name: 'Prázdný věšák'
+  summary: 'Zbývá to, co strážce nosil na hlavě. Ignác to vymění za sedm tyrkysových uhlíků.'
+  offer: 'Tohle si nechal na věšáku a já to třicet let zdravím, když jdu spát. Dobrou noc, povídám, a ono nic. Přines sedm uhlíků a zdravit přestanu. Budu muset mluvit s lidmi. Blanka říká, že to bolí jen ze začátku.'
+  progress: 'Uhlíky dávají Ignácovy denní zakázky: tři za strážce na Hlásce, dva za Cizí oheň. Do odevzdání je měj v batohu.'
+  complete: 'Tak. Věšák je prázdný a já se ho nebojím. Kdyby se někdo ptal, kdo teď na Hlásce hlídá, ukážu na tebe. A pak si půjdu lehnout. Poprvé bez zdravení.'
+
+# People after quest.last_ember. The first words of `after` and `ember` are recorded (docs/milestones/R2.md §25): they stay one piece.
+npc_text.hermit_ignac:
+  climb: Oblouk je vzhůru a hřeje jako kamna. Jestli je nahoře ticho, povídej. Jestli ne, vezmi si aspoň pět léčivých lektvarů a od značek na zemi vždy utíkej. Já tu zatím budu dělat, že nemám strach.
+  after: Slyším, jak to nahoře zhaslo. Potichu. Včera jsem poprvé usnul dřív, než jsem dopočítal prsty.
+  a_arch_open: Nahoru k ohništi a zase zpátky. Dolů pustí každého, to je na něm hezké. Já s tím kolenem počkám tady. Kdyby se ti tam líbilo, nic mi neříkej, já to tam znám.
+  a_ember_open: Pouštím je do jezera, jeden po druhém. Za hrstku ti dám něco, co po Eliášovi zbylo. Boty, rukavice, nohavice a nakonec to z věšáku. Zlato mi nenos, neplave.
+npc_text.runaway_blanka.after: Dneska mi došlo, jak se jmenovala naše kočka. Brečela jsem, ale tak nějak hezky. Osmdesátý den. Jmenovala se Vrána, já za to nemůžu.
+npc_text.warden_drahomira.ember: Ta deska se jmény zase visí. Četla jsem ji nahlas. Trvalo to celou večerku a nikdo si nešel lehnout. Poprvé jsem jim to nechala projít.
+npc_text.guard_hynek.ember: Ti Popeláři od Hlásky? Prý nebyli zlí, jen smutní. To je skoro horší. Zlého aspoň můžeš zavřít.
+npc_text.keeper_alzbeta.ember: Devátý kámen přestal kašlat. To víš, kouř. Teď zpívá čistě a já konečně slyším, kdo z těch ostatních osmi zpívá falešně. Neřeknu.
+npc_text.soldier_bela.ember: V noci je tma. Normální, obyčejná tma. Paráda. Dupla jsem si jen jednou a byla to světluška. Omluvila jsem se jí.
+npc_text.alchemist_oldrich.ember: Dneska nic nehoří. Nevím, co si počít. Přepočítal jsem vozy, lahve i sebe a všechno sedí. Takhle se nedá pracovat.

@@ -18,6 +18,7 @@ import type { MessageParams, Translate } from '../i18n/translator';
 import type { GroundPoint } from '../npc/contracts';
 import { npcsOfZone } from '../npc/npc-guide';
 import { zoneGuideOf } from '../world-guide';
+import { archToward } from './quest-ways';
 
 export interface QuestTextSource {
   t: Translate;
@@ -73,6 +74,13 @@ export class QuestWords {
     return area ? this.source.t(area.nameKey) : '';
   }
 
+  /** R2.4: the arch that leads from here to there and its name, null = feet get there. */
+  archToward(from: GroundPoint, goal: GroundPoint): (GroundPoint & { label: string }) | null {
+    const guide = zoneGuideOf(this.source.world, this.source.zoneId());
+    const arch = archToward(guide, from, goal);
+    return arch && { x: arch.x, z: arch.z, label: this.source.t(arch.nameKey) };
+  }
+
   /** „Promluv: Rychtář Matěj“. */
   talkTo(npcId: string): string {
     return this.source.t('ui.quests.talk', { name: this.person(npcId) });
@@ -123,10 +131,11 @@ export class QuestWords {
       }
       case 'deliver':
         return t('ui.quests.deliver', { name: this.item(objective.item) });
-      // `visit`, `use` and `event` always have their own words (content-build).
+      // `visit`, `use`, `event` and `encounter` always have their own words (content-build).
       case 'visit':
       case 'use':
       case 'event':
+      case 'encounter':
         return this.name(taskId);
     }
   }

@@ -1,0 +1,44 @@
+# R2.4 (docs/milestones/R2.md): portals and fights of one character alone. The loader merges this file with cs.yaml. Informal,
+# gender-neutral. Names of the encounter, its phases and its skills belong here too (lane „rules“).
+error.travel_not_at_portal: Postav se blíž k oblouku.
+error.travel_locked: Oblouk spí. Zatím tě nikam nepustí.
+error.encounter_unknown: Tenhle oheň tu není.
+error.encounter_dead: Nejdřív se vrať do života.
+error.encounter_in_combat: Uprostřed boje se oheň neozve. Počkej, až boj utichne.
+error.encounter_too_far: Postav se blíž k ohništi.
+error.encounter_running: Tvůj souboj už začal.
+error.encounter_not_needed: Oheň jen tiše praská. Teď od tebe nic nechce.
+error.encounter_busy: Oheň si právě povídá s jinými. Zkus to za chvilku.
+# What the guardian says, exactly as it was recorded (docs/milestones/R2.md, part „R2.4“): a changed word needs a new recording.
+mob_call.ember_guardian.call1: Ještě jedno poleno.
+mob_call.ember_guardian.call2: Kdo je tam dole?
+mob_call.ember_guardian.call3: Nesmí zhasnout.
+mob_call.ember_guardian.call4: Zůstaň. Je tu teplo.
+mob_call.ember_guardian.end: Už neunesu dříví.
+
+# The guardian, his fight and what he does.
+mob.kept_flame.name: Strážce, který zůstal
+encounter.kept_flame:
+  name: Oheň, který si pamatuje
+  phase:
+    memory: Vzpomínka
+    stoking: Přikládání
+    last_breath: Poslední výdech
+skill.kept_spark:
+  name: Jiskra vzpomínky
+  desc: Jiskry spadnou tam, kde právě stojíš. Stačí pár kroků.
+skill.kept_sweep:
+  name: Vymetání popela
+  desc: Široké máchnutí před sebe. Za jeho zády je klid.
+skill.kept_beam:
+  name: Paprsek majáku
+  desc: Světlo majáku přejede celou plošinu v jedné čáře. Uhni do strany.
+skill.kept_cinder:
+  name: Žhavý popel
+  desc: Dvakrát za sebou dopadne pod nohy a zem ještě chvíli pálí.
+skill.kept_stoke:
+  name: Přiložení
+  desc: Přiloží do ohně a oheň zesílí. Dá se přerušit, pak na chvíli klekne.
+skill.kept_breath:
+  name: Výdech ohně
+  desc: Hoří všechno kromě jednoho tyrkysového kruhu. Doběhni do něj.

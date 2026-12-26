@@ -24,6 +24,7 @@ export const CHARACTER_WINDOW_TEST_IDS = {
   bag: 'character-window-bag',
   /** M6.5: the eye at the head place. */
   hideHead: 'character-window-hide-head',
+  gearSet: 'character-window-gear-set',
   /** Kept from M4.10. */
   toBar: 'inventory-to-bar',
 } as const;

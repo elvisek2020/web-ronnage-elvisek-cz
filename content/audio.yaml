@@ -79,6 +79,13 @@ sfx:
   bell: { files: [sfx/bell.m4a], volume: 0.8, bus: sfx, late: true }
   # Also where a beaten one is gone.
   smoke: { files: [sfx/smoke.m4a], volume: 0.8, bus: sfx, late: true }
+  # R2.4: an arch wakes, the light in it gathers for whoever goes through; the guardian stands up (and burns higher), everything
+  # burns at once, he goes out.
+  gate_wake: { files: [sfx/gate_wake.m4a], volume: 0.85, bus: sfx, late: true }
+  gate_open: { files: [sfx/gate_open.m4a], volume: 0.75, bus: sfx, late: true }
+  flame_rise: { files: [sfx/flame_rise.m4a], volume: 0.95, bus: sfx, late: true }
+  flame_roar: { files: [sfx/flame_roar.m4a], volume: 1, bus: sfx, late: true }
+  flame_out: { files: [sfx/flame_out.m4a], volume: 0.95, bus: sfx, late: true }
 
 # R2.1: what single skills sound like. `hit` instead of the ordinary hit, once for all it hits; `lay` when its mark or trap
 # appears, `land` when that strikes, `gain` when its shield closes round the own character.
@@ -107,3 +114,10 @@ skills:
   skill.ash_rush: { lay: mark_warn, land: rush }
   skill.ash_brand: { lay: mark_warn, land: ash_land }
   skill.ash_bell: { lay: bell, land: bell }
+  # R2.4
+  skill.kept_spark: { lay: mark_warn, land: ash_land }
+  skill.kept_sweep: { lay: mark_warn, land: sweep }
+  skill.kept_beam: { lay: mark_warn, land: charge }
+  skill.kept_cinder: { lay: mark_warn, land: ash_land }
+  skill.kept_stoke: { lay: bell, land: flame_rise }
+  skill.kept_breath: { lay: flame_rise, land: flame_roar }

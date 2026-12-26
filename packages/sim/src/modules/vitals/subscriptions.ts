@@ -20,7 +20,7 @@ export function subscribeVitals(bus: EventBus, ctx: SimContext): void {
     const cls = content.classes[classId];
     if (!cls) return;
     const level = clampLevel(progress?.level ?? 1, content.balance.xp_curve.max_level);
-    const gear = gearBonusOf(inventory?.items ?? [], content.items);
+    const gear = gearBonusOf(inventory?.items ?? [], content.items, content.sets);
     world.add(entity, GearBonus, gear);
     const derived = derivePlayerStats(cls, level, content.balance, gear);
     const maxHp = derived.maxHp;

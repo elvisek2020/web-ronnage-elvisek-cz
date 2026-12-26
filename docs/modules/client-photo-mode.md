@@ -55,6 +55,9 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
   chodí dokola (postavě dej `hold=1`, jinak s kamerou odejde). Animace a stíny se jim přidělují jako ve hře, takže se na nich dá měřit.
 - `foes=<mob>,<mob>` (R2.2, id bez předpony) = tvorové, kteří jsou lidé, vedle sebe v bodě (x, z), čelem ke kameře. Ve vývojovém serveru je drží `__ronnagePhotoDebug.foes`.
 - `fires=<x>,<z>;<x>,<z>` (R2.3) = ohně události, které hoří už dlouho, prvních `cold=<n>` je uhašených; `air=calm|smoke` = vzduch dozvuku kolem bodu (x, z).
+- Vrchol Hlásky (R2.4, `photo-summit.ts`, obojí jen v okolí x 700–760, z 580–620): `portal=asleep|calling|open` = světlo ve všech obloucích, `bowl=low|calling|empty|quiet` = ohniště,
+  `guardian=stands|rises|kneels|fades` a `heat=<0–1>` = strážce, `mark=spark|sweep|beam|cinder|breath` = jeho plocha, `arena=1` = lem arény, `shimmer=1` = třpyt kolem
+  postavy; `share=<0–1>` podrží, co zrovna probíhá.
 - `quest=<objekt>` a `point=<n>` (M6.1): předmět úkolu na všech svých místech, kamera na daném bodě.
 - `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
   udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají

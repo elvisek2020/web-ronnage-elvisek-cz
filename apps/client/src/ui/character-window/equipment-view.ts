@@ -8,6 +8,7 @@
 import type { EquipSlotName } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { equipSlotKey } from '../../inventory/inventory-model';
+import { gearSetText, type GearSetView } from '../../inventory/tooltip-model';
 import type { CharacterPreview, CharacterPreviewSubject } from '../../render/character-preview';
 import { el } from '../dom';
 import type { DragLayer } from '../drag';
@@ -34,6 +35,10 @@ export interface EquipmentViewOptions {
   subject: () => CharacterPreviewSubject | null;
   /** M6.5: the eye at the head place was pressed (`interface.hideHead`); absent = there is no eye. */
   toggleHead?: () => void;
+  /** R2.4: the sign of the worn set is pointed at or focused (its element), or no longer (null). */
+  pointSet: (sign: HTMLElement | null) => void;
+  /** R2.4: the sign was pressed: a finger points at nothing. */
+  pressSet: (sign: HTMLElement) => void;
   /** The dragged item over the figure: what a drop would do (null = not a target). */
   drop: () => FigureDrop | null;
   /** The item was dropped onto the figure column. */
@@ -53,6 +58,8 @@ export interface EquipmentView {
   setHeadHidden(hidden: boolean): void;
   /** M6.5: name of the piece the figure only tries on, null = it wears its own things. */
   showTryOn(name: string | null): void;
+  /** R2.4: the set the character wears pieces of (null = none); `tried` = the count is that of a piece only tried on. */
+  showSet(view: GearSetView | null, tried: boolean): void;
   /** A drag started (what a drop here would do) or ended (null). */
   showDrop(drop: FigureDrop | null): void;
   destroy(): void;
@@ -105,6 +112,32 @@ export function createEquipmentView(options: EquipmentViewOptions): EquipmentVie
   );
   const left = column(EQUIP_LEFT, 'cw-figure__slots');
   const right = column(EQUIP_RIGHT, 'cw-figure__slots cw-figure__slots--right');
+  // R2.4: nothing is worn across from the head, so the set stands there: how many pieces, lit when all bonuses count.
+  const setCount = el('span', { className: 'cw-set__count' });
+  const setPips = el('span', { className: 'cw-set__pips', attrs: { 'aria-hidden': 'true' } });
+  const setSign = el(
+    'button',
+    {
+      className: 'cw-set',
+      attrs: { type: 'button', 'data-testid': CHARACTER_WINDOW_TEST_IDS.gearSet },
+    },
+    icon('gear_set'),
+    setCount,
+    setPips,
+  );
+  setSign.hidden = true;
+  // A press takes the focus away again (the window gives it to no control), the mouse is still there.
+  let under = false;
+  const pointAt = (over: boolean) => {
+    under = over;
+    options.pointSet(over ? setSign : null);
+  };
+  setSign.addEventListener('pointerenter', () => pointAt(true));
+  setSign.addEventListener('pointerleave', () => pointAt(false));
+  setSign.addEventListener('focus', () => options.pointSet(setSign));
+  setSign.addEventListener('blur', () => options.pointSet(under ? setSign : null));
+  setSign.addEventListener('click', () => options.pressSet(setSign));
+  right.prepend(el('div', { className: 'cw-figure__set' }, setSign));
   const element = el(
     'section',
     {
@@ -184,6 +217,22 @@ export function createEquipmentView(options: EquipmentViewOptions): EquipmentVie
     showTryOn(name) {
       tryOn.hidden = name === null;
       tryOn.textContent = name === null ? '' : t('ui.armour.try_on', { name });
+    },
+    showSet(view, tried) {
+      setSign.hidden = view === null;
+      if (!view) return;
+      setSign.setAttribute('aria-label', gearSetText(view, t));
+      setSign.classList.toggle(
+        'cw-set--full',
+        view.lines.every(({ active }) => active),
+      );
+      setSign.classList.toggle('cw-set--tried', tried);
+      setCount.textContent = `${view.worn}/${view.of}`;
+      setPips.replaceChildren(
+        ...Array.from({ length: view.of }, (_, i) =>
+          el('i', { className: i < view.worn ? 'is-on' : '' }),
+        ),
+      );
     },
     showDrop(drop) {
       dropHint.hidden = drop === null;

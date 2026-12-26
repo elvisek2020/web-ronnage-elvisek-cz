@@ -1,0 +1,45 @@
+# R2.4 (docs/milestones/R2.md §25, docs/modules/encounters.md): the last fight of chapter 7. Everybody has a guardian of his own, nobody else
+# sees him. Whether it is a good fight, sim-runner guardian.test.ts says: change numbers here, never the bands there.
+# The top of Černá Hláska (tools/map-gen/src/watch-top.ts): only the arch leads there, and the bowl stands on closed ground.
+id: encounter.kept_flame
+name_key: encounter.kept_flame.name
+zone: zone.greenhollow
+mob: mob.kept_flame
+arena: { center: { x: 746, z: 604 }, radius: 17 }
+spawn: { at: { x: 746, z: 599 }, face: { x: 746, z: 609 } }
+object: { model: fire_bowl, at: { x: 746, z: 603 }, use_radius_m: 3 }
+prelude_s: 4
+phases:
+  # He walks slower than a player, so a mage who watches him keeps away.
+  - id: memory
+    name_key: encounter.kept_flame.phase.memory
+    until_hp: 0.7
+    every_s: 9
+    moves: [{ skills: [skill.kept_spark] }, { skills: [skill.kept_sweep] }]
+  - id: stoking
+    name_key: encounter.kept_flame.phase.stoking
+    until_hp: 0.35
+    every_s: 8
+    moves:
+      [
+        { skills: [skill.kept_beam] },
+        { skills: [skill.kept_cinder, skill.kept_cinder], gap_s: 0.4 },
+      ]
+    special:
+      { skill: skill.kept_stoke, first_s: 6, every_s: 24, broken: { kneel_s: 3, takes: 1.25 } }
+  - id: last_breath
+    name_key: encounter.kept_flame.phase.last_breath
+    until_hp: 0
+    every_s: 6.5
+    moves:
+      [
+        { skills: [skill.kept_spark] },
+        { skills: [skill.kept_beam] },
+        { skills: [skill.kept_sweep] },
+        { skills: [skill.kept_cinder, skill.kept_cinder], gap_s: 0.4 },
+      ]
+    special: { skill: skill.kept_breath, first_s: 5, every_s: 26 }
+hurry: { after_s: 360, factor: 0.67 }
+limit_s: 480
+absent_s: 20
+max_running: 8

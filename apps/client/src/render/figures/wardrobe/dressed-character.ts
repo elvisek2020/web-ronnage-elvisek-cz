@@ -9,6 +9,7 @@ import { attachGear, patchSurface } from '../character-gear';
 import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS, setCullingSphere } from '../culling';
 import { figureRulesOf } from '../figure-rules';
 import { patchShadeFill } from '../shade-fill';
+import { breathAt, isCalm } from './breath';
 import type { DressCache } from './dress-cache';
 import { buildDressedBody, type DressedParts } from './dressed-body';
 
@@ -47,6 +48,8 @@ export function assembleDressed(
 
   const strength = figureRulesOf(catalog).outfit_tint_strength ?? 0;
   body.setTints(look.tints, strength);
+  const breath = look.worn?.breath ?? null;
+  const calm = isCalm();
   let disposed = false;
   return {
     object,
@@ -54,7 +57,10 @@ export function assembleDressed(
     clips: characterClips(look, assets.body, assets.animations, catalog),
     meshCount: meshes.length,
     setTints: (tints) => body.setTints(tints, strength),
-    steady: () => hanging.steady(),
+    steady() {
+      hanging.steady();
+      if (breath) body.setGlow(breathAt(breath, performance.now(), calm));
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

@@ -2,7 +2,7 @@
  * M4.19 after the merge with M4.18 (docs/modules/bots.md): rare creatures belong to people. A bot never attacks one, so
  * it must not take a quest that asks for one either: its kills would call the creature and nobody would finish it.
  */
-import { type ContentBundle, rareHuntsOf } from '@ronnage/content-schema';
+import { type ContentBundle, type QuestObjectiveKind, rareHuntsOf } from '@ronnage/content-schema';
 
 /** The content as the bots read it: the server offers these quests, they never ask for them. */
 export function withoutRareHunts(content: ContentBundle): ContentBundle {
@@ -46,22 +46,26 @@ export function withoutCreaturePeople(content: ContentBundle): ContentBundle {
   };
 }
 
+/** Goals no bot takes. */
+const FOR_PLAYERS: ReadonlySet<QuestObjectiveKind> = new Set(['event', 'encounter']);
+
 /**
  * R2.3 (docs/modules/bots.md): events belong to players. Without the quests that ask for a part in one, and without every board
- * that has such a contract: a board draws the contracts of a day from its whole pool, so one alone cannot be left out.
+ * that has such a contract: a board draws the contracts of a day from its whole pool, so one alone cannot be left out. The same
+ * for a private fight (R2.4): a bot has no business on the top of Černá Hláska and never starts one.
  */
 export function withoutEvents(content: ContentBundle): ContentBundle {
   const { quests } = content;
   if (!quests) return content;
   const asks = ({ stages }: (typeof quests.quests)[number]) =>
-    stages.some(({ objectives }) => objectives.some(({ kind }) => kind === 'event'));
+    stages.some(({ objectives }) => objectives.some(({ kind }) => FOR_PLAYERS.has(kind)));
   return {
     ...content,
     quests: {
       ...quests,
       quests: quests.quests.filter((quest) => !asks(quest)),
       boards: quests.boards.filter(
-        ({ contracts }) => !contracts.some(({ objective }) => objective.kind === 'event'),
+        ({ contracts }) => !contracts.some(({ objective }) => FOR_PLAYERS.has(objective.kind)),
       ),
     },
   };

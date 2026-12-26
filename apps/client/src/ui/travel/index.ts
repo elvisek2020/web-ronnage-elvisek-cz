@@ -87,6 +87,8 @@ export interface WorldTravelOptions {
   announceDiscovery?(name: string): void;
   /** M6.1: where the tracked quests go on: the known stone nearest to it carries the mark. */
   questGoal?(from: { x: number; z: number }): QuestGoal | null;
+  /** R2.4: key of the name of a portal of this zone, null = there is no such one. */
+  portalNameKey?(id: string): string | null;
   selfPose(): { x: number; z: number } | null;
   /** Current text of the `map` key. */
   mapKey(): string;
@@ -247,6 +249,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
         zoneGuideOf(options.guide, next.id),
         t,
         options.guide?.travel?.waystoneUseRadiusM ?? 0,
+        (id) => options.portalNameKey?.(id) ?? null,
       );
       ui.showChannel(null);
       pushDiscoveries();
@@ -299,6 +302,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
         channel
           ? {
               name: channel.name,
+              portal: channel.portal,
               remainingMs: Math.max(0, channel.endsAt - now()),
               totalMs: channel.totalMs,
             }
@@ -310,9 +314,13 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
         ui.flash();
         // M6.3: the banner of the place says it already; the notice only where there is none.
         const { name } = change;
-        if (name) options.nav.withBanner(null, () => options.notice('ui.travel.arrived', { name }));
+        const words = change.portal ? 'ui.portal.arrived' : 'ui.travel.arrived';
+        if (name)
+          options.nav.withBanner(null, () =>
+            options.notice(words, change.portal ? undefined : { name }),
+          );
       } else if (change.kind === 'interrupted') {
-        options.notice('ui.travel.interrupted');
+        options.notice(change.portal ? 'ui.portal.interrupted' : 'ui.travel.interrupted');
       }
       refreshPanel();
     },

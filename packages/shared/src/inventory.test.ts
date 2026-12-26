@@ -226,6 +226,7 @@ describe('gear bonuses', () => {
         { slot: 'equip:feet', itemId: 'item.unknown' },
       ],
       ITEMS,
+      undefined,
     );
     expect(bonus).toEqual({ ...ZERO_GEAR, patk: 4, pdef: 2, atkSpeedPct: 10, maxHp: 10 });
   });

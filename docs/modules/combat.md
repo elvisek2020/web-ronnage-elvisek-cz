@@ -306,3 +306,8 @@ Výsledek `resolveAttack` prochází před událostí `combat.attack_resolved` f
 
 `combat.attack_resolved.dmg` je jen to, co došlo ke zdraví; co vzal štít cíle, nese `absorbed`. Kdo běží rozběhem dovednosti (`isDashing`), auto-útok drží, ale nebije ani
 nejde blíž, dokud nedoběhne. Útok, který skončil krokem z plochy na zemi, obnoví [`skills`](skills.md) („Uhnout a bít dál“). Ochromeného útočníka drží časovač úderu (`delaySwing` z `skills`).
+
+## R2.4 (soukromý tvor)
+
+`checkTarget` se hned po existenci cíle ptá `mayMeet` (modul `aoi`): soukromý tvor někoho jiného pro postavu neexistuje, výběr i útok vrátí `not_found`. Tvor bez
+strany (`vitals.joinFaction(…, null)`, než souboj začne) je `not_attackable`.

@@ -105,9 +105,10 @@ export interface Atmosphere {
   setWeatherOverride(weather: WeatherKind | null): void;
   /**
    * R2.3: how the air lies over places while the aftermath of an event lasts (`air.ts`); empty = as always. It comes and goes
-   * softly; `now` = it was there before the character came.
+   * softly; `now` = it was there before the character came. R2.4: everybody who has something to say about the air (`owner`) speaks
+   * only for himself.
    */
-  setAir(airs: readonly Air[], now?: boolean): void;
+  setAir(airs: readonly Air[], now?: boolean, owner?: string): void;
   /** The current state (cheap; no allocation in the hot path is required of callers). */
   state(): AtmosphereState;
   /**

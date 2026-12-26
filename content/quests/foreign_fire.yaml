@@ -1,5 +1,5 @@
-# R2.3 (docs/milestones/R2.md §20.2): the board of Ignác under Černá Hláska. The pool holds exactly what one day offers: with R2.4
-# the guardian takes the place of `quiet_the_camps`. Only here one earns turquoise embers, and only for the chain.
+# R2.3 and R2.4 (docs/milestones/R2.md §20.2, §25): the board of Ignác under Černá Hláska. The pool holds exactly what one day offers, or some
+# day there would be no guardian. Only here one earns turquoise embers; what they buy: keeper_set.yaml.
 boards:
   - id: ignac_board
     npc: npc.hermit_ignac
@@ -12,19 +12,8 @@ boards:
         objective: { id: a, kind: event, event: event.foreign_fire, outcome: any }
         rewards:
           { xp: 3000, sp: 250, currency: 135, items: [{ item: item.turquoise_ember, qty: 2 }] }
-      - id: contract.quiet_the_camps
-        min_level: 17
-        objective:
-          id: a
-          kind: kill
-          mobs:
-            [
-              mob.ash_stoker,
-              mob.ash_smoker,
-              mob.ash_shieldbearer,
-              mob.ash_brander,
-              mob.ash_bellringer,
-              mob.ash_master,
-            ]
-          count: 8
-        rewards: { xp: 4000, sp: 333, currency: 205 }
+      # Also offered before chapter 7 is done: its words say what opens the arch. For the last level, so no XP.
+      - id: contract.kept_flame
+        min_level: 20
+        objective: { id: a, kind: encounter, encounter: encounter.kept_flame }
+        rewards: { xp: 0, sp: 0, currency: 260, items: [{ item: item.turquoise_ember, qty: 3 }] }

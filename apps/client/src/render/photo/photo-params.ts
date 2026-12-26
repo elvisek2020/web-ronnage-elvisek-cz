@@ -39,6 +39,9 @@
  *   `point=<n>` (default 0) from the front (`look`, `x`, `z` still win).
  * - `fires=<x>,<z>;<x>,<z>` (R2.3) = fires of an event that burn since long ago, the first `cold=<n>` of them put out;
  *   `air=calm|smoke` = the air of an aftermath around (x, z).
+ * - R2.4, on the top of Černá Hláska and at its foot (`photo-summit.ts`): `portal=asleep|calling|open` = the light in all arches,
+ *   `bowl=low|calling|empty|quiet` = the fire bowl, `guardian=stands|rises|kneels|fades` with `heat=<0–1>`, `mark=spark|sweep|beam|
+ *   cinder|breath`, `arena=1` = the hem of the arena, `shimmer=1` = light round the figure; `share=<0–1>` holds what goes on.
  * - `freeze=1` pins animation time (water, clouds, wind, particles) to 100 s for repeatable shots.
  * - `awaken=<s>` (W4 addition) shows the waystone awakening burst at (x, z), held that many
  *   seconds in (0–3.6; bible §11 shot "probuzení cestovního kamene").
@@ -59,6 +62,7 @@ import {
 import { encodeWorn, WORN_SLOTS } from '@ronnage/protocol';
 import type { RenderQuality } from '../render-quality';
 import { photoModeRequested } from './photo-flag';
+import type { PhotoSummit } from './photo-summit';
 import { PHOTO_ZONE_SIZE_M, PHOTO_VIEWS, type PhotoView } from './views';
 
 export type PhotoQuality = 'low' | 'medium' | 'high';
@@ -121,6 +125,8 @@ export interface PhotoParams {
   fires: readonly { readonly x: number; readonly z: number; readonly burns: boolean }[];
   /** R2.3: the air of an aftermath around the point the camera looks at (`air=calm`, `air=smoke`), null = as always. */
   air: AftermathLook | null;
+  /** R2.4: arches, bowl, guardian, marks; null = none of them is asked for. */
+  summit: PhotoSummit | null;
   /** Seconds into the waystone awakening burst to show at (x, z); null = none. */
   awaken: number | null;
   /**
@@ -203,6 +209,25 @@ function firesOf(params: URLSearchParams): PhotoParams['fires'] {
     });
 }
 
+const SUMMIT_PARAMS = ['portal', 'bowl', 'guardian', 'mark', 'arena', 'shimmer'] as const;
+
+/** R2.4. */
+function summitOf(params: URLSearchParams): PhotoSummit | null {
+  if (!SUMMIT_PARAMS.some((name) => params.has(name))) return null;
+  const one = <T extends string>(name: string, known: readonly T[]): T | null =>
+    known.find((value) => value === params.get(name)) ?? null;
+  return {
+    portal: one('portal', ['asleep', 'calling', 'open']),
+    bowl: one('bowl', ['low', 'calling', 'empty', 'quiet']),
+    guardian: one('guardian', ['stands', 'rises', 'kneels', 'fades']),
+    mark: one('mark', ['spark', 'sweep', 'beam', 'cinder', 'breath']),
+    share: num(params.get('share'), 0, 1, 1),
+    heat: num(params.get('heat'), 0, 1, 0),
+    arena: params.get('arena') === '1',
+    shimmer: params.get('shimmer') === '1',
+  };
+}
+
 /** Parses the photo parameters (null when photo mode is off). Unknown values fall back. Pure. */
 export function parsePhotoParams(search: string): PhotoParams | null {
   if (!photoModeRequested(search)) return null;
@@ -258,6 +283,7 @@ export function parsePhotoParams(search: string): PhotoParams | null {
         : null,
     fires: firesOf(params),
     air: AFTERMATH_LOOKS.find((look) => look === params.get('air')) ?? null,
+    summit: summitOf(params),
     freeze: params.get('freeze') === '1',
     awaken: params.get('awaken') === null ? null : num(params.get('awaken'), 0, 3.6, 1.2),
     fixedRes: params.get('fixedres') === '1',

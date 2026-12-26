@@ -157,6 +157,8 @@ po dobu věnce zprůhlední (`data-quest-moment`). Kapitola přijde po poslední
 a pod názvem řekne, co následuje (`chapterAfter`, i s úrovní, když chybí). Věnec, název i odměna stojí ve velké místnosti na
 jednom širokém pruhu, listy padají jen po jeho stranách. Nad otevřeným rozhovorem je pruh nižší (věnec vedle textu) a končí nad
 obloukem portrétu.
+**Poslední úkol příběhu (R2.4)** má místo pruhu kapitoly vlastní list s posledními slovy (`FINALES` v `completion.ts`, okamžik `finale`, 11 s): kapitola byla kratší a svůj konec už jednou
+oznámila. V nízké místnosti má neprůhledný podklad, protože leží přes otevřený rozhovor ([client-encounters.md](client-encounters.md#konec-7-kapitoly)).
 Přinese-li odevzdání novou úroveň (`leveledUp`, `level_up` nejvýš 1,5 s předem), řekne to zlatý řádek pod názvem a oznámení
 „Nová úroveň“ se po dobu věnce schová; naučená dovednost počká, až věnec
 zmizí (`afterMoment`), ostatní oznámení leží nad ním. Řádky „Získáno“ a cílů se pod otevřeným oknem schovají. Kdo má

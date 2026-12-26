@@ -1,0 +1,49 @@
+/**
+ * R2.4 (docs/modules/client-portals.md): a goal no feet can reach. Whoever stands on the other side of an arch is led to the arch, not
+ * to the middle of a rock: tracker, window, compass and maps ask here. Pure.
+ *
+ * What lies behind an arch is the area its arrival stands in, when the arch itself stands outside of it (`hlaska_top`; that the area is
+ * exactly the ground nobody walks to, map-gen `watch-top.test.ts` holds). An arch that leads back into the open land has no such area.
+ */
+import type { WorldGuideArea, WorldGuidePortal, WorldGuideZone } from '@ronnage/content-schema';
+import { areaAt } from '@ronnage/shared';
+import type { GroundPoint } from '../npc/contracts';
+
+type Ways = Pick<WorldGuideZone, 'areas' | 'portals'>;
+
+const holds = ({ rect }: WorldGuideArea, { x, z }: GroundPoint): boolean =>
+  x >= rect.x && x < rect.x + rect.width && z >= rect.z && z < rect.z + rect.depth;
+
+/** The ground behind an arch this point lies in, null = feet get there. */
+export function behindArch({ areas, portals = [] }: Ways, at: GroundPoint): WorldGuideArea | null {
+  for (const { x, z, arrive } of portals) {
+    const area = areaAt(areas, arrive.x, arrive.z);
+    if (area && !holds(area, { x, z }) && holds(area, at)) return area;
+  }
+  return null;
+}
+
+/**
+ * On which side of the arches somebody stands: '' = the open land, null = not known (yet). The atlas is made before the character has a
+ * place, so „not known“ must never look like the open land.
+ */
+export const sideOf = (ways: Ways, at: GroundPoint | null): string | null =>
+  at && (behindArch(ways, at)?.id ?? '');
+
+/** The arch to go through from `from` to `goal`, null = no arch is needed (or none leads there). */
+export function archToward(
+  ways: Ways,
+  from: GroundPoint,
+  goal: GroundPoint,
+): WorldGuidePortal | null {
+  const { portals = [] } = ways;
+  if (portals.length === 0) return null;
+  const here = behindArch(ways, from);
+  const there = behindArch(ways, goal);
+  if (here === there) return null;
+  return (
+    portals.find(
+      (portal) => behindArch(ways, portal) === here && behindArch(ways, portal.arrive) === there,
+    ) ?? null
+  );
+}

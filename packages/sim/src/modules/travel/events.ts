@@ -10,6 +10,8 @@ declare module '../../core/events' {
       to: string;
       castMs: number;
       endsAtMs: number;
+      /** R2.4: through the portal `to`. */
+      portal?: true;
     };
     /**
      * M6.2: a channel ended. With `arrived` the jump happened in the same tick (after
@@ -21,6 +23,8 @@ declare module '../../core/events' {
       to: string;
       reason: SimTravelEndReason;
       cooldownUntilMs: number;
+      /** R2.4: through the portal `to`; the jump has the reason `jump`, no cooldown is set. */
+      portal?: true;
     };
     /**
      * M6.2: after `vitals.respawned` the character was moved to a respawn point (nearest to its

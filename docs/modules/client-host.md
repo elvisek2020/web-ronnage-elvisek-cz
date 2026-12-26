@@ -204,9 +204,10 @@ Pořadí celé klávesy je v `ui/escape.ts`: překryv → herní nabídka → **
 ## Věci ve světě a klávesa `F`
 
 - **Klik** (levý i pravý) na vlastní id výběru (záporné, nikdy nejde na server): `picks { owns, interact }`. Mají ho npc, úkoly a síň slávy; truhle stačí.
-- **`F` a mezerník:** `keys` je seznam nabídek s pořadím `KEY_ORDER`: předmět úkolu na dosah 100 → člověk 200 → místo, kde se čte nebo
+- **`F` a mezerník:** `keys` je seznam nabídek s pořadím `KEY_ORDER`: předmět úkolu na dosah 100 → začátek vlastního souboje 120 a portál 140 (R2.4, obojí jen na dosah) → člověk 200 → místo, kde se čte nebo
   otevírá 300 (totem) → předmět, který je jen vidět 400. První, kdo něco nabídne (`offer`), klávesu dostane, jinak se sbírá kořist. Vlastní kořist na
   dosah a otevřené okno (`takesKey`) hlídá každá nabídka sama (`WorldView.questKeyFree`, `PEOPLE.atHand`).
+- **Dojít a použít** (R2.4): věc na pevném místě má `SpotVisit` (`input/spot-visit.ts`), v dosahu pošle záměr hned, jinak postava nejdřív dojde a každý jiný záměr cestu zruší.
 - `offer` se volá i každý snímek kvůli jmenovkám s klávesou, proto **jen kouká**. Kdo ukazuje klávesu u své věci, ptá se `ctx.keys.taken(pořadí)`
   (má ji někdo přede mnou?) a `ctx.keys.nextAt(pořadí)` (kde je nejbližší za mnou): totem tak ustoupí předmětu, který je blíž.
 
@@ -235,7 +236,7 @@ dispose: () => layer && world?.removeLayer(layer),
 - **Přednost kliku** (`picks.rank`): `object` jako předmět úkolu (`preferObjectHit`: tvor, člověk a vlastní kořist u věci vyhrají, mrtvola ne), `last` jen tam,
   kde nic ze hry není (`lastTakesClick`: před mrtvolou a před hráčem, který stojí za věcí). Vrstva říká, **kde** věc je, co klik udělá, říká `picks` funkce.
 - **Id** jsou v jediné tabulce `render/pick-ids.ts` (`PICK_IDS`): záporná, každý druh má svůj rozsah a na server nikdy nejdou. −100 … −299 patří
-  truhlám správců (`render/chests.ts`), −903 … −912 ohňům události a jejich jmenovce (R2.3), volné je −913 … −999. Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
+  truhlám správců (`render/chests.ts`), −903 … −912 ohňům události a jejich jmenovce (R2.3), −913 … −922 portálům a −923 … −928 vlastním soubojům i se jmenovkami (R2.4), volné je −929 … −999. Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
 - `setHovered` dostane i id cizí věci; kdo ho nezná, prostě nic nerozsvítí.
 - Dvě vrstvy se stejným `id` naráz jsou chyba. Zapomenuté `removeLayer` se proto ukáže při druhé návštěvě světa.
 - **Vrstva, která vyhodí chybu** (v kterémkoli háčku), se ohlásí jednou, uklidí se (`dispose`) a do konce návštěvy chybí; svět se kreslí dál a její funkce běží bez ní.

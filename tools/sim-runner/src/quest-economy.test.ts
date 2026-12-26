@@ -53,8 +53,8 @@ const objectivesOf = (quest: Quest) => quest.stages.flatMap((stage) => stage.obj
 const percent = (value: number) => `${(100 * value).toFixed(1)} %`;
 
 describe('pace (M6.1.md §12.1)', () => {
-  it('has the 65 quests of the story and its regions, and three of chapter 7 (R2.2)', () => {
-    expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24 + 3);
+  it('has the 65 quests of the story and its regions, and five of chapter 7 (R2.2, R2.4)', () => {
+    expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24 + 5);
     expect(inland.filter((quest) => quest.category === 'side')).toHaveLength(41);
   });
 
@@ -121,14 +121,14 @@ describe('pace (M6.1.md §12.1)', () => {
   });
 });
 
-describe('chapter 7 (R2.2, docs/milestones/R2.md §14.2)', () => {
+describe('chapter 7 (R2.2 and R2.4, docs/milestones/R2.md §14.2, §27.2)', () => {
   const CAP_BEFORE = 19;
   const chapter = () => quests.quests.filter((quest) => quest.chapter === 'who_fed_the_fire');
 
   it('is for the level cap, one after the other behind the ninth voice, and gives no XP', () => {
     const cap = content.balance.xp_curve.max_level;
     let before = 'quest.ninth_voice';
-    expect(chapter()).toHaveLength(3);
+    expect(chapter()).toHaveLength(5);
     for (const { id, min_level, requires, rewards } of chapter()) {
       expect([min_level, requires?.quests, requires?.or_level], id).toEqual([
         cap,
@@ -281,11 +281,11 @@ describe('contracts (M6.1.md §3 rule 6)', () => {
 describe('the board of Ignác (R2.3, docs/milestones/R2.md §20.2)', () => {
   const EMBER = 'item.turquoise_ember';
 
-  it('holds exactly what a day offers, for the levels of the chain and of the camps', () => {
+  it('holds exactly what a day offers: the chain and the guardian', () => {
     const board = quests.boards.find(({ id }) => id === 'ignac_board')!;
     expect(board.npc).toBe('npc.hermit_ignac');
     expect(board.contracts).toHaveLength(board.per_day);
-    const [fire, camps] = board.contracts;
+    const [fire, guardian] = board.contracts;
     expect(fire).toMatchObject({
       id: 'contract.foreign_fire',
       min_level: chainOf(content.events, 'event.foreign_fire')!.min_level,
@@ -293,12 +293,13 @@ describe('the board of Ignác (R2.3, docs/milestones/R2.md §20.2)', () => {
       objective: { kind: 'event', event: 'event.foreign_fire', outcome: 'any' },
       rewards: { items: [{ item: EMBER, qty: 2 }] },
     });
-    expect(camps).toMatchObject({ id: 'contract.quiet_the_camps', objective: { count: 8 } });
-    // Whoever he sends into the camps, and nobody of the chain.
-    const people = Object.values(content.mobs).filter((m) => m.ai.pack_call?.band === 'ash_people');
-    expect(camps!.objective.kind === 'kill' && [...camps!.objective.mobs].sort()).toEqual(
-      people.map(({ id }) => id).sort(),
-    );
+    // R2.4: the same fight as in the last quest. For the last level, so there is no XP to give.
+    expect(guardian).toMatchObject({
+      id: 'contract.kept_flame',
+      min_level: content.balance.xp_curve.max_level,
+      objective: { kind: 'encounter', encounter: 'encounter.kept_flame' },
+      rewards: { xp: 0, sp: 0, items: [{ item: EMBER, qty: 3 }] },
+    });
   });
 
   it('is the only source of the turquoise ember, and nobody buys it', () => {
@@ -307,13 +308,74 @@ describe('the board of Ignác (R2.3, docs/milestones/R2.md §20.2)', () => {
       ...quests.boards.flatMap((b) => b.contracts.map(({ id, rewards: own }) => ({ id, own }))),
     ];
     const giving = rewards.filter(({ own }) => own.items?.some(({ item }) => item === EMBER));
-    expect(giving.map(({ id }) => id)).toEqual(['contract.foreign_fire']);
+    expect(giving.map(({ id }) => id)).toEqual(['contract.foreign_fire', 'contract.kept_flame']);
     const dropped = Object.values(content.drop_tables)
       .flatMap((table) => table.groups.flatMap((group) => group.items))
       .map((entry) => entry.item);
     const sold = Object.values(content.shops).flatMap((shop) => shop.stock.map((w) => w.item));
     expect([...dropped, ...sold]).not.toContain(EMBER);
     expect(sellUnitPrice(content.items[EMBER]!, content.balance.shop)).toBe(0);
+  });
+});
+
+describe('the set of the last keeper (R2.4, docs/milestones/R2.md §25)', () => {
+  const EMBER = 'item.turquoise_ember';
+  const asks = (quest: Quest) =>
+    objectivesOf(quest).flatMap((objective) =>
+      objective.kind === 'deliver' && objective.item === EMBER ? [objective.count] : [],
+    );
+  const exchange = () => quests.quests.filter((quest) => asks(quest).length > 0);
+  const total = () => exchange().reduce((sum, quest) => sum + asks(quest)[0]!, 0);
+
+  it('is six days of work with both contracts and nine with the guardian alone, without luck and without money', () => {
+    expect(exchange().map((quest) => [quest.id, asks(quest)[0]])).toEqual([
+      ['quest.embers_for_boots', 6],
+      ['quest.embers_for_gloves', 6],
+      ['quest.embers_for_leggings', 7],
+      ['quest.embers_for_head', 7],
+    ]);
+    const board = quests.boards.find(({ id }) => id === 'ignac_board')!;
+    const embersOf = (id: string) =>
+      board.contracts
+        .find((contract) => contract.id === id)!
+        .rewards.items!.find(({ item }) => item === EMBER)!.qty;
+    const guardian = embersOf('contract.kept_flame');
+    expect(Math.ceil(total() / (guardian + embersOf('contract.foreign_fire')))).toBe(6);
+    expect(Math.ceil(total() / guardian)).toBe(9);
+    // Both come up on every day and fit into what one may take.
+    expect(contractsOfDay(board, '2027-01-08')).toHaveLength(2);
+    expect(quests.rules.daily.max_per_day).toBeGreaterThanOrEqual(2);
+    for (const { id, min_level, giver, requires, rewards, category } of exchange()) {
+      expect([category, giver, min_level], id).toEqual(['side', 'npc.hermit_ignac', 20]);
+      expect(requires, id).toEqual({ quests: ['quest.last_ember'] });
+      expect([rewards.xp, rewards.sp, rewards.currency], id).toEqual([0, 0, 0]);
+    }
+  });
+
+  it('comes whole to both classes: the big piece for the finale, the other four for embers, each once', () => {
+    const set = content.sets!.find(({ id }) => id === 'set.last_keeper')!;
+    const finale = quests.quests.find(({ id }) => id === 'quest.last_ember')!;
+    for (const classId of CLASSES) {
+      const wearable = (id: string) =>
+        content.items[id]!.classes?.some((own) => own === classId) ?? true;
+      const given = (quest: Quest) => [
+        ...(quest.rewards.items ?? []).map(({ item }) => item),
+        ...(quest.rewards.choice ?? []),
+      ];
+      // One left to choose from = granted without a question.
+      expect(finale.rewards.choice!.filter(wearable)).toHaveLength(1);
+      expect(content.items[finale.rewards.choice!.find(wearable)!]!.slot).toBe('chest');
+      const earned = [finale, ...exchange()].flatMap(given).filter(wearable);
+      expect([...earned].sort(), classId).toEqual([...set.pieces[classId]!].sort());
+    }
+    // Nobody else gives a piece of it.
+    const pieces = new Set<string>(Object.values(set.pieces).flat());
+    const giving = quests.quests.filter(({ rewards }) =>
+      [...(rewards.items ?? []).map(({ item }) => item), ...(rewards.choice ?? [])].some((id) =>
+        pieces.has(id),
+      ),
+    );
+    expect(giving).toHaveLength(5);
   });
 });
 

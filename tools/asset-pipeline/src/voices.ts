@@ -10,7 +10,7 @@ import { flattenCatalog } from '@ronnage/content-build';
 import { type AssetFile, AssetManifestSchema, voiceTextKey } from '@ronnage/content-schema';
 import { parse } from 'yaml';
 import { existingEntry, formatYaml, ownArchives, packEntry } from './build';
-import { type Codec, decodeBytes, macCodec } from './codec';
+import { type Codec, decodeBytes, macCodec, withoutFree } from './codec';
 import type { IconPaths } from './icons';
 import { evidenceWith, manifestYaml, parseEvidence, renderCredits, sha256 } from './manifest';
 import {
@@ -93,7 +93,7 @@ export async function makeVoices({
       if (cut[1] > Math.ceil(length)) throw new Error(`${of}: cut behind the end of ${file}`);
       const id = `asset.voice_${of.replace('.', '_')}`;
       const { sound, lufs } = clipOf(recording, cut, of, words);
-      const bytes = await codec.encode(sound);
+      const bytes = withoutFree(await codec.encode(sound));
       const heard = await decodeBytes(codec, bytes);
       const wrong = wrongLevel(heard, lufs);
       if (wrong) throw new Error(`${of}: ${wrong} after encoding`);
@@ -286,10 +286,14 @@ export async function writeVoices(
     Object.entries(previous.files).filter(([, file]) => !isVoice(file)),
   );
   let totalBytes = 0;
+  const slimmed = new Map<string, Uint8Array>();
   for (const { id, file, bytes } of clips) {
     const recipe = recipes[id];
     if (!recipe || id in files) throw new Error(`${id}: exists outside of the voices`);
-    const shipped = stale.has(id) ? bytes : await readFile(join(paths.publicDir, file));
+    // A clip that sounds the same keeps its sound byte for byte, only the empty room in it goes.
+    const before = stale.has(id) ? bytes : await readFile(join(paths.publicDir, file));
+    const shipped = withoutFree(before);
+    if (shipped.byteLength !== before.byteLength || stale.has(id)) slimmed.set(file, shipped);
     files[id] = existingEntry(recipe, shipped);
     totalBytes += shipped.byteLength;
   }
@@ -299,8 +303,7 @@ export async function writeVoices(
     files,
   });
 
-  for (const { id, file, bytes } of clips) {
-    if (!stale.has(id)) continue;
+  for (const [file, bytes] of slimmed) {
     const target = join(paths.publicDir, file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, bytes);

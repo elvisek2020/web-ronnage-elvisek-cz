@@ -164,6 +164,13 @@ export interface RegenPause {
 }
 export const RegenPause = defineComponent<RegenPause>('vitals.regen_pause');
 
+/** R2.4: every blow takes `factor` times as much from the entity until then (a guardian on his knees). Written by `setExposed`. */
+export interface Exposed {
+  factor: number;
+  untilMs: number;
+}
+export const Exposed = defineComponent<Exposed>('vitals.exposed');
+
 /** R2.1: damage it still takes before the health does (integer > 0), until then. Written only by ./shield.ts, never persisted. */
 export interface Shield {
   points: number;

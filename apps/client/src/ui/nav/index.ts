@@ -41,6 +41,7 @@ import { isWaystoneKnown, nearestCompassWaystone } from '../atlas/atlas-model';
 import { el, type Screen } from '../dom';
 import type { AtlasThumbnailSource, QuestStore, QuestTarget } from '../../quests/contracts';
 import { shownMetres } from '../../quests/quest-target';
+import { archToward, behindArch, sideOf } from '../../quests/quest-ways';
 import { createAtlasThumbnail, type ThumbnailHandle } from '../atlas/atlas-thumbnail';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import { createAreaBannerView } from './area-banner-view';
@@ -62,6 +63,7 @@ import {
   type MarkEntity,
 } from './marks';
 import { leadsToEvent, metresToEvent, type EventPlace } from './event-places';
+import type { PortalPlace } from './portal-draw';
 import { createMinimapView } from './minimap-view';
 import { NavModel } from './nav-model';
 import {
@@ -200,6 +202,8 @@ export interface NavHud extends Screen {
   setWalkers(source: Pick<WalkerSource, 'placeOf'> | null): void;
   /** R2.3: the step of an event that runs and its open fires (feature `event-chains`); empty = nothing goes on. */
   setEvents(places: readonly EventPlace[]): void;
+  /** R2.4: the open portals of the zone (feature `portals`); only the atlas marks them. */
+  setPortals(places: readonly PortalPlace[]): void;
   /** M6.2: the world atlas of the current zone (null before its scene is loaded). */
   readonly atlas: WorldAtlas | null;
   /**
@@ -286,6 +290,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     return source ? placed(people, (npcId) => source.placeOf(npcId)) : people;
   };
   let events: readonly EventPlace[] = [];
+  let portals: readonly PortalPlace[] = [];
   let atlasPeopleAt = Number.NEGATIVE_INFINITY;
   /** ADR 0065: the totems of the hall of fame of the zone (its map says where). */
   let totems: readonly FameTotem[] = [];
@@ -372,14 +377,21 @@ export function createNavHud(options: NavHudOptions): NavHud {
     showQuestsInAtlas();
     lastTick = Number.NEGATIVE_INFINITY;
   };
+  /** R2.4: on which side of the arches the character stands (`sideOf`), as the marks on the atlas count with it. */
+  let atlasSide: string | null = null;
   const showQuestsInAtlas = () => {
     if (!quests || !atlas) return;
+    const pose = source.selfPose();
+    atlasSide = sideOf(model.zoneGuide, pose);
+    // Only what lies up there moves to the arch: from up there the open land keeps all its marks.
+    const archTo = (goal: { x: number; z: number }) =>
+      pose && behindArch(model.zoneGuide, goal) ? archToward(model.zoneGuide, pose, goal) : null;
     atlas.setQuests({
       people: people.flatMap(({ id }) => {
         const mark = quests.markOf(id);
         return mark ? [[id, mark] as const] : [];
       }),
-      places: [...trackedPlaces(quests), ...huntPlaces(quests)],
+      places: [...trackedPlaces(quests, archTo), ...huntPlaces(quests)],
       tracked: trackedQuests(quests),
     });
   };
@@ -478,6 +490,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
   const drawAtlas = (pose: { x: number; z: number; heading: number } | null) => {
     if (!atlas || !atlas.isOpen()) return;
     if (pose) atlas.setSelf(pose.x, pose.z, pose.heading);
+    if (pose && sideOf(model.zoneGuide, pose) !== atlasSide) showQuestsInAtlas();
     const selfLevel = source.selfLevel();
     const targetId = source.targetId();
     const dots: AtlasDot[] = [];
@@ -687,6 +700,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     created.setRights(mapRights);
     atlas = created;
     if (events.length > 0) created.setEvents(events);
+    if (portals.length > 0) created.setPortals(portals);
     showQuestsInAtlas();
     void created.ready.then(() => {
       if (atlas !== created || destroyed) return;
@@ -835,6 +849,10 @@ export function createNavHud(options: NavHudOptions): NavHud {
       atlas?.setEvents(places);
       lastTick = Number.NEGATIVE_INFINITY;
       schedule();
+    },
+    setPortals(places) {
+      portals = places;
+      atlas?.setPortals(places);
     },
     setMapRights(rights) {
       mapRights = rights;

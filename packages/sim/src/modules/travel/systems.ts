@@ -1,7 +1,26 @@
-import type { SimContext, SystemDef } from '../../core';
+import type { Portal } from '@ronnage/content-schema';
+import type { EntityId, SimContext, SystemDef } from '../../core';
 import { teleport } from '../movement';
 import { TravelChannel, TravelCooldown } from './components';
-import { interruptChannel, landingAt, zoneOf } from './helpers';
+import { interruptChannel, landingAt, tripOf, zoneOf } from './helpers';
+
+/** R2.4: the end of a channel at a portal: right where it leads, without a cooldown. */
+function goThrough(
+  ctx: SimContext,
+  entity: EntityId,
+  channel: TravelChannel,
+  portal: Portal | undefined,
+): void {
+  // Before the jump, as below.
+  ctx.world.remove(entity, TravelChannel);
+  const spot = portal && teleport(ctx, entity, portal.arrive.x, portal.arrive.z, 'jump');
+  ctx.bus.emit('travel.ended', {
+    entity,
+    ...tripOf(channel),
+    reason: spot ? 'arrived' : 'cancelled',
+    cooldownUntilMs: 0,
+  });
+}
 
 function complete(ctx: SimContext): void {
   const { world, content, clock, bus } = ctx;
@@ -11,6 +30,15 @@ function complete(ctx: SimContext): void {
     const channel = world.get(entity, TravelChannel);
     if (!channel || channel.endsMs > now) continue;
     const zone = zoneOf(ctx, entity);
+    if (channel.portal) {
+      goThrough(
+        ctx,
+        entity,
+        channel,
+        zone?.portals?.find(({ id }) => id === channel.to),
+      );
+      continue;
+    }
     const stone = zone?.waystones?.find((s) => s.id === channel.to);
     if (!rules || !zone || !stone) {
       interruptChannel(ctx, entity, 'cancelled');
@@ -38,7 +66,7 @@ function complete(ctx: SimContext): void {
  * channel, call `movement.teleport(ctx, entity, x, z, 'travel')`, set `TravelCooldown`, emit
  * `travel.ended {reason: 'arrived'}`. When no ring cell is free the stone centre is used
  * (`teleport` snaps); if even that fails, or the stone / `balance.world` vanished, the channel ends
- * `cancelled` without cooldown.
+ * `cancelled` without cooldown. R2.4: a channel at a portal ends at its `arrive` (reason `jump`), without a ring and a cooldown.
  */
 export const channelSystem: SystemDef = {
   id: 'travel.channel',

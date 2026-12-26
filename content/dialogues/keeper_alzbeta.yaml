@@ -2,6 +2,8 @@
 # changes. Aliases are fine, YAML merge keys (<<) are not enabled.
 id: dialogue.keeper_alzbeta
 start:
+  # R2.4: after chapter 7.
+  - { when: { quest_done: quest.last_ember }, node: ember }
   # M6.1: once the story is over.
   - { when: { quest_done: quest.ninth_voice }, node: after }
   - { when: { first_visit: true }, node: first }
@@ -31,6 +33,7 @@ nodes:
       - { id: where, kind: goto, node: where_after, text_key: npc_text.keeper_alzbeta.q_where }
       - { id: port, kind: goto, node: port_after, text_key: npc_text.keeper_alzbeta.q_port }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  ember: { text_key: npc_text.keeper_alzbeta.ember, options: *after }
   stones_after: { text_key: npc_text.keeper_alzbeta.a_stones, options: *after }
   builders_after: { text_key: npc_text.keeper_alzbeta.a_builders_after, options: *after }
   where_after: { text_key: npc_text.keeper_alzbeta.a_where, options: *after }

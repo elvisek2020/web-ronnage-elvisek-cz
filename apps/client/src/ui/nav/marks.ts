@@ -44,7 +44,7 @@ export interface MarkEntity {
  * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc),
  * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest), M4.18
  * `rare` (the rare creature of an own hunt), ADR 0065 `totem` (a totem of the hall of fame), R2.3 `event` (the step of an
- * event that runs now) and `fire` (one of its fires that still burns).
+ * event that runs now) and `fire` (one of its fires that still burns), R2.4 `portal` (an open arch, only on the atlas).
  */
 export type MarkShape =
   | 'diamond'
@@ -58,7 +58,8 @@ export type MarkShape =
   | 'rare'
   | 'totem'
   | 'event'
-  | 'fire';
+  | 'fire'
+  | 'portal';
 
 export interface MarkStyle {
   shape: MarkShape;

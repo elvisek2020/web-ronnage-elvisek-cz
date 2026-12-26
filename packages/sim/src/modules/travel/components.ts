@@ -1,10 +1,12 @@
 import { defineComponent } from '../../core';
 
-/** M6.2: a running waystone channel. Owned by `travel`. */
+/** M6.2: a running channel at a waystone, R2.4: or at a portal. Owned by `travel`. */
 export interface TravelChannel {
   /** Stone the character stood at when it started. */
   from: string;
   to: string;
+  /** R2.4: `from` and `to` are the portal it goes through: it ends at its `arrive` and starts no cooldown. */
+  portal?: true;
   startedMs: number;
   endsMs: number;
 }

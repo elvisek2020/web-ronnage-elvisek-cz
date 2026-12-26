@@ -352,6 +352,7 @@ export function checkVisuals(input: VisualsCheckInput): ContentIssue[] {
       const at = ['people', 'flight'];
       issues.push(issueAt(characters.source, at, 'the scarf and the smoke belong into the run'));
     }
+    played(['fade', 'kneel'], people.fade?.kneel); // R2.4
   }
 
   // M4.3.1 environment.

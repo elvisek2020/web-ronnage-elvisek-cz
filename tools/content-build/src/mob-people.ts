@@ -32,8 +32,8 @@ export interface MobPeopleCheckInput {
 /** Text keys of everything a person shouts. */
 export const mobCallKeys = (person: MobPerson | undefined): string[] =>
   person?.calls
-    ? [...person.calls.fight, ...(person.calls.flee ? [person.calls.flee] : [])].map(
-        ({ text_key }) => text_key,
+    ? [...person.calls.fight, person.calls.flee, person.calls.end].flatMap((call) =>
+        call ? [call.text_key] : [],
       )
     : [];
 
@@ -70,13 +70,17 @@ function personIssues(
   }
   person.calls?.fight.forEach(({ text_key }, i) => {
     const call = voiceCallOf(text_key)?.call;
-    if (call === undefined || call === 'flee') {
+    if (call === undefined || call === 'flee' || call === 'end') {
       at(['calls', 'fight', i, 'text_key'], 'must be mob_call.<voice>.call1 to call4');
     }
   });
   const flee = person.calls?.flee?.text_key;
   if (flee !== undefined && voiceCallOf(flee)?.call !== 'flee') {
     at(['calls', 'flee', 'text_key'], 'must be mob_call.<voice>.flee');
+  }
+  const end = person.calls?.end?.text_key;
+  if (end !== undefined && voiceCallOf(end)?.call !== 'end') {
+    at(['calls', 'end', 'text_key'], 'must be mob_call.<voice>.end');
   }
 }
 

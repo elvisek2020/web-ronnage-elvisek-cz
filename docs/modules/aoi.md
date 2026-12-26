@@ -18,13 +18,14 @@ okolí. Neřeší přenos dat ani výběr polí (to je věc serveru) a nesdílí
 
 ## Veřejné rozhraní (`index.ts`)
 
-| Export                       | Popis                                                                                            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------ |
-| `aoiModule`                  | Definice modulu pro `modules/registry.ts`.                                                       |
-| `AoiCell`, `AoiObserver`     | Komponenty `aoi.cell` a `aoi.observer` (mimo modul jen ke čtení).                                |
-| `visibleTo(world, observer)` | Entity, které pozorovatel právě vidí (vzestupně, včetně sebe); pro ne-pozorovatele prázdné pole. |
-| `aoiStats(world)`            | `{ tracked, occupiedCells, observers }` pro metriky (`ronnage_aoi_cells`).                       |
-| `AoiStats`                   | Typ výsledku `aoiStats`.                                                                         |
+| Export                       | Popis                                                                                                                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aoiModule`                  | Definice modulu pro `modules/registry.ts`.                                                                                                                                                                                                                                            |
+| `AoiCell`, `AoiObserver`     | Komponenty `aoi.cell` a `aoi.observer` (mimo modul jen ke čtení).                                                                                                                                                                                                                     |
+| `visibleTo(world, observer)` | Entity, které pozorovatel právě vidí (vzestupně, včetně sebe); pro ne-pozorovatele prázdné pole.                                                                                                                                                                                      |
+| `mayMeet(world, a, b)`       | (R2.4, [ADR 0090](../adr/0090-private-fights.md)) smějí se ti dva vidět a zasáhnout? Souměrné; bez `presence.private` vždy ano. **Kdo hledá podle vzdálenosti nebo podle strany, ptá se tady.** Čte jen komponenty `presence`, proto ji volá i modul, který `aoi` nemá v `dependsOn`. |
+| `aoiStats(world)`            | `{ tracked, occupiedCells, observers }` pro metriky (`ronnage_aoi_cells`).                                                                                                                                                                                                            |
+| `AoiStats`                   | Typ výsledku `aoiStats`.                                                                                                                                                                                                                                                              |
 
 ## Komponenty
 
@@ -59,6 +60,9 @@ zmizí **potichu**, bez `aoi.left`: server smaže její stav, a tím ji odstran�
 | Systém       | Fáze          | Pořadí | Co dělá                                                                                                    |
 | ------------ | ------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
 | `aoi.update` | `post_update` | 0      | Po pohybu přidělí buňky, postaví index buňka → entity a každému pozorovateli přepočítá viditelnou množinu. |
+
+R2.4: soukromé entity (`presence.private`) do společného indexu nepatří. Projdou se zvlášť a uvidí je jen ten, komu patří (stejná odpověď jako `mayMeet`, ale pro všechny naráz: `hiddenByCharacter`), takže ostatní dvojice
+nikdo na nic neptá.
 
 Postup `aoi.update`:
 

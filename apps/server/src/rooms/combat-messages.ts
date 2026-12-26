@@ -6,7 +6,16 @@ import {
   type CombatRejectReason,
   SIT_STAND_FIRST_I18N_KEY,
 } from '@ronnage/protocol';
-import { COMBAT_COMMANDS, COMBAT_ERRORS, type SimEvents, VITALS_COMMANDS } from '@ronnage/sim';
+import {
+  COMBAT_COMMANDS,
+  COMBAT_ERRORS,
+  type EntityId,
+  mayMeet,
+  type SimEvents,
+  visibleTo,
+  VITALS_COMMANDS,
+  type World,
+} from '@ronnage/sim';
 
 /**
  * Translation between combat/vitals sim results and the owner-only protocol messages
@@ -78,6 +87,24 @@ export function autoAttackStoppedMessage(
 export function combatEventOf(event: SimEvents['combat.attack_resolved']): CombatEventMessage {
   const { src, dst, dmg, crit, miss, killed, absorbed } = event;
   return { src, dst, dmg, crit, miss, killed, ...(absorbed ? { absorbed } : {}) };
+}
+
+/**
+ * The events a character hears of: one of both sides is in its sight, and R2.4: neither is a private creature of somebody else, or
+ * it would show through its victim. A creature that is gone after a fight of its own stays until the next step for this question.
+ */
+export function eventsSeenBy(
+  world: World,
+  viewer: EntityId,
+  events: readonly CombatEventMessage[],
+): CombatEventMessage[] {
+  const visible = new Set(visibleTo(world, viewer));
+  return events.filter(
+    ({ src, dst }) =>
+      (visible.has(src) || visible.has(dst)) &&
+      mayMeet(world, viewer, src) &&
+      mayMeet(world, viewer, dst),
+  );
 }
 
 /** Metric label of a resolved swing: `miss`, `crit` or `hit`. */

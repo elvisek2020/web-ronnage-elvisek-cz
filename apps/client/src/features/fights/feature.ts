@@ -19,6 +19,8 @@ import type { MobSnapshot, PlayerSnapshot } from '../../net';
 import { justBegan } from '../../render/fx/action-effects';
 import { GroundMarksLayer, markLook } from '../../render/ground-marks';
 import { skillOf } from '../../skills/catalog';
+import { bakedEncounterGuide } from '../../encounters/encounter-guide';
+import { ENCOUNTERS } from '../encounters/public';
 import { SKILLS } from '../skills/public';
 import { FIGHTS } from './public';
 
@@ -35,7 +37,7 @@ const landingOf = (skillId: string) => skillId as FxMoment;
 export const fightsFeature = defineClientFeature({
   id: 'fights',
   after: ['skills'],
-  create({ around, audio, character, me, provide, t, use, world }) {
+  create({ around, audio, character, find, me, provide, t, use, world }) {
     const { catalog } = use(SKILLS);
     const colors = use(CLASS_COLORS);
     const line = use(LINE);
@@ -58,7 +60,13 @@ export const fightsFeature = defineClientFeature({
       const classId = source === me.id ? character.classId : around.player(source)?.classId;
       return classId === undefined ? undefined : colors.of(classId);
     };
-    const options = { classColor, dead: () => me.dead, calm };
+    /** R2.4: the arena of the own private fight, when this is its creature. */
+    const arenaOf = (source: number) => {
+      const own = find(ENCOUNTERS)?.own();
+      if (own?.mob !== source) return null;
+      return bakedEncounterGuide().find(({ id }) => id === own.id)?.arena ?? null;
+    };
+    const options = { classColor, dead: () => me.dead, arenaOf, calm };
     const layer =
       (look && world?.addLayer((ctx) => new GroundMarksLayer(ctx, look, marks, options))) ?? null;
     provide(FIGHTS, {

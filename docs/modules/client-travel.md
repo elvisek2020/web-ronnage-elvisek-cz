@@ -122,6 +122,11 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
 Žádný prvek dřívějších milníků (koule, lišta akcí, kniha dovedností, lobby, kořist, menu
 správce) se nemění.
 
+## Průchod obloukem (R2.4)
+
+`travel_state` s `portal: true` vede k portálu, ne ke kameni: jméno dá `portalNameKey`, slova jsou `ui.portal.*`, nabíjení kamenů se neukáže. Pruh, clona a zrušení jsou stejné.
+Posílá ho a kreslí funkce `portals` ([client-portals.md](client-portals.md)), začátek a konec průchodu jí řekne `PORTALS.channel`.
+
 ## Popisek nad kamenem (M4.13, `render/waystone-labels.ts`)
 
 `WaystoneLabels` drží jeden `CSS2DObject` na každý kámen zóny ze světového průvodce

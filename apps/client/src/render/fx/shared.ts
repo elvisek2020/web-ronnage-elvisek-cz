@@ -7,6 +7,25 @@ import {
   type IUniform,
   type Vector3,
 } from 'three';
+import { nightLightLevel } from '../atmosphere/night-lights';
+import type { RenderQuality } from '../render-quality';
+
+/**
+ * Light is stronger where the post chain follows: it has room above white. The exposure of the night brightens everything, so
+ * there it takes back this share, or every colour would end up white.
+ */
+const GAIN = { composer: 1.45, plain: 0.62, night: 0.4 } as const;
+/** Dust in the night, against 1 by day. */
+const NIGHT_DUST = 0.3;
+
+export const fxGainOf = ({ postProcessing }: Pick<RenderQuality, 'postProcessing'>): number =>
+  postProcessing === 'none' ? GAIN.plain : GAIN.composer;
+
+/** `uDay` and `uGain` of this moment; `gain` as `fxGainOf` says. */
+export function fxLightNow(gain: number): { day: number; gain: number } {
+  const night = Math.min(1, nightLightLevel());
+  return { day: 1 - (1 - NIGHT_DUST) * night, gain: gain * (1 - GAIN.night * night) };
+}
 
 export interface FxUniforms {
   /** Seconds of the effects (it starts again whenever nothing plays). */

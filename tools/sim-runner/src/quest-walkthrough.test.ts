@@ -2,7 +2,8 @@
  * The whole story can be walked (docs/milestones/M6.1.md §3 rule 11, §20): one character of each class at
  * the level cap, in the staff test mode (speed, endless health, one hit), takes and finishes every quest
  * of the content except the rare hunts, only by walking, talking, killing, using and handing in, in the
- * real zone with the real modules. A person nobody can reach, a place outside its area, goods nothing
+ * real zone with the real modules. R2.4: also the top of Černá Hláska, by its portals, with its guardian; the embers that a week
+ * of contracts brings lie in its bag from the beginning. A person nobody can reach, a place outside its area, goods nothing
  * drops, a point off the grid or a broken chain stops the walk.
  */
 import { resolve } from 'node:path';
@@ -12,6 +13,7 @@ import {
   findPlayerEntity,
   GAME_MODULES,
   GM_COMMANDS,
+  INVENTORY_COMMANDS,
   LOCOMOTION_COMMANDS,
   PRESENCE_COMMANDS,
   questLogOf,
@@ -21,7 +23,7 @@ import {
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { reachableFrom, scenarioGrid } from './nav';
+import { reachableFrom, reachableInZone, scenarioGrid } from './nav';
 import { createQuestInvariants } from './quest-invariants';
 import { playStep, type QuestMapping } from './quest-player';
 import { pickScenarioZone } from './scenario';
@@ -30,6 +32,8 @@ const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 /** Two simulated hours; a walk takes about one. */
 const MAX_TICKS = 72_000;
 const DECISION_TICKS = 2;
+/** Only the daily contracts of Ignác give it. */
+const EMBER = 'item.turquoise_ember';
 
 let content: ContentBundle;
 
@@ -51,7 +55,8 @@ describe('the story from the first to the last quest', () => {
         content,
         zone,
         grid,
-        reachable: reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z),
+        reachable: reachableInZone(grid, zone),
+        onFoot: reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z),
         chapters: new Set(quests.chapters.map((chapter) => chapter.id)),
         people: new Set(quests.quests.map((quest) => quest.giver)),
         everything: true,
@@ -76,6 +81,14 @@ describe('the story from the first to the last quest', () => {
       sim.enqueue({ type: LOCOMOTION_COMMANDS.setRun, actor: entity, payload: { run: true } });
       const rows = { entity, active: [], done: [], doneToday: [], unpaid: [] };
       sim.enqueue({ type: QUESTS_COMMANDS.restore, actor: null, payload: rows });
+      const embers = quests.quests
+        .flatMap(({ stages }) => stages.flatMap(({ objectives }) => objectives))
+        .reduce((sum, o) => sum + (o.kind === 'deliver' && o.item === EMBER ? o.count : 0), 0);
+      sim.enqueue({
+        type: INVENTORY_COMMANDS.grant,
+        actor: null,
+        payload: { entity, itemId: EMBER, qty: embers },
+      });
 
       const wanted = quests.quests
         .filter((quest) => !quest.rare_hunt)

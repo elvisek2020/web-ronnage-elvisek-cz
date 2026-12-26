@@ -8,13 +8,14 @@ import { BalanceSchema, ZoneSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
-import { cancelCommand, jumpCommand, startCommand } from './commands';
+import { cancelCommand, jumpCommand, portalCommand, startCommand } from './commands';
 import { LastDeath, TravelChannel, TravelCooldown } from './components';
 import { subscribeTravel } from './subscriptions';
 import { channelSystem } from './systems';
 
 export { LastDeath, TravelChannel, TravelCooldown } from './components';
 export { isTravelling, travelStateOf } from './api';
+export { isPortalOpen, registerPortalGate, type PortalGate } from './gate'; // R2.4
 export {
   SIM_TRAVEL_END_REASONS,
   TRAVEL_COMMANDS,
@@ -24,6 +25,7 @@ export {
   type TravelCancelPayload,
   type TravelError,
   type TravelJumpPayload,
+  type TravelPortalPayload,
   type TravelStartPayload,
   type TravelState,
 } from './types';
@@ -36,7 +38,7 @@ export const travelModule: GameModule = {
     balance: z.looseObject({ world: BalanceSchema.shape.world, regen: BalanceSchema.shape.regen }),
   },
   components: [TravelChannel, TravelCooldown, LastDeath],
-  commands: [startCommand, cancelCommand, jumpCommand],
+  commands: [startCommand, portalCommand, cancelCommand, jumpCommand],
   systems: [channelSystem],
   subscribe: subscribeTravel,
 };

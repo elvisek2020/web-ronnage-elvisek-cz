@@ -648,6 +648,21 @@ export {
   testQuestsContent,
   withTestQuests,
 } from './quest-fixture';
+// R2.4: a private fight and portals.
+export {
+  TEST_ARENA_M,
+  TEST_ENCOUNTER_ID,
+  TEST_ENCOUNTER_QUEST_ID,
+  TEST_ENCOUNTER_SKILLS,
+  TEST_GUARDIAN_HP,
+  TEST_GUARDIAN_ID,
+  TEST_PORTAL_DOWN,
+  TEST_PORTAL_UP,
+  testEncounter,
+  testPortals,
+  withTestEncounter,
+  withTestPortals,
+} from './encounter-fixture';
 // R2.3: a chain of events with a step of every kind.
 export {
   TEST_CHAIN_BAND,

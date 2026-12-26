@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { NonNegative, Positive, PositiveInt } from './common';
 
 const Radius = Positive.max(20);
+/** R2.4: a ring round a safe place has to reach over a whole arena. */
+const RingRadius = Positive.max(40);
 /** Opening of a cone (degrees), symmetric around the view of its owner. */
 const Opening = z.number().min(10).max(180);
 
@@ -27,7 +29,7 @@ export const MarkShapeSchema = z
     CircleShapeSchema,
     ConeShapeSchema,
     z.strictObject({ kind: z.literal('line'), len: Positive.max(40), w: Positive.max(10) }),
-    z.strictObject({ kind: z.literal('ring'), inner: Positive, r: Radius }),
+    z.strictObject({ kind: z.literal('ring'), inner: Positive, r: RingRadius }),
   ])
   .superRefine((shape, ctx) => {
     if (shape.kind === 'ring' && shape.inner >= shape.r) {
@@ -40,8 +42,12 @@ export type MarkShape = z.output<typeof MarkShapeSchema>;
 export const SkillGroundSchema = z
   .strictObject({
     shape: MarkShapeSchema,
-    /** Where its origin lies: at the caster, or where the target stands when the cast begins. */
-    at: z.enum(['self', 'target']),
+    /**
+     * Where its origin lies when the cast begins: at the caster, or where the target stands. R2.4 `near`: on free ground at
+     * most `near_m` from the target; only for the ring of an encounter, whose middle is then the one safe place.
+     */
+    at: z.enum(['self', 'target', 'near']),
+    near_m: Positive.max(20).optional(),
     /** Burning ground it leaves behind: an id of `balance.hazards.grounds`, for `s` seconds. */
     leaves: z.strictObject({ hazard: z.string().min(1), s: Positive.max(30) }).optional(),
     /** Trap: harmless this long (s), then the first enemy that enters sets it off for all inside. */
@@ -64,6 +70,12 @@ export const SkillGroundSchema = z
         path: ['at'],
         message: `a ${ground.shape.kind} begins at the caster (at: self)`,
       });
+    }
+    if ((ground.at === 'near') !== (ground.near_m !== undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['near_m'], message: 'belongs to at: near' });
+    }
+    if (ground.at === 'near' && ground.shape.kind !== 'ring') {
+      ctx.addIssue({ code: 'custom', path: ['at'], message: 'near is the middle of a ring' });
     }
     if ((ground.arm_s === undefined) !== (ground.wait_s === undefined)) {
       ctx.addIssue({ code: 'custom', path: ['arm_s'], message: 'a trap needs arm_s and wait_s' });

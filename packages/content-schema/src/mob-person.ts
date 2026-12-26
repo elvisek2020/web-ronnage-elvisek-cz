@@ -7,8 +7,11 @@ import { AppearanceId, AssetId } from './appearance';
 import { ClassId, HexColor, I18nKey, ItemId } from './common';
 import { WEAR_SLOTS } from './wardrobe';
 
-/** What the client shows when the person is beaten: runs off and is gone in smoke, or falls like a creature. */
-export const MOB_DEFEATS = ['flee', 'fall'] as const;
+/**
+ * What the client shows when the person is beaten: runs off and is gone in smoke, or falls like a creature. R2.4 `fade`: kneels down
+ * and goes out like a fire, for somebody who was never there.
+ */
+export const MOB_DEFEATS = ['flee', 'fall', 'fade'] as const;
 export type MobDefeat = (typeof MOB_DEFEATS)[number];
 
 const MobCallSchema = z.strictObject({
@@ -36,7 +39,12 @@ export const MobPersonSchema = z.strictObject({
   defeat: z.enum(MOB_DEFEATS).default('fall'),
   /** What it shouts: one of `fight` when it finds an enemy, `flee` when it is beaten. */
   calls: z
-    .strictObject({ fight: z.array(MobCallSchema).min(1).max(4), flee: MobCallSchema.optional() })
+    .strictObject({
+      fight: z.array(MobCallSchema).min(1).max(4),
+      flee: MobCallSchema.optional(),
+      /** R2.4: the last words of somebody who fades. */
+      end: MobCallSchema.optional(),
+    })
     .optional(),
 });
 export type MobPerson = z.output<typeof MobPersonSchema>;

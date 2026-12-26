@@ -17,6 +17,7 @@ const PASSABLE = new Set([
 const SIZES: Partial<Record<PropSpec['model'], readonly [number, number]>> = {
   tree_giant: [8, 8],
   ruin_arch: [7.2, 3.2],
+  fortress_tower: [6, 6],
 };
 
 /** Everything that stands on the land, grown by the edge of a cell: 1 = one sees why it is closed. */

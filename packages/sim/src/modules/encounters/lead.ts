@@ -1,0 +1,201 @@
+/**
+ * What the creature of a private fight does (R2.4, docs/modules/encounters.md): it has no brain of `ai`, this system leads it by the
+ * phases of the content. It strikes plainly whenever it does nothing else.
+ */
+import type { Encounter, EncounterPhase, SkillGround } from '@ronnage/content-schema';
+import { createRng, type EntityId, type SimContext, type SystemDef } from '../../core';
+import { autoAttackTargetOf, startAutoAttack } from '../combat';
+import { isStaggered } from '../effects';
+import { castingOf, SKILLS_ERRORS, useSkill } from '../skills';
+import { isWalkable, navGridFor, Position } from '../spatial';
+import { removeMob } from '../spawn';
+import { Dead, Faction, Health, holdRegen, joinFaction } from '../vitals';
+import { endRun } from './api';
+import { EncounterRun } from './components';
+import { encounterOf, writeRun } from './state';
+import { ENCOUNTERS_SYSTEMS } from './types';
+
+/** Places tried for the middle of a ring before it is left out this time. */
+const NEAR_TRIES = 24;
+
+const msOf = (seconds: number): number => Math.round(seconds * 1000);
+
+/** Somebody outside of the arena has left the fight. */
+export function isOutside(encounter: Encounter, { x, z }: { x: number; z: number }): boolean {
+  const { center, radius } = encounter.arena;
+  return Math.hypot(x - center.x, z - center.z) > radius;
+}
+
+/**
+ * From the beginning of a move to the next one: `every_s`, in a hurry with a shorter pause between them. What announces a blow
+ * never gets shorter.
+ */
+function intervalMs(
+  { content }: SimContext,
+  { every_s }: EncounterPhase,
+  skills: readonly string[],
+  gapMs: number,
+  factor: number,
+): number {
+  const castsMs = skills.reduce((sum, id) => sum + msOf(content.skills[id]?.cast_time_s ?? 0), 0);
+  const busyMs = castsMs + gapMs * (skills.length - 1);
+  return busyMs + Math.max(0, msOf(every_s) - busyMs) * factor;
+}
+
+/**
+ * Free places for the safe middle of a ring: whoever sees it has to go there (`inner` to `near_m` from the character), and the
+ * whole of it lies in the arena, or it would lead out of the fight. A stream of its own, so nothing else changes its rolls.
+ */
+function* placesNear(
+  ctx: SimContext,
+  mob: EntityId,
+  encounter: Encounter,
+  { shape, near_m = 0 }: SkillGround,
+  around: { x: number; z: number },
+): Generator<{ x: number; z: number }> {
+  const inner = shape.kind === 'ring' ? shape.inner : 0;
+  const grid = navGridFor(ctx.content, encounter.zone);
+  const seed = (ctx.rng.seed >>> 0) ^ Math.imul(ctx.clock.tick, 0x9e3779b1) ^ mob;
+  const rng = createRng(seed >>> 0);
+  const { center, radius } = encounter.arena;
+  for (let i = 0; i < NEAR_TRIES; i++) {
+    const angle = rng.float(0, 2 * Math.PI);
+    const m = rng.float(Math.min(inner, near_m), near_m);
+    const at = { x: around.x + m * Math.sin(angle), z: around.z + m * Math.cos(angle) };
+    if (Math.hypot(at.x - center.x, at.z - center.z) > radius - inner) continue;
+    if (isWalkable(grid, at.x, at.z)) yield at;
+  }
+}
+
+/** `used`; `skip` = nobody could leave the mark, so he strikes plainly instead; `wait` = not in this tick. */
+function use(
+  ctx: SimContext,
+  mob: EntityId,
+  encounter: Encounter,
+  fighter: EntityId,
+  skillId: string,
+): 'used' | 'skip' | 'wait' {
+  const { world, content } = ctx;
+  const { ground } = content.skills[skillId] ?? {};
+  const cast = (near?: { x: number; z: number }) => {
+    const options = { targetId: fighter, led: true as const, ...(near ? { near } : {}) };
+    const result = useSkill(ctx, mob, skillId, options);
+    if (result.ok) return 'used';
+    return result.reason === SKILLS_ERRORS.no_way_out ? 'skip' : 'wait';
+  };
+  if (ground?.at !== 'near') return cast();
+  for (const near of placesNear(ctx, mob, encounter, ground, world.require(fighter, Position))) {
+    const answer = cast(near);
+    if (answer !== 'skip') return answer;
+  }
+  return 'skip';
+}
+
+/** The next phase for as long as the health says so: one blow may end more than one. */
+function enterPhases(ctx: SimContext, mob: EntityId, encounter: Encounter): void {
+  const { world, bus, clock } = ctx;
+  const { hp, maxHp } = world.require(mob, Health);
+  const run = world.require(mob, EncounterRun);
+  let { phase } = run;
+  while (phase < encounter.phases.length - 1 && hp / maxHp <= encounter.phases[phase]!.until_hp) {
+    phase += 1;
+  }
+  if (phase === run.phase) return;
+  const { every_s, special } = encounter.phases[phase]!;
+  const now = clock.nowMs;
+  writeRun(world, mob, {
+    phase,
+    move: 0,
+    // Its rhythm counts from the last blow, so a new phase never doubles one.
+    moveAtMs: run.movedMs === null ? run.moveAtMs : run.movedMs + msOf(every_s),
+    specialAtMs: special ? now + msOf(special.first_s) : Infinity,
+  });
+  const { fighter, encounterId } = run;
+  bus.emit('encounters.changed', { entity: fighter, mob, encounterId, phase: phase + 1 });
+}
+
+/** The next skill of the move that is going on. */
+function goOn(ctx: SimContext, mob: EntityId, encounter: Encounter): void {
+  const { world, content, clock } = ctx;
+  const { turn, fighter } = world.require(mob, EncounterRun);
+  const skillId = turn?.skills[turn.next];
+  if (!turn || skillId === undefined || clock.nowMs < turn.atMs) return;
+  const answer = use(ctx, mob, encounter, fighter, skillId);
+  if (answer === 'wait') return;
+  const next = turn.next + 1;
+  const castMs = answer === 'used' ? msOf(content.skills[skillId]?.cast_time_s ?? 0) : 0;
+  const atMs = clock.nowMs + castMs + turn.gapMs;
+  writeRun(world, mob, { turn: next < turn.skills.length ? { ...turn, next, atMs } : null });
+}
+
+/** What he does now when he is free: the rest of a move, something bigger, the next move, a plain blow. */
+function act(ctx: SimContext, mob: EntityId, encounter: Encounter): void {
+  const { world, clock } = ctx;
+  if (castingOf(world, mob) || isStaggered(world, mob)) return;
+  const now = clock.nowMs;
+  const run = world.require(mob, EncounterRun);
+  const phase = encounter.phases[run.phase]!;
+  const { special, moves } = phase;
+  if (run.turn) {
+    goOn(ctx, mob, encounter);
+  } else if (special && now >= run.specialAtMs) {
+    if (use(ctx, mob, encounter, run.fighter, special.skill) !== 'wait') {
+      writeRun(world, mob, { specialAtMs: now + msOf(special.every_s) });
+    }
+  } else if (now >= run.moveAtMs) {
+    const { skills, gap_s } = moves[run.move % moves.length]!;
+    const gapMs = msOf(gap_s);
+    const factor = run.hurried ? (encounter.hurry?.factor ?? 1) : 1;
+    writeRun(world, mob, {
+      move: run.move + 1,
+      movedMs: now,
+      moveAtMs: now + intervalMs(ctx, phase, skills, gapMs, factor),
+      turn: { skills, next: 0, atMs: now, gapMs },
+    });
+    goOn(ctx, mob, encounter);
+  }
+  if (!castingOf(world, mob) && autoAttackTargetOf(world, mob) !== run.fighter) {
+    startAutoAttack(ctx, mob, run.fighter);
+  }
+}
+
+/** One tick of one fight. */
+function lead(ctx: SimContext, mob: EntityId): void {
+  const { world, bus, clock, tickMs } = ctx;
+  const run = world.require(mob, EncounterRun);
+  if (run.result !== null) {
+    // An end by a command comes before this system in the same tick. The corpse of a beaten one belongs to `spawn`.
+    if (run.endedMs !== clock.nowMs && !world.has(mob, Dead)) removeMob(ctx, mob);
+    return;
+  }
+  const { fighter, encounterId } = run;
+  const encounter = encounterOf(ctx, encounterId);
+  const position = world.exists(fighter) ? world.get(fighter, Position) : undefined;
+  if (!encounter || !position) return endRun(ctx, mob, 'cancelled');
+  const now = clock.nowMs;
+  if (isOutside(encounter, position)) return endRun(ctx, mob, 'left');
+  if (now - run.startedMs >= encounter.limit_s * 1000) return endRun(ctx, mob, 'time');
+  if (run.awaySinceMs !== null && now - run.awaySinceMs >= encounter.absent_s * 1000) {
+    return endRun(ctx, mob, 'cancelled');
+  }
+  // Nobody gets his health back by walking round the other, or by pulling the plug.
+  for (const one of [mob, fighter]) holdRegen(ctx, one, 2 * tickMs);
+  if (run.awaySinceMs !== null || now < run.preludeEndsMs) return;
+  if (!world.has(mob, Faction)) joinFaction(world, mob, 'monster');
+  enterPhases(ctx, mob, encounter);
+  const { hurry } = encounter;
+  if (hurry && !run.hurried && now - run.startedMs >= hurry.after_s * 1000) {
+    writeRun(world, mob, { hurried: true });
+    const { phase } = world.require(mob, EncounterRun);
+    bus.emit('encounters.changed', { entity: fighter, mob, encounterId, phase: phase + 1 });
+  }
+  act(ctx, mob, encounter);
+}
+
+/** `encounters.lead`: every private fight, ascending by its creature. */
+export const leadSystem: SystemDef = {
+  ...ENCOUNTERS_SYSTEMS.lead,
+  run(ctx) {
+    for (const mob of ctx.world.query(EncounterRun)) lead(ctx, mob);
+  },
+};

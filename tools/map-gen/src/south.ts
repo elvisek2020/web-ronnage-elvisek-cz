@@ -23,6 +23,7 @@ import {
   polylineLength,
 } from './canvas';
 import { HEIGHT_SPACING_M, type HeightResult } from './heights';
+import { FLOOD_STARTS } from './flood-starts';
 import { rect, signRotationDeg, type Point } from './layout';
 import { valueNoise } from './random';
 import { ROCK_SLOPE, rockFray, slopeAt, WALK_SLOPE } from './slope-rule';
@@ -590,7 +591,8 @@ function blockPockets(ctx: SouthCtx, problems: string[]): number {
     canvas.blocked[index] = 1;
     if (index < north.blocked.length) north.blocked[index] = 1;
   };
-  const reached = floodFrom(canvas, canvas.indexAt(SPAWN.x, SPAWN.z));
+  const reached = new Uint8Array(canvas.blocked.length);
+  for (const { x, z } of FLOOD_STARTS) floodFrom(canvas, canvas.indexAt(x, z), reached);
   let count = 0;
   for (let start = seam; start < canvas.blocked.length; start++) {
     if (canvas.blocked[start] || reached[start]) continue;

@@ -10,6 +10,7 @@ import {
   CHAT_REJECT_REASONS,
   CHEST_REJECT_REASONS,
   COMBAT_REJECT_REASONS,
+  ENCOUNTER_REJECT_REASONS,
   INVENTORY_REJECT_REASONS,
   LOOT_REJECT_REASONS,
   NPC_REJECT_REASONS,
@@ -75,6 +76,9 @@ import { SKILLBAR_I18N_KEYS } from './skillbar-i18n-keys';
 import { ASHFOLK_I18N_KEYS } from './ashfolk-i18n-keys';
 import { FOREIGN_FIRE_I18N_KEYS } from './foreign-fire-i18n-keys';
 import { EVENT_CHAIN_I18N_KEYS } from './event-chain-i18n-keys'; // R2.3
+import { KEEPER_I18N_KEYS } from './keeper-i18n-keys'; // R2.4
+import { SUMMIT_I18N_KEYS } from './summit-i18n-keys'; // R2.4
+import { SUMMIT_UI_I18N_KEYS } from './summit-ui-i18n-keys'; // R2.4
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -248,8 +252,13 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...ASHFOLK_I18N_KEYS,
     // R2.3 (foreign-fire-i18n-keys.ts).
     ...FOREIGN_FIRE_I18N_KEYS,
+    // R2.4 (summit-i18n-keys.ts).
+    ...SUMMIT_I18N_KEYS,
     // R2.3 (event-chain-i18n-keys.ts).
     ...EVENT_CHAIN_I18N_KEYS,
+    // R2.4 (keeper-i18n-keys.ts).
+    ...KEEPER_I18N_KEYS,
+    ...SUMMIT_UI_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),
@@ -279,6 +288,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...Object.values(QUEST_REJECT_REASONS).map((reason) => reason.i18nKey),
     // M6.5 (docs/milestones/M6.5.md §3.1).
     ...Object.values(CHEST_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // R2.4 (docs/milestones/R2.md).
+    ...Object.values(ENCOUNTER_REJECT_REASONS).map((reason) => reason.i18nKey),
   ]),
 ];
 

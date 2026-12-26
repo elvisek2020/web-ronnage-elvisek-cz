@@ -82,6 +82,9 @@
   jednou za 10 s.
 - Bot oživení, který vstoupí v kraji nad svou úrovní (tam ho nechal poslední krok testu nebo pád serveru), se hned přesune k některému
   cestovnímu kameni kraje, kam smí (`sendHome`; přednost mají kraje vybrané adminem).
+- **Země, kam vede jen oblouk (R2.4), dnes vrchol Hlásky, není pro boty** (`src/bots/on-foot.ts`, `FootLand`). Oblouky jsou pro ně zavřené oběma směry, takže by tam zůstali
+  navždy, a krok testu „po světě“ háže náhodná místa i do ní (leží v kraji `highland`). Místo se proto vybírá znovu, dokud se k němu nedojde pěšky. Stojí-li nahoře postava
+  správce, shromáždí se boti tam, kde končí cesta dolů. Koho tam dostane něco jiného (přivolání správcem, uložená pozice), toho místnost do sekundy přesune dolů, v testu i v oživení.
 - Transakce může skončit, až když je bot pryč ze světa. Statistiky peněz a úkolů se proto ptají podle id postavy (`isBotCharacter`), ne
   simulace.
 - Na atlasu gm a admina jsou i boti (`gm_map` s `bot: true`, `zone-staff-map.ts`, [gm.md](gm.md)); posílá se i bez `BOTS_SERVICE_TOKEN`.
@@ -200,3 +203,8 @@ zpátky (`BotConfig.recall`), a navštěvuje jen lidi v tomhle dosahu: správce 
 Testy (`pnpm vitest run --project bots`): `mind.test.ts` (každé pravidlo ustupování jednou scénou), `fleet.test.ts` (tempo, každý konec,
 SIGTERM), `bodies.test.ts` (obě těla proti falešné místnosti: každá zpráva projde schématem protokolu), `life-world.test.ts` (skutečný
 obsah), `service.test.ts`; `hazards.test.ts` v `tools/loadtest`. Celek proti běžícímu stacku: `pnpm e2e -- bots`.
+
+## R2.4: vrchol Hlásky botům nepatří
+
+Portál botovi řekne vždy `locked` (i ten dolů) a strážce `not_needed`, ať má v deníku cokoli; rozhoduje to simulace (`travel.portal`, `encounters.start`), ne služba. Bot
+proto nikdy není v aréně ani nezabírá jedno z osmi míst. Úkol a zakázku se strážcem služba nebere (`apps/bots/src/rare.ts`).

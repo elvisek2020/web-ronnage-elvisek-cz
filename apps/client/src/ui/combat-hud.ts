@@ -127,8 +127,8 @@ export interface SkillHudSource {
   shield?(nowMs: number): number;
   /** R2.1: the word „Uhni!“ is wanted now. */
   dodge?(nowMs: number): boolean;
-  /** R2.2: the beaten target is one who runs off (`fleesWhenBeaten`), so nobody calls it lifeless. */
-  targetFled?(): boolean;
+  /** R2.2: the beaten target is one who runs off or (R2.4) goes out like a fire (`goesHow`), so nobody calls it lifeless. */
+  targetGoes?(): 'flees' | 'fades' | null;
 }
 
 export interface CombatHud {
@@ -456,8 +456,14 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       });
       targetDead.hidden = !info.dead;
       if (info.dead) {
-        const fled = source?.targetFled?.() === true;
-        targetDead.textContent = t(fled ? 'ui.combat.target_fled' : 'ui.combat.target_dead');
+        const how = source?.targetGoes?.();
+        targetDead.textContent = t(
+          how === 'flees'
+            ? 'ui.combat.target_fled'
+            : how === 'fades'
+              ? 'ui.encounter.target_faded'
+              : 'ui.combat.target_dead',
+        );
       }
       targetBar.element.hidden = info.dead;
     },

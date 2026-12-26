@@ -22,6 +22,19 @@ describe('the air of an aftermath (R2.3)', () => {
     expect(airShare([], 'smoke', 0, 0)).toBe(0);
   });
 
+  it('R2.4: the light of an arena ends with it, not with the land below', () => {
+    const summit: Air = { look: 'summit', places: [{ x: 0, z: 0, radius: 17 }], edgeM: 8 };
+    expect(airShare([summit], 'summit', 0, 16)).toBe(1);
+    expect(airShare([summit], 'summit', 0, 21)).toBeCloseTo(0.5);
+    expect(airShare([summit], 'summit', 0, 25)).toBe(0);
+    // It comes with the dusk: at noon it leaves the day alone.
+    expect(AIR_LOOKS.some(({ look }) => look === 'summit')).toBe(true);
+    // The sky over his fight closes with every phase.
+    const over: Air = { ...summit, look: 'guardian', strength: 0.45 };
+    expect(airShare([over], 'guardian', 0, 16)).toBeCloseTo(0.45);
+    expect(airShare([over], 'summit', 0, 16)).toBe(0);
+  });
+
   it('changes nothing without a share', () => {
     for (const { shape } of AIR_LOOKS) {
       const weather = applyAir(createBlendedWeather(), shape, 0);

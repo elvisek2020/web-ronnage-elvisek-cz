@@ -21,7 +21,7 @@ import {
   voiceRecipes,
   VOICES_PACK,
 } from './recipes';
-import { type Codec, macCodec, withoutTimes } from './codec';
+import { type Codec, macCodec, withoutFree, withoutTimes } from './codec';
 import {
   checkVoices,
   makeVoices,
@@ -40,11 +40,16 @@ const codec: Codec = {
 };
 /**
  * All shipped clips, „file sha256“ line by line. The owner heard and approved the 99 clips of the first run (`2026-12-24/`)
- * and the 47 of the second (`2026-12-25/`, the people of the road and of the watch).
+ * and the 47 of the second (`2026-12-25/`, the people of the road and of the watch). R2.4 took the empty room out of every file
+ * (`withoutFree`), which changed these hashes and not one byte of the sound: `HEARD` is made of the files as they were approved.
  */
-const APPROVED = '9677085c35d029a88847e9f687eb4b05374e1a19d659db42a03ec42942314c50';
+const APPROVED = 'fd1981d7c844741d5de71d1cbbfdbab5a3dca8aba005dcbc9106024cbb3cc7b6';
 /** R2.2, the same for the clips cut from `2026-12-25b/`: chapter 7 and the shouts of the Popeláři, cuts of its listening page. */
-const CHAPTER_7 = 'fb60c512685232308eb9aa132fa3bb749abfeb07d19eaacfd0d6e8cfa8517177';
+const CHAPTER_7 = '6136254fa36ae56e0a5116e42b0fc1676a1b39f44dae5b4a9fde1006c59efc48';
+/** R2.4: what the guardian says and how people greet once he was let go, cuts of the same page. */
+const LAST_EMBER = 'ce277313da884298ce42c03f78120409a30c1a55d1fcf3fd1b03494733642c65';
+/** The sound alone (`mdat`) of the 162 clips of `APPROVED` and `CHAPTER_7`, taken before anything was cut out of the files. */
+const HEARD = 'cad878c39c6ff4fd2128788141dd18cc320f1749a990be1968fef56a68d2c116';
 const RATE = 8000;
 /** Seconds of a tone (positive) and of silence (negative). */
 function recording(...parts: number[]): Sound {
@@ -282,6 +287,47 @@ it('takes the time of day out of an m4a', () => {
   expect(withoutTimes(file(dated))).toEqual(file(clean));
 });
 
+it('takes the empty room out of an m4a and moves the places of the sound by as much', () => {
+  const number = (value: number) =>
+    [value >> 24, value >> 16, value >> 8, value].map((v) => v & 255);
+  const box = (type: string, ...body: number[]): number[] => [
+    ...number(body.length + 8),
+    ...Buffer.from(type, 'latin1'),
+    ...body,
+  ];
+  /** Two chunks of sound behind `room` bytes of nothing; one more empty box after the sound moves nobody. */
+  const file = (room: number | null, after: boolean): Uint8Array => {
+    const make = (at: number) => [
+      ...box('ftyp', 77, 52, 65, 32),
+      ...box(
+        'moov',
+        ...box(
+          'trak',
+          ...box(
+            'mdia',
+            ...box(
+              'minf',
+              ...box(
+                'stbl',
+                ...box('stco', 0, 0, 0, 0, ...number(2), ...number(at), ...number(at + 2)),
+              ),
+            ),
+          ),
+        ),
+      ),
+      ...(room === null ? [] : box('free', ...Array.from({ length: room }, () => 0))),
+    ];
+    const at = make(0).length + 8;
+    return Uint8Array.from([
+      ...make(at),
+      ...box('mdat', 5, 6, 7, 8),
+      ...(after ? box('free', 0) : []),
+    ]);
+  };
+  expect(withoutFree(file(40, true))).toEqual(file(null, false));
+  expect(withoutFree(file(null, false))).toEqual(file(null, false));
+});
+
 it.skipIf(process.platform !== 'darwin')(
   'afconvert gives the same bytes in any environment',
   async () => {
@@ -326,15 +372,17 @@ describe('the shipped greetings', () => {
     expect(await misplacedWords(await loadVoiceScript(RECIPES_DIR))).toEqual([]);
   });
 
-  it('are 152 clips of 58 people and ten shouts, never in the first entry, for non-commercial use only', async () => {
+  it('are 159 clips of 58 people and fifteen shouts, never in the first entry, for non-commercial use only', async () => {
     const { recipes, packs } = await loadRecipes(RECIPES_DIR);
     const manifest = AssetManifestSchema.parse(parse(await readFile(MANIFEST_FILE, 'utf8')));
     const clips = Object.entries(manifest.files).filter(([, { pack }]) => pack === VOICES_PACK);
-    const shouts = clips.filter(([id]) => id.startsWith('asset.voice_ash_'));
-    expect(shouts).toHaveLength(10);
+    const shouts = clips.filter(([id]) => /^asset\.voice_(?:ash|ember)_/.test(id));
+    expect(shouts).toHaveLength(15);
     const greetings = clips.filter((clip) => !shouts.includes(clip));
-    expect(greetings).toHaveLength(152);
-    const people = greetings.map(([id]) => id.replace(/_(?:first|again|after|road|quest)$/, ''));
+    expect(greetings).toHaveLength(159);
+    const people = greetings.map(([id]) =>
+      id.replace(/_(?:first|again|after|road|quest|ember)$/, ''),
+    );
     expect(new Set(people).size).toBe(58);
     const made = Object.entries(recipes.assets).filter(([, { pack }]) => pack === VOICES_PACK);
     expect(made.map(([id]) => id)).toEqual(clips.map(([id]) => id));
@@ -368,17 +416,26 @@ describe('the shipped greetings', () => {
         samples: Math.round((cut[1]! * 44_100) / 1000) - Math.round((cut[0]! * 44_100) / 1000),
       });
       expect(sha256(withoutTimes(bytes)), of).toBe(sha256(bytes));
+      expect(sha256(withoutFree(bytes)), of).toBe(sha256(bytes));
+      // The first place of the sound the file states is where the sound is.
+      const table = bytes.indexOf('stco');
+      expect(bytes.readUInt32BE(table + 12), of).toBe(soundAt(bytes) + 8);
     }
   });
 
   // `assets:build` takes over whatever lies in the folder, so the manifest alone would accept a swapped or a louder clip.
   it('are the very files made from the cuts of the script (see APPROVED for who heard them)', async () => {
     const isNew = ({ of }: { of: string }) => /^(?:ash_|hermit_ignac|runaway_blanka)/.test(of);
-    const hashOf = (clips: readonly { of: string; bytes: Buffer }[]) =>
+    const isLast = ({ of }: { of: string }) =>
+      /^ember_|\.ember$|^(?:hermit_ignac|runaway_blanka)\.after$/.test(of);
+    const hashOf = (
+      clips: readonly { of: string; bytes: Buffer }[],
+      part = (bytes: Buffer): Buffer => bytes,
+    ) =>
       sha256(
         Buffer.from(
           clips
-            .map(({ of, bytes }) => `${of.replace('.', '_')}.m4a ${sha256(bytes)}`)
+            .map(({ of, bytes }) => `${of.replace('.', '_')}.m4a ${sha256(part(bytes))}`)
             .sort()
             .join('\n'),
         ),
@@ -386,10 +443,21 @@ describe('the shipped greetings', () => {
     const all = await shipped();
     const why =
       'a clip changed: `pnpm assets:voices --check` says which; a new recording: let the owner hear it, then write its hash here';
-    expect(hashOf(all.filter((clip) => !isNew(clip))), why).toBe(APPROVED);
-    expect(hashOf(all.filter(isNew)), why).toBe(CHAPTER_7);
+    const before = all.filter((clip) => !isLast(clip));
+    expect(hashOf(before.filter((clip) => !isNew(clip))), why).toBe(APPROVED);
+    expect(hashOf(before.filter(isNew)), why).toBe(CHAPTER_7);
+    expect(hashOf(all.filter(isLast)), why).toBe(LAST_EMBER);
+    const sound = (bytes: Buffer): Buffer => bytes.subarray(soundAt(bytes));
+    expect(hashOf(before, sound), 'the sound itself is another one').toBe(HEARD);
   });
 });
+
+/** Where the box with the sound begins; it is the last one of a clip. */
+function soundAt(bytes: Buffer): number {
+  const at = bytes.indexOf('mdat') - 4;
+  expect(at + bytes.readUInt32BE(at)).toBe(bytes.length);
+  return at;
+}
 
 /** Format and length an m4a of `afconvert` states about itself. */
 function formatOf(bytes: Buffer): { codec: string; samples: number } {

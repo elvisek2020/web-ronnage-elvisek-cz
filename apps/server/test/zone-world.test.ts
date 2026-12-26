@@ -23,6 +23,8 @@ describe('zone world: travel_rejected', () => {
       not_at_waystone: 'not_at_waystone',
       not_discovered: 'not_discovered',
       same: 'same',
+      not_at_portal: 'not_at_portal', // R2.4
+      locked: 'locked',
     });
     expect(travelRejectReasonOf('not_implemented')).toBe('invalid');
     expect(travelRejectReasonOf('toString')).toBe('invalid');

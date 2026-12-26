@@ -7,12 +7,14 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
+  chainOf,
   hintToward,
   QUEST_CONTENT_LIMITS,
   questCatalogOf,
   type ContentBundle,
 } from '@ronnage/content-schema';
 import { QUEST_LIMITS } from '@ronnage/protocol';
+import { startNodeOf, type ChainFacts } from '@ronnage/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkContent, type ContentIssue } from './index';
 import { unusedQuestTexts } from './quest-texts';
@@ -79,15 +81,15 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2) and the board of Ignác (R2.3)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3) and the exchange of embers (R2.4)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
-    expect(main).toHaveLength(24 + 3);
-    expect(content!.quests).toHaveLength(65 + 6 + 4 + 3);
+    expect(main).toHaveLength(24 + 5);
+    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(content!.boards).toHaveLength(5 + 1 + 1);
     expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2);
-    expect(content!.objects).toHaveLength(22 + 2 + 2 + 5);
+    expect(content!.objects).toHaveLength(22 + 2 + 2 + 5 + 4);
   });
 
   it('takes a new region as one more file, with its texts in one more catalog file', async () => {
@@ -215,6 +217,19 @@ describe('checkQuests', () => {
     );
   });
 
+  it('R2.4: a bowl may lie in the closed ground of its own fire, if one can stand beside it', async () => {
+    const bowl = '{ id: hlaska_bowl, model: fire_bowl, points: [{ x: 746, z: 603 }] }';
+    // Rock of the same mountain, farther from the open top than an arm reaches.
+    const inRock = bowl.replace('z: 603', 'z: 626');
+    const refused = 'is not walkable or not reachable';
+    expect(await issuesAfter([c7, bowl, inRock])).toEqual([
+      `${c7} objects.8.points.0: (746, 626) ${refused}`,
+    ]);
+    expect(await issuesAfter([c7, bowl, bowl.replace('fire_bowl', 'book')])).toEqual([
+      `${c7} objects.8.points.0: (746, 603) ${refused}`,
+    ]);
+  });
+
   it('refuses a giver without a place in the zone and points nobody can reach', async () => {
     const zone = 'zones/greenhollow.yaml';
     expect(
@@ -302,7 +317,13 @@ describe('checkQuests', () => {
     expect(loose).toEqual([
       `${c6} quests.2.requires: quest.black_watch does not follow from the first main quest quest.first_steps`,
       `${c6} quests.3.requires: quest.ninth_voice does not follow from the first main quest quest.first_steps`,
-      ...['cold_footprints', 'man_at_the_stone', 'what_they_burn'].map(
+      ...[
+        'cold_footprints',
+        'man_at_the_stone',
+        'what_they_burn',
+        'three_things',
+        'last_ember',
+      ].map(
         (id, i) =>
           `${c7} quests.${i}.requires: quest.${id} does not follow from the first main quest quest.first_steps`,
       ),
@@ -526,12 +547,47 @@ describe('hints of the quest catalog', () => {
   });
 
   it('every objective of the real content leads somewhere', async () => {
-    const { hints } = questCatalogOf(await bundleWith({}))!;
+    const bundle = await bundleWith({});
+    const { hints } = questCatalogOf(bundle)!;
+    // R2.4: embers lie nowhere, only the contracts of the very person who wants them give any; the texts say so.
+    const embers = bundle.quests!.quests.filter(({ id }) => id.startsWith('quest.embers_for_'));
+    expect(embers).toHaveLength(4);
+    for (const { id } of embers) {
+      expect(hints[id], id).toEqual({ a: [] });
+      expect(bundle.i18n.cs[`${id}.progress`]).toContain('Ignácovy denní zakázky');
+      const spoken = Object.entries(bundle.i18n.cs).filter(([key]) => key.startsWith(`${id}.`));
+      for (const [key, text] of spoken) expect([...text].length, key).toBeLessThanOrEqual(240);
+    }
     for (const [id, own] of Object.entries(hints)) {
+      if (embers.some((quest) => quest.id === id)) continue;
       for (const [objective, places] of Object.entries(own)) {
         expect(places.length, `${id} ${objective}`).toBeGreaterThan(0);
         if (places[0]?.shape === 'circle') expect(places.length).toBeLessThanOrEqual(3);
       }
+    }
+  });
+
+  it('R2.4: after chapter 7 nobody says how quiet it is while „Cizí oheň“ burns', async () => {
+    const { dialogues, events } = await bundleWith({});
+    const chain = chainOf(events, 'event.foreign_fire')!;
+    const states: ChainFacts[] = [
+      ...Object.keys(chain.steps).map((step) => ({ step, aftermath: null })),
+      { step: null, aftermath: 'smother' },
+    ];
+    const nodeOf = (person: string, state?: ChainFacts) =>
+      startNodeOf(dialogues[`dialogue.${person}`]!, {
+        level: 20,
+        classId: 'class.warden',
+        firstVisit: false,
+        questsDone: new Set(['quest.black_watch', 'quest.ninth_voice', 'quest.last_ember']),
+        ...(state && { events: new Map([[chain.id, state]]) }),
+      });
+    // „Dneska nic nehoří“ and „normální, obyčejná tma“.
+    for (const person of ['alchemist_oldrich', 'soldier_bela']) {
+      expect(nodeOf(person), person).toBe('ember');
+      expect(nodeOf(person, { step: null, aftermath: 'quiet_night' }), person).toBe('ember');
+      for (const state of states)
+        expect(nodeOf(person, state), `${person} ${JSON.stringify(state)}`).not.toBe('ember');
     }
   });
 

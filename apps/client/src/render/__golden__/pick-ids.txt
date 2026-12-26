@@ -3,4 +3,6 @@ chest -100 … -299
 totem -300 … -499
 quest object -500 … -899
 fire of an event -903 … -910
+portal -913 … -920
+private fight -923 … -926
 person -1000 …

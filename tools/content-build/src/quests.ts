@@ -17,6 +17,7 @@ import {
   type Npc,
   type Quest,
   type QuestFile,
+  type QuestObjectModel,
   type QuestObjective,
   type QuestRewards,
   type QuestRules,
@@ -28,7 +29,14 @@ import {
 import { isValidTimeZone } from './events';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
-import { areaReached, cellIndexAt, decodeNav, floodFill, isWalkableAt } from './maps/zone-checks';
+import {
+  areaReached,
+  cellIndexAt,
+  decodeNav,
+  isNear,
+  isWalkableAt,
+  reachedInZone,
+} from './maps/zone-checks';
 import {
   QUEST_TEXT_LIMITS,
   textsOfChapter,
@@ -72,6 +80,8 @@ export interface QuestCheckInput {
   maps: ReadonlyMap<string, ZoneMap>;
   /** R2.3: for objectives of the kind `event`. */
   events?: EventsContent | undefined;
+  /** R2.4: ids of the encounters, also of files that failed to load. */
+  encounters?: ReadonlySet<string> | undefined;
   /** Undefined when the file itself is broken (reported elsewhere): its checks are skipped. */
   balance: Balance | undefined;
   /** Flat i18n catalogs: missing and too long texts. */
@@ -79,6 +89,9 @@ export interface QuestCheckInput {
   /** Ids of files that failed to load: references to them are not reported again. */
   invalidIds: ReadonlySet<string>;
 }
+
+/** R2.4: lies in a thing of the map that is closed itself (the bowl on the top of Černá Hláska): one uses it standing beside it. */
+const IN_SOMETHING_SOLID: ReadonlySet<QuestObjectModel> = new Set(['fire_bowl']);
 
 type Report = (path: PropertyKey[], message: string) => void;
 /** An entry of a quest file; `at` reports below it with file and line. */
@@ -119,7 +132,10 @@ export function checkQuests(input: QuestCheckInput): ContentIssue[] {
   const objectPoints = new Map(objects.map(({ value }) => [value.id, value.points.length]));
   for (const { value, at } of objects) {
     value.points.forEach((point, i) => {
-      if (!world.reachable(point)) {
+      const usable = IN_SOMETHING_SOLID.has(value.model)
+        ? world.reachableWithin(point, input.rules.value.use_radius_m)
+        : world.reachable(point);
+      if (!usable) {
         at(['points', i], `(${point.x}, ${point.z}) is not walkable or not reachable`);
       }
     });
@@ -245,6 +261,8 @@ interface World {
   /** Area id → a reachable cell lies inside. */
   areas: ReadonlyMap<string, boolean>;
   reachable: (point: { x: number; z: number }) => boolean;
+  /** Somebody can stand within `radius` metres of it. */
+  reachableWithin: (point: { x: number; z: number }, radius: number) => boolean;
 }
 
 function worldOf(input: QuestCheckInput): World {
@@ -267,7 +285,7 @@ function worldOf(input: QuestCheckInput): World {
         ? decodeNav(map)
         : undefined;
     // Without a usable map (reported elsewhere) nothing can be said about the ground.
-    const reached = nav && floodFill(nav, cellIndexAt(nav, zone.spawn_point.x, zone.spawn_point.z));
+    const reached = nav && reachedInZone(nav, zone);
     if (nav && reached) {
       grounds.push(({ x, z }) => isWalkableAt(nav, x, z) && reached[cellIndexAt(nav, x, z)] === 1);
     } else {
@@ -289,13 +307,22 @@ function worldOf(input: QuestCheckInput): World {
       if (group.chance > 0) for (const entry of group.items) obtainable.add(entry.item);
     }
   }
+  // R2.4: a contract gives it day after day (the embers at Ignác); a quest does so only once.
+  for (const { value: file } of input.files) {
+    const contracts = (file.boards ?? []).flatMap((board) => board.contracts);
+    for (const { rewards } of contracts)
+      for (const { item } of rewards.items ?? []) obtainable.add(item);
+  }
+  const reachable: World['reachable'] = (point) =>
+    unknownGround || grounds.some((ground) => ground(point));
   return {
     common,
     rare,
     obtainable,
     waystones,
     areas,
-    reachable: (point) => unknownGround || grounds.some((ground) => ground(point)),
+    reachable,
+    reachableWithin: (point, radius) => isNear(point, radius, reachable),
   };
 }
 
@@ -352,6 +379,11 @@ function checkObjective(
       }
       return;
     }
+    case 'encounter':
+      if (!input.encounters?.has(objective.encounter)) {
+        at(['encounter'], `unknown encounter "${objective.encounter}"`);
+      }
+      return;
     case 'waystone':
       if (!world.waystones.has(objective.waystone)) {
         at(['waystone'], `unknown waystone "${objective.waystone}"`);

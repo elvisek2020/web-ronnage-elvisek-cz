@@ -77,10 +77,10 @@ describe('checkWardrobe', () => {
   const messages = (edit: (draft: Draft) => void) =>
     checkWardrobe(input(edit)).map(({ file, path, message }) => `${file} ${path}: ${message}`);
 
-  it('accepts the shipped content: 61 pieces of armour, 43 things in the hands', () => {
+  it('accepts the shipped content: 68 pieces of armour, 43 things in the hands', () => {
     expect(checkWardrobe(input())).toEqual([]);
     const items = [...real.items.values()];
-    expect(items.filter(({ look }) => look !== undefined)).toHaveLength(61);
+    expect(items.filter(({ look }) => look !== undefined)).toHaveLength(68);
     expect(new Set(items.flatMap(({ visual }) => visual ?? [])).size).toBe(43);
   });
 

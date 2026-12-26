@@ -37,6 +37,8 @@ export default defineConfig({
         // Generating the map, checking the whole content and long simulated runs share two to four cores on a CI
         // runner: a check of one second took over 20 s there beside the map generator (M6.4).
         testTimeout: 60_000,
+        // The same work also stands in `beforeAll` (R2.4: ten seconds were too short for the whole content under full load).
+        hookTimeout: 60_000,
       },
     })),
   },

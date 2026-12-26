@@ -43,6 +43,7 @@ describe('GAME_MODULES', () => {
     // M6.1 (ADR 0051): quests needs npc (right before shop by id).
     // M6.5 (ADR 0083): chest needs npc and inventory (right after npc by id).
     // R2.1 (ADR 0088): marks needs hazards (right after it by id), skills needs marks.
+    // R2.4 (ADR 0090): encounters needs travel (right after it by id), quests needs encounters.
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -69,6 +70,7 @@ describe('GAME_MODULES', () => {
         'locomotion',
         'rest',
         'travel',
+        'encounters',
         'npc',
         'chest',
         'quests',
@@ -91,6 +93,8 @@ describe('GAME_MODULES', () => {
     expect(byPhaseAndOrder).toEqual([
       ['spawn.respawn', 'pre_update', 0],
       ['ai.think', 'pre_update', 10],
+      // R2.4 (ADR 0090): the creatures of private fights, which have no brain.
+      ['encounters.lead', 'pre_update', 12],
       ['events.run', 'pre_update', 15],
       ['locomotion.unlock', 'pre_update', 20],
       ['movement.advance', 'update', 0],

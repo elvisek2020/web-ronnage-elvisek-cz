@@ -15,11 +15,12 @@ import {
   runTicks,
 } from '../../testing';
 import { setImmobile } from '../movement';
-import { findPlayerEntity, PRESENCE_COMMANDS } from '../presence';
+import { findPlayerEntity, PRESENCE_COMMANDS, Private } from '../presence';
 import { GAME_MODULES } from '../registry';
 import { Position } from '../spatial';
 import { applyDamage, Dead, Health, isInCombat, setEndless } from '../vitals';
-import { burningOn, HAZARDS_COMMANDS } from './index';
+import { livePatches, patchesByCharacter } from './api';
+import { addPatch, burningOn, HAZARDS_COMMANDS } from './index';
 
 const ZONE = 'zone.crack';
 /** Columns 40 and 41 (x 20–21 m) glow; 40 × 10 m. */
@@ -187,4 +188,27 @@ describe('hazards', () => {
     runTicks(sim, 20);
     expect(burns).toEqual([]);
   });
+});
+
+it('R2.4: embers of a private fight cost only their owner a look: everybody else shares one list', () => {
+  const { sim, entity } = world();
+  const ctx = contextOf(sim);
+  const lay = (characterIds?: string[]) => {
+    const source = sim.world.createEntity();
+    if (characterIds) sim.world.add(source, Private, { characterIds });
+    return addPatch(ctx, {
+      ...{ shape: { kind: 'circle', r: 1 }, x: 5, z: 5, heading: 0, zoneId: ZONE },
+      ...{ hazard: 'ember', ms: 5000, source, skillId: 'skill.t' },
+    })!;
+  };
+  const listFor = (who: EntityId) => patchesByCharacter(ctx, livePatches(ctx))(who);
+  const open = lay();
+  const stranger = sim.world.createEntity();
+  expect(listFor(entity).map((patch) => patch.entity)).toEqual([open]);
+  const own = lay(['c1']);
+  lay(['somebody']);
+  expect(listFor(entity).map((patch) => patch.entity)).toEqual([open, own]);
+  expect(listFor(stranger).map((patch) => patch.entity)).toEqual([open]);
+  const of = patchesByCharacter(ctx, livePatches(ctx));
+  expect(of(stranger)).toBe(of(sim.world.createEntity()));
 });

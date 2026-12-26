@@ -13,6 +13,7 @@ import {
   type DiscoveriesMessage,
   type DiscoveryFoundMessage,
   type DiscoveryKind,
+  type PortalUseMessage,
   type TravelEndReason,
   type TravelRejectReason,
   type TravelRejectedMessage,
@@ -97,6 +98,8 @@ export function toTravelState(value: unknown): TravelStateMessage | null {
     to === null
       ? { to: null, castMs: 0, remainingMs: 0, cooldownMs }
       : { to, castMs, remainingMs, cooldownMs };
+  // R2.4: a portal, also on the message that ends its channel.
+  if (message.portal === true) state.portal = true;
   const { reason } = message;
   if (typeof reason === 'string' && (TRAVEL_END_REASONS as readonly string[]).includes(reason)) {
     state.reason = reason as TravelEndReason;
@@ -131,4 +134,9 @@ export function toTravelRejected(value: unknown): TravelRejectedMessage | null {
 /** The `waystone_travel` payload (`seq` from the movement intent counter, ADR 0040). */
 export function waystoneTravelPayload(to: string, seq?: number): WaystoneTravelMessage {
   return seq === undefined ? { to } : { to, seq };
+}
+
+/** R2.4: the `portal_use` payload (`seq` as in `waystone_travel`). */
+export function portalUsePayload(portalId: string, seq?: number): PortalUseMessage {
+  return seq === undefined ? { portalId } : { portalId, seq };
 }

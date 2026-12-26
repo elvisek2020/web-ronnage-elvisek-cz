@@ -42,6 +42,8 @@ ground:
   danger_s: 0.5
   danger_m: 0.55
   safe_m: 1.1
+  # R2.4: over the one safe place of an arena.
+  safe_column: { height_m: 9, strength: 0.9 }
   night: 0.5
   net_m: 0.7
   lift_m: 0.06
@@ -71,6 +73,8 @@ palettes:
   volt: { light: '#f0fbff', deep: '#35c8ff', matter: '#5a7076' }
   soot: { light: '#b9aca0', deep: '#5e534c', matter: '#322c2a' }
   brass: { light: '#fff0b8', deep: '#e8952a', matter: '#6d5a3c' }
+  # R2.4
+  pyre: { light: '#ffeab0', deep: '#ff7422', matter: '#3a3230' }
 
 # One layer a line reads like a table.
 # prettier-ignore
@@ -795,6 +799,101 @@ looks:
       - { as: motes, draw: smoke, tint: matter, count: 9, from: body, spread_m: [0, 0.4], speed_mps: [0.2, 0.7], up_mps: [0.2, 1], drag: 1.6, size_m: [0.7, 1.9], life_s: [0.6, 1.2], strength: 0.9, solid: 0.85 }
       - { as: motes, draw: spark, tint: deep, count: 10, from: ground, spread_m: [0.1, 0.7], speed_mps: [0.3, 1], up_mps: [1.4, 3], gravity: 4, size_m: [0.06, 0.02], life_s: [0.5, 0.9], strength: 1.5, solid: 0.6, rich: true }
 
+  # --- the guardian of Černá Hláska (R2.4) ------------------------------------------------------------------
+  # He draws the fire of thirty years together, lets it fall, sweeps it out, sends it across the top; and he breathes out.
+  kept_gather:
+    palette: pyre
+    layers:
+      - { as: motes, draw: glow, tint: deep, count: 4, way: in, from: hand, spread_m: [0.9, 1.7], up_mps: [-0.7, 0.9], swirl_dps: 190, size_m: [0.06, 0.17], life_s: [0.45, 0.8], every_s: 0.1, strength: 1.7, solid: 0.6 }
+      - { as: motes, draw: spark, tint: deep, count: 2, from: ground, spread_m: [0.4, 1], up_mps: [1.4, 2.8], swirl_dps: 60, size_m: [0.07, 0.02], life_s: [0.5, 0.9], every_s: 0.12, strength: 1.7, solid: 0.6 }
+  kept_aim:
+    palette: pyre
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.7, hold: true, write_s: cast, out_s: 0.3, spin_dps: 36, strength: 1, solid: 0.55 }
+      - { as: motes, draw: glow, tint: light, count: 4, way: in, from: hand, spread_m: [1, 2], up_mps: [-0.4, 0.8], swirl_dps: 260, size_m: [0.07, 0.2], life_s: [0.4, 0.7], every_s: 0.09, strength: 1.7, solid: 0.55 }
+  kept_inhale:
+    palette: pyre
+    layers:
+      - { as: mark, draw: swirl, radius_m: 3.2, hold: true, write_s: 0.4, out_s: 0.3, spin_dps: -190, strength: 1.1, solid: 0.45 }
+      - { as: motes, draw: glow, tint: deep, count: 7, way: in, from: body, spread_m: [3, 6.5], up_mps: [-0.5, 1.2], swirl_dps: 70, size_m: [0.1, 0.26], life_s: [0.7, 1.1], every_s: 0.1, strength: 1.6, solid: 0.5 }
+      - { as: ribbon, draw: helix, radius_m: 1.1, width_m: 0.24, height_m: 2.9, sweep_deg: 620, count: 2, life_s: 0.9, every_s: 0.55, strength: 1, solid: 0.4 }
+  kept_feed:
+    palette: beacon
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.5, hold: true, write_s: cast, out_s: 0.3, spin_dps: 18, strength: 1.1, solid: 0.55 }
+      - { as: motes, draw: spark, tint: deep, count: 3, from: ground, spread_m: [0.2, 0.7], up_mps: [1.6, 3.4], swirl_dps: 80, size_m: [0.08, 0.02], life_s: [0.6, 1.1], every_s: 0.1, strength: 1.8, solid: 0.6 }
+      - { as: motes, draw: glow, tint: light, count: 2, way: in, from: body, spread_m: [1.2, 2.2], up_mps: [-0.6, 0.4], swirl_dps: 120, size_m: [0.08, 0.2], life_s: [0.5, 0.9], every_s: 0.14, strength: 1.5, solid: 0.5 }
+  kept_fed:
+    palette: beacon
+    layers:
+      - { as: mark, draw: wave, radius_m: 3.4, life_s: 0.7, strength: 0.9, solid: 0.4 }
+      - { as: ribbon, draw: helix, radius_m: 0.9, width_m: 0.22, height_m: 2.4, sweep_deg: 560, count: 2, life_s: 1.1, strength: 1, solid: 0.4, follow: true }
+      - { as: motes, draw: glow, tint: deep, count: 16, from: ground, spread_m: [0.3, 1], up_mps: [1, 2.6], swirl_dps: 70, size_m: [0.16, 0.05], life_s: [0.8, 1.4], strength: 1.6, solid: 0.5, follow: true }
+      - { as: light, intensity: 10, height_m: 1.4, life_s: 0.8 }
+  sparks_fall:
+    palette: pyre
+    layers:
+      - { as: ribbon, draw: pillar, tint: deep, width_m: 3, height_m: 5, life_s: 0.7, out_s: 0.55, strength: 0.85, solid: 0.25 }
+      - { as: motes, draw: spark, tint: deep, count: 34, from: ground, spread_m: [0.1, 2.8], speed_mps: [0.3, 1.6], up_mps: [2, 5.2], gravity: 8, size_m: [0.09, 0.02], life_s: [0.4, 0.9], strength: 1.9, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 12, from: ground, spread_m: [0.4, 2.5], up_mps: [0.7, 1.8], drag: 1.6, size_m: [0.8, 1.9], life_s: [0.6, 1.1], strength: 0.7, solid: 0.5 }
+      - { as: light, intensity: 11, height_m: 1.2, life_s: 0.5 }
+  ash_swept:
+    palette: pyre
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 6.6, width_m: 2.8, sweep_deg: 122, tilt_deg: 3, life_s: 0.46, strength: 1.1, solid: 0.45 }
+      - { as: ribbon, draw: slash, radius_m: 4.2, width_m: 1.4, sweep_deg: 112, tilt_deg: 5, life_s: 0.5, delay_s: 0.05, strength: 0.7, solid: 0.3, rich: true }
+      - { as: motes, draw: smoke, tint: matter, count: 26, from: ground, way: front, spread_m: [1, 6.6], speed_mps: [1, 2.6], up_mps: [0.4, 1.2], drag: 2, size_m: [1.1, 2.6], life_s: [0.6, 1.2], strength: 0.75, solid: 0.55 }
+      - { as: motes, draw: spark, tint: deep, count: 30, from: ground, way: front, spread_m: [0.8, 6.8], speed_mps: [1, 3.4], up_mps: [1, 3.4], gravity: 5, size_m: [0.09, 0.02], life_s: [0.4, 0.9], strength: 1.8, solid: 0.6 }
+      - { as: light, intensity: 10, height_m: 1, life_s: 0.4 }
+  # The light of the beacon runs over the whole top.
+  beacon_beam:
+    palette: pyre
+    layers:
+      - { as: motes, draw: glow, tint: light, count: 44, from: ground, way: along, spread_m: [0.4, 27.6], aside_m: 1.5, along_mps: 95, up_mps: [1.4, 3.6], size_m: [0.7, 0.14], life_s: [0.3, 0.6], strength: 1.6, solid: 0.45 }
+      - { as: motes, draw: smoke, tint: matter, count: 32, from: ground, way: along, spread_m: [0.6, 27.4], aside_m: 1.6, along_mps: 95, up_mps: [0.6, 1.6], drag: 1.6, size_m: [1.2, 2.8], life_s: [0.6, 1.1], strength: 0.7, solid: 0.5 }
+      - { as: motes, draw: spark, tint: deep, count: 44, from: ground, way: along, spread_m: [0.2, 28], aside_m: 1.9, along_mps: 95, up_mps: [2, 5], gravity: 8, size_m: [0.09, 0.02], life_s: [0.4, 0.8], strength: 1.9, solid: 0.6, rich: true }
+      - { as: light, intensity: 12, height_m: 1.2, life_s: 0.4 }
+  # From the one safe place outwards over all of the arena.
+  breath_out:
+    palette: pyre
+    layers:
+      - { as: mark, draw: wave, radius_m: 19, life_s: 0.8, strength: 1.3, solid: 0.5 }
+      - { as: motes, draw: glow, tint: deep, count: 64, from: ground, spread_m: [4.8, 19], up_mps: [2.2, 5.6], size_m: [1, 0.2], life_s: [0.45, 0.95], strength: 1.5, solid: 0.5 }
+      - { as: motes, draw: glow, tint: light, count: 44, from: ground, spread_m: [4.8, 18], up_mps: [1.4, 3.6], size_m: [0.7, 0.15], life_s: [0.35, 0.7], strength: 1.5, solid: 0.4 }
+      - { as: motes, draw: smoke, tint: matter, count: 48, from: ground, spread_m: [5, 18.5], up_mps: [1, 2.8], drag: 1.2, size_m: [1.6, 3.6], life_s: [0.8, 1.6], delay_s: 0.1, strength: 0.7, solid: 0.5 }
+      - { as: motes, draw: spark, tint: deep, count: 64, from: ground, spread_m: [4.6, 19], up_mps: [3, 8], gravity: 6, size_m: [0.1, 0.03], life_s: [0.6, 1.3], strength: 2, solid: 0.6, rich: true }
+      - { as: light, intensity: 22, height_m: 3, life_s: 0.7 }
+  # Out of the bowl he comes from the feet up, for as long as `people.fade.rise_s`.
+  flame_rise:
+    palette: pyre
+    layers:
+      - { as: mark, draw: cracks, radius_m: 2.8, life_s: 3.4, out_s: 1.2, strength: 1.3, solid: 0.35 }
+      - { as: mark, draw: runes, radius_m: 2.2, life_s: 3.2, out_s: 1, write_s: 1.2, spin_dps: 22, strength: 1, solid: 0.5 }
+      - { as: ribbon, draw: helix, tint: deep, radius_m: 0.95, width_m: 0.28, height_m: 2.8, sweep_deg: 900, count: 2, life_s: 2.6, strength: 1.1, solid: 0.45 }
+      - { as: motes, draw: glow, tint: deep, count: 40, way: in, from: body, spread_m: [2.2, 5], up_mps: [-0.8, 1.4], swirl_dps: 110, size_m: [0.09, 0.24], life_s: [1, 2.2], strength: 1.6, solid: 0.5 }
+      - { as: motes, draw: spark, tint: deep, count: 48, from: ground, spread_m: [0.2, 1], up_mps: [1.6, 4.2], swirl_dps: 60, gravity: 1, size_m: [0.09, 0.02], life_s: [1, 2.4], strength: 1.9, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 14, from: ground, spread_m: [0.4, 1.4], up_mps: [0.8, 1.8], drag: 1, size_m: [0.6, 1.7], life_s: [1, 2.2], strength: 0.7, solid: 0.55, rich: true }
+      - { as: light, intensity: 18, height_m: 1.6, life_s: 2.6 }
+  flame_phase:
+    palette: pyre
+    layers:
+      - { as: mark, draw: wave, radius_m: 7.5, life_s: 0.9, strength: 1.1, solid: 0.45 }
+      - { as: mark, draw: cracks, radius_m: 2.6, life_s: 2.2, out_s: 1, strength: 1.3, solid: 0.3 }
+      - { as: ribbon, draw: pillar, tint: deep, width_m: 2.4, height_m: 7, life_s: 1.2, out_s: 0.9, strength: 1, solid: 0.25 }
+      - { as: motes, draw: spark, tint: deep, count: 44, from: body, spread_m: [0.1, 0.6], speed_mps: [1.5, 5], up_mps: [1.5, 5.5], gravity: 6, size_m: [0.1, 0.02], life_s: [0.6, 1.3], strength: 1.9, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 14, from: ground, spread_m: [0.4, 1.6], speed_mps: [1.5, 3.6], up_mps: [0.4, 1.2], drag: 2, size_m: [0.8, 2], life_s: [0.7, 1.3], strength: 0.7, solid: 0.55 }
+      - { as: light, intensity: 18, height_m: 1.6, life_s: 0.9 }
+  # He is gone. One spark is left, it is turquoise, and it goes up.
+  flame_out:
+    palette: rune
+    layers:
+      - { as: motes, draw: glow, tint: light, count: 1, from: body, spread_m: [0, 0], up_mps: [1.5, 1.5], size_m: [0.5, 0.2], life_s: [5, 5], strength: 2.2, solid: 0.5 }
+      - { as: motes, draw: glint, tint: light, count: 1, from: body, spread_m: [0, 0], up_mps: [1.5, 1.5], size_m: [1.4, 0.7], life_s: [4.6, 4.6], strength: 1.4, solid: 0.25 }
+      - { as: motes, draw: glow, tint: deep, count: 14, from: ground, spread_m: [0.1, 0.7], up_mps: [0.4, 1.3], swirl_dps: 40, size_m: [0.12, 0.03], life_s: [1.6, 3.2], strength: 1.5, solid: 0.5 }
+      - { as: motes, draw: smoke, tint: matter, count: 8, from: ground, spread_m: [0.1, 0.5], up_mps: [0.3, 0.8], drag: 0.6, size_m: [0.4, 1.2], life_s: [1.4, 2.8], strength: 0.5, solid: 0.5 }
+      - { as: mark, draw: runes, radius_m: 1.6, life_s: 4, out_s: 2, write_s: 1.4, spin_dps: 8, strength: 0.9, solid: 0.45 }
+      - { as: light, intensity: 9, height_m: 2, life_s: 3 }
+
 families:
   physical: { release: strike, hit: hit }
   arcane:
@@ -844,6 +943,13 @@ skills:
   skill.ash_brand: { cast: embers_gather, land: brand_burst, hit: struck_ash }
   # Nobody is hit: `land` = the cast is over and nobody broke it.
   skill.ash_bell: { cast: bell_cast, land: bell_toll, gain: bell_gain, aura: bell_aura }
+  # R2.4: the guardian of Černá Hláska.
+  skill.kept_spark: { cast: kept_gather, land: sparks_fall, hit: struck_ash }
+  skill.kept_sweep: { cast: kept_gather, land: ash_swept, hit: struck_ash }
+  skill.kept_beam: { cast: kept_aim, land: beacon_beam, hit: struck_ash }
+  skill.kept_cinder: { cast: kept_gather, land: sparks_fall, hit: struck_ash }
+  skill.kept_stoke: { cast: kept_feed, heal: kept_fed }
+  skill.kept_breath: { cast: kept_inhale, land: breath_out, hit: struck_ash }
 
 moments:
   strike: strike
@@ -880,3 +986,6 @@ moments:
   smoke_out: smoke_out
   blink_out: blink_out
   blink_in: blink_in
+  flame_rise: flame_rise
+  flame_phase: flame_phase
+  flame_out: flame_out

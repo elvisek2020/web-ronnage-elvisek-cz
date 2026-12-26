@@ -17,6 +17,10 @@ type RonnageAdminCatalog = import('@ronnage/content-schema').AdminCatalog;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageEventChainGuide = import('@ronnage/content-schema').EventChainGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageEncounterGuide = import('@ronnage/content-schema').EncounterGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageGearSet = import('@ronnage/content-schema').GearSet;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageNpcGuide = import('@ronnage/content-schema').NpcGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageVoiceCatalog = import('@ronnage/content-schema').VoiceCatalog;
@@ -100,6 +104,15 @@ declare const __ADMIN_CATALOG__: RonnageAdminCatalog | null;
  * through `events/event-guide.ts` (`bakedEventGuide`).
  */
 declare const __EVENT_GUIDE__: RonnageEventChainGuide[];
+
+/**
+ * R2.4: private fights (`encounterGuideOf`, vite.config.ts): places, names and phases. Read it through
+ * `encounters/encounter-guide.ts` (`bakedEncounterGuide`).
+ */
+declare const __ENCOUNTER_GUIDE__: RonnageEncounterGuide[];
+
+/** R2.4: sets of clothes (`bundle.sets`, content/sets.yaml). Read it through `inventory/gear-sets.ts` (`bakedGearSets`). */
+declare const __GEAR_SETS__: RonnageGearSet[];
 
 /**
  * M6: people of every zone, conversation distances and shop limits (`npcGuideOf`, vite.config.ts);

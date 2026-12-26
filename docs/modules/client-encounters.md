@@ -1,0 +1,96 @@
+# Vlastní souboj v klientovi (`apps/client`, R2.4)
+
+> Souboj, který patří jedné postavě: ohniště na vrcholu Hlásky, strážce, který zůstal, a konec 7. kapitoly. Pravidla drží modul simulace `encounters`, rozhraní
+> [R2.md](../milestones/R2.md) §24 a §27.3. Strážce je obyčejný tvor (`MobState`), jeho rány běžné zprávy a plochy na zemi ([client-effects.md](client-effects.md)).
+
+## Účel
+
+Hráč má vidět tři věci: **kam si stoupnout, kdy ho přerušit a jak daleko ještě je do konce.** Ostatní na vrcholu mají vidět, že vedle nich někdo bojuje, i když jeho strážce nevidí.
+
+## Soubory (`apps/client/src/`)
+
+| Oblast         | Soubor                                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stav           | `encounters/encounter-store.ts` (`ENCOUNTERS`), `wanted.ts` (`isWanted`: chce ho běžící úkol, `isOver`: už byl propuštěn, `waitsForThings`)         |
+| Zapojení       | `features/encounters/feature.ts`                                                                                                                    |
+| Pruh           | `ui/encounter-banner-model.ts` (čistý), `encounter-banner.ts`, `styles/encounters.css`                                                              |
+| Ohniště, aréna | `render/encounters/{layer,flames,shimmer}.ts`, model `keepers_bowl` v `render/quest-models.ts`                                                      |
+| Oheň v těle    | `render/figures/ember-state.ts` (kdo co říká), `ember-body.ts` (shader), `person-mob-figure.ts` (`defeat: fade`)                                    |
+| Plochy a sloup | `render/ground-marks/{layer,material,column}.ts` (`arenaOf`)                                                                                        |
+| Výkřiky        | `voice/shouts.ts` – `callOfFight`, říká je `features/people`                                                                                        |
+| Poslední list  | `ui/quests/completion.ts` (`FINALES`), okamžik `finale` v `quests/moment-queue.ts`                                                                  |
+| Texty a čísla  | `cs.summit-ui.yaml` (`ui.encounter.*`, `ui.finale.*`), `effects.yaml` (`skill.kept_*`, `flame_*`, `safe_column`), `characters.yaml` (`people.fade`) |
+
+## Ohniště
+
+Oheň v míse říká stav velikostí: `low` pár jazyků, `calling` vysoký plamen a jmenovka „Podívej se do ohně“, `empty` jen žár (oheň teď chodí po aréně), `quiet` klidný tyrkysový, když byl
+strážce propuštěn. Dokud je úkolový deník na chvíli zavřený, nechá si podobu, kterou měl. `F` jen na dosah, klik a ťuknutí postavu nejdřív dovedou (`SpotVisit`), pak odejde `encounter_start {id}` nejvýš jednou za 1,1 s. Táborák mapy na témže místě se nekreslí.
+
+## Strážce
+
+- **Vstává z ohně** 2,6 s od nohou nahoru, nejdřív na kolenou. Kdo se vrátí do svého souboje, najde ho stát: co přijde hned po `self`, není novinka.
+- **Žhne podle fáze** (`heat` 0, ½, 1): prasklin přibývá, jsou světlejší a dýchají rychleji. Kolem něj stoupají prameny ohně, aby byl k nalezení i mezi plochami.
+- **Přerušené přiložení** ho srazí na kolena, dokud platí ochromení (`effects` se `stagger`; bez nich 3 s). Na `low`, kde animace nejsou, se sníží jako sedící postava.
+- **Konec:** poklekne, řekne „Už neunesu dříví.“, zhasne od nohou nahoru a zbude jedna tyrkysová jiskra. Teprve s ní přijde oznámení, aby nezakrylo jeho slova. Nikde nestojí, že by
+  někdo umřel; rámeček cíle říká „Zhasl jako oheň“. Po zhasnutí na jeho místě není na co kliknout.
+- **Do té doby je ohniště prázdné** a Eliášovy věci do něj vložit nejde (`holdBowl`, čte ho `quest-objects.ts`): jmenovka „Vlož Eliášovy věci do ohniště“ by jinak stála přes jeho poslední slova,
+  protože často klečí hned vedle.
+- **Pod ním svítí zem** (nesené světlo `registerCarriedLight`, od soumraku do úsvitu), s každou fází víc.
+- **Výkřiky mají svůj okamžik**, nerozhoduje náhoda ani pauza: začátek „Kdo je tam dole?“, 2. fáze „Ještě jedno poleno.“, poslední „Zůstaň. Je tu teplo.“, zrychlení a přerušení „Nesmí zhasnout.“.
+  Poslední slova utnou i to předchozí. Kdo se vrátí do svého souboje, první otázku podruhé neuslyší.
+
+## Kam si stoupnout
+
+- Plochy vlastního strážce končí na okraji arény, i když jejich dosah je větší: mimo ni nikoho nezraní a po skále by se rozlévaly nesmyslně.
+- **Poslední výdech:** na jediném bezpečném místě stojí sloup klidného světla, vidět je přes celou arénu, na každé kvalitě stejný. Pruhy po zemi běží směrem k němu. Bezpečné místo je jediné
+  bez pruhů, takže platí i v odstínech šedi (ověřeno na obrázcích pro protanopii, deuteranopii, tritanopii i úplnou barvoslepost).
+- Okraj arény lemují nízké plameny, které vyrostou tam, kde se k nim postava blíží: za nimi souboj končí (`left`). S fázemi jsou vyšší a teplejší, a když strážce vstane, změní fázi nebo zrychlí,
+  vyšlehnou na chvíli kolem dokola (`setArena(id, heat, news)`).
+
+## Pruh
+
+Stojí na místě pruhu událostí (`EVENT_BANNER_PLACE`, atribut `data-encounter`), ty se do konce souboje schovají a hned po něm zase ukážou. Místo pod ním má stejnou výšku, rámeček cíle se proto
+nehne. Fáze říkají tři body: plný = za ním, hořící = teď, prázdný = čeká. Pod nimi je vždy jen **jedna** věta, v tomhle pořadí: „Vstává z ohně…“ → „Přeruš ho!“ (běží jeho zlaté sesílání) →
+čas v poslední minutě → oheň zesílil → co v téhle fázi pomáhá. Čtečka dostane každou změnu zvlášť, sekundy poslední minuty ne.
+Slova strážce, který stojí daleko na severu, se pod pruh posunou (`downFrom` v `render/shout-bubbles.ts`), nikdy nejsou napůl za ním.
+
+## Ostatní bojující
+
+Koho server vyjmenuje v `encounter_fighters`, kolem toho stoupají tyrkysové prameny a u nohou má kruh. Všichni dohromady jedno volání, nikdo = nic.
+
+## Světlo na vrcholu
+
+Vzduch `summit` (`Atmosphere.setAir`) dá aréně od soumraku do úsvitu teplé světlo, aby byly plochy čitelné; končí 8 m za jejím okrajem, výhled do kraje zůstává. Souboj s ním hraje dál:
+
+- `guardian`: dokud vlastní souboj běží, nebe se nad arénou zavírá, s každou fází víc (`strength` 0,45 až 1), i v poledne. Vidí to jen ten, kdo bojuje.
+- `released`: kdo strážce propustil, má nahoře nejčistší vzduch v kraji. Zakázka oheň zase rozhoří, po ní se vyčistí znovu.
+- **Maják nad arénou** hoří oranžově, dokud on přikládá, a znovu vzplane tyrkysově, až je ohniště klidné (`setBeacon`; po každé změně deníku ho rozsvěcí i `quest-world.ts`, proto se to
+  říká znovu). Kamera létá nahoře hned vedle věže, proto jeho záře do 30 m od ní slábne a zblízka zmizí (`BEACON_GLOW_FROM_M`), jinak ležela přes celý obraz.
+
+## Chvíle, kdy je konec
+
+Souboj nekončí poslední ranou, ale tím, co přijde po ní. Dokud běžící úkol chce do ohniště něco vložit (`waitsForThings`), má mísa po strážci jen žár (`empty`). Teprve pak se před očima
+postavy utiší: tyrkysový sloup ohně (`EncounterStage.release`, 6 s), lem vyšlehne tyrkysově, runy, zvuk oblouku, maják a čistý vzduch, a k tomu věta „Hrnek praskl…“ (i v deníku). Kamera se na 8,5 s skloní k ohništi a odpoví všechny kameny kraje (`QUEST_MOMENTS.hlaska_bowl` v `render/quest-world.ts`), kterákoli klávesa pohled vrátí.
+Po zakázce, kde se nic nevkládá, přijde totéž bez věty hned s jiskrou. Kdo se vrátí později, najde klid bez oslavy.
+
+## Konec 7. kapitoly
+
+Odevzdáním se rozhovor s Ignácem zavře (`endTalk`): věnec i list tak stojí nad světem, ne nad řádky zakázek, a kdo ho osloví znovu, uslyší nová slova. Bez otevřeného okna je list velký.
+
+Po věnci za `quest.last_ember` přijde na 11 s **poslední list Eliáše** („Kdo přikládal“). Pruh „Kapitola dokončena“ tahle kapitola už nikdy neukáže: kdo ji dohrál v R2.2, viděl ho, a klient neví kdo.
+Další příběh s vlastním koncem = řádek ve `FINALES` a čtyři texty.
+
+## Výpadek a pořadí
+
+Každé `self` stav zapomene, server běžící souboj řekne znovu: `EncounterStore` ho do 2,5 s hlásí jako `told`, ne jako `began`. Plochy přijdou **před** ním, proto je vrstva ploch položí
+ještě jednou, jakmile arénu zná; bez toho by poslední výdech po výpadku neměl sloup. Funkce stojí **před** `fights`, `people` a `strikes`, protože se ptají jí; sama se na `FIGHTS` ptá až za běhu světa.
+
+## Cena
+
+Ohniště 2 volání, během souboje a při utišení + 1 lem, + 1 prameny kolem strážce, + 1 sloup při posledním výdechu, ostatní bojující + 1. Bez souborů obrázků, jediný nový model je klip pokleku (45 kB).
+Zvuky `gate_wake`, `gate_open`, `flame_rise`, `flame_roar`, `flame_out` (105 kB) jsou `late`, stáhnou se až po vstupu.
+
+## Testy
+
+`features/encounters/feature.test.ts` (předstírané zprávy), `encounters/*.test.ts`, `ui/encounter-banner{,-model}.test.ts`, `render/encounters/layer.test.ts`, `render/figures/{ember-state,person-mob-figure}.test.ts`,
+`render/ground-marks/layer.test.ts`, `voice/shouts.test.ts`, celý souboj v záznamu `client-summit`. Pohledem: `guardian=`, `mark=`, `bowl=`, `arena=`, `shimmer=` v [režimu fotografie](client-photo-mode.md).

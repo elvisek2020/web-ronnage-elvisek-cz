@@ -109,6 +109,18 @@ describe('atlas labels', () => {
     expect(later.some((label) => label.id === 'stone_table' && label.kind === 'hidden')).toBe(true);
   });
 
+  it('R2.4: a landmark on another one never takes its name away: it is named from near, below it', () => {
+    const areas = [
+      area('hlaska_top', 'landmark', [728, 582, 36, 40]),
+      area('black_watch', 'landmark', [700, 560, 80, 80]),
+    ];
+    const [whole, part, ...rest] = atlasLabels({ ...ZONE, areas }, new Set());
+    expect(rest).toEqual([]);
+    // The first one of two names in one place stays.
+    expect(whole).toMatchObject({ id: 'black_watch', x: 740, z: 600, minZoom: 1.8 });
+    expect(part).toMatchObject({ id: 'hlaska_top', x: 746, z: 622, minZoom: 4 });
+  });
+
   it('M6.3: a place the painting shows is named at every zoom, a town from its stone on', () => {
     const drawings = new Map([['linden_gate', { x: 260, z: 130, halfX: 8, halfZ: 6 }]]);
     const labels = atlasLabels(ZONE, new Set(), drawings);

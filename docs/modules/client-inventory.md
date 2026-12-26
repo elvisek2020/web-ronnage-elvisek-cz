@@ -197,6 +197,26 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   (`resetFigure`), bez WebGL je místo ní `ui.character_window.figure_unavailable`. Stejný text ji zastoupí,
   když prohlížeč kontext odebere (`onContext`); po obnovení se postava sama znovu nakreslí.
 
+## Sada výstroje (R2.4)
+
+Kusy, které k sobě patří (`content/sets.yaml`, [ADR 0092](../adr/0092-gear-sets.md)), klient zná z `__GEAR_SETS__`. **Všechna slova o bonusu mají jediné místo**, `inventory/tooltip-model.ts`:
+
+| Funkce                                 | Co říká                                                                                                              |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `gearSetOfItem(id, třída, gear)`       | sada, do které předmět patří: kolik kusů je na těle, které řádky platí; společný kus mluví k třídě toho, kdo se dívá |
+| `wornGearSets(gear)`                   | sady, ze kterých má postava aspoň kus                                                                                |
+| `gearSetChanges(předmět, místo, gear)` | co by nasazení začalo (▲ „Získáš bonus…“) nebo ukončilo (▼ „Přijdeš o bonus…“)                                       |
+| `gearSetSum`                           | součet jedné vlastnosti přes řádky sad, pro ▲/▼ vedle vlastností                                                     |
+| `gearSetText(sada, t)`                 | celá sada jedním textem: pro čtečky a pro `title` malých obrázků (odměny, podržení prstu)                            |
+
+`gear` = `{ sets, worn }`, z batohu ho dá `wornGearOf(model)` (`inventory/gear-sets.ts`). Kreslí ho jeden blok `ui/inventory/gear-set-view.ts`; plný a prázdný kroužek říká, co platí, i bez barvy.
+
+- **Okno Postava:** naproti hlavě, kde se nic nenosí, je znak sady s počtem (`3/5`) a dílky. Najetí, fokus i ťuknutí ukáže všechny řádky; bez kusu sady tam nic není.
+  Kus, který si postava jen zkouší, se počítá a znak má čárkovaný okraj; kus nad její úroveň se jen ukáže na postavě a do počtu nejde. ▲/▼ vedle vlastností bonus sady započítává, protože ho započítá i server.
+- **Bublina předmětu** (i nad výběrem prstem), **list obchodu** a **list truhly** mají pod čísly tentýž blok; bublina a obchod navíc větu o získaném nebo ztraceném bonusu.
+  Kus, který postava nesmí nosit, nic neslibuje.
+- Na lištu sada nepatří (jdou tam jen použitelné předměty). Odměny úkolů si berou `gearSetText`.
+
 ## Napojení na M4.8 (myš na kořist, hotovo při sloučení)
 
 Klik myší na kořist ve světě jde stejnou cestou jako klik na tvora (`input/pointer.ts`,
@@ -315,6 +335,8 @@ doplněné `render/loot.test.ts` (paprsky podle kvality a za běhu, ztlumení, m
 `inventory/inventory-controller.test.ts` (tichý řádek plného batohu jednou na drop) a
 `net/inventory-messages.test.ts` (příznak `auto`).
 
+R2.4: `inventory/tooltip-model.test.ts` (sady: řádky podle třídy, získaný a ztracený bonus), `character-window-model.test.ts` (▲/▼ se sadou), scéna `client-set` v záznamu klienta.
+
 M4.14: `ui/character-window/types.test.ts` (otevření, zavření, přechod mezi částmi),
 `character-window-model.test.ts` (řádky vlastností, náhled rozdílů, důvody, puštění na postavu,
 klávesy a pohyb mezi místy), `render/character-preview.test.ts` (záběr okna, `frameDue`),
@@ -324,7 +346,6 @@ v prohlížeči.
 ## Známá omezení
 
 - Okno zakryje část chatu, pod místní šířkou 1100 px i minimapu (1280 × 720 při měřítku 1,4).
-- Na postavě je vidět jen zbraň a štít; ostatní výbava nemá model (jako ve světě).
 - Zbraň na kvalitě `low` (procedurální postava) se nekreslí.
 - Dělení stohů, vyhazování na zem a obchod nejsou (M5 §1 Cut, M6).
 - M4.10: na lištu jdou jen použitelné předměty (vybavení ne). Přebíjení předmětů po obnovení

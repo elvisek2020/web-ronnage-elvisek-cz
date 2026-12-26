@@ -101,6 +101,8 @@ export interface DressedBody {
   readonly materials: readonly MeshLambertMaterial[];
   /** `tints` by role (`skin`, `hair`; `outfit` = the dye of simple clothes) and the strength of the dye. */
   setTints(tints: Readonly<Record<string, string>>, dyeStrength: number): void;
+  /** R2.4: brightness of the glowing lines, 1 = as painted. */
+  setGlow(light: number): void;
   /** Gives the shared geometry back; materials and the skeleton belong to the object (`disposeClone`). */
   release(): void;
 }
@@ -134,6 +136,9 @@ export function buildDressedBody(person: DressedParts, cache: DressCache): Dress
         });
         paint.setColors(head, tints.outfit ?? '#ffffff', dyeStrength);
       }
+    },
+    setGlow(light) {
+      for (const { paint } of looks) paint.setGlow(light);
     },
     release: () => lease.release(),
   };

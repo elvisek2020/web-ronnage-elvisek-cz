@@ -5,11 +5,13 @@
 import type { ItemCatalog, NpcRole, QuestObjectModel } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
 import { catalogItem } from '../../inventory/item-catalog';
+import { bakedGearSets } from '../../inventory/gear-sets';
 import { rarityColor } from '../../inventory/loot-model';
+import { gearSetOfItem, gearSetText } from '../../inventory/tooltip-model';
 import { ROLE_ICONS } from '../../npc/dialogue-model';
 import { npcPortraitUrl } from '../../npc/portraits';
 import { assetUrl, renderCatalog } from '../../render/assets/catalog';
-import type { GoalView } from '../../quests/quest-store';
+import type { GoalView, QuestLogStore } from '../../quests/quest-store';
 import type { RewardView } from '../../quests/reward-view';
 import {
   bindShort,
@@ -38,12 +40,27 @@ export function rewardSlot(itemId: string, qty: number, catalog: ItemCatalog | n
 export const itemName = (itemId: string, catalog: ItemCatalog | null, t: Translate): string =>
   bindShort(t((catalog && catalogItem(catalog, itemId)?.nameKey) ?? `${itemId}.name`));
 
-/** Experience, money and things that come in any case. */
+/** R2.4: a piece of a set says under the mouse or a resting finger what the set gives and how much of it is on; null = belongs to none. */
+export function setWordsOf(
+  itemId: string,
+  store: Pick<QuestLogStore, 'classId' | 'wornItems'>,
+  t: Translate,
+  sets = bakedGearSets(),
+): string | null {
+  const view =
+    sets.length === 0
+      ? null
+      : gearSetOfItem(itemId, store.classId, { sets, worn: store.wornItems() });
+  return view && gearSetText(view, t);
+}
+
+/** Experience, money and things that come in any case; `about` = what else there is to say of one, as its `title`. */
 export function rewardList(
   reward: RewardView,
   catalog: ItemCatalog | null,
   t: Translate,
   className = '',
+  about: (itemId: string) => string | null = () => null,
 ): HTMLElement {
   const line = (sign: HTMLElement, amount: string, words: string | null) =>
     h('li', '', {}, sign, h('span', '', {}, h('b', '', {}, amount), h('small', '', {}, words)));
@@ -66,6 +83,8 @@ export function rewardList(
         qty > 1 ? t('ui.quests.pieces', { count: qty }) : null,
       );
       row.classList.add('is-item');
+      const words = about(itemId);
+      if (words !== null) row.setAttribute('title', words);
       return row;
     }),
   );

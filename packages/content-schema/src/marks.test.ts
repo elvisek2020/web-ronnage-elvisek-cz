@@ -42,6 +42,15 @@ describe('shapes', () => {
     expect(MarkShapeSchema.safeParse({ kind: 'outside', r: 5 }).success).toBe(false);
   });
 
+  it('R2.4: near the target lies the middle of a ring, and says how near', () => {
+    const ok = (ground: object) => SkillGroundSchema.safeParse(ground).success;
+    const ring = { kind: 'ring', inner: 4, r: 36 };
+    expect(ok({ shape: ring, at: 'near', near_m: 9 })).toBe(true);
+    expect(ok({ shape: ring, at: 'near' })).toBe(false);
+    expect(ok({ shape: ring, at: 'self', near_m: 9 })).toBe(false);
+    expect(ok({ shape: { kind: 'circle', r: 4 }, at: 'near', near_m: 9 })).toBe(false);
+  });
+
   it('only a circle lies at the target; a trap has both of its times', () => {
     const ok = (ground: object) => SkillGroundSchema.safeParse(ground).success;
     const circle = { kind: 'circle', r: 2.5 };
@@ -62,6 +71,17 @@ describe('a skill with a mark', () => {
     const root = { kind: 'debuff', root: true, duration_s: 3 };
     expect(refused({ ...trap, effects: [damage, root] })).toBe('');
     expect(refused({ ...trap, cast_time_s: 2 })).toBe('ground');
+  });
+
+  it('R2.4: takes a share of the health instead of its numbers, and only as a mark', () => {
+    const share = { ...damage, power: 0, scaling: 0, hp_share: 0.22 };
+    expect(refused({ ...sweep, effects: [share] })).toBe('');
+    expect(refused({ ...sweep, effects: [{ ...share, power: 5 }] })).toBe('effects.0.hp_share');
+    expect(refused({ ...sweep, effects: [{ ...share, hp_share: 0.5 }] })).toBe(
+      'effects.0.hp_share',
+    );
+    const blow = { ...sweep, cast_time_s: 0, ground: undefined, effects: [share] };
+    expect(refused(blow)).toBe('effects.0.hp_share');
   });
 
   it('hits enemies only, and lies at a target only when it has one', () => {

@@ -1,5 +1,6 @@
 import type { Mob as MobTemplate } from '@ronnage/content-schema';
-import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
+import { profiled, type EntityId, type SimContext, type SystemDef, type World } from '../../core';
+import { mayMeet } from '../aoi';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
 import { avoidsGroundAt, isDashing, isMoving, planMove } from '../movement';
@@ -51,8 +52,10 @@ function playerCandidates(ctx: SimContext): Candidate[] {
   return result;
 }
 
-/** Nearest candidate in the zone within `range` (ties: lower id), or null. */
+/** Nearest candidate in the zone within `range` (ties: lower id) `mob` may meet, or null. */
 function nearestEnemy(
+  world: World,
+  mob: EntityId,
   candidates: readonly Candidate[],
   zoneId: string,
   x: number,
@@ -64,7 +67,7 @@ function nearestEnemy(
   for (const c of candidates) {
     if (c.zoneId !== zoneId) continue;
     const d = distance(x, z, c.x, c.z);
-    if (d <= range && d < bestD) {
+    if (d <= range && d < bestD && mayMeet(world, mob, c.entity)) {
       best = c.entity;
       bestD = d;
     }
@@ -231,7 +234,7 @@ function decide(
         const enemy =
           zoneId === undefined
             ? null
-            : nearestEnemy(candidates(), zoneId, pos.x, pos.z, template.ai.aggro_range);
+            : nearestEnemy(world, mob, candidates(), zoneId, pos.x, pos.z, template.ai.aggro_range);
         if (enemy !== null && startAutoAttack(ctx, mob, enemy).ok) {
           haltWander(ctx, mob);
           const health = world.require(mob, Health);

@@ -13,3 +13,13 @@ export interface Player {
 }
 
 export const Player = defineComponent<Player>('presence.player');
+
+/**
+ * R2.4: only these characters meet the entity: they alone see it, are struck by it and strike it. By character, not by entity: whoever
+ * comes back has a new one. Everybody who looks for others asks `mayMeet` (module `aoi`). Written by `encounters`.
+ */
+export interface Private {
+  readonly characterIds: readonly string[];
+}
+
+export const Private = defineComponent<Private>('presence.private');

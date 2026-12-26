@@ -12,7 +12,10 @@ import {
   TEST_MARK_RULES,
   TEST_TRADER_ID,
   testEffect,
+  TEST_GUARDIAN_ID,
+  withTestEncounter,
   withTestPeople,
+  withTestPortals,
   withTestQuests,
   withTestWalker,
 } from '@ronnage/sim/testing';
@@ -515,3 +518,30 @@ export function withLongWays(content: ContentBundle): ContentBundle {
 /** The same world with a carter on the road along z = 80 (M6.5): at (20, 80) until 0:10 of the game day, then east. */
 export const withCarter = (content: ContentBundle): ContentBundle =>
   withTestWalker(content, TRACE_ZONE_ID);
+
+/** The fire of a private fight, and the two portals: up beside the herbs, down again ten metres from the fire (R2.4). */
+export const FIRE = { x: 24, z: 34 };
+export const PORTAL_LOW = { x: 36, z: 56 };
+export const PORTAL_HIGH = { x: 24, z: 44 };
+/** The same world with a guardian who falls after a dozen blows; the quest that opens both waits at the keeper (R2.4). */
+export function withSummit(content: ContentBundle): ContentBundle {
+  const { balance } = content;
+  const fight = withTestEncounter(
+    { ...content, balance: { ...balance, marks: TEST_MARK_RULES } },
+    TRACE_ZONE_ID,
+    FIRE,
+  );
+  const guardian = fight.mobs[TEST_GUARDIAN_ID]!;
+  return withTestPortals(
+    {
+      ...fight,
+      mobs: {
+        ...fight.mobs,
+        [guardian.id]: { ...guardian, stats: { ...guardian.stats, hp: 150 } },
+      },
+    },
+    TRACE_ZONE_ID,
+    PORTAL_LOW,
+    PORTAL_HIGH,
+  );
+}

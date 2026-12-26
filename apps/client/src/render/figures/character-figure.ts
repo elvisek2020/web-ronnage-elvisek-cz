@@ -45,6 +45,7 @@ import {
   type ProceduralColors,
 } from '../character-model';
 import { EntityFx } from '../entity-fx';
+import { patchEmberBody, type EmberUniforms } from './ember-body';
 import { bobOffset, bobPhaseStep } from '../walk-bob';
 import { worldCovered } from '../world-cover';
 import { deadElapsedS } from './anim-state';
@@ -337,6 +338,8 @@ export interface CharacterFigureOptions {
   readonly showWeapon?: boolean;
   /** R2.2: whoever falls fades away like a creature (`defeat: fall`); a player lies there until it gets up. */
   readonly corpseFades?: boolean;
+  /** R2.4: a fire glows in this one (`ember-body.ts`); the caller moves its numbers. */
+  readonly ember?: EmberUniforms;
   /** M4.15: may a late model fade in? No = at once (a figure without a frame loop). Default yes. */
   readonly fade?: () => boolean;
 }
@@ -398,6 +401,7 @@ export class CharacterFigure {
     this.models = options.models;
     this.rules = figureRulesOf(options.catalog);
     this.procedural = buildCharacterModel(proceduralColorsOf(look), options.shadows ?? false);
+    if (options.ember) patchEmberBody(this.procedural.materials, options.ember);
     this.proceduralFx = new EntityFx(this.procedural.body, this.procedural.materials, {
       fade: options.corpseFades === true,
     });
@@ -623,6 +627,7 @@ export class CharacterFigure {
   private showModel(model: AssembledCharacter, late: boolean): void {
     this.dropModel(true);
     model.setTints(this.look.tints);
+    if (this.options.ember) patchEmberBody(model.materials, this.options.ember);
     this.model = model;
     this.animator = new Animator(model.object, model.clips, animRulesOf(this.rules), {
       deadElapsedS: this.deadElapsedS(),

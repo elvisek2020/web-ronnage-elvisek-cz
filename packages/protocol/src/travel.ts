@@ -111,7 +111,7 @@ export type TravelEndReason = (typeof TRAVEL_END_REASONS)[number];
  * (`cooldownMs` = full cooldown). Times are relative to the moment the message was built.
  */
 export interface TravelStateMessage {
-  /** Target waystone id while channelling, else null. */
+  /** Target waystone id while channelling, else null. With `portal` the id of the portal that is used. */
   to: string | null;
   /** Full channel time (ms), 0 when not channelling. */
   castMs: number;
@@ -119,6 +119,8 @@ export interface TravelStateMessage {
   remainingMs: number;
   /** Travel cooldown left (ms), 0 = ready. */
   cooldownMs: number;
+  /** R2.4: `to` is a portal (portals.ts); also on the message that ends its channel. */
+  portal?: true;
   reason?: TravelEndReason;
 }
 
@@ -127,7 +129,8 @@ export interface TravelStateMessage {
  * `invalid` (malformed or no controllable character), `unknown` (no such stone in the zone),
  * `not_discovered` (target unknown to the character), `not_at_waystone` (no discovered stone
  * within the use radius), `same` (target = the stone the character stands at), `dead`,
- * `sitting` (stand up first), `in_combat`, `cooldown`, `busy` (already channelling).
+ * `sitting` (stand up first), `in_combat`, `cooldown`, `busy` (already channelling). R2.4, only for `portal_use`:
+ * `not_at_portal` (farther than its `use_radius_m`), `locked` (the quest that opens it was not taken yet).
  */
 export const TRAVEL_REJECT_REASONS = {
   invalid: { i18nKey: 'error.invalid_message' },
@@ -140,6 +143,8 @@ export const TRAVEL_REJECT_REASONS = {
   in_combat: { i18nKey: 'error.travel_in_combat' },
   cooldown: { i18nKey: 'error.travel_cooldown' },
   busy: { i18nKey: 'error.travel_busy' },
+  not_at_portal: { i18nKey: 'error.travel_not_at_portal' },
+  locked: { i18nKey: 'error.travel_locked' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type TravelRejectReason = keyof typeof TRAVEL_REJECT_REASONS;
 

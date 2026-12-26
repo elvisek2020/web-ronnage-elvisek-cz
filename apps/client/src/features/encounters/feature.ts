@@ -1,0 +1,375 @@
+/**
+ * Fights that belong to one character (R2.4, docs/modules/client-encounters.md): the bowl that begins one, the banner, the fire in its
+ * creature, the arena, the words of an end and the shimmer round others who fight. The creature itself and its blows come by the
+ * ordinary messages. It stands before `fights`, `people` and `strikes`: they ask it (`ENCOUNTERS`), it asks them only while the
+ * world runs, or they would move in the order of the features. A content without encounters: only the store.
+ */
+import { bakedEncounterGuide } from '../../encounters/encounter-guide';
+import {
+  EncounterStore,
+  OLD_NEWS_MS,
+  type EncounterChange,
+} from '../../encounters/encounter-store';
+import { isOver, isWanted, waitsForThings } from '../../encounters/wanted';
+import { defineClientFeature } from '../../host/context';
+import { endsWalk } from '../../host/intents';
+import { on } from '../../host/messages';
+import { KEY_ORDER } from '../../host/parts';
+import { PEOPLE } from '../../host/tokens';
+import { metresTo, SpotVisit, type Spot } from '../../input/spot-visit';
+import {
+  toEncounterFighters,
+  toEncounterRejected,
+  toEncounterState,
+} from '../../net/encounter-messages';
+import { renderCatalog } from '../../render/assets/catalog';
+import { EncounterStage, type BowlLook } from '../../render/encounters';
+import { emberOf, forgetEmbers, holdBowl, setEmber } from '../../render/figures/ember-state';
+import { PICK_IDS } from '../../render/pick-ids';
+import { createEncounterBanner } from '../../ui/encounter-banner';
+import { ENCOUNTER_KEYS, encounterBannerView } from '../../ui/encounter-banner-model';
+import { EVENT_BANNER_PLACE } from '../events/public';
+import { FINALES } from '../../ui/quests/completion';
+import { FIGHTS } from '../fights/public';
+import { NPC_TALK, QUESTS_IN_TALK } from '../npc/public';
+import { ENCOUNTERS } from './public';
+
+/** He kneels so long when nobody says how long he is staggered (ms): his broken cast is told by its end alone. */
+const KNEELS_MS = 3_000;
+
+/** The beacon over the arena burns turquoise for whoever lit it (`render/quest-world.ts`). */
+const BEACON_QUEST = 'quest.black_watch';
+
+interface Bowl extends Spot {
+  readonly index: number;
+}
+
+export const encountersFeature = defineClientFeature({
+  id: 'encounters',
+  after: ['events', 'quests'],
+  create(ctx) {
+    const { around, audio, find, journal, me, notice, provide, send, t, walk, world } = ctx;
+    const store = new EncounterStore();
+    provide(ENCOUNTERS, store);
+    const guide = bakedEncounterGuide();
+    const messages = {
+      encounter_state: on(toEncounterState, (state) => store.state(state, performance.now())),
+      encounter_fighters: on(toEncounterFighters, (message) => store.fighters(message)),
+      encounter_rejected: on(toEncounterRejected, ({ i18nKey }) => notice(i18nKey)),
+    };
+    const clear = () => store.clear();
+    if (guide.length === 0) return { messages, selfReady: clear, roomChanged: clear };
+
+    const log = find(QUESTS_IN_TALK)?.store;
+    const people = find(PEOPLE);
+    const place = find(EVENT_BANNER_PLACE);
+    const fade = renderCatalog()?.visuals.characters.people?.fade;
+    const calm =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const banner = createEncounterBanner(t);
+    place?.mount(banner);
+    let bowls: readonly Bowl[] = [];
+    let selfAtMs = Number.NEGATIVE_INFINITY;
+    const isOld = () => performance.now() - selfAtMs < OLD_NEWS_MS;
+    /** The creature that comes out of the fire now, until it was seen to. */
+    let rising: number | null = null;
+    /** The spark that will be left of him: of which fight, where and when. */
+    let spark: {
+      readonly id: string;
+      readonly x: number;
+      readonly z: number;
+      readonly atMs: number;
+    } | null = null;
+    /** What the log last said of each bowl. */
+    const looks = new Map<string, BowlLook>();
+
+    /** What each bowl shows now. */
+    const shownLooks = new Map<string, BowlLook>();
+    /** Something was still to be laid into one when the log last spoke. */
+    let owed = false;
+
+    const calls = (id: string) => store.own() === null && spark === null && isWanted(log, id);
+    const lookOf = (id: string): BowlLook => {
+      // He is out there, also while he goes out.
+      if (store.own()?.id === id || spark?.id === id) return 'empty';
+      // A closed log (a quick return, an answer got lost) knows nothing: the bowl stays as it was.
+      if (log?.who() === null) return looks.get(id) ?? 'low';
+      const look = isWanted(log, id)
+        ? 'calling'
+        : waitsForThings(log, id)
+          ? 'empty'
+          : isOver(log, id)
+            ? 'quiet'
+            : 'low';
+      looks.set(id, look);
+      return look;
+    };
+
+    const visit = new SpotVisit<Bowl>({
+      self: () => me.pose(),
+      grid: () => walk.grid(),
+      moveTo: (x, z) => walk.to(x, z),
+      use: ({ id }) => {
+        walk.halt();
+        return send('encounter_start', { id });
+      },
+    });
+    const atHand = (): Bowl | null => {
+      const self = me.pose();
+      if (!self || me.dead || me.fighting || world?.questKeyFree() !== true) return null;
+      return (
+        bowls.find((bowl) => metresTo(bowl, self) <= bowl.useRadiusM && calls(bowl.id)) ?? null
+      );
+    };
+    const stage =
+      world?.addLayer(
+        (layers) =>
+          new EncounterStage(layers, {
+            label: t(ENCOUNTER_KEYS.start),
+            atHand: () => atHand()?.index ?? null,
+            fighters: () =>
+              store.others().flatMap((id) => {
+                const player = around.player(id);
+                return player && !player.dead ? [{ id, x: player.x, z: player.z }] : [];
+              }),
+            guardian() {
+              const id = store.own()?.mob;
+              const body = id === undefined ? null : around.mob(id);
+              return body && !body.dead ? { id: body.id, x: body.x, z: body.z } : null;
+            },
+            calm,
+          }),
+      ) ?? null;
+    const freePeople = people?.addThingAtHand(() => atHand() !== null);
+
+    /** The fire turned quiet before the eyes of the character: the greatest moment of the story, and of every fight after it. */
+    const release = (bowl: Bowl, things: boolean) => {
+      stage?.release(bowl.id);
+      world?.showMomentAt('awaken', bowl.x, bowl.z);
+      audio.soundAt('gate_wake', bowl);
+      if (!things) return;
+      notice(ENCOUNTER_KEYS.laid);
+      journal({ i18nKey: ENCOUNTER_KEYS.laid });
+    };
+    const showBowls = () => {
+      for (const bowl of bowls) {
+        const { id } = bowl;
+        const before = shownLooks.get(id);
+        const look = lookOf(id);
+        shownLooks.set(id, look);
+        stage?.setBowl(id, look, isOld());
+        if (look === 'quiet' && before === 'empty' && !isOld()) release(bowl, owed);
+      }
+      owed = bowls.some(({ id }) => waitsForThings(log, id));
+      const { walkingTo } = visit;
+      if (walkingTo && !calls(walkingTo.id)) visit.cancel();
+    };
+    /**
+     * The end of the story is read over the world, not over the rows of a talk, whose words are of yesterday already; whoever speaks to him
+     * again hears the new ones.
+     */
+    const endings = Object.keys(FINALES);
+    let told: ReadonlySet<string> | null = null;
+    const endTalk = () => {
+      if (!log || log.who() === null) return;
+      const done = new Set(endings.filter((id) => log.isDone(id)));
+      const isNew = told !== null && [...done].some((id) => !told!.has(id));
+      told = done;
+      // The talk itself still hears of the hand-in in this very moment.
+      if (isNew && !isOld()) queueMicrotask(() => find(NPC_TALK)?.close());
+    };
+    /** The beacon burns like the fire below it. With every word of the log the quests light it again (`render/quest-world.ts`). */
+    let embered = false;
+    let logSpoke = false;
+    const stopLog = log?.subscribe(() => {
+      logSpoke = true;
+      showBowls();
+      endTalk();
+    });
+
+    /** Where the creature of a fight is now. */
+    const bodyOf = (id: number) => around.mob(id);
+    const showAt = (id: number, moment: 'flame_rise' | 'flame_phase') => {
+      const body = bodyOf(id);
+      if (body) world?.showMomentAt(moment, body.x, body.z, body.heading);
+      audio.soundAt('flame_rise', body ? { x: body.x, z: body.z } : null);
+    };
+
+    /** He may come into sight a moment after the fight began. */
+    const rise = () => {
+      if (rising === null || !bodyOf(rising)) return;
+      showAt(rising, 'flame_rise');
+      rising = null;
+    };
+
+    const stopFight = store.changed((change: EncounterChange, fight) => {
+      const nowMs = performance.now();
+      const { fightsAtMs, phase, phases } = fight;
+      const heat = phases > 1 ? (phase - 1) / (phases - 1) : 0;
+      switch (change) {
+        case 'began': {
+          forgetEmbers();
+          const rises = fightsAtMs > nowMs;
+          setEmber(fight.mob, { heat, risesAtMs: rises ? nowMs : null });
+          if (rises) rising = fight.mob;
+          rise();
+          break;
+        }
+        case 'told':
+          // Whoever comes back into his own fight finds him standing.
+          setEmber(fight.mob, { heat });
+          break;
+        case 'phase':
+          setEmber(fight.mob, { heat });
+          showAt(fight.mob, 'flame_phase');
+          break;
+        case 'hurried':
+          audio.soundAt('flame_rise', bodyOf(fight.mob));
+          break;
+        default: {
+          const body = bodyOf(fight.mob);
+          if (change === 'won') {
+            const outMs = ((fade?.kneel_s ?? 0) + (fade?.out_s ?? 0)) * 1000;
+            if (body) {
+              spark = { id: fight.id, x: body.x, z: body.z, atMs: nowMs + outMs };
+              holdBowl(spark.atMs);
+            }
+            audio.soundAt('flame_out', body);
+            journal({ i18nKey: ENCOUNTER_KEYS.results.won });
+            // His last words first: the notice comes with the spark.
+            if (!body) notice(ENCOUNTER_KEYS.results.won);
+          } else {
+            // He is gone at once: the fire falls back into the bowl.
+            if (body) world?.showMomentAt('flame_phase', body.x, body.z);
+            forgetEmbers();
+            notice(ENCOUNTER_KEYS.results[change]);
+          }
+        }
+      }
+      const news = change === 'began' || change === 'phase' || change === 'hurried';
+      stage?.setArena(store.own()?.id ?? null, store.own() ? heat : 0, news);
+      showBowls();
+      showBanner(nowMs);
+    });
+
+    let shown = false;
+    const showBanner = (nowMs: number) => {
+      const own = store.own();
+      const gold = own !== null && find(FIGHTS)?.casts.of(own.mob, nowMs)?.interruptible === true;
+      banner.show(encounterBannerView(own, guide, gold, nowMs));
+      if (banner.shown === shown) return;
+      shown = banner.shown;
+      place?.changed();
+    };
+
+    let stopBroken: (() => void) | null = null;
+    /** `fights` stands behind this feature: it is there once the world runs. */
+    const listen = () => {
+      stopBroken ??=
+        find(FIGHTS)?.casts.broken((id) => {
+          if (id === store.own()?.mob)
+            setEmber(id, { kneelsUntilMs: performance.now() + KNEELS_MS });
+        }) ?? null;
+    };
+
+    const forget = () => {
+      shownLooks.clear();
+      owed = false;
+      told = null;
+      visit.cancel();
+      store.clear(performance.now());
+      forgetEmbers();
+      holdBowl(0);
+      spark = null;
+      rising = null;
+      stage?.setArena(null);
+      showBanner(performance.now());
+    };
+
+    /** While he feeds the fire, and until it is quiet, the beacon over them burns like it. */
+    const showBeacon = () => {
+      const ember = [...shownLooks.values()].includes('empty');
+      if (ember && (!embered || logSpoke)) world?.setBeacon(false);
+      else if (!ember && embered) world?.setBeacon(log?.isDone(BEACON_QUEST) === true);
+      [embered, logSpoke] = [ember, false];
+    };
+
+    return {
+      messages,
+      hears: {
+        // The server says how long he is on his knees, once he is the target.
+        effects({ entity, list }) {
+          if (entity !== store.own()?.mob) return;
+          const nowMs = performance.now();
+          const down = list.filter(({ stagger }) => stagger === true);
+          const longest = Math.max(0, ...down.map(({ remainingMs }) => remainingMs));
+          if (longest > 0 || emberOf(entity).kneelsUntilMs - nowMs < KNEELS_MS - 500)
+            setEmber(entity, { kneelsUntilMs: longest > 0 ? nowMs + longest : 0 });
+        },
+      },
+      picks: {
+        owns: (pickId) => PICK_IDS.encounter.indexOf(pickId) !== null,
+        interact(pickId) {
+          const bowl = bowls.find(({ index }) => index === PICK_IDS.encounter.indexOf(pickId));
+          if (!bowl || me.dead || !calls(bowl.id)) return;
+          if (me.fighting) notice('error.encounter_in_combat');
+          else visit.interact(bowl, performance.now());
+        },
+      },
+      keys: [
+        {
+          order: KEY_ORDER.encounter,
+          offer() {
+            const bowl = atHand();
+            return bowl && { take: () => visit.interact(bowl, performance.now()), at: bowl };
+          },
+        },
+      ],
+      bodyChanged(body) {
+        if (body.id === rising) rise();
+      },
+      otherIntent(kind) {
+        if (endsWalk(kind)) visit.cancel();
+      },
+      selfReady() {
+        selfAtMs = performance.now();
+        forget();
+        showBowls();
+      },
+      roomChanged: forget,
+      zoneChanged() {
+        const own = guide.flatMap((one, index) =>
+          one.zone === me.zoneId ? [{ guide: one, index }] : [],
+        );
+        bowls = own.map(({ guide: { id, object }, index }) => ({
+          ...{ id, index, x: object.x, z: object.z },
+          useRadiusM: object.useRadiusM,
+        }));
+        stage?.setEncounters(own);
+        showBowls();
+      },
+      died: () => visit.cancel(),
+      frame(nowMs) {
+        listen();
+        visit.update(nowMs);
+        showBanner(nowMs);
+        showBeacon();
+        if (!spark || spark.atMs > nowMs) return;
+        const { x, z } = spark;
+        spark = null;
+        showBowls();
+        world?.showMomentAt('flame_out', x, z);
+        notice(ENCOUNTER_KEYS.results.won);
+      },
+      dispose() {
+        stopFight();
+        stopLog?.();
+        stopBroken?.();
+        freePeople?.();
+        forgetEmbers();
+        holdBowl(0);
+        if (stage) world?.removeLayer(stage);
+      },
+    };
+  },
+});

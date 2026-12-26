@@ -403,11 +403,11 @@ describe('cast_not_moving', () => {
   it('is skipped when the skills/effects modules are not registered', () => {
     const sim = createTestSimulation({
       modules: GAME_MODULES.filter(
-        // M6.2: `travel` depends on `rest` and `skills`; M6: `npc` and `shop` on `travel`.
+        // M6.2: `travel` depends on `rest` and `skills`; M6: `npc` and `shop` on `travel`; R2.4: `encounters` too.
         (m) =>
           ![
             ...['skills', 'effects', 'ai', 'rest', 'locomotion', 'events', 'travel'],
-            ...['npc', 'shop', 'quests', 'chest'],
+            ...['encounters', 'npc', 'shop', 'quests', 'chest'],
           ].includes(m.id),
       ),
       content: real,
@@ -576,7 +576,7 @@ describe('skills scenario on the real content', () => {
         ]),
       ),
     };
-    const { result, summary } = run(42, 12, 900, content);
+    const { result, summary } = run(42, 16, 900, content);
     expect(result.violations).toEqual([]);
     const skills = summary.skills as SkillStats;
     for (const id of learned) expect(skills.uses[id] ?? 0, id).toBeGreaterThan(0);

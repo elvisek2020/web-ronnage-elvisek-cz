@@ -62,6 +62,12 @@ Soukromý stav modulu je ve `WeakMap<World, …>`: čítač `mutationId` (od 1) 
 Záznam čekající změny přežije odchod entity, takže pozdní commit pořád najde svou změnu (`loot`
 pak odstraní sebraný drop).
 
+Součet výbavy počítá `gearBonusOf(items, catalog, sets)` z `@ronnage/shared`; `sets` = `content.sets` (R2.4, `gear-sets.ts`), bez výchozí hodnoty, aby na ně nikdo nezapomněl.
+
+**Sady (R2.4, [ADR 0092](../adr/0092-gear-sets.md)):** `content/sets.yaml` říká, které kusy k sobě patří a co přidají dva, tři a pět z nich; řádky se sčítají. Počítají se jen
+nasazené kusy (`setBonusOf`), simulace o sadách nic dalšího neví. Dnes jedna: `set.last_keeper` (rodina `keeper`, úroveň 20, jen za úkoly). Její přínos proti nejlepšímu z obchodu
+drží `keeper-set.test.ts` v `tools/sim-runner`, pravidla obsahu `keeper.test.ts` a `r24.test.ts` v `tools/content-build`.
+
 ## Komponenty
 
 | Komponenta                  | Pole                                                          | Popis                                                                                      |

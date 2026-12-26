@@ -365,9 +365,76 @@
   align-content: space-between;
 }
 
-/* Nothing across from the head: an empty first row. */
-.cw-figure__slots--right::before {
-  content: '';
+/* Nothing is worn across from the head: an empty first row, or the sign of the worn set (R2.4). */
+.cw-figure__set {
+  display: grid;
+}
+
+/* A medal of slate steel with the number of worn pieces; the turquoise of the set grows with them. */
+.cw-set {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  gap: 1px;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--slot);
+  height: var(--slot);
+  padding: 3px 0;
+  border: 1px solid rgb(74 180 192 / 45%);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgb(34 44 58 / 85%), rgb(12 17 24 / 90%));
+  color: #7fb9c2;
+  font: inherit;
+  cursor: help;
+}
+
+.cw-set[hidden] {
+  display: none;
+}
+
+.cw-set .icon {
+  width: calc(var(--slot) * 0.42);
+  height: calc(var(--slot) * 0.42);
+}
+
+.cw-set__count {
+  color: var(--hud-fg);
+  font-size: calc(var(--slot) * 0.25);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cw-set__pips {
+  display: flex;
+  gap: 2px;
+}
+
+.cw-set__pips i {
+  width: calc(var(--slot) * 0.1);
+  height: 3px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 16%);
+}
+
+.cw-set__pips .is-on {
+  background: #3fd0dc;
+}
+
+.cw-set:hover {
+  border-color: #3fd0dc;
+}
+
+/* All bonuses count: the sign shines like the clothes. */
+.cw-set--full {
+  border-color: #3fd0dc;
+  color: #6fe6ef;
+  box-shadow: 0 0 10px rgb(63 208 220 / 40%);
+}
+
+/* One of the pieces is only tried on („Zkoušíš“). */
+.cw-set--tried {
+  border-style: dashed;
 }
 
 .cw-figure__stage {

@@ -33,9 +33,10 @@ Neřeší autentizaci, duplicitní přihlášení, reconnect ani ukládání do 
 
 ## Komponenty
 
-| Komponenta (`defineComponent`) | Pole                                                     | Popis                                                                                                                                               |
-| ------------------------------ | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `presence.player`              | `characterId: string`, `name: string`, `classId: string` | Hráčská postava v zóně. Na jedno `characterId` připadá nejvýš jedna entita. `characterId` je uuid z DB (stálé mezi sezeními), id entity stálé není. |
+| Komponenta (`defineComponent`) | Pole                                                     | Popis                                                                                                                                                                                                                                                         |
+| ------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `presence.player`              | `characterId: string`, `name: string`, `classId: string` | Hráčská postava v zóně. Na jedno `characterId` připadá nejvýš jedna entita. `characterId` je uuid z DB (stálé mezi sezeními), id entity stálé není.                                                                                                           |
+| `presence.private`             | `characterIds: string[]`                                 | (R2.4) entita, která je tu jen pro tyto postavy (vlastní strážce a jeho plochy). Ptej se vždy přes `mayMeet` modulu `aoi`. Dává ji `encounters` tvorovi, `marks` a `hazards` ji převezmou na plochu a hořící zem ([ADR 0090](../adr/0090-private-fights.md)). |
 
 Entita hráče má navíc `spatial.position` a `spatial.in_zone` `{ zoneId }` (vlastní je modul
 `spatial`). Modul `aoi` jí při `presence.player_entered` přidá `aoi.observer`.

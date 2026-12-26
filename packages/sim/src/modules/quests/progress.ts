@@ -204,6 +204,36 @@ export function creditEvent(ctx: SimContext, event: SimEvents['events.rewards_pl
   }
 }
 
+/** R2.4: the running quests with an open objective for this encounter. */
+function encounterGoals(ctx: SimContext, entity: EntityId, encounterId: string) {
+  return runningIds(ctx, entity).flatMap((questId) => {
+    const running = runningQuest(ctx, entity, questId);
+    return (running?.objectives ?? []).flatMap((objective) =>
+      running &&
+      objective.kind === 'encounter' &&
+      objective.encounter === encounterId &&
+      isOpen(objective, running.progress)
+        ? [{ questId, objective }]
+        : [],
+    );
+  });
+}
+
+/** R2.4: does a quest or a contract of the character wait for this encounter now? */
+export const waitsForEncounter = (
+  ctx: SimContext,
+  entity: EntityId,
+  encounterId: string,
+): boolean => encounterGoals(ctx, entity, encounterId).length > 0;
+
+/** R2.4: a fight of its own was won: everything that waited for it counts. */
+export function creditEncounter(ctx: SimContext, entity: EntityId, encounterId: string): void {
+  for (const { questId, objective } of encounterGoals(ctx, entity, encounterId)) {
+    advance(ctx, entity, questId, objective);
+    settle(ctx, entity, questId, true);
+  }
+}
+
 /**
  * `loot.kill_shares`: everybody with at least `credit_min_share` of the damage, and the killer,
  * whose CURRENT entity is within `credit_radius_m` of the corpse, dead or alive; ascending by

@@ -2,10 +2,10 @@ import type { HazardRules } from '@ronnage/content-schema';
 import { hazardBurn, hazardProbes } from '@ronnage/shared';
 import type { EntityId, SimContext, SystemDef } from '../../core';
 import { Immobile } from '../movement';
-import { Player } from '../presence';
+import { Player, Private } from '../presence';
 import { hazardAt, hazardGridFor, InZone, Position } from '../spatial';
 import { applyDamage, Health, isAlive, isEndless, soakOf } from '../vitals';
-import { burningOn, isSheltered, livePatches, patchAt } from './api';
+import { burningOn, isSheltered, livePatches, patchAt, patchesByCharacter } from './api';
 import { HazardShelter, HazardTrace } from './components';
 import { HAZARDS_SYSTEMS } from './types';
 
@@ -13,11 +13,16 @@ import { HAZARDS_SYSTEMS } from './types';
 const JUMP_M = 4;
 
 /** Everything that burns in the zone of a character this tick: the ground of the map and what creatures laid on it. */
-type BurningAt = (x: number, z: number, isEnd: boolean) => string | null;
+interface Fire {
+  hazard: string;
+  /** The patch, absent = ground of the map. */
+  patch?: EntityId;
+}
+type BurningAt = (x: number, z: number, isEnd: boolean) => Fire | null;
 
 /** The ground touched last on the way of this tick, null = none. */
-function touched(burningAt: BurningAt, from: Position, to: Position): string | null {
-  let hazard: string | null = null;
+function touched(burningAt: BurningAt, from: Position, to: Position): Fire | null {
+  let hazard: Fire | null = null;
   for (const { x, z } of hazardProbes(from, to, JUMP_M)) {
     hazard = burningAt(x, z, x === to.x && z === to.z) ?? hazard;
   }
@@ -40,9 +45,10 @@ function burn(ctx: SimContext, rules: HazardRules, burningAt: BurningAt, entity:
   const rooted = isAlive(world, entity) && world.has(entity, Immobile);
   const safe =
     rooted || !isAlive(world, entity) || isEndless(world, entity) || isStillSheltered(ctx, entity);
-  const contact = safe
+  const fire = safe
     ? null
     : touched(burningAt, last ? { ...position, ...last } : position, position);
+  const contact = fire?.hazard ?? null;
   // Harmless ground is by far the most common answer: nothing is written until the character moved.
   if (last && !rooted && contact === null && last.hazard === null && last.x === position.x) {
     if (last.z === position.z) return;
@@ -72,6 +78,7 @@ function burn(ctx: SimContext, rules: HazardRules, burningAt: BurningAt, entity:
     amount: lost,
     killed: lost >= hp,
     ...(absorbed > 0 ? { absorbed } : {}),
+    ...(fire?.patch !== undefined && world.has(fire.patch, Private) ? { private: true } : {}),
   });
   applyDamage(ctx, entity, amount, null, contact);
 }
@@ -89,7 +96,11 @@ export const burnSystem: SystemDef = {
     const rules = ctx.content.balance.hazards;
     if (!rules) return;
     const patches = livePatches(ctx);
-    const older = patches.filter(({ isNew }) => !isNew);
+    const patchesOf = patchesByCharacter(ctx, patches);
+    const olderOf = patchesByCharacter(
+      ctx,
+      patches.filter(({ isNew }) => !isNew),
+    );
     for (const entity of ctx.world.query(Player, Position, InZone, Health)) {
       const { zoneId } = ctx.world.require(entity, InZone);
       const grid = hazardGridFor(ctx.content, zoneId);
@@ -99,8 +110,13 @@ export const burnSystem: SystemDef = {
         continue;
       }
       // Whoever walked out just before a patch was laid did not walk through it.
-      const burningAt: BurningAt = (x, z, isEnd) =>
-        (grid && hazardAt(grid, x, z)) ?? patchAt(ctx, isEnd ? patches : older, zoneId, x, z);
+      const [all, old] = [patchesOf(entity), olderOf(entity)];
+      const burningAt: BurningAt = (x, z, isEnd) => {
+        const ground = grid && hazardAt(grid, x, z);
+        if (ground) return { hazard: ground };
+        const patch = patchAt(ctx, isEnd ? all : old, zoneId, x, z);
+        return patch && { hazard: patch.hazard, patch: patch.entity };
+      };
       burn(ctx, rules, burningAt, entity);
     }
   },

@@ -1,0 +1,14 @@
+# R2.4 (ADR 0092; docs/milestones/R2.md §25): the set of the last keeper (req 20). Only from quests: no shop sells it, no creature drops it (`checkGearSets`).
+id: item.keeper_helm
+name_key: item.keeper_helm.name
+type: armor
+slot: head
+rarity: epic
+icon: helm_full
+look: keeper
+classes: [class.warden]
+req_level: 20
+stats: { pdef: 15, mdef: 6, max_hp: 62 }
+price: 0
+stackable: false
+enchantable: false

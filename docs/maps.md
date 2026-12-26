@@ -118,6 +118,8 @@ dlaždice = pořadí). Externí tilesety (`.tsx`) import odmítne.
   `ford cell blocked`. Brod je mělký přechod, klient ho kreslí jinak než hlubokou vodu (světlé dno
   těsně pod hladinou); chodí se jím stejnou rychlostí jako po souši.
 - (M6.2) Povrch `snow` musí být neprůchozí (`snow cell not blocked`; `ember` do M4.17 taky), `boardwalk` průchozí (`boardwalk cell blocked`).
+- **Co je nedosažitelné, to generátor zavře.** Začíná se na místech `FLOOD_STARTS` (`tools/map-gen/src/flood-starts.ts`): bod vstupu a konce portálů (R2.4).
+  Test je drží shodné s `floodStartsOf` skutečné zóny.
 - Okraj mapy je neprůchozí, aby nikdo nestál na hraně zóny: úžlabina má 1 m okraj (otevřený
   v průsmycích), nové regiony 16–30 m široký skalní lem, na který navazuje horský prstenec klienta.
 
@@ -172,7 +174,7 @@ rekvizita, buňka ani náhoda; zavře jen 2 × 2 buňky pod sloupem v obou plát
 | Smolná huť     | (474, 122) | Rákosná jih | (474, 594)  |
 
 Nová osada = nový řádek; odstupy od lidí, kamenů, bodů oživení, úkolů, cest, ukazatelů a lamp hlídá `totems.test.ts`, ten také ověří, že starý kraj je bez těch čtyř
-buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů; vozy skladu z R2.3 si test otevře s nimi).
+buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů a od R2.4 s otevřeným vrcholem Hlásky; vozy skladu z R2.3 si test otevře s nimi).
 
 - **Bod**: pozice = střed modelu. Takto se zapisují stromy, kameny, keře, studna, rozpadlá věž a „čárové“ modely
   `wall`, `fence`, `gate` (`width_m` = délka, `depth_m` = tloušťka, svislé úseky `rotation_deg: 90`).
@@ -236,6 +238,26 @@ okraj olšin (`SCATTER_DENSE`, kmen od kmene asi 5,5 m, dvě mýtiny pro snovač
 - **Oblouk** (`ruin_arch`, (707, 600), čelem na západ) stojí na dvou pilířích po 2 × 1 m (16 buněk), mezi nimi a 5 m kolem je volno.
 - Dvojice jsou zároveň spawny zóny. `ash-camps.test.ts` hlídá shodu, volno 3,5 m kolem každé dvojice, že se dvojice jednoho tábora nikdy nedostanou na dosah
   volání a že v táboře neroste strom. Co se kde změnilo ve starém kraji, drží `join.test.ts`.
+
+### Vrchol Černé Hlásky (R2.4)
+
+`tools/map-gen/src/watch-top.ts` (`WATCH_TOP`), specifikace [R2 §27.2](milestones/R2.md). Plošina 40 m nad patou, kam **pěšky nikdo nevyjde**: vede na ni jen portál
+`hlaska_up` a dolů `hlaska_down` (`zone.portals`, [travel.md](modules/travel.md)).
+
+| Co          | Kde a jak                                                                                                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| výšky       | `levelWatchTop` v `heights.ts`: do 21 m od (746, 600) jedna výška, do 25 m přechod do starých skal                                                                                                       |
+| podlaha     | do 18 m volná (`isWatchFloor`), dál až k hraně rozhoduje pravidlo svahu; dohromady asi 1 000 m², nejdál 20,8 m. Popel, kolem ohniště a od oblouku k věži dlažba                                          |
+| ohniště     | rekvizita `campfire` (746, 603), zavřené buňky do 0,8 m; vzhled mu dává klient (mísa má poloměr 1,1 m, proto zavřené místo menší být nemůže: postava by stála v ní), úkol v něm má předmět `hlaska_bowl` |
+| oblouk zpět | `ruin_arch` (746, 618,5) na jižní hraně, kudy je vidět Kotel, Velký oblouk a moře                                                                                                                        |
+| věž a zdi   | `fortress_tower` se posunula na (746, 586), dvě zdi k okraji; v seznamu rekvizit zůstaly na svých místech                                                                                                |
+| ostatní     | čtyři sloupy, dříví u věže, lavička nad jezerem, pět kamenů: vše na okraji, aby měly plochy strážce volnou zem                                                                                           |
+
+- Povrch a buňky se malují v `world.ts` před rozptylem, nové rekvizity se zapisují úplně na konec (za sklad tábora).
+- **Odkud se zaplavuje:** generátor zavírá, co nikdo nedosáhne (`blockPockets`). Začíná proto ze spawnu i z konců portálů (`FLOOD_STARTS` ve `flood-starts.ts`), shodu
+  s obsahem hlídá `flood-starts.test.ts`. Kdo se ptá „dojde se tam pěšky?“, začíná dál jen ze spawnu.
+- Stádo pod útesem (tři krunýři, čtyři tuři) se posunulo z (782, 614) na (794, 629). Tvor se od domova toulá 6 m, a i tak zůstane 19 m od hrany, tedy dál, než mág shora dosáhne (18,5 m). Tam, kde žilo, vyrostl jeden strom.
+- `watch-top.test.ts` vrchol zase zavře, ten strom pokácí a dostane otisky R2.3: nic jiného se ve starém kraji nezměnilo.
 
 ### Sklad v táboře U Hlásky (R2.3)
 

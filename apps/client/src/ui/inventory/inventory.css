@@ -259,6 +259,84 @@
   color: var(--hud-ok);
 }
 
+/* --- a set of clothes (R2.4) -------------------------------------------------------------------- */
+
+/* Also on the leaves of the shop and the chest, which give `--set-on`, `--set-off` and `--set-line` in ink. */
+.gear-set {
+  --gear-on: var(--set-on, #6fdce6);
+  --gear-off: var(--set-off, var(--hud-muted));
+
+  margin-top: 0.45em;
+  padding-top: 0.4em;
+  border-top: 1px solid var(--set-line, rgb(63 208 220 / 38%));
+}
+
+/* The sign of the window „Postava“ shows the set alone. */
+.gear-set:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.gear-set__name {
+  display: flex;
+  gap: 0.8em;
+  justify-content: space-between;
+  margin: 0 0 0.2em;
+  color: var(--gear-on);
+  font-weight: 700;
+}
+
+.gear-set__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.gear-set__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gear-set__line {
+  display: grid;
+  grid-template-columns: 5.4em 1fr;
+  gap: 0.5em;
+  color: var(--gear-off);
+}
+
+/* A mark, not only a colour, says which bonuses count. */
+.gear-set__pieces {
+  white-space: nowrap;
+}
+
+.gear-set__pieces::before {
+  content: '○ ';
+}
+
+.gear-set__line--on .gear-set__pieces::before {
+  content: '● ';
+}
+
+.gear-set__line--on {
+  color: var(--gear-on);
+  font-weight: 600;
+}
+
+.item-tooltip .gear-set__change,
+.gear-set__change {
+  margin: 0.3em 0 0;
+  font-weight: 600;
+}
+
+.gear-set__change--up {
+  color: var(--set-up, var(--hud-ok));
+}
+
+.gear-set__change--down {
+  color: var(--set-down, var(--hud-bad));
+}
+
 .item-tooltip__req--unmet {
   color: var(--hud-bad);
 }

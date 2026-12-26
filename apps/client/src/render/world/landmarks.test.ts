@@ -43,6 +43,26 @@ describe('landmarks (M6.2 §10.4)', () => {
     ).toBe(true);
   });
 
+  it('the glow of the beacon gives way to a camera beside the tower (R2.4)', () => {
+    const rect = { x: 30, z: 10, width: 20, depth: 20 };
+    const watch = { id: 'black_watch', nameKey: 'a', kind: 'landmark', levelRange: null, rect };
+    const landmarks = createLandmarks(scene(), () => 1, {
+      uniforms: uniforms(),
+      areas: [watch as never],
+    });
+    const halo = landmarks.group.children.find((child) => child instanceof Sprite)!;
+    const seenFrom = (metres: number) => {
+      landmarks.update(halo.position.clone().add(new Vector3(metres, 0, 0)));
+      return halo.material.opacity;
+    };
+    const far = seenFrom(60);
+    expect(far).toBeGreaterThan(0.9);
+    expect(seenFrom(18)).toBeLessThan(far / 2);
+    expect(seenFrom(5)).toBe(0);
+    expect(seenFrom(60)).toBe(far);
+    landmarks.dispose();
+  });
+
   it('one instanced beam per waystone, discovered ones turquoise; beacon light registered', () => {
     const lights: number[][] = [];
     const landmarks = createLandmarks(scene(), () => 1, {

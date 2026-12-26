@@ -29,6 +29,8 @@ counter ronnage_deaths_total kind
 counter ronnage_discoveries_total kind
 counter ronnage_discovery_write_failures_total
 counter ronnage_effects_applied_total kind
+counter ronnage_encounters_ended_total encounter result
+counter ronnage_encounters_started_total encounter
 counter ronnage_event_chain_saves_total result
 counter ronnage_event_chain_steps_total chain outcome step
 counter ronnage_event_requests_total action result
@@ -65,6 +67,7 @@ counter ronnage_path_retimes_total
 counter ronnage_path_searches_total result
 counter ronnage_player_deaths_total cause
 counter ronnage_player_reports_total result
+counter ronnage_portal_trips_total portal result
 counter ronnage_process_cpu_seconds_total
 counter ronnage_process_cpu_system_seconds_total
 counter ronnage_process_cpu_user_seconds_total
@@ -138,6 +141,7 @@ gauge ronnage_process_start_time_seconds
 gauge ronnage_super_mode_active switch
 gauge ronnage_xp_boost_factor zone
 histogram ronnage_ai_tick_duration_ms zone
+histogram ronnage_encounter_won_seconds encounter
 histogram ronnage_inventory_tx_duration_ms reason
 histogram ronnage_maintenance_drain_duration_ms
 histogram ronnage_nodejs_eventloop_utilization_histogram

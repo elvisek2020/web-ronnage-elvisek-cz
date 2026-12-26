@@ -46,8 +46,13 @@ export class ZoneHazards {
   ) {}
 
   subscribe(): void {
-    const { bus } = this.sim;
-    bus.on('hazards.burned', (event) => this.host.pushCombatEvent(burnEventOf(event)));
+    const { bus, clock } = this.sim;
+    bus.on('hazards.burned', (event) => {
+      const burn = burnEventOf(event);
+      if (!event.private) return this.host.pushCombatEvent(burn);
+      // R2.4: embers of a private fight: nobody else sees what burns there.
+      this.host.sendToEntity(event.entity, 'combat_events', { tick: clock.tick, events: [burn] });
+    });
     bus.on('hazards.changed', ({ entity, hazard }) => {
       this.host.sendToEntity(entity, 'hazard_state', { hazard });
     });

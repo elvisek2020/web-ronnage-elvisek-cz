@@ -10,6 +10,7 @@
     "warden/plain.glb": "0376071db1d145627cc21c14ce6373cfde14908f85ebd5f25ddd7bff42297cdc",
     "warden/ridge.glb": "b526c992c42ae257dd6bde60a03252b3512e105b261269a7ae9e5a694d1a65e8",
     "warden/ringmail.glb": "d023db56bf3df617dc86034fe3b90d5fa17c016466c033dfebf47b88e607d69f",
+    "warden/keeper.glb": "02fd07e973ff2da95eb0799bd7422c1e134e25bc6649b5f750fe313dacb254fa",
     "mage/ashen.glb": "798f459ba74239d915856432c08d5f779c94ef226a28ef88587fc92f2c403186",
     "mage/beacon.glb": "0d810ca2de4ec738f592e1f2aac57dbe28f7c1f15f280069df0baaf08d49f7bf",
     "mage/glade.glb": "f6952a9fa2acfa5a779d2bdd6ea17e309e5d0e186d07af2d448809902092cdff",
@@ -18,14 +19,15 @@
     "mage/highland.glb": "a02ddc09dfc46ccdebad953834c8758ec2799ea84b093af5d7cb02285e764782",
     "mage/lakeside.glb": "02ceeec08d51b17ba3303b0c35387d36c34ec887f28a468a76589c3a76ecee73",
     "mage/ridge.glb": "22285cf4ce639e4d52d638c86ea209297f4d25f98727fa40d4ab65c30113be8d",
-    "mage/rune.glb": "9c4075c23be5f26311373db392fbcf4520bc932f75c6a1c2f3750926645ae3d5"
+    "mage/rune.glb": "9c4075c23be5f26311373db392fbcf4520bc932f75c6a1c2f3750926645ae3d5",
+    "mage/keeper.glb": "ec1a471dd888371a57cb21b007a043e8cfed56da5911aa0bdd126069a12ca906"
   },
   "corners": {
     "mage/plain.glb": "a9665ce483c4c44a5fb38288dbb1957455b1d7673eb734df6e6c444118da504f"
   },
   "files": {
     "warden.webp": "ff658aa0869049d4f59c1553dab7cc9a5508acd5489d5d0dfe98e2b917863a1d",
-    "mage.webp": "be88a41d3802c6e47fe2c962b446b429a90e3c1f943cac274e709b3f7c04d899",
+    "mage.webp": "ec97c2c6074aa5091b278922fd38fa1e15598a1b6024fedb6ef709e1eb4d9fcb",
     "shields/ashen.glb": "30f6cbebd1a8c254e329aa517032d1b2ef5086105cb2147293645e7c3d1ea676",
     "shields/beacon.glb": "a71cc019004b08f0d93ca69a1b0735174d0806a54e6047de7e68039c0bc96398",
     "shields/buckler.glb": "4716c95dfbad2086d13778dc7b9f985100005d1600d57dfa2e4d87a4228b739b",

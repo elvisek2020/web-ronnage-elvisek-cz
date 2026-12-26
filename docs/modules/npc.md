@@ -136,6 +136,9 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
   podle jména a bez závislosti na modulu `events`. Platí pro každého, i kdo se neúčastnil.
 - **Uvítání podle příběhu:** podmínky jednoho řádku `start` platí najednou. Ignác tak pozná světlo hráče (`quest_done: quest.black_watch` a `first_visit`), kdo ho ještě
   nerozsvítil, slyší uzel `stranger` (bez nahrávky, jako `beginner` u Báry). Uzel `quest` je pozdrav z kapitoly 7: Blanka ho říká, dokud běží `quest.what_they_burn`, Ignác po jeho odevzdání.
+- **Po kapitole 7 (R2.4):** `quest_done: quest.last_ember` dá sedmi lidem nový pozdrav (Ignác a Blanka `after`, Drahomíra, Hynek, Alžběta, Běla a Oldřich `ember`). Událost v okolí
+  má před ním přednost jako dřív. Ignác má od přijetí úkolu vlastní sadu řádků (`open`): oblouk už nespí a uhlíky po dokončení k něčemu jsou. Dva řádky se stejnou otázkou
+  a opačnou podmínkou (`quest_active` a `quest_done`) nahrazují „jinak“, které podmínky neumějí.
 - Doba opakování při `busy` (1 s) je pravidlo protokolu, ne balanc (`APPROACH_RETRY_MS`).
 
 ## Testy

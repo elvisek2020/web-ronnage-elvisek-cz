@@ -110,6 +110,17 @@ describe.each(SHAPES)('%j', (shape, wayM, warnS) => {
   });
 });
 
+it('R2.4: a ring near the player: the way into its middle counts, not the one over the whole arena', () => {
+  const shape: MarkShape = { kind: 'ring', inner: 4, r: 36 };
+  expect(worstWayOutM(shape, RULES.grace_m)).toBeCloseTo(15.7);
+  expect(worstWayOutM(shape, RULES.grace_m, 9)).toBeCloseTo(4.7);
+  expect(fairWarnMs(shape, RULES, PACE, false, 9)).toBe(2040);
+  const from = { x: 8.99, z: 0 };
+  const way = wayOut(placed(shape), from, everywhere)!;
+  expect(way.m).toBeCloseTo(4.69, 1);
+  expect(insideMark(placed(shape), way.x, way.z, RULES.grace_m)).toBe(false);
+});
+
 describe('ways out', () => {
   const circle = placed({ kind: 'circle', r: 3 });
   const from = { x: 1, z: 0 };

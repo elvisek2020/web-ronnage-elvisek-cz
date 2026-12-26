@@ -3,7 +3,7 @@
  */
 import type { EntityId, SimContext, World } from '../../core';
 import { isAlive } from '../vitals';
-import { Brain, Dormant, March } from './components';
+import { Brain, Dormant, March, SkillRest } from './components';
 
 /**
  * M5.1: gives a mob a march goal (invasions) or clears it (null). A marching mob behaves like any
@@ -23,6 +23,16 @@ export function setMarchGoal(
   if (!world.exists(mob) || !world.has(mob, Brain)) return false;
   if (goal === null) world.remove(mob, March);
   else world.add(mob, March, { x: goal.x, z: goal.z });
+  return true;
+}
+
+/**
+ * R2.4: from now on another module leads the creature (`encounters`): it has no brain, so it does not stroll, turn to whoever hits it,
+ * give up at its leash, heal at home or use a skill by itself. False for entities without a Brain.
+ */
+export function letGoOf(world: World, mob: EntityId): boolean {
+  if (!world.exists(mob) || !world.has(mob, Brain)) return false;
+  for (const def of [Brain, March, Dormant, SkillRest]) world.remove(mob, def);
   return true;
 }
 

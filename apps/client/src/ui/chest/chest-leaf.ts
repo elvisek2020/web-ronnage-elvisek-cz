@@ -8,7 +8,9 @@ import type { ChestDesk, ChestNote, ChestPage } from '../../chest/chest-desk';
 import { halfOf } from '../../chest/chest-rules';
 import type { Translate } from '../../i18n/translator';
 import { rarityColor } from '../../inventory/loot-model';
+import { gearSetOfItem, type WornGear } from '../../inventory/tooltip-model';
 import { statDeltas, type Text } from '../../shop/shop-model';
+import { renderGearSet } from '../inventory/gear-set-view';
 import {
   bindShort,
   coin,
@@ -40,6 +42,9 @@ export interface ChestLeafOptions {
   enterKey: string;
   /** The worn piece a thing would replace. */
   worn: (item: ItemCatalogEntry) => ItemCatalogEntry | null;
+  /** R2.4: own class, the sets and what is worn now. */
+  classId: string | null;
+  gear: () => WornGear;
   act: () => void;
 }
 
@@ -237,6 +242,7 @@ export function createChestLeaf(options: ChestLeafOptions): ChestLeaf {
       t(type),
       ...(item.reqLevel > 1 ? [t('ui.shop.deed_level', { level: item.reqLevel })] : []),
     ];
+    const set = gearSetOfItem(item.id, options.classId, options.gear());
     const picture = h('div', 'chest-picture');
     const head = h(
       'div',
@@ -273,6 +279,7 @@ export function createChestLeaf(options: ChestLeafOptions): ChestLeaf {
       head,
       item.descriptionKey !== null && h('p', 'chest-text', {}, bindShort(t(item.descriptionKey))),
       stats(item),
+      set && renderGearSet(set, t),
     );
     const fade = scrollFade(scroll);
     let drawn = 0;

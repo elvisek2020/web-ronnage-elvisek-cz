@@ -14,6 +14,7 @@ import type { ChestDeltaMessage, ChestOpenMessage, ChestRejectedMessage } from '
 import { ChestDesk, type ChestSideId, type ChestTab, type DropPlace } from '../../chest/chest-desk';
 import { gridStep } from '../../chest/chest-keys';
 import { chestSlotKey } from '../../chest/chest-model';
+import { wornGearOf } from '../../inventory/gear-sets';
 import { ChestNet } from '../../chest/chest-net';
 import type { QuickPick } from '../../chest/chest-rules';
 import type { Translate } from '../../i18n/translator';
@@ -81,6 +82,8 @@ export interface ChestWindowOptions {
   };
   needed: NeededItems;
   level: () => number;
+  /** R2.4: own class, for the words of a set; null = not known. */
+  classId: string | null;
   send: InventorySend;
   drag: DragLayer;
   /** The tab the last window was left on. */
@@ -288,6 +291,8 @@ export function createChestWindow(options: ChestWindowOptions): ChestWindow {
     desk,
     enterKey: keyText('Enter', t),
     worn: (item) => wornFor(item, model, catalog),
+    classId: options.classId,
+    gear: () => wornGearOf(model),
     act: () => act(),
   });
 

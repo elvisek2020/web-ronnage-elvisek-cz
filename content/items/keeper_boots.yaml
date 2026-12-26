@@ -1,0 +1,13 @@
+# R2.4 (ADR 0092; docs/milestones/R2.md §25): the set of the last keeper (req 20). Only from quests: no shop sells it, no creature drops it (`checkGearSets`).
+id: item.keeper_boots
+name_key: item.keeper_boots.name
+type: armor
+slot: feet
+rarity: epic
+icon: boots
+look: keeper
+req_level: 20
+stats: { pdef: 13, mdef: 6, max_hp: 30 }
+price: 0
+stackable: false
+enchantable: false

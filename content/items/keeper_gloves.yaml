@@ -1,0 +1,13 @@
+# R2.4 (ADR 0092; docs/milestones/R2.md §25): the set of the last keeper (req 20). Only from quests: no shop sells it, no creature drops it (`checkGearSets`).
+id: item.keeper_gloves
+name_key: item.keeper_gloves.name
+type: armor
+slot: hands
+rarity: epic
+icon: gloves
+look: keeper
+req_level: 20
+stats: { pdef: 11, matk: 9, mdef: 9, atk_speed_pct: 7 }
+price: 0
+stackable: false
+enchantable: false

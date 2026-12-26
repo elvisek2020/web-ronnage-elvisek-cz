@@ -3,6 +3,9 @@
  * first:** a bright edge = it still counts; stripes that run outwards and a front that moves with them = something is coming;
  * jaws and runes = a trap; embers = the ground burns. What has struck flares up and goes out, what was broken crumbles: neither
  * has an edge. The numbers of `MarkUniforms` are all the layer tells it.
+ *
+ * R2.4: in a private fight nothing is drawn outside of its arena, and where everything burns but one place the stripes and the front run
+ * **into** that place: they show the way.
  */
 import type { FxGround } from '@ronnage/content-schema';
 import type { GroundMarkShape } from '@ronnage/protocol';
@@ -10,6 +13,7 @@ import {
   Color,
   DoubleSide,
   ShaderMaterial,
+  Vector3,
   Vector4,
   type DataTexture,
   type IUniform,
@@ -38,6 +42,10 @@ export interface MarkUniforms {
   readonly uPast: IUniform<number>;
   /** Width of the band that shows the safe place inside a ring (m), 0 = none. */
   readonly uSafeM: IUniform<number>;
+  /** 1 = a ring closes in on its middle instead of growing from it. */
+  readonly uInward: IUniform<number>;
+  /** Middle of the arena to the right and forward of the mark, its radius (m); 0 = there is none. */
+  readonly uArena: IUniform<Vector3>;
   readonly uFill: IUniform<Color>;
   readonly uEdge: IUniform<Color>;
   [name: string]: IUniform;
@@ -83,6 +91,8 @@ uniform float uDanger;
 uniform float uDangerM;
 uniform float uPast;
 uniform float uSafeM;
+uniform float uInward;
+uniform vec3 uArena;
 uniform vec3 uFill;
 uniform vec3 uEdge;
 uniform vec3 uCrust;
@@ -107,6 +117,7 @@ float veins( vec2 p ) {
 }
 float band( float at, float middle, float width, float soft ) { return 1.0 - smoothstep( width - soft, width + soft, abs( at - middle ) ); }
 void main() {
+  if ( uArena.z > 0.0 && distance( vAt, uArena.xy ) > uArena.z ) discard;
   float away = length( vAt );
   float angle = atan( vAt.x, vAt.y );
   float inside; // metres from the edge
@@ -131,8 +142,9 @@ void main() {
     bend = abs( vAt.x ) * 0.7;
   } else {
     inside = min( uShape.y - away, away - uShape.z );
-    from = away - uShape.z;
     reach = uShape.y - uShape.z;
+    from = away - uShape.z;
+    if ( uInward > 0.5 ) from = reach - from;
   }
   float soft = max( fwidth( inside ), 0.01 );
   float body = smoothstep( 0.0, soft, inside );
@@ -254,6 +266,8 @@ export function createMarkMaterial(
     uDanger: { value: 0 },
     uPast: { value: 0 },
     uSafeM: { value: 0 },
+    uInward: { value: 0 },
+    uArena: { value: new Vector3() },
     uFill: { value: new Color(look.enemy.fill) },
     uEdge: { value: new Color(look.enemy.edge) },
     uCrust: { value: new Color(look.patch.crust) },

@@ -67,7 +67,9 @@ describe('people and quest objects of the coast', () => {
       list.filter(({ z }) => z < COAST_Z).map((point) => ({ id, ...point })),
     );
     expect(points.length).toBeGreaterThan(22);
-    expect(points.filter((point) => !open(point))).toEqual([]);
+    // R2.4: the things of Eliáš go into the bowl on the top of Černá Hláska, which is closed itself.
+    const closed = points.filter((point) => !open(point));
+    expect(closed.map(({ id }) => id)).toEqual(['hlaska_bowl']);
   });
 
   it('every place of the coast one can walk to has the name of an area', () => {

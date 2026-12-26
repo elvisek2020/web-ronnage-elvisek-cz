@@ -51,14 +51,17 @@ export interface TravelRest {
 
 /** What a `travel_state` changed. */
 export type TravelChange =
-  | { kind: 'started'; to: string; name: string }
-  | { kind: 'arrived'; to: string | null; name: string | null }
-  | { kind: 'interrupted' }
+  /** `portal` = through an arch, not to a stone (R2.4): it has words of its own. */
+  | { kind: 'started'; to: string; name: string; portal?: true }
+  | { kind: 'arrived'; to: string | null; name: string | null; portal?: true }
+  | { kind: 'interrupted'; portal?: true }
   | { kind: 'none' };
 
 export interface TravelChannel {
   to: string;
   name: string;
+  /** R2.4: through an arch. */
+  portal: boolean;
   /** Local time (ms) the channel ends and its full length. */
   endsAt: number;
   totalMs: number;
@@ -102,6 +105,8 @@ export class TravelModel {
     translate: (key: string) => string,
     /** `balance.world.waystone_use_radius_m` (`WorldGuide.travel`; 0 without a guide). */
     useRadiusM: number,
+    /** R2.4: key of the name of a portal of the zone, null = none (`features/portals`). */
+    private readonly portalNameKey: (id: string) => string | null = () => null,
   ) {
     this.zone = zone;
     this.translate = translate;
@@ -163,6 +168,13 @@ export class TravelModel {
     if (id === null) return null;
     const stone = this.stones.find((item) => item.id === id);
     return stone ? this.translate(stone.nameKey) : null;
+  }
+
+  /** Name of what a `travel_state` leads to. */
+  private goalName(id: string | null, portal: boolean): string | null {
+    if (!portal || id === null) return this.stoneName(id);
+    const key = this.portalNameKey(id);
+    return key === null ? null : this.translate(key);
   }
 
   private area(id: string): WorldGuideArea | undefined {
@@ -231,29 +243,32 @@ export class TravelModel {
   /** `travel_state` at local time `nowMs`: updates the channel and cooldown, says what changed. */
   applyTravelState(message: TravelStateMessage, nowMs: number): TravelChange {
     const wasChannel = this.channelValue;
+    const portal = message.portal === true;
+    const arch = portal ? { portal } : {};
     this.cooldownTotalMs =
       this.cooldownLeft(nowMs) > 0
         ? Math.max(this.cooldownTotalMs, message.cooldownMs)
         : message.cooldownMs;
     this.cooldownUntil = message.cooldownMs > 0 ? nowMs + message.cooldownMs : 0;
     if (message.to !== null) {
-      const name = this.stoneName(message.to) ?? message.to;
+      const name = this.goalName(message.to, portal) ?? message.to;
       this.channelValue = {
         to: message.to,
         name,
+        portal,
         endsAt: nowMs + message.remainingMs,
         totalMs: message.castMs,
       };
       this.lastTarget = message.to;
       if (wasChannel?.to === message.to) return { kind: 'none' };
-      return { kind: 'started', to: message.to, name };
+      return { kind: 'started', to: message.to, name, ...arch };
     }
     this.channelValue = null;
     if (message.reason === 'arrived') {
       const to = wasChannel?.to ?? this.lastTarget;
-      return { kind: 'arrived', to, name: this.stoneName(to) };
+      return { kind: 'arrived', to, name: this.goalName(to, portal), ...arch };
     }
-    if (message.reason !== undefined && wasChannel) return { kind: 'interrupted' };
+    if (message.reason !== undefined && wasChannel) return { kind: 'interrupted', ...arch };
     return { kind: 'none' };
   }
 

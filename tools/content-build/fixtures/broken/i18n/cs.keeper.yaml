@@ -1,0 +1,8 @@
+# R2.4: the required keys of cs.keeper.yaml; none of them is part of the broken cases.
+ui.gear_set.count: x
+ui.gear_set.pieces: x
+ui.gear_set.worn: x
+ui.gear_set.line_on: x
+ui.gear_set.line_off: x
+ui.gear_set.gains: x
+ui.gear_set.loses: x

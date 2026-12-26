@@ -5,6 +5,7 @@
  * presentation data only (the server never reads it). Pure, no I/O.
  */
 import type { ConBandRules, ZoneArea, ZoneAreaKind } from './schemas';
+import type { Portal } from './portals';
 import type { RespawnPoint, Waystone } from './world';
 
 export interface WorldGuideArea {
@@ -40,6 +41,19 @@ export interface WorldGuideRespawnPoint {
   waystone: string;
 }
 
+/** R2.4: a portal; the server decides who may go through (`travel_rejected`), the client knows the quest from the log. */
+export interface WorldGuidePortal {
+  id: string;
+  nameKey: string;
+  x: number;
+  z: number;
+  useRadiusM: number;
+  /** Where it leads. */
+  arrive: { x: number; z: number };
+  /** Asleep without it, calls while it runs, open after it; null = always open. */
+  quest: string | null;
+}
+
 export interface WorldGuideZone {
   /** In content order: the first area containing a point wins (`areaAt` in @ronnage/shared). */
   areas: WorldGuideArea[];
@@ -49,6 +63,8 @@ export interface WorldGuideZone {
   waystones?: WorldGuideWaystone[];
   /** M6.2: respawn points in content order (empty = the zone spawn point only). */
   respawnPoints?: WorldGuideRespawnPoint[];
+  /** R2.4: portals in content order, absent = none. */
+  portals?: WorldGuidePortal[];
 }
 
 /** M6.2: waystone numbers of `balance.world` the client UI predicts (the server decides). */
@@ -81,6 +97,7 @@ export interface WorldGuideSource {
       areas?: readonly ZoneArea[];
       waystones?: readonly Waystone[];
       respawn_points?: readonly RespawnPoint[];
+      portals?: readonly Portal[] | undefined;
     }
   >;
   balance: {
@@ -134,6 +151,16 @@ export function worldGuideOf(bundle: WorldGuideSource): WorldGuide {
         z: point.point.z,
         waystone: point.waystone,
       })),
+      ...(zone?.portals && {
+        portals: zone.portals.map((portal) => ({
+          id: portal.id,
+          nameKey: portal.name_key,
+          ...portal.at,
+          useRadiusM: portal.use_radius_m,
+          arrive: { ...portal.arrive },
+          quest: portal.requires?.quest ?? null,
+        })),
+      }),
     };
   }
   const { trivial_max, easy_max, even_max, hard_max } = bundle.balance.ui.con_bands;

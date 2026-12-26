@@ -1,0 +1,39 @@
+# R2.4 (docs/milestones/R2.md §27.3): what the client itself says about the arches and the private fights, and the card at the end of
+# chapter 7. The loader merges this file with cs.yaml. Names of the portals and of the guardian, refusals and shouts are in
+# cs.summit.yaml and cs.encounters.yaml. Informal, gender-neutral, nobody dies. Required keys: tools/content-build/src/summit-ui-i18n-keys.ts.
+ui.portal:
+  # One line over an arch that sleeps. One that is awake says its name, which is a direction („Na vrchol Hlásky“).
+  asleep: Oblouk spí
+  channel: '{name}'
+  interrupted: Průchod obloukem se přerušil.
+  arrived: Oblouk tě pustil dál.
+  marker: 'Oblouk: {name}'
+  legend: Otevřený oblouk
+ui.encounter:
+  # The plate over the bowl.
+  start: Podívej se do ohně
+  # The banner. A line of a hint follows the name of its phase.
+  phase_of: 'Fáze {phase} z {phases}'
+  rises: Vstává z ohně…
+  break: Přeruš ho!
+  time_left: 'Zbývá {time}'
+  hurried: Oheň sílí, další rány přijdou dřív
+  hint:
+    memory: Uhýbej z míst, která žhnou
+    stoking: Zlatou lištu přeruš, nech si na to manu
+    last_breath: Až vzplane všechno, běž ke světlu
+  # How it ended.
+  won: Oheň dohořel. Nahoře je ticho.
+  # The three things lie in the fire (story.md §4); what stood on the page is read at the very end.
+  laid: Hrnek praskl. Řemen zavoněl. Stránka hořela nejdéle a na okamžik se dala přečíst.
+  died: Strážce si sedl zpátky k ohni. Počká na tebe.
+  left: Souboj skončil. Strážce se vrátil do ohně.
+  time: Strážce si sedl zpátky k ohni. Zkus to znovu.
+  cancelled: Souboj skončil. Strážce jde hned vyvolat znovu.
+  target_faded: Zhasl jako oheň
+# The last page of Eliáš, word for word as it could be read at the bowl.
+ui.finale.last_ember:
+  eyebrow: Konec příběhu
+  page: 'Odcházím, protože už neunesu dříví. Nezlobte se. Světlo si vezme, kdo přijde.'
+  signed: Eliáš, strážce Černé Hlásky
+  after: Světlo je teď tvoje.

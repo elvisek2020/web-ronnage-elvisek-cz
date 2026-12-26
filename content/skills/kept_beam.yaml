@@ -1,0 +1,17 @@
+# R2.4: mark of mob.kept_flame: the light of the beacon across the whole arena, to the side is the way.
+id: skill.kept_beam
+name_key: skill.kept_beam.name
+desc_key: skill.kept_beam.desc
+icon: burst
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 2
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: line, len: 28, w: 4 }
+  at: self
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.25 }

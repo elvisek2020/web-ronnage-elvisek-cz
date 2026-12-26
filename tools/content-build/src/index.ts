@@ -32,7 +32,9 @@ import {
   CharacterVisualsSchema,
   CONTENT_COLLECTIONS,
   EffectsVisualsSchema,
+  EncounterSchema,
   EnvironmentVisualsSchema,
+  GearSetsSchema,
   BotsContentSchema,
   EventsContentSchema,
   CONTENT_FORMAT_VERSION,
@@ -86,11 +88,14 @@ import { checkBots } from './bots';
 import { checkChests } from './chests';
 import { checkVoices } from './voices';
 import { compileWalks } from './walkers';
+import { checkEncounters, ENCOUNTERS_DIR } from './encounters'; // R2.4
 import { checkEvents } from './events';
+import { checkGearSets, SETS_FILE } from './gear-sets'; // R2.4
 import { checkInventoryContent } from './inventory';
 import { checkMobPeople } from './mob-people'; // R2.2
 import { checkModeration } from './moderation';
 import { checkNpcs } from './npcs';
+import { checkPortals } from './portals'; // R2.4
 import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './quests'; // M6.1
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
@@ -206,6 +211,13 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   const bots = await loadOptionalSingle(contentDir, BOTS_FILE, BotsContentSchema, issues); // M4.19
   const voices = await loadOptionalSingle(contentDir, VOICES_FILE, VoicesContentSchema, issues); // M6.5
   const quests = await loadQuests(contentDir, issues); // M6.1
+  const encounters = await loadEntities(
+    contentDir,
+    { dir: ENCOUNTERS_DIR, prefix: 'encounter', schema: EncounterSchema },
+    issues,
+    invalidIds,
+  ); // R2.4
+  const sets = await loadOptionalSingle(contentDir, SETS_FILE, GearSetsSchema, issues); // R2.4
   const appearance = await loadSingle(contentDir, APPEARANCE_FILE, AppearanceCatalogSchema, issues);
   const assets = await loadSingle(contentDir, ASSETS_FILE, AssetManifestSchema, issues);
   const characterVisuals = await loadSingle(
@@ -281,9 +293,39 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       classes: loaded.classes,
       mobs: loaded.mobs,
       balance,
+      encounters,
       invalidIds,
     }),
   );
+  // R2.4 (docs/milestones/R2.md): private fights, portals, sets of clothes.
+  issues.push(
+    ...checkEncounters({
+      encounters,
+      mobs: loaded.mobs,
+      skills: loaded.skills,
+      zones: loaded.zones,
+      maps,
+      balance: balance?.value,
+      invalidIds,
+    }),
+    ...checkPortals({
+      zones: loaded.zones,
+      maps,
+      quests: quests.content && new Set(quests.content.quests.map(({ id }) => id)),
+    }),
+  );
+  if (sets) {
+    issues.push(
+      ...checkGearSets({
+        sets,
+        items: loaded.items,
+        classes: loaded.classes,
+        shops: loaded.shops,
+        dropTables: loaded.drop_tables,
+        invalidIds,
+      }),
+    );
+  }
   // R2.2 (docs/milestones/R2.md §11): creatures that are people, bands.
   issues.push(
     ...checkMobPeople({
@@ -364,6 +406,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         maps,
         balance: balance?.value,
         events: events?.value,
+        encounters: new Set([...encounters.keys(), ...invalidIds]),
         catalogs: [...catalogs.values()],
         invalidIds,
       }),
@@ -448,6 +491,8 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     atmosphereVisuals,
     tutorial,
     events,
+    sets,
+    ...encounters.values(),
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
   checkI18nReferences(loaded, balance, catalogs, issues, extraI18nSources);
   // M5 (docs/milestones/M5.md §5.5).
@@ -504,6 +549,10 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ...(moderation ? { moderation: moderation.value } : {}),
     ...(events ? { events: events.value } : {}),
     ...(quests.content ? { quests: quests.content } : {}),
+    ...(encounters.size > 0
+      ? { encounters: Object.fromEntries([...encounters].map(([id, { value }]) => [id, value])) }
+      : {}),
+    ...(sets ? { sets: sets.value } : {}),
     ...(bots ? { bots: bots.value } : {}),
     ...(Object.keys(walks).length > 0 ? { walks } : {}),
     ...(voices ? { voices: voices.value } : {}),
@@ -680,12 +729,23 @@ async function loadCollection(
   issues: ContentIssue[],
   invalidIds: Set<string>,
 ): Promise<Map<string, Loaded<unknown>>> {
-  const entities = new Map<string, Loaded<unknown>>();
-  const schema: z.ZodType = CONTENT_COLLECTIONS[key];
-  for (const name of await listYamlFiles(join(contentDir, key))) {
-    const file = `${key}/${name}`;
-    const expectedId = `${CONTENT_ID_PREFIXES[key]}.${basename(name, extname(name))}`;
-    const loaded = await loadYamlFile(join(contentDir, key, name), file);
+  const schema: z.ZodType<{ id: string }> = CONTENT_COLLECTIONS[key];
+  const folder = { dir: key, prefix: CONTENT_ID_PREFIXES[key], schema };
+  return loadEntities(contentDir, folder, issues, invalidIds);
+}
+
+/** One entity per file of a folder; the id is its prefix and the name of the file. A missing folder is empty. */
+async function loadEntities<T extends { id: string }>(
+  contentDir: string,
+  { dir, prefix, schema }: { dir: string; prefix: string; schema: z.ZodType<T> },
+  issues: ContentIssue[],
+  invalidIds: Set<string>,
+): Promise<Map<string, Loaded<T>>> {
+  const entities = new Map<string, Loaded<T>>();
+  for (const name of await listYamlFiles(join(contentDir, dir))) {
+    const file = `${dir}/${name}`;
+    const expectedId = `${prefix}.${basename(name, extname(name))}`;
+    const loaded = await loadYamlFile(join(contentDir, dir, name), file);
     if (!loaded.ok) {
       issues.push(...loaded.issues);
       invalidIds.add(expectedId);
@@ -697,7 +757,7 @@ async function loadCollection(
       invalidIds.add(expectedId);
       continue;
     }
-    const value = parsed.data as { id: string };
+    const value = parsed.data;
     if (value.id !== expectedId) {
       issues.push(
         issueAt(loaded.yaml, ['id'], `id "${value.id}" must be "${expectedId}" (file name)`),

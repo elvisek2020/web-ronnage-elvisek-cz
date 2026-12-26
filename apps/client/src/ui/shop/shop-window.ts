@@ -16,6 +16,7 @@ import type { ItemCatalog, NpcGuideEntry } from '@ronnage/content-schema';
 import type { BuybackEntry, ShopOpenMessage } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { keyText } from '../../input/keymap';
+import { wornGearOf } from '../../inventory/gear-sets';
 import { bagSlotKey, type InventoryModel } from '../../inventory/inventory-model';
 import type { NeededItems } from '../../npc/contracts';
 import { nextCell, type GridKey } from '../../shop/bag-grid';
@@ -142,6 +143,7 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     className: (classId) => t(`${classId}.name`),
   });
   const deed = createDeed({
+    gear: () => wornGearOf(model),
     t,
     catalog,
     desk,

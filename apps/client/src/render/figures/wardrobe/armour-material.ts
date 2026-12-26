@@ -17,9 +17,10 @@ export const ARMOUR_MATTE = 0.6;
 
 /**
  * Adds the surface of the atlas to a Lambert fragment shader. `where` = GLSL share of it (0 = a matte pixel, for
- * parts whose texture has no surface). Pure; throws when three moved a chunk.
+ * parts whose texture has no surface), `light` = GLSL factor of the glow (R2.4: a whole set breathes). Pure; throws when three
+ * moved a chunk.
  */
-export function armourShader(fragmentShader: string, where?: string): string {
+export function armourShader(fragmentShader: string, where?: string, light?: string): string {
   for (const chunk of [MAP, LIGHTS]) {
     if (!fragmentShader.includes(chunk)) throw new Error(`armour: shader chunk ${chunk} missing`);
   }
@@ -67,7 +68,7 @@ diffuseColor.a = opacity;`,
   reflectedLight.directDiffuse *= 1.0 - 0.42 * armourGloss;
   reflectedLight.indirectDiffuse *= 1.0 - 0.25 * armourGloss;
   reflectedLight.indirectDiffuse += armourGloss * aTint * (aEnv * 0.62 * (0.75 + aFres) + aSun * aLit * 1.15);
-  reflectedLight.indirectDiffuse += armourGlow * diffuseColor.rgb * 2.4;
+  reflectedLight.indirectDiffuse += armourGlow * diffuseColor.rgb * 2.4${light ? ` * ${light}` : ''};
 }`,
     );
 }

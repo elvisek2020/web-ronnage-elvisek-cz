@@ -28,6 +28,7 @@ import { GroundTypeSchema, MapId } from './maps';
 import { MarkRulesSchema } from './marks';
 import { MobPersonSchema } from './mob-person';
 import { ChestRulesSchema } from './chest';
+import { PORTAL_LIMITS, PortalSchema } from './portals';
 import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
 import {
   AiDormancySchema,
@@ -493,6 +494,8 @@ export const ZoneSchema = z
     waystones: z.array(WaystoneSchema).optional(),
     /** M6.2: where dead characters return (nearest discovered), see world.ts; absent = none. */
     respawn_points: z.array(RespawnPointSchema).optional(),
+    /** R2.4: ways through the zone no feet can walk, see portals.ts; absent = none. */
+    portals: z.array(PortalSchema).max(PORTAL_LIMITS.maxPerZone).optional(),
   })
   .superRefine((zone, ctx) => {
     const inside = (point: Vec2, path: PropertyKey[]) => {
@@ -545,6 +548,20 @@ export const ZoneSchema = z
         message: 'at least one waystone must be known_by_default',
       });
     }
+    // R2.4: `travel_state.to` names a stone or a portal.
+    const portalIds = new Set<string>();
+    (zone.portals ?? []).forEach((portal, i) => {
+      if (portalIds.has(portal.id) || stoneIds.has(portal.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['portals', i, 'id'],
+          message: `duplicate id "${portal.id}" (portals and waystones share them)`,
+        });
+      }
+      portalIds.add(portal.id);
+      inside(portal.at, ['portals', i, 'at']);
+      inside(portal.arrive, ['portals', i, 'arrive']);
+    });
     const pointIds = new Set<string>();
     (zone.respawn_points ?? []).forEach((point, i) => {
       if (pointIds.has(point.id)) {

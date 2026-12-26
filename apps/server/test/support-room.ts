@@ -452,7 +452,8 @@ export function leftWith(room: JoinedRoom): Promise<number> {
 /** Waits until an assertion passes (state patches and server events are asynchronous). */
 export async function eventually(
   assertion: () => void | Promise<void>,
-  timeout = 3000,
+  // Only a failing wait lasts this long. Three seconds were shorter than a stall of a busy machine.
+  timeout = 10_000,
 ): Promise<void> {
   await vi.waitFor(assertion, { timeout, interval: 20 });
 }

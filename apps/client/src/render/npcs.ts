@@ -81,6 +81,8 @@ const KIT_ROOM_M = 0.6;
 /** A turn of the body is as good as done after 0.35 s. */
 const TURN_RATE = 10;
 const PLATE_GAP_M = 0.3;
+/** So much higher or lower (m) is another place: nobody up there talks to him. */
+const OTHER_STOREY_M = 20;
 const PICK_RADIUS_M = 0.5;
 /**
  * Light at full night of a carried lantern and of one on a post: enough to know the face, never so much that
@@ -475,6 +477,7 @@ export class NpcFigures implements NpcLayer {
       const plateShown =
         !this.platesHidden &&
         distance !== null &&
+        !this.isOtherStorey(person, self, heightAt) &&
         (named || (plate.marked && distance <= MARK_VIEW_M));
       plate.label.visible = plateShown;
       if (plateShown) plate.setDistance(distance, !named);
@@ -523,6 +526,19 @@ export class NpcFigures implements NpcLayer {
         plate.label.position.set(at.x, y + above, at.z);
       }
     }
+  }
+
+  /** R2.4: he stands far below or above (Ignác under the top of Černá Hláska): his mark would shine through the rock. */
+  private isOtherStorey(
+    { home }: Person,
+    self: GroundPoint | null,
+    heightAt: (x: number, z: number) => number,
+  ): boolean {
+    return (
+      self !== null &&
+      Math.hypot(home.x - self.x, home.z - self.z) <= MARK_VIEW_M &&
+      Math.abs(heightAt(home.x, home.z) - heightAt(self.x, self.z)) > OTHER_STOREY_M
+    );
   }
 
   collectPlates(out: NameplateRef[]): void {

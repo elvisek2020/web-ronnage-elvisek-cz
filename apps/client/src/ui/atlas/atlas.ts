@@ -37,6 +37,7 @@ import { personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
 import { EVENT_CHAIN_KEYS } from '../event-banner-model';
 import { drawEventArea } from '../nav/event-draw';
 import { metresToEvent, type EventPlace } from '../nav/event-places';
+import { PORTAL_COLOR, type PortalPlace } from '../nav/portal-draw';
 import { drawQuestArea } from '../nav/quest-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import {
@@ -919,6 +920,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   ];
   const eventLegend = legendItem('event', t(EVENT_CHAIN_KEYS.legend));
   eventLegend.hidden = true;
+  // R2.4: only once an arch is open.
+  const portalLegend = legendItem('portal', t('ui.portal.legend'));
+  portalLegend.hidden = true;
   const showQuestLegend = (shown: boolean) => {
     for (const item of questItems) item.hidden = !shown;
   };
@@ -963,6 +967,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       'travel',
       legendItem('waystone', t('ui.atlas.legend_waystone')),
       legendItem('waystone-unknown', t('ui.atlas.legend_waystone_unknown')),
+      portalLegend,
       legendItem('respawn', t('ui.atlas.legend_respawn')),
       legendItem('self', t('ui.atlas.legend_you')),
       routeLegend,
@@ -1109,6 +1114,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let tracked: readonly TrackedQuest[] = [];
   let rares: readonly QuestHuntView[] = [];
   let events: readonly EventPlace[] = [];
+  let portals: readonly PortalPlace[] = [];
   /** Places with a number; the other points of a quest are drawn small. */
   let leading: ReadonlySet<QuestPlace> = new Set();
   let questRows: { quest: TrackedQuest; node: HTMLElement; goal: HTMLElement; far: HTMLElement }[] =
@@ -2020,6 +2026,16 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ctx.stroke();
       ctx.restore();
     }
+    for (const { x, z } of portals) {
+      const { sx, sy } = worldToScreen(view, vp, x, z);
+      const style: MarkStyle = {
+        shape: 'portal',
+        color: PORTAL_COLOR,
+        faded: false,
+        ring: false,
+      };
+      drawMark(ctx, sx, sy, style, personSize() * 0.8);
+    }
     for (const mark of marks) drawStone(ctx, mark, time);
     const { persons, posts } = placedMarks();
     for (const { totem, sx, sy } of posts) {
@@ -2233,6 +2249,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         : [];
     });
     if (here.length > 0) return here;
+    const gates = portals.filter((gate) => Math.hypot(gate.x - x, gate.z - z) <= reach);
     // A fire says more than the ground around it.
     const fires = events.filter(
       (place) => place.kind === 'fire' && metresToEvent(place, { x, z }) <= reach,
@@ -2242,7 +2259,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const names = places
       .filter(({ hint }) => metresToHint(hint, x, z) <= (hint.shape === 'point' ? reach : 0))
       .map(({ nameKey }) => t(nameKey));
-    return [...new Set([...near.map(({ label }) => label), ...names])];
+    return [...new Set([...gates, ...near].map(({ label }) => label).concat(names))];
   };
 
   /** M6.5: „na cestě do: Smolná huť“, null = it stands. */
@@ -2676,6 +2693,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     setEvents(next) {
       events = next;
       eventLegend.hidden = next.length === 0;
+      if (open) requestRender();
+    },
+    setPortals(next) {
+      portals = next;
+      portalLegend.hidden = next.length === 0;
       if (open) requestRender();
     },
     focusPlace(target) {

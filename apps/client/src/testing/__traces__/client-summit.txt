@@ -1,0 +1,321 @@
+=== an arch that sleeps
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> the character stands under the arch
+  world.upsert player 7 {x:88,z:100}
+  audio.setSelfPosition(88, 100)
+  = windows: -; target: -
+> key KeyF (it offers nothing)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> click the arch
+  send move_to {"x":90,"z":100,"seq":2,"run":true}
+  world.moveIntent(90, 100, 2)
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.last_ember","entry":{"questId":"quest.last_ember","stage":0,"counts":{},"period":""}}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  audio.soundAt("gate_wake", {id:"arch_up",index:0,nameKey:"portal.arch_up.name",x:90,z:100,useRadiusM:3,look:"calling"})
+  audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
+  hud tracker: ui.quests.title quest.last_ember.name J quest.last_ember.name quest.last_ember.name
+  chat: ui.quests.log_accept(quest.last_ember.name)
+  = windows: -; target: -
+> the character stands a few steps away
+  world.upsert player 7 {x:78}
+  audio.setSelfPosition(78, 100)
+  = windows: -; target: -
+> key KeyF (too far for the key)
+  send loot_pickup_nearest {"seq":3}
+  world.expectPath(3)
+  the key is taken
+  = windows: -; target: -
+> click the arch
+  send move_to {"x":90,"z":100,"seq":4,"run":true}
+  world.moveIntent(90, 100, 4)
+  = windows: -; target: -
+> click the ground instead
+  = windows: -; target: -
+> click the arch again
+  send move_to {"x":90,"z":100,"seq":5,"run":true}
+  world.moveIntent(90, 100, 5)
+  = windows: -; target: -
+> the character stands under the arch
+  world.upsert player 7 {x:88}
+  audio.setSelfPosition(88, 100)
+  send portal_use {"portalId":"arch_up","seq":6}
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> server travel_state {"to":"arch_up","castMs":3000,"remainingMs":3000,"cooldownMs":0,"portal":true}
+  world.setTravelling(3000)
+  audio.soundAt("gate_open", {id:"arch_up",index:0,nameKey:"portal.arch_up.name",x:90,z:100,useRadiusM:3,look:"calling"})
+  world.lookAt({id:"arch_up",index:0,nameKey:"portal.arch_up.name",x:90,z:100,useRadiusM:3,look:"calling"})
+  hud way through: ui.portal.channel(portal.arch_up.name)
+  hud travel: channel
+  = windows: -; target: -
+> key KeyF (he goes already)
+  send loot_pickup_nearest {"seq":7}
+  world.expectPath(7)
+  the key is taken
+  = windows: -; target: -
+> server travel_state {"to":null,"castMs":0,"remainingMs":0,"cooldownMs":0,"portal":true,"reason":"moved"}
+  notice ui.portal.interrupted
+  world.setTravelling(null)
+  hud toast: ui.portal.interrupted
+  hud way through: -
+  hud travel: -
+  = windows: -; target: -
+> 1200 ms pass
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: -
+> key KeyF (once more)
+  send portal_use {"portalId":"arch_up","seq":8}
+  the key is taken
+  = windows: -; target: -
+> server travel_state {"to":"arch_up","castMs":3000,"remainingMs":3000,"cooldownMs":0,"portal":true}
+  world.setTravelling(3000)
+  audio.soundAt("gate_open", {id:"arch_up",index:0,nameKey:"portal.arch_up.name",x:90,z:100,useRadiusM:3,look:"calling"})
+  world.lookAt({id:"arch_up",index:0,nameKey:"portal.arch_up.name",x:90,z:100,useRadiusM:3,look:"calling"})
+  hud way through: ui.portal.channel(portal.arch_up.name)
+  hud travel: channel
+  = windows: -; target: -
+> 3000 ms pass
+  hud toast: -
+  hud loading: veil
+  hud area: -
+  = windows: -; target: -
+> the character stands on the top
+  world.upsert player 7 {x:110,z:170}
+  audio.setSelfPosition(110, 170)
+  = windows: -; target: -
+> server travel_state {"to":null,"castMs":0,"remainingMs":0,"cooldownMs":0,"portal":true,"reason":"arrived"}
+  world.setTravelling(null)
+  rig.playVista(218, 6, 24, 7)
+  hud way through: -
+  hud travel: -
+  = windows: -; target: -
+> key KeyM (an arch that only calls is not on the map)
+  hud buttons: map
+  = windows: map; target: -
+> key KeyM
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> click the bowl
+  send move_to {"x":110,"z":159,"seq":9,"run":true}
+  rig.endVista()
+  world.moveIntent(110, 159, 9)
+  = windows: -; target: -
+> the character stands at the bowl
+  world.upsert player 7 {z:161}
+  audio.setSelfPosition(110, 161)
+  send encounter_start {"id":"encounter.flame"}
+  = windows: -; target: -
+> 100 ms pass
+  = windows: -; target: -
+> server encounter_rejected {"id":"encounter.flame","reason":"busy","i18nKey":"error.encounter_busy"}
+  notice error.encounter_busy
+  hud toast: error.encounter_busy
+  = windows: -; target: -
+> 1200 ms pass
+  notice ui.portal.arrived
+  hud toast: ui.portal.arrived
+  hud loading: -
+  = windows: -; target: -
+> key KeyF (once more)
+  send encounter_start {"id":"encounter.flame"}
+  the key is taken
+  = windows: -; target: -
+> server encounter_state {"id":"encounter.flame","mob":900,"phase":1,"phases":3,"remainingMs":480000,"preludeMs":4000}
+  world.setBeacon(false)
+  hud encounter: encounter.flame.name encounter.flame.phase.memory ui.encounter.rises
+  = windows: -; target: -
+> the state has him
+  world.upsert mob 900 {id:900,templateId:"mob.guardian",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:110,z:155,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.showMomentAt("flame_rise", 110, 155, 0)
+  audio.soundAt("flame_rise", {x:110,z:155})
+  audio.prepareSpeech(["voices/guardian_call1.m4a","voices/guardian_call2.m4a","voices/guardian_call3.m4a","voices/guardian_call4.m4a","voices/guardian_end.m4a"])
+  = windows: -; target: -
+> 1700 ms pass (his first word)
+  audio.speak("voices/guardian_call2.m4a")
+  = windows: -; target: -
+> 2400 ms pass (he can strike)
+  hud toast: -
+  hud encounter: encounter.flame.name encounter.flame.phase.memory ui.encounter.hint.memory
+  = windows: -; target: -
+> key KeyF (the bowl is empty)
+  send loot_pickup_nearest {"seq":10}
+  world.expectPath(10)
+  the key is taken
+  = windows: -; target: -
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"announced","remainingMs":60000}
+  hud event: ui.events.banner_label | event.raid.name
+  = windows: -; target: -
+> server ground_mark {"id":700,"source":900,"skillId":"skill.mark","side":"mob","shape":{"kind":"ring","inner":4,"r":36},"x":114,"z":162,"heading":0,"remainingMs":3400,"totalMs":3400}
+  audio.skillSound("skill.mark", "lay", {x:114,z:162})
+  on the ground: 700
+  = windows: -; target: -
+> server ground_mark_end {"id":700,"result":"landed"}
+  world.showMomentAt("skill.mark", 114, 162, 0)
+  audio.skillSound("skill.mark", "land", {x:114,z:162})
+  world.showSwing(900, 900, true)
+  on the ground: -
+  = windows: -; target: -
+> server encounter_state {"id":"encounter.flame","mob":900,"phase":2,"phases":3,"remainingMs":480000}
+  world.showMomentAt("flame_phase", 110, 155, 0)
+  audio.soundAt("flame_rise", {x:110,z:155})
+  audio.speak("voices/guardian_call1.m4a")
+  hud encounter: encounter.flame.name encounter.flame.phase.stoking ui.encounter.hint.stoking
+  = windows: -; target: -
+> server encounter_state {"id":"encounter.flame","mob":900,"phase":3,"phases":3,"remainingMs":50000}
+  world.showMomentAt("flame_phase", 110, 155, 0)
+  audio.soundAt("flame_rise", {x:110,z:155})
+  hud encounter: encounter.flame.name encounter.flame.phase.last_breath ui.encounter.time_left(0:50)
+  = windows: -; target: -
+> 2000 ms pass (the clock runs)
+  hud encounter: encounter.flame.name encounter.flame.phase.last_breath ui.encounter.time_left(0:48)
+  = windows: -; target: -
+> server encounter_fighters {"entities":[8]}
+  = windows: -; target: -
+> server: the same room after a lost connection
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(110, 161)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  hud event: -
+  hud encounter: encounter.flame.name encounter.flame.phase.last_breath ui.encounter.time_left(0:40)
+  = windows: -; target: -
+> server: he is let go
+  audio.soundAt("flame_out", {id:900,templateId:"mob.guardian",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:110,z:155,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  audio.speak("voices/guardian_end.m4a")
+  people.setMarker("npc.reeve", "main_run")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  world.showOwnMoment("quest_step")
+  world.setBeacon(false)
+  hud encounter: -
+  hud tracker: ui.quests.title quest.last_ember.name J quest.last_ember.name ui.quests.talk(npc.reeve.name)
+  chat: ui.encounter.won
+  = windows: -; target: -
+> 3200 ms pass (he goes out, one spark is left)
+  world.showMomentAt("awaken", 110, 159)
+  audio.soundAt("gate_wake", {id:"encounter.flame",index:0,x:110,z:159,useRadiusM:3})
+  world.showMomentAt("flame_out", 110, 155)
+  notice ui.encounter.won
+  world.setBeacon(false)
+  hud toast: ui.encounter.won
+  = windows: -; target: -
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"ended","outcome":"stopped"}
+  = windows: -; target: -
+> the character stands at the arch back down
+  world.upsert player 7 {z:174}
+  audio.setSelfPosition(110, 174)
+  = windows: -; target: -
+> key KeyF
+  send portal_use {"portalId":"arch_down","seq":11}
+  the key is taken
+  = windows: -; target: -
+> server travel_rejected {"reason":"in_combat","i18nKey":"error.travel_in_combat"}
+  notice error.travel_in_combat
+  hud toast: error.travel_in_combat
+  = windows: -; target: -
+> server quest_completed {"questId":"quest.last_ember","period":"","xp":0,"sp":0,"currency":5,"items":[],"next":null}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  world.setOwnPlateHidden(true)
+  audio.ui("quest_complete")
+  world.celebrate()
+  hud tracker: ui.quests.title ui.quests.talk(npc.reeve.name) ui.quests.distance(180) J quest.herbs.name ui.quests.talk(npc.reeve.name)
+  hud moment: ui.quests.completed quest.last_ember.name +5 ui.quests.gold_word(5)
+  chat: ui.quests.log_complete(quest.last_ember.name)
+  = windows: -; target: -
+> 6000 ms pass (the wreath, then the last page)
+  world.setOwnPlateHidden(false)
+  world.setOwnPlateHidden(true)
+  audio.ui("quest_chapter")
+  hud toast: -
+  hud moment: ui.finale.last_ember.eyebrow quest_chapter.fire.name ui.finale.last_ember.page ui.finale.last_ember.signed ui.finale.last_ember.after
+  = windows: -; target: -
+> 11500 ms pass
+  world.setOwnPlateHidden(false)
+  http PUT /api/settings fog
+  hud moment: -
+  = windows: -; target: -
+> key KeyM (now it is open for ever)
+  hud buttons: map
+  = windows: map; target: -
+> key KeyM
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  audio.prepareSpeech([])
+  audio.hush()
+  portals.setRules(null)
+  shouts.setRules(null)
+  ground_marks.setRules(null)
+  totems.setRules(null)
+  encounters.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings fog
+  hud screen: screen screen--lobby
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 4, frames: 0
+  listeners of the sound: 0
+  = windows: -; target: -

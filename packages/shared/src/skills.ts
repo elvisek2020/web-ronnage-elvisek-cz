@@ -125,6 +125,8 @@ export interface SkillAttacker {
 export interface SkillDefender {
   pdef: number;
   mdef: number;
+  /** R2.4: only for a blow with `hp_share`. */
+  maxHp?: number;
 }
 
 /** The part of a damage / dot effect the formulas read. */
@@ -132,6 +134,8 @@ export interface SkillPower {
   school: DamageSchool;
   power: number;
   scaling: number;
+  /** R2.4: takes this share of `maxHp` instead (0 to 1). */
+  hp_share?: number | undefined;
 }
 
 /**
@@ -143,6 +147,7 @@ export interface SkillPower {
  * - crit when `rolls.crit < critChance` (physical: attacker.critChance ?? combat.crit_chance,
  *   magic: skills.magic_crit_chance): × combat.crit_multiplier;
  * - dmg = max(combat.min_damage, round(base × variance × crit)).
+ * R2.4 `hp_share`: max(combat.min_damage, round(maxHp × hp_share)), whatever the rolls and the other numbers say.
  */
 export function resolveSkillDamage(
   attacker: SkillAttacker,
@@ -152,6 +157,10 @@ export function resolveSkillDamage(
   rules: { combat: CombatRules; skills: SkillRules },
 ): AttackOutcome {
   const { combat, skills } = rules;
+  if (effect.hp_share !== undefined) {
+    const dmg = Math.max(combat.min_damage, Math.round((defender.maxHp ?? 0) * effect.hp_share));
+    return { dmg, crit: false, miss: false };
+  }
   if (rolls.miss < skills.miss_chance) return { dmg: 0, crit: false, miss: true };
   const physical = effect.school === 'physical';
   const atk = Math.max(0, physical ? attacker.patk : attacker.matk);

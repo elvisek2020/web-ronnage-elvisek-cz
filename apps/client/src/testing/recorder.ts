@@ -691,6 +691,13 @@ const PIECES: Readonly<
       .replace(/ · ui\.events\.banner_time_left.*$/u, ''),
   'event on the compass': (shown) =>
     (shown('nav-compass__marker--event') as TraceElement | undefined)?.title ?? '',
+  // R2.4: the own private fight.
+  encounter: (shown) => words(shown('encounter-banner')),
+  // Only of an arch: the channel of a waystone has its line under `travel`.
+  'way through': (shown) => {
+    const label = words(shown('travel-channel__label'));
+    return label.startsWith('ui.portal.') ? label : '';
+  },
   reward: (shown) => words(shown('event-reward')),
   hazard: (shown) =>
     [
@@ -712,7 +719,7 @@ const PIECES: Readonly<
   discovery: (shown) => words(shown('discovery-toast')),
   area: (shown) => words(shown('nav-banner--visible')),
   tracker: (shown) => words(shown('quest-tracker')),
-  moment: (shown) => words(shown('quest-complete')),
+  moment: (shown) => words(shown('quest-complete') ?? shown('finale')),
   gained: (_, all) => all('loot-toast').map(words).join(' | '),
   'in a window': (shown) =>
     [

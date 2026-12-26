@@ -8,7 +8,7 @@ import {
   toEventState,
 } from '../../net/event-messages';
 import { createEventHud } from '../../ui/event-hud';
-import { EVENTS } from './public';
+import { EVENT_BANNER_PLACE, EVENTS } from './public';
 
 export const eventsFeature = defineClientFeature({
   id: 'events',
@@ -24,6 +24,13 @@ export const eventsFeature = defineClientFeature({
     hud.mountEvents(...events.elements);
     hud.progress.mountBoostBadge(events.badge);
     provide(EVENTS, events.store);
+    provide(EVENT_BANNER_PLACE, {
+      mount(banner) {
+        hud.mountEvents(...events.elements, banner.element);
+        events.setGuest(banner);
+      },
+      changed: () => events.guestChanged(),
+    });
     return {
       messages: {
         event_state: on(toEventState, (message) => events.state(message)),

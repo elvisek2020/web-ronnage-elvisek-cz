@@ -1,6 +1,7 @@
 /**
  * R2.2 (docs/milestones/R2.md §14.3): creatures that are people (`RenderCatalog.people`): what they shout, and the free ground on which the
- * beaten ones run off (`render/figures/free-ground.ts`). The figures themselves are drawn by `render/mobs.ts`.
+ * beaten ones run off (`render/figures/free-ground.ts`). The figures themselves are drawn by `render/mobs.ts`. R2.4: the creature of the
+ * own private fight has words for its moments (`callOfFight`), not by chance.
  */
 import type { MobPerson } from '@ronnage/content-schema';
 import { defineClientFeature } from '../../host/context';
@@ -17,11 +18,16 @@ import { figureRulesOf } from '../../render/figures/figure-rules';
 import { mobPersonOf } from '../../render/figures/mob-person';
 import { ShoutBubbles } from '../../render/shout-bubbles';
 import { bakedVoiceCatalog } from '../../voice/catalog';
-import { Shouts, type Shout } from '../../voice/shouts';
+import { callOfFight, Shouts, type Shout } from '../../voice/shouts';
+import type { OwnEncounter } from '../../encounters/encounter-store';
+import { ENCOUNTERS } from '../encounters/public';
+import { FIGHTS } from '../fights/public';
 import { NPC_TALK } from '../npc/public';
 
 /** After a hidden page it is old news (ms). */
 const LATE_MS = 500;
+/** R2.4: so long after it was called the creature of a private fight speaks (ms). */
+const FIRST_WORD_MS = 1_600;
 
 interface Seen {
   readonly person: MobPerson;
@@ -32,7 +38,7 @@ interface Seen {
 export const peopleFeature = defineClientFeature({
   id: 'people',
   after: ['npc'],
-  create({ around, audio, me, t, use, walk, world }) {
+  create({ around, audio, find, me, t, use, walk, world }) {
     const catalog = renderCatalog();
     if (Object.keys(catalog?.people ?? {}).length === 0) return {};
     const calls = bakedVoiceCatalog()?.calls;
@@ -53,6 +59,14 @@ export const peopleFeature = defineClientFeature({
                 return { x, z, top: height * mob.scale };
               },
               calls.rules.show_s,
+              () => {
+                const box = (selector: string) => {
+                  const part = document.querySelector(selector)?.getBoundingClientRect();
+                  return part && part.width > 0 ? [part] : [];
+                };
+                const banner = box('.encounter-banner:not([hidden])');
+                return banner.length > 0 ? [...banner, ...box('.hud__target:not([hidden])')] : [];
+              },
             ),
         )) ??
       null;
@@ -76,6 +90,27 @@ export const peopleFeature = defineClientFeature({
       bubbles?.show(id, t(shout.textKey), performance.now());
       if (shout.clip !== null) void audio.speak(shout.clip);
     };
+    /** R2.4: a moment of the own private fight. */
+    const sayAt = (
+      change: Parameters<typeof callOfFight>[0],
+      fight: { readonly mob: number; readonly phase: number; readonly phases: number },
+    ) => {
+      const call = callOfFight(change, fight);
+      const person = mobPersonOf(catalog, around.mob(fight.mob)?.templateId ?? '');
+      if (call && person)
+        say(fight.mob, shouts?.says(person.calls, call, performance.now(), talking));
+    };
+    const encounters = find(ENCOUNTERS);
+    /** His first word comes once he has his voice (the clips are fetched with him) and half of his body. */
+    let first: { readonly fight: OwnEncounter; readonly atMs: number } | null = null;
+    const stopFight = encounters?.changed((change, fight) => {
+      first = change === 'began' ? { fight, atMs: performance.now() + FIRST_WORD_MS } : null;
+      if (change !== 'began') sayAt(change, fight);
+    });
+    const stopBroken = find(FIGHTS)?.casts.broken((id) => {
+      const own = encounters?.own();
+      if (own?.mob === id) sayAt('broken', own);
+    });
     /** The clips of a voice are asked for before the first word, or it would come too late. */
     const prepare = (person: MobPerson, metres: number) => {
       const clips = shouts?.clipsOf(person.calls) ?? [];
@@ -92,6 +127,7 @@ export const peopleFeature = defineClientFeature({
       seen.clear();
       forgetBeaten();
       ready = null;
+      first = null;
     };
 
     return {
@@ -103,6 +139,7 @@ export const peopleFeature = defineClientFeature({
         const now = { person, fights: body.targetId !== 0, dead: body.dead };
         seen.set(body.id, now);
         const nowMs = performance.now();
+        if (!before && person.defeat === 'fade') prepare(person, metresTo(body));
         const { flight } = catalog?.visuals.characters.people ?? {};
         if (before && !before.dead && now.dead && person.defeat === 'flee' && flight)
           smokes.push({ x: body.x, z: body.z, atMs: nowMs + smokeAtS(flight) * 1000 });
@@ -110,6 +147,7 @@ export const peopleFeature = defineClientFeature({
         if (!before || !shouts) return;
         const metres = metresTo(body);
         prepare(person, metres);
+        if (person.defeat === 'fade') return;
         if (now.dead && !before.dead) {
           say(body.id, shouts.flees(person.calls, metres, nowMs, talking));
         } else if (now.fights && !before.fights && !now.dead)
@@ -136,6 +174,10 @@ export const peopleFeature = defineClientFeature({
           const { atMs, x, z } = smokes.shift()!;
           if (nowMs - atMs < LATE_MS) audio.soundAt('smoke', { x, z });
         }
+        if (first && first.atMs <= nowMs) {
+          sayAt('began', first.fight);
+          first = null;
+        }
         const grid = walk.grid();
         if (grid === ground) return;
         ground = grid;
@@ -143,6 +185,8 @@ export const peopleFeature = defineClientFeature({
       },
       dispose() {
         for (const stop of stops) stop();
+        stopFight?.();
+        stopBroken?.();
         forget();
         setFreeGround(null);
         if (bubbles) world?.removeLayer(bubbles);

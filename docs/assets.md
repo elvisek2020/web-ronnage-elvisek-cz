@@ -95,7 +95,7 @@ Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `pa
 projektu místo stažení) a licenci `LicenseRef-RonnAge-NC` (práva vyhrazena, jen pro `own: true` a jen pro nekomerční užití, viz „Viditelná výbava“): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
-první vstup. Stav R2.1: 164 ikon, 1 MB (131 předmětů, 22 dovedností a akcí, 11 pro rozhraní).
+první vstup. Stav R2.4: 179 ikon, 1,15 MB; sedm kusů výstroje posledního strážce je vyříznutých z jedné malby `set-B-icons.png` (složka `r24`).
 
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
 souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
@@ -118,7 +118,7 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 
 | Soubory `game/wear/`            | Assety                                                                   | Co to je                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `warden/`, `mage/` (20)         | `asset.wear_<třída>_<rodina>`                                            | sada jedné rodiny, obě těla v jednom souboru                                    |
+| `warden/`, `mage/` (22)         | `asset.wear_<třída>_<rodina>`                                            | sada jedné rodiny, obě těla v jednom souboru                                    |
 | `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                 | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                      |
 | `shields/` (10)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell` | štíty s atlasem strážce, krunýřový s atlasem zbraní                             |
 | `weapons/`, `staffs/` (12 + 21) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                 | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px             |
@@ -142,7 +142,7 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 
 ## Hlasy obyvatel (M6.5)
 
-Pozdravy 56 lidí (146 klipů, 7,8 minuty) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
+Pozdravy 58 lidí a pokřiky (dnes 174 klipů) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
 [ADR 0086](adr/0086-voices.md).
 
 ```bash
@@ -166,7 +166,9 @@ pnpm assets:voices --probe <nahrávka.mp3>             # pauzy v nahrávce a ná
 - **Střihy v `cut` schválil majitel poslechem (99 klipů 24. 12., 47 klipů lidí z cest a stráží 25. 12.), neposouvat.** Klip je ten výřez × jedno číslo: −22,5 LUFS (jeden kanál) a nejvýš −1,5 dBTP, kraje 10 ms do ticha.
 - Klip, kterému by špička přelezla −1,5 dBTP, příkaz **ztiší přesně o to, co špička potřebuje, nejvýš o 1 dB** (`VOICE_QUIETER_DB`), nikdy ji nestlačí; víc = chyba, chce to jinou nahrávku.
   Dnes dva: `soldier_jaros.again` o 0,6 dB, `guard_milada.again` o 0,1 dB.
-- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 5 MB dohromady (`VOICES_MAX_BYTES`, dnes 4,6 MB), skupina `lazy`.
+- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 5 MB dohromady (`VOICES_MAX_BYTES`, dnes 4,73 MB), skupina `lazy`.
+- **Prázdné místo jde pryč (R2.4):** `afconvert` nechává v souboru blok `free` pro editory, průměrně 2,7 kB. `withoutFree` (`codec.ts`) ho vyjme a posune tabulku míst zvuku (`stco`).
+  Zvuk (`mdat`) zůstal u všech 162 starších klipů **bajt po bajtu stejný**, drží to otisk `HEARD` spočítaný ze souborů, které majitel schválil. Ušetřilo to 431 928 B, limit ani bitrate se nezměnily.
 - Příkaz odmítne řádek bez střihu, klip delší než 7 s nebo mimo 9–22 znaků za sekundu (špatný střih), špatnou hlasitost po zakódování a jinou nahrávku pod stejným
   jménem. Dokud neprojde všechno, nezapíše nic. Klip, který zní stejně, nechá beze změny.
 - `afconvert` běží s prázdným prostředím a pevnými jmény souborů: délka proměnných prostředí měnila zaokrouhlení kodéru a `--check` pak hlásil jiné klipy, i když se nic nezměnilo.

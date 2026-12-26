@@ -4,6 +4,13 @@ start:
   - { when: { first_visit: true }, node: first }
   # R2.3: only while the chain „Cizí oheň“ is there (docs/milestones/R2.md §20.2); whoever comes for the first time hears the name first.
   - { when: { event: { id: event.foreign_fire, step: smoke } }, node: smoke }
+  # R2.4: after chapter 7, but not while the night is lit by foreign fires.
+  - { when: { event: { id: event.foreign_fire }, quest_done: quest.last_ember }, node: after }
+  - {
+      when: { event: { id: event.foreign_fire, aftermath: smother }, quest_done: quest.last_ember },
+      node: after,
+    }
+  - { when: { quest_done: quest.last_ember }, node: ember }
   - { when: { quest_done: quest.ninth_voice }, node: after }
   - { node: again }
 nodes:
@@ -14,5 +21,6 @@ nodes:
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.soldier_bela.again, options: *hub }
   after: { text_key: npc_text.soldier_bela.after, options: *hub }
+  ember: { text_key: npc_text.soldier_bela.ember, options: *hub }
   smoke: { text_key: npc_text.soldier_bela.smoke, options: *hub }
   embers: { text_key: npc_text.soldier_bela.a_embers, options: *hub }

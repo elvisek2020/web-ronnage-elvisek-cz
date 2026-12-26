@@ -4,7 +4,12 @@
  * applied in `worn-parts.ts`, so a mix of any two families needs no table here. Families and their models:
  * content/visuals/wardrobe.yaml (`Wardrobe`), the family of an item: its `look`.
  */
-import { type ItemCatalog, PLAIN_LOOK, type Wardrobe } from '@ronnage/content-schema';
+import {
+  type ItemCatalog,
+  PLAIN_LOOK,
+  type Wardrobe,
+  type WardrobeBreath,
+} from '@ronnage/content-schema';
 import {
   decodeWorn,
   encodeWorn,
@@ -45,6 +50,8 @@ export interface WornPieces {
   readonly plain: Omit<WornPiece, 'slot'>;
   /** Colours of the procedural figure (`low`). */
   readonly low: ProceduralArmour;
+  /** R2.4: all five pieces are of one family whose lines breathe; null = the light stands still. */
+  readonly breath: WardrobeBreath | null;
 }
 
 /** The worn items with their families; what is no piece for its slot counts as an empty slot. */
@@ -120,7 +127,15 @@ export function piecesOf(
     }
     pieces.push({ slot, ...(source ?? plain) });
   }
-  return { pieces, plain, low: lowOf(wardrobe, pieces) };
+  return { pieces, plain, low: lowOf(wardrobe, pieces), breath: breathOf(wardrobe, pieces) };
+}
+
+/** A hidden helmet or hood is not worn for anybody who looks (`encodeWorn` leaves it out), so the set is not whole. */
+function breathOf(wardrobe: Wardrobe, pieces: readonly WornPiece[]): WardrobeBreath | null {
+  const [first] = pieces;
+  if (!first || pieces.length < WORN_SLOTS.length) return null;
+  if (pieces.some(({ family }) => family !== first.family)) return null;
+  return own(own(wardrobe.classes, first.classId)?.families ?? {}, first.family)?.breath ?? null;
 }
 
 /** What the procedural figure shows of the clothes: the chest, and that something is on the head. */

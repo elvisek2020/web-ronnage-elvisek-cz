@@ -19,7 +19,7 @@
  * never leaves the focus on a control.
  */
 import './character-window.css';
-import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
+import type { GearSet, ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
 import {
   EQUIP_SLOTS,
   type EquipSlotName,
@@ -29,6 +29,7 @@ import {
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { isTouchMode } from '../../input/touch-mode';
 import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
+import { bakedGearSets } from '../../inventory/gear-sets';
 import {
   BUSY_TIMEOUT_MS,
   bagIndexOf,
@@ -44,8 +45,10 @@ import { dropIntent } from '../../inventory/panel-rules';
 import {
   primaryAction,
   tooltipOf,
+  wornGearSets,
   type ItemAction,
   type TooltipView,
+  type WornGear,
 } from '../../inventory/tooltip-model';
 import type { CharacterPreviewSubject } from '../../render/character-preview';
 import type { SettingsStore } from '../../settings';
@@ -86,6 +89,8 @@ const COOLDOWN_REFRESH_MS = 100;
 export interface CharacterWindowOptions {
   t: Translate;
   catalog: ItemCatalog | null;
+  /** R2.4: sets of clothes; absent = those of the build. */
+  sets?: readonly GearSet[];
   model: InventoryModel;
   net: Pick<InventoryNet, 'busy' | 'equip' | 'unequip' | 'move' | 'use'>;
   characterName: string;
@@ -149,6 +154,8 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   /** Whether it lay in the bag when the player picked it: what was just taken off is not tried on, or it would never look off. */
   let pickedInBag = false;
   let pointed: string | null = null;
+  /** R2.4: the sign of the set whose bonuses are shown, null = none. */
+  let setSign: HTMLElement | null = null;
   /** The chosen item whose tooltip a finger has put away; the next one brings its own. */
   let tooltipAway: string | null = null;
   let dragged: InventoryEntry | null = null;
@@ -163,12 +170,15 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   const hooks: SlotHooks = {
     select: (key) => {
       tooltipAway = null;
+      setSign = null;
       pick(model.at(key));
       refresh();
     },
     primary: (key) => runPrimary(key),
     point: (key) => {
       pointed = key;
+      // The sign may still have the focus of the keyboard; what is pointed at now is newer.
+      if (key !== null) setSign = null;
       showPointed();
     },
     payload: (key) => {
@@ -204,6 +214,16 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     toggleHead: () => {
       const now = options.settings.get();
       options.settings.set(withInterfaceToggle(now, 'hideHead', !now.interface.hideHead));
+    },
+    pointSet: (sign) => {
+      if (isTouchMode()) return;
+      setSign = sign;
+      showPointed();
+    },
+    pressSet: (sign) => {
+      if (!isTouchMode()) return;
+      setSign = setSign ? null : sign;
+      showPointed();
     },
     drop: () => dropOnFigure(),
     dropped: () => {
@@ -274,7 +294,8 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
   // Outside the scrolling panel, so a low window never cuts it.
   const tooltip = createTooltipHost(element, t);
   tooltip.element.addEventListener('click', () => {
-    tooltipAway = selected;
+    if (setSign) setSign = null;
+    else tooltipAway = selected;
     showPointed();
   });
 
@@ -309,6 +330,21 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     bagIndexOf(entry.slot) === null ? null : options.hotbar.entryOf(entry.itemId);
   const wornItems = () =>
     EQUIP_SLOTS.map((slot) => itemOf(model.equipped(slot))).filter((item) => item !== undefined);
+  const sets = options.sets ?? bakedGearSets();
+  /** R2.4: what the words about sets count; `tried` = the piece the figure only tries on stands in its place. */
+  const wornGear = (tried: ItemCatalogEntry | null = null): WornGear => ({
+    sets,
+    worn: [
+      ...wornItems().filter((item) => item.slot !== tried?.slot),
+      ...(tried === null ? [] : [tried]),
+    ].map(({ id }) => id),
+  });
+
+  /** Counts the tried piece only when it may be worn: a set of a higher level is shown on the figure, never promised. */
+  const triedGear = (): WornGear => {
+    const tried = triedOn();
+    return wornGear(tried && !unusableReason(tried, options.viewer()) ? tried : null);
+  };
 
   function perform(action: ItemAction, entry: InventoryEntry): void {
     if (!canAct()) return;
@@ -387,6 +423,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
         classId: viewer.classId,
         level: viewer.level,
         className: (classId) => t(`${classId}.name`),
+        gear: wornGear(),
       },
     );
   }
@@ -402,7 +439,10 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     const item = itemOf(entry);
     const anchor = place === null ? undefined : slotOf(place);
     const away = byFinger && tooltipAway === selected;
-    if (!state.open || dragged || !entry || !item || !anchor || away) {
+    const set = setSign && !setSign.hidden ? wornGearSets(triedGear())[0] : undefined;
+    if (state.open && !dragged && set && setSign) {
+      tooltip.showSet(set, setSign, byFinger ? statsView.element : null);
+    } else if (!state.open || dragged || !entry || !item || !anchor || away) {
       tooltip.hide();
     } else if (byFinger) {
       // What belongs on the body is seen on the figure, so its words lie over the stats.
@@ -424,7 +464,13 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
       return;
     }
     statsView.preview(
-      previewDeltas(candidate, wornInPlaceOf(candidate), wornItems(), stats?.atkSpeed ?? null),
+      previewDeltas(
+        candidate,
+        wornInPlaceOf(candidate),
+        wornItems(),
+        stats?.atkSpeed ?? null,
+        wornGear(),
+      ),
     );
   }
 
@@ -482,6 +528,9 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     panel.classList.toggle('character-window--dead', dead);
     const tried = triedOn();
     equipment.showTryOn(tried && t(tried.nameKey));
+    const [set = null] = wornGearSets(triedGear());
+    const [worn = null] = wornGearSets(wornGear());
+    equipment.showSet(set, tried !== null && set?.worn !== worn?.worn);
     equipment.setHeadHidden(options.settings.get().interface.hideHead);
     equipment.refreshFigure();
     showPointed();
@@ -607,6 +656,7 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     panel.hidden = true;
     pointed = null;
     selected = null;
+    setSign = null;
     equipment.setActive(false);
     showPointed();
     syncCooldown();

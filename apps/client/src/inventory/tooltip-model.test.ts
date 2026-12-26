@@ -1,14 +1,19 @@
-import type { ItemCatalogEntry } from '@ronnage/content-schema';
+import { GearSetsSchema, type ItemCatalogEntry } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import { TEST_ITEM_CATALOG } from './item-catalog';
 import {
   actionsOf,
   compareItems,
+  gearSetChanges,
+  gearSetChangeText,
+  gearSetOfItem,
+  gearSetText,
   primaryAction,
   requirementsOf,
   signedNumber,
   statLines,
   tooltipOf,
+  wornGearSets,
 } from './tooltip-model';
 
 function item(id: string): ItemCatalogEntry {
@@ -143,5 +148,92 @@ describe('tooltipOf', () => {
     expect(potion.qty).toEqual({ i18nKey: 'ui.inventory.qty', params: { qty: 4 } });
     expect(potion.use).toEqual({ i18nKey: 'ui.inventory.use_hp', params: { amount: 60 } });
     expect(potion.usable).toBe(true);
+  });
+});
+
+describe('sets of clothes (R2.4)', () => {
+  const WARDEN = 'class.warden';
+  const MAGE = 'class.rune_mage';
+  const sets = GearSetsSchema.parse([
+    {
+      id: 'set.test',
+      name_key: 'set.test.name',
+      pieces: {
+        [WARDEN]: ['item.helm', 'item.legs', 'item.boots'],
+        [MAGE]: ['item.cowl', 'item.legs', 'item.boots'],
+      },
+      bonus: [
+        { worn: 2, stats: { max_hp: 20 } },
+        { worn: 3, by_class: { [WARDEN]: { patk: 3 }, [MAGE]: { matk: 5, max_mp: 30 } } },
+      ],
+    },
+  ]);
+  const t = (key: string, params?: object) =>
+    params ? `${key}(${Object.values(params).join('|')})` : key;
+  const piece = (id: string, slot: ItemCatalogEntry['slot'], classes: string[] | null = null) => ({
+    ...cap,
+    ...{ id: `item.${id}`, slot, classes },
+  });
+  const helm = piece('helm', 'head', [WARDEN]);
+  const states = (view: ReturnType<typeof gearSetOfItem>) =>
+    view?.lines.map(({ worn, active }) => [worn, active]);
+
+  it('says how many are worn and which lines count, to the class that looks', () => {
+    const gear = { sets, worn: ['item.legs', 'item.boots', 'item.club'] };
+    const mine = gearSetOfItem('item.legs', WARDEN, gear);
+    expect(mine).toMatchObject({ nameKey: 'set.test.name', worn: 2, of: 3 });
+    expect(states(mine)).toEqual([
+      [2, true],
+      [3, false],
+    ]);
+    expect(mine!.lines[1]!.stats.map(({ stat }) => stat)).toEqual(['patk']);
+    const hers = gearSetOfItem('item.legs', MAGE, gear);
+    expect(hers!.lines[1]!.stats.map(({ stat }) => stat)).toEqual(['matk', 'max_mp']);
+    // A piece of the other class speaks of the lines of that class.
+    expect(gearSetOfItem('item.helm', MAGE, gear)!.lines[1]!.stats[0]!.stat).toBe('patk');
+    expect(gearSetOfItem('item.club', WARDEN, gear)).toBeNull();
+    expect(gearSetText(hers!, t)).toBe(
+      [
+        'ui.gear_set.worn(set.test.name|2|3)',
+        'ui.gear_set.line_on(2|ui.inventory.stat.max_hp ui.inventory.stat_value(+20))',
+        'ui.gear_set.line_off(3|ui.inventory.stat.matk ui.inventory.stat_value(+5), ui.inventory.stat.max_mp ui.inventory.stat_value(+30))',
+      ].join('\n'),
+    );
+  });
+
+  it('lists worn sets for the window, none without a piece', () => {
+    expect(wornGearSets({ sets, worn: ['item.cowl'] })).toMatchObject([{ worn: 1, of: 3 }]);
+    expect(wornGearSets({ sets, worn: ['item.club'] })).toEqual([]);
+    expect(wornGearSets({ sets: [], worn: ['item.cowl'] })).toEqual([]);
+  });
+
+  it('tells what a swap starts and ends', () => {
+    const worn = ['item.legs', 'item.boots'];
+    expect(gearSetChanges(helm, null, { sets, worn })).toMatchObject([
+      { direction: 'up', worn: 3, stats: [{ stat: 'patk' }] },
+    ]);
+    const lost = gearSetChanges(cap, helm, { sets, worn: [...worn, 'item.helm'] });
+    expect(lost).toMatchObject([{ direction: 'down', worn: 3 }]);
+    expect(gearSetChangeText(lost[0]!, t)).toBe(
+      'ui.gear_set.loses(3|ui.inventory.stat.patk ui.inventory.stat_value(+3))',
+    );
+    const boots = piece('other_boots', 'feet');
+    const both = gearSetChanges(boots, piece('boots', 'feet'), { sets, worn });
+    expect(both.map(({ direction, worn: from }) => [direction, from])).toEqual([['down', 2]]);
+    // The same piece again, and things without a place on the body, change nothing.
+    expect(gearSetChanges(helm, helm, { sets, worn: [...worn, 'item.helm'] })).toEqual([]);
+    expect(gearSetChanges(draught, null, { sets, worn })).toEqual([]);
+  });
+
+  it('is part of a tooltip; a piece nobody here may wear promises no bonus', () => {
+    const gear = { sets, worn: ['item.legs', 'item.boots'] };
+    const input = { item: helm, qty: 1, equipped: false, current: null };
+    expect(tooltipOf(input, { ...context, level: 5, gear })).toMatchObject({
+      set: { worn: 2 },
+      setChanges: [{ direction: 'up' }],
+    });
+    expect(tooltipOf(input, { ...context, classId: MAGE, gear }).setChanges).toEqual([]);
+    expect(tooltipOf({ ...input, equipped: true }, { ...context, gear }).setChanges).toEqual([]);
+    expect(tooltipOf(input, context)).toMatchObject({ set: null, setChanges: [] });
   });
 });

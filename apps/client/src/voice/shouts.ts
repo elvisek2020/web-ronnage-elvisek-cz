@@ -2,7 +2,13 @@
  * R2.2 (docs/milestones/R2.md §11.4, docs/modules/client-voice.md): when a creature that is a person shouts and what. Pure: time, distance
  * and chance are handed in. The words are always read; whether they are heard, too, is said by `voice`.
  */
-import type { MobPerson, VoiceCallRules } from '@ronnage/content-schema';
+import {
+  voiceCallOf,
+  type MobPerson,
+  type VoiceCall,
+  type VoiceCallRules,
+} from '@ronnage/content-schema';
+import type { EncounterChange } from '../encounters/encounter-store';
 
 /** Nobody is cut off by the next one: no shout is longer than this (ms). */
 export const SHOUT_MS = 2200;
@@ -42,12 +48,23 @@ export class Shouts {
     return this.shout(calls.flee.text_key, nowMs, quiet);
   }
 
+  /** R2.4: a word that has its moment (`callOfFight`): neither chance nor pause decides. Null = it has no such word. */
+  says(calls: MobPerson['calls'], call: VoiceCall, nowMs: number, quiet: boolean): Shout | null {
+    const words = [...(calls?.fight ?? []), calls?.flee, calls?.end];
+    const one = words.find((word) => word && voiceCallOf(word.text_key)?.call === call);
+    if (!one) return null;
+    // Last words cut off the word before; there is no other time for them.
+    if (call === 'end') this.voiceMs = Number.NEGATIVE_INFINITY;
+    return this.shout(one.text_key, nowMs, quiet);
+  }
+
   /** What these people may shout, to be loaded ahead. */
   clipsOf(calls: MobPerson['calls']): string[] {
     if (!calls) return [];
     const { clips } = this.options;
-    return [...calls.fight, ...(calls.flee ? [calls.flee] : [])].flatMap(({ text_key }) =>
-      Object.hasOwn(clips, text_key) ? [clips[text_key]!] : [],
+    const { end, fight, flee } = calls;
+    return [...fight, flee, end].flatMap((word) =>
+      word && Object.hasOwn(clips, word.text_key) ? [clips[word.text_key]!] : [],
     );
   }
 
@@ -57,5 +74,28 @@ export class Shouts {
     const speaks = !quiet && nowMs - this.voiceMs >= SHOUT_MS && Object.hasOwn(clips, textKey);
     if (speaks) this.voiceMs = nowMs;
     return { textKey, clip: speaks ? clips[textKey]! : null };
+  }
+}
+
+/**
+ * R2.4: what the creature of a private fight says and when: at its beginning, with every phase, when the pauses get shorter or its cast
+ * was broken, and as its last words. Null = nothing.
+ */
+export function callOfFight(
+  change: EncounterChange | 'broken',
+  { phase, phases }: { readonly phase: number; readonly phases: number },
+): VoiceCall | null {
+  switch (change) {
+    case 'began':
+      return 'call2';
+    case 'phase':
+      return phase === phases ? 'call4' : 'call1';
+    case 'hurried':
+    case 'broken':
+      return 'call3';
+    case 'won':
+      return 'end';
+    default:
+      return null;
   }
 }

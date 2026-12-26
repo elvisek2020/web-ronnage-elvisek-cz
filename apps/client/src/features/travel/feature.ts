@@ -12,6 +12,7 @@ import {
 } from '../../net/world-messages';
 import { createWorldTravel } from '../../ui/travel';
 import { AREA_FADE_MS } from '../../ui/world-loading';
+import { PORTALS } from '../portals/public';
 import { TRAVEL } from './public';
 
 export const travelFeature = defineClientFeature({
@@ -41,6 +42,7 @@ export const travelFeature = defineClientFeature({
       openMap: () => map.toggle(),
       announceDiscovery: (name) => quests.announceDiscovery(name),
       questGoal: (from) => quests.goalFrom(from),
+      portalNameKey: (id) => ctx.find(PORTALS)?.nameKeyOf(id) ?? null,
       selfPose: () => me.pose(),
       mapKey: () => ctx.keyText('map') ?? t('ui.keybind.unbound'),
       effects: {
@@ -72,6 +74,13 @@ export const travelFeature = defineClientFeature({
           // The message also comes after every `self` and only for its cooldown.
           if (calls || calling) world?.setTravelling(calls ? message.castMs : null);
           calling = calls;
+          // R2.4: the arch itself answers, too; a message without `portal` ends that as well.
+          ctx
+            .find(PORTALS)
+            ?.channel(
+              message.portal === true ? message : { ...message, to: null },
+              performance.now(),
+            );
         }),
         travel_rejected: on(toTravelRejected, (message) => travel.travelRejected(message)),
         gm_result: on(toAdminGmResult, (message) => travel.staffResult(message)),

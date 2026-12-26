@@ -3,6 +3,7 @@
  */
 import type { Skill } from '@ronnage/content-schema';
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
+import { mayMeet } from '../aoi';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
 import { aimMark, endTraps, isFairMark, layMark } from '../marks';
@@ -136,6 +137,8 @@ function resolveTarget(
   if (skill.target === 'ally' && (targetId === undefined || targetId === caster)) return caster;
   if (targetId === undefined) return SKILLS_ERRORS.no_target;
   if (!Number.isInteger(targetId) || !world.exists(targetId)) return SKILLS_ERRORS.not_found;
+  // R2.4: a private one of somebody else is not there at all.
+  if (!mayMeet(world, caster, targetId)) return SKILLS_ERRORS.not_found;
   const zone = world.get(caster, InZone)?.zoneId;
   if (
     !world.has(targetId, Health) ||
@@ -249,7 +252,7 @@ export function useSkill(
   }
   // 2. skill of the class / template
   const skill = Object.hasOwn(content.skills, skillId) ? content.skills[skillId] : undefined;
-  if (!skill || !listedSkillsOf(ctx, caster).includes(skillId)) {
+  if (!skill || !(options.led || listedSkillsOf(ctx, caster).includes(skillId))) {
     return reject(SKILLS_ERRORS.unknown_skill);
   }
   const player = world.has(caster, Player);
@@ -298,7 +301,8 @@ export function useSkill(
       : position.heading;
   const castMs = msOf(skill.cast_time_s);
   // R2.1: the place of a mark is fixed now.
-  const aim = skill.ground && aimMark(skill.ground, position, targetPosition, heading);
+  const middle = skill.ground?.at === 'near' ? (options.near ?? targetPosition) : targetPosition;
+  const aim = skill.ground && aimMark(skill.ground, position, middle, heading);
   if (aim && !isFairMark(ctx, caster, aim, castMs)) return reject(SKILLS_ERRORS.no_way_out);
   if (heading !== position.heading) {
     world.add(caster, Position, { x: position.x, z: position.z, heading });

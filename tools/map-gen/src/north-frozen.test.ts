@@ -26,12 +26,16 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * 11 m of the arch or 18 m of the two places of the boars (./join.test.ts asks for exactly that). Heights and biomes unchanged.
  * R2.3 (./camp-store.ts): `blocked`: 39 cells close under the wagons and goods at the west gate of the camp U Hlásky; with them open it
  * is the block of R2.2 again (./totems.test.ts). Ground, heights and biomes unchanged.
+ * R2.4 (./watch-top.ts, docs/milestones/R2.md §27.2): the top of Černá Hláska. `blocked`: 4 006 cells open within 20.8 m of (746, 600), 4 close under
+ * a trunk where the herd at its foot had lived (it moved 14 m, `SCATTER_THIN_CIRCLES`). `ground`: 1 011 m² of ash and paving instead of rock.
+ * `heights`: the plateau is even within 21 m, its crags begin over the next 4 m. Biomes unchanged. Everything else cell by cell as before:
+ * ./watch-top.test.ts closes the top again and gets the hashes of R2.3.
  */
 const NORTH_SHA256 = {
-  ground: '26596153ee6ac43eeda3d264fda2aa515536e6e0dff3e3a5500c319fe093bbf4',
+  ground: '2c90743d9372128166dc436ed5d7d933242942b562471d3efd71333c550e9855',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: 'f6faa0efdad4211d74687d23b39607761e74ea79ffc0eeaeedb1616ecbc87a1b',
-  heights: '4837a7b2b7d180ec42a1a4eabfceae2515eb3b4144770fa4ab866d5727c4de52',
+  blocked: '633165dc833e8aa1d2b271a490aeb59b48dac52ca93d09ea58527480027e751b',
+  heights: '57f6ebd7d82f0c3bc9242df9fde02c385f1ba1e7120b1c9bc0254cb9bb0eab0e',
 } as const;
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');

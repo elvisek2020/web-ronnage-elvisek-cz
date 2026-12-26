@@ -7,6 +7,7 @@
 /**
  * Metres, seen from the origin `x, z` of the mark: `circle` around it, `cone` (`deg` = whole opening) and `line` (`len`
  * forward, `w` across) along `heading`, `ring` between `inner` and `r`. Equal to `MarkShape` of @ronnage/content-schema.
+ * R2.4: a ring may reach over a whole arena; whoever wants to live runs into its middle.
  */
 export type GroundMarkShape =
   | { kind: 'circle'; r: number }

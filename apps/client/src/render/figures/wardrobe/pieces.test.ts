@@ -2,7 +2,15 @@ import { WEAR_SLOTS, type Wardrobe } from '@ronnage/content-schema';
 import { decodeWorn, encodeWorn } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { piecesFor } from './piece-store';
-import { piecesOf, piecesOfWorn, WORN_SLOTS, wornItemsOf, wornKey, type WornSlot } from './pieces';
+import {
+  piecesOf,
+  piecesOfWorn,
+  withoutHead,
+  WORN_SLOTS,
+  wornItemsOf,
+  wornKey,
+  type WornSlot,
+} from './pieces';
 import { hasContent, shippedCatalogs, shippedRegistry } from './shipped-fixture';
 
 const WARDEN = 'class.warden';
@@ -111,6 +119,21 @@ describe.skipIf(!hasContent)('from the clothes of a character to the models that
       expect(low('linen_hood,,,,')?.head).toBe(wardrobe.classes[MAGE]!.families.plain!.low.head);
     });
 
+    it('lets the lines of a whole set breathe, never those of a part of it (R2.4)', () => {
+      const breath = (text: string, classId = WARDEN) =>
+        piecesOfWorn(text, classId, wardrobe, items)?.breath;
+      const whole = 'keeper_helm,keeper_armor,keeper_leggings,keeper_gloves,keeper_boots';
+      expect(breath(whole)).toEqual(wardrobe.classes[WARDEN]!.families.keeper!.breath);
+      expect(breath(whole)!.high).toBeGreaterThan(1);
+      const robe = 'keeper_cowl,keeper_robe,keeper_leggings,keeper_gloves,keeper_boots';
+      expect(breath(robe, MAGE)).not.toBeNull();
+      // A bare or hidden head, one foreign piece, a whole set of a family without light.
+      expect(breath(withoutHead(whole))).toBeNull();
+      expect(breath(whole.replace('keeper_boots', 'beacon_boots'))).toBeNull();
+      expect(breath(whole.replaceAll('keeper', 'beacon'))).toBeNull();
+      expect(breath('')).toBeNull();
+    });
+
     it('has a key that says which models are drawn', () => {
       const key = (classId: string, items = {}) => wornKey(piecesOf(wardrobe, classId, items)!);
       expect(key(WARDEN)).toBe(key(WARDEN, worn('hands', 'item.work_gloves')));
@@ -125,7 +148,7 @@ describe.skipIf(!hasContent)('from the clothes of a character to the models that
       const armour = Object.values(items.items).filter(({ slot }) =>
         (WORN_SLOTS as readonly (string | null)[]).includes(slot),
       );
-      expect(armour).toHaveLength(61);
+      expect(armour).toHaveLength(68);
       for (const { id, slot } of armour) {
         expect(items.items[id]!.look, id).toBeDefined();
         const ids = { [slot!]: id };

@@ -17,11 +17,13 @@ import {
   type Scene,
 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { bowlBeside } from '../encounters/encounter-guide';
 import type { OpenQuestObject, QuestObjectRef } from '../quests/contracts';
 import type { PickCandidate } from '../util/targeting';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { registerNightLight } from './atmosphere';
 import { FADE_IN_S, fadeInProgress } from './fade-in';
+import { bowlHeldUntilMs } from './figures/ember-state';
 import { isPlateShown, type NameplateRef, type OwnedNameplateRef } from './nameplate-declutter';
 import { GLOW_OUT_S, QuestGlow, type GlowSource } from './quest-glow';
 import {
@@ -367,7 +369,9 @@ export class QuestObjects {
 
   private choose(self: Ground, nowMs: number, heightAt: HeightAt): void {
     const open = new Set(this.wanted.map(({ key }) => key));
-    const chosen = choosePoints(this.wanted, (key) => this.shown.has(key), self);
+    const held = nowMs < bowlHeldUntilMs();
+    const wanted = held ? this.wanted.filter(({ shape }) => shape !== 'fire_bowl') : this.wanted;
+    const chosen = choosePoints(wanted, (key) => this.shown.has(key), self);
     const keep = new Set(chosen.map(({ key }) => key));
     for (const [key, point] of this.shown) {
       if (point.goneS !== null) continue;
@@ -394,7 +398,9 @@ export class QuestObjects {
       2 * r,
       heightAt(x, z - r) - heightAt(x, z + r),
     ).normalize();
-    const anchor = questAnchorOf(wanted.ref.objectId);
+    const anchor =
+      questAnchorOf(wanted.ref.objectId) ??
+      (wanted.shape === 'fire_bowl' ? bowlBeside(wanted.ref) : null);
     const at = anchor
       ? {
           x: x + anchor.dx,

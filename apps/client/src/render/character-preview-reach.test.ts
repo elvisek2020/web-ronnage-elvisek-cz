@@ -40,7 +40,10 @@ describe.skipIf(!hasContent)('the figure inside its canvas', () => {
   async function reachOf(classId: string, body: string, weapon: string, offhand: string) {
     installFakeDocument();
     setWorldCover('build');
-    const family = /^item\.(guild|ashen|beacon|highland|ridge|lakeside)_/.exec(weapon)?.[1];
+    const family =
+      /^item\.(guild|ashen|beacon|highland|ridge|lakeside)_/.exec(weapon)?.[1] ??
+      // R2.4: the best weapons go with the last set, and nobody else wears a lighthouse on the head.
+      (weapon.startsWith('item.ninth_voice_') ? 'keeper' : undefined);
     const suffix = classId === 'class.warden' ? ['helm', 'armor'] : ['cowl', 'robe'];
     const worn = family ? `${family}_${suffix[0]},${family}_${suffix[1]},,,` : '';
     const look = resolveLook(

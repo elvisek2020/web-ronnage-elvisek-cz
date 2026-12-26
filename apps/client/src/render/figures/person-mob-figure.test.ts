@@ -11,6 +11,7 @@ import { SelectionRing } from '../selection';
 import { setWorldCover } from '../world-cover';
 import { characterClips } from './character-clips';
 import { loadCharacterAssets } from './character-figure';
+import { forgetEmbers, setEmber } from './ember-state';
 import { goneAtS } from './flight';
 import { forgetBeaten, runningAt, setBeatenBy, setFreeGround } from './free-ground';
 import { fightsWithSpells, fleesWhenBeaten, mobPersonLook, mobPersonOf } from './mob-person';
@@ -39,11 +40,13 @@ const BRANDER = person({
   defeat: 'fall',
 });
 
+const GUARDIAN = person({ scarf: undefined, defeat: 'fade' });
+
 describe.skipIf(!hasContent)('a creature that is a person', () => {
   const { render, items } = hasContent ? shippedCatalogs() : ({} as never);
   const catalog: RenderCatalog = {
     ...render,
-    people: { 'mob.stoker': STOKER, 'mob.brander': BRANDER },
+    people: { 'mob.stoker': STOKER, 'mob.brander': BRANDER, 'mob.guardian': GUARDIAN },
   };
   const rules = catalog.visuals?.characters.people?.flight;
   const lookOf = (of: MobPerson) => mobPersonLook(catalog, items, of, '#4a423c');
@@ -226,6 +229,49 @@ describe.skipIf(!hasContent)('a creature that is a person', () => {
     expect(mobs.position(40)?.smoke).toBeUndefined();
     expect(find(root(), 'character-model')?.parent?.visible).toBe(false);
     expect(find(root(), 'scarf')?.visible).toBe(false);
+  });
+
+  it('R2.4: whoever is made of fire kneels where it stands and goes out: no smoke, no flight, nothing left to click', () => {
+    const { mobs, frames, told, root, bodyAt } = world();
+    const { kneel_s: kneelS, out_s: outS } = catalog.visuals.characters.people!.fade!;
+    const fire = { templateId: 'mob.guardian' };
+    told(fire);
+    frames(0.5);
+    expect([...mobs.pickCandidates()]).toHaveLength(1);
+    told({ ...fire, dead: true, hpPct: 0 });
+    frames(kneelS);
+    expect(mobs.position(40)?.smoke).toBeUndefined();
+    expect(runningAt(40)).toBeNull();
+    expect(bodyAt()).toEqual({ x: 10, z: 20 });
+    const body = () => find(root(), 'character-model')?.parent?.visible;
+    expect(body()).toBe(true);
+    frames(outS + 0.3);
+    expect(body()).toBe(false);
+    expect([...mobs.pickCandidates()]).toEqual([]);
+    expect(ringShown(mobs.position(40))).toBe(false);
+    // Found like that: he is not there at all.
+    const late = world();
+    late.told({ ...fire, dead: true, hpPct: 0 });
+    late.frames(0.2);
+    expect(find(late.root(), 'character-model')?.parent?.visible).toBe(false);
+  });
+
+  it('R2.4: without the model (`low`) he goes down, too, when his cast is broken and at his end', () => {
+    const { mobs, frames, told } = world();
+    const fire = { templateId: 'mob.guardian' };
+    const tall = () => mobs.position(40)!.top;
+    told(fire);
+    frames(0.5);
+    const stands = tall();
+    setEmber(40, { kneelsUntilMs: 1000 + 500 + 1500 });
+    frames(1);
+    expect(tall()).toBeLessThan(stands - 0.2);
+    frames(1.5);
+    expect(tall()).toBeCloseTo(stands);
+    told({ ...fire, dead: true, hpPct: 0 });
+    frames(0.8);
+    expect(tall()).toBeLessThan(stands - 0.2);
+    forgetEmbers();
   });
 
   it('whoever falls lies there like a creature, and one that is alive again stands', () => {

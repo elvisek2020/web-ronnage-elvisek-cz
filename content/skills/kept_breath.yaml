@@ -1,0 +1,18 @@
+# R2.4: mark of mob.kept_flame: everything burns but one small circle near the player (the middle of the ring).
+id: skill.kept_breath
+name_key: skill.kept_breath.name
+desc_key: skill.kept_breath.desc
+icon: burst
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3.4
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: ring, inner: 4, r: 36 }
+  at: near
+  near_m: 9
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.45 }

@@ -30,7 +30,7 @@ v Kotvíně nesmí kreslit pomaleji než dřív.
 7. **Co kus mění na sousedech, říká jeho soubor** (`extras`: účes, vousy, délka róby). Vlasy pod kápí a pod čepicí jsou hotové sestřihy z pipeline, klient
    jen vybírá soubor. Tabulka směsí neexistuje.
 8. **Vlastní skupina načítání `wear`.** Není v prvním vstupu ani ve frontách na pozadí: stahuje se jen to, co má na sobě někdo na obrazovce, a vlastní postava
-   před vstupem. Jinak by každý stáhl oblečení všech (7,5 MB).
+   před vstupem. Jinak by každý stáhl oblečení všech (7,5 MB, od R2.4 8,1 MB).
 9. **Zdroj modelů je čistý JavaScript** v `tools/wardrobe` (`pnpm assets:wardrobe`, jen lokálně). Asi 10 000 řádků modelování se nepřepisuje do TypeScriptu: důkazem
    je, že dá tytéž bajty, jaké majitel schválil, ne typy. Je to vědomá výjimka jako `desktop/`.
 10. **Licence `LicenseRef-RonnAge-NC`:** povrchy vznikly z obrázků služby, jejíž tarif dovoluje jen nekomerční užití (ADR 0086).

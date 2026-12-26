@@ -11,7 +11,7 @@ import { createMetrics } from '../src/metrics';
 import type { AccountRole } from '../src/moderation/types';
 import { sunflowerPoint, ZoneBots } from '../src/rooms/zone-bots';
 import type { SocialMember } from '../src/rooms/zone-social';
-import { combatContent, COMBAT_ZONE } from './fixtures';
+import { combatContent, COMBAT_ZONE, compiledTestMap } from './fixtures';
 import { FakeBotsDirector, TEST_BOTS } from './support-bots';
 
 const ADMIN_AT = { x: 150, z: 150 };
@@ -26,6 +26,27 @@ const STONES = [
   { id: 'high', name_key: 'waystone.high', x: 230, z: 115 },
   { id: 'road', name_key: 'waystone.road', x: 100, z: 200 },
 ];
+
+/** R2.4: ground behind walls 4 m thick, inside the second region; only the portals lead there and back. */
+const APART = { x0: 220, x1: 250, z0: 104, z1: 126 };
+const isApart = ({ x, z }: { x: number; z: number }) =>
+  x >= APART.x0 && x < APART.x1 && z >= APART.z0 && z < APART.z1;
+const APART_MAP = compiledTestMap('map.test_apart', 300, 300, [
+  { x0: APART.x0 - 4, x1: APART.x1 + 4, z0: APART.z0 - 4, z1: APART.z0 },
+  { x0: APART.x0 - 4, x1: APART.x1 + 4, z0: APART.z1, z1: APART.z1 + 4 },
+  { x0: APART.x0 - 4, x1: APART.x0, z0: APART.z0, z1: APART.z1 },
+  { x0: APART.x1, x1: APART.x1 + 4, z0: APART.z0, z1: APART.z1 },
+]);
+const FOOT = { x: 180, z: 115 };
+const PORTALS = [
+  { id: 'up', at: { x: 184, z: 115 }, arrive: { x: 235, z: 115 } },
+  { id: 'down', at: { x: 240, z: 115 }, arrive: FOOT },
+].map((portal) => ({
+  ...portal,
+  name_key: `portal.${portal.id}.name`,
+  use_radius_m: 3,
+  channel_s: 3,
+}));
 
 let director: FakeBotsDirector;
 let bots: ZoneBots;
@@ -55,6 +76,11 @@ beforeEach(() => {
   nowMs = 1_000_000;
   level = 1;
   members = [member('Admin', 1)];
+  create();
+});
+
+/** `apart` = with the walled ground that only the portal leads to. */
+function create(apart = false): void {
   const content = combatContent();
   const zone = {
     ...COMBAT_ZONE,
@@ -66,11 +92,17 @@ beforeEach(() => {
       rect,
     })),
     waystones: STONES,
+    ...(apart ? { map: APART_MAP.id, portals: PORTALS } : {}),
   } as typeof COMBAT_ZONE;
   bots = new ZoneBots(
     {
       zoneId: COMBAT_ZONE.id,
-      content: { ...content, zones: { [COMBAT_ZONE.id]: zone }, bots: TEST_BOTS },
+      content: {
+        ...content,
+        maps: { [APART_MAP.id]: APART_MAP },
+        zones: { [COMBAT_ZONE.id]: zone },
+        bots: TEST_BOTS,
+      },
       director,
       metrics: createMetrics(),
       log: pino({ level: 'silent' }),
@@ -91,7 +123,7 @@ beforeEach(() => {
       isClosed: () => false,
     },
   );
-});
+}
 
 /** Bot of the next slot walks in at (10, 10) or where it was stored. */
 function enter(at = { x: 10, z: 10 }): EntityId {
@@ -251,6 +283,49 @@ describe('the life after a load test', () => {
     director.want({ mode: 'load', count: 9, place: 'none', anchor: null });
     enter(FAR);
     expect(placed).toEqual([]);
+  });
+});
+
+describe('ground only a portal leads to (R2.4)', () => {
+  const FAR_UP = { x: 235, z: 112 };
+  beforeEach(() => {
+    create(true);
+    director.chosen = { characterId: 'char-Admin', name: 'Admin' };
+  });
+
+  it('gets no bot from a load test, whether it spreads them or gathers them beside it', () => {
+    director.want(load('spread', 50));
+    for (let i = 0; i < 50; i++) enter();
+    expect(placed.length).toBeGreaterThan(45);
+    expect(placed.filter(isApart)).toEqual([]);
+    placed = [];
+    positions.set(1, FOOT);
+    director.want(load('gathered', 50));
+    positions.set(1, { x: 212, z: 115 });
+    tick(3);
+    expect(placed.length).toBeGreaterThan(45);
+    expect(placed.filter(isApart)).toEqual([]);
+  });
+
+  it('is no place to gather: with the character up there they wait where the way down ends', () => {
+    positions.set(1, FAR_UP);
+    director.want(load('gathered', 3));
+    enter();
+    tick();
+    expect(director.views.at(-1)?.anchor).toEqual(FOOT);
+    const [bot] = placed;
+    expect(Math.hypot(bot!.x - FOOT.x, bot!.z - FOOT.z)).toBeLessThanOrEqual(22);
+  });
+
+  it('lets no bot stay, whoever brought it there', () => {
+    level = 20;
+    director.want({ mode: 'life', count: 9, regions: [] });
+    const stored = enter(FAR_UP);
+    expect(placed).toEqual([{ entity: stored, ...FOOT }]);
+    positions.set(stored, FAR_UP);
+    tick(2);
+    expect(placed).toHaveLength(2);
+    expect(positions.get(stored)).toEqual(FOOT);
   });
 });
 

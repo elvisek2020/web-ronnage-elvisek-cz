@@ -1,4 +1,5 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
+import { mayMeet } from '../aoi';
 import { isStaggered } from '../effects';
 import { InZone, Position } from '../spatial';
 import { attackAfterCast, castingOf } from '../skills';
@@ -142,7 +143,7 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
       const p = world.require(other, Position);
       if (distance(position.x, position.z, p.x, p.z) > call.radius_m) continue;
       const mate = mobTemplateOf(world, content, other);
-      if (!mate || !isSameBand(template, mate)) continue;
+      if (!mate || !isSameBand(template, mate) || !mayMeet(world, other, source)) continue;
       engage(ctx, other, source, ['idle']);
     }
   });

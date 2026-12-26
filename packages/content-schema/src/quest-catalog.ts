@@ -8,6 +8,7 @@
  * The parts keep their content shapes on purpose: the pure functions of `@ronnage/shared` `quests.ts`
  * take the bundle part and this catalog alike, so server and client answer the same.
  */
+import type { Encounter } from './encounters';
 import type { DropTable, Mob, Zone, ZoneSpawn } from './schemas';
 import type { EventsContent } from './events';
 import type { ZoneMap } from './maps';
@@ -29,7 +30,7 @@ export interface QuestCatalog extends QuestsContent {
    * Quest or contract id → objective id → hints, best first. `kill`: at most 3 circles from the
    * spawns of the wanted mobs, those at the area a `visit` of the same stage asks for first, then many
    * mobs near the giver before few or distant ones; `deliver`: the same for mobs that drop the item
-   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first; `event`: the place of the step; empty = nothing to point at. The pairs of a band in
+   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first; `event`: the place of the step; `encounter`: where it begins; empty = nothing to point at. The pairs of a band in
    * one camp are one circle (R2.2). Every objective has an entry.
    */
   hints: Record<string, Record<string, QuestHint[]>>;
@@ -50,6 +51,8 @@ export interface QuestCatalogSource {
   drop_tables: Readonly<Record<string, DropTable>>;
   /** R2.3: places of the events an objective asks for. */
   events?: Pick<EventsContent, 'invasions' | 'chains'> | undefined;
+  /** R2.4: where a fight of one's own begins. */
+  encounters?: Readonly<Record<string, Encounter>> | undefined;
 }
 
 /** Builds the catalog from a (validated) bundle; null for a bundle without quests. */
@@ -192,6 +195,10 @@ function hintsOf(
       return raid
         ? [{ shape: 'circle', zone: raid.zone, ...raid.spawn.center, radius: raid.spawn.radius }]
         : [];
+    }
+    case 'encounter': {
+      const encounter = source.encounters?.[objective.encounter];
+      return encounter ? [{ shape: 'point', zone: encounter.zone, ...encounter.object.at }] : [];
     }
     case 'kill': {
       // „Prořeď smečku na dně Kotle“ next to „Sejdi do Popelného kotle“ means the pack down there.

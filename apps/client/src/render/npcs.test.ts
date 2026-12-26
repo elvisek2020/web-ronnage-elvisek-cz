@@ -319,6 +319,15 @@ describe('people of the world', () => {
     expect(shown()).toEqual([]);
   });
 
+  it('no mark shines through the rock from far below (R2.4)', () => {
+    people.setMarker('npc.radim', 'side');
+    const self = { x: 10, z: 65 };
+    step(self);
+    expect(shown()).toEqual([PICK_IDS.person.id(0)]);
+    people.update(0.016, 0, (_, z) => (z > 30 ? 40 : 0), self, self);
+    expect(shown()).toEqual([]);
+  });
+
   it('keeps the marks of people that come later (M6.1)', () => {
     people.setMarker('npc.radim', 'side');
     people.setPeople([...PEOPLE]);

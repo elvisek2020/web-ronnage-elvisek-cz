@@ -1,6 +1,6 @@
 Pack: painted item and skill icons of RonnAge
 Author: RonnAge (own work of the project, not a download)
-Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2 and the scarf of the folder r22 on 2026-12-25; generated for this
+Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2, the scarf of the folder r22 and the seven of the folder r24 on 2026-12-25; generated for this
   project with OpenArt (https://openart.ai/) on the project owner's account, then
   cut out and scaled to 128 x 128 px PNG
 License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
@@ -168,6 +168,13 @@ sha256: 55624e1c8d79512685a58d22bb9724a57c12e5a0be9c48c02aa29121455678d3  r2/sna
 sha256: 0aa8bbe910dfae26ae499c2ea4f7c1499a0349963082e8efc9aa7adee81bc4a7  r2/sweep.png
 sha256: 95c0c9fb8b4c95f23f578fa9eeec39f6413f39f43488773f129f47713c2155b2  r22/sooty_scarf.png
 sha256: 2c6a834340c471a1d007274677aa03ce401b61a37e8071c644147da70b60fa55  r23/turquoise_ember.png
+sha256: 1f7e3e1a34db6635e8a11dbb5112c8eefb4c6a2274f835f4f8dc4fb2de5d109d  r24/keeper_armor.png
+sha256: 8aaa322c19f5897337e260254bfe9aa5669ecfd1cdd23908cffd9ccad90ec379  r24/keeper_boots.png
+sha256: 70dda4fc459663b4f62c3b0a4693f91a0dfa0dac9a7bac66ae39d1cfdeacd693  r24/keeper_cowl.png
+sha256: c225963f7ecebe2be8c56be6f799ba36968ac91d4be1bee97ac0bd9fc87c22de  r24/keeper_gloves.png
+sha256: 62014865f24c867aba2230e61508631c04100ad29a710907aec709156321951d  r24/keeper_helm.png
+sha256: 11d304036fa102966f13925487071e03bbe801f1002b2e93bee7558eb941c39b  r24/keeper_leggings.png
+sha256: f534ea47f00ce2698fc2cc6e2698bcb5c09a7bdc2108a51360e5d171f018eeef  r24/keeper_robe.png
 sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6  skills/_attack_cast.png
 sha256: c27f9d872443658ceb00dd635fa380b833373f0776151699baa8695fe016c906  skills/_attack_melee.png
 sha256: 320154257e72996ef02ed151de3344eb141b388a5964d1cb75848c7ae78f49a7  skills/_sit.png

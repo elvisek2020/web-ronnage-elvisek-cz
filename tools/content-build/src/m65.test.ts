@@ -477,7 +477,7 @@ describe('spoken greetings (M6.5)', () => {
   it('are one unbroken piece of the text on the screen', async () => {
     const bundle = await bundleOf([]);
     expect(bundle.voices).toMatchObject({ rules: { repeat_s: 60, keep_clips: 12 } });
-    expect(Object.keys(bundle.voices!.lines)).toHaveLength(146 + 6 + 10); // R2.2: two people of chapter 7 and the shouts of the Popeláři
+    expect(Object.keys(bundle.voices!.lines)).toHaveLength(146 + 6 + 10 + 5 + 7); // R2.2: two people of chapter 7 and the shouts of the Popeláři; R2.4: what the guardian says
     const key = 'npc_text.smith_radim.again';
     expect(bundle.i18n.cs[key]).toBe('Kovadlina je teplá. Co to bude?');
     expect(await say(key, 'Kovadlina je teplá. Co to bude?')).toEqual([]);

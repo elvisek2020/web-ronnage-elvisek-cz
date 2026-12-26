@@ -16,6 +16,7 @@ import {
   questModelGeometry,
   questShapeOf,
 } from './quest-models';
+import { holdBowl } from './figures/ember-state';
 import { MAX_SHOWN, QuestObjects } from './quest-objects';
 import { attachQuestWorld, QUEST_MOMENTS, type QuestWorldHost } from './quest-world';
 import { markScale, MARK_FAR_SCALE } from './quest-marks';
@@ -83,6 +84,30 @@ describe('quest models', () => {
   it('has nine different signs', () => {
     expect(new Set(RUNE_SIGNS.map((sign) => JSON.stringify(sign))).size).toBe(9);
   });
+});
+
+it('R2.4: what goes into the bowl waits until the last words of the guardian are over', () => {
+  const objects = new QuestObjects(new Scene(), {
+    registry: NO_FILES,
+    models: false,
+    reducedMotion: false,
+  });
+  const at = { x: 9, z: 10 };
+  const points = [{ x: 10, z: 10, index: 0 }];
+  objects.setObjects([
+    thing({ objectId: 'three_things', model: 'fire_bowl', points }),
+    thing({ points: [{ x: 14, z: 10, index: 0 }] }),
+  ]);
+  const near = (nowMs: number) => {
+    objects.update(1, nowMs, flat, at, () => null);
+    return objects.nearest(at, 20)?.objectId;
+  };
+  holdBowl(5000);
+  expect(near(1000)).toBe('wild_thyme');
+  expect(near(4900)).toBe('wild_thyme');
+  expect(near(5100)).toBe('three_things');
+  holdBowl(0);
+  objects.dispose();
 });
 
 describe('quest marks', () => {

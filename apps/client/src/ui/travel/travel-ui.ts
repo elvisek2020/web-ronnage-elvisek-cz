@@ -43,7 +43,9 @@ export interface TravelUi {
   readonly elements: HTMLElement[];
   showPanel(view: TravelPanelView | null): void;
   /** Channel bar: start (remaining of total ms) or hide (null). */
-  showChannel(channel: { name: string; remainingMs: number; totalMs: number } | null): void;
+  showChannel(
+    channel: { name: string; portal: boolean; remainingMs: number; totalMs: number } | null,
+  ): void;
   /** Short flash of the whole screen (arrival). */
   flash(): void;
   toast(view: DiscoveryToastView): void;
@@ -322,7 +324,8 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
       }
       channel.hidden = false;
       veil.classList.add('travel-veil--channel');
-      label.textContent = t('ui.travel.channel', { name: next.name });
+      const words = next.portal ? 'ui.portal.channel' : 'ui.travel.channel';
+      label.textContent = t(words, { name: next.name });
       const start = next.totalMs > 0 ? 1 - next.remainingMs / next.totalMs : 1;
       fill.style.transition = 'none';
       fill.style.transform = `scaleX(${start.toFixed(4)})`;

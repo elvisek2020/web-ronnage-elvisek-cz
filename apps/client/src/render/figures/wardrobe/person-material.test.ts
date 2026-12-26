@@ -55,6 +55,16 @@ describe('personShader', () => {
     expect([...places].sort((a, b) => a - b)).toEqual(places);
   });
 
+  it('lights the glowing lines by a factor of the figure (R2.4)', () => {
+    expect(shader.fragmentShader).toContain('uniform float uGlow;');
+    expect(shader.fragmentShader).toContain('armourGlow * diffuseColor.rgb * 2.4 * uGlow;');
+    const person = createPersonMaterial(new Texture(), null);
+    const { uniforms } = compiled(person);
+    expect(uniforms.uGlow!.value).toBe(1);
+    person.setGlow(1.6);
+    expect(uniforms.uGlow!.value).toBe(1.6);
+  });
+
   it('draws clothes from outside only, although heads need both sides', () => {
     expect(shader.fragmentShader).toContain('if (vTone < 1.5 && !gl_FrontFacing) discard;');
   });

@@ -164,7 +164,10 @@ describe('checkContent edge cases', () => {
     // M6.2: with the spawn point blocked, nothing is reachable any more (world rules report the
     // waystones, respawn points and discoveries too); count only the classic zone <-> map issues.
     const issues = (await issuesOf(await contentWith('zones/greenhollow.yaml', blocked))).filter(
-      (issue) => !/reachable/.test(issue.message),
+      // R2.4: nor can anybody come near a portal or stand at the fire of an encounter.
+      ({ file, message }) =>
+        !/reachable|nobody can come near|no portal without/.test(message) &&
+        !file.startsWith('encounters/'),
     );
     const at = (path: string) =>
       issues.filter((issue) => issue.path === path).map((i) => i.message);

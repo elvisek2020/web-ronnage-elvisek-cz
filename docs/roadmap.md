@@ -4,7 +4,7 @@ Návrh pořadí dalších milníků (prosinec 2026). Hotové jsou M0–M4, M4.1�
 včetně druhé části P1.2, M4.16, M5, M5.1, M7 a M6.2. M4.6 a M4.7 vyšly společně s protokolem v7. M4.8 (ovládání myší
 a sezení) s klientskou dávkou M4.8.1 (běh 9 m/s, skrytí chatu, panel „O hře“, koule životů
 a many s lištou akcí), P1.2 (ohlášená údržba a telemetrie), M5 (kořist, inventář, výstroj
-a účetní kniha), M7 (dovednosti, efekty a nastavitelná lišta akcí) a M5.1 (události lite) vyšly 22. 12. 2026 ve společném nočním vydání 20261222.0536 s protokolem v9 (jedno zvýšení z produkční v7, vývojová v8 z M4.8 se nevydala). Vydání 20261222.1937 (22. 12. 2026) přineslo společně dávku M4.9 podle přání hráčů po nočním vydání (vsedě nejdřív vstát, nápis „Odpočíváš“ nad postavou, runové ukazatele životů a many, lišta akcí s 10 pozicemi, širší kniha dovedností, až tři postavy na účet; sama protokol ani databázi nemění), M4.10 (automatické sbírání kořisti, 15s kořist, předměty na liště, správcovské menu), M4.11 (HUD v2 s vodorovnými ukazateli, záložky nastavení, mazání postav), M4.12 („Správa hry“ 2: větší okno, jednotná tlačítka, hlášení chyb ve hře, ban a unban ze hry pro GM i admina) a M6.2 (větší svět: jedna zóna 1 × 1 km, cestovní kameny, objevy a atlas světa); vyšly s protokolem v10, obsahem formátu 11 a migracemi `0011_m4_10_hotbar_items`, `0012_m6_2_discovery` a `0013_m4_11_character_delete`. Další krok je **M6.2.1 – vizuální průchod** (§2). M4.3 (grafika a vzhled postavy) je hotová, v produkci běží jedna zóna Lipovské pomezí (1 × 1 km). Pořadí určuje
+a účetní kniha), M7 (dovednosti, efekty a nastavitelná lišta akcí) a M5.1 (události lite) vyšly 22. 12. 2026 ve společném nočním vydání 20261222.0536 s protokolem v9 (jedno zvýšení z produkční v7, vývojová v8 z M4.8 se nevydala). Vydání 20261222.1937 (22. 12. 2026) přineslo společně dávku M4.9 podle přání hráčů po nočním vydání (vsedě nejdřív vstát, nápis „Odpočíváš“ nad postavou, runové ukazatele životů a many, lišta akcí s 10 pozicemi, širší kniha dovedností, až tři postavy na účet; sama protokol ani databázi nemění), M4.10 (automatické sbírání kořisti, 15s kořist, předměty na liště, správcovské menu), M4.11 (HUD v2 s vodorovnými ukazateli, záložky nastavení, mazání postav), M4.12 („Správa hry“ 2: větší okno, jednotná tlačítka, hlášení chyb ve hře, ban a unban ze hry pro GM i admina) a M6.2 (větší svět: jedna zóna 1 × 1 km, cestovní kameny, objevy a atlas světa); vyšly s protokolem v10, obsahem formátu 11 a migracemi `0011_m4_10_hotbar_items`, `0012_m6_2_discovery` a `0013_m4_11_character_delete`. Co přijde po R2, říká §2 („Po R2“). M4.3 (grafika a vzhled postavy) je hotová, v produkci běží jedna zóna Lipovské pomezí (1 × 1 km). Pořadí určuje
 **hodnota pro hráčstvo ÷ úsilí a riziko**. Nejdřív jdou levné výhry v orientaci a ovládání, potom
 sociální základ (chat), MVP podle PRD (M5, M7, M6) a nakonec obsah, který na nich stojí (úkoly,
 události, větší svět). Bumpy protokolu se sdružují, **nejvýš jeden na milník**, protože každý
@@ -387,9 +387,22 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 - **Proč:** mezi 9. a 20. úrovní nepřibude žádná dovednost a silný tvor se od slabého liší jen čísly. Vlastník souhlasil s dvanácti dovednostmi,
   ohlášenými útoky a druhou stránkou lišty na `Shift` (25. 12. 2026).
 - **Čtyři vydání** ([spec](milestones/R2.md)): R2.1 souboje, R2.2 lidští nepřátelé, R2.3 řetěz událostí, R2.4 vrchol Hlásky.
-- **Stav:** R2.1 vydáno 20261225.2330, R2.2 vydáno 20261226.0230, R2.3 vydáno 20261226.0730 (migrace `0020_r2_3_event_chain`). Hotové jsou dvě stránky lišty, útoky ohlášené
-  na zemi, přerušení, štít, pasti, dovednosti 10. až 20. úrovně obou tříd, tábory Popelářů, začátek 7. kapitoly a řetěz událostí „Cizí oheň“ ([ADR 0089](adr/0089-event-chains.md)).
-- **Další:** R2.4 vrchol Hlásky se strážcem. Dostane místo druhé zakázky na Ignácově tabuli a tyrkysové uhlíky z R2.3 získají smysl (výměna).
+- **Stav:** hotové celé. R2.1 vydáno 20261225.2330, R2.2 vydáno 20261226.0230, R2.3 vydáno 20261226.0730 (migrace `0020_r2_3_event_chain`), R2.4 vydáno 20261226.1030. Přibyly dvě stránky lišty, útoky ohlášené
+  na zemi, přerušení, štít, pasti, dovednosti 10. až 20. úrovně obou tříd, tábory Popelářů, řetěz událostí „Cizí oheň“ ([ADR 0089](adr/0089-event-chains.md)), oblouky na vrchol Hlásky
+  ([ADR 0091](adr/0091-portals.md)), vlastní strážce ([ADR 0090](adr/0090-private-fights.md)), celá 7. kapitola a sada posledního strážce ([ADR 0092](adr/0092-gear-sets.md)).
+- **Zůstalo stranou:** druhé namluvené pozdravy (`again2`), rozhovor o ně neumí požádat. Metriky řetězu, soubojů a oblouků nemají panel v Grafaně.
+
+### Po R2
+
+Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne:
+
+1. **Zkouška na úrovni 20:** dvě větve na povolání a využití SP (z M11).
+2. **Příliv I a Příliv II:** nové kraje na jihu, ve druhém díle vylepšování výbavy (z M8). Předtím změřit tik: zóna má 1 488 tvorů z nejvýš 1 490.
+3. **Dřímající Výheň** a návrat do starých krajů se srovnanou úrovní (M8.1).
+4. **Podvěží:** první oddělené místo (M10), po něm družina (M8) a další kraje (M11).
+5. Úrovně 31–40 až potom.
+
+Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assetům zbývá 1,4 MB ze 40, hlasům 0,27 MB z 5: nové kraje potřebují nejdřív rozhodnutí o rozpočtu.
 
 ### M6.6 Hostinec a úspěchy (návrh)
 
@@ -573,9 +586,9 @@ nové se vloží v tomto pořadí.
 | M10/M11 | více zón s přechody, svitek návratu, mlha mapy na serveru (návrh) | přechod do 2. zóny a zpět bez duplikace | plán |
 | M6.4 | pobřeží v celé šířce: Slaniska, Vraní útesy, Hraniční vrchy místo zdi, mosty a palisády jako na obraze | pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`) | hotovo, vydáno ve verzi 20261224.0700 |
 | M6.5 | truhla postavy a společná truhla účtu, viditelná zbroj, stráže a lidé na cestách, namluvené pozdravy | dvě postavy jednoho účtu si předají věc přes společnou truhlu (E2E `chest`), `inventory verify` bez nesouladu | hotovo, vydáno ve verzi 20261225.1100, [spec](milestones/M6.5.md) |
-| R2 | souboje: ohlášené útoky na zemi, přerušení, dvanáct dovedností 10.–20. úrovně, druhá stránka lišty; pak lidští nepřátelé, řetěz událostí a vrchol Hlásky | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms | R2.1, R2.2 a R2.3 vydané, další je R2.4, [spec](milestones/R2.md) |
+| R2 | souboje: ohlášené útoky na zemi, přerušení, dvanáct dovedností 10.–20. úrovně, druhá stránka lišty; pak lidští nepřátelé, řetěz událostí a vrchol Hlásky | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms | hotovo, vydané celé, [spec](milestones/R2.md) |
 | M6.6 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
-| M6.7 ★ | ovládání prsty na iPadu: tlačítka u palců, podržení, velká místa v oknech, klávesnice, texty bez kláves | celá hra na iPadu bez klávesnice, na počítači beze změny (záznamy a obrázky) | hotové bez dráhy C (okna), nevydáno, [spec](milestones/M6.7.md) |
+| M6.7 ★ | ovládání prsty na iPadu: tlačítka u palců, podržení, velká místa v oknech, klávesnice, texty bez kláves | celá hra na iPadu bez klávesnice, na počítači beze změny (záznamy a obrázky) | hotovo, vydáno ve verzi 20261225.2030, [spec](milestones/M6.7.md) |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

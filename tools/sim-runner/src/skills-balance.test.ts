@@ -140,7 +140,7 @@ it('a shield is worth a fifth of the health of a warden and two fifths of that o
       slot: `equip:${item.slot!}`,
       itemId: item.id,
     }));
-    const bonus = gearBonusOf(worn, content.items);
+    const bonus = gearBonusOf(worn, content.items, content.sets);
     const stats = derivePlayerStats(content.classes[classId]!, level, content.balance, bonus);
     const effects = content.classes[classId]!.skills.flatMap((id) => content.skills[id]!.effects);
     const effect = effects.find((one) => one.kind === 'shield')!;

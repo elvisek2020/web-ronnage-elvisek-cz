@@ -10,7 +10,14 @@
  * `ApplyOptions.chestSlots` (`applyChestOps` of chest.ts), so everything else keeps to one inventory.
  * The same strings are the DB column `item_instance.slot` and the wire format (@ronnage/protocol).
  */
-import { EQUIP_SLOTS, type EquipSlot, type Item } from '@ronnage/content-schema';
+import {
+  EQUIP_SLOTS,
+  type EquipSlot,
+  type GearSet,
+  type Item,
+  type ItemStats,
+} from '@ronnage/content-schema';
+import { setBonusOf } from './gear-sets';
 
 /** A slot key string (`bag:3`, `equip:right_hand`, `chest:7`); validate with `parseSlotKey`. */
 export type SlotKey = string;
@@ -473,17 +480,16 @@ export const ZERO_GEAR: Readonly<GearBonus> = Object.freeze({
 
 /**
  * Sums the `stats` of the items in `equip:*` places (bag places are ignored, unknown item ids
- * count as nothing).
+ * count as nothing) and what sets of them add (R2.4). `sets` = the bundle part, undefined for a content
+ * without one: nobody may forget it, so it has no default.
  */
 export function gearBonusOf(
   items: readonly Pick<InventoryItem, 'slot' | 'itemId'>[],
   catalog: Readonly<Record<string, Pick<Item, 'stats'>>>,
+  sets: readonly GearSet[] | undefined,
 ): GearBonus {
   const bonus: GearBonus = { ...ZERO_GEAR };
-  for (const item of items) {
-    if (!isEquipSlotKey(item.slot) || !Object.hasOwn(catalog, item.itemId)) continue;
-    const stats = catalog[item.itemId]?.stats;
-    if (!stats) continue;
+  const add = (stats: ItemStats) => {
     bonus.patk += stats.patk ?? 0;
     bonus.pdef += stats.pdef ?? 0;
     bonus.matk += stats.matk ?? 0;
@@ -491,7 +497,18 @@ export function gearBonusOf(
     bonus.atkSpeedPct += stats.atk_speed_pct ?? 0;
     bonus.maxHp += stats.max_hp ?? 0;
     bonus.maxMp += stats.max_mp ?? 0;
+  };
+  const worn = items.filter(
+    ({ slot, itemId }) => isEquipSlotKey(slot) && Object.hasOwn(catalog, itemId),
+  );
+  for (const { itemId } of worn) {
+    const stats = catalog[itemId]?.stats;
+    if (stats) add(stats);
   }
+  setBonusOf(
+    worn.map(({ itemId }) => itemId),
+    sets,
+  ).forEach(add);
   return bonus;
 }
 

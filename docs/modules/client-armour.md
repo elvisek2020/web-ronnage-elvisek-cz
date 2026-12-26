@@ -30,11 +30,12 @@ nasazené předměty + třída ─► pieces.ts ─► piece-store.ts ─► wor
 | `dressed-body.ts`                   | kostra a síť oblečené postavy, klíč tvaru `dressKey`                                           |
 | `dressed-character.ts`              | celá postava: síť, věci v rukou, stíny, klipy                                                  |
 | `armour-material.ts`                | lesk, odraz oblohy a záře z alfy atlasu (zbroje i zbraně)                                      |
+| `breath.ts`                         | dýchání linek na postavě s celou sadou (R2.4), čistý výpočet jasu                              |
 | `gear-skin.ts`                      | model zbraně s atlasem ze svého úchytu a lineárními barvami                                    |
 | `frame-queue.ts`                    | jedna úloha za snímek, pod načítací obrazovkou všechny naráz                                   |
 | `shipped-fixture.ts`                | jen pro testy: skutečné soubory z `public/` a obsah z `content/dist`                           |
 
-Obsah: předmět nese rodinu (`look` u 61 kusů pěti slotů) nebo vlastní model (`visual` u 43 věcí do rukou),
+Obsah: předmět nese rodinu (`look` u 68 kusů pěti slotů) nebo vlastní model (`visual` u 43 věcí do rukou),
 `content/visuals/wardrobe.yaml` (`visuals.wardrobe`, nepovinná část, schéma `packages/content-schema/src/wardrobe.ts`) říká, který soubor a atlas
 rodinu kreslí na které třídě, a barvy pro `low`. Nový kus staré rodiny = jen `look`; nová rodina = sada z `tools/wardrobe`, záznam ve `wardrobe.yaml`.
 
@@ -58,7 +59,7 @@ simulace, ještě před prvním odesláním stavu. Nikdo tedy postavu neuvidí s
 **První snímek:** `preloadFirstEntry(settings, character)` a `prefetchWorldWhenIdle(settings, character)` načtou i vlastní postavu (`trackOwnFigure`) týmž
 kódem, kterým ji pak staví svět, takže po `self` už nic nestahuje. Obojí i lobby bere postavu z `ownCharacterOf` (`render/figures/own-character.ts`), bez `gear` se načte oblečení třídy.
 Přednačtení v lobby patří postavě, která právě stojí na plošině (`onShown`), ne první v seznamu.
-Skupina `wear` nesmí do žádné fronty na pozadí (`prefetchQuietly`), stáhla by oblečení všech (7,5 MB).
+Skupina `wear` nesmí do žádné fronty na pozadí (`prefetchQuietly`), stáhla by oblečení všech (8,1 MB).
 
 **`low`:** žádné modely ani zbraně. Procedurální postava má trup z 85 % v barvě látky rodiny na hrudi (`low.cloth`, zbytek barva třídy, míchá se
 v sRGB; s menším podílem modrá zbroj oranžového strážce zfialoví), ramena `low.trim`, a kdo má něco na hlavě, čepičku `low.head`.
@@ -82,6 +83,24 @@ nejdražší třídy do rozpočtu. Třída bez šatníku (nová, jen z YAML) nos
   Ve světě se nepoužívá. Že se do okna vejde každá zbraň, štít a hůl na obou tělech, měří `character-preview-reach.test.ts` na skutečných modelech.
 - **Lobby:** vybraná postava má na sobě své věci (`characterSubjectOf`), i se skrytou přilbou, i když nastavení z účtu dorazí až po otevření lobby (obrazovka sleduje `settings`). **Nová postava** (`newCharacterSubject`) má prosté oblečení a zbraň třídy, ale nikdy
   čepici ani kápi: zakryly by účes, který se právě vybírá. Že jinak ukazuje přesně to, s čím třída začíná, hlídá `lobby-model.test.ts` nad skutečným obsahem.
+
+## Výstroj posledního strážce (R2.4, rodina `keeper`)
+
+Podle návrhu „Hlídač majáku“, který vybral majitel: hranatá břidlicová ocel ve vrstvách, tyrkysová linka na každé hlavní hraně, plamen majáku na prsou a plášť přes levé rameno.
+Strážce nese maják i na přilbě, mág má kápi, lamely na pravém rameni a čepele oceli od pasu. Důvody drží [ADR 0092](../adr/0092-gear-sets.md).
+
+- **Žádná nová buňka atlasu.** Plechy a látka jsou `steel`, `cloth`, `silk` a `mail` v barvách rodiny. Linky, plamen, kosočtverec i okna majáku jsou tvar s jedním bodem buňky `ember`:
+  hrana plátu má k tomu volbu `edge.cell` (`tools/wardrobe/lib/plate.js`), linka přes hotový plát je `emblem` s obrysem `band` (`clothes/lines.js`).
+  Kdo přidá linku, ať drží `max` do 0,06 m a `gap` aspoň 4 mm, jinak se v lomu plátu ztratí. Znak doprostřed látky patří o vlásek vedle (`at` 0,07°): bod přesně na švu dvou
+  trojúhelníků nenajde ani jeden a propadne se pod látku.
+- **Vrstvy se musí krýt i v pohybu a ve směsi.** Plášť mága je nad levým rukávem o 6 cm dál než jinde, pláty na stehnech strážce jsou tenké, aby je zakryl krátký kabát jiné rodiny. Hlídají
+  `keeper-lines.test.ts` (linky a plášť) a `short-skirt.test.ts` (pět kabátů v úderu).
+- **Znak s plamenem je plochý kotouč** (`clothes/boss.js`): `restOn` ho položí těsně před nejvyšší místo pod ním, takže jím na žádném těle nic neproleze.
+- **Přilba je otevřená** (`hair: 'none'`, vousy zůstávají), obličej nezakrývá nic. Maják sahá asi 20 cm nad hlavu; že se vejde do okna i lobby, měří `character-preview-reach.test.ts`.
+- **Dýchání:** `breath { period_s, low, high }` u rodiny ve `wardrobe.yaml`. Když je všech pět kusů z jedné takové rodiny (`WornPieces.breath`), mění se `uGlow` v materiálu postavy
+  při každém `steady()`, i u cizích lidí, protože stačí `worn`. S `prefers-reduced-motion` svítí stejnoměrně uprostřed, na `low` linky nejsou. Kdo má skrytou přilbu, má
+  pro ostatní i pro sebe čtyři kusy a nedýchá; bonus mu platí dál.
+- Atlas mága narostl o 8,7 kB (mág poprvé potřebuje i zbytek buňky oceli), atlas strážce a všech dvacet starších sad jsou bajt po bajtu stejné.
 
 ## Pravidla
 
@@ -176,7 +195,7 @@ bylo v `lobby`, jinak se okolí nezměnilo.
 - Od vstupu po obraz: `preload.test.ts` (nová postava obou tříd a těl, se skrytou přilbou i bez, bere skutečné soubory: po `self` ani jeden požadavek navíc),
   `worn-figure.test.ts` (změněný kus, neznámé a nesmyslné texty, vlastní přilba), `figure-subject.test.ts`, `features/look/feature.test.ts`; na serveru `zone-room-worn.test.ts`,
   `character-gear.test.ts` a scéna `clothes` v záznamu.
-- Testy: `render/figures/wardrobe/*.test.ts` a `character-gear.test.ts`. Všech 61 kusů × 2 třídy × 2 těla, každá směs hlavy a trupu; spojená síť stojí v ohnuté póze do 0,1 mm
+- Testy: `render/figures/wardrobe/*.test.ts` a `character-gear.test.ts`. Všech 68 kusů × 2 třídy × 2 těla, každá směs hlavy a trupu; spojená síť stojí v ohnuté póze do 0,1 mm
   tam, kde by stály jednotlivé kusy; podržení starého oblečení; 200 lidí, kteří přijdou, převléknou se a odejdou, po sobě nic nenechá.
 - Pohledem: režim fotografie s `worn=`, `weapon=`, `offhand=` a `crowd=` ([client-photo-mode.md](client-photo-mode.md)). Ve vývojovém serveru drží
   `__ronnagePhotoDebug` i `figures` pro měření příchodů a paměti (`upsert` se změněným `worn` postavu převlékne).

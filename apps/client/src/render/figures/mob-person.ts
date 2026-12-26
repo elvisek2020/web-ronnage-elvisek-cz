@@ -18,6 +18,16 @@ export const fleesWhenBeaten = (catalog: RenderCatalog | null, templateId: strin
   mobPersonOf(catalog, templateId)?.defeat === 'flee' &&
   catalog?.visuals.characters.people !== undefined;
 
+/** R2.4: how it goes when it is beaten, for the words of the target frame; null = it lies there like every creature. */
+export const goesHow = (
+  catalog: RenderCatalog | null,
+  templateId: string,
+): 'flees' | 'fades' | null => {
+  if (fleesWhenBeaten(catalog, templateId)) return 'flees';
+  const fades = mobPersonOf(catalog, templateId)?.defeat === 'fade';
+  return fades && catalog?.visuals.characters.people?.fade ? 'fades' : null;
+};
+
 /** Whoever strikes with spells lets something fly, everybody else swings what it holds. */
 export const fightsWithSpells = (catalog: RenderCatalog | null, person: MobPerson): boolean =>
   !!catalog &&
@@ -28,6 +38,7 @@ export const fightsWithSpells = (catalog: RenderCatalog | null, person: MobPerso
 export const CAST_ACT = 'cast';
 export const TEAR_ACT = 'tear';
 export const FLEE_ACT = 'flee';
+export const KNEEL_ACT = 'kneel';
 export const castActOf = (skillId: string): string => `cast:${skillId}`;
 export const strikeActOf = (skillId: string): string => `strike:${skillId}`;
 
@@ -47,6 +58,7 @@ function actsOf(people: PeopleVisuals | undefined, person: MobPerson): Record<st
     put(TEAR_ACT, people.flight.tear);
     put(FLEE_ACT, people.flight.run);
   }
+  if (person.defeat === 'fade') put(KNEEL_ACT, people.fade?.kneel);
   return acts;
 }
 

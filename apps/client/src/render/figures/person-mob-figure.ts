@@ -3,12 +3,17 @@
  * mesh, `low` = the procedural figure in the colours of its clothes); here is what makes it a Popelář: the scarf over the mouth, the pose
  * of a cast and the blow of a skill, and what happens when it is beaten: it tears the scarf off, runs a few steps and is gone in smoke
  * (`flight.ts`), or falls like every creature. The server says `dead` and nothing else; the body, the loot and their times are its own.
+ *
+ * R2.4 `defeat: fade` (docs/modules/client-encounters.md): somebody who is a fire that remembers. Embers glow in him (`ember-body.ts`), he
+ * comes out of the fire from the feet up, kneels while he is broken, and beaten he kneels and goes out the way he came.
  */
 import type { ItemCatalog, MobPerson } from '@ronnage/content-schema';
-import { Group } from 'three';
+import { Color, Group, Vector3 } from 'three';
 import type { AssetRegistry } from '../assets/asset-registry';
 import type { RenderCatalog } from '../assets/catalog';
 import { CharacterFigure } from './character-figure';
+import { emberUniforms, type EmberUniforms } from './ember-body';
+import { emberOf } from './ember-state';
 import { type Beaten, flightPose, type FlightPlan, goneAtS, planFlight, smokeAtS } from './flight';
 import { freeGround } from './free-ground';
 import type { Fled, MobBody, Smoke } from './mob-body';
@@ -17,6 +22,7 @@ import {
   castActOf,
   FLEE_ACT,
   fightsWithSpells,
+  KNEEL_ACT,
   mobPersonLook,
   strikeActOf,
   TEAR_ACT,
@@ -33,7 +39,16 @@ export interface PersonMobOptions {
   readonly catalog: RenderCatalog;
   readonly items: ItemCatalog | null;
   readonly models: boolean;
+  /** Entity: what the fire in it does is said by `emberOf`. */
+  readonly id?: number;
 }
+
+/** The heat of the embers follows a new phase (1/s). */
+const HEAT_RATE = 0.8;
+/** So much of the way out of the fire he is still on his knees. */
+const RISES_KNEELING = 0.45;
+
+const LATE = new Color();
 
 interface Flight {
   readonly plan: FlightPlan;
@@ -59,6 +74,12 @@ export class PersonMobFigure implements MobBody {
   private torn = false;
   private running = false;
   private seen = false;
+  /** R2.4: the fire in him, null = an ordinary person. */
+  private readonly ember: EmberUniforms | null;
+  /** He goes out since (ms); `old` = nobody saw him standing. */
+  private fading: { readonly atMs: number; readonly old: boolean } | null = null;
+  private kneeling = false;
+  private readonly foot = new Vector3();
 
   constructor(
     person: MobPerson,
@@ -71,12 +92,15 @@ export class PersonMobFigure implements MobBody {
     this.fightsWith = fightsWithSpells(catalog, person) ? 'spells' : 'weapon';
     const look = mobPersonLook(catalog, items, person, color);
     this.acts = look.acts ?? {};
+    const { fade } = catalog.visuals.characters.people ?? {};
+    this.ember = person.defeat === 'fade' && fade ? emberUniforms() : null;
     this.character = new CharacterFigure(look, {
       registry,
       catalog,
       models,
       shadows: true,
-      corpseFades: !this.flees,
+      corpseFades: !this.flees && !this.ember,
+      ...(this.ember ? { ember: this.ember } : {}),
       onModelChange: () => this.bodyChanged(),
     });
     this.root.add(this.character.root);
@@ -110,6 +134,7 @@ export class PersonMobFigure implements MobBody {
 
   /** The plain blow, or that of the skill it has just cast. */
   attack(nowMs: number): void {
+    if (this.kneeling) return;
     const skill = this.casting !== '' ? this.casting : this.lastCast;
     const strikes = this.casting !== '' || nowMs - this.castEndedMs < STRIKE_MS;
     this.lastCast = '';
@@ -118,7 +143,7 @@ export class PersonMobFigure implements MobBody {
   }
 
   hit(nowMs: number, landsMs = nowMs): void {
-    if (this.flight === null) this.character.hit(nowMs, landsMs);
+    if (this.flight === null && this.fading === null) this.character.hit(nowMs, landsMs);
   }
 
   /** What it casts by the state, '' = nothing. */
@@ -133,8 +158,9 @@ export class PersonMobFigure implements MobBody {
   }
 
   setDead(dead: boolean, nowMs: number): void {
-    // Somebody who runs off never falls.
-    if (!this.flees) this.character.setDead(dead, nowMs);
+    // Somebody who runs off or goes out never falls.
+    if (this.ember) this.fade(dead, nowMs);
+    else if (!this.flees) this.character.setDead(dead, nowMs);
     else if (!dead) this.standAgain();
     if (!dead) this.seen = true;
   }
@@ -151,6 +177,10 @@ export class PersonMobFigure implements MobBody {
     this.casting = '';
     this.character.act(TEAR_ACT, nowMs);
     this.character.vanish(nowMs + smokeAtS(rules) * 1000, rules.smoke_s);
+  }
+
+  get out(): boolean {
+    return this.fading !== null && !this.character.root.visible;
   }
 
   /** Where it is by now, null = it does not run. */
@@ -196,6 +226,7 @@ export class PersonMobFigure implements MobBody {
       this.character.root.visible = !gone;
       if (gone) return;
     }
+    if (this.ember && !this.burn(this.ember, dtS, nowMs, scale)) return;
     this.character.update(dtS, nowMs, {
       walkedM: walkedM / Math.max(scale, 0.2),
       moving: moving || this.running,
@@ -208,6 +239,64 @@ export class PersonMobFigure implements MobBody {
     this.character.dispose();
     this.root.removeFromParent();
     this.ground.removeFromParent();
+  }
+
+  // --- R2.4: a fire that remembers ---------------------------------------------------------------------
+
+  private get fadeRules() {
+    return this.options.catalog.visuals.characters.people?.fade;
+  }
+
+  private fade(dead: boolean, nowMs: number): void {
+    if (!dead) {
+      this.fading = null;
+      this.character.root.visible = true;
+      return;
+    }
+    if (this.fading) return;
+    this.fading = { atMs: nowMs, old: !this.seen };
+    this.casting = '';
+  }
+
+  /** The fire of this frame; false = nothing of him is left to draw. */
+  private burn(ember: EmberUniforms, dtS: number, nowMs: number, scale: number): boolean {
+    const rules = this.fadeRules;
+    if (!rules) return true;
+    const { fading } = this;
+    const { heat, kneelsUntilMs, risesAtMs } = emberOf(this.options.id ?? 0);
+    ember.uEmberFoot.value = this.root.getWorldPosition(this.foot).y;
+    ember.uEmberTall.value = this.height * scale;
+    ember.uEmberTime.value += dtS;
+    const step = Math.min(dtS * HEAT_RATE, 1);
+    ember.uEmberHeat.value += (heat - ember.uEmberHeat.value) * step;
+    ember.uEmberVein.value.set(rules.vein).lerp(LATE.set(rules.vein_late), ember.uEmberHeat.value);
+    ember.uEmberHem.value.set(rules.hem);
+    const comes = risesAtMs === null ? 1 : (nowMs - risesAtMs) / (rules.rise_s * 1000);
+    const goes = fading ? ((nowMs - fading.atMs) / 1000 - rules.kneel_s) / rules.out_s : 0;
+    const rises = comes < 1 && !fading;
+    ember.uEmberRises.value = rises ? 1 : 0;
+    ember.uEmberGone.value = Math.min(Math.max(rises ? comes : goes, 0), 1);
+    const gone = fading !== null && (fading.old || goes >= 1);
+    this.character.root.visible = !gone;
+    if (gone) return false;
+    this.kneel(
+      fading !== null || nowMs < kneelsUntilMs || (rises && comes < RISES_KNEELING),
+      nowMs,
+    );
+    return true;
+  }
+
+  private kneel(down: boolean, nowMs: number): void {
+    if (down === this.kneeling) return;
+    this.kneeling = down;
+    this.sink();
+    if (down) this.character.hold(KNEEL_ACT, nowMs);
+    else this.pose(nowMs);
+  }
+
+  /** The procedural figure (`low`) has no clips: it goes down as if it sat. */
+  private sink(): void {
+    this.character.setSitting(this.kneeling && !this.modelShown);
   }
 
   private get rules() {
@@ -233,6 +322,7 @@ export class PersonMobFigure implements MobBody {
 
   /** The pose of what it casts, or none. */
   private pose(nowMs: number): void {
+    if (this.kneeling) return;
     const own = castActOf(this.casting);
     const name = Object.hasOwn(this.acts, own) ? own : CAST_ACT;
     this.character.hold(this.casting === '' ? null : name, nowMs);
@@ -242,9 +332,11 @@ export class PersonMobFigure implements MobBody {
   private bodyChanged(): void {
     // A model that is loaded already reports out of the constructor.
     if (!(this.character as CharacterFigure | undefined)) return;
+    this.sink();
     if (!this.torn) this.scarf?.wear(this.character.carrierOf(SCARF_BONE), !this.modelShown);
     const nowMs = performance.now();
     if (this.running) this.character.hold(FLEE_ACT, nowMs, true);
+    else if (this.kneeling) this.character.hold(KNEEL_ACT, nowMs);
     else if (this.casting !== '') this.pose(nowMs);
   }
 }

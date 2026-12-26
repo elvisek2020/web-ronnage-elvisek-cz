@@ -7,9 +7,9 @@ import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { despawnCommand, spawnCommand } from './commands';
-import { Player } from './components';
+import { Player, Private } from './components';
 
-export { Player } from './components';
+export { Player, Private } from './components';
 export { findPlayerEntity, isBot } from './queries';
 export {
   PRESENCE_COMMANDS,
@@ -27,6 +27,6 @@ export const presenceModule: GameModule = {
     zones: z.record(z.string(), ZoneSchema),
     classes: z.record(z.string(), ClassSchema),
   },
-  components: [Player],
+  components: [Player, Private],
   commands: [spawnCommand, despawnCommand],
 };

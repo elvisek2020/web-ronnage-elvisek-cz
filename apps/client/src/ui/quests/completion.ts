@@ -82,8 +82,46 @@ export interface CompletionView {
   quest(message: QuestCompletedMessage, name: string, more: number, level: number | null): void;
   /** `next` = what follows, null after the last chapter. */
   chapter(number: number, name: string, next: string | null): void;
+  /** R2.4: the last page of the story. */
+  finale(name: string, words: FinaleWords): void;
   hide(): void;
 }
+
+/** Keys of what stands on it. */
+export interface FinaleWords {
+  readonly eyebrow: string;
+  readonly page: string;
+  readonly signed: string;
+  readonly after: string;
+}
+
+/** Quests that end the story with a page of their own (content/i18n/cs.summit-ui.yaml). */
+export const FINALES: Readonly<Record<string, FinaleWords>> = {
+  'quest.last_ember': {
+    eyebrow: 'ui.finale.last_ember.eyebrow',
+    page: 'ui.finale.last_ember.page',
+    signed: 'ui.finale.last_ember.signed',
+    after: 'ui.finale.last_ember.after',
+  },
+};
+
+/** The quiet flame of the watch in its ring. */
+const flameSign = (): SVGSVGElement =>
+  s(
+    'svg',
+    { viewBox: '-50 -50 100 100', class: 'finale__flame', 'aria-hidden': 'true' },
+    s('circle', { r: 46, class: 'finale__disc' }),
+    s('circle', { r: 39, class: 'finale__ring' }),
+    path(
+      'M2-32C6-14 24-8 20 12 18 26 8 32 0 32-10 32-20 24-20 10-20 0-12-4-10-14-4-8-4-4-2 0 4-8 4-20 2-32Z',
+      {
+        class: 'finale__fire',
+      },
+    ),
+    path('M1 2C4 10 10 12 8 20 6 26 2 28 0 28-5 28-9 24-8 17-7 12-1 10 1 2Z', {
+      class: 'finale__heart',
+    }),
+  );
 
 export function createCompletionView(options: {
   t: Translate;
@@ -163,6 +201,32 @@ export function createCompletionView(options: {
     chapter(number, name, next) {
       const title = t('ui.quests.chapter_done');
       show('quest-complete--chapter', numeral(number), title, name, next, []);
+    },
+    finale(name, words) {
+      setKids(
+        element,
+        h(
+          'div',
+          'finale',
+          { 'data-testid': 'finale', 'data-hud-solid': '' },
+          flameSign(),
+          h(
+            'div',
+            'finale__text',
+            {},
+            h('p', 'finale__eyebrow', {}, t(words.eyebrow)),
+            h('h2', '', {}, bindShort(name)),
+            h(
+              'blockquote',
+              'finale__page',
+              {},
+              h('p', '', {}, bindShort(t(words.page))),
+              h('footer', '', {}, bindShort(t(words.signed))),
+            ),
+            h('p', 'finale__after', {}, bindShort(t(words.after))),
+          ),
+        ),
+      );
     },
     hide: () => setKids(element),
   };

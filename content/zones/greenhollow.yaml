@@ -402,8 +402,8 @@ spawns:
   - { mob: mob.ridge_wolf, count: 4, center: { x: 926, z: 452 }, radius: 12 }
   - { mob: mob.crag_aurochs, count: 3, center: { x: 926, z: 452 }, radius: 12 }
   # west of Pobořená brána
-  - { mob: mob.granite_shell, count: 3, center: { x: 782, z: 614 }, radius: 12 }
-  - { mob: mob.crag_aurochs, count: 4, center: { x: 782, z: 614 }, radius: 12 }
+  - { mob: mob.granite_shell, count: 3, center: { x: 794, z: 629 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 4, center: { x: 794, z: 629 }, radius: 12 }
   # marsh: + 50
   - { mob: mob.mist_croaker, count: 2, center: { x: 176, z: 632 }, radius: 12 }
   - { mob: mob.mist_croaker, count: 2, center: { x: 152, z: 692 }, radius: 12 }
@@ -1048,6 +1048,12 @@ areas:
     kind: landmark
     rect: { x: 552, z: 972, width: 16, depth: 16 }
     discover: { xp: 2600 }
+  # R2.4: its top stands before it. Only the portal leads up, so it is no place to discover: quest.last_ember sends people there.
+  - id: hlaska_top
+    name_key: area.greenhollow.hlaska_top
+    kind: landmark
+    level_range: { min: 20, max: 20 }
+    rect: { x: 728, z: 581, width: 39, depth: 41 }
   - id: black_watch
     name_key: area.greenhollow.black_watch
     kind: landmark
@@ -1245,6 +1251,22 @@ waystones:
   - { id: solnicky, name_key: waystone.solnicky.name, x: 180, z: 1236 }
   - { id: podmajaci, name_key: waystone.podmajaci.name, x: 796, z: 1350 }
   - { id: utesy, name_key: waystone.utesy.name, x: 912, z: 1242 }
+# R2.4: the arch west of the rock leads to the top of Černá Hláska, another one back down (docs/milestones/R2.md §25). The way
+# up opens with the last quest of chapter 7 and stays open, the way down never asks. `arrive` = `WATCH_ARRIVALS` of tools/map-gen.
+portals:
+  - id: hlaska_up
+    name_key: portal.hlaska_up.name
+    at: { x: 707, z: 600 }
+    use_radius_m: 3
+    arrive: { x: 746, z: 613 }
+    channel_s: 3
+    requires: { quest: quest.last_ember }
+  - id: hlaska_down
+    name_key: portal.hlaska_down.name
+    at: { x: 746, z: 618.5 }
+    use_radius_m: 3
+    arrive: { x: 703, z: 600 }
+    channel_s: 3
 # M6.2: a dead character returns to the nearest respawn point whose waystone it has discovered
 # (docs/milestones/M6.2.md §6.5); the point lies inside its town area.
 respawn_points:

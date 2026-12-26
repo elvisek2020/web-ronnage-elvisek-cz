@@ -38,11 +38,6 @@ contract.foreign_fire:
   summary: Nosí oheň k cestám, prý tím lidem pomáhají. Uhas ho. Když zrovna nehoří, počkej chvíli v Popelavé pustině. Počítá se i snaha.
   obj:
     a: Pomoz proti Cizímu ohni, i když se nepovede
-contract.quiet_the_camps:
-  name: Klid v ležení
-  summary: Kdo přijde o šátek, jde aspoň na jednu noc domů. Zažeň jich pár přímo od ohnišť.
-  obj:
-    a: Zažeň Popeláře v jejich leženích
 
 # People of the camp while it burns and afterwards (`when: event` in their dialogues). None of these lines has a recording. The
 # chain is for level 15, chapter 7 for level 20: until `quest.cold_footprints` Drahomíra does not know who these people are.
@@ -58,4 +53,4 @@ npc_text.runaway_blanka:
 npc_text.hermit_ignac:
   fire: Zase nesou žár někam, kde ho nikdo nechce. Poznám to po čichu, nosil jsem ho dost dlouho. Zažeň je a uhas to. A buď na ně hodnější než oni na sebe.
   q_ember: K čemu je tyrkysový uhlík?
-  a_ember: Zbyl po světle, které nahoře hořelo naposledy. Nepálí, nesvítí a obchodníci ti za něj nic nedají. Schovej si je. Přijde na ně čas. Kdyby už přišel, řekl bych ti to.
+  a_ember: Zbyl po světle, které nahoře hořelo naposledy. Nepálí, nesvítí a obchodníci ti za něj nic nedají. Já ano. Schovávám tu pár věcí po Eliášovi, jen je ještě neumím dát z ruky. Až bude nahoře ticho, přines mi je.

@@ -5,6 +5,7 @@
 import type { DamageArea, DamageJump, FriendlyArea, Skill } from '@ronnage/content-schema';
 import { insideMark, type PlacedMark } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
+import { mayMeet } from '../aoi';
 import { Target } from '../combat';
 import { Player } from '../presence';
 import { InZone, Position } from '../spatial';
@@ -12,7 +13,7 @@ import { isSameBand, mobTemplateOf } from '../spawn';
 import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
 import { distanceXZ } from './math';
 
-/** A living enemy of the caster in its zone. */
+/** A living enemy of the caster in its zone; R2.4: never a private one of somebody else. */
 export function isEnemyOf({ world }: SimContext, caster: EntityId, entity: EntityId): boolean {
   const faction = world.exists(entity) ? world.get(entity, Faction)?.id : undefined;
   return (
@@ -20,7 +21,8 @@ export function isEnemyOf({ world }: SimContext, caster: EntityId, entity: Entit
     faction !== world.get(caster, Faction)?.id &&
     world.has(entity, Position) &&
     world.get(entity, InZone)?.zoneId === world.get(caster, InZone)?.zoneId &&
-    isAlive(world, entity)
+    isAlive(world, entity) &&
+    mayMeet(world, caster, entity)
   );
 }
 
@@ -127,7 +129,8 @@ export function friendsInArea(
         entity !== caster &&
         world.get(entity, InZone)?.zoneId === zoneId &&
         isAlive(world, entity) &&
-        isFriend(entity),
+        isFriend(entity) &&
+        mayMeet(world, caster, entity),
     )
     .sort((a, b) => a.m - b.m || a.entity - b.entity)
     .slice(0, max_targets)

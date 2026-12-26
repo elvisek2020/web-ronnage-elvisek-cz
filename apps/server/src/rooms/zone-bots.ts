@@ -21,6 +21,7 @@ import {
 } from '@ronnage/protocol';
 import { areaAt, seededRandom } from '@ronnage/shared';
 import type { EntityId } from '@ronnage/sim';
+import { FootLand } from '../bots/on-foot';
 import type { BotsDirector } from '../bots/types';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
@@ -101,6 +102,8 @@ export class ZoneBots implements SocialBots {
     Point & { place: BotsLoadPlace; atMs: number; tries: number }
   >();
   private readonly unsubscribe: () => void;
+  /** R2.4; null = without bots, or a zone the content does not have. */
+  private readonly land: FootLand | null;
   private observedAtMs = -Infinity;
   private sentAtMs = -Infinity;
 
@@ -117,6 +120,7 @@ export class ZoneBots implements SocialBots {
       minLevel: level_range?.min ?? 1,
       maxLevel: level_range?.max ?? deps.content.balance.xp_curve.max_level,
     }));
+    this.land = zone && deps.director ? new FootLand(deps.content, deps.zoneId) : null;
     this.unsubscribe =
       deps.director?.subscribe((change) => {
         if (change === 'plan') {
@@ -214,13 +218,24 @@ export class ZoneBots implements SocialBots {
     });
   }
 
-  /** Where the chosen character of the load test stands; null while it is not in the world. */
+  /** Where the bots of the load test gather: at the chosen character, or below it; null while it is not in the world. */
   private anchorPosition(): Point | null {
     const anchor = this.deps.director?.anchor();
     if (!anchor) return null;
     const member = this.host.members().find(({ record }) => record.id === anchor.characterId);
     const position = member?.entity == null ? undefined : this.host.positionOf(member.entity);
-    return position ? { x: position.x, z: position.z } : null;
+    if (!position) return null;
+    const { x, z } = this.land?.below(position) ?? position;
+    return { x, z };
+  }
+
+  /** The first of a few places a bot can also walk away from. */
+  private onFoot(placeOf: (attempt: number) => Point | null): Point | null {
+    for (let attempt = 0; attempt < PLACE_TRIES; attempt++) {
+      const point = placeOf(attempt);
+      if (!point || !this.land?.isApart(point)) return point;
+    }
+    return null;
   }
 
   /** Makes the plan true for the bots that are here: nobody it does not want, everybody in place. */
@@ -230,6 +245,7 @@ export class ZoneBots implements SocialBots {
     for (const characterId of [...this.present.values()]) {
       if (!director.mayStay(characterId)) this.host.dismiss(characterId);
     }
+    this.bringDown();
     const plan = director.plan();
     if (plan.mode !== 'load' || plan.place === 'none') {
       this.placed.clear();
@@ -257,11 +273,23 @@ export class ZoneBots implements SocialBots {
       }
       const tries = (before?.tries ?? 0) + 1;
       const point = anchor
-        ? sunflowerPoint(anchor, this.gatherRadiusM, slot, count, tries - 1)
-        : this.wildPoint(slot, nowMs);
+        ? this.onFoot((more) =>
+            sunflowerPoint(anchor, this.gatherRadiusM, slot, count, tries - 1 + more),
+          )
+        : this.onFoot((more) => this.wildPoint(slot, nowMs + more));
       if (!point) continue;
       this.placed.set(entity, { ...point, place, atMs: nowMs, tries });
       this.host.place(entity, point.x, point.z);
+    }
+  }
+
+  /** R2.4: a bot where only a portal leads (summoned, or stored there) would never get away again. */
+  private bringDown(): void {
+    for (const entity of this.present.keys()) {
+      const position = this.host.positionOf(entity);
+      if (!position || !this.land?.isApart(position)) continue;
+      const { x, z } = this.land.below(position);
+      this.host.place(entity, x, z);
     }
   }
 

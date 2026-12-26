@@ -1012,6 +1012,15 @@
   );
 }
 
+/* R2.4: an open portal. */
+.world-atlas__swatch--portal {
+  box-sizing: border-box;
+  border: 2px solid #e8e2d0;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: #3fbfb0;
+}
+
 .world-atlas__swatch--route {
   background: #ffd75e;
   clip-path: polygon(8% 0, 100% 28%, 30% 56%, 30% 100%, 8% 100%);

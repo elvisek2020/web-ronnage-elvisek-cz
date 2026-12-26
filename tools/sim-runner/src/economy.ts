@@ -18,7 +18,7 @@ import {
 
 export type EconomyContent = Pick<
   ContentBundle,
-  'balance' | 'classes' | 'drop_tables' | 'items' | 'mobs' | 'shops' | 'skills' | 'zones'
+  'balance' | 'classes' | 'drop_tables' | 'items' | 'mobs' | 'sets' | 'shops' | 'skills' | 'zones'
 >;
 
 /** Gear tiers in the order a character meets them (item ids `item.<name>_*`). */
@@ -154,6 +154,7 @@ export function statsWith(
   const bonus = gearBonusOf(
     gear.map((item) => ({ slot: `equip:${item.slot ?? ''}`, itemId: item.id })),
     content.items,
+    content.sets,
   );
   return derivePlayerStats(cls, level, content.balance, bonus);
 }

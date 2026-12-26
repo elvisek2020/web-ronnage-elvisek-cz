@@ -1,6 +1,6 @@
 /**
  * M6.1 (docs/milestones/M6-UI.md §11 U13, M6.1.md §9.7): one lane at the top centre for the name of a new
- * area, a discovery, a finished quest and a finished chapter: at most one of them is visible. Everything
+ * area, a discovery, a finished quest, a finished chapter and the end of the story (R2.4): at most one of them is visible. Everything
  * but an area takes the place of an area at once and never of another moment; more waiting quests are
  * joined to one. A discovered place is told once: its plain area banner is dropped. Pure, timers
  * injectable.
@@ -25,7 +25,13 @@ export interface ChapterMoment {
   kind: 'chapter';
   chapterId: string;
 }
-export type Moment = AreaMoment | DiscoveryMoment | QuestMoment | ChapterMoment;
+/** R2.4: the last quest of the story has a page of its own instead of the end of its chapter. */
+export interface FinaleMoment {
+  kind: 'finale';
+  questId: string;
+  chapterId: string;
+}
+export type Moment = AreaMoment | DiscoveryMoment | QuestMoment | ChapterMoment | FinaleMoment;
 
 /** How long each kind stays (ms); the area banner fades by itself a little earlier. */
 export const MOMENT_MS: Readonly<Record<Moment['kind'], number>> = {
@@ -33,6 +39,8 @@ export const MOMENT_MS: Readonly<Record<Moment['kind'], number>> = {
   discovery: 5_100,
   quest: 5_000,
   chapter: 5_500,
+  // Somebody reads a letter.
+  finale: 11_000,
 };
 /** More waiting quests than this become one. */
 const MAX_WAITING = 3;

@@ -5,6 +5,7 @@
  */
 import type { MarkStyle } from './marks';
 import { drawEventMark, drawFireMark } from './event-draw';
+import { drawPortalMark } from './portal-draw';
 import { drawQuestMark } from './quest-draw';
 import { drawRoleMark } from './role-icons';
 import { drawTotemMark } from './totem-mark';
@@ -75,6 +76,10 @@ export function drawMark(
   }
   if (style.shape === 'fire') {
     drawFireMark(ctx, x, y, size * 1.5, style.color);
+    return;
+  }
+  if (style.shape === 'portal') {
+    drawPortalMark(ctx, x, y, size * 1.9, style.color);
     return;
   }
   ctx.save();

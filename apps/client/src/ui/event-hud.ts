@@ -3,7 +3,8 @@
  * glues the event store to the banner under the compass, the reward card below it, the `XP ×N`
  * badge in the XP bar and the Deník. One instance per world visit; `features/events` feeds it the
  * validated S->C messages and resets it on a new room. R2.3: the step of a chain has a banner of its own; with a raid at the same
- * time both take the place of one (`data-event-banner="2"`, styles/events.css), so nothing below them moves twice.
+ * time both take the place of one (`data-event-banner="2"`, styles/events.css), so nothing below them moves twice. R2.4: a guest (the own
+ * private fight) has that place for itself while it is shown (`data-encounter`).
  */
 import type { EventChainGuide, ItemCatalog } from '@ronnage/content-schema';
 import type {
@@ -40,6 +41,9 @@ export interface EventHud {
   aftermath(message: EventAftermathMessage): void;
   /** A new room or leaving: forget the events (the server re-sends them after `self`). */
   reset(): void;
+  /** R2.4: a banner of another feature that takes the place of the events; `guestChanged` when it came or went. */
+  setGuest(guest: { readonly shown: boolean } | null): void;
+  guestChanged(): void;
   /** R2.3: the own level is another one: below the level of a chain it has no banner. */
   levelChanged(): void;
   destroy(): void;
@@ -80,9 +84,16 @@ export function createEventHud(options: EventHudOptions): EventHud {
           view: (nowMs) =>
             chainBannerView(store.chain, store.chainProgress, guide, options.level(), nowMs, t),
         });
+  let guest: { readonly shown: boolean } | null = null;
   const showBanners = () => {
     banner.update();
     chainBanner?.update();
+    if (guest?.shown) {
+      options.host?.setAttribute('data-event-banner', '');
+      options.host?.setAttribute('data-encounter', '');
+      return;
+    }
+    options.host?.removeAttribute('data-encounter');
     const shown = Number(banner.shown) + Number(chainBanner?.shown === true);
     if (shown === 0) options.host?.removeAttribute('data-event-banner');
     else options.host?.setAttribute('data-event-banner', shown === 1 ? '' : String(shown));
@@ -185,11 +196,14 @@ export function createEventHud(options: EventHudOptions): EventHud {
       badge.update(null);
     },
     levelChanged: showBanners,
+    setGuest: (next) => void (guest = next),
+    guestChanged: showBanners,
     destroy() {
       unsubscribe();
       banner.destroy();
       chainBanner?.destroy();
       options.host?.removeAttribute('data-event-banner');
+      options.host?.removeAttribute('data-encounter');
       waiting = [];
       hideReward();
     },

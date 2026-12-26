@@ -281,6 +281,10 @@ export const BOT_SERVER_MESSAGES = {
   ground_mark_end: 'handled',
   shield_state: 'ignored',
   blinked: 'ignored',
+  // R2.4: no bot starts one
+  encounter_state: 'ignored',
+  encounter_rejected: 'ignored',
+  encounter_fighters: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */

@@ -12,7 +12,7 @@
  *   `discoveries`;
  * - sends `discoveries` and `travel_state` after every `self` (takeover, reconnection: at once from
  *   the sim);
- * - turns `waystone_travel` into `travel.start` (the protocol `seq` is kept here and echoed in
+ * - turns `waystone_travel` into `travel.start`, R2.4: `portal_use` into `travel.portal` (the protocol `seq` is kept here and echoed in
  *   `travel_rejected`) and refused commands into `travel_rejected` (`cooldown` with
  *   `params.seconds`);
  * - persists every `discovery.found` (`DiscoveryRepository.add`, one insert per character and tick,
@@ -32,6 +32,7 @@ import type { ContentBundle } from '@ronnage/content-schema';
 import {
   TRAVEL_REJECT_REASONS,
   type DiscoveryKind,
+  type PortalUseMessage,
   type ServerMessages,
   type TravelEndReason,
   type TravelRejectedMessage,
@@ -55,6 +56,7 @@ import {
   type Simulation,
   type TickReport,
   type TravelCancelPayload,
+  type TravelPortalPayload,
   type TravelStartPayload,
 } from '@ronnage/sim';
 import type { CharacterRecord } from '../characters/types';
@@ -158,7 +160,7 @@ interface FoundRow {
 export class ZoneWorld {
   /** Restore commands of this or the previous step → entity (answered with `discoveries`). */
   private readonly restores = new Map<Command, EntityId>();
-  /** `travel.start` commands queued from `waystone_travel` → the client's `seq`. */
+  /** `travel.start` and `travel.portal` commands queued from the client → its `seq`. */
   private readonly starts = new Map<Command, number | undefined>();
   /** Discoveries of the current step per character (flushed after the step, one insert each). */
   private found = new Map<string, FoundRow[]>();
@@ -266,6 +268,17 @@ export class ZoneWorld {
     this.deps.sim.enqueue(command);
   }
 
+  /** R2.4: `portal_use` of the client controlling `actor`. */
+  handlePortal(actor: EntityId, { portalId, seq }: PortalUseMessage): void {
+    const command: Command<TravelPortalPayload> = {
+      type: TRAVEL_COMMANDS.portal,
+      actor,
+      payload: { portalId },
+    };
+    this.starts.set(command, seq);
+    this.deps.sim.enqueue(command);
+  }
+
   /**
    * Queues the trusted `travel.cancel` (takeover, combat-logout linger, maintenance drain). A
    * running channel ends `cancelled`; no-op otherwise.
@@ -293,7 +306,7 @@ export class ZoneWorld {
         else this.deps.log.warn({ entity, reason: result.reason }, 'discovery restore refused');
         continue;
       }
-      if (command.type !== TRAVEL_COMMANDS.start || !this.starts.has(command)) continue;
+      if (!this.starts.has(command)) continue;
       const seq = this.starts.get(command);
       this.starts.delete(command);
       if (result.ok || command.actor === null) continue;
@@ -303,8 +316,10 @@ export class ZoneWorld {
         this.deps.sim.clock.nowMs,
       ).cooldownMs;
       const message = travelRejectedMessage(result.reason, seq, cooldownMs);
-      metrics.world.waystoneRejects.inc({ reason: message.reason });
-      metrics.world.waystoneTravels.inc({ result: 'rejected' });
+      if (command.type === TRAVEL_COMMANDS.start) {
+        metrics.world.waystoneRejects.inc({ reason: message.reason });
+        metrics.world.waystoneTravels.inc({ result: 'rejected' });
+      }
       this.host.sendToEntity(command.actor, 'travel_rejected', message);
     }
   }
@@ -390,7 +405,11 @@ export class ZoneWorld {
     return { waystones: [...waystones], landmarks: [...landmarks] };
   }
 
-  private travelState(entity: EntityId, reason?: TravelEndReason): TravelStateMessage {
+  /** `ended` = the channel that is just over. */
+  private travelState(
+    entity: EntityId,
+    ended?: { reason: TravelEndReason; portal?: true },
+  ): TravelStateMessage {
     const state = travelStateOf(this.deps.sim.world, entity, this.deps.sim.clock.nowMs);
     const message: TravelStateMessage = {
       to: state.to,
@@ -398,7 +417,8 @@ export class ZoneWorld {
       remainingMs: state.remainingMs,
       cooldownMs: state.cooldownMs,
     };
-    if (reason !== undefined) message.reason = reason;
+    if (state.portal ?? ended?.portal) message.portal = true;
+    if (ended) message.reason = ended.reason;
     return message;
   }
 
@@ -469,11 +489,12 @@ export class ZoneWorld {
   }
 
   private onTravelEnded(event: SimEvents['travel.ended']): void {
-    const reason: TravelEndReason = event.reason;
-    this.deps.metrics.world.waystoneTravels.inc({
-      result: reason === 'arrived' ? 'arrived' : 'interrupted',
-    });
-    this.host.sendToEntity(event.entity, 'travel_state', this.travelState(event.entity, reason));
+    const { entity, to, portal } = event;
+    const { world, encounters } = this.deps.metrics;
+    const result = event.reason === 'arrived' ? 'arrived' : 'interrupted';
+    if (portal) encounters.portals.inc({ portal: to, result });
+    else world.waystoneTravels.inc({ result });
+    this.host.sendToEntity(entity, 'travel_state', this.travelState(entity, event));
   }
 
   /** Sim event handlers must never throw into `sim.step()`. */

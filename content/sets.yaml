@@ -1,0 +1,24 @@
+# R2.4 (ADR 0092; docs/milestones/R2.md §25): clothes that give something more when several of them are worn. Lines add up: whoever
+# wears five pieces has all three. Pieces are earned, never sold and never dropped (`content:check`).
+- id: set.last_keeper
+  name_key: set.last_keeper.name
+  pieces:
+    class.warden:
+      - item.keeper_helm
+      - item.keeper_armor
+      - item.keeper_leggings
+      - item.keeper_gloves
+      - item.keeper_boots
+    class.rune_mage:
+      - item.keeper_cowl
+      - item.keeper_robe
+      - item.keeper_leggings
+      - item.keeper_gloves
+      - item.keeper_boots
+  bonus:
+    - { worn: 2, stats: { max_hp: 20 } }
+    - { worn: 3, stats: { pdef: 6, mdef: 6 } }
+    - worn: 5
+      by_class:
+        class.warden: { patk: 3, atk_speed_pct: 2 }
+        class.rune_mage: { matk: 5, max_mp: 30 }

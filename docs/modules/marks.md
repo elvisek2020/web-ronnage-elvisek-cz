@@ -24,7 +24,10 @@ ní zůstane, [`hazards`](hazards.md), rozhodnutí sesílat [`ai`](ai.md). Kresl
 | `line {len, w}`   | tvor, dopředu           |
 | `ring {inner, r}` | tvor, uvnitř je bezpečí |
 
-`at: target` (jen `circle`) = kde stojí cíl, když sesílání začne. Čisté funkce pro všechny (simulace, `content:check`, boti, klient):
+`at: target` (jen `circle`) = kde stojí cíl, když sesílání začne. `at: near` s `near_m` (R2.4, jen `ring` a jen v souboji `content/encounters`) = volné místo
+nejvýš tak daleko od cíle: střed kruhu je jediné bezpečné místo, `fairWarnMs` a `worstWayOutM` proto berou `nearM`. Tamtéž smí rána brát podíl zdraví (`damage.hp_share`).
+
+Čisté funkce pro všechny (simulace, `content:check`, boti, klient):
 
 | Funkce                                                | Co vrací                                                                                    |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -44,6 +47,8 @@ ní zůstane, [`hazards`](hazards.md), rozhodnutí sesílat [`ai`](ai.md). Kresl
 - **Ušetřený** je hráč, kterého kdykoli během plnění drželo znehybnění (`Immobile`), nebo byl v úkrytu (`HazardShelter`: vstup, oživení, přesun, vypadlé
   spojení; po návratu jen do vlastní první rány nebo dovednosti, jinak by každý krátký výpadek dal 30 s bezpečí před všemi plochami). Zapíše se do `GroundMark.spared` a platí do konce, i když pak popojde. Tvory plocha hráče zasáhne vždy.
 - **Tvorové si neubližují**, hráči také ne: zasahuje jen druhou stranu.
+- **Soukromá plocha** (R2.4, [ADR 0090](../adr/0090-private-fights.md)): plocha soukromého tvora patří týmž postavám jako on, zasáhne jen je a ostatním v cestě ven
+  nepřekáží. Ptá se `mayMeet` podle toho, kdo ji položil.
 - Konec sesílatele plochu zruší: smrt, přerušené sesílání, vodítko, zmizení ze světa.
 
 ## Komponenty
@@ -54,7 +59,7 @@ ní zůstane, [`hazards`](hazards.md), rozhodnutí sesílat [`ai`](ai.md). Kresl
 
 ## Veřejné rozhraní (`index.ts`)
 
-`aimMark` (kam plocha padne), `isFairMark`, `layMark`, `landMark` (koho zasáhla, vzestupně podle id; položí i hořící zem), `cancelMark`, `sprungTraps`, `endTraps`, `dueStrikes` a `strikeAgain` (R2.2), `marksAround` (nakreslené
+`aimMark` (kam plocha padne; u `at: near` dostane místo hotové), `isFairMark`, `layMark`, `landMark` (koho zasáhla, vzestupně podle id; položí i hořící zem), `cancelMark`, `sprungTraps`, `endTraps`, `dueStrikes` a `strikeAgain` (R2.2), `marksAround` (nakreslené
 plochy druhé strany, ve kterých entita stojí), `GroundMark`.
 Volá je jen `skills`.
 

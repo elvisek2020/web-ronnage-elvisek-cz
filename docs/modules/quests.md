@@ -58,15 +58,16 @@ Důvěryhodné příkazy (`actor: null`, jinak `forbidden`):
 
 ## Postup
 
-| Cíl        | Zdroj                                                                                                                                                                                               |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `kill`     | `loot.kill_shares`: postavy s podílem aspoň `credit_min_share` a ten, kdo dorazil, jejichž **současná** entita je do `credit_radius_m` od mrtvoly, živá i mrtvá. Jedno zabití posune všechny úkoly. |
-| `talk`     | `npc.talked` a právě otevřený rozhovor s danou osobou (ne jen její truhla)                                                                                                                          |
-| `visit`    | `quests.scan`: živá postava v obdélníku oblasti (všechny oblasti, ne jen první shoda)                                                                                                               |
-| `waystone` | `quests.scan`: postava kámen zná, i když ho našla dávno                                                                                                                                             |
-| `use`      | doběhlé sesílání u předmětu; každý bod se počítá jednou                                                                                                                                             |
-| `event`    | R2.3 `events.rewards_planned`: oprávněná postava, která je na konci nájezdu nebo kroku řetězu ve hře (`step`, `outcome`), [events.md](events.md#řetěz-r23)                                          |
-| `deliver`  | nikam se neukládá, čte se z batohu při odevzdání                                                                                                                                                    |
+| Cíl         | Zdroj                                                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kill`      | `loot.kill_shares`: postavy s podílem aspoň `credit_min_share` a ten, kdo dorazil, jejichž **současná** entita je do `credit_radius_m` od mrtvoly, živá i mrtvá. Jedno zabití posune všechny úkoly. |
+| `talk`      | `npc.talked` a právě otevřený rozhovor s danou osobou (ne jen její truhla)                                                                                                                          |
+| `visit`     | `quests.scan`: živá postava v obdélníku oblasti (všechny oblasti, ne jen první shoda)                                                                                                               |
+| `waystone`  | `quests.scan`: postava kámen zná, i když ho našla dávno                                                                                                                                             |
+| `use`       | doběhlé sesílání u předmětu; každý bod se počítá jednou                                                                                                                                             |
+| `event`     | R2.3 `events.rewards_planned`: oprávněná postava, která je na konci nájezdu nebo kroku řetězu ve hře (`step`, `outcome`), [events.md](events.md#řetěz-r23)                                          |
+| `encounter` | R2.4 vyhraný vlastní souboj (`content/encounters`); na nikoho se nečeká, smí ho mít i hlavní příběh. Mají ho `quest.last_ember` a zakázka `contract.kept_flame`                                     |
+| `deliver`   | nikam se neukládá, čte se z batohu při odevzdání                                                                                                                                                    |
 
 Kroky jdou po sobě, cíle uvnitř kroku v libovolném pořadí. Po přijetí, po každé změně kroku a po
 `quests.restore` se nový krok hned vyhodnotí: známý kámen, místo, kde postava stojí, a otevřený rozhovor
@@ -154,6 +155,12 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
 - **Kapitola 7 (R2.2, `chapter_7.yaml`)** je pro nejvyšší úroveň: `min_level` 20, žádné XP, zlaťáky a lektvary v mezích úrovně 19. „Kterýkoli Popelář“ je `kill`
   se šesti šablonami (`maxKillMobs` 8), šátky (`item.sooty_scarf`) padají jen z nich. Čtyři věci jsou čtyři předměty po jednom bodu, protože jeden předmět má
   jeden model. Leží za dvojicemi tábora, takže každá stojí nejvýš jeden boj.
+- **Konec kapitoly 7 (R2.4):** `quest.three_things` (tři věci po Eliášovi na místech kapitol 3 a 4) a `quest.last_ember` (vrchol Hlásky → vlastní souboj → ohniště, odevzdání u Ignáce).
+  Poslední úkol otevírá portál `hlaska_up` a dává velký kus sady (`choice`, každému povolání jeden, tedy bez otázky). Kapitola celá drží 30 % příjmu úrovně 19 ve zlaťácích.
+- **Výměna uhlíků (`keeper_set.yaml`, R2.4):** čtyři vedlejší úkoly s `deliver` tyrkysových uhlíků (6, 6, 7, 7), každý jednou a v libovolném pořadí, bez zlaťáků a XP. Uhlíky dávají jen
+  dvě zakázky Ignácovy tabule (strážce 3, Cizí oheň 2): šest dní s oběma, devět jen se strážcem. Počítá to `quest-economy.test.ts`. Uhlík nikde neleží, proto k němu
+  úkol nemá na mapě žádné místo (prázdná nápověda) a cestu říká text.
+- **Předmět úkolu v zavřené zemi (R2.4):** bod smí být zavřený jen u modelu `fire_bowl` (ohniště je samo pevné), když se vedle něj do `use_radius_m` dá stát.
 - **Tábor je na mapě jedno místo (R2.2):** dvojice téže skupiny (`pack_call.band`) do 20 m od sebe složí `questCatalogOf` do jednoho kruhu (`campsOf`). Samotná dvojice má
   metr a kompas by ukazoval na první z nich, i když postava bojuje u druhé nebo v jiném táboře.
 

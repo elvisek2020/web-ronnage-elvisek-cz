@@ -293,3 +293,11 @@ Kód `shield.ts`, komponenta `vitals.shield {points, untilMs}`. Neukládá se.
 - **`isFoughtOver(world, entity)`**: útočí na entitu něco, nebo ona na něco? (`registerFightSource`, na jakékoli straně.) Ptá se jí rozmach strážce.
 
 Testy: `skills/fights.test.ts`.
+
+## R2.4 (souboj, který patří jedné postavě)
+
+| Export                                   | Popis                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `joinFaction(world, entity, id \| null)` | strana entity; `null` = žádná: nikdo na ni nemůže zaútočit a ona na nikoho                                                                 |
+| `setExposed(ctx, entity, factor, ms)`    | po tu dobu ji každá rána bolí `factor`×, i jed (komponenta `vitals.exposed`, `exposedDamage`). Počítá se v `lethalHit`, tedy dřív než štít |
+| `holdRegen(ctx, entity, ms)`             | po tu dobu se neregeneruje, ať v boji je, nebo není; delší pauzu nikdy nezkrátí                                                            |

@@ -34,6 +34,7 @@ import { loadMapCollision } from '../zone-collision';
 import { loadZoneScene } from '../zone-scenes';
 import { assignCrowdLod, crowdOf, CrowdWalk, rowOfFoes } from './photo-crowd';
 import type { PhotoParams, PhotoReadiness } from './photo-params';
+import { photoSummit } from './photo-summit';
 import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
 
 /** The zone photo mode shows (the only zone of M6.2). */
@@ -267,10 +268,23 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   }
 
   // R2.2: creatures that are people, side by side.
+  const summit =
+    params.summit &&
+    photoSummit(
+      params.summit,
+      PHOTO_ZONE_ID,
+      params.figure === 'none' ? null : figure,
+      { scene: world.scene, t, container, quality: () => quality },
+      t,
+    );
   const foes =
-    params.foes.length > 0 ? new MobFigures(world.scene, t, { models: quality.models }) : null;
+    params.foes.length > 0 || summit?.foes.length
+      ? new MobFigures(world.scene, t, { models: quality.models })
+      : null;
   for (const foe of rowOfFoes(params.foes, params, MathUtils.degToRad(params.look)))
     foes?.upsert(foe, performance.now());
+  // R2.4: whoever goes out was there first.
+  for (const foe of summit?.foes ?? []) foes?.upsert(foe, performance.now());
 
   const walk = new CrowdWalk(crowd, params, moving ? speed : 0);
   let lodInS = 0;
@@ -367,7 +381,12 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         // The camera follows the walking figure.
         if (moving) lookAt.set(figure.x, 0, figure.z);
       }
-      foes?.update(dtS, performance.now(), (x, z) => world.heightAt(x, z), null);
+      foes?.update(
+        dtS,
+        summit?.foeTime(performance.now()) ?? performance.now(),
+        (x, z) => world.heightAt(x, z),
+        null,
+      );
       if (state.ready) walkMs += dtS * 1000;
       const walker = cameraIsFree || !params.npc ? null : walkers.placeOf(params.npc);
       if (walker) lookAt.set(walker.x, 0, walker.z);
@@ -388,6 +407,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       );
       const nowMs = performance.now();
       const heightAt = (x: number, z: number) => world.heightAt(x, z);
+      if (sceneReady)
+        summit?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
       if (sceneReady)
         fires?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
       folk?.update(
@@ -430,6 +451,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   // The world scene hands the zone's biome grid to the atmosphere itself (region moods).
   world.setZoneScene(zoneScene, zoneCollision);
   fires?.setScene();
+  for (const layer of summit?.layers ?? []) layer.setScene?.(zoneScene, zoneCollision);
   setFreeGround(zoneCollision);
   folk?.setProps(zoneScene?.props ?? []);
   people?.setCollisionGrid(zoneCollision);

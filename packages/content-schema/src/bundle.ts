@@ -3,7 +3,9 @@ import { AppearanceCatalogSchema } from './appearance';
 import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
 import { BotsContentSchema } from './bots';
+import { EncounterSchema } from './encounters';
 import { EventsContentSchema } from './events';
+import { GearSetsSchema } from './gear-sets';
 import { ZoneMapSchema } from './maps';
 import { ModerationSchema } from './moderation';
 import { DialogueSchema, NpcSchema, ShopSchema } from './npcs';
@@ -79,6 +81,8 @@ import { WalkPlanSchema } from './walks';
  * M4.19 (ADR 0064) added the optional part `bots` (content/bots.yaml), additive: no format bump.
  * M6.5 (ADR 0083, 0085, 0086) adds only optional things: parts `walks` and `voices`, `balance.chest`, `balance.npc.walk`,
  * `npc.chest`, `npc.route` of a placement, the dialogue option `chest`, the condition `at_stop`, two roles.
+ * R2.4 adds only optional things: parts `encounters` and `sets`, `zone.portals`, `damage.hp_share`, `ground.at: near`, the quest
+ * objective `encounter`.
  */
 export const CONTENT_FORMAT_VERSION = 13;
 
@@ -152,6 +156,10 @@ export const ContentBundleSchema = z.strictObject({
    * absent without content/quests/rules.yaml (the sim module `quests` then does nothing).
    */
   quests: QuestsContentSchema.optional(),
+  /** R2.4: fights of one character alone from content/encounters/*.yaml, by id; absent = none. */
+  encounters: z.record(z.string(), EncounterSchema).optional(),
+  /** R2.4: pieces that are worth more together, from content/sets.yaml; absent = none. */
+  sets: GearSetsSchema.optional(),
   /** M4.19 (ADR 0064): bots of the server from content/bots.yaml; absent = the feature is off. */
   bots: BotsContentSchema.optional(),
   /**

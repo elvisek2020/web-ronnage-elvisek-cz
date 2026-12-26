@@ -495,12 +495,13 @@ export class MobFigures {
     const { creature, scaled } = figure;
     const fled = creature.fled?.(nowMs) ?? null;
     if (!fled) {
-      if (figure.fled) {
+      if (figure.fled && creature.out !== true) {
         scaled.position.set(0, 0, 0);
         scaled.rotation.y = 0;
         forgetBeaten(figure.last.id);
       }
-      figure.fled = false;
+      // Whoever went out left nothing to click on, either.
+      figure.fled = creature.out === true;
       figure.ranM = 0;
       return 0;
     }
@@ -518,12 +519,13 @@ export class MobFigures {
     return step;
   }
 
-  private bodyOf({ color, model, templateId }: MobSnapshot): MobBody {
+  private bodyOf({ color, id, model, templateId }: MobSnapshot): MobBody {
     const { catalog, models, registry } = this;
     const person = mobPersonOf(catalog, templateId);
     if (catalog && person) {
       const { items } = this;
-      return new PersonMobFigure(person, safeColor(color), { registry, catalog, items, models });
+      const options = { registry, catalog, items, models, id };
+      return new PersonMobFigure(person, safeColor(color), options);
     }
     return new CreatureFigure(model, safeColor(color), { registry, catalog, models });
   }

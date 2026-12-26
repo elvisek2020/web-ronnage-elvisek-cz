@@ -68,6 +68,12 @@ export const OPTIONAL_SFX_IDS = [
   'choir',
   'bell',
   'smoke',
+  /** R2.4: an arch wakes, somebody goes through one, a fire rises, roars and goes out. */
+  'gate_wake',
+  'gate_open',
+  'flame_rise',
+  'flame_roar',
+  'flame_out',
 ] as const;
 export const SFX_IDS = [...REQUIRED_SFX_IDS, ...OPTIONAL_SFX_IDS] as const;
 export type RequiredSfxId = (typeof REQUIRED_SFX_IDS)[number];

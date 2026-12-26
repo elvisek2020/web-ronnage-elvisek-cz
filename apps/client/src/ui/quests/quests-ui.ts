@@ -33,7 +33,7 @@ import { zoneGuideOf } from '../../world-guide';
 import { leftInHud } from '../dom';
 import { bindShort, bindWindowKeys, h, questMark, setVars } from '../ledger';
 import type { AreaBannerView } from '../nav/area-banner-view';
-import { createCompletionView } from './completion';
+import { createCompletionView, FINALES } from './completion';
 import { createQuestDialogue, type QuestDialogue } from './dialogue-quests';
 import type { SelfPose } from './quest-map';
 import { createQuestTracker } from './tracker';
@@ -242,6 +242,9 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
           completion.quest(done.message, words.name(moment.questId), moment.more, done.level);
         }
         options.sound('quest_complete');
+      } else if (moment.kind === 'finale') {
+        completion.finale(t(chapterNameKey(moment.chapterId)), FINALES[moment.questId]!);
+        options.sound('quest_chapter');
       } else {
         const chapter = store.catalog?.chapters.find(({ id }) => id === moment.chapterId);
         completion.chapter(
@@ -430,7 +433,10 @@ export function createQuestsUi(options: QuestsUiOptions): QuestsUi {
       // The message comes once per hand-in, so the last quest of a chapter closes it once.
       const chapterId = store.task(questId)?.quest?.chapter;
       const chapter = chaptersOf(store, t).find(({ id }) => id === chapterId);
-      if (chapter?.state === 'done') lane.push({ kind: 'chapter', chapterId: chapter.id });
+      // R2.4: whoever closed the chapter when it was shorter saw its end already, so its last quest shows something else.
+      if (chapterId && Object.hasOwn(FINALES, questId))
+        lane.push({ kind: 'finale', questId, chapterId });
+      else if (chapter?.state === 'done') lane.push({ kind: 'chapter', chapterId: chapter.id });
     },
     onRejected(message) {
       if (net.onRejected(message)) return;

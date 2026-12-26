@@ -11,7 +11,7 @@ import { AoiCell, AoiObserver } from './components';
 import { updateSystem } from './systems';
 
 export { AoiCell, AoiObserver } from './components';
-export { aoiStats, visibleTo, type AoiStats } from './queries';
+export { aoiStats, mayMeet, visibleTo, type AoiStats } from './queries';
 
 export const aoiModule: GameModule = {
   id: 'aoi',

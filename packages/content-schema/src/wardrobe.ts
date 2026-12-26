@@ -27,11 +27,28 @@ export const WardrobeLowSchema = z.strictObject({
 });
 export type WardrobeLow = z.output<typeof WardrobeLowSchema>;
 
+/** R2.4 (ADR 0092): how the lines of a family breathe on somebody who wears all five pieces: brightness, 1 = as painted. */
+export const WardrobeBreathSchema = z
+  .strictObject({
+    period_s: z.number().positive(),
+    low: z.number().positive(),
+    high: z.number().positive().max(3),
+  })
+  .refine(({ low, high }) => low <= high, { error: 'low must not be above high', path: ['low'] });
+export type WardrobeBreath = z.output<typeof WardrobeBreathSchema>;
+
 export const WardrobeClassSchema = z.strictObject({
   /** Texture shared by every family of the class (alpha = surface). */
   atlas: AssetId,
   /** Family (`look` of an item) → its model: the slots of the family for every body in one file. */
-  families: z.record(LookId, z.strictObject({ asset: AssetId, low: WardrobeLowSchema })),
+  families: z.record(
+    LookId,
+    z.strictObject({
+      asset: AssetId,
+      low: WardrobeLowSchema,
+      breath: WardrobeBreathSchema.optional(),
+    }),
+  ),
 });
 export type WardrobeClass = z.output<typeof WardrobeClassSchema>;
 

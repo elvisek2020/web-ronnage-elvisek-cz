@@ -194,6 +194,15 @@ describe('applyModifiers', () => {
 });
 
 describe('resolveSkillDamage', () => {
+  it('R2.4: a share of the health is the same mistake for everybody, whatever the rolls and the numbers say', () => {
+    const mark = { school: 'magic', power: 0, scaling: 0, hp_share: 0.25 } as const;
+    const lucky = { miss: 0, crit: 0, variance: 1 };
+    const of = (maxHp: number, mdef: number) =>
+      resolveSkillDamage({ patk: 0, matk: 999 }, { pdef: 0, mdef, maxHp }, mark, lucky, rules);
+    expect(of(617, 200)).toEqual({ dmg: 154, crit: false, miss: false });
+    expect(of(290, 0)).toEqual({ dmg: 73, crit: false, miss: false });
+  });
+
   const warden = { patk: 20, matk: 6, critChance: 0.11 };
   const mage = { patk: 14, matk: 24 };
   const wolf = { pdef: 8, mdef: 6 };

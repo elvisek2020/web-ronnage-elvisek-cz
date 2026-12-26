@@ -65,7 +65,7 @@ Příkazy se zpracují před první fází ticku; příkaz zařazený během kro
 podle fáze, `order`, pořadí modulů (`dependsOn`, shoda podle id). Současné pořadí, na kterém moduly
 závisí:
 
-- `pre_update`: `spawn.respawn` 0, `ai.think` 10, `events.run` 15, `locomotion.unlock` 20;
+- `pre_update`: `spawn.respawn` 0, `ai.think` 10, `encounters.lead` 12, `events.run` 15, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.approach` 12, `skills.cast` 15, `marks.watch`, `marks.patches` a `skills.traps` 16, `skills.step_aside` 17,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
   `npc.approach` 22, `npc.leash` 23, `npc.walk` 24, `hazards.burn` 30, `travel.channel` 50, `quests.use` 51;
@@ -88,7 +88,7 @@ Základ:
 - `pnpm check` – vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check →
   assets:check → content:build → test → build → sim:run).
 - `pnpm typecheck` – `tsc` (TS 7) ve všech balíčcích. `pnpm lint` / `pnpm format` – ESLint / Prettier
-  (`pnpm format:check` jen kontroluje; ESLint má haldu 4 GB, výchozí 2 GB na CI runneru nestačí).
+  (`pnpm format:check` jen kontroluje; ESLint má haldu 5 GB, výchozí 2 GB na CI runneru nestačí).
   `pnpm lint:boundaries` – hranice modulů.
 - `pnpm content:check` / `pnpm content:build` – validace YAML a referencí / zápis
   `content/dist/content.bundle.json`.
@@ -124,16 +124,16 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, maintenance (v tomto pořadí);
+  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
   `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,QUESTS,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
-  části „Tools“); CLI `events` volá i `ashfolk`, aby se mu řetěz nespustil sám.
+  části „Tools“); CLI `events` volají i `ashfolk` a `summit`, aby se jim řetěz nespustil sám.
 - `pnpm loadtest` – boti přes veřejný vstup: `-- --bots 50 --duration 180 --assert-aoi [--attack]
 [--run 0.5] [--far] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5]
 [--shop 0.2] [--quests 0.5] [--spread | --gather kotvin]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
@@ -181,10 +181,8 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
-**R2** (souboje a Popeláři) se staví po částech: pravidla, rozhraní a stav jsou v `docs/milestones/R2.md`. R2.1 (značky na zemi, přerušení, štít, druhá stránka lišty) je vydaná, stejně R2.2 (Popeláři, dovednosti 16–20).
-R2.3 (řetěz událostí „Cizí oheň“) také, další je R2.4 (vrchol Hlásky).
-
-**M6.5** (truhly, viditelná výbava, lidé na cestách, hlasy) je vydané: rozhraní drží `docs/milestones/M6.5.md` (§3, §8), postup nasazení README.
+Rozhraní a důvody: **R2** (značky na zemi, Popeláři, „Cizí oheň“, vrchol Hlásky §23–§29) `docs/milestones/R2.md`, **M6.5** (truhly, viditelná výbava, lidé na cestách, hlasy)
+`docs/milestones/M6.5.md` (§3, §8). Postup nasazení README.
 
 Pravidla změn:
 
@@ -224,15 +222,15 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
 - Po joinu server pošle `welcome` (mj. `zone`, `playerSpeedMps`, `runFactor`) a `self {entityId}`
   (vlastní hráč ve `state.players`). Po **každém** `self` (vstup, převzetí, obnovení spojení) server
   znovu pošle stav vlastníka: `run_state`, `sit_state`, `vitals`, `progress`, `stats`, `inventory`, `skills`,
-  `cooldowns`, `hotbar`, `chat_status`, `discoveries`, `event_state`, `event_aftermath`, `quest_log` (po obnovení spojení i běžící `skill_approach`). Klient po každém `self` posílá
+  `cooldowns`, `hotbar`, `chat_status`, `discoveries`, `event_state`, `event_aftermath`, `quest_log`, `encounter_state` a `encounter_fighters` (jen když nějaký souboj běží; po obnovení spojení i běžící `skill_approach`). Klient po každém `self` posílá
   `set_run`, `set_auto_loot` a `set_look` (server je neukládá) a zahodí vlastní sesílání (běžící server pošle znovu).
 - Duplicitní přihlášení téže postavy: starší spojení dostane `error` 4006 a zavře se, nové převezme
   entitu. Automatický rejoin klienta posílá `resume: true` a nesmí převzít postavu, kterou hraje jiné
   připojené spojení (4006). Dvě postavy jednoho účtu smějí být online současně.
 - `seq` je jeden čítač záměrů klienta (uint32) společný pro `move_to`, `stop`, `steer`, `attack`,
-  `skill_use`, `loot_pickup`, `loot_pickup_nearest`, `waystone_travel` a `npc_interact`.
+  `skill_use`, `loot_pickup`, `loot_pickup_nearest`, `waystone_travel`, `portal_use` a `npc_interact`.
 - AOI: `state.players`, `state.mobs` a `state.loot` (Schema `.view()`, `StateView` na klienta) obsahují
-  jen entity ve 3 × 3 buňkách po 32 m kolem vlastní postavy (vždy i ji); `playerCount` počítá všechny.
+  jen entity ve 3 × 3 buňkách po 32 m kolem vlastní postavy (vždy i ji); `playerCount` počítá všechny. Soukromou entitu má jen klient, kterému patří (viz Soukromý souboj).
   Klíč je id entity (`mobKey(id)`, `playerKey(id)`), jedinečné napříč druhy. `x`/`z` jsou kvantované
   (16 bitů na 0–2048 m, krok 3,1 cm), `heading` 16bitový úhel (0 = +Z, 16384 = +X).
 - `PlayerState`: `id, name, classId, x, z, heading, moving, level, hpPct, dead, sitting, appearance,
@@ -334,7 +332,7 @@ Před změnou čti: ADR 0009, 0038 (uspávání), 0046 (zranění mobi), `docs/m
 
 - C→S `target {entityId | null}` (10/s), `attack {entityId, seq?}` (5/s), `respawn {}` (1/s).
 - S→C `combat_events {tick, events: {src, dst, dmg, crit, miss, killed, skill?, heal?, periodic?}[]}` –
-  jedna zpráva za tick všem, jejichž AOI obsahuje `src` nebo `dst`; nese i dovednosti, léčení a tiky
+  jedna zpráva za tick všem, jejichž AOI obsahuje `src` nebo `dst` (rány soukromého souboje jen jeho hráči); nese i dovednosti, léčení a tiky
   (zdroj 0 = žádný). Jen vlastníkovi: `vitals {hp, maxHp, mp, maxMp}`, `auto_attack {target | null,
 reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, `out_of_range`,
   `not_attackable`, `target_dead`, `dead`, `not_dead`), `died {killerId, killerNameKey?, killerName?, hazard?}`.
@@ -383,11 +381,19 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   nepoloží přes toho, komu cestu ven zavírá zeď nebo jiná plocha (`isFairMark`), a ušetřený je, kdo při plnění kdykoli nemohl jednat (`Immobile`, `HazardShelter`).
   Proto **žádný tvor hráče nezpomalí** a pavučina s plochou nikdy nepatří jednomu tvorovi. Rána je boj, hořící zem po ní (`ground.leaves`, `hazards.addPatch`) ne.
   Tvor smí sesílat jen `ground` nebo `interruptible`; při sesílání nemá auto-útok, `ai` se proto nejdřív ptá `castingOf`. S→C `ground_mark`, `ground_mark_end` podle AOI
-  a po každém `self` (funkce serveru `fights`). Má ji šest silných tvorů a past mága.
+  a po každém `self` (funkce serveru `fights`). Mají ji silní tvorové, někteří Popeláři, strážce na Hlásce
+  a past mága.
   Kdo z plochy odešel, bije dál sám (`skills/step-aside.ts`): nový vlastní záměr hráče patří i do jejího seznamu zapomínání. Poctivost hlídá `marks-fair.test.ts`, souboje `marks-balance.test.ts`;
   skript, který umí uhýbat, je `dodge` v `duel.ts` a `party.ts`.
   **Klient:** co na zemi leží, kdo co sesílá a jaký má postava štít, drží čistý kód `apps/client/src/fights` a ostatní se ptají jen `FIGHTS`; výplň končí o jednu změřenou cestu tam a zpět dřív.
   Kreslí je vrstva `render/ground-marks` na každé kvalitě stejně. Kdo v nepřátelské ploše sedí, vstane klávesou, ťuknutím i páčkou (`App.getUp`), jinde platí „Nejdřív vstaň“.
+- **Soukromý souboj** (R2.4, ADR 0090, `docs/modules/encounters.md`, `client-encounters.md`, obsah `content/encounters`): strážce na Černé Hlásce patří jedné postavě (`Private`), pro ostatní
+  neexistuje (`not_found`). **Kdo hledá podle vzdálenosti nebo strany, ptá se `mayMeet`; kdo přidá zprávu nebo pole o tvorovi, ráně či ploše, spustí `apps/server/test/private.test.ts`.** Kdo prochází
+  něco pro každou postavu, oddělí soukromé věci předem (`patchesByCharacter`).
+  Zavolá ho jen postava s otevřeným cílem `encounter`, nejvýš 8 naráz, mimo `MAX_ZONE_MOBS`; nic se neukládá, prohra nic nestojí. Vede ho systém `encounters.lead` podle fází v obsahu, ne `ai`. Při výpadku
+  spojení do něj nikdo neudeří a útok i sesílání postavy skončí. `damage.hp_share` a `ground.at: near` smí jen dovednost souboje. Jestli je to dobrý souboj, říká `guardian.test.ts`: měň obsah, ne pásma.
+  C→S `encounter_start {id}` (1/s), S→C `encounter_state`, `encounter_rejected`, `encounter_fighters` (kdo další na dohled bojuje, nikdy s čím). V klientovi má pruh souboje místo událostí
+  (`EVENT_BANNER_PLACE`) a bezpečné místo je vidět na každé kvalitě. `defeat: fade` = poklekne a zhasne, žádný text neříká, že umřel.
 
 ### Postup, inventář a kořist
 
@@ -395,6 +401,8 @@ Před změnou čti: ADR 0010, 0027 (inventář a ledger), 0028 a 0035 (kořist),
 `docs/modules/progression.md`, `inventory.md`, `loot.md`, `client-inventory.md`; milníky M4, M5, M4.10.
 
 **Zkušenosti a úrovně**
+
+Konec souboje je až klidné ohniště (`waitsForThings`), ne poslední rána; nebe, lem ohně i maják řídí `features/encounters`.
 
 - XP dostane ten, kdo moba dorazil (`spawn.mob_killed`), podle `killReward` s modifikátorem rozdílu
   úrovní; strop úrovně `balance.xp_curve.max_level` 20, level-up (i o více úrovní) přepočte vlastnosti
@@ -416,6 +424,8 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 - Výsledek každé změny počítá jediná čistá funkce `applyInventoryOps`
   (`packages/shared/src/inventory.ts`) v simu, paměťové i Drizzle implementaci. Sloty `bag:<n>`
   a `equip:<right_hand|left_hand|head|chest|legs|hands|feet>`.
+- **Sady výstroje** (R2.4, ADR 0092): `content/sets.yaml`, bonus sčítá jen `gearBonusOf(items, catalog, sets)`, slova o něm (i v odměně úkolu) píše jen
+  `inventory/tooltip-model.ts`. Kus sady se nikdy neprodává ani nepadá (hlídá `content:check`).
 - Transakce: `SELECT … FOR UPDATE` řádku postavy, `inventory_version` = očekávaná revize (**nikdy**
   `version`, ta patří ukládání pozice a HP), u kořisti `INSERT loot_claim` (klíč
   `<instance roomu>:<entita>`), přesun přes dočasné sloty `tmp:<id>`, řádky `item_ledger` se společným
@@ -557,7 +567,7 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
 - **Útok a sednutí nejsou na liště**, mají vlastní dvě tlačítka vlevo od ní (`ui/basic-actions.ts`) s právě přiřazenou klávesou; nejdou
   přesunout, odebrat ani přepsat a kniha je jen popisuje.
 - `balance.skills.hotbar_slots` 20 = dvě stránky po deseti (`HOTBAR_PAGE_SLOTS`, pozice = stránka × 10 + klávesa), protokol i tabulka dovolují právě 20;
-  kód musí fungovat pro libovolnou hodnotu. Klient zatím ukazuje jen první stránku (R2.1, `docs/milestones/R2.md` §6, kód `features/skills`).
+  kód musí fungovat pro libovolnou hodnotu. Stránku mění přepínač `1 | 2` a držený `Shift` (`skills/bar-pages.ts`).
 - Tabulka `character_hotbar (character_id, slot, type action|skill|item|empty, ref)`: bez řádků =
   výchozí lišta (`defaultBar` v `@ronnage/shared`: 1–5 dovednosti, 7 a 8 nejlepší lektvar, zbytek prázdný), `draught` se ukládá jako
   `type action, ref draught_<druh>`. Zápis celé lišty v transakci, zápisy za postavu po sobě. Selhání načtení = výchozí lišta, nikdy chyba vstupu.
@@ -571,10 +581,10 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
 - Předmět na liště jen s `use`; použití = běžné `item_use` prvního stohu šablony v batohu (vybírá
   klient), 0 kusů = šedá, položka zůstane.
 
-- **Přerušení, štít, pasti (R2.1**, rozpracované, nejdřív `docs/milestones/R2.md` §1**):** přerušit jde jen sesílání s `interruptible`, stojí celé přebíjení a sesílatel je 2 s ochromený, pak
+- **Přerušení, štít, pasti** (R2.1, `docs/milestones/R2.md` §3): přerušit jde jen sesílání s `interruptible`, stojí celé přebíjení a sesílatel je 2 s ochromený, pak
   8 s odolný. Silného tvora (`isStrongMob`) nic nepřikove, jen zpomalí. Plošná rána hráče zasáhne jen toho, kdo už bojuje, a vybraný cíl. Štít (`vitals/shield.ts`) bere každé zranění
   první; `dmg` i `amount` v událostech je jen ztráta zdraví, `absorbed` vzal štít, a rána, kterou vzal celou, je rána všude (`amount` 0). Kdo hlásí ránu před `applyDamage`, dělí ji `soakOf`.
-  `movement.dash` smí zatím jen tvor. Co dovednosti dělají se souboji, hlídá `skills-balance.test.ts`; ruce opatrného hráče drží `HANDS` v `tools/sim-runner/src/duel.ts`.
+  Co dovednosti dělají se souboji, hlídá `skills-balance.test.ts`; ruce opatrného hráče drží `HANDS` v `tools/sim-runner/src/duel.ts`.
 
 ### Úkoly a denní zakázky
 
@@ -583,10 +593,10 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 27 hlavních (7. kapitola je pro úroveň 20, bez XP) a 51 vedlejších úkolů, 36 zakázek na 7 tabulích, 31 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 29 hlavních (7. kapitola je pro úroveň 20, bez XP) a 55 vedlejších úkolů, 36 zakázek na 7 tabulích, 35 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
-  `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“.
+  `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“. Cíl za obloukem ukazuje na oblouk (`quests/quest-ways.ts`).
 - **Dostupnost je jedna čistá funkce** v `@ronnage/shared` `quests.ts` (`questAvailability`,
   `contractsOfDay`, `npcMark`, `nextMainQuest`): simulace podle ní rozhoduje, klient kreslí. Server posílá jen
   deník, nikdy značky.
@@ -612,10 +622,10 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
   bez zásluhy od poloviny. `QuestEntry.coming` = je na cestě. S→C `rare_sighting {mobId, entity, at | null}`
   všem lovcům v zóně. Text úkolu počet neříká, ukazuje ho sledovaný úkol. Úkol na vzácného moba bez `after` content-build odmítne.
 - Den zakázek zná jen server (04:00 Europe/Prague, `quests.day_changed`): 3 na tabuli (`per_day`), nejvýš 5 přijatých denně. Tabule Ignáce (`ignac_board`) nabízí vždy obě své
-  zakázky, tyrkysový uhlík dává jen `contract.foreign_fire`.
-- **Cíl `event`** (`{event, step?, outcome: any | success}`, vlastní slova `obj.<id>`) smí být jen v zakázce a vedlejším úkolu, hlavní příběh na událost nečeká.
-  `quest_use` platí i pro věc kroku řetězu, bez úkolu a bez deníku (viz Události).
-  Úklid maže jen zaplacené zakázky (`QUEST_DAILY_RETENTION_DAYS`, 30), hotové úkoly nikdy.
+  zakázky (`contract.foreign_fire`, `contract.kept_flame`), tyrkysové uhlíky dávají jen ony a mění se za kusy sady (`keeper_set.yaml`). Úklid maže jen zaplacené zakázky
+  (`QUEST_DAILY_RETENTION_DAYS`, 30), hotové úkoly nikdy.
+- **Cíl `event`** (`{event, step?, outcome: any | success}`) smí být jen v zakázce a vedlejším úkolu, hlavní příběh na událost nečeká; cíl `encounter` (výhra ve vlastním souboji) kdekoli. Oba potřebují vlastní
+  slova `obj.<id>`. `quest_use` platí i pro věc kroku řetězu, bez úkolu a bez deníku (viz Události).
 - Tempo, zlaťáky a výběr odměn hlídá `quest-economy.test.ts`, dohratelnost obou tříd `quest-walkthrough.test.ts`
   a `foreman.test.ts` v `tools/sim-runner`. Nová třída musí mít použitelnou odměnu v každém `choice`.
 - **Klient** (`quests/`, `ui/quests/`, `render/quest-*.ts`): jediný stav je `QuestLogStore`, katalog chodí ve vlastním
@@ -627,9 +637,10 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
   **Sledované úkoly nikdy nezmizí**: `trackerPlace` (`ui/quests/tracker-place.ts`) volí jedno ze čtyř míst, nové okno přes pravý sloupec patří
   do `WINDOWS` v `tracker.ts`.
 - Věnec za splněný úkol, kapitola a název oblasti sdílí jednu frontu (`moment-queue.ts`), nikdy dva naráz. Novou úroveň
-  z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Odměna `quest_reward` nemá řádek „Získáno“.
+  z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Poslední úkol 7. kapitoly
+  má místo jejího pruhu vlastní list (`FINALES` v `ui/quests/completion.ts`). Odměna `quest_reward` nemá řádek „Získáno“.
 - Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `F` (akce `pickup`) bere vlastní kořist → předmět úkolu
-  nebo oheň události na dosah → člověka → totem síně slávy (5 m) nebo předmět či oheň s viditelným popiskem (12 m), co je blíž → ostatní kořist. Pořadí je `KEY_ORDER` (`host/parts.ts`), v boji u totemu platí výjimka z `client-fame.md`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
+  nebo oheň události na dosah → ohniště souboje → oblouk → člověka → totem síně slávy (5 m) nebo předmět či oheň s viditelným popiskem (12 m), co je blíž → ostatní kořist. Pořadí je `KEY_ORDER` (`host/parts.ts`), v boji u totemu platí výjimka z `client-fame.md`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
 
 ### Svět a cestování
 
@@ -653,6 +664,11 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
   `discovery_found {kind, id, xp}`, `travel_state {to, castMs, remainingMs, cooldownMs, reason?}`,
   `travel_rejected {reason, i18nKey, params?, seq?}`. Kontroly v pořadí `TRAVEL_ERRORS`; cestu přeruší
   pohyb, akce, zásah, smrt i posazení. Oživení: nejbližší bod k místu smrti se známým kamenem.
+- **Oblouky** (R2.4, ADR 0091, `client-portals.md`, `zone.portals`, C→S `portal_use {portalId, seq?}` 1/s → `travel.portal`): sesílání jako u kamene, bez nabíjení, z boje ne. Odpovídá `travel_state`
+  s `portal: true` a `travel_rejected` (navíc `not_at_portal`, `locked`). Oblouk s `requires` otevírá přijetí úkolu, napořád (odpovídá `quests` přes `registerPortalGate`); botům je zavřený každý.
+  Odkud se nedá odejít pěšky, tam musí být oblouk bez `requires` (`content:check`).
+- **Vrchol Hlásky** (`tools/map-gen/src/watch-top.ts`): oblast `hlaska_top` = přesně zem, kam vede jen oblouk; cíl úkolu na druhé straně proto všechno ukazuje na oblouk. Kdo se ptá „dostane se tam vůbec
+  někdo“, začíná z `floodStartsOf` (v generátoru `FLOOD_STARTS`), „dojde tam pěšky“ jen od spawnu. Tvorové pod ním žijí i s touláním mimo dostřel mága od okraje (18,5 m, `watch-top.test.ts`).
 - Objevy: tabulka `character_discovery` (PK `character_id, zone_id, kind, ref_id`), jen
   `INSERT … ON CONFLICT DO NOTHING`; XP za objev právě jednou. Selhané načtení v `onAuth` =
   `discovery.restore {unknown: true}`: platí jen Lipovec a **sken je pozastavený**, dokud autosave
@@ -799,7 +815,8 @@ Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bo
   chráněnou kořist, nikdy nemluví. Každé pravidlo ustupování má test (`mind.test.ts`), nové přidej také.
 - Vzácného tvora nikdy nenapadne žádný bot (ani v zátěžovém testu) a úkol s honem nevezme (`src/rare.ts`). Ze žhavé země boti do vteřiny
   sejdou a cíl na ní nemají (`StepOff`, `hurtingGroundOf` v `tools/loadtest/src/hazards.ts`; `pnpm loadtest` se nemění). Týž reflex je odvede z plochy na zemi a dokud neskončí, zpátky nejdou.
-- Řetěz událostí patří hráčům: bot ho nezačne, nezvětší a oheň neuhasí. Bot oživení z místa kroku odejde a tabuli se zakázkou `event` boti vynechávají celou (`withoutEvents`).
+- Země, kam vede jen oblouk, není pro boty (`FootLand`): místo pro bota se vybírá jen tam, kam se dojde pěšky.
+- Řetěz událostí patří hráčům: bot ho nezačne, nezvětší a oheň neuhasí. Bot oživení z místa kroku odejde a tabuli se zakázkou `event` nebo `encounter` boti vynechávají celou (`withoutEvents`).
 - Jména botů jsou psaný seznam `roster.names` v `content/bots.yaml` (pravidla jako jména hráčů, hlídá `content:check`); bota s jiným jménem
   přejmenuje start serveru. `roster.seed` (vzhled, záložní jména) se po nasazení nemění. Zpráva o testu má vždy řádek kroku, který zastavila pojistka.
 - Hráči nesmí překážet: klik na něj platí až po všem ostatním, na mapách je menší a šedozelený, bez nápisu o nové úrovni.
@@ -989,7 +1006,7 @@ M4.13, M4.14.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`, ADR 0055): WASD pohyb, `X` stop, `R` běh nebo chůze, `V` sednout,
-  `F` a mezerník sebrat, použít předmět úkolu, uhasit oheň, promluvit nebo číst u totemu (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
+  `F` a mezerník sebrat, použít předmět úkolu, uhasit oheň, projít obloukem, zavolat strážce, promluvit nebo číst u totemu (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
   okno Postava, `I` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
   `Enter`, `NumpadEnter`) přiřadit nejdou. `Shift` = druhá stránka lišty, dokud je držený (`hotbar_page`, ADR 0055 dodatek).
   `Q`, `B`, `G`, `O`, `P`, `U` a `N` drž volné (klany).
@@ -1021,6 +1038,7 @@ M4.13, M4.14.
 - Odhlásit se jde jen z úvodní obrazovky a obrazovky neověřeného e-mailu, vždy s otázkou (`ui/logout-dialog.ts`); herní nabídka má jen „Opustit svět“.
 - **Velké okno** (`WindowPart` se skupinou `large`) hlásí hostiteli `opened`/`closed` a o sobě řekne, co dělá kolem sebe: ztmaví svět, skryje
   jmenovky, zakryje chat, posune obraz. Žádné okno nezavírá jiné jménem. Co v HUD zakrývá jmenovky světa, má atribut `data-hud-solid`.
+- Věc na pevném místě, ke které se dojde a použije, má `SpotVisit` (`input/spot-visit.ts`); víc věcí na dosah hlásí `PEOPLE.addThingAtHand`.
 - **Prsty a Safari** (`input/browser-gestures.ts`, `client-shell.md`): označování textu a zvětšení stránky dvěma prsty jsou vypnuté. Nikdy
   neposlouchej `gesturestart`/`gesturechange` na `document` ani `body`: Safari pak ztrácí kliknutí rychlých ťuknutí.
 - Stav, na kterém záleží, ber ze zprávy nebo ze `selfChanged`, nikdy z `frame`: skrytá karta žádný snímek nekreslí.
@@ -1061,7 +1079,7 @@ M4.13, M4.14.
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
-  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`,
+  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`, `__ENCOUNTER_GUIDE__`, `__GEAR_SETS__`,
   `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu, kolize a úkoly z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
@@ -1073,8 +1091,7 @@ M4.13, M4.14.
 
 Před změnou čti: ADR 0014, 0017, 0039, 0041, 0084, `docs/assets.md`, `docs/modules/client-render-world.md`,
 `client-atmosphere.md`, `client-photo-mode.md`, `client-shell.md` (části o vykreslování); milníky M4.3,
-M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.2.1, vizuální průchod
-(`docs/roadmap.md`).
+M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
 
 - GLB (KHR_mesh_quantization, WebP textury, **bez Draco a meshopt**, CSP se nemění) a WebP pod
   `apps/client/public/game/`, URL `<BASE_URL><soubor>?v=<prvních 8 znaků sha256>`
@@ -1085,16 +1102,18 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
   varování `content:check`. Portréty lidí `asset.portrait_<jméno>` přidá `--kind portrait` (bez nich znak role).
   Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, z OpenArtu `LicenseRef-RonnAge-NC` (jen nekomerční užití, ADR 0086), **nikdy CC0**:
   veřejně ho uvolnit smí jen majitel projektu.
-- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest>` (`VOICE_GREETINGS`), slova v `recipes/voices.yaml` jsou jeden kus textu
+- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest|ember>` (`VOICE_GREETINGS`), slova v `recipes/voices.yaml` jsou jeden kus textu
   `npc_text.<jméno>.<pozdrav>`. Kdo ten kus textu změní, musí hlas nahrát znovu nebo odebrat (hlídá test). Střihy schválil majitel, neposouvat.
   Moc vysoká špička = tišší klip, nejvýš o 1 dB, nikdy limiter. Nový člověk potřebuje portrét i nahrávku (hlídají testy).
-  Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav a pokřik Popelářů (`mob_call.<hlas>.<pokřik>`, `voices.calls`, před člověkem v rozhovoru ustoupí), bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
+  Zvuk schválených klipů hlídá otisk `HEARD` (`voices.test.ts`), nikdy ho nepřepisuj.
+  Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav a pokřik Popelářů (i slova strážce, `mob_call.<hlas>.<pokřik>`, `voices.calls`, před člověkem v rozhovoru ustoupí), bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
 - **Viditelná výbava** (ADR 0084, `docs/modules/client-armour.md`): `PlayerState.worn` = pět id předmětů (`encodeWorn`), píše ho jen funkce serveru `worn`.
   Chybějící text = oblečení třídy, `''` = prosté oblečení a vlasy, neznámý kus = prosté oblečení, **nikdy díra**. Předmět nese rodinu (`look`) nebo model (`visual`),
   soubory a barvy rodin `content/visuals/wardrobe.yaml`, zdroj `tools/wardrobe` (`pnpm assets:wardrobe`, jen lokálně). Postava je jedna síť, barvy jsou uniformy.
+  Rodina `keeper` svítí linkami a celá sada dýchá (`breath` ve `wardrobe.yaml`), poznaná jen z `worn`. Vrstvy a směsi rodin hlídají `keeper-lines.test.ts` a `short-skirt.test.ts`.
   Skupina `wear` nesmí do žádné fronty na pozadí: stahuje se, co je na obrazovce, a vlastní postava **před** vstupem (`ownCharacterOf`), po `self` už nic.
   Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
-- Rozpočet: vše ≤ 40 MB, první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
+- Rozpočet: vše ≤ 40 MB (dnes 38,6), hlasy ≤ 5 MB (dnes 4,7), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
@@ -1125,13 +1144,13 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 (svět); schémata v `packages/content-schema/src/`.
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
-  `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `walks` (počítá content-build), `visuals.environment`,
+  `maps`, `balance.skills`; nepovinné `audio`, `voices`, `moderation`, `events`, `quests`, `encounters`, `sets`, `walks` (počítá content-build), `visuals.environment`,
   `visuals.atmosphere`, `visuals.effects`, `balance.world` (bez něj je cestování vypnuté), `balance.chest` a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
   při buildu.
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
-  `areas`, `waystones`, `respawn_points`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
+  `areas`, `waystones`, `respawn_points`, nepovinné `portals`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
   1 490 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 488 i se dvěma doupaty, z toho 438 na pobřeží, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
@@ -1146,7 +1165,8 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   `look` (oblečení), `visual` (věc do ruky), `classes`, `req_level`, `stats`, `use`.
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Odmítá i `<…>` v textu (klient by místo něj ukázal klíč). Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
-- Popeláři a 7. kapitola jsou v `cs.ashfolk.yaml` (`ashfolk-i18n-keys.ts`), řetěz „Cizí oheň“ v `cs.foreign-fire.yaml`, slova klienta k řetězu v `cs.event-chain.yaml` (`event-chain-i18n-keys.ts`). Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
+- Popeláři a 7. kapitola jsou v `cs.ashfolk.yaml` (`ashfolk-i18n-keys.ts`), řetěz „Cizí oheň“ v `cs.foreign-fire.yaml`, slova klienta k řetězu v `cs.event-chain.yaml` (`event-chain-i18n-keys.ts`). Vrchol, konec 7. kapitoly a výměna uhlíků jsou v `cs.summit.yaml`,
+  oblouky a souboj v klientovi v `cs.summit-ui.yaml`, sada v `cs.keeper.yaml` (klíče `<jméno>-i18n-keys.ts`), strážce a odmítnutí v `cs.encounters.yaml`. Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
 - Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
   `ui.<oblast>.*`, chyby `error.*`, oznámení `notice.*` a `system.*`.
 - Testy nad skutečnou mapou čtou `content/dist`, proto před nimi spusť `pnpm content:build`.

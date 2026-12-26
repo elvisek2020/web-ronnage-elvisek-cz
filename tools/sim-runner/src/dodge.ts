@@ -44,9 +44,14 @@ const STEP_M = 0.1;
 /**
  * Where somebody walks who wants out of every mark he sees (the drawn shapes, not the smaller judged ones): the shortest way,
  * or with `near` one about as short that ends nearer to there. Whoever always steps straight back leads the creature out of its
- * home, and a strong one heals.
+ * home, and a strong one heals. R2.4: never out of `within` (the arena of a private fight).
  */
-export function nearestWayOut(sim: Simulation, player: EntityId, near?: Point2): Point2 | null {
+export function nearestWayOut(
+  sim: Simulation,
+  player: EntityId,
+  near?: Point2,
+  within: (at: Point2) => boolean = () => true,
+): Point2 | null {
   const { world, content } = sim;
   const { zoneId } = world.require(player, InZone);
   const grid = navGridFor(content, zoneId);
@@ -58,7 +63,9 @@ export function nearestWayOut(sim: Simulation, player: EntityId, near?: Point2):
   // One he does not stand in could land on whoever crosses it.
   const beside = places.filter((place) => !insideMark(place, from.x, from.z, 0));
   const walkable = (x: number, z: number) =>
-    isWalkable(grid, x, z) && !beside.some((place) => insideMark(place, x, z, 0));
+    isWalkable(grid, x, z) &&
+    within({ x, z }) &&
+    !beside.some((place) => insideMark(place, x, z, 0));
   const free = (x: number, z: number) =>
     !places.some((place) => insideMark(place, x, z, 0)) &&
     (!hazards || hazardAt(hazards, x, z) === null);
@@ -93,6 +100,7 @@ export class Dodger {
     private readonly player: EntityId,
     private readonly share: number,
     seed: number,
+    private readonly within?: (at: Point2) => boolean,
   ) {
     this.rng = createRng(seed ^ 0x6d61_726b);
     const { x, z } = sim.world.require(player, Position);
@@ -119,7 +127,7 @@ export class Dodger {
       return false;
     }
     if (this.isLeaving && isMoving(world, player)) return true;
-    const to = nearestWayOut(sim, player, this.home);
+    const to = nearestWayOut(sim, player, this.home, this.within);
     if (!to) return false;
     this.isLeaving = true;
     sim.enqueue({

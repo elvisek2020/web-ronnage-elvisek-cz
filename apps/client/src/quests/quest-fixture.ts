@@ -1,5 +1,5 @@
 /** Small quest catalog and world for the client unit tests (no content of the game). */
-import type { NpcGuide, NpcGuideEntry, QuestCatalog } from '@ronnage/content-schema';
+import type { NpcGuide, NpcGuideEntry, QuestCatalog, WorldGuide } from '@ronnage/content-schema';
 import type { QuestEntry, QuestLogMessage } from '@ronnage/protocol';
 import { InventoryModel } from '../inventory/inventory-model';
 import { TEST_WORLD_GUIDE } from '../world-guide';
@@ -167,22 +167,23 @@ export const logOf = (over: Partial<QuestLogMessage> = {}): QuestLogMessage => (
 /** The lists of a closed log are empty and mean nothing. */
 export const CLOSED = logOf({ available: false });
 
-export const testWords = (): QuestWords =>
+export const testWords = (world: WorldGuide = TEST_WORLD_GUIDE): QuestWords =>
   new QuestWords({
     t: spell,
     items: null,
     npcs: TEST_NPCS,
-    world: TEST_WORLD_GUIDE,
+    world,
     zoneId: () => 'zone.test',
   });
 
 export function testStore({
   level = 3,
   catalog = TEST_QUESTS,
-}: { level?: number; catalog?: QuestCatalog | null } = {}) {
+  world,
+}: { level?: number; catalog?: QuestCatalog | null; world?: WorldGuide } = {}) {
   const bag = new InventoryModel();
   const store = new QuestLogStore({
-    words: testWords(),
+    words: testWords(world),
     classId: 'class.warden',
     bag,
     tracking: new QuestTracking(null, 'test'),

@@ -1,7 +1,7 @@
 import { FxGroundSchema } from '@ronnage/content-schema';
 import type { GroundMarkMessage, GroundMarkShape } from '@ronnage/protocol';
 import { insideMark } from '@ronnage/shared';
-import { Scene, type Mesh, type ShaderMaterial } from 'three';
+import { Scene, type Mesh, type ShaderMaterial, type Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GroundMarks } from '../../fights/ground-marks';
 import { GroundMarksLayer } from './layer';
@@ -292,5 +292,89 @@ describe('the layer of the marks', () => {
     put({ side: 'player', source: 7, armedInMs: 0 });
     frame(1000);
     expect(seen()['1']!.fill).toBe('0000ff');
+  });
+
+  it('R2.4: the last breath of a private fight ends at the edge of its arena, and a column stands in the safe place', () => {
+    const scene = new Scene();
+    const marks = new GroundMarks();
+    const arena = { x: 100, z: 50, radius: 17 };
+    const look = { ...LOOK, safe_column: { height_m: 9, strength: 0.9 } };
+    const layer = new GroundMarksLayer({ scene }, look, marks, {
+      classColor: () => undefined,
+      arenaOf: (source) => (source === 30 ? arena : null),
+    });
+    const ring = { kind: 'ring', inner: 4, r: 36 } as const;
+    const lay = (id: number, source: number) =>
+      marks.put(
+        {
+          ...{ id, source, skillId: 'skill.a', side: 'mob' as const, shape: ring, x: 104, z: 52 },
+          ...{ heading: 0, remainingMs: 3000, totalMs: 3000 },
+        },
+        0,
+        { roundTripMs: 0, selfId: 7 },
+      );
+    lay(1, 30);
+    lay(2, 31);
+    layer.update({ nowMs: 500, heightAt: hill, self: null });
+    const uniform = (id: number, name: string) => {
+      const mesh = scene.getObjectByName(`ground-mark:${id}`) as Mesh;
+      return ((mesh.material as ShaderMaterial).uniforms[name] as { value: Vector3 }).value;
+    };
+    // In the frame of the mark: its middle lies 4 and 2 m from the one of the arena.
+    const { x, y, z } = uniform(1, 'uArena');
+    expect([Math.hypot(x, y), z]).toEqual([Math.hypot(4, 2), 17]);
+    // Somebody else's ring keeps its whole reach.
+    expect(uniform(2, 'uArena').z).toBe(0);
+    const columns = () => {
+      let count = 0;
+      scene.traverseVisible((node) => void (count += node.name === 'ground-mark-safe' ? 1 : 0));
+      return count;
+    };
+    expect(columns()).toBe(1);
+    // An angle handed from corner to corner leaves a seam where it jumps: a bundle of lines from top to bottom.
+    const column = scene.getObjectByName('ground-mark-safe') as Mesh;
+    expect((column.material as ShaderMaterial).vertexShader).not.toContain('atan');
+    marks.clear();
+    layer.update({ nowMs: 600, heightAt: hill, self: null });
+    expect(columns()).toBe(0);
+    layer.dispose();
+  });
+
+  it('R2.4: a mark that is told before the fight it belongs to (a lost connection) still gets its arena and its column', () => {
+    const scene = new Scene();
+    const marks = new GroundMarks();
+    let arena: { x: number; z: number; radius: number } | null = null;
+    const look = { ...LOOK, safe_column: { height_m: 9, strength: 0.9 } };
+    const layer = new GroundMarksLayer({ scene }, look, marks, {
+      classColor: () => undefined,
+      arenaOf: () => arena,
+    });
+    const shape = { kind: 'ring', inner: 4, r: 36 } as const;
+    marks.put(
+      {
+        ...{ id: 1, source: 30, skillId: 'skill.a', side: 'mob' as const, shape, x: 104, z: 52 },
+        ...{ heading: 0, remainingMs: 2000, totalMs: 3000 },
+      },
+      0,
+      { roundTripMs: 0, selfId: 7 },
+    );
+    const columns = () => {
+      let count = 0;
+      scene.traverse((node) => void (count += node.name === 'ground-mark-safe' ? 1 : 0));
+      return count;
+    };
+    layer.update({ nowMs: 10, heightAt: hill, self: null });
+    expect(columns()).toBe(0);
+    arena = { x: 100, z: 50, radius: 17 };
+    layer.update({ nowMs: 26, heightAt: hill, self: null });
+    expect(columns()).toBe(1);
+    const drawn = scene.getObjectByName('ground-mark:1');
+    layer.update({ nowMs: 42, heightAt: hill, self: null });
+    expect(scene.getObjectByName('ground-mark:1')).toBe(drawn);
+    // His fight is over a moment before his mark is: it keeps what it had.
+    arena = null;
+    layer.update({ nowMs: 58, heightAt: hill, self: null });
+    expect(scene.getObjectByName('ground-mark:1')).toBe(drawn);
+    layer.dispose();
   });
 });

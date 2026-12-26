@@ -269,3 +269,9 @@ Všechno nepovinné v `ai` šablony; tvor bez nich se chová i losuje přesně j
   pauzu nespustí.
 
 Testy: `band.test.ts`; celé tábory nad skutečným obsahem `camps.test.ts` v `tools/sim-runner`.
+
+## R2.4 – tvor bez mozku ([ADR 0090](../adr/0090-private-fights.md))
+
+- `letGoOf(world, mob)` vezme tvorovi mozek (`Brain`, `March`, `Dormant`, `SkillRest`): od té chvíle ho vede jiný modul. Netoulá se, neoplácí, nemá vodítko, neléčí se
+  doma a sám nic nesesílá. Volá ji jen [`encounters`](encounters.md).
+- Vyhlížení i volání tlupy se ptají `mayMeet`: tvor si nevšimne postavy, se kterou se nesmí potkat, a nikdo mu nepřijde na pomoc proti ní.

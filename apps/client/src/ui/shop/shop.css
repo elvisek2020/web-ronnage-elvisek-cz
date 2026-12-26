@@ -421,6 +421,16 @@
 .deal-delta.is-down {
   color: var(--rl-madder);
 }
+/* R2.4: a set of clothes in ink (`ui/inventory/gear-set-view.ts`). */
+.deal-scroll .gear-set {
+  --set-on: #0d5a63;
+  --set-off: var(--rl-ink-2);
+  --set-line: var(--rl-ink-line);
+}
+.deal-scroll .gear-set__change {
+  --set-up: var(--rl-verdigris);
+  --set-down: var(--rl-madder);
+}
 .deal-owned {
   margin: 0.8em 0 0;
   padding-top: 0.5em;

@@ -170,12 +170,15 @@ z obsahu (`__EVENT_GUIDE__`). **Bez řetězu v obsahu nic z toho nevznikne** (dr
 - Víc odměn naráz (nájezd i krok, nebo co čekalo na návrat): karty jdou jedna po druhé, žádná nepřepíše předchozí.
 - Karta: „Odměna za zásah“, po prohraném kroku (`partial`) „Odměna za pomoc“, stejně i řádek Deníku.
 
+- **Vlastní souboj (R2.4) má místo pruhu pro sebe:** dokud běží, pruhy událostí se schovají (`EVENT_BANNER_PLACE`, `data-encounter`) a po něm se vrátí tak, jak zrovna jsou
+  ([client-encounters.md](client-encounters.md#pruh)).
+
 ### Hašení ohně
 
 - Ohně hoří od ohlášení, hasit jdou, až krok běží. Uhašený je černá hromádka, dokud krok neskončí. Kolize ani entita to není.
 - `F`, klik na oheň i jmenovku, ťuknutí a kulaté tlačítko „Použít“: v dosahu odejde `quest_use`, dál postava nejdřív dojde (`QuestUseIntent`, stejné pravidlo jako u předmětu úkolu).
   Pořadí klávesy: vlastní kořist → předmět úkolu → oheň v dosahu → člověk → totem → oheň do 12 m, na který postava jen vidí. Dokud je oheň na dosah, člověk vedle klávesu neukazuje
-  (`NpcWorld.setThingAtHand`). **Uprostřed boje `F` od boje neodvádí:** odpoví jen oheň, u kterého postava stojí, a server řekne „nejdřív boj“.
+  (`PEOPLE.addThingAtHand`, víc funkcí naráz). **Uprostřed boje `F` od boje neodvádí:** odpoví jen oheň, u kterého postava stojí, a server řekne „nejdřív boj“.
 - Průběh ukazuje pruh sesílání („Hašení ohně“, `EVENT_WORK`), jmenovka po tu dobu zmizí. Přeruší ho totéž co práci na předmětu úkolu: pohyb, vlastní akce, zásah, smrt, posazení.
 - Další `F` během hašení nedělá nic (ani „nic k sebrání“, ani rozhovor s člověkem vedle, který by práci přerušil).
 - Když je někdo rychlejší nebo je krok mezitím prohraný, cesta k ohni nic nespustí. Uhašení vidí a slyší všichni kolem (`smoke_out`, zvuk `smoke`).

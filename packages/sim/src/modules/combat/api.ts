@@ -1,4 +1,5 @@
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
+import { mayMeet } from '../aoi';
 import { isMoveHeld, MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
 import { CombatStats, Dead, effectiveCombatStats, Faction, Health, isAlive } from '../vitals';
@@ -64,8 +65,9 @@ export function checkTarget(
   }
   // 3. attacker dead
   if (world.has(attacker, Dead)) return COMBAT_ERRORS.dead;
-  // 4. target
+  // 4. target. R2.4: a private one that belongs to somebody else is not there at all.
   if (!Number.isInteger(target) || !world.exists(target)) return COMBAT_ERRORS.not_found;
+  if (!mayMeet(world, attacker, target)) return COMBAT_ERRORS.not_found;
   const targetPosition = world.get(target, Position);
   const targetZone = world.get(target, InZone);
   if (

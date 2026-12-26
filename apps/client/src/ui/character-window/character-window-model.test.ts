@@ -1,4 +1,4 @@
-import type { ItemCatalogEntry } from '@ronnage/content-schema';
+import { GearSetsSchema, type ItemCatalogEntry } from '@ronnage/content-schema';
 import { EQUIP_SLOTS, type StatsMessage } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
@@ -114,6 +114,29 @@ describe('previewDeltas (M4.14 §6.4)', () => {
     expect(previewDeltas(slow, fast, [gloves, fast], 1.15)).toEqual({ atkSpeed: -0.15 });
     // Without `stats` there is nothing to scale.
     expect(previewDeltas(fast, null, [], null)).toEqual({});
+  });
+
+  it('counts the bonus of a set that starts or ends with the swap (R2.4)', () => {
+    const sets = GearSetsSchema.parse([
+      {
+        id: 'set.test',
+        name_key: 'set.test.name',
+        pieces: { 'class.warden': ['item.test_cap', 'item.test_club'] },
+        bonus: [{ worn: 2, stats: { max_hp: 20, atk_speed_pct: 10 } }],
+      },
+    ]);
+    const off = { sets, worn: [cap.id] };
+    expect(previewDeltas(club, null, [cap], 1, off)).toEqual({
+      patk: 8,
+      maxHp: 20,
+      atkSpeed: 0.1,
+    });
+    const other = { ...club, id: 'item.other' };
+    const on = { sets, worn: [cap.id, club.id] };
+    expect(previewDeltas(other, club, [cap, club], 1.1, on)).toEqual({
+      maxHp: -20,
+      atkSpeed: -0.1,
+    });
   });
 
   it('is empty for the same bonuses', () => {

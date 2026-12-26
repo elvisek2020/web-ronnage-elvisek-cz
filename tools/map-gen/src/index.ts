@@ -35,6 +35,7 @@ import {
 } from '@ronnage/content-schema';
 import { ashCampProps } from './ash-camps';
 import { placeCampStore } from './camp-store';
+import { watchTopProps } from './watch-top';
 import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect } from './canvas';
 import { deckPart } from './decks';
 import { zlibDeflate } from './deflate';
@@ -108,6 +109,7 @@ export * from './east-layout';
 export { FAME_TOTEMS } from './totems';
 export { ASH_CAMPS, ASH_PAIR_RADIUS_M, SLEEPING_ARCH } from './ash-camps';
 export { CAMP_STORE } from './camp-store';
+export { WATCH_ARRIVALS, WATCH_TOP, watchTopProps } from './watch-top';
 export {
   BORDER_HILLS,
   borderHillAdd,
@@ -152,8 +154,10 @@ export interface GeneratedMap {
   totems: PropSpec[];
   /** R2.2: camps of the Popeláři and the arch at Černá Hláska (./ash-camps). */
   ashCamps: PropSpec[];
-  /** R2.3: the wagons at the west gate of the camp U Hlásky, the last props of the map (./camp-store). */
+  /** R2.3: the wagons at the west gate of the camp U Hlásky (./camp-store). */
   campStore: PropSpec[];
+  /** R2.4: bowl, arch and columns on the top of Černá Hláska, the last props of the map (./watch-top). */
+  watchTop: PropSpec[];
 }
 
 export const DEFAULT_SEED = 20261221;
@@ -305,6 +309,9 @@ export function generateGreenhollow(
   // R2.3: behind everything older, for the same reason.
   const campStore = placeCampStore([south.canvas, north], PLAYER_SPAWN);
   props.push(...campStore);
+  // R2.4: closed with the old land as the camps were, props at the very end.
+  const watchTop = watchTopProps();
+  props.push(...watchTop);
 
   const map = buildTiledMap(south.canvas, props, seed);
   // One space per level: the props are most of the text (docs/maps.md, size of the file).
@@ -321,6 +328,7 @@ export function generateGreenhollow(
     totems,
     ashCamps,
     campStore,
+    watchTop,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
       { path: TERRAIN_IMAGE, contents: terrainTilesetImage() },

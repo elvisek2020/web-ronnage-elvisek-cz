@@ -57,11 +57,13 @@ import {
   ridgeAdd,
   type HeightResult,
 } from './heights';
+import { FLOOD_STARTS } from './flood-starts';
 import { rect, signRotationDeg, type Point, type Rect } from './layout';
 import { ROCK_SLOPE, rockFray, slopeAt, WALK_SLOPE } from './slope-rule';
 import { settleDecks } from './decks';
 import { coastGroundAt, coastRegionAt, JOIN_BAND_Z } from './join-land';
 import type { PropSpec } from './prop-spec';
+import { isWatchFloor, placeWatchTop, WATCH_TOWER, WATCH_WALLS } from './watch-top';
 import { fbm, hashInts, valueNoise } from './random';
 import { warpedBiomeAt, worldDistances, type DistanceField } from './regions';
 import { coastZ } from './south-layout';
@@ -180,6 +182,7 @@ export function paintWorld(canvas: Canvas, seed: number, heights: HeightResult):
   placeLandmarks(ctx);
   placeAlderCamp(ctx);
   placeAshCamps(ctx);
+  placeWatchTop(ctx);
   placeWaystones(ctx);
   placeSignposts(ctx);
   paintCraterNet(ctx);
@@ -400,6 +403,11 @@ function paintMountains(ctx: Ctx): void {
       return;
     }
     const mesa = Math.hypot(x - BLACK_WATCH.x, z - BLACK_WATCH.z);
+    if (isWatchFloor(x, z)) {
+      canvas.ground[index] = G.ash;
+      canvas.blocked[index] = 0;
+      return;
+    }
     if (mesa < BLACK_WATCH.footRadius + 1) {
       setRock(ctx, index, h);
       return;
@@ -1115,32 +1123,8 @@ function placeLandmarks(ctx: Ctx): void {
     });
     disc(ctx, x, z, 0.6 * (1 + 0.1 * (k % 4)));
   });
-  // Černá Hláska on its mesa (blocked).
-  props.push({
-    model: 'fortress_tower',
-    x: BLACK_WATCH.x,
-    z: BLACK_WATCH.z,
-    scale: 1.35,
-    rotationDeg: 12,
-  });
-  props.push({
-    model: 'ruin_wall',
-    x: 736,
-    z: 596,
-    rotationDeg: 70,
-    width: 7,
-    depth: 1.4,
-    height: 3.2,
-  });
-  props.push({
-    model: 'ruin_wall',
-    x: 753,
-    z: 610,
-    rotationDeg: 20,
-    width: 6,
-    depth: 1.4,
-    height: 2.4,
-  });
+  // Černá Hláska on its mesa; what else stands up there: ./watch-top.
+  props.push(WATCH_TOWER, ...WATCH_WALLS);
   // Pobořená brána across the trade road.
   footprint(ctx, 'fortress_wall', rect(838, 598, 846, 602), 5);
   footprint(ctx, 'fortress_wall', rect(854, 598, 862, 602), 3.6);
@@ -1339,7 +1323,8 @@ function applyScatter(ctx: Ctx): ScatterInstance[] {
  */
 function blockPockets(ctx: Ctx): number {
   const { canvas } = ctx;
-  const reached = floodFrom(canvas, canvas.indexAt(60, 140));
+  const reached = new Uint8Array(canvas.blocked.length);
+  for (const { x, z } of FLOOD_STARTS) floodFrom(canvas, canvas.indexAt(x, z), reached);
   const last = COLS * (canvas.rows - 1);
   for (let col = 0; col < COLS; col++) {
     if (!canvas.blocked[last + col] && !reached[last + col]) floodFrom(canvas, last + col, reached);

@@ -3,6 +3,7 @@ import type { ClientFeature } from '../host/context';
 import { chestFeature } from './chest/feature';
 import { combatFeature } from './combat/feature';
 import { effectsFeature } from './effects/feature';
+import { encountersFeature } from './encounters/feature';
 import { eventChainsFeature } from './event-chains/feature';
 import { eventsFeature } from './events/feature';
 import { fameFeature } from './fame/feature';
@@ -11,6 +12,7 @@ import { hazardsFeature } from './hazards/feature';
 import { lookFeature } from './look/feature';
 import { npcFeature } from './npc/feature';
 import { peopleFeature } from './people/feature';
+import { portalsFeature } from './portals/feature';
 import { skillsFeature } from './skills/feature';
 import { strikesFeature } from './strikes/feature';
 import { touchFeature } from './touch/feature';
@@ -22,6 +24,7 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   chestFeature,
   combatFeature,
   effectsFeature,
+  encountersFeature,
   eventChainsFeature,
   eventsFeature,
   fameFeature,
@@ -30,6 +33,7 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   lookFeature,
   npcFeature,
   peopleFeature,
+  portalsFeature,
   skillsFeature,
   strikesFeature,
   touchFeature,

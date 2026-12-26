@@ -1,0 +1,15 @@
+# R2.4: gold cast of mob.kept_flame: heals him 6 % of 5 300 unless somebody breaks it.
+id: skill.kept_stoke
+name_key: skill.kept_stoke.name
+desc_key: skill.kept_stoke.desc
+icon: second_wind
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3
+range_m: 40
+target: enemy
+interruptible: true
+effects:
+  - { kind: heal, on: self, power: 318, scaling: 0 }

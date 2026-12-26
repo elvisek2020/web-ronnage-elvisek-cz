@@ -410,7 +410,7 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 800, z: 479, radius: 12 }, // crag_aurochs
   { x: 923, z: 620, radius: 12 }, // granite_shell, crag_aurochs
   { x: 926, z: 452, radius: 12 }, // ridge_wolf, crag_aurochs
-  { x: 782, z: 614, radius: 12 }, // granite_shell, crag_aurochs
+  { x: 794, z: 629, radius: 12 }, // granite_shell, crag_aurochs
   { x: 152, z: 458, radius: 12 }, // mist_croaker
   { x: 38, z: 566, radius: 12 }, // peat_snake, mist_croaker
   { x: 212, z: 596, radius: 12 }, // bog_toad, mist_croaker

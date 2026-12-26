@@ -3,6 +3,7 @@ import { type BotMetrics, createBotMetrics } from './bot-metrics'; // M4.19
 import { createChestMetrics, type ChestMetrics } from './chest-metrics'; // M6.5
 import { createNpcMetrics, type NpcMetrics } from './npc-metrics'; // M6
 import { createQuestMetrics, type QuestMetrics } from './quest-metrics'; // M6.1
+import { createEncounterMetrics, type EncounterMetrics } from './encounter-metrics'; // R2.4
 import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
 import { createWorldMetrics, type WorldMetrics } from './world-metrics'; // M6.2
 
@@ -281,6 +282,8 @@ export interface ServerMetrics {
   readonly chest: ChestMetrics;
   /** M6.1: quests and daily contracts (quest-metrics.ts). */
   readonly quests: QuestMetrics;
+  /** R2.4: private fights and portals (encounter-metrics.ts). */
+  readonly encounters: EncounterMetrics;
   /** M4.15: long walks and the staff test mode (comfort-metrics.ts). */
   readonly comfort: ComfortMetrics;
   /** M4.19: bots of the server (bot-metrics.ts). */
@@ -850,6 +853,7 @@ export function createMetrics(): ServerMetrics {
     npc: createNpcMetrics(registers), // M6
     chest: createChestMetrics(registers), // M6.5
     quests: createQuestMetrics(registers), // M6.1
+    encounters: createEncounterMetrics(registers), // R2.4
     comfort: createComfortMetrics(registers), // M4.15
     bots: createBotMetrics(registers), // M4.19
   };

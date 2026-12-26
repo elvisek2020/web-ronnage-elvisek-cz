@@ -116,6 +116,7 @@ import {
   combatEventKind,
   combatEventOf,
   combatRejectedMessage,
+  eventsSeenBy,
   isStandFirstCombatRefusal,
 } from './combat-messages';
 import { ROOM_MESSAGES, toCommands } from './commands';
@@ -3067,8 +3068,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const { world } = this.sim;
     for (const binding of this.bindings.values()) {
       if (binding.entity === null || binding.lingerSinceMs !== null) continue;
-      const visible = new Set(visibleTo(world, binding.entity));
-      const seen = events.filter((e) => visible.has(e.src) || visible.has(e.dst));
+      const seen = eventsSeenBy(world, binding.entity, events);
       if (seen.length > 0) binding.client.send('combat_events', { tick, events: seen });
     }
   }

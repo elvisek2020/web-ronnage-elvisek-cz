@@ -1,9 +1,10 @@
 import type { MarkShape, SkillGround } from '@ronnage/content-schema';
 import { insideMark, walkBeforeHitM, wayOut, type PlacedMark } from '@ronnage/shared';
-import type { EntityId, SimContext, World } from '../../core';
+import type { ComponentDef, EntityId, SimContext, World } from '../../core';
+import { mayMeet } from '../aoi';
 import { addPatch, hurtingGroundIn, isShelteredFromMarks } from '../hazards';
 import { Immobile } from '../movement';
-import { Player } from '../presence';
+import { Player, Private } from '../presence';
 import { InZone, isWalkable, navGridFor, Position } from '../spatial';
 import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
 import { GroundMark } from './components';
@@ -20,14 +21,14 @@ function sideOf(world: World, entity: EntityId): MarkSide {
   return world.get(entity, Faction)?.id === 'player' ? 'player' : 'mob';
 }
 
-/** Where a mark of `caster` lies: at itself along `heading`, or where the target stands now. */
+/** Where a mark of `caster` lies: at itself along `heading`, or at `target`: where it stands now, or a place near it (`near`). */
 export function aimMark(
   ground: SkillGround,
   caster: { x: number; z: number },
   target: { x: number; z: number },
   heading: number,
 ): PlacedMark {
-  const { x, z } = ground.at === 'target' ? target : caster;
+  const { x, z } = ground.at === 'self' ? caster : target;
   return { shape: ground.shape, x, z, heading };
 }
 
@@ -47,8 +48,8 @@ interface Stander {
   z: number;
 }
 
-const standersIn = (world: World): Stander[] =>
-  world.query(Faction, Position, InZone, Health).map((entity) => {
+const standersIn = (world: World, only: readonly ComponentDef[] = []): Stander[] =>
+  world.query(...only, Faction, Position, InZone, Health).map((entity) => {
     const { x, z } = world.require(entity, Position);
     return { entity, x, z };
   });
@@ -57,14 +58,19 @@ const standersIn = (world: World): Stander[] =>
 const reachM = (shape: MarkShape): number =>
   shape.kind === 'line' ? Math.hypot(shape.len, shape.w) : shape.r;
 
-/** Living entities of the other side inside the mark, ascending. `among` = `standersIn`, for many marks at once. */
+/**
+ * Living entities of the other side inside the mark, ascending. `among` = `standersIn`, for many marks at once. R2.4: a private
+ * fight stays between those it belongs to, so the mark hits only whom its `source` may meet.
+ */
 function insideOf(
   ctx: SimContext,
+  source: EntityId,
   mark: PlacedMark,
   zoneId: string,
   side: MarkSide,
   graceM: number,
-  among = standersIn(ctx.world),
+  // A private one has nobody but characters to meet: no need to look at a thousand creatures.
+  among = standersIn(ctx.world, ctx.world.has(source, Private) ? [Player] : []),
 ): EntityId[] {
   const { world } = ctx;
   const reach = reachM(mark.shape);
@@ -75,7 +81,8 @@ function insideOf(
     sideOf(world, entity) !== side &&
     isAlive(world, entity) &&
     world.require(entity, InZone).zoneId === zoneId &&
-    insideMark(mark, x, z, graceM);
+    insideMark(mark, x, z, graceM) &&
+    mayMeet(world, source, entity);
   return near.filter(isHit).map(({ entity }) => entity);
 }
 
@@ -96,22 +103,23 @@ export function isFairMark(
   if (!rules || zoneId === undefined) return false;
   if (sideOf(world, source) === 'player') return true;
   const graceM = rules.grace_m;
-  const players = insideOf(ctx, mark, zoneId, 'mob', graceM).filter(
+  const players = insideOf(ctx, source, mark, zoneId, 'mob', graceM).filter(
     (player) => world.has(player, Player) && !cannotAct(ctx, player),
   );
   if (players.length === 0) return true;
   const others = world.query(GroundMark, InZone).flatMap((entity) => {
     const { side, landsMs } = world.require(entity, GroundMark);
     if (side !== 'mob' || world.require(entity, InZone).zoneId !== zoneId) return [];
-    return [{ place: placedOf(world, entity), leftMs: landsMs - clock.nowMs }];
+    return [{ entity, place: placedOf(world, entity), leftMs: landsMs - clock.nowMs }];
   });
   const grid = navGridFor(content, zoneId);
-  const hurts = hurtingGroundIn(ctx, zoneId);
   return players.every((player) => {
     const from = world.require(player, Position);
+    const hurts = hurtingGroundIn(ctx, zoneId, player);
     const isIn = ({ place }: (typeof others)[number]) => insideMark(place, from.x, from.z, graceM);
-    const around = others.filter(isIn);
-    const beside = others.filter((other) => !isIn(other));
+    const own = others.filter(({ entity }) => mayMeet(world, player, entity));
+    const around = own.filter(isIn);
+    const beside = own.filter((other) => !isIn(other));
     const leftMs = Math.min(warnMs, ...around.map((other) => other.leftMs));
     const way = wayOut(mark, from, {
       // Another mark may land on whoever crosses it: only one he stands in already is walked through, in the time it has left.
@@ -139,7 +147,8 @@ export function marksAround({ world }: Pick<SimContext, 'world'>, entity: Entity
       (mark) =>
         world.require(mark, GroundMark).side !== side &&
         world.require(mark, InZone).zoneId === zoneId &&
-        insideMark(placedOf(world, mark), x, z, 0),
+        insideMark(placedOf(world, mark), x, z, 0) &&
+        mayMeet(world, entity, mark),
     );
 }
 
@@ -152,6 +161,8 @@ export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
   const mark = world.createEntity();
   world.add(mark, Position, { x, z, heading });
   world.add(mark, InZone, { zoneId });
+  const owners = world.get(source, Private);
+  if (owners) world.add(mark, Private, owners);
   world.add(mark, GroundMark, {
     source,
     skillId,
@@ -213,7 +224,7 @@ export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
   const { source, skillId, side, leaves, spared, again, limit } = laid;
   const { zoneId } = world.require(mark, InZone);
   const place = placedOf(world, mark);
-  const inside = insideOf(ctx, place, zoneId, side, graceOf(ctx, side)).filter(
+  const inside = insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side)).filter(
     (entity) => side === 'player' || !(spared.includes(entity) || cannotAct(ctx, entity)),
   );
   const hit = chosenOf(ctx, place, limit, inside);
@@ -265,10 +276,11 @@ export function strikeAgain(ctx: SimContext, mark: EntityId): EntityId[] {
   const { world } = ctx;
   const laid = world.get(mark, GroundMark);
   if (!laid?.pulses) return [];
-  const { side, limit, pulses } = laid;
+  const { source, side, limit, pulses } = laid;
   const place = placedOf(world, mark);
   const { zoneId } = world.require(mark, InZone);
-  const hit = chosenOf(ctx, place, limit, insideOf(ctx, place, zoneId, side, graceOf(ctx, side)));
+  const inside = insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side));
+  const hit = chosenOf(ctx, place, limit, inside);
   const { left, everyMs, nextMs } = pulses;
   if (left <= 1) remove(ctx, mark, 'over', hit);
   else {
@@ -292,7 +304,7 @@ export function sprungTraps(ctx: SimContext): EntityId[] {
   const { world, clock } = ctx;
   let standers: Stander[] | undefined;
   return world.query(GroundMark, InZone).filter((mark) => {
-    const { armsMs, landsMs, side } = world.require(mark, GroundMark);
+    const { source, armsMs, landsMs, side } = world.require(mark, GroundMark);
     if (armsMs === undefined || clock.nowMs < armsMs) return false;
     if (clock.nowMs >= landsMs) {
       remove(ctx, mark, 'over', []);
@@ -302,6 +314,6 @@ export function sprungTraps(ctx: SimContext): EntityId[] {
     // Up to one trap for every player, each asks in every tick: looked up once for all.
     standers ??= standersIn(world);
     const place = placedOf(world, mark);
-    return insideOf(ctx, place, zoneId, side, graceOf(ctx, side), standers).length > 0;
+    return insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side), standers).length > 0;
   });
 }

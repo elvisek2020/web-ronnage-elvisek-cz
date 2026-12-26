@@ -135,6 +135,10 @@ export function applyEquipmentChanges(
     });
   }
   if (!any) return;
-  setGearBonus(ctx.world, entity, gearBonusOf(Object.values(items), ctx.content.items));
+  setGearBonus(
+    ctx.world,
+    entity,
+    gearBonusOf(Object.values(items), ctx.content.items, ctx.content.sets),
+  );
   refreshStats(ctx, entity);
 }

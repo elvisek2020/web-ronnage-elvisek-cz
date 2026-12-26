@@ -13,6 +13,7 @@ import type { Translate } from '../../i18n';
 import type { PersonNow } from '../../npc/npc-guide';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import type { EventPlace } from '../nav/event-places';
+import type { PortalPlace } from '../nav/portal-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import type { FogGrid } from '../nav/fog';
 import type { ShownFog } from '../nav/known-regions';
@@ -169,6 +170,8 @@ export interface WorldAtlas {
   setRares(rares: readonly QuestHuntView[]): void;
   /** R2.3: the step of an event that runs and its open fires; the legend shows them from then on. */
   setEvents(places: readonly EventPlace[]): void;
+  /** R2.4: portals that are open. */
+  setPortals(places: readonly PortalPlace[]): void;
   /** M6.1 „Ukázat na mapě“: the view goes to this place and marks it until the map closes. */
   focusPlace(target: QuestTarget): void;
   /** Centres the view on the own marker (zoomed in). */

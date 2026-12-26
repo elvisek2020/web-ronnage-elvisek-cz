@@ -1,0 +1,43 @@
+# R2.4 (docs/milestones/R2.md §25): what Ignác gives for turquoise embers: the four small pieces of the set of the last keeper, each once
+# and in any order. The big piece is the reward of quest.last_ember. No gold, no luck, no XP: 26 embers are six days with both
+# contracts of his board, nine with the guardian alone (quest-economy.test.ts counts them).
+quests:
+  - id: quest.embers_for_boots
+    category: side
+    min_level: 20
+    giver: npc.hermit_ignac
+    requires: { quests: [quest.last_ember] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.turquoise_ember, count: 6 }
+    rewards: { xp: 0, sp: 0, currency: 0, items: [{ item: item.keeper_boots, qty: 1 }] }
+
+  - id: quest.embers_for_gloves
+    category: side
+    min_level: 20
+    giver: npc.hermit_ignac
+    requires: { quests: [quest.last_ember] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.turquoise_ember, count: 6 }
+    rewards: { xp: 0, sp: 0, currency: 0, items: [{ item: item.keeper_gloves, qty: 1 }] }
+
+  - id: quest.embers_for_leggings
+    category: side
+    min_level: 20
+    giver: npc.hermit_ignac
+    requires: { quests: [quest.last_ember] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.turquoise_ember, count: 7 }
+    rewards: { xp: 0, sp: 0, currency: 0, items: [{ item: item.keeper_leggings, qty: 1 }] }
+
+  - id: quest.embers_for_head
+    category: side
+    min_level: 20
+    giver: npc.hermit_ignac
+    requires: { quests: [quest.last_ember] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.turquoise_ember, count: 7 }
+    rewards: { xp: 0, sp: 0, currency: 0, choice: [item.keeper_helm, item.keeper_cowl] }

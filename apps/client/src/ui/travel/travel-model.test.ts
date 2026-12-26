@@ -142,6 +142,23 @@ describe('TravelModel channel and cooldown', () => {
     });
   });
 
+  it('R2.4: the way through an arch has the name of the arch and costs no cooldown of the stones', () => {
+    const m = new TravelModel(ZONE, t, USE_RADIUS_M, (id) => (id === 'up' ? 'portal.up' : null));
+    const channel = { castMs: 3000, remainingMs: 3000, cooldownMs: 0, portal: true as const };
+    const over = { to: null, castMs: 0, remainingMs: 0, cooldownMs: 0, portal: true as const };
+    expect(m.applyTravelState({ to: 'up', ...channel }, 0)).toEqual({
+      ...{ kind: 'started', to: 'up', name: '«portal.up»', portal: true },
+    });
+    expect(m.progress(1500)).toBeCloseTo(0.5);
+    expect(m.applyTravelState({ ...over, reason: 'arrived' }, 3000)).toMatchObject({
+      ...{ kind: 'arrived', portal: true },
+    });
+    m.applyTravelState({ to: 'up', ...channel }, 4000);
+    expect(m.applyTravelState({ ...over, reason: 'moved' }, 4500)).toEqual({
+      ...{ kind: 'interrupted', portal: true },
+    });
+  });
+
   it('maps a rejection to its notice with the seconds', () => {
     const m = model();
     expect(

@@ -268,7 +268,7 @@ const BODIES = ['sturdy', 'slender'] as const;
 
 describe('shipped wardrobe', () => {
   it('has the shape and the paint the owner approved', () => {
-    expect(SETS).toHaveLength(20);
+    expect(SETS).toHaveLength(22);
     for (const [file, hash] of Object.entries(approved.buffers)) {
       expect(sha256(piecesOf(file).bin), file).toBe(hash);
     }
@@ -303,8 +303,8 @@ describe('shipped wardrobe', () => {
         expect(file.notes, `${id}: notes name ${pack}`).toContain(pack);
       }
     }
-    // Visible armour may cost 7.6 MB in all (docs/assets.md).
-    expect(wear.reduce((sum, [, { bytes }]) => sum + bytes, 0)).toBeLessThanOrEqual(7_600_000);
+    // Visible armour may cost 8.2 MB in all (docs/assets.md).
+    expect(wear.reduce((sum, [, { bytes }]) => sum + bytes, 0)).toBeLessThanOrEqual(8_200_000);
   });
 
   it('uses known joints and has the other side of every mirrored one', () => {
@@ -393,13 +393,18 @@ describe('shipped wardrobe', () => {
       'warden/highland.glb': 'none, no beard',
       'mage/plain.glb': 'hood',
       'mage/beacon.glb': 'hood',
+      // R2.4: the open helmet of the keeper leaves the face and its beard free.
+      'warden/keeper.glb': 'none',
+      'mage/keeper.glb': 'hood',
     });
     // Only long robes hide the legs.
     const covers = SETS.filter((file) =>
       piecesOf(file).pieces.some(({ extras }) => extras.cover !== undefined),
     );
     expect(covers.sort()).toEqual(
-      ['ashen', 'beacon', 'glade', 'highland', 'lakeside', 'ridge'].map((f) => `mage/${f}.glb`),
+      ['ashen', 'beacon', 'glade', 'highland', 'keeper', 'lakeside', 'ridge'].map(
+        (f) => `mage/${f}.glb`,
+      ),
     );
   });
 
@@ -462,7 +467,7 @@ describe('shipped wardrobe', () => {
         }
       }
     }
-    // Eleven hoods and one cap, four haircuts a body.
-    expect(looked).toBe(12 * 4 * 2);
+    // Twelve hoods and one cap, four haircuts a body.
+    expect(looked).toBe(13 * 4 * 2);
   });
 });

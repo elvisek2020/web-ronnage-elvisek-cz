@@ -139,16 +139,17 @@ v `effects.yaml`. Na zemi leží po bodech asi 0,7 m od sebe, síť 5 × 5 výš
 
 **Jediné pravidlo: svítící okraj = ještě to platí.** Co udeřilo nebo bylo přerušeno, okraj nemá.
 
-| Co leží na zemi         | Jak se pozná bez barvy                                                                                                 |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| ohlášený útok           | po okraji běží světlo, pruhy jdou ven (u čáry šipky), čelo výplně za sebou nechává žár, poslední pětina tepe           |
-| – stojím v něm          | okraj se rozšíří a tepe (`danger_s`, s omezeným pohybem jen svítí); prvních pět ploch postavy navíc „Uhni!“ nad lištou |
-| – kruh s volným středem | klidná tyrkysová čára kolem místa, kam rána nedosáhne                                                                  |
-| past                    | runový kruh, který se píše, dokud není natažená; pak otevřené čelisti a pomalý dech. Když sklapne, čelisti se zavřou   |
-| žhavé místo             | uhlíky v tmavé kůře jako v kotli, nic se nehýbe ven                                                                    |
-| udeří znovu (R2.2)      | jako ohlášený útok v barvě třídy, čelo výplně obejde celou plochu mezi dvěma ranami; při každé ráně `land` dovednosti  |
-| udeřilo                 | záblesk přes celou plochu a 0,7 s spálená země, k tomu `land` dovednosti                                               |
-| přerušené, vypršelo     | rozpadne se, nebo zhasne                                                                                               |
+| Co leží na zemi                                  | Jak se pozná bez barvy                                                                                                 |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| ohlášený útok                                    | po okraji běží světlo, pruhy jdou ven (u čáry šipky), čelo výplně za sebou nechává žár, poslední pětina tepe           |
+| – stojím v něm                                   | okraj se rozšíří a tepe (`danger_s`, s omezeným pohybem jen svítí); prvních pět ploch postavy navíc „Uhni!“ nad lištou |
+| – kruh s volným středem                          | klidná tyrkysová čára kolem místa, kam rána nedosáhne                                                                  |
+| – jediné bezpečné místo vlastního souboje (R2.4) | sloup klidného světla vysoký 9 m (`ground.safe_column`), pruhy běží k němu a na okraji arény plocha končí (`arenaOf`)  |
+| past                                             | runový kruh, který se píše, dokud není natažená; pak otevřené čelisti a pomalý dech. Když sklapne, čelisti se zavřou   |
+| žhavé místo                                      | uhlíky v tmavé kůře jako v kotli, nic se nehýbe ven                                                                    |
+| udeří znovu (R2.2)                               | jako ohlášený útok v barvě třídy, čelo výplně obejde celou plochu mezi dvěma ranami; při každé ráně `land` dovednosti  |
+| udeřilo                                          | záblesk přes celou plochu a 0,7 s spálená země, k tomu `land` dovednosti                                               |
+| přerušené, vypršelo                              | rozpadne se, nebo zhasne                                                                                               |
 
 - Oranžová = nepřítel, barva třídy = hráč. Třída, jejíž odstín je blíž než `apart_deg` k oranžové (strážce), má náhradní barvu `player`.
 - Jedna plocha = jedno kreslicí volání, dohasínání je tentýž mesh. Na `low` je to stejné. Jen kreslí: kdo byl zasažený, říká server.

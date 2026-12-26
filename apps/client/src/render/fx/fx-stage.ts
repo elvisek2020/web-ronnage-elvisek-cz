@@ -14,7 +14,7 @@ import { Marks, type Mark } from './marks';
 import { Motes, type Mote } from './motes';
 import { Ribbons, type Ribbon } from './ribbons';
 import { createRuneTexture } from './runes';
-import { FX_CARRIERS, type FxUniforms } from './shared';
+import { FX_CARRIERS, fxGainOf, fxLightNow, type FxUniforms } from './shared';
 
 /** Feet, height and half width of a body (`MobFigures.position`). */
 export interface Body {
@@ -52,13 +52,6 @@ export interface PlayOptions {
 const USUAL_RADIUS_M = 0.6;
 const SIZES: readonly [number, number] = [0.65, 2.2];
 const HAND = { height: 0.62, forwardM: 0.5 } as const;
-/**
- * Light is stronger where the post chain follows: it has room above white. The exposure of the night brightens everything, so
- * there it takes back this share, or every colour would end up white.
- */
-const GAIN = { composer: 1.45, plain: 0.62, night: 0.4 } as const;
-/** Dust in the night, against 1 by day. */
-const NIGHT_DUST = 0.3;
 /** From this far a flying look has its whole bow (m). */
 const FULL_BOW_M = 5;
 /** A flash of light in the night, against 1 by day: the exposure of the night does the rest. */
@@ -106,7 +99,7 @@ export class FxStage {
   /** Motes drawn of all, and whether nothing may move much. */
   private share = 1;
   private lit = true;
-  private gain: number = GAIN.plain;
+  private gain: number = fxGainOf({ postProcessing: 'none' });
 
   constructor(
     scene: Scene,
@@ -116,7 +109,7 @@ export class FxStage {
   ) {
     this.uniforms = {
       uTime: { value: 0 },
-      uGain: { value: GAIN.plain },
+      uGain: { value: this.gain },
       uDay: { value: 1 },
       uRunes: { value: createRuneTexture() },
       uCarried: { value: Array.from({ length: FX_CARRIERS }, () => new Vector3()) },
@@ -134,7 +127,7 @@ export class FxStage {
     this.rich = quality.models;
     this.share = quality.models && !this.calm ? 1 : this.looks.visuals.few_motes;
     this.lit = quality.nightLightPool > 0 && !this.calm;
-    this.gain = quality.postProcessing === 'none' ? GAIN.plain : GAIN.composer;
+    this.gain = fxGainOf(quality);
   }
 
   /** Something is on the screen or on its way there. */
@@ -249,9 +242,9 @@ export class FxStage {
     if (!this.busy) return;
     const nowS = this.clock(nowMs);
     this.uniforms.uTime.value = nowS;
-    const night = Math.min(1, nightLightLevel());
-    this.uniforms.uDay.value = 1 - (1 - NIGHT_DUST) * night;
-    this.uniforms.uGain.value = this.gain * (1 - GAIN.night * night);
+    const { day, gain } = fxLightNow(this.gain);
+    this.uniforms.uDay.value = day;
+    this.uniforms.uGain.value = gain;
     for (const one of this.lasting.values()) this.last(one, nowS, bodyOf);
     for (let i = 1; i < this.carriers.length; i += 1) {
       const carrier = this.carriers[i]!;

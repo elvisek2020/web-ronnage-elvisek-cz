@@ -3,14 +3,16 @@
  * skills: references and bounds, plus the semantic rules of M7.md §7.1 (`checkSkillRules`):
  * no duplicate ids in a class skill list; mob skills are aimed at an enemy and never taunt, a cast of a
  * mob announces itself on the ground or can be interrupted (R2.1); every skill is used by at least one
- * class or mob (an orphan skill is dead content and usually a typo in a list). Content-build has
+ * class, mob or encounter (R2.4) (an orphan skill is dead content and usually a typo in a list). Content-build has
  * no warnings, these are errors. The "new class purely from YAML" acceptance test lives in
  * tools/sim-runner/src/new-class.test.ts.
  */
 import {
   HOTBAR_SLOT_BOUNDS,
   type Balance,
+  encounterSkillsOf,
   type CharacterClass,
+  type Encounter,
   type Mob,
   type Skill,
 } from '@ronnage/content-schema';
@@ -24,6 +26,8 @@ export interface SkillCheckInput {
   classes: ReadonlyMap<string, Loaded<CharacterClass>>;
   mobs: ReadonlyMap<string, Loaded<Mob>>;
   balance?: Loaded<Balance> | undefined;
+  /** R2.4: their skills are listed by phases; the rest of them is checked in encounters.ts. */
+  encounters?: ReadonlyMap<string, Loaded<Encounter>> | undefined;
   /** Ids of files that failed to load (references to them are not reported again). */
   invalidIds: ReadonlySet<string>;
 }
@@ -88,9 +92,56 @@ function warningProblems(skill: Skill, mob: Mob, balance: Balance | undefined): 
     balance.marks,
     balance.movement.player_speed_mps,
     isPlain,
+    ground.near_m,
   );
   if (Math.round(cast_time_s * 1000) >= leastMs) return [];
   return [`must warn for at least ${leastMs / 1000} s (cast_time_s ${cast_time_s})`];
+}
+
+/**
+ * Why a creature may not use a skill (empty = it may): it aims at an enemy and does nothing nobody could see coming. For the
+ * skills of a template and those of an encounter alike.
+ */
+export function creatureSkillProblems(
+  skill: Skill,
+  mob: Mob,
+  balance: Balance | undefined,
+): string[] {
+  const problems: string[] = [];
+  const { ground, interruptible, cast_time_s } = skill;
+  if (cast_time_s > 0 && !ground && interruptible !== true) {
+    problems.push('must be instant (cast_time_s 0), have ground or be interruptible');
+  }
+  if (ground?.arm_s !== undefined) problems.push('must not lay a trap, it warns nobody');
+  if (skill.target !== 'enemy') problems.push('must target an enemy');
+  if (skill.effects.some((effect) => effect.kind === 'taunt')) {
+    problems.push('must not taunt');
+  }
+  if (skill.effects.some(slows)) {
+    problems.push(
+      'must not slow a player: the time to leave a mark counts with full walking speed',
+    );
+  }
+  // R2.2: what nobody could see coming, or only a player aims.
+  if (ground?.pulses !== undefined || ground?.max_targets !== undefined) {
+    problems.push('must strike once and everybody inside: whoever left the mark is out of it');
+  }
+  if (skill.effects.some((e) => e.kind === 'blink')) problems.push('must not blink');
+  if (skill.effects.some((e) => e.kind === 'damage' && e.jump)) {
+    problems.push('must not jump to players who had no warning');
+  }
+  problems.push(...warningProblems(skill, mob, balance));
+  return problems;
+}
+
+/** R2.4: what only an encounter may do, where the player came for it and stands in an arena. */
+function encounterOnlyProblems({ effects, ground }: Skill): string[] {
+  return [
+    ...(effects.some((effect) => effect.kind === 'damage' && effect.hp_share !== undefined)
+      ? ['takes a share of the health, only an encounter may']
+      : []),
+    ...(ground?.at === 'near' ? ['lies near its target, only a mark of an encounter may'] : []),
+  ];
 }
 
 /**
@@ -100,7 +151,9 @@ function warningProblems(skill: Skill, mob: Mob, balance: Balance | undefined): 
 function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
   const { skills, classes, mobs } = input;
   const issues: ContentIssue[] = [];
-  const used = new Set<string>();
+  const used = new Set<string>(
+    [...(input.encounters?.values() ?? [])].flatMap(({ value }) => encounterSkillsOf(value)),
+  );
 
   for (const { value, source } of classes.values()) {
     const seen = new Set<string>();
@@ -110,6 +163,10 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
         issues.push(issueAt(source, ['skills', i], `duplicate skill "${id}" in the class list`));
       }
       seen.add(id);
+      const skill = skills.get(id)?.value;
+      for (const problem of skill ? encounterOnlyProblems(skill) : []) {
+        issues.push(issueAt(source, ['skills', i], `"${id}" ${problem}`));
+      }
       // R2.1: they go to the bars in this order, a later one would wait for all before it.
       const level = (skill: string | undefined) =>
         skills.get(skill ?? '')?.value.level_required ?? 0;
@@ -135,30 +192,8 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
       seen.add(id);
       const skill = skills.get(id);
       if (!skill) return;
-      const problems: string[] = [];
-      const { ground, interruptible, cast_time_s } = skill.value;
-      if (cast_time_s > 0 && !ground && interruptible !== true) {
-        problems.push('must be instant (cast_time_s 0), have ground or be interruptible');
-      }
-      if (ground?.arm_s !== undefined) problems.push('must not lay a trap, it warns nobody');
-      if (skill.value.target !== 'enemy') problems.push('must target an enemy');
-      if (skill.value.effects.some((effect) => effect.kind === 'taunt')) {
-        problems.push('must not taunt');
-      }
-      if (skill.value.effects.some(slows)) {
-        problems.push(
-          'must not slow a player: the time to leave a mark counts with full walking speed',
-        );
-      }
-      // R2.2: what nobody could see coming, or only a player aims.
-      if (ground?.pulses !== undefined || ground?.max_targets !== undefined) {
-        problems.push('must strike once and everybody inside: whoever left the mark is out of it');
-      }
-      if (skill.value.effects.some((e) => e.kind === 'blink')) problems.push('must not blink');
-      if (skill.value.effects.some((e) => e.kind === 'damage' && e.jump)) {
-        problems.push('must not jump to players who had no warning');
-      }
-      problems.push(...warningProblems(skill.value, value, input.balance?.value));
+      const problems = creatureSkillProblems(skill.value, value, input.balance?.value);
+      problems.push(...encounterOnlyProblems(skill.value));
       if (problems.length > 0) {
         issues.push(issueAt(source, ['skills', i], `mob skill "${id}" ${problems.join(', ')}`));
       }

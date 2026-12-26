@@ -1,0 +1,17 @@
+# R2.4: mark of mob.kept_flame (content/encounters/kept_flame.yaml): a circle under the player.
+id: skill.kept_spark
+name_key: skill.kept_spark.name
+desc_key: skill.kept_spark.desc
+icon: embers
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 1.8
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: circle, r: 3 }
+  at: target
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.25 }

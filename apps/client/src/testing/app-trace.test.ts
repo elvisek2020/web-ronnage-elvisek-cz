@@ -20,8 +20,10 @@ import type {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   FxGround,
+  GearSet,
   MobPerson,
   NpcGuideWalk,
+  QuestCatalog,
   SkillCatalog,
   Tutorial,
   VoiceCatalog,
@@ -29,6 +31,14 @@ import type {
 } from '@ronnage/content-schema';
 import type { GameAudio } from '../audio';
 import { chainState, TEST_FIRE, TEST_GUIDE } from '../events/chain-fixture';
+import {
+  encounterState,
+  TEST_ENCOUNTER,
+  TEST_ENCOUNTERS,
+  TEST_GUARDIAN,
+  TEST_LAST_QUEST,
+  TEST_PORTALS,
+} from '../encounters/summit-fixture';
 import type * as Features from '../features';
 import { NPC_TALK } from '../features/npc/public';
 import { WALKERS } from '../features/walkers/public';
@@ -100,6 +110,8 @@ const seam: {
   audio: GameAudio;
   /** R2.1: how marks on the ground look, null = they are not drawn. */
   marks: FxGround | null;
+  /** R2.4: more quests of the content. */
+  quests: QuestCatalog['quests'];
 } = vi.hoisted(() => ({}) as never);
 
 vi.mock('@colyseus/sdk', () => sdkDouble(() => seam.server));
@@ -154,7 +166,12 @@ vi.mock('../ui/atlas/atlas-paint', async (original) => ({
     step: () => true,
   }),
 }));
-vi.mock('../quests/quest-catalog', () => ({ loadQuestCatalog: () => Promise.resolve(QUESTS) }));
+vi.mock('../quests/quest-catalog', () => ({
+  loadQuestCatalog: () =>
+    Promise.resolve(
+      seam.quests.length === 0 ? QUESTS : { ...QUESTS, quests: [...QUESTS.quests, ...seam.quests] },
+    ),
+}));
 
 /** A Wednesday noon; the client must not care. */
 const NOON = new Date('2026-12-23T11:00:00Z');
@@ -302,6 +319,42 @@ const RAIDER_VOICES: VoiceCatalog = {
     },
   },
 };
+/** R2.4: the creature of the private fight, and its words. */
+const GUARDIAN_CALLS = ['call1', 'call2', 'call3', 'call4'];
+const GUARDIANS: Partial<RenderCatalog> = {
+  ...RAIDERS,
+  people: {
+    [TEST_GUARDIAN]: {
+      defeat: 'fade',
+      calls: {
+        fight: GUARDIAN_CALLS.map((call) => ({ text_key: `mob_call.guardian.${call}` })),
+        end: { text_key: 'mob_call.guardian.end' },
+      },
+    } as unknown as MobPerson,
+  },
+  visuals: {
+    characters: {
+      gear: {},
+      rules: { character_height_m: 1.8 },
+      people: {
+        flight: { tear_s: 0.5, run_s: 1.3, smoke_s: 0.4 },
+        fade: { kneel_s: 1, out_s: 2, rise_s: 2.5 },
+      },
+    },
+  } as unknown as RenderCatalog['visuals'],
+};
+const GUARDIAN_VOICES: VoiceCatalog = {
+  ...RAIDER_VOICES,
+  calls: {
+    rules: RAIDER_VOICES.calls!.rules,
+    clips: Object.fromEntries(
+      [...GUARDIAN_CALLS, 'end'].map((call) => [
+        `mob_call.guardian.${call}`,
+        `voices/guardian_${call}.m4a`,
+      ]),
+    ),
+  },
+};
 /** R2.1: a bar of two pages and a class with more skills than the first bar holds. */
 const PAGED_SKILLS: SkillCatalog = {
   ...SKILLS,
@@ -344,6 +397,41 @@ const MARK_LOOK: FxGround = {
   net_m: 1,
   lift_m: 0,
 };
+/** R2.4: a set of four pieces: a bonus for two and one for three of them. The last one is for a level nobody here has. */
+const SET_PIECES = [
+  ['item.set_helm', 'head', 1],
+  ['item.set_legs', 'legs', 1],
+  ['item.set_boots', 'feet', 1],
+  ['item.set_gloves', 'hands', 20],
+] as const;
+const SET_ITEMS: typeof ITEMS = {
+  ...ITEMS,
+  items: {
+    ...ITEMS.items,
+    ...Object.fromEntries(
+      SET_PIECES.map(([id, slot, reqLevel]) => [
+        id,
+        {
+          ...ITEMS.items['item.club']!,
+          ...{ id, nameKey: `${id}.name`, slot, reqLevel, type: 'armor' as const },
+          stats: { pdef: 5 },
+        },
+      ]),
+    ),
+  },
+};
+const TEST_SETS: GearSet[] = [
+  {
+    id: 'set.trace',
+    name_key: 'set.trace.name',
+    pieces: { [CHARACTER.classId as 'class.trace']: SET_PIECES.map(([id]) => id) },
+    bonus: [
+      { worn: 2, stats: { max_hp: 20 } },
+      { worn: 3, stats: { patk: 3 } },
+    ],
+  },
+];
+
 /** Who comes into the world. */
 interface Visit {
   readonly role?: 'player' | 'gm';
@@ -371,6 +459,10 @@ interface Visit {
   readonly raiders?: boolean;
   /** R2.3: the content has a chain of events. */
   readonly chain?: boolean;
+  /** R2.4: the content has a set of clothes. */
+  readonly sets?: boolean;
+  /** R2.4: the content has two arches and a private fight. */
+  readonly summit?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -399,7 +491,9 @@ class Play {
       raiders,
       search,
       settings,
+      summit,
       records,
+      sets,
       walks = {},
     }: Visit = {},
   ) {
@@ -443,7 +537,8 @@ class Play {
       trace,
       world: this.world,
       audio: createAudioDouble(trace, this.soundListeners),
-      marks: fights || late ? MARK_LOOK : null,
+      marks: fights || late || summit ? MARK_LOOK : null,
+      quests: summit ? [TEST_LAST_QUEST] : [],
     });
     let skills = SKILLS;
     if (fights) skills = FIGHT_SKILLS;
@@ -454,12 +549,18 @@ class Play {
       __APP_VERSION__: 'client',
       __CONTENT_HASH__: 'content',
       __AUDIO_MANIFEST__: null,
-      __RENDER_CATALOG__: raiders ? RAIDERS : null,
+      __RENDER_CATALOG__: raiders ? RAIDERS : summit ? GUARDIANS : null,
       ...(raiders ? { __VOICE_CATALOG__: RAIDER_VOICES } : {}),
+      ...(summit
+        ? { __VOICE_CATALOG__: GUARDIAN_VOICES, __ENCOUNTER_GUIDE__: TEST_ENCOUNTERS }
+        : {}),
       ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
-      __WORLD_GUIDE__: GUIDE,
+      ...(sets ? { __GEAR_SETS__: TEST_SETS } : {}),
+      __WORLD_GUIDE__: summit
+        ? { ...GUIDE, zones: { [ZONE]: { ...GUIDE.zones[ZONE]!, portals: TEST_PORTALS } } }
+        : GUIDE,
       __SKILL_CATALOG__: skills,
-      __ITEM_CATALOG__: ITEMS,
+      __ITEM_CATALOG__: sets ? SET_ITEMS : ITEMS,
       __NPC_GUIDE__: { ...NPCS, zones: { [ZONE]: people } },
       __TUTORIAL__: guide ? FIRST_STEPS : null,
       __CHAT_FILTER__: null,
@@ -5615,6 +5716,114 @@ describe('client trace (M4.20)', () => {
   });
 
   /**
+   * R2.4 (docs/modules/client-portals.md, client-encounters.md): an arch that sleeps, wakes with its quest and leads up; the bowl, the
+   * fight with its phases, an interrupt and the last breath, its ends; somebody else who fights beside; a lost connection.
+   */
+  file('summit', async (trace) => {
+    const play = await world(trace, 'an arch that sleeps', {
+      summit: true,
+      quests: [],
+      diary: true,
+    });
+    const [up, down] = TEST_PORTALS as [(typeof TEST_PORTALS)[0], (typeof TEST_PORTALS)[0]];
+    const { object } = TEST_ENCOUNTERS[0]!;
+    await play.wait(3000, 'what comes now is news');
+    await play.stand('under the arch', { x: up.x - 2, z: up.z });
+    await play.press('KeyF', 'it offers nothing');
+    await play.click('the arch', up);
+    await play.say('quest_update', {
+      ...{ change: 'accepted', questId: 'quest.last_ember' },
+      entry: { questId: 'quest.last_ember', stage: 0, counts: {}, period: '' },
+    });
+    await play.stand('a few steps away', { x: up.x - 12, z: up.z });
+    await play.press('KeyF', 'too far for the key');
+    await play.click('the arch', up);
+    await play.click('the ground instead', { x: 60, z: 90 });
+    await play.click('the arch again', up);
+    await play.stand('under the arch', { x: up.x - 2, z: up.z });
+    await play.wait(100);
+    const channel = { to: up.id, castMs: 3000, remainingMs: 3000, cooldownMs: 0, portal: true };
+    await play.say('travel_state', channel as ServerMessages['travel_state']);
+    await play.press('KeyF', 'he goes already');
+    await play.say('travel_state', {
+      ...{ to: null, castMs: 0, remainingMs: 0, cooldownMs: 0, portal: true, reason: 'moved' },
+    });
+    await play.wait(1200);
+    await play.press('KeyF', 'once more');
+    await play.say('travel_state', channel as ServerMessages['travel_state']);
+    await play.wait(3000);
+    await play.stand('on the top', up.arrive);
+    await play.say('travel_state', {
+      ...{ to: null, castMs: 0, remainingMs: 0, cooldownMs: 0, portal: true, reason: 'arrived' },
+    });
+    await play.press('KeyM', 'an arch that only calls is not on the map');
+    await play.press('KeyM');
+
+    await play.click('the bowl', object);
+    await play.stand('at the bowl', { x: object.x, z: object.z + 2 });
+    await play.wait(100);
+    await play.say('encounter_rejected', {
+      ...{ id: TEST_ENCOUNTER, reason: 'busy', i18nKey: 'error.encounter_busy' },
+    });
+    await play.wait(1200);
+    await play.press('KeyF', 'once more');
+    await play.say('encounter_state', encounterState({ preludeMs: 4000 }));
+    const guardian = { templateId: TEST_GUARDIAN, x: 110, z: 155, hpPct: 100 };
+    await play.act('the state has him', () => play.room.state.add('mobs', mob(900, guardian)));
+    await play.wait(1700, 'his first word');
+    await play.wait(2400, 'he can strike');
+    await play.press('KeyF', 'the bowl is empty');
+    const raid = { id: 'event.raid', kind: 'invasion', nameKey: 'event.raid.name' } as const;
+    await play.say('event_state', { ...raid, phase: 'announced', remainingMs: 60_000 });
+    await play.say('ground_mark', {
+      ...{ id: 700, source: 900, skillId: 'skill.mark', side: 'mob' as const },
+      ...{ shape: { kind: 'ring' as const, inner: 4, r: 36 }, x: 114, z: 162, heading: 0 },
+      ...{ remainingMs: 3400, totalMs: 3400 },
+    });
+    await play.say('ground_mark_end', { id: 700, result: 'landed' });
+    await play.say('encounter_state', encounterState({ phase: 2 }));
+    await play.say('encounter_state', encounterState({ phase: 3, remainingMs: 50_000 }));
+    await play.wait(2000, 'the clock runs');
+    await play.say('encounter_fighters', { entities: [FRIEND] });
+    await play.sayAll('the same room after a lost connection', (room) => {
+      room.emit('self', { entityId: SELF });
+      room.emit('encounter_state', encounterState({ phase: 3, remainingMs: 40_000 }));
+    });
+    await play.sayAll('he is let go', (room) => {
+      room.emit('encounter_state', encounterState({ phase: 3, remainingMs: 0, result: 'won' }));
+      room.emit('quest_update', {
+        ...{ change: 'stage', questId: 'quest.last_ember' },
+        entry: { questId: 'quest.last_ember', stage: 1, counts: {}, period: '' },
+      });
+    });
+    await play.wait(3200, 'he goes out, one spark is left');
+    await play.say('event_state', { ...raid, phase: 'ended', outcome: 'stopped' });
+    await play.stand('at the arch back down', { x: down.x, z: down.z - 2 });
+    await play.press('KeyF');
+    await play.say('travel_rejected', {
+      ...{ reason: 'in_combat', i18nKey: 'error.travel_in_combat' },
+    });
+    await play.say('quest_completed', {
+      ...{
+        questId: 'quest.last_ember',
+        period: '',
+        xp: 0,
+        sp: 0,
+        currency: 5,
+        items: [],
+        next: null,
+      },
+    });
+    await play.wait(6000, 'the wreath, then the last page');
+    await play.wait(11_500);
+    await play.press('KeyM', 'now it is open for ever');
+    await play.press('KeyM');
+    await play.press('Escape');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    await play.leftovers();
+  });
+
+  /**
    * R2.3 (docs/modules/client-events.md „Řetěz“): the steps of a chain: fires with key and click, a raid beside it, the store in danger, a
    * lost step, what stays afterwards; and somebody below its level.
    */
@@ -5769,6 +5978,56 @@ describe('client trace (M4.20)', () => {
     await play.press('Escape');
     await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
     await play.wait(3000, 'short timers run out');
+    await play.leftovers();
+  });
+
+  /** R2.4 (docs/modules/client-inventory.md „Sada“): the sign of the worn set, its bonuses, and what a piece from the bag would start or end. */
+  file('set', async (trace) => {
+    const play = await world(trace, 'two pieces on, the third in the bag', { sets: true });
+    const WINDOW = '[data-testid="character-window"]';
+    const SIGN = '[data-testid="character-window-gear-set"]';
+    const TOOLTIP = '.hud__character-slot .item-tooltip';
+    const over = (selector: string, type: string) =>
+      play.act(`${type} ${selector.replace(`${WINDOW} `, '')}`, () =>
+        dispatch(play.page.hud.querySelector<TraceElement>(selector)!, type),
+      );
+    await play.press('KeyC', 'nothing of the set is worn');
+    await play.look('the sign', SIGN);
+    await play.say('inventory', {
+      ...INVENTORY,
+      revision: 2,
+      items: [
+        ...INVENTORY.items,
+        bagItem('equip:head', 'item.set_helm', 11),
+        bagItem('equip:legs', 'item.set_legs', 12),
+        bagItem('bag:4', 'item.set_boots', 13),
+        bagItem('bag:5', 'item.set_gloves', 14),
+      ],
+    });
+    await play.look('the sign', SIGN);
+    await over(SIGN, 'pointerenter');
+    await play.look('the tooltip', TOOLTIP);
+    await over(SIGN, 'pointerleave');
+    const boots = `${WINDOW} .inv-slot[data-slot="bag:4"]`;
+    await over(boots, 'pointerenter');
+    await play.look('the tooltip of the third piece', TOOLTIP);
+    await play.look('the stats', '.character-window__stats');
+    await play.act('choose it: the figure tries it on', () => play.clickOn(boots));
+    await play.look('the sign', SIGN);
+    await over(boots, 'pointerleave');
+    await over(SIGN, 'pointerenter');
+    await play.look('the tooltip', TOOLTIP);
+    await over(SIGN, 'pointerleave');
+    // Too high a level: the figure tries it on, but nothing is promised.
+    const gloves = `${WINDOW} .inv-slot[data-slot="bag:5"]`;
+    await play.act('choose the piece of a higher level', () => play.clickOn(gloves));
+    await play.look('the sign', SIGN);
+    // The sign keeps the focus of the keyboard, the mouse points at a thing: the mouse is newer.
+    await over(SIGN, 'focus');
+    await play.look('the tooltip', TOOLTIP);
+    await over(boots, 'pointerenter');
+    await play.look('the tooltip', TOOLTIP);
+    await play.press('Escape');
     await play.leftovers();
   });
 

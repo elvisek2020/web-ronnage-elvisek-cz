@@ -51,5 +51,7 @@ export interface MobBody {
   flee?(at: Beaten, side: 1 | -1, nowMs: number): void;
   /** Null = it did not run off. */
   fled?(nowMs: number): Fled | null;
+  /** R2.4: it went out where it stood, nothing of it is left. */
+  readonly out?: boolean;
   readonly smoke?: Smoke | null;
 }

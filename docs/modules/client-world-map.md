@@ -210,6 +210,10 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   (prohlížeč časovače okna, které má za skryté, brzdí).
 - `atlas-thumbnail.ts`: malý obrázek celé mapy; Safari neumí zakódovat WebP, proto JPEG.
 
+### Otevřený oblouk (R2.4)
+
+`setPortals(místa)`: znak oblouku (`ui/nav/portal-draw.ts`) a řádek legendy, jen u portálu, kterým postava smí projít kdykoli. Na minimapě a kompasu není.
+
 ### Krok události (R2.3)
 
 `setEvents(místa)`: plocha a znak kroku, zblízka jednotlivé ohně ([client-nav.md](client-nav.md#krok-události-r23)).

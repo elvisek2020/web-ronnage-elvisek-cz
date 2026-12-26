@@ -8,6 +8,15 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261226_1030:
+    title: Vrchol Černé Hlásky
+    l1: Kapitola Kdo přikládal má konec. Od úrovně 20 dává poustevník Ignác poslední dva úkoly.
+    l2: Kamenný oblouk vedle Ignáce vede na vrchol Černé Hlásky. Otevře ho až poslední úkol a potom už zůstane otevřený.
+    l3: Nahoře čeká strážce, každý má svého. Vezmi si pět léčivých lektvarů, uhýbej ze značek a zlaté kouzlo přeruš. Prohra nic nestojí.
+    l4: Výstroj posledního strážce je pět kusů, které se nedají koupit. Kdo jich nosí víc, dostane bonus, a celá sada září.
+    l5: První kus je za poslední úkol, další vymění Ignác za tyrkysové uhlíky.
+    l6: Uhlíky dávají denní zakázky na strážce a na Cizí oheň. Zakázka Klid v ležení končí, komu běžela, tomu z deníku zmizí.
+    l7: Až strážce vydechne naposled, běž do tyrkysového světla. Jinde hoří všechno.
   v20261226_0730:
     title: Cizí oheň a lišta uprostřed
     l1: V Popelavé pustině začíná hořet. Od 15. úrovně tam na tebe čeká událost Cizí oheň, stačí v pustině chvíli zůstat.

@@ -21,8 +21,8 @@ import { PICK_IDS } from '../pick-ids';
 import { GLOW_OUT_S, QuestGlow, type GlowSource } from '../quest-glow';
 import { QUEST_SHAPE_LOOKS, questModelGeometry, questObjectMaterial } from '../quest-models';
 import type { RenderQuality } from '../render-quality';
+import { SpotPlate } from '../spot-plate';
 import type { LayerContext, LayerFrame, LayerPicks, WorldLayer } from '../world-layer';
-import { FirePlate } from './plate';
 import { Plume, PUFF_LIFE_S } from './plume';
 
 const LOOK = QUEST_SHAPE_LOOKS.foreign_fire;
@@ -94,7 +94,7 @@ export class EventFires implements WorldLayer {
   private readonly look = questObjectMaterial();
   private geometries: { readonly burning: BufferGeometry; readonly out: BufferGeometry } | null =
     null;
-  private readonly plate: FirePlate;
+  private readonly plate: SpotPlate;
   private shown: Shown[] = [];
   private step: StepNow | null = null;
   private timeS = EPOCH_S;
@@ -110,7 +110,11 @@ export class EventFires implements WorldLayer {
     this.group.name = 'event-fires';
     this.atmosphere = atmosphereOf(ctx.scene);
     this.plume = new Plume(this.atmosphere?.uniforms ?? null);
-    this.plate = new FirePlate(options.label, LOOK.height);
+    this.plate = new SpotPlate({
+      id: PICK_IDS.eventPlate.id(0),
+      text: options.label,
+      bodyM: LOOK.height,
+    });
     this.group.add(this.glow.group, this.plume.mesh, this.plate.label);
     this.applyQuality(ctx.quality());
     ctx.scene.add(this.group);

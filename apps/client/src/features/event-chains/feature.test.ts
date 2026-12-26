@@ -50,7 +50,7 @@ beforeEach(() => {
       token === EVENTS
         ? store
         : token === PEOPLE
-          ? { setThingAtHand: (source: typeof thing) => void (thing = source) }
+          ? { addThingAtHand: (source: typeof thing) => ((thing = source), () => undefined) }
           : undefined,
     find: () => null,
     provide: (_: unknown, work: { label(): string }) => void (label = () => work.label()),

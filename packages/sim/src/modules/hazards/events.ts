@@ -12,6 +12,8 @@ declare module '../../core/events' {
       killed: boolean;
       /** R2.1: what the shield takes on top of `amount`. */
       absorbed?: number;
+      /** R2.4: by a patch of a private fight: nobody else may hear of it. */
+      private?: true;
     };
     /** The character stands on burning ground (`hazard`), or no longer does (null, `release_ms` after the last contact). */
     'hazards.changed': { entity: EntityId; hazard: string | null };

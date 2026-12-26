@@ -28,6 +28,8 @@ import type {
 } from '../../packages/content-schema/src/admin-catalog.ts';
 // R2.3: same reason (pure, type-only imports): the chains of events.
 import { eventGuideOf } from '../../packages/content-schema/src/event-guide.ts';
+// R2.4: same reason (pure, type-only imports): fights of one character alone.
+import { encounterGuideOf } from '../../packages/content-schema/src/encounter-guide.ts';
 // M6: same reason (pure, type-only imports): the people of the zones.
 import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
 import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
@@ -100,6 +102,9 @@ interface ClientBundleView {
   };
   /** M5.1: optional events part (content/events.yaml), validated by content-build. */
   events?: unknown;
+  /** R2.4: optional private fights and sets of clothes, validated by content-build. */
+  encounters?: unknown;
+  sets?: unknown;
   /** M6.5: optional spoken greetings (content/voices.yaml), validated by content-build. */
   voices?: unknown;
 }
@@ -402,6 +407,11 @@ export default defineConfig(({ mode }) => {
       __EVENT_GUIDE__: JSON.stringify(
         eventGuideOf(bundle.events as Parameters<typeof eventGuideOf>[0]),
       ),
+      // R2.4: private fights and sets of clothes ([] without any).
+      __ENCOUNTER_GUIDE__: JSON.stringify(
+        encounterGuideOf(bundle.encounters as Parameters<typeof encounterGuideOf>[0]),
+      ),
+      __GEAR_SETS__: JSON.stringify(bundle.sets ?? []),
       // M6: people of the zones (figures, plates, maps, trade window limits).
       __NPC_GUIDE__: JSON.stringify(npcGuideOfBundle(bundle)),
       // M6.5: clips of the spoken greetings, null = nobody speaks.

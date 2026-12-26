@@ -1,0 +1,27 @@
+# R2.4: the required keys of cs.summit-ui.yaml.
+ui.portal.asleep: x
+ui.portal.marker: x
+ui.portal.channel: x
+ui.portal.interrupted: x
+ui.portal.arrived: x
+ui.portal.legend: x
+ui.encounter.start: x
+ui.encounter.phase_of: x
+ui.encounter.rises: x
+ui.encounter.break: x
+ui.encounter.time_left: x
+ui.encounter.hurried: x
+ui.encounter.laid: x
+ui.encounter.hint.memory: x
+ui.encounter.hint.stoking: x
+ui.encounter.hint.last_breath: x
+ui.encounter.won: x
+ui.encounter.died: x
+ui.encounter.left: x
+ui.encounter.time: x
+ui.encounter.cancelled: x
+ui.encounter.target_faded: x
+ui.finale.last_ember.eyebrow: x
+ui.finale.last_ember.page: x
+ui.finale.last_ember.signed: x
+ui.finale.last_ember.after: x

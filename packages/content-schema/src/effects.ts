@@ -209,6 +209,10 @@ export const FX_MOMENTS = [
   'smoke_out',
   'blink_out',
   'blink_in',
+  /** R2.4: somebody rises out of a fire, burns higher in his next phase, and is gone: one spark is left. */
+  'flame_rise',
+  'flame_phase',
+  'flame_out',
 ] as const;
 export type FxNamedMoment = (typeof FX_MOMENTS)[number];
 /** What plays at a place: a moment by name, or a skill whose mark strikes there (its `land`). */
@@ -256,6 +260,8 @@ export const FxGroundSchema = z.strictObject({
   danger_m: z.number().positive().max(2),
   /** Width of the band that shows the safe place (m). */
   safe_m: z.number().min(0).max(3),
+  /** R2.4: the column of light over the one safe place of a fight of its own: how high (m) and how strong (0-1). Absent = none. */
+  safe_column: z.strictObject({ height_m: Metres, strength: z.number().min(0).max(2) }).optional(),
   /** Light of its colours in the night, against 1 by day: the exposure of the night brightens everything (0-1). */
   night: z.number().min(0).max(1),
   /** The mark lies on the ground at points this far apart (m), and so high over it. */

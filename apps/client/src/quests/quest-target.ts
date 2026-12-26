@@ -144,8 +144,23 @@ export function withEvents(catalog: QuestCatalog, placeOf: EventPlaceOf): QuestC
   return found ? { ...catalog, hints } : catalog;
 }
 
-/** Target of a running quest: the hand-in person, else the first open objective with a hint. */
-export function targetOfTask(
+/** R2.4: what lies beyond an arch is reached through it: the same goal in words, at the place of the arch. */
+function throughArch(
+  target: QuestTarget | null,
+  from: GroundPoint,
+  words: Pick<QuestWords, 'archToward'>,
+): QuestTarget | null {
+  const arch = target && words.archToward(from, target);
+  if (!arch) return target;
+  const { questId, goal, ready } = target;
+  return { questId, goal, ready, ...arch, area: null };
+}
+
+/** Target of a running quest: the hand-in person, else the first open objective with a hint; beyond an arch the arch. */
+export const targetOfTask = (...asked: Parameters<typeof placeOfTask>): QuestTarget | null =>
+  throughArch(placeOfTask(...asked), asked[3], asked[5]);
+
+function placeOfTask(
   task: QuestTask,
   progress: QuestProgress,
   bagCount: BagCount,
@@ -180,8 +195,16 @@ export function targetOfTask(
 }
 
 /** Target of a quest that does not run yet: its giver. */
-export const targetOfGiver = (task: QuestTask, words: QuestWords): QuestTarget | null =>
-  personTarget(task.id, task.giver, words.talkTo(task.giver), false, words);
+export const targetOfGiver = (
+  task: QuestTask,
+  from: GroundPoint,
+  words: QuestWords,
+): QuestTarget | null =>
+  throughArch(
+    personTarget(task.id, task.giver, words.talkTo(task.giver), false, words),
+    from,
+    words,
+  );
 
 /** Metres to the edge of the target, 0 = inside its area. */
 export function metresTo(target: Pick<QuestTarget, 'x' | 'z' | 'area'>, from: GroundPoint): number {

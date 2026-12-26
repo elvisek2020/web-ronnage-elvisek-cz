@@ -77,7 +77,12 @@ const look = (own: Partial<QuestModelLook>): QuestModelLook => ({
 
 /** What is drawn: the model of the content, and a lantern that lies where a patrol lost it. */
 export type QuestShape =
-  QuestObjectModel | EventObjectModel | 'lost_lantern' | 'rune_wall' | 'rune_statue';
+  | QuestObjectModel
+  | EventObjectModel
+  | 'lost_lantern'
+  | 'rune_wall'
+  | 'rune_statue'
+  | 'keepers_bowl';
 
 /** Objects that look different from the others of their model. */
 const OWN_SHAPES: Readonly<Record<string, QuestShape>> = {
@@ -178,6 +183,12 @@ export const QUEST_SHAPE_LOOKS: Readonly<Record<QuestShape, QuestModelLook>> = {
   burnt_toy: look({ light: '#ffb27a', haloY: 0.5, halo: 0.4, height: 1, ringM: 1.1 }),
   burnt_ring: look({ light: '#ffd58a', haloY: 0.4, halo: 0.45, height: 0.9, ringM: 1.1 }),
   burnt_board: look({ light: '#ffb27a', haloY: 0.5, halo: 0.4, height: 1, ringM: 1.1 }),
+  // R2.4: what is left of Eliáš, and the bowl on the top of Černá Hláska.
+  keeper_mug: look({ light: '#ffd58a', haloY: 0.35, halo: 0.4, height: 0.9, scale: 1.4 }),
+  bell_strap: look({ light: '#ffd58a', haloY: 0.3, halo: 0.4, height: 0.8, scale: 1.3 }),
+  last_page: look({ light: '#ffe0a0', haloY: 0.3, halo: 0.45, height: 0.8, scale: 1.3 }),
+  fire_bowl: look({ haloM: 1.5, haloY: 0.5, height: 1.3, ringM: 1.2 }),
+  keepers_bowl: look({ height: 1.5, shadow: true }),
   // R2.3: a fire of a step of an event (`event-fires/`), not of a quest.
   foreign_fire: look({
     light: '#ff8a3a',
@@ -1118,6 +1129,187 @@ const burntBoard = (): Part[] =>
     })),
   );
 
+/** Baked clay on a flat stone, a crack from the rim down: it held for thirty years. */
+const keeperMug = (): Part[] => {
+  const wall = new LatheGeometry(
+    [
+      [0.13, 0],
+      [0.16, 0.03],
+      [0.15, 0.14],
+      [0.17, 0.3],
+      [0.185, 0.34],
+      [0.165, 0.345],
+      [0.14, 0.2],
+      [0, 0.18],
+    ].map(([x, y]) => new Vector2(x, y)),
+    14,
+  );
+  return [
+    { geometry: tube(0.34, 0.4, 0.1, 7), color: STONE, at: [0, 0.03, 0], grain: 0.14 },
+    { geometry: wall, color: '#a8683f', at: [0, 0.08, 0], grain: 0.08 },
+    { geometry: tube(0.172, 0.168, 0.03, 14), color: '#d9c39a', at: [0, 0.33, 0] },
+    {
+      geometry: new TorusGeometry(0.095, 0.026, 6, 12, 4.4),
+      color: '#8f5534',
+      at: [0.2, 0.26, 0],
+      turn: [0, 0, -126],
+    },
+    // The crack.
+    ...[0, 1, 2].map((i): Part => ({
+      geometry: new BoxGeometry(0.012, 0.11, 0.02),
+      color: '#2c1a10',
+      at: [-0.02 + (i % 2) * 0.035, 0.4 - i * 0.085, 0.163 - i * 0.004],
+      turn: [0, 0, i % 2 ? -22 : 24],
+    })),
+  ];
+};
+
+/** Rolled up as it was hung away, the buckle on top, on a piece of the beam it came from. */
+const bellStrap = (): Part[] => [
+  {
+    geometry: new BoxGeometry(0.2, 0.16, 0.9),
+    color: WOOD_DARK,
+    at: [0, 0.06, 0],
+    turn: [0, 24, 4],
+    grain: 0.14,
+  },
+  ...[0.2, 0.155, 0.11].map((r, i): Part => ({
+    geometry: new TorusGeometry(r, 0.03, 5, 18),
+    color: i % 2 ? '#7a4a2a' : '#5e3820',
+    at: [0, 0.2, 0],
+    turn: [90, 0, 0],
+    scale: [1, 1, 2.4],
+  })),
+  {
+    geometry: new BoxGeometry(0.07, 0.024, 0.52),
+    color: '#6b4126',
+    at: [0.2, 0.17, 0.2],
+    turn: [24, 14, 0],
+  },
+  {
+    geometry: new TorusGeometry(0.055, 0.014, 4, 4),
+    color: '#d9b45a',
+    at: [0.245, 0.075, 0.42],
+    turn: [64, 14, 45],
+    glow: 0.25,
+  },
+  ...[0, 1, 2].map((i): Part => ({
+    geometry: new IcosahedronGeometry(0.016, 0),
+    color: '#d9b45a',
+    at: [0.19 + i * 0.02, 0.205 - i * 0.045, 0.14 + i * 0.09],
+  })),
+];
+
+/** One page under a stone, its corner lifted by the wind, the edges yellow; the lines are those of a tired hand. */
+const lastPage = (): Part[] => {
+  const page = new PlaneGeometry(0.42, 0.56, 6, 8).rotateX(-Math.PI / 2);
+  const at = page.getAttribute('position') as BufferAttribute;
+  for (let i = 0; i < at.count; i += 1) {
+    const [x, z] = [at.getX(i), at.getZ(i)];
+    const corner = Math.max(0, (x / 0.21 + z / 0.28) / 2 - 0.1);
+    at.setY(i, 0.012 + corner * corner * 0.2 + Math.sin(x * 14) * 0.004);
+  }
+  page.computeVertexNormals();
+  const back = page.clone().translate(0, -0.004, 0).scale(1.03, 1, 1.03);
+  const turn = [0, 24, 0] as const;
+  return [
+    { geometry: tube(0.42, 0.48, 0.12, 8), color: STONE, at: [0, 0.03, 0], grain: 0.14 },
+    { geometry: page, color: '#efe0b8', at: [0, 0.095, 0], turn },
+    { geometry: back, color: '#b88f52', at: [0, 0.095, 0], turn },
+    ...[0, 1, 2, 3, 4, 5].map((i): Part => ({
+      geometry: new BoxGeometry(i === 5 ? 0.12 : 0.28 - (i % 3) * 0.03, 0.004, 0.014),
+      color: '#3a2a1c',
+      at: [
+        (-0.19 + i * 0.06) * Math.sin(deg(24)) - 0.02,
+        0.118,
+        (-0.19 + i * 0.06) * Math.cos(deg(24)),
+      ],
+      turn,
+    })),
+    { geometry: rock(0.075), color: STONE_DARK, at: [-0.15, 0.14, -0.14], turn: [20, 40, 0] },
+  ];
+};
+
+/** What Ignác sent along, on its way into the last ember: the three things go round over the bowl. */
+const threeThings = (): Part[] => {
+  const round = (parts: readonly Part[], angle: number): Part[] =>
+    parts.map((part) => ({
+      ...placed(
+        part,
+        new Matrix4()
+          .makeRotationY(deg(angle))
+          .setPosition(0.62 * Math.sin(deg(angle)), 0.55, 0.62 * Math.cos(deg(angle))),
+      ),
+      spin: 5,
+      float: 0.06,
+      glow: Math.max(part.glow ?? 0, 0.12),
+    }));
+  // Without the stones they lay on.
+  return [
+    ...round(keeperMug().slice(1), 0),
+    ...round(bellStrap().slice(1), 120),
+    ...round(lastPage().slice(1, -1), 240),
+    { geometry: rock(0.11), color: TURQUOISE, at: [0, 0.35, 0], glow: 1.6, spin: 9, float: 0.05 },
+  ];
+};
+
+/**
+ * The fire bowl of the keepers on the top of Černá Hláska (`render/encounters`): a basin of black iron on three stones, nine studs on its
+ * rim, one for each stone. The fire in it is not a part of it.
+ */
+const keepersBowl = (): Part[] => {
+  const basin = new LatheGeometry(
+    [
+      [0, 0.26],
+      [0.4, 0.28],
+      [0.78, 0.5],
+      [1.0, 0.86],
+      [1.08, 0.92],
+      [1.06, 0.98],
+      [0.95, 0.96],
+      [0.72, 0.68],
+      [0, 0.6],
+    ].map(([x, y]) => new Vector2(x, y)),
+    18,
+  );
+  return [
+    { geometry: tube(1.02, 1.16, 0.16, 12), color: STONE, at: [0, 0.03, 0], grain: 0.12 },
+    { geometry: tube(0.42, 0.6, 0.3, 9), color: STONE_DARK, at: [0, 0.22, 0], grain: 0.12 },
+    { geometry: basin, color: '#3d3a38', grain: 0.12 },
+    // Ash with coals in it.
+    { geometry: tube(0.9, 0.84, 0.08, 14), color: '#4a423d', at: [0, 0.83, 0], grain: 0.16 },
+    ...Array.from({ length: 9 }, (_, i): Part => ({
+      geometry: rock(0.06 + (i % 3) * 0.02),
+      color: i % 2 ? '#2a2422' : '#8a3a18',
+      at: [
+        (0.2 + (i % 4) * 0.15) * Math.cos(i * 2.4),
+        0.87,
+        (0.2 + (i % 4) * 0.15) * Math.sin(i * 2.4),
+      ],
+      turn: [i * 40, i * 65, 0],
+      glow: i % 2 ? 0 : 0.6,
+    })),
+    ...[0, 1, 2].flatMap((i): Part[] => [
+      placed(
+        {
+          geometry: new BoxGeometry(0.24, 0.62, 0.34),
+          color: STONE_DARK,
+          at: [0, 0.32, 0.86],
+          turn: [16, 0, 0],
+          grain: 0.12,
+        },
+        new Matrix4().makeRotationY(deg(i * 120 + 30)),
+      ),
+    ]),
+    ...Array.from({ length: 9 }, (_, i): Part => ({
+      geometry: new OctahedronGeometry(0.055, 0),
+      color: TURQUOISE,
+      at: [1.09 * Math.cos(deg(i * 40)), 0.93, 1.09 * Math.sin(deg(i * 40))],
+      glow: 0.45,
+    })),
+  ];
+};
+
 function partsOf(shape: QuestShape, variant: number, used: boolean): Part[] {
   switch (shape) {
     case 'herb':
@@ -1164,6 +1356,16 @@ function partsOf(shape: QuestShape, variant: number, used: boolean): Part[] {
       return burntRing();
     case 'burnt_board':
       return burntBoard();
+    case 'keeper_mug':
+      return keeperMug();
+    case 'bell_strap':
+      return bellStrap();
+    case 'last_page':
+      return lastPage();
+    case 'fire_bowl':
+      return threeThings();
+    case 'keepers_bowl':
+      return keepersBowl();
     case 'foreign_fire':
       return foreignFire(used);
   }

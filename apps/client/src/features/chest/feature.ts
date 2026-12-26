@@ -52,6 +52,7 @@ export const chestFeature = defineClientFeature({
           bag,
           needed: ctx.find(QUESTS_IN_TALK)?.needed ?? NO_NEEDED_ITEMS,
           level: () => me.level,
+          classId: me.id === null ? null : (ctx.around.player(me.id)?.classId ?? null),
           send: ctx.send,
           drag: ctx.hud.drag,
           tab,

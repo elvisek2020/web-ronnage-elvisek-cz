@@ -4,7 +4,14 @@ on:
   push:
     branches:
       - main
+  # Images without the tests, for a commit whose whole trial already ran on our own machine (README, „CI a image“):
+  # push it with `[skip ci]` in the message, then `gh workflow run docker.yml --ref main -f tests=false`.
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Run the tests before the images are built
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -17,6 +24,7 @@ concurrency:
 jobs:
   ci:
     name: CI
+    if: github.event_name != 'workflow_dispatch' || inputs.tests
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -24,6 +32,10 @@ jobs:
   build:
     name: Build ${{ matrix.image }}
     needs: ci
+    # Skipped tests count only when somebody asked for that by hand; a failed or cancelled run never builds.
+    if: >-
+      !cancelled() && (needs.ci.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && !inputs.tests && needs.ci.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -76,7 +88,10 @@ jobs:
   latest:
     name: Tag latest
     needs: build
-    if: github.ref_name == github.event.repository.default_branch
+    # Written out, because a skipped `ci` would skip this job as well.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -67,7 +67,7 @@ import { createWaystoneAwakening } from './awakening';
 import { createAtmosphereParticles } from './particles';
 import { createPostLook } from './post';
 import { overlookHaze } from './overlook';
-import { createRegionDay } from './region-day';
+import { createRegionDay, regionDayShare } from './region-day';
 import { createAtmosphereSky } from './sky-dome';
 import { inverseToneMap, type Rgb } from './tone';
 import type { Atmosphere, AtmosphereState, AtmosphereUniforms, CreateAtmosphere } from './types';
@@ -273,6 +273,7 @@ function createDynamicAtmosphere(
   let fogBase = 0;
   let wetness = 0;
   let airs: readonly Air[] = [];
+  const airsOf = new Map<string, readonly Air[]>();
   /** It is there at once: it was so before the character came, or he comes from far away (the first look at a world, a journey). */
   let airNow = false;
   /** Where the last frame looked. */
@@ -411,10 +412,11 @@ function createDynamicAtmosphere(
   };
 
   /** R2.3: the aftermath of an event over the weather; nothing at all without one. */
-  const updateAir = (dtS: number) => {
+  const updateAir = (dtS: number, t: number) => {
     let fires = 1;
     for (const { look: kind, shape } of AIR_LOOKS) {
-      const target = airShare(airs, kind, focusPoint.x, focusPoint.z);
+      const here = airShare(airs, kind, focusPoint.x, focusPoint.z);
+      const target = shape.dark ? here * (1 - regionDayShare(t)) : here;
       const share = firstFrame || airNow ? target : ease(airShares[kind], target, AIR_RATE, dtS);
       airShares[kind] = share < 0.002 && target === 0 ? 0 : share;
       if (airShares[kind] === 0) continue;
@@ -463,7 +465,7 @@ function createDynamicAtmosphere(
       const biome = BIOMES[biomeIndex] ?? 'valley';
       current.biome = biome;
       updateWeather(epochMs, dtS, biomeIndex, biome);
-      if (airs.length > 0 || airShares.calm > 0 || airShares.smoke > 0) updateAir(dtS);
+      if (airs.length > 0 || Object.values(airShares).some((share) => share > 0)) updateAir(dtS, t);
       airNow = false;
       wetness =
         firstFrame || weatherOverride
@@ -809,10 +811,11 @@ function createDynamicAtmosphere(
     setAnimationTime(seconds) {
       frozenTime = seconds;
     },
-    setAir(next, now = false) {
-      airs = next;
+    setAir(next, now = false, owner = 'events') {
+      airsOf.set(owner, next);
+      airs = [...airsOf.values()].flat();
       airNow = now;
-      const calm = next.filter(({ look: kind }) => kind === 'calm');
+      const calm = airs.filter(({ look: kind }) => kind === 'calm');
       if (calm.length > 0) quietPlaces = calm.flatMap(({ places }) => places);
     },
     setPixelScale(scale) {

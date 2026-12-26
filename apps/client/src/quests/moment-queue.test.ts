@@ -103,4 +103,16 @@ describe('MomentQueue (M6.1)', () => {
     pass(60_000);
     expect(log).toEqual(['a+0', '-a+0']);
   });
+
+  it('the last page of the story waits for the wreath of its quest and stays long enough to be read (R2.4)', () => {
+    const { queue, log, pass, quest } = setup();
+    quest('last');
+    queue.push({ kind: 'finale', questId: 'last', chapterId: 'fire' });
+    pass(MOMENT_MS.quest);
+    expect(log).toEqual(['last+0', '-last+0', 'fire']);
+    pass(MOMENT_MS.chapter);
+    expect(log).toHaveLength(3);
+    pass(MOMENT_MS.finale);
+    expect(log.at(-1)).toBe('-fire');
+  });
 });

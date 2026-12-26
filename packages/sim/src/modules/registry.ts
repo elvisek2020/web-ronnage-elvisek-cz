@@ -5,6 +5,7 @@ import { chestModule } from './chest';
 import { combatModule } from './combat';
 import { discoveryModule } from './discovery';
 import { effectsModule } from './effects';
+import { encountersModule } from './encounters';
 import { eventsModule } from './events';
 import { gmModule } from './gm';
 import { hazardsModule } from './hazards';
@@ -68,4 +69,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   chestModule,
   // R2.1 (ADR 0088): attacks announced on the ground; resolves right after hazards (ties by id).
   marksModule,
+  // R2.4 (ADR 0090): fights that belong to one character; `quests` needs it.
+  encountersModule,
 ];

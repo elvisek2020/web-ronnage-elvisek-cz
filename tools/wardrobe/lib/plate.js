@@ -208,7 +208,8 @@ const mixMaps = (list) => {
  * Form: `nu`, `nv` cells, `gap` m above the surface, `relief(u, v, a, h) => m` on top, `flare` = relief along the
  *   chart's radius instead of the surface normal, `thick` m of the visible edge, `crease` degrees of sharp edges.
  * Edges: `edge: { top|bottom|left|right|all: { w, h, zone, step } }` = trim `w` m wide that rises to `h` m at the rim
- *   (`step: true` = a flat raised band, one more row of triangles). `bevel` m = a bright bevel on the other edges.
+ *   (`step: true` = a flat raised band, one more row of triangles; `cell` = the rim and its wall take the middle of this
+ *   cell instead of the trim: a line that glows, `ember`). `bevel` m = a bright bevel on the other edges.
  *   `closed: true` = a full ring (no left and right edge). `wall` = the edges that show the plate's thickness (`true`,
  *   `false` or `['bottom', ...]`): leave out what another plate hides.
  * `lining`: zone of an inner side (tassets, skirts, pauldrons that show it).
@@ -454,6 +455,8 @@ export function plate(kit, spec) {
     }
   };
   const trimUv = uvMapper(kit, { cell: 'trim', scale: 0.12, sizeU, sizeV, seed: kit.seed() });
+  /** One point of the cell: a line has one brightness, and its triangles share their corners. */
+  const lineUv = (name) => () => kit.atlas.at(name, 0.5, 0.5);
   for (let j = 0; j + 1 < NV; j += 1) {
     for (let i = 0; i + 1 < NU; i += 1) {
       const q = [
@@ -472,12 +475,13 @@ export function plate(kit, spec) {
       const trim = sides.find((s) => s !== 'bevel');
       const mid = [(q[0].u + q[2].u) / 2, (q[0].v + q[2].v) / 2];
       if (trim) {
+        const uvAt = trim.cell ? lineUv(trim.cell) : trimUv;
         quad(
           q,
           trim.zone ?? 'trim',
           trim.shade ?? 1,
           1,
-          q.map((x) => trimUv(x.u, x.v, mid)),
+          q.map((x) => uvAt(x.u, x.v, mid)),
         );
       } else {
         quad(
@@ -506,7 +510,7 @@ export function plate(kit, spec) {
     for (let k = 0; k + 1 < ids.length; k += 1) {
       const [x, y] = [ids[k], ids[k + 1]];
       const q = [verts[x], verts[y], inner[y], inner[x]];
-      rim.push([q, e?.zone ?? zone, turned]);
+      rim.push([q, e?.zone ?? zone, turned, e?.cell]);
     }
   };
   const row = (j) => Array.from({ length: NU }, (_, i) => j * NU + i);
@@ -515,14 +519,15 @@ export function plate(kit, spec) {
   wallRun(row(NV - 1), 'top', false);
   wallRun(column(0), 'left', false);
   wallRun(column(NU - 1), 'right', true);
-  for (const [q, name, turned] of rim) {
+  for (const [q, name, turned, line] of rim) {
+    const uvAt = line ? lineUv(line) : uvOf;
     const mid = [(q[0].u + q[1].u) / 2, (q[0].v + q[1].v) / 2];
     quad(
       q,
       name,
       wallShade,
       2,
-      q.map((x) => uvOf(x.u, x.v, mid)),
+      q.map((x) => uvAt(x.u, x.v, mid)),
       turned,
     );
   }

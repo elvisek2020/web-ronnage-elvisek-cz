@@ -7,7 +7,8 @@ import { PICK_IDS } from './pick-ids';
 /**
  * Golden list of M4.20 (docs/milestones/M4.20.md §3): which negative id belongs to what. Entities of the server are
  * positive; everything the client draws itself shares the numbers below zero (`pick-ids.ts`), and a click must find one
- * owner. Free: -913 … -999; -901 and -902 are the two plates of the quest objects, -911 the one of the fires of an event, which are never picked. Nobody asks whose label of a waystone an id is, so the list names only the first:
+ * owner. Free: -929 … -999; -901 and -902 are the two plates of the quest objects, -911 the one of the fires of an event, -921, -922, -927 and
+ * -928 those of portals and private fights, which are never picked. Nobody asks whose label of a waystone an id is, so the list names only the first:
  * 15 stones today, room for 99, content allows 256. Write anew: `pnpm vitest run --project client golden -u`.
  */
 
@@ -17,6 +18,8 @@ const OWNERS = [
   ['totem', PICK_IDS.totem.indexOf],
   ['quest object', PICK_IDS.questObject.indexOf],
   ['fire of an event', PICK_IDS.eventFire.indexOf],
+  ['portal', PICK_IDS.portal.indexOf],
+  ['private fight', PICK_IDS.encounter.indexOf],
   ['person', PICK_IDS.person.indexOf],
 ] as const;
 

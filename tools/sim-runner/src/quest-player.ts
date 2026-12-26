@@ -1,7 +1,7 @@
 /**
  * The player of the scenario `quests` (docs/milestones/M6.1.md §15): what somebody who only follows the
  * story does next, from the sim's own state. It walks (long walks), talks, takes the quest, does the
- * objective, fights back, rests, drinks, wears its rewards and hands in. No randomness; one decision per
+ * objective, fights back, rests, drinks, wears its rewards and hands in. Where no feet lead it goes through a portal (R2.4). No randomness; one decision per
  * call, at most a few commands. It never looks at another player.
  */
 import type { ContentBundle, Quest, QuestObjective, Zone } from '@ronnage/content-schema';
@@ -24,6 +24,7 @@ import {
   castingOf,
   COMBAT_COMMANDS,
   Dead,
+  ENCOUNTERS_COMMANDS,
   Health,
   INVENTORY_COMMANDS,
   inventorySnapshotOf,
@@ -32,6 +33,7 @@ import {
   isMoving,
   isSitting,
   isSkillReady,
+  isTravelling,
   isUsingQuestObject,
   knownSkillsOf,
   Mana,
@@ -43,11 +45,13 @@ import {
   placeOf,
   PendingTurnIn,
   Position,
+  Private,
   QUESTS_COMMANDS,
   questLogOf,
   questWhoOf,
   REST_COMMANDS,
   SKILLS_COMMANDS,
+  TRAVEL_COMMANDS,
   VITALS_COMMANDS,
   type EntityId,
   type Simulation,
@@ -72,6 +76,8 @@ export interface QuestMapping {
   readonly zone: Zone;
   readonly grid: ScenarioGrid;
   readonly reachable: Uint8Array;
+  /** R2.4: only what one reaches on foot from the spawn point; without it nobody looks for a portal. */
+  readonly onFoot?: Uint8Array;
   /** The story part that is played: chapter ids. */
   readonly chapters: ReadonlySet<string>;
   /** Givers of that part (side quests and contracts of others are left alone). */
@@ -81,6 +87,9 @@ export interface QuestMapping {
 }
 
 type Point = { x: number; z: number };
+
+/** Stands this much nearer than a portal or a bowl asks for. */
+const WELL_WITHIN = 0.7;
 
 /** Drinks below this share of its health in a fight, rests below the second out of it. */
 const DRINK_BELOW = 0.4;
@@ -137,14 +146,18 @@ function areaPoint(map: QuestMapping, areaId: string): Point | null {
   const rect = map.zone.areas.find((area) => area.id === areaId)?.rect;
   if (!rect) return null;
   const centre = { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
-  let best: Point | null = null;
-  for (let x = rect.x + 0.25; x < rect.x + rect.width; x += map.grid.cellSize) {
-    for (let z = rect.z + 0.25; z < rect.z + rect.depth; z += map.grid.cellSize) {
-      if (map.reachable[cellIndexAt(map.grid, x, z)] !== 1) continue;
-      if (!best || gap({ x, z }, centre) < gap(best, centre)) best = { x, z };
+  const nearest = (cells: Uint8Array): Point | null => {
+    let best: Point | null = null;
+    for (let x = rect.x + 0.25; x < rect.x + rect.width; x += map.grid.cellSize) {
+      for (let z = rect.z + 0.25; z < rect.z + rect.depth; z += map.grid.cellSize) {
+        if (cells[cellIndexAt(map.grid, x, z)] !== 1) continue;
+        if (!best || gap({ x, z }, centre) < gap(best, centre)) best = { x, z };
+      }
     }
-  }
-  return best;
+    return best;
+  };
+  // R2.4: „pod Černou Hlásku“ means its foot, not the top in the middle of the same area.
+  return (map.onFoot && nearest(map.onFoot)) ?? nearest(map.reachable);
 }
 
 /** Where mobs of these templates live: the centres of their spawns. */
@@ -176,6 +189,18 @@ function nearestReachable(map: QuestMapping, at: Point): Point {
   return at;
 }
 
+/** R2.4: the portal to take when feet alone do not lead from `own` to `to`; null = walk. */
+function portalTowards({ zone, onFoot, ...map }: QuestMapping, own: Point, to: Point) {
+  if (!onFoot) return null;
+  const isOnFoot = (point: Point): boolean => {
+    const { x, z } = nearestReachable({ zone, ...map }, point);
+    return onFoot[cellIndexAt(map.grid, x, z)] === 1;
+  };
+  const wanted = isOnFoot(to);
+  if (isOnFoot(own) === wanted) return null;
+  return zone.portals?.find(({ arrive }) => isOnFoot(arrive) === wanted) ?? null;
+}
+
 /** One decision of a character whose log is open. */
 export function playStep(
   sim: Simulation,
@@ -192,12 +217,19 @@ export function playStep(
   };
   if (world.has(entity, Dead)) return send(VITALS_COMMANDS.respawn, {});
   if (castingOf(world, entity) || isUsingQuestObject(world, entity)) return;
+  if (map.onFoot && isTravelling(world, entity)) return;
 
   const own = world.require(entity, Position);
   const { hp, maxHp } = world.require(entity, Health);
   const share = hp / maxHp;
-  const walkTo = ({ x, z }: Point): void => {
+  const walkTo = (to: Point): void => {
     if (isMoving(world, entity)) return;
+    const portal = portalTowards(map, own, to);
+    if (portal && gap(own, portal.at) <= portal.use_radius_m * WELL_WITHIN) {
+      if (!isInCombat(sim, entity)) send(TRAVEL_COMMANDS.portal, { portalId: portal.id });
+      return;
+    }
+    const { x, z } = portal ? nearestReachable(map, portal.at) : to;
     // Still on the same spot: the walk was refused. A long way round needs more credit than somebody has who asks all the time.
     // Only in the walkthrough: the scenario `quests` keeps its digest.
     const { asked } = player;
@@ -349,6 +381,21 @@ export function playStep(
         else if (!isInCombat(sim, entity)) {
           send(QUESTS_COMMANDS.use, { objectId: objective.object });
         }
+        return;
+      }
+      case 'encounter': {
+        // R2.4: its own creature stands there already, or it calls it.
+        const guardian = world
+          .query(Mob, Private)
+          .find((mob) => world.require(mob, Private).characterIds.includes(player.characterId));
+        if (guardian !== undefined) {
+          return send(COMBAT_COMMANDS.attack, { entityId: guardian, seq: ++player.seq });
+        }
+        const encounter = content.encounters?.[objective.encounter];
+        if (!encounter) return;
+        const { at, use_radius_m: radius } = encounter.object;
+        if (gap(own, at) > radius * WELL_WITHIN) walkTo(at);
+        else if (!isInCombat(sim, entity)) send(ENCOUNTERS_COMMANDS.start, { id: encounter.id });
         return;
       }
       case 'kill':

@@ -9,14 +9,22 @@ import {
   WORLD_TEST_SPAWN,
   contextOf,
   createTestMap,
+  createTestSimulation,
+  createWorldTestContent,
   createWorldTestSimulation,
   eventLog,
   runTicks,
   spawnWorldPlayer,
+  TEST_PORTAL_DOWN,
+  TEST_PORTAL_UP,
+  withTestPortals,
+  WORLD_TEST_MODULES,
+  WORLD_TEST_ZONE_ID,
 } from '../../testing';
 import { COMBAT_COMMANDS } from '../combat';
 import { DISCOVERY_COMMANDS } from '../discovery';
 import { GM_COMMANDS } from '../gm';
+import { Player } from '../presence';
 import { MOVEMENT_COMMANDS } from '../movement';
 import { isSitting, REST_COMMANDS } from '../rest';
 import { isWalkable, navGridFor, Position } from '../spatial';
@@ -25,6 +33,7 @@ import { applyDamage, markInCombat, VITALS_COMMANDS } from '../vitals';
 import {
   isTravelling,
   LastDeath,
+  registerPortalGate,
   TRAVEL_COMMANDS,
   TRAVEL_ERRORS,
   TRAVEL_JUMP_ERRORS,
@@ -141,6 +150,8 @@ describe('travel.start: checks in order', () => {
       'not_at_waystone',
       'not_discovered',
       'same',
+      'not_at_portal',
+      'locked',
     ]);
   });
 });
@@ -433,5 +444,113 @@ describe('travel: respawn points', () => {
     const { events } = die(sim, hero, { x: 160, z: 60 });
     expect(ofType(events, 'travel.respawn_point')).toEqual([]);
     expect(sim.world.require(hero, Position)).toMatchObject(WORLD_TEST_SPAWN);
+  });
+});
+
+describe('R2.4: portals', () => {
+  const LOW = { x: 60, z: 60 };
+  const HIGH = { x: 120, z: 120 };
+  const CHANNEL = 1000;
+  const through = (actor: EntityId | null, portalId: unknown): Command =>
+    cmd(TRAVEL_COMMANDS.portal, actor, { portalId });
+  /** Only a quest `open` opens the way up; no waystone travel at all (`balance.world`). */
+  function portalWorld() {
+    const content = createWorldTestContent({ world: null });
+    const sim = createTestSimulation({
+      modules: WORLD_TEST_MODULES,
+      content: withTestPortals(content, WORLD_TEST_ZONE_ID, LOW, HIGH),
+    });
+    const open = new Set<EntityId>();
+    registerPortalGate(sim.world, (_ctx, entity) => open.has(entity));
+    return { sim, open };
+  }
+  const reasonOf = (sim: Simulation, command: Command) => {
+    const result = run(sim, command).result!;
+    return result.ok ? 'ok' : result.reason;
+  };
+
+  it('asks in the order of the stones, for the place and last for the quest', () => {
+    const { sim, open } = portalWorld();
+    const hero = spawnWorldPlayer(sim, 'char-a', LOW);
+    expect(reasonOf(sim, through(null, TEST_PORTAL_UP))).toBe('invalid_actor');
+    expect(reasonOf(sim, through(hero, 'Up!'))).toBe('invalid_payload');
+    expect(reasonOf(sim, through(hero, 'nowhere'))).toBe('unknown');
+    run(sim, cmd(REST_COMMANDS.sit, hero, { sit: true }));
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_UP))).toBe('sitting');
+    run(sim, cmd(REST_COMMANDS.sit, hero, { sit: false }));
+    markInCombat(contextOf(sim), hero);
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_UP))).toBe('in_combat');
+    runTicks(sim, 100);
+    sim.world.add(hero, Position, { x: LOW.x + 3.1, z: LOW.z, heading: 0 });
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_UP))).toBe('not_at_portal');
+    sim.world.add(hero, Position, { ...LOW, heading: 0 });
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_UP))).toBe('locked');
+    open.add(hero);
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_UP))).toBe('ok');
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_UP))).toBe('busy');
+    applyDamage(contextOf(sim), hero, 100_000, null);
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_UP))).toBe('dead');
+  });
+
+  it('lead there and back without a cooldown, the way down asks for nothing', () => {
+    const { sim, open } = portalWorld();
+    const hero = spawnWorldPlayer(sim, 'char-a', LOW);
+    open.add(hero);
+    const started = run(sim, through(hero, TEST_PORTAL_UP));
+    const trip = { entity: hero, to: TEST_PORTAL_UP, portal: true };
+    const { nowMs } = sim.clock;
+    expect(ofType(started.events, 'travel.started')[0]?.payload).toEqual({
+      ...trip,
+      from: TEST_PORTAL_UP,
+      castMs: CHANNEL,
+      endsAtMs: nowMs + CHANNEL,
+    });
+    expect(travelStateOf(sim.world, hero, nowMs)).toEqual({
+      to: TEST_PORTAL_UP,
+      portal: true,
+      castMs: CHANNEL,
+      remainingMs: CHANNEL,
+      cooldownMs: 0,
+    });
+    const events = eventLog(runTicks(sim, CHANNEL / 100));
+    expect(ofType(events, 'movement.teleported')[0]?.payload).toMatchObject({
+      x: HIGH.x + 2,
+      z: HIGH.z,
+      reason: 'jump',
+    });
+    expect(ofType(events, 'travel.ended')[0]?.payload).toEqual({
+      ...trip,
+      reason: 'arrived',
+      cooldownUntilMs: 0,
+    });
+    expect(sim.world.has(hero, TravelCooldown)).toBe(false);
+    open.clear();
+    expect(reasonOf(sim, through(hero, TEST_PORTAL_DOWN))).toBe('ok');
+    runTicks(sim, CHANNEL / 100);
+    expect(dist(sim.world.require(hero, Position), LOW)).toBeCloseTo(2);
+  });
+
+  it('are broken by what breaks a journey between stones', () => {
+    const { sim } = portalWorld();
+    const hero = spawnWorldPlayer(sim, 'char-a', HIGH);
+    run(sim, through(hero, TEST_PORTAL_DOWN));
+    const moved = run(sim, cmd(MOVEMENT_COMMANDS.moveTo, hero, { x: HIGH.x + 5, z: HIGH.z }));
+    expect(ofType(moved.events, 'travel.ended')[0]?.payload).toEqual({
+      entity: hero,
+      to: TEST_PORTAL_DOWN,
+      portal: true,
+      reason: 'moved',
+      cooldownUntilMs: 0,
+    });
+    runTicks(sim, 30);
+    expect(dist(sim.world.require(hero, Position), HIGH)).toBeLessThan(10);
+  });
+
+  it('a bot of the server has no business behind any of them', () => {
+    const { sim, open } = portalWorld();
+    const bot = spawnWorldPlayer(sim, 'char-b', HIGH);
+    sim.world.add(bot, Player, { ...sim.world.require(bot, Player), bot: true });
+    open.add(bot);
+    expect(reasonOf(sim, through(bot, TEST_PORTAL_DOWN))).toBe('locked');
   });
 });

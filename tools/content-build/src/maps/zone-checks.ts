@@ -4,7 +4,7 @@
  * cells (M3), and reachability of every mob area. M4.5: every named zone area contains a walkable
  * cell, and the first `town` area contains the spawn point.
  */
-import { decodeBlockedRuns, type ZoneMap } from '@ronnage/content-schema';
+import { decodeBlockedRuns, floodStartsOf, type ZoneMap } from '@ronnage/content-schema';
 
 /** Minimal zone shape needed by the checks (a subset of the zone schema output). */
 interface ZoneLike {
@@ -119,6 +119,36 @@ export function floodFill(nav: DecodedNav, startIndex: number): Uint8Array {
   const label = labels[startIndex] as number;
   for (let i = 0; i < reached.length; i++) if (labels[i] === label) reached[i] = 1;
   return reached;
+}
+
+/** Cells some character ever gets to: on foot from the spawn point or from where a portal of the zone ends (R2.4). */
+export function reachedInZone(
+  nav: DecodedNav,
+  zone: Parameters<typeof floodStartsOf>[0],
+): Uint8Array {
+  const reached = new Uint8Array(nav.cols * nav.rows);
+  for (const { x, z } of floodStartsOf(zone)) {
+    const start = cellIndexAt(nav, x, z);
+    if (start < 0 || reached[start] === 1) continue;
+    const own = floodFill(nav, start);
+    for (let i = 0; i < reached.length; i++) if (own[i] === 1) reached[i] = 1;
+  }
+  return reached;
+}
+
+/** Step of `isNear` (m), the edge of a cell. */
+const NEAR_STEP_M = 0.5;
+
+/** R2.4: can somebody stand within `radius` of a thing (a portal, a bowl)? It may stand on closed ground itself. */
+export function isNear(
+  { x, z }: { x: number; z: number },
+  radius: number,
+  isGround: (point: { x: number; z: number }) => boolean,
+): boolean {
+  for (let dx = -radius; dx <= radius; dx += NEAR_STEP_M)
+    for (let dz = -radius; dz <= radius; dz += NEAR_STEP_M)
+      if (Math.hypot(dx, dz) <= radius && isGround({ x: x + dx, z: z + dz })) return true;
+  return false;
 }
 
 /** Problems of one zone that references `map` (empty = consistent). */

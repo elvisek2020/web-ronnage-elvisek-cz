@@ -1,0 +1,170 @@
+/*
+ * R2.4 (docs/modules/client-encounters.md): the banner of the own private fight. It stands in the place of the events (events.css reserves
+ * the height, so the target frame and the notices stay below it) and nothing of theirs shows beside it.
+ */
+.screen--world[data-encounter] .event-banner {
+  display: none;
+}
+
+.encounter-banner {
+  position: absolute;
+  top: calc(52px + var(--events-top));
+  left: 50%;
+  display: grid;
+  grid-template-rows: auto auto 20px;
+  gap: 1px;
+  align-content: center;
+  justify-items: center;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw / var(--ui-scale, 1) - 440px));
+  min-width: min(300px, 90vw);
+  height: calc(var(--event-banner-h) - 6px);
+  padding: 4px 26px;
+  overflow: hidden;
+  color: #f3e6d2;
+  text-align: center;
+  /* A piece of charred wood with the glow along its lower edge. */
+  background:
+    linear-gradient(0deg, rgb(255 122 36 / 26%), transparent 42%),
+    linear-gradient(90deg, transparent, rgb(16 11 9 / 90%) 14% 86%, transparent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.encounter-banner::after {
+  position: absolute;
+  right: 12%;
+  bottom: 0;
+  left: 12%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #ff8a34 24%,
+    #ffd28a 50%,
+    #ff8a34 76%,
+    transparent
+  );
+  content: '';
+}
+
+.encounter-banner[hidden] {
+  display: none;
+}
+
+.encounter-banner__label {
+  max-width: 100%;
+  overflow: hidden;
+  color: #c9b59a;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.encounter-banner__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  max-width: 100%;
+}
+
+.encounter-banner__title {
+  overflow: hidden;
+  color: #ffe2b4;
+  font-family: var(--shell-serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 25px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 0 12px rgb(255 122 36 / 55%);
+}
+
+.encounter-banner__points {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 7px;
+  align-items: center;
+}
+
+.encounter-banner__points i {
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #d9a466;
+  transform: rotate(45deg);
+}
+
+.encounter-banner__points .is-over {
+  background: #d9a466;
+}
+
+/* The one that runs is bigger and burns. */
+.encounter-banner__points .is-now {
+  width: 13px;
+  height: 13px;
+  border-color: #ffe2a8;
+  background: radial-gradient(circle, #fff3cf, #ff8a34 70%);
+  box-shadow: 0 0 9px 2px rgb(255 138 52 / 80%);
+}
+
+.encounter-banner__status {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* „Přeruš ho!“: the gold of the bar that can be broken (fights.css), cut at its ends, where no letter stands. */
+.encounter-banner--break .encounter-banner__status {
+  padding: 0 28px;
+  background: linear-gradient(180deg, var(--cast-gold), var(--cast-gold-deep));
+  color: #241603;
+  font-size: 15px;
+  font-weight: 800;
+  text-shadow: none;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%, 9px 50%);
+}
+
+.encounter-banner--time .encounter-banner__status {
+  color: #ffc9a0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .encounter-banner--break .encounter-banner__status {
+    animation: encounter-break 0.55s ease-in-out infinite alternate;
+  }
+
+  .encounter-banner:not([hidden]) {
+    animation: encounter-banner-in 0.5s ease-out;
+  }
+}
+
+@keyframes encounter-break {
+  to {
+    filter: brightness(1.28);
+  }
+}
+
+/* Own keyframes: it is centred with a transform. */
+@keyframes encounter-banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+/* Narrow windows: under the minimap and the info panel, like the events. */
+@media (max-width: 760px) {
+  .encounter-banner {
+    top: calc(250px + var(--events-top));
+    width: 92vw;
+    min-width: 0;
+  }
+}

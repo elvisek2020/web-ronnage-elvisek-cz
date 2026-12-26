@@ -389,6 +389,8 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - **Tábor u Hlásky** (830,740): palisádový tábor, cestovní kámen a bod oživení.
   - ★ **Černá Hláska** (746,600): zřícená strážní věž na 40m útesu. Žhavý maják na ní je v noci
     vidět až z Lipovce.
+  - ★ **Vrchol Hlásky** (R2.4, `hlaska_top`): plošina, na kterou vede jen oblouk u Ignáce. Uprostřed staré ohniště strážců, kolem dlažba, na severu věž, na západě
+    lavička nad jezerem, na jihu oblouk zpět. Je z ní vidět Popelný kotel, Velký oblouk i maják na pobřeží: nejhezčí výhled ve hře, a zůstává otevřený i po příběhu.
   - **Pobořená brána** (850,600) na cestě.
   - ★ **Popelný kotel** (900,900): kráter, okraj neprůchozí, žhavé dno s rampou **Kotelní průrva**. Po celém dně i přes
     žhavé pukliny se chodí (M4.17), zavřená je jen skalní stěna.
@@ -472,7 +474,7 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
   - **voják Slávek** a za ním mlčenlivý **Tomeš** (Sedlo – Tábor u Hlásky, ve dne v noci): počítá kroky a pokaždé se splete. Nikoho nevodí ani nechrání a sám to řekne,
   - Vilém a Tonka z pobřeží jsou v kapitole 17.6.
 - **R2.2 přidalo dva lidi kapitoly 7** (bez obchodu):
-  - **poustevník Ignác** (u spícího oblouku pod Černou Hláskou, (703, 604)): poslední Eliášův pomocník, který s ostatními neodešel k ohni. Málo slov,
+  - **poustevník Ignác** (u oblouku pod Černou Hláskou, (703, 604)): poslední Eliášův pomocník, který s ostatními neodešel k ohni. Málo slov,
     sucho a stud. Má spálené prsty a vtipkuje o nich. Kdo ještě nerozsvítil Hlásku, toho si drží od těla (`stranger`),
   - **uprchlice Blanka** (tábor U Hlásky, u jihovýchodního stanu): byla u Popelářů tři zimy. Mluví rychle, jako by ji někdo mohl zastavit, a počítá dny. Drahomíře to
     přizná, až když hlídka najde otisky bot (`man_at_the_stone`): do té doby velitelka o lidech pod Hláskou neví, i když Blanka stojí v jejím táboře.
@@ -587,14 +589,14 @@ s klíčem `sign.<id>`):
 
 **Hřbety a průsmyky** (přebráno z konceptu postupu, šířka průsmyku aspoň 16 m):
 
-| Hřbet          | Poloha                                  | Průsmyky                                                                                             |
-| -------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Úžlabinský val | x 256–272, z 0–272                      | Lipová brána (z 112–152, hlavní), Lesní průsek (z 56–72)                                             |
-| Lipový práh    | z 256–272, x 0–272                      | Potoční soutěska (x 96–152)                                                                          |
-| Jelení hřbet   | x 560–576, z 0–300                      | Smolná brána (z 120–160)                                                                             |
-| Masivy Hřebene | 880–1008 × 330–450 a 900–1008 × 490–580 | žádný, Orlí římsa je římsa po úbočí                                                                  |
-| Útes Hlásky    | 700–780 × 560–640                       | žádný, věž je jen na pohled; cesta vede kolem. Oblouk na západní patě (707, 600) od R2.2 stojí a spí |
-| Okraj Kotle    | prstenec 40–60 m kolem (900,900)        | Kotelní průrva od SZ                                                                                 |
+| Hřbet          | Poloha                                  | Průsmyky                                                                                                                     |
+| -------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Úžlabinský val | x 256–272, z 0–272                      | Lipová brána (z 112–152, hlavní), Lesní průsek (z 56–72)                                                                     |
+| Lipový práh    | z 256–272, x 0–272                      | Potoční soutěska (x 96–152)                                                                                                  |
+| Jelení hřbet   | x 560–576, z 0–300                      | Smolná brána (z 120–160)                                                                                                     |
+| Masivy Hřebene | 880–1008 × 330–450 a 900–1008 × 490–580 | žádný, Orlí římsa je římsa po úbočí                                                                                          |
+| Útes Hlásky    | 700–780 × 560–640                       | pěšky žádný; cesta vede kolem. Oblouk na západní patě (707, 600) od R2.2 spí a s úkolem Poslední uhlík (R2.4) vede na vrchol |
+| Okraj Kotle    | prstenec 40–60 m kolem (900,900)        | Kotelní průrva od SZ                                                                                                         |
 
 Content-build kontroluje dosažitelnost: ze spawnu musí jít dojít do každé oblasti, ke každému
 cestovnímu kameni, bodu oživení a mob area.
@@ -756,6 +758,12 @@ a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další t
 - **Kdo tam přikládal (kapitola 7):** poslední strážce se jmenoval **Eliáš**. Žár mu nosili pomocníci z pustiny, kterým se říkalo přikládači. Hlídal ale sám (deník z kapitoly 4 platí). Odešel a s nikým se
   nerozloučil. Zůstali u jediného teplého místa kolem, u puklin Kotle, a zjistili, že oheň s věcí vezme i kus toho, co bolí. **„Co shoří, to nebolí.“** Říkají si
   **Popeláři**, pálí své žaly a poslední dobou i cizí, nevyžádaně: dopisy, hračky, jména na deskách. Nejsou krutí, myslí si, že pomáhají.
+- **Strážce, který zůstal (R2.4):** pod světlem, které hráč zažehl, zbyl ve starém ohništi jeden uhlík. Třicet let mu lidé nosili, co je bolí, a on se naučil jediný tvar: toho, kdo
+  všem chyběl, Eliáše, jak přikládá. Není to Eliáš ani padouch, je to to, co zůstane, když se nikdo nerozloučí. **Neporazí se, usmíří se:** poklekne, dostane Eliášův hrnek, řemen
+  od zvonu a list vytržený z deníku a potichu zhasne. Každý má svého, nikdo jiný ho nevidí. Některé večery se uhlík rozpomene a přikládá zas (denní zakázka).
+- **Vytržený list** (řekne ho karta na konci kapitoly): „Odcházím, protože už neunesu dříví. Nezlobte se. Světlo si vezme, kdo přijde.“ Kresba lišky na poslední stránce deníku
+  (kapitola 4) platí dál, tenhle list v něm chyběl a ležel u truhly.
+- **Výstroj posledního strážce** schovává třicet let Ignác. Velký kus dá za konec kapitoly, zbytek mění za tyrkysové uhlíky a pouští je do jezera. Nikdy ji nikdo neprodává.
 - **Nikdo v žádném textu neumírá.** Poražený Popelář zahodí šátek a uteče do kouře. Šátky nosí, aby necítili, co hoří; kdo o něj přijde, tomu se všechno vrátí naráz.
 - **Oheň jen spí.** To jsou otevřené dveře pro světového bosse (M8.1). Žádný text nesmí tvrdit, že je mrtvý.
 - Příběh zná devět kamenů vnitrozemské hlídky: Lipovec, Smolná huť, Návrší, Rákosná, Blata, Hvozd, Sedlo, Mohyly
@@ -763,18 +771,30 @@ a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další t
 
 **Kapitoly:**
 
-| #   | Kapitola              | Kraj           | Úrovně | O čem je                                                 |
-| --- | --------------------- | -------------- | ------ | -------------------------------------------------------- |
-| 1   | Runy nad věží         | úžlabina       | 1–4    | proč se vlci stěhují k městu a co je napsané na věži     |
-| 2   | Devět kamenů          | paseky, návrší | 5–7    | druhý kámen, Kamenný stůl a píseň, které chybí konec     |
-| 3   | Hlas nad vodou        | jezero, blata  | 8–10   | rybáři vědí o hlídce, jelen ukáže směr, zvon odpoví      |
-| 4   | Strážce, který odešel | hvozd, olšiny  | 11–12  | deník ve sluji a runový klíč v Liščím doupěti            |
-| 5   | Kruh a oblouk         | skály, mohyly  | 13–15  | klíč se naladí a oblouk ukáže, co se děje v Kotli        |
-| 6   | Devátý hlas           | pustina        | 16–19  | maják svítí, oheň usíná, zpráva se vrací domů do Lipovce |
-| 7   | Kdo přikládal         | pustina        | 20     | stopy bot u ohnišť, muž u oblouku a co Popeláři pálí     |
+| #   | Kapitola              | Kraj           | Úrovně | O čem je                                                       |
+| --- | --------------------- | -------------- | ------ | -------------------------------------------------------------- |
+| 1   | Runy nad věží         | úžlabina       | 1–4    | proč se vlci stěhují k městu a co je napsané na věži           |
+| 2   | Devět kamenů          | paseky, návrší | 5–7    | druhý kámen, Kamenný stůl a píseň, které chybí konec           |
+| 3   | Hlas nad vodou        | jezero, blata  | 8–10   | rybáři vědí o hlídce, jelen ukáže směr, zvon odpoví            |
+| 4   | Strážce, který odešel | hvozd, olšiny  | 11–12  | deník ve sluji a runový klíč v Liščím doupěti                  |
+| 5   | Kruh a oblouk         | skály, mohyly  | 13–15  | klíč se naladí a oblouk ukáže, co se děje v Kotli              |
+| 6   | Devátý hlas           | pustina        | 16–19  | maják svítí, oheň usíná, zpráva se vrací domů do Lipovce       |
+| 7   | Kdo přikládal         | pustina        | 20     | stopy bot, muž u oblouku, co Popeláři pálí a kdo zůstal nahoře |
 
-Kapitola 7 (R2.2) má zatím tři úkoly a končí otevřenými dveřmi: nahoře na věži zase něco svítí a není to světlo hráče. Další dva přijdou s R2.4. Dává zlaťáky
-a lektvary, **žádné XP** (je pro poslední úroveň a úkoly už jsou na hranici svého podílu).
+Kapitola 7 má pět úkolů: Stopy v popelu, Muž u kamene, Co se tam pálí (R2.2), Tři věci po Eliášovi a Poslední uhlík (R2.4). Dává zlaťáky, lektvary a velký kus výstroje,
+**žádné XP** (je pro poslední úroveň a úkoly už jsou na hranici svého podílu). Po ní zůstávají čtyři malé výměny uhlíků u Ignáce.
+
+| Kdo       | Co říká po kapitole 7                                                              |
+| --------- | ---------------------------------------------------------------------------------- |
+| Ignác     | Slyším, jak to nahoře zhaslo. Potichu.                                             |
+| Blanka    | Dneska mi došlo, jak se jmenovala naše kočka. (Osmdesátý den, jmenovala se Vrána.) |
+| Drahomíra | Ta deska se jmény zase visí. Četla jsem ji nahlas.                                 |
+| Hynek     | Prý nebyli zlí, jen smutní. To je skoro horší.                                     |
+| Alžběta   | Devátý kámen přestal kašlat.                                                       |
+| Běla      | V noci je tma. Normální, obyčejná tma. Paráda.                                     |
+| Oldřich   | Dneska nic nehoří. Nevím, co si počít.                                             |
+
+Jejich tábory zůstávají: víra neskončí jedním večerem.
 
 K 24 hlavním úkolům kapitol 1–6 patří 41 vedlejších a šest míst s denními zakázkami: Matěj (Lipovec), Jarmil (Smolná huť), Johana (Rákosná),
 Rostislav (Sedlo), Drahomíra (U Hlásky) a od R2.3 Ignác (pod Hláskou, vždy tytéž dvě). Hlavní příběh nikdy nečeká na vzácného tvora, skupinu ani jiného hráče.
@@ -831,7 +851,7 @@ od úrovně 15, a dá se zahrát sám.
 - **Kupecká cesta je ta u Lipovce.** Silnici k táboru proto texty říkají „cesta ze Sedla do Tábora u Hlásky“.
 - Drahomíra v řetězu **neví, kdo ti lidé jsou**: zjistí to až v kapitole 7 (úroveň 20), řetěz je od úrovně 15. Slovo „Popeláři“ říká vypravěč, Blanka a Ignác.
 - Prohra nic nebere: žádný obchod nezavře ani nezdraží. V „Dusnu“ stojí po dvojici vedle cest, nikdy na nich, a Blanka radí držet se na cestě.
-- **Tyrkysový uhlík** dává jen Ignácova zakázka „Cizí oheň“. Zatím k ničemu není a Ignác to říká: „Schovej si je. Přijde na ně čas.“ Smysl dostane s R2.4.
+- **Tyrkysový uhlík** dávají jen Ignácovy zakázky: „Cizí oheň“ dva, „Ještě jedno poleno“ (strážce na Hlásce, R2.4) tři. Ignác je po kapitole 7 mění za výstroj posledního strážce.
 - Řádky řetězu nemají nahrávku. Kdo je v rozhovoru poprvé, slyší vždy nejdřív jméno toho člověka.
 
 ## 11. Atmosféra a vykreslování (seznam wow podle dopadu)

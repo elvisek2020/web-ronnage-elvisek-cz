@@ -1,11 +1,13 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
 import { registerDialogueFacts } from '../npc';
+import { registerEncounterNeed } from '../encounters';
 import { hastenChain } from '../events';
-import { Player } from '../presence';
+import { isBot, Player } from '../presence';
+import { registerPortalGate } from '../travel';
 import { QuestLog, QuestUse } from './components';
 import { CLOSED_LOG, openLogOf } from './log';
 import { huntKill } from './hunt';
-import { creditEvent, creditKill, settleAll } from './progress';
+import { creditEncounter, creditEvent, creditKill, settleAll, waitsForEncounter } from './progress';
 import { questsStateOf, taskOf } from './state';
 import { turnInCommitted, turnInFailed, turnInReloaded } from './turn-in';
 import type { SimQuestUseEndReason } from './types';
@@ -23,6 +25,19 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
   registerDialogueFacts(world, (_ctx, entity) => {
     const log = openLogOf(world, entity);
     return log ? { questsDone: log.done, questsActive: log.active } : {};
+  });
+  // R2.4: a portal opens with its quest and never shuts again; a log that is not read yet opens nothing.
+  registerPortalGate(world, (_ctx, entity, questId) => {
+    const log = openLogOf(world, entity);
+    return (
+      log !== undefined &&
+      !isBot(world, entity) &&
+      (log.active.has(questId) || log.done.has(questId))
+    );
+  });
+  registerEncounterNeed(world, waitsForEncounter);
+  bus.on('encounters.ended', ({ entity, encounterId, result }) => {
+    if (result === 'won') creditEncounter(ctx, entity, encounterId);
   });
   bus.on('presence.player_entered', ({ entity }) => {
     if (world.exists(entity)) world.add(entity, QuestLog, CLOSED_LOG);

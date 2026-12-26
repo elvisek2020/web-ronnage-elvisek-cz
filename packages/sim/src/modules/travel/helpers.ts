@@ -60,9 +60,15 @@ export function interruptChannel(
   const channel = world.get(entity, TravelChannel);
   if (!channel) return false;
   world.remove(entity, TravelChannel);
-  ctx.bus.emit('travel.ended', { entity, to: channel.to, reason, cooldownUntilMs: 0 });
+  ctx.bus.emit('travel.ended', { entity, ...tripOf(channel), reason, cooldownUntilMs: 0 });
   return true;
 }
+
+/** @internal What an event says about the way a channel leads. */
+export const tripOf = ({ to, portal }: TravelChannel): { to: string; portal?: true } => ({
+  to,
+  ...(portal ? { portal } : {}),
+});
 
 /** Angles per ring of the landing scan. */
 export const RING_ANGLES = 16;

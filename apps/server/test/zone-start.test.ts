@@ -175,6 +175,9 @@ describe('messages', () => {
       'hotbar_set',
       'waystone_travel',
       'set_look',
+      // R2.4
+      'portal_use',
+      'encounter_start',
     ];
     expect(answered).toEqual([
       'chat',
@@ -185,6 +188,9 @@ describe('messages', () => {
       'hotbar_set',
       'waystone_travel',
       'set_look',
+      // R2.4
+      'portal_use',
+      'encounter_start',
     ]);
     const all = [...answered, ...Object.keys(MESSAGE_COMMANDS)];
     expect(all.sort()).toEqual([...CLIENT_MESSAGE_TYPES].sort());

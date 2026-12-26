@@ -5,6 +5,7 @@
 import type { Skill, SkillEffect } from '@ronnage/content-schema';
 import { periodicAmount, resolveSkillDamage, shieldAmount, skillHealAmount } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
+import { mayMeet } from '../aoi';
 import { delaySwing } from '../combat';
 import { applyEffect, cleanse, type EffectSpec } from '../effects';
 import { dash } from '../movement';
@@ -16,6 +17,7 @@ import {
   applyHeal,
   effectiveCombatStats,
   Faction,
+  Health,
   isAlive,
   lethalHit,
   markInCombat,
@@ -56,6 +58,7 @@ function taunt(
   for (const entity of world.query(Faction, Position, InZone)) {
     if (entity === caster || world.get(entity, Faction)?.id === own) continue;
     if (world.get(entity, InZone)?.zoneId !== zoneId || !isAlive(world, entity)) continue;
+    if (!mayMeet(world, caster, entity)) continue;
     const d = distanceXZ(position, world.require(entity, Position));
     if (d <= effect.radius_m) found.push({ entity, d });
   }
@@ -171,10 +174,13 @@ function applySkillEffect(
         ctx,
         caster,
         recipient,
-        resolveSkillDamage(fighterOf(ctx, caster), fighterOf(ctx, recipient), effect, rolls, {
-          combat: rules.combat,
-          skills: rules.skills,
-        }),
+        resolveSkillDamage(
+          fighterOf(ctx, caster),
+          { ...fighterOf(ctx, recipient), maxHp: world.require(recipient, Health).maxHp },
+          effect,
+          rolls,
+          { combat: rules.combat, skills: rules.skills },
+        ),
       );
       bus.emit('skills.hit', {
         src: caster,

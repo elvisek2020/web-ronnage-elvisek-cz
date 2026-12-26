@@ -86,6 +86,7 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
       highland: 0.24,
       ashen: 0.26,
       beacon: 0.23,
+      keeper: 0.23,
     };
     let mixes = 0;
     for (const classId of [WARDEN, MAGE] as const) {
@@ -121,7 +122,7 @@ describe.skipIf(!hasContent)('the shipped sets', () => {
         }
       }
     }
-    expect(mixes).toBe(9 * 10 * 2);
+    expect(mixes).toBe(10 * 11 * 2);
   });
 
   it('has both cuts of every haircut for every body', () => {

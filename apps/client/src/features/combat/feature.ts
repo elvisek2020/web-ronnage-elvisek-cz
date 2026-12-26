@@ -10,7 +10,7 @@ import { on } from '../../host/messages';
 import { AIM, FIRST_STEPS } from '../../host/tokens';
 import { toAutoAttack } from '../../net/combat-messages';
 import { renderCatalog } from '../../render/assets/catalog';
-import { fleesWhenBeaten } from '../../render/figures/mob-person';
+import { goesHow } from '../../render/figures/mob-person';
 import { toStats } from '../../net/progress-messages';
 import { collectHudOccluders } from '../../ui/hud-occluders';
 import { attackerOrder } from '../../util/tab-target';
@@ -85,10 +85,10 @@ export const combatFeature = defineClientFeature({
           const { events } = message;
           // M7: heals have no sound of a hit.
           const heard = events.filter(({ heal }) => heal !== true);
-          // R2.2: whoever runs off beaten does not die: no cry.
+          // R2.2: whoever runs off beaten (or goes out like a fire, R2.4) does not die: no cry.
           const runsOff = ({ dst, killed }: (typeof events)[number]) => {
             const templateId = killed ? around.mob(dst)?.templateId : undefined;
-            return templateId !== undefined && fleesWhenBeaten(renderCatalog(), templateId);
+            return templateId !== undefined && goesHow(renderCatalog(), templateId) !== null;
           };
           const told = heard.map((event) => (runsOff(event) ? { ...event, killed: false } : event));
           if (told.length > 0)

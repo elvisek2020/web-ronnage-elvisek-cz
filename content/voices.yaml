@@ -183,3 +183,17 @@ lines:
   mob_call.ash_raider_m.call1: 'Nech to hořet!'
   mob_call.ash_raider_m.call2: 'Tohle není tvoje světlo!'
   mob_call.ash_raider_m.flee: 'Do kouře! Rychle!'
+  # R2.4: the guardian of Černá Hláska.
+  mob_call.ember_guardian.call1: 'Ještě jedno poleno.'
+  mob_call.ember_guardian.call2: 'Kdo je tam dole?'
+  mob_call.ember_guardian.call3: 'Nesmí zhasnout.'
+  mob_call.ember_guardian.call4: 'Zůstaň. Je tu teplo.'
+  mob_call.ember_guardian.end: 'Už neunesu dříví.'
+  # After the last ember (quest.last_ember).
+  npc_text.hermit_ignac.after: 'Slyším, jak to nahoře zhaslo. Potichu.'
+  npc_text.runaway_blanka.after: 'Dneska mi došlo, jak se jmenovala naše kočka.'
+  npc_text.warden_drahomira.ember: 'Ta deska se jmény zase visí. Četla jsem ji nahlas.'
+  npc_text.guard_hynek.ember: 'Prý nebyli zlí, jen smutní. To je skoro horší.'
+  npc_text.keeper_alzbeta.ember: 'Devátý kámen přestal kašlat.'
+  npc_text.soldier_bela.ember: 'V noci je tma. Normální, obyčejná tma. Paráda.'
+  npc_text.alchemist_oldrich.ember: 'Dneska nic nehoří. Nevím, co si počít.'

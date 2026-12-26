@@ -41,9 +41,20 @@ export interface QuestPlace {
   readonly hint: QuestHint;
 }
 
+/** R2.4: a place of a quest behind an arch is marked at the arch while the character is on this side of it. */
+export type ArchTo = (goal: GroundPoint) => GroundPoint | null;
+
+function atArch(hint: QuestHint, archTo: ArchTo): QuestHint {
+  const middle =
+    hint.shape === 'rect' ? { x: hint.x + hint.width / 2, z: hint.z + hint.depth / 2 } : hint;
+  const arch = archTo(middle);
+  return arch ? { shape: 'point', zone: hint.zone, x: arch.x, z: arch.z } : hint;
+}
+
 /** Everything the tracked quests still want, in the order of the tracker: every open hint. */
 export function trackedPlaces(
   store: Pick<QuestStore, 'catalog' | 'who' | 'tracked' | 'bagCount'>,
+  archTo: ArchTo = () => null,
 ): QuestPlace[] {
   const { catalog } = store;
   const who = store.who();
@@ -57,7 +68,7 @@ export function trackedPlaces(
     return (task.stages[progress.stage] ?? [])
       .filter((objective) => !objectiveState(objective, progress, store.bagCount).done)
       .flatMap(({ id }) => openHints(catalog, questId, id, progress))
-      .map((hint) => ({ questId, number: index + 1, nameKey, hint }));
+      .map((hint) => ({ questId, number: index + 1, nameKey, hint: atArch(hint, archTo) }));
   });
 }
 

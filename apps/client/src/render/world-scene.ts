@@ -42,6 +42,7 @@ import { createLandmarks, type Landmarks } from './world/landmarks';
 import { createLowStreaks } from './world/low-streaks';
 import { createMountainRing, disposeMountainRing, setRingTextures } from './world/mountain-ring';
 import { NIGHT_LIGHT_MODELS } from './world/region-props';
+import { isBowlFire } from '../encounters/encounter-guide';
 import { createSea, zoneOpenings, type SeaLayer } from './world/sea';
 import { createMeadowPatches } from './world/meadow-patches';
 import { ridgeScreenOf, type RidgeScreen, type ScreenBox } from './world/ridge-screen';
@@ -601,7 +602,10 @@ export function createWorldScene(
         // the indices (variants, jitter) of the others do not move.
         const ordinary = {
           ...zoneScene,
-          props: zoneScene.props.filter((prop) => !isTownProp(prop) && prop.model !== 'fame_totem'),
+          props: zoneScene.props.filter(
+            // R2.4: the fire bowls of the encounters are drawn by their own layer, with their own light.
+            (prop) => !isTownProp(prop) && prop.model !== 'fame_totem' && !isBowlFire(prop),
+          ),
         };
         const props = createPropLayer(ordinary, heightAt, assets, {
           skipModels: VEGETATION_MODELS,
@@ -671,7 +675,7 @@ export function createWorldScene(
         );
         // Campfires light their surroundings at night (W4's light pool).
         const lights = zoneScene.props
-          .filter((prop) => NIGHT_LIGHT_MODELS.has(prop.model))
+          .filter((prop) => NIGHT_LIGHT_MODELS.has(prop.model) && !isBowlFire(prop))
           .map((prop) =>
             registerNightLight(
               prop.x,

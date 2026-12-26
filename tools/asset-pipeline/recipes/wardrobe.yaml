@@ -177,6 +177,22 @@ assets:
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+  asset.wear_warden_keeper:
+    file: game/wear/warden/keeper.glb
+    kind: model
+    pack: ronnage_wardrobe
+    group: wear
+    max_bytes: 350000
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+    process:
+      type: existing
+      sources:
+        - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+        - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
   asset.shield_buckler:
     file: game/wear/shields/buckler.glb
     kind: model
@@ -430,6 +446,22 @@ assets:
         - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
   asset.wear_mage_beacon:
     file: game/wear/mage/beacon.glb
+    kind: model
+    pack: ronnage_wardrobe
+    group: wear
+    max_bytes: 350000
+    notes: own models with parts of quaternius_outfits_fantasy and quaternius_base_characters (CC0), both bodies in one file
+    process:
+      type: existing
+      sources:
+        - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+        - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Arms.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Female_Ranger_Feet_Boots.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Arms.gltf
+        - quaternius_outfits_fantasy:Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/Male_Ranger_Feet_Boots.gltf
+  asset.wear_mage_keeper:
+    file: game/wear/mage/keeper.glb
     kind: model
     pack: ronnage_wardrobe
     group: wear

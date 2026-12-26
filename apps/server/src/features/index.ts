@@ -2,6 +2,7 @@
 import type { ServerFeature } from '../rooms/host/room-host';
 import { barFeature } from './bar/feature';
 import { chestFeature } from './chest/feature';
+import { encountersFeature } from './encounters/feature';
 import { eventsFeature } from './events/feature';
 import { fightsFeature } from './fights/feature';
 import { hazardsFeature } from './hazards/feature';
@@ -15,6 +16,7 @@ import { wornFeature } from './worn/feature';
 export const SERVER_FEATURES: readonly ServerFeature[] = [
   barFeature,
   chestFeature,
+  encountersFeature,
   eventsFeature,
   fightsFeature,
   hazardsFeature,

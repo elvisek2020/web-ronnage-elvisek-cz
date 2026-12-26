@@ -459,6 +459,17 @@ people:
     skill.ash_brand: { strike: { asset: asset.anim_fight_2, clip: OverhandThrow } }
     skill.ash_bell: { cast: { asset: asset.anim_fight_2, clip: Idle_Rail_Call } }
     skill.foreman_sweep: { strike: { asset: asset.anim_ual2, clip: Sword_Regular_B } }
+    # R2.4: the guardian. He swings for the sweep and brings the hammer down for what falls or runs; for the wood he kneels.
+    skill.kept_spark: { strike: { asset: asset.anim_ual2, clip: Sword_Regular_B } }
+    skill.kept_sweep: { strike: { asset: asset.anim_fight_2, clip: Sword_Heavy_Combo } }
+    skill.kept_beam: { strike: { asset: asset.anim_fight_2, clip: OverhandThrow } }
+    skill.kept_cinder: { strike: { asset: asset.anim_ual2, clip: Sword_Regular_B } }
+    skill.kept_stoke: { cast: { asset: asset.anim_ember, clip: Fixing_Kneeling } }
+    skill.kept_breath:
+      {
+        cast: { asset: asset.anim_fight_2, clip: Idle_Rail_Call },
+        strike: { asset: asset.anim_fight_2, clip: Sword_Heavy_Combo },
+      }
   # Beaten: a hand at the scarf, off with it, round and away, smoke. The body of the server is there for 4 s (balance.spawn.corpse_s).
   flight:
     tear: { asset: asset.anim_fight_2, clip: Idle_Shield_Break }
@@ -470,6 +481,16 @@ people:
     smoke_s: 0.4
     scarf_lies_s: 3.8
     fade_s: 0.6
+  # R2.4 (docs/modules/client-encounters.md): somebody who is only a fire that remembers. He rises out of it from the feet up, his veins
+  # glow hotter with every phase, and beaten he kneels down and goes out the way he came. All of it within those 4 s.
+  fade:
+    kneel: { asset: asset.anim_ember, clip: Fixing_Kneeling }
+    kneel_s: 1.1
+    out_s: 2.3
+    rise_s: 2.6
+    vein: '#ff7a24'
+    vein_late: '#ffae4a'
+    hem: '#fff0c0'
 
 rules:
   # Player speed is 5 m/s (balance.movement.player_speed_mps): full speed plays `run`.

@@ -1,5 +1,7 @@
 import { insideMark, type PlacedMark } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
+import { mayMeet } from '../aoi';
+import { Player, Private } from '../presence';
 import { hazardAt, hazardGridFor, InZone, Position } from '../spatial';
 import { HazardPatch, HazardShelter, HazardTrace } from './components';
 
@@ -67,6 +69,8 @@ export function addPatch(ctx: SimContext, spec: PatchSpec): EntityId | null {
   const patch = world.createEntity();
   world.add(patch, Position, { x, z, heading });
   world.add(patch, InZone, { zoneId });
+  const owners = world.exists(source) ? world.get(source, Private) : undefined;
+  if (owners) world.add(patch, Private, owners);
   world.add(patch, HazardPatch, {
     shape,
     heading,
@@ -88,8 +92,18 @@ export function endPatches({ world, bus, clock }: SimContext): void {
   }
 }
 
+/** R2.4: takes away every patch `source` has laid. */
+export function endPatchesOf({ world, bus }: SimContext, source: EntityId): void {
+  for (const patch of world.query(HazardPatch)) {
+    if (world.require(patch, HazardPatch).source !== source) continue;
+    bus.emit('hazards.patch_ended', { patch });
+    world.destroyEntity(patch);
+  }
+}
+
 /** @internal A patch as `insideMark` takes it. */
 export interface LivePatch {
+  entity: EntityId;
   hazard: string;
   zoneId: string;
   mark: PlacedMark;
@@ -104,7 +118,9 @@ export function livePatches({ world, clock }: SimContext): LivePatch[] {
     if (clock.nowMs >= untilMs) return [];
     const { x, z } = world.require(entity, Position);
     const { zoneId } = world.require(entity, InZone);
-    return [{ hazard, zoneId, mark: { shape, heading, x, z }, isNew: fromMs === clock.nowMs }];
+    return [
+      { entity, hazard, zoneId, mark: { shape, heading, x, z }, isNew: fromMs === clock.nowMs },
+    ];
   });
 }
 
@@ -115,19 +131,47 @@ export function patchAt(
   zoneId: string,
   x: number,
   z: number,
-): string | null {
+): LivePatch | null {
   const graceM = content.balance.marks?.grace_m ?? 0;
-  const patch = patches.find((p) => p.zoneId === zoneId && insideMark(p.mark, x, z, graceM));
-  return patch?.hazard ?? null;
+  return patches.find((p) => p.zoneId === zoneId && insideMark(p.mark, x, z, graceM)) ?? null;
 }
 
-/** R2.1: asks for one moment whether ground hurts, by the map or by a patch. */
+/** @internal R2.4: of `patches` those that burn for `entity`: not the private ones of somebody else. */
+export const patchesFor = (
+  { world }: SimContext,
+  patches: readonly LivePatch[],
+  entity: EntityId,
+): LivePatch[] => patches.filter((patch) => mayMeet(world, entity, patch.entity));
+
+/**
+ * @internal R2.4: `patchesFor` for everybody of a tick. Hardly anybody has a fight of his own, so all the others share one list and
+ * nobody asks `mayMeet` for every pair of a character and a patch.
+ */
+export function patchesByCharacter(
+  ctx: SimContext,
+  patches: readonly LivePatch[],
+): (entity: EntityId) => readonly LivePatch[] {
+  const { world } = ctx;
+  const open = patches.filter((patch) => !world.has(patch.entity, Private));
+  if (open.length === patches.length) return () => open;
+  const owners = new Set(
+    patches.flatMap((patch) => world.get(patch.entity, Private)?.characterIds ?? []),
+  );
+  return (entity) => {
+    const characterId = world.get(entity, Player)?.characterId;
+    const isOwner = characterId !== undefined && owners.has(characterId);
+    return isOwner ? patchesFor(ctx, patches, entity) : open;
+  };
+}
+
+/** R2.1: asks for one moment whether ground hurts `entity`, by the map or by a patch. */
 export function hurtingGroundIn(
   ctx: SimContext,
   zoneId: string,
+  entity: EntityId,
 ): (x: number, z: number) => boolean {
   const grid = hazardGridFor(ctx.content, zoneId);
-  const patches = livePatches(ctx);
+  const patches = patchesFor(ctx, livePatches(ctx), entity);
   return (x, z) =>
     (grid !== null && hazardAt(grid, x, z) !== null) ||
     patchAt(ctx, patches, zoneId, x, z) !== null;

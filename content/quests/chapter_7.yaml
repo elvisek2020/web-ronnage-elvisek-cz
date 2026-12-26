@@ -1,5 +1,6 @@
 # R2.2 (docs/milestones/R2.md §14.2): main line, chapter 7: who fed the foreign fire of Černá Hláska. For the level cap: gold and
-# draughts, no XP (all quests together are at the limit of quest-economy.test.ts already). Two more quests come with R2.4.
+# draughts, no XP (all quests together are at the limit of quest-economy.test.ts already). The last two are R2.4 (§27.2): the things
+# Eliáš left, and the guardian on the top. `quest.last_ember` opens the portal `hlaska_up` for good.
 chapters:
   - { id: who_fed_the_fire, order: 7 }
 quests:
@@ -70,6 +71,41 @@ quests:
       sp: 0
       currency: 680
       items: [{ item: item.grand_healing_draught, qty: 2 }, { item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.three_things
+    category: main
+    chapter: who_fed_the_fire
+    min_level: 20
+    giver: npc.hermit_ignac
+    requires: { quests: [quest.what_they_burn] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: elias_mug, count: 1 }
+          - { id: b, kind: use, object: elias_strap, count: 1 }
+          - { id: c, kind: use, object: elias_page, count: 1 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 240
+
+  - id: quest.last_ember
+    category: main
+    chapter: who_fed_the_fire
+    min_level: 20
+    giver: npc.hermit_ignac
+    requires: { quests: [quest.three_things] }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: hlaska_top }
+      - objectives:
+          - { id: b, kind: encounter, encounter: encounter.kept_flame }
+      - objectives:
+          - { id: c, kind: use, object: hlaska_bowl, count: 1 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 370
+      choice: [item.keeper_armor, item.keeper_robe]
 # What the Popeláři left and what they want to burn (tools/map-gen ash-camps.ts): the cold fires lie round the main camp out of
 # everybody's sight, the four things behind the pairs of Jižní ohniště, so each costs one pair at most.
 objects:
@@ -82,3 +118,9 @@ objects:
   - { id: burnt_toy, model: burnt_toy, points: [{ x: 663.5, z: 995 }] }
   - { id: burnt_ring, model: burnt_ring, points: [{ x: 668.5, z: 974 }] }
   - { id: burnt_board, model: burnt_board, points: [{ x: 648, z: 980 }] }
+  # Three places of chapters 3 and 4, each a step beside the thing one used there.
+  - { id: elias_mug, model: keeper_mug, points: [{ x: 636.5, z: 239 }] }
+  - { id: elias_strap, model: bell_strap, points: [{ x: 115.5, z: 559.5 }] }
+  - { id: elias_page, model: last_page, points: [{ x: 46.5, z: 899.5 }] }
+  # The same bowl that calls the guardian (`object` of encounter.kept_flame).
+  - { id: hlaska_bowl, model: fire_bowl, points: [{ x: 746, z: 603 }] }

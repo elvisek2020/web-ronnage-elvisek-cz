@@ -64,6 +64,8 @@ const CALL_COLOR = new Color(0x18d2bd);
 const CALL_WIDER = 9;
 /** M6.1: how long the beacon of the watch flares when it changes its colour (s). */
 const BEACON_FLARE_S = 5;
+/** R2.4: on the top of the rock the camera flies beside the tower: from here on the glow thins out, nearer it would lie over all of the picture (m). */
+const BEACON_GLOW_FROM_M = [9, 30] as const;
 /** M6.1: halo, core and night light of the beacon: ember, and turquoise once it is lit. */
 const BEACON_EMBER = { halo: 0xff7a24, core: 0xffd27a, light: 0xff8a3a } as const;
 const BEACON_LIT = { halo: 0x2fe0cc, core: 0xd6fff4, light: 0x56e6d2 } as const;
@@ -337,7 +339,13 @@ export function createLandmarks(
   }
 
   // --- glows: the Black Watch beacon and the Ash Cauldron ----------------------------------------
-  const glows: Array<{ sprite: Sprite; base: number; flicker: number; seed: number }> = [];
+  const glows: Array<{
+    sprite: Sprite;
+    base: number;
+    opacity: number;
+    flicker: number;
+    seed: number;
+  }> = [];
   const addGlow = (
     x: number,
     y: number,
@@ -361,7 +369,7 @@ export function createLandmarks(
     sprite.scale.setScalar(size);
     sprite.renderOrder = 3;
     group.add(sprite);
-    glows.push({ sprite, base: size, flicker, seed: x * 0.13 + z * 0.07 });
+    glows.push({ sprite, base: size, opacity, flicker, seed: x * 0.13 + z * 0.07 });
   };
   let beacon: {
     x: number;
@@ -527,9 +535,15 @@ export function createLandmarks(
           1 +
           Math.sin(time * 7.1 + glow.seed) * glow.flicker * 0.6 +
           Math.sin(time * 12.7 + glow.seed * 2) * glow.flicker * 0.4;
-        const own = beacon?.glows.includes(glow) ? 1 + flare : 1;
+        const isBeacon = beacon?.glows.includes(glow) === true;
+        const own = isBeacon ? 1 + flare : 1;
         glow.sprite.scale.setScalar(glow.base * k * own * (0.85 + 0.3 * night));
         const distance = camera.distanceTo(glow.sprite.position);
+        if (isBeacon) {
+          const [near, far] = BEACON_GLOW_FROM_M;
+          glow.sprite.material.opacity =
+            glow.opacity * Math.min(Math.max((distance - near) / (far - near), 0), 1) ** 2;
+        }
         glow.sprite.visible = distance <= landmarkViewM * 1.1;
         if (glow === craterHalo) {
           const [near, far] = CRATER_HALO_FROM_M;

@@ -6,6 +6,8 @@ start:
   # R2.3: only while the chain „Cizí oheň“ is there (docs/milestones/R2.md §20.2); whoever comes for the first time hears the name first.
   - { when: { event: { id: event.foreign_fire, aftermath: smother } }, node: smother }
   - { when: { event: { id: event.foreign_fire, aftermath: quiet_night } }, node: quiet_night }
+  # R2.4: she remembers more every day.
+  - { when: { quest_done: quest.last_ember }, node: after }
   - { node: again }
 nodes:
   first:
@@ -16,6 +18,7 @@ nodes:
       - { id: days, kind: goto, node: days, text_key: npc_text.runaway_blanka.q_days }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.runaway_blanka.again, options: *hub }
+  after: { text_key: npc_text.runaway_blanka.after, options: *hub }
   quest: { text_key: npc_text.runaway_blanka.quest, options: *hub }
   smother: { text_key: npc_text.runaway_blanka.smother, options: *hub }
   quiet_night: { text_key: npc_text.runaway_blanka.quiet_night, options: *hub }

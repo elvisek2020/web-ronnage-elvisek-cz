@@ -6,6 +6,7 @@ import {
   CombatStats,
   Dead,
   Endless,
+  Exposed,
   Faction,
   GearBonus,
   Health,
@@ -16,6 +17,7 @@ import {
   RegenPause,
   RegenSources,
   StatModifiers,
+  type FactionId,
   type GearBonusComponent,
 } from './components';
 import { markInCombat } from './fight';
@@ -110,8 +112,50 @@ export function healFull(ctx: SimContext, entity: EntityId): void {
 
 /** M4.18: no regeneration for `balance.hazards.regen_pause_s` from now on (a burn is no fight). */
 function pauseRegen(ctx: SimContext, entity: EntityId): void {
-  const pauseMs = (ctx.content.balance.hazards?.regen_pause_s ?? 0) * 1000;
-  if (pauseMs > 0) ctx.world.add(entity, RegenPause, { untilMs: ctx.clock.nowMs + pauseMs });
+  holdRegen(ctx, entity, (ctx.content.balance.hazards?.regen_pause_s ?? 0) * 1000);
+}
+
+/**
+ * No regeneration for `ms` from now on, whether the entity is in a fight or not; never shortens a longer pause. R2.4: a fight that
+ * belongs to one character goes on while the two only walk round each other (`encounters`).
+ */
+export function holdRegen({ world, clock }: SimContext, entity: EntityId, ms: number): void {
+  if (!(ms > 0) || !world.exists(entity)) return;
+  const untilMs = Math.max(world.get(entity, RegenPause)?.untilMs ?? 0, clock.nowMs + ms);
+  world.add(entity, RegenPause, { untilMs });
+}
+
+/**
+ * R2.4: from now on the entity stands on this side, null = on none: nobody can attack it and it attacks nobody (a creature that
+ * has not begun yet, or has given up).
+ */
+export function joinFaction(world: World, entity: EntityId, id: FactionId | null): void {
+  if (!world.exists(entity)) return;
+  if (id === null) world.remove(entity, Faction);
+  else world.add(entity, Faction, { id });
+}
+
+/** R2.4: every blow takes `factor` times as much from the entity for `ms`. */
+export function setExposed(
+  { world, clock }: SimContext,
+  entity: EntityId,
+  factor: number,
+  ms: number,
+): void {
+  if (!world.exists(entity)) return;
+  if (ms > 0) world.add(entity, Exposed, { factor, untilMs: clock.nowMs + ms });
+  else world.remove(entity, Exposed);
+}
+
+/** R2.4: by how much a blow of `amount` hurts the entity now (`setExposed`); the same amount for everybody else. */
+export function exposedDamage(
+  { world, clock }: Pick<SimContext, 'world' | 'clock'>,
+  entity: EntityId,
+  amount: number,
+): number {
+  const exposed = world.exists(entity) ? world.get(entity, Exposed) : undefined;
+  if (!exposed || clock.nowMs >= exposed.untilMs) return amount;
+  return Math.round(amount * exposed.factor);
 }
 
 /** True when the entity exists, has Health and no Dead. */
@@ -431,7 +475,7 @@ export interface HitOutcome {
  * never misses and deals at least the mob's HP (and shield); everything else passes through unchanged. Players
  * are never affected. `killed` = this hit takes the target to 0 HP (never an `Endless` one). Pure:
  * draws no random numbers, so the rng streams stay the same with the mode on or off. R2.1: `absorbed` = the part a shield
- * takes; events tell it apart from the damage to the health.
+ * takes; events tell it apart from the damage to the health. R2.4: an exposed target takes more (`exposedDamage`).
  */
 export function lethalHit(
   ctx: Pick<SimContext, 'world' | 'clock'>,
@@ -443,7 +487,8 @@ export function lethalHit(
   const hp = (world.exists(dst) ? world.get(dst, Health)?.hp : undefined) ?? 0;
   const certain = hp > 0 && hasOneHit(world, src) && world.get(dst, Faction)?.id === 'monster';
   const miss = certain ? false : outcome.miss;
-  const dmg = certain ? Math.max(outcome.dmg, hp + shieldOf(ctx, dst).shield) : outcome.dmg;
+  const full = exposedDamage(ctx, dst, outcome.dmg);
+  const dmg = certain ? Math.max(full, hp + shieldOf(ctx, dst).shield) : full;
   const absorbed = miss ? 0 : soakOf(ctx, dst, dmg);
   const killed = !miss && dmg - absorbed >= hp && !isEndless(world, dst);
   return { dmg, crit: outcome.crit, miss, killed, absorbed };

@@ -57,7 +57,8 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     const raiders = Object.keys(content.mobs).filter((id) => id.startsWith('mob.raid_'));
     expect(raiders).toHaveLength(4);
     expect([...world.creaturePeople].sort()).toEqual(
-      [...band.map(({ id }) => id), ...raiders].sort(),
+      // R2.4: and the guardian of the fire, who is everybody's own.
+      [...band.map(({ id }) => id), ...raiders, 'mob.kept_flame'].sort(),
     );
     const camps = zone.spawns.filter(({ mob }) => world.creaturePeople.has(mob));
     expect(camps).toHaveLength(20);
@@ -115,11 +116,16 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     // Contracts are drawn from the whole board: one of them could not just be left out.
     expect(hunts.every((id) => id.startsWith('quest.'))).toBe(true);
     // M6.5: nor one that needs somebody on the road. R2.2: nor the chapter that leads into the camps of the Popeláři.
-    const chapter = ['quest.cold_footprints', 'quest.man_at_the_stone', 'quest.what_they_burn'];
+    const chapter = content
+      .quests!.quests.filter((quest) => quest.chapter === 'who_fed_the_fire')
+      .map(({ id }) => id);
+    expect(chapter).toHaveLength(5);
     const left = [...hunts, 'quest.letter_without_address', ...chapter];
     for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
       expect(quests).toHaveLength(content.quests!.quests.length - left.length);
-      for (const id of left) expect(JSON.stringify(quests)).not.toContain(id);
+      // R2.4: the exchange of embers stays and never opens: it asks for the last quest of that chapter.
+      const ids = quests.map(({ id }) => id as string);
+      for (const id of left) expect(ids).not.toContain(id);
     }
   });
 
@@ -128,6 +134,8 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     const [quest] = quests.quests.filter(({ category }) => category === 'side');
     const [board, ...boards] = quests.boards;
     const part = { id: 'a', kind: 'event', event: 'event.test', outcome: 'any' } as const;
+    // R2.4: nor a fight on the top of Černá Hláska.
+    const alone = { id: 'a', kind: 'encounter', encounter: 'encounter.test' } as const;
     const place = { center: { x: 400, z: 300 }, radius: 20 };
     const asked = {
       ...content,
@@ -136,6 +144,7 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
         quests: [
           ...quests.quests,
           { ...quest!, id: 'quest.test_event' as const, stages: [{ objectives: [part] }] },
+          { ...quest!, id: 'quest.test_event_alone' as const, stages: [{ objectives: [alone] }] },
         ],
         boards: [
           {
@@ -146,6 +155,11 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
             ],
           },
           ...boards,
+          {
+            ...board!,
+            id: 'test_event_alone',
+            contracts: [{ ...board!.contracts[0]!, objective: alone }],
+          },
         ],
       },
       events: {

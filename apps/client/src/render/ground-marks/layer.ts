@@ -3,6 +3,8 @@
  * quality; none = no draw call. Which marks there are and how far they are filled is said by `fights/ground-marks.ts`, how they
  * look by `material.ts`. A mark that has struck or was broken stays for its last glow as the same mesh, without an edge. No pick
  * ids: a tap on a mark is a tap on the ground.
+ *
+ * R2.4: marks of the own private fight end at the edge of its arena, and over the one safe place of a ring stands a column (`column.ts`).
  */
 import type { FxGround } from '@ronnage/content-schema';
 import type { GroundMarkResult } from '@ronnage/protocol';
@@ -18,6 +20,7 @@ import {
 import { nightLightLevel } from '../atmosphere/night-lights';
 import { createRuneTexture } from '../fx/runes';
 import type { LayerContext, LayerFrame, WorldLayer } from '../world-layer';
+import { createSafeColumn, showColumn, type SafeColumn } from './column';
 import { createMarkMaterial, shapeVector } from './material';
 import { markNet } from './net';
 
@@ -39,16 +42,22 @@ interface Drawn {
   readonly mark: GroundMark;
   readonly mesh: MarkMesh;
   readonly bornMs: number;
+  /** R2.4: cut to the arena of the own private fight. */
+  readonly inArena: boolean;
+  /** R2.4: over its safe place. */
+  readonly column: SafeColumn | null;
   /** 0-1: the own character stands in it. */
   danger: number;
 }
 /** One that is over. */
 interface Past {
   readonly mesh: MarkMesh;
+  readonly bornMs: number;
   readonly fromMs: number;
   readonly lastsMs: number;
   /** 1 = it has struck, -1 = it was broken, 0 = its time was over: it only goes out. */
   readonly sign: 1 | -1 | 0;
+  readonly column: SafeColumn | null;
   /** `uShown` when it ended. */
   readonly shown: number;
 }
@@ -61,11 +70,19 @@ function hueApart(a: Color, b: Color): number {
   return Math.min(turn, 1 - turn) * 360;
 }
 
+export interface MarkArena {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
 export interface GroundMarksOptions {
   /** Colour of the class of who laid it, undefined = unknown. */
   readonly classColor: (source: number) => string | undefined;
   /** The own character is dead: nothing calls it out of a mark. */
   readonly dead?: () => boolean;
+  /** R2.4: the arena of the own private fight when `source` is its creature. */
+  readonly arenaOf?: (source: number) => MarkArena | null;
   /** `prefers-reduced-motion`: the edge under the own feet does not beat. */
   readonly calm?: boolean;
 }
@@ -114,7 +131,7 @@ export class GroundMarksLayer implements WorldLayer {
     const light = 1 - (1 - this.look.night) * Math.min(1, nightLightLevel());
     for (const [id, one] of this.drawn) if (!all.includes(one.mark)) this.remove(id);
     for (const mark of all) {
-      const one = this.drawn.get(mark.id) ?? this.add(mark, nowMs, heightAt);
+      const one = this.placed(mark, nowMs, heightAt);
       const { uniforms } = one.mesh.material;
       uniforms.uFilled.value =
         mark.kind === 'warning'
@@ -125,6 +142,7 @@ export class GroundMarksLayer implements WorldLayer {
       uniforms.uShown.value = this.shown(one, nowMs);
       uniforms.uLight.value = light;
       uniforms.uTime.value = (nowMs - one.bornMs) / 1000;
+      if (one.column) showColumn(one.column, uniforms.uTime.value, uniforms.uShown.value, light);
       if (mark.kind === 'trap') uniforms.uTrap.value = this.trap(mark, nowMs);
       const stands =
         self !== null &&
@@ -141,7 +159,7 @@ export class GroundMarksLayer implements WorldLayer {
 
   leave(): void {
     for (const id of [...this.drawn.keys()]) this.remove(id);
-    for (const { mesh } of this.past) dropMesh(mesh);
+    for (const { mesh, column } of this.past) dropMesh(mesh, column);
     this.past = [];
     this.ended.length = 0;
   }
@@ -179,18 +197,37 @@ export class GroundMarksLayer implements WorldLayer {
     return BEAT_LEAST + (1 - BEAT_LEAST) * (0.5 + 0.5 * Math.cos(turn));
   }
 
-  private add(mark: GroundMark, nowMs: number, heightAt: LayerFrame['heightAt']): Drawn {
+  /**
+   * After a lost connection the marks are told before the fight they belong to, and a picture may come between the two: then it is laid once
+   * more, or the last breath would have no light over its safe place.
+   */
+  private placed(mark: GroundMark, nowMs: number, heightAt: LayerFrame['heightAt']): Drawn {
+    const one = this.drawn.get(mark.id);
+    if (!one) return this.add(mark, nowMs, heightAt);
+    if (one.inArena || !this.options.arenaOf?.(mark.source)) return one;
+    this.remove(mark.id);
+    return this.add(mark, one.bornMs, heightAt);
+  }
+
+  private add(mark: GroundMark, bornMs: number, heightAt: LayerFrame['heightAt']): Drawn {
     const { look } = this;
     const burns = mark.kind === 'patch';
-    // Where a warning leaves a place to stand, that place is shown.
-    const safe =
-      mark.kind === 'warning' && mark.side === 'mob' && mark.shape.kind === 'ring'
-        ? Math.min(look.safe_m, mark.shape.inner)
-        : 0;
-    const { geometry, y } = markNet(mark, heightAt, look.net_m, safe);
+    const arena = this.options.arenaOf?.(mark.source) ?? null;
+    const shape = arena ? shapeInside(mark, arena) : mark.shape;
+    // Where a warning leaves a place to stand, that place is shown; the only one of an arena as a whole.
+    const inner =
+      mark.kind === 'warning' && mark.side === 'mob' && shape.kind === 'ring' ? shape.inner : 0;
+    const safe = arena ? inner : Math.min(look.safe_m, inner);
+    const { geometry, y } = markNet({ ...mark, shape }, heightAt, look.net_m, safe);
     const material = createMarkMaterial(look, this.runes);
-    const { uShape, uBurns, uFill, uEdge, uSafeM } = material.uniforms;
-    shapeVector(mark.shape, uShape.value);
+    const { uArena, uBurns, uEdge, uFill, uInward, uSafeM, uShape } = material.uniforms;
+    shapeVector(shape, uShape.value);
+    if (arena) {
+      const [dx, dz] = [arena.x - mark.x, arena.z - mark.z];
+      const [sin, cos] = [Math.sin(mark.heading), Math.cos(mark.heading)];
+      uArena.value.set(dx * cos - dz * sin, dx * sin + dz * cos, arena.radius);
+    }
+    uInward.value = Number(arena !== null && inner > 0);
     uSafeM.value = safe;
     uBurns.value = Number(burns);
     const colors = burns ? look.patch : mark.side === 'mob' ? look.enemy : look.player;
@@ -210,7 +247,9 @@ export class GroundMarksLayer implements WorldLayer {
     mesh.position.set(mark.x, y, mark.z);
     mesh.renderOrder = RENDER_ORDER;
     this.group.add(mesh);
-    const one = { mark, mesh, bornMs: nowMs, danger: 0 };
+    const column = arena && inner > 0 ? createSafeColumn(look, inner) : null;
+    if (column) mesh.add(column);
+    const one = { mark, mesh, bornMs, inArena: arena !== null, column, danger: 0 };
     this.drawn.set(mark.id, one);
     return one;
   }
@@ -222,24 +261,27 @@ export class GroundMarksLayer implements WorldLayer {
     this.drawn.delete(mark.id);
     const struck = result === 'landed';
     const lastsMs = (struck ? this.look.after_s : this.look.broken_s) * 1000;
-    const { mesh } = one;
+    const { bornMs, column, mesh } = one;
     const { uShown } = mesh.material.uniforms;
     mesh.name = 'ground-mark-past';
     const sign = struck ? 1 : result === 'over' ? 0 : -1;
-    this.past.push({ mesh, fromMs: nowMs, lastsMs, sign, shown: uShown.value });
+    this.past.push({ mesh, bornMs, column, fromMs: nowMs, lastsMs, sign, shown: uShown.value });
     if (sign !== 0) uShown.value = 1;
-    if (this.past.length > MAX_PAST) dropMesh(this.past.shift()!.mesh);
+    if (this.past.length > MAX_PAST) {
+      const [oldest] = this.past.splice(0, 1);
+      dropMesh(oldest!.mesh, oldest!.column);
+    }
   }
 
   /** False = nothing is left of it. */
   private fades(
-    { mesh, fromMs, lastsMs, sign, shown }: Past,
+    { mesh, bornMs, column, fromMs, lastsMs, sign, shown }: Past,
     nowMs: number,
     light: number,
   ): boolean {
     const share = (nowMs - fromMs) / Math.max(lastsMs, 1);
     if (share >= 1) {
-      dropMesh(mesh);
+      dropMesh(mesh, column);
       return false;
     }
     const { uPast, uLight, uShown } = mesh.material.uniforms;
@@ -247,6 +289,7 @@ export class GroundMarksLayer implements WorldLayer {
     // Never zero: that is one that still lies there.
     else uPast.value = sign * Math.max(share, 0.001);
     uLight.value = light;
+    if (column) showColumn(column, (nowMs - bornMs) / 1000, shown * (1 - share), light);
     return true;
   }
 
@@ -254,11 +297,20 @@ export class GroundMarksLayer implements WorldLayer {
     const one = this.drawn.get(id);
     if (!one) return;
     this.drawn.delete(id);
-    dropMesh(one.mesh);
+    dropMesh(one.mesh, one.column);
   }
 }
 
-function dropMesh(mesh: MarkMesh): void {
+/** A ring over a whole arena reaches as far as the arena does: its front takes all of the warning. */
+function shapeInside({ shape, x, z }: GroundMark, arena: MarkArena): GroundMark['shape'] {
+  if (shape.kind !== 'ring') return shape;
+  const reach = Math.hypot(arena.x - x, arena.z - z) + arena.radius;
+  return { ...shape, r: Math.max(Math.min(shape.r, reach), shape.inner + 1) };
+}
+
+function dropMesh(mesh: MarkMesh, column: SafeColumn | null = null): void {
+  column?.geometry.dispose();
+  column?.material.dispose();
   mesh.removeFromParent();
   mesh.geometry.dispose();
   mesh.material.dispose();

@@ -1,5 +1,5 @@
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
-import { applyDamage, applyHeal, Health, isAlive, soakOf } from '../vitals';
+import { applyDamage, applyHeal, exposedDamage, Health, isAlive, soakOf } from '../vitals';
 import { effectsOf, reapplyEffects, storeEffects } from './api';
 import { ActiveEffects } from './components';
 import { EFFECTS_SECTION, type ActiveEffect } from './types';
@@ -34,8 +34,9 @@ function runTicks(ctx: SimContext, entity: EntityId, key: string): void {
     const source = effect.source !== null && world.exists(effect.source) ? effect.source : null;
     if (effect.kind === 'dot') {
       const hp = world.get(entity, Health)?.hp ?? 0;
-      const absorbed = soakOf(ctx, entity, effect.perTick);
-      const lost = effect.perTick - absorbed;
+      const amount = exposedDamage(ctx, entity, effect.perTick);
+      const absorbed = soakOf(ctx, entity, amount);
+      const lost = amount - absorbed;
       bus.emit('effects.ticked', {
         entity,
         source,
@@ -46,7 +47,7 @@ function runTicks(ctx: SimContext, entity: EntityId, key: string): void {
         killed: lost > 0 && lost >= hp,
         ...(absorbed > 0 ? { absorbed } : {}),
       });
-      applyDamage(ctx, entity, effect.perTick, source);
+      applyDamage(ctx, entity, amount, source);
     } else {
       const restored = applyHeal(ctx, entity, effect.perTick, source);
       if (restored > 0) {

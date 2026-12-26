@@ -41,11 +41,11 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 
 ## Události
 
-| Událost               | Payload                              | Kdo poslouchá                                                        |
-| --------------------- | ------------------------------------ | -------------------------------------------------------------------- |
-| `hazards.burned`      | `{ entity, hazard, amount, killed }` | server (`combat_events` se `src` 0 a `hazard`), vždy před `vitals.*` |
-| `hazards.changed`     | `{ entity, hazard \| null }`         | server (`hazard_state`), konec `release_ms` po posledním doteku      |
-| `hazards.patch_ended` | `{ patch }`                          | server (`ground_mark_end` s `over`); entita hned potom zanikne       |
+| Událost               | Payload                                        | Kdo poslouchá                                                                                                                                   |
+| --------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hazards.burned`      | `{ entity, hazard, amount, killed, private? }` | server (`combat_events` se `src` 0 a `hazard`), vždy před `vitals.*`; `private` (R2.4) = od země soukromého souboje, zpráva jde jen vlastníkovi |
+| `hazards.changed`     | `{ entity, hazard \| null }`                   | server (`hazard_state`), konec `release_ms` po posledním doteku                                                                                 |
+| `hazards.patch_ended` | `{ patch }`                                    | server (`ground_mark_end` s `over`); entita hned potom zanikne                                                                                  |
 
 `vitals.damaged`, `vitals.died` a `Dead` nesou `hazard` také; `killer` je `null`, zásluhu nemá nikdo.
 
@@ -59,3 +59,10 @@ popálení přeruší. Kdo stojí na neškodné zemi a nehýbe se, nestojí skor
 Typ země do `balance.hazards.grounds` (id = typ země mapy), texty `hazard.<id>.name` a `hazard.<id>.death`, `hazard.<id>.journal`, případně `hazard_proof`
 tvorům, kteří jsou na ní doma. Content-build hlídá texty i odkazy. Klient musí tu zem kreslit tak, aby bylo vidět přesně to,
 co pálí.
+
+## R2.4 (soukromá hořící zem)
+
+`addPatch` převezme `presence.private` od toho, kdo zem položil: pálí jen toho, komu patří, a nikdo jiný ji nevidí. `endPatchesOf(ctx, source)` vezme všechnu zem jednoho
+tvora hned (konec souboje).
+
+Za tick se soukromé záplaty oddělí jednou (`patchesByCharacter`): kdo žádnou nemá, sdílí společný seznam a na `mayMeet` se neptá.

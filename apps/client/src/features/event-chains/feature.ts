@@ -76,7 +76,7 @@ export const eventChainsFeature = defineClientFeature({
             calm,
           }),
       ) ?? null;
-    people.setThingAtHand(() => working() || atHand() !== null);
+    const freePeople = people.addThingAtHand(() => working() || atHand() !== null);
     provide(EVENT_WORK, { label: () => (working() ? t(EVENT_CHAIN_KEYS.dousing) : '') });
 
     const pointOf = ({ index, x, z }: StepFire): UsePoint | null => {
@@ -236,7 +236,7 @@ export const eventChainsFeature = defineClientFeature({
       },
       dispose() {
         stop();
-        people.setThingAtHand(null);
+        freePeople();
         if (layer) world?.removeLayer(layer);
       },
     };

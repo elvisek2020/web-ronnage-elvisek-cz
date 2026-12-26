@@ -65,6 +65,7 @@ import {
   painted,
   rewardList,
   rewardSlot,
+  setWordsOf,
   type GoalRow,
 } from './parts';
 import { createQuestMap, type QuestMap, type SelfPose } from './quest-map';
@@ -266,7 +267,7 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
     /** Where the metres at the end lead: to whoever gives the quest, of a running contract to its goal. */
     const way: ((self: SelfPose) => QuestTarget | null) | null =
       row.giver !== undefined && task
-        ? () => targetOfGiver(task, words)
+        ? (self) => targetOfGiver(task, self, words)
         : tab === 'contracts' && row.state !== 'done'
           ? (self) => store.targetOf(row.questId, self)
           : null;
@@ -434,7 +435,7 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
       'jr-reward',
       {},
       h('h4', 'rl-ink-h', {}, title),
-      rewardList(reward, items, t, 'rl-rewards--row'),
+      rewardList(reward, items, t, 'rl-rewards--row', (id) => setWordsOf(id, store, t)),
       reward.choice.length > 0 &&
         h(
           'div',
@@ -445,7 +446,7 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
             h(
               'span',
               'jr-choice__item',
-              {},
+              { title: setWordsOf(id, store, t) },
               rewardSlot(id, 1, items),
               h('b', '', {}, itemName(id, items, t)),
             ),
@@ -468,7 +469,9 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
   function pageTarget(questId: string, self: SelfPose): QuestTarget | null {
     const task = store.task(questId);
     if (!task) return null;
-    return store.progress(questId) ? store.targetOf(questId, self) : targetOfGiver(task, words);
+    return store.progress(questId)
+      ? store.targetOf(questId, self)
+      : targetOfGiver(task, self, words);
   }
 
   function footer(task: QuestTask, state: JournalState): HTMLElement {

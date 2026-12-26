@@ -2817,6 +2817,147 @@ assets:
             gain_db: -3,
             fade_ms: [40, 200],
           }
+  # R2.4: the arches and the guardian of Černá Hláska.
+  asset.sfx_gate_wake:
+    file: audio/sfx/gate_wake.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 22000
+    notes: 'an arch of stone wakes: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -21
+      layers:
+        - { source: 'item_stone_01.ogg', rate: 0.42, below_hz: 900, gain_db: 4, fade_ms: [40, 400] }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/metal-ringing.wav',
+            rate: 0.36,
+            below_hz: 2200,
+            gain_db: -9,
+            at_ms: 240,
+            fade_ms: [220, 700],
+          }
+        - { source: 'item_gem_04.ogg', rate: 0.5, at_ms: 420, gain_db: 1, fade_ms: [60, 500] }
+  asset.sfx_gate_open:
+    file: audio/sfx/gate_open.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 26000
+    notes: 'the light in an arch gathers for three seconds: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -22
+      layers:
+        - { source: 'spell_01.ogg', rate: 0.38, below_hz: 2600, fade_ms: [200, 500] }
+        - {
+            source: 'spell_02.ogg',
+            rate: 0.36,
+            reverse: true,
+            at_ms: 700,
+            below_hz: 3000,
+            gain_db: -2,
+            fade_ms: [400, 120],
+          }
+        - { source: 'item_gem_03.ogg', rate: 0.5, at_ms: 500, gain_db: -4, fade_ms: [20, 600] }
+  asset.sfx_flame_rise:
+    file: audio/sfx/flame_rise.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 26000
+    notes: 'a fire stands up: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -19
+      layers:
+        - {
+            source: 'spell_fire_03.ogg',
+            cut: [0, 1500],
+            rate: 0.62,
+            gain_db: 8,
+            fade_ms: [350, 500],
+          }
+        - {
+            source: 'creature_roar_03.ogg',
+            rate: 0.42,
+            below_hz: 600,
+            at_ms: 350,
+            gain_db: -3,
+            fade_ms: [150, 500],
+          }
+        - {
+            source: 'spell_fire_06.ogg',
+            cut: [0, 700],
+            rate: 0.55,
+            at_ms: 700,
+            gain_db: 9,
+            fade_ms: [30, 500],
+          }
+  asset.sfx_flame_roar:
+    file: audio/sfx/flame_roar.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 26000
+    notes: 'everything burns at once: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -16
+      layers:
+        - { source: 'spell_fire_06.ogg', cut: [0, 900], rate: 0.5, gain_db: 11, fade_ms: [1, 500] }
+        - { source: 'spell_fire_04.ogg', cut: [0, 1100], rate: 0.55, gain_db: 8, fade_ms: [5, 700] }
+        - {
+            source: 'starninjas_impact_blocks:impact.10.ogg',
+            cut: [180, 900],
+            rate: 0.36,
+            below_hz: 340,
+            gain_db: 3,
+          }
+  asset.sfx_flame_out:
+    file: audio/sfx/flame_out.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 26000
+    notes: 'a fire goes out quietly: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -23
+      layers:
+        - {
+            source: 'spell_fire_05.ogg',
+            cut: [50, 900],
+            rate: 0.5,
+            below_hz: 1100,
+            gain_db: 9,
+            fade_ms: [60, 900],
+          }
+        - { source: 'item_gem_04.ogg', rate: 0.42, at_ms: 1150, gain_db: 0, fade_ms: [20, 700] }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/metal-ringing.wav',
+            rate: 0.3,
+            below_hz: 1800,
+            gain_db: -14,
+            at_ms: 1200,
+            fade_ms: [120, 900],
+          }
+  # The guardian on his knees at the fire: he puts wood on, and that is how he goes.
+  asset.anim_ember:
+    file: game/animations/ember.glb
+    kind: animations
+    pack: quaternius_ual1
+    group: lazy
+    max_bytes: 48000
+    notes: 'kneeling at a fire for the guardian of Hláska, cut, resampled, rotations as int16, no mesh'
+    process:
+      type: animations
+      source: 'Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'
+      keep_rest_channels: *rest_differs
+      clips: [Fixing_Kneeling]
+      cut:
+        Fixing_Kneeling: [0, 1.8]
   # Surfaces of the dialogue and trade windows (docs/milestones/M6-UI.md §17): own seeded noise.
   asset.ui_iron_plate:
     file: game/ui/iron_plate.webp

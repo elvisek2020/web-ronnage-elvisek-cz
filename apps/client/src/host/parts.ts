@@ -81,6 +81,10 @@ export interface KeyOffer {
 export const KEY_ORDER = {
   /** At hand: a quest object in reach. */
   object: 100,
+  /** R2.4: what begins a private fight, in reach. The bowl of the quest lies in it and goes first. */
+  encounter: 120,
+  /** R2.4: a portal in reach. Before a person: whoever stands under the arch means the arch, Ignác waits six metres beside it. */
+  portal: 140,
   person: 200,
   /** Something to read or to open where the character stands. */
   place: 300,

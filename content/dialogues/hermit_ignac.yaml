@@ -1,6 +1,11 @@
 # R2.2 (docs/milestones/R2.md §14.2): every node carries the same rows (`*hub`), only the spoken text changes.
 id: dialogue.hermit_ignac
 start:
+  # R2.4: once the arch is awake, with the rows of `open`. The chain is still what burns right now, so it goes first.
+  - { when: { event: { id: event.foreign_fire }, quest_active: quest.last_ember }, node: fire_open }
+  - { when: { event: { id: event.foreign_fire }, quest_done: quest.last_ember }, node: fire_open }
+  - { when: { quest_active: quest.last_ember }, node: climb }
+  - { when: { quest_done: quest.last_ember }, node: after }
   # R2.3: while the chain „Cizí oheň“ burns somewhere (docs/milestones/R2.md §20.2), once he knows whom he talks to.
   - { when: { event: { id: event.foreign_fire }, quest_done: quest.what_they_burn }, node: fire }
   # The last word of R2.2: something burns up there again.
@@ -28,3 +33,32 @@ nodes:
   keeper: { text_key: npc_text.hermit_ignac.a_keeper, options: *hub }
   arch: { text_key: npc_text.hermit_ignac.a_arch, options: *hub }
   ember: { text_key: npc_text.hermit_ignac.a_ember, options: *hub }
+  # R2.4: the arch leads somewhere now, and with the quest done the embers are worth something.
+  climb:
+    text_key: npc_text.hermit_ignac.climb
+    options: &open
+      - { id: fingers, kind: goto, node: fingers_open, text_key: npc_text.hermit_ignac.q_fingers }
+      - { id: keeper, kind: goto, node: keeper_open, text_key: npc_text.hermit_ignac.q_keeper }
+      - { id: arch, kind: goto, node: arch_open, text_key: npc_text.hermit_ignac.q_arch }
+      - {
+          id: ember,
+          kind: goto,
+          node: ember_climb,
+          text_key: npc_text.hermit_ignac.q_ember,
+          when: { quest_active: quest.last_ember },
+        }
+      - {
+          id: ember_done,
+          kind: goto,
+          node: ember_open,
+          text_key: npc_text.hermit_ignac.q_ember,
+          when: { quest_done: quest.last_ember },
+        }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  after: { text_key: npc_text.hermit_ignac.after, options: *open }
+  fire_open: { text_key: npc_text.hermit_ignac.fire, options: *open }
+  fingers_open: { text_key: npc_text.hermit_ignac.a_fingers, options: *open }
+  keeper_open: { text_key: npc_text.hermit_ignac.a_keeper, options: *open }
+  arch_open: { text_key: npc_text.hermit_ignac.a_arch_open, options: *open }
+  ember_climb: { text_key: npc_text.hermit_ignac.a_ember, options: *open }
+  ember_open: { text_key: npc_text.hermit_ignac.a_ember_open, options: *open }

@@ -18,6 +18,7 @@ export {
   addPatch,
   burningOn,
   endPatches,
+  endPatchesOf,
   hurtingGroundIn,
   isShelteredFromMarks,
   type PatchSpec,

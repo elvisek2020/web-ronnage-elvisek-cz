@@ -1,0 +1,82 @@
+=== two pieces on, the third in the bag
+> key KeyC (nothing of the set is worn)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> look at the sign
+  reads: -
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
+  = windows: character; target: -
+> server inventory {"revision":2,"bagSlots":40,"currency":500,"items":[{"slot":"bag:0","itemId":"item.draught","instanceId":"00000000-0000-4000-8000-000000000001","qty":3},{"slot":"bag:1","itemId":"item.pelt","instanceId":"00000000-0000-4000-8000-000000000002","qty":5},{"slot":"equip:right_hand","itemId":"item.club","instanceId":"00000000-0000-4000-8000-000000000003","qty":1},{"slot":"equip:head","itemId":"item.set_helm","instanceId":"00000000-0000-4000-8000-000000000011","qty":1},{"slot":"equip:legs","itemId":"item.set_legs","instanceId":"00000000-0000-4000-8000-000000000012","qty":1},{"slot":"bag:4","itemId":"item.set_boots","instanceId":"00000000-0000-4000-8000-000000000013","qty":1},{"slot":"bag:5","itemId":"item.set_gloves","instanceId":"00000000-0000-4000-8000-000000000014","qty":1}]}
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:"set_helm,,set_legs,,"})
+  = windows: character; target: -
+> look at the sign
+  reads: 2/4
+  = windows: character; target: -
+> pointerenter [data-testid="character-window-gear-set"]
+  = windows: character; target: -
+> look at the tooltip
+  reads: set.trace.name ui.gear_set.count(2,4) ui.gear_set.pieces(2) ui.inventory.stat.max_hp ui.inventory.stat_value(+20) ui.gear_set.pieces(3) ui.inventory.stat.patk ui.inventory.stat_value(+3)
+  = windows: character; target: -
+> pointerleave [data-testid="character-window-gear-set"]
+  = windows: character; target: -
+> pointerenter .inv-slot[data-slot="bag:4"]
+  = windows: character; target: -
+> look at the tooltip of the third piece
+  reads: item.set_boots.name ui.inventory.rarity.common · ui.inventory.type.armor · ui.inventory.slot.feet ui.inventory.stat.pdef ui.inventory.stat_value(+5) ui.inventory.compare_title ui.inventory.compare_nothing ui.inventory.stat.pdef ui.inventory.compare_up(5) ui.gear_set.gains(3,ui.inventory.stat.patk ui.inventory.stat_value(+3)) set.trace.name ui.gear_set.count(2,4) ui.gear_set.pieces(2) ui.inventory.stat.max_hp ui.inventory.stat_value(+20) ui.gear_set.pieces(3) ui.inventory.stat.patk ui.inventory.stat_value(+3)
+  = windows: character; target: -
+> look at the stats
+  reads: ui.stats.section_attributes ui.stats.section_combat ui.character_window.preview_note ui.character_window.xp ui.character_window.xp_value(0.1) ui.stats.sp 0
+  = windows: character; target: -
+> choose it: the figure tries it on
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:"set_helm,,set_legs,,set_boots"})
+  = windows: character; target: -
+> look at the sign
+  reads: 3/4
+  = windows: character; target: -
+> pointerleave .inv-slot[data-slot="bag:4"]
+  = windows: character; target: -
+> pointerenter [data-testid="character-window-gear-set"]
+  = windows: character; target: -
+> look at the tooltip
+  reads: set.trace.name ui.gear_set.count(3,4) ui.gear_set.pieces(2) ui.inventory.stat.max_hp ui.inventory.stat_value(+20) ui.gear_set.pieces(3) ui.inventory.stat.patk ui.inventory.stat_value(+3)
+  = windows: character; target: -
+> pointerleave [data-testid="character-window-gear-set"]
+  = windows: character; target: -
+> choose the piece of a higher level
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:"set_helm,,set_legs,set_gloves,"})
+  = windows: character; target: -
+> look at the sign
+  reads: 2/4
+  = windows: character; target: -
+> focus [data-testid="character-window-gear-set"]
+  = windows: character; target: -
+> look at the tooltip
+  reads: set.trace.name ui.gear_set.count(2,4) ui.gear_set.pieces(2) ui.inventory.stat.max_hp ui.inventory.stat_value(+20) ui.gear_set.pieces(3) ui.inventory.stat.patk ui.inventory.stat_value(+3)
+  = windows: character; target: -
+> pointerenter .inv-slot[data-slot="bag:4"]
+  = windows: character; target: -
+> look at the tooltip
+  reads: item.set_boots.name ui.inventory.rarity.common · ui.inventory.type.armor · ui.inventory.slot.feet ui.inventory.stat.pdef ui.inventory.stat_value(+5) ui.inventory.compare_title ui.inventory.compare_nothing ui.inventory.stat.pdef ui.inventory.compare_up(5) ui.gear_set.gains(3,ui.inventory.stat.patk ui.inventory.stat_value(+3)) set.trace.name ui.gear_set.count(2,4) ui.gear_set.pieces(2) ui.inventory.stat.max_hp ui.inventory.stat_value(+20) ui.gear_set.pieces(3) ui.inventory.stat.patk ui.inventory.stat_value(+3)
+  = windows: character; target: -
+> key Escape
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* resize storage unhandledrejection wheel wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 6, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

@@ -7,7 +7,13 @@
 import type { ItemCatalogEntry } from '@ronnage/content-schema';
 import type { EquipSlotName, ProgressMessage, StatsMessage } from '@ronnage/protocol';
 import { bagIndexOf, type InventoryEntry } from '../../inventory/inventory-model';
-import { compareItems, requirementsOf, type TooltipText } from '../../inventory/tooltip-model';
+import {
+  gearSetSum,
+  ITEM_STAT_KEYS,
+  requirementsOf,
+  type TooltipText,
+  type WornGear,
+} from '../../inventory/tooltip-model';
 import type { MessageParams } from '../../i18n/translator';
 import { ATTRIBUTE_KEYS } from '../../net/progress-messages';
 import { xpBarModel } from '../progress-model';
@@ -136,25 +142,36 @@ const ITEM_STAT_TO_PREVIEW = {
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
- * What putting `item` on instead of `current` changes. Flat bonuses are the differences of the
- * tooltip comparison (`compareItems`). Attack speed is a percentage summed over the worn items and
+ * What putting `item` on instead of `current` changes. Flat bonuses are the plain differences, as in the
+ * tooltip comparison. Attack speed is a percentage summed over the worn items and
  * multiplied into the base (`derivePlayerStats`), so its delta is the shown speed scaled by the
- * factors with and without the swap; active effects multiply both alike.
+ * factors with and without the swap; active effects multiply both alike. R2.4: `gear` = the sets and the ids worn now, so a
+ * piece that starts or ends the bonus of a set says that, too.
  */
 export function previewDeltas(
   item: ItemCatalogEntry,
   current: ItemCatalogEntry | null,
   worn: readonly ItemCatalogEntry[],
   atkSpeed: number | null,
+  gear: WornGear = { sets: [], worn: [] },
 ): StatDeltas {
   const deltas: StatDeltas = {};
-  for (const line of compareItems(item, current).lines) {
-    if (line.stat === 'atk_speed_pct') continue;
-    const before = current?.stats?.[line.stat] ?? 0;
-    deltas[ITEM_STAT_TO_PREVIEW[line.stat]] = (item.stats?.[line.stat] ?? 0) - before;
+  const swap = { item, current };
+  const bySets = (stat: (typeof ITEM_STAT_KEYS)[number]) =>
+    gearSetSum(stat, gear, swap) - gearSetSum(stat, gear);
+  for (const stat of ITEM_STAT_KEYS) {
+    if (stat === 'atk_speed_pct') continue;
+    const delta = (item.stats?.[stat] ?? 0) - (current?.stats?.[stat] ?? 0) + bySets(stat);
+    if (delta !== 0) deltas[ITEM_STAT_TO_PREVIEW[stat]] = delta;
   }
-  const before = worn.reduce((sum, entry) => sum + (entry.stats?.atk_speed_pct ?? 0), 0);
-  const after = before + (item.stats?.atk_speed_pct ?? 0) - (current?.stats?.atk_speed_pct ?? 0);
+  const before =
+    worn.reduce((sum, entry) => sum + (entry.stats?.atk_speed_pct ?? 0), 0) +
+    gearSetSum('atk_speed_pct', gear);
+  const after =
+    before +
+    (item.stats?.atk_speed_pct ?? 0) -
+    (current?.stats?.atk_speed_pct ?? 0) +
+    bySets('atk_speed_pct');
   if (atkSpeed !== null && after !== before && 1 + before / 100 > 0) {
     const factor = Math.max(0, 1 + after / 100) / (1 + before / 100);
     const delta = round2(atkSpeed * (factor - 1));

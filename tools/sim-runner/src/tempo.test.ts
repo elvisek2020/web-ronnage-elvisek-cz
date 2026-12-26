@@ -41,6 +41,8 @@ const DUEL_EXCLUDED = new Set([
   'mob.ancient_stoneshell',
   // R2.2: an elite too, camps.test.ts has his fight.
   'mob.ash_master',
+  // R2.4: everybody's own guardian, guardian.test.ts has his fight.
+  'mob.kept_flame',
 ]);
 
 /** Normal templates of the M6.2 levels. */
@@ -107,6 +109,7 @@ function duel(mob: MobTemplate): Duel {
   const bonus = gearBonusOf(
     gear.map((item) => ({ slot: `equip:${item.slot ?? ''}`, itemId: item.id })),
     content.items,
+    content.sets,
   );
   const me = derivePlayerStats(warden, mob.level, content.balance, bonus);
   const myDps = expectedHit(me.patk, mob.stats.pdef, me.critChance) * me.atkSpeed;

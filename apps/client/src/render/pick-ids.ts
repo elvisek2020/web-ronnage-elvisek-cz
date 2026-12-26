@@ -2,7 +2,7 @@
  * M4.20 (docs/modules/client-host.md): the numbers below zero. Entities of the server are positive; whatever the client
  * draws itself and a click, a hover or the layout of the plates has to name takes its id from a range of its own here.
  * An id has one owner (`golden-pick-ids.test.ts`) and never goes to the server.
- * Free: -913 … -999.
+ * Free: -929 … -999.
  */
 export interface PickIds {
   /** Id of the thing at `index` (from 0). */
@@ -36,6 +36,14 @@ export const PICK_IDS = {
   eventFire: range(-903, 8),
   /** R2.3: the plate over them (one so far); only laid out. */
   eventPlate: range(-911, 2),
+  /** R2.4: portals in the order of the zone (`WorldGuideZone.portals`). */
+  portal: range(-913, 8),
+  /** R2.4: the plates over them; only laid out. */
+  portalPlate: range(-921, 2),
+  /** R2.4: objects that begin a private fight, in the order of `__ENCOUNTER_GUIDE__`. */
+  encounter: range(-923, 4),
+  /** R2.4: the plates over them; only laid out. */
+  encounterPlate: range(-927, 2),
   /** Order of the people in the guide (`npc/npc-guide.ts`). */
   person: range(-1000, Number.POSITIVE_INFINITY),
 } as const satisfies Readonly<Record<string, PickIds>>;

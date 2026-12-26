@@ -186,6 +186,9 @@ táborů hoří nízko) a `smoke` (dusno: hustá hnědá mlha, míň světla, ko
 funguje i na `low`; kouř při zemi (částice `mist`) potřebuje předvolbu s částicemi. Uvnitř místa platí celý, do 70 m za okrajem slábne, přichází a odchází během několika vteřin;
 `now` = je tak hned (kdo teprve přišel); hned je i po skoku pohledu nad `RELOCATE_M` (první pohled do světa, cestovní kámen). Nízké ohně: uniforma `uFires` pro plameny rekvizit a `quietenLights` pro noční světla uvnitř míst. Volá ho vrstva `render/event-fires`.
 
+Další tři vzduchy (R2.4) drží vrstva `render/encounters`: `summit` teplé světlo nad arénou od soumraku do úsvitu, ve dne nic; `guardian` nebe, které se nad vlastním soubojem zavírá (`Air.strength` 0–1 podle fáze); `released` čistý vzduch, když je po něm. Každý volající má vlastní jméno (`owner`), takže se vzduchy různých
+funkcí nepřepisují, a okraj smí být vlastní (`edgeM`, tady 8 m místo 70, aby světlo neleželo na kraji pod horou).
+
 ## Probuzení cestovního kamene
 
 `Atmosphere.playAwakening(x, y, z, holdAtS?)` přehraje 3,6 s dlouhý tyrkysový záblesk: sloup

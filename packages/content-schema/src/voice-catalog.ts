@@ -18,8 +18,8 @@ export const VOICE_GREETINGS = [
   'again2',
 ] as const;
 export type VoiceGreeting = (typeof VOICE_GREETINGS)[number];
-/** R2.2: shouts of creatures that are people, the last part of `mob_call.<voice>.<call>` (`MobPerson.calls`). */
-export const VOICE_CALLS = ['call1', 'call2', 'call3', 'call4', 'flee'] as const;
+/** R2.2: shouts of creatures that are people, the last part of `mob_call.<voice>.<call>` (`MobPerson.calls`). R2.4: `end` = the last words of who fades. */
+export const VOICE_CALLS = ['call1', 'call2', 'call3', 'call4', 'flee', 'end'] as const;
 export type VoiceCall = (typeof VOICE_CALLS)[number];
 
 /** `npc_text.<name>.<greeting>` taken apart, null for every other key. */

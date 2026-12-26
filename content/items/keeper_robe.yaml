@@ -1,0 +1,14 @@
+# R2.4 (ADR 0092; docs/milestones/R2.md §25): the set of the last keeper (req 20). Only from quests: no shop sells it, no creature drops it (`checkGearSets`).
+id: item.keeper_robe
+name_key: item.keeper_robe.name
+type: armor
+slot: chest
+rarity: epic
+icon: robe
+look: keeper
+classes: [class.rune_mage]
+req_level: 20
+stats: { pdef: 16, matk: 11, mdef: 21, max_mp: 70 }
+price: 0
+stackable: false
+enchantable: false

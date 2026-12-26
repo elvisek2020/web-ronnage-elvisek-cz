@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { nearestOnPolyline } from './canvas';
 import {
   ASH_CAMPS,
+  BLACK_WATCH,
   BORDER_HILLS,
   borderHillAdd,
   CAMP_STORE,
@@ -69,6 +70,9 @@ const REPAIRED: readonly (readonly [name: string, x: number, z: number, reach: n
   ['boars at the lake, new', 653, 608, 18],
   ['boars at the lake, old', 671, 611, 18],
   ['arch of Černá Hláska', SLEEPING_ARCH.at.x, SLEEPING_ARCH.at.z, 11],
+  // R2.4: the open top of Černá Hláska, and the herd that lived too close to its rim.
+  ['top of Černá Hláska', BLACK_WATCH.x, BLACK_WATCH.z, 21],
+  ['herd under Černá Hláska, old', 782, 614, 18],
   // R2.3: the wagons at the west gate of the camp U Hlásky.
   ...CAMP_STORE.map(({ x, z }) => ['store', x, z, 2] as const),
 ];

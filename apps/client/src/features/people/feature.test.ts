@@ -1,10 +1,13 @@
 import type { MobPerson } from '@ronnage/content-schema';
 import { openCollisionGrid } from '@ronnage/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { EncounterStore } from '../../encounters/encounter-store';
+import { encounterState } from '../../encounters/summit-fixture';
 import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
 import type { MobSnapshot } from '../../net';
 import { beatenBy, freeGround } from '../../render/figures/free-ground';
+import { ENCOUNTERS } from '../encounters/public';
 import { peopleFeature } from './feature';
 
 const RAIDER = {
@@ -27,7 +30,11 @@ vi.mock('../../voice/catalog', () => ({
   bakedVoiceCatalog: () => ({
     calls: {
       rules: { radius_m: 20, chance: 1, gap_s: 6, show_s: 3 },
-      clips: { 'mob_call.raider.call1': 'call1.m4a', 'mob_call.raider.flee': 'flee.m4a' },
+      clips: {
+        'mob_call.raider.call1': 'call1.m4a',
+        'mob_call.raider.call2': 'call2.m4a',
+        'mob_call.raider.flee': 'flee.m4a',
+      },
     },
   }),
 }));
@@ -38,9 +45,14 @@ let part: ClientFeaturePart;
 let talk: { greets: () => void; ends: () => void };
 let grid: ReturnType<typeof openCollisionGrid> | null;
 
+let encounters: EncounterStore | null = null;
+
 const create = () =>
   peopleFeature.create({
-    around: { mob: () => null, player: (id: number) => (id === 7 ? { x: 3, z: 4 } : null) },
+    around: {
+      mob: (id: number) => (id === 900 ? { templateId: 'mob.guardian' } : null),
+      player: (id: number) => (id === 7 ? { x: 3, z: 4 } : null),
+    },
     audio: {
       prepareSpeech: (files: string[]) => told.push(`prepare ${files.join(' ')}`),
       speak: (file: string) => {
@@ -50,6 +62,7 @@ const create = () =>
       soundAt: (sound: string, { x, z }: { x: number; z: number }) =>
         told.push(`${sound} ${x} ${z}`),
     },
+    find: (token: unknown) => (token === ENCOUNTERS ? encounters : null),
     me: { pose: () => ({ x: 0, z: 0, heading: 0 }) },
     t: (key: string) => key,
     use: () => ({
@@ -147,6 +160,26 @@ it('hands the free ground to whoever draws a flight, and takes it back', () => {
   expect(freeGround()?.(20, 8)).toBe(false);
   part.dispose!();
   expect(freeGround()).toBeNull();
+});
+
+it('R2.4: the guardian asks who is there once, not again of whoever comes back into the fight', () => {
+  people.value = {
+    'mob.guardian': {
+      defeat: 'fade',
+      calls: { fight: [{ text_key: 'mob_call.raider.call2' }] },
+    } as unknown as MobPerson,
+  };
+  encounters = new EncounterStore();
+  part = create();
+  encounters.state(encounterState({ preludeMs: 4000 }), now);
+  part.frame!((now += 2000));
+  expect(told.splice(0)).toEqual(['say call2.m4a']);
+  now += 20_000;
+  encounters.clear(now);
+  encounters.state(encounterState({ phase: 2 }), now + 50);
+  part.frame!((now += 3000));
+  expect(told).toEqual([]);
+  encounters = null;
 });
 
 it('a build without such creatures has nothing to do', () => {

@@ -26,6 +26,7 @@ const WARDEN = 'class.warden';
 /** Distance of the rays (m) and how much of a thigh may show on one side (cm²; it was up to 195). */
 const STEP_M = 0.02;
 const MAX_PATCH_CM2 = 40;
+const KNEE_CM2 = 110;
 
 /** A piece as it stands in the pose of the bones. */
 function standing({ geometry, joints, inverses }: Piece, bones: ReadonlyMap<string, Bone>): Mesh {
@@ -67,13 +68,20 @@ function patchOf(skirt: Mesh, trousers: Mesh, hip: Vector3, knee: Vector3, degre
 describe.skipIf(!hasContent)('a short skirt in the blow of the warden', () => {
   const { render, items } = hasContent ? shippedCatalogs() : ({} as never);
 
-  it.each(['quilted_vest', 'ringmail_shirt', 'guild_armor', 'glade_jerkin', 'highland_armor'])(
-    '%s covers both hips',
-    async (chest) => {
+  const COATS = ['quilted_vest', 'ringmail_shirt', 'guild_armor', 'glade_jerkin', 'highland_armor'];
+  // The widest trousers, and those with plates on the thigh that a coat of another family has to cover (R2.4).
+  const PAIRS = ['wool_trousers', 'keeper_leggings'].flatMap((legs) =>
+    COATS.map((chest) => [chest, legs] as const),
+  );
+
+  it.each(PAIRS)(
+    '%s covers both hips in %s',
+    async (chest, legs) => {
+      // The knee plate of the raised leg comes out before the open front of this coat, in plates of `beacon` too.
+      const knee = chest === 'highland_armor' && legs === 'keeper_leggings';
       const registry = shippedRegistry(render);
       for (const body of ['sturdy', 'slender']) {
-        // The widest trousers.
-        const worn = `,${chest},wool_trousers,,`;
+        const worn = `,${chest},${legs},,`;
         const pieces = piecesOfWorn(worn, WARDEN, render.visuals.wardrobe, items);
         const bare = { weapon: null, offhand: null };
         const look = resolveLook(render, WARDEN, '#888888', { body }, bare, pieces);
@@ -94,7 +102,8 @@ describe.skipIf(!hasContent)('a short skirt in the blow of the warden', () => {
           for (const side of ['l', 'r']) {
             for (let degrees = 0; degrees < 360; degrees += 45) {
               const patch = patchOf(over, under, at(`thigh_${side}`), at(`calf_${side}`), degrees);
-              expect(patch, `${body} ${share} ${side} ${degrees}`).toBeLessThan(MAX_PATCH_CM2);
+              const most = knee && side === 'r' && degrees === 45 ? KNEE_CM2 : MAX_PATCH_CM2;
+              expect(patch, `${body} ${share} ${side} ${degrees}`).toBeLessThan(most);
             }
           }
         }

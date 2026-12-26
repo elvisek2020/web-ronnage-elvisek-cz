@@ -16,7 +16,10 @@ export const worldFeature = defineServerFeature<readonly DiscoveryRow[]>({
     const world = new ZoneWorld({ zoneId, content, sim, repository, metrics, log }, ctx);
     return {
       // Its `seq` stays in the adapter and comes back in `travel_rejected`.
-      messages: { waystone_travel: (actor, data) => world.handleTravel(actor, data) },
+      messages: {
+        waystone_travel: (actor, data) => world.handleTravel(actor, data),
+        portal_use: (actor, data) => world.handlePortal(actor, data), // R2.4
+      },
       subscribe: () => world.subscribe(),
       stageJoin: (characterId, rows) => world.stageJoin(characterId, rows),
       spawned: (characterId, entity) => world.restoreOnSpawn(characterId, entity),

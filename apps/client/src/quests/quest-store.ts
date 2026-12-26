@@ -294,6 +294,13 @@ export class QuestLogStore implements QuestStore {
 
   readonly bagCount = (itemId: string): number => this.bag.get(itemId) ?? 0;
 
+  /** R2.4: what the character wears now; the words about a set of clothes count with it. */
+  wornItems(): string[] {
+    return [...this.options.bag.entries()].flatMap(({ slot, itemId }) =>
+      slot.startsWith('equip:') ? [itemId] : [],
+    );
+  }
+
   isDone(questId: string): boolean {
     return this.who()?.done.has(questId) === true;
   }
@@ -510,7 +517,9 @@ export class QuestLogStore implements QuestStore {
         return running(next.id);
       case 'available':
         // Asked every time: the giver may be on the road (M6.5).
-        return [{ questId: next.id, kind: 'main', target: () => targetOfGiver(task, this.words) }];
+        return [
+          { questId: next.id, kind: 'main', target: (at) => targetOfGiver(task, at, this.words) },
+        ];
       default:
         return [];
     }

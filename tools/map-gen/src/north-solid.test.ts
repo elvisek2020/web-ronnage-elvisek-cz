@@ -39,6 +39,7 @@ import {
   SOUTH_WAYSTONES,
   STAG_FORD,
   STAG_ISLE,
+  WATCH_ARRIVALS,
   WAYSTONES,
   WORLD_MOB_AREAS,
   type GeneratedMap,
@@ -54,13 +55,14 @@ let stands: Uint8Array;
 let reached: Uint8Array;
 beforeAll(() => {
   generated = generateGreenhollow();
-  const { canvas, world, south, totems, ashCamps, campStore } = generated;
+  const { canvas, world, south, totems, ashCamps, campStore, watchTop } = generated;
   stands = standingCells(canvas, world.scatter, [
     ...world.props,
     ...south.props,
     ...totems,
     ...ashCamps,
     ...campStore,
+    ...watchTop,
   ]);
   reached = floodFrom(canvas, canvas.indexAt(60, 140));
 }, 120_000);
@@ -318,15 +320,20 @@ describe('places the owner could not walk', () => {
 });
 
 describe('massifs and the mesa (ADR 0060)', () => {
-  it('got no way over them: only the bowl and the ledge path lie inside', () => {
+  it('got no way over them: only the bowl and the ledge path lie inside, and no feet reach the top of Černá Hláska', () => {
     const { canvas, world } = generated;
     expect(world.problems).toEqual([]);
     let onMesa = 0;
+    // R2.4: open up there, but only for whoever comes through the portal.
+    const [top] = WATCH_ARRIVALS as readonly [Point];
+    const above = floodFrom(canvas, canvas.indexAt(top.x, top.z));
+    let openMesa = 0;
     let core = 0;
     const inside: string[] = [];
     canvas.forRect({ x0: 700, z0: 300, x1: 1024, z1: 640 }, (index, x, z) => {
       const mesa = Math.hypot(x - BLACK_WATCH.x, z - BLACK_WATCH.z) < BLACK_WATCH.topRadius - 2;
       if (mesa && reached[index]) onMesa++;
+      if (mesa && above[index]) openMesa++;
       if (massifAdd(x, z, DEFAULT_SEED) < 12) return;
       core++;
       if (!reached[index]) return;
@@ -339,6 +346,7 @@ describe('massifs and the mesa (ADR 0060)', () => {
     });
     expect(core).toBeGreaterThan(20_000);
     expect(onMesa).toBe(0);
+    expect(openMesa).toBeGreaterThan(2200);
     expect(inside.length, inside.slice(0, 12).join(' | ')).toBe(0);
   });
 });

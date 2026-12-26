@@ -73,14 +73,19 @@ export function insideMark(mark: PlacedMark, x: number, z: number, graceM: numbe
   return edgesAt(mark, x, z, graceM).every(({ depth }) => depth >= 0);
 }
 
-/** Longest way out of the shape on open ground (m), from its worst point. */
-export function worstWayOutM(shape: MarkShape, graceM: number): number {
+/**
+ * Longest way out of the shape on open ground (m), from its worst point. `nearM` = `ground.near_m` (R2.4): its origin lies so far
+ * from the player at most, so the way into the middle of a ring is never longer than that.
+ */
+export function worstWayOutM(shape: MarkShape, graceM: number, nearM?: number): number {
   const deepest = () => {
     switch (shape.kind) {
       case 'circle':
         return shape.r;
-      case 'ring':
-        return (shape.r - shape.inner) / 2;
+      case 'ring': {
+        const half = (shape.r - shape.inner) / 2;
+        return nearM === undefined ? half : Math.min(half, nearM - shape.inner);
+      }
       case 'cone': {
         // Radius of the largest circle that fits in.
         const s = Math.sin((shape.deg * Math.PI) / 360);
@@ -105,15 +110,17 @@ export function walkBeforeHitM(warnMs: number, rules: MarkRules, speedMps: numbe
 
 /**
  * Shortest warning (ms) that lets everybody inside leave on open ground. `plain` = an ordinary creature (`rank: normal`
- * without `leash_reset`), the first ones a player meets. `speedMps` = walking speed: a fight locks running.
+ * without `leash_reset`), the first ones a player meets. `speedMps` = walking speed: a fight locks running. `nearM` as in
+ * `worstWayOutM`.
  */
 export function fairWarnMs(
   shape: MarkShape,
   rules: MarkRules,
   speedMps: number,
   plain = false,
+  nearM?: number,
 ): number {
-  const walkMs = (worstWayOutM(shape, rules.grace_m) * 1000) / speedMps;
+  const walkMs = (worstWayOutM(shape, rules.grace_m, nearM) * 1000) / speedMps;
   const least = plain ? Math.max(rules.min_warn_s, rules.min_warn_plain_s) : rules.min_warn_s;
   return Math.max(least * 1000, Math.ceil(beforeFirstStepMs(rules) + walkMs));
 }

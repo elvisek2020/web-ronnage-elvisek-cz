@@ -258,3 +258,10 @@ a `testEffect` v `@ronnage/sim/testing`. `approach.test.ts` (M4.16): dojití obo
 jdoucí i řízený cíl, čekání na globální přebíjení, `seq`, auto-útok, každé zrušení a každé odmítnutí. Invarianty scénáře `skills` sim-runneru (`mp_non_negative`,
 `cooldown_respected`, `effects_capped`, `cast_not_moving`, `skill_approach_valid`, `mark_still`, `shield_non_negative`, `stagger_bounded`) jsou v `tools/sim-runner`.
 `step-aside.test.ts` (R2.1, všechny moduly): uhnutí a obnovený útok. `fights.test.ts` (R2.1, všechny moduly): každý nový druh účinku, pasti, silný tvor, shoda dvou běhů. `late-skills.test.ts` (R2.2, všechny moduly): totéž pro dovednosti od 16. úrovně. `skills-balance.test.ts` v `tools/sim-runner`: souboj na 10.–20. úrovni se starými pěti dovednostmi a se všemi.
+
+## R2.4 (souboj z obsahu, [encounters](encounters.md))
+
+- `damage.hp_share`: rána bere podíl nejvyššího zdraví zasaženého (`resolveSkillDamage`), nemine a není kritická; tři hody se táhnou dál. Štít ji bere první.
+- `useSkill(…, {led: true, near?})`: tvora vede jiný modul, dovednost nemusí být v seznamu jeho šablony; `near` je střed plochy s `at: near`. Příkaz klienta ani jedno
+  neumí.
+- Cíl, plošná rána, přeskok, výkřik i přátelé kolem se ptají `mayMeet`: cizí soukromý tvor je `not_found` a žádná rána ho nenajde.

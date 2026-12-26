@@ -24,14 +24,15 @@ mezi zónami (M6.3).
 
 ## Veřejné rozhraní (`index.ts`)
 
-| Export                                                       | Popis                                                                                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `travelModule`                                               | Definice modulu pro `modules/registry.ts`.                                                                    |
-| `TravelChannel`, `TravelCooldown`, `LastDeath`               | Komponenty (mimo modul jen ke čtení).                                                                         |
-| `travelStateOf(world, entity, nowMs)`                        | `{ to, castMs, remainingMs, cooldownMs }` (nuly bez sesílání a cooldownu). Server z něj staví `travel_state`. |
-| `isTravelling(world, entity)`                                | `true` během sesílání.                                                                                        |
-| `TRAVEL_JUMP_ERRORS`                                         | (M4.17) kódy `reason` příkazu `travel.jump` v pořadí kontrol.                                                 |
-| `TRAVEL_COMMANDS`, `TRAVEL_ERRORS`, `SIM_TRAVEL_END_REASONS` | Typy příkazů, kódy `reason` v pořadí kontrol a důvody konce (shodné s protokolem).                            |
+| Export                                                                 | Popis                                                                                                                                                                               |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `travelModule`                                                         | Definice modulu pro `modules/registry.ts`.                                                                                                                                          |
+| `TravelChannel`, `TravelCooldown`, `LastDeath`                         | Komponenty (mimo modul jen ke čtení).                                                                                                                                               |
+| `travelStateOf(world, entity, nowMs)`                                  | `{ to, castMs, remainingMs, cooldownMs }` (nuly bez sesílání a cooldownu). Server z něj staví `travel_state`.                                                                       |
+| `isTravelling(world, entity)`                                          | `true` během sesílání.                                                                                                                                                              |
+| `TRAVEL_JUMP_ERRORS`                                                   | (M4.17) kódy `reason` příkazu `travel.jump` v pořadí kontrol.                                                                                                                       |
+| `registerPortalGate(world, gate)`, `isPortalOpen(ctx, entity, portal)` | (R2.4) smí postava portálem s `requires`? Odpovídá modul `quests`, který se sám přihlásí; dokud se nikdo nepřihlásí, je takový portál zavřený ([ADR 0091](../adr/0091-portals.md)). |
+| `TRAVEL_COMMANDS`, `TRAVEL_ERRORS`, `SIM_TRAVEL_END_REASONS`           | Typy příkazů, kódy `reason` v pořadí kontrol a důvody konce (shodné s protokolem).                                                                                                  |
 
 ## Komponenty
 
@@ -43,11 +44,12 @@ mezi zónami (M6.3).
 
 ## Příkazy
 
-| Typ příkazu     | Payload          | Zdroj (C→S)                              | Chyby (`reason`), v pořadí kontrol |
-| --------------- | ---------------- | ---------------------------------------- | ---------------------------------- |
-| `travel.start`  | `{ to }`         | `waystone_travel {to, seq?}` (1/s, M6.2) | viz níže                           |
-| `travel.cancel` | `{ entity }`     | jen server (actor `null`)                | `forbidden`, `invalid_payload`     |
-| `travel.jump`   | `{ entity, to }` | jen server (actor `null`), M4.17         | `TRAVEL_JUMP_ERRORS`, viz níže     |
+| Typ příkazu     | Payload          | Zdroj (C→S)                               | Chyby (`reason`), v pořadí kontrol |
+| --------------- | ---------------- | ----------------------------------------- | ---------------------------------- |
+| `travel.start`  | `{ to }`         | `waystone_travel {to, seq?}` (1/s, M6.2)  | viz níže                           |
+| `travel.portal` | `{ portalId }`   | `portal_use {portalId, seq?}` (1/s, R2.4) | viz níže                           |
+| `travel.cancel` | `{ entity }`     | jen server (actor `null`)                 | `forbidden`, `invalid_payload`     |
+| `travel.jump`   | `{ entity, to }` | jen server (actor `null`), M4.17          | `TRAVEL_JUMP_ERRORS`, viz níže     |
 
 `travel.start` (pořadí = `TRAVEL_ERRORS`): `invalid_actor` (bez actora, ne hráč s `Health`,
 `Position`, `InZone` známé zóny) → `invalid_payload` (není přesně `{to: snake_case ≤ 32}`; `seq`
@@ -59,6 +61,11 @@ stojí). Přijetí: přeruší běžící sesílání dovednosti (`moved`), zast
 cestu (`halted`) a řízení klávesami (`superseded`) a teprve potom přidá `TravelChannel {startedMs:
 now, endsMs: now + waystone_channel_s × 1000}` (vlastní zastavení tedy sesílání nepřeruší) a vydá
 `travel.started`. Sesílání 0 s doběhne v systému téhož ticku.
+
+`travel.portal` (R2.4, [ADR 0091](../adr/0091-portals.md)): totéž sesílání, ale portálem zóny (`zone.portals`). Kontroly: `invalid_actor` → `invalid_payload` → `unknown` →
+`dead` → `sitting` → `busy` → `in_combat` → `not_at_portal` (dál než `use_radius_m`) → `locked` (`isPortalOpen`; bot serveru vždy). Trvá `channel_s`, skončí přesně na `arrive`
+(`teleport` s důvodem `jump`) a žádné nabíjení nezačne ani nečte. `TravelChannel`, `travel.started`, `travel.ended` i `travelStateOf` nesou `portal: true` a v `to` id portálu.
+Funguje i bez `balance.world`.
 
 `travel.cancel` (převzetí postavy, začátek combat-logout lingeru, drain údržby): ukončí běžící
 sesílání s důvodem `cancelled`, bez sesílání nic nedělá (ok).
@@ -72,11 +79,11 @@ Neobjevený kámen pak najde běžný sken modulu `discovery`.
 
 ## Události
 
-| Událost (`SimEvents`)  | Payload                                   | Kdo ji emituje                     | Kdo poslouchá                                   |
-| ---------------------- | ----------------------------------------- | ---------------------------------- | ----------------------------------------------- |
-| `travel.started`       | `{ entity, from, to, castMs, endsAtMs }`  | `travel.start`                     | server (`travel_state`)                         |
-| `travel.ended`         | `{ entity, to, reason, cooldownUntilMs }` | systém `travel.channel`, přerušení | server (`travel_state` s `reason`), metriky     |
-| `travel.respawn_point` | `{ entity, pointId, x, z }`               | handler `vitals.respawned`         | server (metrika `ronnage_respawn_points_total`) |
+| Událost (`SimEvents`)  | Payload                                            | Kdo ji emituje                     | Kdo poslouchá                                   |
+| ---------------------- | -------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
+| `travel.started`       | `{ entity, from, to, castMs, endsAtMs, portal? }`  | `travel.start`, `travel.portal`    | server (`travel_state`)                         |
+| `travel.ended`         | `{ entity, to, reason, cooldownUntilMs, portal? }` | systém `travel.channel`, přerušení | server (`travel_state` s `reason`), metriky     |
+| `travel.respawn_point` | `{ entity, pointId, x, z }`                        | handler `vitals.respawned`         | server (metrika `ronnage_respawn_points_total`) |
 
 Přerušení (synchronně ve stejném ticku, jen u entity se `TravelChannel`, bez cooldownu):
 
@@ -119,5 +126,7 @@ objeví na spawnu zóny (presence, beze změny).
   (pohyb, řízení, stop, sednutí, cancel, GM teleport, zásah, smrt, vlastní útok), body oživení
   (nejbližší objevený, neobjevený nikdy, bez bodů spawn zóny), `travel.jump` (pořadí odmítnutí, neobjevený kámen z boje,
   bez nabíjení, konec sesílání, chůze a sezení). Server: `zone-room-staff-travel.test.ts`.
+- Portály (R2.4): `travel.test.ts` („portals“: pořadí kontrol, tam a zpátky bez nabíjení, přerušení, bot), brána s úkolem v `encounters/encounters.test.ts`, server
+  záznam `server-summit`. Metrika `ronnage_portal_trips_total{portal,result}`.
 - sim-runner scénář `world`: invariant `travel_consistent` (sesílá jen živá stojící postava,
   přistání na průchozí buňce v kruhu nebo do `snap_radius_m` od kamene).

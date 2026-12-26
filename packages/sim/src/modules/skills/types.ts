@@ -121,4 +121,11 @@ export interface UseSkillOptions {
    * refused (only the command `skills.use`, and only with `balance.skills.approach_max_s`).
    */
   approach?: boolean;
+  /**
+   * R2.4: another module leads the caster (`encounters`) and answers for what it knows: the skill need not be in the list of its
+   * template. Never from a command.
+   */
+  led?: true;
+  /** R2.4: the origin of a mark with `at: near`, chosen by whoever leads the caster; absent = where the target stands. */
+  near?: { x: number; z: number };
 }

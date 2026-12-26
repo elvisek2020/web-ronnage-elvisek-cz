@@ -1,0 +1,13 @@
+# R2.4 (ADR 0092; docs/milestones/R2.md §25): the set of the last keeper (req 20). Only from quests: no shop sells it, no creature drops it (`checkGearSets`).
+id: item.keeper_leggings
+name_key: item.keeper_leggings.name
+type: armor
+slot: legs
+rarity: epic
+icon: legs
+look: keeper
+req_level: 20
+stats: { pdef: 17, mdef: 7 }
+price: 0
+stackable: false
+enchantable: false

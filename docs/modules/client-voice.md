@@ -46,6 +46,9 @@ Mluvit se smí jen pozdrav z `VOICE_GREETINGS` (`voice-catalog.ts`): `first`, `a
 **Pokřiky tvorů** (R2.2, `voice/shouts.ts`, kdy a čí: [client-render-world.md](client-render-world.md) „Tvorové, kteří jsou lidé“): text `mob_call.<hlas>.<call1…call4|flee>`, klip `asset.voice_<hlas>_<pokřik>`, pravidla v nepovinném bloku `calls`
 souboru `content/voices.yaml`, v klientovi `bakedVoiceCatalog()?.calls`. Bez klipu se slova jen ukážou.
 
+**Strážce z Hlásky** (R2.4) mluví v pevných okamžicích souboje (`callOfFight`, [client-encounters.md](client-encounters.md#strážce)): `call1`–`call4` a poslední slova `end`. Pauza ani náhoda pro něj neplatí,
+cizí hlas a rozhovor s člověkem ano.
+
 Každý řádek má test ve `voice/greeting-voice.test.ts`, `audio/speech.test.ts` nebo v `testing/app-trace.test.ts` („people speak“).
 
 ## Hlasitost

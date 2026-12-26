@@ -4,6 +4,8 @@
 # `low` = colours of the procedural figure of the preset `low`: `cloth` is mixed into the class colour of the body,
 # `trim` = shoulders, `head` = cap of whoever wears something on the head. The simple clothes have no `cloth`: they
 # keep the class colour and the cloth colour the player chose.
+# `breath` (R2.4, ADR 0092): on whoever wears all five pieces of the family its glowing lines slowly swell and fade: brightness from `low`
+# to `high` and back in `period_s`, 1 = as painted. With reduced motion the light stands still in the middle.
 
 classes:
   class.warden:
@@ -39,6 +41,10 @@ classes:
       beacon:
         asset: asset.wear_warden_beacon
         low: { cloth: '#24366a', trim: '#b5872f', head: '#2c4478' }
+      keeper:
+        asset: asset.wear_warden_keeper
+        low: { cloth: '#4c5364', trim: '#2fb9c6', head: '#5d6678' }
+        breath: { period_s: 5, low: 0.9, high: 1.7 }
   class.rune_mage:
     atlas: asset.tex_wear_mage
     families:
@@ -72,6 +78,10 @@ classes:
       beacon:
         asset: asset.wear_mage_beacon
         low: { cloth: '#1f2c5e', trim: '#b98f3e', head: '#20306a' }
+      keeper:
+        asset: asset.wear_mage_keeper
+        low: { cloth: '#232b47', trim: '#2fb9c6', head: '#2b3659' }
+        breath: { period_s: 5, low: 0.9, high: 1.7 }
 
 # Things that exist in the set of one class only: whoever wears one, sees what its name and icon say.
 drawn_by:

@@ -4,7 +4,7 @@ import type { ShieldView } from '../../fights/shield';
 import type { WorldContext } from '../../host/context';
 import type { Bag, QuestCasting } from '../../host/tokens';
 import { renderCatalog } from '../../render/assets/catalog';
-import { fleesWhenBeaten } from '../../render/figures/mob-person';
+import { goesHow } from '../../render/figures/mob-person';
 import {
   effectRowModel,
   type ActiveEffect,
@@ -96,10 +96,10 @@ export function createHudSource(
   return {
     shield: () => find(FIGHTS)?.shield().points ?? 0,
     dodge: () => find(FIGHTS)?.dodge() === true,
-    targetFled() {
+    targetGoes() {
       const id = target();
       const mob = id === null ? null : around.mob(id);
-      return mob?.dead === true && fleesWhenBeaten(renderCatalog(), mob.templateId);
+      return mob?.dead === true ? goesHow(renderCatalog(), mob.templateId) : null;
     },
     timers(nowMs) {
       const { calls: ready, waits } = asked(nowMs);

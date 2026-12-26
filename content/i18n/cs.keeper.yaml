@@ -1,0 +1,23 @@
+# R2.4 (docs/milestones/R2.md §25, ADR 0092): the set of the last keeper and the words of a bonus of worn pieces. The loader merges this
+# file with cs.yaml. Required keys: tools/content-build/src/keeper-i18n-keys.ts. Informal, gender-neutral.
+set.last_keeper.name: Výstroj posledního strážce
+item.keeper_helm.name: Přilba posledního strážce
+item.keeper_cowl.name: Kápě posledního strážce
+item.keeper_armor.name: Zbroj posledního strážce
+item.keeper_robe.name: Roucho posledního strážce
+item.keeper_leggings.name: Nohavice posledního strážce
+item.keeper_gloves.name: Rukavice posledního strážce
+item.keeper_boots.name: Boty posledního strážce
+
+# Words of a set wherever an item is shown (`inventory/tooltip-model.ts`): how many pieces are on, which bonuses count.
+ui.gear_set:
+  # Beside the name of the set: 3 z 5.
+  count: '{worn} z {of}'
+  pieces: '{count, plural, one {# kus} few {# kusy} other {# kusů}}'
+  # For screen readers and for whoever holds a finger on a small picture.
+  worn: '{name}: máš na sobě {worn} z {of}.'
+  line_on: '{count, plural, one {# kus} few {# kusy} other {# kusů}}: {stats} (platí)'
+  line_off: '{count, plural, one {# kus} few {# kusy} other {# kusů}}: {stats} (zatím ne)'
+  # A piece that would start or end a bonus, said before it is put on.
+  gains: 'Získáš bonus za {count, plural, one {# kus} few {# kusy} other {# kusů}}: {stats}'
+  loses: 'Přijdeš o bonus za {count, plural, one {# kus} few {# kusy} other {# kusů}}: {stats}'

@@ -387,6 +387,8 @@ soubory, jedna síť. Drát o tom neví: klient ho pozná podle `templateId` v `
   jmenovku a nejde na něj kliknout, klik patří kořisti a zemi; `MobFigures.position` drží místo, kde padl (`fled`: kruh výběru kolem prázdného
   místa neleží), poslední slova běží s ním (`runningAt`). Kdo přijde do dohledu už poražený, není vidět vůbec. Nezazní ani zvuk smrti
   (`features/combat`), jen kouř, a rámeček cíle místo „Bez života“ řekne „Na útěku“ (`SkillHudSource.targetFled`).
+- **`defeat: fade` (R2.4)** má jen ten, kdo je oheň: praskliny žhnou v těle, vstává od nohou nahoru, poražený poklekne a zhasne. Pak je `out`: žádná jmenovka, kruh ani klik
+  ([client-encounters.md](client-encounters.md#strážce)). Jeho slova nemají náhodu, ale okamžik (`callOfFight`).
 - **`low`:** procedurální postava v barvách `wardrobe.low` se šátkem, uteče stejně a vybledne.
 - **Pokřiky** (`voices.calls`): jeden z `fight`, když si najde nepřítele (`targetId` z 0), s pravděpodobností `chance`, do `radius_m`, a pak je `gap_s` ticho; `flee` po porážce vždycky.
   Hlas nepřeruší jiný pokřik ani člověka, který s hráčem mluví, slova se ukážou i tak. Kdo přišel do dohledu uprostřed boje, nic neříká.
@@ -480,14 +482,14 @@ Všechno, co úkoly mění ve 3D světě, drží jedna funkce pro aplikaci: `att
 v `render/quest-world.ts` (rozhraní `QuestWorld` v `quests/contracts.ts`). Sama sleduje `QuestStore`; když je
 seznam úkolů na chvíli zavřený (rychlý návrat), nechá poslední obraz stát. Bez WebGL nedělá nic.
 
-| Soubor                      | Co dělá                                                                                                     |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `quest-marks.ts`            | značka nad hlavou (kresba `questMark` z `ui/ledger`), zmenšení 1 → 0,7 do 60 m, od 40 m stojí sama          |
-| `quest-objects.ts`          | předměty běžících úkolů: co je vidět, výběr myší, popisek, použití, zmizení                                 |
-| `quest-models.ts`           | vzhled předmětů: jedna geometrie na předmět, jeden materiál pro všechny                                     |
-| `quest-glow.ts`             | záře, stoupající jiskry a kruh na zemi: dvě vykreslovací volání pro všechny předměty dohromady              |
-| `input/quest-use-intent.ts` | klik nebo `F`: na dosah hned, jinak dojít a použít po příchodu (jiný vlastní záměr to zapomene)             |
-| `ui/styles/quest-marks.css` | značky, kosočtverec hledaného tvora, popisek předmětu; pohyb jen mimo `prefers-reduced-motion` a mimo `low` |
+| Soubor                      | Co dělá                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `quest-marks.ts`            | značka nad hlavou (kresba `questMark` z `ui/ledger`), zmenšení 1 → 0,7 do 60 m, od 40 m stojí sama; přes 20 m výš nebo níž (skála) není |
+| `quest-objects.ts`          | předměty běžících úkolů: co je vidět, výběr myší, popisek, použití, zmizení                                                             |
+| `quest-models.ts`           | vzhled předmětů: jedna geometrie na předmět, jeden materiál pro všechny                                                                 |
+| `quest-glow.ts`             | záře, stoupající jiskry a kruh na zemi: dvě vykreslovací volání pro všechny předměty dohromady                                          |
+| `input/quest-use-intent.ts` | klik nebo `F`: na dosah hned, jinak dojít a použít po příchodu (jiný vlastní záměr to zapomene)                                         |
+| `ui/styles/quest-marks.css` | značky, kosočtverec hledaného tvora, popisek předmětu; pohyb jen mimo `prefers-reduced-motion` a mimo `low`                             |
 
 - **Předměty** jsou dekorace z katalogu bez kolize a bez entity serveru: jen nepoužité body současné etapy, do
   60 m, nejvýš 10 najednou. Nejbližší bod do 12 m říká, co s ním (`quest.<id>.obj.*`), na dosah

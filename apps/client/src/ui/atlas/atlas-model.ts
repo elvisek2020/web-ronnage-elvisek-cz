@@ -114,12 +114,28 @@ export function atlasLabels(
   for (const area of zone.areas) {
     if (area.kind === 'wild' && !isRegionArea(area)) push(area, 'area', 2.4);
   }
+  const isPart = ({ id, rect: { x, z, width, depth } }: WorldGuideArea) =>
+    zone.areas.some(
+      (whole) =>
+        whole.kind === 'landmark' &&
+        whole.id !== id &&
+        inRect(whole.rect, x, z) &&
+        x + width <= whole.rect.x + whole.rect.width &&
+        z + depth <= whole.rect.z + whole.rect.depth,
+    );
   for (const area of zone.areas) {
     if (area.kind !== 'landmark') continue;
     if (area.discover) {
       if (discoveredLandmarks.has(area.id)) push(area, 'hidden', 1.4);
     } else if (area.vista) push(area, 'vista', 1.4);
-    else push(area, 'landmark', 1.8);
+    else if (!isPart(area)) push(area, 'landmark', 1.8);
+  }
+  // R2.4: the top of Černá Hláska lies in the middle of Černá Hláska. The whole keeps its name; its part is named from near, at its
+  // south edge, out of the way of the other name.
+  for (const area of zone.areas) {
+    if (area.kind !== 'landmark' || area.discover || area.vista || !isPart(area)) continue;
+    push(area, 'landmark', 4);
+    Object.assign(out.at(-1)!, { z: area.rect.z + area.rect.depth });
   }
   return out;
 }

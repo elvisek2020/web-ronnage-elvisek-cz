@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { I18nKey, NonNegative, NonNegativeInt, Positive, PositiveInt, SkillId } from './common';
+import { ENCOUNTER_LIMITS } from './encounters';
 import { CircleShapeSchema, ConeShapeSchema, SkillGroundSchema } from './marks';
 
 /**
@@ -167,6 +168,11 @@ export const DamageEffectSchema = z.strictObject({
   area: DamageAreaSchema.optional(),
   /** R2.2: jumps to more enemies. */
   jump: DamageJumpSchema.optional(),
+  /**
+   * R2.4: takes this share of the maximum health of whoever is hit, whatever the numbers of both say: the same mistake costs
+   * every class the same. No miss, no critical hit, a shield takes it first. Only marks of an encounter (content-build).
+   */
+  hp_share: z.number().gt(0).max(ENCOUNTER_LIMITS.maxHpShare).optional(),
 });
 
 /** Instant heal: `(power + matk × scaling) × variance` (`skillHealAmount`), never crits. */
@@ -389,7 +395,7 @@ export const SkillSchema = z
     if (skill.interruptible === true && skill.cast_time_s === 0) {
       issue(['interruptible'], 'only a cast can be interrupted (cast_time_s > 0)');
     }
-    if (ground?.at === 'target' && skill.target !== 'enemy') {
+    if (ground && ground.at !== 'self' && skill.target !== 'enemy') {
       issue(['ground', 'at'], 'a mark at the target needs target: enemy');
     }
     if (skill.only_if && skill.target !== 'enemy') {
@@ -413,6 +419,12 @@ export const SkillSchema = z
       }
       if (effect.kind === 'damage' && effect.jump && (skill.target !== 'enemy' || ground)) {
         issue(['effects', i, 'jump'], 'a jump begins at the target: target enemy, no ground');
+      }
+      if (effect.kind === 'damage' && effect.hp_share !== undefined) {
+        if (!ground) issue(['effects', i, 'hp_share'], 'only a mark on the ground takes a share');
+        if (effect.power > 0 || effect.scaling > 0) {
+          issue(['effects', i, 'hp_share'], 'replaces power and scaling: both must be 0');
+        }
       }
       if ((effect.kind === 'buff' || effect.kind === 'hot') && effect.area) {
         if (skill.target !== 'self' && effect.on !== 'self') {

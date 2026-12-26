@@ -248,6 +248,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-ual1.txt`
 - Soubory:
+  - `game/animations/ember.glb` (animace) – kneeling at a fire for the guardian of Hláska, cut, resampled, rotations as int16, no mesh
   - `game/animations/fight_1.glb` (animace) – casting and running away for creatures that are people, resampled, rotations as int16, no mesh
   - `game/animations/npc_1.glb` (animace) – talking loop and one gesture for the people of the world, resampled, rotations as int16, no mesh
   - `game/animations/ual1.glb` (animace) – selected in-place clips only, resampled, rotations as int16, no mesh
@@ -347,6 +348,11 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `audio/sfx/crit.ogg` (zvuk) – unchanged
   - `audio/sfx/death.ogg` (zvuk) – unchanged
   - `audio/sfx/finisher.m4a` (zvuk) – the last blow of a fight: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/flame_out.m4a` (zvuk) – a fire goes out quietly: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/flame_rise.m4a` (zvuk) – a fire stands up: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/flame_roar.m4a` (zvuk) – everything burns at once: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/gate_open.m4a` (zvuk) – the light in an arch gathers for three seconds: layered and filtered, OGG and WAV → AAC
+  - `audio/sfx/gate_wake.m4a` (zvuk) – an arch of stone wakes: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/hush.m4a` (zvuk) – a rune that swallows every other sound: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/mark_warn.m4a` (zvuk) – the ground begins to stir: layered and filtered, OGG and WAV → AAC
   - `audio/sfx/oath.m4a` (zvuk) – a long bright tone over the watch: layered and filtered, OGG and WAV → AAC
@@ -413,14 +419,14 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-24, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-voices.txt`
 - Soubory:
-  - `audio/voices/` (počet souborů: 162)
+  - `audio/voices/` (počet souborů: 174)
 
 ### Malované ikony předmětů a dovedností – RonnAge
 
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
-  - `game/icons/item/` (počet obrázků: 133)
+  - `game/icons/item/` (počet obrázků: 140)
   - `game/icons/skill/` (počet obrázků: 28)
   - `game/icons/ui/` (počet obrázků: 11)
 
@@ -447,9 +453,9 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-wardrobe.txt`
 - Soubory:
   - `game/wear/` (počet souborů: 2)
-  - `game/wear/mage/` (počet souborů: 10)
+  - `game/wear/mage/` (počet souborů: 11)
   - `game/wear/shields/` (počet souborů: 9)
-  - `game/wear/warden/` (počet souborů: 10)
+  - `game/wear/warden/` (počet souborů: 11)
 
 ## SIL Open Font License 1.1
 

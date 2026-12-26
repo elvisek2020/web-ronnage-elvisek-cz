@@ -22,6 +22,7 @@ export const FAMILIES = {
     'highland',
     'ashen',
     'beacon',
+    'keeper',
   ],
   mage: [
     'plain',
@@ -34,6 +35,7 @@ export const FAMILIES = {
     'highland',
     'ashen',
     'beacon',
+    'keeper',
   ],
 };
 const ATLASES = { warden: [WARDEN_CELLS, WARDEN_PAINTERS], mage: [MAGE_CELLS, MAGE_PAINTERS] };

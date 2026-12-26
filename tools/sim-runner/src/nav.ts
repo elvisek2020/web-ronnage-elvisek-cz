@@ -9,6 +9,7 @@
  */
 import {
   decodeBlockedRuns,
+  floodStartsOf,
   MAP_CELL_SIZE_M,
   type ContentBundle,
   type Zone,
@@ -108,6 +109,21 @@ export function reachableFrom(grid: ScenarioGrid, x: number, z: number): Uint8Ar
     if (col < grid.cols - 1) visit(index + 1);
     if (index >= grid.cols) visit(index - grid.cols);
     if (index < grid.cols * (grid.rows - 1)) visit(index + grid.cols);
+  }
+  return reachable;
+}
+
+/**
+ * R2.4: cells a character ever gets to, also through a portal of the zone (`floodStartsOf`). Not for whoever only walks: there is no way
+ * on foot between them.
+ */
+export function reachableInZone(grid: ScenarioGrid, zone: Zone): Uint8Array {
+  const reachable = new Uint8Array(grid.cols * grid.rows);
+  for (const { x, z } of floodStartsOf(zone)) {
+    if (reachable[cellIndexAt(grid, x, z)] === 1) continue;
+    reachableFrom(grid, x, z).forEach((cell, i) => {
+      if (cell === 1) reachable[i] = 1;
+    });
   }
   return reachable;
 }

@@ -7,6 +7,8 @@
 export const TRAVEL_COMMANDS = {
   /** `waystone_travel {to}` from the client (`actor` = the player's entity). */
   start: 'travel.start',
+  /** R2.4: `portal_use {portalId}` from the client: the same channel, through a portal of the zone. */
+  portal: 'travel.portal',
   /**
    * Trusted room command (actor null), payload `{entity}`: ends a running channel with reason
    * `cancelled` (takeover, disconnect linger, maintenance drain). No-op without a channel.
@@ -22,6 +24,11 @@ export const TRAVEL_COMMANDS = {
 /** Payload of `travel.start` = the validated protocol message without `seq`. */
 export interface TravelStartPayload {
   to: string;
+}
+
+/** R2.4: payload of `travel.portal` = the validated protocol message without `seq`. */
+export interface TravelPortalPayload {
+  portalId: string;
 }
 
 /** Payload of `travel.cancel`. */
@@ -80,6 +87,10 @@ export const TRAVEL_ERRORS = {
   not_discovered: 'not_discovered',
   /** Target = the stone the character stands at. */
   same: 'same',
+  /** R2.4, only `travel.portal`: farther from the portal than its `use_radius_m`. */
+  not_at_portal: 'not_at_portal',
+  /** R2.4, only `travel.portal`: the quest that opens it was not taken yet (`isPortalOpen`); always for a bot. */
+  locked: 'locked',
 } as const;
 export type TravelError = (typeof TRAVEL_ERRORS)[keyof typeof TRAVEL_ERRORS];
 
@@ -98,7 +109,9 @@ export const SIM_TRAVEL_END_REASONS = [
 
 /** Channel and cooldown of one character (query `travelStateOf`), relative to `nowMs`. */
 export interface TravelState {
+  /** Stone, with `portal` the portal it goes through. */
   to: string | null;
+  portal?: true;
   /** Full channel time (ms), 0 without a channel. */
   castMs: number;
   /** Channel time left (ms), 0 without a channel. */

@@ -77,7 +77,7 @@ quest.what_they_burn:
     e: 'Ten koník má uražené ucho. To není hračka, to je Toníkův koník. A na té desce jsou jména, nosila jsem je k ohni sama. Teď je ponesu zpátky. Dlouho jsem nevěděla, jestli to jde i opačným směrem. Vyřiď Ignácovi, že jde.'
 
 npc:
-  hermit_ignac: { name: Poustevník Ignác, role: U spícího oblouku }
+  hermit_ignac: { name: Poustevník Ignác, role: U oblouku pod Hláskou }
   runaway_blanka: { name: Uprchlice Blanka, role: Počítá dny }
 npc_text:
   hermit_ignac:

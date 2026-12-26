@@ -13,7 +13,7 @@ import { thinkSystem } from './systems';
 
 export { Brain, type BrainState } from './components';
 export { AI_THINK_SECTION, MARCH_ARRIVED_M } from './constants';
-export { dormantMobCount, isDormant, setMarchGoal } from './api';
+export { dormantMobCount, isDormant, letGoOf, setMarchGoal } from './api';
 
 export const aiModule: GameModule = {
   id: 'ai',

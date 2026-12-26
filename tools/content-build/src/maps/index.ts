@@ -17,6 +17,7 @@ export {
   decodeNav,
   floodFill,
   isWalkableAt,
+  reachedInZone,
   type DecodedNav,
   type ZoneMapProblem,
 } from './zone-checks';

@@ -16,6 +16,9 @@ died
 discoveries
 discovery_found
 effects
+encounter_fighters
+encounter_rejected
+encounter_state
 error
 event_aftermath
 event_progress

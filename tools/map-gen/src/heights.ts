@@ -71,6 +71,7 @@ import {
   type Road,
 } from './world-layout';
 import { borderHillAdd } from './border-hills';
+import { levelWatchTop } from './watch-top';
 import { settleWaters } from './waters';
 
 export * from './height-grid';
@@ -470,6 +471,8 @@ function shapeLandmarks(grid: HeightGrid, seed: number): void {
         const t = smoothstep((r - edge - 4) / (skirt + 10 - edge - 4));
         h = lerp(foot + BLACK_WATCH.rise * 0.42, foot, t);
       } else return;
+      // R2.4: one stands up there now.
+      h = levelWatchTop(r, h, foot + BLACK_WATCH.rise);
       grid.set(i, j, Math.max(grid.get(i, j), h));
     },
   );

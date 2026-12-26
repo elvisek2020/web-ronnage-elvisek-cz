@@ -89,13 +89,13 @@ všech funkcí a audit super režimu, společně nejvýš `MAINTENANCE_DRAIN_TIM
 
 ### Příčiny `release`
 
-| Příčina     | Co se stalo                                             | hazards | world | npc | quests |
-| ----------- | ------------------------------------------------------- | ------- | ----- | --- | ------ |
-| `drop`      | spadlo spojení, 20 s se čeká na návrat                  | ano     | –     | –   | –      |
-| `takeover`  | postavu převzalo jiné okno                              | –       | ano   | ano | ano    |
-| `reconnect` | tatáž stránka se vrátila včas (zavřela okna při `self`) | –       | –     | ano | –      |
-| `linger`    | hráč odešel v boji, postava ve světě zůstává            | ano     | ano   | ano | ano    |
-| `drain`     | údržba zavírá zónu                                      | –       | ano   | ano | ano    |
+| Příčina     | Co se stalo                                             | hazards | world | npc | quests | encounters |
+| ----------- | ------------------------------------------------------- | ------- | ----- | --- | ------ | ---------- |
+| `drop`      | spadlo spojení, 20 s se čeká na návrat                  | ano     | –     | –   | –      | ano (čeká) |
+| `takeover`  | postavu převzalo jiné okno                              | –       | ano   | ano | ano    | –          |
+| `reconnect` | tatáž stránka se vrátila včas (zavřela okna při `self`) | –       | –     | ano | –      | –          |
+| `linger`    | hráč odešel v boji, postava ve světě zůstává            | ano     | ano   | ano | ano    | ano        |
+| `drain`     | údržba zavírá zónu                                      | –       | ano   | ano | ano    | ano        |
 
 **Vždy vyjmenuj příčiny.** „Na všechno kromě“ by při dvouvteřinovém výpadku sítě zrušilo cestování. Při převzetí a návratu běží
 `release` před `joinState`. Kdo ještě nemá entitu, nemá co rušit: hostitel volání vynechá. Obyčejný odchod `release` nevolá,
