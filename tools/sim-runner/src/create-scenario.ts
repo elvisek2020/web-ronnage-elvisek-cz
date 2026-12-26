@@ -8,6 +8,7 @@ import { createShopScenario } from './shop-scenario';
 import { createSkillsScenario } from './skills-scenario';
 import { createSteerScenario } from './steer-scenario';
 import { createWorldScenario } from './world-scenario';
+import { ScenarioError } from './nav';
 import {
   createIdleScenario,
   createWalkersScenario,
@@ -27,5 +28,7 @@ export function createScenario(name: ScenarioName, options: WalkersOptions): Sce
   if (name === 'shop') return createShopScenario(options);
   if (name === 'quests') return createQuestScenario(options);
   if (name === 'chest') return createChestScenario(options);
+  // R2.3: many simulations, not one (chain-scenario.ts).
+  if (name === 'chain') throw new ScenarioError('is played by chainPlays, not as one run');
   return createWalkersScenario(options);
 }

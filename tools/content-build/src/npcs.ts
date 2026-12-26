@@ -5,6 +5,7 @@
  */
 import {
   buyUnitPrice,
+  chainOf,
   sellUnitPrice,
   type AppearanceCatalog,
   type Balance,
@@ -12,6 +13,7 @@ import {
   type CharacterClass,
   type Dialogue,
   type DialogueCondition,
+  type EventsContent,
   type Item,
   type Mob,
   type Npc,
@@ -57,6 +59,8 @@ export interface NpcCheckInput {
    * a quest file is broken: the references are not checked (such a condition never holds).
    */
   quests?: ReadonlySet<string> | undefined;
+  /** R2.3: for the condition `event`. */
+  events?: EventsContent | undefined;
 }
 
 /** Every problem of the M6 content (empty = consistent). */
@@ -176,6 +180,17 @@ function checkCondition(
     const quest = when[field];
     if (quest !== undefined && input.quests && !input.quests.has(quest)) {
       report([field], `unknown quest reference "${quest}"`);
+    }
+  }
+  if (when.event) {
+    // R2.3.
+    const { id, step, aftermath } = when.event;
+    const chain = chainOf(input.events, id);
+    if (!chain) report(['event', 'id'], `unknown chain of events "${id}"`);
+    else if (step !== undefined && !Object.hasOwn(chain.steps, step)) {
+      report(['event', 'step'], `"${id}" has no step "${step}"`);
+    } else if (aftermath !== undefined && !Object.hasOwn(chain.aftermaths, aftermath)) {
+      report(['event', 'aftermath'], `"${id}" has no aftermath "${aftermath}"`);
     }
   }
   if (min !== undefined && max !== undefined && min > max) {

@@ -47,7 +47,7 @@ export function createCompassView(t: Translate): CompassView {
   // Markers in their own layer: the tick track fades out at the edges, clamped markers must not.
   const markerLayer = el('div', { className: 'nav-compass__markers' });
   const markers = new Map<CompassMarkerId, MarkerNode>();
-  for (const id of ['town', 'waystone', 'quest', 'route', 'target'] as const) {
+  for (const id of ['town', 'waystone', 'event', 'quest', 'route', 'target'] as const) {
     const distance = el('span', { className: 'nav-compass__distance' });
     const root = el(
       'span',

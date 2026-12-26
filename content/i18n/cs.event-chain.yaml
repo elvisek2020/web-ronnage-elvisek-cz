@@ -1,0 +1,25 @@
+# R2.3 (docs/milestones/R2.md, part R2.3): what the client itself says about a chain of events. The loader merges this file with
+# cs.yaml. Names of the chain and its steps and the words the zone hears are in cs.foreign-fire.yaml. Informal, gender-neutral.
+# Required keys: tools/content-build/src/event-chain-i18n-keys.ts.
+ui.events.chain:
+  # The banner: what to do, in the order of the kinds of steps. The time left follows from ui.events.
+  announced: 'Začátek za {time}'
+  douse: '{need, plural, =1 {Uhas oheň} other {Uhas ohně {done} / {need}}}'
+  hunt: 'Najdi a zažeň: {name}'
+  defend: '{wave, plural, =0 {Ubraň sklad} other {Ubraň sklad, vlna {wave} / {waves}}}'
+  # Raiders stand at the store: so many of them, then how long until it is lost.
+  threat_near: 'U skladu stojí {count} / {need}'
+  threat: 'Sklad padne za {time}!'
+  success: Povedlo se!
+  failure: Tentokrát to nevyšlo.
+  # The card and the line of the diary; a lost step pays a part.
+  reward: Odměna za zásah
+  reward_partial: Odměna za pomoc
+  journal_partial: 'Odměna za pomoc, {name}: {details}'
+  # A fire in the world: the plate over it and the bar while it is being put out.
+  fire: Uhas oheň
+  dousing: Hašení ohně
+  # Maps and compass.
+  marker: '{event}: {step}'
+  marker_fire: Oheň, který ještě hoří
+  legend: Místo události

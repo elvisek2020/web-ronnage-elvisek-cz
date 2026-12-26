@@ -15,6 +15,8 @@ type RonnageItemCatalog = import('@ronnage/content-schema').ItemCatalog;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageAdminCatalog = import('@ronnage/content-schema').AdminCatalog;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageEventChainGuide = import('@ronnage/content-schema').EventChainGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageNpcGuide = import('@ronnage/content-schema').NpcGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageVoiceCatalog = import('@ronnage/content-schema').VoiceCatalog;
@@ -92,6 +94,12 @@ declare const __ITEM_CATALOG__: RonnageItemCatalog | null;
  * (`bakedAdminCatalog`).
  */
 declare const __ADMIN_CATALOG__: RonnageAdminCatalog | null;
+
+/**
+ * R2.3: the chains of events (`eventGuideOf`, vite.config.ts): steps with their place, words and object, aftermaths. Read it
+ * through `events/event-guide.ts` (`bakedEventGuide`).
+ */
+declare const __EVENT_GUIDE__: RonnageEventChainGuide[];
 
 /**
  * M6: people of every zone, conversation distances and shop limits (`npcGuideOf`, vite.config.ts);

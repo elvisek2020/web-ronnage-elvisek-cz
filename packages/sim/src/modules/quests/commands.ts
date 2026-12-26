@@ -8,6 +8,7 @@ import { contractsOfDay, isReady, requirementsMet, rewardChoice } from '@ronnage
 import { z } from 'zod';
 import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../core';
 import { stopAutoAttack } from '../combat';
+import { eventObjectFor, isEventObject } from '../events';
 import { bagCountOf } from '../inventory';
 import { LootApproach, LootDeferred } from '../loot';
 import { stopMoving, stopSteering } from '../movement';
@@ -198,15 +199,21 @@ export const useCommand: CommandHandler<QuestUsePayload> = {
     if (entity === null || !parsed.success) return reject(QUESTS_ERRORS.invalid);
     const { objectId } = parsed.data;
     const { quests } = content;
-    if (!quests || !openLogOf(world, entity)) return reject(QUESTS_ERRORS.unavailable);
+    // R2.3: an object of an event asks for no quest, so a log that is still closed does not matter.
+    const ofEvent = isEventObject(ctx, objectId);
+    if (!quests || (!ofEvent && !openLogOf(world, entity))) {
+      return reject(QUESTS_ERRORS.unavailable);
+    }
     if (world.has(entity, Dead)) return reject(QUESTS_ERRORS.dead);
     if (isSitting(world, entity)) return reject(QUESTS_ERRORS.sitting);
     if (isInCombat(ctx, entity)) return reject(QUESTS_ERRORS.in_combat);
     if (world.has(entity, QuestUse) || isTravelling(world, entity) || castingOf(world, entity)) {
       return reject(QUESTS_ERRORS.busy);
     }
-    const point = pointToUse(ctx, entity, objectId);
-    if (typeof point === 'string') return reject(point);
+    const use = ofEvent ? eventObjectFor(ctx, entity, objectId) : pointToUse(ctx, entity, objectId);
+    if (use === null) return reject(QUESTS_ERRORS.not_needed);
+    if (typeof use === 'string') return reject(use);
+    const { point, useMs } = use;
 
     // A walk to a drop or a person ends silently, like behind any other own intent.
     for (const walk of [LootApproach, LootDeferred, NpcApproach]) world.remove(entity, walk);
@@ -214,7 +221,7 @@ export const useCommand: CommandHandler<QuestUsePayload> = {
     stopMoving(ctx, entity, 'halted');
     stopSteering(ctx, entity, 'superseded');
     // After the stops, so their events never end the new channel.
-    const castMs = Math.round(quests.rules.use_s * 1000);
+    const castMs = useMs;
     const startedMs = clock.nowMs;
     const endsMs = startedMs + castMs;
     world.add(entity, QuestUse, { objectId, point, startedMs, endsMs });

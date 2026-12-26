@@ -15,6 +15,7 @@ import {
   ASH_CAMPS,
   BORDER_HILLS,
   borderHillAdd,
+  CAMP_STORE,
   COLS,
   DEFAULT_SEED,
   floodFrom,
@@ -68,6 +69,8 @@ const REPAIRED: readonly (readonly [name: string, x: number, z: number, reach: n
   ['boars at the lake, new', 653, 608, 18],
   ['boars at the lake, old', 671, 611, 18],
   ['arch of Černá Hláska', SLEEPING_ARCH.at.x, SLEEPING_ARCH.at.z, 11],
+  // R2.3: the wagons at the west gate of the camp U Hlásky.
+  ...CAMP_STORE.map(({ x, z }) => ['store', x, z, 2] as const),
 ];
 
 describe('M6.4: the old land', () => {

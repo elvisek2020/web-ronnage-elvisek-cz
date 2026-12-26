@@ -10,6 +10,7 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import {
   EVENT_HISTORY_MAX_LIMIT,
+  type EventChainRecord,
   type EventRepository,
   type EventRequestRecord,
   type EventRequestResult,
@@ -18,7 +19,14 @@ import {
 } from '../events/types';
 import type { Db } from './db';
 import { isUniqueViolation, isUuid } from './pg-errors';
-import { eventRequest, eventRun, type EventRequest, type EventRun } from './schema';
+import {
+  eventChain,
+  eventRequest,
+  eventRun,
+  type EventChainRow,
+  type EventRequest,
+  type EventRun,
+} from './schema';
 
 /** The partial unique index that allows one open run per zone and kind (migration 0010). */
 export const EVENT_RUN_ONE_OPEN_INDEX = 'event_run_one_open_idx';
@@ -58,6 +66,19 @@ function toRun(row: EventRun): EventRunRecord {
     wavesCleared: row.wavesCleared,
     contributors: row.contributors,
     rewarded: row.rewarded,
+    ...(row.step !== null && { step: row.step }),
+  };
+}
+
+function toChain(row: EventChainRow): EventChainRecord {
+  const { aftermath, aftermathUntil } = row;
+  return {
+    zoneId: row.zoneId,
+    chainId: row.chainId,
+    step: row.step,
+    aftermath: aftermath && aftermathUntil ? { id: aftermath, until: aftermathUntil } : null,
+    nextAt: row.nextAt,
+    updatedAt: row.updatedAt,
   };
 }
 
@@ -108,6 +129,7 @@ export function createEventRepository(db: Db): EventRepository {
               startedBy: input.startedBy,
               xpFactor: input.xpFactor ?? null,
               endsAt: input.endsAt ?? null,
+              step: input.step ?? null,
             })
             .returning();
           if (!row) throw new Error('event_run insert returned no row');
@@ -189,6 +211,29 @@ export function createEventRepository(db: Db): EventRepository {
       if (!Number.isSafeInteger(id)) return null;
       const [row] = await db.select().from(eventRequest).where(eq(eventRequest.id, id)).limit(1);
       return row ? toRequest(row) : null;
+    },
+
+    async chains(zoneId) {
+      const rows = await db
+        .select()
+        .from(eventChain)
+        .where(zoneId === undefined ? undefined : eq(eventChain.zoneId, zoneId))
+        .orderBy(asc(eventChain.zoneId), asc(eventChain.chainId));
+      return rows.map(toChain);
+    },
+
+    async saveChain({ zoneId, chainId, step, aftermath, nextAt }, now) {
+      const values = {
+        step,
+        aftermath: aftermath?.id ?? null,
+        aftermathUntil: aftermath?.until ?? null,
+        nextAt,
+        updatedAt: now,
+      };
+      await db
+        .insert(eventChain)
+        .values({ zoneId, chainId, ...values })
+        .onConflictDoUpdate({ target: [eventChain.zoneId, eventChain.chainId], set: values });
     },
   };
 }

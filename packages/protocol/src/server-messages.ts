@@ -11,6 +11,7 @@ import type {
 import type { ChestServerMessages } from './chest';
 import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from './events';
 import type { InventoryServerMessages } from './inventory';
+import type { EventChainServerMessages } from './event-chains';
 import type { FightServerMessages } from './fights';
 import type { HazardServerMessages } from './hazards';
 import type { ServerNoticeMessage } from './maintenance';
@@ -404,7 +405,8 @@ export interface ServerMessages
     StaffMapServerMessages,
     ChestServerMessages,
     WalkerServerMessages,
-    FightServerMessages {
+    FightServerMessages,
+    EventChainServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

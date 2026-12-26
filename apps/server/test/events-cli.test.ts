@@ -161,7 +161,8 @@ describe('argument parsing', () => {
       ['start'],
       ['start', 'a', 'b'],
       ['start', 'Bad Id'],
-      ['stop', 'now'],
+      ['stop', 'Not An Id'],
+      ['stop', 'a', 'b'],
       ['xp'],
       ['xp', '0'],
       ['status', '--wait', '3'],
@@ -367,6 +368,57 @@ describe('runEventsCli', () => {
     expect(tooHigh.err).toContain('between 1 and 3');
     // Without content only the wire bound applies.
     expect((await cli({ content: null }).run('xp', '4')).code).toBe(EXIT_OK);
+  });
+
+  it('R2.3: a chain starts like an invasion; stop takes an id or nothing', async () => {
+    const chains = [{ id: 'event.foreign_fire' }] as unknown as EventsContent['chains'];
+    const tool = cli({ content: { events: { ...CONTENT.events, chains } } });
+    const { repository } = tool;
+    const run = (...argv: string[]) => tool.run(...argv);
+    expect(await run('start', 'foreign_fire')).toMatchObject({
+      code: EXIT_OK,
+      out: 'ok: event.foreign_fire announced\n',
+    });
+    expect((await run('start', 'nope')).err).toContain('event.gate_drill, event.foreign_fire');
+    expect((await run('stop', 'foreign_fire')).out).toBe('ok: event.foreign_fire stopped\n');
+    expect((await run('stop')).out).toBe('ok: event stopped\n');
+    expect((await run('stop', 'a', 'b')).code).toBe(EXIT_USAGE);
+    expect(repository.requests().map(({ action, eventId }) => [action, eventId])).toEqual([
+      ['start', 'event.foreign_fire'],
+      ['stop', 'event.foreign_fire'],
+      ['stop', null],
+    ]);
+  });
+
+  it('R2.3: status shows where the chains are, history which step a run was', async () => {
+    const tool = cli();
+    const { repository } = tool;
+    const run = (...argv: string[]) => tool.run(...argv);
+    const now = new Date(TEST_EPOCH_MS);
+    const row = { zoneId: 'zone.a', aftermath: null, nextAt: null };
+    await repository.saveChain({ ...row, chainId: 'event.a', step: 'smoke' }, now);
+    const resting = { ...row, chainId: 'event.b', step: null };
+    const at = (hours: number) => new Date(TEST_EPOCH_MS + hours * HOUR_MS);
+    await repository.saveChain(
+      { ...resting, aftermath: { id: 'quiet_night', until: at(1) }, nextAt: at(2) },
+      now,
+    );
+    await repository.saveChain({ ...resting, chainId: 'event.c', nextAt: at(-1) }, now);
+    const { out } = await run('status');
+    expect(out).toContain('chain event.a: step smoke since 2026-12-20T12:00:00Z\n');
+    expect(out).toMatch(
+      /chain event\.b: resting, aftermath quiet_night until 2026-12-20T13:00:00Z .*, no start by itself before 2026-12-20T14:00:00Z/,
+    );
+    expect(out).toContain('chain event.c: resting, may start any time\n');
+    const status = await run('status', '--json');
+    expect((JSON.parse(status.out) as { chains: unknown[] }).chains).toHaveLength(3);
+
+    await repository.startRun(
+      { eventId: 'event.a', kind: 'chain', zoneId: 'zone.a', startedBy: 'chain', step: 'smoke' },
+      now,
+    );
+    expect((await run('history')).out).toContain('event.a/smoke');
+    expect(JSON.parse((await run('history', '--json')).out)).toMatchObject([{ step: 'smoke' }]);
   });
 
   it('history: table and JSON, newest first', async () => {

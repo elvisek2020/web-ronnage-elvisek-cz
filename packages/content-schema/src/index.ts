@@ -11,6 +11,7 @@ export * from './atmosphere';
 export * from './audio';
 export * from './moderation';
 export * from './events';
+export * from './event-guide'; // R2.3
 export * from './bots';
 // M6.5 (docs/milestones/M6.5.md §3).
 export * from './chest';

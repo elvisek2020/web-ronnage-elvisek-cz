@@ -101,6 +101,7 @@ import {
   AdminCommandQueue,
   AdminPendingResults,
   announceText,
+  chainsOf,
   invasionsOf,
   isMutedAt,
   isOwnRow,
@@ -1739,22 +1740,25 @@ function buildPanel(context: PanelContext): PanelView {
   );
   xpSection.hidden = xpMax === null;
   const invasions = invasionsOf(options.catalog);
-  const startButtons: HTMLButtonElement[] = [];
-  for (const invasion of invasions) {
+  // R2.3: a chain is one more row; it may run beside an invasion, so its button follows its own state.
+  const chains = chainsOf(options.catalog);
+  const startButtonOf = ({ id, nameKey }: { id: string; nameKey: string }): HTMLButtonElement => {
     const start = adminButton(t('ui.admin.events_start'), () =>
-      command({ cmd: 'event_start', eventId: invasion.id }),
+      command({ cmd: 'event_start', eventId: id }),
     );
-    start.setAttribute('data-event', invasion.id);
-    startButtons.push(start);
+    start.setAttribute('data-event', id);
     invasionList.append(
       el(
         'li',
         { className: 'admin__list-item' },
-        el('span', { className: 'admin__list-name', text: t(invasion.nameKey) }),
+        el('span', { className: 'admin__list-name', text: t(nameKey) }),
         start,
       ),
     );
-  }
+    return start;
+  };
+  const startButtons = invasions.map(startButtonOf);
+  const chainButtons = chains.map(startButtonOf);
   // Round 3: Invaze and Násobek zkušeností side by side on a wide window (one column below).
   const eventsPanel = el(
     'div',
@@ -1769,23 +1773,33 @@ function buildPanel(context: PanelContext): PanelView {
         stopButton,
       ),
       invasionState,
-      invasions.length > 0 ? invasionList : muted(t('ui.admin.events_none')),
+      startButtons.length + chainButtons.length > 0
+        ? invasionList
+        : muted(t('ui.admin.events_none')),
     ),
     xpSection,
   );
   const renderEvents = () => {
     const invasion = options.events?.invasion ?? null;
-    invasionState.textContent = invasion
-      ? t('ui.admin.events_state', { name: t(invasion.state.nameKey) })
-      : t('ui.admin.events_state_none');
+    const chain = options.events?.chain ?? null;
+    const running = [invasion, chain].flatMap((entry) => (entry ? [t(entry.state.nameKey)] : []));
+    invasionState.textContent =
+      running.length > 0
+        ? t('ui.admin.events_state', { name: running.join(', ') })
+        : t('ui.admin.events_state_none');
     // Round 3: the buttons follow the state – stop only while an invasion runs (then it is the red
     // button on the heading row), start only while none runs, the manual factor off only while one
     // is set by hand (a scheduled window is not switched off here).
-    stopButton.disabled = invasion === null;
-    setTitle(stopButton, invasion === null ? t('ui.admin.events_state_none') : '');
+    // R2.3: with both running it ends the invasion first.
+    stopButton.disabled = running.length === 0;
+    setTitle(stopButton, running.length === 0 ? t('ui.admin.events_state_none') : '');
     for (const start of startButtons) {
       start.disabled = invasion !== null;
       setTitle(start, invasion === null ? '' : t('ui.admin.state_hints.invasion_running'));
+    }
+    for (const start of chainButtons) {
+      start.disabled = chain !== null;
+      setTitle(start, chain === null ? '' : t('ui.gm.result.event_running'));
     }
     const boost = options.events?.xpBoost ?? null;
     const factor = boost?.state.xpFactor;

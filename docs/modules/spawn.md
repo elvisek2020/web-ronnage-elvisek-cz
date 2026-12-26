@@ -195,6 +195,11 @@ cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
 - `respawn_s` je 60 s (jinde v pustině 35): runový mág bojuje s Popelmistrem a zvoníkem i 66 s a první z nich se nesmí vrátit dřív, než je po boji.
 - Kanci u jezera (dřív (671, 611)) se posunuli na (653, 608): u oblouku stojí Ignác a mimo osadu musí být 30 m od dosahu každého útočníka.
 
+## R2.3: sloty, které čekají ([events.md](events.md#řetěz-r23))
+
+`holdRespawns(world, sloty)` zastaví návrat právě těchto slotů (nahradí předchozí množinu, prázdná = nikdo nečeká). Kdo žije, zůstává; čas návratu běží dál, takže po
+uvolnění přijdou všichni, kterým už uplynul. Netahá náhodu. Jediný volající je dozvuk řetězu, sloty tlupy mu vrátí `slotsOfBand(ctx, zóna, tlupa)`.
+
 ## Doupata (`rare.lair`)
 
 Vzácný mob bez `lair` se objeví v oblasti spawnu, tedy uprostřed obyčejných. U začátečníků to znamenalo Pramatku (úroveň 5) mezi

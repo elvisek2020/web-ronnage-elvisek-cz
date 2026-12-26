@@ -73,6 +73,8 @@ import { FIGHTS_I18N_KEYS } from './fights-i18n-keys';
 import { SKILLBAR_I18N_KEYS } from './skillbar-i18n-keys';
 // R2.2
 import { ASHFOLK_I18N_KEYS } from './ashfolk-i18n-keys';
+import { FOREIGN_FIRE_I18N_KEYS } from './foreign-fire-i18n-keys';
+import { EVENT_CHAIN_I18N_KEYS } from './event-chain-i18n-keys'; // R2.3
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -244,6 +246,10 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...SKILLBAR_I18N_KEYS,
     // R2.2 (ashfolk-i18n-keys.ts).
     ...ASHFOLK_I18N_KEYS,
+    // R2.3 (foreign-fire-i18n-keys.ts).
+    ...FOREIGN_FIRE_I18N_KEYS,
+    // R2.3 (event-chain-i18n-keys.ts).
+    ...EVENT_CHAIN_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

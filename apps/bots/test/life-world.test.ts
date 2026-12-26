@@ -13,7 +13,7 @@ import type { InventoryItemView, QuestLogMessage } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { questSteps, wantedItems, withEntry } from '../src/life/errand';
 import { betterPiece, draught } from '../src/life/gear';
-import { distance, LifeWorld } from '../src/life/world';
+import { chainPlaceKey, distance, LifeWorld } from '../src/life/world';
 import { loadDestination, peopleInReach } from '../src/load/load-bot';
 
 const BUNDLE = fileURLToPath(new URL('../../../content/dist/content.bundle.json', import.meta.url));
@@ -53,7 +53,12 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     const band = Object.values(content.mobs).filter(
       ({ ai }) => ai.pack_call?.band === 'ash_people',
     );
-    expect([...world.creaturePeople].sort()).toEqual(band.map(({ id }) => id).sort());
+    // R2.3: those who carry the fire of the chain are people too; they live nowhere.
+    const raiders = Object.keys(content.mobs).filter((id) => id.startsWith('mob.raid_'));
+    expect(raiders).toHaveLength(4);
+    expect([...world.creaturePeople].sort()).toEqual(
+      [...band.map(({ id }) => id), ...raiders].sort(),
+    );
     const camps = zone.spawns.filter(({ mob }) => world.creaturePeople.has(mob));
     expect(camps).toHaveLength(20);
     for (const spawn of camps) {
@@ -116,6 +121,49 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
       expect(quests).toHaveLength(content.quests!.quests.length - left.length);
       for (const id of left) expect(JSON.stringify(quests)).not.toContain(id);
     }
+  });
+
+  it('takes no part in an event: no quest, no board with such a contract, and it knows the places (R2.3)', () => {
+    const quests = content.quests!;
+    const [quest] = quests.quests.filter(({ category }) => category === 'side');
+    const [board, ...boards] = quests.boards;
+    const part = { id: 'a', kind: 'event', event: 'event.test', outcome: 'any' } as const;
+    const place = { center: { x: 400, z: 300 }, radius: 20 };
+    const asked = {
+      ...content,
+      quests: {
+        ...quests,
+        quests: [
+          ...quests.quests,
+          { ...quest!, id: 'quest.test_event' as const, stages: [{ objectives: [part] }] },
+        ],
+        boards: [
+          {
+            ...board!,
+            contracts: [
+              ...board!.contracts,
+              { ...board!.contracts[0]!, id: 'contract.test_event' as const, objective: part },
+            ],
+          },
+          ...boards,
+        ],
+      },
+      events: {
+        ...content.events!,
+        chains: [{ id: 'event.test', zone: zone.id, steps: { smoke: { place } } }],
+      },
+    } as unknown as typeof content;
+    const own = new LifeWorld(asked, zone.id, rules);
+    for (const known of [own.quests!, own.questWorld!.quests]) {
+      expect(JSON.stringify(known.quests)).not.toContain('test_event');
+      // The board of Ignác has the contract of the real chain and is left out as well.
+      expect(JSON.stringify(known.boards)).not.toContain('contract.foreign_fire');
+      expect(known.boards).toHaveLength(boards.length - 1);
+    }
+    const key = chainPlaceKey('event.test', 'smoke');
+    expect(own.isInvaded(key, { x: 410, z: 300 })).toBe(true);
+    expect(own.isInvaded(key, { x: 400 + 25 + rules.yield.retreat_m, z: 300 })).toBe(false);
+    expect(own.isInvaded('event.test', { x: 400, z: 300 })).toBe(false);
   });
 
   it('knows what stands in the way of players: people, stones, things of quests', () => {

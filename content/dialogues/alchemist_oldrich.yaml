@@ -3,6 +3,8 @@
 id: dialogue.alchemist_oldrich
 start:
   - { when: { first_visit: true }, node: first }
+  # R2.3: only while the chain „Cizí oheň“ is there (docs/milestones/R2.md §20.2); whoever comes for the first time hears the name first.
+  - { when: { event: { id: event.foreign_fire, step: store } }, node: store }
   - { node: again }
 nodes:
   first:
@@ -13,5 +15,6 @@ nodes:
       - { id: south, kind: goto, node: south, text_key: npc_text.alchemist_oldrich.q_south }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.alchemist_oldrich.again, options: *hub }
+  store: { text_key: npc_text.alchemist_oldrich.store, options: *hub }
   south: { text_key: npc_text.alchemist_oldrich.a_south, options: *hub }
   supply: { text_key: npc_text.alchemist_oldrich.a_supply, options: *hub }

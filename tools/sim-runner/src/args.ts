@@ -37,7 +37,7 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
                    use instead of --tick-ms
   --bundle <path>  content bundle (default content/dist/content.bundle.json; run pnpm content:build)
   --scenario <s>   idle | walkers | combat | steer | loot | skills | invasion | world | shop | quests |
-                   chest (default walkers): walkers
+                   chest | chain (default walkers): walkers
                    spawns players that keep walking to random walkable targets (movement + AOI on
                    the zone map); combat makes every 2nd walker fight the nearest mob (attack every
                    2 s, respawn when dead); steer (M4.6) makes the walkers steer with movement.steer
@@ -71,6 +71,9 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
                    move and now and then the answer of the database (chests are switched on whatever
                    balance.chest.enabled says; invariants chest_nothing_made_or_lost,
                    chest_ledger_matches, chest_view_matches_db).
+                   chain (R2.3) plays the chain of events event.foreign_fire of the real content to each of
+                   its ends: one warden, one mage, three and five, the two alone once more with a restart
+                   in every step and in the aftermath (many simulations; --ticks, --walkers do not count).
                    Every scenario populates the zone with its mobs (spawn.populate) and checks the
                    skill invariants (mp_non_negative, cooldown_respected, effects_capped,
                    cast_not_moving, skill_approach_valid).
@@ -94,7 +97,8 @@ none was accepted, or, in scenario loot, when drops fell but the automatic or th
 pickup never committed one, or, in scenario invasion, when the invasion did not succeed or its rewards,
 ledger or leaver checks failed, or, in scenario shop, when a kind of trade never happened, a shop never
 opened or a transaction failed, or, in scenario quests, when somebody got stuck, fewer than 90 % finished
-the chapter or a reward did not come exactly once, or, in scenario chest, when a kind of move never happened.`;
+the chapter or a reward did not come exactly once, or, in scenario chest, when a kind of move never happened, or, in scenario
+chain, when a way ended elsewhere or somebody was not paid exactly once.`;
 
 export class CliArgsError extends Error {
   override name = 'CliArgsError';

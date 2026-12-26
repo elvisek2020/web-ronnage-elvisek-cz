@@ -935,12 +935,13 @@
 /*
  * --- fingers (M6.7, docs/modules/client-touch.md „Rozložení“) ----------------------------------------------
  *
- * Attack and sit stand under the thumbs (ui/touch). What is left of the width belongs to the ten places: up to 78 px, always
- * as large as the line of the folded chat, the switch of the pages and the four window buttons (two by two) let them be.
- * `--roomy` (0px–1px) says how much of the full sizes of those neighbours there is room for: none on a page as wide as an
- * 11-inch iPad, all from 1366 px. Everything else in the cluster is a share of the place. These tokens win over the media
- * queries above. On a low page (a small iPad with a big interface) the height sets the limit. `--touch-small`, `--touch-low` and `--grid-low` are steps (0px or 1px) like `--cluster-stacked`; `--thumb`
- * is one px of a round button of the full size.
+ * Attack and sit stand under the thumbs (ui/touch). The bar with the switch of its pages stands in the middle of the page and is as
+ * wide as it can be there: places of up to 78 px, as large as the folded chat at its left and the four window buttons (two by
+ * two) at its right let them be. On a low page (a small iPad with a big interface) the height sets the limit. Everything else
+ * in the cluster is a share of the place. `--roomy` (0px–1px) says how much of the full sizes of the neighbours there is room
+ * for: none on a page as wide as an 11-inch iPad, all from 1366 px. These tokens win over the media queries above.
+ * `--touch-small`, `--touch-low` and `--grid-low` are steps (0px or 1px) like `--cluster-stacked`; `--thumb` is one px of a
+ * round button of the full size.
  */
 html.is-touch .screen--world {
   /* `vh` would count what the bars and tabs of Safari cover (75 px on an 11-inch iPad with tabs). */
@@ -954,15 +955,12 @@ html.is-touch .screen--world {
   --roomy: clamp(0px, calc((var(--hud-width) - 1210px) / 156), 1px);
   --basics-block: 0px;
   /* The open chat (smaller only where the page is) and its folded line, which alone stands beside the cluster. */
-  --chat-w-legacy: min(calc(400px - 80 * var(--touch-small)), calc(var(--hud-width) - 24px));
-  --chat-w: max(var(--chat-w-legacy), min(640px, calc(var(--hud-width) / 2 - 330px)));
+  --chat-w-legacy: min(calc(360px - 40 * var(--touch-small)), calc(var(--hud-width) - 24px));
+  --chat-w: var(--chat-w-legacy);
   --chat-line: min(
     var(--chat-w),
-    calc(213px + 19 * var(--roomy) + 100000 * var(--cluster-stacked))
+    max(calc(min(213px, var(--cluster-side) - 28px)), calc(100000 * var(--cluster-stacked)))
   );
-  --cluster-edge: max(8px, calc(28px + var(--chat-line) - 100000 * var(--cluster-stacked)));
-  /* 48 px of the screen are free at the right end: there the corner of iPadOS begins. */
-  --cluster-air: calc(12px + 45 * var(--roomy));
   /* Stacks as long as places of 44 px beside an open chat would not fit. */
   --slot-min: min(calc(44px / var(--ui-scale, 1)), calc((var(--hud-width) - 168px) / 14));
   --cluster-min: calc(14 * var(--slot-min) + 102px + var(--tap));
@@ -971,21 +969,41 @@ html.is-touch .screen--world {
   /* Four buttons in two rows, together as high as the bar. */
   --menu-gap: calc(8px + 6 * var(--roomy));
   --menu-air: calc(5px + var(--roomy));
-  --menu-w: max(var(--tap), calc(46px + 18 * var(--roomy)));
+  /* As wide as there is room, 48 px of the screen stay free at the right end: there the corner of iPadOS begins. */
+  --menu-w: max(
+    var(--tap),
+    46px,
+    min(
+      64px,
+      max(
+        calc(
+          (var(--cluster-side) - var(--menu-gap) - var(--menu-air) - 48px / var(--ui-scale, 1)) / 2
+        ),
+        calc(var(--cluster-side) - var(--menu-gap) - 8px - 100000 * (1px - var(--cluster-stacked)))
+      )
+    )
+  );
   --menu-btn: max(var(--tap), calc((var(--bar-h) - var(--menu-air)) / 2));
-  --menu-block: calc(var(--page-switch) + var(--menu-gap) + 2 * var(--menu-w) + var(--menu-air));
   --row-tail: var(--page-switch);
+  /* What has to stay free on each side of the bar and its switch, whose middle is the middle of the page: 12 px, the
+     folded chat (151 px: channel, a word and the arrow) and 16 px of air. The four buttons at the other end need less.
+     Stacked, two of them stand at each end: 8 px, a button and the gap. */
+  --side-least: max(
+    calc(16px + max(var(--tap), 46px)),
+    calc(179px - 100000 * var(--cluster-stacked))
+  );
   /* 10.802 places = ten, nine gaps and the padding below. */
   --slot-size: max(
     var(--slot-min),
     min(
       78px,
       calc(var(--hud-height) * 0.115),
-      calc(
-        (var(--hud-width) - var(--cluster-edge) - var(--menu-block) - var(--cluster-air) - 2px) /
-          10.802
-      )
+      calc((var(--hud-width) - 2 * var(--side-least) - var(--page-switch) - 2px) / 10.802)
     )
+  );
+  /* What is free there. */
+  --cluster-side: calc(
+    (var(--hud-width) - 10.802 * var(--slot-size) - 2px - var(--page-switch)) / 2
   );
   --slot-gap: calc(var(--slot-size) * 0.068);
   --bar-pad: calc(var(--slot-size) * 0.095);
@@ -993,11 +1011,12 @@ html.is-touch .screen--world {
   --medal: max(30px, calc(var(--slot-size) * 0.77));
   --vital-gap: calc(var(--slot-size) * 0.077);
   --vital-bar-gap: max(7px, calc(var(--slot-size) * 0.1));
-  /* Over the line of experience, which grows by the edge the tablet keeps, and at the left edge over the corner of iPadOS. */
+  /* From the edge of the page: 12 px over the line of experience and at least 6 px over the edge the tablet keeps. Its swipe
+     begins under that edge; the places of the bar begin 8 px higher still. Stacked, over the corners of iPadOS. */
   --cluster-floor: calc(
     max(
         26px + var(--cluster-stacked) * max(14, 48 / var(--ui-scale, 1) - 34),
-        var(--safe-b, 0px) + 20px
+        var(--safe-b, 0px) + 6px
       ) -
       var(--safe-b, 0px)
   );
@@ -1024,6 +1043,22 @@ html.is-touch .screen--world {
     --cluster-stacked: 1px;
     --chat-w-legacy: min(328px, calc(var(--hud-width) - 24px));
   }
+}
+
+/* The bar with its switch, the medallion over it and the own cast bar stand in the middle of the page. */
+html.is-touch .combat-hud {
+  left: calc(50% - var(--row-tail) / 2);
+}
+
+/* Between them and the line of experience a finger in a hurry lands too low: that is no order to walk there. */
+html.is-touch .combat-hud::after {
+  position: absolute;
+  top: 100%;
+  left: max(calc(-1 * (var(--menu-gap) + var(--menu-w))), calc(-100000 * var(--cluster-stacked)));
+  width: calc(var(--row-width) + 2 * (var(--menu-gap) + var(--menu-w)));
+  height: calc(var(--cluster-floor) + var(--safe-b, 0px) + var(--cluster-stacked) * 8 - 14px);
+  pointer-events: auto;
+  content: '';
 }
 
 /* The two of them are the round button and the row of the left thumb. */

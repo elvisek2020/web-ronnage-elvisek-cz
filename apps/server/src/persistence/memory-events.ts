@@ -7,6 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type {
+  EventChainRecord,
   EventRepository,
   EventRequestRecord,
   EventRunRecord,
@@ -47,6 +48,21 @@ function copyRequest(request: EventRequestRecord): EventRequestRecord {
   };
 }
 
+/** The primary key; sorts like `ORDER BY zone_id, chain_id` (no id contains a space). */
+const chainKey = ({ zoneId, chainId }: Pick<EventChainRecord, 'zoneId' | 'chainId'>): string =>
+  `${zoneId} ${chainId}`;
+
+function copyChain(row: EventChainRecord): EventChainRecord {
+  return {
+    zoneId: row.zoneId,
+    chainId: row.chainId,
+    step: row.step,
+    aftermath: row.aftermath && { ...row.aftermath, until: new Date(row.aftermath.until) },
+    nextAt: copyDate(row.nextAt),
+    updatedAt: new Date(row.updatedAt),
+  };
+}
+
 /** Same order as `ORDER BY started_at DESC, id DESC`. */
 function newestFirst(a: EventRunRecord, b: EventRunRecord): number {
   const byTime = b.startedAt.getTime() - a.startedAt.getTime();
@@ -65,6 +81,7 @@ export function createMemoryEventRepository(
   const generateId = options.generateId ?? randomUUID;
   const runRows: EventRunRecord[] = [];
   const requestRows: EventRequestRecord[] = [];
+  const chainRows = new Map<string, EventChainRecord>();
   let nextRequestId = 1;
   let pendingFailure: Error | null = null;
 
@@ -112,6 +129,7 @@ export function createMemoryEventRepository(
           wavesCleared: null,
           contributors: null,
           rewarded: null,
+          ...(input.step !== undefined && { step: input.step }),
         };
         runRows.push(record);
         return { ok: true, run: copyRun(record) };
@@ -183,6 +201,19 @@ export function createMemoryEventRepository(
       call(() => {
         const row = requestRows.find((entry) => entry.id === id);
         return row ? copyRequest(row) : null;
+      }),
+
+    chains: (zoneId) =>
+      call(() =>
+        [...chainRows.values()]
+          .filter((row) => zoneId === undefined || row.zoneId === zoneId)
+          .sort((a, b) => (chainKey(a) < chainKey(b) ? -1 : 1))
+          .map(copyChain),
+      ),
+
+    saveChain: (input, now) =>
+      call(() => {
+        chainRows.set(chainKey(input), copyChain({ ...input, updatedAt: now }));
       }),
 
     runs: () => runRows.map(copyRun),

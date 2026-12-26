@@ -6,7 +6,7 @@
  */
 import type { EventKind, EventOutcome } from '@ronnage/protocol';
 
-/** One row of `event_run` (an invasion run or a MANUAL XP boost; scheduled boosts are not stored). */
+/** One row of `event_run` (an invasion, a step of a chain or a MANUAL XP boost; scheduled boosts are not stored). */
 export interface EventRunRecord {
   readonly id: string;
   /** Content id (`event.ashen_raid`) or `xp_boost`. */
@@ -28,6 +28,20 @@ export interface EventRunRecord {
   readonly wavesCleared: number | null;
   readonly contributors: number | null;
   readonly rewarded: number | null;
+  /** R2.3: set exactly for the kind `chain`. */
+  readonly step?: string;
+}
+
+/** R2.3: one row of `event_chain`: where a chain is. */
+export interface EventChainRecord {
+  readonly zoneId: string;
+  readonly chainId: string;
+  /** Announced or running step, null = it rests. */
+  readonly step: string | null;
+  readonly aftermath: { readonly id: string; readonly until: Date } | null;
+  /** No start by itself before this; null while a step runs. */
+  readonly nextAt: Date | null;
+  readonly updatedAt: Date;
 }
 
 export interface StartEventRunInput {
@@ -37,6 +51,8 @@ export interface StartEventRunInput {
   readonly startedBy: string;
   readonly xpFactor?: number | null;
   readonly endsAt?: Date | null;
+  /** R2.3: required for the kind `chain`, whose `endsAt` must be the start (see the schema of `event_run`). */
+  readonly step?: string;
 }
 
 export type StartEventRunResult =
@@ -123,6 +139,10 @@ export interface EventRepository {
   ): Promise<EventRequestRecord | null>;
   /** CLI: one request (to wait for its result). */
   request(id: number): Promise<EventRequestRecord | null>;
+  /** R2.3: the stored chains (of a zone), by zone and chain id. */
+  chains(zoneId?: string): Promise<EventChainRecord[]>;
+  /** R2.3: inserts or replaces the row of the chain (`updated_at = now`). */
+  saveChain(input: Omit<EventChainRecord, 'updatedAt'>, now: Date): Promise<void>;
 }
 
 /** Upper bound of `history(limit)`. */

@@ -25,7 +25,7 @@ import {
 import { eventRewardText } from '../events/event-reward';
 import type { MessageParams, Translate } from '../i18n/translator';
 import { currencyAmountText, itemDisplayName } from '../inventory/item-catalog';
-import { EVENT_UI_KEYS } from '../ui/event-banner-model';
+import { EVENT_CHAIN_KEYS, EVENT_UI_KEYS } from '../ui/event-banner-model';
 
 /** Deník lines kept per world visit. */
 export const JOURNAL_CAP = 200;
@@ -251,7 +251,8 @@ export function journalOfEventReward(
   const text = eventRewardText(reward, catalog, t);
   const entries: JournalEntry[] = [
     {
-      i18nKey: EVENT_UI_KEYS.journalReward,
+      // R2.3: a lost step pays for the help.
+      i18nKey: reward.partial ? EVENT_CHAIN_KEYS.journalPartial : EVENT_UI_KEYS.journalReward,
       params: { name: text.name, details: text.parts.join(', ') },
     },
   ];

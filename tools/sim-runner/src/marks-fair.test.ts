@@ -208,7 +208,7 @@ const table = (player: Player): Record<string, number> =>
   Object.fromEntries(marks.map((mark) => [nameOf(mark), escaped(mark, player)]));
 
 describe('every mark of the content can be left (R2.1)', () => {
-  it('seven strong creatures have one, the ash lord two, and two of the Popeláři (R2.2)', () => {
+  it('seven strong creatures have one, the ash lord two, two of the Popeláři (R2.2) and their twins of the chain (R2.3)', () => {
     expect(marks.map(nameOf).sort()).toEqual([
       'mob.ancient_stoneshell skill.stone_rain',
       'mob.arch_warden skill.stone_ring',
@@ -218,6 +218,9 @@ describe('every mark of the content can be left (R2.1)', () => {
       'mob.ash_lord skill.ash_pillar',
       'mob.ash_master skill.foreman_sweep',
       'mob.ash_shieldbearer skill.ash_rush',
+      'mob.raid_brander skill.ash_brand',
+      'mob.raid_master skill.foreman_sweep',
+      'mob.raid_shieldbearer skill.ash_rush',
       'mob.stoneback_colossus skill.ground_stomp',
       'mob.storm_aurochs skill.storm_charge',
     ]);

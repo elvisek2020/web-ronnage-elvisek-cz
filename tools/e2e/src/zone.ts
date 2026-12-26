@@ -38,6 +38,7 @@ import {
   type DiedMessage,
   type EffectsMessage,
   type ErrorMessage,
+  type EventAftermathMessage,
   type EventProgressMessage,
   type EventRewardMessage,
   type EventStateMessage,
@@ -244,6 +245,8 @@ export class ZoneClient {
   readonly eventProgress: EventProgressMessage[] = [];
   /** M5.1: own `event_reward` messages. */
   readonly eventRewards: EventRewardMessage[] = [];
+  /** R2.3: every `event_aftermath` (what a chain of events left behind) in arrival order. */
+  readonly eventAftermaths: EventAftermathMessage[] = [];
   /** M4.10: `gm_who` answers (admin menu player list) in arrival order. */
   readonly gmWhos: GmWhoMessage[] = [];
   /** `gm_map` of the atlas of staff (`map_watch`) in arrival order. */
@@ -487,6 +490,9 @@ export class ZoneClient {
     });
     room.onMessage('event_reward', (message: EventRewardMessage) => {
       this.eventRewards.push(message);
+    });
+    room.onMessage('event_aftermath', (message: EventAftermathMessage) => {
+      this.eventAftermaths.push(message);
     });
     room.onMessage('gm_who', (message: GmWhoMessage) => {
       this.gmWhos.push(message);

@@ -39,7 +39,13 @@ import type {
   QuestStore,
   QuestTarget,
 } from './contracts';
-import { targetOfGiver, targetOfTask, withWalkers } from './quest-target';
+import {
+  targetOfGiver,
+  targetOfTask,
+  withEvents,
+  withWalkers,
+  type EventPlaceOf,
+} from './quest-target';
 import type { QuestWords } from './quest-text';
 import { trackedOrder, type QuestTracking } from './quest-tracking';
 
@@ -127,6 +133,8 @@ export class QuestLogStore implements QuestStore {
   private readonly announced = new Set<number>();
   /** M4.18: rare creatures that are on their way (`QuestEntry.coming`), until they come or the next update. */
   private readonly called = new Set<string>();
+  /** R2.3: where the step of an event runs now. */
+  private eventAt: EventPlaceOf = () => null;
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private readonly stopBag: () => void;
@@ -145,7 +153,8 @@ export class QuestLogStore implements QuestStore {
 
   /** The catalog chunk has loaded (messages that came before are kept). */
   setCatalog(catalog: QuestCatalog | null): void {
-    this.catalogValue = catalog && withWalkers(catalog, this.words);
+    this.catalogValue =
+      catalog && withEvents(withWalkers(catalog, this.words), (eventId) => this.eventAt(eventId));
     this.readyBefore = null;
     this.changed();
   }
@@ -208,6 +217,17 @@ export class QuestLogStore implements QuestStore {
     else this.sightings.delete(mobId);
     this.changed();
     return isNews;
+  }
+
+  /** R2.3: another step of an event runs now, or none: goals that ask for it point there (`features/event-chains`). */
+  setEventPlace(placeOf: EventPlaceOf): void {
+    this.eventAt = placeOf;
+    const asks = [...(this.log?.active.keys() ?? [])].some((questId) =>
+      this.task(questId)
+        ?.stages.flat()
+        .some(({ kind }) => kind === 'event'),
+    );
+    if (asks) this.changed();
   }
 
   /** Also for a quest the open log already lists as done (XP paid after a return). */

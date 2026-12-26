@@ -558,35 +558,33 @@ html.is-touch:not(.has-keys) .hud-menu__key {
   display: none;
 }
 
-/* Two by two beside the switch, each a button of its own (styles/gauges.css `--menu-block`). Where they end near the edge
-   they stand over the corner of iPadOS (48 px). */
+/* Two by two beside the switch, each a button of its own. Stacked, the bar takes nearly the whole width: then a pair stands at
+   each end of it, so that its middle stays the middle of the page. */
 html.is-touch .hud-menu:not(.basics) {
   display: grid;
   grid-template-columns: repeat(2, var(--menu-w));
-  gap: var(--menu-air);
+  gap: var(--menu-air)
+    max(
+      var(--menu-air),
+      calc(var(--row-width) + 2 * var(--menu-gap) - 100000 * (1px - var(--cluster-stacked)))
+    );
   height: auto;
-  --corner: calc(48px / var(--ui-scale, 1));
-  /* From their end to the edge: `left` of `.combat-hud` read from the other side. */
-  --menu-free: max(
-    var(--cluster-air),
-    min(
-      calc(var(--hud-width) / 2 - var(--cluster-right)),
-      calc(var(--hud-width) - var(--cluster-edge) - var(--bar-width) - var(--menu-block))
+  margin-left: min(
+    calc(var(--page-switch) + var(--menu-gap)),
+    calc(
+      100000 * (1px - var(--cluster-stacked)) - var(--bar-width) - var(--menu-gap) - var(--menu-w)
     )
-  );
-  margin-bottom: clamp(
-    0px,
-    var(--corner) - var(--safe-b, 0px) - var(--cluster-floor) - var(--cluster-stacked) * 8,
-    max(0px, (var(--corner) - var(--menu-free)) * 1000)
   );
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
+  pointer-events: none;
 }
 
 html.is-touch .hud-menu:not(.basics) > .hud-menu__button {
   width: var(--menu-w);
+  pointer-events: auto;
   border-color: rgb(217 180 90 / 60%);
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 70%),

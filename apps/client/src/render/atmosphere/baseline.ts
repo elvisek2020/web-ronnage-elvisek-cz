@@ -119,6 +119,7 @@ export function createBaselineAtmosphere(
     uSkyZenith: { value: fog.color.clone().multiply(new Color(0.55, 0.72, 1.05)) },
     uSkyHorizon: { value: fog.color.clone() },
     uSkyGlow: { value: new Color(0, 0, 0) },
+    uFires: { value: 1 },
   };
   let biomeAt: ((x: number, z: number) => Biome) | null = null;
   let timeOverride: number | null = null;
@@ -188,6 +189,7 @@ export function createBaselineAtmosphere(
       biomeAt = sampler;
     },
     setFireflyMask() {},
+    setAir() {},
     setTimeOverride(timeOfDay) {
       timeOverride = timeOfDay;
     },

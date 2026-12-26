@@ -67,7 +67,7 @@ import type { Commons } from './commons';
 import { questSteps, wantedItems, withEntry } from './errand';
 import { betterPiece, draught } from './gear';
 import { type Intent, LifeMind, type Sight, type TalkStatus, type WalkStatus } from './mind';
-import { distance, type LifeWorld } from './world';
+import { chainPlaceKey, distance, type LifeWorld } from './world';
 
 /** Calm enough for people around, quick enough to give way. */
 const THINK_MS = 400;
@@ -135,6 +135,7 @@ export class LifeBot implements BotPlayer {
   private walkStatus: WalkStatus = 'none';
   private talk: TalkStatus = 'none';
   private invasion: string | null = null;
+  private chain: string | null = null;
   private readonly stepOff: StepOff;
   private seq = 0;
   private lastError: number | null = null;
@@ -389,9 +390,11 @@ export class LifeBot implements BotPlayer {
       this.quester?.onRejected(now(), message);
     });
     on<EventStateMessage>('event_state', (message) => {
-      if (message.kind !== 'invasion') return;
       const active = message.phase === 'announced' || message.phase === 'running';
-      this.invasion = active ? message.id : null;
+      if (message.kind === 'invasion') this.invasion = active ? message.id : null;
+      if (message.kind !== 'chain') return;
+      // R2.3: the state of the step that ended comes before the one of the next.
+      this.chain = active ? chainPlaceKey(message.id, message.step ?? '') : null;
     });
     on<HazardStateMessage>('hazard_state', (message) => this.stepOff.onState(message.hazard));
     on<GroundMarkMessage>('ground_mark', (message) => this.stepOff.onMark(now(), message));
@@ -538,6 +541,7 @@ export class LifeBot implements BotPlayer {
       talk: this.talk,
       errand: this.shopper !== null || this.quester !== null,
       invasion: this.invasion,
+      chain: this.chain,
       better: betterPiece(this.bag, world.items, own.level, own.classId),
       draught: draught(this.bag, world.items, own.level),
     };

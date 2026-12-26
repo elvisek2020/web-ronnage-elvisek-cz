@@ -101,6 +101,8 @@
  * `gear?` of the character list, and new values in the reasons of `inventory_delta`, `npc_rejected`, `npc_closed` and in the
  * kinds of a dialogue option. An older tab would drop a value it does not know (a revision gap in the bag), but in
  * production it is refused before that: other content = another `contentHash` = 4001. Therefore no bump.
+ * R2.3 adds the kind `chain` and five optional fields of `event_state`, `event_reward.partial?`, `event_stop.eventId?` and S->C
+ * `event_aftermath` (event-chains.ts): additive.
  */
 export const PROTOCOL_VERSION = 11;
 

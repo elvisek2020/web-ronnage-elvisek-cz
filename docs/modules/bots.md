@@ -180,6 +180,9 @@ Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazards
 - **Vzácného tvora nenapadne nikdo,** ani když ho přivolal lovec a stojí hned vedle; před útočícím bot oživení odejde. Úkoly, které vzácného tvora
   chtějí (`rareHuntsOf`), boti neznají (`src/rare.ts`): svými úlovky by ho přivolali a nechali stát.
 
+- **Události patří hráčům** (R2.3): v simulaci bot řetěz nezačne, nezvětší, nemá body a oheň mu nejde uhasit. Bot oživení navíc odejde z místa běžícího kroku a
+  nechodí tam (`chainPlaceKey`), úkol s cílem `event` nevezme a tabuli s takovou zakázkou celou vynechá (`withoutEvents`): zakázky dne se losují z celé tabule, jedna
+  z nich se vyjmout nedá.
 - **Popeláře nenapadne nikdo** (R2.2): tvorové, kteří jsou lidé (`appearance.person`, `creaturePeopleOf`), patří hráčům jako ti vzácní, protože jejich tábory jsou část
   příběhu. Bot oživení před útočícím odejde, jejich dvojice nejsou lovištěm. Kapitolu, která do táborů vede, boti neznají celou (`withoutCreaturePeople`).
 

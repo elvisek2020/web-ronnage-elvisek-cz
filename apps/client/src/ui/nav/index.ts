@@ -61,6 +61,7 @@ import {
   stepMinimapZoom,
   type MarkEntity,
 } from './marks';
+import { leadsToEvent, metresToEvent, type EventPlace } from './event-places';
 import { createMinimapView } from './minimap-view';
 import { NavModel } from './nav-model';
 import {
@@ -197,6 +198,8 @@ export interface NavHud extends Screen {
   setTravelRest(rest: { readonly seconds: number; readonly share: number } | null): void;
   /** M6.5: where the people who walk are now (feature `walkers`); without it everybody stands where the guide says. */
   setWalkers(source: Pick<WalkerSource, 'placeOf'> | null): void;
+  /** R2.3: the step of an event that runs and its open fires (feature `event-chains`); empty = nothing goes on. */
+  setEvents(places: readonly EventPlace[]): void;
   /** M6.2: the world atlas of the current zone (null before its scene is loaded). */
   readonly atlas: WorldAtlas | null;
   /**
@@ -282,6 +285,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     const source = walkers;
     return source ? placed(people, (npcId) => source.placeOf(npcId)) : people;
   };
+  let events: readonly EventPlace[] = [];
   let atlasPeopleAt = Number.NEGATIVE_INFINITY;
   /** ADR 0065: the totems of the hall of fame of the zone (its map says where). */
   let totems: readonly FameTotem[] = [];
@@ -407,6 +411,13 @@ export function createNavHud(options: NavHudOptions): NavHud {
     // M6.1: the first line of the tracker the character does not stand at.
     const { next } = goals;
     if (next) markers.push({ id: 'quest', x: next.x, z: next.z, metres: shownMetres(next.metres) });
+    // R2.3: unless the quest leads there already, or the character stands in the middle of it.
+    const event = pose && events.find(({ kind }) => kind === 'step');
+    if (event && !leadsToEvent(next, event)) {
+      const metres = metresToEvent(event, pose);
+      if (metres > 0)
+        markers.push({ id: 'event', x: event.x, z: event.z, metres: shownMetres(metres) });
+    }
     const targetId = source.targetId();
     const target = targetId === null ? null : findEntity(targetId);
     if (target && !target.dead) markers.push({ id: 'target', x: target.x, z: target.z });
@@ -431,6 +442,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       rasterPxPerM,
       showNorth: ui.minimapRotate,
       areas: quests ? minimapAreas(quests, goals) : [],
+      events,
       marks: (radiusPx) =>
         circleMarks({ ...view, radiusPx }, source.entities(), {
           selfLevel: source.selfLevel(),
@@ -443,6 +455,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
           questMarks,
           goal: goals.next,
           rares: quests ? rareSightings(quests) : [],
+          events,
           waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
             id: stone.id,
             x: stone.x,
@@ -673,6 +686,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     created.setTravelRest(travelRest);
     created.setRights(mapRights);
     atlas = created;
+    if (events.length > 0) created.setEvents(events);
     showQuestsInAtlas();
     void created.ready.then(() => {
       if (atlas !== created || destroyed) return;
@@ -811,6 +825,14 @@ export function createNavHud(options: NavHudOptions): NavHud {
     },
     setWalkers(source) {
       walkers = source;
+      lastTick = Number.NEGATIVE_INFINITY;
+      schedule();
+    },
+    setEvents(places) {
+      events = places;
+      const step = places.find(({ kind }) => kind === 'step');
+      if (step) compass.setMarkerTitle('event', step.label);
+      atlas?.setEvents(places);
       lastTick = Number.NEGATIVE_INFINITY;
       schedule();
     },

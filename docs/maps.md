@@ -172,7 +172,7 @@ rekvizita, buňka ani náhoda; zavře jen 2 × 2 buňky pod sloupem v obou plát
 | Smolná huť     | (474, 122) | Rákosná jih | (474, 594)  |
 
 Nová osada = nový řádek; odstupy od lidí, kamenů, bodů oživení, úkolů, cest, ukazatelů a lamp hlídá `totems.test.ts`, ten také ověří, že starý kraj je bez těch čtyř
-buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů).
+buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů; vozy skladu z R2.3 si test otevře s nimi).
 
 - **Bod**: pozice = střed modelu. Takto se zapisují stromy, kameny, keře, studna, rozpadlá věž a „čárové“ modely
   `wall`, `fence`, `gate` (`width_m` = délka, `depth_m` = tloušťka, svislé úseky `rotation_deg: 90`).
@@ -236,6 +236,13 @@ okraj olšin (`SCATTER_DENSE`, kmen od kmene asi 5,5 m, dvě mýtiny pro snovač
 - **Oblouk** (`ruin_arch`, (707, 600), čelem na západ) stojí na dvou pilířích po 2 × 1 m (16 buněk), mezi nimi a 5 m kolem je volno.
 - Dvojice jsou zároveň spawny zóny. `ash-camps.test.ts` hlídá shodu, volno 3,5 m kolem každé dvojice, že se dvojice jednoho tábora nikdy nedostanou na dosah
   volání a že v táboře neroste strom. Co se kde změnilo ve starém kraji, drží `join.test.ts`.
+
+### Sklad v táboře U Hlásky (R2.3)
+
+`tools/map-gen/src/camp-store.ts` (`CAMP_STORE`): vůz, ruční vozík, bedny a pytle za západní bránou, severně od průchodu. Je to „sklad“ kroku `store` řetězu
+[Cizí oheň](milestones/R2.md) a stojí tam pořád. Staví se jako totemy úplně nakonec, zavře jen 39 buněk pod sebou (`SOLID_FOOTPRINTS`) a skončí chybou na zavřené
+zemi; odstup od lidí, zastávek chodců, cest a brány hlídá `camp-store.test.ts`. **Ohně řetězu v mapě nejsou:** kreslí je klient z obsahu, jen když krok běží, a jejich místa
+(volná země bez prasklin, dosažitelná pěšky) hlídají `content:check` a `chain.test.ts` v `tools/sim-runner`.
 
 ## Co hlídá `content:check`
 

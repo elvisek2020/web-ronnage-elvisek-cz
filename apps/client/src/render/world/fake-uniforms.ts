@@ -22,5 +22,6 @@ export function fakeAtmosphereUniforms(
     uSkyZenith: { value: new Color(0.2, 0.35, 0.7) },
     uSkyHorizon: { value: new Color(0.6, 0.7, 0.8) },
     uSkyGlow: { value: new Color(0, 0, 0) },
+    uFires: { value: 1 },
   };
 }

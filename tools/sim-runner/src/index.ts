@@ -92,6 +92,10 @@ function fnv1a(hash: number, text: string): number {
   return h >>> 0;
 }
 
+/** One digest for the runs of several simulations (R2.3, scenario `chain`). */
+export const digestOf = (digests: readonly string[]): string =>
+  digests.reduce(fnv1a, FNV_OFFSET).toString(16).padStart(8, '0');
+
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 

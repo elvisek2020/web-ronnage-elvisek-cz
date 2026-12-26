@@ -17,6 +17,7 @@ discoveries
 discovery_found
 effects
 error
+event_aftermath
 event_progress
 event_reward
 event_state

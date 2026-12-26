@@ -401,6 +401,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - vzácný bos **Popelavý vládce** (wolf ×1,8, 20, v Kotli, šance na spawn místo předáka)
   - **Popeláři** (R2.2, lidé, 17–19): Přikládač, Kouřnice, Štítník, Žárník, Zvoník a jediný Popelmistr. Stojí ve dvojicích ve třech
     táborech: **Ležení pod Hláskou** (672, 656), **Jižní ohniště** (660, 983) a **Východní ohniště** (948, 1004). Kdo jsou, říká kapitola 10.1.
+  - **Cizí oheň** (R2.3): řetěz událostí od úrovně 15, západně od cesty u (801, 659), na okraji Ležení a u západní brány tábora (kapitola 10.2)
 - **Atmosféra:** rudohnědé tónování, popel a jiskry, oranžový opar, v noci záře puklin.
   Občas popelová bouře.
 
@@ -413,7 +414,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 | Městečko Lipovec | 24–96×100–172     | town         | ano     | beze změny + cestovní kámen na tržišti (70,128)         |
 | Osada Rákosná    | 370–410×380–420   | town         | ano     | domy z vesnické sady, mola, sítě, lucerny, studna       |
 | Sedlo            | 776–808×400–432   | town         | ano     | kamenná strážnice (hradní sada), ohniště, bedny, prapor |
-| Tábor u Hlásky   | 814–846×724–756   | town         | ano     | palisáda, stany, ohniště, lucerny                       |
+| Tábor u Hlásky   | 814–846×724–756   | town         | ano     | palisáda, stany, ohniště, vozy se zásobami (R2.3)       |
 | Tábor v olšinách | 60–84×800–824     | town         | ano     | stany, vůz, oheň, sudy a pytle (M4.17)                  |
 | Kotvín, Zářečí   | kapitola 17.3     | town         | ano     | přístavní město (M6.3)                                  |
 | Osada Solničky   | 150–190×1226–1266 | town         | ano     | pět domů solařů, náměstíčko, kámen (M6.4)               |
@@ -673,6 +674,8 @@ Každý nový model má procedurální náhradu (pravidlo assetů).
 - **M6.3:** 623 živých mobů, 54 nových na pobřeží (kapitola 17.8).
 - **M6.4:** 264 živých mobů ve Slaniskách a na Vraních útesech (kapitola 17.9) a 24 na Hraničních vrších nad luhy, strop zóny je 1 490.
 
+- **R2.3:** čtyři **nosiči ohně** jen pro řetěz „Cizí oheň“, mimo počty zóny, bez kořisti a se čtyřmi desetinami XP svých dvojníků z táborů: Nosič ohně,
+  Podpalačka a Ochránce ohně (16), Popelmistr na útěku (17). Jména mají vlastní, aby je zakázky do táborů nepletly. Najednou jich je nejvýš 12.
 - **Dovednosti mobů** jen ze stávajících druhů efektů:
   - jed = `dot`
   - síť = `root`
@@ -773,8 +776,8 @@ a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další t
 Kapitola 7 (R2.2) má zatím tři úkoly a končí otevřenými dveřmi: nahoře na věži zase něco svítí a není to světlo hráče. Další dva přijdou s R2.4. Dává zlaťáky
 a lektvary, **žádné XP** (je pro poslední úroveň a úkoly už jsou na hranici svého podílu).
 
-K 24 hlavním úkolům kapitol 1–6 patří 41 vedlejších a pět míst s denními zakázkami: Matěj (Lipovec), Jarmil (Smolná huť), Johana (Rákosná),
-Rostislav (Sedlo) a Drahomíra (U Hlásky). Hlavní příběh nikdy nečeká na vzácného tvora, skupinu ani jiného hráče.
+K 24 hlavním úkolům kapitol 1–6 patří 41 vedlejších a šest míst s denními zakázkami: Matěj (Lipovec), Jarmil (Smolná huť), Johana (Rákosná),
+Rostislav (Sedlo), Drahomíra (U Hlásky) a od R2.3 Ignác (pod Hláskou, vždy tytéž dvě). Hlavní příběh nikdy nečeká na vzácného tvora, skupinu ani jiného hráče.
 
 **Jak mluví zadavatelé** (jeden člověk = jeden hlas):
 
@@ -811,6 +814,25 @@ Rostislav (Sedlo) a Drahomíra (U Hlásky). Hlavní příběh nikdy nečeká na 
 že dva hlavní úkoly po sobě nejsou stejné. Texty bez úkolu jen vypíše jako varování.
 
 ---
+
+### 10.2 Cizí oheň: co dělají Popeláři, když se nikdo nedívá (R2.3)
+
+Řetěz událostí `event.foreign_fire` (`content/events.yaml`, texty `content/i18n/cs.foreign-fire.yaml`, čísla [R2 §20.2](../milestones/R2.md)). Začne, když je v pustině někdo
+od úrovně 15, a dá se zahrát sám.
+
+| Stav            | Co slyší celá zóna                                                                   | Kdo o tom mluví                                                                     |
+| --------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Kouř nad cestou | Nad cestou ze Sedla do Tábora u Hlásky stoupá kouř. Někdo tam nosí oheň.             | Běla: „Tohle nejsou jiskry od nás.“                                                 |
+| Po stopě        | Popelmistr prchá podél útesu Hlásky k Ležení pod ní.                                 | Hanuš: „Běžel tudy. Zrovna jsem měl hlídku.“ a kudy za ním, aby cestu nezkazili psi |
+| Hořící sklad    | Popeláři jdou na Tábor u Hlásky! Míří k západní bráně, za ní stojí vozy se zásobami. | Oldřich: „Moje vozy! Tedy, naše vozy.“, Drahomíra volá k bráně                      |
+| Tichá noc       | V pustině je ticho. Dnes nikdo nepřikládá.                                           | Drahomíra: „Vyspat se. To je rozkaz.“, Blanka se ticha trochu bojí                  |
+| Dusno           | Kolem Tábora u Hlásky se drží kouř při zemi. Popeláři jsou všude kolem cest.         | Blanka: „Dneska je jich víc. Mně by poznali. Zůstanu tady.“                         |
+
+- **Kupecká cesta je ta u Lipovce.** Silnici k táboru proto texty říkají „cesta ze Sedla do Tábora u Hlásky“.
+- Drahomíra v řetězu **neví, kdo ti lidé jsou**: zjistí to až v kapitole 7 (úroveň 20), řetěz je od úrovně 15. Slovo „Popeláři“ říká vypravěč, Blanka a Ignác.
+- Prohra nic nebere: žádný obchod nezavře ani nezdraží. V „Dusnu“ stojí po dvojici vedle cest, nikdy na nich, a Blanka radí držet se na cestě.
+- **Tyrkysový uhlík** dává jen Ignácova zakázka „Cizí oheň“. Zatím k ničemu není a Ignác to říká: „Schovej si je. Přijde na ně čas.“ Smysl dostane s R2.4.
+- Řádky řetězu nemají nahrávku. Kdo je v rozhovoru poprvé, slyší vždy nejdřív jméno toho člověka.
 
 ## 11. Atmosféra a vykreslování (seznam wow podle dopadu)
 

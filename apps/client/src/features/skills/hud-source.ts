@@ -14,6 +14,7 @@ import {
 import type { SkillHudSource } from '../../ui/combat-hud';
 import { ITEM_COOLDOWN_KEY } from '../../ui/hotbar-item-slot';
 import { skillOf } from '../../skills/catalog';
+import { EVENT_WORK } from '../event-chains/public';
 import { FIGHTS } from '../fights/public';
 
 /** The skill cooldowns and the shared one of the things under `ITEM_COOLDOWN_KEY` (M4.10). */
@@ -119,7 +120,11 @@ export function createHudSource(
         const { skillId } = approach;
         return { skillId, fraction: 1, remainingMs: 0, interrupted: false, walking: true };
       }
-      return cast ?? quest.viewAt(nowMs); // M6.1
+      if (cast) return cast;
+      const work = quest.viewAt(nowMs); // M6.1
+      if (!work || work.interrupted || work.label !== '') return work;
+      // R2.3: the quests know no name for the object of an event.
+      return { ...work, label: find(EVENT_WORK)?.label() ?? '' };
     },
     selfEffects: (nowMs) =>
       effectRowModel(

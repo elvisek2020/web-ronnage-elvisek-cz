@@ -2,9 +2,24 @@
 # changes. Aliases are fine, YAML merge keys (<<) are not enabled.
 id: dialogue.warden_drahomira
 start:
+  # R2.3: while the chain „Cizí oheň“ is there (docs/milestones/R2.md §20.2); after the story with the rows of `after`.
+  - {
+      when: { event: { id: event.foreign_fire, step: store }, quest_done: quest.ninth_voice },
+      node: store_after,
+    }
+  - {
+      when:
+        {
+          event: { id: event.foreign_fire, aftermath: quiet_night },
+          quest_done: quest.ninth_voice,
+        },
+      node: quiet_night_after,
+    }
   # M6.1: once the story is over.
   - { when: { quest_done: quest.ninth_voice }, node: after }
   - { when: { first_visit: true }, node: first }
+  - { when: { event: { id: event.foreign_fire, step: store } }, node: store }
+  - { when: { event: { id: event.foreign_fire, aftermath: quiet_night } }, node: quiet_night }
   - { node: again }
 nodes:
   first:
@@ -14,6 +29,8 @@ nodes:
       - { id: cauldron, kind: goto, node: cauldron, text_key: npc_text.warden_drahomira.q_cauldron }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.warden_drahomira.again, options: *hub }
+  store: { text_key: npc_text.warden_drahomira.store, options: *hub }
+  quiet_night: { text_key: npc_text.warden_drahomira.quiet_night, options: *hub }
   # After the story the old answers are not true any more: own rows, own answers.
   after:
     text_key: npc_text.warden_drahomira.after
@@ -26,6 +43,8 @@ nodes:
           text_key: npc_text.warden_drahomira.q_cauldron,
         }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  store_after: { text_key: npc_text.warden_drahomira.store, options: *after }
+  quiet_night_after: { text_key: npc_text.warden_drahomira.quiet_night, options: *after }
   watch_after: { text_key: npc_text.warden_drahomira.a_watch_after, options: *after }
   cauldron_after: { text_key: npc_text.warden_drahomira.a_cauldron_after, options: *after }
   watch: { text_key: npc_text.warden_drahomira.a_watch, options: *hub }

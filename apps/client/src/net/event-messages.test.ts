@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toEventProgress, toEventReward, toEventState } from './event-messages';
+import { toEventAftermath, toEventProgress, toEventReward, toEventState } from './event-messages';
 
 const invasion = {
   id: 'event.ashen_raid',
@@ -123,5 +123,47 @@ describe('toEventReward (M5.1)', () => {
     ]) {
       expect(toEventReward(bad)).toBeNull();
     }
+  });
+});
+
+describe('chains of events (R2.3)', () => {
+  const step = {
+    id: 'event.foreign_fire',
+    kind: 'chain',
+    nameKey: 'event.foreign_fire.name',
+    phase: 'running',
+    step: 'smoke',
+    need: 3,
+    done: 1,
+    out: [1],
+  };
+
+  it('a state of a chain says which step it is about; only a chain has one', () => {
+    expect(toEventState(step)).toEqual(step);
+    for (const bad of [
+      { ...step, step: undefined },
+      { ...step, done: 4 },
+      { ...step, xpFactor: 2 },
+      { ...invasion, step: 'smoke' },
+      { ...invasion, threat: { count: 1, need: 3 } },
+      { ...boost, need: 1 },
+    ]) {
+      expect(toEventState(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('an aftermath has a name and a time, or it is over', () => {
+    const lasts = {
+      id: 'event.foreign_fire',
+      aftermath: 'quiet_night',
+      nameKey: 'event.foreign_fire.quiet_night.name',
+      remainingMs: 1000,
+    };
+    expect(toEventAftermath(lasts)).toEqual(lasts);
+    const over = { id: 'event.foreign_fire', aftermath: null };
+    expect(toEventAftermath(over)).toEqual(over);
+    expect(toEventAftermath({ ...lasts, nameKey: undefined })).toBeNull();
+    expect(toEventAftermath({ ...lasts, remainingMs: undefined })).toBeNull();
+    expect(toEventAftermath(null)).toBeNull();
   });
 });

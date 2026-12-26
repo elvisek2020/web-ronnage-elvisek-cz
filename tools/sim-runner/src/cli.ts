@@ -1,6 +1,6 @@
 /**
  * Usage: tsx src/cli.ts [--ticks 1000] [--seed 42] [--tick-ms 100 | --hz 10] [--bundle <path>]
- *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world|shop|quests|chest]
+ *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world|shop|quests|chest|chain]
  *                       [--walkers 50] [--max-desync-m 0.5] [--max-tick-p99-ms 30] [--far] [--super-factor 3]
  * Exit codes: 0 = no violations, 1 = invariant violation, sim error, failed walker spawn, failed
  * spawn.populate, fewer than half of the walkers' moves accepted or (steer) desync p95 at or above
@@ -8,15 +8,16 @@
  * no manual pickup, (invasion) no success or failed reward,
  * ledger or leaver checks, (shop) a kind of trade that never happened,
  * (chest) a kind of move that never happened,
+ * (chain) a way through the chain that ended elsewhere or was not paid exactly once,
  * (quests) a stuck character, too few finishers or a reward that did not come exactly once, (any) tick p99 above --max-tick-p99-ms, 2 = bad input.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { parseContentBundle } from '@ronnage/content-schema';
+import { parseContentBundle, type ContentBundle } from '@ronnage/content-schema';
 import { GAME_MODULES, pathScratchCells } from '@ronnage/sim';
 import { CliArgsError, parseCliArgs, USAGE } from './args';
-import { DEFAULT_INVARIANTS, runSimulation } from './index';
+import { DEFAULT_INVARIANTS, digestOf, runSimulation } from './index';
 import { formatCombatStats } from './combat-scenario';
 import { formatInvasionStats } from './invasion-scenario';
 import { evaluateLoot, formatLootStats } from './loot-scenario';
@@ -31,6 +32,7 @@ import {
 } from './scenario';
 import { evaluateQuests, formatQuestStats } from './quest-scenario';
 import { evaluateChest, formatChestStats } from './chest-scenario';
+import { chainPlays, formatChainPlay } from './chain-scenario';
 import { evaluateShop, formatShopStats } from './shop-scenario';
 import { evaluateSkills, formatSkillStats } from './skills-scenario';
 import { evaluateDesync, formatDesync, formatSteerStats } from './steer-scenario';
@@ -65,6 +67,9 @@ async function main(): Promise<number> {
     );
     return 2;
   }
+
+  // Many short simulations, with restarts in between: no `Scenario` of one run.
+  if (options.scenario === 'chain') return runChain(content, options.seed);
 
   let scenario: Scenario;
   try {
@@ -263,6 +268,36 @@ async function main(): Promise<number> {
   }
   console.log(summary);
   return 0;
+}
+
+/** R2.3: every way through „Cizí oheň“ (chain-scenario.ts). */
+function runChain(content: ContentBundle, seed: number): number {
+  let [plays, ticks, violations] = [0, 0, 0];
+  let failed = false;
+  const digests: string[] = [];
+  try {
+    for (const summary of chainPlays(content, seed)) {
+      console.log(`sim-runner: ${formatChainPlay(summary)}`);
+      for (const problem of summary.problems) {
+        console.error(`sim-runner: chain: ${summary.name}: ${problem}`);
+        failed = true;
+      }
+      plays += 1;
+      ticks += summary.play.ticks;
+      violations += summary.play.violations.length;
+      digests.push(summary.play.digest);
+    }
+  } catch (error) {
+    if (!(error instanceof ScenarioError)) throw error;
+    console.error(`sim-runner: scenario chain: ${error.message}`);
+    return 2;
+  }
+  const line =
+    `sim-runner: scenario chain, seed ${seed}, ${plays} plays, ${ticks} ticks, ` +
+    `digest ${digestOf(digests)}, ${violations} violations`;
+  if (failed) console.error(line);
+  else console.log(line);
+  return failed ? 1 : 0;
 }
 
 process.exitCode = await main();

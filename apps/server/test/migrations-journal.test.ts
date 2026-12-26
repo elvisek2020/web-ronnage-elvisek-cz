@@ -8,7 +8,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
+import { EVENT_KINDS, SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
 import { FIRST_SKILLS } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 
@@ -62,6 +62,8 @@ describe('drizzle migration journal', () => {
       '0018_m6_5_chests',
       // R2.1: 20 places of the action bar, character.skills_offered.
       '0019_r2_hotbar_pages',
+      // R2.3: event_chain, event_run.kind `chain` with its step.
+      '0020_r2_3_event_chain',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
@@ -88,6 +90,8 @@ describe('drizzle migration journal', () => {
       'public.character_quest_done',
       // M6.5
       'public.item_chest',
+      // R2.3
+      'public.event_chain',
     ]) {
       expect(last.tables).toHaveProperty([table]);
     }
@@ -168,6 +172,22 @@ describe('drizzle migration journal', () => {
       // An older server creates characters without naming it; the first skills lie on every default bar.
       `ALTER TABLE "character" ADD COLUMN "skills_offered" smallint DEFAULT ${FIRST_SKILLS} NOT NULL`,
       `ALTER TABLE "character_hotbar" ADD CONSTRAINT "character_hotbar_slot_ck" CHECK ("character_hotbar"."slot" >= 0 and "character_hotbar"."slot" < ${SKILL_PROTOCOL_LIMITS.maxHotbarSlots})`,
+    ]);
+  });
+
+  it('0020 adds a table and only widens event_run (R2.3)', () => {
+    const sql = readFileSync(`${DIR}/0020_r2_3_event_chain.sql`, 'utf8');
+    const statements = sql
+      .replace(/^--.*$/gm, '')
+      .split(/;(?:--> statement-breakpoint)?/)
+      .map((statement) => statement.trim())
+      .filter((statement) => statement !== '');
+    expect(statements[0]).toMatch(/^CREATE TABLE "event_chain" \(/);
+    expect(statements.slice(1)).toEqual([
+      'ALTER TABLE "event_run" DROP CONSTRAINT "event_run_kind_ck"',
+      // Nullable: an older server inserts its rows without naming it.
+      'ALTER TABLE "event_run" ADD COLUMN "step" text',
+      `ALTER TABLE "event_run" ADD CONSTRAINT "event_run_kind_ck" CHECK ("event_run"."kind" in (${EVENT_KINDS.map((kind) => `'${kind}'`).join(', ')}))`,
     ]);
   });
 

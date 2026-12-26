@@ -40,7 +40,7 @@ export interface Walker extends WalkerState {
   hurriesUntilMs: number;
 }
 
-/** @internal Where an announced or running invasion is: nobody sets off beside it. */
+/** @internal Where an announced or running event is: nobody sets off beside it. */
 export interface Raid {
   readonly zoneId: string;
   readonly area: ZoneArea['rect'] | null;
@@ -55,6 +55,8 @@ export interface Walks {
   /** By NPC id, in the order of `zone.npcs`. */
   readonly walkers: ReadonlyMap<string, Walker>;
   raid: Raid | null;
+  /** R2.3: the place of a running step of a chain, beside an invasion. */
+  chain: Raid | null;
 }
 
 const walksByWorld = new WeakMap<World, Walks>();
@@ -93,6 +95,7 @@ export function createWalks({ world, content, clock }: SimContext): Walks | null
       ]),
     ),
     raid: null,
+    chain: null,
   };
   walksByWorld.set(world, walks);
   return walks;

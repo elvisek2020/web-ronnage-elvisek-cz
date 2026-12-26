@@ -277,3 +277,53 @@ describe('quests on the minimap (M6.1)', () => {
     expect(goalOf({ x: 110, z: 100, metres: 10 }, marked)).toBeUndefined();
   });
 });
+
+describe('the step of an event (R2.3)', () => {
+  const view: CircleView = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 50, radiusPx: 100 };
+  const options = { selfLevel: 5, conBands: bands, targetId: null, town: null };
+  const step = { key: 'event', kind: 'step' as const, x: 200, z: 100, radius: 20, label: '' };
+  const fire = { key: 'fire:0', kind: 'fire' as const, x: 110, z: 100, radius: 0, label: '' };
+  const keys = (events: (typeof step | typeof fire)[], over = {}) =>
+    circleMarks(view, [], { ...options, events, ...over }).map(({ key }) => key);
+
+  it('stands on the rim with its distance, its fires only inside the circle', () => {
+    const [mark] = circleMarks(view, [], { ...options, events: [step] });
+    expect(mark).toMatchObject({ shape: 'event', clamped: true, distanceM: 80 });
+    expect(keys([step, fire])).toEqual(['event', 'fire:0']);
+    expect(keys([{ ...fire, x: 180 }])).toEqual([]);
+  });
+
+  it('leaves the metres to the goal of a quest that lies the same way: two numbers would lie over each other', () => {
+    const metres = (z: number) => {
+      const goal = { x: 220, z, kind: 'daily' as const, metres: 100 };
+      const marks = circleMarks(view, [], { ...options, events: [step], goal });
+      return marks.map(({ key, distanceM }) => [key, distanceM]);
+    };
+    expect(metres(110)).toEqual([
+      ['goal', 100],
+      ['event', undefined],
+    ]);
+    expect(metres(220)).toEqual([
+      ['goal', 100],
+      ['event', 80],
+    ]);
+  });
+
+  it('no number of a goal on the rim under a flame inside the circle: it would be read as the way to the fire', () => {
+    const goal = { x: 220, z: 100, kind: 'main' as const, metres: 100 };
+    const numbers = (events: (typeof step | typeof fire)[]) =>
+      circleMarks(view, [], { ...options, events, goal })
+        .filter(({ clamped }) => clamped)
+        .map(({ key, distanceM }) => [key, distanceM]);
+    expect(numbers([{ ...step, x: 135 }])).toEqual([['goal', undefined]]);
+    expect(numbers([{ ...fire, x: 135 }])).toEqual([['goal', undefined]]);
+    // Far enough from it the number stays.
+    expect(numbers([{ ...step, x: 122 }])).toEqual([['goal', 100]]);
+  });
+
+  it('does not point at the ground one stands on, nor where the goal of a quest leads', () => {
+    expect(keys([{ ...step, x: 110 }, fire])).toEqual(['fire:0']);
+    const goal = { x: 200, z: 100, kind: 'daily' as const, metres: 80 };
+    expect(keys([step], { goal })).toEqual(['goal']);
+  });
+});

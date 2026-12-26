@@ -26,6 +26,8 @@ import type {
   AdminCatalog,
   AdminCatalogSource,
 } from '../../packages/content-schema/src/admin-catalog.ts';
+// R2.3: same reason (pure, type-only imports): the chains of events.
+import { eventGuideOf } from '../../packages/content-schema/src/event-guide.ts';
 // M6: same reason (pure, type-only imports): the people of the zones.
 import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
 import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
@@ -396,6 +398,10 @@ export default defineConfig(({ mode }) => {
       ),
       // M4.10: the admin menu (invasions, XP factor cap).
       __ADMIN_CATALOG__: JSON.stringify(adminCatalogOfBundle(bundle)),
+      // R2.3: chains of events: steps, their places and objects, aftermaths ([] without any).
+      __EVENT_GUIDE__: JSON.stringify(
+        eventGuideOf(bundle.events as Parameters<typeof eventGuideOf>[0]),
+      ),
       // M6: people of the zones (figures, plates, maps, trade window limits).
       __NPC_GUIDE__: JSON.stringify(npcGuideOfBundle(bundle)),
       // M6.5: clips of the spoken greetings, null = nobody speaks.

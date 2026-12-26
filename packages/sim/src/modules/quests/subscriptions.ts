@@ -1,12 +1,15 @@
 import type { EntityId, EventBus, SimContext } from '../../core';
 import { registerDialogueFacts } from '../npc';
-import { QuestLog } from './components';
+import { hastenChain } from '../events';
+import { Player } from '../presence';
+import { QuestLog, QuestUse } from './components';
 import { CLOSED_LOG, openLogOf } from './log';
 import { huntKill } from './hunt';
-import { creditKill, settleAll } from './progress';
+import { creditEvent, creditKill, settleAll } from './progress';
+import { questsStateOf, taskOf } from './state';
 import { turnInCommitted, turnInFailed, turnInReloaded } from './turn-in';
 import type { SimQuestUseEndReason } from './types';
-import { interruptUse } from './use';
+import { dropUnneededUse, interruptUse } from './use';
 
 /**
  * M6.1.md §6. A player that enters gets a closed log (`quests.restore` opens it). Kills come from
@@ -26,6 +29,22 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
   });
   bus.on('loot.kill_shares', (kill) => {
     huntKill(ctx, kill, creditKill(ctx, kill));
+  });
+  // R2.3: a part in an event, and whoever wants one does not wait for the whole pause.
+  bus.on('events.rewards_planned', (event) => creditEvent(ctx, event));
+  bus.on('quests.accepted', ({ entity, questId }) => {
+    const player = world.get(entity, Player);
+    if (!player || player.bot) return;
+    // The day of the contracts also for a side quest: in turns the two would call the event again and again.
+    const { day } = questsStateOf(world);
+    for (const objective of taskOf(content, questId)?.stages.flat() ?? []) {
+      if (objective.kind === 'event') hastenChain(ctx, objective.event, player.characterId, day);
+    }
+  });
+  // A step that ends takes its objects with it.
+  bus.on('events.phase_changed', ({ step, phase }) => {
+    if (step === undefined || phase === 'announced') return;
+    for (const entity of world.query(QuestUse)) dropUnneededUse(ctx, entity);
   });
   bus.on('npc.talked', ({ entity }) => settleAll(ctx, entity));
   bus.on('inventory.committed', ({ mutation }) => turnInCommitted(ctx, mutation));

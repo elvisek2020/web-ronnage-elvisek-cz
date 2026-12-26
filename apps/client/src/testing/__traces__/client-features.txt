@@ -318,7 +318,7 @@
   hud buttons: map
   = windows: map; target: -
 
-=== a second self keeps the invasion and the chip, the state of death too
+=== a second self keeps the chip and the state of death, an invasion only when it is told again
 > server hazard_state {"hazard":"ember"}
   hud hazard: chip + edge + ui.hazard.alert
   = windows: -; target: -
@@ -334,6 +334,7 @@
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
   send set_auto_loot {"on":true}
+  hud event: -
   = windows: -; target: -
 > server: the state says dead
   world.upsert player 7 {hpPct:0,dead:true}

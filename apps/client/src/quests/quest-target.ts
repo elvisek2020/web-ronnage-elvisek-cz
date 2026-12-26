@@ -96,6 +96,54 @@ export function withWalkers(
   return { ...catalog, hints };
 }
 
+/** R2.3: the place of the step that runs now of an event, null = nothing of it goes on. */
+export type EventPlaceOf = (
+  eventId: string,
+) => { readonly x: number; readonly z: number; readonly radius: number } | null;
+
+/**
+ * R2.3: a goal that asks for an event points at the step that runs, not at the one where the chain begins. Live like `withWalkers`,
+ * so tracker, compass and maps need not know of events. A goal of one certain step keeps its own place. The same catalog when no
+ * goal asks for an event.
+ */
+export function withEvents(catalog: QuestCatalog, placeOf: EventPlaceOf): QuestCatalog {
+  const goals = [
+    ...catalog.quests.flatMap(({ id, stages }) =>
+      stages.flatMap(({ objectives }) => objectives.map((objective) => ({ id, objective }))),
+    ),
+    ...catalog.boards.flatMap(({ contracts }) =>
+      contracts.map(({ id, objective }) => ({ id, objective })),
+    ),
+  ];
+  const hints = { ...catalog.hints };
+  let found = false;
+  for (const { id, objective } of goals) {
+    if (objective.kind !== 'event' || objective.step !== undefined) continue;
+    const own = hints[id]?.[objective.id];
+    if (!own) continue;
+    found = true;
+    const { event } = objective;
+    const live = own.map((hint): QuestHint => {
+      if (hint.shape !== 'circle') return hint;
+      const { radius, x, z } = hint;
+      return {
+        ...hint,
+        get x() {
+          return placeOf(event)?.x ?? x;
+        },
+        get z() {
+          return placeOf(event)?.z ?? z;
+        },
+        get radius() {
+          return placeOf(event)?.radius ?? radius;
+        },
+      };
+    });
+    hints[id] = { ...hints[id], [objective.id]: live };
+  }
+  return found ? { ...catalog, hints } : catalog;
+}
+
 /** Target of a running quest: the hand-in person, else the first open objective with a hint. */
 export function targetOfTask(
   task: QuestTask,

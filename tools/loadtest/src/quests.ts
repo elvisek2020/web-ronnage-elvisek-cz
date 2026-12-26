@@ -426,7 +426,10 @@ export class QuestController {
         .filter((board) => board.npc === npcId)
         .flatMap((board) =>
           contractsOfDay(board, who.day).filter(
-            (contract) => contractAvailability(board, contract, who, quests.rules) === 'available',
+            // R2.3: an event belongs to players, a bot could never finish its contract.
+            (contract) =>
+              contract.objective.kind !== 'event' &&
+              contractAvailability(board, contract, who, quests.rules) === 'available',
           ),
         )[0];
     return offered ? { type: 'quest_accept', payload: { npcId, questId: offered.id } } : null;

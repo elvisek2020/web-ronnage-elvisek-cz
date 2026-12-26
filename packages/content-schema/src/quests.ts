@@ -25,6 +25,7 @@ import {
   QuestId,
   Vec2,
 } from './common';
+import { EventId } from './event-parts';
 import { ClockTimeSchema } from './events';
 
 /**
@@ -102,6 +103,17 @@ const DeliverObjective = z.strictObject({
   item: ItemId,
   count: Count,
 });
+/**
+ * R2.3: a part in an event that earned a reward: at the end of an invasion that was won, or of any step of a chain. `step`
+ * = only this one; `outcome: any` counts a lost step too. Never in the main story (content-build): it must not wait for others.
+ */
+const EventObjective = z.strictObject({
+  id: ObjectiveId,
+  kind: z.literal('event'),
+  event: EventId,
+  step: QuestObjectId.optional(),
+  outcome: z.enum(['any', 'success']),
+});
 export const QuestObjectiveSchema = z.discriminatedUnion('kind', [
   KillObjective,
   DeliverObjective,
@@ -117,6 +129,7 @@ export const QuestObjectiveSchema = z.discriminatedUnion('kind', [
     object: QuestObjectId,
     count: PositiveInt.max(QUEST_CONTENT_LIMITS.maxPoints),
   }),
+  EventObjective,
 ]);
 export type QuestObjective = z.output<typeof QuestObjectiveSchema>;
 export type QuestObjectiveKind = QuestObjective['kind'];
@@ -205,7 +218,7 @@ export type QuestChapter = z.output<typeof QuestChapterSchema>;
 export const QuestContractSchema = z.strictObject({
   id: ContractId,
   min_level: PositiveInt,
-  objective: z.discriminatedUnion('kind', [KillObjective, DeliverObjective]),
+  objective: z.discriminatedUnion('kind', [KillObjective, DeliverObjective, EventObjective]),
   rewards: QuestRewardsSchema,
 });
 export type QuestContract = z.output<typeof QuestContractSchema>;
@@ -299,7 +312,7 @@ export const questTurnIn = (quest: Pick<Quest, 'giver' | 'turn_in'>): NpcId =>
 export type QuestText = 'name' | 'summary' | 'offer' | 'progress' | 'complete';
 /** `quest.<id>.<text>`; contracts only have `name` and `summary`. */
 export const questTextKey = (id: string, text: QuestText): string => `${id}.${text}`;
-/** Own words of an objective: `visit`, `use` and a `kill` of more than two templates have them. */
+/** Own words of an objective: `visit`, `use`, `event` and a `kill` of more than two templates have them. */
 export const objectiveTextKey = (id: string, objective: string): string => `${id}.obj.${objective}`;
 /** What the person says when a `talk` objective completes (optional text). */
 export const questSayKey = (id: string, objective: string): string => `${id}.say.${objective}`;

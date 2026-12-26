@@ -165,7 +165,8 @@ describe('the Popeláři', () => {
       'mob.ash_smoker',
       'mob.ash_stoker',
     ]);
-    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length);
+    // R2.3: and four who carry the fire of the chain „Cizí oheň“, with a band of their own.
+    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length + 4);
     for (const { id, level, appearance, ai, skills: own, drop_table } of band) {
       const { person } = appearance;
       expect([level >= 17 && level <= 19, person?.defeat, ai.wander_m], id).toEqual([

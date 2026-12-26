@@ -764,6 +764,17 @@ html.is-touch .hud:has(.screen--world) .hud__version {
   pointer-events: auto;
 }
 
+/* Not higher on a tablet: its edge is no place to tap, but a line may lie there. The mark of iPadOS for the swipe home lies over
+   the middle, so the number stands left of it, under the first place of the bar. */
+html.is-touch .xpbar {
+  height: 14px;
+  padding-left: max(
+    calc(34px / var(--ui-scale, 1)),
+    calc(var(--cluster-side) + 2px - 100000 * var(--cluster-stacked))
+  );
+  text-align: left;
+}
+
 .xpbar__fill {
   position: absolute;
   inset: 0 auto 0 0;
@@ -776,6 +787,15 @@ html.is-touch .hud:has(.screen--world) .hud__version {
   position: relative;
   color: var(--hud-fg);
   text-shadow: 0 1px 1px rgb(0 0 0 / 90%);
+}
+
+/* There it lies on the gold as soon as a sixth of the level is done. */
+html.is-touch .xpbar__label {
+  text-shadow:
+    0 0 2px rgb(0 0 0 / 100%),
+    0 0 2px rgb(0 0 0 / 100%),
+    0 0 3px rgb(0 0 0 / 90%),
+    0 1px 1px rgb(0 0 0 / 90%);
 }
 
 .floating-text--xp {

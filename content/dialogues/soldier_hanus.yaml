@@ -2,6 +2,8 @@
 id: dialogue.soldier_hanus
 start:
   - { when: { first_visit: true }, node: first }
+  # R2.3: only while the chain „Cizí oheň“ is there (docs/milestones/R2.md §20.2); whoever comes for the first time hears the name first.
+  - { when: { event: { id: event.foreign_fire, step: trail } }, node: trail }
   - { when: { quest_done: quest.ninth_voice }, node: after }
   - { node: again }
 nodes:
@@ -12,4 +14,5 @@ nodes:
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.soldier_hanus.again, options: *hub }
   after: { text_key: npc_text.soldier_hanus.after, options: *hub }
+  trail: { text_key: npc_text.soldier_hanus.trail, options: *hub }
   colossus: { text_key: npc_text.soldier_hanus.a_colossus, options: *hub }

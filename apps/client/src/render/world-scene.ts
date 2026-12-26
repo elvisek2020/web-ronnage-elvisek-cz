@@ -847,8 +847,9 @@ export function createWorldScene(
         map.sea?.update(camera);
         map.signposts.update(camera);
       }
-      // Glowing prop parts (runes, windows, fires) follow the night and the clock.
-      syncPropAtmosphere(atmosphere.uniforms.uNightLights.value, atmosphere.uniforms.uTime.value);
+      // Glowing prop parts (runes, windows, fires) follow the night, the clock and the air (R2.3).
+      const { uFires, uNightLights, uTime } = atmosphere.uniforms;
+      syncPropAtmosphere(uNightLights.value, uTime.value, uFires.value);
       map?.cover?.update(target);
       map?.props.updateView(camera, target);
       if (map) for (const part of map.town) part.updateView(camera, target);

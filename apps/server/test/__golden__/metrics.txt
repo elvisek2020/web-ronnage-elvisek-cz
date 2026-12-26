@@ -29,6 +29,8 @@ counter ronnage_deaths_total kind
 counter ronnage_discoveries_total kind
 counter ronnage_discovery_write_failures_total
 counter ronnage_effects_applied_total kind
+counter ronnage_event_chain_saves_total result
+counter ronnage_event_chain_steps_total chain outcome step
 counter ronnage_event_requests_total action result
 counter ronnage_event_rewards_total result
 counter ronnage_events_ended_total event outcome
@@ -103,6 +105,7 @@ gauge ronnage_bots_online
 gauge ronnage_bots_wanted
 gauge ronnage_ccu
 gauge ronnage_entities_per_zone zone
+gauge ronnage_event_aftermath aftermath chain
 gauge ronnage_event_mobs_alive zone
 gauge ronnage_loot_on_ground zone
 gauge ronnage_maintenance_state

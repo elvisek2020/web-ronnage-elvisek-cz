@@ -12,12 +12,18 @@
  * (`safeErrorMessage`).
  */
 import { parseArgs } from 'node:util';
-import { invasionOf, type ContentBundle, type EventsContent } from '@ronnage/content-schema';
+import {
+  chainOf,
+  invasionOf,
+  type ContentBundle,
+  type EventsContent,
+} from '@ronnage/content-schema';
 import { EVENT_LIMITS, EventIdSchema } from '@ronnage/protocol';
 import { clampXpFactor } from '@ronnage/shared';
 import { nextInvasion, scheduledXpBoostAt } from '../events/schedule';
 import {
   EVENT_HISTORY_MAX_LIMIT,
+  type EventChainRecord,
   type EventRepository,
   type EventRequestAction,
   type EventRequestRecord,
@@ -43,15 +49,16 @@ const STATUS_HISTORY_LIMIT = EVENT_HISTORY_MAX_LIMIT;
 export const EVENTS_USAGE = `Usage: events <command> [options]
 
 Commands:
-  status  [--json]                     open invasion, manual and scheduled XP boost, effective XP
-                                       factor, next scheduled invasion, unhandled requests
-  start   <eventId> [--wait S]         start an invasion now (event.ashen_raid or ashen_raid); the
-                                       announcement countdown of the event applies
-  stop    [--wait S]                   stop the running invasion (no rewards)
+  status  [--json]                     open invasion, chains of events, manual and scheduled XP boost,
+                                       effective XP factor, next scheduled invasion, unhandled requests
+  start   <eventId> [--wait S]         start an invasion or a chain now (event.ashen_raid or
+                                       ashen_raid); the announcement countdown of the event applies
+  stop    [<eventId>] [--wait S]       stop the running invasion, or the chain when no invasion runs
+                                       (no rewards); with an id that one, also the aftermath of a chain
   xp      <factor|off> [--wait S]      manual XP boost (1-max_factor, one decimal, "1" also
                                        suppresses a scheduled weekend boost; off = back to the
                                        schedule); ends by itself after manual_max_hours
-  history [--limit N] [--json]         recent invasion runs and manual boosts, newest first
+  history [--limit N] [--json]         recent invasions, steps of chains and manual boosts, newest first
                                        (default ${DEFAULT_HISTORY_LIMIT}, max ${EVENT_HISTORY_MAX_LIMIT})
 
 Options of start/stop/xp: --wait S (default ${DEFAULT_WAIT_S}, 0 = do not wait, max ${MAX_WAIT_S}), --json
@@ -76,6 +83,8 @@ export type EventsCommand =
     }
   | {
       readonly kind: 'stop';
+      /** null = whatever runs, the invasion first. */
+      readonly eventId: string | null;
       readonly waitS: number;
       readonly operator: string;
       readonly json: boolean;
@@ -150,8 +159,14 @@ const ALLOWED_OPTIONS: Record<CommandName, readonly string[]> = {
   history: ['limit', 'json'],
 };
 
-/** Positional arguments after the command name. */
-const ARGUMENTS: Record<CommandName, number> = { status: 0, start: 1, stop: 0, xp: 1, history: 0 };
+/** Positional arguments after the command name: at least, at most. */
+const ARGUMENTS: Record<CommandName, readonly [number, number]> = {
+  status: [0, 0],
+  start: [1, 1],
+  stop: [0, 1],
+  xp: [1, 1],
+  history: [0, 0],
+};
 
 /** `argv` without `node script` → a command, or a usage error message. Never throws. */
 export function parseEventsArgs(argv: readonly string[]): EventsParseResult {
@@ -195,13 +210,16 @@ export function parseEventsArgs(argv: readonly string[]): EventsParseResult {
       return usageError(`${kind} does not accept --${option}`);
     }
   }
-  if (rest.length !== ARGUMENTS[kind]) {
+  const [least, most] = ARGUMENTS[kind];
+  if (rest.length < least || rest.length > most) {
     return usageError(
-      ARGUMENTS[kind] === 0
+      most === 0
         ? `${kind} takes no arguments`
         : kind === 'start'
           ? 'start needs exactly one <eventId>'
-          : 'xp needs exactly one <factor|off>',
+          : kind === 'stop'
+            ? 'stop takes at most one <eventId>'
+            : 'xp needs exactly one <factor|off>',
     );
   }
   const json = values.json === true;
@@ -215,15 +233,16 @@ export function parseEventsArgs(argv: readonly string[]): EventsParseResult {
   switch (kind) {
     case 'status':
       return { ok: true, command: { kind, json } };
-    case 'start': {
-      const eventId = normalizeEventId(rest[0] ?? '');
-      if (eventId === null) {
+    case 'start':
+    case 'stop': {
+      const eventId = rest[0] === undefined ? null : normalizeEventId(rest[0]);
+      if (eventId === null && rest[0] !== undefined) {
         return usageError('<eventId> must look like event.some_name or some_name');
       }
-      return { ok: true, command: { kind, eventId, waitS, operator, json } };
+      const options = { waitS, operator, json };
+      if (kind === 'stop') return { ok: true, command: { kind, eventId, ...options } };
+      return { ok: true, command: { kind, eventId: eventId ?? '', ...options } };
     }
-    case 'stop':
-      return { ok: true, command: { kind, waitS, operator, json } };
     case 'xp': {
       const factor = parseFactor(rest[0] ?? '');
       if (factor === undefined) {
@@ -270,6 +289,7 @@ export function runToJson(run: EventRunRecord): Record<string, unknown> {
     wavesCleared: run.wavesCleared,
     contributors: run.contributors,
     rewarded: run.rewarded,
+    ...(run.step !== undefined && { step: run.step }),
   };
 }
 
@@ -306,7 +326,7 @@ export function formatEventHistory(runs: readonly EventRunRecord[]): string {
     run.kind,
     run.kind === 'xp_boost' && run.xpFactor !== null
       ? `xp_boost ${factorText(run.xpFactor)}`
-      : terminalSafe(run.eventId),
+      : terminalSafe(run.step === undefined ? run.eventId : `${run.eventId}/${run.step}`),
     isoSecond(run.startedAt),
     terminalSafe(run.startedBy),
     run.endedAt === null ? '-' : isoSecond(run.endedAt),
@@ -332,6 +352,8 @@ export function formatEventHistory(runs: readonly EventRunRecord[]): string {
 
 interface StatusView {
   readonly invasion: EventRunRecord | null;
+  /** R2.3: the stored state of every chain. */
+  readonly chains: readonly EventChainRecord[];
   readonly manual: EventRunRecord | null;
   /** The manual boost is open but its `endsAt` passed (the server closes it at its next poll). */
   readonly manualExpired: boolean;
@@ -342,6 +364,7 @@ interface StatusView {
   readonly pending: number;
   readonly contentReadable: boolean;
   readonly scheduleEnabled: boolean;
+  readonly nowMs: number;
 }
 
 async function statusView(deps: EventsCliDeps): Promise<StatusView> {
@@ -368,6 +391,7 @@ async function statusView(deps: EventsCliDeps): Promise<StatusView> {
   const pending = (await deps.repository.pendingRequests(PENDING_COUNT_LIMIT)).length;
   return {
     invasion,
+    chains: await deps.repository.chains(),
     manual,
     manualExpired,
     scheduled,
@@ -377,7 +401,24 @@ async function statusView(deps: EventsCliDeps): Promise<StatusView> {
     pending,
     contentReadable: deps.content != null,
     scheduleEnabled,
+    nowMs,
   };
+}
+
+/** `chain event.x: step smoke since …`, `resting, aftermath …, no start before …`. */
+function chainLine(chain: EventChainRecord, nowMs: number, at: (ms: number) => string): string {
+  const { chainId, step, aftermath, nextAt, updatedAt } = chain;
+  const name = `chain ${terminalSafe(chainId)}`;
+  if (step !== null) return `${name}: step ${terminalSafe(step)} since ${isoSecond(updatedAt)}`;
+  const lasts = aftermath !== null && aftermath.until.getTime() > nowMs;
+  const waits = nextAt !== null && nextAt.getTime() > nowMs;
+  return (
+    `${name}: resting` +
+    (lasts
+      ? `, aftermath ${terminalSafe(aftermath.id)} until ${at(aftermath.until.getTime())}`
+      : '') +
+    (waits ? `, no start by itself before ${at(nextAt.getTime())}` : ', may start any time')
+  );
 }
 
 function formatStatus(view: StatusView, timeZone?: string): string {
@@ -389,6 +430,7 @@ function formatStatus(view: StatusView, timeZone?: string): string {
       : `invasion: open ${shortId(view.invasion.id)} ${terminalSafe(view.invasion.eventId)}, ` +
           `started by ${terminalSafe(view.invasion.startedBy)} at ${isoSecond(view.invasion.startedAt)}`,
   );
+  for (const chain of view.chains) lines.push(chainLine(chain, view.nowMs, at));
   if (view.manual === null) {
     lines.push('manual xp boost: none');
   } else {
@@ -433,6 +475,14 @@ function formatStatus(view: StatusView, timeZone?: string): string {
 function statusToJson(view: StatusView): Record<string, unknown> {
   return {
     invasion: view.invasion === null ? null : runToJson(view.invasion),
+    chains: view.chains.map(({ zoneId, chainId, step, aftermath, nextAt, updatedAt }) => ({
+      zoneId,
+      chainId,
+      step,
+      aftermath: aftermath && { id: aftermath.id, until: aftermath.until.toISOString() },
+      nextAt: isoOrNull(nextAt),
+      updatedAt: updatedAt.toISOString(),
+    })),
     manualXpBoost:
       view.manual === null ? null : { ...runToJson(view.manual), expired: view.manualExpired },
     scheduledXpBoost:
@@ -460,7 +510,9 @@ function okText(request: EventRequestRecord): string {
     case 'start':
       return `ok: ${terminalSafe(request.eventId ?? '?')} announced`;
     case 'stop':
-      return 'ok: invasion stopped';
+      return request.eventId === null
+        ? 'ok: event stopped'
+        : `ok: ${terminalSafe(request.eventId)} stopped`;
     case 'xp':
       return request.xpFactor === null
         ? 'ok: manual xp boost off (back to the schedule)'
@@ -532,8 +584,9 @@ async function execute(command: EventsCommand, deps: EventsCliDeps): Promise<num
           err('events: the content bundle has no events part (content/events.yaml)\n');
           return EXIT_USAGE;
         }
-        if (invasionOf(events, command.eventId) === undefined) {
-          const known = events.invasions.map((invasion) => invasion.id).join(', ') || 'none';
+        if (!invasionOf(events, command.eventId) && !chainOf(events, command.eventId)) {
+          const all = [...events.invasions, ...(events.chains ?? [])];
+          const known = all.map(({ id }) => id).join(', ') || 'none';
           err(`events: unknown event ${terminalSafe(command.eventId)} (known: ${known})\n`);
           return EXIT_USAGE;
         }
@@ -542,7 +595,7 @@ async function execute(command: EventsCommand, deps: EventsCliDeps): Promise<num
     }
 
     case 'stop':
-      return request(deps, 'stop', {}, command);
+      return request(deps, 'stop', { eventId: command.eventId }, command);
 
     case 'xp': {
       if (command.factor !== null && events !== undefined) {

@@ -643,6 +643,8 @@ packs:
         sha256: 0aa8bbe910dfae26ae499c2ea4f7c1499a0349963082e8efc9aa7adee81bc4a7
       - file: r22/sooty_scarf.png
         sha256: 95c0c9fb8b4c95f23f578fa9eeec39f6413f39f43488773f129f47713c2155b2
+      - file: r23/turquoise_ember.png
+        sha256: 2c6a834340c471a1d007274677aa03ce401b61a37e8071c644147da70b60fa55
       - file: skills/_attack_cast.png
         sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6
       - file: skills/_attack_melee.png
@@ -4977,7 +4979,6 @@ files:
     bytes: 17080
     max_bytes: 80000
     group: lazy
-
   asset.portrait_alchemist_dorota:
     file: game/portraits/alchemist_dorota.webp
     kind: texture
@@ -7989,6 +7990,16 @@ files:
       - items/strong_mana_tonic.png
     sha256: 16ee0734db54aefc60d588c73ab20b29d91036ce85e1c6defd6882ef55f720a9
     bytes: 6280
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_turquoise_ember:
+    file: game/icons/item/turquoise_ember.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r23/turquoise_ember.png
+    sha256: a3bdeb2b28d3888c90892a183987c1ba9684b27caadfde5a7389e180ffbdc24c
+    bytes: 5888
     max_bytes: 16000
     group: lazy
   asset.icon_item_vale_hide:

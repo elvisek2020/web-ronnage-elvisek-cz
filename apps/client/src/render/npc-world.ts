@@ -36,6 +36,8 @@ export interface NpcWorld {
   conversation(npcId: string | null): void;
   /** M6.5: where the people who walk are (feature `walkers`), null = everybody stands. */
   setWalkers(source: WalkerSource | null): void;
+  /** R2.3: a thing of another feature the key would use now (a fire): like a quest object it comes before people. */
+  setThingAtHand(source: (() => boolean) | null): void;
   /** Leaving the world: no conversation, no walk, no hover. */
   reset(): void;
 }
@@ -61,6 +63,7 @@ export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {
   const { world } = options;
   const layer: NpcLayer = world?.npcs ?? NOBODY;
   let talkingTo: string | null = null;
+  let thingAtHand: (() => boolean) | null = null;
 
   /** The own position when the key means more than picking up: no drop at hand, no window open. */
   const freeAt = () => {
@@ -72,7 +75,7 @@ export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {
   const listener = (): string | null => {
     const self = freeAt();
     // M6.1: a quest object at hand comes first.
-    if (!world || !self || world.questObjectAtHand()) return null;
+    if (!world || !self || world.questObjectAtHand() || thingAtHand?.() === true) return null;
     return world.npcs.nearest(self.x, self.z, world.npcs.promptRangeM);
   };
 
@@ -111,6 +114,7 @@ export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {
     atHand: () => (options.enabled() ? listener() : null),
     conversation,
     setWalkers: (source) => world?.npcs.setWalkers(source),
+    setThingAtHand: (source) => void (thingAtHand = source),
     reset() {
       conversation(null);
       layer.setWalkingTo(null);

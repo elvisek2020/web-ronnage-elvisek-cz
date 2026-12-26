@@ -14,11 +14,13 @@ import { respawnSystem } from './systems';
 export { Mob } from './components';
 export {
   callRare,
+  holdRespawns,
   isSameBand,
   isStrongMob,
   mobCount,
   mobTemplateOf,
   removeMob,
+  slotsOfBand,
   spawnIndexOf,
   spawnMobAt,
   type SpawnMobAtOptions,

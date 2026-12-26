@@ -145,6 +145,7 @@ export function createWorldDouble(
   let vista = false;
   let prompts = '';
   let marks = '';
+  let fires = '';
   let turning = '0 0 false';
   const input: { yaw?: () => number; pitch?: () => number; rotating?: () => boolean } = {};
   const repeated = new Map<string, string>();
@@ -447,6 +448,15 @@ export function createWorldDouble(
     return found.join(', ');
   };
 
+  /** R2.3: the fires of an event as their layer draws them. */
+  const firesNow = (): string => {
+    const found: string[] = [];
+    ground.traverse((node) => {
+      if (node.name.startsWith('event-fire:')) found.push(node.name.slice(11));
+    });
+    return found.join(', ');
+  };
+
   /** What the plates in the world say about the key: who would get it now. */
   const promptsNow = (): string => {
     const at = double.pose;
@@ -494,6 +504,9 @@ export function createWorldDouble(
       const marksSeen = marksNow();
       if (marksSeen !== marks) trace.log(`on the ground: ${marksSeen || '-'}`);
       marks = marksSeen;
+      const firesSeen = firesNow();
+      if (firesSeen !== fires) trace.log(`fires: ${firesSeen || '-'}`);
+      fires = firesSeen;
       const now = promptsNow();
       if (now === prompts) return;
       prompts = now;
@@ -667,6 +680,17 @@ const PIECES: Readonly<
       .map((name) => words(shown(name)))
       .filter(Boolean)
       .join(' | '),
+  // R2.3: the step of a chain beside a raid, what to do, and the flame on the compass.
+  'event beside it': (_, all) => all('event-banner__title').slice(1).map(words).join(' | '),
+  'event asks': (_, all) =>
+    all('event-banner--chain')
+      .map((node) =>
+        words(node.children.find((part) => classesOf(part).has('event-banner__status'))),
+      )
+      .join('')
+      .replace(/ · ui\.events\.banner_time_left.*$/u, ''),
+  'event on the compass': (shown) =>
+    (shown('nav-compass__marker--event') as TraceElement | undefined)?.title ?? '',
   reward: (shown) => words(shown('event-reward')),
   hazard: (shown) =>
     [

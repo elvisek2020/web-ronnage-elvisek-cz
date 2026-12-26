@@ -115,24 +115,25 @@ Základ:
 Ověření běhu:
 
 - `pnpm sim:run` – content build + headless simulace s invarianty a moby, výchozí scénář `walkers`;
-  `-- --scenario idle|combat|steer|loot|skills|invasion|world|shop|quests|chest` (`steer` měří odchylku predikce,
+  `-- --scenario idle|combat|steer|loot|skills|invasion|world|shop|quests|chest|chain` (`steer` měří odchylku predikce,
   p95 < `--max-desync-m` 0,5 m; `loot` ruční i automatické sbírání, exit 1 bez jednoho z nich;
   `world` objevy, cestování a uspávání mobů; `shop` obchodování, exit 1, když nikdo neobchodoval;
   `quests` 1. kapitola se 40 postavami, exit 1, když ji nedohraje 90 %; `chest` truhly u všech deseti správců, i se ztracenými odpověďmi databáze;
+  `chain` všechny cesty řetězem „Cizí oheň“, i s pády serveru, asi 40 s, exit 1, když cesta skončí jinde nebo odměna nepřijde právě jednou;
   `walkers --far` dlouhé cesty, `steer --super-factor 3` super režim). Invarianty mj. `steer_state_valid`, `route_state_valid`,
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, maintenance (v tomto pořadí);
+  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
   `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,QUESTS,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
-  části „Tools“).
+  části „Tools“); CLI `events` volá i `ashfolk`, aby se mu řetěz nespustil sám.
 - `pnpm loadtest` – boti přes veřejný vstup: `-- --bots 50 --duration 180 --assert-aoi [--attack]
 [--run 0.5] [--far] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5]
 [--shop 0.2] [--quests 0.5] [--spread | --gather kotvin]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
@@ -150,7 +151,7 @@ Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
   odčerpaných peněz, nejčastější zboží).
 - `maintenance` – `announce --in <45s|10m|1h30m> [--reason update|fix|database|hardware]`, `cancel`,
   `status`, `history [--limit N]`.
-- `events` – `status`, `start <eventId> [--wait S]`, `stop`, `xp <násobek|off>`, `history [--limit N]`
+- `events` – `status`, `start <eventId> [--wait S]`, `stop [<eventId>]` (bez id nejdřív invaze, pak řetěz), `xp <násobek|off>`, `history [--limit N]`
   (fronta `event_request`; `status` čte `EVENTS_*` ze svého prostředí).
 - `quests` – `show <postava>`, `abandon <postava> <quest.id>` (jen mimo hru, auditováno). Hotový úkol znovu
   neotevře žádný příkaz.
@@ -176,11 +177,12 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0019_r2_hotbar_pages`** (`apps/server/drizzle`).
+- poslední migrace **`0020_r2_3_event_chain`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
 **R2** (souboje a Popeláři) se staví po částech: pravidla, rozhraní a stav jsou v `docs/milestones/R2.md`. R2.1 (značky na zemi, přerušení, štít, druhá stránka lišty) je vydaná, stejně R2.2 (Popeláři, dovednosti 16–20).
+R2.3 (řetěz událostí „Cizí oheň“) také, další je R2.4 (vrchol Hlásky).
 
 **M6.5** (truhly, viditelná výbava, lidé na cestách, hlasy) je vydané: rozhraní drží `docs/milestones/M6.5.md` (§3, §8), postup nasazení README.
 
@@ -222,7 +224,7 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
 - Po joinu server pošle `welcome` (mj. `zone`, `playerSpeedMps`, `runFactor`) a `self {entityId}`
   (vlastní hráč ve `state.players`). Po **každém** `self` (vstup, převzetí, obnovení spojení) server
   znovu pošle stav vlastníka: `run_state`, `sit_state`, `vitals`, `progress`, `stats`, `inventory`, `skills`,
-  `cooldowns`, `hotbar`, `chat_status`, `discoveries`, `event_state`, `quest_log` (po obnovení spojení i běžící `skill_approach`). Klient po každém `self` posílá
+  `cooldowns`, `hotbar`, `chat_status`, `discoveries`, `event_state`, `event_aftermath`, `quest_log` (po obnovení spojení i běžící `skill_approach`). Klient po každém `self` posílá
   `set_run`, `set_auto_loot` a `set_look` (server je neukládá) a zahodí vlastní sesílání (běžící server pošle znovu).
 - Duplicitní přihlášení téže postavy: starší spojení dostane `error` 4006 a zavře se, nové převezme
   entitu. Automatický rejoin klienta posílá `resume: true` a nesmí převzít postavu, kterou hraje jiné
@@ -500,7 +502,7 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   do 250 ms po novém uzlu, stránce nebo záložce; tatáž pojistka platí i pro klik a prst), v obchodu `F` nedělá nic. `Esc` i `×` v obchodu zavřou obchod i rozhovor. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
   queries, žádný druhý WebGL kontext: v oblouku je malovaný portrét). Vypnuté tlačítko okna je `aria-disabled`
   (`setOff`), nikdy `disabled`: fokus by spadl na stránku a další `Enter` by obchodoval.
-- Fakta pro podmínky rozhovoru dodává `registerDialogueFacts(world, provider)`; `first_visit` je jen
+- Fakta pro podmínky rozhovoru dodává `registerDialogueFacts(world, provider)`, podmínku `event: {id, step? | aftermath?}` (co se děje v okolí) čte `chain-facts.ts` z událostí; `first_visit` je jen
   v paměti zóny. Příjmy a ceny hlídá `economy.test.ts` v `tools/sim-runner`.
 
 ### Truhly
@@ -581,7 +583,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 27 hlavních (7. kapitola je pro úroveň 20, bez XP) a 51 vedlejších úkolů, 34 zakázek na 6 tabulích, 31 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 27 hlavních (7. kapitola je pro úroveň 20, bez XP) a 51 vedlejších úkolů, 36 zakázek na 7 tabulích, 31 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“.
@@ -609,7 +611,10 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
   (na půdě s vlastním silným mobem jen na jeho místo, `callRare`). Počet zůstává plný, dokud přivolaný nepadne: se zásluhou pak od nuly, přivolávající
   bez zásluhy od poloviny. `QuestEntry.coming` = je na cestě. S→C `rare_sighting {mobId, entity, at | null}`
   všem lovcům v zóně. Text úkolu počet neříká, ukazuje ho sledovaný úkol. Úkol na vzácného moba bez `after` content-build odmítne.
-- Den zakázek zná jen server (04:00 Europe/Prague, `quests.day_changed`): 3 z 5 na tabuli, nejvýš 5 přijatých denně.
+- Den zakázek zná jen server (04:00 Europe/Prague, `quests.day_changed`): 3 na tabuli (`per_day`), nejvýš 5 přijatých denně. Tabule Ignáce (`ignac_board`) nabízí vždy obě své
+  zakázky, tyrkysový uhlík dává jen `contract.foreign_fire`.
+- **Cíl `event`** (`{event, step?, outcome: any | success}`, vlastní slova `obj.<id>`) smí být jen v zakázce a vedlejším úkolu, hlavní příběh na událost nečeká.
+  `quest_use` platí i pro věc kroku řetězu, bez úkolu a bez deníku (viz Události).
   Úklid maže jen zaplacené zakázky (`QUEST_DAILY_RETENTION_DAYS`, 30), hotové úkoly nikdy.
 - Tempo, zlaťáky a výběr odměn hlídá `quest-economy.test.ts`, dohratelnost obou tříd `quest-walkthrough.test.ts`
   a `foreman.test.ts` v `tools/sim-runner`. Nová třída musí mít použitelnou odměnu v každém `choice`.
@@ -624,7 +629,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 - Věnec za splněný úkol, kapitola a název oblasti sdílí jednu frontu (`moment-queue.ts`), nikdy dva naráz. Novou úroveň
   z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Odměna `quest_reward` nemá řádek „Získáno“.
 - Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `F` (akce `pickup`) bere vlastní kořist → předmět úkolu
-  na dosah → člověka → totem síně slávy (5 m) nebo předmět s viditelným popiskem (12 m), co je blíž → ostatní kořist. Pořadí je `KEY_ORDER` (`host/parts.ts`), v boji u totemu platí výjimka z `client-fame.md`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
+  nebo oheň události na dosah → člověka → totem síně slávy (5 m) nebo předmět či oheň s viditelným popiskem (12 m), co je blíž → ostatní kořist. Pořadí je `KEY_ORDER` (`host/parts.ts`), v boji u totemu platí výjimka z `client-fame.md`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
 
 ### Svět a cestování
 
@@ -743,7 +748,7 @@ M4.10, M4.12, M4.13.
   `protected`; sankce nikdy na vlastní účet ani jeho jinou postavu (`self`).
 - gm i admin: `kick {target, reason?}`, `mute {target, minutes 1–10080, reason?}`, `unmute`,
   `announce {text}`, `teleport_to`, `summon`, `give {target, itemId, qty ≤ 999}` (ledger `gm_grant`,
-  `source_ref gm:<audit id>`), `event_start {eventId}`, `event_stop`, `event_xp {factor|null}`, `who` (→
+  `source_ref gm:<audit id>`), `event_start {eventId}` (invaze i řetěz), `event_stop {eventId?}`, `event_xp {factor|null}`, `who` (→
   `gm_who`, ≤ 200 řádků), `ban {target, days 1–3650 | null = natrvalo, reason povinný ≤ 120}`,
   `unban {target}`, `player_lookup {target}` (→ `gm_player`), `bug_reports_list {status, before?,
 limit 1–50}` (→ `gm_bug_reports`, klíčové stránkování), `bug_report_show {id}`, `bug_report_mark {id,
@@ -794,18 +799,19 @@ Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bo
   chráněnou kořist, nikdy nemluví. Každé pravidlo ustupování má test (`mind.test.ts`), nové přidej také.
 - Vzácného tvora nikdy nenapadne žádný bot (ani v zátěžovém testu) a úkol s honem nevezme (`src/rare.ts`). Ze žhavé země boti do vteřiny
   sejdou a cíl na ní nemají (`StepOff`, `hurtingGroundOf` v `tools/loadtest/src/hazards.ts`; `pnpm loadtest` se nemění). Týž reflex je odvede z plochy na zemi a dokud neskončí, zpátky nejdou.
+- Řetěz událostí patří hráčům: bot ho nezačne, nezvětší a oheň neuhasí. Bot oživení z místa kroku odejde a tabuli se zakázkou `event` boti vynechávají celou (`withoutEvents`).
 - Jména botů jsou psaný seznam `roster.names` v `content/bots.yaml` (pravidla jako jména hráčů, hlídá `content:check`); bota s jiným jménem
   přejmenuje start serveru. `roster.seed` (vzhled, záložní jména) se po nasazení nemění. Zpráva o testu má vždy řádek kroku, který zastavila pojistka.
 - Hráči nesmí překážet: klik na něj platí až po všem ostatním, na mapách je menší a šedozelený, bez nápisu o nové úrovni.
 - Síň slávy: `GET /api/hall-of-fame` (jen s ověřeným e-mailem), jeden dotaz nejvýš za 60 s, nikdy účet ani e-mail. Okno se otevírá jen u **totemu**
-  (`fame_totem`, rekvizita mapy, právě jeden v každé oblasti `town`: `FAME_TOTEMS` v `tools/map-gen/src/totems.ts`, poslední krok generátoru), v herní nabídce není.
+  (`fame_totem`, rekvizita mapy, právě jeden v každé oblasti `town`: `FAME_TOTEMS` v `tools/map-gen/src/totems.ts`, na konci generátoru), v herní nabídce není.
   Je to věc klienta bez zprávy serveru: dosah, klávesa i zavření platí jako u rozhovoru (`fame/totem-visit.ts`), id výběru `−300 − index` nikdy nejde na server.
   Totem nikdy nebere klik ani `F` boji, kořisti, lidem a předmětům úkolů. Zapojení: `features/fame/feature.ts`,
   jmenovky jsou vrstva 3D světa `totems`.
 
-### Události (invaze a násobek XP)
+### Události (invaze, řetěz a násobek XP)
 
-Před změnou čti: ADR 0033, `docs/modules/events.md`, `client-events.md`; milník M5.1.
+Před změnou čti: ADR 0033, 0089 (řetěz), `docs/modules/events.md`, `client-events.md`; milníky M5.1 a R2 (§16–§22).
 
 - Nepovinná část obsahu `events` (`content/events.yaml`). Invaze: `announced` → `running` →
   `success|failure` → `ended`, výsledky `success|failure|stopped|aborted`; moby invaze nemají
@@ -832,7 +838,21 @@ sp, currency, items, itemsForfeited?, xpForfeited?}` vlastníkovi; `system_msg` 
   bez `by_level` stejná pro všechny; pásma hlídá `event-economy.test.ts`. XP přes `grantXp`, peníze a předmět
   přes InventoryService (důvod `event_reward`, klíč `event:<instance roomu>:<běh>:<postava>`
   v `loot_claim`), tedy **přesně jednou** i přes reconnect; nedoručená počká na další `self`.
-- Tabulky `event_run` (nejvýš jeden otevřený řádek na zónu a druh) a `event_request`.
+- Tabulky `event_run` (nejvýš jeden otevřený řádek na zónu a druh), `event_request` a `event_chain` (kde řetěz je).
+- **Řetěz událostí** (`events.chains`): graf kroků `douse` (uhasit), `hunt` (zahnat) a `defend` (ubránit); výhra i prohra vede na další krok, dozvuk (`aftermaths`), nebo jen pauzu.
+  Nový řetěz je jen YAML a texty, nový druh kroku je kód. Běží nejvýš jeden, i vedle invaze. Obsah: `event.foreign_fire` (od úrovně 15, sám) a `event.fire_drill` (jen příkazem).
+  - **Začíná přítomností** (`presence`: někdo od `min_level` je v oblasti `stay_s`), ne hodinami. Přijetí zakázky s cílem `event` zkrátí pauzu, postavě jednou za den.
+  - **Dá se zahrát sám:** počet tvorů roste s hráči do `scale.radius_m` (25 m) od středu značky kroku, proto značka nesmí zasahovat mezi obchodníky v osadě. Jeden uhašený oheň je
+    celý podíl. Prohraný krok platí 40 % (`failure_share`, `event_reward.partial`). Hlídá `chain.test.ts`, odměnu celého řetězu (≤ 8 % úrovně, ≤ 7 % zlaťáků) `event-economy.test.ts` v `tools/sim-runner`.
+  - Nosiči ohně `mob.raid_*` mají vlastní tlupu i jména a žádnou kořist, živých je nejvýš 12 (`max_alive`), mimo `MAX_ZONE_MOBS`.
+  - **Nejdřív zápis, pak odměna:** `events.chain_changed` s `awaited` → řádek `event_chain` → `events.chain_saved` → odměna a další krok, bez odpovědi po 10 s v paměti. Kdo spouští
+    simulaci bez serveru, musí odpovídat také. Řádky `event_run` druhu `chain` mají vždy `ends_at` = `started_at`, jinak by je starší server vzal za ruční násobek XP.
+  - Po restartu krok začne znovu, až je někdo v oblasti `presence` nebo na místě kroku, nejpozději za `resume.max_age_s`, jinak řetěz odpočívá; řetěz bez `presence` restart ukončí.
+    Zavřená zóna ho drží (`events.chain_hold`).
+  - S→C `event_state` druhu `chain` (`step`, `need`, `done`, `out`, `threat`) a `event_aftermath {id, aftermath | null, nameKey?, remainingMs?}`, oboje celé zóně. Oheň hasí `quest_use`.
+    Kdo se vrátí na své místo do 20 s, dostane u řetězu i konce. Klient po dalším `self` v téže místnosti události nejdřív zapomene (`sameRoomAgain`), konec něčeho neznámého je tichý.
+  - **Klient** (`features/event-chains`, `render/event-fires`, místa z `__EVENT_GUIDE__`): pruh kroku a invaze se dělí o výšku jednoho. Ohně a kouř vidí každý, pruh, hašení, značky a zvuky
+    jsou až od `min_level`. V boji vezme `F` jen oheň, u kterého postava stojí. Bez řetězu v obsahu nic z toho nevznikne. Pruh mluví o „skladu“ a „ohních“, jiný řetěz potřebuje vlastní slova.
 
 ### Údržba a telemetrie
 
@@ -969,7 +989,7 @@ M4.13, M4.14.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`, ADR 0055): WASD pohyb, `X` stop, `R` běh nebo chůze, `V` sednout,
-  `F` a mezerník sebrat, použít předmět úkolu, promluvit nebo číst u totemu (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
+  `F` a mezerník sebrat, použít předmět úkolu, uhasit oheň, promluvit nebo číst u totemu (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
   okno Postava, `I` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
   `Enter`, `NumpadEnter`) přiřadit nejdou. `Shift` = druhá stránka lišty, dokud je držený (`hotbar_page`, ADR 0055 dodatek).
   `Q`, `B`, `G`, `O`, `P`, `U` a `N` drž volné (klany).
@@ -1041,7 +1061,7 @@ M4.13, M4.14.
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
-  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`,
+  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__VOICE_CATALOG__`, `__TUTORIAL__`, `__EVENT_GUIDE__`,
   `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu, kolize a úkoly z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
@@ -1093,6 +1113,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - Kotvín (M6.3, ADR 0053, `client-town.md`, `client-town-life.md`): budovy, hradby a nábřeží staví procedurální
   stavebnice `render/town/` (jeden materiál, části města po 48 m), drobné rekvizity a světla `town-life.ts`;
   ostatní rekvizity dál `prop-layer.ts`, model bez kusu do 0,75 × `landmarkViewM` od kamery se nekreslí.
+- Vzduch dozvuku řetězu (`Atmosphere.setAir`, `render/atmosphere/air.ts`) mění jen mlhu, světlo a plameny, nikdy nepřidá světlo, síť ani volání kreslení; platí i na `low`.
 - Slaniska a Vraní útesy (M6.4): barvy a povrch kreslí `render/world/region-ground.ts`, vrak, solné pánve a čedič `render/town/{shipwreck,salt-works,basalt}.ts`.
   Podíl kraje nese vrchol (`terrainRegion`), vzdálená síť má tutéž kresbu zjednodušeně (`REGION_FAR_GLSL`): měň obojí. Shader pozná sůl a čedič podle barvy vrcholu: po změně `REGION_COLORS` ověř prahy (`region-ground.test.ts`). Trup vraku v klientovi a `WRECK_HULL` v map-gen musí souhlasit.
 - Ladění: `?debug=render` (`globalThis.__ronnageRender`), režim fotografie bez sítě
@@ -1115,7 +1136,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   1 490 mobů na zónu** (`MAX_ZONE_MOBS`, dnes 1 488 i se dvěma doupaty, z toho 438 na pobřeží, další až po změření tiku); skupiny po 6–8, okraje dvou skupin ≥ 12 m od sebe; hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts` a `coast-regions.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - **Lidé stojí u svého domu nebo věci, ne na hromadě** (ADR 0085): dva stojící aspoň 8 m od sebe, k obchodníkovi od kamene nebo návratu nejvýš 60 m chůze (`town-people.test.ts`),
-  štít obchodu jde za nimi. Stráže (role `guard`) jen mluví, nebojují a žádný text to nesmí slibovat. Kde kdo stojí, říkají i čísla v `tools/e2e` a pár textů.
+  štít obchodu jde za nimi. Vozy skladu u západní brány tábora U Hlásky staví `camp-store.ts` jako úplně poslední krok generátoru mapy. Stráže (role `guard`) jen mluví, nebojují a žádný text to nesmí slibovat. Kde kdo stojí, říkají i čísla v `tools/e2e` a pár textů.
 - Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
   40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,
   `scarf`, `bun`), promluva ≤ 240 znaků, volba `end` bez podmínky. Kusy `glade`, `ridge`,
@@ -1125,7 +1146,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   `look` (oblečení), `visual` (věc do ruky), `classes`, `req_level`, `stats`, `use`.
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Odmítá i `<…>` v textu (klient by místo něj ukázal klíč). Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
-- Popeláři a 7. kapitola jsou v `cs.ashfolk.yaml` (`ashfolk-i18n-keys.ts`). Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
+- Popeláři a 7. kapitola jsou v `cs.ashfolk.yaml` (`ashfolk-i18n-keys.ts`), řetěz „Cizí oheň“ v `cs.foreign-fire.yaml`, slova klienta k řetězu v `cs.event-chain.yaml` (`event-chain-i18n-keys.ts`). Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
 - Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
   `ui.<oblast>.*`, chyby `error.*`, oznámení `notice.*` a `system.*`.
 - Testy nad skutečnou mapou čtou `content/dist`, proto před nimi spusť `pnpm content:build`.
@@ -1168,8 +1189,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0019`
-  starší server snese beze změny. `0018` a `0019` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0020`
+  starší server snese beze změny. `0018` až `0020` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
 
 ## Workflow
 

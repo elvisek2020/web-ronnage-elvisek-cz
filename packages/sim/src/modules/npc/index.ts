@@ -16,6 +16,7 @@ import type { GameModule } from '../../core';
 import './events';
 import { cancelCommand, chooseCommand, closeCommand, interactCommand } from './commands';
 import { NpcApproach, NpcSession } from './components';
+import { subscribeChainFacts } from './chain-facts';
 import { subscribeNpc } from './subscriptions';
 import { approachSystem, leashSystem } from './systems';
 import { subscribeWalkers, walkSystem, worldClockCommand } from './walk-system';
@@ -77,6 +78,7 @@ export const npcModule: GameModule = {
   systems: [approachSystem, leashSystem, walkSystem],
   subscribe(bus, ctx) {
     subscribeNpc(bus, ctx);
+    subscribeChainFacts(bus, ctx);
     subscribeWalkers(bus, ctx);
   },
 };

@@ -252,9 +252,9 @@ export interface ServerMetrics {
   /** `hotbar_set` requests; result: ok | HOTBAR_REJECT_REASONS */
   readonly hotbarSets: Counter<'result'>;
   // --- M5.1: events lite (ADR 0033, docs/milestones/M5.1.md §7) ---
-  /** Invasions started; event: content id, source: schedule | gm | cli */
+  /** Invasions and steps of chains started; event: content id, source: schedule | gm | cli, a chain also presence | chain | restart */
   readonly eventsStarted: Counter<'event' | 'source'>;
-  /** Invasions ended; event: content id, outcome: EVENT_OUTCOMES */
+  /** Invasions and steps of chains ended; event: content id, outcome: EVENT_OUTCOMES */
   readonly eventsEnded: Counter<'event' | 'outcome'>;
   /**
    * Invasion rewards; result: delivered | items_forfeited | inventory_failed | xp_forfeited (the
@@ -265,6 +265,12 @@ export interface ServerMetrics {
   readonly eventMobsAlive: Gauge<'zone'>;
   /** Effective XP factor of a zone (1 = no boost). */
   readonly xpBoostFactor: Gauge<'zone'>;
+  /** R2.3: steps of chains that ended; chain and step: content ids, outcome: EVENT_OUTCOMES */
+  readonly eventChainSteps: Counter<'chain' | 'step' | 'outcome'>;
+  /** R2.3: writes of `event_chain`; result: saved | failed | timeout (the step went on without the answer) */
+  readonly eventChainSaves: Counter<'result'>;
+  /** R2.3: 1 while the aftermath of a chain lasts */
+  readonly eventAftermath: Gauge<'chain' | 'aftermath'>;
   /** `events` CLI requests applied by the server; action: start | stop | xp, result: EventRequestResult */
   readonly eventRequests: Counter<'action' | 'result'>;
   /** M6.2: waystones, discoveries, respawn points, dormancy, A* windows (world-metrics.ts). */
@@ -815,6 +821,24 @@ export function createMetrics(): ServerMetrics {
       help: 'Effective XP factor of a zone, 1 = no boost (M5.1)',
       labelNames: ['zone'],
       registers,
+    }),
+    eventChainSteps: new Counter({
+      name: 'ronnage_event_chain_steps_total',
+      help: 'Steps of event chains that ended by chain, step and outcome (R2.3)',
+      labelNames: ['chain', 'step', 'outcome'],
+      registers: [registry],
+    }),
+    eventChainSaves: new Counter({
+      name: 'ronnage_event_chain_saves_total',
+      help: 'Writes of the state of event chains by result (R2.3)',
+      labelNames: ['result'],
+      registers: [registry],
+    }),
+    eventAftermath: new Gauge({
+      name: 'ronnage_event_aftermath',
+      help: '1 while the aftermath of an event chain lasts (R2.3)',
+      labelNames: ['chain', 'aftermath'],
+      registers: [registry],
     }),
     eventRequests: new Counter({
       name: 'ronnage_event_requests_total',

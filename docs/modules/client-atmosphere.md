@@ -179,6 +179,13 @@ strany drží ~15 % albeda.
 M6.3: záře spritu končí na okraji nulou (kolem blízké lampy byl vidět kroužek). Lampy Kotvína, odlesky na
 vodě a maják popisuje [client-town-life.md](client-town-life.md).
 
+## Vzduch dozvuku (R2.3)
+
+`Atmosphere.setAir(airs, now)` (`air.ts`) položí přes počasí vzduch, který po události zůstal nad jejími místy: `calm` (tichá noc: čistý vzduch, popelavá bouře se utiší, ohně
+táborů hoří nízko) a `smoke` (dusno: hustá hnědá mlha, míň světla, kouř při zemi). Jsou to jen čísla nad tím, co se kreslí stejně: **žádné světlo, síť ani volání kreslení navíc**, proto
+funguje i na `low`; kouř při zemi (částice `mist`) potřebuje předvolbu s částicemi. Uvnitř místa platí celý, do 70 m za okrajem slábne, přichází a odchází během několika vteřin;
+`now` = je tak hned (kdo teprve přišel); hned je i po skoku pohledu nad `RELOCATE_M` (první pohled do světa, cestovní kámen). Nízké ohně: uniforma `uFires` pro plameny rekvizit a `quietenLights` pro noční světla uvnitř míst. Volá ho vrstva `render/event-fires`.
+
 ## Probuzení cestovního kamene
 
 `Atmosphere.playAwakening(x, y, z, holdAtS?)` přehraje 3,6 s dlouhý tyrkysový záblesk: sloup

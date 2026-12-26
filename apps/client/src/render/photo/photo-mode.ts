@@ -13,10 +13,12 @@ import { createWorldAtlas } from '../../ui/atlas';
 import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
 import { WalkerStore, walksOf } from '../../npc/walkers';
 import { bakedWorldGuide, zoneGuideOf } from '../../world-guide';
+import type { StepNow } from '../../events/step-now';
 import type { PlayerSnapshot } from '../../net';
 import type { OpenQuestObject } from '../../quests/contracts';
 import { setSharedTextureMaxPx } from '../assets/asset-registry';
 import { renderCatalog } from '../assets/catalog';
+import { EventFires } from '../event-fires';
 import { CameraRig, yawOfLookHeading } from '../camera-rig';
 import { setFreeGround } from '../figures/free-ground';
 import { MobFigures } from '../mobs';
@@ -45,6 +47,8 @@ const FROZEN_FIGURE_DT_S = 1 / 60;
 const FIGURE_ID = 1;
 /** The animation rate and the shadows of a crowd are shared out as often as in the game (s). */
 const LOD_INTERVAL_S = 0.25;
+/** The air of an aftermath lies this far around the point the camera looks at (m). */
+const PHOTO_AIR_M = 60;
 
 export interface PhotoModeOptions {
   readonly container: HTMLElement;
@@ -126,6 +130,26 @@ function withQuestPoint(params: PhotoParams, object: OpenQuestObject | null): Ph
     look: own('look', params.look, 225),
     tilt: own('tilt', params.tilt, 32),
     dist: own('dist', params.dist, 11),
+  };
+}
+
+/** R2.3: a step with these fires, for nobody to put out. */
+function pretendedStep(points: PhotoParams['fires']): StepNow {
+  const place = { x: 0, z: 0, radius: 1 };
+  return {
+    chain: {
+      id: 'event.photo',
+      nameKey: '',
+      zone: PHOTO_ZONE_ID,
+      minLevel: 1,
+      steps: [],
+      aftermaths: [],
+    },
+    step: { id: 'photo', kind: 'douse', nameKey: '', place },
+    running: true,
+    open: true,
+    mine: true,
+    fires: points.map((point, index) => ({ ...point, index })),
   };
 }
 
@@ -271,6 +295,22 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     : null;
   if (quest) questObjects?.setObjects([quest]);
 
+  // R2.3: fires of an event that burn since long ago, and the air of an aftermath.
+  const fires =
+    params.fires.length > 0
+      ? new EventFires(
+          { scene: world.scene, t, container, quality: () => quality },
+          { label: '', atHand: () => null, busy: () => false, calm: false },
+        )
+      : null;
+  fires?.setStep(pretendedStep(params.fires), true);
+  if (params.air) {
+    atmosphere.setAir(
+      [{ look: params.air, places: [{ x: params.x, z: params.z, radius: PHOTO_AIR_M }] }],
+      true,
+    );
+  }
+
   let sceneReady = false;
   const readiness = new PhotoReadinessTracker();
   const fps = new FpsWindow();
@@ -346,6 +386,10 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         sceneReady ? lookAt : null,
         () => null,
       );
+      const nowMs = performance.now();
+      const heightAt = (x: number, z: number) => world.heightAt(x, z);
+      if (sceneReady)
+        fires?.update({ dtS, nowMs, heightAt, self: null, focus: lookAt, keyText: () => null });
       folk?.update(
         dtS,
         performance.now(),
@@ -385,6 +429,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   const zoneCollision = zoneScene ? await loadMapCollision(zoneScene.id).catch(() => null) : null;
   // The world scene hands the zone's biome grid to the atmosphere itself (region moods).
   world.setZoneScene(zoneScene, zoneCollision);
+  fires?.setScene();
   setFreeGround(zoneCollision);
   folk?.setProps(zoneScene?.props ?? []);
   people?.setCollisionGrid(zoneCollision);

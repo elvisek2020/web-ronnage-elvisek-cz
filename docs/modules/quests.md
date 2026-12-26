@@ -16,7 +16,7 @@ Bez části obsahu `quests` nedělá nic a každý hráčský příkaz vrátí `
 ## Závislosti
 
 - `dependsOn`: `presence`, `spatial`, `vitals`, `progression`, `inventory`, `spawn`, `loot`, `discovery`,
-  `travel`, `movement`, `combat`, `skills`, `rest`, `gm`, `npc`. **`npc` ani `loot` modul `quests`
+  `travel`, `movement`, `combat`, `skills`, `rest`, `gm`, `npc`, `events` (R2.3). **`npc` ani `loot` modul `quests`
   neimportují:** podmínky rozhovorů dostává `npc` přes `registerDialogueFacts`, zabití chodí událostí
   `loot.kill_shares`.
 - Obsah: `content.quests` (nepovinný, čte se z kontextu), `zones`, `items`, `balance.world`.
@@ -65,6 +65,7 @@ Důvěryhodné příkazy (`actor: null`, jinak `forbidden`):
 | `visit`    | `quests.scan`: živá postava v obdélníku oblasti (všechny oblasti, ne jen první shoda)                                                                                                               |
 | `waystone` | `quests.scan`: postava kámen zná, i když ho našla dávno                                                                                                                                             |
 | `use`      | doběhlé sesílání u předmětu; každý bod se počítá jednou                                                                                                                                             |
+| `event`    | R2.3 `events.rewards_planned`: oprávněná postava, která je na konci nájezdu nebo kroku řetězu ve hře (`step`, `outcome`), [events.md](events.md#řetěz-r23)                                          |
 | `deliver`  | nikam se neukládá, čte se z batohu při odevzdání                                                                                                                                                    |
 
 Kroky jdou po sobě, cíle uvnitř kroku v libovolném pořadí. Po přijetí, po každé změně kroku a po
@@ -73,6 +74,10 @@ se počítají ihned, takže se může zavřít i několik kroků najednou. Zabi
 nepřenášejí.
 
 Zabití v super režimu (M4.15) se počítá do úkolů i do zakázek (do 23. 12. 2026 jen do úkolů).
+
+**Věc kroku řetězu** (R2.3): `quests.use` zná i předměty, které patří běžící události (`isEventObject`, `eventObjectFor` z modulu `events`). Úkol ani otevřený deník
+nepotřebují, délku a dosah mají vlastní, bod je po použití pryč pro všechny a kdo u něj pracoval také, je hotový s ním. Konec kroku sesílání zruší (`cancelled`).
+Přijetí úkolu s cílem `event` zkrátí pauzu řetězu (`hastenChain`).
 
 **Sesílání u předmětu** (`use_s`) nejdřív zastaví cestu, řízení a auto-útok a tiše zruší přibližování ke kořisti
 nebo k osobě. Přeruší ho pohyb a stop (`moved`), útok, dovednost a cestování (`action`), zásah i minutý

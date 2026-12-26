@@ -6,22 +6,32 @@
  */
 import {
   XP_BOOST_EVENT_ID,
+  parseEventAftermath,
   parseEventProgress,
   parseEventReward,
   parseEventState,
+  type EventAftermathMessage,
   type EventProgressMessage,
   type EventRewardMessage,
   type EventStateMessage,
 } from '@ronnage/protocol';
 
 /**
- * A valid `event_state`, or null. An invasion never carries an XP factor; an active XP boost
+ * A valid `event_state`, or null. An invasion and a chain never carry an XP factor, only a chain has a step; an active XP boost
  * (`running`) must carry its factor, and the boost's id is always `xp_boost`. A wave above the
  * total is malformed.
  */
 export function toEventState(value: unknown): EventStateMessage | null {
   const message = parseEventState(value);
   if (!message) return null;
+  const { step, need, done, out, threat } = message;
+  if (message.kind === 'chain') {
+    // R2.3: the client looks the step up in its guide, a state without one says nothing.
+    if (step === undefined) return null;
+    if (need !== undefined && done !== undefined && done > need) return null;
+  } else if ([step, need, done, out, threat].some((field) => field !== undefined)) {
+    return null;
+  }
   if (message.kind === 'xp_boost') {
     if (message.id !== XP_BOOST_EVENT_ID) return null;
     if (message.phase !== 'running' && message.phase !== 'ended') return null;
@@ -38,6 +48,13 @@ export function toEventState(value: unknown): EventStateMessage | null {
 /** A valid `event_progress` (share 0..1), or null. */
 export function toEventProgress(value: unknown): EventProgressMessage | null {
   return parseEventProgress(value);
+}
+
+/** A valid `event_aftermath`, or null: one that lasts must say its name and how long (R2.3). */
+export function toEventAftermath(value: unknown): EventAftermathMessage | null {
+  const message = parseEventAftermath(value);
+  if (!message || message.aftermath === null) return message;
+  return message.nameKey === undefined || message.remainingMs === undefined ? null : message;
 }
 
 /** A valid `event_reward`, or null. */

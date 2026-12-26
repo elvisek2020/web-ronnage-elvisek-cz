@@ -20,7 +20,9 @@ export const useSystem: SystemDef = {
   ...QUESTS_SYSTEMS.use,
   run(ctx) {
     for (const entity of ctx.world.query(QuestUse)) {
-      if (ctx.world.require(entity, QuestUse).endsMs <= ctx.clock.nowMs) completeUse(ctx, entity);
+      // R2.3: gone when somebody else finished the same point of an event a moment ago.
+      const use = ctx.world.get(entity, QuestUse);
+      if (use && use.endsMs <= ctx.clock.nowMs) completeUse(ctx, entity);
     }
   },
 };

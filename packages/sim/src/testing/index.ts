@@ -648,3 +648,19 @@ export {
   testQuestsContent,
   withTestQuests,
 } from './quest-fixture';
+// R2.3: a chain of events with a step of every kind.
+export {
+  TEST_CHAIN_BAND,
+  TEST_CHAIN_CAMPER,
+  TEST_CHAIN_DRILL_ID,
+  TEST_CHAIN_FIRE,
+  TEST_CHAIN_GUARD,
+  TEST_CHAIN_ID,
+  TEST_CHAIN_LEVEL,
+  TEST_CHAIN_MASTER,
+  testChain,
+  testChainDrill,
+  testChainPlaces,
+  withTestChain,
+  type TestChainOptions,
+} from './chain-fixture';

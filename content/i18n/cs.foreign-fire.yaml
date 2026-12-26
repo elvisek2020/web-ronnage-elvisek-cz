@@ -1,0 +1,61 @@
+# R2.3 (docs/milestones/R2.md §20.2): the chain of events „Cizí oheň“, its people, contracts and ember. The loader merges this file with
+# cs.yaml. Informal, gender-neutral. Popeláři run away, nobody dies in any of these texts. What the banner says belongs to the
+# picture lane (cs.event-chain.yaml); the words of the zone (`notice`) have no parameters.
+
+event.foreign_fire:
+  name: Cizí oheň
+  smoke:
+    name: Kouř nad cestou
+    notice: Nad cestou ze Sedla do Tábora u Hlásky stoupá kouř. Někdo tam nosí oheň.
+  trail:
+    name: Po stopě
+    notice: Popelmistr prchá podél útesu Hlásky k Ležení pod ní.
+  store:
+    name: Hořící sklad
+    notice: Popeláři jdou na Tábor u Hlásky! Míří k západní bráně, za ní stojí vozy se zásobami.
+  quiet_night:
+    name: Tichá noc
+    notice: V pustině je ticho. Dnes nikdo nepřikládá.
+  smother:
+    name: Dusno
+    notice: Kolem Tábora u Hlásky se drží kouř při zemi. Popeláři jsou všude kolem cest.
+event.fire_drill:
+  name: Cvičný oheň
+  spark:
+    name: Oheň u brány
+    notice: 'Cvičení: před západní bránou Tábora u Hlásky hoří jeden oheň.'
+
+# Those who carry the fire. Own names: they are not the people of the camps, and no contract for the camps counts them.
+mob.raid_stoker.name: Nosič ohně
+mob.raid_shieldbearer.name: Ochránce ohně
+mob.raid_brander.name: Podpalačka
+mob.raid_master.name: Popelmistr na útěku
+
+item.turquoise_ember.name: Tyrkysový uhlík
+
+contract.foreign_fire:
+  name: Cizí oheň
+  summary: Nosí oheň k cestám, prý tím lidem pomáhají. Uhas ho. Když zrovna nehoří, počkej chvíli v Popelavé pustině. Počítá se i snaha.
+  obj:
+    a: Pomoz proti Cizímu ohni, i když se nepovede
+contract.quiet_the_camps:
+  name: Klid v ležení
+  summary: Kdo přijde o šátek, jde aspoň na jednu noc domů. Zažeň jich pár přímo od ohnišť.
+  obj:
+    a: Zažeň Popeláře v jejich leženích
+
+# People of the camp while it burns and afterwards (`when: event` in their dialogues). None of these lines has a recording. The
+# chain is for level 15, chapter 7 for level 20: until `quest.cold_footprints` Drahomíra does not know who these people are.
+npc_text.soldier_bela.smoke: Vidíš ten kouř na severu? Tohle nejsou jiskry od nás. Ty naše se hlásí předem a jednotlivě. Na tyhle nestačí dupnout, vem to rovnou od ohně k ohni.
+npc_text.soldier_hanus.trail: Běžel tudy. Zrovna jsem měl hlídku. Vem to za ním severem, těsně podél útesu Hlásky, dole ti cestu zkazí psi. Já bych šel taky, ale mám hlídku pořád.
+npc_text.alchemist_oldrich.store: Moje vozy! Tedy, naše vozy. Stojí hned za západní bránou a je v nich všechno, co hoří. Vím to přesně, skládal jsem je já.
+npc_text.warden_drahomira:
+  store: Všichni k západní bráně! S pochodní mi nikdo ke skladu nepůjde. Kdo jsou a co jim ty vozy udělaly, se zeptáme, až bude po všem.
+  quiet_night: V pustině je ticho a nic nehoří, kde nemá. Vyspat se. To je rozkaz. Hanuš se hned přihlásil, že ho splní za dva.
+npc_text.runaway_blanka:
+  smother: Dneska je jich víc. Mně by poznali. Zůstanu tady. A ty se drž na cestě, oni chodí vedle ní, aby neviděli, kam vede.
+  quiet_night: Slyšíš? Nikdo nepřikládá. Za tři zimy jsem takové ticho neslyšela. Trochu se ho bojím a trochu si ho schovávám.
+npc_text.hermit_ignac:
+  fire: Zase nesou žár někam, kde ho nikdo nechce. Poznám to po čichu, nosil jsem ho dost dlouho. Zažeň je a uhas to. A buď na ně hodnější než oni na sebe.
+  q_ember: K čemu je tyrkysový uhlík?
+  a_ember: Zbyl po světle, které nahoře hořelo naposledy. Nepálí, nesvítí a obchodníci ti za něj nic nedají. Schovej si je. Přijde na ně čas. Kdyby už přišel, řekl bych ti to.

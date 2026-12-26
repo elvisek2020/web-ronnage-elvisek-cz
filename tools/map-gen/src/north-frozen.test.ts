@@ -24,11 +24,13 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * west. `ground`: 543 m² of trodden ash around the fires. `blocked`: 397 cells close under tents, fires, goods, windbreaks and the
  * two piers, 40 open where ten trunks went, 4 close under one that grew where the boars had lived; all within 20 m of a fire,
  * 11 m of the arch or 18 m of the two places of the boars (./join.test.ts asks for exactly that). Heights and biomes unchanged.
+ * R2.3 (./camp-store.ts): `blocked`: 39 cells close under the wagons and goods at the west gate of the camp U Hlásky; with them open it
+ * is the block of R2.2 again (./totems.test.ts). Ground, heights and biomes unchanged.
  */
 const NORTH_SHA256 = {
   ground: '26596153ee6ac43eeda3d264fda2aa515536e6e0dff3e3a5500c319fe093bbf4',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '8299ed7175e2269d6faa5e7a43d45a582f068f429ba8d5072d178299be40ffb5',
+  blocked: 'f6faa0efdad4211d74687d23b39607761e74ea79ffc0eeaeedb1616ecbc87a1b',
   heights: '4837a7b2b7d180ec42a1a4eabfceae2515eb3b4144770fa4ab866d5727c4de52',
 } as const;
 

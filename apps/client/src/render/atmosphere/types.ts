@@ -14,6 +14,7 @@ import type {
 } from '@ronnage/content-schema';
 import type { Color, DirectionalLight, Scene, Vector2, Vector3 } from 'three';
 import type { RenderQuality } from '../render-quality';
+import type { Air } from './air';
 import type { ParticleMask } from './particles';
 import type { PostLook } from './post';
 
@@ -63,6 +64,8 @@ export interface AtmosphereUniforms {
   readonly uSkyZenith: SharedUniform<Color>;
   readonly uSkyHorizon: SharedUniform<Color>;
   readonly uSkyGlow: SharedUniform<Color>;
+  /** R2.3: how high open fires burn, 1 = as always (`setAir`). */
+  readonly uFires: SharedUniform<number>;
 }
 
 /** What the atmosphere is showing right now (debug overlay, photo mode, tests). */
@@ -100,6 +103,11 @@ export interface Atmosphere {
   setTimeOverride(timeOfDay: number | null): void;
   /** Photo mode / dev: fixed weather, null = deterministic schedule. */
   setWeatherOverride(weather: WeatherKind | null): void;
+  /**
+   * R2.3: how the air lies over places while the aftermath of an event lasts (`air.ts`); empty = as always. It comes and goes
+   * softly; `now` = it was there before the character came.
+   */
+  setAir(airs: readonly Air[], now?: boolean): void;
   /** The current state (cheap; no allocation in the hot path is required of callers). */
   state(): AtmosphereState;
   /**

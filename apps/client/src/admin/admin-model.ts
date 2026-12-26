@@ -363,6 +363,11 @@ export function invasionsOf(catalog: AdminCatalog | null): AdminCatalog['invasio
   return catalog?.invasions ?? [];
 }
 
+/** R2.3: the chains of events, started and stopped by the same commands. */
+export function chainsOf(catalog: AdminCatalog | null): AdminCatalog['chains'] {
+  return catalog?.chains ?? [];
+}
+
 // --- command queue and pending results ------------------------------------------------------
 
 /**

@@ -28,6 +28,7 @@ const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   discovery_found: true,
   effects: true,
   error: true,
+  event_aftermath: true,
   event_progress: true,
   event_reward: true,
   event_state: true,

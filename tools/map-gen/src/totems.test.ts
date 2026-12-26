@@ -101,10 +101,11 @@ describe('totems of the hall of fame', () => {
   });
 
   it('change nothing else of the old land: with their cells open it is the one of release 20261224.0700 and the camps of R2.2', () => {
-    const { canvas, north, totems } = generated;
+    const { canvas, north, totems, campStore } = generated;
     const blocked = north.blocked.slice();
-    for (const totem of totems)
-      for (const index of solidCells({ canvas }, totem))
+    // The wagons of R2.3 (./camp-store) came the same way and are opened with them.
+    for (const prop of [...totems, ...campStore])
+      for (const index of solidCells({ canvas }, prop))
         if (index < blocked.length) blocked[index] = 0;
     // 7065ca17… until R2.2, whose camps and arch changed 441 cells (./north-frozen.test.ts says which).
     expect(createHash('sha256').update(blocked).digest('hex')).toBe(

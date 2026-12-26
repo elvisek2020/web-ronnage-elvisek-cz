@@ -259,7 +259,13 @@ describe('parseChatInput: /gm event (M5.1)', () => {
 
   it('stops the running event', () => {
     expect(parse('/gm event stop')).toEqual({ kind: 'gm', payload: { cmd: 'event_stop' } });
-    expect(parse('/gm event stop now')).toEqual(usage('stop'));
+    // R2.3: with an id that one.
+    expect(parse('/gm event stop foreign_fire')).toEqual({
+      kind: 'gm',
+      payload: { cmd: 'event_stop', eventId: 'event.foreign_fire' },
+    });
+    expect(parse('/gm event stop a b')).toEqual(usage('stop'));
+    expect(parse('/gm event stop nájezd')).toEqual(usage('stop'));
   });
 
   it('sets the XP factor with a comma or a dot, or switches it off', () => {

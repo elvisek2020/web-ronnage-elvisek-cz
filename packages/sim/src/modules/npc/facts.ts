@@ -30,6 +30,7 @@ export function dialogueFactsOf(ctx: SimContext, entity: EntityId, npcId: string
         ? session.firstVisit === true
         : !player || !state.met.get(player.characterId)?.has(npcId),
     ...(atStop !== undefined && { atStop }),
+    ...(state.events.size > 0 && { events: state.events }),
   };
   for (const provider of state.providers) facts = { ...facts, ...provider(ctx, entity, npcId) };
   return facts;

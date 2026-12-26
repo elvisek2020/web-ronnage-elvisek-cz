@@ -93,6 +93,191 @@ invasions:
       item_chance: 0
       items: []
 
+# R2.3 "Cizí oheň" (docs/milestones/R2.md §20.2, docs/modules/events.md "Řetěz", ADR 0089): what the Popeláři do and what stays after
+# them. It starts by itself when somebody of the level has been in the waste for two minutes, and can be played alone.
+chains:
+  - id: event.foreign_fire
+    name_key: event.foreign_fire.name
+    zone: zone.greenhollow
+    start: smoke
+    presence: { area: ash_waste, stay_s: 120 }
+    min_level: 15
+    pause_s: 5400
+    # The contract of Ignác (quests/foreign_fire.yaml) is no wait of an hour and a half.
+    contract_pause_s: 300
+    resume: { announce_s: 60, max_age_s: 1800 }
+    result_s: 20
+    max_alive: 12
+    # One more fighter brings 70 % of the creatures of one, the sixth and everybody after him none. Whoever stands in the circle of
+    # a step counts, whoever trades or rests in the camp U Hlásky does not: one alone would never hold the store for them.
+    scale: { per_fighter: 0.7, max_fighters: 5, radius_m: 25 }
+    contribution:
+      heal_weight: 1
+      first_hit_points: 6
+      support_points: 8
+      # One fire is a full part: whoever douses while the others fight does not go home with nothing.
+      object_points: 20
+    failure_share: 0.4
+    steps:
+      # Three fires west of the trade road, 20 m and more apart: whoever stands at one has not woken the guards of the next.
+      smoke:
+        kind: douse
+        name_key: event.foreign_fire.smoke.name
+        notice_key: event.foreign_fire.smoke.notice
+        # After a restart a step waits for somebody of the level in the area of `presence` or in the circle of its own place.
+        place: { center: { x: 801, z: 659 }, radius: 19 }
+        announce_s: 60
+        duration_s: 360
+        object:
+          id: foreign_fire
+          model: foreign_fire
+          points: [{ x: 818, z: 652 }, { x: 785, z: 653 }, { x: 801, z: 672 }]
+          use_s: 3
+          use_radius_m: 3
+        guards:
+          radius: 2
+          mobs: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }]
+        # The last fire is not free either.
+        relief:
+          after: 2
+          mobs: [{ mob: mob.raid_shieldbearer, count: 1 }]
+        on_success: { step: trail }
+        on_failure: { step: store }
+        # Every step pays the same: 2.5 % of a level and about 2.5 % of what it earns by hunting; the whole chain stays under 8 %
+        # and 7 % (tools/sim-runner event-economy.test.ts).
+        reward: &step_reward
+          min_share: 0.02
+          threshold_cap: 20
+          hold_s: 600
+          by_level:
+            xp_share: 0.025
+            min_xp: 30
+            sp_per_xp: 0.08
+            gold:
+              [5, 6, 7, 10, 13, 18, 24, 30, 37, 47, 60, 72, 85, 97, 115, 140, 172, 200, 220, 220]
+          # Not used while by_level is set (required by the schema).
+          xp: 0
+          sp: 0
+          currency: 0
+          item_chance: 0.5
+          items:
+            - { item: item.grand_healing_draught, weight: 3, qty: 1 }
+            - { item: item.grand_mana_tonic, weight: 2, qty: 1 }
+      # On the north-eastern edge of Ležení pod Hláskou, under the cliff: its people stay where they always are and hear nothing of this
+      # fight, and the way from the smoke leads along the cliff, not through the hounds of `ash_watch`.
+      trail:
+        kind: hunt
+        name_key: event.foreign_fire.trail.name
+        notice_key: event.foreign_fire.trail.notice
+        place: { center: { x: 692, z: 647 }, radius: 7 }
+        announce_s: 60
+        duration_s: 480
+        target: mob.raid_master
+        companions: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }]
+        spawn: { center: { x: 694, z: 643 }, radius: 3 }
+        on_success: { aftermath: quiet_night }
+        on_failure: {}
+        reward: *step_reward
+      # Down from the smoke along the road to the west gate of the camp U Hlásky, where the wagons of the store stand.
+      store:
+        kind: defend
+        name_key: event.foreign_fire.store.name
+        notice_key: event.foreign_fire.store.notice
+        # The ground before the gate, so that nobody inside is counted (`scale.radius_m`).
+        place: { center: { x: 800, z: 736 }, radius: 20 }
+        announce_s: 60
+        duration_s: 360
+        target: { x: 814, z: 742 }
+        spawn: { center: { x: 801, z: 700 }, radius: 3 }
+        # Counts are rounded up group by group: few groups keep a party of three from meeting as many as three alone would.
+        waves:
+          - mobs: [{ mob: mob.raid_stoker, count: 2 }]
+          - mobs: [{ mob: mob.raid_brander, count: 2 }]
+          - mobs: [{ mob: mob.raid_stoker, count: 2 }, { mob: mob.raid_shieldbearer, count: 1 }]
+        wave_gap_s: 10
+        wave_interval_s: 100
+        breach: { mobs: 3, radius_m: 6, hold_s: 30 }
+        on_success: { step: trail }
+        on_failure: { aftermath: smother }
+        reward: *step_reward
+    aftermaths:
+      # In the camps only every second one comes back.
+      quiet_night:
+        name_key: event.foreign_fire.quiet_night.name
+        notice_key: event.foreign_fire.quiet_night.notice
+        duration_s: 2700
+        look: calm
+        places:
+          - { center: { x: 672, z: 656 }, radius: 30 }
+          - { center: { x: 660, z: 983 }, radius: 25 }
+          - { center: { x: 948, z: 1004 }, radius: 25 }
+        respawn: { band: ash_people, keep_every: 2 }
+      # A pair beside every road into the camp, out of sight of whoever stays on the road. Nothing closes, nothing gets dearer.
+      smother:
+        name_key: event.foreign_fire.smother.name
+        notice_key: event.foreign_fire.smother.notice
+        duration_s: 1800
+        look: smoke
+        places: [{ center: { x: 822, z: 740 }, radius: 70 }]
+        patrols:
+          - {
+              mobs: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }],
+              spawn: { center: { x: 857, z: 704 }, radius: 2 },
+            }
+          - {
+              mobs: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }],
+              spawn: { center: { x: 800, z: 777 }, radius: 2 },
+            }
+          - {
+              mobs: [{ mob: mob.raid_stoker, count: 1 }, { mob: mob.raid_brander, count: 1 }],
+              spawn: { center: { x: 868, z: 780 }, radius: 2 },
+            }
+
+  # "Cvičný oheň": one fire before the west gate of the camp U Hlásky with one whelp, for the staff, the E2E scenario `chain` and smoke
+  # tests on a live server. It never starts by itself; rewards are symbolic.
+  - id: event.fire_drill
+    name_key: event.fire_drill.name
+    zone: zone.greenhollow
+    start: spark
+    min_level: 1
+    pause_s: 60
+    contract_pause_s: 60
+    resume: { announce_s: 5, max_age_s: 60 }
+    result_s: 5
+    max_alive: 2
+    scale: { per_fighter: 0, max_fighters: 1, radius_m: 30 }
+    contribution: { heal_weight: 1, object_points: 20 }
+    failure_share: 0.4
+    steps:
+      spark:
+        kind: douse
+        name_key: event.fire_drill.spark.name
+        notice_key: event.fire_drill.spark.notice
+        place: { center: { x: 804, z: 734 }, radius: 10 }
+        announce_s: 5
+        duration_s: 180
+        object:
+          {
+            id: drill_fire,
+            model: foreign_fire,
+            points: [{ x: 804, z: 734 }],
+            use_s: 3,
+            use_radius_m: 3,
+          }
+        guards: { mobs: [{ mob: mob.ashen_whelp, count: 1 }], radius: 2 }
+        on_success: {}
+        on_failure: {}
+        reward:
+          {
+            min_share: 0.02,
+            threshold_cap: 20,
+            hold_s: 120,
+            xp: 50,
+            sp: 5,
+            currency: 20,
+            item_chance: 0,
+          }
+
 xp_boost:
   # Highest factor of a window, a GM (`/gm event xp`) or the CLI (`events xp`).
   max_factor: 3

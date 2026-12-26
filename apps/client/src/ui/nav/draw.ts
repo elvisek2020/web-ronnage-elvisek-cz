@@ -4,6 +4,7 @@
  * by the device pixel ratio).
  */
 import type { MarkStyle } from './marks';
+import { drawEventMark, drawFireMark } from './event-draw';
 import { drawQuestMark } from './quest-draw';
 import { drawRoleMark } from './role-icons';
 import { drawTotemMark } from './totem-mark';
@@ -66,6 +67,14 @@ export function drawMark(
   }
   if (style.shape === 'rare') {
     drawRareMark(ctx, x, y, size * 1.9, style.color);
+    return;
+  }
+  if (style.shape === 'event') {
+    drawEventMark(ctx, x, y, size * 2.1, style.color);
+    return;
+  }
+  if (style.shape === 'fire') {
+    drawFireMark(ctx, x, y, size * 1.5, style.color);
     return;
   }
   ctx.save();

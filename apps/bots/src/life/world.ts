@@ -25,7 +25,7 @@ import {
   shopWorldOf,
 } from '@ronnage/loadtest/kit';
 import { areaAt } from '@ronnage/shared';
-import { creaturePeopleOf, withoutCreaturePeople, withoutRareHunts } from '../rare';
+import { creaturePeopleOf, withoutCreaturePeople, withoutEvents, withoutRareHunts } from '../rare';
 import { withoutWalkers } from '../walkers';
 
 /** Half extents, like a rectangle; a round spawn has both equal to its radius. */
@@ -75,6 +75,9 @@ type Box = Pick<Ground, 'x' | 'z' | 'halfW' | 'halfD'>;
 const overlap = (a: Box, b: Box): boolean =>
   Math.abs(a.x - b.x) < a.halfW + b.halfW && Math.abs(a.z - b.z) < a.halfD + b.halfD;
 
+/** R2.3: a step of a chain in `isInvaded`. */
+export const chainPlaceKey = (chainId: string, step: string): string => `${chainId}/${step}`;
+
 export class LifeWorld {
   readonly zoneId: string;
   readonly rules: BotsLife;
@@ -103,11 +106,11 @@ export class LifeWorld {
   readonly creaturePeople: ReadonlySet<string>;
   private readonly wild: readonly ZoneArea[];
   private readonly townAreas: readonly ZoneArea[];
-  /** Settlement attacked by an invasion, by event id. */
-  private readonly invaded: ReadonlyMap<string, Rect>;
+  /** Settlement attacked by an invasion, by event id; places of the steps of chains by `chainPlaceKey`. */
+  private readonly invaded: Map<string, Rect>;
 
   constructor(bundle: ContentBundle, zoneId: string, rules: BotsLife) {
-    const content = withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle)));
+    const content = withoutEvents(withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle))));
     this.creaturePeople = creaturePeopleOf(content);
     this.zoneId = zoneId;
     this.rules = rules;
@@ -210,6 +213,18 @@ export class LifeWorld {
         return area && event.zone === zoneId ? [[event.id, area.rect] as const] : [];
       }),
     );
+    for (const { id, zone: zoneOf, steps } of content.events?.chains ?? []) {
+      if (zoneOf !== zoneId) continue;
+      for (const [step, { place }] of Object.entries(steps)) {
+        const { center, radius } = place;
+        this.invaded.set(chainPlaceKey(id, step), {
+          x: center.x - radius,
+          z: center.z - radius,
+          width: 2 * radius,
+          depth: 2 * radius,
+        });
+      }
+    }
   }
 
   regionAt(at: Point): string | null {
@@ -230,7 +245,7 @@ export class LifeWorld {
     return this.clickable.some((point) => distance(point, at) < this.rules.clear_m);
   }
 
-  /** The invasion reaches this place. */
+  /** The invasion or the step of a chain reaches this place. */
   isInvaded(eventId: string, at: Point): boolean {
     const rect = this.invaded.get(eventId);
     return rect !== undefined && rectDistance(rect, at) <= this.rules.yield.retreat_m;

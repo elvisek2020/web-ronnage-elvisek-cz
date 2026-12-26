@@ -5,7 +5,7 @@
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
-import type { ContentBundle, Invasion } from '@ronnage/content-schema';
+import { chainOf, type ContentBundle, type Invasion } from '@ronnage/content-schema';
 import { buyUnitPrice, eventRewardFor, type EventRewardAmounts } from '@ronnage/shared';
 import {
   contributionsOf,
@@ -117,6 +117,74 @@ describe.each([WARDEN, MAGE])('what a raid pays to %s', (classId) => {
       const next = content.balance.progression.xp_to_next[level - 1]!;
       expect(raids * payOf(level, classId).xp).toBeLessThan(3 * CONTRACT_SHARE * next);
     }
+  });
+});
+
+describe.each([WARDEN, MAGE])('what „Cizí oheň“ pays to %s (R2.3)', (classId) => {
+  const chain = () => chainOf(content.events, 'event.foreign_fire')!;
+  /** Levels the chain is for, below the cap. */
+  const levels = () => LEVELS.filter((level) => level >= chain().min_level);
+  /** The steps of the dearest way: the smoke lost, the store held, the Popelmistr caught. */
+  const LONGEST = [
+    ['smoke', false],
+    ['store', true],
+    ['trail', true],
+  ] as const;
+  const stepPay = (step: string, level: number, isWon: boolean) => {
+    const { reward } = chain().steps[step]!;
+    const rules = { xpToNext: content.balance.progression.xp_to_next, items: content.items };
+    const { xp, currency, items } = eventRewardFor(reward, { level, classId }, rules);
+    const part = isWon ? 1 : chain().failure_share;
+    const weights = items.reduce((sum, { weight }) => sum + weight, 0);
+    const draughts = items.reduce((sum, entry) => {
+      const { price } = content.items[entry.item]!;
+      return sum + (reward.item_chance * entry.weight * entry.qty * price) / weights;
+    }, 0);
+    return { xp: part * xp, gold: part * currency, draughts: part * draughts };
+  };
+  const wholeWay = (level: number) =>
+    LONGEST.map(([step, isWon]) => stepPay(step, level, isWon)).reduce((sum, pay) => ({
+      xp: sum.xp + pay.xp,
+      gold: sum.gold + pay.gold,
+      draughts: sum.draughts + pay.draughts,
+    }));
+
+  it('no way through it is longer than the one measured here', () => {
+    const { steps, start } = chain();
+    const ways = (id: string): string[] =>
+      (['on_success', 'on_failure'] as const).flatMap((end) => {
+        const own = `${id} ${end === 'on_success' ? 'won' : 'lost'}`;
+        const next = steps[id]![end].step;
+        return next === undefined ? [own] : ways(next).map((rest) => `${own}, ${rest}`);
+      });
+    const all = ways(start);
+    expect(all).toHaveLength(5);
+    expect(all).toContain('smoke lost, store won, trail won');
+    expect(Math.max(...all.map((way) => way.split(',').length))).toBe(LONGEST.length);
+  });
+
+  it('a whole chain: at most 8 % of a level and 7 % of its gold, but worth more than one contract', () => {
+    for (const level of levels()) {
+      const { xp, gold, draughts } = wholeWay(level);
+      const share = xp / content.balance.progression.xp_to_next[level - 1]!;
+      const income = goldPerLevel(content, level);
+      const label = `level ${level}: ${(100 * share).toFixed(2)} % XP, ${((100 * gold) / income).toFixed(2)} % gold, draughts ${((100 * draughts) / income).toFixed(2)} %`;
+      expect(share, label).toBeLessThanOrEqual(0.08);
+      expect(share, label).toBeGreaterThanOrEqual(CONTRACT_SHARE);
+      expect(gold / income, label).toBeLessThanOrEqual(0.07);
+      expect(gold / income, label).toBeGreaterThanOrEqual(0.03);
+      // The draughts are what the fights cost, not an income.
+      expect(draughts / income, label).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it('every step pays the same and a lost one 40 % of it', () => {
+    expect(chain().failure_share).toBe(0.4);
+    for (const level of levels()) {
+      const pays = Object.keys(chain().steps).map((step) => stepPay(step, level, true));
+      for (const pay of pays) expect(pay).toEqual(pays[0]);
+    }
+    expect(stepPay('smoke', 20, true)).toMatchObject({ xp: 0 });
   });
 });
 

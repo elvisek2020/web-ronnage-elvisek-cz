@@ -40,15 +40,16 @@ export function rewardWhoOf(ctx: SimContext, entity: EntityId): EventRewardWho {
 }
 
 /**
- * The rewards of a successful run (§6.1.5): every character with floored points ≥
+ * The rewards of an ended run (§6.1.5; R2.3: a lost step pays the part `share` of everything, also of the chance of an
+ * item): every character with floored points ≥
  * `eligibilityThreshold`, characterId ascending. M4.16: XP, SP, gold and the items to draw follow the
  * character (`eventRewardFor`): its level now, or the one of its last points when it is away. One item
  * roll each from the run's reward stream (`rng.chance` drawn for every eligible character, even
  * without items). The stream
  * is keyed by the host when it injects `keyedSeeds` (the server), else seeded from the sim seed.
  */
-export function planRewards(ctx: SimContext, run: Run): EventRewardPlan[] {
-  const { reward } = run.invasion;
+export function planRewards(ctx: SimContext, run: Run, share = 1): EventRewardPlan[] {
+  const { reward } = run.plan;
   const total = totalPoints(run);
   const threshold = eligibilityThreshold(run, total);
   const rng = createRng(eventStreamSeed(ctx, EVENT_REWARD_SEED_STREAM, run.runId, REWARD_SALT));
@@ -61,7 +62,7 @@ export function planRewards(ctx: SimContext, run: Run): EventRewardPlan[] {
   for (const characterId of characters) {
     const points = flooredPoints(run.points.get(characterId) ?? 0);
     if (points <= 0 || points < threshold) continue;
-    const hit = rng.chance(reward.item_chance);
+    const hit = rng.chance(reward.item_chance * share);
     const entity = findPlayerEntity(ctx.world, characterId);
     const who = entity === undefined ? run.who.get(characterId) : rewardWhoOf(ctx, entity);
     const pays = eventRewardFor(reward, who ?? { level: 1, classId: '' }, rules);
@@ -73,18 +74,21 @@ export function planRewards(ctx: SimContext, run: Run): EventRewardPlan[] {
       runId: run.runId,
       eventId: run.eventId,
       characterId,
-      xp: pays.xp,
-      sp: pays.sp,
-      currency: pays.currency,
+      xp: Math.round(pays.xp * share),
+      sp: Math.round(pays.sp * share),
+      currency: Math.round(pays.currency * share),
       items: picked ? [{ itemId: picked.item, qty: picked.qty }] : [],
+      ...(share < 1 && { partial: true as const }),
     });
   }
   const state = eventsStateOf(ctx.world);
   const now = ctx.clock.nowMs;
+  const holdMs = reward.hold_s * 1000;
   for (const plan of plans) {
     const delivery: Delivery = {
       plan,
       plannedAtMs: now,
+      holdMs,
       attempts: 0,
       itemsForfeited: false,
       retry: null,
@@ -92,7 +96,7 @@ export function planRewards(ctx: SimContext, run: Run): EventRewardPlan[] {
     if (findPlayerEntity(ctx.world, plan.characterId) !== undefined) {
       state.deliveries.push(delivery);
     } else {
-      hold(ctx, state, delivery, now + reward.hold_s * 1000);
+      hold(ctx, state, delivery, now + holdMs);
     }
   }
   return plans;
@@ -144,7 +148,7 @@ function complete(
       delivery,
       outcome,
       inventoryFailed,
-      expiresAtMs: ctx.clock.nowMs + holdMsOf(ctx, plan),
+      expiresAtMs: ctx.clock.nowMs + delivery.holdMs,
     });
     return;
   }
@@ -173,6 +177,7 @@ function emitDelivered(
     itemsForfeited: delivery.itemsForfeited,
     inventoryFailed,
     xpForfeited,
+    ...(plan.partial && { partial: plan.partial }),
   });
 }
 
@@ -228,8 +233,7 @@ function attempt(ctx: SimContext, state: EventsState, delivery: Delivery): boole
   if (state.delivered.has(key)) return true;
   const entity = findPlayerEntity(world, plan.characterId);
   if (entity === undefined) {
-    const holdMs = holdMsOf(ctx, plan);
-    hold(ctx, state, delivery, delivery.plannedAtMs + holdMs);
+    hold(ctx, state, delivery, delivery.plannedAtMs + delivery.holdMs);
     return true;
   }
   if (retryBlocked(ctx, delivery, entity)) return false;
@@ -277,11 +281,6 @@ function attempt(ctx: SimContext, state: EventsState, delivery: Delivery): boole
   return true;
 }
 
-function holdMsOf(ctx: SimContext, plan: EventRewardPlan): number {
-  const invasion = ctx.content.events?.invasions.find((i) => i.id === plan.eventId);
-  return (invasion?.reward.hold_s ?? 0) * 1000;
-}
-
 /** `events.run` step 7: queued deliveries in order (busy ones stay), held expiry, awaiting XP. */
 export function processDeliveries(ctx: SimContext): void {
   const state = eventsStateOf(ctx.world);
@@ -324,7 +323,7 @@ export function holdQueued(ctx: SimContext, characterId: string): void {
       keep.push(delivery);
       continue;
     }
-    hold(ctx, state, delivery, now + holdMsOf(ctx, delivery.plan));
+    hold(ctx, state, delivery, now + delivery.holdMs);
   }
   state.deliveries = keep;
 }

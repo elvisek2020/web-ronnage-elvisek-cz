@@ -130,6 +130,30 @@
   content: '★';
 }
 
+/* R2.3: the step of an event that runs: a flame, the colour of its marks on the maps. */
+.nav-compass__marker--event .nav-compass__glyph {
+  width: 14px;
+  height: 16px;
+  margin-top: -2px;
+  background: linear-gradient(#ff7a3c, #ffc27a);
+  clip-path: polygon(
+    56% 0,
+    62% 26%,
+    88% 46%,
+    84% 78%,
+    64% 100%,
+    36% 100%,
+    16% 78%,
+    14% 52%,
+    30% 34%,
+    38% 44%
+  );
+}
+
+.nav-compass__marker--event .nav-compass__distance {
+  color: #ffb48f;
+}
+
 /* M4.15: where the character is walking to. */
 .nav-compass__marker--route .nav-compass__glyph {
   width: 11px;

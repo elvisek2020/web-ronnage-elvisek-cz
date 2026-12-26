@@ -37,6 +37,8 @@ import {
 import { renderCatalog } from '../assets/catalog';
 import { shadowRadiusOf, snapShadowCenter } from '../lighting';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from '../render-quality';
+import { RELOCATE_M } from '../world-readiness';
+import { AIR_LOOKS, applyAir, airShare, NO_AIR, type Air } from './air';
 import { createBaselineAtmosphere } from './baseline';
 import {
   createDayLook,
@@ -60,7 +62,7 @@ import {
   type BiomeSampler,
   type MoodLook,
 } from './moods';
-import { createNightLightPool } from './night-lights';
+import { createNightLightPool, quietenLights } from './night-lights';
 import { createWaystoneAwakening } from './awakening';
 import { createAtmosphereParticles } from './particles';
 import { createPostLook } from './post';
@@ -98,6 +100,8 @@ const MOOD_RATE = 0.8;
 const WEATHER_RATE = 0.35;
 const WETNESS_RATE = 0.08;
 const FOG_BASE_RATE = 0.5;
+/** R2.3: how fast the air of an aftermath comes and goes (1/s). */
+const AIR_RATE = 0.4;
 /** Mood weights are resampled this often (s). */
 const MOOD_SAMPLE_S = 0.15;
 /** HDR multipliers of the sun and moon discs on the composer path (they bloom). */
@@ -236,6 +240,7 @@ function createDynamicAtmosphere(
     uSkyZenith: { value: new Color(0.2, 0.35, 0.7) },
     uSkyHorizon: { value: new Color(0.6, 0.7, 0.8) },
     uSkyGlow: { value: new Color(0, 0, 0) },
+    uFires: { value: 1 },
   };
   const windHeading = (WIND_HEADING_DEG * Math.PI) / 180;
   uniforms.uWind.value.set(Math.sin(windHeading), WIND_STRENGTH, Math.cos(windHeading));
@@ -267,6 +272,15 @@ function createDynamicAtmosphere(
   let focusGround = 0;
   let fogBase = 0;
   let wetness = 0;
+  let airs: readonly Air[] = [];
+  /** It is there at once: it was so before the character came, or he comes from far away (the first look at a world, a journey). */
+  let airNow = false;
+  /** Where the last frame looked. */
+  const seenFrom = new Vector3();
+  /** The camps whose fires burn low; the last ones, until they burn as always again. */
+  let quietPlaces: Air['places'] = [];
+  /** How much of each look lies over the character now. */
+  const airShares = { ...NO_AIR };
   let shadowExtent = baseExtent;
   const fogColor = new Color();
   const scatterColor = new Color();
@@ -396,6 +410,21 @@ function createDynamicAtmosphere(
     }
   };
 
+  /** R2.3: the aftermath of an event over the weather; nothing at all without one. */
+  const updateAir = (dtS: number) => {
+    let fires = 1;
+    for (const { look: kind, shape } of AIR_LOOKS) {
+      const target = airShare(airs, kind, focusPoint.x, focusPoint.z);
+      const share = firstFrame || airNow ? target : ease(airShares[kind], target, AIR_RATE, dtS);
+      airShares[kind] = share < 0.002 && target === 0 ? 0 : share;
+      if (airShares[kind] === 0) continue;
+      applyAir(weather, shape, airShares[kind]);
+      fires *= 1 + (shape.fires - 1) * airShares[kind];
+    }
+    uniforms.uFires.value = fires;
+    quietenLights(quietPlaces, airShares.calm > 0 ? fires : 1);
+  };
+
   const atmosphere: Atmosphere = {
     sun,
     uniforms,
@@ -409,6 +438,8 @@ function createDynamicAtmosphere(
       uniforms.uTime.value = timeS;
       // Focus height: the target's y (entities stand on the terrain; 0 on a flat map).
       if (Number.isFinite(target.y)) focusGround = target.y;
+      if (Math.hypot(target.x - seenFrom.x, target.z - seenFrom.z) > RELOCATE_M) airNow = true;
+      seenFrom.copy(target);
       focusPoint.set(target.x, 0, target.z);
       fogBase = firstFrame
         ? focusGround - FOG_BASE_BELOW_FOCUS_M
@@ -432,6 +463,8 @@ function createDynamicAtmosphere(
       const biome = BIOMES[biomeIndex] ?? 'valley';
       current.biome = biome;
       updateWeather(epochMs, dtS, biomeIndex, biome);
+      if (airs.length > 0 || airShares.calm > 0 || airShares.smoke > 0) updateAir(dtS);
+      airNow = false;
       wetness =
         firstFrame || weatherOverride
           ? weather.wetness
@@ -635,6 +668,17 @@ function createDynamicAtmosphere(
       particleShares.set(mood.particles);
       const ashIndex = PARTICLE_KINDS.indexOf('ash');
       particleShares[ashIndex] = Math.min(1, (particleShares[ashIndex] ?? 0) + weather.ash);
+      for (const { look: kind, shape } of AIR_LOOKS) {
+        const share = airShares[kind];
+        if (share === 0) continue;
+        PARTICLE_KINDS.forEach((name, i) => {
+          const { add = 0, keep = 1 } = shape.particles[name] ?? {};
+          particleShares[i] = Math.min(
+            1,
+            (particleShares[i] ?? 0) * (1 + (keep - 1) * share) + add * share,
+          );
+        });
+      }
       const night = Math.min(look.lights, 1);
       PARTICLE_KINDS.forEach((kind, i) => {
         particleVis[i] =
@@ -765,6 +809,12 @@ function createDynamicAtmosphere(
     setAnimationTime(seconds) {
       frozenTime = seconds;
     },
+    setAir(next, now = false) {
+      airs = next;
+      airNow = now;
+      const calm = next.filter(({ look: kind }) => kind === 'calm');
+      if (calm.length > 0) quietPlaces = calm.flatMap(({ places }) => places);
+    },
     setPixelScale(scale) {
       pixelScale = scale;
       particles.setPixelScale(scale);
@@ -777,6 +827,7 @@ function createDynamicAtmosphere(
       return current;
     },
     dispose() {
+      quietenLights([], 1);
       sky.dispose();
       particles.dispose();
       nightLights.dispose();

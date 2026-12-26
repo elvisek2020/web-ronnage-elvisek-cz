@@ -5,10 +5,13 @@
  * exactly one good place is checked by `checkNpcs`.
  */
 import {
+  chainOf,
+  invasionOf,
   QUEST_CONTENT_LIMITS,
   type Balance,
   type CharacterClass,
   type DropTable,
+  type EventsContent,
   type Item,
   type Mob,
   type Npc,
@@ -67,6 +70,8 @@ export interface QuestCheckInput {
   classes: Collection<CharacterClass>;
   zones: Collection<Zone>;
   maps: ReadonlyMap<string, ZoneMap>;
+  /** R2.3: for objectives of the kind `event`. */
+  events?: EventsContent | undefined;
   /** Undefined when the file itself is broken (reported elsewhere): its checks are skipped. */
   balance: Balance | undefined;
   /** Flat i18n catalogs: missing and too long texts. */
@@ -149,6 +154,9 @@ export function checkQuests(input: QuestCheckInput): ContentIssue[] {
           if (objective.mobs.every((id) => world.rare.has(id) && !world.common.has(id))) {
             below(['mobs'], 'the main line must not wait for a rare mob');
           }
+        }
+        if (objective.kind === 'event' && quest.category === 'main') {
+          below(['kind'], 'the main line must not wait for an event');
         }
         if (objective.kind !== 'deliver') return;
         if (s < quest.stages.length - 1) {
@@ -333,6 +341,15 @@ function checkObjective(
       const reachable = world.areas.get(objective.area);
       if (reachable === undefined) at(['area'], `unknown area "${objective.area}"`);
       else if (!reachable) at(['area'], `area "${objective.area}" has no reachable cell`);
+      return;
+    }
+    case 'event': {
+      const { event: id, step } = objective;
+      const chain = chainOf(input.events, id);
+      if (!chain && !invasionOf(input.events, id)) at(['event'], `unknown event "${id}"`);
+      else if (step !== undefined && !(chain && Object.hasOwn(chain.steps, step))) {
+        at(['step'], `"${id}" has no step "${step}"`);
+      }
       return;
     }
     case 'waystone':

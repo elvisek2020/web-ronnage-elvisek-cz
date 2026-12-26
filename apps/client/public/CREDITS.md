@@ -420,7 +420,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
-  - `game/icons/item/` (počet obrázků: 132)
+  - `game/icons/item/` (počet obrázků: 133)
   - `game/icons/skill/` (počet obrázků: 28)
   - `game/icons/ui/` (počet obrázků: 11)
 

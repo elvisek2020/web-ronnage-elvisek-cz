@@ -1,0 +1,30 @@
+# R2.3 (docs/milestones/R2.md §20.2): the board of Ignác under Černá Hláska. The pool holds exactly what one day offers: with R2.4
+# the guardian takes the place of `quiet_the_camps`. Only here one earns turquoise embers, and only for the chain.
+boards:
+  - id: ignac_board
+    npc: npc.hermit_ignac
+    per_day: 2
+    max_level: 20
+    contracts:
+      # Any step with any end: nobody waits a second time for a chain that was lost. Whoever takes it shortens the pause.
+      - id: contract.foreign_fire
+        min_level: 15
+        objective: { id: a, kind: event, event: event.foreign_fire, outcome: any }
+        rewards:
+          { xp: 3000, sp: 250, currency: 135, items: [{ item: item.turquoise_ember, qty: 2 }] }
+      - id: contract.quiet_the_camps
+        min_level: 17
+        objective:
+          id: a
+          kind: kill
+          mobs:
+            [
+              mob.ash_stoker,
+              mob.ash_smoker,
+              mob.ash_shieldbearer,
+              mob.ash_brander,
+              mob.ash_bellringer,
+              mob.ash_master,
+            ]
+          count: 8
+        rewards: { xp: 4000, sp: 333, currency: 205 }

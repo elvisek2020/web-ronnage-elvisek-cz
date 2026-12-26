@@ -6,8 +6,13 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
-import type { ContentBundle, Quest, QuestsContent } from '@ronnage/content-schema';
-import { contractsOfDay, nextMainQuest } from '@ronnage/shared';
+import {
+  chainOf,
+  type ContentBundle,
+  type Quest,
+  type QuestsContent,
+} from '@ronnage/content-schema';
+import { contractsOfDay, nextMainQuest, sellUnitPrice } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { goldPerLevel } from './economy';
 import { choiceQuality, goodsValue, paceOf, potionsValue } from './quest-economy';
@@ -258,18 +263,57 @@ describe('gold and potions (M6.1.md §12.2)', () => {
 });
 
 describe('contracts (M6.1.md §3 rule 6)', () => {
-  it('every board offers three a day and every contract comes up within 60 days', () => {
+  it('every board offers three a day (Ignác both of his) and every contract comes up within 60 days', () => {
     for (const board of quests.boards) {
       const seen = new Set<string>();
       for (let n = 0; n < 60; n++) {
         const [month, date] = [1 + Math.floor(n / 30), 1 + (n % 30)];
         const day = `2027-0${month}-${String(date).padStart(2, '0')}`;
         const offered = contractsOfDay(board, day).map((contract) => contract.id);
-        expect(offered).toHaveLength(3);
+        expect(offered).toHaveLength(board.id === 'ignac_board' ? 2 : 3);
         for (const id of offered) seen.add(id);
       }
       expect(seen.size, board.id).toBe(board.contracts.length);
     }
+  });
+});
+
+describe('the board of Ignác (R2.3, docs/milestones/R2.md §20.2)', () => {
+  const EMBER = 'item.turquoise_ember';
+
+  it('holds exactly what a day offers, for the levels of the chain and of the camps', () => {
+    const board = quests.boards.find(({ id }) => id === 'ignac_board')!;
+    expect(board.npc).toBe('npc.hermit_ignac');
+    expect(board.contracts).toHaveLength(board.per_day);
+    const [fire, camps] = board.contracts;
+    expect(fire).toMatchObject({
+      id: 'contract.foreign_fire',
+      min_level: chainOf(content.events, 'event.foreign_fire')!.min_level,
+      // Any step, any end: a lost evening counts too.
+      objective: { kind: 'event', event: 'event.foreign_fire', outcome: 'any' },
+      rewards: { items: [{ item: EMBER, qty: 2 }] },
+    });
+    expect(camps).toMatchObject({ id: 'contract.quiet_the_camps', objective: { count: 8 } });
+    // Whoever he sends into the camps, and nobody of the chain.
+    const people = Object.values(content.mobs).filter((m) => m.ai.pack_call?.band === 'ash_people');
+    expect(camps!.objective.kind === 'kill' && [...camps!.objective.mobs].sort()).toEqual(
+      people.map(({ id }) => id).sort(),
+    );
+  });
+
+  it('is the only source of the turquoise ember, and nobody buys it', () => {
+    const rewards = [
+      ...quests.quests.map(({ id, rewards: own }) => ({ id, own })),
+      ...quests.boards.flatMap((b) => b.contracts.map(({ id, rewards: own }) => ({ id, own }))),
+    ];
+    const giving = rewards.filter(({ own }) => own.items?.some(({ item }) => item === EMBER));
+    expect(giving.map(({ id }) => id)).toEqual(['contract.foreign_fire']);
+    const dropped = Object.values(content.drop_tables)
+      .flatMap((table) => table.groups.flatMap((group) => group.items))
+      .map((entry) => entry.item);
+    const sold = Object.values(content.shops).flatMap((shop) => shop.stock.map((w) => w.item));
+    expect([...dropped, ...sold]).not.toContain(EMBER);
+    expect(sellUnitPrice(content.items[EMBER]!, content.balance.shop)).toBe(0);
   });
 });
 

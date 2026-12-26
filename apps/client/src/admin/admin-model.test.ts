@@ -7,6 +7,7 @@ import {
   AdminCommandQueue,
   AdminPendingResults,
   announceText,
+  chainsOf,
   invasionsOf,
   isLowerRole,
   isQuietCommand,
@@ -212,6 +213,9 @@ describe('search key and events', () => {
   it('invasions come from the admin catalog', () => {
     expect(invasionsOf(TEST_ADMIN_CATALOG).map((i) => i.id)).toEqual(['event.test_raid']);
     expect(invasionsOf(null)).toEqual([]);
+    // R2.3.
+    expect(chainsOf(TEST_ADMIN_CATALOG).map((chain) => chain.id)).toEqual(['event.test_chain']);
+    expect(chainsOf(null)).toEqual([]);
   });
 });
 

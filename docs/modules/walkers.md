@@ -52,7 +52,7 @@ Pozdrav má každý čtyři: `first`, `road` (na cestě, i po konci příběhu),
 | `walkersOf(world)`         | `{npcId, delayMs, heldAtMs}` všech, pro server                                           |
 | `worldMsOf(sim)`           | čas světa v tomto ticku                                                                  |
 
-Podmínka rozhovoru `at_stop: <zastávka> | road` čte totéž (`facts.ts`).
+Podmínka rozhovoru `at_stop: <zastávka> | road` čte totéž (`facts.ts`). Od R2.3 člověka u zastávky zdrží i ohlášený nebo běžící krok řetězu událostí.
 
 ## Kdo ho zastaví
 

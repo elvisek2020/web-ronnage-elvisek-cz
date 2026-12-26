@@ -5,7 +5,7 @@
  * made of. Four of them use a shipped model on `medium` and `high`; all have a procedural look for `low`
  * and for a file that fails.
  */
-import type { QuestObjectModel } from '@ronnage/content-schema';
+import type { EventObjectModel, QuestObjectModel } from '@ronnage/content-schema';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -76,7 +76,8 @@ const look = (own: Partial<QuestModelLook>): QuestModelLook => ({
 });
 
 /** What is drawn: the model of the content, and a lantern that lies where a patrol lost it. */
-export type QuestShape = QuestObjectModel | 'lost_lantern' | 'rune_wall' | 'rune_statue';
+export type QuestShape =
+  QuestObjectModel | EventObjectModel | 'lost_lantern' | 'rune_wall' | 'rune_statue';
 
 /** Objects that look different from the others of their model. */
 const OWN_SHAPES: Readonly<Record<string, QuestShape>> = {
@@ -177,6 +178,19 @@ export const QUEST_SHAPE_LOOKS: Readonly<Record<QuestShape, QuestModelLook>> = {
   burnt_toy: look({ light: '#ffb27a', haloY: 0.5, halo: 0.4, height: 1, ringM: 1.1 }),
   burnt_ring: look({ light: '#ffd58a', haloY: 0.4, halo: 0.45, height: 0.9, ringM: 1.1 }),
   burnt_board: look({ light: '#ffb27a', haloY: 0.5, halo: 0.4, height: 1, ringM: 1.1 }),
+  // R2.3: a fire of a step of an event (`event-fires/`), not of a quest.
+  foreign_fire: look({
+    light: '#ff8a3a',
+    haloM: 2.4,
+    haloY: 1.1,
+    halo: 1,
+    height: 2.1,
+    ringM: 2,
+    stays: true,
+    shadow: true,
+    // Larger than life: it is looked for from the road.
+    scale: 1.35,
+  }),
 };
 
 // --- merging --------------------------------------------------------------------------------------
@@ -953,6 +967,55 @@ function coldFire(): Part[] {
   ];
 }
 
+/**
+ * R2.3: a fire of the Popeláři: stolen boards and logs leant together over embers, soot round it; put out it is a wet black heap.
+ */
+function foreignFire(out: boolean): Part[] {
+  const flames = (
+    [
+      [0, 0.92, 0, 0.36, 1.7, '#ff7a22'],
+      [0.26, 0.66, 0.14, 0.24, 1.15, '#ff9a34'],
+      [-0.24, 0.62, 0.18, 0.23, 1.05, '#ff6a1c'],
+      [0.03, 0.62, -0.28, 0.22, 1, '#ff8a2a'],
+      [0.1, 0.72, 0.2, 0.17, 1.15, '#ffd98a'],
+    ] as const
+  ).map(([x, y, z, r, h, color], i): Part => ({
+    geometry: new ConeGeometry(r, h, 6, 1),
+    color,
+    at: [x, y, z],
+    turn: [i * 5 - 8, i * 40, 7 - i * 4],
+    glow: 1.5,
+    spin: 14 + i * 5,
+    float: 0.05,
+  }));
+  return [
+    { geometry: tube(0.7, 1.05, 0.16, 14), color: '#1f1b19', at: [0, 0, 0], grain: 0.2 },
+    {
+      geometry: tube(0.38, 0.62, 0.14, 11),
+      color: out ? CHAR : '#5a3a2c',
+      at: [0, 0.08, 0],
+      grain: 0.2,
+    },
+    ...Array.from({ length: 5 }, (_, i): Part => {
+      const geometry = i % 3 === 1 ? new BoxGeometry(0.17, 1.05, 0.045) : tube(0.05, 0.075, 1.1, 7);
+      const color = i % 2 || out ? CHAR : WOOD_DARK;
+      // Leant to the middle while it burns, fallen flat once it is out.
+      const part: Part = out
+        ? { geometry, color, at: [0, 0.13 + (i % 3) * 0.05, 0.3], turn: [84, 0, i * 9], grain: 0.2 }
+        : { geometry, color, at: [0, 0.42, 0.42], turn: [-34, 0, 0], grain: 0.2 };
+      return placed(part, new Matrix4().makeRotationY(deg(i * 72 + 8)));
+    }),
+    ...Array.from({ length: 6 }, (_, i): Part => ({
+      geometry: rock(0.07 + (i % 2) * 0.03),
+      color: out ? '#3a3330' : EMBER,
+      at: [0.4 * Math.cos(i * 1.05), 0.12, 0.4 * Math.sin(i * 1.05)],
+      turn: [i * 40, i * 65, 0],
+      glow: out ? 0 : 0.9,
+    })),
+    ...(out ? [] : flames),
+  ];
+}
+
 /** R2.2: a small heap ready for the fire, with the thing on top. */
 const heap = (...things: Part[]): Part[] => [
   { geometry: tube(0.28, 0.55, 0.2, 9), color: ASH, at: [0, 0.07, 0], grain: 0.14 },
@@ -1101,6 +1164,8 @@ function partsOf(shape: QuestShape, variant: number, used: boolean): Part[] {
       return burntRing();
     case 'burnt_board':
       return burntBoard();
+    case 'foreign_fire':
+      return foreignFire(used);
   }
 }
 

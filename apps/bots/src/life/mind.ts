@@ -63,6 +63,8 @@ export interface Sight {
   errand: boolean;
   /** Event id of an announced or running invasion. */
   invasion: string | null;
+  /** R2.3: `chainPlaceKey` of an announced or running step of a chain; absent = none. */
+  chain?: string | null;
   /** Instance id of a better piece in the bag, and of a draught it may drink now. */
   better: string | null;
   draught: string | null;
@@ -131,6 +133,14 @@ const MAX_TRIES = 3;
 const MAX_EMPTY = 4;
 /** How often it does the next step of its quests right after the last one. */
 const QUEST_GOES_ON = 0.6;
+
+/** An event goes on around this place: it belongs to players, a bot neither goes nor stays there. */
+const isEventAt = (
+  sight: Pick<Sight, 'invasion' | 'chain'>,
+  world: LifeWorld,
+  at: Point,
+): boolean =>
+  [sight.invasion, sight.chain].some((event) => event != null && world.isInvaded(event, at));
 
 export class LifeMind {
   private doing: Doing;
@@ -291,7 +301,7 @@ export class LifeMind {
       if (fighter) return { intent: this.moveAway(sight, fighter, true) };
     }
     if (isAway) return null;
-    if (sight.invasion !== null && world.isInvaded(sight.invasion, own)) {
+    if (isEventAt(sight, world, own)) {
       return { intent: this.moveAway(sight, own, false) };
     }
     if (target === null && !sight.casting) {
@@ -348,7 +358,7 @@ export class LifeMind {
         distance(spot, from) >= retreatM &&
         world.safe(world.regionAt(spot), own.level) &&
         !this.isAvoided(spot, nowMs) &&
-        !(sight.invasion !== null && world.isInvaded(sight.invasion, spot))
+        !isEventAt(sight, world, spot)
       ) {
         spots.push(spot);
       }
@@ -743,7 +753,7 @@ export class LifeMind {
     const { nowMs, own } = sight;
     const spot = world.spotIn(ground, random);
     if (!spot || this.isAvoided(spot, nowMs) || this.isCrowded(sight, spot)) return null;
-    if (sight.invasion !== null && world.isInvaded(sight.invasion, spot)) return null;
+    if (isEventAt(sight, world, spot)) return null;
     const travelMs = (distance(spot, own) / 4) * 1000;
     return this.go(
       spot,
@@ -801,7 +811,7 @@ export class LifeMind {
       world.safe(at.region, sight.own.level) &&
       distance(at, sight.own) <= world.rules.trip_m &&
       !this.isAvoided(at, sight.nowMs) &&
-      !(sight.invasion !== null && world.isInvaded(sight.invasion, at)) &&
+      !isEventAt(sight, world, at) &&
       !this.isCrowded(sight, at)
     );
   }

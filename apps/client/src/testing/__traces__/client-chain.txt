@@ -1,0 +1,431 @@
+=== the fires of a step
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> the character stands in sight of the smoke
+  world.upsert player 7 {x:80,z:70}
+  audio.setSelfPosition(80, 70)
+  = windows: -; target: -
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"announced","step":"smoke","need":3,"done":0,"out":[],"remainingMs":60000}
+  audio.soundAt("bell", null)
+  fires: 0, 1, 2
+  hud event: event.fire.name | event.fire.smoke.name
+  hud event asks: ui.events.chain.announced(1:00)
+  hud event on the compass: ui.events.chain.marker(event.fire.name,event.fire.smoke.name)
+  = windows: -; target: -
+> key KeyF (nobody can put it out yet)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"smoke","need":3,"done":0,"out":[],"remainingMs":300000}
+  hud event asks: ui.events.chain.douse(0,3)
+  = windows: -; target: -
+> the character stands a few steps from the first fire
+  world.upsert player 7 {z:91}
+  audio.setSelfPosition(80, 91)
+  = windows: -; target: -
+> key KeyF (the character walks there)
+  send move_to {"x":80,"z":100,"seq":2,"run":true}
+  world.moveIntent(80, 100, 2)
+  the key is taken
+  = windows: -; target: -
+> the character stands at the fire
+  world.upsert player 7 {z:98}
+  audio.setSelfPosition(80, 98)
+  send quest_use {"objectId":"test_fire"}
+  = windows: -; target: -
+> 100 ms pass
+  hud event on the compass: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(80) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: -
+> server quest_use_state {"objectId":"test_fire","castMs":3000,"remainingMs":3000}
+  world.setUsing(true, null)
+  objects.setActive("test_fire", {x:80,z:98,heading:0})
+  world.setUsing(true, {index:0,x:80,z:100,burns:true})
+  = windows: -; target: -
+> 200 ms pass
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.events.chain.dousing ui.cast.remaining(2.8)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> server quest_use_state {"objectId":null,"castMs":0,"remainingMs":0,"reason":"attacked"}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  = windows: -; target: -
+> 1000 ms pass (a blow broke it)
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: -
+> key KeyF (once more)
+  send quest_use {"objectId":"test_fire"}
+  the key is taken
+  = windows: -; target: -
+> server quest_rejected {"action":"use","reason":"in_combat","i18nKey":"error.quest_in_combat"}
+  notice error.quest_in_combat
+  hud toast: error.quest_in_combat
+  = windows: -; target: -
+> 700 ms pass
+  = windows: -; target: -
+> key KeyF (the guards are gone)
+  send quest_use {"objectId":"test_fire"}
+  the key is taken
+  = windows: -; target: -
+> server quest_use_state {"objectId":"test_fire","castMs":3000,"remainingMs":3000}
+  world.setUsing(true, null)
+  objects.setActive("test_fire", {x:80,z:98,heading:0})
+  world.setUsing(true, {index:0,x:80,z:100,burns:true})
+  = windows: -; target: -
+> 3000 ms pass
+  hud toast: -
+  hud area: -
+  = windows: -; target: -
+> server: it is out
+  objects.used("test_fire", 0, 9000)
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.showMomentAt("smoke_out", 80, 100)
+  audio.soundAt("smoke", {x:80,z:100})
+  fires: 0 (out), 1, 2
+  hud event: event.fire.name | event.fire.smoke.name | ui.events.contribution_eligible
+  hud event asks: ui.events.chain.douse(1,3)
+  = windows: -; target: -
+> click the second fire
+  send move_to {"x":90,"z":100,"seq":3,"run":true}
+  world.moveIntent(90, 100, 3)
+  = windows: -; target: -
+> server: somebody else was quicker
+  world.showMomentAt("smoke_out", 90, 100)
+  audio.soundAt("smoke", {x:90,z:100})
+  fires: 0 (out), 1 (out), 2
+  hud event asks: ui.events.chain.douse(2,3)
+  = windows: -; target: -
+> the character stands where it burnt
+  world.upsert player 7 {x:88.5,z:100}
+  audio.setSelfPosition(88.5, 100)
+  = windows: -; target: -
+> 300 ms pass (nothing is left to do there)
+  = windows: -; target: -
+> click the last fire
+  send move_to {"x":80,"z":112,"seq":4,"run":true}
+  world.moveIntent(80, 112, 4)
+  = windows: -; target: -
+> click the ground instead
+  send target {"entityId":22}
+  world.setTarget(22)
+  send attack {"entityId":22,"seq":5}
+  world.expectPath(5)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 22
+> the character stands at the last fire all the same
+  world.upsert player 7 {x:80,z:110.5}
+  audio.setSelfPosition(80, 110.5)
+  = windows: -; target: 22
+> 300 ms pass (he did not come for it)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(95) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: 22
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"announced","remainingMs":60000}
+  hud event: ui.events.banner_label | event.raid.name
+  hud event beside it: event.fire.smoke.name
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"success","step":"smoke","need":3,"done":3,"out":[0,1,2],"remainingMs":300000}
+  audio.ui("quest_progress")
+  world.showMomentAt("smoke_out", 80, 112)
+  audio.soundAt("smoke", {x:80,z:112})
+  fires: 0 (out), 1 (out), 2 (out)
+  hud event asks: ui.events.chain.success
+  = windows: -; target: 22
+> server: the step is over, the next one is announced
+  audio.soundAt("bell", null)
+  hud event beside it: event.fire.trail.name
+  hud event asks: ui.events.chain.announced(5:00)
+  hud event on the compass: ui.events.chain.marker(event.fire.name,event.fire.trail.name)
+  = windows: -; target: 22
+> server event_state {"id":"event.raid","kind":"invasion","nameKey":"event.raid.name","phase":"ended","outcome":"stopped"}
+  hud event: event.fire.name | event.fire.trail.name
+  hud event beside it: -
+  = windows: -; target: 22
+> the character stands at the store
+  world.upsert player 7 {x:60,z:130}
+  audio.setSelfPosition(60, 130)
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"store","need":3,"done":1,"out":[],"remainingMs":300000,"wave":2,"waves":3,"mobsLeft":3}
+  hud event: event.fire.name | event.fire.store.name
+  hud event asks: ui.events.chain.defend(2,3) · ui.events.banner_mobs_left(3)
+  hud event on the compass: -
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"store","need":3,"done":1,"out":[],"remainingMs":300000,"wave":2,"waves":3,"mobsLeft":3,"threat":{"count":1,"need":3}}
+  hud event asks: ui.events.chain.defend(2,3) · ui.events.chain.threat_near(1,3)
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"store","need":3,"done":1,"out":[],"remainingMs":300000,"wave":2,"waves":3,"mobsLeft":3,"threat":{"count":3,"need":3,"remainingMs":20000}}
+  audio.soundAt("mark_warn", null)
+  hud event asks: ui.events.chain.threat(0:20)
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"store","need":3,"done":1,"out":[],"remainingMs":300000,"wave":2,"waves":3,"mobsLeft":3,"threat":{"count":3,"need":3,"remainingMs":10000}}
+  hud event asks: ui.events.chain.threat(0:10)
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"failure","step":"store","need":3,"done":1,"out":[],"remainingMs":300000,"wave":2,"waves":3,"mobsLeft":3}
+  hud event asks: ui.events.chain.failure
+  = windows: -; target: 22
+> server event_reward {"id":"event.fire","nameKey":"event.fire.name","xp":16,"sp":1,"currency":2,"items":[],"partial":true}
+  hud reward: ui.events.chain.reward_partial event.fire.name ui.events.reward_xp(16,1) , currency.gold.amount(2)
+  chat: ui.events.chain.journal_partial(event.fire.name,ui.events.reward_xp(16,1), currency.gold.amount(2))
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"ended","step":"smoke","need":3,"done":0,"out":[],"remainingMs":300000}
+  hud event: -
+  hud event asks: -
+  = windows: -; target: 22
+> server event_aftermath {"id":"event.fire","aftermath":"smother","nameKey":"event.fire.smother.name","remainingMs":60000}
+  = windows: -; target: 22
+> server event_aftermath {"id":"event.fire","aftermath":null}
+  = windows: -; target: 22
+> 9000 ms pass
+  fires: -
+  hud reward: -
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(115) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  = windows: -; target: 22
+> server: two rewards that waited for the character
+  hud reward: ui.events.reward_title event.raid.name ui.events.reward_xp(30,1) , currency.gold.amount(2)
+  chat: ui.events.journal_reward(event.raid.name,ui.events.reward_xp(30,1), currency.gold.amount(2))
+  chat: ui.events.journal_reward(event.fire.name,ui.events.reward_xp(40,1), currency.gold.amount(2))
+  = windows: -; target: 22
+> 8100 ms pass (one after the other)
+  hud reward: ui.events.chain.reward event.fire.name ui.events.reward_xp(40,1) , currency.gold.amount(2)
+  = windows: -; target: 22
+> 8100 ms pass
+  hud reward: -
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"smoke","need":3,"done":0,"out":[],"remainingMs":300000}
+  fires: 0, 1, 2
+  hud event: event.fire.name | event.fire.smoke.name
+  hud event asks: ui.events.chain.douse(0,3)
+  hud event on the compass: ui.events.chain.marker(event.fire.name,event.fire.smoke.name)
+  = windows: -; target: 22
+> server self {"entityId":7}
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(60, 130)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  fires: 0 (out), 1 (out), 2 (out)
+  hud event: -
+  hud event asks: -
+  hud event on the compass: -
+  = windows: -; target: 22
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"smoke","need":3,"done":1,"out":[1],"remainingMs":300000}
+  fires: 0, 1 (out), 2
+  hud event: event.fire.name | event.fire.smoke.name
+  hud event asks: ui.events.chain.douse(1,3)
+  hud event on the compass: ui.events.chain.marker(event.fire.name,event.fire.smoke.name)
+  = windows: -; target: 22
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  fires: -
+  hud notice: error.server_unavailable
+  hud target: -
+  hud event: -
+  hud event asks: -
+  hud event on the compass: -
+  hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+
+=== everything is over when the connection is back
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> the character stands at the fires
+  world.upsert player 7 {x:80,z:91}
+  audio.setSelfPosition(80, 91)
+  = windows: -; target: -
+> server: a raid, a step, smoke and more experience
+  fires: 0, 1 (out), 2
+  hud event: ui.events.banner_label | event.raid.name | ui.events.xp_badge(2)
+  hud event beside it: event.fire.smoke.name
+  hud event asks: ui.events.chain.douse(1,3)
+  = windows: -; target: -
+> look at the banner of the raid
+  reads: ui.events.banner_label event.raid.name ui.events.banner_wave(1,2) · ui.events.banner_mobs_left(5)
+  = windows: -; target: -
+> look at the banner of the step
+  reads: event.fire.name event.fire.smoke.name ui.events.chain.douse(1,3) · ui.events.banner_time_left(5:00) ui.events.contribution_label(1) ui.events.contribution_eligible
+  = windows: -; target: -
+> look at the badge
+  reads: ui.events.xp_badge(2)
+  = windows: -; target: -
+> look at the card
+  reads: -
+  = windows: -; target: -
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: it comes back, all of it goes on
+  world.setUsing(false)
+  objects.setActive(null, null)
+  send set_look {"hideHead":false}
+  world.setSelf(7)
+  audio.setSelfPosition(80, 91)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  send set_run {"run":true}
+  send set_auto_loot {"on":true}
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> look at the banner of the raid
+  reads: ui.events.banner_label event.raid.name ui.events.banner_wave(1,2) · ui.events.banner_mobs_left(5)
+  = windows: -; target: -
+> look at the banner of the step
+  reads: event.fire.name event.fire.smoke.name ui.events.chain.douse(1,3) · ui.events.banner_time_left(5:00) ui.events.contribution_label(1) ui.events.contribution_eligible
+  = windows: -; target: -
+> look at the badge
+  reads: ui.events.xp_badge(2)
+  = windows: -; target: -
+> look at the card
+  reads: -
+  = windows: -; target: -
+> the socket drops
+  hud status: ui.reconnecting Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> server: it comes back, all of it is over
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.setSelf(7)
+  audio.setSelfPosition(80, 91)
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  fires: 0 (out), 1 (out), 2 (out)
+  hud event: -
+  hud event beside it: -
+  hud event asks: -
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> look at the banner of the raid
+  reads: -
+  = windows: -; target: -
+> look at the banner of the step
+  reads: -
+  = windows: -; target: -
+> look at the badge
+  reads: -
+  = windows: -; target: -
+> look at the card
+  reads: -
+  = windows: -; target: -
+> key KeyF (no fire burns)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> 3000 ms pass
+  send set_run {"run":true}
+  send set_look {"hideHead":false}
+  send set_auto_loot {"on":true}
+  fires: -
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: -
+
+=== below the level of the chain
+> server progress {"level":4,"xp":0,"xpToNext":100,"sp":0}
+  world.setViewerLevel(4, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  hud status: ui.connected Trace ui.status_box.level(4) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> the character stands at a fire
+  world.upsert player 7 {x:80,z:98}
+  audio.setSelfPosition(80, 98)
+  = windows: -; target: -
+> server event_state {"id":"event.fire","kind":"chain","nameKey":"event.fire.name","phase":"running","step":"smoke","need":3,"done":0,"out":[],"remainingMs":300000}
+  fires: 0, 1, 2
+  = windows: -; target: -
+> key KeyF (it is not for him)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> click the fire
+  send move_to {"x":80,"z":100,"seq":2,"run":true}
+  world.moveIntent(80, 100, 2)
+  = windows: -; target: -
+> server progress {"level":5,"xp":0,"xpToNext":100,"sp":0}
+  world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "active")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects(herb 0+1)
+  world.setBeacon(false)
+  hud event: event.fire.name | event.fire.smoke.name
+  hud event asks: ui.events.chain.douse(0,3)
+  hud tracker: ui.quests.title quest.herbs.name ui.quests.distance(80) J quest.herbs.name quest.herbs.name ui.quests.count(0,2)
+  hud status: ui.connected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> „Opustit svět“
+  audio.ui("click")
+  world.leave()
+  world.setCollisionGrid(null)
+  world.setQuestSpot(null)
+  people.setMarker("npc.reeve", "none")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  world.setBeacon(false)
+  objects.leave()
+  totems.setRules(null)
+  event-fires.setRules(null)
+  chests.setRules(null)
+  people.setWalkingTo(null)
+  people.setHovered(null)
+  world.setLootClick(null)
+  world.clearLoot()
+  world.clearPlayers()
+  world.clearPlayers()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  room1 leave consented=true
+  audio.ui("menu_close")
+  world.setRendering(false)
+  audio.setScreen("lobby")
+  http PUT /api/settings tracking, fog
+  http GET /api/characters
+  http GET /api/meta
+  figure lobby created
+  figure.lobby.setLabel("ui.lobby.preview_label(Trace)")
+  figure.lobby.show({classId:"class.trace",color:"#aa7744"})
+  http GET /api/settings
+  http PUT /api/settings tracking, fog
+  fires: -
+  hud screen: screen screen--lobby
+  hud event: -
+  hud event asks: -
+  hud area: -
+  hud tracker: -
+  hud status: -
+  hud run: -
+  = windows: -; target: -
+> 3000 ms pass (short timers run out)
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* resize storage unhandledrejection wheel
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 2, frames: 0
+  listeners of the sound: 0
+  = windows: -; target: -

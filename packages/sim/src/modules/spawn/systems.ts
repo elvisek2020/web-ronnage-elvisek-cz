@@ -7,7 +7,7 @@ import { spawnStateOf } from './state';
  * `spawn.respawn` (pre_update, order 0): removes corpses whose `corpse_s` elapsed
  * (`spawn.mob_removed` + destroy) and spawns replacements whose `respawn_s` elapsed (M3.md §5.5).
  * Slots ascending; within a slot the corpse removal comes first. M5.1: then the corpses of slot-less
- * mobs (`spawnMobAt`) whose `corpse_s` elapsed.
+ * mobs (`spawnMobAt`) whose `corpse_s` elapsed. R2.3: a held slot (`holdRespawns`) waits, whatever its time says.
  */
 export const respawnSystem: SystemDef = {
   id: 'spawn.respawn',
@@ -28,7 +28,12 @@ export const respawnSystem: SystemDef = {
           world.destroyEntity(corpse.entity);
         }
       }
-      if (slot.entity === null && slot.respawnAtMs !== null && now >= slot.respawnAtMs) {
+      if (
+        slot.entity === null &&
+        slot.respawnAtMs !== null &&
+        now >= slot.respawnAtMs &&
+        !state.heldSlots.has(slot.index)
+      ) {
         spawnSlot(ctx, slot);
       }
     }

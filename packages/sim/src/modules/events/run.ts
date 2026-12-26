@@ -9,7 +9,14 @@ import { removeMob, spawnMobAt } from '../spawn';
 import { Health } from '../vitals';
 import { EventMob } from './components';
 import { planRewards } from './rewards';
-import { eventsStateOf, flooredPoints, type Run } from './state';
+import {
+  eventsStateOf,
+  flooredPoints,
+  type Run,
+  type RunPlan,
+  type RunSlot,
+  type StepRun,
+} from './state';
 import {
   EVENT_SPAWN_SEED_STREAM,
   eventStreamSeed,
@@ -26,15 +33,16 @@ export function waveNumber(run: Run): number {
 }
 
 /** `events.phase_changed` with the run's current numbers. */
-function emitPhase(ctx: SimContext, run: Run, phase: Run['phase'] | 'ended'): void {
+export function emitPhase(ctx: SimContext, run: Run, phase: Run['phase'] | 'ended'): void {
   ctx.bus.emit('events.phase_changed', {
     runId: run.runId,
     eventId: run.eventId,
     phase,
     wave: waveNumber(run),
-    waves: run.invasion.waves.length,
+    waves: run.waves,
     ...(phase === 'ended' ? {} : { deadlineMs: run.deadlineMs }),
     ...(run.outcome !== null ? { outcome: run.outcome } : {}),
+    ...(run.step && { step: run.step.id }),
   });
 }
 
@@ -47,15 +55,42 @@ function contributorCount(run: Run): number {
 
 /** Creates the run in phase `announced` (`events.start`); the first wave comes at the deadline. */
 export function startRun(ctx: SimContext, eventId: string, invasion: Invasion): Run {
+  const { spawn, target, waves } = invasion;
+  return beginRun(ctx, 'invasion', eventId, invasion, {
+    waves: waves.length,
+    mobsOf: (_ctx, index) =>
+      (waves[index]?.mobs ?? []).flatMap(({ mob, count }) =>
+        Array.from({ length: count }, () => ({
+          templateId: mob,
+          wave: index + 1,
+          spawn,
+          march: target,
+        })),
+      ),
+  });
+}
+
+/** A new run in its slot, in phase `announced`; without `announce_s` its first wave comes at once. */
+export function beginRun(
+  ctx: SimContext,
+  slot: RunSlot,
+  eventId: string,
+  plan: RunPlan,
+  { waves, mobsOf, step = null }: Pick<Run, 'waves' | 'mobsOf'> & { step?: StepRun | null },
+): Run {
   const state = eventsStateOf(ctx.world);
   const runId = state.nextRunId++;
   const now = ctx.clock.nowMs;
   const run: Run = {
+    slot,
     runId,
     eventId,
-    invasion,
+    plan,
+    waves,
+    mobsOf,
+    step,
     phase: 'announced',
-    deadlineMs: now + invasion.announce_s * 1000,
+    deadlineMs: now + plan.announce_s * 1000,
     startedRunningMs: 0,
     waveIndex: -1,
     waveSpawnedAtMs: 0,
@@ -63,7 +98,7 @@ export function startRun(ctx: SimContext, eventId: string, invasion: Invasion): 
     queue: [],
     alive: new Set(),
     waveOf: new Map(),
-    waveRemaining: invasion.waves.map((wave) => wave.mobs.reduce((sum, m) => sum + m.count, 0)),
+    waveRemaining: [],
     wavesCleared: 0,
     points: new Map(),
     who: new Map(),
@@ -75,9 +110,9 @@ export function startRun(ctx: SimContext, eventId: string, invasion: Invasion): 
     closing: false,
     rng: createRng(eventStreamSeed(ctx, EVENT_SPAWN_SEED_STREAM, runId, SPAWN_SALT)),
   };
-  state.run = run;
+  state.runs[slot] = run;
   emitPhase(ctx, run, 'announced');
-  if (invasion.announce_s === 0) beginRunning(ctx, run);
+  if (plan.announce_s === 0) beginRunning(ctx, run);
   return run;
 }
 
@@ -86,7 +121,7 @@ export function beginRunning(ctx: SimContext, run: Run): void {
   const now = ctx.clock.nowMs;
   run.phase = 'running';
   run.startedRunningMs = now;
-  run.deadlineMs = now + run.invasion.duration_s * 1000;
+  run.deadlineMs = now + run.plan.duration_s * 1000;
   startWave(ctx, run);
   emitPhase(ctx, run, 'running');
 }
@@ -94,19 +129,18 @@ export function beginRunning(ctx: SimContext, run: Run): void {
 /** Expands the next wave into the queue (`events.wave_started`) and spawns what `max_alive` allows. */
 export function startWave(ctx: SimContext, run: Run): void {
   run.waveIndex += 1;
-  const wave = run.invasion.waves[run.waveIndex];
-  if (!wave) return;
+  if (run.waveIndex >= run.waves) return;
   const number = waveNumber(run);
-  for (const group of wave.mobs) {
-    for (let i = 0; i < group.count; i++) run.queue.push({ templateId: group.mob, wave: number });
-  }
+  const mobs = run.mobsOf(ctx, run.waveIndex);
+  run.queue.push(...mobs);
+  run.waveRemaining[run.waveIndex] = mobs.length;
   run.waveSpawnedAtMs = ctx.clock.nowMs;
   run.waveClearedAtMs = null;
   ctx.bus.emit('events.wave_started', {
     runId: run.runId,
     eventId: run.eventId,
     wave: number,
-    waves: run.invasion.waves.length,
+    waves: run.waves,
     count: run.queue.length,
   });
   spawnQueued(ctx, run);
@@ -114,15 +148,16 @@ export function startWave(ctx: SimContext, run: Run): void {
 
 /**
  * Spawns queued mobs while fewer than `max_alive` live (§6.1.2 step 3): a point in the spawn circle
- * from the run's own stream, `spawnMobAt`, EventMob, march goal = the invasion target. A failed
+ * from the run's own stream, `spawnMobAt`, EventMob, march goal (an invasion: its target). A failed
  * spawn (no walkable cell near) stays queued and is retried next tick.
  */
 export function spawnQueued(ctx: SimContext, run: Run): void {
   const { world, bus } = ctx;
-  const { spawn, zone, target, max_alive: maxAlive } = run.invasion;
+  const { zone, max_alive: maxAlive } = run.plan;
   while (run.queue.length > 0 && run.alive.size < maxAlive) {
     const next = run.queue[0];
     if (!next) break;
+    const { spawn, march } = next;
     const r = spawn.radius * Math.sqrt(run.rng.next());
     const a = run.rng.float(0, TWO_PI);
     const entity = spawnMobAt(ctx, {
@@ -135,16 +170,17 @@ export function spawnQueued(ctx: SimContext, run: Run): void {
     if (entity === null) break;
     run.queue.shift();
     world.add(entity, EventMob, { runId: run.runId, wave: next.wave });
-    setMarchGoal(ctx, entity, { x: target.x, z: target.z });
+    if (march) setMarchGoal(ctx, entity, { x: march.x, z: march.z });
     run.alive.add(entity);
     run.waveOf.set(entity, next.wave);
     run.lastHp.set(entity, world.get(entity, Health)?.hp ?? 0);
+    if (run.step && next.isTarget) run.step.target = entity;
     bus.emit('events.mob_spawned', { entity, runId: run.runId, wave: next.wave });
   }
 }
 
 /** Removes every living event mob of the run (stop, failure); removals are not defeats. */
-function removeAlive(ctx: SimContext, run: Run): void {
+export function removeAlive(ctx: SimContext, run: Run): void {
   run.closing = true;
   for (const entity of [...run.alive].sort((a, b) => a - b)) removeMob(ctx, entity);
   run.alive.clear();
@@ -154,27 +190,33 @@ function removeAlive(ctx: SimContext, run: Run): void {
 }
 
 /** `events.ended` for the run (once per run). */
-function emitEnded(ctx: SimContext, run: Run, outcome: EventOutcome, eligible: number): void {
+export function emitEnded(
+  ctx: SimContext,
+  run: Run,
+  outcome: EventOutcome,
+  eligible: number,
+): void {
   ctx.bus.emit('events.ended', {
     runId: run.runId,
     eventId: run.eventId,
     outcome,
-    waves: run.invasion.waves.length,
+    waves: run.waves,
     wavesCleared: run.wavesCleared,
     contributors: contributorCount(run),
     eligible,
+    ...(run.step && { step: run.step.id }),
   });
 }
 
 /** running → success (§6.1.2 step 4): plan the rewards and start delivering them. */
 export function succeed(ctx: SimContext, run: Run): void {
-  run.wavesCleared = run.invasion.waves.length;
+  run.wavesCleared = run.waves;
   run.outcome = 'success';
   const rewards = planRewards(ctx, run);
   emitEnded(ctx, run, 'success', rewards.length);
   ctx.bus.emit('events.rewards_planned', { runId: run.runId, eventId: run.eventId, rewards });
   run.phase = 'success';
-  run.deadlineMs = ctx.clock.nowMs + run.invasion.result_s * 1000;
+  run.deadlineMs = ctx.clock.nowMs + run.plan.result_s * 1000;
   emitPhase(ctx, run, 'success');
 }
 
@@ -184,15 +226,15 @@ export function fail(ctx: SimContext, run: Run): void {
   run.outcome = 'failure';
   emitEnded(ctx, run, 'failure', 0);
   run.phase = 'failure';
-  run.deadlineMs = ctx.clock.nowMs + run.invasion.result_s * 1000;
+  run.deadlineMs = ctx.clock.nowMs + run.plan.result_s * 1000;
   emitPhase(ctx, run, 'failure');
 }
 
 /** success/failure display over (or a stop during it): `ended`, the run is dropped. */
 export function endRun(ctx: SimContext, run: Run): void {
-  emitPhase(ctx, run, 'ended');
   const state = eventsStateOf(ctx.world);
-  if (state.run === run) state.run = null;
+  if (state.runs[run.slot] === run) state.runs[run.slot] = null;
+  emitPhase(ctx, run, 'ended');
 }
 
 /**
@@ -229,6 +271,10 @@ export function mobGone(
       run.wavesCleared += 1;
       if (index === run.waveIndex) run.waveClearedAtMs = ctx.clock.nowMs;
     }
+    if (run.step?.target === entity) {
+      run.step.target = null;
+      if (reason === 'killed') run.step.targetFell = true;
+    }
   }
   ctx.bus.emit('events.mob_gone', {
     entity,
@@ -238,28 +284,32 @@ export function mobGone(
   });
 }
 
-/** One `events.run` step of the run (§6.1.2 steps 1–6). */
+/** Mobs that waited for their place, the next wave when it is time; true when all waves are defeated. */
+export function advanceWaves(ctx: SimContext, run: Run): boolean {
+  const now = ctx.clock.nowMs;
+  const { plan } = run;
+  spawnQueued(ctx, run);
+  const lastWave = run.waveIndex >= run.waves - 1;
+  if (run.queue.length === 0 && !lastWave) {
+    const cleared =
+      run.alive.size === 0 &&
+      run.waveClearedAtMs !== null &&
+      now >= run.waveClearedAtMs + plan.wave_gap_s * 1000;
+    const overdue = now >= run.waveSpawnedAtMs + plan.wave_interval_s * 1000;
+    if (cleared || overdue) startWave(ctx, run);
+  }
+  return run.waveIndex >= run.waves - 1 && run.queue.length === 0 && run.alive.size === 0;
+}
+
+/** One `events.run` step of an invasion (§6.1.2 steps 1–6); a step of a chain has its own (chain-run.ts). */
 export function advanceRun(ctx: SimContext, run: Run): void {
   const now = ctx.clock.nowMs;
-  const { invasion } = run;
   if (run.phase === 'announced') {
     if (now >= run.deadlineMs) beginRunning(ctx, run);
     return;
   }
   if (run.phase === 'running') {
-    spawnQueued(ctx, run);
-    const lastWave = run.waveIndex >= invasion.waves.length - 1;
-    if (run.queue.length === 0 && !lastWave) {
-      const cleared =
-        run.alive.size === 0 &&
-        run.waveClearedAtMs !== null &&
-        now >= run.waveClearedAtMs + invasion.wave_gap_s * 1000;
-      const overdue = now >= run.waveSpawnedAtMs + invasion.wave_interval_s * 1000;
-      if (cleared || overdue) startWave(ctx, run);
-    }
-    const done =
-      run.waveIndex >= invasion.waves.length - 1 && run.queue.length === 0 && run.alive.size === 0;
-    if (done) {
+    if (advanceWaves(ctx, run)) {
       succeed(ctx, run);
       return;
     }

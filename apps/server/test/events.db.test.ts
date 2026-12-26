@@ -51,6 +51,7 @@ describe.skipIf(!url)('events on PostgreSQL', () => {
   afterAll(async () => {
     // Test rows: random test zones and requests of the CLI test (never a real zone).
     await database.db.execute(sql`delete from event_run where zone_id like 'zone.test\_%'`);
+    await database.db.execute(sql`delete from event_chain where zone_id like 'zone.test\_%'`);
     await database.db.execute(
       sql`update event_request set handled_at = now(), result = 'expired'
           where handled_at is null and requested_by like 'cli:dbtest%'`,
@@ -107,6 +108,46 @@ describe.skipIf(!url)('events on PostgreSQL', () => {
             where conname = 'item_ledger_reason_ck'`,
       );
       expect(check.rows[0]?.def).toContain('event_reward');
+    });
+  });
+
+  describe('migration 0020 (R2.3)', () => {
+    it('widened the kinds and lets a server before it write its rows as it always did', async () => {
+      const zone = uniqueZone();
+      await database.db.execute(
+        sql`insert into event_run (event_id, kind, zone_id, started_by)
+            values ('event.x', 'invasion', ${zone}, 'old'), ('event.y', 'chain', ${zone}, 'new')`,
+      );
+      const rows = await database.db.execute<{ step: string | null }>(
+        sql`select step from event_run where zone_id = ${zone}`,
+      );
+      expect(rows.rows).toEqual([{ step: null }, { step: null }]);
+    });
+
+    it('an open row of a chain looks like a boost that is over to a server before it', async () => {
+      const zone = uniqueZone();
+      const now = new Date();
+      const input = { eventId: 'event.y', kind: 'chain' as const, zoneId: zone, step: 'smoke' };
+      await repo.startRun({ ...input, startedBy: 'presence', endsAt: now }, now);
+      // Its question at the start: open, no invasion, and still to come?
+      const alive = await database.db.execute(
+        sql`select 1 from event_run where zone_id = ${zone} and ended_at is null
+            and kind <> 'invasion' and (ends_at is null or ends_at > now())`,
+      );
+      expect(alive.rows).toEqual([]);
+    });
+
+    it('event_chain has one row per zone and chain, and an aftermath always has its end', async () => {
+      const zone = uniqueZone();
+      const insert = (aftermath: string | null, until: Date | null) =>
+        database.db.execute(
+          sql`insert into event_chain (zone_id, chain_id, aftermath, aftermath_until, updated_at)
+              values (${zone}, 'event.x', ${aftermath}, ${until}, now())`,
+        );
+      expect(sqlState(await rejection(insert('quiet', null)))).toBe('23514');
+      expect(sqlState(await rejection(insert(null, new Date())))).toBe('23514');
+      await insert('quiet', new Date());
+      expect(sqlState(await rejection(insert(null, null)))).toBe('23505');
     });
   });
 

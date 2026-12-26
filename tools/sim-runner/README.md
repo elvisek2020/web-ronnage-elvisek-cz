@@ -18,6 +18,7 @@ pnpm sim:run -- --scenario walkers --far --walkers 100              # M4.15: dlo
 pnpm sim:run -- --scenario steer --super-factor 3                   # M4.15: řízení v super režimu
 pnpm sim:run -- --scenario shop --ticks 3000        # M6: lov, prodej, nákup a zpětný odkup
 pnpm sim:run -- --scenario chest                    # M6.5: truhly, 40 postav 20 účtů
+pnpm sim:run -- --scenario chain                    # R2.3: všechny cesty řetězem „Cizí oheň“, asi 40 s
 pnpm sim:run -- --scenario quests                   # M6.1: 40 nových postav dohraje první kapitolu příběhu
 pnpm --filter @ronnage/sim-runner run start -- --help
 ```
@@ -36,6 +37,7 @@ pnpm --filter @ronnage/sim-runner run start -- --help
 | `world`    | M6.2: 300 chodců po cestách celé zóny 1024 m, každý třetí objevuje cestovní kameny a skáče mezi nimi, body oživení a spící moby ([docs/milestones/M6.2.md](../../docs/milestones/M6.2.md) §13.1)                                                                                                                                                                                                                                                                                                             |
 | `shop`     | M6: 40 postav u obchodníků loví, prodává, nakupuje vylepšení a lektvary, bere zboží zpět a část jich odejde hned po prodeji ([docs/milestones/M6.md](../../docs/milestones/M6.md) §15)                                                                                                                                                                                                                                                                                                                       |
 | `chest`    | M6.5: dvě postavy každého účtu přesouvají věci a zlaťáky mezi batohy a truhlami, i se ztracenými spojeními a odpověďmi databáze                                                                                                                                                                                                                                                                                                                                                                              |
+| `chain`    | R2.3: řetěz událostí `event.foreign_fire` od prvního kouře po to, co po něm zůstane: všech pět cest sám strážce, sám mág, tři a pět, oba samotní ještě jednou s pádem serveru v každém kroku i v dozvuku                                                                                                                                                                                                                                                                                                     |
 | `quests`   | M6.1: 40 nových postav dohraje první kapitolu příběhu, část z nich ztrácí spojení za odevzdáním                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 Každý scénář na začátku zaplní zónu moby a běží s invarianty pohybu (`positions_walkable`,
@@ -91,6 +93,14 @@ a přesouvají zlaťáky, často oba totéž ve stejnou chvíli; některá ztrat
 nemá na společnou truhlu úroveň. Truhly jsou zapnuté bez ohledu na `balance.chest.enabled`. Invarianty: `chest_nothing_made_or_lost` (všechny batohy
 a truhly dohromady drží přesně to, co postavy přinesly, a nic neleží na dvou místech), `chest_ledger_matches` a `chest_view_matches_db` (obraz není nikdy
 napřed ani jiný než databáze a pozadu je jen chvíli). Exit 1 i tehdy, když některý druh přesunu nikdy nenastal.
+
+## Scénář `chain` (R2.3)
+
+Není to jedna simulace, ale 30 krátkých za sebou (`src/chain-scenario.ts`, hráči `src/chain-player.ts`), proto `--ticks`, `--walkers` ani `--max-tick-p99-ms` nic
+nedělají. Družina úrovně 17 ve výbavě z obchodu čte zem, přerušuje, co přerušit jde, mezi ohni si sedne a krok, který má prohrát, nechá být. „Pád serveru“ = nová
+simulace, která dostane jen to, co drží databáze: řádek řetězu (`events.chain_restore`), postavy a jejich batohy. Exit 1, když cesta skončí jinde, než má, někdo
+nedostane zaplaceno právě jednou (`event_reward` v účetní knize), nebo se poruší kterýkoli invariant. Kdo spouští řetěz bez serveru, musí odpovídat na
+`events.chain_changed` s `awaited` příkazem `events.chain_saved`, jinak každý krok deset vteřin stojí.
 
 ## Scénář `shop` (M6)
 
@@ -190,17 +200,17 @@ dorovná. Viz ADR 0022 bod 5.
 
 ## Volby
 
-| Volba                    | Význam                                                                                                                     |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `--ticks <n>`            | počet ticků (výchozí 1000)                                                                                                 |
-| `--seed <n>`             | seed (výchozí 42)                                                                                                          |
-| `--tick-ms <n>`          | délka ticku v ms (výchozí 100)                                                                                             |
-| `--hz <n>`               | frekvence ticků jako `TICK_RATE_HZ` serveru (místo `--tick-ms`)                                                            |
-| `--bundle <cesta>`       | content bundle (výchozí `content/dist/content.bundle.json`)                                                                |
-| `--scenario <s>`         | `idle`, `walkers`, `combat`, `steer`, `loot`, `skills`, `invasion`, `world`, `shop`, `quests`, `chest` (výchozí `walkers`) |
-| `--walkers <n>`          | počet chodců 0–10 000 (výchozí 50, `world` 300)                                                                            |
-| `--max-desync-m <m>`     | scénář `steer`: hranice p95 odchylky predikce v metrech (výchozí 0,5)                                                      |
-| `--max-tick-p99-ms <ms>` | kterýkoli scénář: kód 1, když je p99 času ticku nad hranicí (výchozí: jen vypíše)                                          |
+| Volba                    | Význam                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `--ticks <n>`            | počet ticků (výchozí 1000)                                                                                                          |
+| `--seed <n>`             | seed (výchozí 42)                                                                                                                   |
+| `--tick-ms <n>`          | délka ticku v ms (výchozí 100)                                                                                                      |
+| `--hz <n>`               | frekvence ticků jako `TICK_RATE_HZ` serveru (místo `--tick-ms`)                                                                     |
+| `--bundle <cesta>`       | content bundle (výchozí `content/dist/content.bundle.json`)                                                                         |
+| `--scenario <s>`         | `idle`, `walkers`, `combat`, `steer`, `loot`, `skills`, `invasion`, `world`, `shop`, `quests`, `chest`, `chain` (výchozí `walkers`) |
+| `--walkers <n>`          | počet chodců 0–10 000 (výchozí 50, `world` 300)                                                                                     |
+| `--max-desync-m <m>`     | scénář `steer`: hranice p95 odchylky predikce v metrech (výchozí 0,5)                                                               |
+| `--max-tick-p99-ms <ms>` | kterýkoli scénář: kód 1, když je p99 času ticku nad hranicí (výchozí: jen vypíše)                                                   |
 
 Kód 0 = bez porušení, 1 = porušený invariant, chyba simulace, neúspěšný spawn, `spawn.populate`,
 méně než polovina přijatých pohybů (u `steer` nových záměrů), (u `steer`) odchylka nad hranicí

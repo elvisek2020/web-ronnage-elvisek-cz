@@ -1078,7 +1078,7 @@ ui.events:
   xp_badge_manual: Zapnuto správou hry
   event_mob: Útočník z nájezdu
 ui.gm.help_event_start: '/gm event start id – ohlásit a spustit invazi (např. ashen_raid, gate_drill)'
-ui.gm.help_event_stop: '/gm event stop – ukončit invazi bez odměn'
+ui.gm.help_event_stop: '/gm event stop [id] – ukončit událost bez odměn, bez id nejdřív invazi'
 ui.gm.help_event_xp: '/gm event xp násobek|off – ruční násobek zkušeností (např. 2 nebo 1,5), off vrátí rozvrh'
 ui.gm.result.event_started: 'Událost {event} je spuštěná.'
 ui.gm.result.event_stopped: 'Událost {event} je ukončená.'
@@ -1161,8 +1161,8 @@ ui.admin:
   events_invasions: Invaze
   events_none: V obsahu hry nejsou žádné invaze.
   events_start: Spustit
-  events_stop: Ukončit invazi
-  events_state_none: Žádná invaze teď neprobíhá.
+  events_stop: Ukončit událost
+  events_state_none: Žádná událost teď neprobíhá.
   events_state: 'Probíhá: {name}'
   events_xp_label: Násobek zkušeností
   events_xp_hint: 'Od 1 do {max, number}, jedno desetinné místo.'

@@ -116,7 +116,7 @@ entita zmizí a zbytek patří do `left`.
 | Token             | Poskytuje | K čemu                                                                                           |
 | ----------------- | --------- | ------------------------------------------------------------------------------------------------ |
 | `INVENTORY`       | inventory | řada transakcí postavy (`runExclusive`, `isBusy`, `idle`, `drain`), předměty z `/gm give`        |
-| `EVENTS_RUNNER`   | events    | invaze a násobek XP z chatu a panelu správy                                                      |
+| `EVENTS_RUNNER`   | events    | invaze, řetězy událostí a násobek XP z chatu a panelu správy                                     |
 | `PROGRESS_SAVES`  | místnost  | značky XP a uložení postavy po odevzdání (ADR 0051); jiná cesta zaplatí XP podruhé               |
 | `STORES`          | místnost  | úložiště: `get(QUEST_STORE)` atd. (chybějící = chyba), `find(…)` vrátí `null`; patří do `stores` |
 | `EVENTS_SETTINGS` | místnost  | `EVENTS_POLL_INTERVAL_S`, `EVENTS_SCHEDULE_ENABLED`                                              |

@@ -10,12 +10,13 @@
  * 3. Six people and four of their scarves (from the ground, by the drop that only they have), the hand-in at Ignác takes the scarves.
  * 4. `quest.what_they_burn`: four things on the edges of Jižní ohniště, the talk with Blanka, and Ignác's last word afterwards.
  *
- * No XP anywhere, the gold of every hand-in exactly once. Needs the mail sink, the moderation CLI and the test database, see
+ * No XP anywhere, the gold of every hand-in exactly once. Needs the mail sink, the moderation and events CLIs and the test database, see
  * tools/e2e/README.md. Never logs credentials.
  */
 import { randomBytes, randomInt } from 'node:crypto';
 import { API_ROUTES, MetaResponseSchema, PROTOCOL_VERSION } from '@ronnage/protocol';
 import { check, sleep, waitFor } from './assert';
+import { restForeignFire } from './chain-scenario';
 import { runModerationCli } from './chat-scenario';
 import { TIMEOUTS, e2ePassword, type E2ePlayer } from './config';
 import { gmOk } from './events-scenario';
@@ -334,6 +335,8 @@ export async function runAshfolk(options: E2eOptions): Promise<void> {
     roleGranted = true;
     const p = await enter(baseUrl, 'P', actor);
     joined = p;
+    // R2.3: five minutes in the waste would wake the chain, and Ignác would speak of the fire.
+    await restForeignFire(log);
     const { zone } = p;
 
     log('1. Blanka greets; three cold fires round the camp, seen by nobody');

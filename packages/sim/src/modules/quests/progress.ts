@@ -181,6 +181,30 @@ function countKill(ctx: SimContext, entity: EntityId, templateId: string): void 
 }
 
 /**
+ * R2.3, `events.rewards_planned`: everybody who earned a part in an event and is here. Whoever has left gets the reward later,
+ * but not the progress, like a kill that falls behind his back.
+ */
+export function creditEvent(ctx: SimContext, event: SimEvents['events.rewards_planned']): void {
+  const { eventId, step, outcome = 'success', rewards } = event;
+  for (const { characterId } of rewards) {
+    const entity = findPlayerEntity(ctx.world, characterId);
+    if (entity === undefined) continue;
+    for (const questId of runningIds(ctx, entity)) {
+      const running = runningQuest(ctx, entity, questId);
+      for (const objective of running?.objectives ?? []) {
+        if (!running || objective.kind !== 'event' || !isOpen(objective, running.progress))
+          continue;
+        if (objective.event !== eventId) continue;
+        if (objective.step !== undefined && objective.step !== step) continue;
+        if (objective.outcome === 'success' && outcome !== 'success') continue;
+        advance(ctx, entity, questId, objective);
+        settle(ctx, entity, questId, true);
+      }
+    }
+  }
+}
+
+/**
  * `loot.kill_shares`: everybody with at least `credit_min_share` of the damage, and the killer,
  * whose CURRENT entity is within `credit_radius_m` of the corpse, dead or alive; ascending by
  * character id. Returns the credited entities (M4.18: `countHunts` goes on with them).

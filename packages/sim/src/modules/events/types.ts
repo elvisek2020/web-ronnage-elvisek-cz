@@ -3,6 +3,7 @@
  * docs/modules/events.md). FROZEN for the build phase: writer W1 implements the bodies, the server
  * adapter (rooms/zone-events.ts, W2) sends these commands and listens to the events.
  */
+import type { ChainStepKind } from '@ronnage/content-schema';
 import type { EntityId, SimContext } from '../../core';
 
 /**
@@ -25,10 +26,16 @@ export const EVENTS_COMMANDS = {
   stop: 'events.stop',
   /** Set the effective XP factor (the server decides schedule vs manual; the sim only applies it). */
   setXpBoost: 'events.set_xp_boost',
+  /** R2.3: the state of a chain is stored (answer to `events.chain_changed` with `awaited`). */
+  chainSaved: 'events.chain_saved',
+  /** R2.3: what the database knows of a chain, once after the start and before the hold is let go. */
+  chainRestore: 'events.chain_restore',
+  /** R2.3: while held no chain starts, goes on or comes back by itself (start of the room, a closed zone). */
+  chainHold: 'events.chain_hold',
 } as const;
 
 export interface EventStartPayload {
-  /** `event.<name>` of `content.events.invasions`. */
+  /** `event.<name>` of `content.events.invasions` or, since R2.3, `content.events.chains`. */
   eventId: string;
 }
 
@@ -38,6 +45,32 @@ export type EventStopReason = (typeof EVENT_STOP_REASONS)[number];
 
 export interface EventStopPayload {
   reason: EventStopReason;
+  /**
+   * R2.3: which one. Absent: `gm` and `cli` end the invasion, or the chain when no invasion runs; `maintenance` and
+   * `shutdown` always end everything.
+   */
+  eventId?: string;
+}
+
+export interface ChainSavedPayload {
+  chainId: string;
+  saveId: number;
+}
+
+export interface ChainRestorePayload {
+  chainId: string;
+  /** Step that was announced or ran. */
+  step: string | null;
+  aftermath: string | null;
+  /** What is left of the aftermath and of the pause now (ms, 0 = over). */
+  aftermathLeftMs: number;
+  nextInMs: number;
+  /** How long ago the row was written (ms). */
+  ageMs: number;
+}
+
+export interface ChainHoldPayload {
+  hold: boolean;
 }
 
 export interface EventSetXpBoostPayload {
@@ -53,9 +86,9 @@ export const EVENTS_ERRORS = {
   invalid_payload: 'invalid_payload',
   /** No `events` part in the content. */
   events_disabled: 'events_disabled',
-  /** No invasion with that id. */
+  /** No invasion or chain with that id. */
   unknown_event: 'unknown_event',
-  /** An invasion is announced, running or showing its result (`success`/`failure` phase). */
+  /** An invasion (for a chain: a chain) is announced, running or showing its result (`success`/`failure` phase). */
   event_running: 'event_running',
   /** `stop` while no run exists. */
   no_event: 'no_event',
@@ -83,6 +116,37 @@ export interface EventRunView {
   outcome: EventOutcome | null;
 }
 
+/** How a step came to begin: by somebody being there, a command, the step before it, or again after a restart. */
+export const CHAIN_STEP_CAUSES = ['presence', 'command', 'step', 'resume'] as const;
+export type ChainStepCause = (typeof CHAIN_STEP_CAUSES)[number];
+
+/** Read-only view of the running step of a chain (`chainRunOf`); `eventId` is the chain. */
+export interface ChainRunView extends EventRunView {
+  step: string;
+  cause: ChainStepCause;
+  kind: ChainStepKind;
+  /** Fires or waves; a hunt is 1. */
+  need: number;
+  done: number;
+  /** `douse`: points that are out, ascending. */
+  out: number[];
+  /** `defend`: creatures at the target; `lostAtMs` = when they take it, null while they are too few. */
+  threat: { count: number; need: number; lostAtMs: number | null } | null;
+}
+
+/** What survives a restart: `clock.nowMs` times, the server turns them into the wall clock and back. */
+export interface ChainState {
+  readonly step: string | null;
+  readonly aftermath: { readonly id: string; readonly untilMs: number } | null;
+  /** The chain does not start by itself before this. Means nothing while `step` is set. */
+  readonly nextAtMs: number;
+}
+
+/** How long a step waits for `events.chain_saved` before it goes on in memory (ms). Technical, not balance. */
+export const CHAIN_SAVE_WAIT_MS = 10_000;
+/** How often a chain looks who is there (ms). Technical, not balance. */
+export const CHAIN_SCAN_MS = 1000;
+
 /** Own contribution in the current run (`contributionOf`). */
 export interface ContributionView {
   characterId: string;
@@ -107,6 +171,8 @@ export interface EventRewardPlan {
   currency: number;
   /** 0 or 1 stack from the item roll. */
   items: Array<{ itemId: string; qty: number }>;
+  /** R2.3: the step was lost, the numbers are already the part it pays. */
+  partial?: true;
 }
 
 /** Effective XP boost (`xpBoostOf`). */
@@ -168,7 +234,7 @@ export function eventStreamSeed(
     : eventSeed(ctx.rng.seed, runId, salt);
 }
 
-/** Entities with this component are invasion mobs (`isEventMob`). */
+/** Entities with this component are mobs of an event (`isEventMob`): an invasion, a step of a chain, a patrol of an aftermath. */
 export interface EventMobInfo {
   runId: number;
   /** 1-based wave number. */

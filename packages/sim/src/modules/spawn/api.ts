@@ -138,3 +138,22 @@ export function spawnIndexOf(world: World, entity: EntityId): number | null {
   const slot = world.exists(entity) ? world.get(entity, Mob)?.slot : undefined;
   return slot === undefined ? null : (spawnStateOf(world).slots[slot]?.spawnIndex ?? null);
 }
+
+/** R2.3: the slots of a zone whose creatures belong to a band (`ai.pack_call.band`), ascending. */
+export function slotsOfBand(
+  { world, content }: Pick<SimContext, 'world' | 'content'>,
+  zoneId: string,
+  band: string,
+): number[] {
+  return spawnStateOf(world).slots.flatMap(({ index, zoneId: zone, mobId }) =>
+    zone === zoneId && content.mobs[mobId]?.ai.pack_call?.band === band ? [index] : [],
+  );
+}
+
+/**
+ * R2.3: these slots, and no others, bring nobody from now on. Who lives stays; whoever falls comes back once the slot is let
+ * go again (its time runs on meanwhile). Draws no random number. One caller: the aftermaths of `events`.
+ */
+export function holdRespawns(world: World, slots: ReadonlySet<number>): void {
+  spawnStateOf(world).heldSlots = slots;
+}

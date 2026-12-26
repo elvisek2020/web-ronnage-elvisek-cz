@@ -14,24 +14,17 @@
  * `items` non-empty when `item_chance` > 0; `xp_boost.max_factor` ≤ `EVENT_LIMITS.maxXpFactor`;
  * window factors ≤ `max_factor`, `from` ≠ `to`, unique window ids; schedule entries reference
  * existing invasions, no duplicate days, a scheduled invasion lasts (announce + duration + result)
- * less than 24 h.
+ * less than 24 h. R2.3: chains of events have rules of their own (event-chains.ts).
  */
-import type { Balance, EventsContent, Item, Mob, Zone, ZoneMap } from '@ronnage/content-schema';
+import type { Zone, ZoneMap } from '@ronnage/content-schema';
 import { EVENT_LIMITS } from '@ronnage/protocol';
+import { checkChains } from './event-chains';
+import { checkReward, type EventsCheckInput } from './event-reward';
 import type { ContentIssue } from './issues';
-import { issueAt, type Loaded } from './loaded';
+import { issueAt } from './loaded';
 import { cellIndexAt, decodeNav, floodFill } from './maps/zone-checks';
 
-export interface EventsCheckInput {
-  events: Loaded<EventsContent>;
-  mobs: ReadonlyMap<string, Loaded<Mob>>;
-  items: ReadonlyMap<string, Loaded<Item>>;
-  zones: ReadonlyMap<string, Loaded<Zone>>;
-  maps: ReadonlyMap<string, ZoneMap>;
-  balance: Balance | undefined;
-  /** Ids of files that failed to load (references to them are not reported again). */
-  invalidIds: ReadonlySet<string>;
-}
+export type { EventsCheckInput };
 
 const DAY_S = 24 * 60 * 60;
 
@@ -93,7 +86,7 @@ function groundOf(zone: Zone, maps: ReadonlyMap<string, ZoneMap>): ZoneGround | 
 
 /** Issues of content/events.yaml (empty = ok). */
 export function checkEvents(input: EventsCheckInput): ContentIssue[] {
-  const { events, mobs, items, zones, maps, balance, invalidIds } = input;
+  const { events, mobs, zones, maps, balance, invalidIds } = input;
   const { value, source } = events;
   const issues: ContentIssue[] = [];
   const at = (path: readonly PropertyKey[], message: string): void => {
@@ -179,51 +172,7 @@ export function checkEvents(input: EventsCheckInput): ContentIssue[] {
       at(path('max_alive'), `max_alive ${invasion.max_alive} < the largest wave (${largest} mobs)`);
     }
 
-    // Reward.
-    const { reward } = invasion;
-    if (reward.item_chance > 0 && reward.items.length === 0) {
-      at(path('reward', 'items'), 'items must not be empty when item_chance > 0');
-    }
-    // M4.16: every level has its gold, and with a sure item every level and class has one to draw.
-    const maxLevel = balance?.xp_curve.max_level;
-    if (reward.by_level && maxLevel !== undefined && reward.by_level.gold.length !== maxLevel) {
-      at(
-        path('reward', 'by_level', 'gold'),
-        `needs ${maxLevel} numbers (one per level), has ${reward.by_level.gold.length}`,
-      );
-    }
-    const draws = reward.item_chance > 0 && reward.items.length > 0;
-    for (let level = 1; draws && level <= (maxLevel ?? 0); level++) {
-      const free = reward.items.some(
-        ({ levels }) => (levels?.min ?? 1) <= level && level <= (levels?.max ?? level),
-      );
-      if (free) continue;
-      at(path('reward', 'items'), `no item for level ${level}`);
-      break;
-    }
-    reward.items.forEach((entry, r) => {
-      const { levels } = entry;
-      if (levels?.min !== undefined && levels.max !== undefined && levels.min > levels.max) {
-        at(path('reward', 'items', r, 'levels'), 'min must not be above max');
-      }
-      const item = items.get(entry.item)?.value;
-      if (!item) {
-        if (!invalidIds.has(entry.item)) {
-          at(path('reward', 'items', r, 'item'), `unknown items reference "${entry.item}"`);
-        }
-        return;
-      }
-      if (!item.stackable && entry.qty !== 1) {
-        at(path('reward', 'items', r, 'qty'), `"${item.id}" is not stackable: qty must be 1`);
-      }
-      const maxStack = balance?.inventory.max_stack;
-      if (item.stackable && maxStack !== undefined && entry.qty > maxStack) {
-        at(
-          path('reward', 'items', r, 'qty'),
-          `qty ${entry.qty} exceeds balance inventory.max_stack (${maxStack})`,
-        );
-      }
-    });
+    checkReward(invasion.reward, (...rest) => path('reward', ...rest), input, at);
   });
 
   // XP boost.
@@ -272,5 +221,6 @@ export function checkEvents(input: EventsCheckInput): ContentIssue[] {
     });
   });
 
+  checkChains(input, at);
   return issues;
 }

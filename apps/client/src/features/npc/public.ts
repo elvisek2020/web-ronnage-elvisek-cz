@@ -3,6 +3,7 @@ import type { InventoryRejectedMessage } from '@ronnage/protocol';
 import { serviceToken } from '@ronnage/shared';
 import type { DialogueExtension, NeededItems } from '../../npc/contracts';
 import type { NpcGuestView } from '../../npc/npc-controller';
+import type { QuestLogStore } from '../../quests/quest-store';
 import type { KeyUse } from '../../ui/ledger';
 
 type Stop = () => void;
@@ -75,5 +76,7 @@ export const OPEN_SHOP = serviceToken<OpenShop>('npc.open_shop');
 export interface QuestsInTalk {
   readonly extension: DialogueExtension;
   readonly needed: NeededItems;
+  /** R2.3: tells the goals where the step of an event runs now. Only `event-chains`; a talk has no use for it. */
+  readonly store: Pick<QuestLogStore, 'setEventPlace'>;
 }
 export const QUESTS_IN_TALK = serviceToken<QuestsInTalk>('npc.quests');

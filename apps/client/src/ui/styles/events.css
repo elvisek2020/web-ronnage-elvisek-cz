@@ -201,6 +201,73 @@
   color: var(--hud-bad);
 }
 
+/* R2.3: what is defended is about to be lost; the words say it, the colour only helps. */
+.event-banner--threat {
+  border-left-color: var(--hud-bad);
+}
+
+.event-banner--threat .event-banner__status {
+  font-weight: 600;
+  color: #ff9d8a;
+}
+
+/* --- R2.3: a raid and the step of a chain at once: two strips in the place of one banner ---------
+   The reserved height stays --event-banner-h, so the target frame and the notices move once at most.
+   Each strip has two lines; the own part is the line along its lower edge, its words are left out. */
+
+.screen--world[data-event-banner='2'] .event-banner {
+  grid-template-rows: auto auto;
+  gap: 0;
+  align-content: center;
+  height: calc((var(--event-banner-h) - 6px - 4px) / 2);
+  padding: 1px 14px 3px;
+}
+
+.screen--world[data-event-banner='2'] .event-banner--chain {
+  margin-top: calc((var(--event-banner-h) - 6px + 4px) / 2);
+}
+
+.screen--world[data-event-banner='2'] .event-banner__head {
+  line-height: 15px;
+}
+
+.screen--world[data-event-banner='2'] .event-banner__label {
+  font-size: 10px;
+}
+
+.screen--world[data-event-banner='2'] .event-banner__title {
+  font-size: 13px;
+}
+
+.screen--world[data-event-banner='2'] .event-banner__status {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.screen--world[data-event-banner='2'] .event-banner__contribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: block;
+  height: 3px;
+}
+
+.screen--world[data-event-banner='2'] .event-banner__bar {
+  display: block;
+  height: 3px;
+  border-radius: 0;
+}
+
+/* Only for the eye: a reader of the page still hears them. */
+.screen--world[data-event-banner='2'] :is(.event-banner__share, .event-banner__note) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .event-banner--announced {
     animation: event-pulse 1.6s ease-in-out infinite;

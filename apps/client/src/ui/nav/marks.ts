@@ -7,11 +7,13 @@ import type { ConBandRules, NpcRole } from '@ronnage/content-schema';
 import { conBand, type QuestMarkKind } from '@ronnage/shared';
 import { shownMetres } from '../../quests/quest-target';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
+import { leadsToEvent, metresToEvent, type EventPlace } from './event-places';
 import { clampToRadius, distance, projectToCircle, type CircleView } from './geometry';
 import {
   BOT_COLOR,
   CON_COLORS,
   DESTINATION_COLOR,
+  EVENT_COLOR,
   GOAL_COLOR,
   PERSON_COLOR,
   PLAYER_COLOR,
@@ -41,7 +43,8 @@ export interface MarkEntity {
  * M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey), M4.15 `flag` (where
  * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc),
  * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest), M4.18
- * `rare` (the rare creature of an own hunt), ADR 0065 `totem` (a totem of the hall of fame).
+ * `rare` (the rare creature of an own hunt), ADR 0065 `totem` (a totem of the hall of fame), R2.3 `event` (the step of an
+ * event that runs now) and `fire` (one of its fires that still burns).
  */
 export type MarkShape =
   | 'diamond'
@@ -53,7 +56,9 @@ export type MarkShape =
   | 'person'
   | 'quest'
   | 'rare'
-  | 'totem';
+  | 'totem'
+  | 'event'
+  | 'fire';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -123,6 +128,8 @@ export interface CircleMarkOptions {
   goal?: { x: number; z: number; kind: QuestMarkKind; metres: number; rare?: true } | null;
   /** M4.18: rare creatures of the own hunts that live now; on the rim when they are farther. */
   rares?: ReadonlyArray<{ mobId: string; at: { x: number; z: number } | null }>;
+  /** R2.3: the step of an event on the rim or in its middle, its fires inside the circle. */
+  events?: readonly EventPlace[];
   /** M4.15: where the character is walking to (gold flag, on the rim with its distance). */
   destination?: { x: number; z: number } | null;
 }
@@ -192,6 +199,9 @@ export const personStyle = (
 
 /** M6.1: rim inset of the goal of a quest (its drawing is 20 px wide). */
 const GOAL_INSET_PX = 12;
+
+/** R2.3: two distances on the rim nearer than this lie over each other. */
+const DISTANCES_APART_PX = 36;
 
 /** M4.15: rim inset of the destination flag (its cloth stands above the point). */
 const FLAG_INSET_PX = 14;
@@ -325,6 +335,30 @@ export function circleMarks(
       ...(lead && !options.destination
         ? { distanceM: shownMetres(options.goal?.metres ?? 0) }
         : {}),
+    });
+  }
+  const goalMark = marks.find(({ key }) => key === 'goal');
+  for (const place of options.events ?? []) {
+    const offset = projectToCircle(view, place.x, place.z);
+    const at = clampToRadius(offset.sx, offset.sy, Math.max(0, view.radiusPx - GOAL_INSET_PX));
+    const metres = metresToEvent(place, { x: view.centerX, z: view.centerZ });
+    const fire = place.kind === 'fire';
+    // A fire is no signpost, the step is one; inside of it, or where the goal of a quest leads anyway, nothing points at it.
+    if (fire ? at.clamped : metres === 0 || leadsToEvent(options.goal, place)) continue;
+    // Two numbers beside each other nobody can read: the one of the goal stays.
+    const crowded =
+      goalMark?.clamped === true &&
+      Math.hypot(goalMark.sx - at.sx, goalMark.sy - at.sy) < DISTANCES_APART_PX;
+    // It lies under a flame inside the circle, as if it were the way to the fire: the compass and the tracker say it anyway.
+    if (crowded && !at.clamped) delete goalMark.distanceM;
+    marks.push({
+      key: place.key,
+      shape: fire ? 'fire' : 'event',
+      color: EVENT_COLOR,
+      faded: false,
+      ring: false,
+      ...at,
+      ...(fire || crowded || options.destination ? {} : { distanceM: shownMetres(metres) }),
     });
   }
   if (options.destination) {

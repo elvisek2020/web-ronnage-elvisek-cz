@@ -1,21 +1,87 @@
-import type { Invasion } from '@ronnage/content-schema';
+import type { ChainStep, Contribution, EventChain, Invasion } from '@ronnage/content-schema';
 import type { EventRewardWho } from '@ronnage/shared';
-import type { EntityId, Rng, World } from '../../core';
-import type { EventOutcome, EventPhase, EventRewardPlan, XpBoostSource } from './types';
+import type { EntityId, Rng, SimContext, World } from '../../core';
+import type {
+  ChainState,
+  ChainStepCause,
+  EventOutcome,
+  EventPhase,
+  EventRewardPlan,
+  XpBoostSource,
+} from './types';
+
+/** What can run beside each other, one of each (R2.3): a raid on a town and a step of a chain. */
+export const RUN_SLOTS = ['invasion', 'chain'] as const;
+export type RunSlot = (typeof RUN_SLOTS)[number];
+
+type Point = { readonly x: number; readonly z: number };
 
 /** One mob of a wave that is not spawned yet (`max_alive` or no walkable cell near). */
 export interface QueuedMob {
   templateId: string;
   /** 1-based wave number. */
   wave: number;
+  /** Circle it appears in. */
+  spawn: { readonly center: Point; readonly radius: number };
+  /** Where it marches to, null = it stays around its place. */
+  march: Point | null;
+  /** R2.3: the one a step of the kind `hunt` is about. */
+  isTarget?: true;
 }
 
-/** The single invasion run of a simulation (docs/milestones/M5.1.md §6.1). */
+/** What every run needs of its content; an invasion has it as it stands. */
+export type RunPlan = Pick<
+  Invasion,
+  | 'name_key'
+  | 'zone'
+  | 'announce_s'
+  | 'duration_s'
+  | 'wave_gap_s'
+  | 'wave_interval_s'
+  | 'result_s'
+  | 'max_alive'
+  | 'reward'
+> & {
+  contribution: Contribution & { object_points?: number };
+  /** R2.3: characters below it earn nothing (absent = everybody may take part). */
+  min_level?: number;
+};
+
+/** R2.3: what a run of the slot `chain` knows besides (chain-run.ts). */
+export interface StepRun {
+  readonly id: string;
+  readonly step: ChainStep;
+  readonly cause: ChainStepCause;
+  /** `douse`: points that are out. */
+  out: Set<number>;
+  reliefSent: boolean;
+  /** `hunt`: the living target. */
+  target: EntityId | null;
+  targetFell: boolean;
+  /** `defend`: creatures at the target, and since when there are enough of them. */
+  atTarget: number;
+  breachSinceMs: number | null;
+  /** The answer `events.chain_saved` the ended step waits for. */
+  save: { id: number; giveUpAtMs: number } | null;
+  /** The rewards are planned (only then the next step may come). */
+  settled: boolean;
+  /** Ended by the staff while the result was shown: no next step. */
+  isLast: boolean;
+}
+
+/** One run (docs/milestones/M5.1.md §6.1); contribution, rewards and creatures are the same code for every slot. */
 export interface Run {
+  slot: RunSlot;
   runId: number;
   eventId: string;
-  invasion: Invasion;
-  /** Never `ended` (an ended run is dropped: `run = null`). */
+  plan: RunPlan;
+  /** Number of waves. */
+  waves: number;
+  /** The mobs of a wave (0-based), asked for when it starts. */
+  mobsOf: (ctx: SimContext, wave: number) => QueuedMob[];
+  /** Set exactly in the slot `chain`. */
+  step: StepRun | null;
+  /** Never `ended` (an ended run is dropped: its slot is null). */
   phase: Exclude<EventPhase, 'ended'>;
   /** announced → first wave, running → time limit, success/failure → end of the result display. */
   deadlineMs: number;
@@ -32,7 +98,7 @@ export interface Run {
   alive: Set<EntityId>;
   /** 1-based wave of every living event mob (removals: the component is gone by then). */
   waveOf: Map<EntityId, number>;
-  /** Mobs per wave not defeated yet (queued + alive), index = wave - 1. */
+  /** Mobs per started wave not defeated yet (queued + alive), index = wave - 1. */
   waveRemaining: number[];
   /** Waves whose mobs are all dead. */
   wavesCleared: number;
@@ -65,8 +131,10 @@ export interface Run {
 /** A planned reward on its way to the character (queued, in flight or held). */
 export interface Delivery {
   plan: EventRewardPlan;
-  /** `clock.nowMs` of the plan (success). */
+  /** `clock.nowMs` of the plan. */
   plannedAtMs: number;
+  /** `reward.hold_s` of the run. */
+  holdMs: number;
   /** Inventory transaction attempts that failed with a retryable reason. */
   attempts: number;
   /** The rolled item did not fit into the bag; only currency (and XP) are delivered. */
@@ -102,8 +170,8 @@ export interface HeldReward {
 export interface EventsState {
   /** Next run id (per simulation, from 1). */
   nextRunId: number;
-  /** At most one run per simulation. */
-  run: Run | null;
+  /** At most one run per slot. */
+  runs: Record<RunSlot, Run | null>;
   xpBoost: { factor: number; source: XpBoostSource | null };
   /** Rewards of present characters waiting for their turn (FIFO). */
   deliveries: Delivery[];
@@ -119,6 +187,28 @@ export interface EventsState {
    * then `events.reward_delivered` reports it forfeited. Keyed by `rewardKey`.
    */
   awaitingXp: Map<string, AwaitingXp>;
+  /** R2.3: the chains of the content by id, null until they are first asked for (`chainsOf`). */
+  chains: Map<string, Chain> | null;
+  /** R2.3 `events.chain_hold`. */
+  chainsHeld: boolean;
+  nextSaveId: number;
+  nextScanAtMs: number;
+}
+
+/** R2.3: a chain of the content and where it is (chains.ts). */
+export interface Chain {
+  readonly content: EventChain;
+  state: ChainState;
+  /** Who is in its area and since when, by characterId (only while nothing runs). */
+  present: Map<string, number>;
+  /** The step of `state` begins again as soon as somebody is there; until then, or the chain rests. */
+  resumeUntilMs: number | null;
+  /** Who shortened the pause, and on which contract day: once a day each. */
+  hastened: Map<string, string>;
+  /** Who asked for it while it ran and has had no reward since: the next pause is short. */
+  waiting: Set<string>;
+  /** Set while the aftermath of `state` is really there. */
+  aftermath: { id: string; patrol: Set<EntityId>; heldSlots: ReadonlySet<number> } | null;
 }
 
 /** The finished inventory part of a reward whose XP/SP waits for the character (§6.1.6). */
@@ -137,17 +227,27 @@ export function eventsStateOf(world: World): EventsState {
   if (!state) {
     state = {
       nextRunId: 1,
-      run: null,
+      runs: { invasion: null, chain: null },
       xpBoost: { factor: 1, source: null },
       deliveries: [],
       held: new Map(),
       inFlight: new Map(),
       delivered: new Set(),
       awaitingXp: new Map(),
+      chains: null,
+      chainsHeld: false,
+      nextSaveId: 1,
+      nextScanAtMs: 0,
     };
     states.set(world, state);
   }
   return state;
+}
+
+/** The runs of a world in the order of the slots. */
+export function runsOf(world: World): Run[] {
+  const { runs } = eventsStateOf(world);
+  return RUN_SLOTS.flatMap((slot) => runs[slot] ?? []);
 }
 
 /** `${runId}:${characterId}`: one reward per character and run. */
@@ -169,6 +269,6 @@ export function totalPoints(run: Run): number {
 
 /** Points a character needs for a reward: max(1, total × min_share), at most `threshold_cap` (M4.16). */
 export function eligibilityThreshold(run: Run, total: number): number {
-  const { min_share: share, threshold_cap: cap = Number.POSITIVE_INFINITY } = run.invasion.reward;
+  const { min_share: share, threshold_cap: cap = Number.POSITIVE_INFINITY } = run.plan.reward;
   return Math.min(cap, Math.max(1, total * share));
 }

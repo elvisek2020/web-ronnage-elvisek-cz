@@ -8,7 +8,7 @@
  * M7 (docs/milestones/M7.md §9.9): `/assist Jméno` takes the target of a visible player (the
  * controller hands it to the app); without a valid name it shows the usage line.
  * M5.1 (docs/milestones/M5.1.md §3.4): `/gm event start <id>` (the `event.` prefix is added when
- * missing), `/gm event stop`, `/gm event xp <factor|off>` (`1,5` or `1.5`, one decimal).
+ * missing), `/gm event stop [id]`, `/gm event xp <factor|off>` (`1,5` or `1.5`, one decimal).
  * M4.15 (docs/milestones/M4.15.md §6.2): `/gm super <rychlost|zdravi|rana|vse> [on|off]` and
  * `/gm super off`: the staff test mode. Without on/off it toggles, which needs the current state:
  * the parser only names the switch (`gm_super`), the controller builds the command.
@@ -238,19 +238,20 @@ export function parseGmEventCommand(rest: string): ChatIntent {
   let payload: Record<string, unknown>;
   let usage: ChatIntent;
   switch (sub) {
-    case 'start': {
-      usage = gmEventUsage('start');
+    case 'start':
+    case 'stop': {
+      usage = gmEventUsage(sub);
       const [idWord, tail] = splitFirst(args);
-      if (idWord === '' || tail !== '') return usage;
+      if (tail !== '' || (idWord === '' && sub === 'start')) return usage;
       const id = idWord.toLowerCase();
-      payload = { cmd: 'event_start', eventId: id.startsWith('event.') ? id : `event.${id}` };
+      const eventId = id === '' || id.startsWith('event.') ? id : `event.${id}`;
+      payload =
+        sub === 'start'
+          ? { cmd: 'event_start', eventId }
+          : // R2.3: without an id the invasion ends, or the chain when no invasion runs.
+            { cmd: 'event_stop', ...(eventId !== '' && { eventId }) };
       break;
     }
-    case 'stop':
-      usage = gmEventUsage('stop');
-      if (args !== '') return usage;
-      payload = { cmd: 'event_stop' };
-      break;
     case 'xp': {
       usage = gmEventUsage('xp');
       const word = args.toLocaleLowerCase('cs');

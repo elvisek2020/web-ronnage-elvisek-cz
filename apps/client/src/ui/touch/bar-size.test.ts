@@ -19,7 +19,6 @@ const tokensFor = ({ width, height }: SheetPage) =>
     '--tap: max(36px, calc(44px / var(--ui-scale, 1)));',
     ...SHEETS.map((sheet) => rulesOf(sheet, '.screen--world')),
     rulesOf('styles/gauges.css', '.combat-hud'),
-    rulesOf('styles/hud-layout.css', 'html.is-touch .hud-menu:not(.basics)'),
     ...SHEETS.map((sheet) => rulesOf(sheet, TOUCH)),
     height > width ? rulesOf('styles/gauges.css', TOUCH, upright) : '',
   );
@@ -27,9 +26,23 @@ const reader = (page: SheetPage) => {
   const tokens = tokensFor(page);
   return (text: string) => lengthOf(text, tokens, page);
 };
-const LEFT = `${/left: (min\([\s\S]*?\));/.exec(rulesOf('styles/gauges.css', '.combat-hud'))?.[1]}`
-  .replace('100%', 'var(--hud-width)')
-  .replace('50%', 'var(--hud-width) / 2');
+/** Middle of the ten places. */
+const LEFT =
+  `${/left: ([^;]+);/.exec(rulesOf('styles/gauges.css', 'html.is-touch .combat-hud'))?.[1]}`.replace(
+    '50%',
+    'var(--hud-width) / 2',
+  );
+const MENU = rulesOf('styles/hud-layout.css', 'html.is-touch .hud-menu:not(.basics)').replace(
+  /\s+/g,
+  ' ',
+);
+/** The four window buttons: where they begin right of the bar, and the gap between their two columns. */
+const MENU_AT = `${/margin-left: ([^;]+);/.exec(MENU)?.[1]}`;
+const MENU_GAP = `${/ gap: var\(--menu-air\) ([^;]+);/.exec(MENU)?.[1]}`;
+/** Px of the screen: what the mark of iPadOS for the swipe home may take in the middle of the lower edge, and the number of the
+ *  line of experience with its „XP ×2“ at the size 1. */
+const HOME_MARK = 320;
+const XP_NUMBER = 165;
 
 /** Pages of iPads (docs/milestones/M6.7.md §3) and the place on them before: 10 of 52 px at most, one row of four windows. */
 const PAGES = {
@@ -92,39 +105,102 @@ describe('the bar for fingers', () => {
       expect(px(side) * scale, side).toBeGreaterThan(43.9);
   });
 
-  it.each(ALL)('$name: chat, bar, switch and windows stand side by side', ({ page, px }) => {
+  it.each(ALL)('$name: as large as before the bar stood in the middle', ({ page, px }) => {
     const { width, scale = 1 } = page;
-    const start = px(`${LEFT} - var(--cluster-left)`);
-    const end = start + px('var(--bar-width) + var(--menu-block)');
-    expect(px('var(--bar-width)')).toBeCloseTo(px('10.802 * var(--slot-size) + 2px'), 3);
-    expect(end).toBeLessThanOrEqual(width / scale - 11.9);
-    // Stacked, the chat stands over the cluster instead.
-    const stacked = px('var(--cluster-stacked)') === 1;
-    expect(start).toBeGreaterThan(stacked ? 7.9 : px('12px + var(--chat-line) + 15.9px'));
-    expect(px('var(--chat-line)')).toBe(
-      stacked ? px('var(--chat-w)') : px('213px + 19 * var(--roomy)'),
+    const tap = Math.max(36, 44 / scale);
+    const roomy = Math.min(1, Math.max(0, (width / scale - 1210) / 156));
+    const block = 4 + Math.max(tap, 46 + 6 * roomy) + 8 + 6 * roomy + 5 + roomy;
+    const beside = px('var(--cluster-stacked)') === 1 ? 20 : 253 + 64 * roomy;
+    const windows = 2 * Math.max(tap, 46 + 18 * roomy);
+    const before = (width / scale - block - beside - windows - 2) / 10.802;
+    expect(px('var(--slot-size)')).toBeGreaterThanOrEqual(
+      Math.min(78, before, px('var(--hud-height) * 0.115')) - 0.01,
     );
-    // The row of life ends with the switch, before the four buttons.
-    expect(px('var(--row-width)')).toBeCloseTo(px('var(--bar-width) + var(--page-switch)'), 3);
   });
 
-  it.each(ALL)('$name: over the line of experience, clear of both corners', ({ page, px }) => {
-    const { height, scale = 1, safe = 0 } = page;
-    // From the edge of the page: 14 px of the line over the edge the tablet keeps.
+  it.each(ALL)('$name: the bar stands in the middle of the page, all beside it fits', (one) => {
+    const { page, px } = one;
+    const { width, scale = 1 } = page;
+    const start = px(`${LEFT} - var(--cluster-left)`);
+    const row = px('var(--row-width)');
+    // The medallion is the middle of the row of life, which is as wide as the bar with its switch.
+    expect(start + row / 2).toBeCloseTo(width / scale / 2, 3);
+    expect(row).toBeCloseTo(px('var(--bar-width) + var(--page-switch)'), 3);
+    expect(px('var(--bar-width)')).toBeCloseTo(px('10.802 * var(--slot-size) + 2px'), 3);
+    expect(px('var(--cluster-side)')).toBeCloseTo(start, 3);
+
+    const first = start + px(`var(--bar-width) + ${MENU_AT}`);
+    const second = first + px(`var(--menu-w) + ${MENU_GAP}`);
+    const end = second + px('var(--menu-w)');
+    if (px('var(--cluster-stacked)') === 1) {
+      // The chat stands over it. A pair of buttons at each end, 8 px from the bar and from the edge at least.
+      expect(px('var(--chat-line)')).toBe(px('var(--chat-w)'));
+      expect(first).toBeGreaterThan(7.9);
+      expect(first + px('var(--menu-w)')).toBeLessThan(start - 7.9);
+      expect(second).toBeGreaterThan(start + row + 7.9);
+      expect(end).toBeCloseTo(width / scale - first, 3);
+    } else {
+      expect(px('var(--chat-line)')).toBeGreaterThan(150.9);
+      expect(px('var(--chat-line)')).toBeLessThan(213.1);
+      expect(start).toBeGreaterThan(px('12px + var(--chat-line)') + 15.9);
+      expect(first).toBeGreaterThan(start + row + 7.9);
+      expect(second - first).toBeCloseTo(px('var(--menu-w) + var(--menu-air)'), 3);
+      // The corner of iPadOS stays free.
+      expect((width / scale - end) * scale).toBeGreaterThan(47.9);
+    }
+  });
+
+  it.each(ALL)('$name: a slim line of experience, clear of the swipes of iPadOS', (one) => {
+    const { page, px } = one;
+    const { height, width, scale = 1, safe = 0 } = page;
+    const line = rulesOf('hud.css', 'html.is-touch .xpbar');
+    const LINE = 14;
+    expect(line).toContain(`height: ${LINE}px;`);
+    const number = px(`${/padding-left: ([^;]+);/.exec(line)?.[1]}`) * scale;
+    // Clear of the round corner of the glass.
+    expect(number).toBeGreaterThan(33.9);
+    if (scale <= 1) expect(number + XP_NUMBER * scale).toBeLessThan((width - HOME_MARK) / 2);
+
+    // From the edge of the page. A swipe home begins in its lowest 10 px (measured in the simulator); 20 px are the system's.
     const floor = px('var(--cluster-floor) + var(--safe-b) + var(--cluster-stacked) * 8');
-    expect(floor).toBeGreaterThanOrEqual(14 + safe / scale + 5.9);
-    const margin = /margin-bottom: (clamp\([\s\S]*?\));/.exec(
-      rulesOf('styles/hud-layout.css', 'html.is-touch .hud-menu:not(.basics)'),
-    )?.[1];
-    const corner = 48 / scale;
-    if (px('var(--menu-free)') < corner)
-      expect(floor + px(`${margin}`)).toBeGreaterThanOrEqual(corner - 0.01);
-    if (px(`${LEFT} - var(--cluster-left)`) < corner)
-      expect(floor + px('var(--bar-pad) + 1px')).toBeGreaterThanOrEqual(corner - 0.01);
+    expect(floor).toBeGreaterThan(LINE + 5.9);
+    expect(floor * scale).toBeGreaterThan(safe + 4.7);
+    expect((floor + px('var(--bar-pad) + 1px')) * scale).toBeGreaterThan(safe + 11);
+    // Stacked, the bar and the buttons at its ends stand over both corners.
+    if (px('var(--cluster-stacked)') === 1) expect(floor * scale).toBeGreaterThan(47.9);
     // Windows keep more than half of the page.
     const room = height / scale - px('var(--cluster-top) + var(--safe-b) + 8px');
     expect(room).toBeGreaterThan((height / scale) * 0.55);
   });
+
+  it('the number of the line has a dark edge all around: left of the middle it mostly lies on the gold', () => {
+    const label = rulesOf('hud.css', 'html.is-touch .xpbar__label');
+    expect(label.match(/0 0 [23]px rgb\(0 0 0 \/ (?:9\d|100)%\)/g)?.length).toBeGreaterThan(1);
+  });
+
+  it.each(ALL)(
+    '$name: a finger that lands under the bar does not send the character away',
+    (one) => {
+      const { page, px } = one;
+      const under = rulesOf('styles/gauges.css', 'html.is-touch .combat-hud::after');
+      const of = (name: string) => px(`${new RegExp(`${name}: ([^;]+);`).exec(under)?.[1]}`);
+      expect(under).toContain('pointer-events: auto;');
+      expect(under).toContain('top: 100%;');
+      // From the bar down to the line of experience, 14 px high at the edge of the page.
+      const floor = px('var(--cluster-floor) + var(--safe-b) + var(--cluster-stacked) * 8');
+      expect(of('height')).toBeCloseTo(floor - 14, 3);
+      // Under everything of the row: places, switch and window buttons.
+      const first = px(`var(--bar-width) + ${MENU_AT}`);
+      const second = first + px(`var(--menu-w) + ${MENU_GAP}`);
+      expect(of('left')).toBeLessThan(Math.min(0, first) + 0.01);
+      const end = of('left') + of('width');
+      expect(end).toBeGreaterThan(second + px('var(--menu-w)') - 0.01);
+      // The corners belong to the thumbs and to iPadOS.
+      const start = px(`${LEFT} - var(--cluster-left)`);
+      expect(start + of('left')).toBeGreaterThan(7.9);
+      expect(start + end).toBeLessThan(page.width / (page.scale ?? 1) - 7.9);
+    },
+  );
 
   it.each(ALL)('$name: the round buttons stand over the windows and the row of life', ({ px }) => {
     const bottom = px('var(--grid-bottom)');
@@ -155,7 +231,7 @@ describe('the bar for fingers', () => {
     };
     const PILL = 'var(--perf-h, 0px) + var(--left-floor) + var(--tap)';
     for (const [width, height, chat] of [
-      [1373, 889, 400],
+      [1373, 889, 360],
       [1210, 702, 320],
       [1133, 612, 320],
     ] as const)

@@ -846,7 +846,7 @@ export const eventRun = pgTable(
   'event_run',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    /** Content id (`event.ashen_raid`) or `xp_boost`. */
+    /** Content id (`event.ashen_raid`, R2.3 of a chain) or `xp_boost`. */
     eventId: text('event_id').notNull(),
     kind: text('kind').$type<EventKind>().notNull(),
     zoneId: text('zone_id').notNull(),
@@ -855,7 +855,10 @@ export const eventRun = pgTable(
     startedBy: text('started_by').notNull(),
     /** xp_boost only: the manual factor. */
     xpFactor: doublePrecision('xp_factor'),
-    /** xp_boost: when the manual boost ends by itself (`manual_max_hours`); invasion: time limit. */
+    /**
+     * xp_boost: when the manual boost ends by itself (`manual_max_hours`); invasion: time limit. chain: ALWAYS `started_at`:
+     * a server before R2.3 takes every open row that is no invasion for a manual boost, with this end it closes it at once.
+     */
     endsAt: timestamp('ends_at', { withTimezone: true }),
     endedAt: timestamp('ended_at', { withTimezone: true }),
     /** Invasion: `EVENT_OUTCOMES`; xp_boost: `stopped` (off/replaced), `aborted`, or null (expired by time). */
@@ -866,16 +869,46 @@ export const eventRun = pgTable(
     wavesCleared: integer('waves_cleared'),
     contributors: integer('contributors'),
     rewarded: integer('rewarded'),
+    /** R2.3, kind `chain`: the step this run was (a chain has one row per step). */
+    step: text('step'),
   },
   (table) => [
     uniqueIndex('event_run_one_open_idx')
       .on(table.zoneId, table.kind)
       .where(sql`${table.endedAt} IS NULL`),
     index('event_run_started_at_idx').on(table.startedAt),
-    check('event_run_kind_ck', sql`${table.kind} in ('invasion', 'xp_boost')`),
+    check('event_run_kind_ck', sql`${table.kind} in ('invasion', 'xp_boost', 'chain')`),
     check(
       'event_run_outcome_ck',
       sql`${table.outcome} IS NULL OR ${table.outcome} in ('success', 'failure', 'stopped', 'aborted')`,
+    ),
+  ],
+);
+
+/**
+ * R2.3 (docs/milestones/R2.md, docs/modules/events.md): where a chain of events is, one row per zone and chain. Written when the
+ * state changes and awaited at the end of every step, before anybody is paid; read once when the room starts. Wall-clock times:
+ * the simulation gets what is left of them. A row for a chain that left the content is ignored and stays.
+ */
+export const eventChain = pgTable(
+  'event_chain',
+  {
+    zoneId: text('zone_id').notNull(),
+    /** Content id (`event.*`). */
+    chainId: text('chain_id').notNull(),
+    /** Step that is announced or runs, null = the chain rests. */
+    step: text('step'),
+    aftermath: text('aftermath'),
+    aftermathUntil: timestamp('aftermath_until', { withTimezone: true }),
+    /** It does not start by itself before this; null while a step runs. */
+    nextAt: timestamp('next_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'event_chain_pk', columns: [table.zoneId, table.chainId] }),
+    check(
+      'event_chain_aftermath_ck',
+      sql`(${table.aftermath} IS NULL) = (${table.aftermathUntil} IS NULL)`,
     ),
   ],
 );
@@ -942,6 +975,7 @@ export type CharacterQuestDoneRow = typeof characterQuestDone.$inferSelect;
 export type AccountSettingRow = typeof accountSetting.$inferSelect;
 export type EventRun = typeof eventRun.$inferSelect;
 export type EventRequest = typeof eventRequest.$inferSelect;
+export type EventChainRow = typeof eventChain.$inferSelect;
 
 /**
  * M4.19 (ADR 0064, docs/milestones/M4.19.md §6): the bots of the server. A slot gets its account

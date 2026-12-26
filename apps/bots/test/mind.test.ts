@@ -412,6 +412,19 @@ describe('places', () => {
   });
 });
 
+describe('a chain of events (R2.3)', () => {
+  it('leaves the place of a running step', () => {
+    const invaded = (at: Point) => distance(at, { x: 500, z: 500 }) < 60;
+    const s = scene({ activities: { home: 1 }, invaded });
+    s.play(5);
+    expect(invaded(s.sight.own)).toBe(true);
+    s.sight.chain = 'event.foreign_fire/smoke';
+    s.sight.walk = 'none';
+    s.play(2);
+    expect(invaded(s.sight.own)).toBe(false);
+  });
+});
+
 describe('small things', () => {
   it('takes only drops of its own, and gives up after three tries', () => {
     const s = scene();

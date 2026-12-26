@@ -8,6 +8,15 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261226_0730:
+    title: Cizí oheň a lišta uprostřed
+    l1: V Popelavé pustině začíná hořet. Od 15. úrovně tam na tebe čeká událost Cizí oheň, stačí v pustině chvíli zůstat.
+    l2: Uhas ohně nad cestou a jdi po stopě Popelmistra. Když se ohně uhasit nepodaří, braň sklad u Tábora u Hlásky.
+    l3: Dá se to zvládnout i v jednom hráči. Čím víc vás přijde, tím víc nosičů ohně dorazí. I za prohraný krok je část odměny.
+    l4: Jak to dopadne, je v pustině až tři čtvrtě hodiny vidět na vzduchu i na lidech v táboře.
+    l5: Ignác má novou tabuli se dvěma denními zakázkami. Jedna z nich dává tyrkysový uhlík, ten si zatím schovej.
+    l6: Na iPadu stojí lišta přesně uprostřed pod postavou, proužek zkušeností je nízký a chat užší.
+    l7: Po krátkém výpadku spojení už na obrazovce nezůstane pruh nájezdu, který mezitím skončil.
   v20261226_0230:
     title: Popeláři a větší lišta na iPadu
     l1: V pustině kolem Černé Hlásky táboří Popeláři, první lidští nepřátelé. Chodí ve dvojicích a volají si na pomoc.

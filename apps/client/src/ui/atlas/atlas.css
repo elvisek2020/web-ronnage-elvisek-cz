@@ -995,6 +995,23 @@
   content: '★';
 }
 
+/* R2.3: the step of an event that runs. */
+.world-atlas__swatch--event {
+  background: #ff8f5a;
+  clip-path: polygon(
+    56% 0,
+    62% 26%,
+    88% 46%,
+    84% 78%,
+    64% 100%,
+    36% 100%,
+    16% 78%,
+    14% 52%,
+    30% 34%,
+    38% 44%
+  );
+}
+
 .world-atlas__swatch--route {
   background: #ffd75e;
   clip-path: polygon(8% 0, 100% 28%, 30% 56%, 30% 100%, 8% 100%);

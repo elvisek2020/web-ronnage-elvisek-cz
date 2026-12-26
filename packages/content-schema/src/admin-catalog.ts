@@ -15,6 +15,8 @@ export const DEFAULT_SUPER_SPEED_FACTOR = 3;
 export interface AdminCatalog {
   /** Invasions in content order (`events.yaml` `invasions`); empty without an `events` part. */
   invasions: Array<{ id: string; nameKey: string; zone: string }>;
+  /** R2.3: chains of events in content order; the same commands start and stop them. */
+  chains: Array<{ id: string; nameKey: string; zone: string }>;
   /** `events.xp_boost.max_factor`; null without an `events` part (XP boost controls hidden). */
   xpBoostMaxFactor: number | null;
   /**
@@ -35,7 +37,7 @@ export interface AdminCatalog {
 
 /** The parts of a content bundle `adminCatalogOf` reads. */
 export interface AdminCatalogSource {
-  events?: Pick<EventsContent, 'invasions' | 'xp_boost'> | undefined;
+  events?: Pick<EventsContent, 'invasions' | 'chains' | 'xp_boost'> | undefined;
   /** M4.12: only `gm` is read. */
   moderation?: { gm: GmRules } | undefined;
 }
@@ -44,12 +46,22 @@ export interface AdminCatalogSource {
 export function adminCatalogOf(bundle: AdminCatalogSource): AdminCatalog {
   const events = bundle.events;
   const gm = bundle.moderation?.gm;
+  const entryOf = ({
+    id,
+    name_key: nameKey,
+    zone,
+  }: {
+    id: string;
+    name_key: string;
+    zone: string;
+  }) => ({
+    id,
+    nameKey,
+    zone,
+  });
   return {
-    invasions: (events?.invasions ?? []).map((invasion) => ({
-      id: invasion.id,
-      nameKey: invasion.name_key,
-      zone: invasion.zone,
-    })),
+    invasions: (events?.invasions ?? []).map(entryOf),
+    chains: (events?.chains ?? []).map(entryOf),
     xpBoostMaxFactor: events?.xp_boost.max_factor ?? null,
     mutePresetsMinutes: [...(gm?.mute_presets_minutes ?? (gm ? [gm.context_mute_minutes] : []))],
     banPresetsDays: [...(gm?.ban_presets_days ?? [])],

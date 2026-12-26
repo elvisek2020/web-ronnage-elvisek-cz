@@ -108,6 +108,62 @@ export function describeEventRepository(name: string, setup: () => Promise<Event
       expect((await repo.openRuns(zone)).map((run) => run.kind)).toEqual(['invasion', 'xp_boost']);
     });
 
+    it('R2.3: a chain has its own slot and says which step a run was; other kinds have none', async () => {
+      const { repo, zone, base } = await fresh();
+      const now = new Date(base);
+      const invasion = await repo.startRun(invasionInput(zone), now);
+      expect(invasion.run).not.toHaveProperty('step');
+      const input = {
+        ...invasionInput(zone, { eventId: 'event.test_fire', startedBy: 'presence' }),
+        kind: 'chain' as const,
+        step: 'smoke',
+        endsAt: now,
+      };
+      const chain = await repo.startRun(input, now);
+      expect(chain).toMatchObject({ ok: true, run: { kind: 'chain', step: 'smoke', endsAt: now } });
+      expect((await repo.startRun({ ...input, step: 'trail' }, now)).ok).toBe(false);
+      await repo.endRun(chain.run.id, { outcome: 'success', endedBy: 'sim' }, now);
+      expect((await repo.startRun({ ...input, step: 'trail' }, now)).ok).toBe(true);
+      expect((await repo.history(10, zone)).flatMap(({ step }) => step ?? []).sort()).toEqual([
+        'smoke',
+        'trail',
+      ]);
+    });
+
+    it('R2.3: saveChain keeps one row per zone and chain, the last one', async () => {
+      const { repo, zone, base } = await fresh();
+      expect(await repo.chains(zone)).toEqual([]);
+      const chain = (chainId: string) => ({ zoneId: zone, chainId, aftermath: null, nextAt: null });
+      const [first, later] = [new Date(base), new Date(base + MINUTE_MS)];
+      await repo.saveChain({ ...chain('event.b'), step: 'smoke' }, first);
+      await repo.saveChain({ ...chain('event.a'), step: 'smoke' }, first);
+      const resting = {
+        ...chain('event.b'),
+        step: null,
+        aftermath: { id: 'quiet', until: new Date(base + 2 * MINUTE_MS) },
+        nextAt: new Date(base + 3 * MINUTE_MS),
+      };
+      await repo.saveChain(resting, later);
+      expect(await repo.chains(zone)).toEqual([
+        { ...chain('event.a'), step: 'smoke', updatedAt: first },
+        { ...resting, updatedAt: later },
+      ]);
+      // Another zone has rows of its own, and without a zone all of them come.
+      const other = uniqueZone();
+      await repo.saveChain({ ...chain('event.b'), zoneId: other, step: 'store' }, first);
+      expect(await repo.chains(other)).toHaveLength(1);
+      expect(
+        (await repo.chains()).filter(({ zoneId }) => [zone, other].includes(zoneId)),
+      ).toHaveLength(3);
+      // An aftermath that is over leaves nothing behind.
+      await repo.saveChain({ ...chain('event.b'), step: 'smoke' }, later);
+      expect((await repo.chains(zone))[1]).toEqual({
+        ...chain('event.b'),
+        step: 'smoke',
+        updatedAt: later,
+      });
+    });
+
     it('endRun closes an open row once and stores the statistics', async () => {
       const { repo, zone, base } = await fresh();
       const started = await repo.startRun(invasionInput(zone), new Date(base));

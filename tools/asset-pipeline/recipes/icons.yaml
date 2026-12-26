@@ -1203,6 +1203,16 @@ assets:
       type: existing
       sources:
         - items/strong_mana_tonic.png
+  asset.icon_item_turquoise_ember:
+    file: game/icons/item/turquoise_ember.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r23/turquoise_ember.png
   asset.icon_item_vale_hide:
     file: game/icons/item/vale_hide.webp
     kind: texture

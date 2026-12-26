@@ -99,6 +99,17 @@ describe('photo mode URL contract (M6.2)', () => {
     ]);
   });
 
+  it('lights the fires of an event and lays its air over the place (R2.3)', () => {
+    expect(parsePhotoParams('?debug=photo')).toMatchObject({ fires: [], air: null });
+    const params = parsePhotoParams('?debug=photo&fires=801,655;x,3;806.5,660&cold=1&air=smoke');
+    expect(params?.fires).toEqual([
+      { x: 801, z: 655, burns: false },
+      { x: 806.5, z: 660, burns: true },
+    ]);
+    expect(params?.air).toBe('smoke');
+    expect(parsePhotoParams('?debug=photo&air=storm')?.air).toBeNull();
+  });
+
   it('parses the awakening burst (W4)', () => {
     expect(parsePhotoParams('?debug=photo')?.awaken).toBeNull();
     expect(parsePhotoParams('?debug=photo&awaken=1.5')?.awaken).toBe(1.5);

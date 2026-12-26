@@ -387,8 +387,9 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 - **Proč:** mezi 9. a 20. úrovní nepřibude žádná dovednost a silný tvor se od slabého liší jen čísly. Vlastník souhlasil s dvanácti dovednostmi,
   ohlášenými útoky a druhou stránkou lišty na `Shift` (25. 12. 2026).
 - **Čtyři vydání** ([spec](milestones/R2.md)): R2.1 souboje, R2.2 lidští nepřátelé, R2.3 řetěz událostí, R2.4 vrchol Hlásky.
-- **Stav:** R2.1 vydáno 20261225.2330, R2.2 vydáno 20261226.0230, R2.3 se staví. Hotové jsou dvě stránky lišty, útoky ohlášené na zemi, přerušení, štít, pasti a dovednosti 10., 12. a 14. úrovně
-  obou tříd. Plochy má šest starých silných tvorů.
+- **Stav:** R2.1 vydáno 20261225.2330, R2.2 vydáno 20261226.0230, R2.3 vydáno 20261226.0730 (migrace `0020_r2_3_event_chain`). Hotové jsou dvě stránky lišty, útoky ohlášené
+  na zemi, přerušení, štít, pasti, dovednosti 10. až 20. úrovně obou tříd, tábory Popelářů, začátek 7. kapitoly a řetěz událostí „Cizí oheň“ ([ADR 0089](adr/0089-event-chains.md)).
+- **Další:** R2.4 vrchol Hlásky se strážcem. Dostane místo druhé zakázky na Ignácově tabuli a tyrkysové uhlíky z R2.3 získají smysl (výměna).
 
 ### M6.6 Hostinec a úspěchy (návrh)
 
@@ -572,7 +573,7 @@ nové se vloží v tomto pořadí.
 | M10/M11 | více zón s přechody, svitek návratu, mlha mapy na serveru (návrh) | přechod do 2. zóny a zpět bez duplikace | plán |
 | M6.4 | pobřeží v celé šířce: Slaniska, Vraní útesy, Hraniční vrchy místo zdi, mosty a palisády jako na obraze | pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`) | hotovo, vydáno ve verzi 20261224.0700 |
 | M6.5 | truhla postavy a společná truhla účtu, viditelná zbroj, stráže a lidé na cestách, namluvené pozdravy | dvě postavy jednoho účtu si předají věc přes společnou truhlu (E2E `chest`), `inventory verify` bez nesouladu | hotovo, vydáno ve verzi 20261225.1100, [spec](milestones/M6.5.md) |
-| R2 | souboje: ohlášené útoky na zemi, přerušení, dvanáct dovedností 10.–20. úrovně, druhá stránka lišty; pak lidští nepřátelé a vrchol Hlásky | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms | R2.1 rozpracováno, [spec](milestones/R2.md) |
+| R2 | souboje: ohlášené útoky na zemi, přerušení, dvanáct dovedností 10.–20. úrovně, druhá stránka lišty; pak lidští nepřátelé, řetěz událostí a vrchol Hlásky | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms | R2.1, R2.2 a R2.3 vydané, další je R2.4, [spec](milestones/R2.md) |
 | M6.6 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
 | M6.7 ★ | ovládání prsty na iPadu: tlačítka u palců, podržení, velká místa v oknech, klávesnice, texty bez kláves | celá hra na iPadu bez klávesnice, na počítači beze změny (záznamy a obrázky) | hotové bez dráhy C (okna), nevydáno, [spec](milestones/M6.7.md) |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |

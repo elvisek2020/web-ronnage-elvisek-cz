@@ -66,7 +66,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   smazány).
 - Jeden vlastní systém tlačítek `.admin-btn` (výchozí sekundární, `--primary` = hlavní odeslání
   formuláře, `--caution` (kolo 3, jantarová) = vratné sankce: Sankce…, Umlčet…, Odpojit…,
-  `--danger` (červená) = zákaz hry, Ukončit invazi, Zrušit ohlášenou údržbu, `--compact` = akce
+  `--danger` (červená) = zákaz hry, Ukončit událost, Zrušit ohlášenou údržbu, `--compact` = akce
   řádků), jedna výška 2,25em pro tlačítka i pole (`.admin-input`, `.admin-select`), karty 2,4em,
   mezera 0,6em mezi prvky a 0,9em mezi skupinami (`.admin__group`); tlačítka řádku formuláře
   mají společnou minimální šířku 9em. Volby délky jsou sekundární tlačítka s `aria-pressed`.
@@ -279,11 +279,11 @@ karty v daném otevření okna a znovu po úspěšném `announce`. Text oznámen
 ### Události
 
 - Kolo 3: na širokém okně (container ≥ 1000 px, tedy 720p i 1080p) stojí skupiny Invaze
-  a Násobek zkušeností vedle sebe; tlačítka sledují stav: „Ukončit invazi“ je zapnuté (červené)
+  a Násobek zkušeností vedle sebe; tlačítka sledují stav: „Ukončit událost“ je zapnuté (červené)
   jen při běžící invazi, „Spustit“ jsou při běžící invazi vypnutá (tooltip proč), „Vypnout ruční
   násobek“ je zapnuté jen při ručně nastaveném násobku (`xpSource: manual`; násobek z rozvrhu tu
   vypnout nejde a stav to řekne).
-- Skupina **Invaze**: nadpis a vpravo na stejném řádku „Ukončit invazi“ (`event_stop`, `danger`,
+- Skupina **Invaze** (od R2.3 i řádek za každý řetěz událostí, `chainsOf`; „Ukončit událost“ ukončí nejdřív invazi, pak řetěz): nadpis a vpravo na stejném řádku „Ukončit událost“ (`event_stop`, `danger`,
   vypnuté, když žádná neběží); stav z klientského úložiště událostí (`event_state`); invaze
   z `__ADMIN_CATALOG__` (v pořadí obsahu) s tlačítkem „Spustit“ (`event_start {eventId}`).
 - Seznam invazí má řádky s oddělovači, tlačítko „Spustit“ sedí vpravo na řádku své invaze.
@@ -392,7 +392,7 @@ tlačítko vypnuté, stav údržby a násobku), `ui.admin.pick.*` (seznam předm
   s oblastí ze světového průvodce, `bugFilterTotal`, `bugNeighbour`, náhled).
 - `ui/admin/admin-menu.test.ts` (DOM na malém falešném DOM: pořadí karet, žádná patička, každé
   tlačítko je `.admin-btn` / karta / řádek hlášení a žádné `.button*`, oznámení na jednom řádku,
-  násobek s oběma tlačítky, „Ukončit invazi“ v řádku nadpisu, údržba `.admin-form--cols`, první
+  násobek s oběma tlačítky, „Ukončit událost“ v řádku nadpisu, údržba `.admin-form--cols`, první
   dotazy po otevření, odznak, akce řádků na jednom řádku se „Sankce…“ a výběrem, fokus na první
   kartě a řádek výsledku v hlavičce, dialog zákazu bez výchozí délky, s povinným důvodem
   a shrnutím, trvalý zákaz s potvrzením, dialog umlčení s předvolbou, karta hráče mimo hru

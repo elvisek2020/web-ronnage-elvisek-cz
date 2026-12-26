@@ -172,3 +172,21 @@ html.is-touch .perf__copy::after {
     place-items: center;
   }
 }
+
+/* Beside the bar in the middle of the page (13″ 192 px, 11″ 135 px of text): the numbers that stay are whole. */
+@container (max-width: 196px) {
+  html.is-touch .perf__cell--frame {
+    display: none;
+  }
+}
+
+@container (max-width: 160px) {
+  html.is-touch .perf__cell--frame {
+    display: inline-flex;
+  }
+
+  html.is-touch .perf__cell--fps > .perf__more,
+  html.is-touch .perf__cell--picture {
+    display: none;
+  }
+}

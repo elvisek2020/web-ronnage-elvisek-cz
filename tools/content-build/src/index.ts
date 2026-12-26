@@ -313,6 +313,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       world: worldVisuals,
       catalogs: [...catalogs.values()],
       invalidIds,
+      events: events?.value,
       quests: quests.content && new Set(quests.content.quests.map((quest) => quest.id)), // M6.1
     }),
   );
@@ -362,6 +363,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         zones: loaded.zones,
         maps,
         balance: balance?.value,
+        events: events?.value,
         catalogs: [...catalogs.values()],
         invalidIds,
       }),
@@ -390,6 +392,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         zones: loaded.zones,
         maps,
         balance: balance?.value,
+        quests: quests.content,
         invalidIds,
       }),
     );

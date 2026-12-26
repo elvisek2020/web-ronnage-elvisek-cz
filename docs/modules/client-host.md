@@ -26,7 +26,8 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
 Funkce ve složkách (`features/<id>/`): `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (zvuky ran, další útočník po smrti cíle, proč útok skončil sám),
-`effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `fame`,
+`effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `event-chains` (ohně, značky a vzduch řetězu událostí,
+[client-events.md](client-events.md#řetěz-událostí-r23)), `fame`,
 `fights` (útoky ohlášené na zemi, štít, kdo co sesílá, [R2 §6](../milestones/R2.md)), `hazards`,
 `look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `touch` (prsty, [client-touch.md](client-touch.md)), `skills` (lišta, sesílání, účinky a kniha, [client-skills.md](client-skills.md)),
 `strikes` (jak vypadá rána: rozmach, zásah, číslo), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
@@ -72,7 +73,7 @@ a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zat�
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → skills → effects → quests → fame → fights → hazards → look → map →
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → skills → effects → quests → event-chains → fame → fights → hazards → look → map →
 strikes → touch → travel → voices → walkers. `strikes` je za vším, co poslouchá `combat_events`: rány se kreslí, až o nich všichni vědí. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
@@ -108,6 +109,7 @@ se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo
 | `BURNS`                                                                 | hazards       | boj ukázal popálení, okraj obrazovky se rozsvítí                                                           |
 | `SKILLS`                                                                | skills        | katalog, lišta, kniha, rychlost podle účinků; ptá se i jádro (klávesy, předpověď chůze)                    |
 | `FIGHTS`                                                                | fights        | plochy na zemi, kdo co sesílá, štít, stojí-li postava v ohrožení ([R2 §6](../milestones/R2.md))            |
+| `EVENT_WORK`                                                            | event-chains  | jméno práce u ohně pro pruh sesílání (R2.3); jen skills                                                    |
 | `STEERING`, `QUEST_CASTING`                                             | jádro         | klávesy pohybu a páčka; práce na předmětu úkolu místo pruhu sesílání; jen skills                           |
 | `LINE`                                                                  | jádro         | cesta k serveru a zpět (ping protokolu); jen fights                                                        |
 
@@ -233,7 +235,7 @@ dispose: () => layer && world?.removeLayer(layer),
 - **Přednost kliku** (`picks.rank`): `object` jako předmět úkolu (`preferObjectHit`: tvor, člověk a vlastní kořist u věci vyhrají, mrtvola ne), `last` jen tam,
   kde nic ze hry není (`lastTakesClick`: před mrtvolou a před hráčem, který stojí za věcí). Vrstva říká, **kde** věc je, co klik udělá, říká `picks` funkce.
 - **Id** jsou v jediné tabulce `render/pick-ids.ts` (`PICK_IDS`): záporná, každý druh má svůj rozsah a na server nikdy nejdou. −100 … −299 patří
-  truhlám správců (`render/chests.ts`), volné je −903 … −999. Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
+  truhlám správců (`render/chests.ts`), −903 … −912 ohňům události a jejich jmenovce (R2.3), volné je −913 … −999. Nová věc = řádek v tabulce, `golden-pick-ids.test.ts` hlídá, že se rozsahy nepotkají.
 - `setHovered` dostane i id cizí věci; kdo ho nezná, prostě nic nerozsvítí.
 - Dvě vrstvy se stejným `id` naráz jsou chyba. Zapomenuté `removeLayer` se proto ukáže při druhé návštěvě světa.
 - **Vrstva, která vyhodí chybu** (v kterémkoli háčku), se ohlásí jednou, uklidí se (`dispose`) a do konce návštěvy chybí; svět se kreslí dál a její funkce běží bez ní.

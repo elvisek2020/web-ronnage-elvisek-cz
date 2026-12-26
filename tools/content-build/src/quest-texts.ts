@@ -41,6 +41,7 @@ function needsOwnWords(objective: QuestObjective): boolean {
   return (
     objective.kind === 'visit' ||
     objective.kind === 'use' ||
+    objective.kind === 'event' ||
     (objective.kind === 'kill' && objective.mobs.length > MAX_NAMED_MOBS)
   );
 }

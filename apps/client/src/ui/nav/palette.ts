@@ -68,6 +68,8 @@ export const TARGET_RING_COLOR = '#ffd75e';
 export const DESTINATION_COLOR = '#ffd75e';
 /** M4.18: the rare creature of an own hunt (as its name: `balance.ui.rare_mob_color`). */
 export const RARE_COLOR = '#e8c04a';
+/** R2.3: the step of an event and its fires. */
+export const EVENT_COLOR = '#ff8f5a';
 export const TOWN_COLOR = '#d9b45a';
 export const OUTLINE_COLOR = 'rgba(8, 10, 12, 0.85)';
 export const RIM_COLOR = 'rgba(217, 180, 90, 0.55)';

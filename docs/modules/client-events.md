@@ -113,7 +113,7 @@ vzhled vzácného moba (hvězda se neukáže).
 - `gm_result` příkazů událostí: parametr `event` je klíč názvu, klient ho přeloží; `event_xp`
   smí mít místo `event_xp_set` klíč `event_xp_off` (výjimka v `toGmResult`; od M4.12 ještě
   `ui.gm.result.banned_permanent` u `ban`).
-- `/gm event start <id>` (předponu `event.` doplní), `/gm event stop`, `/gm event xp
+- `/gm event start <id>` (předponu `event.` doplní), `/gm event stop [id]` (R2.3: bez id nejdřív invaze, pak řetěz), `/gm event xp
 <násobek|off>` (`1,5` i `1.5`, jedno desetinné místo, `off`/`vyp`); špatné argumenty =
   `ui.gm.usage` s řádkem nápovědy `ui.gm.help_event_*`. Nápověda správy (`/gm help`) je má na konci.
 
@@ -140,3 +140,61 @@ pruhu pod pruhem údržby (`maintenance announce --in 10m`), karty odměny a odz
   znovu hned po `self`.
 - Tooltip odznaku ukazuje čas konce podle hodin prohlížeče (bez časového pásma serveru).
 - Na úzkém okně se karta odměny a pruh mohou dostat pod minimapu (jako pruh údržby).
+
+## Řetěz událostí (R2.3)
+
+Pravidla a zprávy: [events.md](events.md#řetěz-r23), rozdělení práce: [R2.md](../milestones/R2.md) část R2.3. Server říká jen id kroku a čísla; místa, jména a věci zná klient
+z obsahu (`__EVENT_GUIDE__`). **Bez řetězu v obsahu nic z toho nevznikne** (druhý pruh, vrstva ohňů, posluchači) a počítač se nezmění ani o bod.
+
+| Oblast            | Soubor (`apps/client/src/`)                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zprávy            | `net/event-messages.ts`: `toEventState` (stav řetězu bez `step` se zahodí), `toEventAftermath`; hašení čte `quest_use_state`                                           |
+| Stav              | `events/event-store.ts`: `chain`, `chainProgress`, `aftermaths`; změna `aftermath`. Podíl se drží podle id, takže nájezd a řetěz se neruší                             |
+| Krok teď          | `events/step-now.ts`: `stepNow` (čistá funkce): běží, je otevřený, týká se mě, které ohně hoří. Čtou ho ohně, klávesa i mapy                                           |
+| Průvodce          | `events/event-guide.ts`: `bakedEventGuide`, `stepGuideOf`, `aftermathGuideOf`                                                                                          |
+| Pruh a karta      | `ui/event-chain-banner.ts` (`chainBannerView`, čistá), `ui/event-banner.ts` (společný díl), `ui/event-hud.ts`, `events/event-reward.ts`                                |
+| Funkce            | `features/event-chains/feature.ts`: ohně, klávesa, klik, chůze k ohni, značky, vzduch, zvuky; `public.ts` dává jméno práce pruhu sesílání (`EVENT_WORK`)               |
+| Ohně ve světě     | `render/event-fires/`: `layer.ts` (vrstva 3D světa), `plume.ts` (kouř), `plate.ts` (jmenovka); tvar `foreign_fire` v `render/quest-models.ts`                          |
+| Vzduch dozvuku    | `render/atmosphere/air.ts` ([client-atmosphere.md](client-atmosphere.md#vzduch-dozvuku-r23))                                                                           |
+| Mapy a kompas     | `ui/nav/event-places.ts`, `event-draw.ts` ([client-nav.md](client-nav.md#krok-události-r23))                                                                           |
+| Texty             | `content/i18n/cs.event-chain.yaml`, klíče `EVENT_CHAIN_KEYS` a `tools/content-build/src/event-chain-i18n-keys.ts`                                                      |
+| Pokus bez serveru | `events/chain-fixture.ts` (malý průvodce pro testy a záznam `client-chain`), režim fotografie `fires=`, `cold=`, `air=` ([client-photo-mode.md](client-photo-mode.md)) |
+
+### Pruh a karta
+
+- Popisek je jméno řetězu, nadpis jméno kroku, pak co dělat („Uhas ohně 1 / 3“, „Najdi a zažeň: Popelmistr“, „Ubraň sklad, vlna 2 / 3“), čas a vlastní podíl. Kdo stojí u skladu, je
+  důležitější než kolik jich jde; od `need` tvorů pruh zčervená a odpočítává („Sklad padne za 0:12!“). Podíl je vidět i po prohře, protože i ta platí.
+- **Nájezd a krok naráz se vejdou na místo jednoho pruhu** (`data-event-banner="2"`): dva proužky po dvou řádcích, podíl je čára po spodní hraně (čtečky slova slyší dál). Vyhrazená
+  výška se nemění, takže rámeček cíle neposkočí podruhé.
+- Pod `minLevel` není pruh, značka, klávesa ani znamení kroku (zvon, varování). Ohně a kouř vidí a zasyčení uhašeného slyší každý. S postupem na úroveň se pruh ukáže hned (`levelChanged`).
+- Víc odměn naráz (nájezd i krok, nebo co čekalo na návrat): karty jdou jedna po druhé, žádná nepřepíše předchozí.
+- Karta: „Odměna za zásah“, po prohraném kroku (`partial`) „Odměna za pomoc“, stejně i řádek Deníku.
+
+### Hašení ohně
+
+- Ohně hoří od ohlášení, hasit jdou, až krok běží. Uhašený je černá hromádka, dokud krok neskončí. Kolize ani entita to není.
+- `F`, klik na oheň i jmenovku, ťuknutí a kulaté tlačítko „Použít“: v dosahu odejde `quest_use`, dál postava nejdřív dojde (`QuestUseIntent`, stejné pravidlo jako u předmětu úkolu).
+  Pořadí klávesy: vlastní kořist → předmět úkolu → oheň v dosahu → člověk → totem → oheň do 12 m, na který postava jen vidí. Dokud je oheň na dosah, člověk vedle klávesu neukazuje
+  (`NpcWorld.setThingAtHand`). **Uprostřed boje `F` od boje neodvádí:** odpoví jen oheň, u kterého postava stojí, a server řekne „nejdřív boj“.
+- Průběh ukazuje pruh sesílání („Hašení ohně“, `EVENT_WORK`), jmenovka po tu dobu zmizí. Přeruší ho totéž co práci na předmětu úkolu: pohyb, vlastní akce, zásah, smrt, posazení.
+- Další `F` během hašení nedělá nic (ani „nic k sebrání“, ani rozhovor s člověkem vedle, který by práci přerušil).
+- Když je někdo rychlejší nebo je krok mezitím prohraný, cesta k ohni nic nespustí. Uhašení vidí a slyší všichni kolem (`smoke_out`, zvuk `smoke`).
+- **Kouř** je jedno volání kreslení pro všechny ohně, pohybuje ho shader. Je vidět do 460 m i na `low`: co je za hranicí dohledu, kreslí se na ní ve stejné velikosti na obrazovce.
+  Barvu bere z barvy mlhy, proto sedí ve dne, v noci i v každé kvalitě. Zblízka je to jen závoj a před kamerou žádný, aby byl vidět boj.
+- Omezený pohyb (`prefers-reduced-motion`): kouř stojí a zmizí s ohněm.
+
+### Výpadek spojení
+
+Další `self` v téže místnosti: server znovu řekne všechno, co běží, ale ne všechno, co mezitím skončilo (o konci nájezdu a násobku zkušeností mlčí, o konci
+kroku a dozvuku řekne). `features/events` proto nejdřív zapomene všechno (`EventStore.sameRoomAgain`) a zprávy hned za `self` to, co trvá, vrátí bez zvonu, páry
+a prolínání. Co skončilo, zmizí beze slova: konec něčeho, co klient už nezná, nehraje, nekreslí ani nepíše nic. Do R2.3 zůstal pruh nájezdu i odznak `XP ×N`,
+které skončily během výpadku, na obrazovce až do dalšího vstupu. Hlídají `event-store.test.ts` a záznam `client-chain`.
+
+### Prst a jmenovka
+
+Když za jmenovkou ohně stojí živý tvor, ťuknutí i klik patří jemu, stejně jako u předmětu úkolu: nejdřív stráže. Tlačítko „Použít“ a `F` platí vždy ohni.
+
+### Zvuky
+
+Žádný nový soubor: ohlášení kroku `bell`, uhašený oheň `smoke`, sklad v ohrožení `mark_warn` (jednou), vyhraný krok s vlastním podílem `quest_progress`. Slyší je, kdo je do 220 m od místa
+kroku. Co server pošle hned po `self`, není novinka: nic nezazní, kouř stojí a vzduch dozvuku je takový hned.

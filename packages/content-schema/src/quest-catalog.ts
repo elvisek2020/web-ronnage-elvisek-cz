@@ -9,6 +9,7 @@
  * take the bundle part and this catalog alike, so server and client answer the same.
  */
 import type { DropTable, Mob, Zone, ZoneSpawn } from './schemas';
+import type { EventsContent } from './events';
 import type { ZoneMap } from './maps';
 import type { QuestObjective, QuestsContent } from './quests';
 
@@ -28,7 +29,7 @@ export interface QuestCatalog extends QuestsContent {
    * Quest or contract id → objective id → hints, best first. `kill`: at most 3 circles from the
    * spawns of the wanted mobs, those at the area a `visit` of the same stage asks for first, then many
    * mobs near the giver before few or distant ones; `deliver`: the same for mobs that drop the item
-   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first; empty = nothing to point at. The pairs of a band in
+   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first; `event`: the place of the step; empty = nothing to point at. The pairs of a band in
    * one camp are one circle (R2.2). Every objective has an entry.
    */
   hints: Record<string, Record<string, QuestHint[]>>;
@@ -47,6 +48,8 @@ export interface QuestCatalogSource {
   maps: Readonly<Record<string, ZoneMap>>;
   mobs: Readonly<Record<string, Mob>>;
   drop_tables: Readonly<Record<string, DropTable>>;
+  /** R2.3: places of the events an objective asks for. */
+  events?: Pick<EventsContent, 'invasions' | 'chains'> | undefined;
 }
 
 /** Builds the catalog from a (validated) bundle; null for a bundle without quests. */
@@ -176,6 +179,19 @@ function hintsOf(
       const zone = zones[0]?.id;
       if (zone === undefined) return [];
       return (points ?? []).map(({ x, z }): QuestHint => ({ shape: 'point', zone, x, z }));
+    }
+    case 'event': {
+      // The place of the step it asks for, else the one where a chain begins (the client points at the step that runs).
+      const chain = source.events?.chains?.find(({ id }) => id === objective.event);
+      const step = chain?.steps[objective.step ?? chain.start];
+      if (chain && step) {
+        const { center, radius } = step.place;
+        return [{ shape: 'circle', zone: chain.zone, ...center, radius }];
+      }
+      const raid = source.events?.invasions.find(({ id }) => id === objective.event);
+      return raid
+        ? [{ shape: 'circle', zone: raid.zone, ...raid.spawn.center, radius: raid.spawn.radius }]
+        : [];
     }
     case 'kill': {
       // „Prořeď smečku na dně Kotle“ next to „Sejdi do Popelného kotle“ means the pack down there.

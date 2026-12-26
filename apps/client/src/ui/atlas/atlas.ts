@@ -34,9 +34,18 @@ import { paperOf, type ShownFog } from '../nav/known-regions';
 import { distance, headingOnScreen } from '../nav/geometry';
 import { drawChestSign } from '../nav/chest-mark';
 import { personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
+import { EVENT_CHAIN_KEYS } from '../event-banner-model';
+import { drawEventArea } from '../nav/event-draw';
+import { metresToEvent, type EventPlace } from '../nav/event-places';
 import { drawQuestArea } from '../nav/quest-draw';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
-import { CON_COLORS, DESTINATION_COLOR, PERSON_COLOR, RARE_COLOR } from '../nav/palette';
+import {
+  CON_COLORS,
+  DESTINATION_COLOR,
+  EVENT_COLOR,
+  PERSON_COLOR,
+  RARE_COLOR,
+} from '../nav/palette';
 import { roleIcon } from '../nav/role-icons';
 import { totemIcon } from '../nav/totem-mark';
 import {
@@ -138,6 +147,8 @@ const DRAG_PX = 4;
 const PERSON_HIT_PX = 11;
 /** M4.18: hit radius of a rare creature (CSS px). */
 const RARE_HIT_PX = 14;
+/** R2.3: from this scale on (px per metre) the fires of a step stand apart and are drawn instead of its sign. */
+const EVENT_FIRES_FROM = 1.2;
 /** M6: middle of a person's mark from the own arrow, from a stone and from another person (px). */
 const PERSON_SELF_PX = 19;
 const PERSON_STONE_PX = 17;
@@ -906,6 +917,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     legendItem('rare', t('ui.rare_hunt.marker')),
     easyLegend,
   ];
+  const eventLegend = legendItem('event', t(EVENT_CHAIN_KEYS.legend));
+  eventLegend.hidden = true;
   const showQuestLegend = (shown: boolean) => {
     for (const item of questItems) item.hidden = !shown;
   };
@@ -982,6 +995,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
           )
         : null,
       ...questItems,
+      eventLegend,
       ...characters.legend,
     ),
   );
@@ -1094,6 +1108,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let places: readonly QuestPlace[] = [];
   let tracked: readonly TrackedQuest[] = [];
   let rares: readonly QuestHuntView[] = [];
+  let events: readonly EventPlace[] = [];
   /** Places with a number; the other points of a quest are drawn small. */
   let leading: ReadonlySet<QuestPlace> = new Set();
   let questRows: { quest: TrackedQuest; node: HTMLElement; goal: HTMLElement; far: HTMLElement }[] =
@@ -1955,6 +1970,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (!ctx) return;
     ctx.clearRect(0, 0, vp.width, vp.height);
     drawPlaces(ctx, false);
+    for (const place of events)
+      drawEventArea(ctx, place, (x, z) => worldToScreen(view, vp, x, z), viewScale(view, vp));
     // Creatures lie under everything a quest marks, faint inside its area.
     const areas = areaCircles();
     for (const dot of dots) {
@@ -2024,6 +2041,14 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (!at) continue;
       const { sx, sy } = worldToScreen(view, vp, at.x, at.z);
       drawMark(ctx, sx, sy, { shape: 'rare', color: RARE_COLOR, faded: false, ring: false }, 6);
+    }
+    for (const { kind, x, z } of events) {
+      const { sx, sy } = worldToScreen(view, vp, x, z);
+      const shape = kind === 'fire' ? 'fire' : 'event';
+      // From near the fires say where it is, the sign of the step would lie over them.
+      const apart = events.length > 1 && viewScale(view, vp) > EVENT_FIRES_FROM;
+      if (apart !== (kind === 'fire')) continue;
+      drawMark(ctx, sx, sy, { shape, color: EVENT_COLOR, faded: false, ring: false }, 6);
     }
     if (destination) {
       const at = worldToScreen(view, vp, destination.x, destination.z);
@@ -2208,10 +2233,16 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         : [];
     });
     if (here.length > 0) return here;
+    // A fire says more than the ground around it.
+    const fires = events.filter(
+      (place) => place.kind === 'fire' && metresToEvent(place, { x, z }) <= reach,
+    );
+    const near =
+      fires.length > 0 ? fires : events.filter((place) => metresToEvent(place, { x, z }) === 0);
     const names = places
       .filter(({ hint }) => metresToHint(hint, x, z) <= (hint.shape === 'point' ? reach : 0))
       .map(({ nameKey }) => t(nameKey));
-    return [...new Set(names)];
+    return [...new Set([...near.map(({ label }) => label), ...names])];
   };
 
   /** M6.5: „na cestě do: Smolná huť“, null = it stands. */
@@ -2640,6 +2671,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     },
     setRares(next) {
       rares = next;
+      if (open) requestRender();
+    },
+    setEvents(next) {
+      events = next;
+      eventLegend.hidden = next.length === 0;
       if (open) requestRender();
     },
     focusPlace(target) {

@@ -37,6 +37,8 @@
  *   talk. Somebody who walks (M6.5) is where the hour of `time` puts it and the camera goes along.
  * - `quest=<object>` (M6.1, `wild_thyme`) shows that quest object at all its points and looks at point
  *   `point=<n>` (default 0) from the front (`look`, `x`, `z` still win).
+ * - `fires=<x>,<z>;<x>,<z>` (R2.3) = fires of an event that burn since long ago, the first `cold=<n>` of them put out;
+ *   `air=calm|smoke` = the air of an aftermath around (x, z).
  * - `freeze=1` pins animation time (water, clouds, wind, particles) to 100 s for repeatable shots.
  * - `awaken=<s>` (W4 addition) shows the waystone awakening burst at (x, z), held that many
  *   seconds in (0–3.6; bible §11 shot "probuzení cestovního kamene").
@@ -47,7 +49,13 @@
  * Round 1: fps is measured with the renderer's dynamic resolution on (as in the game);
  * `globalThis.__ronnagePhotoFullRes()` turns it off for a full-resolution screenshot.
  */
-import { WEATHER_KINDS, type WeatherKind } from '@ronnage/content-schema';
+import {
+  AFTERMATH_LOOKS,
+  CHAIN_LIMITS,
+  WEATHER_KINDS,
+  type AftermathLook,
+  type WeatherKind,
+} from '@ronnage/content-schema';
 import { encodeWorn, WORN_SLOTS } from '@ronnage/protocol';
 import type { RenderQuality } from '../render-quality';
 import { photoModeRequested } from './photo-flag';
@@ -109,6 +117,10 @@ export interface PhotoParams {
   talk: boolean;
   /** M6.1: id of the quest object the camera looks at and which of its points, null = none. */
   quest: { objectId: string; point: number } | null;
+  /** R2.3: fires of an event (`fires=801,655;806,660`), the first `cold` of them put out. */
+  fires: readonly { readonly x: number; readonly z: number; readonly burns: boolean }[];
+  /** R2.3: the air of an aftermath around the point the camera looks at (`air=calm`, `air=smoke`), null = as always. */
+  air: AftermathLook | null;
   /** Seconds into the waystone awakening burst to show at (x, z); null = none. */
   awaken: number | null;
   /**
@@ -178,6 +190,19 @@ function describesPerson(params: URLSearchParams): boolean {
   );
 }
 
+function firesOf(params: URLSearchParams): PhotoParams['fires'] {
+  const cold = num(params.get('cold'), 0, CHAIN_LIMITS.maxPoints, 0);
+  return (params.get('fires') ?? '')
+    .split(';')
+    .slice(0, CHAIN_LIMITS.maxPoints)
+    .flatMap((at, index) => {
+      const [x, z] = at.split(',').map(Number);
+      return at !== '' && Number.isFinite(x) && Number.isFinite(z)
+        ? [{ x: x!, z: z!, burns: index >= cold }]
+        : [];
+    });
+}
+
 /** Parses the photo parameters (null when photo mode is off). Unknown values fall back. Pure. */
 export function parsePhotoParams(search: string): PhotoParams | null {
   if (!photoModeRequested(search)) return null;
@@ -231,6 +256,8 @@ export function parsePhotoParams(search: string): PhotoParams | null {
       quest !== null && /^[a-z0-9_]{1,32}$/.test(quest)
         ? { objectId: quest, point: Math.round(num(params.get('point'), 0, 7, 0)) }
         : null,
+    fires: firesOf(params),
+    air: AFTERMATH_LOOKS.find((look) => look === params.get('air')) ?? null,
     freeze: params.get('freeze') === '1',
     awaken: params.get('awaken') === null ? null : num(params.get('awaken'), 0, 3.6, 1.2),
     fixedRes: params.get('fixedres') === '1',

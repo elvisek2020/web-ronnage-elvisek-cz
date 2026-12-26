@@ -231,6 +231,7 @@ export const BOT_SERVER_MESSAGES = {
   event_state: 'ignored',
   event_progress: 'ignored',
   event_reward: 'ignored',
+  event_aftermath: 'ignored',
   // M4.10 admin menu answer (bots are never staff).
   gm_who: 'ignored',
   // M6.2 waystones (bots never travel; a `--spread` bot may still discover stones on its road).

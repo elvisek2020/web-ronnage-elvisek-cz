@@ -101,7 +101,7 @@ describe('HUD for fingers', () => {
   it('the chat is smaller only on a small page', () => {
     expect(gauges).toContain('clamp(0px, calc((1240px - var(--hud-width)) * 1000), 1px)');
     expect(gauges).toContain('clamp(0px, calc((720px - var(--hud-height)) * 1000), 1px)');
-    expect(gauges).toContain('calc(400px - 80 * var(--touch-small))');
+    expect(gauges).toContain('calc(360px - 40 * var(--touch-small))');
     expect(flat(rule(css('./styles/hud-layout.css'), TOUCH))).toContain(
       '--chat-h-max: calc(480px - 270 * var(--touch-small));',
     );

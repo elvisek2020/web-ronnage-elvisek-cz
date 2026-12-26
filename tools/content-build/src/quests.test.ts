@@ -63,6 +63,12 @@ async function issuesAfter(...edits: readonly Edit[]): Promise<string[]> {
   return issues.map(({ file, path, message }) => `${file} ${path}: ${message}`);
 }
 
+/** R2.3: what is reported of the two chains of events when there are no quests at all. */
+const NEEDS_QUESTS = [
+  ['events.yaml', 'chains.0.steps.smoke.object'],
+  ['events.yaml', 'chains.1.steps.spark.object'],
+];
+
 describe('quest content', () => {
   it('has the same bounds as the wire', () => {
     expect(QUEST_CONTENT_LIMITS).toMatchObject({
@@ -73,14 +79,14 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), and chapter 7 (R2.2)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2) and the board of Ignác (R2.3)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
     expect(main).toHaveLength(24 + 3);
     expect(content!.quests).toHaveLength(65 + 6 + 4 + 3);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(content!.boards).toHaveLength(5 + 1);
-    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4);
+    expect(content!.boards).toHaveLength(5 + 1 + 1);
+    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2);
     expect(content!.objects).toHaveLength(22 + 2 + 2 + 5);
   });
 
@@ -116,9 +122,11 @@ quest.test_region:
     });
   });
 
-  it('is optional: without the folder the bundle has no part and the dialogues stay valid', async () => {
-    const bundle = await bundleWith({ quests: null });
-    expect(bundle.quests).toBeUndefined();
+  it('is optional: without the folder only the chains of events miss it, and the dialogues stay valid', async () => {
+    // R2.3: their fires are put out by the channel of the quests.
+    const missing = await issuesWith({ quests: null });
+    expect(missing.map(({ file, path }) => [file, path])).toEqual(NEEDS_QUESTS);
+    const { quests: _, ...bundle } = await bundleWith({});
     expect(questCatalogOf(bundle)).toBeNull();
   });
 
@@ -128,6 +136,7 @@ quest.test_region:
       'quests/chapter_1.yaml': chapter.replace('category: main', 'category: story'),
     });
     expect(broken.map(({ file, path }) => [file, path])).toEqual([
+      ...NEEDS_QUESTS,
       ['quests/chapter_1.yaml', 'quests.0.category'],
     ]);
     const dialogue = await readFile(join(REAL_CONTENT, 'dialogues/guard_hynek.yaml'), 'utf8');

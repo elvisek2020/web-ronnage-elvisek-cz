@@ -102,6 +102,32 @@ export function registerCarriedLight(
 /** A light in a swaying hand stays where it is below this (m). */
 const MOVE_MIN_M = 0.03;
 
+/** R2.3: ground whose fires burn low while the aftermath of an event lasts, and how low (1 = as always). */
+let quiet: { readonly places: readonly QuietPlace[]; readonly share: number } = {
+  places: [],
+  share: 1,
+};
+interface QuietPlace {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+/** The glow is written again once it changed by this much. */
+const QUIET_STEP = 0.05;
+
+export function quietenLights(places: readonly QuietPlace[], share: number): void {
+  const now = places.length === 0 ? 1 : share;
+  if (now !== 1 && quiet.share !== 1 && Math.abs(now - quiet.share) < QUIET_STEP) return;
+  if (now === quiet.share) return;
+  quiet = { places, share: now };
+  version++;
+}
+
+const quietOf = ({ x, z }: NightLightSource): number =>
+  quiet.share !== 1 && quiet.places.some((at) => Math.hypot(at.x - x, at.z - z) <= at.radius)
+    ? quiet.share
+    : 1;
+
 let level = 0;
 /** Brightness of the night lights as they were drawn last, 0 = day, 1 = full night (M6.5: who takes a lantern along). */
 export const nightLightLevel = (): number => level;
@@ -268,7 +294,7 @@ export function createNightLightPool(): NightLightPool {
       positions[i * 3] = at.x;
       positions[i * 3 + 1] = source.y;
       positions[i * 3 + 2] = at.z;
-      const k = Math.min(source.intensity / 8, 1.5);
+      const k = Math.min(source.intensity / 8, 1.5) * quietOf(source);
       colors[i * 3] = source.color.r * k;
       colors[i * 3 + 1] = source.color.g * k;
       colors[i * 3 + 2] = source.color.b * k;
@@ -325,7 +351,7 @@ export function createNightLightPool(): NightLightPool {
         light.position.set(source.x, source.y, source.z);
         light.color.copy(source.color);
         const flicker = 0.9 + 0.1 * Math.sin(timeS * (6.3 + i) + i * 1.7);
-        light.intensity = source.intensity * lights * flicker;
+        light.intensity = source.intensity * lights * flicker * quietOf(source);
       });
       let last = pool.length - 1;
       for (const flash of FLASH_LIGHTS) {

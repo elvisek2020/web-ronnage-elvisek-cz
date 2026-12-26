@@ -3,6 +3,9 @@ id: dialogue.runaway_blanka
 start:
   - { when: { quest_active: quest.what_they_burn }, node: quest }
   - { when: { first_visit: true }, node: first }
+  # R2.3: only while the chain „Cizí oheň“ is there (docs/milestones/R2.md §20.2); whoever comes for the first time hears the name first.
+  - { when: { event: { id: event.foreign_fire, aftermath: smother } }, node: smother }
+  - { when: { event: { id: event.foreign_fire, aftermath: quiet_night } }, node: quiet_night }
   - { node: again }
 nodes:
   first:
@@ -14,6 +17,8 @@ nodes:
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.runaway_blanka.again, options: *hub }
   quest: { text_key: npc_text.runaway_blanka.quest, options: *hub }
+  smother: { text_key: npc_text.runaway_blanka.smother, options: *hub }
+  quiet_night: { text_key: npc_text.runaway_blanka.quiet_night, options: *hub }
   them: { text_key: npc_text.runaway_blanka.a_them, options: *hub }
   scarf: { text_key: npc_text.runaway_blanka.a_scarf, options: *hub }
   days: { text_key: npc_text.runaway_blanka.a_days, options: *hub }

@@ -428,6 +428,11 @@
   display: none;
 }
 
+/* There the bar with its switch stands in the middle of the page (styles/gauges.css). */
+html.is-touch .travel-channel {
+  --channel-axis: calc(50% - var(--row-tail) / 2);
+}
+
 .travel-channel__bar {
   position: relative;
   width: 100%;

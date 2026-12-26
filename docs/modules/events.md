@@ -1,5 +1,7 @@
 # Modul `events`
 
+> Nájezd a násobek zkušeností popisují části do „Testy“, řetězy událostí (R2.3) část [Řetěz](#řetěz-r23).
+
 Události lite (M5.1, [ADR 0033](../adr/0033-events-lite.md),
 [docs/milestones/M5.1.md](../milestones/M5.1.md) §6): invaze na město a násobek zkušeností.
 
@@ -16,6 +18,7 @@ z vlastních generátorů běhu (`eventStreamSeed`: se serverovými klíčovaný
 `keyedSeeds.seed('event_spawn' | 'event_reward', runId, sůl)`, v testech a sim-runneru
 `eventSeed(seed, runId, sůl)`). Mimo rozsah: poškozování města, světový boss
 a sezónní akce (M8.1), odměna podle podílu, události ve více zónách.
+Od R2.3 umí modul i **řetězy událostí** ([níže](#řetěz-r23)); nájezd o nich neví.
 
 ## Závislosti
 
@@ -34,7 +37,7 @@ a sezónní akce (M8.1), odměna podle podílu, události ve více zónách.
 | ------------ | --------------- | --------------------------------------------------------------------- |
 | `events.mob` | `runId`, `wave` | Útočník invaze (přidá ho `events` hned po `spawnMobAt`); `isEventMob` |
 
-Stav modulu (WeakMap podle světa, `state.ts`): čítač běhů od 1, nejvýš jeden běh (`run`), účinný
+Stav modulu (WeakMap podle světa, `state.ts`): čítač běhů od 1, nejvýš jeden běh na **místo** (`runs.invasion`, `runs.chain`), účinný
 násobek zkušeností, fronta doručení, odměny v úschově (nepřítomní hráči), mutace inventáře na cestě
 do DB a množina doručených odměn (`runId:characterId`). Běh drží fázi, termín (`deadlineMs`),
 index poslední vlny, frontu mobů vlny čekajících na `max_alive`, živé útočníky (a jejich vlnu),
@@ -43,11 +46,11 @@ zbývající moby každé vlny, body podle `characterId`, množinu bojujících 
 
 ## Příkazy (všechny systémové: `actor` ≠ null → `forbidden`)
 
-| Typ příkazu           | Payload                                              | Chyby (`reason`)                                                                                 |
-| --------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `events.start`        | `{ eventId }`                                        | `invalid_payload`, `events_disabled`, `unknown_event`, `event_running`                           |
-| `events.stop`         | `{ reason: gm \| cli \| maintenance \| shutdown }`   | `invalid_payload`, `no_event`                                                                    |
-| `events.set_xp_boost` | `{ factor ≥ 1, source: schedule \| manual \| null }` | `invalid_payload`, `events_disabled` (bez části a factor ≠ 1), `invalid_factor` (> `max_factor`) |
+| Typ příkazu           | Payload                                                      | Chyby (`reason`)                                                                                 |
+| --------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `events.start`        | `{ eventId }`                                                | `invalid_payload`, `events_disabled`, `unknown_event`, `event_running`                           |
+| `events.stop`         | `{ reason: gm \| cli \| maintenance \| shutdown, eventId? }` | `invalid_payload`, `no_event`                                                                    |
+| `events.set_xp_boost` | `{ factor ≥ 1, source: schedule \| manual \| null }`         | `invalid_payload`, `events_disabled` (bez části a factor ≠ 1), `invalid_factor` (> `max_factor`) |
 
 - `start`: vytvoří běh ve fázi `announced` s termínem `announce_s`; při `announce_s` 0 začne první
   vlna hned v témže příkazu (`announced` a pak `running`). Další start při jakémkoli běhu (i během
@@ -215,3 +218,105 @@ léčitelné HP, protože o žádné nepřišla. Poškození a zabití jednou ra
 - `spawn.test.ts`, `ai.test.ts`, `progression.test.ts`, `packages/shared/src/formulas.test.ts`.
 - `tools/sim-runner`: scénář `invasion` a invarianty `event_mobs_bounded`, `event_rewards_once`
   (README sim-runneru).
+
+## Řetěz (R2.3)
+
+Událost o více krocích ([ADR 0089](../adr/0089-event-chains.md), [R2.md](../milestones/R2.md) část R2.3). Obsah `events.chains[]`
+(`packages/content-schema/src/event-chains.ts`), kód `chain.ts` (čistá pravidla), `chain-run.ts` (jeden krok jako běh, předání databázi, věci kroku), `chains.ts`
+(začátek přítomností, přechody, dozvuky, obnova, příkazy). Příspěvek, odměny, vlny a tvorové jsou tentýž kód jako u nájezdu.
+
+### Průběh
+
+```
+pauza ─(někdo je na místě stay_s)─► ohlášení ─► krok ─► výsledek (result_s a zápis do DB) ─► další krok
+                                                                                      └────► dozvuk a pauza (pause_s od konce kroku)
+```
+
+| Druh     | Vyhraje se                        | Prohraje se navíc                                                      | Tvorové                                                                       |
+| -------- | --------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `douse`  | všechny body věci jsou použité    | –                                                                      | `guards` u každého bodu, `relief` jednou u prvního hořícího po `after` bodech |
+| `hunt`   | padne `target` (vždy právě jeden) | –                                                                      | `target` a `companions`                                                       |
+| `defend` | padnou všechny vlny               | `breach.mobs` tvorů stojí do `radius_m` od cíle `hold_s` bez přestávky | vlny jako u nájezdu, pochodují na `target`                                    |
+
+Každý krok se prohraje i vypršením `duration_s`. Na konci kroku jeho tvorové zmizí (utečou), ať dopadl jakkoli.
+
+- **Velikost:** `ceil(počet × (1 + per_fighter × (n − 1)))`, `n` = hráči od `min_level` do `scale.radius_m` od středu místa, nejméně 1, nejvýš
+  `max_fighters`. Počítá se na začátku kroku a každé vlny. Živých je nejvýš `max_alive` (≤ 12), zbytek čeká; ohně se obsazují dokola, takže žádný nečeká bez stráže.
+- **Kdo se počítá:** hráč od `min_level`. Boti serveru řetěz nezačnou, nezvětší, nic neuhasí a nemají body; slabší hráč také ne.
+- **Věc kroku** se používá příkazem `quests.use` (zpráva `quest_use`): stejné sesílání a stejná přerušení jako u předmětu úkolu, deník k tomu otevřený být
+  nemusí. `eventObjectFor`, `useEventObject`, `isEventPointOpen` volá jen modul `quests`. Kdo hasil tentýž oheň s někým, má stejný podíl. Důvody odmítnutí navíc:
+  `not_needed` (krok neběží, bot), `level_too_low`, `too_far` (v dosahu nic nehoří).
+- **Podíl:** jako u nájezdu, navíc `contribution.object_points` za uhašený bod (≥ `reward.threshold_cap`, takže jeden oheň je celý nárok).
+- **Odměna:** po výhře celá, po prohře `failure_share` (i šance na předmět), `partial: true`. `events.rewards_planned` má u řetězu `step` a `outcome`.
+- **Dozvuk** (`aftermaths`): `respawn {band, keep_every}` pustí zpátky jen každého n-tého z tlupy (`holdRespawns` v modulu `spawn`, ostatní přijdou, až skončí),
+  `patrols` přidá tvory bez návratu a na konci je odvede. Nový začátek řetězu dozvuk ukončí.
+
+### Příkazy a události navíc
+
+`events.start {eventId}` spustí i řetěz (od prvního kroku, bez ohledu na pauzu). `events.stop` bez `eventId` ukončí nájezd, a když neběží, řetěz; s id řetězu
+i jeho dozvuk. Správa ukončí celý řetěz (pauza, žádný dozvuk). Údržba a vypnutí ukončí jen běh a krok zůstane. Během zobrazení výsledku odměna přijde vždy.
+
+| Příkaz (systémový)     | Payload                                                        | Co dělá                                                                                       |
+| ---------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `events.chain_saved`   | `{chainId, saveId}`                                            | Stav je v databázi: teď odměna, po `result_s` další krok. Pozdní nebo cizí číslo nic neudělá. |
+| `events.chain_restore` | `{chainId, step, aftermath, aftermathLeftMs, nextInMs, ageMs}` | Co zbylo po restartu; za běhu řetězu `event_running`.                                         |
+| `events.chain_hold`    | `{hold}`                                                       | Dokud platí, řetěz sám nezačne, nepokračuje ani se nevrátí (start místnosti, zavřená zóna).   |
+
+| Událost                    | Kdy                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `events.object_used`       | bod je použitý (`point`, `entities`, `left`), body už jsou připsané                                    |
+| `events.chain_step_ended`  | krok je rozhodnutý (`success`, `failure`, `stopped`, `aborted`)                                        |
+| `events.chain_changed`     | změnilo se, co má přežít restart; s `awaited` krok čeká na odpověď nejdéle `CHAIN_SAVE_WAIT_MS` (10 s) |
+| `events.chain_unsaved`     | nikdo neodpověděl, jde se dál v paměti                                                                 |
+| `events.aftermath_changed` | dozvuk začal nebo skončil (`aftermath: null`)                                                          |
+
+`events.phase_changed` a `events.ended` mají u řetězu `step`. Dotazy: `chainRunOf` (běžící krok: `need`, `done`, `out`, `threat`, `cause`), `chainStateOf`,
+`contributionOf(world, characterId, 'chain')`, `hastenChain`.
+
+### Zakázky, úkoly a řeč
+
+- Cíl `{kind: event, event, step?, outcome: any | success}` (zakázky a vedlejší úkoly, v hlavním příběhu ho `content:check` odmítne) splní každý oprávněný na konci
+  kroku, když je ve hře. Přijetí zkrátí zbytek pauzy na `contract_pause_s`, postavě jednou za den zakázek; kdo ho přijme, když už řetěz běží a nic mu nepřinese,
+  má krátkou až příští pauzu.
+- Podmínka rozhovoru `event: {id, step? | aftermath?}`: krok je ohlášený nebo běží, nebo trvá dozvuk. Lidé, kteří chodí, se od místa běžícího kroku nevydají
+  na cestu jako od nájezdu.
+
+### Řetěz na serveru
+
+`apps/server/src/rooms/zone-event-chains.ts`, součást `ZoneEvents`. Vzniká, jen když má zóna řetěz; jinak se nic nečte, neukládá ani neposílá.
+
+- **Start:** `chain_hold` ještě před prvním krokem, přečtení `event_chain`, `chain_restore` s časy přepočtenými na „kolik zbývá“, uvolnění. Nejde-li tabulka přečíst,
+  řetězy čekají a zkusí to každý poll.
+- **Zápis** každé změny, odpověď jen po úspěchu. Neúspěšný zápis zopakuje poll (`EVENTS_POLL_INTERVAL_S`), vždy jen poslední stav řetězu, a když projde
+  do deseti vteřin, krok odpověď dostane a zaplatí hned. Zápis, který ještě běží, se neopakuje. Krok, který po restartu začne znovu, řádek zapíše také: jeho
+  stáří pak měří výpadek a druhý pád řetěz neukončí.
+  Krok čeká na hráče od `min_level` v oblasti `presence`, nebo na místě samotného kroku (kruh `place`), i kdyby leželo mimo ni.
+- **Obnovené časy** nejsou nikdy delší než `duration_s` a `pause_s` z obsahu: hodiny, které šly chvíli špatně, řetěz neuspí.
+- **Zavření zóny:** nejdřív `chain_hold`, pak `stop`; řádek se zapíše znovu, aby jeho stáří běželo od zavření. Zrušená údržba řetěz pustí.
+- **Zprávy:** `event_state` druhu `chain` (`step`, `need`, `done`, `out`, `threat`, u `defend` i vlny) všem při každé změně, `mobsLeft` nejvýš jednou za vteřinu;
+  `event_progress` (i po prohraném kroku), `event_reward` (`partial`), `event_aftermath` při změně a po `self`; `system_msg` s `notice_key` kroku a dozvuku.
+  Kdo se vrátí na své místo (vypadlé spojení do 20 s, místnost zůstala táž), dostane i konce: `event_state` `ended` posledního kroku, když žádný neběží,
+  a `event_aftermath` s `null` za řetěz bez dozvuku. Odměny doručené bez spojení přijdou po dalším `self` všechny.
+- **Databáze** (migrace `0020`): `event_chain` = kde řetěz je, `event_run` má řádek za každý krok (`kind chain`, `step`, `started_by` navíc `presence`, `chain`, `restart`).
+- **Metriky:** `ronnage_event_chain_steps_total{chain,step,outcome}`, `ronnage_event_chain_saves_total{result saved|failed|timeout}`,
+  `ronnage_event_aftermath{chain,aftermath}`; `ronnage_events_started_total` má zdroje `presence|chain|restart`.
+
+### Kontroly obsahu
+
+`tools/content-build/src/event-chains.ts`: jedinečná id událostí i věcí, místa dosažitelná pěšky, tvorové bez tabulky kořisti, skupina do `max_alive`, délka pochodu,
+`threshold_cap` u každé odměny a `object_points` aspoň takové, dozvuk kratší než pauza, tlupa, která existuje. Schéma samo hlídá graf (žádný kruh, každý krok
+dosažitelný).
+
+### Testy řetězu
+
+`events/chain.test.ts` (pravidla), `events/chains.test.ts` (scénáře), fixture `withTestChain` z `@ronnage/sim/testing` (krok každého druhu, oba dozvuky, drill jen na
+příkaz); server `zone-event-chains.test.ts`, `zone-event-chains-storm.test.ts` (náhodný sled poruch, vždy stejný; větší `CHAIN_STORMS=500`),
+`zone-room-event-chains.test.ts` (skutečná místnost, transakce a ledger), záznam `zone-trace-chain.test.ts`, úložiště v `event-repository-cases.ts` (paměť i Drizzle), migrace v `events.db.test.ts`.
+
+### Známá omezení
+
+- Úschova odměn a zkrácení pauzy zakázkou jsou jen v paměti; restart je ztratí. Platí i pro restart mezi rozhodnutím kroku a odpovědí databáze (běžně
+  milisekundy, nejvýš 10 s): krok se nezopakuje a odměna nepřijde. Zrušená údržba odměnu doručí.
+- Když databáze deset vteřin neodpoví, krok zaplatí bez zápisu. Jen kdyby pak proces spadl dřív, než zápis projde, krok se zopakuje a zaplatí znovu.
+- Cíl `event` se nezapočítá tomu, kdo na konci kroku není ve hře.
+- Najednou běží nejvýš jeden řetěz v simulaci. Dva dozvuky různých řetězů trvat mohou.

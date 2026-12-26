@@ -775,6 +775,21 @@ html.is-touch .chat__input {
   text-overflow: ellipsis;
 }
 
+/* The line may be as narrow as 151 px (styles/gauges.css `--side-least`): a word of the field fits beside both buttons, and
+   the name of somebody one whispers to gives way. */
+html.is-touch .chat--line .chat__bar {
+  gap: 0;
+  padding-left: 2px;
+}
+
+html.is-touch .chat--line .chat__channel {
+  max-width: min(9em, calc(var(--chat-line) - var(--tap) - 56px));
+}
+
+html.is-touch .chat--line .chat__input {
+  padding-inline: 4px 0;
+}
+
 html.is-touch :is(.chat__gear, .chat__fold) {
   position: relative;
   display: grid;

@@ -210,6 +210,10 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   (prohlížeč časovače okna, které má za skryté, brzdí).
 - `atlas-thumbnail.ts`: malý obrázek celé mapy; Safari neumí zakódovat WebP, proto JPEG.
 
+### Krok události (R2.3)
+
+`setEvents(místa)`: plocha a znak kroku, zblízka jednotlivé ohně ([client-nav.md](client-nav.md#krok-události-r23)).
+
 ## Napojení v orientačním HUD (`ui/nav/index.ts`)
 
 - `setZone(zone, scene)`: se scénou vznikne atlas zóny (jiná zóna starý zahodí); po `ready`

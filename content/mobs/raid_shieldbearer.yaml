@@ -1,0 +1,60 @@
+# R2.3 (docs/milestones/R2.md §20.2): the one who clears the way for them: the twin of mob.ash_shieldbearer.
+# Only for the chain `event.foreign_fire` (content/events.yaml), never in a zone spawn and without a drop table: they give a part of
+# the XP of their twins, the reward comes at the end of a step. Weaker than those of the camps: whoever carries fire at a run wears
+# little, and one player of level 15 has to manage them. Measured by tools/sim-runner chain.test.ts.
+id: mob.raid_shieldbearer
+name_key: mob.raid_shieldbearer.name
+level: 16
+appearance:
+  model: person
+  color: '#46342e'
+  person:
+    class: class.warden
+    body: sturdy
+    hair: short
+    hair_color: black
+    skin_color: '#7f6b5c'
+    worn:
+      {
+        head: item.ashen_helm,
+        chest: item.ringmail_shirt,
+        legs: item.ashen_leggings,
+        hands: item.ashen_gloves,
+        feet: item.ashen_boots,
+      }
+    weapon: asset.weapon_iron_studded_club
+    offhand: asset.shield_ashen
+    scarf: '#5d544f'
+    defeat: flee
+    calls:
+      {
+        fight:
+          [{ text_key: mob_call.ash_raider_m.call1 }, { text_key: mob_call.ash_raider_m.call2 }],
+        flee: { text_key: mob_call.ash_raider_m.flee },
+      }
+stats:
+  {
+    hp: 520,
+    mp: 0,
+    patk: 32,
+    pdef: 50,
+    matk: 36,
+    mdef: 32,
+    atk_speed: 0.9,
+    move_speed: 4.6,
+    attack_range: 2,
+  }
+# A band of its own: a call may never bring the people of the camps (`ash_people`) into this fight.
+ai:
+  type: aggressive
+  aggro_range: 7
+  leash_range: 30
+  pack_call: { radius_m: 6, band: ash_raiders }
+  wander_m: 1.5
+  skill_gap_s: 6
+xp: 430
+sp: 36
+# Not used (creatures of an event never come back), required by the schema.
+respawn_s: 60
+hazard_proof: [ember]
+skills: [skill.ash_rush]

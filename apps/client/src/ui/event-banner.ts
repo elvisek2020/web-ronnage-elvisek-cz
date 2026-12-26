@@ -2,29 +2,30 @@
  * M5.1 event banner (docs/milestones/M5.1.md §8, docs/modules/client-events.md): top centre of the
  * world screen, right below the compass and, when the P1.2 maintenance banner is visible, stacked
  * below it (styles/events.css). Shows the invasion's name, the countdown to the first wave, then
- * wave X/Y, mobs left and time left, the own contribution bar and the result. While it is visible
- * the world screen gets `data-event-banner`, which moves the target frame and the notices below it.
- * Thin DOM (`textContent` only): every decision is in `event-banner-model.ts`.
+ * wave X/Y, mobs left and time left, the own contribution bar and the result. R2.3: a second one shows the step of a chain;
+ * both share one place (`event-hud.ts`). Thin DOM (`textContent` only): every decision is in `event-banner-model.ts` and
+ * `event-chain-banner.ts`.
  */
 import './styles/events.css';
-import type { EventProgressMessage } from '@ronnage/protocol';
-import type { EventEntry } from '../events/event-store';
 import type { Translate } from '../i18n/translator';
 import { el } from './dom';
-import { eventBannerView, type EventBannerState } from './event-banner-model';
+import type { EventBannerState, EventBannerView } from './event-banner-model';
 
 export interface EventBanner {
   readonly element: HTMLElement;
-  /** The invasion or the own progress changed. */
-  update(invasion: EventEntry | null, progress: EventProgressMessage | null): void;
+  readonly shown: boolean;
+  /** What it shows may have changed. */
+  update(): void;
   destroy(): void;
 }
 
 export interface EventBannerOptions {
   t: Translate;
-  /** Gets `data-event-banner` while the banner is visible (the world screen). */
-  host?: HTMLElement | null;
+  /** What to show now, null = nothing. Asked again every second while it counts down. */
+  view: (nowMs: number) => EventBannerView | null;
   now?: () => number;
+  /** R2.3: one more class of the element. */
+  className?: string;
 }
 
 const TICK_MS = 1_000;
@@ -51,7 +52,7 @@ export function createEventBanner(options: EventBannerOptions): EventBanner {
   const element = el(
     'div',
     {
-      className: 'event-banner',
+      className: options.className ? `event-banner ${options.className}` : 'event-banner',
       // Polite: phase and wave changes are announced; the per-second clock is not re-read
       // (aria-atomic off).
       attrs: { role: 'status', 'aria-live': 'polite' },
@@ -62,8 +63,6 @@ export function createEventBanner(options: EventBannerOptions): EventBanner {
   );
   element.hidden = true;
 
-  let invasion: EventEntry | null = null;
-  let progress: EventProgressMessage | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
 
   const stopTimer = () => {
@@ -76,16 +75,13 @@ export function createEventBanner(options: EventBannerOptions): EventBanner {
 
   /** Renders; returns whether the banner still needs its 1 s timer. */
   const render = (): boolean => {
-    const view = eventBannerView(invasion, progress, now());
+    const view = options.view(now());
     element.hidden = view === null;
-    if (view === null) {
-      options.host?.removeAttribute('data-event-banner');
-      return false;
-    }
-    options.host?.setAttribute('data-event-banner', '');
+    if (view === null) return false;
     for (const state of STATES)
       element.classList.toggle(`event-banner--${state}`, state === view.state);
     element.classList.toggle('event-banner--urgent', view.urgent);
+    element.classList.toggle('event-banner--threat', view.threat === true);
     setText(label, t(view.label.key));
     setText(title, t(view.title.key));
     setText(status, view.parts.map((part) => t(part.key, part.params)).join(' · '));
@@ -119,14 +115,10 @@ export function createEventBanner(options: EventBannerOptions): EventBanner {
 
   return {
     element,
-    update(nextInvasion, nextProgress) {
-      invasion = nextInvasion;
-      progress = nextProgress;
-      refresh();
+    get shown() {
+      return !element.hidden;
     },
-    destroy() {
-      stopTimer();
-      options.host?.removeAttribute('data-event-banner');
-    },
+    update: refresh,
+    destroy: stopTimer,
   };
 }

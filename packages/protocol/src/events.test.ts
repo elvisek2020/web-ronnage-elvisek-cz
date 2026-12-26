@@ -193,6 +193,8 @@ describe('GM event commands', () => {
     for (const payload of [
       { cmd: 'event_start', eventId: 'event.gate_drill' },
       { cmd: 'event_stop' },
+      // R2.3.
+      { cmd: 'event_stop', eventId: 'event.gate_drill' },
       { cmd: 'event_xp', factor: 1.5 },
       { cmd: 'event_xp', factor: null },
     ]) {
@@ -205,7 +207,7 @@ describe('GM event commands', () => {
     for (const payload of [
       { cmd: 'event_start' },
       { cmd: 'event_start', eventId: 'gate_drill' },
-      { cmd: 'event_stop', eventId: 'event.gate_drill' },
+      { cmd: 'event_stop', eventId: 'gate_drill' },
       { cmd: 'event_xp' },
       { cmd: 'event_xp', factor: 0.5 },
       { cmd: 'event_xp', factor: EVENT_LIMITS.maxXpFactor + 1 },
@@ -231,7 +233,8 @@ describe('GM event commands', () => {
 
 describe('event vocabulary and keys', () => {
   it('keeps the frozen lists', () => {
-    expect(EVENT_KINDS).toEqual(['invasion', 'xp_boost']);
+    // R2.3 `chain`.
+    expect(EVENT_KINDS).toEqual(['invasion', 'xp_boost', 'chain']);
     expect(EVENT_PHASES).toEqual(['announced', 'running', 'success', 'failure', 'ended']);
     expect(EVENT_OUTCOMES).toEqual(['success', 'failure', 'stopped', 'aborted']);
     expect(INVENTORY_REASONS).toContain('event_reward');

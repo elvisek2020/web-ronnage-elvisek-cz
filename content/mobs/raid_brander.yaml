@@ -1,0 +1,53 @@
+# R2.3 (docs/milestones/R2.md §20.2): the one who lights it: the twin of mob.ash_brander.
+# Only for the chain `event.foreign_fire` (content/events.yaml), never in a zone spawn and without a drop table: they give a part of
+# the XP of their twins, the reward comes at the end of a step. Weaker than those of the camps: whoever carries fire at a run wears
+# little, and one player of level 15 has to manage them. Measured by tools/sim-runner chain.test.ts.
+id: mob.raid_brander
+name_key: mob.raid_brander.name
+level: 16
+appearance:
+  model: person
+  color: '#5c3326'
+  person:
+    class: class.rune_mage
+    body: slender
+    hair: buns
+    hair_color: copper
+    skin_color: '#94796a'
+    worn: { chest: item.ashen_robe, hands: item.ashen_gloves, feet: item.ashen_boots }
+    weapon: asset.apprentice_staff
+    offhand: asset.ashen_focus
+    scarf: '#7a4a38'
+    defeat: flee
+    calls:
+      {
+        fight:
+          [{ text_key: mob_call.ash_raider_f.call1 }, { text_key: mob_call.ash_raider_f.call2 }],
+        flee: { text_key: mob_call.ash_raider_f.flee },
+      }
+stats:
+  {
+    hp: 380,
+    mp: 0,
+    patk: 30,
+    pdef: 30,
+    matk: 36,
+    mdef: 42,
+    atk_speed: 0.9,
+    move_speed: 4.8,
+    attack_range: 9,
+  }
+# A band of its own: a call may never bring the people of the camps (`ash_people`) into this fight.
+ai:
+  type: aggressive
+  aggro_range: 7
+  leash_range: 30
+  pack_call: { radius_m: 6, band: ash_raiders }
+  wander_m: 1.5
+  skill_gap_s: 6
+xp: 430
+sp: 36
+# Not used (creatures of an event never come back), required by the schema.
+respawn_s: 60
+hazard_proof: [ember]
+skills: [skill.ash_brand]

@@ -59,6 +59,7 @@ export const questsModule: GameModule = {
     'rest',
     'gm',
     'npc',
+    'events', // R2.3: objects of a step, parts in an event
   ],
   // `content.quests` is optional like `content.events`: read it from the context, never require it.
   contentSchemas: {

@@ -1,4 +1,4 @@
-import type { DialogueFacts } from '@ronnage/shared';
+import type { ChainFacts, DialogueFacts } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 
 /** Facts about `entity` talking to `npcId`; only the fields the provider knows. */
@@ -17,6 +17,8 @@ export interface NpcState {
   met: Map<string, Set<string>>;
   /** Fact providers in registration order; later ones override earlier fields. */
   providers: DialogueFactsProvider[];
+  /** R2.3: the chains of events something goes on with (chain-facts.ts). */
+  events: Map<string, ChainFacts>;
 }
 
 const states = new WeakMap<World, NpcState>();
@@ -25,7 +27,7 @@ const states = new WeakMap<World, NpcState>();
 export function npcStateOf(world: World): NpcState {
   let state = states.get(world);
   if (!state) {
-    state = { met: new Map(), providers: [] };
+    state = { met: new Map(), providers: [], events: new Map() };
     states.set(world, state);
   }
   return state;

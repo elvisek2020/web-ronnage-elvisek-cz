@@ -28,6 +28,7 @@ import type {
   ZoneScene,
 } from '@ronnage/content-schema';
 import type { GameAudio } from '../audio';
+import { chainState, TEST_FIRE, TEST_GUIDE } from '../events/chain-fixture';
 import type * as Features from '../features';
 import { NPC_TALK } from '../features/npc/public';
 import { WALKERS } from '../features/walkers/public';
@@ -368,6 +369,8 @@ interface Visit {
   readonly late?: boolean;
   /** R2.2: the build knows creatures that are people, and their voices. */
   readonly raiders?: boolean;
+  /** R2.3: the content has a chain of events. */
+  readonly chain?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -387,7 +390,18 @@ class Play {
   constructor(
     readonly trace: Trace,
     title: string,
-    { fights, late, pages, guide, raiders, search, settings, records, walks = {} }: Visit = {},
+    {
+      chain,
+      fights,
+      late,
+      pages,
+      guide,
+      raiders,
+      search,
+      settings,
+      records,
+      walks = {},
+    }: Visit = {},
   ) {
     trace.scene(title);
     trace.muted = false;
@@ -442,6 +456,7 @@ class Play {
       __AUDIO_MANIFEST__: null,
       __RENDER_CATALOG__: raiders ? RAIDERS : null,
       ...(raiders ? { __VOICE_CATALOG__: RAIDER_VOICES } : {}),
+      ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
       __WORLD_GUIDE__: GUIDE,
       __SKILL_CATALOG__: skills,
       __ITEM_CATALOG__: ITEMS,
@@ -4563,7 +4578,7 @@ describe('client trace (M4.20)', () => {
 
     play = await world(
       trace,
-      'a second self keeps the invasion and the chip, the state of death too',
+      'a second self keeps the chip and the state of death, an invasion only when it is told again',
     );
     await play.say('hazard_state', { hazard: 'ember' });
     await play.say('event_state', {
@@ -5597,6 +5612,164 @@ describe('client trace (M4.20)', () => {
       room.emit('ground_mark_end', { id: 603, result: 'cancelled' });
     });
     await play.wait(2000);
+  });
+
+  /**
+   * R2.3 (docs/modules/client-events.md „Řetěz“): the steps of a chain: fires with key and click, a raid beside it, the store in danger, a
+   * lost step, what stays afterwards; and somebody below its level.
+   */
+  file('chain', async (trace) => {
+    let play = await world(trace, 'the fires of a step', { chain: true, diary: true });
+    const { x, z } = TEST_GUIDE[0]!.steps[0]!.place;
+    await play.wait(3000, 'what comes now is news');
+    await play.stand('in sight of the smoke', { x, z: z - 30 });
+    await play.say('event_state', chainState({ phase: 'announced', remainingMs: 60_000 }));
+    await play.press('KeyF', 'nobody can put it out yet');
+    await play.say('event_state', chainState());
+    await play.stand('a few steps from the first fire', { x, z: z - 9 });
+    await play.press('KeyF', 'the character walks there');
+    await play.stand('at the fire', { x, z: z - 2 });
+    await play.wait(100);
+    const channel = { castMs: 3000, remainingMs: 3000 };
+    await play.say('quest_use_state', { objectId: TEST_FIRE, ...channel });
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.say('quest_use_state', {
+      ...{ objectId: null, castMs: 0, remainingMs: 0 },
+      reason: 'attacked',
+    });
+    await play.wait(1000, 'a blow broke it');
+    await play.press('KeyF', 'once more');
+    await play.say('quest_rejected', {
+      action: 'use',
+      reason: 'in_combat',
+      i18nKey: 'error.quest_in_combat',
+    });
+    await play.wait(700);
+    await play.press('KeyF', 'the guards are gone');
+    await play.say('quest_use_state', { objectId: TEST_FIRE, ...channel });
+    await play.wait(3000);
+    await play.sayAll('it is out', (room) => {
+      room.emit('quest_use_state', {
+        ...{ objectId: null, castMs: 0, remainingMs: 0 },
+        reason: 'done',
+      });
+      room.emit('event_state', chainState({ done: 1, out: [0] }));
+      room.emit('event_progress', { id: 'event.fire', share: 1, eligible: true });
+    });
+    await play.click('the second fire', { x: 90, z: 100 });
+    await play.sayAll('somebody else was quicker', (room) =>
+      room.emit('event_state', chainState({ done: 2, out: [0, 1] })),
+    );
+    await play.stand('where it burnt', { x: 88.5, z: 100 });
+    await play.wait(300, 'nothing is left to do there');
+    await play.click('the last fire', { x: 80, z: 112 });
+    await play.click('the ground instead', { x: 60, z: 60 });
+    await play.stand('at the last fire all the same', { x: 80, z: 110.5 });
+    await play.wait(300, 'he did not come for it');
+
+    const raid = { id: 'event.raid', kind: 'invasion', nameKey: 'event.raid.name' } as const;
+    await play.say('event_state', { ...raid, phase: 'announced', remainingMs: 60_000 });
+    await play.say('event_state', chainState({ phase: 'success', done: 3, out: [0, 1, 2] }));
+    await play.sayAll('the step is over, the next one is announced', (room) => {
+      room.emit('event_state', chainState({ phase: 'ended' }));
+      room.emit('event_state', chainState({ step: 'trail', phase: 'announced', need: 1 }));
+    });
+    await play.say('event_state', { ...raid, phase: 'ended', outcome: 'stopped' });
+    const store = { step: 'store', need: 3, done: 1, wave: 2, waves: 3, mobsLeft: 3 };
+    await play.stand('at the store', { x: 60, z: 130 });
+    await play.say('event_state', chainState(store));
+    const threat = { count: 3, need: 3 };
+    await play.say('event_state', chainState({ ...store, threat: { count: 1, need: 3 } }));
+    await play.say(
+      'event_state',
+      chainState({ ...store, threat: { ...threat, remainingMs: 20_000 } }),
+    );
+    await play.say(
+      'event_state',
+      chainState({ ...store, threat: { ...threat, remainingMs: 10_000 } }),
+    );
+    await play.say('event_state', chainState({ ...store, phase: 'failure' }));
+    await play.say('event_reward', {
+      ...{ id: 'event.fire', nameKey: 'event.fire.name', xp: 16, sp: 1, currency: 2, items: [] },
+      partial: true,
+    });
+    await play.say('event_state', chainState({ phase: 'ended' }));
+    await play.say('event_aftermath', {
+      ...{ id: 'event.fire', aftermath: 'smother', nameKey: 'event.fire.smother.name' },
+      remainingMs: 60_000,
+    });
+    await play.say('event_aftermath', { id: 'event.fire', aftermath: null });
+    await play.wait(9000);
+    await play.sayAll('two rewards that waited for the character', (room) => {
+      const paid = { sp: 1, currency: 2, items: [] };
+      room.emit('event_reward', { ...paid, id: raid.id, nameKey: raid.nameKey, xp: 30 });
+      room.emit('event_reward', { ...paid, id: 'event.fire', nameKey: 'event.fire.name', xp: 40 });
+    });
+    await play.wait(8100, 'one after the other');
+    await play.wait(8100);
+
+    await play.say('event_state', chainState());
+    await play.say('self', { entityId: SELF });
+    await play.say('event_state', chainState({ done: 1, out: [1] }));
+    await play.act('the connection is over', () => play.room.close());
+
+    play = await world(trace, 'everything is over when the connection is back', {
+      chain: true,
+      diary: true,
+    });
+    await play.wait(3000, 'what comes now is news');
+    await play.stand('at the fires', { x, z: z - 9 });
+    const boost = { id: 'xp_boost', kind: 'xp_boost', nameKey: 'event.xp_boost.name' } as const;
+    const smother = {
+      ...{ id: 'event.fire', aftermath: 'smother', nameKey: 'event.fire.smother.name' },
+      remainingMs: 60_000,
+    };
+    /** All of it at once, as the room says it after `self` (`ZoneEvents.sendJoinState`). */
+    const goesOn = (room: FakeRoom) => {
+      room.emit('event_state', { ...raid, phase: 'running', wave: 1, waves: 2, mobsLeft: 5 });
+      room.emit('event_state', chainState({ done: 1, out: [1] }));
+      room.emit('event_progress', { id: 'event.fire', share: 1, eligible: true });
+      room.emit('event_aftermath', smother);
+      room.emit('event_state', { ...boost, phase: 'running', xpFactor: 2, xpSource: 'manual' });
+    };
+    const events = async () => {
+      await play.look('the banner of the raid', '.event-banner');
+      await play.look('the banner of the step', '.event-banner--chain');
+      await play.look('the badge', '.xpbar__boost');
+      await play.look('the card', '.event-reward');
+    };
+    await play.sayAll('a raid, a step, smoke and more experience', goesOn);
+    await events();
+    await play.act('the socket drops', () => play.room.drop());
+    await play.sayAll('it comes back, all of it goes on', (room) => {
+      room.reconnect();
+      room.emit('self', { entityId: SELF });
+      goesOn(room);
+    });
+    await events();
+    await play.act('the socket drops', () => play.room.drop());
+    await play.sayAll('it comes back, all of it is over', (room) => {
+      room.reconnect();
+      room.emit('self', { entityId: SELF });
+      room.emit('event_state', chainState({ phase: 'ended' }));
+      room.emit('event_aftermath', { id: 'event.fire', aftermath: null });
+    });
+    await events();
+    await play.press('KeyF', 'no fire burns');
+    await play.wait(3000);
+
+    play = await world(trace, 'below the level of the chain', { chain: true });
+    await play.say('progress', { level: 4, xp: 0, xpToNext: 100, sp: 0 });
+    await play.stand('at a fire', { x, z: z - 2 });
+    await play.say('event_state', chainState());
+    await play.press('KeyF', 'it is not for him');
+    await play.click('the fire', { x, z });
+    await play.say('progress', { level: 5, xp: 0, xpToNext: 100, sp: 0 });
+    await play.press('Escape');
+    await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+    await play.wait(3000, 'short timers run out');
+    await play.leftovers();
   });
 
   /** Only a switch of developers. The messages of the features wait here like the rest (difference 3 of M4.20). */

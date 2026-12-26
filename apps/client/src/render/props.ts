@@ -338,10 +338,13 @@ const GLOW_CODE: Readonly<Record<GlowMode, number>> = { always: 1, night: 2, fli
 export const PROP_GLOW_UNIFORMS = {
   propNightLights: { value: 0 },
   propTime: { value: 0 },
+  /** R2.3: how high open fires burn, 1 = as always. */
+  propFires: { value: 1 },
 };
 
 /** Copies the atmosphere's night-light level and time into the prop glow uniforms. */
-export function syncPropAtmosphere(nightLights: number, timeS: number): void {
+export function syncPropAtmosphere(nightLights: number, timeS: number, fires = 1): void {
+  PROP_GLOW_UNIFORMS.propFires.value = fires;
   PROP_GLOW_UNIFORMS.propNightLights.value = nightLights;
   PROP_GLOW_UNIFORMS.propTime.value = timeS;
 }
@@ -350,6 +353,7 @@ mergedMaterial.customProgramCacheKey = () => 'props-merged-glow';
 mergedMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.propNightLights = PROP_GLOW_UNIFORMS.propNightLights;
   shader.uniforms.propTime = PROP_GLOW_UNIFORMS.propTime;
+  shader.uniforms.propFires = PROP_GLOW_UNIFORMS.propFires;
   shader.vertexShader = shader.vertexShader
     .replace(
       '#include <common>',
@@ -362,7 +366,7 @@ mergedMaterial.onBeforeCompile = (shader) => {
   shader.fragmentShader = shader.fragmentShader
     .replace(
       '#include <common>',
-      '#include <common>\nuniform float propNightLights;\nuniform float propTime;\nvarying vec4 vPropGlow;\nvarying float vPropPhase;',
+      '#include <common>\nuniform float propNightLights;\nuniform float propTime;\nuniform float propFires;\nvarying vec4 vPropGlow;\nvarying float vPropPhase;',
     )
     .replace(
       '#include <emissivemap_fragment>',
@@ -370,7 +374,7 @@ mergedMaterial.onBeforeCompile = (shader) => {
         '#include <emissivemap_fragment>',
         'if (vPropGlow.a > 0.5) {',
         '  float propK = 1.0;',
-        '  if (vPropGlow.a > 2.5) propK = 1.6 + 0.5 * sin(propTime * 11.0 + vPropPhase) + 0.3 * sin(propTime * 23.0 + vPropPhase * 1.7);',
+        '  if (vPropGlow.a > 2.5) propK = ( 1.6 + 0.5 * sin(propTime * 11.0 + vPropPhase) + 0.3 * sin(propTime * 23.0 + vPropPhase * 1.7) ) * propFires;',
         '  else if (vPropGlow.a > 1.5) propK = propNightLights * 2.2;',
         '  else propK = 0.55 + propNightLights * 1.4;',
         '  totalEmissiveRadiance += vPropGlow.rgb * propK;',

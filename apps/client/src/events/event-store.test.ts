@@ -108,3 +108,110 @@ describe('EventStore (M5.1)', () => {
     expect(changes).toHaveLength(4);
   });
 });
+
+describe('chains of events (R2.3)', () => {
+  const step = (patch: Partial<EventStateMessage> = {}): EventStateMessage => ({
+    id: 'event.foreign_fire',
+    kind: 'chain',
+    nameKey: 'event.foreign_fire.name',
+    phase: 'running',
+    step: 'smoke',
+    need: 3,
+    done: 1,
+    out: [2],
+    mobsLeft: 4,
+    remainingMs: 300_000,
+    ...patch,
+  });
+
+  it('keeps a step beside an invasion, each with its own part', () => {
+    const store = new EventStore();
+    store.applyState(invasion(), 0);
+    store.applyState(step(), 0);
+    store.applyProgress({ id: 'event.ashen_raid', share: 0.1, eligible: false });
+    store.applyProgress({ id: 'event.foreign_fire', share: 0.5, eligible: true });
+    expect(store.chain?.state.out).toEqual([2]);
+    expect([store.progress?.share, store.chainProgress?.share]).toEqual([0.1, 0.5]);
+    // The invasion ends: the part in the chain stays.
+    store.applyState(invasion({ phase: 'ended' }), 0);
+    expect([store.progress, store.chainProgress?.share]).toEqual([null, 0.5]);
+  });
+
+  it('every step begins without a part, also when the one before was only just over', () => {
+    const store = new EventStore();
+    store.applyState(step({ phase: 'success', outcome: 'success' }), 0);
+    store.applyProgress({ id: 'event.foreign_fire', share: 1, eligible: true });
+    store.applyState(step({ phase: 'ended', outcome: 'success' }), 0);
+    expect(store.chain).toBeNull();
+    store.applyState(step({ phase: 'announced', step: 'trail' }), 0);
+    expect(store.chain?.state.step).toBe('trail');
+    expect(store.chainProgress).toBeNull();
+  });
+
+  it('an aftermath lasts until it is said to be over or the room is new', () => {
+    const store = new EventStore();
+    const changes: EventStoreChange[] = [];
+    store.subscribe((change) => changes.push(change));
+    const id = 'event.foreign_fire';
+    const quiet = { chainId: id, id: 'quiet_night', nameKey: 'event.quiet.name', untilMs: 61_000 };
+    store.applyAftermath(
+      { id, aftermath: 'quiet_night', nameKey: 'event.quiet.name', remainingMs: 60_000 },
+      1000,
+    );
+    expect(store.aftermaths).toEqual([quiet]);
+    store.applyAftermath({ id, aftermath: null }, 2000);
+    store.applyAftermath({ id, aftermath: null }, 3000);
+    expect(store.aftermaths).toEqual([]);
+    expect(changes).toEqual([
+      { type: 'aftermath', chainId: id, aftermath: quiet },
+      { type: 'aftermath', chainId: id, aftermath: null },
+    ]);
+    store.applyAftermath({ id, aftermath: 'x', nameKey: 'n', remainingMs: 1 }, 0);
+    store.reset();
+    expect(store.aftermaths).toEqual([]);
+  });
+
+  it('the same room again after a lost connection: only what it says anew goes on', () => {
+    const store = new EventStore();
+    const changes: EventStoreChange[] = [];
+    store.subscribe((change) => changes.push(change));
+    // Nothing goes on: nothing is said.
+    store.sameRoomAgain();
+    expect(changes).toEqual([]);
+
+    const id = 'event.foreign_fire';
+    store.applyState(invasion(), 0);
+    store.applyProgress({ id: 'event.ashen_raid', share: 0.1, eligible: false });
+    store.applyState(boost(), 0);
+    store.applyState(step(), 0);
+    store.applyProgress({ id, share: 0.5, eligible: true });
+    store.applyAftermath({ id, aftermath: 'smother', nameKey: 'n', remainingMs: 1000 }, 0);
+    changes.length = 0;
+    store.sameRoomAgain();
+    expect(changes.map((change) => ('kind' in change ? change.kind : change.type))).toEqual([
+      ...['progress', 'invasion', 'xp_boost', 'progress', 'chain', 'aftermath'],
+    ]);
+    expect([store.invasion, store.xpBoost, store.chain, store.aftermaths]).toEqual([
+      ...[null, null, null],
+      [],
+    ]);
+    // The next step runs already; the part in the one before is not its part, nor is that of the raid.
+    store.applyState(step({ step: 'trail' }), 0);
+    store.applyState(invasion({ wave: 2 }), 0);
+    expect([store.chainProgress, store.progress]).toEqual([null, null]);
+  });
+
+  it('what the room says of ends the client has forgotten already changes nothing', () => {
+    const store = new EventStore();
+    const id = 'event.foreign_fire';
+    store.applyState(step(), 0);
+    store.applyAftermath({ id, aftermath: 'smother', nameKey: 'n', remainingMs: 1000 }, 0);
+    store.sameRoomAgain();
+    const changes: EventStoreChange[] = [];
+    store.subscribe((change) => changes.push(change));
+    store.applyState(step({ phase: 'ended' }), 0);
+    store.applyAftermath({ id, aftermath: null }, 0);
+    // No entry before and none after: nobody hears, shows or writes anything of it.
+    expect(changes).toEqual([{ type: 'state', kind: 'chain', entry: null, previous: null }]);
+  });
+});

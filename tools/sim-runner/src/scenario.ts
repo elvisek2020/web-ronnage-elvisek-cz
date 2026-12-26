@@ -25,6 +25,8 @@
  *   chapter of the story to its end; some lose the connection behind every hand-in.
  * - `chest` (M6.5, docs/modules/chest.md, src/chest-scenario.ts): the two characters of every account
  *   move things between their bags and chests, also at once and with lost connections and answers.
+ * - `chain` (R2.3, docs/milestones/R2.md §20.2, src/chain-scenario.ts): a party plays every way through the chain
+ *   of events; many simulations, the server falls between them.
  * - `skills` (M7, docs/milestones/M7.md §7.4, src/skills-scenario.ts): the combat scenario whose
  *   fighters are of the classes with skills (in turn) and use their known skills on their target
  *   whenever the snapshot says ready, besides the auto-attack.
@@ -91,6 +93,8 @@ export const SCENARIOS = [
   'quests',
   // M6.5 (src/chest-scenario.ts)
   'chest',
+  // R2.3 (src/chain-scenario.ts)
+  'chain',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 

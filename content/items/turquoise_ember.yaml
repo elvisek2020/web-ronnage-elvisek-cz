@@ -1,0 +1,9 @@
+# R2.3 (docs/milestones/R2.md §20.2): what is left of the light of Černá Hláska; only contracts at Ignác give it. Worth nothing to a
+# trader, its use comes with R2.4 (he says so himself).
+id: item.turquoise_ember
+name_key: item.turquoise_ember.name
+type: material
+rarity: rare
+icon: gem
+price: 0
+stackable: true

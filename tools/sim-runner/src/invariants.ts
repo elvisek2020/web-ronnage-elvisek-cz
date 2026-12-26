@@ -3,7 +3,7 @@
  * between ticks (previous positions), so `createMovementInvariants` returns fresh instances: call
  * it once per run. They read only the public sim API.
  */
-import type { ContentBundle } from '@ronnage/content-schema';
+import { chainOf, invasionOf, type ContentBundle } from '@ronnage/content-schema';
 import {
   ActiveEffects,
   AoiObserver,
@@ -25,6 +25,8 @@ import {
   Level,
   Mana,
   Mob,
+  chainRunOf,
+  chainStateOf,
   EventMob,
   eventRunOf,
   MoveHold,
@@ -1023,8 +1025,9 @@ export function createSkillInvariants(content: ContentBundle): Invariant[] {
 }
 
 /**
- * `event_mobs_bounded` (M5.1, docs/milestones/M5.1.md §6.6): living invasion mobs never outnumber
- * the run's `max_alive`, belong to the current run and never to a spawn slot. No-op when the events
+ * `event_mobs_bounded` (M5.1, docs/milestones/M5.1.md §6.6): living mobs of an event never outnumber
+ * the `max_alive` of their run and never have a spawn slot. R2.3: an invasion and a step of a chain may run at once; mobs
+ * without a run are the patrol of an aftermath, as many as the content says at most. No-op when the events
  * module is not registered.
  */
 function eventMobsBounded(content: ContentBundle): Invariant {
@@ -1038,17 +1041,22 @@ function eventMobsBounded(content: ContentBundle): Invariant {
         if ((world.get(entity, Mob)?.slot ?? -1) >= 0)
           offenders.push(`#${entity} has a spawn slot`);
       }
-      const run = eventRunOf(world);
-      if (run === null) {
-        if (living.length > 0) offenders.push(`${living.length} living event mobs without a run`);
-      } else {
-        const invasion = content.events?.invasions.find((i) => i.id === run.eventId);
-        const max = invasion?.max_alive ?? 0;
-        if (living.length > max)
-          offenders.push(`${living.length} living event mobs > max_alive ${max}`);
-        const foreign = living.filter((e) => world.get(e, EventMob)?.runId !== run.runId);
-        if (foreign.length > 0) offenders.push(`${foreign.length} event mobs of another run`);
+      let left = living;
+      for (const run of [eventRunOf(world), chainRunOf(world)]) {
+        if (!run) continue;
+        const event =
+          invasionOf(content.events, run.eventId) ?? chainOf(content.events, run.eventId);
+        const max = event?.max_alive ?? 0;
+        const own = left.filter((e) => world.get(e, EventMob)?.runId === run.runId);
+        if (own.length > max) offenders.push(`${own.length} living event mobs > max_alive ${max}`);
+        left = left.filter((e) => !own.includes(e));
       }
+      const patrols = (content.events?.chains ?? []).reduce((sum, chain) => {
+        const { id = '' } = chainStateOf(world, chain.id)?.aftermath ?? {};
+        const groups = chain.aftermaths[id]?.patrols ?? [];
+        return sum + groups.flatMap(({ mobs }) => mobs).reduce((all, { count }) => all + count, 0);
+      }, 0);
+      if (left.length > patrols) offenders.push(`${left.length} living event mobs without a run`);
       return offenders.length === 0 ? null : `event mobs: ${listed(offenders)}`;
     },
   };

@@ -132,6 +132,8 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
   `packages/content-schema/src/npcs.ts`. `balance.npc`: `talk_range_m`, `approach_max_m`,
   `leave_range_m`, `prompt_range_m` (jen klient).
 - Podmínky vyhodnocuje čistá funkce `conditionHolds` (`packages/shared/src/dialogue.ts`).
+- **Událost v okolí** (R2.3): podmínka `event: {id, step? | aftermath?}`. Co se děje, si modul pamatuje z událostí `events.phase_changed` a `events.aftermath_changed` (`chain-facts.ts`),
+  podle jména a bez závislosti na modulu `events`. Platí pro každého, i kdo se neúčastnil.
 - **Uvítání podle příběhu:** podmínky jednoho řádku `start` platí najednou. Ignác tak pozná světlo hráče (`quest_done: quest.black_watch` a `first_visit`), kdo ho ještě
   nerozsvítil, slyší uzel `stranger` (bez nahrávky, jako `beginner` u Báry). Uzel `quest` je pozdrav z kapitoly 7: Blanka ho říká, dokud běží `quest.what_they_burn`, Ignác po jeho odevzdání.
 - Doba opakování při `busy` (1 s) je pravidlo protokolu, ne balanc (`APPROACH_RETRY_MS`).

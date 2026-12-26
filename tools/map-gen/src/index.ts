@@ -34,6 +34,7 @@ import {
   type PropModel,
 } from '@ronnage/content-schema';
 import { ashCampProps } from './ash-camps';
+import { placeCampStore } from './camp-store';
 import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect } from './canvas';
 import { deckPart } from './decks';
 import { zlibDeflate } from './deflate';
@@ -106,6 +107,7 @@ export * from './west-layout';
 export * from './east-layout';
 export { FAME_TOTEMS } from './totems';
 export { ASH_CAMPS, ASH_PAIR_RADIUS_M, SLEEPING_ARCH } from './ash-camps';
+export { CAMP_STORE } from './camp-store';
 export {
   BORDER_HILLS,
   borderHillAdd,
@@ -148,8 +150,10 @@ export interface GeneratedMap {
   valleyProps: PropSpec[];
   /** The totems of the hall of fame (./totems). */
   totems: PropSpec[];
-  /** R2.2: camps of the Popeláři and the arch at Černá Hláska, the last props of the map (./ash-camps). */
+  /** R2.2: camps of the Popeláři and the arch at Černá Hláska (./ash-camps). */
   ashCamps: PropSpec[];
+  /** R2.3: the wagons at the west gate of the camp U Hlásky, the last props of the map (./camp-store). */
+  campStore: PropSpec[];
 }
 
 export const DEFAULT_SEED = 20261221;
@@ -298,6 +302,9 @@ export function generateGreenhollow(
   // R2.2: their cells were closed with the old land, the props come last, so no older one changes its number.
   const ashCamps = ashCampProps();
   props.push(...ashCamps);
+  // R2.3: behind everything older, for the same reason.
+  const campStore = placeCampStore([south.canvas, north], PLAYER_SPAWN);
+  props.push(...campStore);
 
   const map = buildTiledMap(south.canvas, props, seed);
   // One space per level: the props are most of the text (docs/maps.md, size of the file).
@@ -313,6 +320,7 @@ export function generateGreenhollow(
     valleyProps,
     totems,
     ashCamps,
+    campStore,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
       { path: TERRAIN_IMAGE, contents: terrainTilesetImage() },

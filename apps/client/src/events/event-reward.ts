@@ -8,7 +8,7 @@ import type { ItemCatalog } from '@ronnage/content-schema';
 import type { EventRewardMessage } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
 import { catalogItem, currencyAmountText, itemDisplayName } from '../inventory/item-catalog';
-import { EVENT_UI_KEYS } from '../ui/event-banner-model';
+import { EVENT_CHAIN_KEYS, EVENT_UI_KEYS } from '../ui/event-banner-model';
 
 /** Translated pieces of a reward. */
 export interface EventRewardText {
@@ -30,6 +30,8 @@ export function eventRewardText(
   reward: EventRewardMessage,
   catalog: ItemCatalog | null,
   t: Translate,
+  /** R2.3: of a step of a chain; a lost one pays a part of it („Odměna za pomoc“). */
+  ofChain = false,
 ): EventRewardText {
   const parts: string[] = [];
   if (reward.xp > 0 || reward.sp > 0) {
@@ -54,8 +56,10 @@ export function eventRewardText(
       catalog ? catalogItem(catalog, item.itemId)?.icon : undefined,
     );
   }
+  const chainKey = reward.partial ? EVENT_CHAIN_KEYS.rewardPartial : EVENT_CHAIN_KEYS.reward;
+  const titleKey = ofChain ? chainKey : EVENT_UI_KEYS.rewardTitle;
   return {
-    title: t(EVENT_UI_KEYS.rewardTitle),
+    title: t(titleKey),
     name: t(reward.nameKey),
     parts,
     icons,

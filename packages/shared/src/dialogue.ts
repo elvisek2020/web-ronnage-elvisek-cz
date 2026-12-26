@@ -23,6 +23,24 @@ export interface DialogueFacts {
   questsActive?: Pick<ReadonlySet<string>, 'has'>;
   /** M6.5: the stop where this NPC stands now, `WALK_ROAD` on the way; absent = it does not walk. */
   atStop?: string;
+  /** R2.3: chains of events by id: the step that is announced or runs, the aftermath that lasts. Absent = nothing goes on. */
+  events?: Pick<ReadonlyMap<string, ChainFacts>, 'get'>;
+}
+
+/** What people know about a chain of events. */
+export interface ChainFacts {
+  step: string | null;
+  aftermath: string | null;
+}
+
+function eventHolds(
+  { id, step, aftermath }: NonNullable<DialogueCondition['event']>,
+  facts: Readonly<DialogueFacts>,
+): boolean {
+  const chain = facts.events?.get(id);
+  if (!chain) return false;
+  if (aftermath !== undefined) return chain.aftermath === aftermath;
+  return step === undefined ? chain.step !== null : chain.step === step;
 }
 
 /** True when every given field of `when` holds; no condition always holds. */
@@ -38,6 +56,7 @@ export function conditionHolds(
   if (when.quest_done !== undefined && !facts.questsDone?.has(when.quest_done)) return false;
   if (when.quest_active !== undefined && !facts.questsActive?.has(when.quest_active)) return false;
   if (when.at_stop !== undefined && facts.atStop !== when.at_stop) return false;
+  if (when.event && !eventHolds(when.event, facts)) return false;
   return true;
 }
 

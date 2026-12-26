@@ -329,10 +329,12 @@ export type SocialEventOutcome =
 export interface SocialEvents {
   precheck(
     action:
-      { kind: 'start'; eventId: string } | { kind: 'stop' } | { kind: 'xp'; factor: number | null },
+      | { kind: 'start'; eventId: string }
+      | { kind: 'stop'; eventId?: string | undefined }
+      | { kind: 'xp'; factor: number | null },
   ): SocialEventOutcome;
   startInvasion(eventId: string, source: 'gm', by: string): Promise<SocialEventOutcome>;
-  stopInvasion(reason: 'gm', by: string): Promise<SocialEventOutcome>;
+  stopInvasion(reason: 'gm', by: string, eventId?: string): Promise<SocialEventOutcome>;
   setManualXp(factor: number | null, by: string): Promise<SocialEventOutcome>;
 }
 
@@ -1065,7 +1067,7 @@ export class ZoneSocial {
       payload.cmd === 'event_start'
         ? ({ kind: 'start', eventId: payload.eventId } as const)
         : payload.cmd === 'event_stop'
-          ? ({ kind: 'stop' } as const)
+          ? ({ kind: 'stop', eventId: payload.eventId } as const)
           : ({ kind: 'xp', factor: payload.factor } as const);
     const check = events.precheck(action);
     if (!(await this.audit(run, null, check.ok ? 'ok' : check.reason, check.ok))) return;
@@ -1079,7 +1081,7 @@ export class ZoneSocial {
         action.kind === 'start'
           ? await events.startInvasion(action.eventId, 'gm', by)
           : action.kind === 'stop'
-            ? await events.stopInvasion('gm', by)
+            ? await events.stopInvasion('gm', by, action.eventId)
             : await events.setManualXp(action.factor, by);
     } catch (err) {
       this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'gm event command failed');

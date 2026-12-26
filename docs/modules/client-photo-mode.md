@@ -27,7 +27,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 
 ## Parametry URL
 
-`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&hold=&worn=&weapon=&offhand=&class=&body=&hair=&crowd=&foes=&freeze=]`
+`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&hold=&worn=&weapon=&offhand=&class=&body=&hair=&crowd=&foes=&fires=&cold=&air=&freeze=]`
 
 - `debug=photo` (i v seznamu, např. `debug=render,photo`) zapne režim.
 - `view` – předvolba z `views.ts`; ostatní parametry ji přepíší, bez `view` platí
@@ -54,6 +54,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - `crowd=<n>` (M6.5, nejvýš 200) = tolik lidí kolem postavy, každý v jiné směsi oblečení, vždy stejní. S `figure=walk|run`
   chodí dokola (postavě dej `hold=1`, jinak s kamerou odejde). Animace a stíny se jim přidělují jako ve hře, takže se na nich dá měřit.
 - `foes=<mob>,<mob>` (R2.2, id bez předpony) = tvorové, kteří jsou lidé, vedle sebe v bodě (x, z), čelem ke kameře. Ve vývojovém serveru je drží `__ronnagePhotoDebug.foes`.
+- `fires=<x>,<z>;<x>,<z>` (R2.3) = ohně události, které hoří už dlouho, prvních `cold=<n>` je uhašených; `air=calm|smoke` = vzduch dozvuku kolem bodu (x, z).
 - `quest=<objekt>` a `point=<n>` (M6.1): předmět úkolu na všech svých místech, kamera na daném bodě.
 - `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
   udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají

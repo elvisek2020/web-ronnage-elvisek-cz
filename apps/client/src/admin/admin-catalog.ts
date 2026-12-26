@@ -13,6 +13,7 @@ export function bakedAdminCatalog(): AdminCatalog | null {
 /** Fixture for client unit tests. */
 export const TEST_ADMIN_CATALOG: AdminCatalog = {
   invasions: [{ id: 'event.test_raid', nameKey: 'event.test_raid.name', zone: 'zone.test' }],
+  chains: [{ id: 'event.test_chain', nameKey: 'event.test_chain.name', zone: 'zone.test' }],
   xpBoostMaxFactor: 3,
   // M4.12 (docs/milestones/M4.12.md §5).
   mutePresetsMinutes: [15, 60, 1440, 10080],

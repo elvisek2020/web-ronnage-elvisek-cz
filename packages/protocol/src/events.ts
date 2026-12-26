@@ -9,8 +9,11 @@
  */
 import { z } from 'zod';
 
-/** Event kinds. `xp_boost` covers both the scheduled weekend boost and a manual GM/CLI boost. */
-export const EVENT_KINDS = ['invasion', 'xp_boost'] as const;
+/**
+ * Event kinds. `xp_boost` covers both the scheduled weekend boost and a manual GM/CLI boost; `chain` (R2.3) is one step of a
+ * chain of events, it may run beside an invasion.
+ */
+export const EVENT_KINDS = ['invasion', 'xp_boost', 'chain'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 /**
@@ -57,6 +60,10 @@ export const EVENT_LIMITS = {
   maxWaves: 20,
   /** Most different reward items of one `event_reward`. */
   maxRewardItems: 8,
+  /** R2.3: points of the object of a step (`CHAIN_LIMITS.maxPoints` of the content). */
+  maxPoints: 8,
+  /** R2.3: ids of steps and aftermaths. */
+  maxStepIdLength: 32,
   /**
    * `event_progress` goes to an owner at most this often (ms) and only when the share changed by
    * at least `progressMinDelta` or `eligible` flipped (server rule, docs/milestones/M5.1.md §6.4).
@@ -74,6 +81,11 @@ export const EventIdSchema = z
   .regex(/^event\.[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must look like "event.some_name"');
 
 const EpochMs = z.number().int().nonnegative();
+/** R2.3: id of a step or an aftermath of a chain. */
+export const EventStepIdSchema = z
+  .string()
+  .max(EVENT_LIMITS.maxStepIdLength)
+  .regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/);
 const XpFactor = z.number().min(1).max(EVENT_LIMITS.maxXpFactor);
 
 /**
@@ -83,7 +95,7 @@ const XpFactor = z.number().min(1).max(EVENT_LIMITS.maxXpFactor);
  * not `ended`, XP boost with factor > 1). The client keeps one state per `kind`.
  */
 export const EventStateSchema = z.strictObject({
-  /** `event.<name>` for invasions, `xp_boost` (`XP_BOOST_EVENT_ID`) for the boost. */
+  /** `event.<name>` for invasions and chains, `xp_boost` (`XP_BOOST_EVENT_ID`) for the boost. */
   id: z.string().min(1).max(64),
   kind: z.enum(EVENT_KINDS),
   /** i18n key of the event name (content `name_key`, `XP_BOOST_NAME_KEY` for the boost). */
@@ -111,6 +123,35 @@ export const EventStateSchema = z.strictObject({
   xpSource: z.enum(XP_BOOST_SOURCES).optional(),
   /** Invasion `success`/`failure`/`ended`: the run's outcome (absent for an xp_boost). */
   outcome: z.enum(EVENT_OUTCOMES).optional(),
+  /**
+   * R2.3, `chain` only, all of them optional. The step the state is about: its words, place and object are in the client's
+   * `__EVENT_GUIDE__`. In `success` and `failure` it is the step that has just ended.
+   */
+  step: EventStepIdSchema.optional(),
+  /** Running and after it: how much the step asks for and how much is done (fires, waves; a hunt is 1). */
+  need: z.number().int().positive().max(EVENT_LIMITS.maxWaves).optional(),
+  done: z.number().int().nonnegative().max(EVENT_LIMITS.maxWaves).optional(),
+  /** `douse`: indices of the points that are out, ascending. */
+  out: z
+    .array(
+      z
+        .number()
+        .int()
+        .nonnegative()
+        .max(EVENT_LIMITS.maxPoints - 1),
+    )
+    .max(EVENT_LIMITS.maxPoints)
+    .optional(),
+  /**
+   * `defend`: creatures standing at the target. With `need` of them the step is lost in `remainingMs`; absent = nobody there.
+   */
+  threat: z
+    .strictObject({
+      count: z.number().int().positive(),
+      need: z.number().int().positive(),
+      remainingMs: EpochMs.optional(),
+    })
+    .optional(),
 });
 export type EventStateMessage = z.output<typeof EventStateSchema>;
 
@@ -155,6 +196,8 @@ export const EventRewardSchema = z.strictObject({
    * within the invasion's `hold_s`: no XP/SP was granted (`xp` and `sp` are 0). Additive in v9.
    */
   xpForfeited: z.boolean().optional(),
+  /** R2.3: a step of a chain was lost, this is the part of the reward it still pays. */
+  partial: z.literal(true).optional(),
 });
 export type EventRewardMessage = z.output<typeof EventRewardSchema>;
 
@@ -213,13 +256,14 @@ export const EVENT_PROTOCOL_I18N_KEYS: readonly string[] = [
 
 /**
  * `/gm event start <id>` (`event.` prefix optional when typed; the client adds it): start an
- * invasion of this zone now (with its announce countdown). `/gm event stop`: end the running
- * invasion (no rewards). `/gm event xp <factor|off>`: manual XP boost override (factor 1..content
+ * invasion or a chain (R2.3) of this zone now (with its announce countdown). `/gm event stop [id]`: end the running
+ * one (no rewards). `/gm event xp <factor|off>`: manual XP boost override (factor 1..content
  * `xp_boost.max_factor`, one decimal; `null` = off, back to the schedule).
  */
 export const EVENT_GM_COMMAND_SCHEMAS = [
   z.strictObject({ cmd: z.literal('event_start'), eventId: EventIdSchema }),
-  z.strictObject({ cmd: z.literal('event_stop') }),
+  /** R2.3: `eventId` picks the run; without it the invasion ends, or the chain when no invasion runs. */
+  z.strictObject({ cmd: z.literal('event_stop'), eventId: EventIdSchema.optional() }),
   z.strictObject({ cmd: z.literal('event_xp'), factor: XpFactor.nullable() }),
 ] as const;
 

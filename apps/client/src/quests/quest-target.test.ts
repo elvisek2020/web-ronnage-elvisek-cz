@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { NpcGuide, NpcGuideEntry, QuestCatalog } from '@ronnage/content-schema';
+import type {
+  NpcGuide,
+  NpcGuideEntry,
+  QuestCatalog,
+  QuestObjective,
+} from '@ronnage/content-schema';
 import { InventoryModel } from '../inventory/inventory-model';
 import { trackedPlaces } from '../ui/nav/quest-map';
 import { TEST_WORLD_GUIDE } from '../world-guide';
@@ -11,6 +16,7 @@ import {
   isHere,
   metresTo,
   shownMetres,
+  withEvents,
   withWalkers,
 } from './quest-target';
 import { QuestWords } from './quest-text';
@@ -167,5 +173,41 @@ describe('people who walk (M6.5)', () => {
 
   it('a catalog without them stays the very same object', () => {
     expect(withWalkers(TEST_QUESTS, testWords())).toBe(TEST_QUESTS);
+  });
+});
+
+describe('a goal that asks for an event (R2.3)', () => {
+  const goal = (step?: string): QuestObjective => ({
+    ...{ id: 'a', kind: 'event' as const, event: 'event.fire' as const, outcome: 'any' as const },
+    ...(step === undefined ? {} : { step }),
+  });
+  const withGoal = (step?: string): QuestCatalog => ({
+    ...TEST_QUESTS,
+    quests: TEST_QUESTS.quests.map((quest) =>
+      quest.id === 'quest.hello' ? { ...quest, stages: [{ objectives: [goal(step)] }] } : quest,
+    ),
+    hints: {
+      ...TEST_QUESTS.hints,
+      'quest.hello': { a: [{ shape: 'circle', zone: 'zone.test', x: 10, z: 20, radius: 5 }] },
+    },
+  });
+  let running: { x: number; z: number; radius: number } | null = null;
+  const hintOf = (catalog: QuestCatalog) =>
+    withEvents(catalog, (id) => (id === 'event.fire' ? running : null)).hints['quest.hello']
+      ?.a?.[0];
+
+  it('points at the step that runs, at the first one while nothing goes on', () => {
+    running = null;
+    const hint = hintOf(withGoal());
+    expect(hint).toMatchObject({ x: 10, z: 20, radius: 5 });
+    running = { x: 100, z: 200, radius: 12 };
+    // The same hint as before: tracker and maps need not hear of it.
+    expect(hint).toMatchObject({ x: 100, z: 200, radius: 12 });
+  });
+
+  it('one that wants a certain step keeps its place, other catalogs are not touched', () => {
+    running = { x: 100, z: 200, radius: 12 };
+    expect(hintOf(withGoal('smoke'))).toMatchObject({ x: 10, z: 20 });
+    expect(withEvents(TEST_QUESTS, () => running)).toBe(TEST_QUESTS);
   });
 });

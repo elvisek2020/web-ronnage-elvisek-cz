@@ -118,7 +118,7 @@ export async function cli(
   return result;
 }
 
-const eventsCli = (args: readonly string[], options?: { allowFailure?: boolean }) =>
+export const eventsCli = (args: readonly string[], options?: { allowFailure?: boolean }) =>
   cli([...eventsCommand(), ...args], `events ${args.join(' ')}`, E2E_EVENTS_CMD_ENV, options);
 export const inventoryCli = (args: readonly string[]) =>
   cli([...inventoryCommand(), ...args], `inventory ${args.join(' ')}`, E2E_INVENTORY_CMD_ENV);

@@ -171,6 +171,18 @@ překreslení (10 Hz, stejně jako tracker, takže obojí ukazuje stejné metry)
   `NavHud.atlasThumbnail()` vrátí malý obrázek mapy pro okno „Úkoly“ (JPEG, nejvýš 1024 px, URL `blob:`).
 - **Cedule oblasti:** s volbou `announceArea` ji navigace jen předá frontě okamžiků HUD.
 
+## Krok události (R2.3)
+
+`NavHud.setEvents(místa)` dostává funkce `event-chains` z `eventPlacesOf` (`event-places.ts`): místo kroku a ohně, které ještě hoří. Nic, když krok skončil nebo postava nemá úroveň řetězu.
+
+- **Minimapa:** žhavá plocha místa, znak plamene v tmavém kruhu (za okrajem na obrubě s metry), ohně jen uvnitř kruhu. **Kompas:** plamen (`event`) s metry k okraji plochy.
+  **Atlas:** plocha a znak, od 1,2 px na metr místo něj jednotlivé ohně, název pod ukazatelem a položka legendy, která je vidět, jen když se něco děje.
+- Leží-li na obrubě hned vedle cíle úkolu, metry má jen cíl. Je-li plamen uvnitř kruhu a cíl na obrubě hned za ním, číslo cíle se nekreslí: stálo by pod plamenem a četlo by se jako
+  cesta k ohni (řekne ho kompas i sledovaný úkol).
+- Kdo stojí uvnitř, znak ani kompas nevidí. Když tam vede cíl sledované zakázky, ukazuje jen ona (`leadsToEvent`).
+- **Cíl `event` v zakázce** ukazuje na krok, který právě běží, jinak na první: `withEvents` (`quests/quest-target.ts`) dá nápovědám živé souřadnice jako lidem na cestách, takže se to
+  týká sledovaných úkolů, kompasu i map naráz. Cíl s vlastním `step` svoje místo nemění.
+
 ## Texty (i18n)
 
 Blok `ui.nav` v `content/i18n/cs.yaml` (kompas, minimapa, mapa, cedule), cíl cesty `ui.route`,

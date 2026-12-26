@@ -14,6 +14,7 @@ export * from './maintenance';
 export * from './inventory';
 export * from './skills';
 export * from './events';
+export * from './event-chains'; // R2.3
 export * from './auto-loot';
 export * from './hotbar-items';
 export * from './admin';

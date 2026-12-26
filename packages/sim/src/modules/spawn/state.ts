@@ -50,6 +50,8 @@ export interface SpawnState {
    * removes them after `balance.spawn.corpse_s` like slot corpses (no respawn).
    */
   looseCorpses: Corpse[];
+  /** R2.3 `holdRespawns`: these slots bring nobody until they are let go. */
+  heldSlots: ReadonlySet<number>;
 }
 
 const states = new WeakMap<World, SpawnState>();
@@ -58,7 +60,7 @@ const states = new WeakMap<World, SpawnState>();
 export function spawnStateOf(world: World): SpawnState {
   let state = states.get(world);
   if (!state) {
-    state = { zones: new Set(), slots: [], looseCorpses: [] };
+    state = { zones: new Set(), slots: [], looseCorpses: [], heldSlots: new Set() };
     states.set(world, state);
   }
   return state;

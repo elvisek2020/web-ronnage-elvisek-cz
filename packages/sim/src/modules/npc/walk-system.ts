@@ -36,9 +36,13 @@ function companyOf(world: World): ReadonlyMap<string, readonly EntityId[]> {
   return company;
 }
 
-/** An invasion is announced or runs near this stop. */
-function isRaided({ raid, rules }: Walks, walker: Walker, stop: Point): boolean {
-  if (!raid || raid.zoneId !== walker.zoneId) return false;
+/** An invasion or a step of a chain is announced or runs near this stop. */
+function isRaided({ raid, chain, rules }: Walks, walker: Walker, stop: Point): boolean {
+  return [raid, chain].some((event) => event !== null && isNear(event, rules, walker, stop));
+}
+
+function isNear(raid: Raid, rules: Walks['rules'], walker: Walker, stop: Point): boolean {
+  if (raid.zoneId !== walker.zoneId) return false;
   const { area, spawn } = raid;
   const toArea = area
     ? Math.hypot(
@@ -208,11 +212,22 @@ function raidOf({ content }: SimContext, eventId: string): Raid | null {
   };
 }
 
-/** Sets the walkers up and listens to invasions (by name, without a dependency on the module `events`). */
+/** Where a step of a chain is (R2.3), null when the content does not know it. */
+function placeOf({ content }: SimContext, eventId: string, stepId: string): Raid | null {
+  const chain = content.events?.chains?.find(({ id }) => id === eventId);
+  const place = chain?.steps[stepId]?.place;
+  return chain && place
+    ? { zoneId: chain.zone, area: null, spawn: { ...place.center, radius: place.radius } }
+    : null;
+}
+
+/** Sets the walkers up and listens to events (by name, without a dependency on the module `events`). */
 export function subscribeWalkers(bus: EventBus, ctx: SimContext): void {
   const walks = createWalks(ctx);
   if (!walks) return;
-  bus.on('events.phase_changed', ({ eventId, phase }) => {
-    walks.raid = phase === 'announced' || phase === 'running' ? raidOf(ctx, eventId) : null;
+  bus.on('events.phase_changed', ({ eventId, phase, step }) => {
+    const goesOn = phase === 'announced' || phase === 'running';
+    if (step === undefined) walks.raid = goesOn ? raidOf(ctx, eventId) : null;
+    else walks.chain = goesOn ? placeOf(ctx, eventId, step) : null;
   });
 }

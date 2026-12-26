@@ -21,7 +21,7 @@
  * Finishing a quest is NOT here: it is the inventory transaction (`InventoryMutationInput.quest`).
  * Without `content.quests` the adapter does nothing (the sim answers every message `unavailable`).
  */
-import { isContractId, type ContentBundle } from '@ronnage/content-schema';
+import { chainOfObject, isContractId, type ContentBundle } from '@ronnage/content-schema';
 import {
   QUEST_LIMITS,
   QUEST_REJECT_REASONS,
@@ -438,8 +438,14 @@ export class ZoneQuests {
       }
       const action = ACTION_OF.get(command.type);
       if (!action || result.ok || command.actor === null) continue;
-      const questId = (command.payload as { questId?: string }).questId;
-      const level = questId === undefined ? undefined : this.minLevelOf(questId);
+      const { questId, objectId } = command.payload as { questId?: string; objectId?: string };
+      // R2.3: an object of an event asks for the level of its chain.
+      const level =
+        questId !== undefined
+          ? this.minLevelOf(questId)
+          : objectId !== undefined
+            ? chainOfObject(this.deps.content.events, objectId)?.min_level
+            : undefined;
       this.reject(
         command.actor,
         action,

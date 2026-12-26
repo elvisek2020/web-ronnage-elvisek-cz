@@ -40,6 +40,26 @@ export const EVENT_UI_KEYS = {
   eventMob: 'ui.events.event_mob',
 } as const;
 
+/** R2.3: words of the chains (tools/content-build/src/event-chain-i18n-keys.ts, content/i18n/cs.event-chain.yaml). */
+export const EVENT_CHAIN_KEYS = {
+  announced: 'ui.events.chain.announced',
+  douse: 'ui.events.chain.douse',
+  hunt: 'ui.events.chain.hunt',
+  defend: 'ui.events.chain.defend',
+  threatNear: 'ui.events.chain.threat_near',
+  threat: 'ui.events.chain.threat',
+  success: 'ui.events.chain.success',
+  failure: 'ui.events.chain.failure',
+  reward: 'ui.events.chain.reward',
+  rewardPartial: 'ui.events.chain.reward_partial',
+  journalPartial: 'ui.events.chain.journal_partial',
+  fire: 'ui.events.chain.fire',
+  dousing: 'ui.events.chain.dousing',
+  marker: 'ui.events.chain.marker',
+  markerFire: 'ui.events.chain.marker_fire',
+  legend: 'ui.events.chain.legend',
+} as const;
+
 /** The time left turns "urgent" (stronger colour) in the last minute of a running invasion. */
 export const EVENT_URGENT_MS = 60_000;
 
@@ -84,9 +104,11 @@ export interface EventBannerView {
   ticks: boolean;
   /** Last minute of the time limit. */
   urgent: boolean;
+  /** R2.3: what is defended is about to be lost. */
+  threat?: true;
 }
 
-function contributionView(progress: EventProgressMessage | null): ContributionView | null {
+export function contributionView(progress: EventProgressMessage | null): ContributionView | null {
   if (!progress) return null;
   const share = Math.min(1, Math.max(0, progress.share));
   return {

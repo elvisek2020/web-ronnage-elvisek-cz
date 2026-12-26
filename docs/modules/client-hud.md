@@ -227,9 +227,9 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 **Další tlačítka se stejným stavem (M6.7):** `CombatHud.addView({ render })` dostane po každé změně tentýž `ActionBarState` jako lišta a tahle dvě
 tlačítka. Co tlačítko nařídí, jde přes `PlayerActions` (`WorldHudOptions.actions`), viz [client-touch.md](client-touch.md#kde-co-přidat).
 
-**Rozložení pro prsty** má vlastní velikosti a jen přepisuje tokeny (`html.is-touch .screen--world` na konci `gauges.css`): pozice lišty 78 px na 13″, tlačítka oken dvě a dvě vpravo dole,
-otevřený chat nad lištou ([client-touch.md](client-touch.md#velikost-lišty)). Kvůli tomu počítají styly s těmito tokeny místo s čísly; na počítači mají hodnotu, která platila vždy:
-`--row-tail` (kam vpravo od lišty sahá řada životů, `--menu-block`), `--cluster-air` (volné místo vpravo, 14 px), `--left-lift` (o kolik stojí levý sloupec nad spodkem,
+**Rozložení pro prsty** má vlastní velikosti a jen přepisuje tokeny (`html.is-touch .screen--world` na konci `gauges.css`): pozice lišty 78 px na 13″, lišta s přepínačem
+přesně uprostřed stránky (`left` u `.combat-hud`), tlačítka oken dvě a dvě vedle ní, otevřený chat nad lištou, proužek zkušeností 14 px i na tabletu ([client-touch.md](client-touch.md#velikost-lišty)). Kvůli tomu počítají styly s těmito tokeny místo s čísly; na počítači mají hodnotu, která platila vždy:
+`--row-tail` (kam vpravo od lišty sahá řada životů, `--menu-block`), `--left-lift` (o kolik stojí levý sloupec nad spodkem,
 `--cluster-lift` + `--perf-h`) a `--channel-air` (pravý konec pruhu cestování, 200 px).
 
 ## Horní rozložení a stavový panel (M4.11)

@@ -65,11 +65,27 @@ export interface PartyResult {
   marked: number;
 }
 
-/** Middles of all places where the mob lives, also as the rare guest of another one. */
+/** Where the steps of the chains of events bring the mob (R2.3); it lives nowhere. */
+const chainPlacesOf = (content: ContentBundle, zoneId: string, mobId: string): Point2[] =>
+  (content.events?.chains ?? [])
+    .filter(({ zone }) => zone === zoneId)
+    .flatMap(({ steps }) => Object.values(steps))
+    .flatMap((step) => {
+      const has = (mobs: readonly { mob: string }[]) => mobs.some(({ mob }) => mob === mobId);
+      if (step.kind === 'douse') {
+        return has([...step.guards.mobs, ...(step.relief?.mobs ?? [])]) ? step.object.points : [];
+      }
+      if (step.kind === 'hunt') {
+        return step.target === mobId || has(step.companions) ? [step.spawn.center] : [];
+      }
+      return step.waves.some(({ mobs }) => has(mobs)) ? [step.spawn.center, step.target] : [];
+    });
+
+/** Middles of all places where the mob lives, also as the rare guest of another one or in a step of a chain of events. */
 export function placesOf(content: ContentBundle, zoneId: string, mobId: string): Point2[] {
   const zone = content.zones[zoneId]!;
   const map = content.maps[zone.map!]!;
-  return zone.spawns
+  const homes = zone.spawns
     .filter((spawn) => spawn.mob === mobId || spawn.rare?.mob === mobId)
     .map((spawn) => {
       if (spawn.rare?.mob === mobId && spawn.rare.lair) return spawn.rare.lair.center;
@@ -77,6 +93,7 @@ export function placesOf(content: ContentBundle, zoneId: string, mobId: string):
       const area = map.areas.find(({ name }) => name === spawn.area)!;
       return { x: area.x + area.width / 2, z: area.z + area.depth / 2 };
     });
+  return [...homes, ...chainPlacesOf(content, zoneId, mobId)];
 }
 
 /** The mob near the middle of its place and a clear spot for every member. */

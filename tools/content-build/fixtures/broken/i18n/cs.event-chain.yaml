@@ -1,0 +1,17 @@
+# R2.3: the required keys of cs.event-chain.yaml.
+ui.events.chain.announced: x
+ui.events.chain.douse: x
+ui.events.chain.hunt: x
+ui.events.chain.defend: x
+ui.events.chain.threat_near: x
+ui.events.chain.threat: x
+ui.events.chain.success: x
+ui.events.chain.failure: x
+ui.events.chain.reward: x
+ui.events.chain.reward_partial: x
+ui.events.chain.journal_partial: x
+ui.events.chain.fire: x
+ui.events.chain.dousing: x
+ui.events.chain.marker: x
+ui.events.chain.marker_fire: x
+ui.events.chain.legend: x

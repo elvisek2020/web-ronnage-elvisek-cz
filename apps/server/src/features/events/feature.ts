@@ -41,7 +41,8 @@ export const eventsFeature = defineServerFeature({
         // Closes runs of a previous process, restores a manual boost, starts the poll.
         void events.start();
       },
-      joinState: ({ client, characterId }) => events.sendJoinState(client, characterId),
+      joinState: ({ client, characterId }, cause) =>
+        events.sendJoinState(client, characterId, cause === 'reconnect'),
       report: (report) => events.handleTickReport(report),
       afterStep: () => events.afterStep(),
       // A running invasion ends `aborted` (no rewards) in the next step, before the despawns.

@@ -309,9 +309,11 @@ describe('checkSkills rules (M7.md §7.1)', () => {
         // Its real mark would be left without an owner.
         d.skills.delete('skill.foreman_sweep');
         mustGet(d.mobs, 'mob.ash_foreman').skills = [];
-        // R2.2: the Popelmistr has the same sweep.
-        const master = mustGet(d.mobs, 'mob.ash_master');
-        master.skills = master.skills.filter((own) => own !== 'skill.foreman_sweep');
+        // R2.2: the Popelmistr has the same sweep, R2.3: and the one of the chain.
+        for (const name of ['mob.ash_master', 'mob.raid_master']) {
+          const master = mustGet(d.mobs, name);
+          master.skills = master.skills.filter((own) => own !== 'skill.foreman_sweep');
+        }
         mustGet(d.mobs, mob).skills = [id];
         edit(d, id);
       });

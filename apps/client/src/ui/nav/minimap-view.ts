@@ -8,6 +8,8 @@ import type { QuestHint } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
 import { drawMapText, drawMark, drawSelfArrow, prepareCanvas } from './draw';
+import { drawEventArea } from './event-draw';
+import type { EventPlace } from './event-places';
 import { headingOnScreen, projectToCircle, type CircleView } from './geometry';
 import type { CircleMark } from './marks';
 import { navIcon } from './nav-icons';
@@ -32,6 +34,8 @@ export interface MinimapFrame {
   rasterPxPerM: number;
   /** M6.1: areas of the tracked quest, under the marks. */
   areas?: readonly QuestHint[];
+  /** R2.3: the step of an event that runs, under the marks. */
+  events?: readonly EventPlace[];
   /** Rotating mode: draw the north marker on the rim. */
   showNorth: boolean;
 }
@@ -166,17 +170,13 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
           );
           ctx.restore();
         }
-        for (const area of frame.areas ?? []) {
-          drawQuestArea(
-            ctx,
-            area,
-            (x, z) => {
-              const at = projectToCircle({ ...view, radiusPx }, x, z);
-              return { sx: cx + at.sx, sy: cy + at.sy };
-            },
-            radiusPx / Math.max(1, view.radiusM),
-          );
-        }
+        const project = (x: number, z: number) => {
+          const at = projectToCircle({ ...view, radiusPx }, x, z);
+          return { sx: cx + at.sx, sy: cy + at.sy };
+        };
+        const scale = radiusPx / Math.max(1, view.radiusM);
+        for (const area of frame.areas ?? []) drawQuestArea(ctx, area, project, scale);
+        for (const place of frame.events ?? []) drawEventArea(ctx, place, project, scale);
         for (const mark of frame.marks(radiusPx)) {
           const size = mark.shape === 'flag' ? 5 : MARK_SIZE;
           drawMark(ctx, cx + mark.sx, cy + mark.sy, mark, size);

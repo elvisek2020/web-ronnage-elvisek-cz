@@ -62,6 +62,8 @@ export interface QuestPlayer {
   /** Also takes side quests and contracts of the people of its story. */
   readonly curious: boolean;
   seq: number;
+  /** The last walk it asked for, and from where. */
+  asked?: { to: { x: number; z: number }; from: { x: number; z: number }; atMs: number };
 }
 
 /** What the player knows about the world (the client has the same from its catalogs). */
@@ -88,6 +90,8 @@ const REST_UNTIL = 0.95;
 const PULL_M = 20;
 /** Lets the server walk the last metres to a person from here. */
 const APPROACH_M = 25;
+/** Asks for the same walk again after this long when the server was busy (`move_rejected busy`: „try in a moment“). */
+const REFUSED_WAIT_MS = 5000;
 /** Side quests and contracts wait while this many quests run. */
 const MAX_RUNNING = 6;
 /** Keeps this many bag places free. */
@@ -194,6 +198,19 @@ export function playStep(
   const share = hp / maxHp;
   const walkTo = ({ x, z }: Point): void => {
     if (isMoving(world, entity)) return;
+    // Still on the same spot: the walk was refused. A long way round needs more credit than somebody has who asks all the time.
+    // Only in the walkthrough: the scenario `quests` keeps its digest.
+    const { asked } = player;
+    if (
+      map.everything &&
+      asked &&
+      gap(asked.to, { x, z }) === 0 &&
+      gap(asked.from, own) === 0 &&
+      clock.nowMs - asked.atMs < REFUSED_WAIT_MS
+    ) {
+      return;
+    }
+    player.asked = { to: { x, z }, from: { x: own.x, z: own.z }, atMs: clock.nowMs };
     send(MOVEMENT_COMMANDS.moveTo, { x, z, seq: ++player.seq });
   };
   const bag = inventorySnapshotOf(world, entity)?.items ?? [];

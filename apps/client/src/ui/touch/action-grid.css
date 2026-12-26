@@ -17,7 +17,7 @@ html.is-touch .screen--world {
       var(--cluster-floor) + var(--cluster-stacked) * 8 + 2 * var(--menu-btn) + var(--menu-air) +
         16px
     ),
-    calc(166px - var(--safe-b, 0px) - 100000 * (1px - var(--grid-low))),
+    calc(152px - var(--safe-b, 0px) - 100000 * (1px - var(--grid-low))),
     calc(var(--cluster-top) + 3px - 100000 * var(--grid-low))
   );
   /* 1px where the group does not fit under the minimap (a small iPad with a big interface): it steps to its left. */

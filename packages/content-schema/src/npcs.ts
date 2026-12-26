@@ -24,6 +24,7 @@ import {
   ShopId,
   Vec2,
 } from './common';
+import { EventId } from './event-parts';
 
 /**
  * Bounds shared with the wire (`NPC_LIMITS` of @ronnage/protocol; content-build tests keep both in
@@ -150,6 +151,20 @@ export const DialogueConditionSchema = z
     quest_active: QuestId.optional(),
     /** M6.5: a walker stands at this stop of its route, or is on the way (`WALK_ROAD`). Never holds for somebody else. */
     at_stop: DialogueRefId.optional(),
+    /**
+     * R2.3: this chain of events runs (announced or running; `step` = only this step), or with `aftermath` this aftermath
+     * lasts. Everybody hears the same, whether they took part or not.
+     */
+    event: z
+      .strictObject({
+        id: EventId,
+        step: DialogueRefId.optional(),
+        aftermath: DialogueRefId.optional(),
+      })
+      .refine(({ step, aftermath }) => step === undefined || aftermath === undefined, {
+        error: 'either a step or an aftermath',
+      })
+      .optional(),
   })
   .refine((when) => Object.values(when).some((value) => value !== undefined), {
     error: 'a condition needs at least one field',
