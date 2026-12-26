@@ -153,6 +153,25 @@ describe('events: contribution of beginners and healers (M4.16)', () => {
     expect(pointsOf(world)['char-healer']).toBe(10);
   });
 
+  it('R3: a shield or a light of a branch around the helper counts like a skill on each of them', () => {
+    const world = running();
+    const [one, two, helper, idle] = ['one', 'two', 'helper', 'idle'].map((name) =>
+      spawnPlayer(world, `char-${name}`, QUIET),
+    ) as [EntityId, EntityId, EntityId, EntityId];
+    for (const mob of mobs(world)) for (const source of [one, two]) hit(world, mob, 1, source);
+    const reach = (...friends: EntityId[]) => {
+      for (const dst of friends) {
+        contextOf(world.sim).bus.emit('skills.helped', { src: helper, dst, skillId: 'skill.any' });
+      }
+    };
+    reach(one, idle);
+    expect(pointsOf(world)['char-helper']).toBe(5);
+    // The next pulse, and a skill on one of them: each friend once in a wave, however he was helped.
+    reach(one, two);
+    support(world, helper, one);
+    expect(pointsOf(world)['char-helper']).toBe(10);
+  });
+
   it('nobody needs more than threshold_cap', () => {
     const world = running();
     const strong = spawnPlayer(world, 'char-strong', QUIET);

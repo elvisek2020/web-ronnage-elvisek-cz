@@ -48,6 +48,7 @@ Jeden stav pro celého klienta. Bez něj se na počítači nezmění ani bod obr
 | `ui/touch/lost-picture.ts`, `.css`, `render/lost-context.ts` | závoj, když prohlížeč vezme obraz světa (`WorldView.picture.onPictureLost`), a počítadlo ztrát | hotovo |
 | `ui/touch/install-note.ts`, `.css`                           | řádek „Přidat na plochu“ na úvodní obrazovce                                                   | hotovo |
 | `ui/touch/action-grid.ts`, `.css`                            | kulatá tlačítka pod pravým palcem: Útok, Další cíl, Vzít, Stát                                 | hotovo |
+| `ui/touch/answer-button.ts`, `.css`                          | první tlačítko vlastní odpovědi (R3), vlevo od „Stát“ a „Vzít“, jen s odpovědí                 | hotovo |
 | `ui/touch/stance-row.ts`, `.css`                             | Sednout a Běh pod levým palcem, místo štítku běhu                                              | hotovo |
 | `ui/touch/target-buttons.ts`, `.css`                         | × a „⋯“ vedle rámečku cíle; dělá je `ui/combat-hud.ts`                                         | hotovo |
 | `ui/touch/{press,icons}.ts`                                  | stisk, který je vidět vedle prstu; čárové ikony těchto tlačítek                                | hotovo |
@@ -250,8 +251,9 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 
 ```
  pravý palec                         levý palec
-     (Stát)   (Další cíl)
-     (Vzít)   ((Útok))               [Sednout] [Běh]
+        (Stát)   (Další cíl)
+ (Opora)
+        (Vzít)   ((Útok))            [Sednout] [Běh]
 ```
 
 - **Rozkaz a stav:** všechna volají `PLAYER_ACTIONS`, tedy totéž co klávesy. Stav lišty (útok běží, cíl, společné přebíjení, smrt) mají
@@ -270,6 +272,12 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 - **Rohy patří iPadOS.** Ve čtverci 48 × 48 px v levém i pravém dolním rohu vezme systém stránce každý dotyk, který se pohne o 4 px (`pointercancel`,
   jeho tažení z rohu, změřeno v simulátoru): ťuknutí se ztratí. Řada pod levým palcem proto začíná 52 px od kraje (`stance-row.css`), jen nad složenou
   lištou (na výšku) u kraje. Do těch rohů nepatří nic na ťuknutí.
+- **První tlačítko odpovědi** (R3, `answer-button.ts`): kdo má odpověď ([client-answers.md](client-answers.md)), má vlevo od „Stát“ a „Vzít“ ještě Oporu, Otevřenou ránu, Kruh světla nebo Úder blesku.
+  Je to druhá cesta k témuž místu lišty: Opora má na stisk 1,8 až 3,4 s a na liště leží daleko od obou palců. Ukazuje totéž co slot (`skillSlot`): obrázek, čekání, manu, zlatý prstenec, když má svou chvíli,
+  a body run. Ťuknutí na tlačítko, které teď použít nejde, řekne proč. Funguje, i když dovednost na liště neleží.
+  - **Kde stojí** (změřeno na 13″, 11″, mini i na výšku): v důlku mezi „Stát“ a „Vzít“, od obou aspoň 9,5 × `--thumb`, 75 × `--thumb` dál od rohu než „Vzít“. Nad „Další cíl“ začíná sloupec minimapy, vlevo od „Vzít“
+    by na 13″ ležela řada životů. Slovo pod kruhem roste doleva, vpravo začíná „Vzít“. Nic jiného se kvůli němu nepohne.
+  - Zmizí pod oknem Postava a knihou dovedností, které to místo potřebují (lišta pod nimi funguje dál), a tam, kde mřížka stojí vedle minimapy (`--grid-beside`, malý iPad s velkým rozhraním): bylo by přes vlastní postavu.
 - Mřížka zmizí za oknem, které ztmaví svět (`.rl-scrim.is-on`), a po smrti. Obojí dělá CSS, žádné okno se nejmenuje. Mezi kruhy patří ťuknutí světu.
 - „⋯“ je jen u hráče, ne u bota: ten nemluví ani neposlouchá.
 
@@ -370,7 +378,8 @@ režimu platí jen původní pravidla (0,75 až 1). **Pro prsty navíc:**
 - **Po skoku na mapě** začíná měření znovu od plné velikosti a obraz ji opravdu dostane. S myší platí dál původní chování: zůstane menší, dokud se velikost znovu nezmění.
 - **`strained`:** 20 s na nejmenší velikosti pod 45 snímky. Sekunda se zásekem nad 0,2 s se nepočítá ani pro, ani proti.
 - **Ostřejší „Střední“:** kde předvolba končí na jednom bodu na CSS px a displej jich má víc (`fit`), smí obraz po třech klidných sekundách (aspoň 57
-  snímků) vyrůst ve dvou krocích na 1,25. První sekunda pod 55 snímky ho vezme zpátky a tatáž velikost se další půlhodinu nezkouší. „Vysoká“ ani „Nízká“ nerostou.
+  snímků) vyrůst ve dvou krocích na 1,25. První sekunda pod 55 snímky ho vezme zpátky a tatáž velikost se další půlhodinu nezkouší. „Vysoká“ ani „Nízká“ nerostou. Se „Šetřit baterii“ neroste ani „Střední“ a všechny
+  hranice snímků jsou poloviční ([client-shell.md](client-shell.md#šetřit-baterii)).
 
 **Nabídka nižší kvality** (`slowOffer`) se ptá jednou za sekundu na `WorldView.picture.strained`. Ukáže se na místě krátkých oznámení (třída `.hud__toast`, takže ji
 posouvají tytéž bannery i rámeček cíle; oznámení se pod ni posune). V boji, po smrti, s otevřeným oknem a pod věncem úkolu čeká, i když už byla vidět. Zůstane, dokud hráč
@@ -424,5 +433,5 @@ hned (`App.visibilityChanged` → `ZoneConnection.retryNow`). Pravidla serveru s
 ## Omezení
 
 - Pro telefony se rozložení nedělá, režim se na nich ale zapne také.
-- Panel správy se pro prsty nezvětšuje.
+- Panel správy se pro prsty nezvětšuje, kromě karty „Půjčená odpověď“ (R3).
 - Nikde není nastavení režimu pro hráče, jen adresa.

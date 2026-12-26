@@ -1,6 +1,10 @@
 /** Shared by the walkability audits (./south-solid.test.ts, ./north-solid.test.ts): what stands on the land. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import type { ScatterInstance } from '@ronnage/shared';
-import type { Canvas } from './canvas';
+import { COLS, ROWS, type Canvas } from './canvas';
+import { CHANGED_LAND } from './rim-hills';
 import { scatterFootprint, type PropSpec } from './world';
 
 /** Props without a collision of their own (docs/maps.md). */
@@ -47,4 +51,26 @@ export function standingCells(
     );
   }
   return stands;
+}
+
+/** True where the hills of ./rim-hills and the bays of the outer mountains changed the land after release 20261226.1030. */
+export const inChangedLand = (x: number, z: number): boolean =>
+  CHANGED_LAND.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+
+/** The collision of the old land (z < 1024 m) in that release, one byte a cell. */
+export function blockedBeforeRimHills(): Uint8Array {
+  const file = resolve(import.meta.dirname, 'fixtures/north-before-rim-hills.json');
+  const { blocked } = JSON.parse(readFileSync(file, 'utf8')) as { blocked: string };
+  const bits = inflateSync(Buffer.from(blocked, 'base64'));
+  return Uint8Array.from(
+    { length: COLS * ROWS },
+    (_, k) => ((bits[k >> 3] as number) >> (k & 7)) & 1,
+  );
+}
+
+/** Runs `fn` for every cell of the old land that lies in `CHANGED_LAND`. */
+export function forChangedCells(fn: (index: number) => void): void {
+  for (let index = 0; index < COLS * ROWS; index++) {
+    if (inChangedLand(((index % COLS) + 0.5) / 2, (Math.floor(index / COLS) + 0.5) / 2)) fn(index);
+  }
 }

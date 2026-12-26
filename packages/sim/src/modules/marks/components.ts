@@ -23,6 +23,8 @@ export interface GroundMark {
   again?: { left: number; everyMs: number };
   /** Of a player: whom of those inside it hits. Absent = everybody. */
   limit?: MarkLimit;
+  /** R3: a light for friends, for at most so many beside its owner. */
+  friends?: number;
   /** Burning ground it leaves behind when it lands. */
   leaves?: SkillGround['leaves'];
   /** Players who could not act at some moment while it was filling: it does not hit them. */

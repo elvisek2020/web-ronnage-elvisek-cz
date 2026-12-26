@@ -24,7 +24,10 @@ import {
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { isStaff, type ModerationRepository } from '../moderation/types';
+import type { StoredAnswer } from '../characters/types';
+import { ZoneLentAnswer } from './zone-lent-answer';
 import type {
+  LendOutcome,
   SocialMember,
   SocialSuper,
   SuperChangeOutcome,
@@ -88,12 +91,27 @@ export class ZoneSuper implements SocialSuper {
   private readonly chains = new Map<EntityId, Promise<unknown>>();
   /** Audit rows of automatic switch-offs still being written (room disposal waits for them). */
   private readonly writes = new Set<Promise<void>>();
+  /** R3: the other thing staff may lend its own character. */
+  private readonly lentAnswer: ZoneLentAnswer;
 
   constructor(
     private readonly deps: ZoneSuperDeps,
     private readonly host: ZoneSuperHost,
   ) {
     this.speedFactor = deps.content.moderation?.gm.super_speed_factor ?? DEFAULT_SUPER_SPEED_FACTOR;
+    this.lentAnswer = new ZoneLentAnswer(deps.sim, {
+      allowed: (member, entity) => this.allowed(member, entity),
+      auditOff: (member, command, params) => this.auditOff(member, command, params),
+    });
+  }
+
+  /** R3 `gm_command answer`: see `ZoneLentAnswer`. */
+  lend(
+    member: SocialMember,
+    answered: StoredAnswer | null,
+    audit: () => Promise<boolean>,
+  ): Promise<LendOutcome> {
+    return this.lentAnswer.lend(member, answered, audit);
   }
 
   /** Counts kills in one-hit mode; the kill itself is an ordinary one (XP, loot, events). */
@@ -158,9 +176,19 @@ export class ZoneSuper implements SocialSuper {
 
   /** Switches everything off at once (leave, linger, kick, ban, lost role). No-op when all is off. */
   off(member: SocialMember, by: SuperOffCause): void {
+    this.lentAnswer.off(member, by);
     const { entity } = member;
     if (entity === null || !this.wanted.has(entity)) return;
     this.order(entity, SUPER_MODE_OFF);
+    this.auditOff(member, 'super_mode', { ...switchesOf(SUPER_MODE_OFF), by });
+  }
+
+  /** The row of something that ended by itself. */
+  private auditOff(
+    member: SocialMember,
+    command: 'super_mode' | 'answer',
+    params: Record<string, unknown>,
+  ): void {
     const write = this.deps.repository
       .appendAudit(
         {
@@ -168,10 +196,10 @@ export class ZoneSuper implements SocialSuper {
           actorAccountId: member.accountId,
           actorLabel: `gm:${member.record.name}`,
           actorRole: member.social.role,
-          command: 'super_mode',
+          command,
           targetAccountId: null,
           targetLabel: null,
-          params: { ...switchesOf(SUPER_MODE_OFF), by },
+          params,
           result: 'ok',
           applied: true,
         },
@@ -181,8 +209,8 @@ export class ZoneSuper implements SocialSuper {
         () => {},
         (err: unknown) => {
           this.deps.log.error(
-            { err: loggableError(err), accountId: member.accountId, by },
-            'super mode: audit of the automatic switch-off failed',
+            { err: loggableError(err), accountId: member.accountId, by: params.by },
+            `${command === 'answer' ? 'lent answer' : 'super mode'}: audit of the automatic switch-off failed`,
           );
         },
       );
@@ -192,11 +220,13 @@ export class ZoneSuper implements SocialSuper {
 
   /** `presence.player_left`: the entity is gone. */
   playerLeft(entity: EntityId): void {
+    this.lentAnswer.playerLeft(entity);
     if (this.wanted.delete(entity)) this.updateGauge();
   }
 
   /** After every step: `super_state` for the commands it ran, then their waiting `change`. */
   handleTickReport(report: TickReport): void {
+    this.lentAnswer.handleTickReport(report);
     if (this.pending.size === 0) return;
     for (const { command, result } of report.commands) {
       const pending = this.pending.get(command);

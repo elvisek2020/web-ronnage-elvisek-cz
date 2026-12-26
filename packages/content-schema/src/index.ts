@@ -16,6 +16,8 @@ export * from './portals'; // R2.4
 export * from './encounters';
 export * from './encounter-guide';
 export * from './gear-sets';
+export * from './branches'; // R3
+export * from './branch-guide';
 export * from './bots';
 // M6.5 (docs/milestones/M6.5.md §3).
 export * from './chest';

@@ -1,0 +1,116 @@
+# R3 (docs/milestones/R3.md, ADR 0093): the four branches, their eleven skills, refusals and what staff reads. The loader merges this file with
+# cs.yaml. Informal, gender-neutral. Keys only code asks for: tools/content-build/src/answers-i18n-keys.ts.
+# The quest, the candle and the people are in cs.two-shadows.yaml (lane „world“), the card, the strip in the book and the menu of staff in
+# cs.answers-ui.yaml (lane „picture“).
+
+branch.wall:
+  name: Hradba
+  desc: Ostatní z plochy utíkají. Ty zůstaneš na místě.
+branch.edge:
+  name: Břit
+  desc: Jeden padne a ty už běžíš na dalšího.
+branch.lantern:
+  name: Lucerna
+  desc: Rozsvítíš si místo a bojuješ v něm.
+branch.lightning:
+  name: Blesk
+  desc: Nejdřív různé runy, pak blesk.
+
+skill.brace:
+  name: Opora
+  desc: Na okamžik tě drží štít, tebe i lidi kolem. Kdo do něj praští velkou ranou, zapotácí se.
+skill.come_here:
+  name: Ke mně!
+  desc: Obrátí na tebe víc nepřátel a z větší dálky. Když jich přiběhne dost, máš hned zase Oporu.
+skill.give_back:
+  name: Odveta
+  desc: Rána kolem dokola. Vrátí i to, co štít před chvílí zadržel.
+skill.open_wound:
+  name: Otevřená rána
+  desc: Nepřítel krvácí. Když padne nebo se zapotácí, máš hned zase Zteč, Dorážku i tuhle ránu.
+skill.thrown_shield:
+  name: Hozený štít
+  desc: Úder štítem na dálku. Přeruší sesílání se zlatým pruhem.
+skill.all_in:
+  name: Naplno
+  desc: Chvíli udeříš silněji, ale každá rána víc bolí i tebe.
+skill.light_circle:
+  name: Kruh světla
+  desc: Kruh světla u tvých nohou. Kdo v něm stojí, toho kryje a vrací mu trochu many i zdraví.
+skill.ward_all:
+  name: Světlo pro všechny
+  desc: Ochranná runa pro každého kolem tebe.
+skill.lend_light:
+  name: Půjčené světlo
+  desc: Štít jde sám tomu, kdo má v boji nejmíň zdraví. Když nikdo takový není, zůstane tobě.
+skill.lightning:
+  name: Úder blesku
+  desc: Za každou jinou runu, která cíl před chvílí zasáhla, udeří silněji.
+skill.write_again:
+  name: Druhý zápis
+  desc: Mrazivá runa, Runa ticha i Úder blesku jsou hned zase připravené.
+
+# The second shadow at the old lamp: each of the two fights lends the answer that is tried, and the shadow gives the other one.
+mob.shadow_goes.name: Stín, který jde
+mob.shadow_stays.name: Stín, který zůstává
+encounter.shadow_goes:
+  name: Zkouška u světla
+  phase:
+    shadow: Zůstanu u světla
+encounter.shadow_stays:
+  name: Zkouška ve tmě
+  phase:
+    shadow: Vyjdu do tmy
+mob_call.shadow_goes:
+  call1: A kdo půjde?
+  end: Dobře. Tak já půjdu napřed.
+mob_call.shadow_stays:
+  call1: A kdo zůstane?
+  end: Dobře. Tak já počkám u světla.
+skill.shadow_step:
+  name: Krok stínu
+  desc: Stín šlápne tam, kde právě stojíš. Stačí pár kroků.
+skill.shadow_path:
+  name: Stín přes cestu
+  desc: Natáhne se přes celou plošinu v jedné čáře. Uhni do strany.
+skill.shadow_arm:
+  name: Dlouhá ruka
+  desc: Široké máchnutí před sebe. Za jeho zády je klid.
+skill.shadow_night:
+  name: Tma
+  desc: Všude je tma, jen jeden kruh svítí. Doběhni do něj.
+skill.shadow_call:
+  name: Volání lampy
+  desc: Vezme si trochu světla z lampy a zesílí. Dá se přerušit, pak na chvíli klekne.
+
+# Tooltip lines of what only these skills do (`skills/skill-text.ts`).
+ui.answers:
+  effect_absorbed: 'Přidá, co štít zadržel za posledních {seconds, number} s, nejvýš {cap, number}'
+  effect_rune: 'O {percent, number} % silnější za každou jinou runu, která cíl zasáhla za posledních {seconds, number} s. Počítají se nejvýš {max, plural, one {# runa} few {# runy} other {# run}}.'
+  effect_wound: 'Když nepřítel mezitím padne nebo se zapotácí, je hned zase připraveno: {skills}'
+  effect_holds: 'Čí plochu na zemi zachytí štít celou, ten se {seconds, number} s potácí'
+  effect_ready: 'Hned zase připraveno: {skills}{turned, plural, =0 {} one {, když se na tebe obrátí aspoň # nepřítel} few {, když se na tebe obrátí aspoň # nepřátelé} other {, když se na tebe obrátí aspoň # nepřátel}}'
+  effect_exposed: 'Každá rána ti {seconds, number} s vezme o {percent, number} % víc'
+  effect_mana: 'Vrátí {power, number} many'
+  light: 'Kruh světla o poloměru {meters, number} m. Nikoho nezraní.'
+  light_pulses: 'Zasvítí {count, number}× po {seconds, number} s{limited, select, yes {, pokaždé nejvýš na {targets, plural, one {# postavu} few {# postavy} other {# postav}}} other {}}'
+  target_weakest: 'Nejslabšímu v boji'
+
+error:
+  branch_unavailable: Kameny se zatím neptají.
+  branch_level: Na tuhle otázku je ještě brzy.
+  branch_dead: Nejdřív se vrať do života.
+  branch_in_combat: Uprostřed boje se odpovídat nedá. Počkej, až utichne.
+  branch_busy: Počkej, až tohle skončí.
+  branch_too_far: Postav se blíž ke staré lampě.
+  branch_not_tried: Nejdřív si zkus obojí.
+  branch_same_answer: Takhle už tvoje odpověď zní.
+  branch_no_candle: Chybí ti svíčka na rozmyšlenou.
+  branch_no_answer: Nejdřív odpověz u staré lampy.
+  branch_not_next: Tohle tlačítko teď na řadě není.
+  branch_no_sp: Chybí ti body dovedností.
+  branch_db_error: Nepovedlo se to uložit. Nic se nezměnilo, zkus to za chvilku znovu.
+
+ui.gm.result:
+  answer_lent: '{answer, select, stay {Půjčená odpověď: Zůstanu u světla ({rank, plural, one {# tlačítko} few {# tlačítka} other {# tlačítek}}).} go {Půjčená odpověď: Vyjdu do tmy ({rank, plural, one {# tlačítko} few {# tlačítka} other {# tlačítek}}).} other {Půjčená odpověď je vrácená.}}'
+  answer_unavailable: Odpověď jde půjčit jen postavě ve světě, jejíž povolání nějaké odpovědi má.

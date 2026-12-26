@@ -136,11 +136,20 @@ class Writer {
     // Sorted: the order of keys is nothing a player could notice.
     const fields = Object.entries(value)
       .filter(([, field]) => field !== undefined)
+      .filter(([key, field]) => !isNoAnswer(value, key, field))
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([key, field]) => `${key}: ${this.show(field)}`);
     return fields.length === 0 ? '{}' : `{${fields.join(', ')}}`;
   }
 }
+
+/**
+ * R3 (ADR 0093): whoever has no answer plays the game of before, and the traces of before prove it word by word: a character and a player without
+ * one do not mention it. An answer is always written.
+ */
+const isNoAnswer = (holder: object, key: string, field: unknown): boolean =>
+  (key === 'answer' && (field === '' || (field === null && 'answerRank' in holder))) ||
+  (key === 'answerRank' && field === 0);
 
 // --- repositories with a gate -----------------------------------------------------------------------
 

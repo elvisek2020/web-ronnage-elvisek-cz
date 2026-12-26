@@ -1,0 +1,270 @@
+/**
+ * R3 (docs/milestones/R3.md §4): the shipped branches, every rule of branches.ts broken once, and the **whole trial** (quest with the objective
+ * `answer`, the candle, `free_after` of the two shipped fights) over a copy of the real content: a good start for the files of R3.2.
+ */
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import {
+  BRANCH_ANSWERS,
+  BRANCH_LIMITS,
+  branchGuideOf,
+  encounterGuideOf,
+  questCatalogOf,
+  skillCatalogOf,
+  SkillSchema,
+  type ContentBundle,
+} from '@ronnage/content-schema';
+import { ANSWERS, BRANCH_WIRE_LIMITS } from '@ronnage/protocol';
+import { formOf } from '@ronnage/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { checkContent } from './index';
+
+const REAL_CONTENT = resolve(import.meta.dirname, '../../../content');
+const BRANCHES = 'branches.yaml';
+const GOES = 'encounters/shadow_goes.yaml';
+const STAYS = 'encounters/shadow_stays.yaml';
+const QUEST = 'quests/chapter_8.yaml';
+const CANDLE = 'items/candle_of_second_thoughts.yaml';
+
+const FILES: Record<string, string> = {
+  [CANDLE]: `
+id: item.candle_of_second_thoughts
+name_key: item.candle_of_second_thoughts.name
+type: material
+rarity: common
+icon: gem
+price: 1500
+stackable: true
+`,
+  [QUEST]: `
+chapters:
+  - { id: when_it_gets_dark, order: 8 }
+quests:
+  - id: quest.two_shadows
+    category: main
+    chapter: when_it_gets_dark
+    min_level: 20
+    giver: npc.keeper_alzbeta
+    requires: { quests: [quest.last_ember] }
+    stages:
+      - objectives:
+          - { id: a, kind: talk, npc: npc.trader_libuse }
+          - { id: b, kind: talk, npc: npc.hermit_ignac }
+      - objectives:
+          - { id: c, kind: visit, area: hlaska_top }
+      - objectives:
+          - { id: d, kind: encounter, encounter: encounter.shadow_goes }
+          - { id: e, kind: encounter, encounter: encounter.shadow_stays }
+      - objectives:
+          - { id: f, kind: answer }
+    rewards: { xp: 0, sp: 0, currency: 600, items: [{ item: item.candle_of_second_thoughts, qty: 1 }] }
+`,
+  'i18n/cs.two-shadows.yaml': `
+quest_chapter.when_it_gets_dark.name: Test
+item.candle_of_second_thoughts: { name: Test, desc: Test }
+quest.two_shadows:
+  name: Test
+  summary: Test
+  offer: Test
+  progress: Test
+  complete: Test
+  say: { a: Test, b: Test }
+  obj: { c: Test, d: Test, e: Test, f: Test }
+`,
+};
+
+let dir: string;
+const base = new Map(Object.entries(FILES));
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'ronnage-r3-'));
+  await cp(REAL_CONTENT, dir, { recursive: true, filter: (src) => !src.includes('/dist') });
+  const text = await readFile(join(REAL_CONTENT, BRANCHES), 'utf8');
+  const question =
+    'question: { quest: quest.two_shadows, candle: item.candle_of_second_thoughts }\nclasses:';
+  base.set(BRANCHES, text.replace(/^classes:/m, question));
+  // The two fights are shipped; `free_after` comes with the quest.
+  for (const file of [GOES, STAYS]) {
+    const shipped = await readFile(join(REAL_CONTENT, file), 'utf8');
+    base.set(file, shipped.replace(/^prelude_s:/m, 'free_after: quest.two_shadows\nprelude_s:'));
+  }
+}, 60_000);
+afterAll(() => rm(dir, { recursive: true, force: true }));
+
+type Edit = readonly [file: string, from: string, to: string];
+async function check(edits: readonly Edit[] = []) {
+  const files = new Map(base);
+  for (const [file, from, to] of edits) {
+    const text = files.get(file)!;
+    expect(text, file).toContain(from);
+    files.set(
+      file,
+      text.replace(from, () => to),
+    );
+  }
+  for (const [file, text] of files) await writeFile(join(dir, file), text, 'utf8');
+  return checkContent(dir);
+}
+const issuesOf = async (...edits: Edit[]) =>
+  (await check(edits)).issues.map(({ file, path, message }) => `${file} ${path}: ${message}`);
+
+describe('what is shipped', () => {
+  let bundle: ContentBundle;
+  beforeAll(async () => {
+    const result = await checkContent(REAL_CONTENT);
+    if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
+    ({ bundle } = result);
+  }, 60_000);
+
+  it('content and wire know the same answers and ranks', () => {
+    expect(ANSWERS).toEqual(BRANCH_ANSWERS);
+    expect(BRANCH_WIRE_LIMITS.maxRanks).toBe(BRANCH_LIMITS.maxRanks);
+  });
+
+  it('eleven skills for four branches, none of them in the list of a class', () => {
+    const { classes, skills } = bundle;
+    const forms = Object.values(bundle.branches!.classes).flatMap((one) =>
+      BRANCH_ANSWERS.flatMap((answer) => one[answer].ranks.map(({ form }) => form)),
+    );
+    expect(forms).toHaveLength(12);
+    expect(new Set(forms).size).toBe(11);
+    const lists: readonly string[] = Object.values(classes).flatMap((cls) => cls.skills);
+    for (const form of forms) {
+      expect(skills[form]?.level_required, form).toBe(20);
+      expect(lists, form).not.toContain(form);
+    }
+  });
+
+  it('the guide of the client answers like the content', () => {
+    const guide = branchGuideOf(bundle.branches);
+    const now = { answer: 'go', rank: 2 } as const;
+    for (const branches of [guide, bundle.branches])
+      expect(formOf(branches, 'class.warden', now, 'skill.shield_knock')).toBe(
+        'skill.thrown_shield',
+      );
+    expect(branchGuideOf(undefined)).toBeNull();
+  });
+
+  it('the catalog of the client says what only a branch does', () => {
+    const { skills } = skillCatalogOf(bundle);
+    expect(skills['skill.brace']!.effects).toMatchObject([{ kind: 'shield', holdsStaggerS: 1.5 }]);
+    expect(skills['skill.lend_light']!.ally).toBe('weakest');
+    expect(skills['skill.light_circle']!.ground?.friends).toBe(true);
+    expect(skills['skill.open_wound']!.effects).toMatchObject([
+      { onEndReady: ['skill.charge', 'skill.finisher', 'skill.open_wound'] },
+    ]);
+    expect(skills['skill.lightning']!.effects).toMatchObject([{ perRune: { max: 3 } }]);
+    // One mark of the guardian is too big for the shield of Opora.
+    expect(skills['skill.kept_breath']!.effects).toMatchObject([{ hpShare: 0.45 }]);
+    // An old skill has none of the new fields.
+    expect(Object.keys(skills['skill.rune_shield']!.effects[0]!)).toHaveLength(5);
+  });
+});
+
+describe('the trial (R3.2) is only files', () => {
+  it('the quest waits for the answer, two fights at one lamp lend one each', async () => {
+    const result = await check();
+    expect(result.issues).toEqual([]);
+    if (!result.ok) return;
+    const { encounters } = result.bundle;
+    const lamp = encounterGuideOf(encounters).filter(({ object }) => object.model === 'old_lamp');
+    expect(lamp).toMatchObject([
+      { id: 'encounter.shadow_goes', lends: 'stay', freeAfter: 'quest.two_shadows' },
+      { id: 'encounter.shadow_stays', lends: 'go', freeAfter: 'quest.two_shadows' },
+    ]);
+    expect(questCatalogOf(result.bundle)!.hints['quest.two_shadows']!.f).toEqual([
+      { shape: 'point', zone: 'zone.greenhollow', x: 733.5, z: 600.5 },
+    ]);
+  }, 60_000);
+
+  it('a question without its quest, its lamp or its candle', async () => {
+    expect(
+      await issuesOf(
+        [BRANCHES, 'candle: item.candle_of_second_thoughts', 'candle: item.nothing'],
+        [QUEST, '- { id: f, kind: answer }', '- { id: f, kind: talk, npc: npc.hermit_ignac }'],
+        [GOES, 'lends: stay\n', ''],
+        [STAYS, 'free_after: quest.two_shadows', 'free_after: quest.nothing'],
+      ),
+    ).toEqual([
+      `${BRANCHES} question.quest: "quest.two_shadows" has no objective of the kind "answer"`,
+      `${BRANCHES} question.candle: unknown items reference "item.nothing"`,
+      `${BRANCHES} question: needs exactly one encounter that lends "stay", not 0`,
+      `${STAYS} free_after: unknown quest "quest.nothing"`,
+    ]);
+    expect(
+      await issuesOf([
+        BRANCHES,
+        'question: { quest: quest.two_shadows, candle: item.candle_of_second_thoughts }\n',
+        '',
+      ]),
+    ).toEqual([
+      `${QUEST} quests.0.stages.3.objectives.0.kind: nobody asks: content/branches.yaml has no question`,
+    ]);
+  }, 60_000);
+});
+
+describe('rules of the branches', () => {
+  it('both answers of every class, old buttons of the first page, the same prices', async () => {
+    const at = `${BRANCHES} classes.class.warden.`;
+    expect(
+      await issuesOf(
+        [BRANCHES, 'place: skill.battle_cry,', 'place: skill.charge,'],
+        [BRANCHES, 'form: skill.give_back,', 'form: skill.watch_oath,'],
+        [BRANCHES, 'form: skill.write_again, sp: 25000', 'form: skill.write_again, sp: 26000'],
+      ),
+    ).toEqual([
+      `${at}stay.ranks.1.place: "skill.charge" is none of the first 8 skills of class.warden`,
+      `${at}stay.ranks.2.form: "skill.watch_oath" belongs to a class or a creature already`,
+      `${BRANCHES} classes.class.rune_mage.go.ranks: all branches have the same ranks at the same prices`,
+      'skills/give_back.yaml id: skill "skill.give_back" is used by no class and no mob',
+    ]);
+    const mage = base.get(BRANCHES)!.indexOf('  class.rune_mage:');
+    expect(
+      await issuesOf([BRANCHES, base.get(BRANCHES)!.slice(mage), '']).then((issues) =>
+        issues.filter((issue) => issue.startsWith(BRANCHES)),
+      ),
+    ).toEqual([`${BRANCHES} classes: "class.rune_mage" has no answers`]);
+  }, 60_000);
+
+  it('what a form makes ready somebody of the branch has', async () => {
+    expect(await issuesOf([BRANCHES, 'form: skill.brace }', 'form: skill.write_again }'])).toEqual([
+      `${BRANCHES} classes.class.warden.stay.ranks.0.form: makes "skill.frost_rune" ready, which nobody of this branch has`,
+      `${BRANCHES} classes.class.warden.stay.ranks.0.form: makes "skill.hush_rune" ready, which nobody of this branch has`,
+      `${BRANCHES} classes.class.warden.stay.ranks.0.form: makes "skill.lightning" ready, which nobody of this branch has`,
+      `${BRANCHES} classes.class.warden.stay.ranks.1.form: makes "skill.brace" ready, which nobody of this branch has`,
+      'skills/brace.yaml id: skill "skill.brace" is used by no class and no mob',
+    ]);
+  }, 60_000);
+
+  it('shapes that mean nothing are refused', async () => {
+    const read = async (name: string): Promise<Record<string, unknown>> =>
+      parse(await readFile(join(REAL_CONTENT, `skills/${name}.yaml`), 'utf8')) as Record<
+        string,
+        unknown
+      >;
+    const problems = (skill: object) =>
+      SkillSchema.safeParse(skill).error?.issues.map(({ message }) => message) ?? [];
+    const [lend, light, come, bolt] = await Promise.all(
+      ['lend_light', 'light_circle', 'come_here', 'lightning'].map(read),
+    );
+    const hurt = { kind: 'damage', school: 'magic', power: 1, scaling: 0 };
+    expect(problems({ ...lend, target: 'enemy' })).toContain('needs target: ally');
+    expect(problems({ ...light, effects: [hurt] })).toEqual([
+      'damage never lands on the friends in a light',
+    ]);
+    expect(problems({ ...light, target: 'enemy', range_m: 5 })).toContain(
+      'a light for friends lies around the caster: target self',
+    );
+    expect(problems({ ...come, effects: (come!.effects as object[]).slice(1) })).toEqual([
+      'counts the taunt that stands before it',
+    ]);
+    const physical = { ...(bolt!.effects as object[])[0], school: 'physical' };
+    expect(problems({ ...bolt, effects: [physical] })).toEqual(['runes are magic']);
+    const exposed = { kind: 'exposed', takes: 1.3, duration_s: 8 };
+    expect(problems({ ...bolt, effects: [exposed] })).toEqual([
+      'exposed lands on the caster: target self',
+    ]);
+  });
+});

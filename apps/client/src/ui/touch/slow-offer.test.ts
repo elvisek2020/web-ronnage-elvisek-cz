@@ -8,7 +8,7 @@ import { SLOW_OFFER_KEY, slowOffer } from './slow-offer';
 /** A visit of the world on a slow tablet; the same `store` = the same device. */
 function visit(store = new Map<string, string>(), quality: 'low' | 'medium' | 'high' = 'high') {
   const state = { strained: true, ready: true, fighting: false, dead: false };
-  let settings: ClientSettings = { ...DEFAULT_SETTINGS, graphics: { quality } };
+  let settings: ClientSettings = { ...DEFAULT_SETTINGS, graphics: { quality, saveBattery: false } };
   const hud = el('section');
   const part = slowOffer({
     t: (key: string) => key,
@@ -53,7 +53,7 @@ function visit(store = new Map<string, string>(), quality: 'low' | 'medium' | 'h
       return [settings.graphics.quality, plates().length];
     },
     choose: (next: 'low' | 'medium' | 'high') =>
-      (settings = { ...settings, graphics: { quality: next } }),
+      (settings = { ...settings, graphics: { quality: next, saveBattery: false } }),
   };
 }
 

@@ -1,0 +1,17 @@
+# R3 (docs/milestones/R3.md §5): mark of a second shadow: it runs the whole top along one line, to the side is the way.
+id: skill.shadow_path
+name_key: skill.shadow_path.name
+desc_key: skill.shadow_path.desc
+icon: charge
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 2
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: line, len: 28, w: 4 }
+  at: self
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.27 }

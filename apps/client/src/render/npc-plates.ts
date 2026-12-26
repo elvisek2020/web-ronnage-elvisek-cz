@@ -5,10 +5,10 @@
  * mark (`quest-marks.ts`) stands in the head row over the middle of the name, the pill beside it.
  */
 import type { NpcGuideEntry } from '@ronnage/content-schema';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
 import type { NpcMark } from '../npc/contracts';
 import { roleIcon } from '../ui/nav/role-icons';
+import { WorldLabel } from './label-layer';
 import { isPlateShown, type OwnedNameplateRef } from './nameplate-declutter';
 import { PlateMark } from './quest-marks';
 import '../ui/styles/npc-plate.css';
@@ -18,7 +18,7 @@ import { PICK_IDS } from './pick-ids';
 const PLATE_CLEAR_RADIUS_M = 1;
 
 export class NpcPlate {
-  readonly label: CSS2DObject;
+  readonly label: WorldLabel;
   readonly ref: OwnedNameplateRef & { slide: { bodyM: number; keep: boolean } };
   readonly element: HTMLElement;
   private readonly head: HTMLElement;
@@ -71,7 +71,7 @@ export class NpcPlate {
       this.head,
       part('div', 'npc-plate__body', this.name, role),
     );
-    this.label = new CSS2DObject(this.element);
+    this.label = new WorldLabel(this.element);
     this.label.name = `npc-plate:${entry.id}`;
     this.label.center.set(0.5, 1);
     this.label.visible = false;

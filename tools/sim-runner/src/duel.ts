@@ -29,6 +29,9 @@ import {
   nearestWalkable,
   Position,
   PRESENCE_COMMANDS,
+  runesOn,
+  SkillCooldowns,
+  SkillMemory,
   SKILLS_COMMANDS,
   SPAWN_COMMANDS,
   targetRefusal,
@@ -36,33 +39,18 @@ import {
   type Point2,
   type Simulation,
 } from '@ronnage/sim';
-import { FIRST_SKILLS } from '@ronnage/shared';
+import { FIRST_SKILLS, type AnswerNow } from '@ronnage/shared';
 import { autoCommitInventory, contextOf, createTestSimulation } from '@ronnage/sim/testing';
+import { withAnswer } from './answers-hands';
+import { type Button, type Moment, pressedOf } from './buttons';
 import { ANSWER_MS, Dodger, hostileMarks } from './dodge';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 
 const DRAUGHT = 'item.grand_healing_draught';
 const FIGHT_LIMIT_S = 180;
 
-export interface Button {
-  skill: string;
-  on: 'self' | 'mob';
-  /** Pressed only below this share of the own health. */
-  below?: number;
-  /** R2.1: pressed only while at least this many enemies attack the player, */
-  foes?: number;
-  /** one of them within this distance (m), */
-  near?: number;
-  /** R2.2: a big moment: only against several or a strong creature, */
-  big?: true;
-  /** and with more than this share of the mana left: it is no bargain, only more damage; */
-  mana?: number;
-  /**
-   * never against a named rare creature. For what it does it costs more mana than the old five, and such a fight lasts as
-   * long as the mana does: against the ash lord a mage wins 9 of 50 with the old five and none when he presses all.
-   */
-  dear?: true;
-}
+export { pressedOf, type Button };
+
 /** What a careful player presses, most urgent first; what the level does not know yet is left out (`buttonsOf`). */
 export const HANDS: Readonly<
   Record<string, { distance: number; drinkBelow: number; buttons: Button[] }>
@@ -115,6 +103,40 @@ export interface Hands {
   foes: readonly number[];
   /** He reads casts: he breaks what can be broken and keeps his interrupt for it (but see `dear`: a mark he just leaves). */
   reads: boolean;
+  /** R3: he and his people; absent = he alone. */
+  people?: readonly EntityId[];
+}
+
+const shareOf = ({ world }: Simulation, entity: EntityId): number => {
+  const health = world.exists(entity) ? world.get(entity, Health) : undefined;
+  return health ? health.hp / health.maxHp : 0;
+};
+
+/** R3: what the buttons of a branch ask for. */
+function momentOf({ sim, player, target, foes, mob, buttons, reads, people }: Hands): Moment {
+  const { world, content, clock } = sim;
+  const damage = (key: 'per_absorbed' | 'per_rune') =>
+    buttons
+      .flatMap(({ skill }) => content.skills[skill]!.effects)
+      .flatMap((effect) => (effect.kind === 'damage' && effect[key] ? [effect] : []))[0];
+  const absorbed = damage('per_absorbed')?.per_absorbed;
+  const runes = damage('per_rune')?.per_rune;
+  const taken = (world.get(player, SkillMemory)?.absorbed ?? [])
+    .filter(({ atMs }) => clock.nowMs - atMs <= 1000 * (absorbed?.within_s ?? 0))
+    .reduce((sum, { points }) => sum + points, 0);
+  const bolt = buttons.find(({ skill }) => skill === 'skill.lightning');
+  const cooldown = bolt && world.get(player, SkillCooldowns)?.bySkill[pressedOf(bolt)];
+  return {
+    foes: foes.length,
+    foeShare: shareOf(sim, target),
+    ownShare: shareOf(sim, player),
+    weakestShare: Math.min(...(people ?? [player]).map((one) => shareOf(sim, one))),
+    isStrong: isStrongMob(mob),
+    reads,
+    absorbed: Math.min(absorbed?.cap ?? 0, taken),
+    runes: runes ? runesOn(sim, player, target, runes) : 0,
+    sinceBoltMs: cooldown ? clock.nowMs - (cooldown.readyAtMs - cooldown.totalMs) : Infinity,
+  };
 }
 
 /** The most urgent button that can be pressed now, undefined when none. */
@@ -128,12 +150,17 @@ export function nextButton(hands: Hands): Button | undefined {
   const isBreaker = ({ skill }: Button) =>
     content.skills[skill]!.effects.some(({ kind }) => kind === 'interrupt');
   const canBreak = (skill: string) => content.skills[skill]?.interruptible === true;
-  const ready = ({ skill, dear, on, big }: Button) =>
-    !(dear && mob.rank === 'rare') &&
-    !(big && !isStrong && attackers.length < 2) &&
-    !(on === 'mob' && targetRefusal(sim, player, content.skills[skill]!, target) !== null) &&
-    mp >= content.skills[skill]!.mp_cost &&
-    isSkillReady(world, player, skill, clock.nowMs);
+  const moment = buttons.some(({ when }) => when) ? momentOf(hands) : undefined;
+  const ready = (button: Button) => {
+    const { skill, dear, on, big } = button;
+    return (
+      !(dear && mob.rank === 'rare') &&
+      !(big && !isStrong && attackers.length < 2) &&
+      !(on === 'mob' && targetRefusal(sim, player, content.skills[skill]!, target) !== null) &&
+      mp >= content.skills[skill]!.mp_cost &&
+      isSkillReady(world, player, pressedOf(button), clock.nowMs)
+    );
+  };
   const cast = castingOf(world, target);
   if (reads && cast && canBreak(cast.skillId) && clock.nowMs - cast.startedMs >= ANSWER_MS) {
     const breaker = buttons.find((button) => isBreaker(button) && ready(button));
@@ -150,6 +177,7 @@ export function nextButton(hands: Hands): Button | undefined {
       hp / maxHp < below &&
       mp / maxMp > mana &&
       !(keepsBreaker && isBreaker(button)) &&
+      (!button.when || button.when(moment!)) &&
       !(isMarked && button.on === 'mob' && away > content.skills[button.skill]!.range_m) &&
       attackers.length >= foes &&
       (near === Infinity || attackers.some((m) => m <= near)) &&
@@ -162,18 +190,20 @@ export function nextButton(hands: Hands): Button | undefined {
 export const OLD_KIT = FIRST_SKILLS;
 export const R21_KIT = 8;
 
-/** The buttons of a class at a level. `kit` = only so many skills from the beginning of its list. */
+/** The buttons of a class at a level. `kit` = only so many skills from the beginning of its list; R3: `answer` = with these forms. */
 export function buttonsOf(
   content: ContentBundle,
   classId: string,
   level: number,
   kit?: number,
+  answer: AnswerNow | null = null,
 ): Button[] {
   const known = content.classes[classId]!.skills.slice(0, kit);
-  return HANDS[classId]!.buttons.filter(
-    ({ skill }) =>
-      known.some((id) => id === skill) && content.skills[skill]!.level_required <= level,
-  );
+  const isKnown = (button: Button): boolean => {
+    const skill = pressedOf(button);
+    return known.some((id) => id === skill) && content.skills[skill]!.level_required <= level;
+  };
+  return withAnswer(content, classId, HANDS[classId]!.buttons, answer).filter(isKnown);
 }
 
 export interface DuelOptions {
@@ -455,7 +485,7 @@ export function duel(options: DuelOptions): Duel {
     const button = nextButton({ sim, player, target, mob, buttons, foes, reads: dodger !== null });
     if (button) {
       const targetId = button.on === 'self' ? player : target;
-      const payload = { skillId: button.skill, targetId };
+      const payload = { skillId: pressedOf(button), targetId };
       sim.enqueue({ type: SKILLS_COMMANDS.use, actor: player, payload });
     } else if (!swinging && classId === 'class.warden') {
       swinging = true;

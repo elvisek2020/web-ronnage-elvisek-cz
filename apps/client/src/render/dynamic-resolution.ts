@@ -14,6 +14,8 @@ import { isTouchMode } from '../input/touch-mode';
 
 /** Frame rate the controller aims for (fps). */
 export const DYNAMIC_RESOLUTION_TARGET_FPS = 55;
+/** The rate the numbers of this file are meant for. */
+const FULL_FPS = 60;
 /** Smallest drawing-buffer scale (share of the preset's pixel ratio). */
 export const DYNAMIC_RESOLUTION_MIN_SCALE = 0.75;
 /** Length of one measuring window (s). */
@@ -64,6 +66,8 @@ export class DynamicResolution {
   /** At the smallest size and slow for this long. */
   private slowS = 0;
   private most = 1;
+  /** Share of 60 pictures a second the page draws at most (`util/frame-pace.ts`): every rate here goes with it. */
+  private pace = 1;
   /** Windows in a row that are fast enough for more than 1. */
   private calm = 0;
   /** The size above 1 that was too much, and how long that counts. */
@@ -80,9 +84,14 @@ export class DynamicResolution {
     return this.scaleValue;
   }
 
-  /** M6.7: a preset whose pixel ratio ends at `ratioCap`, on a screen of `deviceRatio` px per CSS px. */
-  fit(ratioCap: number, deviceRatio: number): void {
-    this.most = Math.max(1, Math.min(SHARP_RATIO, deviceRatio) / Math.min(ratioCap, deviceRatio));
+  /**
+   * M6.7: a preset whose pixel ratio ends at `ratioCap`, on a screen of `deviceRatio` px per CSS px. `maxFps` = „Šetřit baterii“: fewer pictures are
+   * what the player wants, so they are no reason for a smaller one, and none is ever drawn finer than the preset says.
+   */
+  fit(ratioCap: number, deviceRatio: number, maxFps: number | null = null): void {
+    const finest = maxFps === null ? SHARP_RATIO : 0;
+    this.most = Math.max(1, Math.min(finest, deviceRatio) / Math.min(ratioCap, deviceRatio));
+    this.pace = maxFps === null ? 1 : Math.min(1, maxFps / FULL_FPS);
     this.tooMuch = Infinity;
     this.tooMuchS = 0;
   }
@@ -132,15 +141,16 @@ export class DynamicResolution {
 
   private next(fps: number): number {
     let next = this.scaleValue;
-    if (fps < this.targetFps * DOWN_SHARE) next = this.scaleValue - STEP_DOWN;
-    else if (fps > this.targetFps + UP_MARGIN_FPS) next = this.scaleValue + STEP_UP;
+    const target = this.targetFps * this.pace;
+    if (fps < target * DOWN_SHARE) next = this.scaleValue - STEP_DOWN;
+    else if (fps > target + UP_MARGIN_FPS * this.pace) next = this.scaleValue + STEP_UP;
     return Math.round(Math.min(1, Math.max(DYNAMIC_RESOLUTION_MIN_SCALE, next)) * 100) / 100;
   }
 
   private nextForFingers(fps: number, seconds: number): number {
     const { scaleValue: scale } = this;
     const smallest = scale <= DYNAMIC_RESOLUTION_MIN_SCALE;
-    this.slowS = smallest && fps < STRAINED_FPS ? this.slowS + seconds : 0;
+    this.slowS = smallest && fps < STRAINED_FPS * this.pace ? this.slowS + seconds : 0;
     this.tooMuchS = Math.max(0, this.tooMuchS - seconds);
     this.quietS = Math.max(0, this.quietS - seconds);
     if (this.quietS > 0) return this.doubt ? this.counterProof(this.doubt, fps) : scale;

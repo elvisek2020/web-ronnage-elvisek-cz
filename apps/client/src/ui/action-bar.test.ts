@@ -1,3 +1,4 @@
+import type { SkillCatalog } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { MessageParams } from '../i18n/translator';
 import { TEST_SKILL_CATALOG, defaultHotbar } from '../skills/catalog';
@@ -214,5 +215,63 @@ describe('action bar M7 slots', () => {
     expect(lines.slice(-2)).toEqual(['ui.skills.slot_clear_hint', 'ui.bar_drag.slot_hint']);
     const locked = slotTooltipText(slot({}, 4), TEST_SKILL_CATALOG, t).split('\n');
     expect(locked).toContain('ui.skills.slot_locked(3|skill.battle_cry.name)');
+  });
+});
+
+describe('R3: a button that an answer changed', () => {
+  const blow = TEST_SKILL_CATALOG.skills['skill.heavy_blow']!;
+  const catalog: SkillCatalog = {
+    ...TEST_SKILL_CATALOG,
+    skills: {
+      ...TEST_SKILL_CATALOG.skills,
+      'skill.brace': {
+        ...TEST_SKILL_CATALOG.skills['skill.iron_skin']!,
+        ...{ id: 'skill.brace', nameKey: 'skill.brace.name', icon: 'stance' },
+        ...{ levelRequired: 20, mpCost: 0 },
+      },
+      'skill.wound': { ...blow, id: 'skill.wound', levelRequired: 20, mpCost: 30 },
+    },
+  };
+  const entries = [{ type: 'skill', id: 'skill.iron_skin' } as const];
+  const bar = (form: string, over: Partial<ActionBarState> = {}) =>
+    slot({ catalog, entries, formOf: () => form, ...over }, 0);
+
+  it('shows the form and keeps the place, its key and its cooldown', () => {
+    const model = bar('skill.brace', {
+      cooldowns: { 'skill.iron_skin': { remainingMs: 4000, totalMs: 20_000 } },
+      mp: 0,
+    });
+    expect(model).toMatchObject({
+      ...{ skillId: 'skill.iron_skin', formId: 'skill.brace', labelKey: 'skill.brace.name' },
+      ...{ skillIcon: 'stance', keyHint: '1', noMana: false, locked: false, disabled: false },
+      sweep: { kind: 'cooldown', seconds: 4 },
+    });
+    expect(slotTooltipText(model, catalog, (key) => key)).toContain('ui.branch.instead_of');
+    expect(bar('skill.iron_skin')).not.toHaveProperty('formId');
+  });
+
+  it('asks the form for its enemy and its mana, and the place whether it is known', () => {
+    expect(bar('skill.wound', { attackable: false }).disabled).toBe(true);
+    expect(bar('skill.wound', { mp: 20 }).noMana).toBe(true);
+    // Lent below the level of the form: the level of the place counts.
+    expect(bar('skill.wound', { level: 1 }).locked).toBe(false);
+    expect(bar('skill.wound', { known: ['skill.wound'] }).locked).toBe(true);
+    expect(bar('skill.wound', { known: ['skill.iron_skin'] }).locked).toBe(false);
+  });
+
+  it('a cast carries the form, moments and points the place', () => {
+    expect(bar('skill.wound', { casting: 'skill.wound' })).toMatchObject({
+      active: true,
+      disabled: false,
+    });
+    expect(bar('skill.wound', { casting: 'skill.iron_skin' }).disabled).toBe(true);
+    const told = {
+      calls: ['skill.iron_skin'],
+      flash: ['skill.iron_skin'],
+      points: { 'skill.iron_skin': 2 },
+    };
+    expect(bar('skill.wound', told)).toMatchObject({ calls: true, flash: true, points: 2 });
+    expect(bar('skill.wound', { ...told, known: [] })).toMatchObject({ calls: false });
+    expect(bar('skill.wound', { ...told, known: [] })).not.toHaveProperty('points');
   });
 });

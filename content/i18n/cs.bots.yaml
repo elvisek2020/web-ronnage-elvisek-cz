@@ -23,27 +23,40 @@ ui.admin.bots:
   service_silent: 'neodpovídá, naposledy před {seconds, number, integer} s'
   service_outdated: má jinou verzi než server, je potřeba její nový image
   service_version: 'verze {version}'
-  # Live numbers.
-  wanted: Má být
-  online: Ve hře
-  joining: Na cestě
-  errors: Chyby za 10 minut
+  # Over everything else while the service is away: {state} = one of the four above.
+  service_alarm: 'Služba botů {state}. Než se to spraví, žádný další bot nepřijde.'
+  service_bots: 'botů má být {wanted, number, integer}, právě vstupuje {joining, number, integer}'
+  errors: 'chyby za 10 minut: {list}'
   errors_none: žádné
   # Reasons of failures, other = the reason as the service sent it.
   error_reason: '{reason, select, join_failed {vstup se nepovedl} join_refused {server vstup odmítl} session {nedostali přihlášení} lost {spadlo spojení} timeout {server neodpověděl včas} rate_limited {příliš rychlé vstupy} other {{reason}}}'
   error_line: '{reason}: {count, number, integer}'
-  # Life.
-  life: Oživení
-  life_hint: Pocestní chodí po cestách, odpočívají, loví a plní první úkoly. Hráčům ustupují.
-  life_on: Zapnuto
-  life_off: Vypnuto
-  life_asleep: 'Zapnuto, teď je mimo dobu {from, number, integer}–{to, number, integer} h.'
-  life_moving_in: 'Přicházejí po jednom, všichni budou ve hře asi za {minutes, number, integer} min.'
-  life_moving_out: 'Odcházejí po jednom, poslední odejde asi za {minutes, number, integer} min.'
-  life_covered: Teď běží zátěžový test, oživení počká.
+  # Who is in the game right now, the biggest words of the tab.
+  now: 'Ve hře {people, plural, one {# člověk} few {# lidé} other {# lidí}} a {bots, plural, =0 {žádný bot} one {# bot} few {# boti} other {# botů}}'
+  # … and why it is so.
+  story_off: Boti mají volno. Nastav, kolik postav má být ve hře, a pusť je dovnitř.
+  story_in: 'Boti přicházejí po jednom, všichni budou ve hře asi za {minutes, number, integer} min.'
+  story_out: 'Boti odcházejí po jednom, poslední odejde asi za {minutes, number, integer} min.'
+  story_full: Je plno, víc botů nepřijde. Když přijde další člověk, jeden bot mu uvolní místo.
+  story_only_people: Lidí je tolik, že na boty místo nezbývá. Přijdou, až bude zase volno.
+  story_waiting: Boti čekají na volné místo.
+  story_kept: '{count, plural, one {# místo se drží pro člověka, který před chvílí odešel. Když se za pár minut nevrátí, dostane ho bot.} few {# místa se drží pro lidi, kteří před chvílí odešli. Když se za pár minut nevrátí, dostanou je boti.} other {# míst se drží pro lidi, kteří před chvílí odešli. Když se za pár minut nevrátí, dostanou je boti.}}'
+  story_asleep: 'Mimo dobu {from, number, integer}–{to, number, integer} h boti nehrají.'
+  story_test: Teď běží zátěžový test. Boti v něm jsou navíc a na lidi se neohlížejí.
+  story_test_over_life: Teď běží zátěžový test. Až skončí, zase platí počet, který je tu nastavený.
+  story_resetting: 'Boti právě začínají znovu. {back, select, off {Až je zase pustíš, přijdou jako nové postavy.} asleep {Až začne jejich doba, vrátí se jako nové postavy.} other {Za chvíli budou přicházet po jednom jako nové postavy.}}'
+  # The one number the admin sets.
+  most: Nejvíc postav ve hře
+  most_hint: 'Lidé a boti dohromady, i s tvou postavou. Boti doplní to, co lidem do tohoto čísla chybí. Lidí se strop netýká: do hry se dostane každý a bot mu ustoupí.'
+  most_less: O jednu míň
+  most_more: O jednu víc
+  # Folded: hours, end and regions, in one line.
+  when_where: Kdy a kde
+  when_hours: '{from, number, integer}–{to, number, integer} h'
+  when_no_end: bez konce
+  when_end: s automatickým koncem
   life_ends: 'Samo skončí za {time}.'
   life_left: '{days, plural, =0 {} one {# den a } few {# dny a } other {# dní a }}{hours, number, integer} h {minutes, number, integer} min'
-  count: Počet botů
   hours: Denní doba
   hours_all: celý den
   hours_from: od
@@ -59,13 +72,27 @@ ui.admin.bots:
   ends_left: 'za {time}'
   ends_hours: '{count, plural, one {za # hodinu} few {za # hodiny} other {za # hodin}}'
   ends_days: '{count, plural, one {za # den} few {za # dny} other {za # dní}}'
-  life_start: Zapnout oživení
+  life_start: Pustit boty do hry
   life_save: Uložit změny
-  life_stop: Vypnout
+  life_stop: Poslat boty domů
+  # What is done once in a while.
+  reset: Začít znovu…
+  reset_title: Začít s boty znovu
+  reset_hint: Každý bot přijde o úroveň, věci, zlaťáky i úkoly a začne jako nová postava.
+  reset_confirm: Začít s boty znovu?
+  # Every line is a paragraph. {back} = off: they stay out until the admin lets them in, asleep: until their hours.
+  reset_text: |-
+    Všichni boti teď zmizí ze hry. {back, select, off {Až je zase pustíš, přijdou} asleep {Až začne jejich doba, vrátí se} other {Vrátí se}} po jednom, se stejnými jmény, ale jako nové postavy na první úrovni a jen se startovní výbavou. Úroveň, věci, zlaťáky, úkoly a objevy jim nejde vrátit.
+    Postav hráčů se to netýká, ani jejich věcí.
+    Prvních pár hodin budou skoro všichni kolem Lipovce, pak se rozejdou dál. Lovit jich tam bude naráz jen pár, aby zbylo dost i na nováčky.
+  reset_yes: Začít znovu
+  stop_title: Odvolat všechny hned
+  stop_hint: Boti zmizí do vteřiny a nepřijdou, dokud je zase nepustíš. Zastaví i zátěžový test.
   # Load test.
   load: Zátěžový test
   load_hint: 'Zjistí, co s hrou udělá plný server. Boti nejdřív obklopí tvoji postavu, pak se rozejdou po světě. Zůstaň ve hře a hraj. Boti v testu nikomu neustupují: loví a sbírají, co je kolem.'
   load_players_warning: '{count, plural, one {Ve hře je ještě # hráč.} few {Ve hře jsou ještě # hráči.} other {Ve hře je ještě # hráčů.}} Hra se jim může zpomalit a boti v testu neustupují: loví a sbírají i to, co by chtěli hráči.'
+  load_count: Počet botů
   load_minutes: Délka
   load_minutes_value: '{count, plural, one {# minuta} few {# minuty} other {# minut}}'
   load_start: Spustit test
@@ -76,14 +103,15 @@ ui.admin.bots:
   # A notice in the world when the panel is closed.
   load_ended: 'Zátěžový test: {outcome}. Čísla najdeš ve Správě hry na záložce Boti.'
   load_confirm: Spustit zátěžový test?
-  stop_all: Odvolat všechny boty
+  stop_all: Odvolat hned
   step_none: '{count, plural, =0 {bez botů} other {# botů}}'
   step_gathered: '{count, plural, one {# bot pohromadě} few {# boti pohromadě} other {# botů pohromadě}}'
   step_spread: '{count, plural, one {# bot po světě} few {# boti po světě} other {# botů po světě}}'
   # Report of a load test.
-  reports: Poslední testy
   last: Poslední výsledek
-  last_more: Zobrazit čísla
+  # Beside the folded heading.
+  last_note: 'naposledy {at, date, short} {at, time, short}: {outcome, select, finished {doběhl celý} stopped {zastavený} guard {server nestíhal} other {nedoběhl}}'
+  numbers: Čísla po krocích
   # The answer in words: {step} = the hardest step, {pct} = share of the time a tick has.
   verdict_reserve: 'Server stíhal s velkou rezervou. I v nejtěžším kroku ({step}) mu stačilo {pct, number, integer} % času, který na výpočet má.'
   verdict_enough: 'Server stíhal, ale velká rezerva už to není. V nejtěžším kroku ({step}) potřeboval {pct, number, integer} % času, který na výpočet má.'
@@ -105,7 +133,7 @@ ui.admin.bots:
   about_loop: O kolik se opozdilo ostatní, co server dělá, třeba odpovědi hráčům. 99 ze 100 zpoždění bylo menších.
   about_messages: Kolik zpráv poslali hráči a boti za sekundu.
   about_errors: Nepovedené vstupy a spadlá spojení botů.
-  reports_empty: Zatím žádný test neproběhl.
+  reports_empty: zatím žádný neproběhl
   report_title: '{at, date, short} {at, time, short}, {count, plural, one {# bot} few {# boti} other {# botů}}'
   outcome: '{outcome, select, finished {doběhl celý} stopped {zastavený ze Správy hry} guard {zastavil ho server, nestíhal} service_lost {skončil, služba botů přestala odpovídat} anchor_left {skončil, postava odešla ze hry} closed {skončil údržbou} restart {přerušil ho restart serveru} other {{outcome}}}'
   report_copy: Zkopírovat jako text
@@ -137,9 +165,12 @@ ui.gm.result:
   bots_no_anchor: Tvoje postava není ve hře.
   bots_watch: Stav botů se sleduje.
   bots_reports: '{count, plural, one {Je uložený # test.} few {Jsou uložené # testy.} other {Je uloženo # testů.}}'
-  bots_life: '{count, plural, =0 {Oživení je vypnuté.} one {Oživení je zapnuté, # bot.} few {Oživení je zapnuté, # boti.} other {Oživení je zapnuté, # botů.}}'
+  bots_life: '{count, plural, =0 {Boti jdou domů.} one {Uloženo: nejvýš # postava ve hře.} few {Uloženo: nejvýš # postavy ve hře.} other {Uloženo: nejvýš # postav ve hře.}}'
   bots_load_started: 'Zátěžový test začal: {count, plural, one {# bot} few {# boti} other {# botů}}, {minutes, plural, one {# minuta} few {# minuty} other {# minut}}.'
   bots_stopped: Boti odcházejí.
+  bots_reset: '{count, plural, =0 {Žádný bot ještě není, není co začínat znovu.} one {Znovu začíná # bot.} few {Znovu začínají # boti.} other {Znovu začíná # botů.}}'
+  bots_reset_running: Boti už znovu začínají, chvilku počkej.
+  bots_reset_busy: Některý bot nestihl odejít ze hry, nic se nezměnilo. Zkus to za chvíli znovu.
 # Answer to a player who blocks or reports a bot.
 ui.moderation.result.bot: '{name} je pocestný: postavu řídí hra, nikdo za ní nesedí. Když dělá něco divného, pošli to prosím přes Zpětnou vazbu.'
 ui.monitor.server: Server

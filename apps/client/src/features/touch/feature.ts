@@ -5,16 +5,25 @@
 import { defineClientFeature } from '../../host/context';
 import { whenTouch } from '../../input/touch-mode';
 import { actionGrid } from '../../ui/touch/action-grid';
+import { answerButton } from '../../ui/touch/answer-button';
 import type { TouchHooks, TouchPart } from '../../ui/touch/part';
 import { slowOffer } from '../../ui/touch/slow-offer';
 import { stanceRow } from '../../ui/touch/stance-row';
 import { stick } from '../../ui/touch/stick';
 import { wakeLock } from '../../ui/touch/wake-lock';
 
-const PIECES: readonly TouchPart[] = [actionGrid, stanceRow, stick, wakeLock, slowOffer];
+const PIECES: readonly TouchPart[] = [
+  actionGrid,
+  answerButton,
+  stanceRow,
+  stick,
+  wakeLock,
+  slowOffer,
+];
 
 export const touchFeature = defineClientFeature({
   id: 'touch',
+  after: ['answers', 'skills'],
   create(ctx) {
     let pieces: readonly TouchHooks[] = [];
     const giveUp = whenTouch(() => {

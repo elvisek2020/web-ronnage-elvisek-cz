@@ -49,6 +49,24 @@ export function skillOf(
   return catalog.skills[skillId];
 }
 
+/** R3: what the button of a skill is now (`AnswersView.formOf`); the skill itself without an answer. */
+export type FormOf = (place: string) => string;
+
+/**
+ * R3 (docs/milestones/R3.md §4.3): the skill on the button of `place` now: everything of its form, but known and learned at the level of the
+ * place. `id` tells whether it is another one.
+ */
+export function buttonOf(
+  catalog: SkillCatalog | null,
+  place: string,
+  formOf: FormOf | undefined,
+): SkillCatalogEntry | undefined {
+  const entry = skillOf(catalog, place);
+  const form = formOf?.(place) ?? place;
+  const other = entry && form !== place ? skillOf(catalog, form) : undefined;
+  return entry && other ? { ...other, levelRequired: entry.levelRequired } : entry;
+}
+
 /** Skill ids of a class in skill book order (only ids the catalog knows); [] when unknown. */
 export function classSkillIds(catalog: SkillCatalog | null, classId: string | undefined): string[] {
   if (!catalog || classId === undefined || !Object.hasOwn(catalog.classes, classId)) return [];

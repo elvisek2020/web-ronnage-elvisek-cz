@@ -18,7 +18,7 @@ Lištu akcí (hotbar) drží server ([bar.md](bar.md), ADR 0032), simulace o ní
 ## Závislosti
 
 - `dependsOn`: `['spatial', 'movement', 'presence', 'vitals', 'combat', 'effects', 'spawn',
-'progression', 'marks']` – `Position`, `InZone` (spatial); `stopMoving`, `stopSteering` a události
+'progression', 'marks', 'branches']` – `Position`, `InZone` (spatial); `stopMoving`, `stopSteering` a události
   `movement.started`, `movement.steer_intent`, `movement.stop_requested` (movement); `Player`
   (presence); `Health`, `Mana`, `Dead`, `Faction`, `CombatStats`, `effectiveCombatStats`,
   `applyDamage`, `applyHeal`, `spendMana`, `markInCombat`, `isAlive` a události `vitals.died`,
@@ -196,6 +196,31 @@ Od R2.2 běží k cíli i hráč (Zteč), viz níže.
   bere jen jako tiché a bez ohlášení by cestu rozběhu zahodil. Auto-útok jde s ním: kdo bil někoho jiného, bije po rozběhu ten cíl, ke kterému doběhl (když ho rána zabila, vrátí se), vždy pod číslem dovednosti. Kdo neútočil, nezačne.
 - Nový druh účinku s vlastním pohybem hráče musí ukončit auto-útok, nebo být označený jako rozběh (`MovePath.dash`).
 
+## Tlačítko, které je jinou dovedností (R3, [ADR 0093](../adr/0093-a-branch-is-a-changed-button.md), [branches](branches.md))
+
+`skillId` v `useSkill`, ve `SkillCooldowns`, `SkillApproach` a ve `skills.approach_*` je **místo** (dovednost povolání). Podle něj se rozhoduje jen to, jestli ho postava zná a od které úrovně, a běží
+na něm přebíjení. Všechno ostatní (mana, sesílání, dosah, cíl, účinky, plocha) má **podoba** (`skillAt` v `kit.ts`) a její id nesou `Casting.skillId`, `skills.cast_*`, `skills.used`, `skills.hit`, účinky a plochy.
+Bez odpovědi je to totéž id. Kdo pošle id podoby, dostane `unknown_skill`.
+
+- `Casting.place` = tlačítko, na kterém sesílání začalo: přebíjení padne tam, i když je na něm mezitím něco jiného.
+- `branches.changed`: dojití na dosah skončí (`cancelled`), když je jeho tlačítko jinou dovedností; sesílání doběhne. Vlastní odpověď (`choose`, `learn`) spustí změněným tlačítkům celé přebíjení
+  (delší běžící nechá), půjčená (`trial`, `staff`) ani obnovená s ním nehne.
+
+| Pole (jen dovednosti větví) | Co dělá                                                                                                                                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ready`, `dot.on_end`       | `readySkills` (`kit.ts`): přebíjení těchto dovedností hned skončí a přijde `skills.readied {entity, skillIds}` s **místy**. Co postava teď na tlačítkách nemá nebo co neběží, se přeskočí. `if_turned`: jen když provokace před ním strhla aspoň tolik          |
+| `shield.area`, `holds`      | štít i lidem kolem. Když celou ránu **plochy** vezme štít s `holds` (`vitals.shieldHoldOf`), její původce se po všech účincích rány ochromí, s obvyklým odpočinkem 8 s; platí i za zachráněného přítele                                                         |
+| `damage.per_absorbed`       | co vlastní štít vzal za posledních `within_s`, se přičte k `power` (tedy ještě před obranou), nejvýš `cap`, každému zasaženému; použitím se spotřebuje                                                                                                          |
+| `damage.per_rune`           | `power` i `scaling` × (1 + `share` × počet **jiných** dovedností, které tohoto nepřítele v posledních `within_s` zasáhly magií). Zásah je spotřebuje, minutí ne; rána někomu jinému začne počítat znovu, plocha ne, ani přeskoky řetězu (`jump`) na ty za cílem |
+| `exposed`, `mana`           | `vitals.setExposed` na sesílatele (skončí i jeho smrtí), pevný počet many příjemci                                                                                                                                                                              |
+| `ground.friends`            | světlo ([marks](marks.md)): účinky každého pulzu dostanou přátelé uvnitř                                                                                                                                                                                        |
+| `ally: weakest`             | cíl hledá `weakestFriend` (`area.ts`): živá postava **v boji** do `range_m` s nejmenším podílem zdraví, i sesílatel, nikdy bot; nikdo nebojuje = sesílatel. Vybraný cíl nehraje roli                                                                            |
+
+- Tvor ani souboj `encounters` žádné z těch polí mít nesmí (`creatureSkillProblems`), přesný význam drží i tabulka [R3 §4.1](../milestones/R3.md).
+- Paměť pro `per_absorbed` a `per_rune` je komponenta `skills.memory` (`memory.ts`). Má ji jen postava, která takovou dovednost teď má na tlačítku; smrt ji smaže.
+- `skills.helped {src, dst, skillId}`: dovednost větve pomohla někomu kolem sebe (štít, runa, každý pulz světla). Podle ní dávají `events` body za podporu. Slib hlídky ji nevydá: není z větve a jeho odměna se nemění.
+- `friendsInArea` bere boty serveru až po hráčích (i pro Slib hlídky): když je míst málo, hráč má přednost.
+
 ## Události
 
 | Událost (`SimEvents`)     | Payload                                               | Kdo ji emituje                                              | Kdo poslouchá (známé moduly)                                                                    |
@@ -210,6 +235,8 @@ Od R2.2 běží k cíli i hráč (Zteč), viz níže.
 | `skills.taunted`          | `{src, mob, skillId}`                                 | účinek `taunt`                                              | `ai`                                                                                            |
 | `skills.blinked`          | `{entity, skillId, from, to}`                         | účinek `blink` (po přesunu)                                 | server (`blinked`)                                                                              |
 | `skills.learned`          | `{entity, skillIds, level}`                           | `progression.leveled_up`                                    | server (zprávy `skills`, Deník)                                                                 |
+| `skills.readied`          | `{entity, skillIds}` (místa)                          | `ready`, `dot.on_end`, vlastní odpověď (R3)                 | server (`cooldowns`), invariant `cooldown_respected`                                            |
+| `skills.helped`           | `{src, dst, skillId}`                                 | dovednost větve s přáteli kolem (R3)                        | `events` (body za podporu)                                                                      |
 
 ## Systémy
 
@@ -257,7 +284,7 @@ vstání ze sedu, zámek běhu, `skills.learned`, mobí `useSkill`. Pomocníci `
 a `testEffect` v `@ronnage/sim/testing`. `approach.test.ts` (M4.16): dojití obou druhů dovedností, stojící,
 jdoucí i řízený cíl, čekání na globální přebíjení, `seq`, auto-útok, každé zrušení a každé odmítnutí. Invarianty scénáře `skills` sim-runneru (`mp_non_negative`,
 `cooldown_respected`, `effects_capped`, `cast_not_moving`, `skill_approach_valid`, `mark_still`, `shield_non_negative`, `stagger_bounded`) jsou v `tools/sim-runner`.
-`step-aside.test.ts` (R2.1, všechny moduly): uhnutí a obnovený útok. `fights.test.ts` (R2.1, všechny moduly): každý nový druh účinku, pasti, silný tvor, shoda dvou běhů. `late-skills.test.ts` (R2.2, všechny moduly): totéž pro dovednosti od 16. úrovně. `skills-balance.test.ts` v `tools/sim-runner`: souboj na 10.–20. úrovni se starými pěti dovednostmi a se všemi.
+`branch-skills.test.ts` (R3, všechny moduly): místo a podoba, každé pole větví. `step-aside.test.ts` (R2.1, všechny moduly): uhnutí a obnovený útok. `fights.test.ts` (R2.1, všechny moduly): každý nový druh účinku, pasti, silný tvor, shoda dvou běhů. `late-skills.test.ts` (R2.2, všechny moduly): totéž pro dovednosti od 16. úrovně. `skills-balance.test.ts` v `tools/sim-runner`: souboj na 10.–20. úrovni se starými pěti dovednostmi a se všemi.
 
 ## R2.4 (souboj z obsahu, [encounters](encounters.md))
 

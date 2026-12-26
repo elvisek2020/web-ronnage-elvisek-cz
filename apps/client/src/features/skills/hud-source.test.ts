@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Cast, CastsView } from '../../fights/casts';
 import type { WorldContext } from '../../host/context';
 import { TEST_SKILL_CATALOG } from '../../skills/catalog';
@@ -13,6 +13,11 @@ const effect = (skillId: string, endsAtMs: number): ActiveEffect => ({
   root: false,
 });
 const shield = { points: 30, remainingMs: 6000, totalMs: 8000, skillId: 'skill.stance' };
+
+const NO_ANSWER = {
+  formOf: (place: string) => place,
+  moments: () => ({ calls: [], points: {} }),
+};
 
 it('the shield is an icon among the own effects, one for a skill that also does something else', () => {
   const cry = effect('skill.cry', 9000);
@@ -49,6 +54,7 @@ it('gold or grey is a matter of creatures: nobody would interrupt another player
       { cooldown: { at: () => null } } as never,
       { viewAt: () => null },
       () => casts,
+      NO_ANSWER,
     ).targetCast(2000);
   expect(barOf(true)).toMatchObject({ fraction: 0.5, interruptible: false, held: true });
   expect(barOf(false)).toMatchObject({ fraction: 0.5 });
@@ -77,6 +83,7 @@ it('R2.2: a skill that asks something of the target waits for it, and calls once
     cooldownsAt: () => ({}),
     gcdAt: () => null,
     castAt: () => null,
+    castBarAt: () => null,
     effectsOf: () => (stagger ? [{ stagger: true }] : []),
   };
   const source = createHudSource(
@@ -89,6 +96,7 @@ it('R2.2: a skill that asks something of the target waits for it, and calls once
     { cooldown: { at: () => null } } as never,
     { viewAt: () => null },
     () => null,
+    NO_ANSWER,
   );
   const asked = () => {
     const { calls, waits } = source.timers(1000);
@@ -109,4 +117,98 @@ it('R2.2: a skill that asks something of the target waits for it, and calls once
   expect(asked()).toEqual({ calls: [], waits: [] });
   mob = null;
   expect(asked()).toEqual({ calls: [], waits: [] });
+});
+
+describe('R3: „Uhni!“ and a shield that holds whole marks', () => {
+  const like = TEST_SKILL_CATALOG.skills['skill.heavy_blow']!;
+  const wall = { kind: 'shield', power: 1, scaling: 1, stat: 'pdef', durationS: 3 } as const;
+  const catalog = {
+    ...TEST_SKILL_CATALOG,
+    skills: {
+      'skill.old': { ...like, id: 'skill.old' },
+      'skill.wall': { ...like, id: 'skill.wall', effects: [{ ...wall, holdsStaggerS: 1.5 }] },
+      'skill.rune': { ...like, id: 'skill.rune', effects: [wall] },
+    },
+  };
+  const word = ({
+    calls = [] as string[],
+    points = 0,
+    of = 'skill.wall',
+    waits = false,
+    known = ['skill.old'],
+  }) => {
+    const state = {
+      ...{ catalog, known, approach: null, gcdAt: () => null, castAt: () => null },
+      castBarAt: () => null,
+      cooldownsAt: () => (waits ? { 'skill.old': { remainingMs: 900, totalMs: 20_000 } } : {}),
+    };
+    const fights = { dodge: () => true, shield: () => ({ points, skillId: of }) };
+    const source = createHudSource(
+      { find: () => fights, around: {}, me: {} } as unknown as WorldContext,
+      state as unknown as SkillClientState,
+      { cooldown: { at: () => null } } as never,
+      { viewAt: () => null },
+      () => null,
+      { formOf: () => 'skill.wall', moments: () => ({ calls, points: {} }) },
+    );
+    return source.dodge?.(1000);
+  };
+
+  it('nobody is told to run while the button says „stay“, or while the shield is up', () => {
+    expect(word({})).toBe(true);
+    expect(word({ calls: ['skill.old'] })).toBe(false);
+    expect(word({ points: 90 })).toBe(false);
+  });
+
+  it('but whoever cannot press it, or has another shield, is', () => {
+    expect(word({ calls: ['skill.old'], waits: true })).toBe(true);
+    expect(word({ calls: ['skill.old'], known: [] })).toBe(true);
+    expect(word({ points: 90, of: 'skill.rune' })).toBe(true);
+  });
+});
+
+it('R3: everything is asked of the form, and the bar hears of its place', () => {
+  const like = TEST_SKILL_CATALOG.skills['skill.heavy_blow']!;
+  const catalog = {
+    ...TEST_SKILL_CATALOG,
+    skills: {
+      'skill.old': { ...like, id: 'skill.old' },
+      'skill.new': {
+        ...like,
+        id: 'skill.new',
+        effects: [{ kind: 'interrupt', staggerS: 2 } as const],
+      },
+    },
+  };
+  const state = {
+    catalog,
+    known: ['skill.old'],
+    approach: { skillId: 'skill.old', targetId: 9, seq: 1 },
+    cooldownsAt: () => ({}),
+    gcdAt: () => null,
+    castAt: () => null,
+    castBarAt: () => null,
+  };
+  const source = createHudSource(
+    {
+      around: { targetId: 9, mob: () => ({ x: 0, z: 0, hpPct: 80, dead: false }) },
+      me: { id: 1, pose: () => null },
+      find: () => null,
+    } as unknown as WorldContext,
+    state as unknown as SkillClientState,
+    { cooldown: { at: () => null } } as never,
+    { viewAt: () => null },
+    () => ({ of: () => ({ interruptible: true }) }) as unknown as CastsView,
+    {
+      formOf: () => 'skill.new',
+      moments: () => ({ calls: ['skill.other'], points: { 'skill.other': 2 } }),
+    },
+  );
+  expect(source.timers(0)).toMatchObject({
+    approaching: 'skill.old',
+    calls: ['skill.old', 'skill.other'],
+    points: { 'skill.other': 2 },
+  });
+  // „Jdeš na dosah“ names what will happen.
+  expect(source.ownCast(0)).toMatchObject({ skillId: 'skill.new', walking: true });
 });

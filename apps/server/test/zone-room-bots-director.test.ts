@@ -16,6 +16,7 @@ import { pino } from 'pino';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createBotsDirector } from '../src/bots';
 import type { BotsDirector } from '../src/bots/types';
+import { CharacterDeletionGate } from '../src/characters/presence-gate';
 import { createMetrics } from '../src/metrics';
 import { createMemoryBotRepository } from '../src/persistence';
 import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
@@ -41,6 +42,7 @@ let admin: Player & { self: number };
 /** The clock of the director runs ahead: steps take minutes. */
 let aheadMs = 0;
 const moderation = createMemoryModerationRepository();
+const characterGate = new CharacterDeletionGate();
 
 beforeAll(async () => {
   const base = combatContent();
@@ -90,6 +92,7 @@ beforeAll(async () => {
               character: characters.add({ ...input, appearance: {} }),
               firstOfAccount: true,
             }),
+          softDelete: (...args) => characters.softDelete(...args),
         },
       }),
       tokens: {
@@ -105,6 +108,7 @@ beforeAll(async () => {
       metrics,
       logger: pino({ level: 'silent' }),
       now: () => Date.now() + aheadMs,
+      gate: characterGate,
     });
     return testDeps({
       tokens,
@@ -113,6 +117,7 @@ beforeAll(async () => {
       content,
       moderation,
       metrics,
+      characterGate,
       bots: director,
     });
   });
@@ -230,12 +235,12 @@ it('a bot that lingers after a fight goes at once too, and so does one whose ser
     await command({
       cmd: 'bots_life',
       on: true,
-      count: 2,
+      count: 3, // Two bots beside the admin.
       hours: null,
       regions: [],
       minutes: null,
     }),
-  ).toMatchObject({ ok: true, params: { count: 2 } });
+  ).toMatchObject({ ok: true, params: { count: 3 } });
   const [fighter, frozen] = [await joinSlot(0), await joinSlot(1)];
   const { entityId } = fighter.log.all<SelfMessage>('self')[0]!;
 
@@ -263,4 +268,41 @@ it('a bot that lingers after a fight goes at once too, and so does one whose ser
   admin.room.send('gm_command', { cmd: 'bots_stop', what: 'life' });
   await eventually(() => expect(present()).toBe(1), 1_000);
   expect(frozen.log.all('error').at(-1)).toEqual(ERROR_CODES.kicked);
+}, 30_000);
+
+it('the bots start again: out of the world, new characters, the character of the admin as it was', async () => {
+  const life = { cmd: 'bots_life', on: true, hours: null, regions: [], minutes: null };
+  expect(await command({ ...life, count: 3 })).toMatchObject({ ok: true });
+  await eventually(() =>
+    expect(admin.log.all<GmBotsMessage>('gm_bots').at(-1)).toMatchObject({ people: 1, wanted: 2 }),
+  );
+  const bots = [await joinSlot(0), await joinSlot(1)];
+  const old = [0, 1].map((slot) =>
+    [...harness.characters.records.keys()].find((id) => director.slotOf(id) === slot),
+  );
+  const own = [...harness.characters.records.values()].find(({ name }) => name === 'Správkyně')!;
+
+  const left = bots.map((bot) => leftWith(bot.room));
+  const answer = command({ cmd: 'bots_reset' });
+  await Promise.all(left);
+  expect(call().plan.mode).toBe('off');
+  // Everybody who has a slot starts again, also who was not in the game.
+  const known = harness.characters.deleted.size;
+  expect(await answer).toMatchObject({ ok: true, params: { count: expect.any(Number) as number } });
+  const count = (await answer).params?.count as number;
+  expect(count).toBeGreaterThanOrEqual(2);
+  expect(harness.characters.deleted.size).toBe(known + count);
+  for (const id of old) expect(harness.characters.deleted.has(id!)).toBe(true);
+  expect(harness.characters.deleted.has(own.id)).toBe(false);
+  expect(stateOf(admin.room).players.get(playerKey(admin.self))).toBeDefined();
+
+  const again = await joinSlot(0);
+  const [entity] = again.log.all<SelfMessage>('self');
+  await eventually(() =>
+    expect(stateOf(again.room)?.players?.get(playerKey(entity!.entityId))).toMatchObject({
+      bot: true,
+      level: 1,
+    }),
+  );
+  await expect(joinSlot(2)).rejects.toThrow('not_wanted');
 }, 30_000);

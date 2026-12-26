@@ -100,7 +100,7 @@ function validSpec(spec: EffectSpec): boolean {
  * Then the composed modifiers and a root are re-applied. Dot/hot: first tick one `intervalMs`
  * after application. Returns false (no-op) for dead/unknown entities, a spec with
  * `durationMs <= 0` and a dot/hot without a positive interval and tick count. R2.1: also for a debuff of which an `immune`
- * effect of the bearer leaves nothing, and for a stagger too soon after the last one.
+ * effect of the bearer leaves nothing, and for a stagger too soon after the last one (unless it is `sure`, R3).
  */
 export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec): boolean {
   const { world, bus, clock, content } = ctx;
@@ -112,7 +112,8 @@ export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec
   );
   if (spec !== asked && isSpent(spec)) return false;
   if (spec.stagger === true) {
-    if (now < (world.get(entity, StaggerGuard)?.untilMs ?? 0)) return false;
+    const isResting = now < (world.get(entity, StaggerGuard)?.untilMs ?? 0);
+    if (isResting && spec.sure !== true) return false;
     const guardMs = (content.balance.skills.stagger_immune_s ?? 0) * 1000;
     world.add(entity, StaggerGuard, { untilMs: now + spec.durationMs + guardMs });
   }
@@ -127,6 +128,8 @@ export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec
     modifiers: spec.modifiers.map((m) => ({ stat: m.stat, factor: m.factor })),
     root: spec.root,
     ...(spec.stagger ? { stagger: spec.stagger } : {}),
+    ...(spec.sure ? { sure: spec.sure } : {}),
+    ...(spec.tells ? { tells: spec.tells } : {}),
     ...(spec.immune ? { immune: spec.immune } : {}),
     perTick: periodic ? spec.perTick : 0,
     ticks: periodic ? spec.ticks : 0,
@@ -168,7 +171,24 @@ export function applyEffect(ctx: SimContext, entity: EntityId, asked: EffectSpec
     refreshed,
   });
   reapplyEffects(ctx, entity);
+  if (spec.stagger === true) tellDown(ctx, entity, 'staggered');
   return true;
+}
+
+/** @internal R3: tells of every effect that asked for it (`tells`) that its bearer is down, then never again of that one. */
+export function tellDown(ctx: SimContext, entity: EntityId, how: 'died' | 'staggered'): void {
+  const { world, bus } = ctx;
+  const list = effectsOf(world, entity);
+  const asking = list.filter(({ tells }) => tells === true);
+  if (asking.length === 0) return;
+  storeEffects(
+    world,
+    entity,
+    list.map(({ tells: _, ...effect }) => effect),
+  );
+  for (const { source, skillId, index } of asking) {
+    bus.emit('effects.bearer_down', { entity, source, skillId, index, how });
+  }
 }
 
 /** Removes one effect by key (emits `effects.removed`, re-applies modifiers). */

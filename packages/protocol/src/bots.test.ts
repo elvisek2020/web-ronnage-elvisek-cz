@@ -29,7 +29,12 @@ describe('bots_* commands', () => {
     expect(isBotsGmCommand(parsed)).toBe(true);
     expect(isBotsGmCommand(GmCommandSchema.parse({ cmd: 'who' }))).toBe(false);
     // Whoever only reads is not in the list of changes.
-    expect(BOTS_ADMIN_ONLY_COMMANDS).toEqual(['bots_life', 'bots_load_start', 'bots_stop']);
+    expect(BOTS_ADMIN_ONLY_COMMANDS).toEqual([
+      'bots_life',
+      'bots_load_start',
+      'bots_stop',
+      'bots_reset',
+    ]);
   });
 
   it('refuse more than 50 bots, a load test without an end and nonsense hours', () => {

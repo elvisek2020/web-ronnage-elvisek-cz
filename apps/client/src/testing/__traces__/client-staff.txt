@@ -117,6 +117,7 @@
 > 1000 ms pass
   = windows: map; target: -
 > server chat_status {"role":"player","mutedUntil":null}
+  hud super: -
   = windows: map; target: -
 > server gm_map {"zoneId":"zone.trace","entries":[{"id":8,"name":"Player8","level":5,"x":34,"z":44},{"id":9,"name":"Player9","level":7,"x":70,"z":60},{"id":10,"name":"Bot10","level":3,"x":20,"z":70,"bot":true}]}
   = windows: map; target: -
@@ -182,6 +183,7 @@
   reads: ui.menu.title ui.menu.resume ui.menu.settings ui.bug_report.menu_item ui.menu.leave
   = windows: menu; target: -
 > server chat_status {"role":"gm","mutedUntil":null}
+  hud super: off
   = windows: menu; target: -
 > look at the menu
   reads: ui.menu.title ui.menu.resume ui.menu.settings ui.admin.menu_item ui.bug_report.menu_item ui.menu.leave
@@ -195,7 +197,7 @@
   send gm_command {"cmd":"super_mode","speed":true}
   = windows: -; target: -
 > server super_state {"speed":true,"health":false,"oneHit":false,"speedFactor":3}
-  hud super: on
+  hud super: speed
   = windows: -; target: -
 > chat /gm super rychlost
   the key is taken
@@ -248,7 +250,7 @@
   = windows: -; target: -
 > server super_state {"speed":true,"health":false,"oneHit":false,"speedFactor":3}
   world.steerSpeed(27)
-  hud super: on
+  hud super: speed
   = windows: -; target: -
 > let go of KeyW
   world.setCameraFollow({heading:3.142,forward:false})

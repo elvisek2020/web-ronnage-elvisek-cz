@@ -1,4 +1,4 @@
-// The nine things of the left hand. y = 0 is the fist, +Y points out of it past the thumb; balls without a grip hover over the back of the hand.
+// The ten things of the left hand. y = 0 is the fist, +Y points out of it past the thumb; balls without a grip hover over the back of the hand.
 import { rad, rnd, V } from './mesh.js';
 import { curve } from './staffs.js';
 
@@ -518,5 +518,102 @@ export const FOCI = {
         { count: 4, flat: 0.5 },
       );
     s.gem([0, O + 0.05, 0], [0.006, O + 0.078, 0], 0.0105, 'gold', { n: 5, belt: 0.35 });
+  } /** A bell turned mouth up, as if it listened: one light in it, nine stones of the watch round its rim. All cells are those of other pieces. */,
+  ninth_voice_focus(s) {
+    s.turned(
+      [
+        [-0.09, 0.001, 0],
+        [-0.082, 0.011, 0.12],
+        [-0.07, 0.0175, 0.35],
+        [-0.058, 0.0145, 0.55],
+        [-0.054, 0.02, 0.66],
+        [-0.044, 0.02, 0.86],
+        [-0.04, 0.013, 1],
+      ],
+      'bell_end',
+      { n: 8 },
+    );
+    s.turned(
+      [
+        [-0.044, 0.0125, 0],
+        [0, 0.0145, 0.5],
+        [0.034, 0.013, 1],
+      ],
+      'bell_grip',
+      { n: 8 },
+    );
+    s.turned(
+      [
+        [0.03, 0.012, 0.5, 0.7],
+        [0.034, 0.0205, 0.62],
+        [0.046, 0.0205, 0.86],
+        [0.049, 0.014, 1, 0.8],
+      ],
+      'bell_end',
+      { n: 8 },
+    );
+    // The bell: shoulder, a band of burning signs, golden lip; light comes up from its bottom.
+    s.turned(
+      [
+        [0.045, 0.012, 0.98, 0.8],
+        [0.05, 0.028, 0.95],
+        [0.058, 0.0415, 0.84],
+        [0.066, 0.047, 0.74],
+      ],
+      'bell',
+      { n: 14, span: [0.02, 0.73] },
+    );
+    s.turned(
+      [
+        [0.0655, 0.0485, 0.02],
+        [0.08, 0.051, 0.5],
+        [0.0965, 0.0565, 0.98],
+      ],
+      'bell_sign',
+      { n: 14, span: [0, 1] },
+    );
+    s.turned(
+      [
+        [0.0955, 0.058, 0.1],
+        [0.102, 0.0665, 0.4],
+        [0.108, 0.0675, 0.7],
+        [0.11, 0.061, 0.95],
+      ],
+      'gold',
+      { n: 14 },
+    );
+    // Its inside, seen from above between the stones and the light.
+    const inside = [
+      [0.109, 0.0615, 0.4],
+      [0.085, 0.05, 0.6],
+      [0.064, 0.036, 0.85],
+      [0.058, 0.001, 1],
+    ].map(([y, r, t]) =>
+      Array.from({ length: 10 }, (_, k) => ({
+        p: around(k * 36, r, y),
+        uv: s.uv('bell_light', 0.5, t),
+      })),
+    );
+    const g = (s.group += 1);
+    for (let i = 0; i + 1 < inside.length; i += 1)
+      for (let k = 0; k < 10; k += 1) {
+        const m = (k + 1) % 10;
+        s.quad(inside[i][k], inside[i][m], inside[i + 1][m], inside[i + 1][k], g);
+      }
+    const light = 0.142;
+    s.ball([0, light, 0], 0.047, 'orb_ridge', { n: 14, m: 8, c: [0.5, 1, 0.84] });
+    // Nine standing stones, no two of the same height.
+    for (let k = 0; k < 9; k += 1) {
+      const a = k * 40 + 20;
+      const h = 0.038 + 0.018 * rnd(k, 3);
+      s.gem(around(a, 0.0635, 0.104), around(a + 4, 0.0665, 0.108 + h), [0.0135, 0.0085], 'shard', {
+        n: 5,
+        belt: 0.4,
+        chip: 0.18,
+        second: [0.8, 0.72],
+        front: V(Math.sin(rad(a)), 0, Math.cos(rad(a))),
+        tones: STONE,
+      });
+    }
   },
 };

@@ -7,8 +7,13 @@ import { Casting, SkillCooldowns } from './components';
 import { msOf } from './math';
 import type { CastEndReason, CastState } from './types';
 
-/** @internal The skill's own cooldown runs in full from now (none with `cooldown_s` 0). */
-export function startCooldown({ world, clock }: SimContext, entity: EntityId, skill: Skill): void {
+/** @internal The skill's own cooldown runs in full from now on the button `place` (none with `cooldown_s` 0). */
+export function startCooldown(
+  { world, clock }: SimContext,
+  entity: EntityId,
+  skill: Skill,
+  place: string,
+): void {
   const totalMs = msOf(skill.cooldown_s);
   if (totalMs <= 0) return;
   const cooldowns = world.get(entity, SkillCooldowns) ?? {
@@ -20,7 +25,7 @@ export function startCooldown({ world, clock }: SimContext, entity: EntityId, sk
     ...cooldowns,
     bySkill: {
       ...cooldowns.bySkill,
-      [skill.id]: { readyAtMs: clock.nowMs + totalMs, totalMs },
+      [place]: { readyAtMs: clock.nowMs + totalMs, totalMs },
     },
   });
 }
@@ -79,7 +84,7 @@ export function breakCast(ctx: SimContext, entity: EntityId): boolean {
   if (!casting || !Object.hasOwn(content.skills, casting.skillId)) return false;
   const skill = content.skills[casting.skillId];
   if (skill?.interruptible !== true) return false;
-  startCooldown(ctx, entity, skill);
+  startCooldown(ctx, entity, skill, casting.place);
   cancelCast(ctx, entity, 'interrupted');
   // Without it the creature would take its enemy for lost and go home.
   if (casting.resumeAttack !== null) {

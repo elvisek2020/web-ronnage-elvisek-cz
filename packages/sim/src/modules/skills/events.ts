@@ -84,6 +84,23 @@ declare module '../../core/events' {
       from: { x: number; z: number };
       to: { x: number; z: number };
     };
+    /**
+     * R3: the cooldowns of these buttons (places, never forms) changed without a use: they are over at once (`ready`, `dot.on_end`), or run in
+     * full after another answer or a newly learned button.
+     */
+    'skills.readied': {
+      entity: EntityId;
+      skillIds: string[];
+    };
+    /**
+     * R3: a skill of a branch reached one of the caster's people around it (a shield, a ward, a light); every pulse of a light says it again.
+     * Skills with `target: ally` have their friend in `skills.used`.
+     */
+    'skills.helped': {
+      src: EntityId;
+      dst: EntityId;
+      skillId: string;
+    };
     /** A level-up made skills known (`skillIds` in class order). */
     'skills.learned': {
       entity: EntityId;

@@ -3,6 +3,7 @@
  * how many phases there are. When which blow comes stays on the server. Pure, type-only imports, no I/O (vite.config.ts
  * imports it by path like guide.ts).
  */
+import type { BranchAnswer } from './branches';
 import type { Encounter, EncounterObjectModel } from './encounters';
 
 export interface EncounterGuide {
@@ -15,6 +16,9 @@ export interface EncounterGuide {
   object: { model: EncounterObjectModel; x: number; z: number; useRadiusM: number };
   /** In their order: `encounter_state.phase` 1 = the first one. */
   phases: { id: string; nameKey: string }[];
+  /** R3: the answer it lends (`encounter.lends`), and the quest after which it is free. */
+  lends?: BranchAnswer;
+  freeAfter?: string;
 }
 
 /** The encounters of the content for the client build, by id; empty without any. */
@@ -23,7 +27,7 @@ export function encounterGuideOf(
 ): EncounterGuide[] {
   return Object.values(encounters ?? {})
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .map(({ id, name_key, zone, mob, arena, object, phases }) => ({
+    .map(({ id, name_key, zone, mob, arena, object, phases, lends, free_after }) => ({
       id,
       nameKey: name_key,
       zone,
@@ -31,5 +35,7 @@ export function encounterGuideOf(
       arena: { ...arena.center, radius: arena.radius },
       object: { model: object.model, ...object.at, useRadiusM: object.use_radius_m },
       phases: phases.map((phase) => ({ id: phase.id, nameKey: phase.name_key })),
+      ...(lends === undefined ? {} : { lends }),
+      ...(free_after === undefined ? {} : { freeAfter: free_after }),
     }));
 }

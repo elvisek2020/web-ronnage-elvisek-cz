@@ -1,0 +1,10 @@
+# R3: the required keys of cs.answers-ui.yaml.
+ui.branch.stay: x
+ui.branch.go: x
+ui.branch.instead_of: x
+ui.branch.staff.title: x
+ui.branch.staff.intro: x
+ui.branch.staff.none: x
+ui.branch.staff.lent: x
+ui.branch.staff.lend: x
+ui.branch.staff.back: x

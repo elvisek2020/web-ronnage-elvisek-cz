@@ -1,8 +1,9 @@
 Pack: painted item and skill icons of RonnAge
 Author: RonnAge (own work of the project, not a download)
-Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2, the scarf of the folder r22 and the seven of the folder r24 on 2026-12-25; generated for this
+Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2, the scarf of the folder r22 and the seven of the folder r24 on 2026-12-25, the eleven of the folder r3 and the candle of r3-item on 2026-12-26; generated for this
   project with OpenArt (https://openart.ai/) on the project owner's account, then
-  cut out and scaled to 128 x 128 px PNG
+  cut out and scaled to 128 x 128 px PNG. The two of the folder fb26 (2026-12-26) were not generated: they are pictures of the project's own
+  models game/wear/shields/ninth_voice.glb and game/wear/staffs/ninth_voice_focus.glb, whose surfaces are cuts of paintings made as above
 License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
 Statement: These images were made for RonnAge and ship only as part of the game. They are not released
   under a public licence; only the project owner can decide otherwise.
@@ -14,6 +15,8 @@ Source files: not in the repository; folder/name and sha256 of every PNG are lis
 
 sha256: f8fe07ddebb884c75a92821411c5ea293cd51aa9ad10009ad65eb2fdf1b53193  add-i/basalt_shard.png
 sha256: dc08686b9f054f6aa180d6989138c826b60c4024bbdd2248f8dc69ac168fe11e  add-i/brine_crystal.png
+sha256: 945e7a83d9b50f191b0826158288bb0280e34401db04fd2b489332f4c6b99e3a  fb26/ninth_voice_focus.png
+sha256: 150e16e2ed3df7f2489fc94561e4be0d6425c713491a0e85cb4ed6e400611eb4  fb26/ninth_voice_shield.png
 sha256: f870ca723df3108bcf86d7c40c73ac1ef563af27e1acc3ee1ee362b577715ba4  icons/chain_spark.png
 sha256: 1dba2ec129cd8c70a1559bd793ce93ec31cd595efe83076481c532e4506d7c74  icons/charge.png
 sha256: 651b31ac9c6ef895aaa0b39725c0d198a9d32cc2743e87c866afa94be0768baf  icons/finisher.png
@@ -175,6 +178,18 @@ sha256: c225963f7ecebe2be8c56be6f799ba36968ac91d4be1bee97ac0bd9fc87c22de  r24/ke
 sha256: 62014865f24c867aba2230e61508631c04100ad29a710907aec709156321951d  r24/keeper_helm.png
 sha256: 11d304036fa102966f13925487071e03bbe801f1002b2e93bee7558eb941c39b  r24/keeper_leggings.png
 sha256: f534ea47f00ce2698fc2cc6e2698bcb5c09a7bdc2108a51360e5d171f018eeef  r24/keeper_robe.png
+sha256: 3f3e8dc1de85d7b0c7ddf0b80dd715ed04803f518f2ab33b406858fbf89edaf4  r3-item/candle_of_second_thoughts.png
+sha256: 6e65e61ad0ef364a539bbe8a23af18867d3252befc840196ccfaaafa0a57adbc  r3/all_in.png
+sha256: 5a683115a9f8b797a55506bd15c81ed348a8aeb2996c27db4a0e303134dffcd9  r3/brace.png
+sha256: f526be9d8e37224e98a1348820e2d296e9f4d012a3327669ab4637b0601fca9a  r3/come_here.png
+sha256: 665d99f96548f6413abf2d1f6c13679d55dd3edd3846e50b5fd655f1d2f526f8  r3/give_back.png
+sha256: 8734f86b1fe156b8338c30a9b6877070ca0704d5af542c7cb2751d5fbe493ac0  r3/lend_light.png
+sha256: 338a4094f0583a3f4d99db12b3c48cd4a524dfa85d3e2ef72d91ee4d22d5e156  r3/light_circle.png
+sha256: 44ff5d5dacce3afb63eddd1bf3b2d01255ce9a152f184a9d8f43aeb4152fcfe0  r3/lightning.png
+sha256: fc75cc73bbd001775426b907060c592f6ae7774fc1c75bcd969007c53e9c9e91  r3/open_wound.png
+sha256: bbcaf73df9dcc3c65962ef602c1200e0be92bd0d7a00e9ec2f42521583cbcf9f  r3/thrown_shield.png
+sha256: 9d8308c74a2a0dc0562a084360cd6ef250b52dc9f9aa52efcf3b69d07c9f6ff2  r3/ward_all.png
+sha256: 163ab589deee7401452477722864b9800834bacd007b29f35d07cfc2bd39befe  r3/write_again.png
 sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6  skills/_attack_cast.png
 sha256: c27f9d872443658ceb00dd635fa380b833373f0776151699baa8695fe016c906  skills/_attack_melee.png
 sha256: 320154257e72996ef02ed151de3344eb141b388a5964d1cb75848c7ae78f49a7  skills/_sit.png

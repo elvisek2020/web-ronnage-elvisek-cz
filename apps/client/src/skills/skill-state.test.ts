@@ -279,3 +279,22 @@ describe('predictedSpeedMps (steering prediction, §9.10)', () => {
     expect(predictedSpeedMps(5, 1.8, 1, true, 3)).toBeCloseTo(27);
   });
 });
+
+it('R3: tells which skills are ready again although they had to wait on', () => {
+  const skills = new SkillClientState(TEST_SKILL_CATALOG, 'class.warden');
+  const entry = (skillId: string, remainingMs: number) => ({
+    skillId,
+    remainingMs,
+    totalMs: 20_000,
+  });
+  const say = (nowMs: number, ...entries: ReturnType<typeof entry>[]) =>
+    skills.setCooldowns({ gcdMs: 0, gcdTotalMs: 0, entries }, nowMs);
+  expect(say(0, entry('skill.a', 20_000), entry('skill.b', 5000))).toEqual([]);
+  // Its time was over a moment later anyway.
+  expect(say(4800, entry('skill.a', 15_200))).toEqual([]);
+  // Used again, and one that still runs.
+  expect(say(5000, entry('skill.a', 20_000), entry('skill.b', 5000))).toEqual([]);
+  expect(say(6000, entry('skill.b', 4000))).toEqual(['skill.a']);
+  expect(say(7000)).toEqual(['skill.b']);
+  expect(say(8000)).toEqual([]);
+});

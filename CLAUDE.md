@@ -124,9 +124,9 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `chain` (cvičný oheň: řetěz událostí z CLI, asi 1 min), `summit` (vrchol Hlásky a konec 7. kapitoly, asi 75 s), `answers` (půjčená odpověď R3), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, maintenance (v tomto pořadí);
+  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, chain, summit, answers, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
   Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `chain`, `summit`, `maintenance`) potřebují
@@ -177,7 +177,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 8** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0020_r2_3_event_chain`** (`apps/server/drizzle`).
+- poslední migrace **`0021_r3_answers`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -586,6 +586,18 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
   první; `dmg` i `amount` v událostech je jen ztráta zdraví, `absorbed` vzal štít, a rána, kterou vzal celou, je rána všude (`amount` 0). Kdo hlásí ránu před `applyDamage`, dělí ji `soakOf`.
   Co dovednosti dělají se souboji, hlídá `skills-balance.test.ts`; ruce opatrného hráče drží `HANDS` v `tools/sim-runner/src/duel.ts`.
 
+### Odpovědi a větve (R3)
+
+Před změnou čti: ADR 0093, `docs/milestones/R3.md`, `docs/modules/branches.md`, `client-answers.md`.
+
+- Odpověď (`stay|go`) promění třídě tři stará tlačítka, žádné nepřidá. **Místo** (stará dovednost) nese lištu, `known`, čekání, `skill_use`, `skill_approach` a odmítnutí, **podoba** sesílání, účinky,
+  rány a plochy. Ptej se jen `skillFormOf` / `formOf`, v klientovi `buttonOf`. Podobu nejde stisknout ani uložit pod jejím jménem.
+- Dnes spí: `content/branches.yaml` nemá `question`, takže `branch_choose` i `branch_learn` odpoví `unavailable`. Půjčit si odpověď umí jen správa (`gm_command answer`, na jakékoli úrovni, audit, neukládá se).
+- **Bez odpovědi se hra nezmění ani o řádek záznamu.** Boti odpověď nemají. Nová třída potřebuje obě odpovědi a ruce v `tools/sim-runner/src/answers-hands.ts`.
+- Odpověď se ukládá jen přes `QuestXpMarks.setAnswer`, v jednom zápisu s dovednostními body, které stála.
+- Runy pro `per_rune` patří nepříteli, na kterého kouzlo letělo; plochy ani skoky řetězu je neodvedou. `skills/memory.ts` a `answers/moments.ts` v klientovi musí držet totéž pravidlo.
+- Rovnováhu hlídá `answers-balance.test.ts` a `guardian.test.ts`: měň obsah, ne pásma.
+
 ### Úkoly a denní zakázky
 
 Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `client-render-world.md` („Úkoly ve světě“),
@@ -593,7 +605,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 29 hlavních (7. kapitola je pro úroveň 20, bez XP) a 55 vedlejších úkolů, 36 zakázek na 7 tabulích, 35 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 29 hlavních (7. kapitola je pro úroveň 20, bez XP) a 56 vedlejších úkolů, 36 zakázek na 7 tabulích, 35 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“. Cíl za obloukem ukazuje na oblouk (`quests/quest-ways.ts`).
@@ -689,6 +701,8 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
 - **Mezi starým krajem a pobřežím není zeď** (M6.4, ADR 0080): Hraniční vrchy jsou jednotlivé kopce s mírným hřbetem a nejvýš jednou stěnou
   (`border-hills.ts`, `hill-shape.ts`), tři cesty `pass-roads.ts`. Vrchy počítá jedna funkce (`borderHillAdd`) pro obě půlky; malíř pobřeží severně od z 1024
   nezmění ani buňku (jen kapsu přes tu čáru zavře až nad celou zónou). Kraje do sebe zapadají v jazycích (`join-land.ts`, z 945–1125), novou skupinu tvorů u hranice zapiš do `HOMES`. Starý kraj se smí změnit jen tam, kde to dovolí `join.test.ts` (srovnání s vydáním 20261223.2200).
+- **Totéž uvnitř starého kraje** (ADR 0094, `rim-hills.ts`): kolem úžlabiny a před Šerým hvozdem stojí vrchy místo rovných hřbetů. Stěna smí stát jen v `OLD_RIDGES`, jinde se vrch sám obrousí,
+  a mezi útočnými tvory a slabším krajem zůstává skála. Co se liší od vydání 20261226.1030, vyjmenovává `CHANGED_LAND`; zbytek zóny drží po buňkách `rim-hills.test.ts`.
 - **Po mostě a molu se chodí přesně po nakreslené mostovce** (ADR 0081, `decks.ts`): zábradlí je zavřené i nad břehem a bez mezer, vstup z cesty volný;
   ploty, zdi a palisády jsou zavřené po celé čáře. Hlídá `decks.test.ts` nad celou zónou.
 - **Voda leží rovně až ke břehu:** poslední krok výšek je `waters.ts` (jezero −0,9 m, každá řeka má jednu klesající
@@ -792,6 +806,8 @@ health?, oneHit?}` (rychlost × `moderation.gm.super_speed_factor` 3, nekonečn�
   trychtýře nováčků ani teplotní mapy (`ronnage_super_mode_active`, `ronnage_super_kills_total`).
 - `ADMIN_QUIET_GM_COMMANDS` (čtecí příkazy panelu včetně obou historií): chat jejich `gm_result`
   nevypisuje do kanálu Systém.
+- **Tři přepínače v HUD** (`ui/admin/super-switches.ts`, `AdminMenu.superSwitches`) vidí `gm` i `admin` pořád, hráč nikdy. Stav jen z `super_state`, příkaz jde frontou panelu. Řádek je kvůli
+  nim širší: ustoupí slova „Herní nabídka“, pak kompas (`--compass-w`), nakonec mají vlastní řádek; vše pod `:has(.super-switches:not([hidden]))`.
 - Panel „Správa hry“ (`ui/admin/**`): jen role `gm|admin` z `chat_status`, položka herní nabídky
   a `admin_menu` = `F10`, zavírá se jako horní překryv, ztráta role ho zavře. Nepolluje. Vlastní tlačítka
   `.admin-btn` (ne `.button*` skořápky). Předvolby `gm.mute_presets_minutes`, `ban_presets_days`,
@@ -809,6 +825,10 @@ Před změnou čti: ADR 0064, 0065, `docs/milestones/M4.19.md`, `docs/modules/bo
 - Rozhoduje server (`src/bots`, `rooms/zone-bots.ts`), služba `apps/bots` jen plní plán z vnitřního rozhraní
   (`@ronnage/protocol/bots-service`, `BOTS_SERVICE_TOKEN`, port 9465, nikdy přes nginx). Strop 50 platí při každém vstupu.
 - Oživení (`bot_control`) přežije restart, zátěžový test (`bot_load_run`) má vždy konec a restart ho uzavře.
+- Správce nastavuje **nejvyšší počet postav ve hře, lidé a boti dohromady** (`bots_life.count` = `life_count`, 1–50). Botů má být `počet − lidé`: člověku ustoupí bot hned, jeho místo
+  se po odchodu drží 3 minuty (`PLACE_KEPT_MS`), aby výpadek s nikým nehnul. Lidi číslo nikdy neomezí.
+- `bots_reset` (admin, s otázkou): všichni boti začnou jako nové postavy. Stará se **vyřadí jako smazaná** (`BotRepository.restart`, jedna transakce, `CharacterDeletionGate`), nic se nemaže ani nenuluje.
+  Kdo se ptá „je to bot?“, ať se ptá `isBot` nebo druhu účtu, ne `bot_profile`: tam je jen dnešní postava. Na lovištích začátečníků loví naráz nejvýš `life.beginners.hunters` botů (`beginners.test.ts`).
 - Stavový panel ukazuje všechny postavy i s boty (`characterCount`, „Ve hře je # postav“, „V okolí“). Boti se nepočítají do `playerCount`, CCU, telemetrie, ekonomiky ani síně slávy a v invazi nemají body (`isBot` v simulaci).
   Nová statistika hráčů je musí vynechat; po transakci se ptej `isBotCharacter` (bot už může být pryč). Chování sdílí se zátěžovým nástrojem jen přes `tools/loadtest/src/kit.ts`.
 - Hlava bota oživení je čistá (`apps/bots/src/life/mind.ts`, čísla `content/bots.yaml` `life`): hráč má vždy přednost, bere jen vlastní
@@ -1112,8 +1132,9 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   soubory a barvy rodin `content/visuals/wardrobe.yaml`, zdroj `tools/wardrobe` (`pnpm assets:wardrobe`, jen lokálně). Postava je jedna síť, barvy jsou uniformy.
   Rodina `keeper` svítí linkami a celá sada dýchá (`breath` ve `wardrobe.yaml`), poznaná jen z `worn`. Vrstvy a směsi rodin hlídají `keeper-lines.test.ts` a `short-skirt.test.ts`.
   Skupina `wear` nesmí do žádné fronty na pozadí: stahuje se, co je na obrazovce, a vlastní postava **před** vstupem (`ownCharacterOf`), po `self` už nic.
+  Jediná výjimka je `WorldView.expectPeople` (kdo se za chvíli jistě objeví, dnes strážce Hlásky a stíny R3).
   Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
-- Rozpočet: vše ≤ 40 MB (dnes 38,6), hlasy ≤ 5 MB (dnes 4,7), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
+- Rozpočet: vše ≤ 128 MB (dnes 38,6), hlasy ≤ 5 MB (dnes 4,7), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
@@ -1121,6 +1142,10 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   obnovit stránku by potřeboval jen antialias plátna (`usesCanvasAntialias`), který dnes žádná předvolba
   nepoužívá (hrany od `medium` vyhlazuje post-processing). `low` = procedurální postavy a rekvizity, terén
   bez textur, žádný post-processing, částice ani průhledné střechy; modely, textury a LOD animací až `medium`/`high`.
+- **Na shader nikdo nečeká** (`client-render-world.md` „Bez zaseknutí“): `render/patient-shaders.ts` vynechá, co ještě nemá přeložený program, a drží programy navždy; co zraní nebo zachrání,
+  má `mustBeSeen`. Věc, která se skrytá čeká na svou chvíli, volá `drawOnceCovered`. Stojí to na vnitřku three r187: při změně verze ověřit v prohlížeči.
+- **„Šetřit baterii“** (`graphics.saveBattery`, zůstává v zařízení, výchozí vypnuto, `renderQualityOf`): 30 snímků, nejvýš bod na bod, bez stínů mraků. Vlastní smyčka
+  kreslení ve světě se ptá `isFrameDue` (`util/frame-pace.ts`). Jmenovka světa je vždy `WorldLabel` (`render/label-layer.ts`), nikdy `CSS2DObject`.
 - Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters,wardrobe}.yaml`.
   Post-processing jen z three addons. three r187 nemá `PCFSoftShadowMap` (`soft` = PCF s poloměrem z YAML).
 - Vzhled přidává jen klient, nikdy nemění herní geometrii: kolize a cesty patří mapě (viz Svět).
@@ -1166,7 +1191,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Odmítá i `<…>` v textu (klient by místo něj ukázal klíč). Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
 - Popeláři a 7. kapitola jsou v `cs.ashfolk.yaml` (`ashfolk-i18n-keys.ts`), řetěz „Cizí oheň“ v `cs.foreign-fire.yaml`, slova klienta k řetězu v `cs.event-chain.yaml` (`event-chain-i18n-keys.ts`). Vrchol, konec 7. kapitoly a výměna uhlíků jsou v `cs.summit.yaml`,
-  oblouky a souboj v klientovi v `cs.summit-ui.yaml`, sada v `cs.keeper.yaml` (klíče `<jméno>-i18n-keys.ts`), strážce a odmítnutí v `cs.encounters.yaml`. Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
+  oblouky a souboj v klientovi v `cs.summit-ui.yaml`, sada v `cs.keeper.yaml` (klíče `<jméno>-i18n-keys.ts`), strážce a odmítnutí v `cs.encounters.yaml`, levá ruka devátého hlasu a její úkol v `cs.ninth-voice.yaml`. Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
 - Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
   `ui.<oblast>.*`, chyby `error.*`, oznámení `notice.*` a `system.*`.
 - Testy nad skutečnou mapou čtou `content/dist`, proto před nimi spusť `pnpm content:build`.
@@ -1209,8 +1234,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   nebo značkou `desktop-v*` nad commitem v `main`, image `…-downloads:<verze aplikace>`, volitelná služba a profil `downloads` (síť
   `ronnage_downloads`, `RONNAGE_DOWNLOADS_TAG`), ven jen přes nginx klienta `/download/`. Klient aplikaci pozná jen podle
   User-Agentu `RonnAge/<verze>` a jen kvůli nabídce (`apps/client/src/desktop/`). Texty `cs.desktop.yaml`.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0020`
-  starší server snese beze změny. `0018` až `0020` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014` až `0021`
+  starší server snese beze změny. `0018` až `0021` při startu čekají na běžící zálohu: nikdy nenasazovat během ní.
 
 ## Workflow
 

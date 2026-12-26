@@ -121,3 +121,11 @@ skills:
   skill.kept_cinder: { lay: mark_warn, land: ash_land }
   skill.kept_stoke: { lay: bell, land: flame_rise }
   skill.kept_breath: { lay: flame_rise, land: flame_roar }
+  # R3: the forms of the branches with the sounds of the buttons they took, or of their nearest kin.
+  skill.brace: { gain: stance }
+  skill.give_back: { hit: sweep }
+  skill.thrown_shield: { hit: shield_knock }
+  skill.all_in: { gain: oath }
+  skill.light_circle: { lay: rune_shield }
+  skill.lend_light: { gain: rune_shield }
+  skill.lightning: { hit: chain }

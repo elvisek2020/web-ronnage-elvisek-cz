@@ -86,7 +86,7 @@ import { loggableError, type Logger } from '../logger';
 import type { Db } from './db';
 import { isUuid } from './pg-errors';
 import {
-  botProfile,
+  account,
   character,
   characterQuest,
   characterQuestDone,
@@ -862,10 +862,14 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
       );
       const moneyIn = sql<string>`coalesce(sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} > 0), 0)`;
       const moneyOut = sql<string>`coalesce(-sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} < 0), 0)`;
-      // M4.19 (ADR 0064): what the server's bots earn and spend says nothing about the players.
+      // M4.19 (ADR 0064): what the server's bots earn and spend says nothing about the players. By the account:
+      // the characters they had before they started again are in no slot any more.
       const ofBot = inArray(
         itemLedger.characterId,
-        db.select({ id: botProfile.characterId }).from(botProfile),
+        db
+          .select({ id: character.id })
+          .from(character)
+          .innerJoin(account, and(eq(account.id, character.accountId), eq(account.kind, 'bot'))),
       );
       const [botMoney] = await db
         .select({ in: moneyIn, out: moneyOut })

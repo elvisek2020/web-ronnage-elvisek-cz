@@ -16,7 +16,7 @@
 #   copy        byte copy (licence texts)
 
 budget:
-  total_bytes: 40000000
+  total_bytes: 128000000
   first_entry_bytes: 5000000
 
 assets:

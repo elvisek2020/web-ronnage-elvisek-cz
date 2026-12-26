@@ -62,6 +62,8 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
     for (const entity of world.query(QuestUse)) dropUnneededUse(ctx, entity);
   });
   bus.on('npc.talked', ({ entity }) => settleAll(ctx, entity));
+  // R3: the answer is given (or read from the database); a lent one is none.
+  bus.on('branches.changed', ({ entity }) => settleAll(ctx, entity));
   bus.on('inventory.committed', ({ mutation }) => turnInCommitted(ctx, mutation));
   bus.on('inventory.mutation_failed', ({ mutation, reason }) => {
     turnInFailed(ctx, mutation, reason);

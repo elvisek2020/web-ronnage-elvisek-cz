@@ -157,6 +157,24 @@ export const DamageJumpSchema = z.strictObject({
 });
 export type DamageJump = z.output<typeof DamageJumpSchema>;
 
+/** R3: longest look back of a skill at what happened before (s). */
+const Within = Positive.max(30);
+
+/** R3: adds what the own shield took in the last `within_s`, at most `cap`; what was given back once is not given back again. */
+export const PerAbsorbedSchema = z.strictObject({ within_s: Within, cap: Positive.max(1000) });
+export type PerAbsorbed = z.output<typeof PerAbsorbedSchema>;
+
+/**
+ * R3: harder by `share` for every **other** skill of the caster with magic damage that hit this enemy in the last `within_s`, at most `max`
+ * of them. A hit uses them up; a skill that hits somebody else in between begins to count anew.
+ */
+export const PerRuneSchema = z.strictObject({
+  within_s: Within,
+  share: z.number().gt(0).max(1),
+  max: PositiveInt.max(5),
+});
+export type PerRune = z.output<typeof PerRuneSchema>;
+
 /** Instant damage: `(power + atk × scaling) × K / (K + def)`, rolls like an auto-attack. */
 export const DamageEffectSchema = z.strictObject({
   kind: z.literal('damage'),
@@ -173,6 +191,9 @@ export const DamageEffectSchema = z.strictObject({
    * every class the same. No miss, no critical hit, a shield takes it first. Only marks of an encounter (content-build).
    */
   hp_share: z.number().gt(0).max(ENCOUNTER_LIMITS.maxHpShare).optional(),
+  /** R3 (skills of a branch). */
+  per_absorbed: PerAbsorbedSchema.optional(),
+  per_rune: PerRuneSchema.optional(),
 });
 
 /** Instant heal: `(power + matk × scaling) × variance` (`skillHealAmount`), never crits. */
@@ -222,6 +243,11 @@ export const DotEffectSchema = z.strictObject({
   scaling: Scaling,
   ticks: PositiveInt.max(30),
   interval_s: z.number().min(0.5).max(10),
+  /**
+   * R3: when the wounded one falls or is staggered while it lasts, these skills of the caster are ready at once (each wound once). Ids as in
+   * the effect `ready`.
+   */
+  on_end: z.strictObject({ ready: z.array(SkillId).min(1).max(4) }).optional(),
 });
 
 /** Heal over time: like `dot`, healing `power + matk × scaling` per tick (snapshotted). */
@@ -266,6 +292,10 @@ export const ShieldEffectSchema = z.strictObject({
   scaling: Scaling,
   stat: z.enum(['pdef', 'matk']),
   duration_s: Duration,
+  /** R3: for its people around it too. */
+  area: FriendlyAreaSchema.optional(),
+  /** R3: it takes a **whole** mark on the ground: whoever laid it staggers so long (under the guard of `stagger_immune_s`). */
+  holds: z.strictObject({ stagger_s: Positive.max(5) }).optional(),
 });
 
 /** R2.1: takes roots and slowness off, and with `immune_s` keeps new ones away that long. */
@@ -309,6 +339,33 @@ export const BlinkEffectSchema = z.strictObject({
 });
 
 /**
+ * R3: the cooldowns of these skills of the caster are over at once; `on` is ignored. The ids are the skills as the player reads them on the
+ * buttons (forms of a branch too), the engine clears the cooldown of their place; one the caster does not have now does nothing.
+ * `if_turned`: only when the `taunt` before it in the same skill turned at least so many.
+ */
+export const ReadyEffectSchema = z.strictObject({
+  kind: z.literal('ready'),
+  on: EffectOnSchema,
+  skills: z.array(SkillId).min(1).max(4),
+  if_turned: PositiveInt.max(10).optional(),
+});
+
+/** R3: every blow takes `takes` times as much from the caster (`vitals.setExposed`), marks and poison too. Only on oneself. */
+export const ExposedEffectSchema = z.strictObject({
+  kind: z.literal('exposed'),
+  on: EffectOnSchema,
+  takes: z.number().gt(1).max(2),
+  duration_s: Duration,
+});
+
+/** R3: gives mana back at once, a fixed number. */
+export const ManaEffectSchema = z.strictObject({
+  kind: z.literal('mana'),
+  on: EffectOnSchema,
+  power: PositiveInt.max(100),
+});
+
+/**
  * R2.2: the skill only works on a target with less than `hp_below` of its health (0..1), or with `or_staggered` on one that is
  * staggered. Else it is refused (`not_yet`) and costs nothing.
  */
@@ -331,6 +388,9 @@ export const SkillEffectSchema = z.discriminatedUnion('kind', [
   CleanseEffectSchema,
   DashEffectSchema,
   BlinkEffectSchema,
+  ReadyEffectSchema,
+  ExposedEffectSchema,
+  ManaEffectSchema,
 ]);
 export type SkillEffect = z.output<typeof SkillEffectSchema>;
 export type SkillEffectKind = SkillEffect['kind'];
@@ -349,6 +409,7 @@ export const FRIENDLY_EFFECT_KINDS: ReadonlySet<SkillEffectKind> = new Set([
   'hot',
   'shield',
   'cleanse',
+  'mana',
 ]);
 
 /** Longest cast time (s) and longest range (m) of a skill. */
@@ -373,6 +434,11 @@ export const SkillSchema = z
     /** Reach centre to centre (m) for `enemy`/`ally`; 0 for `self`. */
     range_m: NonNegative.max(SKILL_LIMITS.maxRangeM),
     target: SkillTargetSchema,
+    /**
+     * R3, only with `target: ally`: nobody is selected, it goes to whoever has the smallest share of health within `range_m`: living people in
+     * a fight, never a bot of the server; without anybody to the caster.
+     */
+    ally: z.literal('weakest').optional(),
     /** R2.1: the cast can be broken by an `interrupt` effect. Absent = it cannot. */
     interruptible: z.boolean().optional(),
     /** R2.1: the skill lands on a shape on the ground: every `on: target` effect hits all enemies inside. */
@@ -401,6 +467,12 @@ export const SkillSchema = z
     if (skill.only_if && skill.target !== 'enemy') {
       issue(['only_if'], 'only_if needs target: enemy');
     }
+    if (skill.ally !== undefined && skill.target !== 'ally') {
+      issue(['ally'], 'needs target: ally');
+    }
+    if (ground?.friends && skill.target !== 'self') {
+      issue(['ground', 'friends'], 'a light for friends lies around the caster: target self');
+    }
     if (ground && skill.cast_time_s > 0 === (ground.arm_s !== undefined)) {
       issue(['ground'], 'a mark needs either a warning (cast_time_s) or arm_s of a trap');
     }
@@ -426,7 +498,20 @@ export const SkillSchema = z
           issue(['effects', i, 'hp_share'], 'replaces power and scaling: both must be 0');
         }
       }
-      if ((effect.kind === 'buff' || effect.kind === 'hot') && effect.area) {
+      if (effect.kind === 'damage' && effect.per_rune && effect.school !== 'magic') {
+        issue(['effects', i, 'per_rune'], 'runes are magic');
+      }
+      if (effect.kind === 'exposed' && skill.target !== 'self') {
+        issue(['effects', i, 'kind'], 'exposed lands on the caster: target self');
+      }
+      if (effect.kind === 'ready' && effect.if_turned !== undefined) {
+        if (!skill.effects.slice(0, i).some(({ kind }) => kind === 'taunt'))
+          issue(['effects', i, 'if_turned'], 'counts the taunt that stands before it');
+      }
+      if (
+        (effect.kind === 'buff' || effect.kind === 'hot' || effect.kind === 'shield') &&
+        effect.area
+      ) {
         if (skill.target !== 'self' && effect.on !== 'self') {
           issue(['effects', i, 'area'], 'an area lies around the caster: target self or on: self');
         }
@@ -437,7 +522,14 @@ export const SkillSchema = z
     });
     skill.effects.forEach((effect, i) => {
       if (effect.kind === 'taunt' || effect.kind === 'dash' || effect.kind === 'blink') return;
+      if (effect.kind === 'ready' || effect.kind === 'exposed') return;
       if (effect.on === 'self') return;
+      if (ground?.friends) {
+        if (HOSTILE_EFFECT_KINDS.has(effect.kind)) {
+          issue(['effects', i, 'kind'], `${effect.kind} never lands on the friends in a light`);
+        }
+        return;
+      }
       if (ground) {
         if (FRIENDLY_EFFECT_KINDS.has(effect.kind)) {
           issue(['effects', i, 'kind'], `${effect.kind} never lands on the enemies in a mark`);

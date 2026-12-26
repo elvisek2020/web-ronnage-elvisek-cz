@@ -58,6 +58,32 @@ describe('where a quest goes on (M6.1)', () => {
     expect(store.targetOf('quest.hello', at(0, 0))).toBeNull();
   });
 
+  it('for a thing only contracts give, names and shows the person who has them', () => {
+    const [caps, board] = [TEST_QUESTS.quests[3]!, TEST_QUESTS.boards[0]!];
+    const [first, ...others] = board.contracts;
+    const items = [{ item: 'item.test_draught' as const, qty: 2 }];
+    const catalog: QuestCatalog = {
+      ...TEST_QUESTS,
+      boards: [
+        {
+          ...board,
+          contracts: [{ ...first!, rewards: { ...first!.rewards, items } }, ...others],
+        },
+      ],
+      hints: {
+        ...TEST_QUESTS.hints,
+        [caps.id]: { a: [{ shape: 'point', zone: 'zone.test', x: 20, z: 20 }] },
+      },
+    };
+    const { store, carry } = testStore({ catalog });
+    store.applyLog(logOf({ active: [entry(caps.id)] }));
+    const goal = store.targetOf(caps.id, at(0, 0));
+    expect(goal).toMatchObject({ x: 20, z: 20, label: 'npc.reeve.name', ready: false });
+    carry('item.test_draught', 3);
+    // Enough of them: the way back is the way to the one who wants them.
+    expect(store.targetOf(caps.id, at(0, 0))).toMatchObject({ x: 10, z: 10, ready: true });
+  });
+
   it('measures to the edge of an area', () => {
     const circle = { ...at(80, 40), area: { shape: 'circle', radius: 10 } } as const;
     expect(metresTo(circle, at(80, 60))).toBe(10);

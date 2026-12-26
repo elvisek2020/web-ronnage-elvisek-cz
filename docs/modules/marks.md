@@ -26,6 +26,7 @@ ní zůstane, [`hazards`](hazards.md), rozhodnutí sesílat [`ai`](ai.md). Kresl
 
 `at: target` (jen `circle`) = kde stojí cíl, když sesílání začne. `at: near` s `near_m` (R2.4, jen `ring` a jen v souboji `content/encounters`) = volné místo
 nejvýš tak daleko od cíle: střed kruhu je jediné bezpečné místo, `fairWarnMs` a `worstWayOutM` proto berou `nearM`. Tamtéž smí rána brát podíl zdraví (`damage.hp_share`).
+`friends: true` (R3): světlo pro vlastní lidi, nikoho nezasáhne, viz níže.
 
 Čisté funkce pro všechny (simulace, `content:check`, boti, klient):
 
@@ -111,6 +112,12 @@ Dovednost s `ground.pulses` a `every_s` (Zpěv kamenů). První rána je konec s
 nextMs}`; `landsMs` je poslední rána. `dueStrikes` vrátí ty, které mají právě udeřit, `strikeAgain` řekne, kdo v nich teď stojí, a po poslední ráně plochu ukončí (`over`).
 Neuhne, neskončí odchodem sesílatele, jen jeho smrtí nebo zmizením (`cancelled`). `limit` (`ground.max_targets`): z těch uvnitř jen cíl sesílání a ti, kdo už bojují, nejvýš tolik, nejblíž středu.
 Tvor takovou plochu mít nesmí (`content:check`): kdo z varování odejde, je z ní venku.
+
+## Světlo pro vlastní lidi (R3, `ground.friends`, jen dovednost větve)
+
+Táž plocha, která udeří víckrát, jen se `strikeAgain` i `landMark` ptají na přátele (`GroundMark.friends` = kolik jich nejvýš): sesílatel, když v ní stojí, a nejbližší živé postavy
+uvnitř, boti serveru až po hráčích. Nikdo nemusí bojovat, nikoho nezasáhne a tvorové o ní nevědí. `marks.ended.hit` = koho dosáhla. Zůstane, když sesílatel odejde; skončí jen s ním. Na drátě je to
+obyčejná `ground_mark` hráče, klient ji pozná podle `ground.friends` dovednosti v katalogu.
 
 ## Testy
 

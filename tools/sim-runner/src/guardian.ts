@@ -9,8 +9,10 @@ import {
   type Encounter,
   type Zone,
 } from '@ronnage/content-schema';
-import { insideMark } from '@ronnage/shared';
+import { insideMark, type AnswerNow } from '@ronnage/shared';
 import {
+  BRANCHES_COMMANDS,
+  type BranchLendPayload,
   burningOn,
   castingOf,
   COMBAT_COMMANDS,
@@ -40,8 +42,9 @@ import {
   type Simulation,
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
+import { holdsMark } from './answers-hands';
 import { ANSWER_MS, Dodger, hostileMarks } from './dodge';
-import { buttonsOf, HANDS, nextButton } from './duel';
+import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 import { createEncounterInvariants } from './encounter-invariants';
 import { createSkillInvariants } from './invariants';
@@ -64,6 +67,8 @@ export interface GuardianOptions {
   encounterId: string;
   classId: string;
   level: number;
+  /** R3: a lent answer, absent = the class as it is. */
+  answer?: AnswerNow;
   gear: GearTier['name'];
   seed: number;
   draughts: number;
@@ -72,6 +77,8 @@ export interface GuardianOptions {
    * comes near; gold casts he breaks a little more often (design §9.5).
    */
   dodge: number;
+  /** R3: the skill whose uses are counted (`GuardianFight.uses`). */
+  countsUses?: string;
   /** Looks on, for a table by hand. */
   watch?: (sim: Simulation, player: EntityId, guardian: EntityId) => void;
 }
@@ -92,6 +99,8 @@ export interface GuardianFight {
   /** Gold casts and how many he broke. */
   stokes: number;
   broken: number;
+  /** R3: how often he used `countsUses`. */
+  uses: number;
   /** Health taken by marks, by plain blows and by embers. */
   taken: { marks: number; blows: number; embers: number };
 }
@@ -117,7 +126,10 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
   registerEncounterNeed(world, () => true);
   const hand = HANDS[classId]!;
   const isMage = hand.distance > TOO_NEAR_M;
-  const buttons = buttonsOf(content, classId, level);
+  // R3: a fight that lends an answer counts before the own one.
+  const { lends } = encounter;
+  const answer = lends === undefined ? options.answer : { answer: lends, rank: 1 };
+  const buttons = buttonsOf(content, classId, level, undefined, answer);
   const tier = GEAR_TIERS.find(({ name }) => name === options.gear)!;
   const grid = navGridFor(content, zoneId);
   // Somewhere around the fire, another place with every seed.
@@ -157,6 +169,11 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
   const player = findPlayerEntity(world, 'hero')!;
   // He walked here from the portal.
   world.remove(player, HazardShelter);
+  if (options.answer) {
+    const lent: BranchLendPayload = { entity: player, ...options.answer };
+    sim.enqueue({ type: BRANCHES_COMMANDS.lend, actor: null, payload: lent });
+    sim.step();
+  }
   const payload = { id: encounter.id };
   sim.enqueue({ type: ENCOUNTERS_COMMANDS.start, actor: player, payload });
   const [started] = sim.step().commands;
@@ -172,7 +189,7 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
 
   const fight: GuardianFight = {
     ...{ result: 'time', seconds: 0, phase: 1, hpLeft: 0, guardianLeft: 1, drunk: 0, mpLeft: 0 },
-    ...{ marks: 0, marked: 0, stokes: 0, broken: 0 },
+    ...{ marks: 0, marked: 0, stokes: 0, broken: 0, uses: 0 },
     taken: { marks: 0, blows: 0, embers: 0 },
   };
   let isOver = false;
@@ -191,6 +208,9 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
     if (source !== target || result !== 'landed') return;
     fight.marks += 1;
     if (hit.includes(player)) fight.marked += 1;
+  });
+  sim.bus.on('skills.used', ({ entity, skillId }) => {
+    if (entity === player && skillId === options.countsUses) fight.uses += 1;
   });
   sim.bus.on('skills.hit', ({ dst, dmg }) => {
     if (dst === player) fight.taken.marks += dmg;
@@ -285,7 +305,7 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
     }
     const isBegun = encounterStateOf(sim, player)?.preludeMs === undefined;
     burntAtMs = burningOn(world, player) === null ? null : (burntAtMs ?? now);
-    if (!isBegun || dodger.act()) {
+    if (!isBegun || holdsMark(sim, player, buttons, dodger) || dodger.act()) {
       step();
       continue;
     }
@@ -353,7 +373,7 @@ export function guardianFight(options: GuardianOptions): GuardianFight {
       sim.enqueue({
         type: SKILLS_COMMANDS.use,
         actor: player,
-        payload: { skillId: button.skill, targetId },
+        payload: { skillId: pressedOf(button), targetId },
       });
     } else if (!isStriking && !waits) {
       isStriking = true;

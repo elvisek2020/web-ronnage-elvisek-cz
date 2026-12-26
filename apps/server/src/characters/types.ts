@@ -2,7 +2,17 @@
  * Character persistence contract (M1). FROZEN for the build phase: the HTTP writer implements
  * it (Drizzle + in-memory for tests), the zone room writer consumes it.
  */
+import type { Answer } from '@ronnage/protocol';
 import type { QuestRowKey } from './quests';
+
+/** R3 (ADR 0093): the stored answer of a character; `null` = none yet, and then the rank is 0. */
+export type CharacterAnswer = Answer;
+/** An answer with its learned buttons, as the two columns hold it. */
+export interface StoredAnswer {
+  readonly answer: CharacterAnswer;
+  /** 1 to 3. */
+  readonly rank: number;
+}
 
 /** One row of the `character` table in camelCase. */
 export interface CharacterRecord {
@@ -21,6 +31,9 @@ export interface CharacterRecord {
   readonly mp: number;
   readonly karma: number;
   readonly pkCount: number;
+  /** R3: the answer and its learned buttons (1 to 3, 0 without an answer). */
+  readonly answer: CharacterAnswer | null;
+  readonly answerRank: number;
   /**
    * M4.3: stored appearance (`slot -> option`); `{}` for characters created before M4.3. Resolve
    * with `resolveAppearance` (@ronnage/shared) before use: content may have changed since.
@@ -81,6 +94,11 @@ export interface CharacterStateUpdate {
   readonly level?: number;
   readonly xp?: number;
   readonly sp?: number;
+  /**
+   * R3 (docs/milestones/R3.md §4.4): the answer and its rank that belong to the `sp` of this update: points gone and button learned are one
+   * write. Absent = columns unchanged (nothing new since the last committed save).
+   */
+  readonly answered?: StoredAnswer;
   /** True when the character left the world (sets `last_seen_at`). */
   readonly leftWorld: boolean;
   /**

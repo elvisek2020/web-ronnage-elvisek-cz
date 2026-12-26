@@ -8,7 +8,12 @@ import {
   type RenderQuality,
 } from '../render/render-quality';
 import { isTablet } from '../desktop/client-system';
-import { DEFAULT_SETTINGS, QUALITY_PRESETS, type QualityPreset } from './settings-schema';
+import {
+  DEFAULT_SETTINGS,
+  QUALITY_PRESETS,
+  type ClientSettings,
+  type QualityPreset,
+} from './settings-schema';
 
 /** Preset → renderer values (spec §4.3 table; `high` = the renderer before M4.4). */
 export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQuality>>> =
@@ -56,6 +61,7 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       particleBudget: 0,
       weatherEffects: false,
       nightLightPool: 0,
+      maxFps: null,
     }),
     medium: Object.freeze({
       // M6.2 round 1: pixel ratio 1 (FXAA smooths the edges; the dynamic resolution of the
@@ -104,6 +110,7 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       particleBudget: 1500,
       weatherEffects: true,
       nightLightPool: 4,
+      maxFps: null,
     }),
     high: Object.freeze({ ...DEFAULT_RENDER_QUALITY }),
   });
@@ -119,6 +126,28 @@ export function firstQuality(client: { userAgent: string; maxTouchPoints: number
 
 export function qualityProfile(preset: QualityPreset): RenderQuality {
   return QUALITY_PROFILES[preset];
+}
+
+/** „Šetřit baterii“: pictures a second. Half of what the screen shows: the steps are even, and half of the work is gone. */
+export const SAVING_FPS = 30;
+
+/**
+ * What the renderer gets from the settings. „Šetřit baterii“ draws half as often, never finer than one point of the page (a tablet
+ * may otherwise get 1.25, `DynamicResolution.fit`) and without the shadows of clouds that move over the land: the three things that cost the most
+ * for the least one sees (docs/modules/client-shell.md).
+ */
+export function renderQualityOf({
+  quality,
+  saveBattery,
+}: ClientSettings['graphics']): RenderQuality {
+  const profile = qualityProfile(quality);
+  if (!saveBattery) return profile;
+  return {
+    ...profile,
+    maxFps: SAVING_FPS,
+    pixelRatioCap: Math.min(profile.pixelRatioCap, 1),
+    cloudShadows: false,
+  };
 }
 
 /** Next preset for the title screen's round toggle: low → medium → high → low. */

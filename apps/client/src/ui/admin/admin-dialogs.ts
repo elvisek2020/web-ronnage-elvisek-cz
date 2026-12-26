@@ -483,13 +483,21 @@ export function openUnbanDialog(context: DialogContext, target: DialogTarget): v
 /** M4.19: one question before a change that others feel. */
 export function openConfirmDialog(
   context: DialogContext,
-  question: { title: string; text: string; confirmLabel: string; confirm: () => void },
+  question: Pick<DialogSpec, 'title' | 'confirmLabel' | 'variant'> & {
+    /** Every line a paragraph of its own. */
+    text: string;
+    confirm: () => void;
+  },
 ): void {
   dialog(context, {
     title: question.title,
     testId: 'admin-confirm-dialog',
-    body: [el('p', { className: 'admin__muted', text: question.text })],
+    body: question.text
+      .trim()
+      .split('\n')
+      .map((text) => el('p', { className: 'admin__muted', text })),
     confirmLabel: question.confirmLabel,
+    ...(question.variant ? { variant: question.variant } : {}),
     confirm: () => {
       question.confirm();
       return true;

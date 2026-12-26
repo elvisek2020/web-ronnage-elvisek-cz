@@ -84,7 +84,7 @@ import {
   toGmBugReports,
   type BugInbox,
 } from '../../admin/admin-bugs';
-import { superResultText } from '../../admin/super-mode';
+import { superModeCommand, superResultText } from '../../admin/super-mode';
 import {
   maintenanceEntryState,
   maintenancePresetsOf,
@@ -172,6 +172,7 @@ import {
   withUnit,
 } from './admin-dom';
 import { createBotsTab } from './bots-tab';
+import { createSuperSwitches } from './super-switches';
 import { createSuperTab } from './super-tab';
 
 /** The part of a Colyseus room the panel listens to (`gm_who`, `gm_result`, M4.12 data). */
@@ -222,6 +223,8 @@ export interface AdminMenu {
   notice(notice: ServerNoticeMessage): void;
   /** M4.15: the test mode of the own character (`super_state`; all off in a new room). */
   setSuper(state: SuperStateMessage): void;
+  /** Its three switches for the top row of the HUD, hidden from whoever is not staff. */
+  readonly superSwitches: HTMLElement;
   /** Opens the panel (M4.15: on `tab`; an open panel switches to it). */
   open(tab?: AdminTab): void;
   close(): void;
@@ -302,6 +305,24 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
   let superState: SuperStateMessage = SUPER_STATE_OFF;
   let superTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // --- super mode in the HUD ------------------------------------------------------------------
+  const superSwitches = createSuperSwitches(t, options.catalog?.superSpeedFactor ?? null, (id) =>
+    command(superModeCommand(id, null, superState)),
+  );
+  /** The tab and the HUD show the same state. */
+  const renderSuper = () => {
+    view?.renderSuper();
+    superSwitches.render({
+      isStaff: isStaffRole(role),
+      state: superState,
+      isAsked: (id) => {
+        const asksIt = (payload: GmCommandPayload) =>
+          payload.cmd === 'super_mode' && payload[id] !== undefined;
+        return queue.some(asksIt) || pending.some(asksIt, now());
+      },
+    });
+  };
+
   // --- sending ------------------------------------------------------------------------------
 
   const pump = () => {
@@ -323,18 +344,18 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     if (destroyed || !isStaffRole(role)) return;
     queue.enqueue(payload);
     view?.showPending();
-    if (payload.cmd === 'super_mode') view?.renderSuper();
+    if (payload.cmd === 'super_mode') renderSuper();
     pump();
     if (payload.cmd.startsWith('bots_')) view?.renderBots();
   };
 
   /** M4.15: the switches unlock with the answer, or when the server never answered. */
   const superSent = () => {
-    view?.renderSuper();
+    renderSuper();
     if (superTimer) clearTimeout(superTimer);
     superTimer = setTimeout(() => {
       superTimer = null;
-      view?.renderSuper();
+      renderSuper();
     }, ADMIN_PENDING_TIMEOUT_MS + 50);
   };
 
@@ -345,7 +366,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     queue.drop('bots_watch');
     command({ cmd: 'bots_watch', on });
   };
-  const BOTS_CHANGES = ['bots_life', 'bots_load_start', 'bots_stop'] as const;
+  const BOTS_CHANGES = ['bots_life', 'bots_load_start', 'bots_stop', 'bots_reset'] as const;
   const botsBusy = () =>
     BOTS_CHANGES.some((cmd) => queue.has(cmd) || pending.waitingFor(cmd, now()));
 
@@ -433,7 +454,12 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       view?.renderBugs();
     }
     if (result.cmd === 'bug_report_mark' && !result.ok) advanceFrom = null;
-    if (result.cmd === 'super_mode') view?.renderSuper();
+    if (result.cmd === 'super_mode') {
+      renderSuper();
+      // With the panel closed a refusal would leave a button that does nothing.
+      if (!result.ok && !view)
+        options.announce?.(result.i18nKey, resultParams(result.params) ?? {}, false);
+    }
     if (result.cmd.startsWith('bots_')) view?.renderBots(result.ok && result.cmd === 'bots_life');
     if (isQuietCommand(result.cmd) && result.ok) view?.settle();
     else view?.showResult(text, result.ok);
@@ -537,7 +563,9 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       } else if (changed) {
         view?.setRole(next);
       }
+      renderSuper();
     },
+    superSwitches: superSwitches.element,
     setRoom(next) {
       if (next === room) return;
       room = next;
@@ -559,7 +587,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       view?.renderBugs();
       view?.renderAnnouncements();
       view?.renderMaintenance();
-      view?.renderSuper();
+      renderSuper();
       if (!next) return;
       const current = next;
       const listen = (type: string, handler: (payload: unknown) => void) =>
@@ -669,7 +697,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     },
     setSuper(state) {
       superState = state;
-      view?.renderSuper();
+      renderSuper();
     },
     open,
     close,
@@ -2030,6 +2058,14 @@ function buildPanel(context: PanelContext): PanelView {
         text: t('ui.admin.bots.load_players_warning', { count: players }),
         confirmLabel: t('ui.admin.bots.load_start'),
         confirm: start,
+      }),
+    confirmReset: (back, reset) =>
+      openConfirmDialog(dialogs, {
+        title: t('ui.admin.bots.reset_confirm'),
+        text: t('ui.admin.bots.reset_text', { back }),
+        confirmLabel: t('ui.admin.bots.reset_yes'),
+        variant: 'caution',
+        confirm: reset,
       }),
   });
   const renderBots = (lifeSaved = false) => {

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testBranchGuide } from '../answers/answers-fixture';
 import { setRenderCatalogForTests } from '../render/assets/catalog';
 import { catalogFixture } from '../render/figures/catalog-fixture';
 import type { FakeElement } from './admin/test-dom';
@@ -8,6 +9,7 @@ import {
   actionArt,
   ART_RETRY_MS,
   artAssetId,
+  hasSkillArt,
   itemArt,
   prefetchArt,
   resetArtForTests,
@@ -157,5 +159,29 @@ describe('slot states over a painted icon', () => {
     ]) {
       expect(classes(selector), selector).toBeGreaterThan(classes(disabled));
     }
+  });
+});
+
+describe('R3: pictures of the forms', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('without one of its own a form shows the picture of its button', () => {
+    vi.stubGlobal(
+      '__BRANCH_GUIDE__',
+      testBranchGuide('class.a', {
+        stay: [['skill.heavy_blow', 'skill.brace']],
+        go: [['skill.bare', 'skill.both']],
+      }),
+    );
+    resetArtForTests();
+    expect(hasSkillArt('skill.heavy_blow')).toBe(true);
+    expect(hasSkillArt('skill.brace')).toBe(false);
+    expect(srcOf(skillArt('skill.brace', 'stance'))).toContain('icons/skill/heavy_blow');
+    // The bar knows on which button it lies.
+    expect(srcOf(skillArt('skill.both', 'stance', '', 'skill.heavy_blow'))).toContain(
+      'icons/skill/heavy_blow',
+    );
+    expect(vectors(skillArt('skill.both', 'stance'))).toHaveLength(1);
+    expect(srcOf(skillArt('skill.both', 'stance'))).toBeUndefined();
   });
 });

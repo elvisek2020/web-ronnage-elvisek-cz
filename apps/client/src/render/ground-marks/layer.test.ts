@@ -378,3 +378,48 @@ describe('the layer of the marks', () => {
     layer.dispose();
   });
 });
+
+describe('R3: a light for its own people', () => {
+  it('has the colours of a lamp, whoever lit it, and lies under every attack', () => {
+    const scene = new Scene();
+    const marks = new GroundMarks();
+    const lamp = { fill: '#fff0cf', edge: '#fffdf2' };
+    const layer = new GroundMarksLayer({ scene }, LOOK, marks, {
+      classColor: () => '#00ff00',
+      lightOf: (skillId) => (skillId === 'skill.light' ? lamp : null),
+    });
+    const put = (id: number, over: Partial<GroundMarkMessage>) =>
+      marks.put(
+        {
+          ...{ id, source: 7, skillId: 'skill.light', side: 'player', x: 0, z: 0, heading: 0 },
+          ...{ shape: SHAPES[0]!, remainingMs: 12_000, totalMs: 12_000 },
+          ...over,
+        },
+        1000,
+        { roundTripMs: 0, selfId: 7 },
+      );
+    put(1, { pulses: { left: 6, everyMs: 2000, nextInMs: 0 } });
+    put(2, { side: 'mob', skillId: 'skill.a' });
+    put(3, { skillId: 'skill.trap', armedInMs: 0 });
+    // A creature never lights one for the players.
+    put(4, { side: 'mob' });
+    layer.update({ nowMs: 2000, heightAt: hill, self: { x: 0, z: 0 } });
+    const read = (id: number) => {
+      const mesh = scene.getObjectByName(`ground-mark:${id}`) as Mesh;
+      const { uniforms } = mesh.material as ShaderMaterial;
+      const fill = (uniforms.uFill!.value as { getHexString(): string }).getHexString();
+      const { uDanger, uFilled, uIsLight } = uniforms as Record<string, { value: number }>;
+      return {
+        ...{ fill, light: uIsLight!.value, danger: uDanger!.value, filled: uFilled!.value },
+        order: mesh.renderOrder,
+      };
+    };
+    const light = read(1);
+    expect(light).toMatchObject({ fill: 'fff0cf', light: 1, danger: 0, filled: 0.5 });
+    expect(read(2)).toMatchObject({ fill: 'ff0000', light: 0 });
+    expect(read(3)).toMatchObject({ fill: '00ff00', light: 0 });
+    expect(read(4)).toMatchObject({ fill: 'ff0000', light: 0 });
+    expect(light.order).toBeLessThan(read(2).order);
+    layer.dispose();
+  });
+});

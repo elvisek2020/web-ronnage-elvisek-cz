@@ -30,6 +30,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { StoredQuestProgress } from '../characters/quests';
+import type { CharacterAnswer } from '../characters/types';
 
 /** M4.19 (ADR 0064): who plays the characters of an account. */
 export type AccountKind = 'player' | 'bot';
@@ -197,6 +198,12 @@ export const character = pgTable(
      * with the bar.
      */
     skillsOffered: smallint('skills_offered').notNull().default(5),
+    /**
+     * R3 (ADR 0093, migration 0021_r3_answers): the answer to „Až se setmí, co uděláš?“ (`stay` | `go`, null = none yet) and how many of its
+     * buttons are learned. Written only by `saveState`, together with the skill points a button cost.
+     */
+    answer: text('answer').$type<CharacterAnswer>(),
+    answerRank: smallint('answer_rank').notNull().default(0),
     version: integer('version').notNull().default(1),
     /**
      * M4.11 (ADR 0042, migration 0013_m4_11_character_delete): soft delete. Null = live. A deleted
@@ -212,6 +219,12 @@ export const character = pgTable(
       .where(sql`${table.deletedAt} IS NULL`),
     index('character_account_id_idx').on(table.accountId),
     check('character_currency_ck', sql`${table.currency} >= 0`),
+    // R3: no rank without an answer, no answer without its first button.
+    check('character_answer_ck', sql`${table.answer} in ('stay', 'go')`),
+    check(
+      'character_answer_rank_ck',
+      sql`${table.answerRank} between 0 and 3 and (${table.answer} is null) = (${table.answerRank} = 0)`,
+    ),
   ],
 );
 

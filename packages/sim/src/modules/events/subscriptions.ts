@@ -1,4 +1,4 @@
-import type { EventBus, SimContext } from '../../core';
+import type { EntityId, EventBus, SimContext } from '../../core';
 import { isEndless } from '../vitals';
 import { EventMob } from './components';
 import { addPoints, characterOf } from './contribution';
@@ -11,7 +11,7 @@ import { flooredPoints, runsOf } from './state';
  * `vitals.damaged`, `vitals.died`, `vitals.healed`, `spawn.mob_killed`, `entity.destroyed`,
  * `presence.player_entered` / `player_left`, `inventory.committed` / `inventory.mutation_failed`.
  * M4.19: bots of the server never contribute (contribution.ts).
- * M4.16: `skills.used` of an `ally` skill on another fighting player = support.
+ * M4.16: `skills.used` of an `ally` skill on another fighting player = support. R3: so is `skills.helped` of a branch.
  */
 export function subscribeEvents(bus: EventBus, ctx: SimContext): void {
   const { world } = ctx;
@@ -77,22 +77,28 @@ export function subscribeEvents(bus: EventBus, ctx: SimContext): void {
 
   // M4.16: helping somebody who fights counts even when no health was lost (buffs, a strong group),
   // once per helper, patient and wave.
-  bus.on('skills.used', ({ entity, skillId, target }) => {
+  const support = (entity: EntityId, target: EntityId): void => {
+    if (entity === target) return;
+    const helper = characterOf(world, entity);
+    const patient = characterOf(world, target);
+    if (helper === undefined || patient === undefined) return;
     for (const run of runsOf(world)) {
       const points = run.plan.contribution.support_points ?? 0;
-      if (run.phase !== 'running' || points <= 0 || entity === target) continue;
-      const { skills } = ctx.content;
-      if (!Object.hasOwn(skills, skillId) || skills[skillId]?.target !== 'ally') return;
-      const helper = characterOf(world, entity);
-      const patient = characterOf(world, target);
-      if (helper === undefined || patient === undefined) return;
+      if (run.phase !== 'running' || points <= 0) continue;
       if (flooredPoints(run.points.get(patient) ?? 0) <= 0) continue;
       const key = `${waveNumber(run)}:${helper}:${patient}`;
       if (run.support.has(key)) continue;
       run.support.add(key);
       addPoints(ctx, run, entity, helper, points);
     }
+  };
+  bus.on('skills.used', ({ entity, skillId, target }) => {
+    const { skills } = ctx.content;
+    if (Object.hasOwn(skills, skillId) && skills[skillId]?.target === 'ally')
+      support(entity, target);
   });
+  // R3: a shield, a ward or a light around the helper takes the place of a skill on one friend, so it counts the same.
+  bus.on('skills.helped', ({ src, dst }) => support(src, dst));
 
   bus.on('spawn.mob_killed', ({ entity }) => {
     const info = world.exists(entity) ? world.get(entity, EventMob) : undefined;

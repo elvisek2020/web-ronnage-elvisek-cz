@@ -7,7 +7,7 @@
  * written through `textContent` only. Width and the three-line clamp are CSS (`.chat-bubble`).
  */
 import { Group, type Scene } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { WorldLabel } from './label-layer';
 import type { BubbleRef } from './nameplate-declutter';
 
 /** Shortest and longest time a bubble stays fully visible (s). */
@@ -44,7 +44,7 @@ export type BubbleAnchor = (
 ) => { x: number; y: number; z: number; top: number } | null;
 
 interface Bubble {
-  object: CSS2DObject;
+  object: WorldLabel;
   element: HTMLElement;
   /** Handed to the nameplate declutter every frame (one object per bubble). */
   ref: BubbleRef;
@@ -89,7 +89,7 @@ export class ChatBubbles {
     body.textContent = text;
     box.append(body);
     element.append(box);
-    const object = new CSS2DObject(element);
+    const object = new WorldLabel(element);
     object.center.set(0.5, 1);
     object.visible = false;
     this.group.add(object);

@@ -48,10 +48,11 @@ import { WorldView } from './render';
 import {
   createSettingsStore,
   firstQuality,
-  qualityProfile,
+  renderQualityOf,
   scaleDragPixels,
   scaleTiltPixels,
   scaleYawDirection,
+  type ClientSettings,
 } from './settings';
 import { createHud } from './ui';
 import { dropMapPins } from './ui/nav/nav-storage';
@@ -118,16 +119,23 @@ const hud = createHud(hudRoot, t, __APP_VERSION__, { uiSound: (sound) => audio.u
 
 let world: WorldView | null = null;
 try {
-  world = new WorldView(viewport, t, qualityProfile(settings.get().graphics.quality));
+  world = new WorldView(viewport, t, renderQualityOf(settings.get().graphics));
   bindWheelZoom(viewport, world.rig);
 } catch {
   hud.showError('error.webgl_unavailable');
 }
 
+/** „Šetřit baterii“ also ends what only decorates the page (hud.css, quest-marks.css). */
+function applySaving({ saveBattery }: ClientSettings['graphics']): void {
+  document.documentElement.classList.toggle('saves-battery', saveBattery);
+}
+applySaving(settings.get().graphics);
+
 // Every settings change applies at once (M4.4 §4).
 settings.subscribe((next) => {
   audio.setVolumes(next.audio);
-  world?.applyQuality(qualityProfile(next.graphics.quality));
+  world?.applyQuality(renderQualityOf(next.graphics));
+  applySaving(next.graphics);
   applyUiScale(next.interface.uiScale);
 });
 

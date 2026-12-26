@@ -9,9 +9,9 @@
  */
 import type { WorldGuideWaystone } from '@ronnage/content-schema';
 import type { Scene } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
 import { nameplateVisible } from '../util/targeting';
+import { WorldLabel } from './label-layer';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { DEFAULT_PROP_SIZE } from './props';
 import { PICK_IDS } from './pick-ids';
@@ -24,7 +24,7 @@ export const WAYSTONE_LABEL_Y_M = DEFAULT_PROP_SIZE.waystone.height + LABEL_GAP_
 
 interface StoneLabel {
   stone: WorldGuideWaystone;
-  label: CSS2DObject;
+  label: WorldLabel;
   element: HTMLElement;
   kind: HTMLElement;
   plate: OwnedNameplateRef;
@@ -99,7 +99,7 @@ export class WaystoneLabels {
     const element = document.createElement('div');
     element.className = 'nameplate nameplate--waystone';
     element.append(name, kind);
-    const label = new CSS2DObject(element);
+    const label = new WorldLabel(element);
     label.name = `waystone-label:${stone.id}`;
     // Bottom centre at the anchor, like the nameplates (the declutter assumes it).
     label.center.set(0.5, 1);

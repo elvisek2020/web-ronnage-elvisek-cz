@@ -11,6 +11,7 @@ const CLAIM_MS = 120_000;
 export class Commons {
   private readonly claims = new Map<number, { slot: number; untilMs: number }>();
   private readonly spots = new Map<number, Point>();
+  private readonly withBeginners = new Set<number>();
 
   /** The creature belongs to the bot until the fight ends; false = another bot was first. */
   claim(slot: number, creature: number, nowMs: number): boolean {
@@ -45,8 +46,21 @@ export class Commons {
     return count;
   }
 
+  /** The bot hunts (or is going to) where people start; false = `max` others do already. */
+  huntWithBeginners(slot: number, max: number): boolean {
+    if (!this.withBeginners.has(slot) && this.withBeginners.size >= max) return false;
+    this.withBeginners.add(slot);
+    return true;
+  }
+
+  /** It hunts no more, or somewhere else. */
+  leaveBeginners(slot: number): void {
+    this.withBeginners.delete(slot);
+  }
+
   leave(slot: number): void {
     this.release(slot);
+    this.leaveBeginners(slot);
     this.spots.delete(slot);
   }
 }

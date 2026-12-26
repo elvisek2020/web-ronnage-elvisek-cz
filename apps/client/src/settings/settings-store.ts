@@ -205,7 +205,10 @@ function isQualityPreset(value: unknown): value is QualityPreset {
 
 function salvageGraphics(value: unknown, firstQuality: QualityPreset): GraphicsSettings {
   const source = isRecord(value) ? value : {};
-  return { quality: isQualityPreset(source.quality) ? source.quality : firstQuality };
+  return {
+    quality: isQualityPreset(source.quality) ? source.quality : firstQuality,
+    saveBattery: salvageBoolean(source.saveBattery, DEFAULT_SETTINGS.graphics.saveBattery),
+  };
 }
 
 function salvageCamera(value: unknown): CameraSettings {
@@ -630,7 +633,10 @@ function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
 }
 
 function defaults(firstQuality: QualityPreset): ClientSettings {
-  return { ...structuredClone(DEFAULT_SETTINGS), graphics: { quality: firstQuality } };
+  return {
+    ...structuredClone(DEFAULT_SETTINGS),
+    graphics: { ...DEFAULT_SETTINGS.graphics, quality: firstQuality },
+  };
 }
 
 /**

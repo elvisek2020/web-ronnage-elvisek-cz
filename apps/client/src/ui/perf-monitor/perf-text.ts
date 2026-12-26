@@ -61,6 +61,7 @@ export function perfLines(snapshot: PerfSnapshot, staff: boolean, t: Translate):
     line('picture', render !== null, () => [
       ['ui.monitor.picture_value', { width: render?.width ?? 0, height: render?.height ?? 0 }],
       [`ui.settings.quality_${render?.quality ?? 'high'}`, {}],
+      ...(render?.maxFps ? [['ui.saving.monitor', {}] as const] : []),
     ]),
     line('around', around !== null, () => {
       const { bots = 0, ...rest } = around ?? {};

@@ -1,10 +1,14 @@
 import type { EntityId, EventBus, SimContext, World } from '../../core';
+import { placesBetween } from '../branches';
 import { MovePath } from '../movement';
 import { Faction, isAlive, registerFightSource } from '../vitals';
 import { knownSkillsOf } from './api';
 import { endApproach } from './approach';
-import { attackAfterCast, cancelCast } from './casts';
-import { Casting, SkillApproach } from './components';
+import { attackAfterCast, cancelCast, startCooldown } from './casts';
+import { Casting, SkillApproach, SkillCooldowns, SkillMemory } from './components';
+import { readySkills, skillAt } from './kit';
+import { msOf } from './math';
+import { rememberAbsorbed } from './memory';
 import { subscribeStepAside } from './step-aside';
 import { SKILLS_MODULE_ID } from './types';
 
@@ -47,7 +51,7 @@ function isCastOn(world: World, entity: EntityId): boolean {
  * Another accepted skill ends it in `useSkill`.
  */
 export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
-  const { world, content } = ctx;
+  const { world, content, clock } = ctx;
   registerFightSource(world, isCastOn);
   subscribeStepAside(bus, ctx);
 
@@ -121,6 +125,34 @@ export function subscribeSkills(bus: EventBus, ctx: SimContext): void {
   });
   bus.on('movement.teleported', dropWalk);
   bus.on('gm.teleported', dropWalk);
+
+  // R3: what makes a blow of a branch harder, a wound that gives its buttons back, and other buttons.
+  bus.on('vitals.damaged', ({ entity, absorbed }) => {
+    if (absorbed !== undefined) rememberAbsorbed(ctx, entity, absorbed);
+  });
+  bus.on('vitals.died', ({ entity }) => {
+    world.remove(entity, SkillMemory);
+  });
+  bus.on('effects.bearer_down', ({ source, skillId, index }) => {
+    const wound = content.skills[skillId]?.effects[index];
+    if (source === null || wound?.kind !== 'dot' || !wound.on_end) return;
+    readySkills(ctx, source, wound.on_end.ready);
+  });
+  bus.on('branches.changed', ({ entity, cause, before, now }) => {
+    const places = placesBetween(ctx, entity, before, now);
+    // The walk was for the skill that lay there.
+    if (places.includes(world.get(entity, SkillApproach)?.skillId ?? '')) dropWalk({ entity });
+    // A lent answer leaves the cooldown of the button as it is; an own one is no way around it.
+    if (places.length === 0 || (cause !== 'choose' && cause !== 'learn')) return;
+    for (const place of places) {
+      const skill = skillAt(ctx, entity, place);
+      const readyAtMs = world.get(entity, SkillCooldowns)?.bySkill[place]?.readyAtMs ?? 0;
+      // One that runs longer stays.
+      if (!skill || readyAtMs > clock.nowMs + msOf(skill.cooldown_s)) continue;
+      startCooldown(ctx, entity, skill, place);
+    }
+    bus.emit('skills.readied', { entity, skillIds: places });
+  });
 
   bus.on('vitals.damaged', ({ entity }) => {
     if (!content.balance.skills.interrupt_on_damage) return;

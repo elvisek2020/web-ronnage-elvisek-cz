@@ -18,14 +18,15 @@
  * shown, ten dots over them the other one. Whatever a slot does names the place on the whole bar.
  */
 import './styles/hotbar-items.css';
+import './styles/answers.css';
 import { HOTBAR_PAGE_SLOTS, type SkillCatalog, type SkillIcon } from '@ronnage/content-schema';
 import type { HotbarDraughtKind, HotbarEntry, SitStateMessage } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../i18n/translator';
 import { keyOfPlace, pageOfPlace, pagesOf, placeOf, type PageTurn } from '../skills/bar-pages';
-import { skillOf } from '../skills/catalog';
+import { buttonOf, skillOf, type FormOf } from '../skills/catalog';
 import { timerFraction, type Timer } from '../skills/skill-state';
 import { skillTooltipLines } from '../skills/skill-text';
-import { actionArt, itemArt, skillArt } from './art-icon';
+import { actionArt, hasSkillArt, itemArt, skillArt } from './art-icon';
 import { el } from './dom';
 import {
   draughtItemId,
@@ -89,6 +90,12 @@ export interface ActionSlotModel {
   skillIcon: SkillIcon | null;
   /** M7: the skill of a skill slot (full tooltip from the catalog), null otherwise. */
   skillId: string | null;
+  /** R3: what the button of `skillId` is with an answer (picture, name, numbers); absent = the skill itself. */
+  formId?: string;
+  /** R3: runes that make the blow of this button harder now, shown as that many points; absent = the button counts none. */
+  points?: number;
+  /** R3: it is another button now, or ready again before its time: lights up once. */
+  flash?: boolean;
   /** `aria-label` key (a skill slot: the skill's name key). */
   labelKey: string;
   /** Key shown in the corner (null = unbound or no action). */
@@ -147,6 +154,12 @@ export interface ActionBarState {
   pageKey?: string | null;
   /** R2.1: skills that have just come to the bar by themselves. */
   fresh?: readonly string[];
+  /** R3: what a button is with the own answer; absent = every button is its skill. */
+  formOf?: FormOf;
+  /** R3: buttons that light up once. */
+  flash?: readonly string[];
+  /** R3: points of the buttons that count runes, by the skill of the place. */
+  points?: Readonly<Record<string, number>>;
   /** Display key of `skill_book` (empty slot hint), null = unbound. */
   skillBookKey: string | null;
   catalog: SkillCatalog | null;
@@ -191,6 +204,7 @@ export type SkillBarContext = Partial<
     | 'approaching'
     | 'calls'
     | 'waits'
+    | 'points'
     | 'cooldowns'
     | 'gcd'
   >
@@ -293,7 +307,7 @@ function actionSlot(state: ActionBarState, index: number, id: 'attack' | 'sit'):
   };
 }
 
-function emptySlot(state: ActionBarState, index: number): ActionSlotModel {
+function emptySlot(state: Readonly<ActionBarState>, index: number): ActionSlotModel {
   return {
     ...NO_M7,
     index,
@@ -324,14 +338,20 @@ export function skillKnown(
   return state.known === null ? levelRequired <= state.level : state.known.includes(skillId);
 }
 
-function skillSlot(state: ActionBarState, index: number, skillId: string): ActionSlotModel {
-  const entry = skillOf(state.catalog, skillId);
+/** The button of a skill on its place of the bar, also for whoever shows the same button elsewhere (`touch/answer-button.ts`). */
+export function skillSlot(
+  state: Readonly<ActionBarState>,
+  index: number,
+  skillId: string,
+): ActionSlotModel {
+  // R3: `skillId` is the place: its key, its cooldown, what is sent and stored. The rest is asked of what lies there now.
+  const entry = buttonOf(state.catalog, skillId, state.formOf);
   if (!entry) return emptySlot(state, index);
   const locked = !skillKnown(state, skillId, entry.levelRequired);
   const noMana = !locked && state.mp !== null && state.mp < entry.mpCost;
   const noTarget = entry.target === 'enemy' && !state.attackable;
-  const castingOther = state.casting !== null && state.casting !== skillId;
-  const castingThis = state.casting === skillId;
+  const castingThis = state.casting === entry.id;
+  const castingOther = state.casting !== null && !castingThis;
   const approaching = state.approaching === skillId && !state.dead;
   const cooldown = state.cooldowns[skillId] ?? null;
   const gcd = state.gcd;
@@ -372,8 +392,18 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
     }
     if (noMana) tooltip.push({ key: 'ui.skills.slot_no_mana' });
   }
+  const changed = entry.id !== skillId;
+  if (changed)
+    tooltip.push({
+      key: 'ui.branch.instead_of',
+      keyParams: { name: skillOf(state.catalog, skillId)?.nameKey ?? '' },
+    });
   tooltip.push({ key: 'ui.skills.slot_clear_hint' });
+  const points = locked ? undefined : state.points?.[skillId];
   return {
+    ...(changed ? { formId: entry.id } : {}),
+    ...(points === undefined ? {} : { points }),
+    ...(state.flash?.includes(skillId) ? { flash: true } : {}),
     index,
     kind: 'skill',
     icon: null,
@@ -388,6 +418,7 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
     calls:
       !locked &&
       !state.dead &&
+      !castingThis &&
       sweep?.kind !== 'cooldown' &&
       state.calls?.includes(skillId) === true,
     waits: !locked && !state.dead && !noTarget && state.waits?.includes(skillId) === true,
@@ -492,6 +523,8 @@ export function slotTooltipText(
   t: Translate,
   /** Text of the key of the other page: a place on the second one is named with both. */
   pageKey: string | null = null,
+  /** False = the button lies nowhere one could take it from. */
+  onBar = true,
 ): string {
   const key =
     model.keyHint !== null && pageKey !== null && pageOfPlace(model.index - 1) > 0
@@ -504,13 +537,17 @@ export function slotTooltipText(
     return t(line.key, named);
   };
   const lines: string[] = [];
-  const entry = model.skillId === null ? undefined : skillOf(catalog, model.skillId);
+  const { formId } = model;
+  const entry =
+    model.skillId === null
+      ? undefined
+      : buttonOf(catalog, model.skillId, formId === undefined ? undefined : () => formId);
   if (entry) {
     const [name = '', ...details] = skillTooltipLines(entry, t);
     lines.push(key === null ? name : t('ui.skills.slot_skill_hint', { key, name }), ...details);
   }
   lines.push(...model.tooltip.map(translate));
-  if (model.kind !== 'empty') lines.push(t('ui.bar_drag.slot_hint')); // M4.16
+  if (onBar && model.kind !== 'empty') lines.push(t('ui.bar_drag.slot_hint')); // M4.16
   return lines.join('\n');
 }
 
@@ -546,6 +583,8 @@ interface SlotView {
   count: HTMLElement;
   /** M4.18: the star of „the best draught“. */
   best: HTMLElement;
+  /** R3: corner and points of a changed button, null until the first one. */
+  answer: HTMLElement | null;
   /** Its icon now, null = none. */
   art: HTMLElement | null;
 }
@@ -563,7 +602,8 @@ function setText(element: HTMLElement, text: string): void {
 function slotArt(model: ActionSlotModel): HTMLElement | null {
   const className = 'action-slot__icon';
   if (model.item) return itemArt(model.item.itemId, model.item.icon, className);
-  if (model.skillIcon && model.skillId) return skillArt(model.skillId, model.skillIcon, className);
+  if (model.skillIcon && model.skillId)
+    return skillArt(model.formId ?? model.skillId, model.skillIcon, className, model.skillId);
   if (model.kind === 'sit') return actionArt('sit', 'melee', className);
   if (model.kind === 'attack') {
     return actionArt('attack', model.icon === 'staff' ? 'cast' : 'melee', className);
@@ -579,6 +619,33 @@ function writeItemExtras(slot: HTMLElement, badge: HTMLElement, item: ItemSlotVi
   slot.classList.toggle('action-slot--none-left', item !== null && item.count === 0);
   if (item) slot.style.setProperty('--rarity-color', item.color);
   else slot.style.removeProperty('--rarity-color');
+}
+
+/** R3: the most points a button shows. */
+export const MOST_POINTS = 3;
+/**
+ * R3: a changed button has a gold corner as long as it has no picture of its own, and points for the runes it counts (`answers.css`). Nothing is
+ * made before the first answer. Returns what it made.
+ */
+export function writeAnswer(
+  button: HTMLElement,
+  mark: HTMLElement | null,
+  { formId, points }: Pick<ActionSlotModel, 'formId' | 'points'>,
+): HTMLElement | null {
+  if (mark === null && formId === undefined) return null;
+  const made =
+    mark ??
+    el(
+      'span',
+      { className: 'answer-mark', attrs: { 'aria-hidden': 'true' } },
+      ...Array.from({ length: MOST_POINTS }, () => el('i', { className: 'answer-mark__point' })),
+    );
+  if (mark === null) button.append(made);
+  made.hidden = formId === undefined;
+  setAttr(button, 'data-form', formId ?? null);
+  made.classList.toggle('answer-mark--corner', formId !== undefined && !hasSkillArt(formId));
+  setAttr(made, 'data-points', points === undefined ? null : String(points));
+  return made;
 }
 
 /** A click (and the right button) belongs to the press before it when it comes within this time (ms). */
@@ -694,6 +761,7 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
       lock,
       count: countBadge,
       best,
+      answer: null,
       art: null,
     });
   }
@@ -740,7 +808,7 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
 
   /** The picture of a place, built once for what lies there. */
   const artOf = (place: number, model: ActionSlotModel): HTMLElement | null => {
-    const key = model.item ? model.item.itemId : (model.skillId ?? model.icon ?? '');
+    const key = model.item?.itemId ?? model.formId ?? model.skillId ?? model.icon ?? '';
     const known = arts.get(place);
     if (known?.key === key) return known.art;
     const art = slotArt(model);
@@ -795,6 +863,8 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         slot.classList.toggle('action-slot--calls', model.calls === true);
         slot.classList.toggle('action-slot--waits', model.waits === true);
         slot.classList.toggle('action-slot--fresh', model.fresh === true);
+        slot.classList.toggle('action-slot--flash', model.flash === true);
+        view.answer = writeAnswer(slot, view.answer, model);
         setAttr(slot, 'aria-description', approaching ? t('ui.skill_approach.walking') : null);
         slot.classList.toggle('action-slot--locked', model.locked);
         view.lock.hidden = !model.locked;

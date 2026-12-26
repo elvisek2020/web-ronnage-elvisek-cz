@@ -560,7 +560,7 @@ Jen klient, protokol ani simulace se nemění.
   postavy (`CharacterFigure.height` odečítá pokles pózy). HUD ukazatel „Odpočíváš (regenerace
   ×3)“ zmizel.
 - Pořadí ve snímku: `WorldView.frame()` → WebGL render → háček `onLabels(camera, šířka, výška)`
-  ze `startRenderer` → `CSS2DRenderer.render`. Háček má kameru s maticemi aktuálního snímku.
+  ze `startRenderer` → `LabelLayer.render` (`render/label-layer.ts`, každá jmenovka světa je `WorldLabel`). Háček má kameru s maticemi aktuálního snímku.
 - `NameplateDeclutter` (`render/nameplate-declutter.ts`) promítne kotvu každé zobrazené jmenovky
   (`PlayerFigures.collectNameplates()`, `MobFigures.collectNameplates()`; mob skrytý vzdáleností
   `nameplateVisible` se neúčastní, jmenovka za kamerou také ne) na obdélník v pixelech vrstvy
@@ -591,7 +591,7 @@ Jen klient, protokol ani simulace se nemění.
   potřebovat stoupat. Složitost O(n log n) řazení + O(n² log n) v nejhorším případě, n je
   omezené AOI (desítky).
 - Posun se kreslí plynule (`easeShift`: nahoru rychlostí 22/s, zpět 9/s, pod 0,5 px skok)
-  vlastností CSS `translate` na prvku jmenovky (CSS2DRenderer vlastní `transform`, obě se
+  vlastností CSS `translate` na prvku jmenovky (`LabelLayer` vlastní `transform`, obě se
   skládají). Bublina dostane stejnou hodnotu jako jmenovka svého vlastníka, takže zůstává nad ní.
   Jmenovka, která z rozmístění vypadne (skrytá, mimo AOI), se vrátí na své místo.
 - Platí na všech úrovních kvality (`low` včetně), je levné a nemá vlastní nastavení; viditelnost
@@ -670,7 +670,7 @@ smazané, `RenderCatalog.packs` také.
 context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazovka varianta
   `side`, herní nabídka `center`).
 - **Záložky (M4.11, ADR 0043; obsah M4.15):** sloupec záložek vlevo – Grafika (tři karty kvality
-  s popisem, poznámka o obnovení stránky, celá obrazovka s návodem k instalaci, monitor výkonu), Zvuk (stav zvuku s tlačítkem, šest hlasitostí se
+  s popisem, poznámka o obnovení stránky, „Šetřit baterii“, celá obrazovka s návodem k instalaci, monitor výkonu), Zvuk (stav zvuku s tlačítkem, šest hlasitostí se
   ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy, skrytá přilba (M6.5)
   | klávesy oken jen ke čtení), Ovládání (pod prsty nejdřív karta „Prsty“, [client-touch.md](client-touch.md#texty), pak Vždy běžet, Automaticky sbírat kořist, Po zabití přejít na dalšího útočníka, Útok levým
   tlačítkem, Průvodce prvními kroky | Výchozí a Původní klávesy, tabulka kláves, pevné ovládání) a Kamera
@@ -760,6 +760,20 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   (`startCapture`, `captureKey`, `resolveConflict`) v `settings-model.ts`.
 - **Rozhraní:** posuvník velikosti rozhraní (projeví se po puštění, protože se zvětšuje i panel)
   a přepínače stavového panelu (M4.11, s nápovědou), kompasu, minimapy a otáčení minimapy. Přepínače jsou v `INTERFACE_TOGGLES` (`settings-model.ts`, volitelné `hintKey`).
+
+### Šetřit baterii
+
+Přepínač v záložce Grafika pod kvalitou (`graphics.saveBattery`, `data-testid=setting-saving`), výchozí vypnutý, zůstává v zařízení jako kvalita. Vypnutý nemění nic. Zapnutý
+(`renderQualityOf` v `settings/quality.ts`):
+
+- **30 snímků za sekundu** (`RenderQuality.maxFps` → `util/frame-pace.ts`): obraz, lišty, minimapa i atlas odpovídají na tatáž volání obrazovky, takže prohlížeč nemá mezi nimi co skládat. Kroky
+  jsou stejně dlouhé: na 60 Hz každé druhé volání, na 120 Hz každé čtvrté, s úsporným režimem iPadu (30 Hz) všechna. Rytmus se řídí skutečnými
+  voláními, protože obrazovka nemá přesně 60 Hz: s vlastními hodinami by se kroky každých pár vteřin rozešly. Kdo ve světě kreslí vlastní smyčkou, ptá se `isFrameDue(timestamp)`.
+- **nejvýš jeden bod obrazu na bod stránky** (tablet jinak smí 1,25, „Vysoká“ 1,5) a **bez stínů mraků**,
+- bez rozmazání pod panely HUD a bez houpání značek nad lidmi (`html.saves-battery`): nekonečná animace by držela stránku vzhůru i mezi snímky.
+
+Pohyb, předpověď kláves, plochy na zemi a boj se počítají z času, ne ze snímků, proto se nemění. `DynamicResolution` měří proti polovičnímu cíli: 30 snímků není
+pomalý obraz, takže se nezmenší ani nenabídne nižší kvalita; zmenší se až pod 25. „Monitor výkonu“ u obrazu píše „šetří baterii“. Text nikdy neslibuje hodiny.
 
 ## Zvuk
 

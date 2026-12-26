@@ -20,13 +20,16 @@ import {
   type BotsSyncRequest,
   type BotsSyncResponse,
 } from '@ronnage/protocol/bots-service';
+import { characterNameKey } from '@ronnage/shared';
 import type { AccessTokenService } from '../auth/types';
+import { CharacterDeletionGate } from '../characters/presence-gate';
+import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import { localParts } from '../events/schedule';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { BOT_PLAN_MODES } from '../metrics/bot-metrics';
 import { LoadGuard, PROCESS_METERS, type StepMeters, StepRecorder } from './load-recorder';
-import { hasWrittenName, newBotInput, writtenBotNames } from './roster';
+import { hasWrittenName, newBotCharacter, newBotInput, writtenBotNames } from './roster';
 import type {
   BotProfile,
   BotRepository,
@@ -55,10 +58,23 @@ export interface BotsDirectorDeps {
   readonly now: () => number;
   /** Tests: what a load test measures this process with. */
   readonly meters?: StepMeters;
+  /** Who is in the world, and who may not come in while its character is retired (ADR 0042). */
+  readonly gate?: CharacterDeletionGate;
+  /** The last save of a character that just left. */
+  readonly saves?: Pick<CharacterSaveBarrier, 'waitFor'>;
+  /** Tests: waiting without a real clock. */
+  readonly pause?: (ms: number) => Promise<void>;
 }
 
 /** After the clock or the admin lowered the life, the bots leave one by one; who is still here then, goes. */
 export const LEAVE_GRACE_MS = 5 * 60_000;
+/**
+ * A person who left keeps the place for this long, a bot gets it only then: who drops and comes back, or looks at
+ * another character, moves nobody. A place for a person who comes is made at once.
+ */
+export const PLACE_KEPT_MS = 3 * 60_000;
+/** The bots that start again must be out of the world, and their service must know; together under 10 s (the panel waits). */
+const RESET_WAIT = { stepMs: 100, steps: 60, saveMs: 2000 } as const;
 /** A load test ends when its character is out of the world for this long (a reload is shorter). */
 export const ANCHOR_AWAY_MS = 30_000;
 /** Shortest measurement of an unfinished step that is worth a row. */
@@ -116,6 +132,8 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
   const { repository, rules, metrics, now } = deps;
   const log = deps.logger.child({ component: 'bots' });
   const meters = deps.meters ?? PROCESS_METERS;
+  const gate = deps.gate ?? new CharacterDeletionGate();
+  const pause = deps.pause ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
 
   let life: BotsLifeWish = {
     on: false,
@@ -128,9 +146,13 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
   /** `startLoad` waits for the database; `cancelled` by a stop meanwhile. */
   let starting: { cancelled: boolean } | null = null;
   let stopped = false;
+  /** The bots are starting again (`reset`): nobody is wanted until it is done. */
+  let resetting = false;
 
   const bySlot = new Map<number, BotProfile>();
   const slots = new Map<string, number>();
+  /** Characters bots of this process had before they started again. */
+  const retired = new Set<string>();
   let service: {
     atMs: number;
     version: string;
@@ -138,6 +160,11 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
     joining: number;
   } | null = null;
   let view: ZoneBotsView | null = null;
+  /**
+   * The most people of the last `PLACE_KEPT_MS` as a staircase: every entry is higher than the next one, `atMs`
+   * = when there were last that many. The first one counts.
+   */
+  const crowd: { people: number; atMs: number }[] = [];
 
   /** Bots above the plan may stay until then (only after a gradual change). */
   let graceUntilMs = 0;
@@ -188,11 +215,25 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
 
   // --- the plan ------------------------------------------------------------------------------
 
+  function sawPeople(people: number, nowMs: number): void {
+    while ((crowd.at(-1)?.people ?? Infinity) <= people) crowd.pop();
+    crowd.push({ people, atMs: nowMs });
+  }
+
+  /** Places that belong to people: those who are here, and for a while those who were. */
+  function placesOfPeople(nowMs: number): number {
+    while (crowd.length > 1 && nowMs - (crowd[0]?.atMs ?? 0) >= PLACE_KEPT_MS) crowd.shift();
+    return crowd[0]?.people ?? 0;
+  }
+
+  /** People come first, the bots fill what is left of the wanted number. */
   const lifeCount = (nowMs: number): number =>
-    life.on && isAwake(life, nowMs, rules.timezone) ? life.count : 0;
+    life.on && isAwake(life, nowMs, rules.timezone)
+      ? Math.max(0, Math.min(BOTS_LIMITS.maxBots, life.count - placesOfPeople(nowMs)))
+      : 0;
 
   function currentPlan(nowMs: number): BotsPlan {
-    if (stopped) return OFF;
+    if (stopped || resetting) return OFF;
     const step = load?.steps[load.index];
     if (step) {
       const anchor = step.place === 'gathered' && view?.anchor ? { ...view.anchor } : null;
@@ -340,6 +381,12 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
     bySlot.set(profile.slot, profile);
     slots.set(profile.characterId, profile.slot);
   };
+  /** The slot has (or may have) another character now; the old one was a bot all the same. */
+  const forget = (profile: BotProfile): void => {
+    bySlot.delete(profile.slot);
+    slots.delete(profile.characterId);
+    retired.add(profile.characterId);
+  };
   /** Tries the written names in order; null = every one of them is taken. */
   async function renamed(profile: BotProfile): Promise<BotProfile | null> {
     for (const to of writtenBotNames(deps.content, rules.roster, profile.slot)) {
@@ -411,6 +458,53 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
     });
   }
 
+  // --- starting again ------------------------------------------------------------------------
+
+  /** Every bot is out of the world and saved, and the service was told that nobody is wanted. */
+  async function everybodyLeft(profiles: readonly BotProfile[], sinceMs: number): Promise<boolean> {
+    const isHere = () => profiles.some(({ characterId }) => gate.isPresent(characterId));
+    // A service that has not heard it would send them all back at once instead of one by one.
+    const isTold = () => service === null || serviceState(now()) !== 'ok' || service.atMs > sinceMs;
+    for (let step = 0; step < RESET_WAIT.steps && (isHere() || !isTold()); step++) {
+      await pause(RESET_WAIT.stepMs);
+    }
+    if (isHere()) return false;
+    const { saves } = deps;
+    if (saves) {
+      await Promise.all(
+        profiles.map(({ accountId }) => saves.waitFor(accountId, RESET_WAIT.saveMs)),
+      );
+    }
+    return true;
+  }
+
+  /** Null = somebody is (again) in the world, nothing was changed. */
+  async function restartAll(profiles: readonly BotProfile[]): Promise<BotProfile[] | null> {
+    const { content } = deps;
+    const marks: ((committed: boolean) => void)[] = [];
+    let done = false;
+    try {
+      const renewed = await repository.restart(
+        profiles.map((profile) => ({
+          profile,
+          character: newBotCharacter(content, rules.roster, profile.slot, {
+            name: profile.name,
+            nameKey: characterNameKey(profile.name),
+          }),
+        })),
+        (characterId) => {
+          const finish = gate.tryBeginDelete(characterId);
+          if (finish) marks.push(finish);
+          return finish !== null;
+        },
+      );
+      done = renewed !== null;
+      return renewed;
+    } finally {
+      for (const finish of marks) finish(done);
+    }
+  }
+
   /** Changes of the wish by staff in order: only the last one counts. */
   let wishes = 0;
   /** `setLife` calls that wait for the database. */
@@ -432,7 +526,7 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
       };
       await owe('start', read);
       settle(now());
-      log.info({ slots: bySlot.size, life: life.on, count: life.count }, 'bots: director ready');
+      log.info({ slots: bySlot.size, life: life.on, most: life.count }, 'bots: director ready');
     },
 
     async stop() {
@@ -504,11 +598,13 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
     },
 
     slotOf: (characterId) => slots.get(characterId) ?? null,
+    isBot: (characterId) => slots.has(characterId) || retired.has(characterId),
     anchor: () => load?.anchor ?? null,
 
     observe(next) {
       const nowMs = now();
       view = next;
+      sawPeople(next.players, nowMs);
       const run = load;
       if (run) {
         if (next.anchor) run.anchorSeenAtMs = nowMs;
@@ -571,6 +667,8 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
             : null,
         wanted: plan.count,
         joining: state === 'ok' ? (service?.joining ?? 0) : 0,
+        kept: Math.max(0, placesOfPeople(nowMs) - (view?.players ?? 0)),
+        resetting,
         errors: recentErrors(nowMs),
       };
     },
@@ -608,6 +706,7 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
     async startLoad({ count, minutes }, anchor, by): Promise<BotsChangeOutcome> {
       settle(now());
       if (load || starting) return { ok: false, reason: 'bots_load_running' };
+      if (resetting) return { ok: false, reason: 'bots_reset_running' };
       if (stopped || serviceState(now()) !== 'ok') {
         return { ok: false, reason: 'bots_service_offline' };
       }
@@ -690,6 +789,53 @@ export function createBotsDirector(deps: BotsDirectorDeps): BotsDirector {
       tell('plan');
       await ended;
       return { ok: true };
+    },
+
+    async reset() {
+      const sinceMs = now();
+      settle(sinceMs);
+      if (stopped) return { ok: false, reason: 'error' };
+      if (resetting) return { ok: false, reason: 'bots_reset_running' };
+      if (load || starting) return { ok: false, reason: 'bots_load_running' };
+      resetting = true;
+      graceUntilMs = 0;
+      fadeUntilMs = 0;
+      announce(sinceMs, false);
+      // „Nobody“ may have been said already, and somebody was still allowed to stay.
+      tell('plan');
+      try {
+        return await inCreations(async () => {
+          await readProfiles();
+          const profiles = [...bySlot.values()];
+          if (!(await everybodyLeft(profiles, sinceMs))) {
+            return { ok: false, reason: 'bots_reset_busy' } as const;
+          }
+          let renewed;
+          try {
+            renewed = await restartAll(profiles);
+          } catch (err) {
+            // The answer may have been lost after the change: only the database knows who they are now.
+            profiles.forEach(forget);
+            await readProfiles().catch(() => {});
+            throw err;
+          }
+          if (renewed === null) return { ok: false, reason: 'bots_reset_busy' } as const;
+          for (const profile of renewed) {
+            const old = bySlot.get(profile.slot);
+            if (old) forget(old);
+            remember(profile);
+          }
+          log.info({ count: renewed.length }, 'bots: everybody starts again');
+          return { ok: true, count: renewed.length } as const;
+        });
+      } catch (err) {
+        log.error({ err: loggableError(err) }, 'bots: they did not start again');
+        return { ok: false, reason: 'error' };
+      } finally {
+        resetting = false;
+        announce(now(), true);
+        tell('plan');
+      }
     },
 
     reports: (limit) => repository.reports(limit),

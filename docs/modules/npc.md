@@ -139,6 +139,7 @@ cestování, přesun správcem, smrt. Cesta ke kořisti a k NPC se navzájem nah
 - **Po kapitole 7 (R2.4):** `quest_done: quest.last_ember` dá sedmi lidem nový pozdrav (Ignác a Blanka `after`, Drahomíra, Hynek, Alžběta, Běla a Oldřich `ember`). Událost v okolí
   má před ním přednost jako dřív. Ignác má od přijetí úkolu vlastní sadu řádků (`open`): oblouk už nespí a uhlíky po dokončení k něčemu jsou. Dva řádky se stejnou otázkou
   a opačnou podmínkou (`quest_active` a `quest_done`) nahrazují „jinak“, které podmínky neumějí.
+  R3: podmínka `answer: stay | go` platí tomu, kdo tak sám odpověděl ([branches.md](branches.md)); půjčená odpověď se nepočítá.
 - Doba opakování při `busy` (1 s) je pravidlo protokolu, ne balanc (`APPROACH_RETRY_MS`).
 
 ## Testy

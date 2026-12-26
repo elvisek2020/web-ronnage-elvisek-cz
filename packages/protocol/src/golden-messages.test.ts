@@ -12,6 +12,8 @@ const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   auto_attack: true,
   blinked: true,
   block_list: true,
+  branch_rejected: true,
+  branch_state: true,
   cast: true,
   cast_end: true,
   chat_message: true,

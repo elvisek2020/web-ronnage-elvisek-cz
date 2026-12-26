@@ -142,7 +142,7 @@ export class ZoneBots implements SocialBots {
    * its bot left, when nothing in the sim knows it any more.
    */
   isBotCharacter(characterId: string): boolean {
-    return (this.deps.director?.slotOf(characterId) ?? null) !== null;
+    return this.deps.director?.isBot(characterId) ?? false;
   }
 
   /**
@@ -349,6 +349,11 @@ export class ZoneBots implements SocialBots {
       if (service.state !== 'ok') return { ok: false, reason: 'bots_service_offline' };
       if (!this.isInWorld(member)) return { ok: false, reason: 'bots_no_anchor' };
     }
+    if (payload.cmd === 'bots_reset') {
+      const { load, resetting } = director.status();
+      if (load) return { ok: false, reason: 'bots_load_running' };
+      if (resetting) return { ok: false, reason: 'bots_reset_running' };
+    }
     return { ok: true };
   }
 
@@ -387,6 +392,10 @@ export class ZoneBots implements SocialBots {
       }
       case 'bots_stop':
         return director.halt(payload.what, by);
+      case 'bots_reset': {
+        const outcome = await director.reset();
+        return outcome.ok ? { ok: true, params: { count: outcome.count } } : outcome;
+      }
     }
   }
 
@@ -445,6 +454,7 @@ export class ZoneBots implements SocialBots {
       enabled: director !== null,
       ...status,
       online: this.online,
+      people: this.host.players(),
       moving: this.movingOf(status),
       regions: this.regions.map((region) => ({ ...region })),
     };

@@ -6,13 +6,13 @@
  */
 import type { ZoneScene } from '@ronnage/content-schema';
 import type { Scene } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { totemsOf, type FameTotem } from '../fame/totems';
 import type { Translate } from '../i18n/translator';
 import { icon } from '../ui/icons';
 import '../ui/styles/npc-plate.css';
 import { nameplateVisible, type PickCandidate } from '../util/targeting';
 import { TOTEM_TOP_M } from './fame-totems';
+import { WorldLabel } from './label-layer';
 import { isPlateShown, type NameplateRef, type OwnedNameplateRef } from './nameplate-declutter';
 import { PICK_IDS } from './pick-ids';
 import type { LayerContext, LayerFrame, LayerPicks, WorldLayer } from './world-layer';
@@ -28,7 +28,7 @@ const PICK = { radius: 0.55, step: 0.85, parts: 4 } as const;
 
 interface Plate {
   readonly totem: FameTotem;
-  readonly label: CSS2DObject;
+  readonly label: WorldLabel;
   readonly element: HTMLElement;
   readonly head: HTMLElement;
   readonly keycap: HTMLElement;
@@ -203,7 +203,7 @@ export class TotemPlates implements WorldLayer {
       ),
     );
     element.setAttribute('data-testid', 'fame-totem');
-    const label = new CSS2DObject(element);
+    const label = new WorldLabel(element);
     label.name = `fame-totem:${totem.index}`;
     label.center.set(0.5, 1);
     label.visible = false;

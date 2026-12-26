@@ -14,9 +14,10 @@ import { InZone, navGridFor, Position } from '../spatial';
 import { mobTemplateOf } from '../spawn';
 import { CombatStats, Dead, Faction, Health, Mana } from '../vitals';
 import { endApproach, startApproach } from './approach';
-import { areaAim } from './area';
+import { areaAim, weakestFriend } from './area';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
 import { executeSkill, paySkill } from './execute';
+import { listedSkillsOf, skillAt } from './kit';
 import { distanceXZ, msOf } from './math';
 import {
   SKILLS_ERRORS,
@@ -28,7 +29,8 @@ import {
 /**
  * Skills `entity` can use now: a player's class `skills` with `level_required <= level`
  * (`progression.Level`, 1 when absent), in class order; a mob's template `skills` (no level
- * rule); empty for anything else or unknown classes. Unknown skill ids are skipped.
+ * rule); empty for anything else or unknown classes. Unknown skill ids are skipped. R3: the buttons (places), whatever an
+ * answer has made of them.
  */
 export function knownSkillsOf(
   ctx: Pick<SimContext, 'world' | 'content'>,
@@ -50,7 +52,7 @@ export function knownSkillsOf(
   return template ? template.skills.filter((id) => Object.hasOwn(content.skills, id)) : [];
 }
 
-/** Running cooldowns and GCD of `entity` relative to `nowMs` (empty snapshot when none). */
+/** Running cooldowns and GCD of `entity` relative to `nowMs` (empty snapshot when none), by button (R3: `place`). */
 export function cooldownsOf(world: World, entity: EntityId, nowMs: number): CooldownSnapshot {
   const cooldowns = world.exists(entity) ? world.get(entity, SkillCooldowns) : undefined;
   if (!cooldowns) return { gcdMs: 0, gcdTotalMs: 0, entries: [] };
@@ -110,17 +112,6 @@ export function restoreCooldowns(
   return true;
 }
 
-/** Skills listed for `entity` regardless of level: class `skills` / mob template `skills`. */
-function listedSkillsOf(ctx: Pick<SimContext, 'world' | 'content'>, entity: EntityId): string[] {
-  const { world, content } = ctx;
-  const player = world.get(entity, Player);
-  if (player) {
-    if (!Object.hasOwn(content.classes, player.classId)) return [];
-    return content.classes[player.classId]?.skills ?? [];
-  }
-  return mobTemplateOf(world, content, entity)?.skills ?? [];
-}
-
 const reject = (reason: string): CommandResult => ({ ok: false, reason });
 
 /**
@@ -128,12 +119,15 @@ const reject = (reason: string): CommandResult => ({ ok: false, reason });
  * the entity id or a reject reason.
  */
 function resolveTarget(
-  world: World,
+  ctx: SimContext,
   caster: EntityId,
   skill: Skill,
   targetId: EntityId | undefined,
 ): EntityId | string {
+  const { world } = ctx;
   if (skill.target === 'self') return caster;
+  // R3: whoever needs it most, whatever is selected.
+  if (skill.ally === 'weakest') return weakestFriend(ctx, caster, skill.range_m);
   if (skill.target === 'ally' && (targetId === undefined || targetId === caster)) return caster;
   if (targetId === undefined) return SKILLS_ERRORS.no_target;
   if (!Number.isInteger(targetId) || !world.exists(targetId)) return SKILLS_ERRORS.not_found;
@@ -170,10 +164,16 @@ function isWalkFor(walk: SkillApproach, skillId: string, target: EntityId): bool
  * very use runs already (in reach it only waits for the GCD, and pressing the key again must not end
  * it with `cooldown`).
  */
-function needsApproach(ctx: SimContext, caster: EntityId, skill: Skill, target: EntityId): boolean {
+function needsApproach(
+  ctx: SimContext,
+  caster: EntityId,
+  place: string,
+  skill: Skill,
+  target: EntityId,
+): boolean {
   const { world, content } = ctx;
   const walk = world.get(caster, SkillApproach);
-  if (walk && isWalkFor(walk, skill.id, target)) return true;
+  if (walk && isWalkFor(walk, place, target)) return true;
   const reach = skill.range_m + content.balance.skills.range_tolerance_m;
   return distanceXZ(world.require(caster, Position), world.require(target, Position)) > reach;
 }
@@ -232,6 +232,9 @@ export function targetRefusal(
  * the auto-attack and remember it for the resume, stop the path and steering, THEN add `Casting`
  * and emit `skills.cast_started`). Used by the `skills.use` command (players) and by `ai` (mobs:
  * no MP, no level rule).
+ *
+ * R3 (ADR 0093): `skillId` is the button (`place`): whether it is known and from which level, its cooldown and the walk into range belong to
+ * it. Everything else is asked of the skill it is now (`skillFormOf`), which casts, effects, blows and marks carry too.
  */
 export function useSkill(
   ctx: SimContext,
@@ -251,13 +254,14 @@ export function useSkill(
     return reject(SKILLS_ERRORS.invalid_actor);
   }
   // 2. skill of the class / template
-  const skill = Object.hasOwn(content.skills, skillId) ? content.skills[skillId] : undefined;
-  if (!skill || !(options.led || listedSkillsOf(ctx, caster).includes(skillId))) {
+  const button = Object.hasOwn(content.skills, skillId) ? content.skills[skillId] : undefined;
+  const skill = skillAt(ctx, caster, skillId);
+  if (!button || !skill || !(options.led || listedSkillsOf(ctx, caster).includes(skillId))) {
     return reject(SKILLS_ERRORS.unknown_skill);
   }
   const player = world.has(caster, Player);
   // 3. level (players)
-  if (player && (world.get(caster, Level)?.level ?? 1) < skill.level_required) {
+  if (player && (world.get(caster, Level)?.level ?? 1) < button.level_required) {
     return reject(SKILLS_ERRORS.level_too_low);
   }
   // 4. dead, 5. casting
@@ -268,8 +272,8 @@ export function useSkill(
   // M4.16: a player far from an enemy walks there first; GCD and MP are checked on arrival.
   const maxS = content.balance.skills.approach_max_s;
   if (options.approach === true && player && skill.target === 'enemy' && maxS !== undefined) {
-    const enemy = resolveTarget(world, caster, skill, options.targetId);
-    if (typeof enemy === 'number' && needsApproach(ctx, caster, skill, enemy)) {
+    const enemy = resolveTarget(ctx, caster, skill, options.targetId);
+    if (typeof enemy === 'number' && needsApproach(ctx, caster, skillId, skill, enemy)) {
       const readyAtMs = world.get(caster, SkillCooldowns)?.bySkill[skillId]?.readyAtMs ?? 0;
       if (readyAtMs > now) return reject(SKILLS_ERRORS.cooldown);
       if (!isRipe(world, skill, enemy)) return reject(SKILLS_ERRORS.not_yet);
@@ -283,7 +287,7 @@ export function useSkill(
     return reject(SKILLS_ERRORS.no_mana);
   }
   // 8. target
-  const target = resolveTarget(world, caster, skill, options.targetId);
+  const target = resolveTarget(ctx, caster, skill, options.targetId);
   if (typeof target === 'string') return reject(target);
   // 9. range
   const position = world.require(caster, Position);
@@ -319,11 +323,15 @@ export function useSkill(
   }
   const seq = options.seq ?? 0;
   const { ground } = skill;
+  const people = ground?.friends ? (ground.max_targets ?? Infinity) : undefined;
   const onGround = {
     ...(ground?.pulses === undefined || ground.every_s === undefined
       ? {}
       : { pulses: { count: ground.pulses, everyMs: msOf(ground.every_s) } }),
-    ...(ground?.max_targets === undefined ? {} : { limit: { most: ground.max_targets, target } }),
+    ...(ground?.max_targets === undefined || people !== undefined
+      ? {}
+      : { limit: { most: ground.max_targets, target } }),
+    ...(people === undefined ? {} : { friends: people }),
   };
   // The GCD starts now (also for casts).
   const gcdMs = msOf(content.balance.skills.gcd_s);
@@ -343,19 +351,19 @@ export function useSkill(
       if (!arrived) bus.emit('skills.approach_started', { entity: caster, skillId, target, seq });
     }
     if (aim && trap) {
-      paySkill(ctx, caster, skill, target, seq);
-      endTraps(ctx, caster, skillId);
+      paySkill(ctx, caster, skill, skillId, target, seq);
+      endTraps(ctx, caster, skill.id);
       layMark(ctx, {
         ...aim,
         source: caster,
-        skillId,
+        skillId: skill.id,
         warnMs: msOf(trap.arm_s ?? 0),
         waitMs: msOf(trap.wait_s ?? 0),
         leaves: trap.leaves,
         ...onGround,
       });
     } else {
-      executeSkill(ctx, caster, skill, target, seq);
+      executeSkill(ctx, caster, skill, skillId, target, seq);
       // R2.2: a `blink` ends the attack a walk had stopped too, or it would lead the character right back.
       const at = world.get(caster, Position);
       const away = at?.x !== position.x || at.z !== position.z;
@@ -381,13 +389,14 @@ export function useSkill(
     layMark(ctx, {
       ...aim,
       source: caster,
-      skillId,
+      skillId: skill.id,
       warnMs: castMs,
       leaves: skill.ground?.leaves,
       ...onGround,
     });
   world.add(caster, Casting, {
-    skillId,
+    skillId: skill.id,
+    place: skillId,
     target,
     startedMs: now,
     endsMs: now + castMs,
@@ -395,6 +404,6 @@ export function useSkill(
     resumeAttack,
     ...(mark == null ? {} : { mark }),
   });
-  bus.emit('skills.cast_started', { entity: caster, skillId, target, castMs, seq });
+  bus.emit('skills.cast_started', { entity: caster, skillId: skill.id, target, castMs, seq });
   return { ok: true };
 }

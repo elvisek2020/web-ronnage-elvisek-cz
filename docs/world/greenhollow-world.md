@@ -260,7 +260,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - vzácný **Bělohlavý jelen** (stag, 8)
 - **Atmosféra:** teplé zlaté světlo, lehký opar, pyl. Počasí převážně jasno, občas oblačno.
   Zvuk: ptáci a vítr v korunách.
-- **Na východním konci:** hřbet **Jelení hřbet** (x 560–576) s průsmykem **Smolná brána**
+- **Na východním konci:** vrchy se skalní stěnou k pasekám (x 550–590) a mezi nimi průsmyk **Smolná brána**
   (z 120–160), za kterým začíná hvozd. Průsmyk má ukazatel s rozsahem úrovní.
 
 ### 4.2 Vřesové návrší (5–8)
@@ -268,8 +268,8 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 - **Krajina:** fialový vřes, žlutá tráva, kamenné zídky, vítr.
 - **Místa:**
   - Cestovní kámen **Návrší** (200,312).
-  - v **Vyhlídka nad úžlabinou** (270,300): pahorek u styku hřbetů, odkud je přes Lipový práh
-    vidět zpět na Rozpadlou věž a vodopád.
+  - v **Vyhlídka nad úžlabinou** (270,300): pahorek nad jihovýchodním koutem úžlabiny, odkud je
+    vidět zpět na Rozpadlou věž a vodopád. Vyjde se na něj i přímo z úžlabiny.
 - **Tvorové:**
   - Vřesový norník (critter, pasivní, 5)
   - Vřesová zmije (snake, 6)
@@ -587,16 +587,17 @@ s klíčem `sign.<id>`):
 | Bystřina | 6–10 m | Bílá stužka (960,470) → soutěska na západ → jezero (628,460), kaskády                                              |
 | Mlžná    | 6–12 m | výtok z jezera (452,522) → (340,600) → (200,680) → (60,762) → západní okraj (0,790)                                |
 
-**Hřbety a průsmyky** (přebráno z konceptu postupu, šířka průsmyku aspoň 16 m):
+**Vrchy a průsmyky** (přebráno z konceptu postupu, šířka průsmyku aspoň 16 m; od ADR 0094 stojí místo tří rovných hřbetů jednotlivé vrchy se stěnou
+k nižší úrovni a volnou zemí mezi nimi):
 
-| Hřbet          | Poloha                                  | Průsmyky                                                                                                                     |
-| -------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Úžlabinský val | x 256–272, z 0–272                      | Lipová brána (z 112–152, hlavní), Lesní průsek (z 56–72)                                                                     |
-| Lipový práh    | z 256–272, x 0–272                      | Potoční soutěska (x 96–152)                                                                                                  |
-| Jelení hřbet   | x 560–576, z 0–300                      | Smolná brána (z 120–160)                                                                                                     |
-| Masivy Hřebene | 880–1008 × 330–450 a 900–1008 × 490–580 | žádný, Orlí římsa je římsa po úbočí                                                                                          |
-| Útes Hlásky    | 700–780 × 560–640                       | pěšky žádný; cesta vede kolem. Oblouk na západní patě (707, 600) od R2.2 spí a s úkolem Poslední uhlík (R2.4) vede na vrchol |
-| Okraj Kotle    | prstenec 40–60 m kolem (900,900)        | Kotelní průrva od SZ                                                                                                         |
+| Vrchy           | Poloha                                  | Průsmyky                                                                                                                     |
+| --------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Východ úžlabiny | x 256–285, z 0–250                      | Lipová brána (z 112–152, hlavní), Lesní průsek (z 56–72)                                                                     |
+| Jih úžlabiny    | z 256–285, x 0–215                      | Potoční soutěska (x 96–152)                                                                                                  |
+| Před hvozdem    | x 550–590, z 0–295                      | Smolná brána (z 120–160)                                                                                                     |
+| Masivy Hřebene  | 880–1008 × 330–450 a 900–1008 × 490–580 | žádný, Orlí římsa je římsa po úbočí                                                                                          |
+| Útes Hlásky     | 700–780 × 560–640                       | pěšky žádný; cesta vede kolem. Oblouk na západní patě (707, 600) od R2.2 spí a s úkolem Poslední uhlík (R2.4) vede na vrchol |
+| Okraj Kotle     | prstenec 40–60 m kolem (900,900)        | Kotelní průrva od SZ                                                                                                         |
 
 Content-build kontroluje dosažitelnost: ze spawnu musí jít dojít do každé oblasti, ke každému
 cestovnímu kameni, bodu oživení a mob area.
@@ -810,6 +811,10 @@ Rostislav (Sedlo), Drahomíra (U Hlásky) a od R2.3 Ignác (pod Hláskou, vždy 
 - Ignác říká dvě krátké věty a mezi nimi je díra. Blanka mluví o tom, co se jí vrátilo, i když to není hezké.
 - Havel a Ctibor jsou vojáci od řemesla. Drahomíra velí, nechválí nahlas a záleží jí na lidech. Oldřich počítá vozy.
 
+**Ruka, která poslouchá** (vedlejší, od úrovně 19 po kapitole 6, `ninth_voice.yaml`, `cs.ninth-voice.yaml`): palcát a hůl z posledního úkolu kapitoly 6 za kameny
+mluví, levá ruka má poslouchat. Alžběta schovává po Stavitelích zvonek obrácený dnem vzhůru (**Runa devátého hlasu**) a půlku zvonu (**Štít devátého hlasu**). Ožijí ozvěnou míst,
+kde hlas zazněl: Kamenný stůl, zvon Utopené kaple a nakonec maják. Každé povolání dostane svůj kus, nikdo ho neprodává a nic ho neztrácí.
+
 **Dopis bez adresy** (vedlejší, od úrovně 6, `cs.people.yaml`) je jediný úkol od člověka, který chodí: Bohouš nosí třetí týden dopis, na kterém je jen nakreslená
 „ovce“. Zdena pozná Johanin uzel na provázku a Johana přizná, že na obálce je Bohouš v běhu a dopis je jeho. Kdo úkol splnil, může se Bohouše zeptat na další poštu.
 
@@ -852,6 +857,7 @@ od úrovně 15, a dá se zahrát sám.
 - Drahomíra v řetězu **neví, kdo ti lidé jsou**: zjistí to až v kapitole 7 (úroveň 20), řetěz je od úrovně 15. Slovo „Popeláři“ říká vypravěč, Blanka a Ignác.
 - Prohra nic nebere: žádný obchod nezavře ani nezdraží. V „Dusnu“ stojí po dvojici vedle cest, nikdy na nich, a Blanka radí držet se na cestě.
 - **Tyrkysový uhlík** dávají jen Ignácovy zakázky: „Cizí oheň“ dva, „Ještě jedno poleno“ (strážce na Hlásce, R2.4) tři. Ignác je po kapitole 7 mění za výstroj posledního strážce.
+  Musí to říct každé místo, kam se hráč podívá: popis věci, shrnutí obou zakázek, nabídka, cíl i nápověda výměn a Ignácova odpověď. Kdo změní počty, změní i texty (hlídá `quests.test.ts`).
 - Řádky řetězu nemají nahrávku. Kdo je v rozhovoru poprvé, slyší vždy nejdřív jméno toho člověka.
 
 ## 11. Atmosféra a vykreslování (seznam wow podle dopadu)

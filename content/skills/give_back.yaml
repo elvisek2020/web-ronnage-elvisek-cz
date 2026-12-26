@@ -1,0 +1,19 @@
+# R3 (docs/milestones/R3.md §4): Hradba III, in the place of sweep. Gives back what the shield took.
+id: skill.give_back
+name_key: skill.give_back.name
+desc_key: skill.give_back.desc
+icon: sweep
+vfx: physical
+level_required: 20
+mp_cost: 6
+cooldown_s: 8
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - kind: damage
+    school: physical
+    power: 14
+    scaling: 0.9
+    area: { kind: circle, r: 3.5, max_targets: 4 }
+    per_absorbed: { within_s: 6, cap: 160 }

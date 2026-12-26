@@ -21,6 +21,7 @@ import {
   type Point,
 } from './index';
 import { GROUND_INDEX } from './canvas';
+import { blockedBeforeRimHills, forChangedCells } from './solid-testing';
 import { solidCells } from './south-solid';
 
 let generated: GeneratedMap;
@@ -175,8 +176,14 @@ describe('the old land around it', () => {
       ground[index] = GROUND_INDEX.rock;
     });
     for (const index of scatterFootprint(north, trunks[0]!)) blocked[index] = 0;
-    // The values of `NORTH_SHA256` (./north-frozen.test.ts) in R2.3.
-    expect(sha256(ground)).toBe('26596153ee6ac43eeda3d264fda2aa515536e6e0dff3e3a5500c319fe093bbf4');
+    // The hills round the valley and the bays of the mountains came later (./rim-hills.test.ts).
+    const land = blockedBeforeRimHills();
+    forChangedCells((index) => {
+      blocked[index] = land[index] as number;
+      ground[index] = 255;
+    });
+    // The values of `NORTH_SHA256` (./north-frozen.test.ts) in R2.3; the ground without the cells named above.
+    expect(sha256(ground)).toBe('d4c7207ec40fc423609818a73e65922309f8568b385470381b0de0111a2927bf');
     expect(sha256(blocked)).toBe(
       'f6faa0efdad4211d74687d23b39607761e74ea79ffc0eeaeedb1616ecbc87a1b',
     );

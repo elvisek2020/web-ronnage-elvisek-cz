@@ -39,6 +39,8 @@ export function toCharacterRecord(row: Character): CharacterRecord {
     mp: row.mp,
     karma: row.karma,
     pkCount: row.pkCount,
+    answer: row.answer,
+    answerRank: row.answerRank,
     appearance: row.appearance,
     version: row.version,
     createdAt: row.createdAt,
@@ -65,6 +67,10 @@ async function writeState(
       ...(update.level === undefined ? {} : { level: update.level }),
       ...(update.xp === undefined ? {} : { xp: update.xp }),
       ...(update.sp === undefined ? {} : { sp: update.sp }),
+      // R3: with the points a button cost, or not at all.
+      ...(update.answered
+        ? { answer: update.answered.answer, answerRank: update.answered.rank }
+        : {}),
       updatedAt: sql`now()`,
       ...(update.leftWorld ? { lastSeenAt: sql`now()` } : {}),
       version: sql`${character.version} + 1`,
@@ -72,6 +78,31 @@ async function writeState(
     .where(and(eq(character.id, update.characterId), eq(character.version, update.expectedVersion)))
     .returning({ version: character.version });
   return saved?.version;
+}
+
+/**
+ * The soft delete itself (ADR 0042), for `softDelete` and for the bots that start again (`BotRepository.restart`).
+ * The caller holds the locks of the account and of this living character.
+ */
+export async function retire(
+  tx: Pick<Db, 'update' | 'delete'>,
+  characterId: string,
+): Promise<Character> {
+  const [deleted] = await tx
+    .update(character)
+    .set({
+      deletedAt: sql`now()`,
+      updatedAt: sql`now()`,
+      version: sql`${character.version} + 1`,
+    })
+    .where(eq(character.id, characterId))
+    .returning();
+  if (!deleted) throw new Error('character soft delete updated no row');
+  // The bar and the settings (M4.16) have no history value; items, ledger, loot claims, audit and
+  // reports stay.
+  await tx.delete(characterHotbar).where(eq(characterHotbar.characterId, characterId));
+  await tx.delete(accountSetting).where(eq(accountSetting.characterId, characterId));
+  return deleted;
 }
 
 /** Drizzle implementation of CharacterRepository (docs/milestones/M1.md §4). */
@@ -224,21 +255,7 @@ export function createCharacterRepository(db: Db): CharacterRepository {
         const decision: DeleteDecision = decide(toCharacterRecord(row));
         if (decision !== 'ok') return { ok: false, reason: decision } as const;
 
-        const [deleted] = await tx
-          .update(character)
-          .set({
-            deletedAt: sql`now()`,
-            updatedAt: sql`now()`,
-            version: sql`${character.version} + 1`,
-          })
-          .where(eq(character.id, characterId))
-          .returning();
-        if (!deleted) throw new Error('character soft delete updated no row');
-        // The bar and the settings (M4.16) have no history value; items, ledger, loot claims, audit and
-        // reports stay.
-        await tx.delete(characterHotbar).where(eq(characterHotbar.characterId, characterId));
-        await tx.delete(accountSetting).where(eq(accountSetting.characterId, characterId));
-        return { ok: true, character: toCharacterRecord(deleted) } as const;
+        return { ok: true, character: toCharacterRecord(await retire(tx, characterId)) } as const;
       });
     },
   };

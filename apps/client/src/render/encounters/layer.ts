@@ -367,8 +367,14 @@ export class EncounterStage implements WorldLayer {
     this.hemShown = Math.min(Math.max(this.hemShown + (on ? step : -step), 0), 1);
     // The end is there at once, not after the hem has grown.
     if (calm) this.hemShown = Math.max(this.hemShown, surge);
+    // Whoever stands at a bowl that calls may begin at any moment: the hem lies there already, without a single flame.
+    const next = this.hemShown > 0 ? undefined : this.callingNear(self)?.guide.arena;
+    if (next && this.hem?.arena !== next) {
+      this.hem?.mesh?.dispose();
+      this.hem = { arena: next, mesh: null };
+    }
     if (!this.hem) return;
-    if (this.hemShown === 0) {
+    if (this.hemShown === 0 && !next) {
       if (this.hem.mesh) this.hem.mesh.mesh.visible = false;
       return;
     }
@@ -418,6 +424,15 @@ export class EncounterStage implements WorldLayer {
     this.glow.light.move(him.x, y, him.z);
   }
 
+  private callingNear(self: LayerFrame['self']): Bowl | undefined {
+    return this.bowls.find(
+      ({ guide: { object }, look }) =>
+        look === 'calling' &&
+        self !== null &&
+        Math.hypot(object.x - self.x, object.z - self.z) <= BOWL_LABEL_M,
+    );
+  }
+
   private callingAt(pickId: number): Bowl | undefined {
     const index = PICK_IDS.encounter.indexOf(pickId);
     return this.bowls.find((bowl) => bowl.index === index && bowl.look === 'calling');
@@ -441,13 +456,8 @@ export class EncounterStage implements WorldLayer {
   }
 
   private showPlate(self: LayerFrame['self'], keyText: () => string | null): void {
-    const calling = this.platesHidden ? [] : this.bowls.filter(({ look }) => look === 'calling');
     const under = this.hovered === null ? undefined : this.callingAt(this.hovered);
-    const metres = ({ guide: { object } }: Bowl) =>
-      self ? Math.hypot(object.x - self.x, object.z - self.z) : Infinity;
-    const best = calling.includes(under!)
-      ? under
-      : calling.find((bowl) => metres(bowl) <= BOWL_LABEL_M);
+    const best = this.platesHidden ? undefined : (under ?? this.callingNear(self));
     if (!best) return this.plate.hide();
     const { guide, index, y } = best;
     const key = this.options.atHand() === index ? keyText() : null;

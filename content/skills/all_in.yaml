@@ -1,0 +1,17 @@
+# R3 (docs/milestones/R3.md §4): Břit III (hamstring) and Blesk III (ward_rune). Harder for a while, and every blow hurts more.
+id: skill.all_in
+name_key: skill.all_in.name
+desc_key: skill.all_in.desc
+icon: strike
+vfx: physical
+level_required: 20
+mp_cost: 6
+cooldown_s: 45
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - kind: buff
+    modifiers: [{ stat: patk, factor: 1.2 }, { stat: matk, factor: 1.15 }]
+    duration_s: 8
+  - { kind: exposed, takes: 1.3, duration_s: 8 }

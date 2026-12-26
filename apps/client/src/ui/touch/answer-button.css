@@ -1,0 +1,113 @@
+/*
+ * R3 (ui/touch/answer-button.ts): the first button of the own answer, in the hollow left of „Stát“ and „Vzít“: 10 px from both, one arc of the
+ * thumb further than they are. Measured on 13″, 11″, mini and upright (docs/modules/client-touch.md); no other size of the group changes.
+ */
+.round--answer {
+  /* A small iPad with a big interface: the group stands beside the minimap already and the own character would be under this one, so it
+     leaves the page. */
+  right: calc(178 * var(--thumb) + 10000 * var(--grid-beside));
+  bottom: calc(58 * var(--thumb));
+}
+
+/* A long name grows to the left, on the right „Vzít“ begins. */
+.round--answer > .round__word {
+  right: 17%;
+  left: auto;
+  min-width: 83%;
+  text-align: center;
+  translate: 0;
+}
+
+/* It stands under a window that needs this place; the place on the bar works there. */
+.screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden]))
+  .touch-grid--answer {
+  display: none;
+}
+
+/* At a waystone the bar of the journey ends before this button too (touch/action-grid.css). */
+html.is-touch
+  .screen--world:has(.touch-grid--answer):has(.travel-panel:not([hidden])):not(
+    :has(.character-window:not([hidden]), .hud__skills:not([hidden]))
+  ) {
+  --channel-air: calc(var(--grid-right) + 256 * var(--thumb) + 12px);
+}
+
+.round__seconds {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: max(16px, calc(24 * var(--thumb)));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 5px rgb(0 0 0 / 90%);
+  pointer-events: none;
+}
+
+.round__sweep[hidden],
+.round__seconds[hidden] {
+  display: none;
+}
+
+/* A folded corner belongs to a square. */
+.round .answer-mark--corner::before {
+  display: none;
+}
+
+.round--answer[aria-disabled='true'] .round__art {
+  filter: saturate(0.6) brightness(0.68);
+}
+
+.round--answer.is-dry .round__art {
+  filter: saturate(0.4) brightness(0.7) hue-rotate(170deg);
+}
+
+/* It is cast now, or the character walks to its enemy. */
+.round--answer.is-on > .round__face {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    0 0 16px 3px rgb(255 226 150 / 80%),
+    0 4px 12px rgb(0 0 0 / 55%);
+}
+
+/* Its moment: the gold of the calls on the bar (styles/fights.css). */
+.round--answer.is-called::before {
+  position: absolute;
+  inset: -6px;
+  border: 4px solid var(--cast-gold);
+  border-radius: 50%;
+  box-shadow:
+    0 0 20px 5px rgb(255 201 60 / 80%),
+    inset 0 0 8px rgb(255 201 60 / 70%);
+  pointer-events: none;
+  content: '';
+}
+
+.round--answer.is-flash > .round__face {
+  box-shadow:
+    0 0 0 3px #fffbe8,
+    0 0 24px 9px rgb(255 236 176);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .round--answer.is-called::before {
+    animation: answer-calls 0.6s ease-in-out infinite alternate;
+  }
+
+  .round--answer.is-flash > .round__face {
+    animation: answer-flash 0.9s ease-out both;
+  }
+}
+
+@keyframes answer-calls {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    scale: 1.05;
+  }
+}

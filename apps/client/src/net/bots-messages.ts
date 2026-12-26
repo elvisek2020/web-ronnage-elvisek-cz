@@ -124,6 +124,10 @@ export function toGmBots(value: unknown): GmBotsMessage | null {
     wanted,
     online,
     joining,
+    // The server before 26 December 2026 does not say them.
+    people: isAmount(value.people) ? value.people : 0,
+    kept: isAmount(value.kept) ? value.kept : 0,
+    resetting: value.resetting === true,
     moving: toMoving(value.moving),
     errors,
     regions,

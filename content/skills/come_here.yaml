@@ -1,0 +1,16 @@
+# R3 (docs/milestones/R3.md §4): Hradba II, in the place of battle_cry. More of them, from farther away, and Opora is ready for the crowd.
+id: skill.come_here
+name_key: skill.come_here.name
+desc_key: skill.come_here.desc
+icon: shout
+vfx: guard
+level_required: 20
+mp_cost: 10
+cooldown_s: 12
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - { kind: taunt, radius_m: 10, max_targets: 6 }
+  - { kind: buff, modifiers: [{ stat: patk, factor: 1.15 }], duration_s: 8 }
+  - { kind: ready, skills: [skill.brace], if_turned: 3 }

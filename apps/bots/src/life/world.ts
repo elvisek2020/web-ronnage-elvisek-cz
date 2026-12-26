@@ -245,6 +245,18 @@ export class LifeWorld {
     return this.clickable.some((point) => distance(point, at) < this.rules.clear_m);
   }
 
+  /** Creatures of the first levels live here (`life.beginners`): people who start hunt them. */
+  isForBeginners(at: Point): boolean {
+    const highest = this.rules.beginners?.level ?? 0;
+    return this.grounds.some(
+      (ground) =>
+        ground.level !== null &&
+        ground.level <= highest &&
+        Math.abs(at.x - ground.x) <= ground.halfW &&
+        Math.abs(at.z - ground.z) <= ground.halfD,
+    );
+  }
+
   /** The invasion or the step of a chain reaches this place. */
   isInvaded(eventId: string, at: Point): boolean {
     const rect = this.invaded.get(eventId);

@@ -4,24 +4,24 @@
  * (`super_state`); while a command is on its way it is locked (`aria-disabled`, so the keyboard
  * focus stays on it).
  */
-import type { SuperStateMessage } from '@ronnage/protocol';
+import type { GmCommandPayload, SuperStateMessage } from '@ronnage/protocol';
 import {
   SUPER_SWITCHES,
   SUPER_SWITCH_NAMES,
   activeSuperSwitches,
   superModeCommand,
-  type SuperModeCommand,
   type SuperSwitch,
 } from '../../admin/super-mode';
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
 import { adminButton, adminSwitch, muted } from './admin-dom';
+import { makeSuperCards } from './super-cards';
 
 export interface SuperTabOptions {
   t: Translate;
   /** `AdminCatalog.superSpeedFactor` (text only; the server decides), null = unknown. */
   speedFactor: number | null;
-  command: (payload: SuperModeCommand) => void;
+  command: (payload: GmCommandPayload) => void;
 }
 
 export interface SuperTab {
@@ -72,6 +72,7 @@ export function createSuperTab(options: SuperTabOptions): SuperTab {
         { className: 'admin-super__switches' },
         ...[...switches.values()].map((entry) => entry.element),
       ),
+      ...makeSuperCards({ command: options.command }), // R3
     ),
     render(next, busy) {
       shown = next;

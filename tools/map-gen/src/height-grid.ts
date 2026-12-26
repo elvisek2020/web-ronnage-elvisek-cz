@@ -155,22 +155,50 @@ export function marshPoolNoise(seed: number, x: number, z: number): number {
 export const MARSH_POOL_WATER = 0.64;
 export const MARSH_POOL_RIM = 0.6;
 
-/** Width of the world rim band at a point of an edge (M6.2 §3.3 step 5). */
-export function rimWidth(edge: 'n' | 'e' | 'w', along: number, seed: number): number {
+/** The rim is nowhere thinner than this (m): nobody stands at the edge of the world. */
+const RIM_LEAST_M = 5;
+/** Stretches of the edges that keep their rim: Orlí římsa, the cliff of Bílá stužka, the south from the outflow of the Mlžná on. */
+const RIM_KEPT: Readonly<Record<'n' | 'e' | 'w', readonly (readonly [number, number])[]>> = {
+  n: [],
+  e: [
+    [310, 390],
+    [436, 504],
+    [844, Infinity],
+  ],
+  w: [[740, Infinity]],
+};
+
+/** Width of the world rim band at a point of an edge (M6.2 §3.3 step 5); `whole` = without its bays. */
+export function rimWidth(
+  edge: 'n' | 'e' | 'w',
+  along: number,
+  seed: number,
+  whole = false,
+): number {
   const noise = valueNoise(hashInts(seed, 71, edge.charCodeAt(0)), along, 0, 90);
   let width = RIM.minWidth + (RIM.maxWidth - RIM.minWidth) * noise;
   if (edge === 'e' && along > 326 && along < 374) width = Math.min(width, 15); // Orlí římsa
   if (edge === 'e' && along > 446 && along < 494) width = 30; // Bílá stužka cliff
   if (edge === 'w' && along > 856 && along < 936) width = Math.min(width, 22); // Liščí doupě
-  return width;
+  // Bays (only ever inwards: no open ground closes), so its foot is no line. It starts thin where the valley ends.
+  let bays = 1;
+  for (const [from, to] of RIM_KEPT[edge])
+    bays = Math.min(bays, smoothstep(Math.max(from - along, along - to) / 30));
+  if (whole || bays === 0) return width;
+  const n = (k: number, scale: number) =>
+    valueNoise(hashInts(seed, 74 + k, edge.charCodeAt(0)), along, 0, scale);
+  const bay = 0.85 * smoothstep((n(0, 44) - 0.34) / 0.42);
+  const thin = RIM_LEAST_M + (width - RIM_LEAST_M) * (1 - bay) * (0.55 + 0.45 * n(1, 13));
+  const start = edge === 'e' ? 1 : lerp(0.3, 1, smoothstep((along - 256) / 60));
+  return Math.min(width, lerp(width, thin, bays) * start);
 }
 
 /** Which world edges have a rim at (x, z) (the valley window has none) and the band distance. */
-export function rimDepth(x: number, z: number, seed: number): number {
+export function rimDepth(x: number, z: number, seed: number, whole = false): number {
   // Returns how deep inside the rim band the point lies (> 0 inside, ≤ 0 outside the band).
   let depth = -Infinity;
   const consider = (edge: 'n' | 'e' | 'w', d: number, along: number) => {
-    depth = Math.max(depth, rimWidth(edge, along, seed) - d);
+    depth = Math.max(depth, rimWidth(edge, along, seed, whole) - d);
   };
   if (x >= VALLEY.x1) consider('n', z, x);
   if (z >= VALLEY.z1) consider('w', x, z);

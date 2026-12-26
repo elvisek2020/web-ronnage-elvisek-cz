@@ -216,16 +216,25 @@ Zkušební režim **vlastní postavy** pro `gm` i `admin` ([M4.15.md](../milesto
 pohyb (násobek z `AdminCatalog.superSpeedFactor`), nekonečné zdraví a mana, moby zabije jedna rána.
 
 - Soubory: `admin/super-mode.ts` (čistá pravidla: přepínače, příkaz, přepnutí všeho),
-  `ui/admin/super-tab.ts` (karta), `ui/super-badge.ts` a `styles/super-badge.css` (odznak),
+  `ui/admin/super-tab.ts` (karta), `ui/admin/super-switches.ts` a `super-switches.css` (přepínače v HUD),
   `net/super-messages.ts` (kontrola `super_state`), `adminSwitch` v `admin-dom.ts`.
 - Přepínač (`role="switch"`) ukazuje jen to, co naposledy řekl server (`super_state`, aplikace ho předá
   přes `AdminMenu.setSuper`); sám se nepřepne. Od kliknutí do odpovědi `gm_result` (nejdéle 10 s) je
   zamčený přes `aria-disabled`, aby neztratil fokus. „Vypnout vše“ je aktivní, jen když něco běží.
 - Výsledek v hlavičce řekne jen změněný přepínač („Jedna rána: zapnuto“, `superResultText`), do chatu se
   nepíše nic. Celý stav vypíše chat jen po `/gm super`.
-- **Odznak „SUPER“** (fialovo-zlatý, `data-testid="hud-super"`) stojí v řádku herní nabídky za
-  tlačítkem zvuku, jen když je něco zapnuté: ikona za každý přepínač, názvy v tooltipu. Kliknutí otevře
-  tuto kartu. V novém roomu a po ztrátě role je hned pryč.
+- **Tři přepínače v HUD** (`AdminMenu.superSwitches`, `data-testid="hud-super"`) stojí v řádku herní nabídky za tlačítkem zvuku: rychlost, zdraví
+  a mana, jedna rána. Správce je vidí **pořád**, i když je všechno vypnuté; hráč nemá ani mezeru a se ztrátou role zmizí. Jedno ťuknutí přepne jednu schopnost
+  toutéž frontou příkazů jako karta, zapnuté je jen to, co řekl server (`super_state`). Do odpovědi čeká jen ten přepínač, na který se ťuklo, ostatní dva jdou
+  stisknout hned. Zapnutý má plnou ikonu a pod ní svítící čárku, vypnutý jen obrys (nejde tedy jen o barvu), k tomu `aria-pressed`. Popisek (`title`, pro prsty podržení) řekne nejdřív, co přepínač dělá, a pak jak na tom je. Zvýraznění pod
+  myší pro prsty neplatí: Safari ho nechá na posledním ťuknutém a vypnutý by vypadal skoro jako zapnutý. Odmítnutí při zavřeném okně řekne
+  oznámení. Na kartu „Super režim“ se chodí přes „Správu hry“.
+- **Místo vedle kompasu:** řádek je s přepínači delší než 204 px, které kompas nechává volné. Ustupuje se v tomhle pořadí: slova „Herní nabídka“ (zůstane ikona), šířka
+  kompasu (`--compass-w`, nejmíň 160 px) a nakonec dostanou přepínače vlastní řádek (`--switches-under`, stavový panel se posune). Všechno je pod `:has(.super-switches:not([hidden]))`,
+  u hráče se proto nezmění ani bod.
+- **„Půjčená odpověď“ (R3, `ui/admin/answer-card.ts`)** pod přepínači: obě větve povolání vlastní postavy a u každé I, II, III (kolik tlačítek), „Vrátit“ vedle stavu. Jedno ťuknutí = jeden
+  `gm_command answer`; svítí to, co server řekl naposled (`ANSWERS.state()`), nic optimistického. Povolání bez větví kartu nemá. Prsty: cíle 44 px, i záložky panelu a „Zavřít“. V chatu žádný příkaz není.
+  Kartu přidává funkce `answers` přes `addSuperCard` (`ui/admin/super-cards.ts`): panel staví `app.ts` a funkce nezná.
 - Totéž v chatu: `/gm super …` ([client-chat.md](client-chat.md)). Rychlost vstupuje do predikce
   ([client-steer.md](client-steer.md)).
 
@@ -303,20 +312,21 @@ Soubory: `admin/admin-bots.ts` (čistá pravidla), `ui/admin/bots-tab.ts` a `bot
 - **Běžící zátěžový test se sleduje až do konce, i se zavřeným oknem** (správce při něm hraje): konec oznámí hláška ve světě
   (`ui.admin.bots.load_ended`, 9 s), v otevřeném okně řádek výsledku, a vždy zůstane i řádek v chatu na kartě Systém. Když zpráva o testu nepřijde do pěti stavů, sledování skončí.
 - Server bez `BOTS_SERVICE_TOKEN` (`enabled: false`): jen věta, jak boty zapnout.
-- **Nahoře** stav služby, „Má být / Ve hře / Na cestě“, chyby za 10 minut a „Odvolat všechny boty“ (`bots_stop all`).
-  Oživení se plní po jednom (50 botů asi 19 minut): „Na cestě“ proto počítá všechny, kdo ještě chybí, a karta říká, za jak dlouho budou
-  všichni ve hře nebo pryč (`gm_bots.moving`, odhad serveru).
-- **Zátěžový test:** počet (2–50) a délka (5–60 minut, předvolených 15). „Spustit test“ a „Zastavit test“ stojí na stejném místě
-  v řádku nadpisu, takže jsou vidět na každé obrazovce. Bez služby je spuštění vypnuté. Hrají-li i jiní (`players`, podle
-  `state.playerCount` bez botů), panel se nejdřív zeptá. Za běhu ukazuje kroky a zbývající čas. `bots_stop` předbíhá frontu příkazů.
-- **Oživení:** jedno přání posílané vždy celé (`bots_life`): počet, denní doba, kraje (nic vybraného = podle úrovně bota),
-  automatický konec. Co správce rozepsal (`LifeDraft`), nové stavy nepřepíšou; po uložení se formulář řídí serverem. Konec, který
-  už běží, se při uložení jiné změny posílá jako zbývající čas (`keep`). „Vypnout“ nechá boty odejít po jednom.
-  Mezi testy je dole **Poslední výsledek** s tlačítkem „Zobrazit čísla“.
-- **Poslední testy:** nad tabulkou věta, jestli server stíhal a s jakou rezervou (`reportVerdict`: podle p99 nejtěžšího kroku; do 50 %
-  velká rezerva, do 80 % stíhal, do 100 % jen tak tak), je i v kopírovaném textu. Sloupce vysvětluje „Co čísla znamenají“ a popisek hlavičky.
-  Tabulka kroků (nejnovější otevřená). Tick od 80 % svého času je jantarový, přes něj červený. „Zkopírovat jako
-  text“ dá hlavičku a řádky s tabulátory (vloží se do tabulkového procesoru), beze jmen.
+- **Nahoře to, co se děje teď:** věta „Ve hře 3 lidé a 27 botů“, pod ní za každou postavu jeden dílek (člověk zlatý a vyšší, bot, kdo teprve přijde jen obrysem, volné místo tečkou) a
+  proč je to tak (`storyOf`: přicházejí, odcházejí, je plno, místo se drží pro člověka, který odešel, mimo dobu, test, začínají znovu). Když služba botů
+  neodpovídá, je to jako první výrazně nad tím.
+- **Jediné číslo: „Nejvíc postav ve hře“** (lidé a boti dohromady, 1–50; `bots_life.count`, [bots.md](bots.md#lidé-mají-přednost)): − a +, pole a volby 10 až 50 na jedno ťuknutí. „Kdy a kde“ (denní doba,
+  automatický konec, kraje; nic vybraného = podle úrovně bota) je složené a na jednom řádku říká, co platí. Přání se posílá vždy celé
+  tlačítkem „Pustit boty do hry“, za běhu „Uložit změny“. Co správce rozepsal (`LifeDraft`), nové stavy nepřepíšou; po uložení se formulář řídí
+  serverem. Konec, který už běží, se při uložení jiné změny posílá jako zbývající čas (`keep`). „Poslat boty domů“ je nechá odejít po jednom.
+- **Jednou za čas:** „Začít znovu…“ (`bots_reset`, vždy s otázkou, co se stane a kdy se boti vrátí, `backOf`; [bots.md](bots.md#začít-znovu)) a „Odvolat hned“ (`bots_stop all`).
+- **Zátěžový test je složený dole.** Počet (2–50) a délka (5–60 minut, předvolených 15); „Spustit test“ a „Zastavit test“ stojí na stejném místě. Bez služby je
+  spuštění vypnuté. Hrají-li i jiní (`players`, podle `state.playerCount` bez botů), panel se nejdřív zeptá. Když test začne, karta se sama rozbalí a ukazuje kroky a zbývající čas;
+  krok je i v jejím složeném řádku. `bots_stop` předbíhá frontu příkazů.
+- **Z hotových testů jen poslední:** věta, jestli server stíhal a s jakou rezervou (`reportVerdict`: podle p99 nejtěžšího kroku; do 50 %
+  velká rezerva, do 80 % stíhal, do 100 % jen tak tak), pod ní složená „Čísla po krocích“ (tabulka, tick od 80 % svého času jantarový, přes něj červený) s vysvětlivkami a „Zkopírovat jako
+  text“: hlavička a řádky s tabulátory (vloží se do tabulkového procesoru), beze jmen. Server posílá také jen ten poslední.
+- **Dole stav služby**, její verze, kolik botů má být, kolik právě vstupuje a chyby za 10 minut.
 - Kde boti a hráči právě jsou, ukazuje správci atlas ([client-world-map.md](client-world-map.md), „Všechny postavy“), ne panel.
 - V kartě **Hráči** stojí boti až za hráči se štítkem „bot“ a počítají se zvlášť; jde se k nim přesunout a přivolat je,
   sankce ani dárky nemají.
@@ -410,7 +420,6 @@ tlačítko vypnuté, stav údržby a násobku), `ui.admin.pick.*` (seznam předm
   výbava jen po jednom kusu, kategorie šipkami, „Hledat ve všech kategoriích“, zapamatování).
 - Kolo 3 v čistých modulech: `rowSlots` (admin-model), `banMissing` / `muteMissing` /
   `kickMissing` (admin-sanctions), `nextNewAfterMark` (admin-bugs).
-- `ui/super-badge.test.ts` (M4.15: odznak, ikony, příkaz přepnutí).
 - M4.19: `admin/admin-bots.test.ts` (přání, časy, buňky a text zprávy), `net/bots-messages.test.ts`, „Boti“
   v `ui/admin/admin-menu.test.ts` (sledování, rozepsaný formulář, dotaz před testem, pořadí zastavení, konec testu se zavřeným
   oknem, řádky botů); ukázkové zprávy `admin/bots-fixture.ts`.

@@ -3,7 +3,13 @@
  * is. Pure. Tracker, window, compass, minimap and atlas all use these functions, so they never
  * disagree. Distances are as the crow flies, to the edge of an area.
  */
-import { hintToward, type QuestCatalog, type QuestHint } from '@ronnage/content-schema';
+import {
+  contractGiverOf,
+  hintToward,
+  type QuestCatalog,
+  type QuestHint,
+  type QuestObjective,
+} from '@ronnage/content-schema';
 import {
   isReady,
   objectiveState,
@@ -183,15 +189,26 @@ function placeOfTask(
     }
     const hint = hintToward(openHints(catalog, task.id, objective.id, progress), from);
     if (!hint) continue;
-    const label =
-      objective.kind === 'talk'
-        ? words.person(objective.npc)
-        : objective.kind === 'visit'
-          ? words.area(objective.area)
-          : words.place(hint);
+    const label = labelOf(objective, hint, catalog, words);
     return hintTarget(task.id, hint, label, words.objective(task.id, objective));
   }
   return null;
+}
+
+/** Who or what waits there. A thing that only contracts give: the person with the contracts. */
+function labelOf(
+  objective: QuestObjective,
+  hint: QuestHint,
+  catalog: Pick<QuestCatalog, 'boards'>,
+  words: QuestWords,
+): string {
+  if (objective.kind === 'talk') return words.person(objective.npc);
+  if (objective.kind === 'visit') return words.area(objective.area);
+  const giver =
+    objective.kind === 'deliver' && hint.shape === 'point'
+      ? contractGiverOf(catalog, objective.item)
+      : null;
+  return giver === null ? words.place(hint) : words.person(giver);
 }
 
 /** Target of a quest that does not run yet: its giver. */

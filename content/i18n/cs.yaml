@@ -1774,12 +1774,11 @@ ui.admin.super:
   inactive: Super režim je vypnutý.
   changed: '{what, select, speed {Rychlost} health {Zdraví a mana} one_hit {Jedna rána} other {Super režim}}: {state, select, on {zapnuto} other {vypnuto}}'
 ui.super_badge:
-  title: SUPER
-  label: 'Super režim: {list}'
-  speed: rychlost
-  health: zdraví a mana
-  one_hit: jedna rána
-  hint: Kliknutím otevřeš Správu hry.
+  # The three switches in the top row, for screen readers and the tooltip; {hint} = `ui.admin.super.*_hint`.
+  tip: '{name}: {hint} Teď je to {state, select, on {zapnuté} other {vypnuté}}.'
+  speed: Rychlejší pohyb
+  health: Nekonečné zdraví a mana
+  one_hit: Jedna rána
 ui.gm.help_super: '/gm super rychlost|zdravi|rana|vse [on|off] – super režim pro zkoušení hry'
 ui.gm.result.super_changed: 'Super režim: rychlost {speed, select, on {zapnutá} other {vypnutá}}, zdraví a mana {health, select, on {nekonečné} other {běžné}}, jedna rána {oneHit, select, on {zapnutá} other {vypnutá}}.'
 ui.gm.result.super_unavailable: Super režim jde zapnout jen postavě ve světě.

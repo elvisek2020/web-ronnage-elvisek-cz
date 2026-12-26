@@ -5,6 +5,7 @@
 import type { QuestObjective, Zone } from '@ronnage/content-schema';
 import { objectiveState, type QuestProgress, type QuestTask } from '@ronnage/shared';
 import type { EntityId, SimContext, SimEvents } from '../../core';
+import { ownAnswerOf } from '../branches';
 import { hasDiscoveredWaystone } from '../discovery';
 import { npcSessionOf } from '../npc';
 import { findPlayerEntity, Player } from '../presence';
@@ -110,6 +111,8 @@ function holdsNow(ctx: SimContext, entity: EntityId, objective: QuestObjective):
         isInArea(zone, objective.area, position.x, position.z)
       );
     }
+    case 'answer':
+      return ownAnswerOf(world, entity) !== null; // R3
     default:
       return false;
   }
@@ -219,12 +222,15 @@ function encounterGoals(ctx: SimContext, entity: EntityId, encounterId: string) 
   });
 }
 
-/** R2.4: does a quest or a contract of the character wait for this encounter now? */
-export const waitsForEncounter = (
-  ctx: SimContext,
-  entity: EntityId,
-  encounterId: string,
-): boolean => encounterGoals(ctx, entity, encounterId).length > 0;
+/**
+ * R2.4: may the character call the creature of this encounter: does a quest or a contract wait for it now? R3: some are open to whoever has
+ * finished their quest (`free_after`), as often as it likes, for nothing.
+ */
+export function waitsForEncounter(ctx: SimContext, entity: EntityId, encounterId: string): boolean {
+  const free = ctx.content.encounters?.[encounterId]?.free_after;
+  if (free !== undefined && openLogOf(ctx.world, entity)?.done.has(free)) return true;
+  return encounterGoals(ctx, entity, encounterId).length > 0;
+}
 
 /** R2.4: a fight of its own was won: everything that waited for it counts. */
 export function creditEncounter(ctx: SimContext, entity: EntityId, encounterId: string): void {

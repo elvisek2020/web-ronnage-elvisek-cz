@@ -167,8 +167,8 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
 - Prstenec od okraje zóny do 384 m za ním (−384…1408 m), jeden mesh 720 × 25 vrcholů bez dat:
   zvlněné podhůří u okraje, masiv stoupá přes 260 m, ostré hřebeny z ridged šumu (celočíselný hash,
   každé načtení stejné). Vysoké zasněžené štíty na severu a západě za Lipovcem, střední hřbet na
-  východě, na jihu moře mezi mysy (M6.3, níže). Začíná 10 m uvnitř zóny ve výšce okraje pole, takže okraj světa
-  plynule přechází v hory. Za vodopády mimo zónu (Lipový vodopád) zvedne širokou polici s útesem.
+  východě, na jihu moře mezi mysy (M6.3, níže). Začíná 10 m uvnitř zóny pod terénem (nejvýš ve výšce okraje pole), takže okraj světa
+  plynule přechází v hory a ani v tenkém lemu (ADR 0094) z něj netrčí police. Za vodopády mimo zónu (Lipový vodopád) zvedne širokou polici s útesem.
 - Kolo 1: prstenec nemá strop mlhy (`cappedFogFragment` zmizel), mlha je seřazená podle
   vzdálenosti a výšky pro všechny materiály (opar řídne s výškou, `client-atmosphere.md`).
   Radiální kroky jsou nejvýš 10 m (dřív až 30 m, dlouhé žebrované trojúhelníky kreslily
@@ -563,6 +563,48 @@ vysoká bez SMAA a s vlastním `SoftBloomPass` (`client-atmosphere.md`), dynamic
 0,75–1 s cílem 55 fps (`render/dynamic-resolution.ts`; pod prsty na „Střední“ až 1,25, [client-touch.md](client-touch.md#rychlost)), svět za atlasem nejvýš 5 fps
 (`render/world-occlusion.ts`), druhý vzorek textur terénu jen blízko, střední kvalita s plnými
 stromy GLB do 30 m. Vzdálené impostory stromů zatím nejsou (geometrie je v rozpočtu).
+
+## Bez zaseknutí (26. 12. 2026)
+
+Majitel hlásil, že se hra při zobrazení strážce na Hlásce „docela sekala“. Měření: nestála to grafika ani stahování, ale **překlad shaderů**. three se nového
+programu poprvé zeptá uprostřed kreslení a ta otázka stojí, dokud ho karta nepřeloží. Strážce potřeboval šest nových programů (tělo a zbraň
+s žárem, průhledné i neprůhledné, lem arény, stín), v Safari dvě zastavení asi po vteřině. Totéž, jen kratší, potkávalo každého prvního poraženého tvora,
+prvního Popeláře a každý nový kraj. Řeší to tři věci, od obecné ke konkrétní:
+
+1. **Na shader nikdo nečeká** (`render/patient-shaders.ts`). Co potřebuje program, který ještě není hotový, se v tom snímku vynechá a nakreslí se, až hotový je. Co už
+   na obraze je a jen mění podobu (tělo začne blednout), kreslí se zatím postaru, takže nic neblikne. Platí jen pro svět a jeho stíny, dokud ho hráč vidí:
+   za načítací obrazovkou, v režimu fotografie a u celoobrazovkových průchodů se čeká jako dřív. Plocha na zemi a sloup bezpečného místa mají
+   `mustBeSeen`: **co zraní, se nikdy nevynechá.** Po 10 s se čeká také.
+   **Když se mění vzhled všeho** (jiná kvalita, prohlížeč vrátil ztracený obraz), čeká se na jeden celý obraz (`drawWhole`): jinak by svět na chvíli zmizel a zbyla jen
+   obloha. Shadery se přitom překládají všechny naráz.
+   Hotové programy se už nezahazují (three je ruší s posledním materiálem, takže druhý vlk, který přišel po odchodu prvního, čekal znovu).
+2. **Co se objeví až v boji, nakreslí se jednou za clonou** (`render/warm-draw.ts`, `drawOnceCovered`): jiskry, znaky a stužky efektů, plochy, sloup, kořist, prameny kolem
+   bojujících, kouř a oblouk. Shader sám nestačí, karta dokončuje program až prvním kreslením. Nová věc, která na sebe čeká skrytá, sem patří.
+3. **Kdo za chvíli přijde, je připravený** (`render/expected-bodies.ts`, `WorldView.expectPeople(kdo, šablony)`): funkce řekne, které lidské tvory postava za chvíli uvidí. Každý se
+   vyrobí jednou mimo obraz: stáhnou se jeho soubory, spojí se oblečení, přeloží shadery, nahrají textury (jedna na snímek) a dvakrát se nakreslí hluboko pod zemí
+   a menší než bod. Dnes ho volá `features/encounters` (strážce do 90 m od ohniště, které ho chce, stíny z R3 stejně, jakmile je chce úkol nebo je volné zkoušet je znovu). **Jen pro to, co postava opravdu uvidí:** stahuje
+   se tím skupina `wear`, která do žádné obecné fronty nesmí. Do prvního vstupu nepatří, načítání na to nečeká.
+
+Měřeno ve stejné chvíli (−0,7 až +1,3 s kolem jeho příchodu, „Střední“, 1373 × 922, shadery pokaždé nové):
+
+| Kde                                  | Nejdelší snímek dřív | teď           | Snímků nad 50 ms dřív | teď    |
+| ------------------------------------ | -------------------- | ------------- | --------------------- | ------ |
+| Chrome, procesor čtyřikrát zpomalený | 400 až 450 ms        | 50 až 67 ms   | 5                     | 0 až 1 |
+| Safari, simulátor iPadu              | 1050 a 966 ms        | 100 až 130 ms | 5 a 4                 | 1 až 2 |
+
+Zbylý jeden delší snímek je první rozložení pruhu souboje v HUD. Opírá se to o tři místa uvnitř three r187 (popis v hlavičce `patient-shaders.ts`): **při změně verze three je ověř**
+v prohlížeči, test je jen předvádí.
+
+## Baterie (26. 12. 2026)
+
+Kde se bere práce, měřilo se na Macu mini M4, „Střední“, 1373 × 922; podrobnosti a další kroky má majitel v `_docs/design-2026-12-26/hlaseni/baterie.md`.
+
+- **Grafika roste s body obrazu** a tři pětiny z ní je shader terénu. Měřítko 1,25, které dostane rychlý tablet, stojí o 45 % víc než 1.
+- **Jmenovky** kreslí `render/label-layer.ts` místo `CSS2DRenderer`: tentýž výsledek na bod (hlídá `label-layer.test.ts` proti původnímu), ale bez čtyř průchodů celou scénou.
+  Každá jmenovka světa proto musí být `WorldLabel`, obyčejný `CSS2DObject` by se nenakreslil. Práce procesoru klesla všem asi o desetinu (dvě měření: −9 a −17 %).
+- **Atlas** se po vstupu maluje po 4 ms jednou za snímek, dřív bral každou volnou chvíli a na pomalejším stroji půlil plynulost.
+- **„Šetřit baterii“** (nastavení, [client-shell.md](client-shell.md#šetřit-baterii)): grafika o 69 % méně práce proti tabletu s měřítkem 1,25 (o 56 % proti měřítku 1), hlavní vlákno
+  o 28 až 57 % (při menší práci si procesor taktuje níž, proto se čísla liší).
 
 ## Rozpočty (§10.7)
 

@@ -91,12 +91,20 @@ function freshSummitPlayer(label: string): E2ePlayer {
 const { level, start, past, ignac, quest, contract, up, down, encounter } = SUMMIT_CONTENT;
 type Way = typeof up | typeof down;
 
+/** What a fight of one's own needs to be told: its id, its creature and where one begins it. */
+export interface PrivateFight {
+  id: string;
+  mob: string;
+  phases: number;
+  stand: Point;
+}
+
 /** Beside an arch, where one can use it. */
 const beside = ({ x, z }: Point, dx: number, dz: number): Point => ({ x: x + dx, z: z + dz });
-const FOOT_OF_ARCH = beside(up.at, -1.5, 0);
-const TOP_OF_ARCH = beside(down.at, 0, -1.5);
+export const FOOT_OF_ARCH = beside(up.at, -1.5, 0);
+export const TOP_OF_ARCH = beside(down.at, 0, -1.5);
 
-async function go(joined: Joined, at: Point): Promise<void> {
+export async function go(joined: Joined, at: Point): Promise<void> {
   check(
     (await walkRoute(joined, [at])) === 'arrived',
     `${joined.zone.label} died on the way: ${describeOwn(joined)}`,
@@ -106,7 +114,7 @@ async function go(joined: Joined, at: Point): Promise<void> {
 }
 
 /** Through an arch it stands at: the channel, the jump, and no pause afterwards. */
-async function pass(joined: Joined, way: Way): Promise<void> {
+export async function pass(joined: Joined, way: Way): Promise<void> {
   const { zone } = joined;
   await calmDown(joined);
   const before = zone.travelStates.length;
@@ -140,9 +148,13 @@ async function pass(joined: Joined, way: Way): Promise<void> {
 }
 
 /** `encounter_start` that must be refused. */
-async function noFight({ zone }: Joined, reason: 'too_far' | 'not_needed'): Promise<void> {
+export async function noFight(
+  { zone }: Joined,
+  reason: 'too_far' | 'not_needed',
+  id: string = encounter.id,
+): Promise<void> {
   const before = zone.encounter.rejections.length;
-  zone.encounterStart(encounter.id);
+  zone.encounterStart(id);
   const answer = await waitFor(
     `${zone.label}: encounter_rejected ${reason}`,
     TIMEOUTS.message,
@@ -151,34 +163,37 @@ async function noFight({ zone }: Joined, reason: 'too_far' | 'not_needed'): Prom
   check(answer.reason === reason, `${zone.label}: ${JSON.stringify(answer)}, expected ${reason}`);
 }
 
-/** Calls the guardian; returns the first state and the creature once it is in sight. */
-async function call(joined: Joined): Promise<EncounterStateMessage> {
+/** Calls the creature of a fight (the guardian); returns the first state once it is in sight. */
+export async function call(
+  joined: Joined,
+  fight: PrivateFight = encounter,
+): Promise<EncounterStateMessage> {
   const { zone } = joined;
-  await go(joined, encounter.stand);
+  await go(joined, fight.stand);
   await calmDown(joined);
   const before = zone.encounter.states.length;
   const refusedBefore = zone.encounter.rejections.length;
-  zone.encounterStart(encounter.id);
-  const state = await waitFor(`${zone.label}: the guardian comes`, TIMEOUTS.message, () => {
+  zone.encounterStart(fight.id);
+  const state = await waitFor(`${zone.label}: ${fight.mob} comes`, TIMEOUTS.message, () => {
     const refused = zone.encounter.rejections[refusedBefore];
-    check(!refused, `${zone.label}: the bowl refused: ${refused?.reason}`);
+    check(!refused, `${zone.label}: ${fight.id} refused: ${refused?.reason}`);
     return zone.encounter.states[before];
   });
   check(
-    state.id === encounter.id && state.phase === 1 && state.phases === encounter.phases,
+    state.id === fight.id && state.phase === 1 && state.phases === fight.phases,
     `${zone.label}: ${JSON.stringify(state)}`,
   );
   await waitFor(
-    `${zone.label} sees its guardian`,
+    `${zone.label} sees ${fight.mob}`,
     TIMEOUTS.visibility * 2,
-    () => (zone.mob(state.mob)?.templateId === encounter.mob ? true : undefined),
+    () => (zone.mob(state.mob)?.templateId === fight.mob ? true : undefined),
     () => describeMobs(zone),
   );
   return state;
 }
 
 /** One blow of the staff test mode ends him in any phase, once the prelude is over. */
-async function beat(joined: Joined, state: EncounterStateMessage): Promise<EncounterResult> {
+export async function beat(joined: Joined, state: EncounterStateMessage): Promise<EncounterResult> {
   const { zone } = joined;
   let asked = 0;
   return waitFor(

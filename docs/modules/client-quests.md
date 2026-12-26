@@ -47,6 +47,9 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 - `quest_update` nese celý záznam, vždy ho **nahradí**. `quest_completed` může přijít i po deníku, který už
   úkol v hotových má, a znovu s `currency: 0` a bez věcí (doplacené zkušenosti): ukáže se jen to, co nese.
 - `deliver` se nikdy nepočítá z deníku, jen z batohu (`bag:*`, nošená výbava ne).
+- **Věc, kterou nikdo netrousí a dávají ji jen zakázky** (tyrkysový uhlík), vede k člověku s tou tabulí: `questCatalogOf` dá cíli `deliver` jeho místo (`contractGiverOf`) a
+  tracker, kompas i mapy ukazují na něj a jmenují ho, dokud jí hráč nemá dost. Dřív neukazovaly nikam.
+- **Popis věci** (`description_key` předmětu) je v bublině batohu, na listu obchodu a truhly a po najetí nebo podržení prstem i u každé odměny (`aboutItem`), před slovy o sadě.
 - **Připraveno** se ohlásí jednou, při přechodu (`onReady`): řádek oznámení, Deník, zvuk. Po otevření deníku
   a po prvním načtení batohu se nehlásí nic, co už hotové bylo. Připravený úkol jde ve sledovaných před
   ostatní, takže na něj ukazují i mapy.

@@ -18,7 +18,10 @@ export const SkillCooldowns = defineComponent<SkillCooldowns>('skills.cooldowns'
  * when still valid; dropped on `combat.target_cleared`), null when none. Owned by `skills`.
  */
 export interface Casting {
+  /** What is cast; R3: of a changed button its form. */
   skillId: string;
+  /** R3: the button it was pressed at. Its cooldown runs there, whatever lies on it by the time the cast lands. */
+  place: string;
   target: EntityId;
   startedMs: number;
   endsMs: number;
@@ -36,6 +39,7 @@ export const Casting = defineComponent<Casting>('skills.casting');
  * instead (it stands there now); `untilMs` = the walk gives up. Owned by `skills`.
  */
 export interface SkillApproach {
+  /** R3: the button (`place`), not what it is now. */
   skillId: string;
   target: EntityId;
   seq: number;
@@ -57,3 +61,18 @@ export interface StepAside {
   from: { x: number; z: number };
 }
 export const StepAside = defineComponent<StepAside>('skills.step_aside');
+
+/**
+ * R3 (docs/milestones/R3.md §4.1): what a skill of a branch looks back at. Kept only for a character that has such a skill now; old entries are
+ * dropped with the next one. Never persisted. Owned by `skills`.
+ */
+export interface SkillMemory {
+  /** What the own shield took and the character has not given back yet (`per_absorbed`). */
+  readonly absorbed: readonly { readonly atMs: number; readonly points: number }[];
+  /** The enemy struck last by magic, and when each skill hit it (`per_rune`). */
+  readonly runes: {
+    readonly target: EntityId;
+    readonly atMs: Readonly<Record<string, number>>;
+  } | null;
+}
+export const SkillMemory = defineComponent<SkillMemory>('skills.memory');

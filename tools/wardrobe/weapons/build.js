@@ -1,25 +1,34 @@
-// Twelve weapons of the warden and the shell shield, one shared atlas. All or none: a changed cell moves the others in the atlas.
+// Twelve weapons of the warden and two shields (shell, ninth voice), one shared atlas. All or none: a changed cell moves the others in the atlas.
 import { ARTS } from './arts.js';
 import { createAtlas } from './atlas.js';
 import { CELLS } from './cells.js';
 import { toGlb } from './geo.js';
+import { ninthShield } from './ninth-shield.js';
 import { shell } from './shield.js';
 import { LIST, MAKE } from './weapons.js';
 
-/** `{ texture, pieces: [{ item, bytes, triangles, reads }] }`; the shield has `item: 'stoneshell_shield'`. */
+/** The shields that live in this atlas: item, asset (`shield_<name>`), the sheets their cells come from. */
+const SHIELDS = [
+  { item: 'stoneshell_shield', shield: 'stoneshell', make: shell, sheets: [ARTS.stoneshell.sheet] },
+  {
+    item: 'ninth_voice_shield',
+    shield: 'ninth_voice',
+    make: ninthShield,
+    sheets: [ARTS.hammer.sheet, ARTS.ninth.sheet],
+  },
+];
+
+/** `{ texture, pieces: [{ item, shield?, bytes, triangles, reads }] }`; `shield` = the name of a shield. */
 export async function buildWeapons() {
   const atlas = await createAtlas(CELLS);
   const pieces = [];
-  for (const [name, { item }] of [
-    ...Object.entries(LIST),
-    ['stoneshell', { item: 'stoneshell_shield' }],
-  ]) {
-    const shield = name === 'stoneshell';
-    const made = await toGlb(
-      shield ? 'shield_stoneshell' : `weapon_${name}`,
-      shield ? shell(atlas) : MAKE[name](atlas),
-    );
+  for (const [name, { item }] of Object.entries(LIST)) {
+    const made = await toGlb(`weapon_${name}`, MAKE[name](atlas));
     pieces.push({ item, reads: [`paintings:${ARTS[name].sheet}`], ...made });
+  }
+  for (const { item, shield, make, sheets } of SHIELDS) {
+    const made = await toGlb(`shield_${shield}`, make(atlas));
+    pieces.push({ item, shield, reads: sheets.map((sheet) => `paintings:${sheet}`), ...made });
   }
   const sheets = [...new Set(Object.values(ARTS).map(({ sheet }) => `paintings:${sheet}`))].sort();
   return { texture: { bytes: await atlas.webp(), reads: sheets }, pieces };

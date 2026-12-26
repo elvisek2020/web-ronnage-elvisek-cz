@@ -112,6 +112,9 @@ life:
   # Between two creatures; decides how fast they grow and how much they write to the ledger.
   kill_pause_s: { min: 40, max: 140 }
   prey: { below: 3, above: 1 }
+  # The land of beginners is small (64 creatures up to level 2, all within 150 m of Lipovec). When every bot starts
+  # again there, only so many hunt at a time; the others walk, rest and talk until it is their turn.
+  beginners: { level: 2, hunters: 8 }
   run_share: 0.5
   yield:
     creature_m: 25

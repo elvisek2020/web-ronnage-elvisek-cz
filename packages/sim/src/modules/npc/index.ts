@@ -61,6 +61,7 @@ export const npcModule: GameModule = {
     'progression',
     'skills',
     'travel',
+    'branches', // R3
   ],
   contentSchemas: {
     zones: z.record(z.string(), ZoneSchema),

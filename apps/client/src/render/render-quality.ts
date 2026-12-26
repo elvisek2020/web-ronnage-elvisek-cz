@@ -90,6 +90,8 @@ export interface RenderQuality {
   weatherEffects: boolean;
   /** Real point lights in the night-light pool (0 = emissive glow only). W4. */
   nightLightPool: number;
+  /** Pictures a second at most (`util/frame-pace.ts`), null = as many as the screen shows. Runtime. */
+  maxFps: number | null;
 }
 
 /** Preset `high` (before M4.4: the only renderer; M4.3 adds models and textures). */
@@ -134,6 +136,7 @@ export const DEFAULT_RENDER_QUALITY: RenderQuality = {
   particleBudget: 4000,
   weatherEffects: true,
   nightLightPool: 8,
+  maxFps: null,
 };
 
 /** Whether the renderer asks WebGL for canvas antialiasing: a context attribute, set once a page. */

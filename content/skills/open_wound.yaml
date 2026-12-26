@@ -1,0 +1,20 @@
+# R3 (docs/milestones/R3.md §4): Břit I, in the place of iron_skin. One falls and he is on his way to the next.
+id: skill.open_wound
+name_key: skill.open_wound.name
+desc_key: skill.open_wound.desc
+icon: tendon
+vfx: physical
+level_required: 20
+mp_cost: 0
+cooldown_s: 8
+cast_time_s: 0
+range_m: 2.5
+target: enemy
+effects:
+  - kind: dot
+    school: physical
+    power: 4
+    scaling: 0.14
+    ticks: 6
+    interval_s: 1.5
+    on_end: { ready: [skill.charge, skill.finisher, skill.open_wound] }

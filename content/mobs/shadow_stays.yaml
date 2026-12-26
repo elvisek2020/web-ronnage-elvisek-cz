@@ -1,0 +1,40 @@
+# R3 (docs/milestones/R3.md §5): the second shadow that stays where it is, met by whoever tries to go. Lives in no zone: content/encounters/shadow_stays.yaml calls it, holds its skills and says when
+# they come. Looks like whoever fights it (`mirror`), the fields of the person are what the client draws until it knows him. No experience
+# and no drop. The numbers are measured: sim-runner second-shadow.test.ts.
+id: mob.shadow_stays
+name_key: mob.shadow_stays.name
+level: 20
+appearance:
+  model: person
+  color: '#10161a'
+  person:
+    class: class.warden
+    body: sturdy
+    hair: short
+    hair_color: ash
+    skin_color: '#0c1114'
+    worn: {}
+    defeat: fade
+    mirror: true
+    calls:
+      {
+        fight: [{ text_key: mob_call.shadow_stays.call1 }],
+        end: { text_key: mob_call.shadow_stays.end },
+      }
+stats:
+  {
+    hp: 3400,
+    mp: 0,
+    patk: 58,
+    pdef: 75,
+    matk: 53,
+    mdef: 45,
+    atk_speed: 0.7,
+    move_speed: 2.4,
+    attack_range: 2.4,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 40, leash_reset: true }
+xp: 0
+sp: 0
+# Nobody brings it back, the schema wants a number.
+respawn_s: 60

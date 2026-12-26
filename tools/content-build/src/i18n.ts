@@ -7,6 +7,7 @@
 import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser';
 import { SERVER_I18N_KEYS } from '@ronnage/content-schema';
 import {
+  BRANCH_REJECT_REASONS,
   CHAT_REJECT_REASONS,
   CHEST_REJECT_REASONS,
   COMBAT_REJECT_REASONS,
@@ -79,6 +80,8 @@ import { EVENT_CHAIN_I18N_KEYS } from './event-chain-i18n-keys'; // R2.3
 import { KEEPER_I18N_KEYS } from './keeper-i18n-keys'; // R2.4
 import { SUMMIT_I18N_KEYS } from './summit-i18n-keys'; // R2.4
 import { SUMMIT_UI_I18N_KEYS } from './summit-ui-i18n-keys'; // R2.4
+import { ANSWERS_I18N_KEYS } from './answers-i18n-keys'; // R3
+import { ANSWERS_UI_I18N_KEYS } from './answers-ui-i18n-keys'; // R3
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -259,6 +262,10 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // R2.4 (keeper-i18n-keys.ts).
     ...KEEPER_I18N_KEYS,
     ...SUMMIT_UI_I18N_KEYS,
+    // R3 (answers-i18n-keys.ts).
+    ...ANSWERS_I18N_KEYS,
+    ...ANSWERS_UI_I18N_KEYS,
+    ...Object.values(BRANCH_REJECT_REASONS).map((reason) => reason.i18nKey),
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

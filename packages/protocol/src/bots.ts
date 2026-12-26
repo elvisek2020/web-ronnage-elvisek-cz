@@ -27,9 +27,9 @@ export const BOTS_LIMITS = {
   maxLifeMinutes: 30 * 24 * 60,
   /** Most regions chosen for the life. */
   maxRegions: 32,
-  /** Stored reports of load tests (older ones are deleted) and how many `gm_bots_reports` carries. */
+  /** Stored reports of load tests (older ones are deleted) and how many `gm_bots_reports` carries: the last one. */
   keptReports: 10,
-  sentReports: 5,
+  sentReports: 1,
 } as const;
 
 /** How often watching staff gets `gm_bots`. */
@@ -54,10 +54,14 @@ export type BotsHours = z.output<typeof BotsHoursSchema>;
  * - `bots_watch {on}` (gm, admin): `gm_bots` now and then every `BOTS_STATUS_INTERVAL_MS` until `on:
  *   false`, a new connection or the loss of the role. Quiet, audited like `who`.
  * - `bots_reports {}` (gm, admin): the stored load tests → `gm_bots_reports`. Quiet.
- * - `bots_life {on, count, hours, regions, minutes}` (admin): the whole wish at once. `hours` null = all
- *   day, `regions` empty = wherever the level of the bot fits, `minutes` null = no automatic end.
+ * - `bots_life {on, count, hours, regions, minutes}` (admin): the whole wish at once. `count` = the most
+ *   characters in the game, people and bots together (before 20261226 the number of bots): the bots fill what
+ *   the people leave. `hours` null = all day, `regions` empty = wherever the level of the bot fits, `minutes`
+ *   null = no automatic end.
  * - `bots_load_start {count, minutes}` (admin): the stepped load test around the OWN character.
  * - `bots_stop {what}` (admin): ends the load test, the life, or both; the bots leave at once.
+ * - `bots_reset {}` (admin): every bot leaves and starts again as a new character of the first level. Answers
+ *   when it is done (at most a few seconds).
  */
 export const BOTS_GM_COMMAND_SCHEMAS = [
   z.strictObject({ cmd: z.literal('bots_watch'), on: z.boolean() }),
@@ -76,6 +80,7 @@ export const BOTS_GM_COMMAND_SCHEMAS = [
     minutes: z.number().int().min(BOTS_LIMITS.minLoadMinutes).max(BOTS_LIMITS.maxLoadMinutes),
   }),
   z.strictObject({ cmd: z.literal('bots_stop'), what: z.enum(['life', 'load', 'all']) }),
+  z.strictObject({ cmd: z.literal('bots_reset') }),
 ] as const;
 
 export const BOTS_GM_COMMAND_NAMES = [
@@ -84,6 +89,7 @@ export const BOTS_GM_COMMAND_NAMES = [
   'bots_life',
   'bots_load_start',
   'bots_stop',
+  'bots_reset',
 ] as const;
 export type BotsGmCommandName = (typeof BOTS_GM_COMMAND_NAMES)[number];
 
@@ -101,6 +107,7 @@ export const BOTS_ADMIN_ONLY_COMMANDS: readonly BotsGmCommandName[] = [
   'bots_life',
   'bots_load_start',
   'bots_stop',
+  'bots_reset',
 ];
 
 /** Read-only commands the chat does not echo (`isQuietCommand` of the panel uses it). */
@@ -114,7 +121,9 @@ export const BOTS_QUIET_GM_COMMANDS: readonly BotsGmCommandName[] = ['bots_watch
  * - `bots_load_running`    – a load test runs already;
  * - `bots_not_running`     – nothing to stop;
  * - `bots_unknown_region`  – not a region of this zone (`params.name`);
- * - `bots_no_anchor`       – the own character is not in the world.
+ * - `bots_no_anchor`       – the own character is not in the world;
+ * - `bots_reset_running`   – the bots are just starting again;
+ * - `bots_reset_busy`      – somebody did not leave the world in time, nothing was changed.
  */
 export const BOTS_GM_REJECT_REASONS = {
   bots_disabled: { i18nKey: 'ui.gm.result.bots_disabled' },
@@ -123,16 +132,19 @@ export const BOTS_GM_REJECT_REASONS = {
   bots_not_running: { i18nKey: 'ui.gm.result.bots_not_running' },
   bots_unknown_region: { i18nKey: 'ui.gm.result.bots_unknown_region' },
   bots_no_anchor: { i18nKey: 'ui.gm.result.bots_no_anchor' },
+  bots_reset_running: { i18nKey: 'ui.gm.result.bots_reset_running' },
+  bots_reset_busy: { i18nKey: 'ui.gm.result.bots_reset_busy' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type BotsGmRejectReason = keyof typeof BOTS_GM_REJECT_REASONS;
 
-/** Params: `bots_life {count}` (0 = switched off), `bots_load_start {count, minutes}`, `bots_reports {count}`. */
+/** Params: `bots_life {count}` (0 = switched off), `bots_load_start {count, minutes}`, `bots_reports`, `bots_reset {count}`. */
 export const BOTS_GM_SUCCESS_KEYS = {
   bots_watch: 'ui.gm.result.bots_watch',
   bots_reports: 'ui.gm.result.bots_reports',
   bots_life: 'ui.gm.result.bots_life',
   bots_load_start: 'ui.gm.result.bots_load_started',
   bots_stop: 'ui.gm.result.bots_stopped',
+  bots_reset: 'ui.gm.result.bots_reset',
 } as const satisfies Record<BotsGmCommandName, string>;
 
 // --- S->C ------------------------------------------------------------------------------------
@@ -189,6 +201,7 @@ export interface GmBotsMessage {
   /** The standing wish, also while a load test covers it. */
   life: {
     on: boolean;
+    /** The most characters in the game, people and bots together. */
     count: number;
     hours: BotsHours | null;
     regions: string[];
@@ -202,6 +215,12 @@ export interface GmBotsMessage {
   wanted: number;
   online: number;
   joining: number;
+  /** People in the zone now. */
+  people?: number;
+  /** Places the life keeps for people who left a moment ago: a bot gets one only after a calm while. */
+  kept?: number;
+  /** The bots are just starting again (`bots_reset`). */
+  resetting?: boolean;
   /** Null = nobody has to come or go, a load test runs, or the service is away. */
   moving: GmBotsMoving | null;
   /** Failed joins and lost connections of the last 10 minutes by reason, most frequent first (≤ 5). */

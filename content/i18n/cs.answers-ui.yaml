@@ -1,0 +1,17 @@
+# R3 (docs/milestones/R3.md, docs/modules/client-answers.md): what the client says around an answer: the changed buttons, the card of staff in „Správa hry“.
+# The branches, their skills and the refusals are in cs.answers.yaml. Informal, gender-neutral. Keys: tools/content-build/src/answers-ui-i18n-keys.ts.
+ui.branch:
+  # The two answers, as they are said.
+  stay: „Zůstanu u světla.“
+  go: „Vyjdu do tmy.“
+  # Last line of the tooltip of a changed button.
+  instead_of: 'Bez téhle odpovědi: {name}'
+
+# „Správa hry“ → „Super režim“.
+ui.branch.staff:
+  title: Půjčená odpověď
+  intro: Vyzkoušej si tlačítka, o kterých se u staré lampy teprve bude rozhodovat. Platí jen pro tvou postavu, neukládá se a skončí odchodem ze světa. Číslo říká, kolik tlačítek dostaneš.
+  none: Žádnou půjčenou odpověď nemáš.
+  lent: 'Hraješ s odpovědí {name} ({count, plural, one {# tlačítko} few {# tlačítka} other {# tlačítek}}).'
+  lend: 'Půjčit {name}: {list}'
+  back: Vrátit

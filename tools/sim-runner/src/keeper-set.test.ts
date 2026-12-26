@@ -17,14 +17,10 @@ beforeAll(async () => {
 
 const WARDEN: ClassId = 'class.warden';
 const MAGE: ClassId = 'class.rune_mage';
-/** The best weapon and off-hand of today, sold by nobody either. */
+/** The weapon and the left hand of the ninth voice, sold by nobody either. */
 const inHands = (classId: ClassId) =>
   Object.values(content.items).filter(
-    ({ id, slot }) =>
-      (id.startsWith('item.ninth_voice_') && wearable(content.items[id]!, classId)) ||
-      (slot === 'left_hand' &&
-        id.startsWith('item.beacon_') &&
-        wearable(content.items[id]!, classId)),
+    (item) => item.id.startsWith('item.ninth_voice_') && wearable(item, classId),
   );
 const clothes = (classId: ClassId, family: 'beacon' | 'keeper') =>
   Object.values(content.items).filter((item) => item.look === family && wearable(item, classId));
@@ -35,11 +31,11 @@ describe('the set of the last keeper', () => {
   it('gives what the design says at level 20, bonuses included', () => {
     const [before, after] = [at20(WARDEN, 'beacon'), at20(WARDEN, 'keeper')];
     expect([before.maxHp, after.maxHp]).toEqual([617, 661]);
-    expect([before.pdef, after.pdef]).toEqual([147, 163]);
+    expect([before.pdef, after.pdef]).toEqual([149, 165]);
     expect([before.patk, after.patk]).toEqual([103, 106]);
     const [old, now] = [at20(MAGE, 'beacon'), at20(MAGE, 'keeper')];
     expect([old.maxHp, now.maxHp]).toEqual([290, 316]);
-    expect([old.matk, now.matk]).toEqual([152, 160]);
+    expect([old.matk, now.matk]).toEqual([153, 161]);
   });
 
   it('adds its bonuses for two, three and five pieces, all lines together', () => {

@@ -90,7 +90,7 @@ const distance = (a: Point2, b: Point2): number => Math.hypot(a.x - b.x, a.z - b
 /** What the player does with the marks of one fight. `share` = how many of them he leaves (0 to 1), by a stream of his own. */
 export class Dodger {
   private readonly rng: Rng;
-  private readonly leaves = new Map<EntityId, boolean>();
+  private readonly decided = new Map<EntityId, boolean>();
   private isLeaving = false;
   /** Where the fight began. */
   private readonly home: Point2;
@@ -107,20 +107,25 @@ export class Dodger {
     this.home = { x, z };
   }
 
+  /** Whether he is somebody who leaves this mark: decided once, when he sees it. */
+  leaves(mark: EntityId): boolean {
+    const known = this.decided.get(mark);
+    if (known !== undefined) return known;
+    const does = this.rng.next() < this.share;
+    this.decided.set(mark, does);
+    return does;
+  }
+
   /** Before every step. True = he is on his way out and does nothing else. */
   act(): boolean {
-    const { sim, player, leaves } = this;
+    const { sim, player } = this;
     const { world, clock } = sim;
     const own = world.require(player, Position);
     const seen = hostileMarks(world);
-    for (const { id } of seen) {
-      if (!leaves.has(id)) leaves.set(id, this.rng.next() < this.share);
-    }
+    for (const { id } of seen) this.leaves(id);
     const isIn = seen.some(
       ({ id, place, fromMs }) =>
-        leaves.get(id) === true &&
-        clock.nowMs - fromMs >= ANSWER_MS &&
-        insideMark(place, own.x, own.z, 0),
+        this.leaves(id) && clock.nowMs - fromMs >= ANSWER_MS && insideMark(place, own.x, own.z, 0),
     );
     if (!isIn) {
       this.isLeaving = false;

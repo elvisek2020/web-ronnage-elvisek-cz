@@ -9,6 +9,9 @@ Souboj, který patří jedné postavě. Kdo na něj má úkol nebo zakázku, zav
 jiného, takže na příběh se nečeká a nikdo do něj nikomu nesahá. Modul ví, kdo smí začít, co tvor kdy udělá a čím souboj skončí. Rány, plochy a sesílání
 patří dál [`skills`](skills.md) a [`marks`](marks.md), viditelnost [`aoi`](aoi.md), odměna [`quests`](quests.md). Nic se neukládá.
 
+**R3:** souboj s `lends` půjčí postavě první tlačítko té odpovědi od prvního slova do jakéhokoli konce (`lendForTrial`, [branches.md](branches.md)); přebíjení jeho místa běží dál. S `free_after` ho
+smí zavolat i ten, kdo tenhle úkol dohrál, kolikrát chce a za nic. Oba souboje druhého stínu začínají u staré lampy (`old_lamp`), každý má své id.
+
 Nový souboj téhož druhu = další `content/encounters/<jméno>.yaml` bez kódu.
 
 ## Závislosti
@@ -34,7 +37,8 @@ Cizí tvor pro ostatní **není**: `not_found`, ne „nejde na něj útočit“,
 4. Plocha, ze které by se nedalo odejít (`no_way_out`), se vynechá a tvor udeří obyčejně. U `at: near` se zkouší až 24 míst: 4 až 9 m od postavy, volná zem,
    **celý bezpečný kruh uvnitř arény**.
 5. `hurry`: po `after_s` trvají **pauzy** mezi tahy jen `factor` svého času. Varování se nezkracuje nikdy.
-6. Přerušený `special` s `broken`: klekne na `kneel_s` (ochromení) a po tu dobu bere `takes`× tolik (`vitals.setExposed`, i jed).
+6. Přerušený `special` s `broken`: klekne na `kneel_s` (ochromení) a po tu dobu bere `takes`× tolik (`vitals.setExposed`, i jed). Klekne vždycky (`EffectSpec.sure`, R3), i když ho
+   krátce předtím ochromila plocha, kterou někdo udržel štítem.
 7. Po celý souboj ani jeden nedostane zdraví zpátky obcházením (`vitals.holdRegen`); lektvary a dovednosti léčí dál, i od druhých.
 
 | Konec       | Kdy                                                                                        |
@@ -69,7 +73,7 @@ server start zpracoval (`mayFight`). Převzetí postavy jiným připojením soub
 | `encounters.away`   | `{ entity, away }` | jen server (actor `null`)    | `forbidden`, `invalid`                                                                           |
 | `encounters.cancel` | `{ entity }`       | jen server (actor `null`)    | `forbidden`, `invalid`                                                                           |
 
-`not_needed` = žádný běžící úkol ani zakázka nemá otevřený cíl `encounter` (říká to `quests` přes `registerEncounterNeed`), a vždy bot serveru. `busy` = bojuje už
+`not_needed` = žádný běžící úkol ani zakázka nemá otevřený cíl `encounter` (říká to `quests` přes `registerEncounterNeed`), a vždy bot serveru. S `free_after` (R3) stačí mít dohraný ten úkol. `busy` = bojuje už
 `max_running` postav.
 
 ## Události
@@ -130,6 +134,18 @@ Slabší výbava a méně lektvarů, totéž měření (výbava `ashen` vycház�
 
 Kdo opustí všechny, toho ve 2 400 soubojích nezasáhla ani jedna. Strážnému přesto berou zdraví obyčejné rány: tři lektvary mu stačí, jen když opustí všechny plochy, proto Ignác radí
 **pět**. Mág, který drží odstup, žádný nepotřebuje. Když se čísla rozejdou s pásmy testu, mění se obsah, nikdy pásma.
+
+**Druhý stín** (R3, `shadow_goes.yaml` půjčuje `stay`, `shadow_stays.yaml` `go`): zrcadlo, ne zkouška. `second-shadow.test.ts` chce 95 % výher, když postava opustí čtyři plochy z pěti (tři lektvary, `beacon` i `highland`),
+45 až 150 s a tlačítko použité aspoň dvakrát. Naměřeno od lampy, 40 soubojů:
+
+| Opustí ploch, lektvary | Hradba      | Lucerna      | Břit        | Blesk       |
+| ---------------------- | ----------- | ------------ | ----------- | ----------- |
+| 4 z 5, 3               | 100 %, 65 s | 100 %, 107 s | 100 %, 67 s | 100 %, 80 s |
+| 4 z 5, 0               | 43 %        | 98 %         | 73 %        | 100 %       |
+| 2 z 5, 3               | 90 %        | 100 %        | 100 %       | 100 %       |
+| žádnou, 3              | 5 %         | **100 %**    | 43 %        | 33 %        |
+
+Lucerna projde, i když se na zem nepodívá: od lampy má k stínu daleko a její světlo, štít a léčivá runa unesou všechno.
 
 ## Testy
 

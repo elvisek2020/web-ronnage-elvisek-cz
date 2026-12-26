@@ -13,6 +13,8 @@ import type {
   DamageArea,
   DamageJump,
   FriendlyArea,
+  PerAbsorbed,
+  PerRune,
   Skill,
   SkillEffect,
   SkillIcon,
@@ -32,6 +34,11 @@ export type SkillCatalogEffect =
       area?: DamageArea;
       /** R2.2: jumps from the target to more enemies. */
       jump?: DamageJump;
+      /** R3: gives back what the own shield took; harder for every other rune that hit the target. */
+      perAbsorbed?: PerAbsorbed;
+      perRune?: PerRune;
+      /** R3: a mark takes this share of the maximum health: the client knows which one a shield can hold whole. */
+      hpShare?: number;
     }
   | { kind: 'heal'; power: number; scaling: number }
   | {
@@ -52,15 +59,30 @@ export type SkillCatalogEffect =
       intervalS: number;
       /** R2.2: for its people around it too. */
       area?: FriendlyArea;
+      /** R3: ready at once when the wounded one falls or staggers. */
+      onEndReady?: string[];
     }
   | { kind: 'taunt'; radiusM: number; maxTargets: number }
   // R2.1
   | { kind: 'interrupt'; staggerS: number }
-  | { kind: 'shield'; power: number; scaling: number; stat: 'pdef' | 'matk'; durationS: number }
+  | {
+      kind: 'shield';
+      power: number;
+      scaling: number;
+      stat: 'pdef' | 'matk';
+      durationS: number;
+      /** R3: for its people around it too; whoever strikes a whole mark into it staggers so long. */
+      area?: FriendlyArea;
+      holdsStaggerS?: number;
+    }
   | { kind: 'cleanse'; what: ('root' | 'slow')[]; immuneS: number }
   | { kind: 'dash'; minM: number }
   // R2.2
-  | { kind: 'blink'; distanceM: number };
+  | { kind: 'blink'; distanceM: number }
+  // R3
+  | { kind: 'ready'; skills: string[]; ifTurned?: number }
+  | { kind: 'exposed'; takes: number; durationS: number }
+  | { kind: 'mana'; power: number };
 
 export interface SkillCatalogEntry {
   id: string;
@@ -74,6 +96,8 @@ export interface SkillCatalogEntry {
   castTimeS: number;
   rangeM: number;
   target: SkillTarget;
+  /** R3: goes by itself to whoever needs it most, nobody is selected. */
+  ally?: 'weakest';
   /** R2.1: the cast can be broken (gold cast bar); absent = it cannot. */
   interruptible?: true;
   /** R2.1: it lands on a shape on the ground. */
@@ -111,6 +135,9 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
         scaling: effect.scaling,
         ...(effect.area ? { area: effect.area } : {}),
         ...(effect.jump ? { jump: effect.jump } : {}),
+        ...(effect.per_absorbed ? { perAbsorbed: effect.per_absorbed } : {}),
+        ...(effect.per_rune ? { perRune: effect.per_rune } : {}),
+        ...(effect.hp_share === undefined ? {} : { hpShare: effect.hp_share }),
       };
     case 'heal':
       return { kind: 'heal', power: effect.power, scaling: effect.scaling };
@@ -139,6 +166,7 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
         scaling: effect.scaling,
         ticks: effect.ticks,
         intervalS: effect.interval_s,
+        ...(effect.on_end ? { onEndReady: [...effect.on_end.ready] } : {}),
       };
     case 'hot':
       return {
@@ -161,6 +189,8 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
         scaling: effect.scaling,
         stat: effect.stat,
         durationS: effect.duration_s,
+        ...(effect.area ? { area: effect.area } : {}),
+        ...(effect.holds ? { holdsStaggerS: effect.holds.stagger_s } : {}),
       };
     case 'cleanse':
       return { kind: 'cleanse', what: [...effect.what], immuneS: effect.immune_s ?? 0 };
@@ -168,6 +198,16 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
       return { kind: 'dash', minM: effect.min_m };
     case 'blink':
       return { kind: 'blink', distanceM: effect.distance_m };
+    case 'ready':
+      return {
+        kind: 'ready',
+        skills: [...effect.skills],
+        ...(effect.if_turned === undefined ? {} : { ifTurned: effect.if_turned }),
+      };
+    case 'exposed':
+      return { kind: 'exposed', takes: effect.takes, durationS: effect.duration_s };
+    case 'mana':
+      return { kind: 'mana', power: effect.power };
   }
 }
 
@@ -189,6 +229,7 @@ export function skillCatalogOf(bundle: SkillCatalogSource): SkillCatalog {
       castTimeS: skill.cast_time_s,
       rangeM: skill.range_m,
       target: skill.target,
+      ...(skill.ally === undefined ? {} : { ally: skill.ally }),
       ...(skill.interruptible ? { interruptible: true as const } : {}),
       ...(skill.ground ? { ground: skill.ground } : {}),
       ...(skill.only_if

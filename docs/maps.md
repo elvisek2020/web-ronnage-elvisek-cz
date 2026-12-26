@@ -120,8 +120,8 @@ dlaždice = pořadí). Externí tilesety (`.tsx`) import odmítne.
 - (M6.2) Povrch `snow` musí být neprůchozí (`snow cell not blocked`; `ember` do M4.17 taky), `boardwalk` průchozí (`boardwalk cell blocked`).
 - **Co je nedosažitelné, to generátor zavře.** Začíná se na místech `FLOOD_STARTS` (`tools/map-gen/src/flood-starts.ts`): bod vstupu a konce portálů (R2.4).
   Test je drží shodné s `floodStartsOf` skutečné zóny.
-- Okraj mapy je neprůchozí, aby nikdo nestál na hraně zóny: úžlabina má 1 m okraj (otevřený
-  v průsmycích), nové regiony 16–30 m široký skalní lem, na který navazuje horský prstenec klienta.
+- Okraj mapy je neprůchozí, aby nikdo nestál na hraně zóny: úžlabina má na severu a na západě 1 m okraj
+  (na východě a na jihu země pokračuje), nové regiony 5–30 m široký skalní lem se zátokami, na který navazuje horský prstenec klienta.
 
 ### Props (vrstva `props`)
 
@@ -363,38 +363,37 @@ Specifikace: [M6.2 §3](milestones/M6.2.md), bible [§3–§7](world/greenhollow
 v `tools/map-gen/src/world-layout.ts`. Souřadnice v metrech.
 
 **Úžlabina (x 0–256, z 0–256)** se kreslí původním postupem bajtově stejně (test proti
-`tools/map-gen/src/fixtures/valley-window.json`) až na pět výjimek: otevřený okraj v průsmycích
-(V: z 112–152 a 56–72, J: x 96–152, potok tu dál teče jako voda), hliněné prodloužení cest
+`tools/map-gen/src/fixtures/valley-window.json`) až na pět výjimek: otevřený východní a jižní okraj
+(do ADR 0094 jen v průsmycích; potok tu dál teče jako voda), hliněné prodloužení cest
 k průsmykům (křižovatka (150, 136) → (256, 136), mýtina (190, 60) → (256, 64), od brány po západním
 břehu potoka → (108, 256)), které jen ubírají stromy a kameny (19 kusů), a cestovní kámen na tržišti
 (70, 128) s novými tabulemi u S4 a v průsmycích. Od M6.4 je čtvrtá zavřené zábradlí mostu
 (116–129, 133–139), od 20261224.1400 pátou totem síně slávy (74, 143). Jinak se žádná buňka úžlabiny nezablokovala kromě kruhu kamene.
 
-| Prvek               | Kde                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Regiony (biomy)     | paseky 272–560 × 0–272, návrší 0–300 × 272–450, jezero 300–700 × 272–620, blata 0–340 × 450–760, hvozd 576–1024 × 0–300, olšiny 0–340 × 760–1024, skály 700–1024 × 300–640, mohyly 340–640 × 620–1024, pustina 640–1024 × 640–1024 (kde se obdélníky kryjí, vyhrává pořadí paseky, návrší, blata, hvozd, olšiny, skály, mohyly, pustina, jezero)                                                                                                                         |
-| Hřbety (neprůchozí) | Úžlabinský val x 256–272 (průsmyky Lesní průsek z 56–72, Lipová brána z 112–152), Lipový práh z 256–272 (Potoční soutěska x 96–152), Jelení hřbet x 560–576, z 0–300 (Smolná brána z 120–160)                                                                                                                                                                                                                                                                            |
-| Masivy              | 880–1008 × 330–450 (uvnitř kotlina kolosa kolem (944, 398) s přístupem od západu a stezkou na Orlí římsu (1000, 350)) a 900–1008 × 490–580, sníh nad 90 m                                                                                                                                                                                                                                                                                                                |
-| Řeky                | Lipovka (úžlabina → soutěska → jezero (416, 463)), Bystřina (tůň Bílé stužky (970, 470) → soutěskou mezi masivy → jezero (626, 460)), Mlžná (výtok (450, 520) → blata → západní okraj (0, 790)); oba břehy leží v úrovni hladiny + 0,15 m a ta po proudu nikdy nestoupá; Mlžná odtéká zářezem v lemu                                                                                                                                                                     |
-| Jezero              | elipsa 220 × 160 m se středem (520, 460), hladina −0,9 m, břeh všude přesně −0,75 m, písčitá pláž, průchozí ostrůvek se sochou jelena (540, 456, poloměr 9,5) a Kamenná lávka (brod) k němu od SV břehu se dvěma kameny na každém konci                                                                                                                                                                                                                                  |
-| Cesty               | Stará kupecká, Lesní průsek, Lipovská stezka, Blatní hať (povalový chodník přes blata), Olšová stezka (brod přes Mlžnou), Pobřežní, Mohylová a Kotelní (`ROADS`); hlína 4,5 m, do 40 m od osad dlažba, sklon ≤ 0,08 (test ≤ 0,10, u vody ≤ 0,12), každé křížení řeky je most (prop `bridge`)                                                                                                                                                                             |
-| Osady               | Rákosná 370–410 × 380–420 (domy, mola), Sedlo 776–808 × 400–432 (věž, hradby), Tábor u Hlásky 814–846 × 724–756 (palisáda, stany), Smolná huť 456–484 × 106–134, Rákosná jih 456–484 × 578–606, Tábor v olšinách 60–84 × 800–824 (`ALDER_CAMP`: stany, vůz, oheň)                                                                                                                                                                                                        |
-| Cestovní kameny     | lipovec (70, 128), paseky (470, 140), navrsi (200, 312), rakosna (400, 416), blata (150, 600), hvozd (700, 170), sedlo (800, 440), mohyly (480, 760), hlaska (830, 762), olsiny (76, 812)                                                                                                                                                                                                                                                                                |
-| Orientační body     | Kamenný stůl (330, 150) v kruhu stromů a keřů, vyhlídka (270, 300) na pahorku, Utopená kaple (110, 560) v tůni, Obří jedle (760, 80), Poustevníkova sluj (640, 240), Liščí doupě (40, 900), Bílá stužka (vodopád z východního lemu), Kamenný kruh (480, 720), Velký oblouk (560, 860, měřítko 4), Zapomenutá mohyla (560, 980), Černá Hláska (746, 600) na 40m stolové hoře, Pobořená brána (850, 600), Popelný kotel (900, 900) s průchozím žhavým dnem a průrvou od SZ |
-| Vodopády na pozadí  | Lipový vodopád (120, −20) nad úžlabinou a horní stupeň Bílé stužky (1042, 468)                                                                                                                                                                                                                                                                                                                                                                                           |
-| Oblasti mobů        | 38 obdélníků `WORLD_MOB_AREAS` (3–5 na region + bossové oblasti), spawny v `content/zones/greenhollow.yaml`                                                                                                                                                                                                                                                                                                                                                              |
+| Prvek              | Kde                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Regiony (biomy)    | paseky 272–560 × 0–272, návrší 0–300 × 272–450, jezero 300–700 × 272–620, blata 0–340 × 450–760, hvozd 576–1024 × 0–300, olšiny 0–340 × 760–1024, skály 700–1024 × 300–640, mohyly 340–640 × 620–1024, pustina 640–1024 × 640–1024 (kde se obdélníky kryjí, vyhrává pořadí paseky, návrší, blata, hvozd, olšiny, skály, mohyly, pustina, jezero)                                                                                                                         |
+| Vrchy a průsmyky   | [vrchy uvnitř starého kraje](#vrchy-uvnitř-starého-kraje) místo tří hřbetů M6.2; průsmyky Lesní průsek (z 56–72) a Lipová brána (z 112–152) na x 256–280, Potoční soutěska (x 96–152) na z 256–280, Smolná brána (z 120–160) na x 552–584                                                                                                                                                                                                                                |
+| Masivy             | 880–1008 × 330–450 (uvnitř kotlina kolosa kolem (944, 398) s přístupem od západu a stezkou na Orlí římsu (1000, 350)) a 900–1008 × 490–580, sníh nad 90 m                                                                                                                                                                                                                                                                                                                |
+| Řeky               | Lipovka (úžlabina → soutěska → jezero (416, 463)), Bystřina (tůň Bílé stužky (970, 470) → soutěskou mezi masivy → jezero (626, 460)), Mlžná (výtok (450, 520) → blata → západní okraj (0, 790)); oba břehy leží v úrovni hladiny + 0,15 m a ta po proudu nikdy nestoupá; Mlžná odtéká zářezem v lemu                                                                                                                                                                     |
+| Jezero             | elipsa 220 × 160 m se středem (520, 460), hladina −0,9 m, břeh všude přesně −0,75 m, písčitá pláž, průchozí ostrůvek se sochou jelena (540, 456, poloměr 9,5) a Kamenná lávka (brod) k němu od SV břehu se dvěma kameny na každém konci                                                                                                                                                                                                                                  |
+| Cesty              | Stará kupecká, Lesní průsek, Lipovská stezka, Blatní hať (povalový chodník přes blata), Olšová stezka (brod přes Mlžnou), Pobřežní, Mohylová a Kotelní (`ROADS`); hlína 4,5 m, do 40 m od osad dlažba, sklon ≤ 0,08 (test ≤ 0,10, u vody ≤ 0,12), každé křížení řeky je most (prop `bridge`)                                                                                                                                                                             |
+| Osady              | Rákosná 370–410 × 380–420 (domy, mola), Sedlo 776–808 × 400–432 (věž, hradby), Tábor u Hlásky 814–846 × 724–756 (palisáda, stany), Smolná huť 456–484 × 106–134, Rákosná jih 456–484 × 578–606, Tábor v olšinách 60–84 × 800–824 (`ALDER_CAMP`: stany, vůz, oheň)                                                                                                                                                                                                        |
+| Cestovní kameny    | lipovec (70, 128), paseky (470, 140), navrsi (200, 312), rakosna (400, 416), blata (150, 600), hvozd (700, 170), sedlo (800, 440), mohyly (480, 760), hlaska (830, 762), olsiny (76, 812)                                                                                                                                                                                                                                                                                |
+| Orientační body    | Kamenný stůl (330, 150) v kruhu stromů a keřů, vyhlídka (270, 300) na pahorku, Utopená kaple (110, 560) v tůni, Obří jedle (760, 80), Poustevníkova sluj (640, 240), Liščí doupě (40, 900), Bílá stužka (vodopád z východního lemu), Kamenný kruh (480, 720), Velký oblouk (560, 860, měřítko 4), Zapomenutá mohyla (560, 980), Černá Hláska (746, 600) na 40m stolové hoře, Pobořená brána (850, 600), Popelný kotel (900, 900) s průchozím žhavým dnem a průrvou od SZ |
+| Vodopády na pozadí | Lipový vodopád (120, −20) nad úžlabinou a horní stupeň Bílé stužky (1042, 468)                                                                                                                                                                                                                                                                                                                                                                                           |
+| Oblasti mobů       | 38 obdélníků `WORLD_MOB_AREAS` (3–5 na region + bossové oblasti), spawny v `content/zones/greenhollow.yaml`                                                                                                                                                                                                                                                                                                                                                              |
 
 Výšky (`heights.ts`): úrovně regionů (paseky 2–9 m, návrší 3–12, jezero 0–3, blata kolem 0, hvozd
 6–20, olšiny 0–6, skály 11–31, mohyly 4–11 s mírnými mohylami, pustina 12–22) se prolínají přes
 asi 220 m, ke kraji světa terén mírně stoupá (mimo mokřady), u úžlabiny klesá na 0. Jezero, řeky,
 osady, cesty a kameny terén kolem sebe srovnají kuželem se sklonem nejvýš 0,12 (cesty 0,08), pak
-přibudou hřbety (v průsmycích nulové), masivy, skalní lem, stolová hora a kráter. Cesty se do terénu
+přibudou masivy, skalní lem, stolová hora, kráter a nakonec vrchy (v průsmycích nulové). Cesty se do terénu
 zařezávají (nikdy nesedí na náspu), takže z úžlabiny vycházejí přesně ve výšce 0.
 
 Kolo ladění vzhledu 1 (22. 12.): obrys masivů je zaoblený obdélník (poloměr rohů 34 m) vzorkovaný
 v bodě posunutém šumem (±10 m na 120 m) s hrbolatou patou a 12m sutí, nikdy víc než 8 m za svým
-obdélníkem; boky hřbetů mají proměnlivou šíři 8–24 m (strana do úžlabiny drží 13 m), takže pata
-nevede podle pravítka. Sdílený rozptyl má masku hájů (`groveDensity`, `@ronnage/shared`): stromy v hájích, mezi nimi
+obdélníkem (od ADR 0094 navíc bez rohů a se zátokami). Sdílený rozptyl má masku hájů (`groveDensity`, `@ronnage/shared`): stromy v hájích, mezi nimi
 louky. Řeky se do jezera rozšiřují (posledních 36 m až 2,4× širší), podlaha Tábora u Hlásky je popel s hliněným
 kruhem u ohně.
 
@@ -411,7 +410,7 @@ Kdo přidá vodu, musí jí dát stejný pruh rovného břehu (vzorky pole jsou 
 
 **Audit chůze (M4.17):** `north-solid.test.ts` hlídá starý kraj stejně jako `south-solid.test.ts` pobřeží: hranici volné
 země tvoří voda, strmá skála nebo věc (nejvýš 40 výjimek z asi 35 000 buněk), 20 000 pokusů jít klávesami rovně smí
-nejvýš v 1 % skončit o nic viditelného, hřbety, lem a stěna kotle zůstávají zavřené a proti vydání 20261223.1230
+nejvýš v 1 % skončit o nic viditelného, lem a stěna kotle zůstávají zavřené a proti vydání 20261223.1230
 (`fixtures/north-before-m417.json`) se nic volného nezavřelo, kromě míst, kde teď něco stojí.
 
 Úpravy: souřadnice měňte ve `world-layout.ts` a pak spusťte `pnpm map:generate`; generátor sám
@@ -419,6 +418,23 @@ ověří, že osy cest a stezek, kruhy kamenů, body oživení a oblasti mobů j
 skončí seznamem problémů. Průchozí buňky, na které se ze spawnu nedá dojít, generátor zablokuje.
 Změna rozvržení mění i `content/zones/greenhollow.yaml` (oblasti, kameny, body oživení), E2E
 `world` a trasy sim-runneru.
+
+### Vrchy uvnitř starého kraje
+
+[ADR 0094](adr/0094-hills-round-the-valley.md), `tools/map-gen/src/rim-hills.ts`. Kolem úžlabiny a mezi Jeleními pasekami a Šerým hvozdem stály do vydání 20261226.1030 tři rovné
+hřebeny. Teď je tam třináct vrchů (`RIM_HILLS`) tvaru `hill-shape.ts`: východně od úžlabiny Habrový vrch, Lipový kopec (mezi oběma průsmyky), Srnčí vrch, Liščí ostroh
+a Vyhlídková hůrka, jižně Vřesová hůrka, Vřesový, Potoční kopec a Pastevní vrch, před hvozdem Jelení vrch, Smolný kopec, Pryskyřičný a Tmavý vrch. Jména jsou jen pro kód.
+
+- **Stěna jen na starém místě:** `OLD_RIDGES` je země, kterou hřebeny zavíraly. Mimo ni `raiseRimHills` každý vrch obrousí na stoupání 0,3 i s terénem pod ním, takže se nikdy nezavře,
+  co bylo otevřené. Vyšší vrch tedy nejdřív potřebuje delší hřbet (výška pod 0,19 délky), jinak se ořízne.
+- **Stěny drží útočné tvory:** od Skalnatého svahu k liškám (`glades_1`), od pastvin ke zmijím (`heath_1`) a z pasek k vlkům hvozdu se jde průsmykem, ne přímo. Mezera
+  ve vrších u jejich lovišť se nesmí otevřít, hlídá to `rim-hills.test.ts` délkou cesty.
+- **Klid** mají cesty průsmyků (rovina 9 m od osy), Lipovka a cestovní kameny (`calm`); úžlabina je rovná do posledního metru.
+- **Barvy:** tráva úžlabiny vybíhá do vřesu (`valleyGrassAt`) a Šerý hvozd přes hřbety vrchů k pasekám a zpět (`woodEdgeAt`, z 20–300) v jazycích, biomy se nezměnily. Stromy hvozdu
+  vycházejí jen na zem, kterou starý hřeben zavíral, na silnici Smolné brány žádné.
+- **Lem světa** má zátoky (`rimWidth`, nejmíň 5 m skály). Beze změny zůstaly Orlí římsa, Bílá stužka, západ od výtoku Mlžné a východ od z 844 na jih. Tůně blat berou lem bez zátok, voda
+  u kraje světa nevznikne. Masivy mají místo obdélníku ovál se zátokami.
+- **Co se smí lišit** od vydání 20261226.1030, vyjmenovává `CHANGED_LAND`. Kdo mění starý kraj jinde, aktualizuje i otisky v `rim-hills.test.ts`.
 
 ### Místa a brody M4.18
 

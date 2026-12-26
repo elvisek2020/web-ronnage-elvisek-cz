@@ -1,10 +1,10 @@
 /** R2.4: a reward that belongs to a set of clothes says what the set gives (docs/milestones/R2.md §26). */
-import type { GearSet } from '@ronnage/content-schema';
+import type { GearSet, ItemCatalog } from '@ronnage/content-schema';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { spell, testStore } from '../../quests/quest-fixture';
 import type { FakeElement } from '../admin/test-dom';
 import { byClass, findAll, installFakeDocument } from '../admin/test-dom';
-import { rewardList, setWordsOf } from './parts';
+import { aboutItem, rewardList, setWordsOf } from './parts';
 
 const SETS: GearSet[] = [
   {
@@ -31,6 +31,18 @@ describe('rewards of a quest and sets of clothes', () => {
     expect(setWordsOf('item.test_draught', store, spell, SETS)).toBeNull();
     // A build without sets has nothing to say.
     expect(setWordsOf('item.test_helm', store, spell, [])).toBeNull();
+  });
+
+  it('say what a thing is and where it comes from, when the content does', () => {
+    const { store } = testStore();
+    const items = {
+      'item.test_ember': { id: 'item.test_ember', descriptionKey: 'item.test_ember.description' },
+      'item.test_cap': { id: 'item.test_cap', descriptionKey: null },
+    };
+    const about = (id: string) => aboutItem(id, store, { items } as unknown as ItemCatalog, spell);
+    expect(about('item.test_ember')).toBe('item.test_ember.description');
+    expect(about('item.test_cap')).toBeNull();
+    expect(about('item.gone')).toBeNull();
   });
 
   it('stand on the row of the piece and on no other', () => {

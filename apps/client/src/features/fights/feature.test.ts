@@ -7,24 +7,30 @@ import type { ClientFeaturePart } from '../../host/parts';
 import { CLASS_COLORS, DEVICE_STORAGE, LINE } from '../../host/tokens';
 import type { MobSnapshot } from '../../net';
 import { TEST_SKILL_CATALOG } from '../../skills/catalog';
+import { ANSWERS } from '../answers/public';
 import { SKILLS } from '../skills/public';
 import { fightsFeature } from './feature';
 import type { Fights } from './public';
 
+const LANTERN = vi.hoisted(() => ({ light: '#ffffff', deep: '#ffeecc', matter: '#998877' }));
 vi.mock('../../render/assets/catalog', () => ({
-  renderCatalog: () => ({ visuals: { effects: { signs: { dodge_words: 5 } } } }),
+  renderCatalog: () => ({
+    visuals: { effects: { palettes: { lantern: LANTERN }, signs: { dodge_words: 5 } } },
+  }),
 }));
 
 const SELF = 7;
 const GOLEM = 30;
 const like = TEST_SKILL_CATALOG.skills['skill.heavy_blow']!;
 const SHIELD = { kind: 'shield', power: 1, scaling: 1, stat: 'pdef', durationS: 8 } as const;
+const LIGHT = { shape: { kind: 'circle', r: 5 }, at: 'self', friends: true } as const;
 const CATALOG: SkillCatalog = {
   ...TEST_SKILL_CATALOG,
   skills: {
     ...TEST_SKILL_CATALOG.skills,
     'skill.ring': { ...like, id: 'skill.ring', castTimeS: 2, interruptible: true },
     'skill.stomp': { ...like, id: 'skill.stomp', castTimeS: 2 },
+    'skill.light': { ...like, id: 'skill.light', castTimeS: 1, ground: LIGHT },
     'skill.shell': { ...like, id: 'skill.shell', effects: [SHIELD] },
     'skill.slam': { ...like, id: 'skill.slam', effects: [{ kind: 'interrupt', staggerS: 2 }] },
   },
@@ -59,6 +65,7 @@ beforeEach(() => {
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const services = new Map<unknown, unknown>([
     [SKILLS, { catalog: CATALOG }],
+    [ANSWERS, { guide: null, formOf: (place: string) => place }],
     [CLASS_COLORS, { of: () => '#ffffff' }],
     [
       DEVICE_STORAGE,
@@ -141,6 +148,15 @@ it('a mark sounds when it begins, and strikes with its look, its sound and the b
   say('ground_mark', { ...trap, totalMs: 21_000, armedInMs: 1000 });
   say('ground_mark_end', { id: 3, result: 'landed' });
   expect(heard()).toEqual(['lay skill.stomp there', 'skill.stomp 0 0', 'land skill.stomp there']);
+});
+
+it('R3: a light for friends sounds once, when its cast begins, and not again with its pulses', () => {
+  const light = { ...MARK, id: 7, source: SELF, side: 'player', skillId: 'skill.light' } as const;
+  say('ground_mark', light);
+  say('ground_mark_end', { id: 7, result: 'landed' });
+  const pulses = { left: 6, everyMs: 2000, nextInMs: 2000 };
+  say('ground_mark', { ...light, id: 8, remainingMs: 12_000, totalMs: 12_000, pulses });
+  expect(heard().filter((one) => one.startsWith('lay'))).toEqual(['lay skill.light there']);
 });
 
 it('says when a cast is broken and when nothing breaks it', () => {

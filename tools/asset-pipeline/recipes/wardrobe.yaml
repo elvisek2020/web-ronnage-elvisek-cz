@@ -727,6 +727,17 @@ assets:
       type: existing
       sources:
         - icons-2026-12-22/raw/armor1.png
+  asset.shield_ninth_voice:
+    file: game/wear/shields/ninth_voice.glb
+    kind: model
+    pack: ronnage_weapons
+    group: wear
+    max_bytes: 30000
+    process:
+      type: existing
+      sources:
+        - icons-2026-12-22/raw/beacon.png
+        - icons-2026-12-22/raw/misc1.png
   asset.tex_wear_weapons:
     file: game/wear/weapons.webp
     kind: texture
@@ -953,6 +964,18 @@ assets:
       type: existing
       sources:
         - icons-2026-12-22/raw/beacon.png
+  asset.ninth_voice_focus:
+    file: game/wear/staffs/ninth_voice_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    group: wear
+    max_bytes: 50000
+    process:
+      type: existing
+      sources:
+        - icons-2026-12-22/raw/beacon.png
+        - icons-2026-12-22/raw/items_misc2.png
+        - icons-2026-12-22/raw/misc1.png
   asset.tex_wear_staffs:
     file: game/wear/staffs.webp
     kind: texture

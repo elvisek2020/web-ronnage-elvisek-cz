@@ -18,6 +18,7 @@ import {
   withMonitor,
   withMuted,
   withQuality,
+  withSaveBattery,
   withSensitivity,
   withVolume,
 } from './settings-model';
@@ -84,7 +85,8 @@ describe('settings updates', () => {
 
   it('set mute, quality, monitor and invert', () => {
     expect(withMuted(BASE, 'master', true).audio.master).toEqual({ volume: 80, muted: true });
-    expect(withQuality(BASE, 'low').graphics).toEqual({ quality: 'low' });
+    expect(withQuality(BASE, 'low').graphics).toEqual({ quality: 'low', saveBattery: false });
+    expect(withSaveBattery(BASE, true).graphics).toEqual({ ...BASE.graphics, saveBattery: true });
     expect(withMonitor(BASE, true).interface).toEqual({ ...BASE.interface, monitor: true });
     expect(withInvert(BASE, true).camera).toEqual({
       sensitivity: 1,

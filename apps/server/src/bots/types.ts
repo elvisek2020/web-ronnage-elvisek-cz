@@ -48,9 +48,19 @@ export interface NewBotInput {
   readonly character: Omit<NewCharacterInput, 'accountId'>;
 }
 
+/** What a bot starts again as: its slot now, and the new character on the same account. */
+export interface BotRestart {
+  readonly profile: BotProfile;
+  readonly character: Omit<NewCharacterInput, 'accountId'>;
+}
+
 /** The standing wish „Oživení“ as stored. */
 export interface BotsLifeWish {
   readonly on: boolean;
+  /**
+   * The most characters in the game, people and bots together (`bot_control.life_count`; it used to be the
+   * number of bots, and an older server still reads it so: never more bots than now).
+   */
   readonly count: number;
   readonly hours: BotsHours | null;
   readonly regions: readonly string[];
@@ -87,6 +97,17 @@ export interface BotRepository {
    * character has the name (the unique index decides). Only for a bot that cannot be in the world.
    */
   rename(profile: BotProfile, to: BotName): Promise<'renamed' | 'name_taken' | 'gone'>;
+  /**
+   * The bots start again, all or none, in ONE transaction: the old character is retired like a deleted one
+   * (ADR 0042: `deleted_at`, everything that has a history stays), a new one of the first level takes its name
+   * and its slot. Only a living character of an account of the kind `bot` that has this slot; whatever does not
+   * fit exactly is left alone and is not in the answer. `mayGo` is asked under the locks, with no await before
+   * the change: false = null, nothing happened.
+   */
+  restart(
+    bots: readonly BotRestart[],
+    mayGo: (characterId: string) => boolean,
+  ): Promise<BotProfile[] | null>;
   /** Null = never set. */
   life(): Promise<BotsLifeWish | null>;
   saveLife(wish: BotsLifeWish, by: string, now: Date): Promise<void>;
@@ -127,7 +148,13 @@ export type BotsChangeOutcome =
   | { readonly ok: true }
   | {
       readonly ok: false;
-      readonly reason: 'bots_service_offline' | 'bots_load_running' | 'bots_not_running' | 'error';
+      readonly reason:
+        | 'bots_service_offline'
+        | 'bots_load_running'
+        | 'bots_not_running'
+        | 'bots_reset_running'
+        | 'bots_reset_busy'
+        | 'error';
     };
 
 /** Who the bots of a load test gather around. */
@@ -175,6 +202,8 @@ export interface BotsDirector {
   mayStay(characterId: string): boolean;
   /** Slot of a bot character; null = unknown. */
   slotOf(characterId: string): number | null;
+  /** The character belongs to a bot, or did until it started again (a transaction may still end). */
+  isBot(characterId: string): boolean;
   /** Character of the running load test. */
   anchor(): BotsAnchor | null;
   /** The clock of the director: hours of the life, ends, steps and the guard of the load test. */
@@ -186,7 +215,7 @@ export interface BotsDirector {
 
   // --- panel ---------------------------------------------------------------------------------
   /** `gm_bots` without what only the room knows. */
-  status(): Omit<GmBotsMessage, 'enabled' | 'online' | 'moving' | 'regions'>;
+  status(): Omit<GmBotsMessage, 'enabled' | 'online' | 'people' | 'moving' | 'regions'>;
   setLife(wish: BotsLifeWish, by: string): Promise<BotsChangeOutcome>;
   startLoad(
     input: { readonly count: number; readonly minutes: number },
@@ -195,5 +224,12 @@ export interface BotsDirector {
   ): Promise<BotsChangeOutcome>;
   /** The plan changes before the first await, so the bots leave in the same tick. */
   halt(what: 'life' | 'load' | 'all', by: string): Promise<BotsChangeOutcome>;
+  /**
+   * Everybody leaves in this tick and starts again as a new character; then the life fills the world one by one
+   * as on the first day. Refused during a load test. All or nobody; `count` = how many.
+   */
+  reset(): Promise<
+    { readonly ok: true; readonly count: number } | Extract<BotsChangeOutcome, { ok: false }>
+  >;
   reports(limit: number): Promise<GmBotsReport[]>;
 }

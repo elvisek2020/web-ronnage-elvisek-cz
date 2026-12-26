@@ -1,0 +1,26 @@
+# R3: the required keys of cs.answers.yaml.
+ui.answers.effect_absorbed: x
+ui.answers.effect_rune: x
+ui.answers.effect_wound: x
+ui.answers.effect_holds: x
+ui.answers.effect_ready: x
+ui.answers.effect_exposed: x
+ui.answers.effect_mana: x
+ui.answers.light: x
+ui.answers.light_pulses: x
+ui.answers.target_weakest: x
+error.branch_unavailable: x
+error.branch_level: x
+error.branch_dead: x
+error.branch_in_combat: x
+error.branch_busy: x
+error.branch_too_far: x
+error.branch_not_tried: x
+error.branch_same_answer: x
+error.branch_no_candle: x
+error.branch_no_answer: x
+error.branch_not_next: x
+error.branch_no_sp: x
+error.branch_db_error: x
+ui.gm.result.answer_unavailable: x
+ui.gm.result.answer_lent: x

@@ -83,6 +83,20 @@ export function newBotInput(
     if (!name) return 'skip';
   }
 
+  return {
+    slot,
+    email: `bot-${randomUUID()}@${BOT_EMAIL_DOMAIN}`,
+    character: newBotCharacter(content, roster, slot, name),
+  };
+}
+
+/** A new character of the slot, of the first level at the spawn point, under this name. */
+export function newBotCharacter(
+  content: ContentBundle,
+  { seed }: BotsContent['roster'],
+  slot: number,
+  name: BotName,
+): NewBotInput['character'] {
   const classId = botClassId(Object.keys(content.classes), slot);
   const characterClass = content.classes[classId];
   const zone = characterClass && content.zones[characterClass.starting_zone];
@@ -103,17 +117,13 @@ export function newBotInput(
 
   const { maxHp, maxMp } = derivePlayerStats(characterClass, 1, content.balance);
   return {
-    slot,
-    email: `bot-${randomUUID()}@${BOT_EMAIL_DOMAIN}`,
-    character: {
-      ...name,
-      classId,
-      zoneId: zone.id,
-      x: zone.spawn_point.x,
-      z: zone.spawn_point.z,
-      hp: maxHp,
-      mp: maxMp,
-      appearance: look.appearance,
-    },
+    ...name,
+    classId,
+    zoneId: zone.id,
+    x: zone.spawn_point.x,
+    z: zone.spawn_point.z,
+    hp: maxHp,
+    mp: maxMp,
+    appearance: look.appearance,
   };
 }

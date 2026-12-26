@@ -25,6 +25,7 @@ import {
   testInventory,
   type M5World,
 } from '../../testing/inventory-fixture';
+import { branchesModule } from '../branches';
 import { INVENTORY_COMMANDS, inventorySnapshotOf } from '../inventory';
 import { Loot, LOOT_COMMANDS, LOOT_ERRORS, LootApproach, LootDeferred } from '../loot';
 import { MOVEMENT_COMMANDS, MovePath } from '../movement';
@@ -49,6 +50,7 @@ function restWorld(options: { delayTicks?: number } = {}): M5World {
       gmModule,
       hazardsModule,
       marksModule,
+      branchesModule,
       skillsModule,
       restModule,
     ],

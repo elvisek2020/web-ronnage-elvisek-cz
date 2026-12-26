@@ -180,8 +180,10 @@
   background: rgb(46 35 16 / 94%);
 }
 
+/* „Šetřit baterii“ (`saves-battery`): a mark that sways for ever would keep the page awake between two pictures. */
 @media (prefers-reduced-motion: no-preference) {
-  .npc-mark:not(.npc-mark--still):is(
+  html:not(.saves-battery)
+    .npc-mark:not(.npc-mark--still):is(
       .npc-mark--main,
       .npc-mark--main_run,
       .npc-mark--side,
@@ -191,7 +193,7 @@
     animation: npc-mark-sway 2.6s ease-in-out infinite;
   }
 
-  .npc-mark--ready:not(.npc-mark--still)::before {
+  html:not(.saves-battery) .npc-mark--ready:not(.npc-mark--still)::before {
     animation: npc-mark-glow 1.5s ease-in-out infinite alternate;
   }
 }

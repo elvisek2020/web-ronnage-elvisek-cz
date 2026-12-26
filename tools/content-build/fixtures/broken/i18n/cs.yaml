@@ -1501,12 +1501,10 @@ ui.admin.super.all_off: x
 ui.admin.super.active: x
 ui.admin.super.inactive: x
 ui.admin.super.changed: x
-ui.super_badge.title: x
-ui.super_badge.label: x
+ui.super_badge.tip: x
 ui.super_badge.speed: x
 ui.super_badge.health: x
 ui.super_badge.one_hit: x
-ui.super_badge.hint: x
 ui.gm.help_super: x
 ui.gm.result.super_changed: x
 ui.gm.result.super_unavailable: x

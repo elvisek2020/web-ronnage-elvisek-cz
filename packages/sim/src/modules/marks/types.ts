@@ -31,4 +31,6 @@ export interface MarkSpec extends PlacedMark {
   /** R2.2 `ground.pulses`, `every_s`: strikes this often in all, first when the warning is over. */
   pulses?: { count: number; everyMs: number };
   limit?: MarkLimit;
+  /** R3 (`ground.friends`): a light, it reaches the caster and at most so many of its people inside instead of enemies. */
+  friends?: number;
 }

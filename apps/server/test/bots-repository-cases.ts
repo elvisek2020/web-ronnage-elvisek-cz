@@ -5,7 +5,13 @@
 import { BOTS_LIMITS, type BotsLoadStep } from '@ronnage/protocol';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { newBotInput } from '../src/bots/roster';
-import type { BotRepository, BotsLifeWish, NewBotInput, NewLoadRun } from '../src/bots/types';
+import type {
+  BotProfile,
+  BotRepository,
+  BotsLifeWish,
+  NewBotInput,
+  NewLoadRun,
+} from '../src/bots/types';
 import { testContent } from './fixtures';
 
 const AT = new Date(Date.UTC(2026, 11, 23, 18, 0));
@@ -105,6 +111,37 @@ export function describeBotRepository(
       expect(await repo.profiles()).toEqual([renamed, neighbour.profile]);
       // The old name is free again.
       expect(await repo.rename(neighbour.profile, own.character)).toBe('renamed');
+    });
+
+    it('lets the bots start again: the same slot, account and name, another character', async () => {
+      const inputs = [botInput(0, seed), botInput(3, seed)];
+      const bots: BotProfile[] = [];
+      for (const input of inputs) {
+        const created = await repo.create(input, AT);
+        if (!created.ok) throw new Error('not created');
+        bots.push(created.profile);
+      }
+      const again = bots.map((profile, i) => ({ profile, character: inputs[i]!.character }));
+      const asked: string[] = [];
+      // One of them is still in the world: nobody starts again, not even the first one.
+      const last = bots[1]!.characterId;
+      expect(await repo.restart(again, (id) => id !== last)).toBeNull();
+      expect(await repo.profiles()).toEqual(bots);
+
+      const renewed = await repo.restart(again, (id) => asked.push(id) > 0);
+      expect(asked).toEqual(bots.map(({ characterId }) => characterId));
+      expect(renewed).toEqual(
+        bots.map((bot) => ({ ...bot, characterId: expect.any(String) as string })),
+      );
+      const ids = [...bots, ...(renewed ?? [])].map(({ characterId }) => characterId);
+      expect(new Set(ids).size).toBe(4);
+      expect(await repo.profiles()).toEqual(renewed);
+      // Who still knows the old character changes nothing, and nobody is asked for it.
+      asked.length = 0;
+      expect(await repo.restart(again, (id) => asked.push(id) > 0)).toEqual([]);
+      expect(asked).toEqual([]);
+      expect(await repo.profiles()).toEqual(renewed);
+      expect(await repo.restart([], () => true)).toEqual([]);
     });
 
     it('keeps the standing wish, the last one wins', async () => {

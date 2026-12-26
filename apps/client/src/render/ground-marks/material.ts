@@ -20,6 +20,7 @@ import {
   type Texture,
 } from 'three';
 import { FX_RUNE } from '../fx/shared';
+import { mustBeSeen } from '../patient-shaders';
 
 export interface MarkUniforms {
   /** Kind (0 circle, 1 cone, 2 line, 3 ring), reach (m), half opening (rad) | half width | inner radius (m). */
@@ -44,6 +45,8 @@ export interface MarkUniforms {
   readonly uSafeM: IUniform<number>;
   /** 1 = a ring closes in on its middle instead of growing from it. */
   readonly uInward: IUniform<number>;
+  /** R3: 1 = a light of friends: soft, still, and nothing in it runs. */
+  readonly uIsLight: IUniform<number>;
   /** Middle of the arena to the right and forward of the mark, its radius (m); 0 = there is none. */
   readonly uArena: IUniform<Vector3>;
   readonly uFill: IUniform<Color>;
@@ -92,6 +95,7 @@ uniform float uDangerM;
 uniform float uPast;
 uniform float uSafeM;
 uniform float uInward;
+uniform float uIsLight;
 uniform vec3 uArena;
 uniform vec3 uFill;
 uniform vec3 uEdge;
@@ -160,6 +164,22 @@ void main() {
   }
   vec3 color;
   float cover;
+  if ( uIsLight > 0.5 ) {
+    // R3: lamplight on the ground, brightest at the feet, with a wide soft rim that says how far it reaches. It lifts a little with every
+    // pulse and calms down; no line, no stripe and no front, so nobody takes it for an attack.
+    float lift = exp( - uFilled * 5.0 ) * step( uPast, 0.0 );
+    float rim = smoothstep( 0.0, 0.3, inside ) * ( 1.0 - smoothstep( 0.3, 1.25, inside ) );
+    float worn = 0.9 + 0.2 * noise( vAt * 0.9 + uTime * 0.05 );
+    float feet = 1.0 - smoothstep( 0.0, uShape.y, away );
+    color = mix( uFill, uEdge, max( rim, feet * 0.7 ) );
+    cover = ( uCover.x * ( 0.55 + 0.5 * feet ) * worn + rim * 0.42 ) * ( 1.0 + 0.3 * lift );
+    cover *= smoothstep( 0.0, 0.3, inside ) * ( 1.0 - abs( uPast ) );
+    // The night turns every white blue: a lamp stays warm.
+    color *= mix( vec3( 1.0 ), vec3( 1.3, 1.0, 0.6 ), clamp( 2.0 - 2.0 * uLight, 0.0, 1.0 ) );
+    gl_FragColor = vec4( color * uLight, min( cover, 0.8 ) * uShown );
+    #include <colorspace_fragment>
+    return;
+  }
   if ( uPast != 0.0 ) {
     float past = abs( uPast );
     float left = 1.0 - past;
@@ -267,6 +287,7 @@ export function createMarkMaterial(
     uPast: { value: 0 },
     uSafeM: { value: 0 },
     uInward: { value: 0 },
+    uIsLight: { value: 0 },
     uArena: { value: new Vector3() },
     uFill: { value: new Color(look.enemy.fill) },
     uEdge: { value: new Color(look.enemy.edge) },
@@ -292,5 +313,6 @@ export function createMarkMaterial(
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   });
+  mustBeSeen(material);
   return material as ShaderMaterial & { uniforms: MarkUniforms };
 }

@@ -10,7 +10,7 @@
   hud event: ui.events.banner_label | event.raid.name
   hud hazard: chip + edge + ui.hazard.alert
   hud gained: ui.loot.toast_item(item.pelt.name)
-  hud super: on
+  hud super: speed
   chat: notice.maintenance.scheduled_minutes(1)
   = windows: -; target: -
 > key KeyM (map of staff)

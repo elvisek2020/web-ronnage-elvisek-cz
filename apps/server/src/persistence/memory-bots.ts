@@ -9,6 +9,7 @@ import {
   type BotsLifeWish,
   type BotProfile,
   type BotRepository,
+  type BotRestart,
   type NewLoadRun,
 } from '../bots/types';
 import type { CharacterRepository } from '../characters/types';
@@ -16,9 +17,10 @@ import type { MemoryAccountRepository, MemoryCharacterRepository } from './memor
 
 export interface MemoryBotOptions {
   /** Where the accounts and characters of new bots go; absent = ids only. */
-  readonly accounts?: Pick<MemoryAccountRepository, 'create' | 'setKind' | 'setEmailVerifiedAt'>;
+  readonly accounts?: Pick<MemoryAccountRepository, 'create' | 'setKind' | 'setEmailVerifiedAt'> &
+    Partial<Pick<MemoryAccountRepository, 'findById'>>;
   readonly characters?: Pick<CharacterRepository, 'create'> &
-    Partial<Pick<MemoryCharacterRepository, 'rename'>>;
+    Partial<Pick<MemoryCharacterRepository, 'rename' | 'softDelete'>>;
 }
 
 export interface MemoryBotRepository extends BotRepository {
@@ -107,6 +109,44 @@ export function createMemoryBotRepository(options: MemoryBotOptions = {}): Memor
         takenNames.add(to.nameKey);
         slots.set(stored.slot, { ...stored, name: to.name });
         return outcome;
+      }),
+
+    restart: (bots, mayGo) =>
+      answer(async () => {
+        const fitting: BotRestart[] = [];
+        for (const bot of bots) {
+          const { slot, accountId, characterId } = bot.profile;
+          const stored = slots.get(slot);
+          if (stored?.accountId !== accountId || stored.characterId !== characterId) continue;
+          const owner = options.accounts?.findById
+            ? await options.accounts.findById(accountId)
+            : { kind: 'bot' };
+          if (owner?.kind === 'bot') fitting.push(bot);
+        }
+        // Everybody is asked first: here a transaction cannot be taken back.
+        if (!fitting.every(({ profile }) => mayGo(profile.characterId))) return null;
+        const renewed: BotProfile[] = [];
+        for (const { profile, character } of fitting) {
+          const { slot, accountId } = profile;
+          let characterId: string = randomUUID();
+          const { characters } = options;
+          if (characters?.softDelete) {
+            const gone = await characters.softDelete(accountId, profile.characterId, () => 'ok');
+            if (!gone.ok) continue;
+          }
+          if (characters) {
+            const created = await characters.create({ ...character, accountId }, 1);
+            if (!created.ok) throw new Error(`bot not created: ${created.reason}`);
+            characterId = created.character.id;
+          }
+          const { name, classId } = character;
+          takenNames.delete(characterNameKey(profile.name));
+          takenNames.add(character.nameKey);
+          const next: BotProfile = { slot, accountId, characterId, name, classId };
+          slots.set(slot, next);
+          renewed.push(next);
+        }
+        return renewed;
       }),
 
     life: () => answer(() => (life ? structuredClone(life.wish) : null)),

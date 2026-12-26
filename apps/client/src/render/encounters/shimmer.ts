@@ -13,6 +13,7 @@ import {
   ShaderMaterial,
 } from 'three';
 import { FX_BLENDING, FX_HEAD } from '../fx/shared';
+import { drawOnceCovered } from '../warm-draw';
 
 export interface Shimmering {
   readonly id: number;
@@ -117,6 +118,7 @@ export class Shimmer {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
     this.mesh.visible = false;
+    drawOnceCovered(this.mesh);
   }
 
   update(timeS: number, gain: number, shown: readonly Shimmering[]): void {

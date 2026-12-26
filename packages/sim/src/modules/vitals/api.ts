@@ -86,6 +86,8 @@ export function applyDamage(
   stopMoving(ctx, target, 'halted');
   setImmobile(world, target, true, VITALS_MODULE_ID);
   world.remove(target, RegenCarry);
+  // R3: „Naplno“ ends with its caster, like every effect.
+  world.remove(target, Exposed);
   const position = world.get(target, Position);
   bus.emit('vitals.died', {
     entity: target,

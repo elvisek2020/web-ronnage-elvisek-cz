@@ -1,0 +1,15 @@
+# R3 (docs/milestones/R3.md §4): Lucerna III, in the place of rune_shield. Nobody has to be selected, which takes three taps on glass.
+id: skill.lend_light
+name_key: skill.lend_light.name
+desc_key: skill.lend_light.desc
+icon: rune_shield
+vfx: guard
+level_required: 20
+mp_cost: 14
+cooldown_s: 14
+cast_time_s: 0
+range_m: 18
+target: ally
+ally: weakest
+effects:
+  - { kind: shield, power: 20, scaling: 0.45, stat: matk, duration_s: 8 }

@@ -785,7 +785,7 @@ function mpNonNegative(): Invariant {
  * `skills.cast_started`, or the `skills.used` of an instant skill) earlier than
  * `balance.skills.gcd_s` after the entity's previous start. Times are `report.nowMs`; the history
  * of an entity is dropped when it is destroyed. Unknown skill ids are ignored (no content to
- * compare with).
+ * compare with). R3: `skills.readied` names buttons whose cooldown is over at once, so whatever was used there may be used again.
  */
 function cooldownRespected(content: ContentBundle): Invariant {
   const gcdMs = content.balance.skills.gcd_s * 1000;
@@ -793,6 +793,14 @@ function cooldownRespected(content: ContentBundle): Invariant {
   const lastUsed = new Map<EntityId, Map<string, number>>();
   /** entity -> `nowMs` of its last skill start. */
   const lastStart = new Map<EntityId, number>();
+  const ranks = Object.values(content.branches?.classes ?? {})
+    .flatMap(({ stay, go }) => [stay, go])
+    .flatMap((branch) => branch.ranks);
+  /** Everything that may lie on the button `place`. */
+  const formsAt = (place: string): string[] => [
+    place,
+    ...ranks.filter((rank) => rank.place === place).map(({ form }) => form),
+  ];
   return {
     id: 'cooldown_respected',
     check(_sim, report) {
@@ -832,6 +840,11 @@ function cooldownRespected(content: ContentBundle): Invariant {
             used.set(skillId, now);
             break;
           }
+          case 'skills.readied':
+            for (const place of event.payload.skillIds) {
+              for (const id of formsAt(place)) lastUsed.get(event.payload.entity)?.delete(id);
+            }
+            break;
           case 'entity.destroyed':
             lastUsed.delete(event.payload.entity);
             lastStart.delete(event.payload.entity);
@@ -973,7 +986,7 @@ function shieldNonNegative(): Invariant {
 
 /**
  * `stagger_bounded` (R2.1): whoever is staggered neither walks, casts nor strikes, and nobody is staggered again within
- * `balance.skills.stagger_immune_s` after the last time.
+ * `balance.skills.stagger_immune_s` after the last time (but a `sure` one, R3: a guardian kneels for his broken cast).
  */
 function staggerBounded(content: ContentBundle): Invariant {
   const restMs = (content.balance.skills.stagger_immune_s ?? 0) * 1000;
@@ -991,7 +1004,7 @@ function staggerBounded(content: ContentBundle): Invariant {
         if (!stagger) continue;
         held.add(entity);
         const before = last.get(entity);
-        if (before && before.fromMs !== stagger.appliedAtMs) {
+        if (before && before.fromMs !== stagger.appliedAtMs && stagger.sure !== true) {
           const restedMs = stagger.appliedAtMs - before.untilMs;
           if (restedMs < restMs) offenders.push(`#${entity} again after ${restedMs} ms`);
         }

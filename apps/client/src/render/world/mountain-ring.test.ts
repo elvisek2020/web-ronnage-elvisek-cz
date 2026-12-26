@@ -13,6 +13,21 @@ describe('mountain ring (M6.2 §10.4)', () => {
     expect(ringHeight(500, -150, 150, 40, 0, -1)).toBeGreaterThan(100);
   });
 
+  it('begins under the land inside the zone, also where the rim is thin (ADR 0094)', () => {
+    // 30 m high at the edge, 0 five metres inside it.
+    const thin = (x: number, z: number) =>
+      30 * Math.max(0, 1 - Math.min(x, z, 1024 - x, 1024 - z) / 5);
+    const { positions } = buildRingArrays(1024, 1024, thin);
+    let inside = 0;
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = [positions[i]!, positions[i + 1]!, positions[i + 2]!];
+      if (Math.min(x, z, 1024 - x, 1024 - z) < 6) continue;
+      inside++;
+      expect(y, `${x}, ${z}`).toBeLessThan(0);
+    }
+    expect(inside).toBeGreaterThan(500);
+  });
+
   it('spans the zone edge to 384 m beyond and lifts a cliff behind a backdrop waterfall', () => {
     const flat = buildRingArrays(1024, 1024, () => 30);
     let minX = Infinity;

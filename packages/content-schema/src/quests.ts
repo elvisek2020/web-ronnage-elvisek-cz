@@ -126,6 +126,8 @@ const EncounterObjective = z.strictObject({
   kind: z.literal('encounter'),
   encounter: EncounterId,
 });
+/** R3: say one's answer at the old lamp (`branches.question`). Holds for whoever has one already. */
+const AnswerObjective = z.strictObject({ id: ObjectiveId, kind: z.literal('answer') });
 export const QuestObjectiveSchema = z.discriminatedUnion('kind', [
   KillObjective,
   DeliverObjective,
@@ -143,6 +145,7 @@ export const QuestObjectiveSchema = z.discriminatedUnion('kind', [
   }),
   EventObjective,
   EncounterObjective,
+  AnswerObjective,
 ]);
 export type QuestObjective = z.output<typeof QuestObjectiveSchema>;
 export type QuestObjectiveKind = QuestObjective['kind'];
@@ -330,7 +333,7 @@ export const questTurnIn = (quest: Pick<Quest, 'giver' | 'turn_in'>): NpcId =>
 export type QuestText = 'name' | 'summary' | 'offer' | 'progress' | 'complete';
 /** `quest.<id>.<text>`; contracts only have `name` and `summary`. */
 export const questTextKey = (id: string, text: QuestText): string => `${id}.${text}`;
-/** Own words of an objective: `visit`, `use`, `event`, `encounter` and a `kill` of more than two templates have them. */
+/** Own words of an objective: `visit`, `use`, `event`, `encounter`, `answer` and a `kill` of more than two templates have them. */
 export const objectiveTextKey = (id: string, objective: string): string => `${id}.obj.${objective}`;
 /** What the person says when a `talk` objective completes (optional text). */
 export const questSayKey = (id: string, objective: string): string => `${id}.say.${objective}`;

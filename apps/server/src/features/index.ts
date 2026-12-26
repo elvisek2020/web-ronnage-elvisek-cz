@@ -1,5 +1,6 @@
 /** M4.20 (ADR 0082): every feature of the zone room. The order here means nothing (`after` decides). */
 import type { ServerFeature } from '../rooms/host/room-host';
+import { answersFeature } from './answers/feature';
 import { barFeature } from './bar/feature';
 import { chestFeature } from './chest/feature';
 import { encountersFeature } from './encounters/feature';
@@ -14,6 +15,7 @@ import { worldFeature } from './world/feature';
 import { wornFeature } from './worn/feature';
 
 export const SERVER_FEATURES: readonly ServerFeature[] = [
+  answersFeature,
   barFeature,
   chestFeature,
   encountersFeature,

@@ -61,6 +61,7 @@ export const questsModule: GameModule = {
     'npc',
     'encounters', // R2.4: who may call a creature of its own, and who has beaten it
     'events', // R2.3: objects of a step, parts in an event
+    'branches', // R3: the objective `answer`
   ],
   // `content.quests` is optional like `content.events`: read it from the context, never require it.
   contentSchemas: {

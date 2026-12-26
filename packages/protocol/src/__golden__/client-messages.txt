@@ -1,5 +1,7 @@
 attack 5/s
 block 2/s
+branch_choose 1/s
+branch_learn 1/s
 chat 4/s
 chest_move 4/s
 chest_put 3/s

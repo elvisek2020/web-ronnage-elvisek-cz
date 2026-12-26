@@ -82,6 +82,11 @@ export interface PlayerStateView {
    * (worn.ts), '' = nothing at all. Absent = the server does not say: the clothes of the class.
    */
   readonly worn?: string;
+  /**
+   * R3 (ADR 0093, additive in v11, LAST field of the Schema after `worn`): the answer of the character (`ANSWERS`), '' = none. Also one that
+   * staff lent itself, never the one of a fight at the lamp. Absent = the server does not say.
+   */
+  readonly answer?: string;
 }
 
 /**

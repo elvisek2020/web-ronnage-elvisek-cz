@@ -4,14 +4,14 @@
  * miss grey, damage taken red). R2.1: `broken` carries the bar of the cast that broke, in two halves (ui/styles/fights.css).
  */
 import { Group, type Scene } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { FLOAT_S, FLOAT_WORD_S, floatState, type FloatingKind } from './combat-fx';
+import { WorldLabel } from './label-layer';
 
 /** Upper bound of numbers on screen at once (oldest are dropped first). */
 const MAX_FLOATING = 48;
 
 interface Floating {
-  object: CSS2DObject;
+  object: WorldLabel;
   element: HTMLElement;
   bornMs: number;
   slot: number;
@@ -61,7 +61,7 @@ export class FloatingTexts {
       bar.setAttribute('aria-hidden', 'true');
       element.prepend(bar);
     }
-    const object = new CSS2DObject(element);
+    const object = new WorldLabel(element);
     object.center.set(0.5, 1);
     object.position.set(x, top, z);
     this.group.add(object);

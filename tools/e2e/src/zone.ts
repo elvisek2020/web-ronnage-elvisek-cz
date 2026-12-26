@@ -102,6 +102,10 @@ import {
   type EncounterFightersMessage,
   type EncounterRejectedMessage,
   type EncounterStateMessage,
+  // R3 (branches.ts).
+  type Answer,
+  type BranchRejectedMessage,
+  type BranchStateMessage,
   type GroundMarkMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
@@ -311,6 +315,11 @@ export class ZoneClient {
   } = { view: undefined, logs: [], updates: [], completions: [], rejections: [], useStates: [] };
   /** R2.1: every `ground_mark` in arrival order; how it ended is not kept. */
   readonly groundMarks: GroundMarkMessage[] = [];
+  /** R3: the own answer („Až se setmí, co uděláš?“) and what was refused, in arrival order. */
+  readonly branch: { states: BranchStateMessage[]; rejections: BranchRejectedMessage[] } = {
+    states: [],
+    rejections: [],
+  };
   /** R2.4: the own private fight and who else fights something unseen, in arrival order. */
   readonly encounter: {
     states: EncounterStateMessage[];
@@ -588,6 +597,12 @@ export class ZoneClient {
       this.groundMarks.push(message);
     });
     room.onMessage('ground_mark_end', () => undefined);
+    room.onMessage('branch_state', (message: BranchStateMessage) => {
+      this.branch.states.push(message);
+    });
+    room.onMessage('branch_rejected', (message: BranchRejectedMessage) => {
+      this.branch.rejections.push(message);
+    });
     room.onMessage('encounter_state', (message: EncounterStateMessage) => {
       this.encounter.states.push(message);
     });
@@ -843,6 +858,15 @@ export class ZoneClient {
 
   encounterStart(id: string): void {
     this.room.send('encounter_start', { id });
+  }
+
+  /** R3: the answer at the old lamp, and the next button for skill points. */
+  branchChoose(answer: Answer): void {
+    this.room.send('branch_choose', { answer });
+  }
+
+  branchLearn(rank: 2 | 3): void {
+    this.room.send('branch_learn', { rank });
   }
 
   /** M6: `npc_interact` with a fresh `seq` from the movement counter; returns it. */

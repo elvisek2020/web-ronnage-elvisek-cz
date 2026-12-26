@@ -20,6 +20,7 @@ import {
   TEST_SKILL_RULES,
   testEffect,
 } from '../../testing';
+import { branchesModule } from '../branches';
 import { AutoAttack as AutoAttackOf, COMBAT_COMMANDS, combatModule } from '../combat';
 import { LOCOMOTION_COMMANDS, locomotionModule, runStateOf } from '../locomotion';
 import { Immobile, MovePath, MOVEMENT_COMMANDS, movementModule } from '../movement';
@@ -46,6 +47,7 @@ const MODULES = [
   // M7: ai depends on effects and skills (skills needs progression).
   effectsModule,
   progressionModule,
+  branchesModule,
   skillsModule,
   gmModule,
   hazardsModule,

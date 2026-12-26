@@ -129,6 +129,11 @@ body {
   pointer-events: auto;
 }
 
+/* „Šetřit baterii“: what lies under a panel is not blurred again with every picture. */
+html.saves-battery .screen--world .hud__panel {
+  backdrop-filter: none;
+}
+
 .hud__banner {
   bottom: 36px;
   left: 50%;

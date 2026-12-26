@@ -424,6 +424,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       world.updateView(rig.position(cameraPosition), rig.target);
     },
     quality,
+    undefined,
+    false,
   );
   if ((import.meta.env as { DEV?: boolean } | undefined)?.DEV) {
     (globalThis as { __ronnagePhotoDebug?: unknown }).__ronnagePhotoDebug = {

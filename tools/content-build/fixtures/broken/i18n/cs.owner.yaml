@@ -11,6 +11,9 @@ ui.keys.classic: x
 ui.keys.sets_hint: x
 ui.keys.always_run_toggle: x
 ui.skill_approach.walking: x
+ui.saving.setting: x
+ui.saving.setting_hint: x
+ui.saving.monitor: x
 ui.monitor.setting: x
 ui.monitor.setting_hint: x
 ui.monitor.title: x

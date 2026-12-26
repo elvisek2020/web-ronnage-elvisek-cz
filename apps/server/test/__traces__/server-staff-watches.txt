@@ -103,7 +103,7 @@ db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "
 db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "map_watch", params: {on: true}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+0.3s
 db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "bots_watch", createdAt: T+0.3s, id: 1, params: {on: true}, result: "ok", source: "game",…
 db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "map_watch", createdAt: T+0.3s, id: 2, params: {on: true}, result: "ok", source: "game", …
-Spravce.1 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.1 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 Spravce.1 < gm_map {entries: [{id: 3, level: 1, name: "Alfa", x: 57, z: 51}], zoneId: "zone.test_meadow"}
 Spravce.1 < gm_result {cmd: "map_watch", i18nKey: "ui.gm.result.map_watch", ok: true}
 Spravce.1 < gm_result {cmd: "bots_watch", i18nKey: "ui.gm.result.bots_watch", ok: true}
@@ -112,7 +112,7 @@ Spravce.1 < gm_result {cmd: "bots_watch", i18nKey: "ui.gm.result.bots_watch", ok
 Spravce.1 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
 
 --- step 21
-Spravce.1 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.1 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 
 --- step 23
 Spravce.1 < gm_map {entries: [{id: 3, level: 1, name: "Alfa", x: 57, z: 51}], zoneId: "zone.test_meadow"}
@@ -125,7 +125,7 @@ view Spravce.1 -players 3, -players 4, -mobs 1, -mobs 2
 Spravce.1 < LOST server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
 
 --- step 41
-Spravce.1 < LOST gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.1 < LOST gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 
 === Spravce.1 is back
 Spravce.2 < self {entityId: 4}
@@ -158,7 +158,7 @@ Spravce.2 < effects {entity: 4, list: [], moveFactor: 1}
 Spravce.2 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
 
 --- step 61
-Spravce.2 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.2 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 
 === Spravce.2 > gm_command {cmd: "bots_watch", on: true}
 db moderation.staffStatusOf "<account of Spravce>" T+7.2s
@@ -171,7 +171,7 @@ db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "
 db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "map_watch", params: {on: true}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+7.2s
 db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "bots_watch", createdAt: T+7.2s, id: 3, params: {on: true}, result: "ok", source: "game",…
 db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "map_watch", createdAt: T+7.2s, id: 4, params: {on: true}, result: "ok", source: "game", …
-Spravce.2 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.2 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 Spravce.2 < gm_map {entries: [{id: 3, level: 1, name: "Alfa", x: 57, z: 51}], zoneId: "zone.test_meadow"}
 Spravce.2 < gm_result {cmd: "map_watch", i18nKey: "ui.gm.result.map_watch", ok: true}
 Spravce.2 < gm_result {cmd: "bots_watch", i18nKey: "ui.gm.result.bots_watch", ok: true}
@@ -180,7 +180,7 @@ Spravce.2 < gm_result {cmd: "bots_watch", i18nKey: "ui.gm.result.bots_watch", ok
 Spravce.2 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
 
 --- step 81
-Spravce.2 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.2 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 
 --- step 92
 Spravce.2 < gm_map {entries: [{id: 3, level: 1, name: "Alfa", x: 57, z: 51}], zoneId: "zone.test_meadow"}
@@ -249,7 +249,7 @@ db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "
 db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "map_watch", params: {on: true}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+12.2s
 db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "bots_watch", createdAt: T+12.2s, id: 5, params: {on: true}, result: "ok", source: "game"…
 db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "admin", applied: true, command: "map_watch", createdAt: T+12.2s, id: 6, params: {on: true}, result: "ok", source: "game",…
-Spravce.3 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.3 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 Spravce.3 < gm_map {entries: [{id: 3, level: 1, name: "Alfa", x: 57, z: 51}], zoneId: "zone.test_meadow"}
 Spravce.3 < gm_result {cmd: "map_watch", i18nKey: "ui.gm.result.map_watch", ok: true}
 Spravce.3 < gm_result {cmd: "bots_watch", i18nKey: "ui.gm.result.bots_watch", ok: true}
@@ -258,7 +258,7 @@ Spravce.3 < gm_result {cmd: "bots_watch", i18nKey: "ui.gm.result.bots_watch", ok
 Spravce.3 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
 
 --- step 141
-Spravce.3 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
+Spravce.3 < gm_bots {enabled: true, errors: [], joining: 0, life: {awake: true, count: 0, hours: null, on: false, regions: [], remainingMs: null}, load: null, moving: null, online: 0, people: 2, regions: [], service: {lastContactMs: 0, state: "ok", version: "test"}, wanted: 0}
 
 --- step 142
 Spravce.3 < gm_map {entries: [{id: 3, level: 1, name: "Alfa", x: 57, z: 51}], zoneId: "zone.test_meadow"}

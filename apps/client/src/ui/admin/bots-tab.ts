@@ -1,8 +1,8 @@
 /**
- * M4.19 (docs/milestones/M4.19.md §4, docs/modules/client-admin.md): the tab „Boti“ of „Správa hry“: state
- * of the service and live numbers, „Oživení“ (the standing wish), „Zátěžový test“ (one run with an end) and the
- * reports of the last tests. Rules in `admin/admin-bots.ts`. `gm_bots` comes every two seconds, so the nodes
- * stay and only their texts change; what the admin typed stays until it is sent.
+ * The tab „Boti“ of „Správa hry“ (docs/modules/client-admin.md, docs/modules/bots.md). Bots in the game come first: who
+ * is here, how many characters there may be, when and where. Under it what is done once in a while („Začít znovu“), and
+ * folded the load test with the report of the last one. Rules in `admin/admin-bots.ts`. `gm_bots` comes every two
+ * seconds, so the nodes stay and only their texts change; what the admin typed stays until it is sent.
  */
 import {
   BOTS_LIMITS,
@@ -12,6 +12,7 @@ import {
   type GmBotsReport,
 } from '@ronnage/protocol';
 import {
+  backOf,
   clockText,
   endLabel,
   leftText,
@@ -19,19 +20,22 @@ import {
   lifeCommand,
   lifeDraftOf,
   lifeOffCommand,
-  lifeStateText,
   LOAD_MINUTES,
   loadCommand,
-  movingText,
+  MOST_PRESETS,
   nothingForBeginners,
-  onTheWay,
+  nowText,
   REPORT_COLUMNS,
   reportCells,
   reportText,
   reportVerdict,
   sameLife,
+  seatsOf,
   serviceText,
+  steppedCount,
   stepText,
+  storyOf,
+  whenWhereText,
   type LifeDraft,
 } from '../../admin/admin-bots';
 import type { Translate } from '../../i18n/translator';
@@ -43,6 +47,7 @@ import {
   adminSelect,
   errorLine,
   formField,
+  labelFor,
   muted,
   selectBox,
   setTitle,
@@ -56,6 +61,8 @@ export interface BotsTabOptions {
   command: (payload: BotsGmCommand) => void;
   /** Asks before a test starts while others play (`players` = how many). */
   confirmLoad: (players: number, start: () => void) => void;
+  /** Asks before every bot starts again as a new character. */
+  confirmReset: (back: ReturnType<typeof backOf>, reset: () => void) => void;
   /** Real players in the game besides the own character. */
   others: () => number;
   /** Tests. */
@@ -97,45 +104,49 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
   let base: LifeDraft | null = null;
   let follow = false;
 
-  // --- state of the service and numbers --------------------------------------------------------
-  const number = (key: string) => {
-    const value = el('dd', { attrs: { 'data-testid': `admin-bots-${key}` } });
-    return { value, element: el('div', {}, el('dt', { text: tr(key) }), value) };
+  const mark = <T extends HTMLElement>(node: T, testId: string): T => {
+    node.setAttribute('data-testid', `admin-bots-${testId}`);
+    return node;
   };
-  const serviceChip = el('span', { className: 'admin__chip' });
-  const serviceVersion = el('span', { className: 'admin__muted' });
-  const wanted = number('wanted');
-  const online = number('online');
-  const joining = number('joining');
-  const errors = number('errors');
-  errors.element.className = 'admin-bots__errors';
-  const stopAll = adminButton(
-    tr('stop_all'),
-    () => command({ cmd: 'bots_stop', what: 'all' }),
-    'danger',
+
+  // --- now --------------------------------------------------------------------------------------
+  const nowLine = mark(el('p', { className: 'admin-bots__now' }), 'now');
+  const seats = mark(
+    el('div', { className: 'admin-bots__seats', attrs: { 'aria-hidden': 'true' } }),
+    'seats',
   );
-  stopAll.setAttribute('data-testid', 'admin-bots-stop-all');
-  const summary = el(
-    'div',
-    { className: 'admin__group admin-bots__summary' },
-    el(
-      'dl',
-      { className: 'admin-bots__numbers' },
-      el(
-        'div',
-        { attrs: { 'data-testid': 'admin-bots-service' } },
-        el('dt', { text: tr('service') }),
-        el('dd', { className: 'admin-bots__service' }, serviceChip, serviceVersion),
-      ),
-      wanted.element,
-      online.element,
-      joining.element,
-      errors.element,
-    ),
-    stopAll,
+  let seatsKey = '';
+  const story = mark(
+    el('div', { className: 'admin-bots__story', attrs: { role: 'status' } }),
+    'story',
+  );
+  let storyKey = '';
+  const alarm = mark(
+    el('p', { className: 'admin-bots__alarm', attrs: { role: 'status' } }),
+    'alarm',
   );
 
-  // --- life --------------------------------------------------------------------------------------
+  function drawNow(status: GmBotsMessage): void {
+    setText(nowLine, tx(t, nowText(status)));
+    const row = seatsOf(status);
+    if (row.join() !== seatsKey) {
+      seatsKey = row.join();
+      seats.replaceChildren(
+        ...row.map((seat) => el('i', { className: `admin-bots__seat admin-bots__seat--${seat}` })),
+      );
+    }
+    const lines = storyOf(status).map((line) => tx(t, line));
+    if (lines.join('\n') !== storyKey) {
+      storyKey = lines.join('\n');
+      story.replaceChildren(...lines.map((text) => el('p', { text })));
+    }
+    // Without the service nobody comes, whatever is set.
+    const { text, tone } = serviceText(status);
+    alarm.hidden = tone === 'ok';
+    if (tone !== 'ok') setText(alarm, tr('service_alarm', { state: tx(t, text) }));
+  }
+
+  // --- the wish ----------------------------------------------------------------------------------
   const edit = (change: Partial<LifeDraft>) => {
     if (!draft) return;
     draft = { ...draft, ...change };
@@ -154,6 +165,22 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     true,
   );
   count.addEventListener('input', () => edit({ count: count.value }));
+  const step = (by: 1 | -1) => {
+    const node = adminButton(
+      by > 0 ? '+' : '−',
+      () => draft && edit({ count: steppedCount(draft.count, by) }),
+      'secondary',
+      true,
+    );
+    node.setAttribute('aria-label', tr(by > 0 ? 'most_more' : 'most_less'));
+    return mark(node, by > 0 ? 'more' : 'less');
+  };
+  const fewer = step(-1);
+  const more = step(1);
+  const presets = MOST_PRESETS.map((most) => {
+    const node = adminButton(String(most), () => edit({ count: String(most) }), 'secondary', true);
+    return { most: String(most), node: mark(node, `most-${most}`) };
+  });
   const hourSelect = (key: 'from' | 'to', first: number) => {
     const select = adminSelect({
       'aria-label': tr(`hours_${key}`),
@@ -208,20 +235,16 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
   regionsHigh.setAttribute('data-testid', 'admin-bots-regions-high');
   let regionButtons = new Map<string, HTMLButtonElement>();
   let regionKey = '';
-  const lifeState = el('p', {
-    className: 'admin__state',
-    attrs: { 'data-testid': 'admin-bots-life-state' },
-  });
-  const lifeMoving = muted('');
-  lifeMoving.setAttribute('data-testid', 'admin-bots-life-moving');
   const lifeEnds = muted('');
   const lifeError = errorLine();
   const lifeSave = adminButton(tr('life_start'), () => sendLife(), 'primary');
-  lifeSave.setAttribute('data-testid', 'admin-bots-life-save');
-  const lifeStop = adminButton(tr('life_stop'), () => {
-    if (state.status) command(lifeOffCommand(state.status));
-  });
-  lifeStop.setAttribute('data-testid', 'admin-bots-life-stop');
+  mark(lifeSave, 'life-save');
+  const lifeStop = mark(
+    adminButton(tr('life_stop'), () => {
+      if (state.status) command(lifeOffCommand(state.status));
+    }),
+    'life-stop',
+  );
 
   const onEnter = (input: HTMLInputElement, button: HTMLButtonElement) =>
     input.addEventListener('keydown', (event) => {
@@ -238,35 +261,51 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     if (result.ok) command(result.payload);
   }
 
+  const whenWhere = mark(el('span', { className: 'admin-bots__fold-note' }), 'when-where');
   const lifeCard = el(
     'div',
-    { className: 'admin__group', attrs: { 'data-testid': 'admin-bots-life' } },
+    {
+      className: 'admin__group admin-bots__crew',
+      attrs: { 'data-testid': 'admin-bots-life' },
+    },
+    alarm,
+    nowLine,
+    seats,
+    story,
     el(
       'div',
-      { className: 'admin__group-head' },
-      el('h3', { className: 'admin__heading', text: tr('life') }),
-      lifeState,
+      { className: 'admin-bots__most' },
+      labelFor(tr('most'), count),
+      el('div', { className: 'admin-bots__stepper' }, fewer, count, more),
+      el(
+        'div',
+        { className: 'admin__chips', attrs: { role: 'group', 'aria-label': tr('most') } },
+        ...presets.map(({ node }) => node),
+      ),
+      muted(tr('most_hint')),
     ),
-    lifeMoving,
-    muted(tr('life_hint')),
     el(
-      'div',
-      { className: 'admin-bots__fields' },
-      formField(tr('count'), count),
+      'details',
+      { className: 'admin__details admin-bots__fold', attrs: { 'data-testid': 'admin-bots-when' } },
+      el('summary', {}, el('strong', { text: tr('when_where') }), whenWhere),
+      el(
+        'div',
+        { className: 'admin-bots__fields' },
+        el(
+          'div',
+          { className: 'admin-form__field' },
+          el('span', { className: 'admin__label', text: tr('hours') }),
+          hours,
+        ),
+        formField(tr('ends'), selectBox(end), end),
+      ),
       el(
         'div',
         { className: 'admin-form__field' },
-        el('span', { className: 'admin__label', text: tr('hours') }),
-        hours,
+        el('span', { className: 'admin__label', text: tr('regions') }),
+        regionChips,
+        regionsHigh,
       ),
-      formField(tr('ends'), selectBox(end), end),
-    ),
-    el(
-      'div',
-      { className: 'admin-form__field' },
-      el('span', { className: 'admin__label', text: tr('regions') }),
-      regionChips,
-      regionsHigh,
     ),
     lifeError,
     el('div', { className: 'admin-form__actions' }, lifeEnds, lifeStop, lifeSave),
@@ -307,6 +346,14 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     const { life } = status;
     // Not while it is typed into: the caret would jump.
     if (count.value !== draft.count) count.value = draft.count;
+    for (const { most, node } of presets) {
+      node.setAttribute('aria-pressed', String(draft.count.trim() === most));
+      node.disabled = !admin;
+    }
+    const names = status.regions
+      .filter(({ id }) => draft?.regions.includes(id))
+      .map(({ nameKey }) => t(nameKey));
+    setText(whenWhere, whenWhereText(draft, t, names));
     from.value = String(draft.from);
     to.value = String(draft.to);
     allDay.setAttribute('aria-pressed', String(draft.allDay));
@@ -322,15 +369,9 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
       node.disabled = !admin;
     }
     regionsHigh.hidden = !nothingForBeginners(status, regions);
-    for (const node of [count, allDay, end, anyRegion]) node.disabled = !admin;
+    for (const node of [count, fewer, more, allDay, end, anyRegion]) node.disabled = !admin;
     from.disabled = to.disabled = !admin || draft.allDay;
 
-    const line = lifeStateText(status);
-    setText(lifeState, tx(t, line));
-    lifeState.classList.toggle('admin-bots__on', life.on);
-    const moving = movingText(status);
-    lifeMoving.hidden = moving === null;
-    if (moving) setText(lifeMoving, tx(t, moving));
     setText(
       lifeEnds,
       life.on && life.remainingMs !== null
@@ -342,6 +383,45 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     lifeSave.disabled = !admin || busy || (life.on && same);
     lifeStop.hidden = !life.on;
     lifeStop.disabled = !admin || busy;
+  }
+
+  // --- once in a while ---------------------------------------------------------------------------
+  const stopAll = mark(
+    adminButton(tr('stop_all'), () => command({ cmd: 'bots_stop', what: 'all' }), 'danger'),
+    'stop-all',
+  );
+  const reset = mark(
+    adminButton(
+      tr('reset'),
+      () =>
+        options.confirmReset(state.status ? backOf(state.status) : 'soon', () =>
+          command({ cmd: 'bots_reset' }),
+        ),
+      'caution',
+    ),
+    'reset',
+  );
+  const deed = (button: HTMLButtonElement, title: string, text: string) =>
+    el(
+      'div',
+      { className: 'admin-bots__deed' },
+      el('div', {}, el('strong', { text: tr(title) }), muted(tr(text))),
+      button,
+    );
+  const deeds = el(
+    'div',
+    { className: 'admin__group admin-bots__deeds' },
+    deed(reset, 'reset_title', 'reset_hint'),
+    deed(stopAll, 'stop_title', 'stop_hint'),
+  );
+
+  function drawDeeds(status: GmBotsMessage): void {
+    const { admin, busy } = state;
+    const isBusy = status.resetting === true;
+    const any = status.online > 0 || status.wanted > 0 || status.life.on || status.load !== null;
+    stopAll.disabled = !admin || !any;
+    reset.disabled = !admin || busy || isBusy || status.load !== null;
+    setTitle(reset, admin && status.load ? t('ui.gm.result.bots_load_running') : '');
   }
 
   // --- load test --------------------------------------------------------------------------------
@@ -393,14 +473,10 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
   const loadForm = el(
     'div',
     { className: 'admin-bots__fields' },
-    formField(tr('count'), loadCount),
+    formField(tr('load_count'), loadCount),
     formField(tr('load_minutes'), selectBox(loadMinutes), loadMinutes),
     loadError,
   );
-  const loadNow = el('p', {
-    className: 'admin__state',
-    attrs: { 'data-testid': 'admin-bots-load-now' },
-  });
   const loadRest = muted('');
   const stepList = el('ol', { className: 'admin-bots__steps' });
   let stepNodes: HTMLElement[] = [];
@@ -408,31 +484,24 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
   const running = el(
     'div',
     { className: 'admin-bots__running', attrs: { 'data-testid': 'admin-bots-running' } },
-    loadNow,
     stepList,
     loadRest,
   );
-  // The last result, in the place that is empty between two tests: whoever comes back sees it first.
-  const last = el('div', {
-    className: 'admin-bots__last',
-    attrs: { 'data-testid': 'admin-bots-last' },
-  });
   const loadHint = muted(tr('load_hint'));
+  const loadNote = mark(el('span', { className: 'admin-bots__fold-note' }), 'load-note');
+  const reportBody = mark(el('div', { className: 'admin-bots__report-body' }), 'reports');
   const loadCard = el(
-    'div',
-    { className: 'admin__group', attrs: { 'data-testid': 'admin-bots-load' } },
-    // Start and stop on the same place, in sight whatever is under it.
-    el(
-      'div',
-      { className: 'admin__group-head' },
-      el('h3', { className: 'admin__heading', text: tr('load') }),
-      loadStart,
-      loadStop,
-    ),
+    'details',
+    {
+      className: 'admin__group admin__details admin-bots__fold',
+      attrs: { 'data-testid': 'admin-bots-load' },
+    },
+    el('summary', {}, el('strong', { text: tr('load') }), loadNote),
     loadHint,
-    loadForm,
+    // Start and stop on the same place.
+    el('div', { className: 'admin-bots__load-head' }, loadForm, loadStart, loadStop),
     running,
-    last,
+    reportBody,
   );
 
   const label = (step: { place: BotsLoadPlace; count: number }) => tx(t, stepText(step));
@@ -446,7 +515,24 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     const changed = loadStop.hidden === (load !== null);
     loadHint.hidden = loadForm.hidden = loadStart.hidden = load !== null;
     running.hidden = loadStop.hidden = load === null;
-    last.hidden = load !== null || !state.reports?.length;
+    reportBody.hidden = load !== null;
+    // Whoever started it wants to see it.
+    if (changed && load) loadCard.setAttribute('open', '');
+    const [newest] = state.reports ?? [];
+    setText(
+      loadNote,
+      load
+        ? tr('load_running', {
+            step: load.step + 1,
+            steps: load.steps.length,
+            time: clockText(load.stepRemainingMs),
+          })
+        : newest
+          ? tr('last_note', { at: newest.startedAt, outcome: newest.outcome })
+          : state.reports
+            ? tr('reports_empty')
+            : '',
+    );
     if (changed && hadFocus) (load ? loadStop : loadStart).focus();
     for (const node of [loadCount, loadMinutes]) node.disabled = !admin;
     const offline = status.service.state !== 'ok';
@@ -466,14 +552,6 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
       else node.removeAttribute('aria-current');
     });
     setText(
-      loadNow,
-      tr('load_running', {
-        step: load.step + 1,
-        steps: load.steps.length,
-        time: clockText(load.stepRemainingMs),
-      }),
-    );
-    setText(
       loadRest,
       [
         tr('load_ends', { time: clockText(load.remainingMs) }),
@@ -484,36 +562,8 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     );
   }
 
-  // --- reports ------------------------------------------------------------------------------------
-  const reportBody = el('div', { className: 'admin-bots__reports' });
-  let shownReports: readonly GmBotsReport[] | null | undefined;
-
-  const outcomeChip = ({ outcome }: GmBotsReport) =>
-    el('span', {
-      className: `admin__chip admin__chip--${outcome === 'finished' ? 'ok' : outcome === 'guard' ? 'active' : 'warn'}`,
-      text: tr('outcome', { outcome }),
-    });
-  const titleOf = ({ startedAt, count: bots }: GmBotsReport) =>
-    el('strong', { text: tr('report_title', { at: startedAt, count: bots }) });
-
-  function drawLast(report: GmBotsReport): void {
-    const more = adminButton(tr('last_more'), () => showNewest(), 'secondary', true);
-    more.setAttribute('data-testid', 'admin-bots-last-more');
-    last.replaceChildren(
-      el('span', { className: 'admin__label', text: tr('last') }),
-      el('p', { className: 'admin-bots__last-head' }, titleOf(report), outcomeChip(report)),
-      el('p', { className: 'admin-bots__verdict', text: reportVerdict(report, t) }),
-      more,
-    );
-  }
-
-  /** Opens the newest report and goes there. */
-  function showNewest(): void {
-    const newest = reportBody.querySelector<HTMLElement>('[data-testid="admin-bots-report"]');
-    newest?.setAttribute('open', '');
-    newest?.scrollIntoView({ block: 'nearest' });
-    reportBody.querySelector<HTMLElement>('[data-report-head]')?.focus();
-  }
+  // --- the last report ------------------------------------------------------------------------------
+  let shownReport: GmBotsReport | null | undefined;
 
   /** The columns in plain words; the head of each says the same on hover. */
   const legend = el(
@@ -534,8 +584,8 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     ),
   );
 
-  function reportView(report: GmBotsReport, open: boolean): HTMLElement {
-    const { minutes, serverVersion, budgetMs, steps } = report;
+  function reportView(report: GmBotsReport): HTMLElement {
+    const { startedAt, count: bots, minutes, outcome, serverVersion, budgetMs, steps } = report;
     const said = el('span', { className: 'admin__muted', attrs: { role: 'status' } });
     const copyButton = adminButton(
       tr('report_copy'),
@@ -566,56 +616,87 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
         ),
       ),
     );
-    const view = el(
-      'details',
-      {
-        className: 'admin__details admin-bots__report',
-        attrs: { 'data-testid': 'admin-bots-report' },
-      },
+    return el(
+      'div',
+      { className: 'admin-bots__report', attrs: { 'data-testid': 'admin-bots-report' } },
+      el('span', { className: 'admin__label', text: tr('last') }),
       el(
-        'summary',
-        { attrs: { 'data-report-head': '' } },
-        titleOf(report),
+        'p',
+        { className: 'admin-bots__last-head' },
+        el('strong', { text: tr('report_title', { at: startedAt, count: bots }) }),
         el('span', { text: tr('load_minutes_value', { count: minutes }) }),
-        outcomeChip(report),
+        el('span', {
+          className: `admin__chip admin__chip--${outcome === 'finished' ? 'ok' : outcome === 'guard' ? 'active' : 'warn'}`,
+          text: tr('outcome', { outcome }),
+        }),
       ),
       el('p', { className: 'admin-bots__verdict', text: reportVerdict(report, t) }),
-      steps.length > 0
-        ? el(
-            'div',
-            { className: 'admin-bots__table' },
-            el(
-              'table',
-              { className: 'admin__history' },
-              el('thead', {}, head),
-              el('tbody', {}, ...rows),
-            ),
-          )
-        : null,
       el(
-        'div',
-        { className: 'admin-bots__report-foot' },
-        copyButton,
-        said,
+        'details',
+        { className: 'admin__details' },
+        el('summary', { text: tr('numbers') }),
+        steps.length > 0
+          ? el(
+              'div',
+              { className: 'admin-bots__table' },
+              el(
+                'table',
+                { className: 'admin__history' },
+                el('thead', {}, head),
+                el('tbody', {}, ...rows),
+              ),
+            )
+          : null,
         el('span', {
           className: 'admin__muted',
           text: `${tr('budget_hint', { budget: budgetMs })} ${tr('report_version', { version: serverVersion })}`,
         }),
+        legend,
       ),
+      el('div', { className: 'admin-bots__report-foot' }, copyButton, said),
     );
-    if (open) view.setAttribute('open', '');
-    return view;
   }
 
-  function drawReports(): void {
-    const { reports } = state;
-    if (reports === shownReports) return;
-    shownReports = reports;
-    legend.hidden = !reports?.length;
-    if (reports?.[0]) drawLast(reports[0]);
-    if (!reports) reportBody.replaceChildren(muted(t('ui.loading')));
-    else if (reports.length === 0) reportBody.replaceChildren(muted(tr('reports_empty')));
-    else reportBody.replaceChildren(...reports.map((report, i) => reportView(report, i === 0)));
+  function drawReport(): void {
+    const newest = state.reports && (state.reports[0] ?? null);
+    const report = newest ?? null;
+    if (state.reports === null || report === shownReport) return;
+    shownReport = report;
+    reportBody.replaceChildren(...(report ? [reportView(report)] : []));
+  }
+
+  // --- the service ----------------------------------------------------------------------------------
+  const serviceChip = el('span', { className: 'admin__chip' });
+  const serviceNote = el('span', { className: 'admin__muted' });
+  const service = el(
+    'p',
+    { className: 'admin-bots__service', attrs: { 'data-testid': 'admin-bots-service' } },
+    el('span', { className: 'admin__muted', text: tr('service') }),
+    serviceChip,
+    serviceNote,
+  );
+
+  function drawService(status: GmBotsMessage): void {
+    const { text, tone } = serviceText(status);
+    setText(serviceChip, tx(t, text));
+    serviceChip.className = `admin__chip admin__chip--${tone}`;
+    const { version } = status.service;
+    const errors = status.errors
+      .map(({ reason, count: n }) =>
+        tr('error_line', { reason: tr('error_reason', { reason }), count: n }),
+      )
+      .join(', ');
+    setText(
+      serviceNote,
+      [
+        version !== null && tr('service_version', { version }),
+        tr('service_bots', { wanted: status.wanted, joining: status.joining }),
+        tr('errors', { list: errors || tr('errors_none') }),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    );
+    serviceNote.classList.toggle('admin-bots__near', status.errors.length > 0);
   }
 
   // --- the tab --------------------------------------------------------------------------------------
@@ -631,40 +712,11 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
     'div',
     { className: 'admin-bots__main' },
     readOnly,
-    summary,
-    el('div', { className: 'admin-bots__cards' }, loadCard, lifeCard),
-    el(
-      'div',
-      { className: 'admin__group', attrs: { 'data-testid': 'admin-bots-reports' } },
-      el('h3', { className: 'admin__heading', text: tr('reports') }),
-      reportBody,
-      legend,
-    ),
+    lifeCard,
+    deeds,
+    loadCard,
+    service,
   );
-
-  function drawSummary(status: GmBotsMessage): void {
-    const { text, tone } = serviceText(status);
-    setText(serviceChip, tx(t, text));
-    serviceChip.className = `admin__chip admin__chip--${tone}`;
-    const { version } = status.service;
-    setText(serviceVersion, version === null ? '' : tr('service_version', { version }));
-    setText(wanted.value, String(status.wanted));
-    setText(online.value, String(status.online));
-    setText(joining.value, String(onTheWay(status)));
-    setText(
-      errors.value,
-      status.errors.length === 0
-        ? tr('errors_none')
-        : status.errors
-            .map(({ reason, count: n }) =>
-              tr('error_line', { reason: tr('error_reason', { reason }), count: n }),
-            )
-            .join(', '),
-    );
-    errors.value.classList.toggle('admin-bots__near', status.errors.length > 0);
-    const any = status.online > 0 || status.wanted > 0 || status.life.on || status.load !== null;
-    stopAll.disabled = !state.admin || !any;
-  }
 
   return {
     element: el('div', { className: 'admin__tab-panel admin-bots' }, loading, off, main),
@@ -686,11 +738,13 @@ export function createBotsTab(options: BotsTabOptions): BotsTab {
         base = said;
         follow = false;
       }
-      drawSummary(status);
+      drawNow(status);
       drawRegions(status);
       drawLife();
+      drawDeeds(status);
       drawLoad();
-      drawReports();
+      drawReport();
+      drawService(status);
     },
     lifeSaved() {
       if (draft && base && sameLife({ ...draft, end: base.end }, base)) draft = base;

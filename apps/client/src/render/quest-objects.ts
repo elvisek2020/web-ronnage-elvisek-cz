@@ -16,7 +16,6 @@ import {
   type MeshLambertMaterial,
   type Scene,
 } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { bowlBeside } from '../encounters/encounter-guide';
 import type { OpenQuestObject, QuestObjectRef } from '../quests/contracts';
 import type { PickCandidate } from '../util/targeting';
@@ -24,6 +23,7 @@ import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry
 import { registerNightLight } from './atmosphere';
 import { FADE_IN_S, fadeInProgress } from './fade-in';
 import { bowlHeldUntilMs } from './figures/ember-state';
+import { WorldLabel } from './label-layer';
 import { isPlateShown, type NameplateRef, type OwnedNameplateRef } from './nameplate-declutter';
 import { GLOW_OUT_S, QuestGlow, type GlowSource } from './quest-glow';
 import {
@@ -563,7 +563,7 @@ const signOf = ({ objectId }: QuestObjectRef): number =>
 
 /** The one plate over a point: what to do there, with the key when it is at hand. */
 class Spot {
-  readonly label: CSS2DObject;
+  readonly label: WorldLabel;
   readonly ref: OwnedNameplateRef & { slide?: NameplateRef['slide'] };
   pickId: number | null = null;
   private readonly element: HTMLElement;
@@ -578,7 +578,7 @@ class Spot {
     this.element = document.createElement('div');
     this.element.className = 'nameplate quest-spot';
     this.element.append(this.key, this.words);
-    this.label = new CSS2DObject(this.element);
+    this.label = new WorldLabel(this.element);
     this.label.center.set(0.5, 1);
     this.label.visible = false;
     this.ref = {

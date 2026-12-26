@@ -27,3 +27,4 @@ export * from './modules/hazards';
 export * from './modules/chest';
 export * from './modules/marks';
 export * from './modules/encounters';
+export * from './modules/branches';

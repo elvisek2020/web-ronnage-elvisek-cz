@@ -15,7 +15,6 @@
  * follows the lowered head of the seated pose (`CharacterFigure.height`).
  */
 import { MeshBasicMaterial, Mesh, RingGeometry, Group, type Scene, type Vector3 } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { ItemCatalog } from '@ronnage/content-schema';
 import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
@@ -27,6 +26,7 @@ import { equippedGearOf, resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
 import { piecesOfWorn, withoutHead } from './figures/wardrobe/pieces';
 import { InterpolationBuffer, type Pose } from './interpolation';
+import { WorldLabel } from './label-layer';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { FadeIns } from './fade-in';
 import { softRing } from './soft-ring';
@@ -76,7 +76,7 @@ const ringMaterial = softRing(
 interface Figure {
   root: Group;
   character: CharacterFigure;
-  label: CSS2DObject;
+  label: WorldLabel;
   nameplate: HTMLElement;
   nameText: HTMLElement;
   levelText: HTMLElement;
@@ -475,7 +475,7 @@ export class PlayerFigures {
       nameplate.classList.add('nameplate--bot');
       nameplate.append(botSign(this.t));
     }
-    const label = new CSS2DObject(nameplate);
+    const label = new WorldLabel(nameplate);
     label.position.y = character.height + NAMEPLATE_GAP;
     label.center.set(0.5, 1);
     label.visible = this.plateShown(player.id);

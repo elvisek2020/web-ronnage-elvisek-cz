@@ -69,6 +69,7 @@ import {
   type RecentSender,
 } from '../chat';
 import type { BugReportInboxRecord } from '../bug-reports/types';
+import type { StoredAnswer } from '../characters/types';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import {
@@ -248,6 +249,10 @@ export type SuperChangeOutcome =
   | { readonly ok: true; readonly switches: SuperSwitches }
   | { readonly ok: false; readonly reason: 'unavailable' | 'audit_failed' };
 
+/** R3: the same for a lent answer (zone-lent-answer.ts). */
+export type LendOutcome =
+  { readonly ok: true } | { readonly ok: false; readonly reason: 'unavailable' | 'audit_failed' };
+
 /** The part of ZoneSuper (zone-super.ts) the social layer uses. */
 export interface SocialSuper {
   change(
@@ -255,6 +260,12 @@ export interface SocialSuper {
     changes: { [K in keyof SuperSwitches]?: boolean | undefined },
     audit: (switches: SuperSwitches) => Promise<boolean>,
   ): Promise<SuperChangeOutcome>;
+  /** R3: `gm_command answer`; `null` gives the lent answer back. */
+  lend(
+    member: SocialMember,
+    answered: StoredAnswer | null,
+    audit: () => Promise<boolean>,
+  ): Promise<LendOutcome>;
   off(member: SocialMember, by: SuperOffCause): void;
 }
 
@@ -726,6 +737,11 @@ export class ZoneSocial {
       await this.superCommand(run, payload);
       return;
     }
+    // R3 (docs/milestones/R3.md §4.5): the own character plays with a lent answer.
+    if (payload.cmd === 'answer') {
+      await this.answerCommand(run, payload);
+      return;
+    }
     // M4.17 (docs/milestones/M4.17.md §M24): the own character jumps to a waystone.
     if (payload.cmd === 'travel') {
       await this.travelCommand(run, payload);
@@ -863,6 +879,30 @@ export class ZoneSocial {
     if (outcome.reason === 'audit_failed') return; // `audit` answered `error`
     if (audited) await this.auditFailure(audited, null, 'super_unavailable');
     this.gmFinish(run, 'super_unavailable');
+  }
+
+  /**
+   * R3 `answer {answer | null, rank}` (docs/milestones/R3.md §4.5): not in the zone or a class without answers → `answer_unavailable`; then the audit
+   * row, the sim command, `branch_state` (feature `answers`) and `gm_result ok`.
+   */
+  private async answerCommand(
+    run: GmRun,
+    { answer, rank }: Extract<GmCommandPayload, { cmd: 'answer' }>,
+  ): Promise<void> {
+    const answered = answer === null ? null : { answer, rank };
+    const audited: GmRun = { ...run, params: answered ?? { answer: null } };
+    let isAudited = false;
+    const outcome = await this.host.superMode?.lend(run.gm, answered, async () => {
+      isAudited = await this.audit(audited, null, 'ok', true);
+      return isAudited;
+    });
+    if (outcome?.ok) {
+      this.gmFinish(run, 'ok', { answer: answer ?? 'none', rank: answered?.rank ?? 0 });
+      return;
+    }
+    if (outcome?.reason === 'audit_failed') return; // `audit` answered `error`
+    if (isAudited) await this.auditFailure(audited, null, 'answer_unavailable');
+    this.gmFinish(run, 'answer_unavailable');
   }
 
   /**

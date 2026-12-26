@@ -1,0 +1,16 @@
+# R3 acceptance fixture: what skill.test_focus becomes with an answer, whichever it is.
+id: skill.test_focus_dusk
+name_key: skill.test_focus.name
+desc_key: skill.test_focus.desc
+icon: shout
+vfx: guard
+level_required: 20
+mp_cost: 6
+cooldown_s: 15
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - kind: buff
+    modifiers: [{ stat: patk, factor: 1.2 }, { stat: atk_speed, factor: 1.1 }]
+    duration_s: 8

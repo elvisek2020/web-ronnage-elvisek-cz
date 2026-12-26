@@ -20,6 +20,9 @@ import { composeSpeedMps } from '@ronnage/shared';
 import { defaultHotbar, hotbarSlotsOf, skillOf } from './catalog';
 import { HotbarOutbox, type HotbarSet } from './hotbar-outbox';
 
+/** R3: a skill that had to wait at least this much longer (ms) was made ready, its time was not simply over. */
+const READY_EARLY_MS = 700;
+
 /** A running timer at some moment: what is left and the full length (ms). */
 export interface Timer {
   remainingMs: number;
@@ -200,8 +203,14 @@ export class SkillClientState {
     return this.bar.flush(nowMs, send);
   }
 
-  /** `cooldowns`: a full snapshot replaces the previous one. */
-  setCooldowns(message: CooldownsMessage, nowMs: number): void {
+  /**
+   * `cooldowns`: a full snapshot replaces the previous one. Returns the skills that are ready although they had to wait on (R3, an effect
+   * `ready`), without those whose time was over anyway (`READY_EARLY_MS`).
+   */
+  setCooldowns(message: CooldownsMessage, nowMs: number): string[] {
+    const waited = [...this.cooldowns].filter(
+      ([, { endsAtMs }]) => endsAtMs - nowMs > READY_EARLY_MS,
+    );
     this.cooldowns.clear();
     for (const entry of message.entries) {
       if (entry.remainingMs > 0) {
@@ -213,6 +222,7 @@ export class SkillClientState {
     }
     this.gcd =
       message.gcdMs > 0 ? { endsAtMs: nowMs + message.gcdMs, totalMs: message.gcdTotalMs } : null;
+    return waited.map(([skillId]) => skillId).filter((skillId) => !this.cooldowns.has(skillId));
   }
 
   cooldownOf(skillId: string, nowMs: number): Timer | null {

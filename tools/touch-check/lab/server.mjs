@@ -20,6 +20,7 @@ const { createMetrics } = await import(`${src}/metrics/index.ts`);
 const { inventoryRulesOf } = await import(`${src}/inventory/index.ts`);
 const tokensOf = await import(`${src}/rooms/host/tokens.ts`);
 const { APP_VERSION } = await import(`${src}/version.ts`);
+const { createBotsApiServer, createBotsDirector } = await import(`${src}/bots/index.ts`);
 const { createMailer } = await import(`${src}/mail/index.ts`);
 const { GAME_MODULES } = await import(`${tree}/packages/sim/src/index.ts`);
 const { matchMaker } = await import(
@@ -52,6 +53,46 @@ characters.create = async (input, limit) => {
   return result;
 };
 
+// The bots, without their service until somebody starts it with LAB_BOTS_TOKEN and `BOTS_API_URL` on port + 3.
+const saveBarrier = new CharacterSaveBarrier();
+const characterGate = new CharacterDeletionGate();
+const bots = createBotsDirector({
+  repository: store.createMemoryBotRepository({
+    accounts: {
+      create: (input) => accounts.create(input),
+      findById: (id) => accounts.findById(id),
+      setKind: (id, kind) => {
+        accounts.setKind(id, kind);
+        moderation.setBot(id);
+      },
+      setEmailVerifiedAt: (id, at) => accounts.setEmailVerifiedAt(id, at),
+    },
+    characters,
+  }),
+  tokens,
+  content,
+  rules: content.bots,
+  zoneId: startZoneId(content),
+  contentHash: hash,
+  serverVersion: APP_VERSION,
+  budgetMs: 100,
+  metrics,
+  logger,
+  now: Date.now,
+  gate: characterGate,
+  saves: saveBarrier,
+});
+await bots.start();
+if (process.env.LAB_BOTS_TOKEN) {
+  createBotsApiServer({
+    director: bots,
+    token: process.env.LAB_BOTS_TOKEN,
+    metrics,
+    logger,
+    now: Date.now,
+  }).listen(port + 3, '127.0.0.1');
+}
+
 const publicBaseUrl = `http://127.0.0.1:${port}`;
 const server = createGameServer({
   zoneId: startZoneId(content),
@@ -69,8 +110,9 @@ const server = createGameServer({
   emailGate: createEmailVerificationGate(accounts, false),
   reconnectWindowS: 20,
   autosaveIntervalS: 60,
-  saveBarrier: new CharacterSaveBarrier(),
-  characterGate: new CharacterDeletionGate(),
+  saveBarrier,
+  characterGate,
+  bots,
   moderation,
   moderationPollIntervalS: 0,
   inventory,
@@ -144,6 +186,18 @@ const lab = {
     const room = await lab.room();
     const entity = [...room.byEntity.keys()].at(-1);
     room.sim.enqueue({ type: 'gm.teleport', actor: null, payload: { entity, x, z } });
+  },
+  /** Makes the account of a character one of the staff (before it comes into the game). */
+  staff(id, role = 'gm') {
+    moderation.setRole(owners.get(id), role);
+  },
+  /** The plan of the bots of the server (`BotsDirector`). */
+  bots,
+  /** R3: lends the character that came last an answer, null = gives it back. */
+  async lend(answer, rank = 3) {
+    const room = await lab.room();
+    const entity = [...room.byEntity.keys()].at(-1);
+    room.sim.enqueue({ type: 'branches.lend', actor: null, payload: { entity, answer, rank } });
   },
   /** Puts a character that is not in the game to a place, with a level, things in the bag and gold. */
   async prepare(id, { x, z, level = 1, gold = 0, things = [] }) {

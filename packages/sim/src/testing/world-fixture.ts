@@ -12,6 +12,7 @@ import type {
   ZoneMap,
 } from '@ronnage/content-schema';
 import type { Command, EntityId, GameModule, Simulation } from '../core';
+import { branchesModule } from '../modules/branches';
 import { combatModule } from '../modules/combat';
 import { discoveryModule } from '../modules/discovery';
 import { effectsModule } from '../modules/effects';
@@ -69,6 +70,7 @@ export const WORLD_TEST_MODULES: readonly GameModule[] = [
   spawnModule,
   effectsModule,
   progressionModule,
+  branchesModule,
   skillsModule,
   hazardsModule,
   marksModule,

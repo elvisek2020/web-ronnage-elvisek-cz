@@ -53,3 +53,13 @@ Jména skládaná ze semínka („Slizaner“, „Zdekrobor“) zněla divně a 
 - **Botů se to jinak netýká:** značka, šedozelená barva na mapě, vynechání ze statistik a síně slávy i odpověď na šepot platí dál. Lepší jméno
   nemá nikoho přesvědčit, že mluví s člověkem.
 - Zamítnuto: jména generovaná z větší sady slabik (znějí pořád stejně) a migrace SQL (neznala by obsah a jména by byla na dvou místech).
+
+## Dodatek 2026-12-26: nejvyšší počet postav a nový začátek
+
+Vlastník nechtěl hlídat pevný počet botů, ale plnost světa, a chtěl umět botům vrátit začátek.
+
+- **Správce nastavuje, kolik postav má být ve hře nejvýš, lidé a boti dohromady.** Boti doplňují, co lidem chybí, a lidem ustupují hned; zpátky se vracejí až po třech klidných
+  minutách. Pevný počet botů zmizel: ke stejnému účelu je horší a dvě volby by se musely vysvětlovat. Sloupec `life_count` zůstal i s omezením 0–50 (bez migrace, starší server ho umí číst).
+- **Nový začátek vyřazuje postavy, nemaže je** a zakládá nové na týchž účtech, všechny v jedné transakci. Zamítnuto: vynulovat řádky na místě (kniha předmětů je jen pro přidávání a musela by dostat
+  tisíce odpisů, jinak by přestala sedět) a zakládat i nové účty (po každém začátku o padesát osiřelých účtů víc).
+- Začátečníci mají u Lipovce přednost: loví tam naráz jen pár botů (`life.beginners`).

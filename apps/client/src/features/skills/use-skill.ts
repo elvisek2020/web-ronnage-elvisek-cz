@@ -2,7 +2,7 @@
 import type { SkillCatalogEntry } from '@ronnage/content-schema';
 import type { WorldContext } from '../../host/context';
 import type { Steering } from '../../host/tokens';
-import { skillOf } from '../../skills/catalog';
+import { buttonOf, type FormOf } from '../../skills/catalog';
 import type { SkillClientState } from '../../skills/skill-state';
 import { skillKnown } from '../../ui/action-bar';
 import { READY_SLACK_MS } from './bar';
@@ -21,19 +21,23 @@ type Aim =
 /**
  * Obvious refusals are answered here with the texts of the server's `skill_rejected` (not learned, no or wrong target,
  * casting, cooldown); everything else is decided by the server. Enemy skills aim at the current target (a living mob), ally
- * skills at a selected player, else at the own character.
+ * skills at a selected player, else at the own character. R3: `skillId` is the place of the bar, everything but „is it known?“ and the cooldown is
+ * asked of what the button is now.
  */
 export function createSkillUse(
   { around, intents, me, notice, send }: WorldContext,
   state: SkillClientState,
   steering: Pick<Steering, 'release'>,
+  formOf: FormOf,
 ): (skillId: string) => void {
   let sentAtMs = Number.NEGATIVE_INFINITY;
 
   const aimOf = (entry: SkillCatalogEntry): Aim => {
     const { targetId } = around;
     if (entry.target !== 'enemy') {
-      const player = entry.target === 'ally' && targetId !== null && around.player(targetId);
+      // R3 `weakest`: it finds its friend by itself.
+      const chooses = entry.target === 'ally' && entry.ally === undefined;
+      const player = chooses && targetId !== null && around.player(targetId);
       return { friend: player && !player.dead ? player.id : undefined };
     }
     if (targetId === null) return { refused: 'error.skill_no_target' };
@@ -48,7 +52,7 @@ export function createSkillUse(
 
   return (skillId) => {
     if (!me.online || me.id === null) return;
-    const entry = skillOf(state.catalog, skillId);
+    const entry = buttonOf(state.catalog, skillId, formOf);
     if (!entry) return;
     if (!skillKnown({ known: state.known, level: me.level }, skillId, entry.levelRequired)) {
       notice('error.skill_level');

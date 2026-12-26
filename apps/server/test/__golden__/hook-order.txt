@@ -1,17 +1,17 @@
-subscribe: inventory bar events world npc quests hazards chest fights aims shield blinks encounters walkers worn
-stageJoin: bar world quests
-spawned: bar world quests
-joinState spawn: bar events world quests hazards fights shield encounters walkers
-joinState takeover: inventory bar events world quests hazards fights shield encounters walkers
-joinState reconnect: inventory bar events world quests hazards fights shield encounters walkers
+subscribe: inventory bar events world npc quests hazards chest fights aims shield blinks encounters answers walkers worn
+stageJoin: bar world quests answers
+spawned: bar world quests answers
+joinState spawn: bar events world quests hazards fights shield encounters answers walkers
+joinState takeover: inventory bar events world quests hazards fights shield encounters answers walkers
+joinState reconnect: inventory bar events world quests hazards fights shield encounters answers walkers
 release drop: hazards encounters
 release takeover: world npc quests
 release reconnect: npc
 release linger: hazards world npc quests encounters
 release drain: world npc quests encounters
-left: bar quests shield encounters worn
-report: inventory events world npc quests chest encounters walkers
-ownerState: bar shield
+left: bar quests shield encounters answers worn
+report: inventory events world npc quests chest encounters answers walkers
+ownerState: bar shield answers
 afterStep: inventory events world quests aims encounters
 autosave: bar world quests
 closing maintenance: events

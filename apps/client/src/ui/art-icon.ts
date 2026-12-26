@@ -8,6 +8,7 @@
  * inventory change and must not flash); a failed one is asked for again after `ART_RETRY_MS`.
  */
 import type { SkillIcon } from '@ronnage/content-schema';
+import { bakedBranchGuide } from '../answers/branch-guide';
 import { assetUrl, renderCatalog } from '../render/assets/catalog';
 import { el } from './dom';
 import { icon, skillIcon } from './icons';
@@ -115,8 +116,35 @@ export function itemArt(itemId: string, iconId: string, className = 'item-icon')
   return artIcon(itemId, standIn, className);
 }
 
-export function skillArt(skillId: string, vector: SkillIcon, className = ''): HTMLElement {
-  return artIcon(skillId, skillIcon(vector, VECTOR), className);
+/** R3: the build has a picture of its own for this skill. */
+export function hasSkillArt(skillId: string): boolean {
+  const catalog = renderCatalog();
+  const assetId = artAssetId(skillId);
+  return catalog !== null && assetId !== null && assetUrl(catalog, assetId) !== null;
+}
+
+/** R3: the buttons that forms of the branches took: such a skill without a picture of its own shows the one of its button. */
+let takenBy: ReadonlyMap<string, string> | null = null;
+function pictureOf(skillId: string, place: string | undefined): string {
+  if (place !== undefined) return hasSkillArt(skillId) ? skillId : place;
+  takenBy ??= new Map(
+    Object.values(bakedBranchGuide()?.classes ?? {})
+      .flatMap(({ stay, go }) => [...stay.ranks, ...go.ranks])
+      .reverse() // The first button of a form that has two (`all_in`).
+      .map(({ place, form }) => [form, place]),
+  );
+  const button = takenBy.get(skillId);
+  return button === undefined || hasSkillArt(skillId) ? skillId : button;
+}
+
+/** `place` (R3) = the button it lies on, where that is known. */
+export function skillArt(
+  skillId: string,
+  vector: SkillIcon,
+  className = '',
+  place?: string,
+): HTMLElement {
+  return artIcon(pictureOf(skillId, place), skillIcon(vector, VECTOR), className);
 }
 
 /** The basic actions of the bar and the skill book; the attack looks like the class's weapon. */
@@ -147,4 +175,5 @@ export async function prefetchArt(ids: readonly string[]): Promise<void> {
 export function resetArtForTests(): void {
   loaded.clear();
   failed.clear();
+  takenBy = null;
 }

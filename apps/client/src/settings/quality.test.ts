@@ -12,6 +12,8 @@ import {
   needsReload,
   nextQualityPreset,
   qualityProfile,
+  renderQualityOf,
+  SAVING_FPS,
 } from './quality';
 import { QUALITY_PRESETS } from './settings-schema';
 
@@ -89,6 +91,7 @@ describe('QUALITY_PROFILES', () => {
         particleBudget: 0,
         weatherEffects: false,
         nightLightPool: 0,
+        maxFps: null,
       },
       medium: {
         pixelRatioCap: 1,
@@ -126,6 +129,7 @@ describe('QUALITY_PROFILES', () => {
         particleBudget: 1500,
         weatherEffects: true,
         nightLightPool: 4,
+        maxFps: null,
       },
       high: DEFAULT_RENDER_QUALITY,
     });
@@ -246,6 +250,22 @@ describe('firstQuality', () => {
     expect(of(`${MAC} RonnAge/1.0.0 Chrome/150.0.0.0 Electron/45.8.2 Safari/537.36`, 0)).toBe(
       'high',
     );
+  });
+});
+
+describe('renderQualityOf („Šetřit baterii“)', () => {
+  it('is the preset itself while the switch is off', () => {
+    for (const quality of QUALITY_PRESETS)
+      expect(renderQualityOf({ quality, saveBattery: false })).toBe(qualityProfile(quality));
+  });
+
+  it('draws half as often, never finer than the page and without the shadows of clouds, else the same', () => {
+    for (const quality of QUALITY_PRESETS) {
+      expect(renderQualityOf({ quality, saveBattery: true })).toEqual({
+        ...qualityProfile(quality),
+        ...{ maxFps: SAVING_FPS, pixelRatioCap: 1, cloudShadows: false },
+      });
+    }
   });
 });
 

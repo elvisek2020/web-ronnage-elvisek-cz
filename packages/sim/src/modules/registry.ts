@@ -1,6 +1,7 @@
 import type { GameModule } from '../core';
 import { aiModule } from './ai';
 import { aoiModule } from './aoi';
+import { branchesModule } from './branches';
 import { chestModule } from './chest';
 import { combatModule } from './combat';
 import { discoveryModule } from './discovery';
@@ -71,4 +72,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   marksModule,
   // R2.4 (ADR 0090): fights that belong to one character; `quests` needs it.
   encountersModule,
+  // R3 (ADR 0093): the answer of a character and the buttons it changes; `skills` needs it.
+  branchesModule,
 ];

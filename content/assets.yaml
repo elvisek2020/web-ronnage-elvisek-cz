@@ -5,7 +5,7 @@
 # validates structure and references. How to add an asset: docs/assets.md.
 
 budget:
-  total_bytes: 40000000
+  total_bytes: 128000000
   first_entry_bytes: 5000000
 packs:
   artisticdude_rpg_sound_pack:
@@ -337,6 +337,10 @@ packs:
         sha256: f8fe07ddebb884c75a92821411c5ea293cd51aa9ad10009ad65eb2fdf1b53193
       - file: add-i/brine_crystal.png
         sha256: dc08686b9f054f6aa180d6989138c826b60c4024bbdd2248f8dc69ac168fe11e
+      - file: fb26/ninth_voice_focus.png
+        sha256: 945e7a83d9b50f191b0826158288bb0280e34401db04fd2b489332f4c6b99e3a
+      - file: fb26/ninth_voice_shield.png
+        sha256: 150e16e2ed3df7f2489fc94561e4be0d6425c713491a0e85cb4ed6e400611eb4
       - file: icons/chain_spark.png
         sha256: f870ca723df3108bcf86d7c40c73ac1ef563af27e1acc3ee1ee362b577715ba4
       - file: icons/charge.png
@@ -659,6 +663,30 @@ packs:
         sha256: 11d304036fa102966f13925487071e03bbe801f1002b2e93bee7558eb941c39b
       - file: r24/keeper_robe.png
         sha256: f534ea47f00ce2698fc2cc6e2698bcb5c09a7bdc2108a51360e5d171f018eeef
+      - file: r3-item/candle_of_second_thoughts.png
+        sha256: 3f3e8dc1de85d7b0c7ddf0b80dd715ed04803f518f2ab33b406858fbf89edaf4
+      - file: r3/all_in.png
+        sha256: 6e65e61ad0ef364a539bbe8a23af18867d3252befc840196ccfaaafa0a57adbc
+      - file: r3/brace.png
+        sha256: 5a683115a9f8b797a55506bd15c81ed348a8aeb2996c27db4a0e303134dffcd9
+      - file: r3/come_here.png
+        sha256: f526be9d8e37224e98a1348820e2d296e9f4d012a3327669ab4637b0601fca9a
+      - file: r3/give_back.png
+        sha256: 665d99f96548f6413abf2d1f6c13679d55dd3edd3846e50b5fd655f1d2f526f8
+      - file: r3/lend_light.png
+        sha256: 8734f86b1fe156b8338c30a9b6877070ca0704d5af542c7cb2751d5fbe493ac0
+      - file: r3/light_circle.png
+        sha256: 338a4094f0583a3f4d99db12b3c48cd4a524dfa85d3e2ef72d91ee4d22d5e156
+      - file: r3/lightning.png
+        sha256: 44ff5d5dacce3afb63eddd1bf3b2d01255ce9a152f184a9d8f43aeb4152fcfe0
+      - file: r3/open_wound.png
+        sha256: fc75cc73bbd001775426b907060c592f6ae7774fc1c75bcd969007c53e9c9e91
+      - file: r3/thrown_shield.png
+        sha256: bbcaf73df9dcc3c65962ef602c1200e0be92bd0d7a00e9ec2f42521583cbcf9f
+      - file: r3/ward_all.png
+        sha256: 9d8308c74a2a0dc0562a084360cd6ef250b52dc9f9aa52efcf3b69d07c9f6ff2
+      - file: r3/write_again.png
+        sha256: 163ab589deee7401452477722864b9800834bacd007b29f35d07cfc2bd39befe
       - file: skills/_attack_cast.png
         sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6
       - file: skills/_attack_melee.png
@@ -3791,6 +3819,16 @@ files:
     bytes: 6076
     max_bytes: 16000
     group: lazy
+  asset.icon_item_candle_of_second_thoughts:
+    file: game/icons/item/candle_of_second_thoughts.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3-item/candle_of_second_thoughts.png
+    sha256: eafdb848560510c415309bcb2339a66fce0bbe8addc63be6b7492659c4d3eb00
+    bytes: 5064
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_chalk_rune_focus:
     file: game/icons/item/chalk_rune_focus.webp
     kind: texture
@@ -4461,6 +4499,16 @@ files:
     bytes: 6268
     max_bytes: 16000
     group: lazy
+  asset.icon_item_ninth_voice_focus:
+    file: game/icons/item/ninth_voice_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - fb26/ninth_voice_focus.png
+    sha256: 6edc737d538c7a6454a3f6cf51be6edd65466f9a724dbc36790d66a665225c9c
+    bytes: 4478
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_ninth_voice_mace:
     file: game/icons/item/ninth_voice_mace.webp
     kind: texture
@@ -4469,6 +4517,16 @@ files:
       - items2/ninth_voice_mace.png
     sha256: 1f9360dd4a39f5589e59f1b59eb3c510be9f8e7541debba3df4cdd88fc71f164
     bytes: 6062
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ninth_voice_shield:
+    file: game/icons/item/ninth_voice_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - fb26/ninth_voice_shield.png
+    sha256: efc235b09251670c2d51bc0ce08fe7d40767d9a8b31790410afe897800b94956
+    bytes: 5118
     max_bytes: 16000
     group: lazy
   asset.icon_item_ninth_voice_staff:
@@ -4861,6 +4919,16 @@ files:
     bytes: 8320
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_all_in:
+    file: game/icons/skill/all_in.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/all_in.png
+    sha256: 7eb18d657acc54b352f81ef9bf5a0bad176aeb5ae4d0b94f4309c8bbdc230126
+    bytes: 7430
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_attack_cast:
     file: game/icons/skill/attack_cast.webp
     kind: texture
@@ -4891,6 +4959,16 @@ files:
     bytes: 5594
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_brace:
+    file: game/icons/skill/brace.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/brace.png
+    sha256: 3549213ecf0211e03f65c4e370b64e6c18ade5a5eec021c393607743f1fda6c9
+    bytes: 7858
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_chain_spark:
     file: game/icons/skill/chain_spark.webp
     kind: texture
@@ -4909,6 +4987,16 @@ files:
       - icons/charge.png
     sha256: c644095daf82321ada41db4a8b0816d78c2d2a57046dd8bb4fbfe92072d680ce
     bytes: 7234
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_come_here:
+    file: game/icons/skill/come_here.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/come_here.png
+    sha256: c3b4a51a2393cd5caac8cff516e589ffaee08259de47ef47e550c32901f3b4e4
+    bytes: 6368
     max_bytes: 16000
     group: lazy
   asset.icon_skill_finisher:
@@ -4939,6 +5027,16 @@ files:
       - skills/frost_rune.png
     sha256: c57044374d25a67d36e64caab89f9c82808a04d91fa6e2feb6988903ae5b4a48
     bytes: 7856
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_give_back:
+    file: game/icons/skill/give_back.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/give_back.png
+    sha256: 7904ea5db014ed3de58ef005933d44a847c07c90b975ab07b25a6555e4b58ecc
+    bytes: 6924
     max_bytes: 16000
     group: lazy
   asset.icon_skill_hamstring:
@@ -4981,6 +5079,36 @@ files:
     bytes: 6054
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_lend_light:
+    file: game/icons/skill/lend_light.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/lend_light.png
+    sha256: a79200bf19191048b12f6e66502b516a551b6fc7e74872ef0b7f74fdd464b676
+    bytes: 3504
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_light_circle:
+    file: game/icons/skill/light_circle.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/light_circle.png
+    sha256: 8b2a0fda88f46c2699dd99f25882fb52ae371be3d43c98ba1bfa6f2430b6083e
+    bytes: 4832
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_lightning:
+    file: game/icons/skill/lightning.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/lightning.png
+    sha256: c8547c775095528538f58577aef8f8d138ea18772d43e7ebd4f64de71a297531
+    bytes: 4776
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_mending_rune:
     file: game/icons/skill/mending_rune.webp
     kind: texture
@@ -4989,6 +5117,16 @@ files:
       - skills/mending_rune.png
     sha256: 6347d5c8cab80098d54d56f22041634dd66ec446e0d73389647cb3079c0422a7
     bytes: 6394
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_open_wound:
+    file: game/icons/skill/open_wound.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/open_wound.png
+    sha256: 01e8c416f0bf8dd9de6d1904ddacbd50c91c1847b170087074736e79bb17af9a
+    bytes: 4930
     max_bytes: 16000
     group: lazy
   asset.icon_skill_rune_burst:
@@ -5101,6 +5239,16 @@ files:
     bytes: 5998
     max_bytes: 16000
     group: lazy
+  asset.icon_skill_thrown_shield:
+    file: game/icons/skill/thrown_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/thrown_shield.png
+    sha256: 904a290f567badbf5691c4f18af9a206cc95c6e127b802ef3e90410e7b75f2c7
+    bytes: 4234
+    max_bytes: 16000
+    group: lazy
   asset.icon_skill_venom_bite:
     file: game/icons/skill/venom_bite.webp
     kind: texture
@@ -5109,6 +5257,16 @@ files:
       - skills/venom_bite.png
     sha256: c1d1d7d3c45ca35203c564cfdedb78c36b63635ce8061171dd0ae808a2011a63
     bytes: 4380
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_ward_all:
+    file: game/icons/skill/ward_all.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/ward_all.png
+    sha256: d13b5622bdfd753394c07662d759a6ebde3dd275b59698e903b63369fcfaf16d
+    bytes: 6114
     max_bytes: 16000
     group: lazy
   asset.icon_skill_ward_rune:
@@ -5139,6 +5297,16 @@ files:
       - skills/weaver_web.png
     sha256: b5a5e173e17edaf4014b40bf802ff7bad86b234adb0752331aafebc6ff0db2fc
     bytes: 6064
+    max_bytes: 16000
+    group: lazy
+  asset.icon_skill_write_again:
+    file: game/icons/skill/write_again.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - r3/write_again.png
+    sha256: 87b0119ab8b17a8408fe18785931675f8b82f2e7793ca7cd6146ceb30c921fb6
+    bytes: 3274
     max_bytes: 16000
     group: lazy
   asset.icon_ui_bell:
@@ -6886,6 +7054,17 @@ files:
     bytes: 26180
     max_bytes: 30000
     group: wear
+  asset.shield_ninth_voice:
+    file: game/wear/shields/ninth_voice.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+      - icons-2026-12-22/raw/misc1.png
+    sha256: fcb784c30aeabafb4f9564cd2fdb164d403c5b418ccceff160512540822fad80
+    bytes: 28604
+    max_bytes: 30000
+    group: wear
   asset.tex_wear_weapons:
     file: game/wear/weapons.webp
     kind: texture
@@ -7110,6 +7289,18 @@ files:
       - icons-2026-12-22/raw/beacon.png
     sha256: bc8d2e388379b21a76ce7f2292e5f6e698eb1846474df627b13ea65debb1ab92
     bytes: 23488
+    max_bytes: 50000
+    group: wear
+  asset.ninth_voice_focus:
+    file: game/wear/staffs/ninth_voice_focus.glb
+    kind: model
+    pack: ronnage_weapons
+    sources:
+      - icons-2026-12-22/raw/beacon.png
+      - icons-2026-12-22/raw/items_misc2.png
+      - icons-2026-12-22/raw/misc1.png
+    sha256: 2075d415b9631f11afca8648422fb96114a40e09219f584fe341f8422fc958a6
+    bytes: 25156
     max_bytes: 50000
     group: wear
   asset.tex_wear_staffs:

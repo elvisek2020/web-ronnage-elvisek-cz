@@ -2741,12 +2741,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private subscribeSkillEvents(): void {
     const { bus } = this.sim;
     const { metrics } = this.deps;
+    const cooldownsChanged = ({ entity }: { entity: EntityId }): void => {
+      const binding = this.currentBindingOf(entity);
+      if (binding) binding.skillSent.cooldownsDirty = true;
+    };
+    bus.on('skills.readied', cooldownsChanged); // R3
     bus.on('skills.cast_started', (event) =>
       this.guard('skills.cast_started', () => {
-        const binding = this.currentBindingOf(event.entity);
-        if (!binding) return;
-        binding.skillSent.cooldownsDirty = true; // the GCD started with the cast
-        binding.client.send('cast', castMessageOf(event));
+        cooldownsChanged(event); // the GCD started with the cast
+        this.currentBindingOf(event.entity)?.client.send('cast', castMessageOf(event));
       }),
     );
     bus.on('skills.cast_ended', (event) =>
@@ -2785,12 +2788,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     );
     bus.on('skills.used', (event) =>
       this.guard('skills.used', () => {
-        if (this.sim.world.has(event.entity, Mob)) {
-          metrics.mobSkillUses.inc({ skill: skillLabelOf(event.skillId, this.deps.content) });
-          return;
-        }
-        const binding = this.currentBindingOf(event.entity);
-        if (binding) binding.skillSent.cooldownsDirty = true;
+        if (!this.sim.world.has(event.entity, Mob)) return cooldownsChanged(event);
+        metrics.mobSkillUses.inc({ skill: skillLabelOf(event.skillId, this.deps.content) });
       }),
     );
     bus.on('skills.hit', (event) =>

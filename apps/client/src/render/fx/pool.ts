@@ -10,6 +10,7 @@ import {
   type BufferGeometry,
   type ShaderMaterial,
 } from 'three';
+import { drawOnceCovered } from '../warm-draw';
 
 export class FxPool {
   readonly mesh: Mesh;
@@ -55,6 +56,7 @@ export class FxPool {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = renderOrder;
     this.mesh.visible = false;
+    drawOnceCovered(this.mesh);
   }
 
   /** Something is drawn (or will be, its time has not come yet). */

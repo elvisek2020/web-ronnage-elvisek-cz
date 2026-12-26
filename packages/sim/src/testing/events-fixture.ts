@@ -7,6 +7,7 @@
 import type { EventsContent, Invasion, Mob as MobTemplate } from '@ronnage/content-schema';
 import type { EmittedEvent, GameModule } from '../core';
 import { aiModule } from '../modules/ai';
+import { branchesModule } from '../modules/branches';
 import { combatModule } from '../modules/combat';
 import { effectsModule } from '../modules/effects';
 import { eventsModule } from '../modules/events';
@@ -35,6 +36,7 @@ export const EVENTS_MODULES: readonly GameModule[] = [
   spawnModule,
   effectsModule,
   progressionModule,
+  branchesModule,
   skillsModule,
   gmModule,
   hazardsModule,

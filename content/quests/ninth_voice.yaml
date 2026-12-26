@@ -1,0 +1,21 @@
+# The left hand of the ninth voice (feedback of 26 December): the last quest of chapter 6 gives a weapon, this one what belongs beside it.
+# Alžběta has listened to the stones all her life, so it is hers. Three places where the voice was heard (things of chapters 2, 3 and 6)
+# and eight creatures of the waste: seven to ten minutes alone. For everybody who has finished chapter 6, however long ago.
+quests:
+  - id: quest.listening_hand
+    category: side
+    min_level: 19
+    giver: npc.keeper_alzbeta
+    requires: { quests: [quest.ninth_voice] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: table_runes, count: 1 }
+          - { id: b, kind: use, object: chapel_bell, count: 1 }
+      - objectives:
+          - { id: c, kind: use, object: watch_beacon, count: 1 }
+          - { id: d, kind: kill, mobs: [mob.ember_hound, mob.ash_crawler, mob.slag_boar], count: 8 }
+    rewards:
+      xp: 9400
+      sp: 783
+      currency: 380
+      choice: [item.ninth_voice_shield, item.ninth_voice_focus]

@@ -1,0 +1,40 @@
+# R3 (docs/milestones/R3.md, ADR 0093): the two answers to „Až se setmí, co uděláš?“ of every class. A branch adds nothing to the bar, it
+# changes old buttons: `place` = the skill of the class, one of its first eight, `form` = what it is with this rank. The first
+# button comes with the answer, the others for skill points (`sp`), the same for all four branches.
+level: 20
+# `question: { quest, candle }` comes with the trial (R3.2). Until then nobody can answer, only staff may lend itself a branch.
+classes:
+  class.warden:
+    stay:
+      id: branch.wall
+      name_key: branch.wall.name
+      desc_key: branch.wall.desc
+      ranks:
+        - { place: skill.iron_skin, form: skill.brace }
+        - { place: skill.battle_cry, form: skill.come_here, sp: 25000 }
+        - { place: skill.sweep, form: skill.give_back, sp: 50000 }
+    go:
+      id: branch.edge
+      name_key: branch.edge.name
+      desc_key: branch.edge.desc
+      ranks:
+        - { place: skill.iron_skin, form: skill.open_wound }
+        - { place: skill.shield_knock, form: skill.thrown_shield, sp: 25000 }
+        - { place: skill.hamstring, form: skill.all_in, sp: 50000 }
+  class.rune_mage:
+    stay:
+      id: branch.lantern
+      name_key: branch.lantern.name
+      desc_key: branch.lantern.desc
+      ranks:
+        - { place: skill.snare_rune, form: skill.light_circle }
+        - { place: skill.ward_rune, form: skill.ward_all, sp: 25000 }
+        - { place: skill.rune_shield, form: skill.lend_light, sp: 50000 }
+    go:
+      id: branch.lightning
+      name_key: branch.lightning.name
+      desc_key: branch.lightning.desc
+      ranks:
+        - { place: skill.rune_burst, form: skill.lightning }
+        - { place: skill.snare_rune, form: skill.write_again, sp: 25000 }
+        - { place: skill.ward_rune, form: skill.all_in, sp: 50000 }

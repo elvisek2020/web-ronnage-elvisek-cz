@@ -47,7 +47,11 @@ export function withoutCreaturePeople(content: ContentBundle): ContentBundle {
 }
 
 /** Goals no bot takes. */
-const FOR_PLAYERS: ReadonlySet<QuestObjectiveKind> = new Set(['event', 'encounter']);
+const FOR_PLAYERS: ReadonlySet<QuestObjectiveKind> = new Set([
+  'event',
+  'encounter',
+  'answer', // R3: a bot has no answer
+]);
 
 /**
  * R2.3 (docs/modules/bots.md): events belong to players. Without the quests that ask for a part in one, and without every board

@@ -74,10 +74,10 @@ export async function buildWardrobe(where, log = () => undefined) {
   takeReads();
   const weapons = await buildWeapons();
   for (const piece of weapons.pieces) {
-    const shield = piece.item === 'stoneshell_shield';
+    const { item, shield } = piece;
     put(
-      shield ? 'shield_stoneshell' : `weapon_${piece.item}`,
-      shield ? 'shields/stoneshell.glb' : `weapons/${piece.item}.glb`,
+      shield ? `shield_${shield}` : `weapon_${item}`,
+      shield ? `shields/${shield}.glb` : `weapons/${item}.glb`,
       'model',
       piece,
     );

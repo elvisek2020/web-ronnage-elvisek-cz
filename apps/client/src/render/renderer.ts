@@ -4,19 +4,24 @@ import {
   PerspectiveCamera,
   Timer,
   WebGLRenderer,
+  type Object3D,
   type Scene,
   type Vector3,
   type WebGLInfo,
 } from 'three';
-import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { atmosphereOf, createPostPipeline, type PostMode } from './atmosphere';
 import { DynamicResolution } from './dynamic-resolution';
 import { watchContext } from './lost-context';
 import { worldCover } from './world-cover';
 import { OCCLUDED_FPS, worldOccluded } from './world-occlusion';
 import type { CameraRig } from './camera-rig';
+import { LabelLayer } from './label-layer';
 import { applyColorPipeline, defaultEnvironment } from './lighting';
+import { isFrameDue, setFrameCap } from '../util/frame-pace';
+import { drawPatiently } from './patient-shaders';
 import { smoothingFactor } from './smoothing';
+import { drawCovered } from './warm-draw';
+import { prepareTextures } from './warm-textures';
 import { DEFAULT_RENDER_QUALITY, usesCanvasAntialias, type RenderQuality } from './render-quality';
 
 export interface RenderView {
@@ -68,6 +73,11 @@ export interface RenderView {
    */
   compile(): Promise<void>;
   /**
+   * Gets something ready that will be drawn soon (`expected-bodies.ts`): its programs in the background, then its textures, one a frame.
+   * It has to hang in the scene.
+   */
+  prepare(thing: Object3D): Promise<void>;
+  /**
    * M4.16: called after every frame with its time and the time spent in the frame callback (ms); null
    * (default) = nothing is measured („Monitor výkonu“).
    */
@@ -79,6 +89,7 @@ export interface RenderView {
     textures: number;
     width: number;
     height: number;
+    maxFps: number | null;
   };
   /** Turns the dynamic resolution on (default) or off (off = back to full resolution). */
   setDynamicResolution(enabled: boolean): void;
@@ -129,7 +140,7 @@ export function sameRenderQuality(a: RenderQuality, b: RenderQuality): boolean {
 export type LabelHook = (camera: PerspectiveCamera, width: number, height: number) => void;
 
 /**
- * Mounts a classic WebGL renderer plus a CSS2D label layer (nameplates) into `container` and
+ * Mounts a classic WebGL renderer plus the label layer (`label-layer.ts`, nameplates) into `container` and
  * renders `scene` through the rig every frame. `onFrame(dtS)` runs before each render,
  * `onLabels` between the WebGL render and the label layer.
  * `quality` (M4.4) sets the initial profile, including the antialias context attribute.
@@ -142,6 +153,8 @@ export function startRenderer(
   onFrame?: (dtS: number) => void,
   quality: RenderQuality = DEFAULT_RENDER_QUALITY,
   onLabels?: LabelHook,
+  /** False = a picture is complete or not at all (photo mode): the page waits for every shader. */
+  patient = true,
 ): RenderView {
   // M6.2 round 1: MSAA on the canvas only without post-processing. With the composer the scene
   // renders into its own targets (FXAA/SMAA smooth the edges), so canvas MSAA would be wasted.
@@ -151,7 +164,8 @@ export function startRenderer(
   });
   active = renderer;
   const dynamic = new DynamicResolution();
-  dynamic.fit(quality.pixelRatioCap, window.devicePixelRatio); // M6.7
+  dynamic.fit(quality.pixelRatioCap, window.devicePixelRatio, quality.maxFps); // M6.7
+  setFrameCap(quality.maxFps);
   let dynamicEnabled = true;
   const pixelRatioOf = (q: RenderQuality) =>
     Math.min(window.devicePixelRatio, q.pixelRatioCap) * (dynamicEnabled ? dynamic.scale : 1);
@@ -168,9 +182,10 @@ export function startRenderer(
   renderer.shadowMap.type = PCFShadowMap;
   // M6.2: the composer renders several passes per frame; stats are reset once per frame.
   renderer.info.autoReset = false;
+  const shaders = patient ? drawPatiently(renderer, scene, () => worldCover() === 'none') : null;
   container.append(renderer.domElement);
 
-  const labels = new CSS2DRenderer();
+  const labels = new LabelLayer();
   labels.domElement.className = 'labels';
   container.append(labels.domElement);
 
@@ -223,6 +238,7 @@ export function startRenderer(
   const context = watchContext(
     renderer.domElement,
     () => {
+      shaders?.drawWhole();
       dynamic.reset();
       applyPixelRatio();
     },
@@ -287,13 +303,27 @@ export function startRenderer(
       atmosphere.setPixelScale(bufferHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)));
       if (post.mode !== 'none') post.setLook(atmosphere.post, dtS);
     }
-    post.render(dtS);
+    // All its shaders are made side by side; asked for one after another they would take twice as long.
+    if (shaders?.whole) void compile(scene);
+    if (worldCover() === 'draw') drawCovered(scene, () => post.render(dtS));
+    else post.render(dtS);
     onLabels?.(camera, labelWidth, labelHeight);
     labels.render(scene, camera);
+    shaders?.frameDrawn();
     context.drawn();
+  };
+  /** The variants the post chain of this preset draws with. */
+  const compile = (thing: Object3D): Promise<Object3D> => {
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(post.sceneTarget());
+    const compiled = renderer.compileAsync(thing, camera, scene);
+    renderer.setRenderTarget(previous);
+    return compiled;
   };
   let frameMeter: Parameters<RenderView['setFrameMeter']>[0] = null;
   const loop = (timestamp: number) => {
+    // Behind the loading screen the scene is built piece by piece, one a call: no waiting there.
+    if (!isFrameDue(timestamp) && worldCover() === 'none') return;
     if (!frameMeter) return drawFrame(timestamp);
     const startMs = performance.now();
     drawFrame(timestamp);
@@ -309,7 +339,9 @@ export function startRenderer(
       // drawing buffer clears the canvas, so an unchanged profile must be a no-op.
       if (sameRenderQuality(current, next)) return;
       current = next;
-      dynamic.fit(next.pixelRatioCap, window.devicePixelRatio);
+      shaders?.drawWhole();
+      dynamic.fit(next.pixelRatioCap, window.devicePixelRatio, next.maxFps);
+      setFrameCap(next.maxFps);
       dynamic.reset();
       // setPixelRatio resizes the drawing buffer; resize() keeps CSS size and labels in step.
       renderer.setPixelRatio(pixelRatioOf(next));
@@ -361,11 +393,12 @@ export function startRenderer(
         y: (-point.y * 0.5 + 0.5) * labelHeight + viewShift.y,
       };
     },
+    async prepare(thing) {
+      await compile(thing);
+      await prepareTextures(thing, (texture) => renderer.initTexture(texture));
+    },
     async compile() {
-      const previous = renderer.getRenderTarget();
-      renderer.setRenderTarget(post.sceneTarget());
-      const compiled = renderer.compileAsync(scene, camera);
-      renderer.setRenderTarget(previous);
+      const compiled = compile(scene);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const limit = new Promise<void>((resolve) => {
         timer = setTimeout(resolve, COMPILE_MAX_MS);
@@ -380,7 +413,8 @@ export function startRenderer(
       const { render, memory } = renderer.info;
       const { width, height } = renderer.domElement;
       const { calls: drawCalls, triangles } = render;
-      return { drawCalls, triangles, textures: memory.textures, width, height };
+      const { maxFps } = current;
+      return { drawCalls, triangles, textures: memory.textures, width, height, maxFps };
     },
     setDynamicResolution(enabled) {
       if (enabled === dynamicEnabled) return;

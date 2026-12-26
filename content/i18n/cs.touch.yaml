@@ -110,7 +110,6 @@ touch.ui.keybind.fixed_action.rotate_drag_keys: Tažení dvěma prsty do stran
 touch.ui.keybind.fixed_action.tilt_drag: Náklon pohledu
 touch.ui.keybind.fixed_action.tilt_drag_keys: Tažení dvěma prsty nahoru a dolů
 # Staff.
-touch.ui.super_badge.hint: Ťuknutím otevřeš Správu hry.
 touch.ui.atlas.jump.hint: 'Správa: ťuknutí na kámen tě tam přesune.'
 touch.ui.atlas.walk.hint: 'Super režim: ťuknutím postava dojde na místo. Tažením mapu posuneš, tlačítky − a + změníš její velikost.'
 touch.ui.admin.super.speed_hint: Zrychlí chůzi i běh, ťuknutím i páčkou.

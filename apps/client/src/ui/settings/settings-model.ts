@@ -78,6 +78,11 @@ export function withQuality(settings: ClientSettings, quality: QualityPreset): C
   return { ...settings, graphics: { ...settings.graphics, quality } };
 }
 
+/** „Šetřit baterii“ (Grafika). */
+export function withSaveBattery(settings: ClientSettings, saveBattery: boolean): ClientSettings {
+  return { ...settings, graphics: { ...settings.graphics, saveBattery } };
+}
+
 /** M4.16: „Monitor výkonu“ (Grafika → Zobrazení). */
 export function withMonitor(settings: ClientSettings, monitor: boolean): ClientSettings {
   return { ...settings, interface: { ...settings.interface, monitor } };
@@ -147,6 +152,7 @@ export interface SettingsPanelModel {
   quality: QualityOptionModel[];
   /** The canvas antialiasing differs from page load (`needsReload`): show `reload_note`. */
   reloadNote: boolean;
+  saveBattery: boolean;
   monitor: boolean;
   sensitivity: number;
   sensitivityValueKey: 'ui.settings.camera_sensitivity_value';
@@ -182,6 +188,7 @@ export function settingsPanelModel(
       checked: current.graphics.quality === preset,
     })),
     reloadNote: needsReload(loaded.graphics.quality, current.graphics.quality),
+    saveBattery: current.graphics.saveBattery,
     monitor: current.interface.monitor,
     sensitivity: current.camera.sensitivity,
     sensitivityValueKey: 'ui.settings.camera_sensitivity_value',

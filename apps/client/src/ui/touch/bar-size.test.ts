@@ -217,6 +217,38 @@ describe('the bar for fingers', () => {
       ).toBeGreaterThan(5);
   });
 
+  it.each(ALL)('$name: the button of an answer has a place of its own (R3)', ({ page, px }) => {
+    const rule = rulesOf('touch/answer-button.css', '.round--answer');
+    const of = (name: string) => px(`${new RegExp(`${name}: ([^;]+);`).exec(rule)?.[1]}`);
+    const thumb = px('var(--thumb)');
+    // No room beside the minimap: it leaves the page, the place on the bar works.
+    if (px('var(--grid-beside)') === 1) {
+      expect(of('right')).toBeGreaterThan(page.width / (page.scale ?? 1));
+      return;
+    }
+    const size = 77 * thumb;
+    const right = of('right');
+    const bottom = of('bottom');
+    /** Middle of a round button from the lower right corner of the group. */
+    const middle = (from: number, up: number, wide: number) => [from + wide / 2, up + wide / 2];
+    const own = middle(right, bottom, size);
+    for (const [name, [x = 0, y = 0], wide] of [
+      ['take', middle(109 * thumb, 5 * thumb, size), size],
+      ['stop', middle(100 * thumb, 107 * thumb, size), size],
+      ['attack', middle(0, 0, 101 * thumb), 101 * thumb],
+    ] as const)
+      expect(Math.hypot(own[0]! - x, own[1]! - y) - size / 2 - wide / 2, name).toBeGreaterThan(
+        9.5 * thumb,
+      );
+    // Its word ends over the row of life, whose end it may reach over on a large page.
+    expect(px('var(--grid-bottom)') + bottom - 13).toBeGreaterThan(px('var(--cluster-top)'));
+    expect(size * (page.scale ?? 1)).toBeGreaterThan(43.9);
+    // The own character stands in the middle of the page, upright far above.
+    if (page.height > page.width) return;
+    const left = page.width / (page.scale ?? 1) - px('var(--grid-right)') - right - size;
+    expect(left).toBeGreaterThan(page.width / (page.scale ?? 1) / 2 + 40);
+  });
+
   it('the open chat stands over the cluster and a row of effects, its button stays under it', () => {
     const open = (page: SheetPage, more = '') => {
       const tokens = tokensOf(

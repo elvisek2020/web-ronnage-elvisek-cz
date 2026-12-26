@@ -4,6 +4,7 @@ import type { Simulation } from '@ronnage/sim';
 import { TEST_WALK_PLAN } from '@ronnage/sim/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SERVER_FEATURES } from '../src/features';
+import { ZoneAnswers } from '../src/features/answers/zone-answers';
 import { ZoneBar } from '../src/features/bar/zone-bar';
 import { ZoneEncounters } from '../src/features/encounters/zone-encounters';
 import { ZoneAims } from '../src/features/fights/zone-aims';
@@ -60,6 +61,7 @@ const AREAS = {
   shield: ZoneShield, // R2.1
   blinks: ZoneBlinks, // R2.2
   encounters: ZoneEncounters, // R2.4
+  answers: ZoneAnswers, // R3
   bar: ZoneBar, // R2.1: out of the room, at its old place
 };
 

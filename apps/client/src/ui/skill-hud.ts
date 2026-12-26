@@ -62,7 +62,7 @@ export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar 
   return {
     element,
     set(view, catalog) {
-      element.hidden = view === null;
+      if (element.hidden !== (view === null)) element.hidden = view === null;
       if (!view) {
         lastKey = '';
         return;
@@ -144,7 +144,7 @@ export function createEffectRow(t: Translate, variant: 'self' | 'target'): Effec
   return {
     element,
     set(icons, catalog) {
-      element.hidden = icons.length === 0;
+      if (element.hidden !== (icons.length === 0)) element.hidden = icons.length === 0;
       // Rebuild only when the set of skills changed; times update in place.
       const same =
         views.length === icons.length && views.every((v, i) => v.skillId === icons[i]?.skillId);

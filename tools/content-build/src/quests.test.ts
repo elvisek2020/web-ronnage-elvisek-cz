@@ -81,11 +81,11 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3) and the exchange of embers (R2.4)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4) and the left hand of the ninth voice', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
     expect(main).toHaveLength(24 + 5);
-    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4);
+    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(content!.boards).toHaveLength(5 + 1 + 1);
     expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2);
@@ -549,17 +549,39 @@ describe('hints of the quest catalog', () => {
   it('every objective of the real content leads somewhere', async () => {
     const bundle = await bundleWith({});
     const { hints } = questCatalogOf(bundle)!;
-    // R2.4: embers lie nowhere, only the contracts of the very person who wants them give any; the texts say so.
+    // Embers lie nowhere, only the contracts of the very person who wants them give any: the way leads to him, and every place where
+    // somebody may look says it (feedback of 26 December: „není dostatečně řečeno, kde seženu ten tyrkysový uhlík“).
+    const [board] = bundle.quests!.boards.filter(({ npc }) => npc === 'npc.hermit_ignac');
+    const ignac = bundle.zones['zone.greenhollow']!.npcs.find(({ npc }) => npc === board!.npc)!;
+    const say = (key: string) => bundle.i18n.cs[key]!;
+    const amounts = board!.contracts.map(({ id, rewards }) => ({
+      name: say(`${id}.name`),
+      id,
+      qty: rewards.items![0]!.qty,
+    }));
+    const NUMBERS = ['nula', 'jeden', 'dva', 'tři', 'čtyři', 'pět'];
+    const thing = say(bundle.items['item.turquoise_ember']!.description_key!);
+    expect(thing).toContain('Ignác');
+    for (const { name, id, qty } of amounts) {
+      expect(thing).toContain(`${name} ${NUMBERS[qty]!}`);
+      expect(say(`${id}.summary`)).toContain(`${NUMBERS[qty]!} tyrkysové uhlíky`);
+    }
     const embers = bundle.quests!.quests.filter(({ id }) => id.startsWith('quest.embers_for_'));
     expect(embers).toHaveLength(4);
     for (const { id } of embers) {
-      expect(hints[id], id).toEqual({ a: [] });
+      const { x, z } = ignac;
+      expect(hints[id], id).toEqual({ a: [{ shape: 'point', zone: 'zone.greenhollow', x, z }] });
+      expect(say(`${id}.obj.a`)).toContain('z Ignácových zakázek');
+      expect(say(`${id}.summary`)).toMatch(/zakáz/);
+      expect(say(`${id}.offer`)).toMatch(/zakáz/);
+      for (const { name, qty } of amounts) {
+        expect(say(`${id}.progress`)).toContain(`${name} ${NUMBERS[qty]!}`);
+      }
       expect(bundle.i18n.cs[`${id}.progress`]).toContain('Ignácovy denní zakázky');
       const spoken = Object.entries(bundle.i18n.cs).filter(([key]) => key.startsWith(`${id}.`));
       for (const [key, text] of spoken) expect([...text].length, key).toBeLessThanOrEqual(240);
     }
     for (const [id, own] of Object.entries(hints)) {
-      if (embers.some((quest) => quest.id === id)) continue;
       for (const [objective, places] of Object.entries(own)) {
         expect(places.length, `${id} ${objective}`).toBeGreaterThan(0);
         if (places[0]?.shape === 'circle') expect(places.length).toBeLessThanOrEqual(3);

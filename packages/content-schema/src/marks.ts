@@ -62,6 +62,11 @@ export const SkillGroundSchema = z
      * `area`. Absent = everybody inside.
      */
     max_targets: PositiveInt.max(10).optional(),
+    /**
+     * R3: a light for its own people, it strikes nobody: with every pulse each `on: target` effect lands on the caster and its people inside,
+     * the nearest `max_targets` first. Only of a player.
+     */
+    friends: z.literal(true).optional(),
   })
   .superRefine((ground, ctx) => {
     if (ground.at === 'target' && ground.shape.kind !== 'circle') {
@@ -88,6 +93,13 @@ export const SkillGroundSchema = z
         code: 'custom',
         path: ['pulses'],
         message: 'neither a trap nor burning ground strikes again',
+      });
+    }
+    if (ground.friends && (ground.at !== 'self' || ground.pulses === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['friends'],
+        message: 'lies at the caster (at: self) and needs pulses',
       });
     }
   });

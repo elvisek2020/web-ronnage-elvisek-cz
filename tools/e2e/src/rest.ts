@@ -13,7 +13,7 @@
  *    reason: 'command'}`; `move_to` -> `path`.
  * 4. In the beginner meadow it attacks a passive mob; right after the first swing (`combat_events`
  *    with the own character as `src` or `dst`) `sit {sit: true}` -> `sit_rejected {in_combat}`.
- * 5. After the kill (more fights, at most `REST_LIMITS.maxFights` = 4, until the HP deficit is big
+ * 5. After the kill (more fights, at most `REST_LIMITS.maxFights` = 10, until the HP deficit is big
  *    enough to measure; a smaller deficit after the last fight shrinks both measurement windows,
  *    `measurementWindows`) it waits for the first HP that comes back, measures the HP regeneration rate
  *    standing, sits down and measures it seated: seated ≥ 2.5 × standing (expected 3×).
@@ -85,9 +85,9 @@ export const REST_LIMITS = {
   findMob: 20_000,
   /**
    * Fights until the HP deficit is big enough to measure (the in-combat check is in the first).
-   * 4 beginner kills give at most 4 × 20 XP < 100 (xp_to_next[0]), so no level-up refills the HP.
+   * A level-up on the way refills the HP (at the weekend XP counts twice): then the next fights make the deficit.
    */
-  maxFights: 4,
+  maxFights: 10,
   /** Slack after `out_of_combat_s` (from the last own combat event) for the regeneration to start. */
   outOfCombatSlack: 1_000,
   /** Standing measurement window. */
@@ -540,10 +540,6 @@ export async function runRest(options: E2eOptions): Promise<void> {
     log('4. walk to the beginner meadow, fight: sit right after a swing is refused');
     check((await walkRoute(r, PLAY_ROUTES.spawnToMeadow)) === 'arrived', 'R died on the way');
     const windows = await fightForDeficit(r, log);
-    check(
-      zone.levelUps.length === 0,
-      'R: a level-up refilled the HP during the fights (beginner XP changed? lower REST_LIMITS.maxFights)',
-    );
 
     log('5. out of combat: regeneration standing vs seated');
     const lastCombatAt = zone.lastOwnCombatAt ?? Date.now();

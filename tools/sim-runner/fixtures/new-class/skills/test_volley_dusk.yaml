@@ -1,0 +1,14 @@
+# R3 acceptance fixture: what skill.test_volley becomes with an answer, whichever it is.
+id: skill.test_volley_dusk
+name_key: skill.test_volley.name
+desc_key: skill.test_volley.desc
+icon: strike
+vfx: physical
+level_required: 20
+mp_cost: 5
+cooldown_s: 4
+cast_time_s: 0
+range_m: 12
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 12, scaling: 1 }

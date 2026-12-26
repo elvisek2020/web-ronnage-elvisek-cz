@@ -1,0 +1,16 @@
+# The left hand of the ninth voice (feedback of 26 December, docs/world/greenhollow-world.md §10.1): reward of quest.listening_hand, never in a
+# drop table or a shop. One step above beacon (26/8) and ashen (27/8), like the weapons of the same name.
+id: item.ninth_voice_shield
+name_key: item.ninth_voice_shield.name
+description_key: item.ninth_voice_shield.description
+type: armor
+slot: left_hand
+rarity: epic
+icon: shield_crest
+visual: asset.shield_ninth_voice
+classes: [class.warden]
+req_level: 19
+stats: { pdef: 28, mdef: 9 }
+price: 3500
+stackable: false
+enchantable: false

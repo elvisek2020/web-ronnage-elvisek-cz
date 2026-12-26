@@ -21,6 +21,10 @@ type RonnageEncounterGuide = import('@ronnage/content-schema').EncounterGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageGearSet = import('@ronnage/content-schema').GearSet;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageBranchGuide = import('@ronnage/content-schema').BranchGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageMarkBlows = import('./answers/mark-blows-build').MarkBlows;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageNpcGuide = import('@ronnage/content-schema').NpcGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageVoiceCatalog = import('@ronnage/content-schema').VoiceCatalog;
@@ -113,6 +117,15 @@ declare const __ENCOUNTER_GUIDE__: RonnageEncounterGuide[];
 
 /** R2.4: sets of clothes (`bundle.sets`, content/sets.yaml). Read it through `inventory/gear-sets.ts` (`bakedGearSets`). */
 declare const __GEAR_SETS__: RonnageGearSet[];
+
+/**
+ * R3: the two answers of every class and the buttons they change (`branchGuideOf`, vite.config.ts); null without content/branches.yaml. Read it
+ * through `answers/branch-guide.ts` (`bakedBranchGuide`).
+ */
+declare const __BRANCH_GUIDE__: RonnageBranchGuide | null;
+
+/** R3: how hard the marks of the creatures strike (`markBlowsOf`, vite.config.ts). Read it through `answers/mark-blows.ts` (`bakedMarkBlows`). */
+declare const __MARK_BLOWS__: RonnageMarkBlows;
 
 /**
  * M6: people of every zone, conversation distances and shop limits (`npcGuideOf`, vite.config.ts);

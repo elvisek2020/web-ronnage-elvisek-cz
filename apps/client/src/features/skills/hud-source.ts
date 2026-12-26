@@ -14,6 +14,7 @@ import {
 import type { SkillHudSource } from '../../ui/combat-hud';
 import { ITEM_COOLDOWN_KEY } from '../../ui/hotbar-item-slot';
 import { skillOf } from '../../skills/catalog';
+import type { Answers } from '../answers/public';
 import { EVENT_WORK } from '../event-chains/public';
 import { FIGHTS } from '../fights/public';
 
@@ -51,6 +52,8 @@ export function createHudSource(
   quest: QuestCasting,
   /** Known once every feature is there. */
   casts: () => CastsView | null,
+  /** R3: what a button is now; everything the bar is told goes by its place. */
+  answers: Pick<Answers, 'formOf' | 'moments'>,
 ): SkillHudSource {
   /** The selected entity, null = none or the own character. */
   const target = () => (around.targetId === me.id ? null : around.targetId);
@@ -62,7 +65,7 @@ export function createHudSource(
     const all = casts();
     const id = all && target();
     if (!all || id === null || all.of(id, nowMs)?.interruptible !== true) return NONE;
-    return (state.known ?? []).filter((skillId) => breaksCasts(state.catalog, skillId));
+    return (state.known ?? []).filter((place) => breaksCasts(state.catalog, answers.formOf(place)));
   };
   /**
    * R2.2: the known skills that ask something of the target (`only_if`, a run that needs room): which of them it is ready for now,
@@ -70,7 +73,7 @@ export function createHudSource(
    */
   const asked = (nowMs: number): { calls: readonly string[]; waits: readonly string[] } => {
     const known = (state.known ?? []).flatMap((skillId) => {
-      const entry = skillOf(state.catalog, skillId);
+      const entry = skillOf(state.catalog, answers.formOf(skillId));
       const run = entry?.effects.find((effect) => effect.kind === 'dash');
       return entry && (entry.onlyIf || run) ? [{ skillId, onlyIf: entry.onlyIf, run }] : [];
     });
@@ -93,9 +96,28 @@ export function createHudSource(
     }
     return { calls, waits };
   };
+  const holds = (skillId: string | null): boolean =>
+    skillId !== null &&
+    skillOf(state.catalog, skillId)?.effects.some(
+      (effect) => effect.kind === 'shield' && effect.holdsStaggerS !== undefined,
+    ) === true;
+  /** R3: a shield that takes whole marks is up, or its button calls and can be pressed: „Uhni!“ would say the opposite. */
+  const mayStay = (nowMs: number): boolean => {
+    const own = find(FIGHTS)?.shield();
+    if (own && own.points > 0 && holds(own.skillId)) return true;
+    const waiting = state.cooldownsAt(nowMs);
+    return answers
+      .moments(nowMs)
+      .calls.some(
+        (place) =>
+          holds(answers.formOf(place)) &&
+          state.known?.includes(place) === true &&
+          waiting[place] === undefined,
+      );
+  };
   return {
     shield: () => find(FIGHTS)?.shield().points ?? 0,
-    dodge: () => find(FIGHTS)?.dodge() === true,
+    dodge: (nowMs) => find(FIGHTS)?.dodge() === true && !mayStay(nowMs),
     targetGoes() {
       const id = target();
       const mob = id === null ? null : around.mob(id);
@@ -103,13 +125,17 @@ export function createHudSource(
     },
     timers(nowMs) {
       const { calls: ready, waits } = asked(nowMs);
+      const cast = state.castBarAt(nowMs);
+      const own = answers.moments(nowMs, cast?.interrupted === false ? cast : null);
+      const now = [...calls(nowMs), ...ready, ...own.calls];
       return {
         cooldowns: withItems(state.cooldownsAt(nowMs), bag.cooldown.at(nowMs)),
         gcd: state.gcdAt(nowMs),
         casting: state.castAt(nowMs)?.skillId ?? null,
         approaching: state.approach?.skillId ?? null, // M4.16
-        calls: ready.length > 0 ? [...calls(nowMs), ...ready] : calls(nowMs),
+        calls: now,
         waits,
+        points: own.points,
       };
     },
     ownCast(nowMs) {
@@ -117,7 +143,7 @@ export function createHudSource(
       const { approach } = state;
       // M4.16: „jdeš na dosah“ where the cast bar will be (an interrupted cast is old news then).
       if (approach && (cast === null || cast.interrupted)) {
-        const { skillId } = approach;
+        const skillId = answers.formOf(approach.skillId);
         return { skillId, fraction: 1, remainingMs: 0, interrupted: false, walking: true };
       }
       if (cast) return cast;

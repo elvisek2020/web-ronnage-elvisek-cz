@@ -134,6 +134,8 @@ describe('character service appearance (M4.3 §6.2)', () => {
       mp: 1,
       karma: 0,
       pkCount: 0,
+      answer: null,
+      answerRank: 0,
       appearance,
       version: 1,
       createdAt: new Date(0),

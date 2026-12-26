@@ -46,6 +46,7 @@ export function isApproachable(world: World, walker: EntityId, target: EntityId)
 export function startApproach(
   ctx: SimContext,
   caster: EntityId,
+  /** The button (R3), whatever it is now. */
   skillId: string,
   target: EntityId,
   seq: number,

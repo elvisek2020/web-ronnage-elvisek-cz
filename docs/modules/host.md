@@ -24,7 +24,7 @@ pořadí.
 | `features/<id>/public.ts`  | jediné, co smí z funkce vidět jiná funkce (dnes žádná nepotřebuje, sdílené tokeny jsou v `host/tokens.ts`)                          |
 
 Dnešní funkce: `inventory` → `bar` (lišta akcí, [bar.md](bar.md)) → `events` → `world` → `npc` → `quests` → `hazards` → `chest` (truhly, [chest.md](chest.md)) → `fights` (plochy na zemi, [marks.md](marks.md)) → `walkers` (lidé na cestách, [walkers.md](walkers.md)) → `worn`
-(co je na postavě vidět, [client-armour.md](client-armour.md)). Pravidla a zprávy každé z nich drží dál její
+(co je na postavě vidět, [client-armour.md](client-armour.md)). R2.4 přidala `encounters` ([encounters.md](encounters.md)), R3 za ně `answers` (odpověď zkoušky, [branches.md](branches.md)). Pravidla a zprávy každé z nich drží dál její
 adaptér `rooms/zone-<id>.ts`, u `bar` a čtyř posledních rovnou v její složce (`features/bar/zone-bar.ts`, `features/chest/zone-chest.ts`, `features/fights/zone-marks.ts`, `features/walkers/zone-walkers.ts`, `features/worn/zone-worn.ts`).
 
 **V místnosti záměrně zůstává** vstup a jeho kontroly, přítomnost, převzetí, bojové setrvání, `RecentLeave`, ukládání postavy a
@@ -113,13 +113,13 @@ entita zmizí a zbytek patří do `left`.
 - `setInterval` na hodinách místnosti, `isClosed()` = zóna nepřijímá nebo končí.
 - `provide(token, služba)` a `use(token)`, obojí při vzniku funkce. Kdo službu používá, má jejího vlastníka v `after`.
 
-| Token             | Poskytuje | K čemu                                                                                           |
-| ----------------- | --------- | ------------------------------------------------------------------------------------------------ |
-| `INVENTORY`       | inventory | řada transakcí postavy (`runExclusive`, `isBusy`, `idle`, `drain`), předměty z `/gm give`        |
-| `EVENTS_RUNNER`   | events    | invaze, řetězy událostí a násobek XP z chatu a panelu správy                                     |
-| `PROGRESS_SAVES`  | místnost  | značky XP a uložení postavy po odevzdání (ADR 0051); jiná cesta zaplatí XP podruhé               |
-| `STORES`          | místnost  | úložiště: `get(QUEST_STORE)` atd. (chybějící = chyba), `find(…)` vrátí `null`; patří do `stores` |
-| `EVENTS_SETTINGS` | místnost  | `EVENTS_POLL_INTERVAL_S`, `EVENTS_SCHEDULE_ENABLED`                                              |
+| Token             | Poskytuje | K čemu                                                                                                                                                                         |
+| ----------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `INVENTORY`       | inventory | řada transakcí postavy (`runExclusive`, `isBusy`, `idle`, `drain`), předměty z `/gm give`                                                                                      |
+| `EVENTS_RUNNER`   | events    | invaze, řetězy událostí a násobek XP z chatu a panelu správy                                                                                                                   |
+| `PROGRESS_SAVES`  | místnost  | značky XP a uložení postavy po odevzdání (ADR 0051); jiná cesta zaplatí XP podruhé. R3: značka je i odpověď s hodností (`setAnswer`), jde do téhož zápisu jako body dovedností |
+| `STORES`          | místnost  | úložiště: `get(QUEST_STORE)` atd. (chybějící = chyba), `find(…)` vrátí `null`; patří do `stores`                                                                               |
+| `EVENTS_SETTINGS` | místnost  | `EVENTS_POLL_INTERVAL_S`, `EVENTS_SCHEDULE_ENABLED`                                                                                                                            |
 
 ## Chyby
 

@@ -134,6 +134,9 @@ describe('parseClientMessage', () => {
     // R2.4
     portal_use: { portalId: 'hlaska_up', seq: 8 },
     encounter_start: { id: 'encounter.kept_flame' },
+    // R3
+    branch_choose: { answer: 'stay' },
+    branch_learn: { rank: 2 },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {

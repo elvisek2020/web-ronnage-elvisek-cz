@@ -50,6 +50,16 @@ export const BotsLifeSchema = z
     kill_pause_s: SecondsRange,
     /** Creatures from `level − below` to `level + above`. */
     prey: z.strictObject({ below: z.number().int().min(0), above: z.number().int().min(0) }),
+    /**
+     * Where creatures up to `level` live at most `hunters` bots hunt at a time, whatever their own level: it is the
+     * land of people who start, and all bots start there too, together after „Začít znovu“. Without it: no limit.
+     */
+    beginners: z
+      .strictObject({
+        level: z.number().int().min(1).max(20),
+        hunters: z.number().int().min(1).max(50),
+      })
+      .optional(),
     /** Share of the way done by running. */
     run_share: Share,
     /** Real players come first. */

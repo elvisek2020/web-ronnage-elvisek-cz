@@ -61,10 +61,12 @@ export const PlayerState = schema(
     /** M4.19 (additive): a bot of the server (`account.kind`); static, set in `onPlayerEntered`. */
     bot: t.boolean(),
     /**
-     * M6.5 (additive, keep LAST; ADR 0084): the clothes others see (`encodeWorn`), '' = none. Written by the feature `worn`,
+     * M6.5 (additive; ADR 0084): the clothes others see (`encodeWorn`), '' = none. Written by the feature `worn`,
      * hence the default.
      */
     worn: t.string().default(''),
+    /** R3 (additive, keep LAST; ADR 0093): the answer others see, '' = none. Written by the feature `answers`. */
+    answer: t.string().default(''),
   },
   'PlayerState',
 );

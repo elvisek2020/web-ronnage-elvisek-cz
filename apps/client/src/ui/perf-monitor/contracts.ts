@@ -32,6 +32,8 @@ export interface RenderStats {
   /** Drawing buffer in pixels, after the dynamic resolution. */
   width: number;
   height: number;
+  /** „Šetřit baterii“: no more pictures a second than this, null or absent = as many as the screen shows. */
+  maxFps?: number | null;
 }
 
 /** Everything the panel, the copied text and the bug report show. Null = unknown now. */

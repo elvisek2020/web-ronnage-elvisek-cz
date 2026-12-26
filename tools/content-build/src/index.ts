@@ -36,6 +36,7 @@ import {
   EnvironmentVisualsSchema,
   GearSetsSchema,
   BotsContentSchema,
+  BranchesContentSchema,
   EventsContentSchema,
   CONTENT_FORMAT_VERSION,
   CONTENT_ID_PREFIXES,
@@ -91,6 +92,7 @@ import { compileWalks } from './walkers';
 import { checkEncounters, ENCOUNTERS_DIR } from './encounters'; // R2.4
 import { checkEvents } from './events';
 import { checkGearSets, SETS_FILE } from './gear-sets'; // R2.4
+import { BRANCHES_FILE, checkBranches } from './branches'; // R3
 import { checkInventoryContent } from './inventory';
 import { checkMobPeople } from './mob-people'; // R2.2
 import { checkModeration } from './moderation';
@@ -218,6 +220,12 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     invalidIds,
   ); // R2.4
   const sets = await loadOptionalSingle(contentDir, SETS_FILE, GearSetsSchema, issues); // R2.4
+  const branches = await loadOptionalSingle(
+    contentDir,
+    BRANCHES_FILE,
+    BranchesContentSchema,
+    issues,
+  ); // R3
   const appearance = await loadSingle(contentDir, APPEARANCE_FILE, AppearanceCatalogSchema, issues);
   const assets = await loadSingle(contentDir, ASSETS_FILE, AssetManifestSchema, issues);
   const characterVisuals = await loadSingle(
@@ -294,6 +302,19 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       mobs: loaded.mobs,
       balance,
       encounters,
+      branches,
+      invalidIds,
+    }),
+    // R3 (docs/milestones/R3.md): the answers and their buttons.
+    ...checkBranches({
+      branches,
+      classes: loaded.classes,
+      skills: loaded.skills,
+      mobs: loaded.mobs,
+      items: loaded.items,
+      encounters,
+      quests: quests.content,
+      balance: balance?.value,
       invalidIds,
     }),
   );
@@ -407,6 +428,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         balance: balance?.value,
         events: events?.value,
         encounters: new Set([...encounters.keys(), ...invalidIds]),
+        isAsked: branches?.value.question !== undefined, // R3
         catalogs: [...catalogs.values()],
         invalidIds,
       }),
@@ -492,6 +514,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     tutorial,
     events,
     sets,
+    branches,
     ...encounters.values(),
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
   checkI18nReferences(loaded, balance, catalogs, issues, extraI18nSources);
@@ -553,6 +576,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       ? { encounters: Object.fromEntries([...encounters].map(([id, { value }]) => [id, value])) }
       : {}),
     ...(sets ? { sets: sets.value } : {}),
+    ...(branches ? { branches: branches.value } : {}),
     ...(bots ? { bots: bots.value } : {}),
     ...(Object.keys(walks).length > 0 ? { walks } : {}),
     ...(voices ? { voices: voices.value } : {}),

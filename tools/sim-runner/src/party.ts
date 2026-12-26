@@ -24,7 +24,7 @@ import {
 } from '@ronnage/sim';
 import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
 import { Dodger } from './dodge';
-import { buttonsOf, HANDS, nextButton } from './duel';
+import { buttonsOf, HANDS, nextButton, pressedOf } from './duel';
 import { GEAR_TIERS, tierSet, type GearTier } from './economy';
 
 export const WARDEN = 'class.warden';
@@ -237,7 +237,10 @@ export function partyFight(options: PartyFight): PartyResult {
         reads: member.dodger !== null,
       });
       if (button) {
-        const payload = { skillId: button.skill, targetId: button.on === 'self' ? entity : target };
+        const payload = {
+          skillId: pressedOf(button),
+          targetId: button.on === 'self' ? entity : target,
+        };
         sim.enqueue({ type: SKILLS_COMMANDS.use, actor: entity, payload });
       } else if (!member.swinging && classId === WARDEN) {
         member.swinging = true;

@@ -21,6 +21,14 @@ declare module '../../core/events' {
       kind: ActiveEffectKind;
       reason: EffectRemoveReason;
     };
+    /** R3: the bearer of an effect with `tells` fell or was staggered; at most once for every time the effect was put on. */
+    'effects.bearer_down': {
+      entity: EntityId;
+      source: EntityId | null;
+      skillId: string;
+      index: number;
+      how: 'died' | 'staggered';
+    };
     /**
      * One dot/hot tick. Dot: emitted BEFORE `applyDamage` (like `combat.attack_resolved`), `amount`
      * = damage, `killed` = it takes the bearer to 0. Hot: emitted after `applyHeal`, `amount` = HP

@@ -1,3 +1,4 @@
+import type { SkillCatalogEntry } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { MessageParams } from '../i18n/translator';
 import { TEST_SKILL_CATALOG } from './catalog';
@@ -153,6 +154,47 @@ describe('skill texts', () => {
     };
     expect(skillTooltipLines(mark, t)[4]).toBe(
       'ui.skillbar.ground{shape=line,meters=14,width=3,inner=0}',
+    );
+  });
+
+  it('says what only the skills of a branch do (R3)', () => {
+    const lines = (effect: Parameters<typeof effectLines>[0]) => effectLines(effect, t).slice(1);
+    const area = { kind: 'circle', r: 5, max_targets: 10 } as const;
+    const damage = { kind: 'damage', school: 'magic', power: 1, scaling: 1 } as const;
+    expect(lines({ ...damage, perRune: { within_s: 8, share: 0.35, max: 3 } })).toEqual([
+      'ui.answers.effect_rune{seconds=8,percent=35,max=3}',
+    ]);
+    expect(lines({ ...damage, perAbsorbed: { within_s: 6, cap: 160 } })).toEqual([
+      'ui.answers.effect_absorbed{seconds=6,cap=160}',
+    ]);
+    const shield = { kind: 'shield', power: 1, scaling: 1, stat: 'pdef', durationS: 3 } as const;
+    expect(lines({ ...shield, area, holdsStaggerS: 1.5 })).toEqual([
+      'ui.skillbar.people_around{count=10,meters=5}',
+      'ui.answers.effect_holds{seconds=1.5}',
+    ]);
+    const dot = { kind: 'dot', school: 'physical', power: 1, scaling: 1 } as const;
+    const onEndReady = ['skill.charge', 'skill.finisher'];
+    expect(lines({ ...dot, ticks: 6, intervalS: 1.5, onEndReady })).toEqual([
+      'ui.answers.effect_wound{skills=skill.charge.name, skill.finisher.name}',
+    ]);
+    expect(effectLines({ kind: 'ready', skills: ['skill.brace'], ifTurned: 3 }, t)).toEqual([
+      'ui.answers.effect_ready{skills=skill.brace.name,turned=3}',
+    ]);
+    expect(effectLines({ kind: 'exposed', takes: 1.3, durationS: 8 }, t)).toEqual([
+      'ui.answers.effect_exposed{seconds=8,percent=30}',
+    ]);
+    expect(effectLines({ kind: 'mana', power: 2 }, t)).toEqual(['ui.answers.effect_mana{power=2}']);
+
+    const light: SkillCatalogEntry = {
+      ...skill('skill.iron_skin'),
+      ground: { shape: { kind: 'circle', r: 5 }, at: 'self', pulses: 6, every_s: 2, friends: true },
+    };
+    expect(skillTooltipLines(light, t).slice(4, 6)).toEqual([
+      'ui.answers.light{meters=5}',
+      'ui.answers.light_pulses{count=6,seconds=2,limited=no,targets=0}',
+    ]);
+    expect(skillStatsLines({ ...skill('skill.ward_rune'), ally: 'weakest' }, t).at(-1)).toBe(
+      'ui.answers.target_weakest',
     );
   });
 

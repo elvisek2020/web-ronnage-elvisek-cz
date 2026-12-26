@@ -639,7 +639,14 @@ export const barWords = (slots: readonly FakeElement[]): string =>
         `${of('action-slot__key')}:`,
         (slot.getAttribute('aria-label') ?? '').replace(/\.name$/u, ''),
         count && `x${count}`,
-        ...['locked', 'cooldown', 'gcd', 'no-mana', 'approach', 'waits', 'calls'].filter(has),
+        ...['locked', 'cooldown', 'gcd', 'no-mana', 'approach', 'waits', 'calls', 'flash'].filter(
+          has,
+        ),
+        // R3: the points of a button that counts runes.
+        ...slot.children
+          .map((node) => node.getAttribute('data-points'))
+          .filter((points) => points !== null)
+          .map((points) => `points ${points}`),
         slot.getAttribute('aria-disabled') === 'true' && 'off',
       ]
         .filter(Boolean)
@@ -761,7 +768,13 @@ const PIECES: Readonly<
     return `${screen?.style.getPropertyValue('--character-window-left') ?? ''}${raised}`;
   },
   monitor: (shown) => (shown('perf') ? 'on' : ''),
-  super: (shown) => (shown('super-badge') ? 'on' : ''),
+  // Only staff has them: which are on, `off` = none.
+  super: (_, all) => {
+    const switches = all('super-switch');
+    const on = switches.filter((node) => node.getAttribute('aria-pressed') === 'true');
+    const names = on.map((node) => (node.getAttribute('data-testid') ?? '').slice(10)).join(' ');
+    return switches.length > 0 ? names || 'off' : '';
+  },
   buttons: (_, all) =>
     all('hud-menu__button--open')
       .map((node) => (node.getAttribute('data-testid') ?? '').replace('hud-menu-', ''))

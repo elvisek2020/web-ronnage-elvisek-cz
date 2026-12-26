@@ -1,7 +1,8 @@
 # R2.3 (docs/milestones/R2.md §20.2): what is left of the light of Černá Hláska; only contracts at Ignác give it. Worth nothing to a
-# trader, its use comes with R2.4 (he says so himself).
+# trader, Ignác changes it for the set of the last keeper (keeper_set.yaml). The description says both wherever the item is shown.
 id: item.turquoise_ember
 name_key: item.turquoise_ember.name
+description_key: item.turquoise_ember.description
 type: material
 rarity: rare
 icon: gem

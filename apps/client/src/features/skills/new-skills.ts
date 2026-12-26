@@ -6,7 +6,7 @@
 import { FIRST_SKILLS } from '@ronnage/shared';
 import type { WorldContext } from '../../host/context';
 import type { QuestGuide } from '../../host/tokens';
-import { classSkillIds, skillOf } from '../../skills/catalog';
+import { buttonOf, classSkillIds, type FormOf } from '../../skills/catalog';
 import type { Arrival, SkillClientState } from '../../skills/skill-state';
 import { placeText, type BarKeys } from '../../ui/hotbar-pages';
 import { AREA_BANNER_FADE_MS } from '../../ui/nav/area-tracker';
@@ -36,6 +36,7 @@ export function createNewSkills(
   state: SkillClientState,
   quests: Pick<QuestGuide, 'afterMoment'>,
   keys: () => BarKeys,
+  formOf: FormOf,
 ): NewSkills {
   /** Those the server puts on the bar once they are known; the ones before them lie there from the start. */
   const later: ReadonlySet<string> = new Set(
@@ -61,7 +62,7 @@ export function createNewSkills(
     if (timer !== null) clearTimeout(timer);
   };
   const nameOf = (id: string) => {
-    const entry = skillOf(state.catalog, id);
+    const entry = buttonOf(state.catalog, id, formOf);
     return entry ? t(entry.nameKey) : id;
   };
   const light = (ids: readonly string[]) => {

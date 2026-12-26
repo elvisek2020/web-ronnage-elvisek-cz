@@ -18,8 +18,10 @@ import { renderCatalog } from '../../render/assets/catalog';
 import type { MobSnapshot, PlayerSnapshot } from '../../net';
 import { justBegan } from '../../render/fx/action-effects';
 import { GroundMarksLayer, markLook } from '../../render/ground-marks';
-import { skillOf } from '../../skills/catalog';
+import { classSkillIds, skillOf } from '../../skills/catalog';
+import { formsForFriends } from '../../answers/branch-guide';
 import { bakedEncounterGuide } from '../../encounters/encounter-guide';
+import { ANSWERS } from '../answers/public';
 import { ENCOUNTERS } from '../encounters/public';
 import { SKILLS } from '../skills/public';
 import { FIGHTS } from './public';
@@ -36,13 +38,17 @@ const landingOf = (skillId: string) => skillId as FxMoment;
 
 export const fightsFeature = defineClientFeature({
   id: 'fights',
-  after: ['skills'],
+  after: ['answers', 'skills'],
   create({ around, audio, character, find, me, provide, t, use, world }) {
     const { catalog } = use(SKILLS);
     const colors = use(CLASS_COLORS);
     const line = use(LINE);
     const marks = new GroundMarks();
-    const shield = new Shield(catalog, character.classId);
+    const answers = use(ANSWERS);
+    const shield = new Shield(catalog, {
+      own: () => classSkillIds(catalog, character.classId).map((place) => answers.formOf(place)),
+      friends: formsForFriends(answers.guide, catalog),
+    });
     const casts = new Casts(catalog);
     const roundTrip = new RoundTrip((answer) => line.ping(answer));
     const word = new DodgeWord(
@@ -66,7 +72,13 @@ export const fightsFeature = defineClientFeature({
       if (own?.mob !== source) return null;
       return bakedEncounterGuide().find(({ id }) => id === own.id)?.arena ?? null;
     };
-    const options = { classColor, dead: () => me.dead, arenaOf, calm };
+    // R3: a light for its own people is no attack and has a colour of its own.
+    const lantern = renderCatalog()?.visuals.effects?.palettes.lantern;
+    const lightOf = (skillId: string) =>
+      lantern && skillOf(catalog, skillId)?.ground?.friends === true
+        ? { fill: lantern.deep, edge: lantern.light }
+        : null;
+    const options = { classColor, dead: () => me.dead, arenaOf, calm, lightOf };
     const layer =
       (look && world?.addLayer((ctx) => new GroundMarksLayer(ctx, look, marks, options))) ?? null;
     provide(FIGHTS, {
@@ -155,8 +167,8 @@ export const fightsFeature = defineClientFeature({
           });
           // R2.2: told once more (back in sight) it counts from now on again.
           struck.delete(mark.id);
-          const begins = mark.kind === 'trap' ? message.armedInMs! > 0 : mark.kind === 'warning';
-          const { heardFilled, skillId, x, z } = mark;
+          const { heardFilled, kind, skillId, x, z } = mark;
+          const begins = kind === 'trap' ? message.armedInMs! > 0 : kind === 'warning';
           if (begins && heardFilled < BEGINS_BELOW) audio.skillSound(skillId, 'lay', { x, z });
         }),
         blinked: on(toBlinked, (blink) => {

@@ -300,4 +300,5 @@ Testy: `skills/fights.test.ts`.
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `joinFaction(world, entity, id \| null)` | strana entity; `null` = žádná: nikdo na ni nemůže zaútočit a ona na nikoho                                                                 |
 | `setExposed(ctx, entity, factor, ms)`    | po tu dobu ji každá rána bolí `factor`×, i jed (komponenta `vitals.exposed`, `exposedDamage`). Počítá se v `lethalHit`, tedy dřív než štít |
+| `shieldHoldOf(ctx, entity)`              | R3: kdo a čím dal štít, do kterého se smí udeřit celá plocha (`Shield.holds`, pátý parametr `setShield`); ví o něm jen `skills`            |
 | `holdRegen(ctx, entity, ms)`             | po tu dobu se neregeneruje, ať v boji je, nebo není; delší pauzu nikdy nezkrátí                                                            |

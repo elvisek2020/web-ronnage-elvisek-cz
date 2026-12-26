@@ -25,6 +25,7 @@ import {
   TEST_COMBAT_RULES,
 } from '../../testing';
 import { aiModule } from '../ai';
+import { branchesModule } from '../branches';
 import { COMBAT_COMMANDS, combatModule, startAutoAttack } from '../combat';
 import {
   MovePath,
@@ -64,6 +65,7 @@ const MODULES = [
   // M7: ai and locomotion depend on skills (effects, progression).
   effectsModule,
   progressionModule,
+  branchesModule,
   skillsModule,
   gmModule,
   hazardsModule,

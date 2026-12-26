@@ -431,7 +431,7 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
     expect(nearestWalkable(nav, 36.1, 115.8, 2)).toEqual({ x: 36.25, z: 116.25 });
   });
 
-  it('blocks every house, stall, wall cell, the valley ring (except the passes) and the world edge', () => {
+  it('blocks every house, stall, wall cell, and the world edge; the valley is open to the east and the south', () => {
     for (const area of [...HOUSES, ...STALLS]) {
       expect(cellsIn(nav, area).every((index) => nav.blocked[index] === 1)).toBe(true);
     }
@@ -441,17 +441,15 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
     expect(gate.every((index) => nav.blocked[index] === 0)).toBe(true);
     expect(walkable(nav, 95.5, GATE_Z0 - 0.25)).toBe(false);
     expect(walkable(nav, 95.5, GATE_Z1 + 0.25)).toBe(false);
-    // North and west edges of the window are the world edge; east and south open at the passes.
+    // North and west edges of the window are the world edge; east and south the land goes on (./rim-hills).
     for (let i = 0; i < W; i++) {
       for (const index of [i, i + N, i * N, i * N + 1]) expect(nav.blocked[index]).toBe(1);
     }
-    for (let i = 0; i < W; i++) {
-      const z = (i + 0.5) * 0.5;
-      const eastOpen = (z >= 56 && z < 72) || (z >= 112 && z < 152);
-      if (!eastOpen) expect(nav.blocked[i * N + W - 1], `east ring z ${z}`).toBe(1);
-      const x = (i + 0.5) * 0.5;
-      const southOpen = x >= 96 && x < 152 && groundAt(x, 255.75) !== 'water';
-      if (!southOpen) expect(nav.blocked[(W - 1) * N + i], `south ring x ${x}`).toBe(1);
+    for (let i = 2; i < W; i++) {
+      const at = (i + 0.5) * 0.5;
+      expect(nav.blocked[i * N + W - 1], `east ring z ${at}`).toBe(0);
+      const water = groundAt(at, 255.75) === 'water';
+      expect(nav.blocked[(W - 1) * N + i], `south ring x ${at}`).toBe(water ? 1 : 0);
     }
     for (let i = 0; i < N; i++) {
       for (const index of [i, (ROWS_ALL - 1) * N + i]) expect(nav.blocked[index]).toBe(1);

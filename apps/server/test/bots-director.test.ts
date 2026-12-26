@@ -7,14 +7,17 @@ import { BOTS_LIMITS, PROTOCOL_VERSION } from '@ronnage/protocol';
 import type { BotsSyncRequest } from '@ronnage/protocol/bots-service';
 import { characterNameKey } from '@ronnage/shared';
 import { pino } from 'pino';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ANCHOR_AWAY_MS,
+  type BotsDirectorDeps,
   createBotsDirector,
   LEAVE_GRACE_MS,
   loadStepsOf,
+  PLACE_KEPT_MS,
 } from '../src/bots/director';
 import type { BotsDirector, BotsLifeWish, ZoneBotsView } from '../src/bots/types';
+import { CharacterDeletionGate } from '../src/characters/presence-gate';
 import { createMetrics } from '../src/metrics';
 import { createMemoryBotRepository, type MemoryBotRepository } from '../src/persistence';
 import { TEST_BOTS } from './support-bots';
@@ -34,6 +37,8 @@ let metrics: ReturnType<typeof createMetrics>;
 let director: BotsDirector;
 let changes: string[];
 let loopP99Ms: number;
+/** What the tests of a new start give the director. */
+let extra: () => Partial<BotsDirectorDeps> = () => ({});
 
 async function newDirector(
   rules: BotsContent = TEST_BOTS,
@@ -53,6 +58,7 @@ async function newDirector(
     metrics,
     logger,
     now: () => nowMs,
+    ...extra(),
     meters: {
       loop: () => ({ read: () => ({ p99Ms: loopP99Ms, maxMs: loopP99Ms }), stop: () => {} }),
       process: () => ({ read: () => ({ cpuPct: 30, rssMb: 400 }) }),
@@ -263,6 +269,196 @@ describe('life', () => {
     director.plan(); // The write is tried again.
     await settled();
     expect((await repository.life())?.on).toBe(false);
+  });
+});
+
+describe('people come first', () => {
+  const see = (players: number) => director.observe(seen({ players, online: 0 }));
+  const count = () => director.plan().count;
+
+  it('the bots fill what the people leave of the wanted number', async () => {
+    await director.setLife(wish({ count: 30 }), 'gm:A');
+    expect(count()).toBe(30); // Nobody has been seen yet.
+    see(3);
+    expect(count()).toBe(27);
+    expect(call().plan).toMatchObject({ mode: 'life', count: 27 });
+    see(4);
+    expect(count()).toBe(26);
+    // More people than the number: nobody is turned away, there are only no bots.
+    see(41);
+    expect(count()).toBe(0);
+    expect(director.status()).toMatchObject({ wanted: 0, kept: 0, life: { count: 30, on: true } });
+  });
+
+  it('who drops, comes back or looks at another character moves no bot', async () => {
+    await director.setLife(wish({ count: 30 }), 'gm:A');
+    see(3);
+    changes.length = 0;
+    for (const players of [2, 3, 0, 1, 3, 2]) {
+      nowMs += MINUTE;
+      see(players);
+      expect(count()).toBe(27);
+    }
+    expect(changes).toEqual([]);
+    // Two are here since then, the place of the third one is kept for a while.
+    expect(director.status().kept).toBe(1);
+    nowMs += PLACE_KEPT_MS - MINUTE;
+    see(2);
+    expect(count()).toBe(28);
+    expect(director.status().kept).toBe(0);
+    expect(changes).toEqual(['plan']);
+  });
+
+  it('gives the places back step by step, each after its own calm while', async () => {
+    await director.setLife(wish({ count: 10 }), 'gm:A');
+    see(5);
+    nowMs += MINUTE;
+    see(3);
+    nowMs += MINUTE;
+    see(1);
+    expect(count()).toBe(5);
+    nowMs = START + PLACE_KEPT_MS;
+    see(1);
+    expect(count()).toBe(7);
+    nowMs += MINUTE;
+    see(1);
+    expect(count()).toBe(9);
+  });
+
+  it('a bot that makes room leaves by itself, like after a lower number', async () => {
+    await director.setLife(wish({ count: 2 }), 'gm:A');
+    const session = await director.session(1);
+    const id = session.ok ? session.session.characterId : '';
+    see(1);
+    expect(count()).toBe(1);
+    expect(director.mayStay(id)).toBe(true);
+    nowMs += LEAVE_GRACE_MS;
+    expect(director.mayStay(id)).toBe(false);
+  });
+
+  it('a load test does not count people', async () => {
+    see(4);
+    await startLoad(10);
+    await live(90_000, { view: { players: 4 } });
+    expect(director.plan()).toMatchObject({ mode: 'load', count: 5 });
+  });
+});
+
+describe('starting again', () => {
+  /** Characters the room says are in the world. */
+  let present: Set<string>;
+  let paused: number;
+  /** What happens while the director waits. */
+  let meanwhile: () => void;
+  let gate: CharacterDeletionGate;
+  const ids = async () => (await repository.profiles()).map(({ characterId }) => characterId);
+
+  beforeEach(async () => {
+    present = new Set();
+    paused = 0;
+    meanwhile = () => {};
+    gate = new CharacterDeletionGate(() => nowMs);
+    gate.attach(() => ({ isCharacterPresent: (id) => present.has(id), enteredAtMs: () => null }));
+    extra = () => ({ gate, pause });
+    director = await newDirector();
+    director.subscribe((change) => changes.push(change));
+    await director.setLife(wish({ count: 3 }), 'gm:A');
+    for (const slot of [0, 1, 2]) await director.session(slot);
+    changes.length = 0;
+  });
+  afterEach(() => {
+    extra = () => ({});
+  });
+  const pause = () => {
+    paused++;
+    meanwhile();
+    return Promise.resolve();
+  };
+
+  it('everybody leaves first, then every slot has a new character and the life goes on', async () => {
+    const before = await repository.profiles();
+    for (const { characterId } of before) present.add(characterId);
+    call();
+    const old = before.map(({ characterId }) => characterId);
+    meanwhile = () => {
+      expect(director.plan()).toEqual({ mode: 'off', count: 0 });
+      expect(director.status().resetting).toBe(true);
+      expect(old.map((id) => director.mayStay(id))).toEqual([false, false, false]);
+      present.delete([...present][0] ?? '');
+      nowMs += 100;
+      // The service hears it, or it would send them all back at once.
+      if (present.size === 0 && paused > 5) expect(call().plan.mode).toBe('off');
+    };
+    const reset = director.reset();
+    expect(await director.reset()).toEqual({ ok: false, reason: 'bots_reset_running' });
+    expect(await director.startLoad({ count: 5, minutes: 5 }, ANCHOR, 'gm:A')).toMatchObject({
+      reason: 'bots_reset_running',
+    });
+    expect(await reset).toEqual({ ok: true, count: 3 });
+    expect(paused).toBe(6);
+
+    const after = await repository.profiles();
+    expect(after.map(({ slot, accountId, name }) => [slot, accountId, name])).toEqual(
+      before.map(({ slot, accountId, name }) => [slot, accountId, name]),
+    );
+    const fresh = after.map(({ characterId }) => characterId);
+    expect(new Set([...old, ...fresh]).size).toBe(6);
+    expect(director.plan()).toMatchObject({ mode: 'life', count: 3 });
+    expect(director.status().resetting).toBe(false);
+    // The old character may not come back, its last transaction is still one of a bot.
+    expect(director.admits(old[0]!, 0)).toBe(false);
+    expect(gate.isDeletedSince(old[0]!, nowMs - 1000)).toBe(true);
+    expect([old[0]!, fresh[0]!, 'player'].map((id) => director.isBot(id))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(director.admits(fresh[0]!, 0)).toBe(true);
+    const session = await director.session(1);
+    expect(session.ok && session.session.characterId).toBe(fresh[1]);
+  });
+
+  it('changes nothing when somebody stays in the world, or the database is away', async () => {
+    const before = await ids();
+    present.add(before[2]!);
+    expect(await director.reset()).toEqual({ ok: false, reason: 'bots_reset_busy' });
+    expect(paused * 100).toBeLessThan(8_000);
+    expect(await ids()).toEqual(before);
+    expect(director.plan()).toMatchObject({ mode: 'life', count: 3 });
+    expect(gate.isDeletedSince(before[0]!, 0)).toBe(false);
+
+    present.clear();
+    vi.spyOn(repository, 'restart').mockRejectedValueOnce(new Error('gone away'));
+    expect(await director.reset()).toEqual({ ok: false, reason: 'error' });
+    expect(await ids()).toEqual(before);
+    expect(director.admits(before[0]!, 0)).toBe(true);
+    expect(director.status().resetting).toBe(false);
+  });
+
+  it('asks the database who they are when its answer was lost after the change', async () => {
+    const before = await ids();
+    const restart = repository.restart.bind(repository);
+    vi.spyOn(repository, 'restart').mockImplementationOnce(async (...args) => {
+      await restart(...args);
+      throw new Error('connection terminated');
+    });
+    expect(await director.reset()).toEqual({ ok: false, reason: 'error' });
+    const after = await ids();
+    expect(after.some((id) => before.includes(id))).toBe(false);
+    const session = await director.session(0);
+    expect(session.ok && session.session.characterId).toBe(after[0]);
+    expect(director.admits(before[0]!, 0)).toBe(false);
+  });
+
+  it('works with the life switched off, never during a load test', async () => {
+    await director.halt('life', 'gm:A');
+    const before = await ids();
+    expect(await director.reset()).toEqual({ ok: true, count: 3 });
+    expect((await ids()).some((id) => before.includes(id))).toBe(false);
+    expect(director.plan().mode).toBe('off');
+    await startLoad(5, 5);
+    expect(await director.reset()).toEqual({ ok: false, reason: 'bots_load_running' });
+    expect(director.plan().mode).toBe('load');
   });
 });
 
@@ -521,8 +717,9 @@ describe('load test', () => {
       'gathered 50',
       'spread 50',
       'spread 25',
-      'life 12',
-      'life 12',
+      // One of the twelve places belongs to the person who watched the test.
+      'life 11',
+      'life 11',
     ]);
     expect(changes.at(-1)).toBe('report');
 

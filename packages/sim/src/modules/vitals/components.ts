@@ -175,5 +175,14 @@ export const Exposed = defineComponent<Exposed>('vitals.exposed');
 export interface Shield {
   points: number;
   untilMs: number;
+  /** R3: whoever strikes a whole mark into it staggers (`skills`). */
+  holds?: ShieldHold;
+}
+/** R3 (`shield.holds` of a skill): who gave such a shield, with what, and for how long the marker staggers. */
+export interface ShieldHold {
+  readonly source: EntityId;
+  readonly skillId: string;
+  readonly index: number;
+  readonly staggerMs: number;
 }
 export const Shield = defineComponent<Shield>('vitals.shield');

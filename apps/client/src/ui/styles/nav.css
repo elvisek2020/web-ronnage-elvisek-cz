@@ -16,8 +16,9 @@
   left: 50%;
   /* M4.11: the minimap moved up into the top-right corner, so on narrow local widths (UI scale)
      the compass keeps clear of it and of the top-left column (12 + 180 + 12 px on each side;
-     `--hud-width` = 100vw / --ui-scale, gauges.css). */
-  width: max(160px, min(360px, 60vw, calc(var(--hud-width, 100vw) - 416px)));
+     `--hud-width` = 100vw / --ui-scale, gauges.css). `--compass-w`: the row is longer for staff
+     (admin/super-switches.css). */
+  width: var(--compass-w, max(160px, min(360px, 60vw, calc(var(--hud-width, 100vw) - 416px))));
   height: 30px;
   transform: translateX(-50%);
   border-bottom: 1px solid var(--shell-edge);

@@ -25,6 +25,7 @@ import { SkillClientState } from '../../skills/skill-state';
 import { attackStyleOf } from '../../ui/action-bar';
 import { SIT_STAND_FIRST_KEY } from '../../ui/rest-model';
 import { createSkillBook } from '../../ui/skill-book';
+import { ANSWERS } from '../answers/public';
 import { FIGHTS } from '../fights/public';
 import { createBar } from './bar';
 import { createHudSource } from './hud-source';
@@ -32,13 +33,19 @@ import { createNewSkills } from './new-skills';
 import { SKILLS } from './public';
 import { createSkillUse } from './use-skill';
 
+/** R3: how long a button that is another one, or ready again before its time, lights up (ms; `answer-flash` in answers.css). */
+const FLASH_MS = 1000;
+
 export const skillsFeature = defineClientFeature({
   id: 'skills',
+  after: ['answers'],
   create(ctx) {
     const { character, hud, intents, items, keyText, me, notice, settings, t, world } = ctx;
     const bag = ctx.use(BAG);
     const quests = ctx.use(QUEST_GUIDE);
     const steering = ctx.use(STEERING);
+    const answers = ctx.use(ANSWERS);
+    const formOf = (place: string) => answers.formOf(place);
     const state = new SkillClientState(ctx.skillCatalog, character.classId);
     /** Entities with a ring of a root. */
     const rooted = new Set<number>();
@@ -52,21 +59,28 @@ export const skillsFeature = defineClientFeature({
       hud.combat.setSkillContext({ page }),
     );
     const pageKeyText = () => pageKeyName(settings.get().controls.bindings, t);
-    const fresh = createNewSkills(ctx, state, quests, () => ({
-      slots: HOTBAR_KEY_ACTIONS.map(keyText),
-      page: pageKeyText(),
-    }));
-    const useSkill = createSkillUse(ctx, state, steering);
+    const fresh = createNewSkills(
+      ctx,
+      state,
+      quests,
+      () => ({
+        slots: HOTBAR_KEY_ACTIONS.map(keyText),
+        page: pageKeyText(),
+      }),
+      formOf,
+    );
+    const useSkill = createSkillUse(ctx, state, steering, formOf);
+    const press = (skillId: string) => {
+      fresh.used(skillId);
+      useSkill(skillId);
+    };
     const bar = createBar({
       ctx,
       state,
       pages,
       bag,
       actions: ctx.use(PLAYER_ACTIONS),
-      useSkill(skillId) {
-        fresh.used(skillId);
-        useSkill(skillId);
-      },
+      useSkill: press,
       shown: () => barShown(),
     });
     const book = createSkillBook({
@@ -87,6 +101,7 @@ export const skillsFeature = defineClientFeature({
         known: state.known,
         level: me.level,
         hotbar: state.hotbar,
+        formOf,
         keys: { attack: keyText('attack'), sit: keyText('sit') },
         items: { items: bag.model.entries(), catalog: items },
       });
@@ -115,6 +130,20 @@ export const skillsFeature = defineClientFeature({
     /** Item slots of the bar follow the bag (counts, first stack). */
     const showItems = () =>
       hud.combat.setSkillContext({ items: { items: bag.model.entries(), catalog: items } });
+
+    // R3: buttons that light up once.
+    let dark: ReturnType<typeof setTimeout> | null = null;
+    const flash = (places: readonly string[]) => {
+      if (dark !== null) clearTimeout(dark);
+      dark = places.length > 0 ? setTimeout(() => flash([]), FLASH_MS) : null;
+      hud.combat.setSkillContext({ flash: places });
+    };
+    const noAnswers = answers.onChange(({ places, isNews }) => {
+      if (places.length === 0) return;
+      hud.combat.setSkillContext({ formOf });
+      refreshBook();
+      if (isNews) flash(places);
+    });
 
     hud.combat.setSkillContext({
       catalog: state.catalog,
@@ -151,6 +180,7 @@ export const skillsFeature = defineClientFeature({
         bag,
         ctx.use(QUEST_CASTING),
         () => ctx.find(FIGHTS)?.casts ?? null,
+        answers,
       ),
     );
     let { bindings } = settings.get().controls;
@@ -165,6 +195,7 @@ export const skillsFeature = defineClientFeature({
     ctx.provide(SKILLS, {
       catalog: state.catalog,
       bar,
+      use: press,
       toggleBook,
       get moveFactor() {
         return state.moveFactor;
@@ -199,7 +230,10 @@ export const skillsFeature = defineClientFeature({
           // Skills unlocked by a level-up (the first list of a room is the state after spawn).
           fresh.learned(learned);
         }),
-        cooldowns: on(toCooldowns, (message) => state.setCooldowns(message, performance.now())),
+        cooldowns: on(toCooldowns, (message) => {
+          const early = state.setCooldowns(message, performance.now());
+          if (early.length > 0 && answers.now()) flash(early);
+        }),
         skill_rejected: on(toSkillRejected, ({ i18nKey }) => {
           // M4.16: seated and out of reach: the hint with the sit key.
           if (i18nKey === SIT_STAND_FIRST_KEY) ctx.walk.standFirst();
@@ -284,6 +318,8 @@ export const skillsFeature = defineClientFeature({
         pageKey?.dispose();
         fresh.forget();
         setSecondPageNeeded(false);
+        noAnswers();
+        if (dark !== null) clearTimeout(dark);
         for (const stop of stops) stop();
       },
     };

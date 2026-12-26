@@ -84,7 +84,14 @@ describe('SkillEffectSchema (union on kind)', () => {
 
   it('classifies hostile and friendly kinds disjointly (taunt is neither)', () => {
     expect([...HOSTILE_EFFECT_KINDS].sort()).toEqual(['damage', 'debuff', 'dot', 'interrupt']);
-    expect([...FRIENDLY_EFFECT_KINDS].sort()).toEqual(['buff', 'cleanse', 'heal', 'hot', 'shield']);
+    expect([...FRIENDLY_EFFECT_KINDS].sort()).toEqual([
+      'buff',
+      'cleanse',
+      'heal',
+      'hot',
+      'mana', // R3
+      'shield',
+    ]);
     expect(HOSTILE_EFFECT_KINDS.has('taunt')).toBe(false);
     expect(HOSTILE_EFFECT_KINDS.has('dash')).toBe(false);
     expect(FRIENDLY_EFFECT_KINDS.has('taunt')).toBe(false);

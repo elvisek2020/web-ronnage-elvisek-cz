@@ -46,5 +46,10 @@ export const MobPersonSchema = z.strictObject({
       end: MobCallSchema.optional(),
     })
     .optional(),
+  /**
+   * R3: looks like whoever fights it: his body and clothes, black with a thin turquoise edge. The fields above are what the client draws
+   * until it knows him.
+   */
+  mirror: z.literal(true).optional(),
 });
 export type MobPerson = z.output<typeof MobPersonSchema>;

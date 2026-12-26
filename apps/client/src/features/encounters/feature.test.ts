@@ -51,6 +51,8 @@ let self: { x: number; z: number; heading: number };
 let part: ClientFeaturePart;
 let heard: string[];
 let sent: string[];
+/** Whom the world was told to get ready, every time it was told. */
+let expected: (readonly string[])[];
 let bowl: string[];
 let body: { id: number; x: number; z: number; heading: number; dead: boolean } | null;
 let gold: boolean;
@@ -73,6 +75,7 @@ beforeEach(() => {
   self = { x: object.x, z: object.z + 2, heading: 0 };
   [task, done, beacon, talkEnds] = [plain, new Set(), [], 0];
   [heard, sent, bowl, banner, gold, closed] = [[], [], [], null, false, false];
+  expected = [];
   body = { id: MOB, x: object.x, z: object.z - 3, heading: 0, dead: false };
   active = new Map([['quest.last_ember', { stage: 0, counts: {} } as QuestProgress]]);
   Object.assign(me, { dead: false, fighting: false });
@@ -121,6 +124,7 @@ beforeEach(() => {
       addLayer: () => layer,
       removeLayer: () => undefined,
       questKeyFree: () => true,
+      expectPeople: (_: string, mobs: readonly string[]) => void expected.push(mobs),
       showMomentAt: (moment: string) => void heard.push(moment),
       setBeacon: (lit: boolean) => void beacon.push(lit),
     },
@@ -285,6 +289,31 @@ describe('the end (R2.4)', () => {
 });
 
 describe('the guardian (R2.4)', () => {
+  it('is got ready while the way up to a bowl that wants him begins, and forgotten far away', () => {
+    expect(expected).toEqual([[TEST_GUARDIAN]]);
+    self = { ...self, z: object.z + 200 };
+    pass(16);
+    self = { ...self, z: object.z + 80 };
+    pass(16);
+    pass(16);
+    expect(expected).toEqual([[TEST_GUARDIAN], [], [TEST_GUARDIAN]]);
+    // Nobody asks for him any more, but his fight runs.
+    say({ preludeMs: 4000 });
+    active.clear();
+    logChanged();
+    pass(16);
+    expect(expected).toHaveLength(3);
+    say({ result: 'won' });
+    pass(4000);
+    expect(expected.at(-1)).toEqual([]);
+    // The room is new, and so is the world of the view.
+    active.set('quest.last_ember', { stage: 0, counts: {} } as QuestProgress);
+    pass(16);
+    part.selfReady?.();
+    pass(16);
+    expect(expected.slice(4)).toEqual([[TEST_GUARDIAN], [TEST_GUARDIAN]]);
+  });
+
   it('rises where he comes into sight, also a moment later, and only once', () => {
     const he = body;
     body = null;

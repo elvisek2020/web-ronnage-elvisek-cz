@@ -105,6 +105,10 @@ tick).
 - **Odolnost** (`EffectSpec.immune`): dokud takové posílení běží, nová oslabení o totéž přijdou, a celé znehybnění `applyEffect` odmítne (`false`).
 - Co je zpomalení a co z oslabení zbyde, říká jediné místo, `holds.ts`.
 
+**R3:** `EffectSpec.sure` = ochromení, které přijde i v době odpočinku (strážce si klekne za přerušené sesílání, i když ho právě ochromila Opora); nikdo jiný ho nemá. `EffectSpec.tells` (rána
+s `on_end`) = `effects.bearer_down {entity, source, skillId, index, how died|staggered}`, když nositel padne nebo ho někdo ochromí, jednou za každé nasazení a před `effects.removed`.
+Co se pak stane, ví [`skills`](skills.md).
+
 **R2.2:** posílení i hojení s `area` nasadí `skills` každému zvlášť (`applyEffect` na postavu); klíč `dovednost#pořadí` zůstává, takže dva stejné sliby od dvou lidí se obnoví, nesčítají.
 
 Testy: `skills/fights.test.ts`, `skills/late-skills.test.ts`.

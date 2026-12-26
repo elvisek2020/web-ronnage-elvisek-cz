@@ -1,0 +1,22 @@
+# R3 (docs/milestones/R3.md §5, docs/modules/encounters.md): „Vyjdu do tmy.“ is tried against the shadow that stays: a wound and a stagger bring everything back, runes the lightning. Alone, in the arena of the guardian on the top of Černá Hláska; the old
+# lamp by the bench begins both fights. Whether it is a good one, sim-runner second-shadow.test.ts says: change numbers here, never the bands there.
+id: encounter.shadow_stays
+name_key: encounter.shadow_stays.name
+zone: zone.greenhollow
+mob: mob.shadow_stays
+arena: { center: { x: 746, z: 604 }, radius: 17 }
+spawn: { at: { x: 746, z: 599 }, face: { x: 746, z: 609 } }
+object: { model: old_lamp, at: { x: 733.5, z: 600.5 }, use_radius_m: 3 }
+lends: go
+prelude_s: 4
+phases:
+  - id: shadow
+    name_key: encounter.shadow_stays.phase.shadow
+    until_hp: 0
+    every_s: 8
+    moves: [{ skills: [skill.shadow_arm] }, { skills: [skill.shadow_night] }]
+    special:
+      { skill: skill.shadow_call, first_s: 7, every_s: 16, broken: { kneel_s: 3, takes: 1.25 } }
+limit_s: 300
+absent_s: 20
+max_running: 8

@@ -1024,6 +1024,87 @@ describe('item picker of „Dát předmět…“ (M4.13)', () => {
   });
 });
 
+describe('the switches of the super mode in the HUD', () => {
+  const on = { speed: true, health: false, oneHit: false, speedFactor: 3 };
+  const off = { speed: false, health: false, oneHit: false, speedFactor: 1 };
+  function hud(role: 'player' | 'gm' | 'admin', extra: Partial<AdminMenuOptions> = {}) {
+    const s = setup(role === 'admin' ? 'admin' : 'gm', extra);
+    // What the opened panel asked for is another matter.
+    s.menu.close();
+    s.flush();
+    s.sent.length = 0;
+    s.menu.setRole(role);
+    const group = s.menu.superSwitches as unknown as FakeElement;
+    const button = (name: string) => find(group, byTestId(`hud-super-${name}`));
+    const pressed = () =>
+      ['speed', 'health', 'one_hit'].filter(
+        (name) => button(name).getAttribute('aria-pressed') === 'true',
+      );
+    return { ...s, group, button, pressed };
+  }
+
+  it('are always there for staff, also with everything off, and never for a player', () => {
+    const player = hud('player');
+    expect(player.group.hidden).toBe(true);
+    player.button('speed').click();
+    vi.advanceTimersByTime(2000);
+    expect(player.sent).toEqual([]);
+    for (const role of ['gm', 'admin'] as const) {
+      const staff = hud(role);
+      expect(staff.group.hidden).toBe(false);
+      expect(staff.pressed()).toEqual([]);
+      staff.menu.setRole('player');
+      expect(staff.group.hidden).toBe(true);
+    }
+  });
+
+  it('one tap asks for that ability, what is on says only the server', () => {
+    const s = hud('gm');
+    s.button('speed').click();
+    expect(s.sent).toEqual([{ cmd: 'super_mode', speed: true }]);
+    expect(s.pressed()).toEqual([]);
+    // The same one waits for its answer, another one does not.
+    s.button('speed').click();
+    s.button('one_hit').click();
+    expect(s.button('speed').getAttribute('aria-disabled')).toBe('true');
+    expect(s.button('health').getAttribute('aria-disabled')).toBe('false');
+    vi.advanceTimersByTime(1000);
+    expect(s.sent).toEqual([
+      { cmd: 'super_mode', speed: true },
+      { cmd: 'super_mode', oneHit: true },
+    ]);
+    s.menu.setSuper(on);
+    s.emit('gm_result', { cmd: 'super_mode', ok: true, i18nKey: 'x' });
+    expect(s.pressed()).toEqual(['speed']);
+    vi.advanceTimersByTime(1000);
+    s.button('speed').click();
+    expect(s.sent.at(-1)).toEqual({ cmd: 'super_mode', speed: false });
+  });
+
+  it('go together with the tab, whoever of them was pressed', () => {
+    const s = hud('admin');
+    s.menu.open('super');
+    const tab = () => find(s.top(), byTestId('admin-super-health'));
+    s.menu.setSuper({ ...off, health: true });
+    expect(s.pressed()).toEqual(['health']);
+    expect(tab().getAttribute('aria-checked')).toBe('true');
+    s.menu.setSuper(off);
+    expect(s.pressed()).toEqual([]);
+    expect(tab().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('a refusal is said also with the panel closed', () => {
+    const announce = vi.fn();
+    const s = hud('gm', { announce });
+    s.button('health').click();
+    expect(s.sent).toHaveLength(1);
+    const i18nKey = 'ui.gm.result.super_unavailable';
+    s.emit('gm_result', { cmd: 'super_mode', ok: false, reason: 'super_unavailable', i18nKey });
+    expect(announce).toHaveBeenCalledWith(i18nKey, {}, false);
+    expect(s.pressed()).toEqual([]);
+  });
+});
+
 describe('Super režim (M4.15)', () => {
   const on = { speed: true, health: false, oneHit: false, speedFactor: 3 };
   const off = { speed: false, health: false, oneHit: false, speedFactor: 1 };
@@ -1158,11 +1239,55 @@ describe('Boti (M4.19)', () => {
 
   it('a gm sees everything and changes nothing', () => {
     const s = bots('gm');
-    s.emit('gm_bots', gmBots({ life, wanted: 15, online: 14, load: RUNNING }));
-    expect(text(s.node('admin-bots-online'))).toBe('14');
-    for (const id of ['life-save', 'life-stop', 'load-start', 'load-stop', 'stop-all', 'count']) {
+    s.emit('gm_bots', gmBots({ life, wanted: 14, online: 14, people: 1, load: RUNNING }));
+    expect(text(s.node('admin-bots-now'))).toBe('ui.admin.bots.now{"people":1,"bots":14}');
+    for (const id of [
+      ...['life-save', 'life-stop', 'load-start', 'load-stop', 'stop-all', 'reset'],
+      ...['count', 'less', 'more', 'most-30'],
+    ]) {
       expect(s.node(`admin-bots-${id}`).disabled, id).toBe(true);
     }
+  });
+
+  it('the number of characters: typed, one more, or one tap', () => {
+    const s = bots();
+    s.emit('gm_bots', gmBots({ life }));
+    const count = s.node('admin-bots-count');
+    s.click('admin-bots-more');
+    expect(count.value).toBe('16');
+    s.click('admin-bots-most-30');
+    expect(count.value).toBe('30');
+    expect(s.node('admin-bots-most-30').getAttribute('aria-pressed')).toBe('true');
+    s.click('admin-bots-less');
+    expect(count.value).toBe('29');
+    expect(s.node('admin-bots-most-30').getAttribute('aria-pressed')).toBe('false');
+    s.click('admin-bots-life-save');
+    s.flush();
+    expect(s.sent.at(-1)).toMatchObject({ cmd: 'bots_life', on: true, count: 29 });
+  });
+
+  it('„Začít znovu“ asks first, and only the yes is sent', () => {
+    const s = bots();
+    s.emit('gm_bots', gmBots({ life, wanted: 14, online: 14 }));
+    s.click('admin-bots-reset');
+    s.flush();
+    expect(s.of('bots_reset')).toEqual([]);
+    expect(s.top().textContent).toContain('ui.admin.bots.reset_text');
+    find(s.top(), (node) => node.hasAttribute('data-confirm')).click();
+    s.flush();
+    expect(s.of('bots_reset')).toEqual([{ cmd: 'bots_reset' }]);
+    // Not twice, and not while they are starting again.
+    expect(s.node('admin-bots-reset').disabled).toBe(true);
+    s.emit('gm_bots', gmBots({ life, resetting: true }));
+    s.emit('gm_result', ok('bots_reset'));
+    expect(s.node('admin-bots-reset').disabled).toBe(true);
+    expect(s.node('admin-bots-story').textContent).toBe(
+      'ui.admin.bots.story_resetting{"back":"soon"}',
+    );
+    s.emit('gm_bots', gmBots({ life }));
+    expect(s.node('admin-bots-reset').disabled).toBe(false);
+    s.emit('gm_bots', gmBots({ life, load: RUNNING }));
+    expect(s.node('admin-bots-reset').disabled).toBe(true);
   });
 
   it('keeps what the admin typed until it is sent, then follows the server', () => {
@@ -1242,37 +1367,46 @@ describe('Boti (M4.19)', () => {
     expect(s.sent.at(-1)).toEqual({ cmd: 'bots_watch', on: false });
   });
 
-  it('the last result stands in the card of the test, not only under the fold', () => {
+  it('the test is folded, shows only the last result and opens when one starts', () => {
     const announce = vi.fn();
     const s = bots('admin', { announce });
+    const card = () => s.node('admin-bots-load');
     s.emit('gm_bots', gmBots());
-    expect(s.node('admin-bots-last').hidden).toBe(true);
-    s.emit('gm_bots_reports', { reports: [gmReport('old')] });
-    expect(s.node('admin-bots-last').hidden).toBe(false);
-    expect(s.node('admin-bots-last').textContent).toContain('ui.admin.bots.verdict_near');
+    s.emit('gm_bots_reports', { reports: [] });
+    expect(card().hasAttribute('open')).toBe(false);
+    expect(s.node('admin-bots-load-note').textContent).toBe('ui.admin.bots.reports_empty');
+    s.emit('gm_bots_reports', { reports: [gmReport('old'), gmReport('older')] });
+    const shown = () => findAll(s.panel(), byTestId('admin-bots-report'));
+    expect(shown()).toHaveLength(1);
+    expect(shown()[0]?.textContent).toContain('ui.admin.bots.verdict_near');
     s.emit('gm_bots', gmBots({ load: RUNNING }));
-    expect(s.node('admin-bots-last').hidden).toBe(true);
+    expect(card().hasAttribute('open')).toBe(true);
+    expect(s.node('admin-bots-reports').hidden).toBe(true);
+    expect(s.node('admin-bots-load-note').textContent).toContain('ui.admin.bots.load_running');
     s.emit('gm_bots', gmBots());
     s.emit('gm_bots_reports', {
       reports: [gmReport('new', { outcome: 'guard' }), gmReport('old')],
     });
-    expect(s.node('admin-bots-last').textContent).toContain('ui.admin.bots.verdict_over');
+    expect(shown()).toHaveLength(1);
+    expect(shown()[0]?.textContent).toContain('ui.admin.bots.verdict_over');
     // The chat keeps the line although the panel is open.
     expect(announce).toHaveBeenCalledWith('ui.admin.bots.load_ended', expect.anything(), true);
   });
 
-  it('a filling world says so', () => {
+  it('a filling world says so, and a service that is away as well', () => {
     const s = bots();
     s.emit(
       'gm_bots',
       gmBots({ life, wanted: 15, online: 3, moving: { to: 'in', etaMs: 270_000 } }),
     );
-    const line = s.node('admin-bots-life-moving');
-    expect(line.hidden).toBe(false);
-    expect(line.textContent).toBe('ui.admin.bots.life_moving_in{"minutes":5}');
-    expect(s.node('admin-bots-joining').textContent).toBe('12');
+    const line = s.node('admin-bots-story');
+    expect(line.textContent).toBe('ui.admin.bots.story_in{"minutes":5}');
+    expect(s.node('admin-bots-alarm').hidden).toBe(true);
     s.emit('gm_bots', gmBots({ life, wanted: 15, online: 15 }));
-    expect(line.hidden).toBe(true);
+    expect(line.textContent).toBe('ui.admin.bots.story_full');
+    const service = { state: 'silent' as const, lastContactMs: 60_000, version: '1' };
+    s.emit('gm_bots', gmBots({ life, service }));
+    expect(s.node('admin-bots-alarm').hidden).toBe(false);
   });
 
   it('stops watching when the report of the test never comes', () => {

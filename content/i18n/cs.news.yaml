@@ -8,6 +8,14 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261226_1700:
+    title: Kopce místo hradeb a runa devátého hlasu
+    l1: Zelenou úžlabinu a Jelení paseky už neohraničují rovné hradby. Stojí tam jednotlivé kopce a mezi nimi se dá projít.
+    l2: K holi a palcátu devátého hlasu je i věc do levé ruky, runa pro mága a štít pro strážce.
+    l3: Dá ti je strážkyně Alžběta v Lipovci za úkol Ruka, která poslouchá. Čeká od úrovně 19, když máš dohranou 6. kapitolu.
+    l4: Tyrkysový uhlík teď sám říká, kde se bere. Cestu k Ignácovi ukazuje i sledovaný úkol.
+    l5: Strážce na Hlásce a další nové věci se načtou předem, takže se hra při jejich příchodu tolik neseká.
+    l6: V Nastavení na záložce Grafika je volba Šetřit baterii. Obraz je o něco méně ostrý, ale tablet má mnohem méně práce.
   v20261226_1030:
     title: Vrchol Černé Hlásky
     l1: Kapitola Kdo přikládal má konec. Od úrovně 20 dává poustevník Ignác poslední dva úkoly.

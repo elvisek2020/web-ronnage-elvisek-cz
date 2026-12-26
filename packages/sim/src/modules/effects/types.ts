@@ -34,6 +34,10 @@ export interface EffectSpec {
   root: boolean;
   /** R2.1: a debuff that takes the whole creature: no walking, blows or skills. */
   stagger?: true;
+  /** R3: this stagger comes even when the bearer rests from the last one (a guardian kneels for his broken cast). */
+  sure?: true;
+  /** R3: `effects.bearer_down` tells when the bearer falls or staggers while the effect lasts, once. */
+  tells?: true;
   /** R2.1: a buff that keeps roots and slowness away while it lasts. */
   immune?: readonly Hold[];
   /** Dot/hot: HP per tick (snapshotted, `periodicAmount`); 0 otherwise. */

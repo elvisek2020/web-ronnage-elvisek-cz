@@ -31,11 +31,13 @@ mob.raid_shieldbearer.name: Ochránce ohně
 mob.raid_brander.name: Podpalačka
 mob.raid_master.name: Popelmistr na útěku
 
-item.turquoise_ember.name: Tyrkysový uhlík
+item.turquoise_ember:
+  name: Tyrkysový uhlík
+  description: 'Zbyl po světle Černé Hlásky. Dává ho jen poustevník Ignác pod Hláskou za denní zakázky: Ještě jedno poleno tři, Cizí oheň dva. Sám je pak mění za výstroj posledního strážce.'
 
 contract.foreign_fire:
   name: Cizí oheň
-  summary: Nosí oheň k cestám, prý tím lidem pomáhají. Uhas ho. Když zrovna nehoří, počkej chvíli v Popelavé pustině. Počítá se i snaha.
+  summary: 'Nosí oheň k cestám. Uhas ho, jsou za to dva tyrkysové uhlíky. Když nehoří, počkej chvíli v Popelavé pustině. Počítá se i snaha.'
   obj:
     a: Pomoz proti Cizímu ohni, i když se nepovede
 
@@ -52,5 +54,5 @@ npc_text.runaway_blanka:
   quiet_night: Slyšíš? Nikdo nepřikládá. Za tři zimy jsem takové ticho neslyšela. Trochu se ho bojím a trochu si ho schovávám.
 npc_text.hermit_ignac:
   fire: Zase nesou žár někam, kde ho nikdo nechce. Poznám to po čichu, nosil jsem ho dost dlouho. Zažeň je a uhas to. A buď na ně hodnější než oni na sebe.
-  q_ember: K čemu je tyrkysový uhlík?
-  a_ember: Zbyl po světle, které nahoře hořelo naposledy. Nepálí, nesvítí a obchodníci ti za něj nic nedají. Já ano. Schovávám tu pár věcí po Eliášovi, jen je ještě neumím dát z ruky. Až bude nahoře ticho, přines mi je.
+  q_ember: Kde vzít tyrkysový uhlík a k čemu je?
+  a_ember: Zbyl po světle, které nahoře hořelo naposledy. Dostaneš ho za moje zakázky a obchodníci ti za něj nic nedají. Já ano. Mám tu pár věcí po Eliášovi, jen je ještě neumím dát z ruky. Až bude nahoře ticho, přines mi je.

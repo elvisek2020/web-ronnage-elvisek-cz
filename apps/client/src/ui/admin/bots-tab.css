@@ -8,74 +8,190 @@
   gap: var(--admin-group-gap);
 }
 
-.admin-bots__summary {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
+.admin-bots p {
+  margin: 0;
 }
 
-.admin-bots__numbers {
+/* --- who is in the game ---------------------------------------------------------------------------- */
+
+.admin-bots__alarm {
+  padding: 0.6em 0.9em;
+  border: 1px solid var(--admin-caution);
+  border-radius: 6px;
+  background: rgb(217 145 63 / 14%);
+  color: var(--admin-caution-fg);
+  font-weight: 600;
+}
+
+.admin-bots__now {
+  color: var(--shell-gold);
+  font-family: var(--shell-serif);
+  font-size: 1.45em;
+  font-variant-numeric: lining-nums;
+}
+
+/* One character, one place: people are filled and tall, bots lower, who is coming only an outline, a free place a dot. */
+.admin-bots__seats {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5em 2em;
-  margin: 0;
+  gap: 6px;
+  align-items: flex-end;
+  min-height: 24px;
 }
 
-.admin-bots__numbers dt {
-  color: var(--admin-muted);
-  font-size: 0.85em;
+.admin-bots__seat {
+  box-sizing: border-box;
+  width: 13px;
+  height: 17px;
+  border: 1.5px solid transparent;
+  border-radius: 7px 7px 3px 3px;
 }
 
-.admin-bots__numbers dd {
-  margin: 0;
+.admin-bots__seat--person {
+  height: 24px;
+  background: var(--hud-accent);
+}
+
+/* The colour of bots on the maps. */
+.admin-bots__seat--bot {
+  background: #8fa79a;
+}
+
+.admin-bots__seat--coming {
+  border-color: #8fa79a;
+}
+
+.admin-bots__seat--free {
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hud-fg) 24%, transparent);
+}
+
+.admin-bots__story {
+  display: grid;
+  gap: 0.2em;
   min-height: 1.5em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
+
+/* --- the one number --------------------------------------------------------------------------------- */
+
+.admin-bots__most {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1.2em;
+  align-items: center;
+  margin-top: 0.3em;
+  padding-top: 0.8em;
+  border-top: 1px solid var(--shell-edge);
+}
+
+.admin-bots__most > .admin__label {
+  color: var(--hud-fg);
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.admin-bots__most > .admin__muted {
+  flex-basis: 100%;
+  max-width: 62em;
+}
+
+.admin-bots__stepper {
+  display: flex;
+  gap: 0.35em;
+}
+
+.admin-bots__stepper > .admin-input {
+  width: 3.4em;
+  font-size: 1.1em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.admin-bots__stepper > .admin-btn {
+  width: 2.4em;
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+.admin-bots__most .admin__chips > .admin-btn {
+  min-width: 3em;
+}
+
+/* --- folds --------------------------------------------------------------------------------------------- */
+
+.admin-bots__fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 0.8em;
+  align-items: center;
+  min-height: 2.25em;
+  font-size: 1em;
+}
+
+.admin-bots__fold > summary strong {
+  color: var(--hud-accent);
+}
+
+.admin-bots__fold-note {
+  color: var(--admin-muted);
+  font-size: 0.92em;
+}
+
+.admin-bots__fold[open] > :not(summary) {
+  margin-top: 0.7em;
+}
+
+.admin__group.admin-bots__fold {
+  display: block;
+}
+
+.admin-bots__crew > .admin-form__actions {
+  display: flex;
+  gap: var(--admin-gap);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* Before the buttons, not between them. */
+.admin-bots__crew > .admin-form__actions > .admin__muted {
+  margin-right: auto;
+}
+
+/* --- once in a while ----------------------------------------------------------------------------------- */
+
+.admin-bots__deeds {
+  gap: 0.8em;
+}
+
+.admin-bots__deed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3em 1.2em;
+  align-items: center;
+}
+
+.admin-bots__deed + .admin-bots__deed {
+  padding-top: 0.8em;
+  border-top: 1px solid var(--shell-edge);
+}
+
+.admin-bots__deed > .admin-btn {
+  min-width: 10em;
+}
+
+/* --- the service ----------------------------------------------------------------------------------------- */
 
 .admin-bots__service {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 0.2em 0.6em;
+  align-items: center;
 }
 
 .admin-bots__service .admin__chip {
   white-space: normal;
-}
-
-.admin-bots__service .admin__muted {
-  font-weight: 400;
-}
-
-.admin-bots__summary > .admin-btn {
-  flex: none;
-}
-
-.admin-bots__cards {
-  display: grid;
-  gap: var(--admin-group-gap);
-}
-
-@container (width >= 1000px) {
-  .admin-bots__cards {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  }
-}
-
-.admin-bots__cards > .admin__group > .admin-form__actions {
-  align-items: center;
-  justify-self: stretch;
-  margin-top: auto;
-}
-
-/* Before the buttons, not between them. */
-.admin-bots__cards .admin-form__actions > .admin__muted {
-  margin-right: auto;
-}
-
-.admin-bots__on {
-  color: var(--hud-accent);
 }
 
 .admin-bots__fields {
@@ -188,14 +304,20 @@
   color: var(--hud-accent-fg);
 }
 
-/* --- last result --------------------------------------------------------------------------------- */
+/* --- the last test ----------------------------------------------------------------------------------- */
 
-.admin-bots__last {
+.admin-bots__load-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--admin-gap) 1.2em;
+  align-items: flex-end;
+}
+
+.admin-bots__report {
   display: grid;
-  gap: 0.35em;
-  justify-items: start;
-  margin-top: auto;
-  padding-top: 0.7em;
+  gap: 0.45em;
+  margin-top: 0.4em;
+  padding-top: 0.8em;
   border-top: 1px solid var(--shell-edge);
 }
 
@@ -211,10 +333,6 @@
   margin: 0;
   max-width: 62em;
   color: var(--hud-fg);
-}
-
-.admin-bots__report > .admin-bots__verdict {
-  margin: 0.5em 0;
 }
 
 .admin-bots__legend > dl {
@@ -242,28 +360,6 @@
   .admin-bots__legend > dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-/* --- reports --------------------------------------------------------------------------------------- */
-
-.admin-bots__reports {
-  display: grid;
-  gap: 0.6em;
-}
-
-.admin-bots__report + .admin-bots__report {
-  padding-top: 0.6em;
-  border-top: 1px solid var(--shell-edge);
-}
-
-.admin-bots__report > summary {
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 1em;
-}
-
-.admin-bots__report > summary strong {
-  color: var(--hud-fg);
 }
 
 .admin-bots__table {
@@ -303,15 +399,20 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4em 0.9em;
-  margin-top: 0.5em;
-}
-
-.admin-bots__report-foot > :last-child {
-  margin-left: auto;
 }
 
 @container (width < 900px) {
   .admin-bots__table {
     font-size: 0.86em;
   }
+}
+
+/* --- fingers --------------------------------------------------------------------------------------------- */
+
+html.is-touch .admin-bots :is(.admin-btn, .admin-input, .admin-select, summary) {
+  min-height: var(--tap);
+}
+
+html.is-touch .admin-bots :is(.admin-btn, .admin-input) {
+  min-width: var(--tap);
 }

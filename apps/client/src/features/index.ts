@@ -1,5 +1,6 @@
 /** M4.20 (ADR 0082): every feature of the world. The order here means nothing (`after` decides). */
 import type { ClientFeature } from '../host/context';
+import { answersFeature } from './answers/feature';
 import { chestFeature } from './chest/feature';
 import { combatFeature } from './combat/feature';
 import { effectsFeature } from './effects/feature';
@@ -21,6 +22,7 @@ import { voicesFeature } from './voices/feature';
 import { walkersFeature } from './walkers/feature';
 
 export const CLIENT_FEATURES: readonly ClientFeature[] = [
+  answersFeature,
   chestFeature,
   combatFeature,
   effectsFeature,

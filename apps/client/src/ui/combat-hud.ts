@@ -45,6 +45,7 @@ import type { DragLayer, DragPayload } from './drag';
 import { createHudMenu, type HudMenu, type HudMenuItemId } from './hud-menu';
 import { createCastBar, createEffectRow, type CastBarView } from './skill-hud';
 import type { EffectIconModel, Timer } from '../skills/skill-state';
+import { isFrameDue } from '../util/frame-pace';
 import './styles/gauges.css';
 import './styles/skills.css';
 import './styles/fights.css';
@@ -118,6 +119,8 @@ export interface SkillHudSource {
     calls?: readonly string[];
     /** R2.2: skills the target is not ready for yet. */
     waits?: readonly string[];
+    /** R3: runes that a changed button counts. */
+    points?: Readonly<Record<string, number>>;
   };
   ownCast(nowMs: number): CastBarView | null;
   selfEffects(nowMs: number): EffectIconModel[];
@@ -363,12 +366,12 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   let lastSlow = Number.NEGATIVE_INFINITY;
   let mounted = false;
   let wasActive = false;
-  let waited = '';
-  const frame = () => {
+  let waited = '|';
+  const frame = (time = 0) => {
     if (own.isConnected) mounted = true;
     else if (mounted) return;
     const now = performance.now();
-    if (source) {
+    if (source && isFrameDue(time)) {
       ownCast.set(source.ownCast(now), slots.catalog);
       targetCast.set(target.hidden ? null : source.targetCast(now), slots.catalog);
       hp.setShield(source.shield?.(now) ?? 0);
@@ -382,7 +385,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
           (timers.approaching ?? null) !== null ||
           (timers.calls?.length ?? 0) > 0 ||
           Object.keys(timers.cooldowns).length > 0;
-        const waits = timers.waits?.join() ?? '';
+        const waits = `${timers.waits?.join() ?? ''}|${Object.values(timers.points ?? {}).join()}`;
         // Re-render while timers run and once more when they stopped (clears the sweep).
         if (active || wasActive || waits !== waited) render();
         wasActive = active;

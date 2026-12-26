@@ -1,5 +1,6 @@
 === ?lag=200: half of it on every message
 > server: one message of every area
+  hud super: off
   chat: ui.chat.prefix_system notice.event.success(event)
   = windows: -; target: -
 > 50 ms pass

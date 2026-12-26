@@ -57,6 +57,7 @@ import {
 } from '../ledger';
 import { wreath, wreathRune } from './completion';
 import {
+  aboutItem,
   goalRow,
   itemName,
   chapterEmblem,
@@ -65,7 +66,6 @@ import {
   painted,
   rewardList,
   rewardSlot,
-  setWordsOf,
   type GoalRow,
 } from './parts';
 import { createQuestMap, type QuestMap, type SelfPose } from './quest-map';
@@ -435,7 +435,7 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
       'jr-reward',
       {},
       h('h4', 'rl-ink-h', {}, title),
-      rewardList(reward, items, t, 'rl-rewards--row', (id) => setWordsOf(id, store, t)),
+      rewardList(reward, items, t, 'rl-rewards--row', (id) => aboutItem(id, store, items, t)),
       reward.choice.length > 0 &&
         h(
           'div',
@@ -446,7 +446,7 @@ export function createQuestWindow(options: QuestWindowOptions): QuestWindow {
             h(
               'span',
               'jr-choice__item',
-              { title: setWordsOf(id, store, t) },
+              { title: aboutItem(id, store, items, t) },
               rewardSlot(id, 1, items),
               h('b', '', {}, itemName(id, items, t)),
             ),

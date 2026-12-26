@@ -105,6 +105,8 @@
  * `event_aftermath` (event-chains.ts): additive.
  * R2.4 adds C->S `portal_use` (portals.ts) and `encounter_start`, S->C `encounter_state`, `encounter_rejected` and
  * `encounter_fighters` (encounters.ts), `travel_state.portal?` and two reasons of `travel_rejected`: additive.
+ * R3 adds C->S `branch_choose` and `branch_learn`, S->C `branch_state` and `branch_rejected` (branches.ts), the `gm_command` `answer`, the last
+ * field `answer` of the player state: additive.
  */
 export const PROTOCOL_VERSION = 11;
 

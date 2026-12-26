@@ -35,7 +35,6 @@ import {
   MeshLambertMaterial,
   type Scene,
 } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
 import {
   isMine,
@@ -56,7 +55,9 @@ import {
   type LootMarkerQuality,
   type MarkerTone,
 } from './loot-beams';
+import { WorldLabel } from './label-layer';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
+import { drawOnceCovered } from './warm-draw';
 
 /** Label height above the ground (m). */
 const LABEL_Y = 0.75;
@@ -98,7 +99,7 @@ interface MaterialSet {
 interface LootFigure {
   root: Group;
   body: Group;
-  label: CSS2DObject;
+  label: WorldLabel;
   element: HTMLElement;
   plate: OwnedNameplateRef;
   last: LootSnapshot;
@@ -162,7 +163,10 @@ export class LootFigures {
     // Never seen: their shaders are made behind the loading screen, not when the first creature of a fight falls.
     this.warmUp.visible = false;
     this.warmUp.add(this.markers.beam('common', 'normal'), this.markers.ring('common', 'normal'));
-    for (const mesh of this.warmUp.children) mesh.name = 'loot-warm-up';
+    for (const mesh of this.warmUp.children) {
+      mesh.name = 'loot-warm-up';
+      drawOnceCovered(mesh as Mesh);
+    }
     scene.add(this.warmUp);
     const target =
       options.keyTarget === undefined
@@ -463,7 +467,7 @@ export class LootFigures {
       event.stopPropagation();
       this.onLabelClick?.(loot.id);
     });
-    const label = new CSS2DObject(element);
+    const label = new WorldLabel(element);
     label.position.y = LABEL_Y;
     label.center.set(0.5, 1);
     root.add(label);

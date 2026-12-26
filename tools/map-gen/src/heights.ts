@@ -15,7 +15,7 @@
  *    the road, flat bridges over rivers;
  * 6. waystone circles;
  * 7. crater (Popelný kotel) and the Černá Hláska mesa;
- * 8. ridges (masked at the passes), highland massifs, the world rim;
+ * 8. highland massifs, the world rim, Hraniční vrchy (./border-hills), then the hills of ./rim-hills;
  * 9. trails (hidden ford, massif paths, crater gap): short local cuts;
  * 10. M4.17: the land bent back to its waters (./waters);
  * 11. the valley window forced to exactly 0.
@@ -58,7 +58,6 @@ import {
   MASSIFS,
   REGIONS,
   regionOf,
-  RIDGES,
   RIM,
   RIVERS,
   ROADS,
@@ -71,6 +70,7 @@ import {
   type Road,
 } from './world-layout';
 import { borderHillAdd } from './border-hills';
+import { raiseRimHills } from './rim-hills';
 import { levelWatchTop } from './watch-top';
 import { settleWaters } from './waters';
 
@@ -131,6 +131,8 @@ const MASSIF_WARP_M = 10;
 const MASSIF_CORNER_M = 34;
 /** The warped outline may reach this far beyond its rect (m). */
 const MASSIF_SLACK_M = 8;
+/** Bays of the outline (m), only ever inwards. */
+const MASSIF_BAY_M = 13;
 /** Talus apron outside the massif foot: width and height (m). */
 const MASSIF_TALUS_M = 12;
 const MASSIF_TALUS_H = 4;
@@ -155,7 +157,18 @@ export function massifInset(x: number, z: number, seed: number, k: number): numb
   // Ridged roughness of the foot only (the core keeps its full height).
   const rough = (1 - Math.abs(2 * valueNoise(hashInts(seed, 85, k), x, z, 26) - 1)) * 7;
   const foot = Math.min(Math.max(1 + sdf / 30, 0), 1);
-  return Math.min(-sdf - rough * foot, raw + MASSIF_SLACK_M);
+  const bay = MASSIF_BAY_M * smoothstep((valueNoise(hashInts(seed, 86, k), x, z, 34) - 0.34) / 0.4);
+  // No corners: the outline runs inside an oval as well.
+  const oval =
+    (1 -
+      ((Math.abs(wx - (r.x0 + r.x1) / 2) / hx) ** 2.3 +
+        (Math.abs(wz - (r.z0 + r.z1) / 2) / hz) ** 2.3) **
+        (1 / 2.3)) *
+    Math.min(hx, hz);
+  return Math.min(
+    Math.min(-sdf, oval) - rough * foot - bay * Math.min(1, foot * 1.6),
+    raw + MASSIF_SLACK_M,
+  );
 }
 
 /** Massif height above the plateau (0 outside), with the bowl and the trails cut out. */
@@ -192,42 +205,6 @@ export function massifOpening(x: number, z: number): number {
     factor = Math.min(factor, smoothstep((distance - trail.halfWidth - 7) / 9));
   }
   return factor;
-}
-
-/** Ridge height above the terrain at (x, z) (0 at passes and outside the bands). */
-export function ridgeAdd(x: number, z: number, seed: number): number {
-  let best = 0;
-  RIDGES.forEach((ridge, k) => {
-    const across = ridge.axis === 'x' ? x : z;
-    const along = ridge.axis === 'x' ? z : x;
-    if (along < ridge.along[0] - 4 || along > ridge.along[1] + 4) return;
-    const mid = (ridge.from + ridge.to) / 2;
-    const half = (ridge.to - ridge.from) / 2;
-    // The crest sits on the band; the flanks spread beyond it (blocked by the slope rule). Round 1:
-    // the spread varies along the ridge (8–24 m) on every side that does not face the valley
-    // window, so the foot meanders instead of running ruler-straight (the valley side keeps 13 m).
-    const valleySide = ridge.from === VALLEY.x1 && across < mid;
-    const spread = valleySide
-      ? 13
-      : 8 + 16 * fbm(hashInts(seed, 64, k * 2 + (across < mid ? 0 : 1)), along, 0, 55);
-    const t = Math.abs(across - mid) / (half + spread);
-    if (t >= 1) return;
-    let mask = 1;
-    for (const [p0, p1] of ridge.passes) {
-      const outside = Math.max(p0 - along, along - p1);
-      mask = Math.min(mask, smoothstep(outside / 9));
-    }
-    // Taper the open south end of Jelení hřbet; the other ends meet a rim or another ridge.
-    const end = ridge.along[1] < WORLD_SIZE_M - 1 && ridge.name === 'Jelení hřbet';
-    if (end) mask *= smoothstep((ridge.along[1] - along) / 24);
-    const crest = lerp(ridge.crest[0], ridge.crest[1], fbm(hashInts(seed, 61, k), along, 0, 40));
-    // Peaks along the crest: a ridged noise lifts summits and cuts saddles.
-    const peaks = 1 - Math.abs(2 * valueNoise(hashInts(seed, 63, k), along, 0, 26) - 1);
-    const jag = (0.75 + 0.55 * peaks) * (0.85 + 0.3 * valueNoise(hashInts(seed, 62, k), x, z, 7));
-    const shape = (1 - t * t) * (1 - t * t);
-    best = Math.max(best, crest * shape * mask * jag);
-  });
-  return best;
 }
 
 function regionLevel(id: string, x: number, z: number, seed: number): number {
@@ -575,12 +552,10 @@ function carveRoads(
   return out;
 }
 
-/** Step 7: ridges, massifs and the world rim (all blocked by the painter). */
+/** Step 8: massifs and the world rim (blocked by the painter) and the hills, whose faces the slope rule closes. */
 function raiseMountains(grid: HeightGrid, seed: number): void {
   grid.forAll((i, j, x, z) => {
     let h = grid.get(i, j);
-    const ridge = ridgeAdd(x, z, seed);
-    if (ridge > 0) h += ridge;
     const massif = massifAdd(x, z, seed);
     if (massif > 0) h += massif;
     const depth = rimDepth(x, z, seed);
@@ -591,6 +566,7 @@ function raiseMountains(grid: HeightGrid, seed: number): void {
     }
     grid.set(i, j, h + borderHillAdd(x, z, seed));
   });
+  raiseRimHills(grid, seed);
 }
 
 /**

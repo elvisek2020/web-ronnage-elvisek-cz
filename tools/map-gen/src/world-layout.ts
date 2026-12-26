@@ -1,6 +1,6 @@
 /**
  * M6.2 "Větší svět" layout of `zone.greenhollow` ("Lipovské pomezí", 1024 × 1024 m): regions,
- * ridges and passes, rivers, the lake, roads, settlements, landmarks, waystones, respawn points,
+ * mountains, rivers, the lake, roads, settlements, landmarks, waystones, respawn points,
  * mob areas and signposts outside the old valley window (0–256 m, ./layout.ts, byte-identical).
  *
  * Binding sources: docs/milestones/M6.2.md §3 (engineering spec, wins) and
@@ -61,55 +61,7 @@ export const regionOf = (id: Biome): Region => {
   return region;
 };
 
-// --- ridges and passes -----------------------------------------------------------------------------
-
-/** A straight ridge band (blocked rock) with walkable pass gaps (M6.2 §3.8, bible §7). */
-export interface Ridge {
-  name: string;
-  /** `x`: the band spans x in [from, to) and runs along z; `z`: spans z, runs along x. */
-  axis: 'x' | 'z';
-  from: number;
-  to: number;
-  /** Extent along the ridge. */
-  along: readonly [number, number];
-  /** Walkable gaps (along-coordinate ranges), cut at road level. */
-  passes: readonly (readonly [number, number])[];
-  /** Crest height range (m above the surrounding terrain). */
-  crest: readonly [number, number];
-}
-
-export const RIDGES: readonly Ridge[] = [
-  {
-    name: 'Úžlabinský val',
-    axis: 'x',
-    from: 256,
-    to: 272,
-    along: [0, 272],
-    passes: [
-      [56, 72], // Lesní průsek
-      [112, 152], // Lipová brána
-    ],
-    crest: [18, 30],
-  },
-  {
-    name: 'Lipový práh',
-    axis: 'z',
-    from: 256,
-    to: 272,
-    along: [0, 272],
-    passes: [[96, 152]], // Potoční soutěska
-    crest: [15, 25],
-  },
-  {
-    name: 'Jelení hřbet',
-    axis: 'x',
-    from: 560,
-    to: 576,
-    along: [0, 300],
-    passes: [[120, 160]], // Smolná brána
-    crest: [20, 32],
-  },
-];
+// --- mountains (the hills between the regions: ./rim-hills) ---------------------------------------------
 
 /** Highland massifs (blocked, snow above SNOW_LINE_M), rounded inside their rects. */
 export const MASSIFS: readonly { rect: Rect; peak: number }[] = [

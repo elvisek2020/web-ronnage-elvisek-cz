@@ -50,6 +50,7 @@ beforeEach(() => {
   part = combatFeature.create({
     notice,
     me,
+    provide: () => undefined,
     use: (token: unknown) =>
       token === AIM ? aim : token === FIRST_STEPS ? { attacked } : undefined,
     audio: { combatEvents: sounds },

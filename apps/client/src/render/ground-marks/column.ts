@@ -5,6 +5,7 @@
 import type { FxGround } from '@ronnage/content-schema';
 import { Color, CylinderGeometry, DoubleSide, Mesh, ShaderMaterial } from 'three';
 import { FX_BLENDING, FX_HEAD } from '../fx/shared';
+import { mustBeSeen } from '../patient-shaders';
 
 /** The column stands this far inside of the edge (m): on it one is safe already. */
 const INSIDE_M = 0.35;
@@ -76,6 +77,7 @@ export function createSafeColumn(
       ...FX_BLENDING,
     }),
   );
+  mustBeSeen(mesh.material);
   mesh.name = 'ground-mark-safe';
   mesh.scale.set(radius, height, radius);
   mesh.position.y = height / 2;

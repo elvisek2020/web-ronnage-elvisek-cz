@@ -4,13 +4,17 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray } from 'drizzle-orm';
 import { BOTS_LIMITS, type GmBotsReport } from '@ronnage/protocol';
-import { BOT_PASSWORD_HASH, type BotRepository } from '../bots/types';
+import { BOT_PASSWORD_HASH, type BotProfile, type BotRepository } from '../bots/types';
+import { retire } from './characters';
 import type { Db } from './db';
 import { isUniqueViolation, isUuid } from './pg-errors';
 import { account, botControl, botLoadRun, botProfile, character } from './schema';
 
 const NAME_UNIQUE_INDEX = 'character_name_key_live_uq';
 const SLOT_PRIMARY_KEY = 'bot_profile_pkey';
+/** Ends the transaction of `restart` with nothing changed. */
+class NotYet extends Error {}
+
 /** `bot_control` has one row. */
 const CONTROL_ID = 1;
 
@@ -110,6 +114,67 @@ export function createBotRepository(db: Db): BotRepository {
         return rows.length > 0 ? 'renamed' : 'gone';
       } catch (error) {
         if (isUniqueViolation(error, NAME_UNIQUE_INDEX)) return 'name_taken';
+        throw error;
+      }
+    },
+
+    async restart(bots, mayGo) {
+      try {
+        return await db.transaction(async (tx) => {
+          const renewed: BotProfile[] = [];
+          for (const { profile, character: next } of bots) {
+            const { slot, accountId, characterId } = profile;
+            if (!isUuid(accountId) || !isUuid(characterId)) continue;
+            // Account, then character: the order of `create` and `softDelete`. The kind is asked under the lock.
+            const [owner] = await tx
+              .select({ id: account.id })
+              .from(account)
+              .where(and(eq(account.id, accountId), eq(account.kind, 'bot')))
+              .for('update');
+            if (!owner) continue;
+            const itsSlot = and(
+              eq(botProfile.slot, slot),
+              eq(botProfile.accountId, accountId),
+              eq(botProfile.characterId, characterId),
+            );
+            const [held] = await tx
+              .select({ slot: botProfile.slot })
+              .from(botProfile)
+              .where(itsSlot)
+              .for('update');
+            if (!held) continue;
+            const [old] = await tx
+              .select({ id: character.id })
+              .from(character)
+              .where(
+                and(
+                  eq(character.id, characterId),
+                  eq(character.accountId, accountId),
+                  isNull(character.deletedAt),
+                ),
+              )
+              .for('update');
+            if (!old) continue;
+            if (!mayGo(characterId)) throw new NotYet();
+            await retire(tx, characterId);
+            const [row] = await tx
+              .insert(character)
+              .values({ ...next, appearance: { ...next.appearance }, accountId })
+              .returning({ id: character.id, name: character.name, classId: character.classId });
+            if (!row) throw new Error('bot character insert returned no row');
+            await tx.update(botProfile).set({ characterId: row.id }).where(itsSlot);
+            renewed.push({
+              slot,
+              accountId,
+              characterId: row.id,
+              name: row.name,
+              classId: row.classId,
+            });
+          }
+          return renewed;
+        });
+      } catch (error) {
+        if (error instanceof NotYet) return null;
         throw error;
       }
     },

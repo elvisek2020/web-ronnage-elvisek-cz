@@ -7,6 +7,7 @@
  * encounter, content-build (tools/content-build/src/encounters.ts) the references, the ground and the warnings.
  */
 import { z } from 'zod';
+import { BranchAnswerSchema } from './branches';
 import {
   contentId,
   I18nKey,
@@ -14,6 +15,7 @@ import {
   NonNegative,
   Positive,
   PositiveInt,
+  QuestId,
   SkillId,
   Vec2,
   ZoneId,
@@ -36,7 +38,7 @@ export const EncounterId = contentId('encounter').refine(
 export type EncounterId = z.output<typeof EncounterId>;
 
 /** What starts it; the client draws it (`encounterGuideOf`). */
-export const ENCOUNTER_OBJECT_MODELS = ['fire_bowl'] as const;
+export const ENCOUNTER_OBJECT_MODELS = ['fire_bowl', 'old_lamp'] as const;
 export type EncounterObjectModel = (typeof ENCOUNTER_OBJECT_MODELS)[number];
 
 /** One turn of the creature: skills one after another. */
@@ -106,6 +108,13 @@ export const EncounterSchema = z
     absent_s: Positive,
     /** So many at the same time in the zone, whoever comes next is asked to wait. */
     max_running: PositiveInt.max(ENCOUNTER_LIMITS.maxRunning),
+    /**
+     * R3: while it runs the character has this answer with its first rank (`branches`, `lent.by: trial`), whatever its own one is. Only with
+     * content/branches.yaml.
+     */
+    lends: BranchAnswerSchema.optional(),
+    /** R3: whoever finished this quest may begin it whenever it likes, without an open objective. */
+    free_after: QuestId.optional(),
   })
   .superRefine(({ hurry, limit_s, phases }, ctx) => {
     const issue = (path: PropertyKey[], message: string) =>

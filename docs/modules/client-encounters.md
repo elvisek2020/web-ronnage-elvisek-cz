@@ -28,6 +28,9 @@ strážce propuštěn. Dokud je úkolový deník na chvíli zavřený, nechá si
 
 ## Strážce
 
+- **Je připravený, než ho kdo zavolá** (`WorldView.expectPeople`, [client-render-world.md](client-render-world.md#bez-zaseknutí-26-12-2026)): jakmile úkol chce ohniště a postava je do 90 m od něj, tedy ještě pod
+  obloukem, vyrobí se jeho tělo mimo obraz. U ohniště, které volá, leží do 12 m i lem arény, jen bez plamenů. Po konci se zapomene.
+
 - **Vstává z ohně** 2,6 s od nohou nahoru, nejdřív na kolenou. Kdo se vrátí do svého souboje, najde ho stát: co přijde hned po `self`, není novinka.
 - **Žhne podle fáze** (`heat` 0, ½, 1): prasklin přibývá, jsou světlejší a dýchají rychleji. Kolem něj stoupají prameny ohně, aby byl k nalezení i mezi plochami.
 - **Přerušené přiložení** ho srazí na kolena, dokud platí ochromení (`effects` se `stagger`; bez nich 3 s). Na `low`, kde animace nejsou, se sníží jako sedící postava.

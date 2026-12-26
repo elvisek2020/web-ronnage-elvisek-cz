@@ -70,6 +70,7 @@ function field(options: Options): LifeWorld {
     regionAt: () => 'meadow',
     townAt: () => null,
     isInTheWay: (at) => (options.people ?? []).some((who) => distance(who, at) < RULES.clear_m),
+    isForBeginners: (at) => distance(at, HOME) < 20,
     isInvaded: (_event, at) => options.invaded?.(at) ?? false,
     suits: (_region, level) => level <= 6,
     safe: (region, level) => region !== 'ash' || level > 10,
@@ -205,6 +206,31 @@ describe('hunting', () => {
     expect(a.said).toContainEqual({ do: 'attack', id: 10 });
     expect(b.said).toContainEqual({ do: 'attack', id: 11 });
     expect(b.said).not.toContainEqual({ do: 'attack', id: 10 });
+  });
+
+  it('takes turns where people start, and gives its turn on when it stops', () => {
+    const commons = new Commons();
+    // Far enough from one another not to be a crowd.
+    const own = { ...HOME, halfW: 0, halfD: 0 };
+    const rules = {
+      beginners: { level: 2, hunters: 2 },
+      crowd: { radius_m: 1, max: 9 },
+      hunt_s: { min: 20, max: 20 },
+    };
+    const bots = [0, 1, 2].map((slot) => scene({ commons, slot, rules, grounds: [own] }));
+    const [first, second, third] = bots as [(typeof bots)[0], (typeof bots)[0], (typeof bots)[0]];
+    for (const bot of bots) bot.play(5);
+    expect([first, second].map((bot) => bot.mind.activity.endsWith('hunt'))).toEqual([true, true]);
+    expect(third.said).toEqual([]);
+    // The first one dies: its place is free at once.
+    first.sight.own = { ...first.sight.own, dead: true };
+    first.play(1);
+    third.play(5);
+    expect(third.mind.activity).toContain('hunt');
+    // Elsewhere nobody waits.
+    const far = scene({ commons, slot: 3, rules, grounds: [{ ...own, x: 900 }] });
+    far.play(5);
+    expect(far.mind.activity).toContain('hunt');
   });
 
   it('hunts only in regions that the admin chose', () => {

@@ -18,12 +18,12 @@ import {
   Vector3,
   type BufferAttribute,
 } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { icon } from '../ui/icons';
 import '../ui/styles/npc-plate.css';
 import { nameplateVisible, type PickCandidate } from '../util/targeting';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { patchShadeFill } from './figures/shade-fill';
+import { WorldLabel } from './label-layer';
 import { isPlateShown, type NameplateRef, type OwnedNameplateRef } from './nameplate-declutter';
 import { chestPlace } from './npc-kits';
 import { PICK_IDS } from './pick-ids';
@@ -129,7 +129,7 @@ interface Chest {
   readonly x: number;
   readonly z: number;
   readonly mesh: Mesh<BufferGeometry, MeshLambertMaterial>;
-  readonly label: CSS2DObject;
+  readonly label: WorldLabel;
   readonly element: HTMLElement;
   readonly ref: OwnedNameplateRef & { slide: { bodyM: number; keep: boolean; widthM: number } };
   /** Near enough to be drawn, also while its model is on the way. */
@@ -344,7 +344,7 @@ export class Chests implements WorldLayer {
     element.className = 'nameplate npc-plate npc-plate--chest';
     element.setAttribute('data-testid', 'keeper-chest');
     element.append(body);
-    const label = new CSS2DObject(element);
+    const label = new WorldLabel(element);
     label.name = `chest-plate:${keeper.id}`;
     label.center.set(0.5, 1);
     label.visible = false;

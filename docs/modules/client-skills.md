@@ -71,6 +71,8 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 - **Nová dovednost, která přišla na lištu sama (R2.1, `features/skills/new-skills.ts`):** server dá dovednosti za pátou na první volné místo a pošle `hotbar` bez dotazu. `SkillClientState.setHotbar` vrátí ty,
   které na liště v této místnosti ještě neležely a hráč je tam nedal (první `hotbar` místnosti nic neoznamuje). Hráč dostane na 6 s jedno oznámení i s místem („Úder štítem (Shift + 1)“, prstům „1. místo na 2. stránce“) a místo na liště svítí, dokud dovednost nepoužije, nejdéle 12 s.
   Víc dovedností naráz je jedno oznámení. Čeká na konec načítací obrazovky, na cedule nahoře i na název oblasti (v nízkém okně stojí na tomtéž místě). Bez místa na liště do 1,5 s řekne, že je dovednost v knize. Prvních pět dovedností třídy má dosavadní `ui.skills.learned`.
+- **Proměněné tlačítko (R3):** lišta, kniha i `useSkill` mají v ruce místo a na to, co tlačítko teď je, se ptají `buttonOf` ([client-answers.md](client-answers.md)). `SKILLS.use(místo)` je totéž co stisk
+  místa na liště, i když dovednost na žádném neleží. Půjčené světlo (`ally: weakest`) se posílá bez cíle, i když je někdo vybraný.
 - `cooldowns` (úplný snímek) se ukotví k času přijetí a odpočítává lokálně (`SkillClientState`).
 
 ## Kniha dovedností (`K`)

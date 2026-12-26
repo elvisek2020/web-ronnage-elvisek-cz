@@ -57,6 +57,10 @@ export function modifiersText(
 const peopleAround = (area: FriendlyArea | undefined, t: SkillTextTranslate): string[] =>
   area ? [t('ui.skillbar.people_around', { count: area.max_targets, meters: area.r })] : [];
 
+/** R3: „Zteč, Dorážka“ of ids; the name of a skill follows from its id. */
+const skillNames = (ids: readonly string[], t: SkillTextTranslate): string =>
+  ids.map((id) => t(`${id}.name`)).join(', ');
+
 /** The lines of one effect (a debuff with a root and modifiers gives two). */
 export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): string[] {
   switch (effect.kind) {
@@ -83,6 +87,15 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
             shares: shares.map((share) => `${Math.round(share * 100)}\u00a0%`).join(', '),
           }),
         );
+      }
+      // R3 (docs/milestones/R3.md §4.1)
+      if (effect.perAbsorbed) {
+        const { within_s: seconds, cap } = effect.perAbsorbed;
+        lines.push(t('ui.answers.effect_absorbed', { seconds, cap }));
+      }
+      if (effect.perRune) {
+        const { within_s: seconds, share, max } = effect.perRune;
+        lines.push(t('ui.answers.effect_rune', { seconds, percent: scalingPct(share), max }));
       }
       return lines;
     }
@@ -112,6 +125,9 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
           interval: effect.intervalS,
         }),
         ...peopleAround(effect.area, t),
+        ...(effect.onEndReady
+          ? [t('ui.answers.effect_wound', { skills: skillNames(effect.onEndReady, t) })]
+          : []),
       ];
     case 'taunt':
       return [t('ui.skills.effect_taunt', { count: effect.maxTargets, meters: effect.radiusM })];
@@ -126,6 +142,10 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
           scaling: scalingPct(effect.scaling),
           stat: effect.stat,
         }),
+        ...peopleAround(effect.area, t),
+        ...(effect.holdsStaggerS === undefined
+          ? []
+          : [t('ui.answers.effect_holds', { seconds: effect.holdsStaggerS })]),
       ];
     case 'cleanse':
       return [
@@ -140,6 +160,23 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
     // R2.2 (docs/milestones/R2.md §11)
     case 'blink':
       return [t('ui.skillbar.effect_blink', { meters: effect.distanceM })];
+    // R3 (docs/milestones/R3.md §4.1)
+    case 'ready':
+      return [
+        t('ui.answers.effect_ready', {
+          skills: skillNames(effect.skills, t),
+          turned: effect.ifTurned ?? 0,
+        }),
+      ];
+    case 'exposed':
+      return [
+        t('ui.answers.effect_exposed', {
+          seconds: effect.durationS,
+          percent: scalingPct(effect.takes - 1),
+        }),
+      ];
+    case 'mana':
+      return [t('ui.answers.effect_mana', { power: effect.power })];
   }
 }
 
@@ -147,6 +184,7 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
 function groundLine(ground: SkillGround, t: SkillTextTranslate): string {
   const { shape, arm_s: arm, wait_s: wait } = ground;
   const meters = shape.kind === 'line' ? shape.len : shape.r;
+  if (ground.friends) return t('ui.answers.light', { meters }); // R3
   if (arm !== undefined && wait !== undefined) return t('ui.skillbar.trap', { meters, arm, wait });
   return t('ui.skillbar.ground', {
     shape: shape.kind,
@@ -171,6 +209,7 @@ function targetLine(entry: SkillCatalogEntry, t: SkillTextTranslate): string {
         return t('ui.skillbar.target_area', { shape: effect.area.kind });
     }
   }
+  if (entry.ally === 'weakest') return t('ui.answers.target_weakest'); // R3
   return t(TARGET_KEYS[entry.target]);
 }
 
@@ -191,11 +230,14 @@ export function skillStatsLines(entry: SkillCatalogEntry, t: SkillTextTranslate)
 }
 
 /** R2.2: a mark that strikes again and again. */
-function pulsesLines({ pulses, every_s, max_targets }: SkillGround, t: SkillTextTranslate) {
+function pulsesLines(
+  { friends, pulses, every_s, max_targets }: SkillGround,
+  t: SkillTextTranslate,
+) {
   if (pulses === undefined || every_s === undefined) return [];
   const limited = max_targets === undefined ? 'no' : 'yes';
   return [
-    t('ui.skillbar.pulses', {
+    t(friends ? 'ui.answers.light_pulses' : 'ui.skillbar.pulses', {
       count: pulses,
       seconds: every_s,
       limited,

@@ -3,7 +3,7 @@
  * `testing/encounter-fixture.ts` (seed 42, ticks of 100 ms). Whether the real fight is a good one, sim-runner guardian.test.ts says; that
  * nothing of it reaches another client, server private.test.ts.
  */
-import type { ContentBundle } from '@ronnage/content-schema';
+import type { ContentBundle, Encounter } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { EmittedEvent, EntityId } from '../../core';
 import {
@@ -17,20 +17,23 @@ import {
   TEST_MARK_RULES,
   TEST_PORTAL_DOWN,
   TEST_PORTAL_UP,
+  testFormOf,
+  withTestBranches,
   withTestEncounter,
   withTestPortals,
   WORLD_TEST_ZONE_ID,
 } from '../../testing';
 import { questWorld, type QuestWorldOptions } from '../../testing/quest-world';
+import { Branch, BRANCHES_COMMANDS, branchStateOf, skillFormOf } from '../branches';
 import { autoAttackTargetOf, COMBAT_COMMANDS } from '../combat';
-import { isStaggered } from '../effects';
+import { applyEffect, isStaggered } from '../effects';
 import { GM_COMMANDS } from '../gm';
 import { HazardPatch, HazardShelter } from '../hazards';
 import { GroundMark } from '../marks';
 import { Player, PRESENCE_COMMANDS, Private } from '../presence';
 import { questLogOf } from '../quests';
 import { REST_COMMANDS } from '../rest';
-import { castingOf } from '../skills';
+import { castingOf, cooldownsOf, SKILLS_COMMANDS } from '../skills';
 import { Position } from '../spatial';
 import { Mob } from '../spawn';
 import { TRAVEL_COMMANDS } from '../travel';
@@ -304,6 +307,29 @@ describe('a private fight', () => {
     expect(isStaggered(w.ecs, mob)).toBe(false);
     const last = w.of('combat.attack_resolved').findLast(({ payload }) => payload.src === hero)!;
     expect(first!.payload.dmg).toBe(Math.round(last.payload.dmg * 1.25));
+  });
+
+  it('R3: he kneels for his broken cast also when a mark somebody held has just staggered him', () => {
+    const w = arenaWorld();
+    const { mob, hero } = w.fight();
+    w.setHp(mob, 600);
+    const stagger = (skillId: string) =>
+      applyEffect(contextOf(w.sim), mob, {
+        ...{ skillId, index: 0, kind: 'debuff' as const, source: hero, durationMs: 1500 },
+        ...{ modifiers: [], root: false, stagger: true, perTick: 0, ticks: 0, intervalMs: 0 },
+      });
+    expect(stagger('skill.held')).toBe(true);
+    expect(stagger('skill.other')).toBe(false);
+    w.sim.bus.emit('skills.cast_ended', {
+      entity: mob,
+      skillId: stoke,
+      result: 'interrupted',
+      reason: 'interrupted',
+    });
+    w.steps(20);
+    expect(isStaggered(w.ecs, mob)).toBe(true);
+    w.steps(12);
+    expect(isStaggered(w.ecs, mob)).toBe(false);
   });
 
   it('the last breath leaves one place in the arena, and whoever stands there is safe', () => {
@@ -580,4 +606,76 @@ it('the same seed gives the same fight, and the creatures of the zone do not not
     return JSON.stringify(w.events);
   };
   expect(run()).toBe(run());
+});
+
+describe('R3: a fight that lends an answer', () => {
+  const lending = (more: Partial<Encounter> = {}): Change => {
+    return ({ encounters, ...content }) => {
+      const flame: Encounter = { ...encounters![TEST_ENCOUNTER_ID]!, lends: 'stay', ...more };
+      return withTestBranches({ ...content, encounters: { [TEST_ENCOUNTER_ID]: flame } });
+    };
+  };
+  const stateOf = (w: ReturnType<typeof arenaWorld>, entity: EntityId) =>
+    branchStateOf(w.ecs, entity);
+  const LENT = { answer: null, rank: 0, lent: { answer: 'stay', rank: 1, by: 'trial' } };
+
+  it('the first button is there from the first word to the last, and the cooldown of its place runs on', () => {
+    const w = arenaWorld(lending());
+    const hero = w.enter('hero');
+    const [place] = w.sim.content.classes[w.ecs.require(hero, Player).classId]!.skills;
+    expect(stateOf(w, hero)).toBeNull();
+    expect(w.start(hero)).toBe('ok');
+    expect(stateOf(w, hero)).toEqual(LENT);
+    expect(skillFormOf(w.ctx, hero, place!)).toBe(testFormOf(place!, 'stay'));
+    w.steps(PRELUDE_TICKS);
+    const { mob } = encounterStateOf(w.sim, hero)!;
+    const payload = { entries: [{ skillId: place!, remainingMs: 9000, totalMs: 9000 }] };
+    w.run(SKILLS_COMMANDS.restoreCooldowns, hero, { gcdMs: 0, gcdTotalMs: 0, ...payload });
+    applyDamage(w.ctx, mob, 100_000, hero);
+    expect(w.ends()).toEqual(['won']);
+    expect(stateOf(w, hero)).toBeNull();
+    expect(skillFormOf(w.ctx, hero, place!)).toBe(place);
+    expect(cooldownsOf(w.ecs, hero, w.sim.clock.nowMs).entries).toMatchObject([
+      { skillId: place, totalMs: 9000 },
+    ]);
+  });
+
+  it('every other end takes it back too, and the own answer lies under it untouched', () => {
+    const ends: Record<string, (w: ReturnType<typeof arenaWorld>, hero: EntityId) => void> = {
+      died: (w, hero) => applyDamage(w.ctx, hero, 100_000, null),
+      left: (w, hero) => w.place(hero, { x: FIRE.x + TEST_ARENA_M + 1, z: FIRE.z }),
+      cancelled: (w, hero) => w.run(ENCOUNTERS_COMMANDS.cancel, null, { entity: hero }),
+    };
+    for (const [result, end] of Object.entries(ends)) {
+      const w = arenaWorld(lending());
+      const hero = w.enter('hero');
+      const own = { answer: 'go', rank: 1 } as const;
+      w.run(BRANCHES_COMMANDS.restore, null, { entity: hero, ...own });
+      expect(w.start(hero)).toBe('ok');
+      expect(stateOf(w, hero)).toEqual({ ...LENT, ...own });
+      end(w, hero);
+      w.until(() => w.ends().length > 0, 2);
+      expect(w.ends()).toEqual([result]);
+      expect(stateOf(w, hero)).toEqual(own);
+    }
+    // Whoever leaves the world takes nothing along that could stay.
+    const w = arenaWorld(lending());
+    w.fight();
+    w.run(PRESENCE_COMMANDS.despawn, null, { characterId: 'hero', reason: 'leave' });
+    expect(w.ends()).toEqual(['cancelled']);
+    expect(w.ecs.query(Branch)).toEqual([]);
+  });
+
+  it('with `free_after` whoever has finished that quest calls it as often as it likes, nobody else', () => {
+    const w = arenaWorld(lending({ free_after: TEST_ENCOUNTER_QUEST_ID }));
+    const again = w.enter('again', undefined, { done: [TEST_ENCOUNTER_QUEST_ID] });
+    for (let i = 0; i < 2; i++) {
+      expect(w.start(again)).toBe('ok');
+      w.run(ENCOUNTERS_COMMANDS.cancel, null, { entity: again });
+      w.steps(2);
+    }
+    expect(w.start(w.enter('never', undefined, {}))).toBe('not_needed');
+    // The quest itself asks as before.
+    expect(w.start(w.enter('waiting'))).toBe('ok');
+  });
 });

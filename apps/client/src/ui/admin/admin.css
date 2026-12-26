@@ -1380,3 +1380,8 @@
     padding-left: 0.45em;
   }
 }
+
+/* R3: the way to „Super režim“ and out again is one for fingers, the rest of the panel stays as it is. */
+html.is-touch :is(.admin__tab, .admin__title ~ .admin-btn, .admin-dialog__actions .admin-btn) {
+  min-height: var(--tap);
+}

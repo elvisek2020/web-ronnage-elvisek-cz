@@ -182,3 +182,45 @@ describe('for fingers (M6.7)', () => {
     expect(sizes.slice(5)).toEqual([1.25, 1.125]);
   });
 });
+
+describe('„Šetřit baterii“: 30 pictures a second are what the player wants', () => {
+  const saving = (fingers: boolean) => {
+    const controller = new DynamicResolution(undefined, () => fingers);
+    controller.fit(1, 2, 30);
+    return controller;
+  };
+
+  it('30 are no reason for a smaller picture, and no room for a finer one', () => {
+    for (const fingers of [false, true]) {
+      const controller = saving(fingers);
+      run(controller, 30, 60);
+      expect(controller.scale).toBe(1);
+      expect(controller.strained).toBe(false);
+    }
+  });
+
+  it('less than that is: the picture gets smaller, comes back, and at the smallest size a lower quality is offered', () => {
+    const controller = saving(false);
+    run(controller, 22, 3);
+    expect(controller.scale).toBeLessThan(1);
+    run(controller, 30, 20);
+    expect(controller.scale).toBe(1);
+    const tablet = saving(true);
+    let scale = 1;
+    // Every step helps a little, and it is never enough.
+    for (let s = 0; s < STRAINED_S + 20; s += 1) {
+      run(tablet, 14 + 30 * (1 - scale), 1);
+      ({ scale } = tablet);
+    }
+    expect(scale).toBe(DYNAMIC_RESOLUTION_MIN_SCALE);
+    expect(tablet.strained).toBe(true);
+  });
+
+  it('without the switch a tablet gets its finer picture again', () => {
+    const controller = saving(true);
+    run(controller, 30, 5);
+    controller.fit(1, 2);
+    run(controller, 60, 12);
+    expect(controller.scale).toBeGreaterThan(1);
+  });
+});

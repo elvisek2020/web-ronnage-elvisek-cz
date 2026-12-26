@@ -5,7 +5,7 @@
 
 ## Cesta jednoho bota
 
-1. Admin ve „Správě hry“ zapne oživení nebo zátěžový test. Přání uloží server (`bot_control`, `bot_load_run`).
+1. Admin ve „Správě hry“ pustí boty do hry (nejvyšší počet postav), nebo zapne zátěžový test. Přání uloží server (`bot_control`, `bot_load_run`).
 2. Služba `apps/bots` se každé 2 s zeptá na plán (`POST /internal/bots/v1/sync`) a řekne, kdo hraje a co selhalo.
 3. Pro každou pozici plánu si vyžádá token (`/session`). Poprvé server založí účet a postavu a uloží je do
    `bot_profile`; příště vrátí tytéž.
@@ -33,8 +33,14 @@
 - **Oživení** se nejdřív uloží a teprve pak platí; když zápis selže, nezmění se nic (`error`). **Zastavení je opačně:** platí hned
   a zápis se opakuje každých 10 s, dokud nevyjde. Stejně se dopíše zpráva o testu. Zastavení vyhraje i nad
   přáním, které se právě ukládá.
-- **Vypnutí bez spěchu.** Po automatickém konci a po „Vypnout“ zůstává plán ještě 5 minut `life` s nulou, aby služba posílala boty domů
-  po jednom; `off` by je propustil všechny naráz. „Odvolat všechny boty“ a „Zastavit test“ dají `off` hned.
+- <a id="lidé-mají-přednost"></a>**Lidé mají přednost.** Správce nastavuje **nejvyšší počet postav ve hře** (`BotsLifeWish.count`, sloupec `bot_control.life_count`), ne počet botů. Botů má být
+  `max(0, min(50, počet − lidé v zóně))`. Lidi tím server nikdy neomezí. Když člověk přijde, plán klesne do vteřiny a bot s nejvyšší pozicí odejde sám jako po
+  nižším počtu. Když člověk odejde, jeho místo se `PLACE_KEPT_MS` (3 minuty) drží: platí **nejvíc lidí za poslední tři minuty** (`placesOfPeople`), takže výpadek spojení, krátká pauza ani přepnutí
+  na druhou postavu s boty nehne. Spojení, které čeká na obnovení, a postava po boji jsou pořád člověk (`state.playerCount`). Zátěžový test lidi nepočítá.
+  Sloupec i omezení 0–50 zůstaly bez migrace: starší server číslo přečte jako počet botů, tedy stejně nebo o pár botů víc. Proto taky strop nejde nastavit nad 50.
+  Hned po startu serveru o lidech neví: pár botů navíc se pak do 5 minut vytratí.
+- **Vypnutí bez spěchu.** Po automatickém konci a po „Poslat boty domů“ zůstává plán ještě 5 minut `life` s nulou, aby služba posílala boty domů
+  po jednom; `off` by je propustil všechny naráz. „Odvolat hned“ a „Zastavit test“ dají `off` hned.
 - **Odchod.** Po změně hodin nebo nižším počtu smí bot zůstat ještě 5 minut (`LEAVE_GRACE_MS`, `mayStay`), služba je mezitím posílá
   domů po jednom. Po „Zastavit“ a při každé změně, které se týká zátěžového testu, platí jen plán.
 - **Hodiny** jsou celé hodiny v pásmu `timezone` z `content/bots.yaml`, `from > to` znamená přes půlnoc, `to: 24` do půlnoci.
@@ -57,6 +63,38 @@
 - Do logu jde jeden řádek `bots: names from the list` s počty `changed` a `kept`, bez jmen.
 - Vyškrtnutí jména ze seznamu přejmenuje při dalším startu bota, který ho má. Nová jména přidávej na konec.
 
+### Začít znovu
+
+`bots_reset` (jen admin, s otázkou, řádek auditu napřed) udělá z každého bota novou postavu: první úroveň, žádné zkušenosti, zlaťáky, úkoly ani objevy a
+startovní výbava při prvním vstupu. Účet, pozice, jméno a vzhled zůstávají.
+
+1. `BotsDirector.reset`: plán je hned `off`, místnost všechny propustí v tomtéž kroku a nikoho nepustí dovnitř. Během zátěžového testu se odmítne (`bots_load_running`), podruhé
+   naráz také (`bots_reset_running`).
+2. Čeká (do 6 s), až v zóně není ani jedna z těch postav (`CharacterDeletionGate.isPresent`, tedy i bez rozběhnutého odchodu) a až se to dozví služba: kdyby `off` neslyšela, vrátila by
+   všechny naráz. Pak počká na jejich poslední uložení (`CharacterSaveBarrier`). Kdo nestihl odejít = `bots_reset_busy` a nezměnilo se nic.
+3. `BotRepository.restart`: **jedna transakce pro všechny, nebo pro nikoho.** Stará postava se vyřadí stejně jako smazaná (`retire`, společné s `softDelete`, ADR 0042): `deleted_at`, předměty, kniha i audit zůstávají
+   a `inventory verify` dál sedí. Hned se založí nová pod týmž jménem a pozice se přepíše na ni.
+4. Oživení pokračuje samo a boti přicházejí po jednom jako první den (`arrival_s`).
+
+- **Postavy hráče se to nemůže dotknout:** pod zámkem musí sedět druh účtu `bot`, účet i postava pozice a postava musí být živá. Co nesedí, se přeskočí, i kdyby tabulka `bot_profile` ukazovala na
+  hráče. Hlídají to stejné scény nad pamětí i PostgreSQL (`bots-repository.test.ts`, `bots-repository.db.test.ts`).
+- Staré postavy botů jsou pořád boti: `isBot` je pozná do konce procesu, `inventory economy` podle druhu účtu (dřív podle pozice).
+
+**Kde pak boti jsou.** Všichni začínají v Lipovci a tvorové první a druhé úrovně žijí jen do 150 m od něj (64 kusů, 20 lovišť). Bez omezení by tam naráz lovilo až 26 botů a bez bota by
+zbyla v nejhorší chvíli 3 loviště z 20. Proto `life.beginners` v `content/bots.yaml`: na loviště s tvory do úrovně `level` smí **naráz jen `hunters` (8) botů**, ať mají úroveň jakoukoli; ostatní zatím chodí, odpočívají,
+mluví a obchodují (`Commons.huntWithBeginners`). Změřeno napodobeninou se skutečnými hlavami a světem, bez úkolů a hráčů (`apps/bots/test/beginners.test.ts`, delší běh s výpisem
+`BOTS_HOURS=4`), 30 botů:
+
+|                                          | bez omezení  | 8 lovců      |
+| ---------------------------------------- | ------------ | ------------ |
+| nejvíc lovců naráz u začátečníků         | 26           | 10           |
+| lovišť bez bota v nejhorší chvíli (z 20) | 3            | 9            |
+| volných tvorů v nejhorší chvíli          | 81 %         | 91 %         |
+| do 170 m od Lipovce po 1 / 2 / 3 h       | 30 / 29 / 16 | 29 / 28 / 20 |
+| úrovně po 2 h                            | 3–4          | 2–4          |
+
+Těla kolem Lipovce tedy první dvě až tři hodiny jsou (nejvýš tři postavy v okruhu 20 m), místo na lov ale zůstává. Dál platí všechna pravidla ustupování.
+
 ### Zátěžový test
 
 - Kroky a jejich podíly jsou v `content/bots.yaml` (`load.steps`). Prvních `settle_s` se neměří, u krátkého kroku nejvýš polovina.
@@ -69,7 +107,7 @@
 - Konce: `finished`, `stopped`, `guard`, `service_lost` (služba mlčí 45 s), `anchor_left` (postava správce je pryč 30 s), `closed`
   (údržba, vypnutí), `restart` (test zůstal otevřený po pádu serveru). Nedokončený krok má řádek od 10 s měření, po `guard` vždy
   (i z neměřené části: právě ten krok server neunesl).
-- Uložených je posledních 10 zpráv, záložka dostává 5.
+- Uložených je posledních 10 zpráv, záložka dostává a ukazuje jen poslední.
 
 ### Místnost (`ZoneBots`)
 
@@ -158,7 +196,7 @@ plán serveru a smí kdykoli zmizet. Chování sdílí s nástrojem na zátěž,
   a které se úrovní potkávají. Loviště, kde se o ně dělí silnější útočný tvor
   (smíšené skupiny od M4.18, `Ground.danger` nad `prey.above`), vynechá. Nikdy vzácný tvor, tvor invaze ani silák (`leash_reset`). Posledních `leave_creatures` volných tvorů nechá
   být. Mezi dvěma tvory čeká `kill_pause_s`: to určuje, jak rychle roste a kolik píše do ledgeru. Když vyrostl z okolí, vydá se na jednu
-  dlouhou cestu k nejbližšímu vhodnému lovišti. **Nevyhovuje-li úrovni žádný vybraný kraj, bot neloví** a zůstává v osadách.
+  dlouhou cestu k nejbližšímu vhodnému lovišti. U začátečníků loví naráz nejvýš `beginners.hunters` botů ([proč](#začít-znovu)). **Nevyhovuje-li úrovni žádný vybraný kraj, bot neloví** a zůstává v osadách.
 - **Žádný dav:** boti jednoho procesu si říkají, kam jdou a koho loví (`Commons`). Kde je `crowd.max` postav v okruhu `crowd.radius_m`, tam
   bot nejde a nezůstane; dva boti nikdy neloví téhož tvora.
 - **Nestojí v cestě:** neusedne blíž než `clear_m` od člověka, cestovního kamene a předmětu úkolu; zraněný bot nejdřív poodejde.
@@ -208,3 +246,5 @@ obsah), `service.test.ts`; `hazards.test.ts` v `tools/loadtest`. Celek proti bě
 
 Portál botovi řekne vždy `locked` (i ten dolů) a strážce `not_needed`, ať má v deníku cokoli; rozhoduje to simulace (`travel.portal`, `encounters.start`), ne služba. Bot
 proto nikdy není v aréně ani nezabírá jedno z osmi míst. Úkol a zakázku se strážcem služba nebere (`apps/bots/src/rare.ts`).
+
+R3: bot nemá odpověď zkoušky ([branches.md](branches.md), `ranksOf` = 0) a úkol s cílem `answer` služba nevezme.

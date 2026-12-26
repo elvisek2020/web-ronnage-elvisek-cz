@@ -95,6 +95,8 @@ export type AudioSettings = z.output<typeof AudioSettingsSchema>;
 
 export const GraphicsSettingsSchema = z.strictObject({
   quality: z.enum(QUALITY_PRESETS),
+  /** „Šetřit baterii“ (`renderQualityOf`): half of the pictures, none finer than the page. Added inside v8 like `showStatus`; stays on this device. */
+  saveBattery: z.boolean(),
 });
 export type GraphicsSettings = z.output<typeof GraphicsSettingsSchema>;
 
@@ -219,7 +221,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     ambient: { volume: 50, muted: false },
     voice: { volume: 85, muted: false },
   },
-  graphics: { quality: 'high' },
+  graphics: { quality: 'high', saveBattery: false },
   camera: { sensitivity: 1, invert: false, autoFollow: true },
   controls: {
     bindings: defaultBindings(),

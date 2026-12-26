@@ -29,7 +29,7 @@ it('the skill of a shield is the one of the class that lasts as long, and a new 
     skills: { 'skill.long': gives('skill.long', 10), 'skill.short': gives('skill.short', 4) },
     classes: { 'class.a': ['skill.long', 'skill.short'] },
   };
-  const shield = new Shield(catalog, 'class.a');
+  const shield = new Shield(catalog, { own: () => catalog.classes['class.a']!, friends: [] });
   expect(shield.set({ shield: 40, remainingMs: 10_000 }, 0)).toBe(true);
   expect(shield.at(0)).toMatchObject({ skillId: 'skill.long', totalMs: 10_000 });
   // Worn down: the same one.
@@ -65,4 +65,37 @@ it('the round trip: the middle of the last five, held in 0-300 ms, asked for sel
   expect(line.ms).toBe(300);
   line.reset();
   expect(line.ms).toBe(100);
+});
+
+it('R3: the shield of a changed button, and one that a friend gives', () => {
+  const like = TEST_SKILL_CATALOG.skills['skill.heavy_blow']!;
+  const gives = (id: string, durationS: number) => ({
+    ...like,
+    id,
+    effects: [{ kind: 'shield', power: 20, scaling: 1, stat: 'pdef', durationS } as const],
+  });
+  const catalog: SkillCatalog = {
+    ...TEST_SKILL_CATALOG,
+    skills: {
+      'skill.stance': gives('skill.stance', 6),
+      'skill.brace': gives('skill.brace', 3),
+      'skill.lent': gives('skill.lent', 8),
+      'skill.light': gives('skill.light', 2.3),
+    },
+  };
+  let own = ['skill.stance'];
+  const shield = new Shield(catalog, { own: () => own, friends: ['skill.lent', 'skill.light'] });
+  expect(shield.set({ shield: 40, remainingMs: 6000 }, 0)).toBe(true);
+  expect(shield.at(0).skillId).toBe('skill.stance');
+  shield.clear();
+  // The own ones would have begun long ago, the one of the friend begins now.
+  expect(shield.set({ shield: 90, remainingMs: 8000 }, 10_000)).toBe(true);
+  expect(shield.at(10_000)).toMatchObject({ skillId: 'skill.lent', totalMs: 8000 });
+  shield.clear();
+  expect(shield.set({ shield: 20, remainingMs: 2300 }, 20_000)).toBe(true);
+  expect(shield.at(20_000).skillId).toBe('skill.light');
+  shield.clear();
+  own = ['skill.brace'];
+  expect(shield.set({ shield: 200, remainingMs: 3000 }, 30_000)).toBe(true);
+  expect(shield.at(30_000).skillId).toBe('skill.brace');
 });

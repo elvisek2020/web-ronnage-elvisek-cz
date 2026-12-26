@@ -4,6 +4,7 @@ import {
   AUTO_LOOT_CLIENT_MESSAGE_RATE_LIMITS,
   AUTO_LOOT_CLIENT_MESSAGE_SCHEMAS,
 } from './auto-loot';
+import { BRANCH_CLIENT_MESSAGE_RATE_LIMITS, BRANCH_CLIENT_MESSAGE_SCHEMAS } from './branches';
 import { BlockSchema, CHAT_LIMITS, ChatSchema, GmCommandSchema, ReportPlayerSchema } from './chat';
 import { CHEST_CLIENT_MESSAGE_RATE_LIMITS, CHEST_CLIENT_MESSAGE_SCHEMAS } from './chest';
 import {
@@ -157,6 +158,8 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   // --- R2.4 portals and private fights (portals.ts, encounters.ts; additive in v11) ---
   ...PORTAL_CLIENT_MESSAGE_SCHEMAS,
   ...ENCOUNTER_CLIENT_MESSAGE_SCHEMAS,
+  // --- R3 the answer and its buttons (branches.ts; additive in v11) ---
+  ...BRANCH_CLIENT_MESSAGE_SCHEMAS,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -214,4 +217,6 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   /** R2.4 (portals.ts, encounters.ts). */
   ...PORTAL_CLIENT_MESSAGE_RATE_LIMITS,
   ...ENCOUNTER_CLIENT_MESSAGE_RATE_LIMITS,
+  /** R3 (branches.ts). */
+  ...BRANCH_CLIENT_MESSAGE_RATE_LIMITS,
 } as const satisfies Record<ClientMessageType, number>;

@@ -18,7 +18,7 @@ import {
   type HotbarEntry,
 } from '@ronnage/protocol';
 import { keyOfPlace, pageOfPlace } from '../skills/bar-pages';
-import { classSkillIds, skillOf } from '../skills/catalog';
+import { buttonOf, classSkillIds, type FormOf } from '../skills/catalog';
 import { skillStatsLines, skillTooltipLines, type SkillTextTranslate } from '../skills/skill-text';
 import type { AttackStyle } from './action-bar';
 import { draughtItemId, type ItemBarContext } from './hotbar-item-slot';
@@ -45,7 +45,10 @@ export interface SkillBookDraughtRow {
 }
 
 export interface SkillBookSkillRow {
+  /** The place: what goes on the bar. */
   skillId: string;
+  /** R3: what its button is now, numbers and all; its level is the one of the place. */
+  entry: SkillCatalogEntry;
   nameKey: string;
   icon: SkillIcon;
   levelRequired: number;
@@ -69,6 +72,8 @@ export interface SkillBookState {
   known: readonly string[] | null;
   level: number;
   hotbar: readonly (HotbarEntry | null)[];
+  /** R3: what a button is with the own answer. */
+  formOf?: FormOf;
   /** M4.18: display texts of the keys of attack and sit, null = unbound. */
   keys?: Readonly<Record<HotbarAction, string | null>>;
   /** M4.18: bag and item catalog for the pictures of the draughts. */
@@ -103,12 +108,13 @@ export function skillBookModel(state: SkillBookState): SkillBookModel {
   ];
   const skills: SkillBookSkillRow[] = [];
   for (const skillId of classSkillIds(state.catalog, state.classId)) {
-    const entry = skillOf(state.catalog, skillId);
+    const entry = buttonOf(state.catalog, skillId, state.formOf);
     if (!entry) continue;
     const learned =
       state.known === null ? entry.levelRequired <= state.level : state.known.includes(skillId);
     skills.push({
       skillId,
+      entry,
       nameKey: entry.nameKey,
       icon: entry.icon,
       levelRequired: entry.levelRequired,

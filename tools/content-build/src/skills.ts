@@ -10,6 +10,7 @@
 import {
   HOTBAR_SLOT_BOUNDS,
   type Balance,
+  type BranchesContent,
   encounterSkillsOf,
   type CharacterClass,
   type Encounter,
@@ -18,6 +19,7 @@ import {
 } from '@ronnage/content-schema';
 import { SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
 import { fairWarnMs, FIRST_SKILLS } from '@ronnage/shared';
+import { branchFormsOf } from './branches';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 
@@ -28,6 +30,8 @@ export interface SkillCheckInput {
   balance?: Loaded<Balance> | undefined;
   /** R2.4: their skills are listed by phases; the rest of them is checked in encounters.ts. */
   encounters?: ReadonlyMap<string, Loaded<Encounter>> | undefined;
+  /** R3: the forms of the branches are listed by nobody else (branches.ts). */
+  branches?: Loaded<BranchesContent> | undefined;
   /** Ids of files that failed to load (references to them are not reported again). */
   invalidIds: ReadonlySet<string>;
 }
@@ -98,6 +102,20 @@ function warningProblems(skill: Skill, mob: Mob, balance: Balance | undefined): 
   return [`must warn for at least ${leastMs / 1000} s (cast_time_s ${cast_time_s})`];
 }
 
+/** R3 (docs/milestones/R3.md §4): what looks back at the own blows, clears cooldowns or helps by itself is made for the hands of a player. */
+const isOfBranch = ({ ally, effects, ground }: Skill): boolean =>
+  ally !== undefined ||
+  ground?.friends === true ||
+  effects.some(
+    (effect) =>
+      effect.kind === 'ready' ||
+      effect.kind === 'exposed' ||
+      effect.kind === 'mana' ||
+      (effect.kind === 'shield' && (effect.area ?? effect.holds) !== undefined) ||
+      (effect.kind === 'dot' && effect.on_end !== undefined) ||
+      (effect.kind === 'damage' && (effect.per_absorbed ?? effect.per_rune) !== undefined),
+  );
+
 /**
  * Why a creature may not use a skill (empty = it may): it aims at an enemy and does nothing nobody could see coming. For the
  * skills of a template and those of an encounter alike.
@@ -130,6 +148,7 @@ export function creatureSkillProblems(
   if (skill.effects.some((e) => e.kind === 'damage' && e.jump)) {
     problems.push('must not jump to players who had no warning');
   }
+  problems.push(...(isOfBranch(skill) ? ['has something only a branch of a class has'] : []));
   problems.push(...warningProblems(skill, mob, balance));
   return problems;
 }
@@ -151,9 +170,11 @@ function encounterOnlyProblems({ effects, ground }: Skill): string[] {
 function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
   const { skills, classes, mobs } = input;
   const issues: ContentIssue[] = [];
-  const used = new Set<string>(
-    [...(input.encounters?.values() ?? [])].flatMap(({ value }) => encounterSkillsOf(value)),
-  );
+  const forms = new Set<string>(input.branches ? branchFormsOf(input.branches.value) : []);
+  const used = new Set<string>([
+    ...forms,
+    ...[...(input.encounters?.values() ?? [])].flatMap(({ value }) => encounterSkillsOf(value)),
+  ]);
 
   for (const { value, source } of classes.values()) {
     const seen = new Set<string>();
@@ -224,7 +245,7 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
     }
     if (
       value.ground?.leaves &&
-      [...classes.values()].some((c) => c.value.skills.includes(value.id))
+      (forms.has(value.id) || [...classes.values()].some((c) => c.value.skills.includes(value.id)))
     ) {
       issues.push(
         issueAt(

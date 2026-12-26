@@ -1,0 +1,14 @@
+# R3 (docs/milestones/R3.md §4): Blesk II, in the place of snare_rune. The runes and the lightning once more.
+id: skill.write_again
+name_key: skill.write_again.name
+desc_key: skill.write_again.desc
+icon: spark
+vfx: arcane
+level_required: 20
+mp_cost: 16
+cooldown_s: 60
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - { kind: ready, skills: [skill.frost_rune, skill.hush_rune, skill.lightning] }

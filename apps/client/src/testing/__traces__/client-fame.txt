@@ -214,7 +214,7 @@
 
 === staff that cannot be hurt reads on
 > server super_state {"speed":false,"health":true,"oneHit":false,"speedFactor":1}
-  hud super: on
+  hud super: health
   = windows: -; target: -
 > server combat_events {"tick":2,"events":[{"src":21,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false}]}
   audio.combatEvents(1 events, self 7)

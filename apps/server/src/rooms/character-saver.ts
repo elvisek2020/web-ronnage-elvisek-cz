@@ -2,6 +2,7 @@ import type { CharacterRepository, SaveCharacterResult } from '../characters/typ
 import type { QuestRowKey } from '../characters/quests';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
+import { isAnswerMark, type ProgressMark } from './quest-xp-marks';
 
 /** `ronnage_character_saves_total{trigger}` label values. */
 export type SaveTrigger =
@@ -36,9 +37,10 @@ export interface CharacterSnapshot {
   readonly sp: number;
   /**
    * M6.1 (M6.1.md §7.3 rule 1): the completions whose XP is inside `level`/`xp`/`sp` and not yet marked
-   * in the DB, read in the same synchronous call as those numbers.
+   * in the DB, read in the same synchronous call as those numbers. R3: the answer and its rank travel among them, because a rank
+   * belongs to the `sp` it cost (`QuestXpMarks`).
    */
-  readonly questXp?: readonly QuestRowKey[];
+  readonly questXp?: readonly ProgressMark[];
 }
 
 interface SaveSlot {
@@ -174,11 +176,16 @@ export class CharacterSaver {
     snapshot: CharacterSnapshot,
     leftWorld: boolean,
   ): Promise<SaveCharacterResult | { ok: false; reason: 'error'; error: unknown }> {
+    const { questXp: marks = [], ...numbers } = snapshot;
+    const answered = marks.find(isAnswerMark);
+    const questXp = marks.filter((mark): mark is QuestRowKey => !isAnswerMark(mark));
     try {
       return await this.repository.saveState({
         characterId,
         expectedVersion,
-        ...snapshot,
+        ...numbers,
+        ...(questXp.length > 0 ? { questXp } : {}),
+        ...(answered ? { answered } : {}),
         leftWorld,
       });
     } catch (error) {

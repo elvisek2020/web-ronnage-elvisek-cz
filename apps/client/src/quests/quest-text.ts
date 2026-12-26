@@ -131,11 +131,12 @@ export class QuestWords {
       }
       case 'deliver':
         return t('ui.quests.deliver', { name: this.item(objective.item) });
-      // `visit`, `use`, `event` and `encounter` always have their own words (content-build).
+      // `visit`, `use`, `event`, `encounter` and `answer` always have their own words (content-build).
       case 'visit':
       case 'use':
       case 'event':
       case 'encounter':
+      case 'answer':
         return this.name(taskId);
     }
   }

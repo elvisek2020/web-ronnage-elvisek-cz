@@ -1,0 +1,24 @@
+# R3 (docs/milestones/R3.md §4): Lucerna I, in the place of snare_rune. A place to fight in: a mark falls into it, stay or leave?
+id: skill.light_circle
+name_key: skill.light_circle.name
+desc_key: skill.light_circle.desc
+icon: choir
+vfx: guard
+level_required: 20
+mp_cost: 22
+cooldown_s: 20
+cast_time_s: 1
+range_m: 0
+target: self
+ground:
+  shape: { kind: circle, r: 5 }
+  at: self
+  pulses: 6
+  every_s: 2
+  max_targets: 5
+  friends: true
+effects:
+  # A little longer than from one pulse to the next, so it never has a hole.
+  - { kind: shield, power: 12, scaling: 0.24, stat: matk, duration_s: 2.3 }
+  - { kind: mana, power: 2 }
+  - { kind: heal, power: 0, scaling: 0.04 }

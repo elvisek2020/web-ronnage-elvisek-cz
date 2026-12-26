@@ -34,7 +34,6 @@ import {
   MASSIF_TRAILS,
   quadSlope,
   REGIONS,
-  RIDGES,
   ROWS,
   SOUTH_WAYSTONES,
   STAG_FORD,
@@ -189,15 +188,7 @@ describe('walkability audit: the old land', () => {
     expect(closed.slice(0, 12)).toEqual([]);
   });
 
-  it('keeps ridges, the rim and the walls of the crater closed', () => {
-    for (const ridge of RIDGES) {
-      const across = [ridge.from + 3, (ridge.from + ridge.to) / 2, ridge.to - 3];
-      for (let along = ridge.along[0]; along < ridge.along[1]; along += 0.5) {
-        if (ridge.passes.some(([a, b]) => along > a - 4 && along < b + 4)) continue;
-        const path = across.map((v) => (ridge.axis === 'x' ? open(v, along) : open(along, v)));
-        expect(path.some(Boolean), `${ridge.name} at ${along}`).toBe(false);
-      }
-    }
+  it('keeps the rim and the walls of the crater closed (the ridges are hills now: ./rim-hills.test.ts)', () => {
     for (let k = 0; k < 720; k++) {
       const angle = (k * Math.PI) / 360;
       const [dx, dz] = [Math.cos(angle), Math.sin(angle)];

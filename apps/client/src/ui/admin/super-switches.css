@@ -1,0 +1,153 @@
+/*
+ * The three switches of the staff test mode (ui/admin/super-switches.ts) in `.hud__toprow` (styles/hud-layout.css) after
+ * the sound button. Violet and gold on purpose: no player ever sees it, and staff must not overlook what is on. On is told
+ * by more than the colour: a full picture and a lit bar under it; off is an outline on the iron of the other buttons.
+ *
+ * With them the row is wider than the 204 px the compass leaves free (styles/nav.css). In this order something gives way:
+ * the words „Herní nabídka“, then the width of the compass, and at last the switches get a line of their own. The numbers
+ * are local px (`--hud-width`); for a player nothing of it is there.
+ */
+
+.screen--world:has(.super-switches:not([hidden])) {
+  --switch: 34px;
+  --switches-w: calc(3 * var(--switch) + 6px);
+  /* Right edge of the row with the menu as a picture (44 px); its words make it 180 px. */
+  --row-short: calc(
+    12px + var(--window-buttons, 0px) + 44px + 6px + var(--switch) + 6px + var(--switches-w)
+  );
+  /* 1 = the words still fit beside a compass of its full width. */
+  --menu-wide: clamp(
+    0px,
+    calc((var(--hud-width, 100vw) - 2 * (var(--row-short) + 136px + 8px) - 360px) * 1000),
+    1px
+  );
+  /* 1 = not even beside the narrowest compass (160 px): a line of their own. */
+  --switches-under: clamp(
+    0px,
+    calc((2 * (var(--row-short) + 8px) + 160px - var(--hud-width, 100vw)) * 1000),
+    1px
+  );
+  --compass-w: max(
+    160px,
+    min(
+      360px,
+      60vw,
+      calc(var(--hud-width, 100vw) - 416px),
+      calc(var(--hud-width, 100vw) - 2 * (var(--row-short) + 8px) + var(--switches-under) * 100000)
+    )
+  );
+  --topleft-bottom: calc(184px + var(--switches-under) * 40);
+}
+
+.screen--world[data-status-box='off']:has(.super-switches:not([hidden])) {
+  --topleft-bottom: calc(58px + var(--switches-under) * 40);
+}
+
+.screen--world:has(.super-switches:not([hidden])) .hud__toprow {
+  flex-wrap: wrap;
+  /* Only what is too narrow for all of them wraps. */
+  max-width: calc(var(--row-short) - var(--switches-w) + 100000 * (1px - var(--switches-under)));
+  height: calc(var(--switch) + var(--switches-under) * 40);
+}
+
+.super-switches {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  height: var(--switch);
+}
+
+.super-switches[hidden] {
+  display: none;
+}
+
+.super-switches > .super-switch {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--switch);
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--hud-line);
+  color: #a99bc0;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.super-switch > * {
+  width: 18px;
+  height: 18px;
+  /* The picture is not the target of the press. */
+  pointer-events: none;
+}
+
+.super-switch[aria-pressed='true'] {
+  border-color: #e3bd62;
+  background: linear-gradient(180deg, #7441a8, #43246b);
+  color: #ffe9b0;
+  box-shadow: inset 0 0 8px rgb(255 224 150 / 30%);
+}
+
+.super-switch[aria-pressed='true'] > * {
+  fill: currentcolor;
+  translate: 0 -2px;
+}
+
+/* The lit bar. */
+.super-switch[aria-pressed='true']::after {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  left: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ffe08a;
+  box-shadow: 0 0 5px rgb(255 224 138 / 90%);
+  content: '';
+}
+
+.super-switch[aria-disabled='true'] {
+  cursor: progress;
+}
+
+.super-switch[aria-disabled='true'] > * {
+  opacity: 0.55;
+}
+
+/* Not for fingers: Safari keeps the last tapped button hovered, and one just switched off would keep the gold of „on“. */
+html:not(.is-touch) .super-switch:hover {
+  border-color: var(--hud-accent);
+  color: #ffe9b0;
+}
+
+.super-switch:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+/* --- fingers ------------------------------------------------------------------------------------------------ */
+
+html.is-touch .screen--world:has(.super-switches:not([hidden])) {
+  --switch: var(--tap);
+  --topleft-bottom: calc(194px + var(--switches-under) * 50);
+}
+
+html.is-touch .screen--world[data-status-box='off']:has(.super-switches:not([hidden])) {
+  --topleft-bottom: calc(68px + var(--switches-under) * 50);
+}
+
+html.is-touch .screen--world:has(.super-switches:not([hidden])) .hud__toprow {
+  height: calc(var(--switch) + var(--switches-under) * 50);
+}
+
+html.is-touch .super-switch > * {
+  width: 22px;
+  height: 22px;
+}
+
+html.is-touch .super-switch:active {
+  border-color: #ffe9ad;
+  box-shadow: 0 0 0 2px #ffe9ad;
+}

@@ -1138,7 +1138,7 @@
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self ui.cast.target_casting(skill.spark_rune.name) ui.cast.remaining(4.8) ui.buffs.remaining_s(60)
   hud run: ui.run.locked
   hud attack and sit: attack sit
-  hud super: on
+  hud super: speed health
   = windows: -; target: 22
 > look at the bar
   bar: 1: skill.heavy_blow approach | 2: skill.spark_rune | 3: skill.iron_skin cooldown | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
@@ -1165,7 +1165,7 @@
   hud status: ui.disconnected Trace ui.status_box.level(5) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
   hud run: -
   hud attack and sit: -
-  hud super: -
+  hud super: off
   = windows: -; target: -
 > look at the bar
   bar: 1: skill.heavy_blow off | 2: skill.spark_rune off | 3: skill.iron_skin | 4: skill.ward_rune | 5: ui.action_bar.slot_empty off | 6: ui.action_bar.slot_empty off | 7: ui.draught.healing x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off

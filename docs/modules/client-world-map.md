@@ -60,7 +60,7 @@ na pixel:
    břehu, inkoustový břeh; v pásu 3,5 m kolem břehu rozhoduje o vodě a souši rozmazaná znaménková
    vzdálenost, břeh je proto hladká křivka;
 3. výška: zesvětlení vysoko položené země, stínování reliéfu (světlo od severozápadu, převýšení
-   ×2,4), vrstevnice po 5 m (zesílené po 25 m, ne na útesech);
+   ×2,4, v celé zóně stejně měkké: `RELIEF_SHARE`, `DARKEST_SHADE`), vrstevnice po 5 m (zesílené po 25 m, ne na útesech);
 4. akvarelové ztmavení na hranicích povrchů, žhavé žíly na `ember`, prkna na mostech a lávkách;
 5. koruny stromů s vrženým stínem: les hustě (řídké luhy pobřeží podle `grove` svého presetu, mýtiny
    vůbec), ostatní povrchy podle podílu stromů v presetu rozptylu daného kraje (`presetFor` z `@ronnage/shared`; přesné pozice stromů atlas nepotřebuje);
@@ -108,8 +108,7 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   Kreslí se na vlastní plátno a hrany se z něj vymažou. Vrcholy okolních hor mají 32 % síly, k rámu řídnou a liší se velikostí.
 - **Moře vedle zálivu (M6.3, `drawOuterSea`, `outerCoast`):** pobřeží pokračuje kolem mysů až k rámu stejnou vodou; je to jen kresba.
   M6.4: navazuje na výšku, ve které břeh opouští list (`openSeaOf().shore`), a kreslí se pod ním, takže přechod je plynulý.
-- **Jih v celé šířce (M6.4):** uzavřené pláty vedle Kotvína zmizely (`closedLandOf` na této mapě vrací null), vrchy na rozhraní mají měkčí
-  stíny než masiv (`SOFT_HILLS_Z`), pánve barvu své solanky (`brineAge`), vrak a kruh se dokreslí až po objevení jako jiná skrytá místa.
+- **Jih v celé šířce (M6.4):** uzavřené pláty vedle Kotvína zmizely (`closedLandOf` na této mapě vrací null), vrchy mají měkké stíny (od ADR 0094 celá zóna), pánve barvu své solanky (`brineAge`), vrak a kruh se dokreslí až po objevení jako jiná skrytá místa.
 - **Jméno zůstává na souši (M6.3, `insideSheet`):** kraj ani osada nepřesahuje přes hranu listu, jméno se posune dovnitř.
 - **Nabíjení kamenů (M6.3, `setTravelRest`):** řádek „Cestovat: …“ i klik do mapy čekají stejně jako panel kamene: sekundy, tenký
   proužek a důvod. Jediný zdroj odpočtu je `TravelModel.rest` ([client-travel.md](client-travel.md)).

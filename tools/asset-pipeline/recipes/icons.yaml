@@ -333,6 +333,16 @@ assets:
       type: existing
       sources:
         - add-i/brine_crystal.png
+  asset.icon_item_candle_of_second_thoughts:
+    file: game/icons/item/candle_of_second_thoughts.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3-item/candle_of_second_thoughts.png
   asset.icon_item_chalk_rune_focus:
     file: game/icons/item/chalk_rune_focus.webp
     kind: texture
@@ -1003,6 +1013,16 @@ assets:
       type: existing
       sources:
         - items/mana_tonic.png
+  asset.icon_item_ninth_voice_focus:
+    file: game/icons/item/ninth_voice_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - fb26/ninth_voice_focus.png
   asset.icon_item_ninth_voice_mace:
     file: game/icons/item/ninth_voice_mace.webp
     kind: texture
@@ -1013,6 +1033,16 @@ assets:
       type: existing
       sources:
         - items2/ninth_voice_mace.png
+  asset.icon_item_ninth_voice_shield:
+    file: game/icons/item/ninth_voice_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - fb26/ninth_voice_shield.png
   asset.icon_item_ninth_voice_staff:
     file: game/icons/item/ninth_voice_staff.webp
     kind: texture
@@ -1403,6 +1433,16 @@ assets:
       type: existing
       sources:
         - items/worn_boots.png
+  asset.icon_skill_all_in:
+    file: game/icons/skill/all_in.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/all_in.png
   asset.icon_skill_attack_cast:
     file: game/icons/skill/attack_cast.webp
     kind: texture
@@ -1433,6 +1473,16 @@ assets:
       type: existing
       sources:
         - skills/battle_cry.png
+  asset.icon_skill_brace:
+    file: game/icons/skill/brace.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/brace.png
   asset.icon_skill_chain_spark:
     file: game/icons/skill/chain_spark.webp
     kind: texture
@@ -1453,6 +1503,16 @@ assets:
       type: existing
       sources:
         - icons/charge.png
+  asset.icon_skill_come_here:
+    file: game/icons/skill/come_here.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/come_here.png
   asset.icon_skill_finisher:
     file: game/icons/skill/finisher.webp
     kind: texture
@@ -1483,6 +1543,16 @@ assets:
       type: existing
       sources:
         - skills/frost_rune.png
+  asset.icon_skill_give_back:
+    file: game/icons/skill/give_back.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/give_back.png
   asset.icon_skill_hamstring:
     file: game/icons/skill/hamstring.webp
     kind: texture
@@ -1523,6 +1593,36 @@ assets:
       type: existing
       sources:
         - skills/iron_skin.png
+  asset.icon_skill_lend_light:
+    file: game/icons/skill/lend_light.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/lend_light.png
+  asset.icon_skill_light_circle:
+    file: game/icons/skill/light_circle.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/light_circle.png
+  asset.icon_skill_lightning:
+    file: game/icons/skill/lightning.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/lightning.png
   asset.icon_skill_mending_rune:
     file: game/icons/skill/mending_rune.webp
     kind: texture
@@ -1533,6 +1633,16 @@ assets:
       type: existing
       sources:
         - skills/mending_rune.png
+  asset.icon_skill_open_wound:
+    file: game/icons/skill/open_wound.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/open_wound.png
   asset.icon_skill_rune_burst:
     file: game/icons/skill/rune_burst.webp
     kind: texture
@@ -1643,6 +1753,16 @@ assets:
       type: existing
       sources:
         - r2/sweep.png
+  asset.icon_skill_thrown_shield:
+    file: game/icons/skill/thrown_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/thrown_shield.png
   asset.icon_skill_venom_bite:
     file: game/icons/skill/venom_bite.webp
     kind: texture
@@ -1653,6 +1773,16 @@ assets:
       type: existing
       sources:
         - skills/venom_bite.png
+  asset.icon_skill_ward_all:
+    file: game/icons/skill/ward_all.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/ward_all.png
   asset.icon_skill_ward_rune:
     file: game/icons/skill/ward_rune.webp
     kind: texture
@@ -1683,6 +1813,16 @@ assets:
       type: existing
       sources:
         - skills/weaver_web.png
+  asset.icon_skill_write_again:
+    file: game/icons/skill/write_again.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r3/write_again.png
   asset.icon_ui_bell:
     file: game/icons/ui/bell.webp
     kind: texture

@@ -57,8 +57,14 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     const raiders = Object.keys(content.mobs).filter((id) => id.startsWith('mob.raid_'));
     expect(raiders).toHaveLength(4);
     expect([...world.creaturePeople].sort()).toEqual(
-      // R2.4: and the guardian of the fire, who is everybody's own.
-      [...band.map(({ id }) => id), ...raiders, 'mob.kept_flame'].sort(),
+      // R2.4: and the guardian of the fire, who is everybody's own. R3: so are the two shadows.
+      [
+        ...band.map(({ id }) => id),
+        ...raiders,
+        'mob.kept_flame',
+        'mob.shadow_goes',
+        'mob.shadow_stays',
+      ].sort(),
     );
     const camps = zone.spawns.filter(({ mob }) => world.creaturePeople.has(mob));
     expect(camps).toHaveLength(20);
@@ -136,6 +142,8 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     const part = { id: 'a', kind: 'event', event: 'event.test', outcome: 'any' } as const;
     // R2.4: nor a fight on the top of Černá Hláska.
     const alone = { id: 'a', kind: 'encounter', encounter: 'encounter.test' } as const;
+    // R3: nor has it an answer.
+    const answer = { id: 'a', kind: 'answer' } as const;
     const place = { center: { x: 400, z: 300 }, radius: 20 };
     const asked = {
       ...content,
@@ -144,6 +152,7 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
         quests: [
           ...quests.quests,
           { ...quest!, id: 'quest.test_event' as const, stages: [{ objectives: [part] }] },
+          { ...quest!, id: 'quest.test_answer' as const, stages: [{ objectives: [answer] }] },
           { ...quest!, id: 'quest.test_event_alone' as const, stages: [{ objectives: [alone] }] },
         ],
         boards: [

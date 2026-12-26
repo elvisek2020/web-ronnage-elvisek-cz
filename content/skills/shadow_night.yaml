@@ -1,0 +1,18 @@
+# R3 (docs/milestones/R3.md §5): mark of a second shadow: everything is dark but one lit circle near the player.
+id: skill.shadow_night
+name_key: skill.shadow_night.name
+desc_key: skill.shadow_night.desc
+icon: smoke
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3.4
+range_m: 40
+target: enemy
+ground:
+  shape: { kind: ring, inner: 4, r: 36 }
+  at: near
+  near_m: 9
+effects:
+  - { kind: damage, school: magic, power: 0, scaling: 0, hp_share: 0.33 }

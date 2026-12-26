@@ -369,6 +369,8 @@ export function buildRingArrays(
       const x = ex + dx * d;
       const z = ez + dz * d;
       let y = ringHeight(x, z, d * slant, rim, dx, dz, calm);
+      // Under the land it starts from: where the rim is thin, it is far lower here than at the edge.
+      if (d < 0) y = Math.min(y, rimHeightAt(x, z) - 1.5);
       const natural = y;
       for (const cliff of cliffs) {
         if (d <= 0) continue;

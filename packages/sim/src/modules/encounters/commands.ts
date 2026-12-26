@@ -2,6 +2,7 @@ import { ENCOUNTER_LIMITS, type Encounter } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { CommandHandler, CommandResult, EntityId, SimContext } from '../../core';
 import { letGoOf } from '../ai';
+import { lendForTrial } from '../branches';
 import { stopAutoAttack } from '../combat';
 import { isBot, Player, Private } from '../presence';
 import { isSitting } from '../rest';
@@ -63,6 +64,8 @@ function begin(ctx: SimContext, fighter: EntityId, encounter: Encounter): boolea
     result: null,
     endedMs: null,
   });
+  // R3: from the first word on, so the button can be looked at before anybody strikes.
+  if (encounter.lends !== undefined) lendForTrial(ctx, fighter, encounter.lends);
   bus.emit('encounters.started', { entity: fighter, mob, encounterId: encounter.id });
   return true;
 }

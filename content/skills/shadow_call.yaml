@@ -1,0 +1,15 @@
+# R3 (docs/milestones/R3.md §5): gold cast of mob.shadow_stays: heals it 6 % of 3 400 unless somebody breaks it.
+id: skill.shadow_call
+name_key: skill.shadow_call.name
+desc_key: skill.shadow_call.desc
+icon: second_wind
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 0
+cast_time_s: 3
+range_m: 40
+target: enemy
+interruptible: true
+effects:
+  - { kind: heal, on: self, power: 204, scaling: 0 }

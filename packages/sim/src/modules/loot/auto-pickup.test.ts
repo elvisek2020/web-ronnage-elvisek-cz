@@ -24,6 +24,7 @@ import {
   type M5ContentOptions,
   type M5World,
 } from '../../testing/inventory-fixture';
+import { branchesModule } from '../branches';
 import { AutoAttack, COMBAT_COMMANDS } from '../combat';
 import { effectsModule } from '../effects';
 import {
@@ -431,6 +432,7 @@ describe('automatic pickup', () => {
         gmModule,
         hazardsModule,
         marksModule,
+        branchesModule,
         skillsModule,
         restModule,
       ],

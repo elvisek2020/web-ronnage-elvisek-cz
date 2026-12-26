@@ -29,6 +29,7 @@ import { bakedNpcGuide, npcsOfZone, placed } from '../../npc/npc-guide';
 import type { WalkerSource } from '../../npc/walkers';
 import type { ClientSettings, InterfaceSettings, SettingsStore } from '../../settings';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
+import { isFrameDue } from '../../util/frame-pace';
 import {
   createWorldAtlas,
   NO_MAP_RIGHTS,
@@ -615,7 +616,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
   const loop = (time: number) => {
     rafId = null;
     if (destroyed) return;
-    frame(time);
+    if (isFrameDue(time)) frame(time);
     schedule();
   };
 

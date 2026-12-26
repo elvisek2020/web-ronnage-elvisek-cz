@@ -30,12 +30,15 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * a trunk where the herd at its foot had lived (it moved 14 m, `SCATTER_THIN_CIRCLES`). `ground`: 1 011 m² of ash and paving instead of rock.
  * `heights`: the plateau is even within 21 m, its crags begin over the next 4 m. Biomes unchanged. Everything else cell by cell as before:
  * ./watch-top.test.ts closes the top again and gets the hashes of R2.3.
+ * After 20261226.1030 (./rim-hills.ts, ADR 0094): hills instead of the three straight ridges round the valley and before the dark wood, bays
+ * in the northern, western and eastern rim, two massifs without corners, the edge of the dark wood in tongues. `ground`, `blocked` and `heights` only inside `CHANGED_LAND`, with
+ * 34 000 m² more open ground and none closed but under a few trunks; ./rim-hills.test.ts holds every other cell of the zone to that release. Biomes unchanged.
  */
 const NORTH_SHA256 = {
-  ground: '2c90743d9372128166dc436ed5d7d933242942b562471d3efd71333c550e9855',
+  ground: 'fb9362c78d83773d76f98a09d22fd8b533134e2cc340614d61dc6e14e362c03f',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '633165dc833e8aa1d2b271a490aeb59b48dac52ca93d09ea58527480027e751b',
-  heights: '57f6ebd7d82f0c3bc9242df9fde02c385f1ba1e7120b1c9bc0254cb9bb0eab0e',
+  blocked: '394d626ad877542ff62ce4e26eaccea43a188ef85b9d6beaf46a3e8f04b77041',
+  heights: 'bdb9792585c995aef08f31a5478524b0cb0f103602deff1ec9bd6d85bd847f1b',
 } as const;
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');

@@ -1,0 +1,298 @@
+=== an answer lent by staff, another one, given back
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.heavy_blow off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":1,"by":"staff"}}
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold flash | 2: skill.heavy_blow off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> key Digit1 (the first button, a skill on an enemy without the answer)
+  send skill_use {"skillId":"skill.heavy_blow"}
+  = windows: -; target: -
+> key KeyK (the skill book)
+  hud buttons: skills
+  = windows: skills; target: -
+> look at the skill book
+  reads: skill.hold.name ui.skills.level_required(1) ui.skills.mp_cost(0) ui.skills.cooldown(6) ui.skills.instant ui.skills.target_self skill.heavy_blow.desc ui.skills.on_slots(1) ui.skills.add_to_bar skill.heavy_blow.name ui.skills.level_required(1) ui.skills.mp_cost(6) ui.skills.cooldown(6) ui.skills.instant ui.skills.range(18) ui.skills.target_enemy skill.heavy_blow.desc ui.skills.on_slots(2) ui.skills.add_to_bar skill.iron_skin.name ui.skills.level_required(1) ui.skills.mp_cost(8) ui.skills.cooldown(20) ui.skills.instant ui.skills.target_self skill.iron_skin.desc ui.skills.on_slots(3) ui.skills.add_to_bar skill.ward_rune.name ui.skills.level_required(1) ui.skills.mp_cost(10) ui.skills.cooldown(20) ui.skills.instant ui.skills.range(18) ui.skills.target_ally skill.ward_rune.desc ui.skills.on_slots(4) ui.skills.add_to_bar
+  = windows: skills; target: -
+> key KeyK (the skill book)
+  hud buttons: -
+  = windows: -; target: -
+> 1100 ms pass (the light is over)
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold | 2: skill.heavy_blow off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"go","rank":2,"by":"staff"}}
+  = windows: -; target: -
+> server branch_state {"answer":null,"rank":0}
+  = windows: -; target: -
+> server branch_rejected {"action":"learn","reason":"no_sp","i18nKey":"error.branch_no_sp"}
+  notice error.branch_no_sp
+  hud toast: error.branch_no_sp
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.heavy_blow off | 3: skill.iron_skin flash | 4: skill.ward_rune flash | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> server branch_state {"answer":"stay","rank":1,"again":true}
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold | 2: skill.heavy_blow off | 3: skill.iron_skin flash | 4: skill.ward_rune flash | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* resize storage unhandledrejection wheel wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 6, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -
+
+=== the moment of a shield that holds a mark
+> server stats {"level":5,"attributes":{"str":11,"dex":12,"con":13,"int":14,"wis":15,"will":16},"maxHp":100,"maxMp":50,"patk":21,"pdef":22,"matk":23,"mdef":24,"atkSpeed":1.25,"critChance":0.05,"attackRange":2}
+  = windows: -; target: -
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":1,"by":"staff"}}
+  = windows: -; target: -
+> server ground_mark {"id":501,"source":21,"skillId":"skill.stomp","side":"mob","heading":0,"shape":{"kind":"circle","r":5},"x":30,"z":40,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.stomp", "lay", {x:30,z:40})
+  = windows: -; target: -
+> 300 ms pass
+  hud its moment: skill.hold
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold calls flash | 2: skill.heavy_blow off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> server ground_mark {"id":502,"source":21,"skillId":"skill.breath","side":"mob","heading":0,"shape":{"kind":"circle","r":5},"x":30,"z":40,"remainingMs":2000,"totalMs":2000}
+  audio.skillSound("skill.breath", "lay", {x:30,z:40})
+  = windows: -; target: -
+> 300 ms pass (together with this one it would be too much)
+  hud its moment: -
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold flash | 2: skill.heavy_blow off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> server ground_mark_end {"id":502,"result":"cancelled"}
+  = windows: -; target: -
+> key Digit1 (the shield)
+  send skill_use {"skillId":"skill.heavy_blow"}
+  = windows: -; target: -
+> server: it holds
+  audio.skillSound("skill.hold", "gain", null)
+  world.showEffects({entity:7,list:[{skillId:"skill.hold",kind:"buff",remainingMs:3000,totalMs:3000}]})
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold cooldown flash | 2: skill.heavy_blow gcd off | 3: skill.iron_skin gcd | 4: skill.ward_rune gcd | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) +30 ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> 1000 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> server cooldowns {"gcdMs":0,"gcdTotalMs":0,"entries":[]}
+  hud its moment: skill.hold
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold calls flash | 2: skill.heavy_blow off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) +30 ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+> 1100 ms pass (ready again before its time: the light is over)
+  hud area: -
+  hud its moment: -
+  = windows: -; target: -
+> look at the bar
+  bar: 1: skill.hold | 2: skill.heavy_blow off | 3: skill.iron_skin | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) +30 ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: -
+
+=== points for the runes, and a walk to the enemy
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"go","rank":1,"by":"staff"}}
+  = windows: -; target: -
+> right click a creature
+  send target {"entityId":21}
+  world.setTarget(21)
+  hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100)
+  = windows: -; target: 21
+> 200 ms pass
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow | 2: skill.heavy_blow | 3: skill.bolt flash points 0 | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> server combat_events {"tick":10,"events":[{"src":7,"dst":21,"dmg":9,"crit":false,"miss":false,"killed":false,"skill":"skill.spark_rune"}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:9,crit:false,miss:false,killed:false,skill:"skill.spark_rune"}])
+  world.showSwing(7, 21, false)
+  world.showSkillImpact(21, "physical")
+  world.showFloatingText(21, "9", "damage")
+  = windows: -; target: 21
+> 200 ms pass
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow | 2: skill.heavy_blow | 3: skill.bolt flash points 1 | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> server combat_events {"tick":10,"events":[{"src":7,"dst":21,"dmg":9,"crit":false,"miss":false,"killed":false,"skill":"skill.frost_rune"}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:9,crit:false,miss:false,killed:false,skill:"skill.frost_rune"}])
+  world.showSwing(7, 21, false)
+  world.showSkillImpact(21, "physical")
+  world.showFloatingText(21, "9", "damage")
+  = windows: -; target: 21
+> 200 ms pass
+  hud its moment: skill.bolt
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow | 2: skill.heavy_blow | 3: skill.bolt calls flash points 2 | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> key Digit3 (the blow that counts them)
+  send skill_use {"skillId":"skill.iron_skin","targetId":21,"seq":1}
+  = windows: -; target: 21
+> server skill_approach {"approach":{"skillId":"skill.iron_skin","targetId":21,"seq":1}}
+  world.expectPath(1)
+  = windows: -; target: 21
+> 200 ms pass
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow | 2: skill.heavy_blow | 3: skill.bolt approach calls flash points 2 | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.skill_approach.bar(skill.bolt.name)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> server skill_approach {"approach":null}
+  = windows: -; target: 21
+> server cast {"skillId":"skill.bolt","targetId":21,"castMs":1000}
+  = windows: -; target: 21
+> 200 ms pass
+  http PUT /api/settings tracking
+  hud its moment: -
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow off | 2: skill.heavy_blow off | 3: skill.bolt points 2 | 4: skill.ward_rune off | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: ui.cast.casting(skill.bolt.name) ui.cast.remaining(0.8)
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+> 800 ms pass
+  = windows: -; target: 21
+> server cast_end {"skillId":"skill.bolt","result":"completed"}
+  = windows: -; target: 21
+> server combat_events {"tick":10,"events":[{"src":7,"dst":21,"dmg":9,"crit":false,"miss":false,"killed":false,"skill":"skill.bolt"}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:7,dst:21,dmg:9,crit:false,miss:false,killed:false,skill:"skill.bolt"}])
+  world.showSwing(7, 21, false)
+  world.showSkillImpact(21, "physical")
+  world.showFloatingText(21, "9", "damage")
+  = windows: -; target: 21
+> 200 ms pass
+  = windows: -; target: 21
+> look at the bar
+  bar: 1: skill.heavy_blow | 2: skill.heavy_blow | 3: skill.bolt points 0 | 4: skill.ward_rune | 5: item.draught x3 | 6: ui.draught.healing x3 | 7: ui.action_bar.slot_empty x0 off | 8: ui.action_bar.slot_empty off | 9: ui.action_bar.slot_empty off | 0: ui.action_bar.slot_empty off
+  numbers: ui.combat.bar_value(90,100) ui.hud_level.short 5 ui.combat.bar_value(40,50)
+  cast: -
+  buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
+  = windows: -; target: 21
+
+=== the button under the thumb
+> look at the thumb
+  reads: -
+  = windows: -; target: -
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":2,"by":"staff"}}
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.hold.name
+  = windows: -; target: -
+> look at the thumb
+  reads: skill.hold.name
+  = windows: -; target: -
+> press touch-answer
+  audio.ui("click")
+  send skill_use {"skillId":"skill.heavy_blow"}
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"go","rank":1,"by":"staff"}}
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.bolt.name
+  = windows: -; target: -
+> look at the thumb
+  reads: skill.bolt.name
+  = windows: -; target: -
+> press touch-answer
+  audio.ui("click")
+  notice error.skill_no_target
+  hud toast: error.skill_no_target
+  = windows: -; target: -
+> key F10 (the panel of staff)
+  send gm_command {"cmd":"who"}
+  the key is taken
+  = windows: panel ui.admin.title; target: -
+> 1000 ms pass
+  send gm_command {"cmd":"bug_reports_list","status":"new","limit":25}
+  http PUT /api/settings tracking
+  = windows: panel ui.admin.title; target: -
+> press admin-answer-stay-2
+  audio.ui("click")
+  = windows: panel ui.admin.title; target: -
+> server gm_result {"cmd":"answer","ok":true,"i18nKey":"ui.gm.result.answer_lent","params":{"answer":"stay","rank":2}}
+  = windows: panel ui.admin.title; target: -
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":2,"by":"staff"}}
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target, skill.hold.name
+  = windows: panel ui.admin.title; target: -
+> look at the card
+  reads: ui.branch.staff.title ui.branch.staff.intro ui.branch.staff.lent(branch.stay.name,2) ui.branch.staff.back branch.stay.name ui.branch.stay skill.hold.name · skill.battle_cry.name I II branch.go.name ui.branch.go skill.bolt.name · skill.second_wind.name I II
+  chosen: II
+  = windows: panel ui.admin.title; target: -
+> 1000 ms pass
+  send gm_command {"cmd":"answer","answer":"stay","rank":2}
+  = windows: panel ui.admin.title; target: -
+> press admin-answer-back
+  audio.ui("click")
+  send gm_command {"cmd":"answer","answer":null,"rank":1}
+  = windows: panel ui.admin.title; target: -
+> server branch_state {"answer":null,"rank":0}
+  hud under the right thumb: ui.basics.attack, ui.touch.next_target
+  = windows: panel ui.admin.title; target: -
+> look at the card
+  reads: ui.branch.staff.title ui.branch.staff.intro ui.branch.staff.none ui.branch.staff.back branch.stay.name ui.branch.stay skill.hold.name · skill.battle_cry.name I II branch.go.name ui.branch.go skill.bolt.name · skill.second_wind.name I II
+  = windows: panel ui.admin.title; target: -
+> look at the thumb
+  reads: -
+  = windows: panel ui.admin.title; target: -
+> listeners and timers of the page
+  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* pointerup* resize storage unhandledrejection wheel wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
+  timers: 6, frames: 2
+  listeners of the sound: 1
+  = windows: panel ui.admin.title; target: -

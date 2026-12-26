@@ -110,7 +110,8 @@ Po `ai.think` (10) a před `locomotion.unlock`. Pořadí kroku: (1) `announced` 
   každého útočníka. Silné postavy porazí vlče jednou ranou a začátečník by se jinak k podílu nedostal.
 - M4.16 `contribution.support_points` (nepovinné, 8): navíc za první dovednost `ally` na **jiného** hráče,
   který už body má, jednou za pomocníka, příjemce a vlnu (`skills.used`). Léčitel silné skupiny, která
-  neztrácí zdraví, tak taky přispívá.
+  neztrácí zdraví, tak taky přispívá. R3: totéž dá štít, runa nebo světlo větve každému, koho kolem sebe dosáhne (`skills.helped`), se stejným klíčem, takže
+  víc pulzů ani dvě různé dovednosti jednoho přítele nezaplatí dvakrát. Slib hlídky (není z větve) body nedává jako dosud.
 - Body se počítají jen ve fázi `running`; po odchodu hráče zůstávají (podle `characterId`).
 - `contributionOf` / `contributionsOf`: body zaokrouhlené dolů, podíl = body / součet všech,
   `eligible` = body ≥ min(`reward.threshold_cap`, max(1, součet × `reward.min_share`)). `threshold_cap`

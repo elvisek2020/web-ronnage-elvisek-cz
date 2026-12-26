@@ -7,18 +7,21 @@ import {
   lifeCommand,
   lifeDraftOf,
   lifeOffCommand,
-  lifeStateText,
   LOAD_MINUTES,
   loadCommand,
-  movingText,
+  MOST_PRESETS,
   nothingForBeginners,
-  onTheWay,
+  nowText,
   REPORT_COLUMNS,
   reportCells,
   reportText,
   reportVerdict,
   sameLife,
+  seatsOf,
   serviceText,
+  steppedCount,
+  storyOf,
+  whenWhereText,
 } from './admin-bots';
 import { gmBots, gmReport, loadStep, RUNNING } from './bots-fixture';
 
@@ -106,28 +109,77 @@ describe('the wish „Oživení“', () => {
     expect(nothingForBeginners(status, ['marsh'])).toBe(true);
   });
 
-  it('says what it does now', () => {
-    const of = (over: Parameters<typeof gmBots>[0]) => lifeStateText(gmBots(over)).key;
-    expect(of({})).toBe('ui.admin.bots.life_off');
-    expect(of({ life: LIFE })).toBe('ui.admin.bots.life_on');
-    expect(of({ life: { ...LIFE, awake: false } })).toBe('ui.admin.bots.life_asleep');
-    expect(of({ life: LIFE, load: RUNNING })).toBe('ui.admin.bots.life_covered');
+  it('one more, one less, and what is offered as one tap', () => {
+    expect([steppedCount('30', 1), steppedCount('30', -1)]).toEqual(['31', '29']);
+    expect([steppedCount('50', 1), steppedCount('1', -1)]).toEqual(['50', '1']);
+    expect([steppedCount('', 1), steppedCount('x', -1)]).toEqual(['1', '50']);
+    const draft = lifeDraftOf(gmBots());
+    for (const most of MOST_PRESETS) {
+      expect(lifeCommand({ ...draft, count: String(most) }, gmBots(), true).ok).toBe(true);
+    }
+  });
+
+  it('„Kdy a kde“ says folded what is set', () => {
+    const draft = lifeDraftOf(gmBots({ life: LIFE }));
+    const at = 'ui.admin.bots';
+    expect(whenWhereText(draft, t, ['Louka'])).toBe(
+      `${at}.when_hours(9|22) · Louka · ${at}.when_end`,
+    );
+    expect(whenWhereText({ ...draft, allDay: true, end: null }, t, [])).toBe(
+      `${at}.hours_all · ${at}.regions_all · ${at}.when_no_end`,
+    );
   });
 });
 
-it('says that the bots come one by one, and counts those who still have to', () => {
-  const coming = gmBots({ wanted: 25, online: 20, moving: { to: 'in', etaMs: 112_500 } });
-  expect(movingText(coming)).toEqual({
-    key: 'ui.admin.bots.life_moving_in',
-    params: { minutes: 2 },
+describe('what is happening now', () => {
+  const at = 'ui.admin.bots.story_';
+  const full = { ...LIFE, count: 30 };
+  const of = (over: Parameters<typeof gmBots>[0]) =>
+    storyOf(gmBots({ life: full, people: 3, wanted: 27, online: 27, ...over })).map(
+      ({ key, params }) => key.replace(at, '') + (params ? JSON.stringify(params) : ''),
+    );
+
+  it('people and bots in one sentence', () => {
+    expect(nowText(gmBots({ people: 3, online: 27 }))).toEqual({
+      key: 'ui.admin.bots.now',
+      params: { people: 3, bots: 27 },
+    });
   });
-  expect(onTheWay(coming)).toBe(5);
-  const leaving = gmBots({ wanted: 5, online: 20, moving: { to: 'out', etaMs: 240_000 } });
-  expect(movingText(leaving)?.key).toBe('ui.admin.bots.life_moving_out');
-  expect(onTheWay(leaving)).toBe(0);
-  // A load test: only those at the door.
-  expect(onTheWay(gmBots({ wanted: 50, online: 20, joining: 6 }))).toBe(6);
-  expect(movingText(gmBots())).toBeNull();
+
+  it('says why the number is as it is', () => {
+    expect(of({})).toEqual(['full']);
+    expect(of({ online: 20, moving: { to: 'in', etaMs: 157_500 } })).toEqual(['in{"minutes":3}']);
+    expect(of({ online: 28, moving: { to: 'out', etaMs: 22_500 } })).toEqual(['out{"minutes":1}']);
+    expect(of({ people: 2, kept: 1 })).toEqual(['kept{"count":1}']);
+    expect(of({ people: 31, wanted: 0, online: 0 })).toEqual(['only_people']);
+    expect(of({ life: { ...full, on: false }, wanted: 0, online: 0 })).toEqual(['off']);
+    const asleep = { ...full, awake: false };
+    expect(of({ life: asleep, wanted: 0, online: 0 })).toEqual(['asleep{"from":9,"to":22}']);
+    expect(of({ load: RUNNING })).toEqual(['test_over_life']);
+    expect(of({ load: RUNNING, life: { ...full, on: false } })).toEqual(['test']);
+    expect(of({ resetting: true, moving: { to: 'in', etaMs: 1 } })).toEqual([
+      'resetting{"back":"soon"}',
+    ]);
+    // Nobody promises that they come back when nobody lets them in.
+    expect(of({ resetting: true, life: asleep })).toEqual(['resetting{"back":"asleep"}']);
+    expect(of({ resetting: true, life: { ...full, on: false } })).toEqual([
+      'resetting{"back":"off"}',
+    ]);
+  });
+
+  it('the picture has one place for everybody and never goes on without an end', () => {
+    const count = (over: Parameters<typeof gmBots>[0]) => {
+      const seats = seatsOf(gmBots({ life: { ...LIFE, count: 10 }, ...over }));
+      return ['person', 'bot', 'coming', 'free'].map(
+        (kind) => seats.filter((s) => s === kind).length,
+      );
+    };
+    expect(count({ people: 2, online: 5, wanted: 8 })).toEqual([2, 5, 3, 0]);
+    expect(count({ people: 2, online: 7, wanted: 7, kept: 1 })).toEqual([2, 7, 0, 1]);
+    expect(count({ people: 12, online: 0, wanted: 0 })).toEqual([12, 0, 0, 0]);
+    expect(count({ people: 1, online: 25, wanted: 25, load: RUNNING })).toEqual([1, 25, 0, 0]);
+    expect(count({ people: 300 })).toEqual([60, 0, 0, 0]);
+  });
 });
 
 it('the test: only what the protocol takes', () => {

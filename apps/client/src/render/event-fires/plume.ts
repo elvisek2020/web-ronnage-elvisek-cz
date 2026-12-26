@@ -15,6 +15,7 @@ import {
 } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
 import { FX_BLENDING, FX_HEAD } from '../fx/shared';
+import { drawOnceCovered } from '../warm-draw';
 
 export interface PlumeSource {
   readonly x: number;
@@ -143,6 +144,7 @@ export class Plume {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
     this.mesh.visible = false;
+    drawOnceCovered(this.mesh);
   }
 
   /** `reachM` = how far this preset draws anything. */

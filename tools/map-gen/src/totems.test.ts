@@ -21,6 +21,7 @@ import {
   type GeneratedMap,
   type Point,
 } from './index';
+import { blockedBeforeRimHills, forChangedCells } from './solid-testing';
 import { solidCells } from './south-solid';
 
 const nearest = (at: Point, points: readonly Point[]) =>
@@ -107,6 +108,11 @@ describe('totems of the hall of fame', () => {
     for (const prop of [...totems, ...campStore])
       for (const index of solidCells({ canvas }, prop))
         if (index < blocked.length) blocked[index] = 0;
+    // The hills round the valley and the bays of the mountains (./rim-hills.test.ts) are taken back.
+    const land = blockedBeforeRimHills();
+    forChangedCells((index) => {
+      blocked[index] = land[index] as number;
+    });
     // 827ddaaf… until R2.4 opened the top of Černá Hláska; ./watch-top.test.ts closes it again and gets the land of R2.3.
     // 7065ca17… until R2.2, whose camps and arch changed 441 cells (./north-frozen.test.ts says which).
     expect(createHash('sha256').update(blocked).digest('hex')).toBe(

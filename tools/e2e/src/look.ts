@@ -163,6 +163,21 @@ export async function runLookAssets(options: E2eOptions): Promise<void> {
     `GET ${url}: body is not a binary glTF (${bytes.length} B)`,
   );
   log(`  ${url} 200 ${type}, ${cache}`);
+
+  // Sounds: kept for good with the version of the file, asked about without it, and never the SPA.
+  const sound = '/audio/music/exploration.m4a';
+  for (const [path, status, wanted] of [
+    [`${sound}?v=${'0'.repeat(8)}`, 200, /\bimmutable\b/],
+    [sound, 200, /\bno-cache\b/],
+    ['/audio/music/not_there.m4a', 404, null],
+  ] as const) {
+    const answer = await fetchChecked(baseUrl, path);
+    const header = answer.headers.get('cache-control') ?? '';
+    await answer.arrayBuffer();
+    check(answer.status === status, `GET ${path}: expected ${status}, got ${answer.status}`);
+    check(!wanted || wanted.test(header), `GET ${path}: cache-control "${header}"`);
+  }
+  log(`  ${sound}: kept with ?v=, revalidated without`);
 }
 
 async function createWithAppearance(

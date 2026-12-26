@@ -21,6 +21,8 @@ export interface Skills {
   /** Null = the build has none. */
   readonly catalog: SkillCatalog | null;
   readonly bar: SkillBar;
+  /** R3: as its place on the bar would, also when it lies on none. */
+  use(skillId: string): void;
   toggleBook(): void;
   /** Speed of the own character by its effects, 1 = as usual. */
   readonly moveFactor: number;

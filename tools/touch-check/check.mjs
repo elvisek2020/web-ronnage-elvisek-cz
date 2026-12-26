@@ -257,6 +257,27 @@ const WORLD = {
       await goBack();
     },
   },
+  // R3: the buttons of an answer, on the bar and under the thumb; the light of the change is over.
+  answer: {
+    open: async () => {
+      await lab.control(`await lab.lend('stay')`);
+      await sleep(1500);
+    },
+    close: () => lab.control(`await lab.lend(null)`),
+  },
+  // R3: „Správa hry“, the answer staff lends itself.
+  staff: {
+    open: async (page) => {
+      await page.pressOn('[data-testid="hud-menu-button"]');
+      await page.pressOn('.overlay button', 'Správa hry');
+      await page.pressOn('.admin__tabs button', 'Super režim');
+      await page.js(`document.querySelector('.admin-answer').scrollIntoView({ block: 'end' })`);
+    },
+    close: async (page) => {
+      await overlayGone(page);
+      await overlayGone(page);
+    },
+  },
   offer: {
     open: async (page) => {
       await goTo(64, 129);
@@ -309,12 +330,13 @@ const chosen = (all, names) => {
   return picked;
 };
 
-async function enterWorld(page, base, name) {
+async function enterWorld(page, base, name, isStaff = false) {
   const player = newPlayer(name === undefined ? {} : { name });
   await page.goto(`${base}/version.json`);
   await sleep(300);
   const id = await page.js(player.script);
   await lab.control(`return lab.prepare(${JSON.stringify(id)}, ${JSON.stringify(PLACE)})`);
+  if (isStaff) await lab.control(`lab.staff(${JSON.stringify(id)})`);
   const settings = {
     version: 7,
     graphics: { quality: options.quality },
@@ -381,7 +403,7 @@ async function visit(page, size, scenes) {
       if (scenes.includes(scene)) await look(page, size, scene);
     }
   }
-  await enterWorld(page, lab.base, `Dotekov${letter}`);
+  await enterWorld(page, lab.base, `Dotekov${letter}`, scenes.includes('staff'));
   await page.goto(`${lab.base}/?debug=render`);
   for (const [scene, { open, close }] of Object.entries(EARLY)) {
     const wanted = scenes.includes(scene);
@@ -460,7 +482,10 @@ async function fingers(page, [width, height]) {
 
 if (options.out) mkdirSync(options.out, { recursive: true });
 const sizes = chosen(SIZES, options.sizes);
-const scenes = chosen({ ...SIGNED_OUT, ...EARLY, ...WORLD }, options.scenes);
+const all = { ...SIGNED_OUT, ...EARLY, ...WORLD };
+// Another player for the rest: only by name.
+if (options.scenes === undefined) delete all.staff;
+const scenes = chosen(all, options.scenes);
 const lab = await startLab({ tree: options.tree, port: Number(options.port) });
 try {
   await withChrome(async (browser) => {

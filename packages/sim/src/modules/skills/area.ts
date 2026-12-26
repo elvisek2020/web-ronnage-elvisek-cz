@@ -7,10 +7,10 @@ import { insideMark, type PlacedMark } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { mayMeet } from '../aoi';
 import { Target } from '../combat';
-import { Player } from '../presence';
+import { isBot, Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { isSameBand, mobTemplateOf } from '../spawn';
-import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
+import { Faction, Health, isAlive, isFoughtOver, isInCombat } from '../vitals';
 import { distanceXZ } from './math';
 
 /** A living enemy of the caster in its zone; R2.4: never a private one of somebody else. */
@@ -105,7 +105,7 @@ export function jumpChain(
 
 /**
  * R2.2: whom a buff or a hot with an `area` helps: the caster, then the nearest `max_targets` of its people within `r`,
- * ascending: of a player other living characters, of a creature its band.
+ * ascending: of a player other living characters (R3: bots of the server last), of a creature its band.
  */
 export function friendsInArea(
   { world, content }: SimContext,
@@ -132,8 +132,40 @@ export function friendsInArea(
         isFriend(entity) &&
         mayMeet(world, caster, entity),
     )
-    .sort((a, b) => a.m - b.m || a.entity - b.entity)
+    .sort(
+      (a, b) =>
+        Number(isBot(world, a.entity)) - Number(isBot(world, b.entity)) ||
+        a.m - b.m ||
+        a.entity - b.entity,
+    )
     .slice(0, max_targets)
     .map(({ entity }) => entity);
   return [caster, ...friends.sort((a, b) => a - b)];
+}
+
+/**
+ * R3 (`ally: weakest`): among living characters in a fight within `rangeM`, the caster too, the one with the smallest share of health (of two
+ * alike the caster, then the lower id). Never a bot of the server; nobody fights = the caster.
+ */
+export function weakestFriend(ctx: SimContext, caster: EntityId, rangeM: number): EntityId {
+  const { world } = ctx;
+  const at = world.require(caster, Position);
+  const zoneId = world.get(caster, InZone)?.zoneId;
+  const share = (entity: EntityId) => {
+    const { hp, maxHp } = world.require(entity, Health);
+    return hp / maxHp;
+  };
+  const [weakest = caster] = world
+    .query(Player, Position, Health)
+    .filter(
+      (entity) =>
+        distanceXZ(at, world.require(entity, Position)) <= rangeM &&
+        world.get(entity, InZone)?.zoneId === zoneId &&
+        isAlive(world, entity) &&
+        !isBot(world, entity) &&
+        isInCombat(ctx, entity) &&
+        mayMeet(world, caster, entity),
+    )
+    .sort((a, b) => share(a) - share(b) || Number(b === caster) - Number(a === caster) || a - b);
+  return weakest;
 }

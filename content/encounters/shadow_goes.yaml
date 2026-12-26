@@ -1,0 +1,25 @@
+# R3 (docs/milestones/R3.md §5, docs/modules/encounters.md): „Zůstanu u světla.“ is tried against the shadow that goes: staying in a mark and lighting a circle pay off. Alone, in the arena of the guardian on the top of Černá Hláska; the old
+# lamp by the bench begins both fights. Whether it is a good one, sim-runner second-shadow.test.ts says: change numbers here, never the bands there.
+id: encounter.shadow_goes
+name_key: encounter.shadow_goes.name
+zone: zone.greenhollow
+mob: mob.shadow_goes
+arena: { center: { x: 746, z: 604 }, radius: 17 }
+spawn: { at: { x: 746, z: 599 }, face: { x: 746, z: 609 } }
+object: { model: old_lamp, at: { x: 733.5, z: 600.5 }, use_radius_m: 3 }
+lends: stay
+prelude_s: 4
+phases:
+  - id: shadow
+    name_key: encounter.shadow_goes.phase.shadow
+    until_hp: 0
+    every_s: 7
+    moves:
+      [
+        { skills: [skill.shadow_step] },
+        { skills: [skill.shadow_path] },
+        { skills: [skill.shadow_step, skill.shadow_step], gap_s: 0.4 },
+      ]
+limit_s: 300
+absent_s: 20
+max_running: 8

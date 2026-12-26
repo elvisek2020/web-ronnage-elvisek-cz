@@ -54,6 +54,21 @@ export function setWordsOf(
   return view && gearSetText(view, t);
 }
 
+/**
+ * What there is to say of a thing in a small picture, under the mouse or a resting finger: its own words (where the turquoise ember comes
+ * from), then those of its set. Null = its name says it all.
+ */
+export function aboutItem(
+  itemId: string,
+  store: Pick<QuestLogStore, 'classId' | 'wornItems'>,
+  catalog: ItemCatalog | null,
+  t: Translate,
+): string | null {
+  const key = catalog && catalogItem(catalog, itemId)?.descriptionKey;
+  const words = [key ? t(key) : null, setWordsOf(itemId, store, t)].filter((part) => part !== null);
+  return words.length > 0 ? words.join('\n') : null;
+}
+
 /** Experience, money and things that come in any case; `about` = what else there is to say of one, as its `title`. */
 export function rewardList(
   reward: RewardView,

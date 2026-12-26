@@ -217,6 +217,13 @@ v invazi zůstávají, aby šlo zkoušet celou hru. Dohledat je jde podle interv
 `ronnage_super_kills_total`; zapnuté přepínače ukazuje `ronnage_super_mode_active{switch}`. Telemetrii
 postavy popisuje [telemetry](telemetry.md).
 
+## Půjčená odpověď (R3)
+
+`gm_command answer {answer: stay | go | null, rank 1–3}` (gm i admin, jen vlastní postava): správce si půjčí odpověď zkoušky i s jejími tlačítky, `null` ji vrátí. Funguje na každé
+úrovni, počítá se úroveň starého tlačítka. Adaptér `rooms/zone-lent-answer.ts` patří `ZoneSuper` a drží se stejných pravidel jako super režim: role z DB, **audit napřed**
+(řádek `answer`), pak `branches.lend`, `branch_state` a `gm_result`. Postava mimo zónu nebo třída bez odpovědí = `answer_unavailable`. Neukládá se, sama se vrátí
+(s auditem `by: left | role_lost`) ve stejných chvílích jako super režim. Co odpověď dělá, je v [branches.md](branches.md).
+
 ## Přesun ke kameni (M4.17)
 
 `gm_command travel {zoneId, waystone}` (gm i admin, jen vlastní postava, [ADR 0062](../adr/0062-staff-travel.md)) z atlasu

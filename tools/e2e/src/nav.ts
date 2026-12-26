@@ -437,6 +437,9 @@ export async function runNav(options: E2eOptions): Promise<void> {
 
     // 7. A far move_to -----------------------------------------------------------------------
     log(`7. move_to ${NAV_CONTENT.minimapRadiusM} m away diagonally`);
+    // The walk of step 6 first ends: a creature that lived close leaves so short a way that a second move_to to the same point
+    // reaches the server when the character already stands there, and nothing answers that.
+    await waitStanding(n, 15_000);
     check((await walkRoute(n, [NAV_POINTS.meadow])) === 'arrived', 'N died on the way');
     const from = await waitStanding(n, TIMEOUTS.message);
     const gap = distance(from, NAV_POINTS.minimapTarget);

@@ -3,6 +3,7 @@ import { AppearanceCatalogSchema } from './appearance';
 import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
 import { BotsContentSchema } from './bots';
+import { BranchesContentSchema } from './branches';
 import { EncounterSchema } from './encounters';
 import { EventsContentSchema } from './events';
 import { GearSetsSchema } from './gear-sets';
@@ -160,6 +161,8 @@ export const ContentBundleSchema = z.strictObject({
   encounters: z.record(z.string(), EncounterSchema).optional(),
   /** R2.4: pieces that are worth more together, from content/sets.yaml; absent = none. */
   sets: GearSetsSchema.optional(),
+  /** R3 (ADR 0093): the two answers of every class from content/branches.yaml; absent = no buttons ever change. */
+  branches: BranchesContentSchema.optional(),
   /** M4.19 (ADR 0064): bots of the server from content/bots.yaml; absent = the feature is off. */
   bots: BotsContentSchema.optional(),
   /**

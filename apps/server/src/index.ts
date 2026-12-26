@@ -159,6 +159,11 @@ async function main(config: Config, log: Logger): Promise<void> {
     );
   }
 
+  // One per process: the room, the HTTP API and the bots share them (M4.2 §7.2; M4.11, ADR 0042: the room
+  // attaches itself to the gate, whoever retires a character asks it).
+  const saveBarrier = new CharacterSaveBarrier();
+  const characterGate = new CharacterDeletionGate();
+
   // M4.19 (ADR 0064): the server's bots exist only with a service token (and the content part `bots`).
   const bots =
     config.BOTS_SERVICE_TOKEN !== undefined && content.bots
@@ -174,6 +179,8 @@ async function main(config: Config, log: Logger): Promise<void> {
           metrics,
           logger: log,
           now: Date.now,
+          gate: characterGate,
+          saves: saveBarrier,
         })
       : null;
   await bots?.start();
@@ -196,10 +203,8 @@ async function main(config: Config, log: Logger): Promise<void> {
     emailGate,
     reconnectWindowS: config.RECONNECT_WINDOW_S,
     autosaveIntervalS: config.AUTOSAVE_INTERVAL_S,
-    // M4.2 §7.2: one per process; createGameServer hands it to the HTTP API too.
-    saveBarrier: new CharacterSaveBarrier(),
-    // M4.11 (ADR 0042): one per process; the room attaches itself, the HTTP API asks it (409).
-    characterGate: new CharacterDeletionGate(),
+    saveBarrier,
+    characterGate,
     moderation,
     moderationPollIntervalS: config.MODERATION_POLL_INTERVAL_S,
     // P1.2: announced maintenance and server telemetry.

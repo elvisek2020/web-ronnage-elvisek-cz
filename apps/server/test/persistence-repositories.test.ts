@@ -225,6 +225,8 @@ function repositoryContract(label: string, setup: () => Repositories) {
           mp: 40,
           karma: 0,
           pkCount: 0,
+          answer: null,
+          answerRank: 0,
           version: 1,
         });
         expect(created.firstOfAccount).toBe(true); // M4.9: newcomer funnel
@@ -416,6 +418,33 @@ function repositoryContract(label: string, setup: () => Repositories) {
         });
         const [listed] = await repos.characters.listByAccount(account.id);
         expect(listed).toMatchObject({ id, level: 4, xp: 321, sp: 17 });
+      });
+
+      it('saveState writes the answer with the points it cost and never touches it otherwise (R3)', async () => {
+        const account = await newAccount();
+        const created = await repos.characters.create(characterInput(account.id), 1);
+        if (!created.ok) throw new Error('not created');
+        const { id } = created.character;
+        expect(created.character).toMatchObject({ answer: null, answerRank: 0 });
+        const base = {
+          ...{ characterId: id, zoneId: 'zone.test_meadow', x: 1, z: 2, heading: 0, hp: 9, mp: 2 },
+          leftWorld: false,
+        };
+        const read = () => repos.characters.findOwned(account.id, id);
+        const first = { answer: 'go', rank: 1 } as const;
+        await repos.characters.saveState({ ...base, expectedVersion: 1, sp: 90, answered: first });
+        expect(await read()).toMatchObject({ answer: 'go', answerRank: 1, sp: 90 });
+        // Together with a completion, in its transaction.
+        const questXp = [{ questId: 'quest.nobody', period: '' }];
+        const answered = { answer: 'stay', rank: 3 } as const;
+        const update = { ...base, sp: 5, questXp, answered };
+        await repos.characters.saveState({ ...update, expectedVersion: 2 });
+        expect(await read()).toMatchObject({ answer: 'stay', answerRank: 3, sp: 5, version: 3 });
+        // Neither a save without it nor one that came too late changes it.
+        await repos.characters.saveState({ ...base, expectedVersion: 3, sp: 6 });
+        const late = { ...base, expectedVersion: 3, sp: 0, answered: first };
+        expect(await repos.characters.saveState(late)).toMatchObject({ ok: false });
+        expect(await read()).toMatchObject({ answer: 'stay', answerRank: 3, sp: 6, version: 4 });
       });
     });
   });

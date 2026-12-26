@@ -19,6 +19,7 @@ import {
   type EntityId,
 } from '@ronnage/sim';
 import { createTestSimulation } from '@ronnage/sim/testing';
+import type { AnswerNow } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HANDS } from './duel';
 import { createEncounterInvariants } from './encounter-invariants';
@@ -35,10 +36,11 @@ beforeAll(async () => {
   content = result.bundle;
 }, 120_000);
 
-const fights = (classId: string, dodge: number): GuardianFight[] =>
+const fights = (classId: string, dodge: number, answer?: AnswerNow): GuardianFight[] =>
   SEEDS.map((seed) =>
     guardianFight({
       ...{ content, encounterId: ENCOUNTER, classId, seed, dodge },
+      ...(answer ? { answer } : {}),
       ...{ level: 20, gear: 'beacon', draughts: 5 },
     }),
   );
@@ -54,17 +56,22 @@ const lineOf = (all: GuardianFight[]) =>
     broken: mean(all.map(({ broken }) => broken)),
   });
 
+const BANDS = [
+  { dodge: 0.8, atLeast: 0.8, atMost: 1 },
+  { dodge: 0.65, atLeast: 0, atMost: 0.7 },
+  { dodge: 0.4, atLeast: 0, atMost: 0.15 },
+];
+
 describe.each(Object.keys(HANDS))('the guardian against %s', (classId) => {
-  it.each([
-    { dodge: 0.8, atLeast: 0.8, atMost: 1 },
-    { dodge: 0.65, atLeast: 0, atMost: 0.7 },
-    { dodge: 0.4, atLeast: 0, atMost: 0.15 },
-  ])('leaves $dodge of the marks: wins $atLeast to $atMost', ({ dodge, atLeast, atMost }) => {
-    const all = fights(classId, dodge);
-    const share = wonOf(all).length / all.length;
-    expect(share, lineOf(all)).toBeGreaterThanOrEqual(atLeast);
-    expect(share, lineOf(all)).toBeLessThanOrEqual(atMost);
-  });
+  it.each(BANDS)(
+    'leaves $dodge of the marks: wins $atLeast to $atMost',
+    ({ dodge, atLeast, atMost }) => {
+      const all = fights(classId, dodge);
+      const share = wonOf(all).length / all.length;
+      expect(share, lineOf(all)).toBeGreaterThanOrEqual(atLeast);
+      expect(share, lineOf(all)).toBeLessThanOrEqual(atMost);
+    },
+  );
 
   it('nothing hits whoever leaves every mark in time: none of them is unfair, and it is no long evening', () => {
     const all = fights(classId, 1);
@@ -77,6 +84,36 @@ describe.each(Object.keys(HANDS))('the guardian against %s', (classId) => {
       expect(marks).toBeGreaterThan(10);
       expect(seconds).toBeGreaterThan(90);
       expect(seconds).toBeLessThan(330);
+    }
+  });
+});
+
+// R3: an answer changes the hands, not the fight. With the first button and with all three, in the same bands; the closest one is Hradba, who
+// wins 56 to 65 of a hundred leaving 0.65.
+describe.each(
+  Object.keys(HANDS).flatMap((classId) =>
+    (['stay', 'go'] as const).flatMap((answer) =>
+      [1, 3].map((rank) => ({ classId, answer, rank })),
+    ),
+  ),
+)('R3: the guardian against $classId who answers $answer, rank $rank', ({ classId, ...answer }) => {
+  it.each(BANDS)('leaves $dodge of the marks: wins $atLeast to $atMost', (band) => {
+    const all = fights(classId, band.dodge, answer);
+    const share = wonOf(all).length / all.length;
+    expect(share, lineOf(all)).toBeGreaterThanOrEqual(band.atLeast);
+    expect(share, lineOf(all)).toBeLessThanOrEqual(band.atMost);
+  });
+
+  it('no mark takes any health from whoever answers all of them, and it is no long evening', () => {
+    const all = fights(classId, 1, answer);
+    // Hradba stands in some of them on purpose, so the health counts, not the marks.
+    expect(all.map(({ taken }) => taken.marks)).toEqual(all.map(() => 0));
+    expect(wonOf(all).length, lineOf(all)).toBe(all.length);
+    for (const { phase, seconds, marked } of all) {
+      expect(phase).toBe(3);
+      expect(seconds).toBeGreaterThan(90);
+      expect(seconds).toBeLessThan(330);
+      if (classId !== 'class.warden' || answer.answer !== 'stay') expect(marked).toBe(0);
     }
   });
 });

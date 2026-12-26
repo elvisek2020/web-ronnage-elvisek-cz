@@ -17,8 +17,8 @@
  */
 import type { HotbarEntry } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
-import { skillOf } from '../skills/catalog';
 import { catalogItem } from '../inventory/item-catalog';
+import { writeAnswer } from './action-bar';
 import { actionArt, itemArt, skillArt } from './art-icon';
 import { el } from './dom';
 import type { DragLayer } from './drag';
@@ -172,9 +172,15 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
     // Class skills: compact cards in a grid (two columns on a wide panel).
     const grid = el('div', { className: 'skill-book__grid', attrs: { role: 'list' } });
     for (const skill of model.skills) {
-      const entry = skillOf(state.catalog, skill.skillId);
-      if (!entry) continue;
+      const { entry } = skill;
+      const other = entry.id !== skill.skillId; // R3
       const hotbarEntry: HotbarEntry = { type: 'skill', id: skill.skillId };
+      const tile = grip(
+        () => skillArt(entry.id, skill.icon, '', skill.skillId),
+        hotbarEntry,
+        'card',
+      );
+      if (other) writeAnswer(tile, null, { formId: entry.id });
       const text = skillCardText(entry, skill, t);
       const [level = '', ...stats] = text.meta;
       const meta = el(
@@ -187,14 +193,14 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
         el(
           'article',
           {
-            className: `skill-book__card${skill.locked ? ' skill-book__card--locked' : ''}`,
+            className: `skill-book__card${skill.locked ? ' skill-book__card--locked' : ''}${other ? ' skill-book__card--answer' : ''}`,
             attrs: {
               role: 'listitem',
               'data-entry': `${hotbarEntry.type}:${hotbarEntry.id}`,
               title: text.tooltip,
             },
           },
-          grip(() => skillArt(skill.skillId, skill.icon), hotbarEntry, 'card'),
+          tile,
           el('strong', { className: 'skill-book__name', text: t(skill.nameKey) }),
           meta,
           el('p', { className: 'skill-book__desc', text: text.desc }),

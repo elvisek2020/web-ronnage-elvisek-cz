@@ -421,6 +421,7 @@ export function createDeed(options: DeedOptions): Deed {
       'deal-scroll',
       {},
       head,
+      item.descriptionKey !== null && h('p', 'deal-text', {}, bindShort(t(item.descriptionKey))),
       table,
       item.maxStack > 1 && side === 'buy' && owned,
     );

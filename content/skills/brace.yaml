@@ -1,0 +1,20 @@
+# R3 (docs/milestones/R3.md §4): Hradba I, in the place of iron_skin. Everybody else walks out of a mark, she stays in it.
+id: skill.brace
+name_key: skill.brace.name
+desc_key: skill.brace.desc
+icon: stance
+vfx: guard
+level_required: 20
+mp_cost: 0
+cooldown_s: 20
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - kind: shield
+    power: 40
+    scaling: 1.1
+    stat: pdef
+    duration_s: 3
+    area: { kind: circle, r: 5, max_targets: 10 }
+    holds: { stagger_s: 1.5 }

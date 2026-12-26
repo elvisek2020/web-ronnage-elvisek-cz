@@ -9,6 +9,9 @@ export const gmBots = (over: Partial<GmBotsMessage> = {}): GmBotsMessage => ({
   wanted: 0,
   online: 0,
   joining: 0,
+  people: 1,
+  kept: 0,
+  resetting: false,
   moving: null,
   errors: [],
   regions: [

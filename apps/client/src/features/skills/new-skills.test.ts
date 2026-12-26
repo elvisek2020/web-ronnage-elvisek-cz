@@ -29,6 +29,7 @@ function setup() {
     state,
     { afterMoment: (run) => run() },
     () => ({ slots: [], page: null }),
+    (place) => place,
   );
   /** Frames of `ms`. */
   const pass = (ms: number) => {

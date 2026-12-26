@@ -64,6 +64,8 @@ describe('drizzle migration journal', () => {
       '0019_r2_hotbar_pages',
       // R2.3: event_chain, event_run.kind `chain` with its step.
       '0020_r2_3_event_chain',
+      // R3: character.answer, character.answer_rank.
+      '0021_r3_answers',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);

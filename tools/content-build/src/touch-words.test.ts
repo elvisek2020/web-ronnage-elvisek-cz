@@ -19,7 +19,7 @@ const texts = new Map(
 );
 
 const MOUSE =
-  /(?<!o)klik|klepn|dvojklik|myš|kolečk|(?:levé|levým|pravé|pravým) tlačítk|najeď|najet/iu;
+  /(?<!o)klik|klepn|dvojklik|(?<!roz)myš|kolečk|(?:levé|levým|pravé|pravým) tlačítk|najeď|najet/iu;
 const KEYS = /kláves|mezerník|\bEnter|\bEsc\b|\bAlt\b|\bShift|\bTab\b|\{key[,}]/iu;
 
 /** Texts about a keyboard or a computer that are right as they are. */

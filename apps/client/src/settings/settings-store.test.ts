@@ -67,7 +67,7 @@ function changed(settings: ClientSettings): ClientSettings {
   return {
     ...settings,
     audio: { ...settings.audio, music: { volume: 25, muted: true } },
-    graphics: { quality: 'low' },
+    graphics: { quality: 'low', saveBattery: false },
     camera: { sensitivity: 1.5, invert: true, autoFollow: false },
   };
 }
@@ -114,7 +114,7 @@ describe('parseStoredSettings', () => {
         ambient: { volume: 50, muted: false },
         voice: { volume: 85, muted: false },
       },
-      graphics: { quality: 'high' },
+      graphics: { quality: 'high', saveBattery: false },
       camera: { sensitivity: 0.35, invert: false, autoFollow: true },
       // M4.5: a v1 record gets the defaults of the v2 sections.
       controls: {
@@ -152,7 +152,7 @@ describe('parseStoredSettings', () => {
     const raw = JSON.stringify({ graphics: { quality: 'medium' } });
     expect(parseStoredSettings(raw)).toEqual({
       ...DEFAULT_SETTINGS,
-      graphics: { quality: 'medium' },
+      graphics: { quality: 'medium', saveBattery: false },
       controls: {
         ...DEFAULT_SETTINGS.controls,
         bindings: migratedWithPage(),
@@ -330,12 +330,15 @@ describe('createSettingsStore', () => {
   it('an iPad starts on its own first quality, and another setting stores that one', () => {
     const storage = new MemoryStorage();
     const store = createSettingsStore({ storage, firstQuality: 'medium' });
-    expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, graphics: { quality: 'medium' } });
+    expect(store.get()).toEqual({
+      ...DEFAULT_SETTINGS,
+      graphics: { quality: 'medium', saveBattery: false },
+    });
     expect(storage.writes).toEqual([]);
     store.set({ ...store.get(), interface: { ...store.get().interface, showCompass: false } });
     const raw = storage.data.get(SETTINGS_STORAGE_KEY) ?? null;
     expect(parseStoredSettings(raw).graphics.quality).toBe('medium');
-    store.set({ ...store.get(), graphics: { quality: 'high' } });
+    store.set({ ...store.get(), graphics: { quality: 'high', saveBattery: false } });
     expect(createSettingsStore({ storage, firstQuality: 'medium' }).get().graphics.quality).toBe(
       'high',
     );
@@ -355,7 +358,7 @@ describe('createSettingsStore', () => {
     );
     store.reread();
     expect(store.get()).toMatchObject({
-      graphics: { quality: 'medium' },
+      graphics: { quality: 'medium', saveBattery: false },
       interface: { showCompass: false },
     });
   });

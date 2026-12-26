@@ -1,6 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
+  BranchesContentSchema,
+  type BranchesContent,
   BalanceSchema,
   ClassSchema,
   EncounterSchema,
@@ -17,6 +19,7 @@ import {
 } from '@ronnage/content-schema';
 import { type GroundMarkShape, SKILL_PROTOCOL_LIMITS } from '@ronnage/protocol';
 import { beforeAll, describe, expect, expectTypeOf, it } from 'vitest';
+import { branchFormsOf } from './branches';
 import type { Loaded } from './loaded';
 import { DECIMAL_ARGUMENT_BLOCKS, findBareNumberArgument, flattenCatalog } from './i18n';
 import { checkSkills, type SkillCheckInput } from './skills';
@@ -45,6 +48,7 @@ let classSources: Map<string, YamlFile>;
 let mobSources: Map<string, YamlFile>;
 let balanceSource: YamlFile;
 let encounters: Map<string, Loaded<Encounter>>;
+let branches: Loaded<BranchesContent>;
 
 beforeAll(async () => {
   skillSources = await loadDir('skills');
@@ -57,6 +61,8 @@ beforeAll(async () => {
       { value: EncounterSchema.parse(source.data), source },
     ]),
   );
+  const source = await load('branches.yaml'); // R3
+  branches = { value: BranchesContentSchema.parse(source.data), source };
 });
 
 interface Draft {
@@ -92,6 +98,7 @@ function input(edit: (draft: Draft) => void = () => {}): SkillCheckInput {
     mobs: wrap(draft.mobs, mobSources),
     balance: { value: draft.balance, source: balanceSource },
     encounters,
+    branches,
     invalidIds: draft.invalidIds,
   };
 }
@@ -112,9 +119,10 @@ describe('checkSkills on the real content', () => {
 
   it('every class has its own skills and every skill is used', () => {
     const draft = input();
-    const used = new Set<string>(
-      [...encounters.values()].flatMap(({ value }) => encounterSkillsOf(value)),
-    );
+    const used = new Set<string>([
+      ...branchFormsOf(branches.value),
+      ...[...encounters.values()].flatMap(({ value }) => encounterSkillsOf(value)),
+    ]);
     for (const { value } of [...draft.classes.values(), ...draft.mobs.values()]) {
       for (const id of value.skills) used.add(id);
     }

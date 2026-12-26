@@ -3,7 +3,7 @@
  * also burns and marks; whoever reports a blow before `applyDamage` splits it with `soakOf`.
  */
 import type { EntityId, SimContext, SystemDef } from '../../core';
-import { Dead, Shield } from './components';
+import { Dead, Shield, type ShieldHold } from './components';
 
 type ShieldContext = Pick<SimContext, 'world' | 'clock'>;
 
@@ -22,8 +22,19 @@ export function soakOf(ctx: ShieldContext, entity: EntityId, amount: number): nu
   return Math.min(Math.max(0, amount), shieldOf(ctx, entity).shield);
 }
 
-function store(ctx: SimContext, entity: EntityId, points: number, untilMs: number): void {
-  if (points > 0) ctx.world.add(entity, Shield, { points, untilMs });
+/** R3: what happens to whoever strikes a whole mark into the shield of `entity` now; undefined = nothing. */
+export const shieldHoldOf = (ctx: ShieldContext, entity: EntityId): ShieldHold | undefined =>
+  shieldOf(ctx, entity).shield > 0 ? ctx.world.get(entity, Shield)?.holds : undefined;
+
+function store(
+  ctx: SimContext,
+  entity: EntityId,
+  points: number,
+  untilMs: number,
+  holds?: ShieldHold,
+): void {
+  if (points > 0)
+    ctx.world.add(entity, Shield, { points, untilMs, ...(holds === undefined ? {} : { holds }) });
   else ctx.world.remove(entity, Shield);
   ctx.bus.emit('vitals.shield_changed', { entity });
 }
@@ -34,11 +45,12 @@ export function setShield(
   entity: EntityId,
   points: number,
   durationMs: number,
+  holds?: ShieldHold,
 ): boolean {
   const { world, clock } = ctx;
   if (!world.exists(entity) || world.has(entity, Dead)) return false;
   if (!(points > 0 && durationMs > 0) || points < shieldOf(ctx, entity).shield) return false;
-  store(ctx, entity, points, clock.nowMs + durationMs);
+  store(ctx, entity, points, clock.nowMs + durationMs, holds);
   return true;
 }
 
@@ -46,8 +58,8 @@ export function setShield(
 export function spendShield(ctx: SimContext, entity: EntityId, amount: number): number {
   const absorbed = soakOf(ctx, entity, amount);
   if (absorbed > 0) {
-    const { points, untilMs } = ctx.world.require(entity, Shield);
-    store(ctx, entity, points - absorbed, untilMs);
+    const { points, untilMs, holds } = ctx.world.require(entity, Shield);
+    store(ctx, entity, points - absorbed, untilMs, holds);
   }
   return absorbed;
 }

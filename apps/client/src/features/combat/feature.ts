@@ -4,6 +4,7 @@
  * by itself (`auto_attack` with `target_lost`) although the target is alive and in sight: the server found no way to it, and
  * without a word it looks as if the key did nothing.
  */
+import type { StatsMessage } from '@ronnage/protocol';
 import { defineClientFeature } from '../../host/context';
 import { INTENT_RULES } from '../../host/intents';
 import { on } from '../../host/messages';
@@ -15,6 +16,7 @@ import { toStats } from '../../net/progress-messages';
 import { collectHudOccluders } from '../../ui/hud-occluders';
 import { attackerOrder } from '../../util/tab-target';
 import { NextTarget } from './next-target';
+import { OWN_STATS } from './public';
 
 /** A target that died or vanished in the same tick is gone from the state by then. */
 const SETTLE_MS = 250;
@@ -27,10 +29,12 @@ const STEP_M = 4;
 
 export const combatFeature = defineClientFeature({
   id: 'combat',
-  create({ around, audio, world, notice, me, hud, settings, use }) {
+  create({ around, audio, world, notice, me, hud, provide, settings, use }) {
     const aim = use(AIM);
     const guide = use(FIRST_STEPS);
     let attackRangeM = 0;
+    let stats: StatsMessage | null = null;
+    provide(OWN_STATS, { now: () => stats });
     const next = new NextTarget({
       ...aim,
       on: () => settings.get().controls.nextAttacker && !me.dead,
@@ -77,7 +81,10 @@ export const combatFeature = defineClientFeature({
           if (target !== null && ordered) guide.attacked();
           next.autoAttack(message);
         }),
-        stats: on(toStats, ({ attackRange }) => void (attackRangeM = attackRange)),
+        stats: on(toStats, (message) => {
+          stats = message;
+          attackRangeM = message.attackRange;
+        }),
       },
       hears: {
         path: () => next.path(),

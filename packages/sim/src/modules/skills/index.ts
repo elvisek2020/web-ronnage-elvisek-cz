@@ -10,12 +10,14 @@ import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { restoreCooldownsCommand, useSkillCommand } from './commands';
-import { Casting, SkillApproach, SkillCooldowns, StepAside } from './components';
+import { Casting, SkillApproach, SkillCooldowns, SkillMemory, StepAside } from './components';
 import { stepAsideSystem } from './step-aside';
 import { subscribeSkills } from './subscriptions';
 import { approachSystem, castSystem, trapsSystem } from './systems';
 
-export { Casting, SkillApproach, SkillCooldowns, StepAside } from './components';
+export { Casting, SkillApproach, SkillCooldowns, SkillMemory, StepAside } from './components';
+/** R3, for scripts and tests: how many runes a blow with `per_rune` would find on somebody. */
+export { runesOn } from './memory';
 export { attackAfterCast, cancelCast, castingOf } from './casts';
 export {
   cooldownsOf,
@@ -53,6 +55,7 @@ export const skillsModule: GameModule = {
     'spawn',
     'progression',
     'marks',
+    'branches', // R3
   ],
   contentSchemas: {
     skills: z.record(z.string(), SkillSchema),
@@ -64,7 +67,7 @@ export const skillsModule: GameModule = {
       stats: BalanceSchema.shape.stats,
     }),
   },
-  components: [SkillCooldowns, Casting, SkillApproach, StepAside],
+  components: [SkillCooldowns, Casting, SkillApproach, StepAside, SkillMemory],
   commands: [useSkillCommand, restoreCooldownsCommand],
   systems: [approachSystem, castSystem, trapsSystem, stepAsideSystem],
   subscribe: subscribeSkills,

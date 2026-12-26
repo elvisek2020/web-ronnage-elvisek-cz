@@ -1,0 +1,15 @@
+# R3 (docs/milestones/R3.md §4): Břit II, in the place of shield_knock. The same blow and interrupt from afar.
+id: skill.thrown_shield
+name_key: skill.thrown_shield.name
+desc_key: skill.thrown_shield.desc
+icon: slam
+vfx: physical
+level_required: 20
+mp_cost: 8
+cooldown_s: 16
+cast_time_s: 0
+range_m: 10
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 10, scaling: 0.7 }
+  - { kind: interrupt, stagger_s: 2 }

@@ -40,6 +40,9 @@ const KNEELS_MS = 3_000;
 /** The beacon over the arena burns turquoise for whoever lit it (`render/quest-world.ts`). */
 const BEACON_QUEST = 'quest.black_watch';
 
+/** The way up to a bowl begins so near (m): there its creature is got ready, before anybody looks into the fire. */
+const EXPECTED_M = 90;
+
 interface Bowl extends Spot {
   readonly index: number;
 }
@@ -272,7 +275,26 @@ export const encountersFeature = defineClientFeature({
         }) ?? null;
     };
 
+    /** Who may come out of a fire near the character, once somebody asks for it; the picture must not stop when he does. */
+    let expected = '';
+    const expect = () => {
+      const self = me.pose();
+      const own = store.own()?.id;
+      const soon = guide.filter(({ freeAfter, id, object, zone }) => {
+        if (self === null || zone !== me.zoneId) return false;
+        if (metresTo(object, self) > EXPECTED_M) return false;
+        // R3: after its quest a fight may be tried again at any time.
+        const isFree = freeAfter !== undefined && log?.isDone(freeAfter) === true;
+        return id === own || isFree || isWanted(log, id);
+      });
+      const mobs = soon.map(({ mob }) => mob);
+      if (mobs.join() === expected) return;
+      expected = mobs.join();
+      world?.expectPeople('encounters', mobs);
+    };
+
     const forget = () => {
+      expected = '';
       shownLooks.clear();
       owed = false;
       told = null;
@@ -338,8 +360,9 @@ export const encountersFeature = defineClientFeature({
       },
       roomChanged: forget,
       zoneChanged() {
+        // R3.1: the fights at the old lamp sleep, nobody may see a bowl for them.
         const own = guide.flatMap((one, index) =>
-          one.zone === me.zoneId ? [{ guide: one, index }] : [],
+          one.zone === me.zoneId && one.object.model === 'fire_bowl' ? [{ guide: one, index }] : [],
         );
         bowls = own.map(({ guide: { id, object }, index }) => ({
           ...{ id, index, x: object.x, z: object.z },
@@ -351,6 +374,7 @@ export const encountersFeature = defineClientFeature({
       died: () => visit.cancel(),
       frame(nowMs) {
         listen();
+        expect();
         visit.update(nowMs);
         showBanner(nowMs);
         showBeacon();

@@ -55,8 +55,9 @@ export const CONTOUR_STEP_M = 5;
 export const CONTOUR_INDEX_M = 25;
 /** Vertical exaggeration of the hill shading. */
 const RELIEF_EXAGGERATION = 2.4;
-/** M6.4: from here on (z, m) the relief is painted softly: low hills and a coast. */
-const SOFT_HILLS_Z: readonly [number, number] = [900, 950];
+/** The relief is painted softly: share of the shading that counts and the darkest shade (M6.4 the coast, then the whole zone). */
+const RELIEF_SHARE = 0.42;
+const DARKEST_SHADE = 0.66;
 /** Light direction: from the north west, 38° above the horizon (unit vector towards the light). */
 const LIGHT = (() => {
   const alt = (38 * Math.PI) / 180;
@@ -407,14 +408,9 @@ function prepare(scene: ZoneScene): Prepared {
         const len = Math.sqrt(dx * dx + 1 + dz * dz);
         const lambert = (-dx * LIGHT.x + LIGHT.y - dz * LIGHT.z) / len;
         const relative = lambert / LIGHT.y; // 1 on flat ground
-        // M6.4: the hills between the old land and the coast are hills, not the massif: soft shades.
-        const hills = clamp01(
-          (j * spacing - SOFT_HILLS_Z[0]) / (SOFT_HILLS_Z[1] - SOFT_HILLS_Z[0]),
-        );
-        const darkest = 0.42 + 0.24 * hills;
         shade[j * hc + i] = Math.min(
           1.28,
-          Math.max(darkest, 1 + (relative - 1) * (0.62 - 0.2 * hills)),
+          Math.max(DARKEST_SHADE, 1 + (relative - 1) * RELIEF_SHARE),
         );
       }
     }

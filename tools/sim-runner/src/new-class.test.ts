@@ -3,14 +3,17 @@
  * exists only in YAML, with its own two skills, passes content-build, shows up in the client skill
  * catalog and plays in the real GAME_MODULES simulation. The overlay lives in
  * fixtures/new-class/ (class + skills + its weapon copied over a temporary copy of content/, i18n
- * lines appended to i18n/cs.yaml, the weapon added to every quest choice, M6.1); no code anywhere knows `class.test_ranger`.
+ * lines appended to i18n/cs.yaml, the weapon added to every quest choice, M6.1, its two answers to branches.yaml, R3); no code anywhere knows `class.test_ranger`.
  */
 import { appendFile, cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { checkContent, formatIssues } from '@ronnage/content-build';
 import { skillCatalogOf, type ContentBundle, type Zone } from '@ronnage/content-schema';
+import { formOf, nextRankOf } from '@ronnage/shared';
 import {
+  BRANCHES_COMMANDS,
+  type BranchLendPayload,
   findPlayerEntity,
   GAME_MODULES,
   hasLineOfSight,
@@ -68,6 +71,9 @@ beforeAll(async () => {
       yaml.replaceAll('choice: [', 'choice: [item.test_crook, '),
     );
   }
+  // R3: every class has two answers. `classes` is the last key of the file, its entries stand two spaces in.
+  const answers = await readFile(join(FIXTURE_DIR, 'branches.append.yaml'), 'utf8');
+  await appendFile(join(tempDir, 'branches.yaml'), answers.replaceAll(/^(?=.)/gm, '  '), 'utf8');
   const result = await checkContent(tempDir);
   if (!result.ok)
     throw new Error(`content with the fixture class invalid:\n${formatIssues(result.issues)}`);
@@ -113,6 +119,15 @@ describe('a new class purely from YAML (M7 §7.3)', () => {
     expect(catalog.skills[BUFF_SKILL]).toMatchObject({ target: 'self', icon: 'shout' });
     // The real classes are untouched.
     expect(catalog.classes['class.warden']?.length).toBeGreaterThan(0);
+  });
+
+  it('has two answers that change its own buttons (R3)', () => {
+    const { branches } = content;
+    const now = { answer: 'go', rank: 1 } as const;
+    expect(formOf(branches, CLASS_ID, now, DAMAGE_SKILL)).toBe('skill.test_volley_dusk');
+    expect(formOf(branches, CLASS_ID, now, BUFF_SKILL)).toBe(BUFF_SKILL);
+    expect(nextRankOf(branches, CLASS_ID, now)).toEqual({ rank: 2, sp: 25_000 });
+    expect(nextRankOf(branches, CLASS_ID, { ...now, rank: 2 })).toBeNull();
   });
 
   it('plays in the real simulation: skills.use hits and applies the buff', () => {
@@ -183,5 +198,21 @@ describe('a new class purely from YAML (M7 §7.3)', () => {
     expect(applied.map((event) => event.payload)).toEqual([
       expect.objectContaining({ entity: player, skillId: BUFF_SKILL, kind: 'buff' }),
     ]);
+
+    // R3: with an answer the same button is another skill of the files, under its old name.
+    const lent = { entity: player, answer: 'go', rank: 1 } satisfies BranchLendPayload;
+    sim.enqueue({ type: BRANCHES_COMMANDS.lend, actor: null, payload: lent });
+    const cooldownS = content.skills[DAMAGE_SKILL]!.cooldown_s;
+    for (let i = 0; i < Math.ceil((cooldownS * 1000) / sim.tickMs); i++) sim.step();
+    sim.enqueue({
+      type: SKILLS_COMMANDS.use,
+      actor: player,
+      payload: { skillId: DAMAGE_SKILL, targetId: mob as EntityId, seq: 3 },
+    });
+    const answered = sim.step();
+    expect(answered.commands[0]?.result).toEqual({ ok: true });
+    expect(eventsOf(answered.events, 'skills.hit')[0]?.payload).toMatchObject({
+      skillId: 'skill.test_volley_dusk',
+    });
   });
 });

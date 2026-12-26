@@ -236,7 +236,7 @@ přesně uprostřed stránky (`left` u `.combat-hud`), tlačítka oken dvě a dv
 
 - `createWorldHud` dává tlačítko „Herní nabídka“ a stavový panel do jednoho sloupce
   `.hud__topleft` (vlevo nahoře 12/12 px, mezera 6 px): nahoře řádek `.hud__toprow` (M4.15, 34 px;
-  vedle nabídky do něj přes `WorldHud.mountTopRow` patří tlačítko zvuku a odznak super režimu)
+  vedle nabídky do něj přes `WorldHud.mountTopRow` patří tlačítko zvuku a u správců tři přepínače super režimu)
   a v něm `.hud__menu` (34 px vysoké, při
   zobrazeném popisku stejně široké jako panel, 180 px), pod ním `.hud__info`. Minimapa je
   v pravém horním rohu (`styles/nav.css`, `top: 8px; right: 8px`, bronzový kruh), pod ní

@@ -55,6 +55,7 @@ export class FakeBotsDirector implements BotsDirector {
     const slot = this.roster.indexOf(characterId);
     return slot < 0 ? null : slot;
   }
+  isBot = (characterId: string) => this.slotOf(characterId) !== null;
   admits(characterId: string, present: number): boolean {
     const slot = this.slotOf(characterId);
     return slot !== null && slot < this.current.count && present < this.current.count;
@@ -95,6 +96,10 @@ export class FakeBotsDirector implements BotsDirector {
   halt(what: 'life' | 'load' | 'all', by: string) {
     this.calls.push(['halt', what, by]);
     return Promise.resolve({ ok: true } as const);
+  }
+  reset() {
+    this.calls.push(['reset']);
+    return Promise.resolve({ ok: true, count: this.roster.length } as const);
   }
   reports = () => Promise.resolve([]);
 }

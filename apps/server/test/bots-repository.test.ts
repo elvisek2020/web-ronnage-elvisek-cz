@@ -3,7 +3,12 @@ import { BOTS_LIMITS } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { hasWrittenName, newBotInput, writtenBotNames } from '../src/bots/roster';
 import type { NewBotInput } from '../src/bots/types';
-import { createMemoryBotRepository, createMemoryCharacterRepository } from '../src/persistence';
+import {
+  createMemoryAccountRepository,
+  createMemoryBotRepository,
+  createMemoryCharacterRepository,
+  createMemoryQuestStore,
+} from '../src/persistence';
 import { describeBotRepository } from './bots-repository-cases';
 import { RICH_APPEARANCE, testContent, withRichAppearance } from './fixtures';
 
@@ -105,5 +110,51 @@ describe('memory BotRepository over the characters', () => {
       name: 'Mrkvous',
     });
     expect(await characters.findOwned('player', player.character.id)).toEqual(player.character);
+  });
+
+  it('starts a bot again and never touches the character of a player, whatever the slot claims', async () => {
+    const quests = createMemoryQuestStore();
+    const characters = createMemoryCharacterRepository({ quests });
+    const accounts = createMemoryAccountRepository();
+    const repo = createMemoryBotRepository({ accounts, characters });
+    const bot = newBotInput(testContent(), { seed: 'test', names: ['Knedla'] }, 0, 0);
+    if (!bot || bot === 'skip') throw new Error('no usable name');
+    const person = await accounts.create({ email: 'houba@example.test', passwordHash: 'x' });
+    const created = await repo.create(bot, new Date(0));
+    if (!person.ok || !created.ok) throw new Error('not created');
+    const { profile } = created;
+    const { character } = bot;
+    const player = await characters.create(
+      { ...character, accountId: person.account.id, name: 'Houba', nameKey: 'houba' },
+      3,
+    );
+    if (!player.ok) throw new Error('not created');
+    const grown = { level: 7, xp: 90, sp: 12, zoneId: 'zone.test', x: 1, z: 2, heading: 0 };
+    for (const characterId of [profile.characterId, player.character.id]) {
+      const state = { ...grown, hp: 5, mp: 5, characterId, expectedVersion: 1, leftWorld: true };
+      expect(await characters.saveState(state)).toMatchObject({ ok: true });
+    }
+    const before = await characters.findOwned(person.account.id, player.character.id);
+
+    // The character of a player as a bot: with its own account, and with the one of the bot.
+    const asked: string[] = [];
+    const mayGo = (id: string) => asked.push(id) > 0;
+    const claimed = { ...profile, characterId: player.character.id };
+    expect(await repo.restart([{ profile: claimed, character }], mayGo)).toEqual([]);
+    const theirs = { ...claimed, accountId: person.account.id };
+    expect(await repo.restart([{ profile: theirs, character }], mayGo)).toEqual([]);
+    // Even a slot of a player's account: the kind of the account decides.
+    accounts.setKind(profile.accountId, 'player');
+    expect(await repo.restart([{ profile, character }], mayGo)).toEqual([]);
+    accounts.setKind(profile.accountId, 'bot');
+    expect(asked).toEqual([]);
+
+    const [renewed] = (await repo.restart([{ profile, character }], mayGo)) ?? [];
+    expect(characters.deletedAt(profile.characterId)).not.toBeNull();
+    expect(await characters.listByAccount(profile.accountId)).toMatchObject([
+      { id: renewed?.characterId, name: 'Knedla', level: 1, xp: 0, sp: 0 },
+    ]);
+    expect(await characters.findOwned(person.account.id, player.character.id)).toEqual(before);
+    expect(before).toMatchObject({ level: 7, xp: 90 });
   });
 });

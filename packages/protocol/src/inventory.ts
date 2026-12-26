@@ -120,6 +120,9 @@ export const INVENTORY_MUTATION_RATE_LIMIT = {
     'chest_take',
     'chest_move',
     'chest_sort',
+    // R3 (branches.ts): another answer eats a candle, a rank saves the character at once.
+    'branch_choose',
+    'branch_learn',
   ],
 } as const satisfies {
   perSecond: number;
@@ -130,6 +133,8 @@ export const INVENTORY_MUTATION_RATE_LIMIT = {
     | keyof typeof QUEST_CLIENT_MESSAGE_SCHEMAS
     // `CHEST_CLIENT_MESSAGE_SCHEMAS`: chest.ts imports this file, its test compares the names.
     | `chest_${'put' | 'take' | 'move' | 'sort'}`
+    // `BRANCH_CLIENT_MESSAGE_SCHEMAS`: the same (branches.test.ts).
+    | `branch_${'choose' | 'learn'}`
   )[];
 };
 

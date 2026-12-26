@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { AppearanceId, AssetId } from './appearance';
+import { BranchAnswerSchema } from './branches';
 import {
   ClassId,
   DialogueId,
@@ -149,6 +150,8 @@ export const DialogueConditionSchema = z
     quest_done: QuestId.optional(),
     /** M6.1: the character has this quest in its log (running or ready to hand in). */
     quest_active: QuestId.optional(),
+    /** R3: the character gave this answer (its own one, never a lent one). */
+    answer: BranchAnswerSchema.optional(),
     /** M6.5: a walker stands at this stop of its route, or is on the way (`WALK_ROAD`). Never holds for somebody else. */
     at_stop: DialogueRefId.optional(),
     /**

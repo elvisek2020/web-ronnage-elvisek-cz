@@ -54,7 +54,6 @@ import {
   massifAdd,
   quadSlope,
   rimDepth,
-  ridgeAdd,
   type HeightResult,
 } from './heights';
 import { FLOOD_STARTS } from './flood-starts';
@@ -66,6 +65,7 @@ import type { PropSpec } from './prop-spec';
 import { isWatchFloor, placeWatchTop, WATCH_TOWER, WATCH_WALLS } from './watch-top';
 import { fbm, hashInts, valueNoise } from './random';
 import { warpedBiomeAt, worldDistances, type DistanceField } from './regions';
+import { valleyGrassAt, woodEdgeAt } from './rim-hills';
 import { coastZ } from './south-layout';
 import { southSeed } from './south-shape';
 import {
@@ -79,7 +79,6 @@ import {
   PIERS,
   RESPAWN_POINTS,
   RIBBON_POOL,
-  RIDGES,
   ROAD_HALF_WIDTH_M,
   ROADS,
   SETTLEMENTS,
@@ -265,7 +264,10 @@ function paintNaturalGround({ canvas, seed }: Ctx): void {
         return;
       }
     }
-    canvas.ground[index] = G[naturalGroundOf(warpedBiomeAt(x, z, seed), x, z, seed)];
+    const biome = warpedBiomeAt(x, z, seed);
+    canvas.ground[index] = valleyGrassAt(x, z, seed)
+      ? G.grass
+      : G[woodEdgeAt(x, z, seed, biome) ?? naturalGroundOf(biome, x, z, seed)];
   });
 }
 
@@ -382,18 +384,6 @@ function paintMountains(ctx: Ctx): void {
   canvas.forAll((index, x, z) => {
     if (inValley(x, z)) return;
     const h = heights.grid.at(x, z);
-    // Ridge bands: blocked except at the passes.
-    for (const ridge of RIDGES) {
-      const across = ridge.axis === 'x' ? x : z;
-      const along = ridge.axis === 'x' ? z : x;
-      if (across < ridge.from || across >= ridge.to) continue;
-      if (along < ridge.along[0] || along >= ridge.along[1]) continue;
-      if (ridge.passes.some(([p0, p1]) => along >= p0 && along < p1)) continue;
-      // Open south end of Jelení hřbet tapers into the lake meadows.
-      if (ridgeAdd(x, z, seed) < 1.5) continue;
-      setRock(ctx, index, h);
-      return;
-    }
     if (massifAdd(x, z, seed) > 2.5) {
       setRock(ctx, index, h);
       return;

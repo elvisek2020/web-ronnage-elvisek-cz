@@ -1,0 +1,18 @@
+# R3 (docs/milestones/R3.md §4): Blesk I, in the place of rune_burst. First different runes, then this.
+id: skill.lightning
+name_key: skill.lightning.name
+desc_key: skill.lightning.desc
+icon: burst
+vfx: arcane
+level_required: 20
+mp_cost: 18
+cooldown_s: 10
+cast_time_s: 1
+range_m: 18
+target: enemy
+effects:
+  - kind: damage
+    school: magic
+    power: 20
+    scaling: 0.7
+    per_rune: { within_s: 8, share: 0.35, max: 3 }

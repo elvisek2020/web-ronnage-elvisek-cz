@@ -1,0 +1,389 @@
+branches-buttons: the messages of a button carry its old name, those of a cast and a blow the new one; another answer in the middle of a walk and of a cast; buttons ready again
+
+=== Spravce joins
+db moderation.joinProfile "<account of Spravce>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Spravce>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "gm"}
+db characters.findOwned "<account of Spravce>" "<Spravce>"
+db characters.findOwned -> {accountId: "<account of Spravce>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 140, id: "<Spravce>", karma: 0, lastPlayedAt: null, level: 5, mp: 70, nam…
+db inventory.load "<Spravce>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Spravce>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Spravce>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Spravce>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Spravce.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Spravce>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Spravce", position: {heading: 0.5, x: 60, z: 60}, progress: {level: 5, sp: 0, xp: 0}, vitals: {hp: 140, mp: 70}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== Beta joins
+db moderation.joinProfile "<account of Beta>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Beta>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Beta>" "<Beta>"
+db characters.findOwned -> {accountId: "<account of Beta>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 140, id: "<Beta>", karma: 0, lastPlayedAt: null, level: 5, mp: 70, name: "Be…
+db inventory.load "<Beta>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<Beta>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Beta>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Beta>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Beta.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Beta>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Beta", position: {heading: 0.5, x: 80, z: 60}, progress: {level: 5, sp: 0, xp: 0}, vitals: {hp: 140, mp: 70}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 3, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 3, unpaid: []}
+Spravce.1 < self {entityId: 3}
+Spravce.1 < chat_status {mutedUntil: null, role: "gm"}
+Spravce.1 < block_list {entries: [], max: 100}
+Spravce.1 < super_state {health: false, oneHit: false, speed: false, speedFactor: 1}
+Spravce.1 < system_msg {i18nKey: "system.welcome"}
+Spravce.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Spravce.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 3}
+Spravce.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 4, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 4, unpaid: []}
+Beta.1 < self {entityId: 4}
+Beta.1 < chat_status {mutedUntil: null, role: "player"}
+Beta.1 < block_list {entries: [], max: 100}
+Beta.1 < system_msg {i18nKey: "system.welcome"}
+Beta.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Beta.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 4}
+Beta.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Spravce.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 70}
+Beta.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 70}
+Spravce.1 < progress {level: 5, sp: 0, xp: 0, xpToNext: 2500}
+Spravce.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 5, matk: 0, maxHp: 140, maxMp: 70, mdef: 0, patk: 19, pdef: 13}
+Beta.1 < progress {level: 5, sp: 0, xp: 0, xpToNext: 2500}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 5, matk: 0, maxHp: 140, maxMp: 70, mdef: 0, patk: 19, pdef: 13}
+Spravce.1 < run_state {locked: false, run: false}
+Beta.1 < run_state {locked: false, run: false}
+Spravce.1 < sit_state {regenFactor: 3, sitting: false}
+Beta.1 < sit_state {regenFactor: 3, sitting: false}
+Spravce.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Spravce.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow", "skill.test_late"]}
+Spravce.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Spravce.1 < effects {entity: 3, list: [], moveFactor: 1}
+Beta.1 < hotbar {slots: [{id: "skill.test_strike", type: "skill"}, {id: "skill.test_guard", type: "skill"}, {id: "skill.test_bolt", type: "skill"}, {id: "skill.test_slow", type: "skill"}, {id: "skill.test_late", type: "skill"}]}
+Beta.1 < skills {known: ["skill.test_strike", "skill.test_guard", "skill.test_bolt", "skill.test_slow", "skill.test_late"]}
+Beta.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Beta.1 < effects {entity: 4, list: [], moveFactor: 1}
+state + players 3 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 3, level: 5, moving: false, name: "Spravce", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 60.001, z: 60.001}
+state + players 4 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 4, level: 5, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 80.001, z: 60.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state zone {characterCount: 2, playerCount: 2}
+view Spravce.1 +players 3, +players 4, +mobs 1, +mobs 2
+view Beta.1 +players 3, +players 4, +mobs 1, +mobs 2
+
+--- step 2
+Spravce.1 < discoveries {landmarks: [], waystones: ["home"]}
+Beta.1 < discoveries {landmarks: [], waystones: ["home"]}
+Spravce.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Beta.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Spravce.1 > gm_command {answer: "go", cmd: "answer", rank: 3}
+db moderation.staffStatusOf "<account of Spravce>" T+0.3s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", params: {answer: "go", rank: 3}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+0.3s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", createdAt: T+0.3s, id: 1, params: {answer: "go", rank: 3}, result: "ok", source: "…
+cmd branches.lend - {answer: "go", entity: 3, rank: 3}
+
+--- step 4
+Spravce.1 < branch_state {answer: null, lent: {answer: "go", by: "staff", rank: 3}, rank: 0}
+Spravce.1 < gm_result {cmd: "answer", i18nKey: "ui.gm.result.answer_lent", ok: true, params: {answer: "go", rank: 3}}
+state players 3 {answer: "go"}
+
+=== Spravce.1 > skill_use {seq: 1, skillId: "skill.test_bolt_go", targetId: 1}
+cmd skills.use 3 {seq: 1, skillId: "skill.test_bolt_go", targetId: 1}
+
+--- step 6
+cmd refused skills.use: unknown_skill
+Spravce.1 < skill_rejected {i18nKey: "error.skill_unknown", reason: "unknown_skill", seq: 1, skillId: "skill.test_bolt_go"}
+
+=== Spravce.1 > skill_use {seq: 2, skillId: "skill.test_bolt", targetId: 1}
+cmd skills.use 3 {seq: 2, skillId: "skill.test_bolt", targetId: 1}
+
+--- step 8
+Spravce.1 < skill_approach {approach: {seq: 2, skillId: "skill.test_bolt", targetId: 1}}
+Spravce.1 < path {points: [60, 60, 67.3, 60], seq: 2, speed: 5, tick: 8}
+state players 3 {moving: true}
+
+--- step 9
+state players 3 {heading: 1.571, x: 60.501}
+
+--- step 10
+state players 3 {x: 61.001}
+
+=== Spravce.1 > gm_command {answer: null, cmd: "answer", rank: 3}
+db moderation.staffStatusOf "<account of Spravce>" T+1s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", params: {answer: null}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+1s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", createdAt: T+1s, id: 2, params: {answer: null}, result: "ok", source: "game", targ…
+cmd branches.lend - {answer: null, entity: 3, rank: 1}
+
+--- step 11
+Spravce.1 < skill_approach {approach: null}
+Spravce.1 < branch_state {answer: null, rank: 0}
+Spravce.1 < gm_result {cmd: "answer", i18nKey: "ui.gm.result.answer_lent", ok: true, params: {answer: "none", rank: 0}}
+state players 3 {moving: false}
+
+=== Spravce.1 > gm_command {answer: "go", cmd: "answer", rank: 3}
+db moderation.staffStatusOf "<account of Spravce>" T+1.6s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", params: {answer: "go", rank: 3}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+1.6s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", createdAt: T+1.6s, id: 3, params: {answer: "go", rank: 3}, result: "ok", source: "…
+cmd branches.lend - {answer: "go", entity: 3, rank: 3}
+
+--- step 17
+Spravce.1 < branch_state {answer: null, lent: {answer: "go", by: "staff", rank: 3}, rank: 0}
+Spravce.1 < gm_result {cmd: "answer", i18nKey: "ui.gm.result.answer_lent", ok: true, params: {answer: "go", rank: 3}}
+state players 3 {answer: "go"}
+
+=== Spravce.1 > skill_use {seq: 3, skillId: "skill.test_bolt", targetId: 1}
+cmd skills.use 3 {seq: 3, skillId: "skill.test_bolt", targetId: 1}
+
+--- step 19
+Spravce.1 < skill_approach {approach: {seq: 3, skillId: "skill.test_bolt", targetId: 1}}
+Spravce.1 < path {points: [61, 60, 67.3, 60], seq: 3, speed: 5, tick: 19}
+state players 3 {moving: true}
+
+--- step 20
+Spravce.1 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
+state players 3 {x: 61.501}
+
+--- step 21
+state players 3 {x: 62.001}
+
+--- step 22
+state players 3 {x: 62.501}
+
+--- step 23
+state players 3 {x: 63.001}
+
+--- step 24
+Spravce.1 < path {points: [63.5, 60, 67.3, 60], seq: 3, speed: 5, tick: 24}
+state players 3 {x: 63.501}
+
+--- step 25
+state players 3 {x: 64.001}
+
+--- step 26
+state players 3 {x: 64.501}
+
+--- step 27
+state players 3 {x: 65.001}
+
+--- step 28
+state players 3 {x: 65.501}
+
+--- step 29
+Spravce.1 < path {points: [66, 60, 67.3, 60], seq: 3, speed: 5, tick: 29}
+state players 3 {x: 66.001}
+
+--- step 30
+Spravce.1 < skill_approach {approach: null}
+Spravce.1 < cast {castMs: 1000, seq: 3, skillId: "skill.test_bolt_go", targetId: 1}
+Spravce.1 < cooldowns {entries: [], gcdMs: 1000, gcdTotalMs: 1000}
+state players 3 {castMs: 1000, casting: "skill.test_bolt_go", moving: false, x: 66.501}
+
+=== Spravce.1 > gm_command {answer: "stay", cmd: "answer", rank: 3}
+db moderation.staffStatusOf "<account of Spravce>" T+3s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", params: {answer: "stay", rank: 3}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+3s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", createdAt: T+3s, id: 4, params: {answer: "stay", rank: 3}, result: "ok", source: "…
+cmd branches.lend - {answer: "stay", entity: 3, rank: 3}
+
+--- step 31
+Spravce.1 < branch_state {answer: null, lent: {answer: "stay", by: "staff", rank: 3}, rank: 0}
+Spravce.1 < gm_result {cmd: "answer", i18nKey: "ui.gm.result.answer_lent", ok: true, params: {answer: "stay", rank: 3}}
+state players 3 {answer: "stay"}
+
+--- step 40
+Spravce.1 < cast_end {result: "completed", skillId: "skill.test_bolt_go"}
+Spravce.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 65}
+Spravce.1 < run_state {locked: true, run: false}
+Spravce.1 < cooldowns {entries: [{remainingMs: 2000, skillId: "skill.test_bolt", totalMs: 2000}], gcdMs: 0, gcdTotalMs: 0}
+Spravce.1 < combat_events {events: [{crit: false, dmg: 20, dst: 1, killed: false, miss: false, skill: "skill.test_bolt_go", src: 3}], tick: 40}
+Beta.1 < combat_events {events: [{crit: false, dmg: 20, dst: 1, killed: false, miss: false, skill: "skill.test_bolt_go", src: 3}], tick: 40}
+Spravce.1 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
+state players 3 {castMs: 0, casting: ""}
+state mobs 1 {targetId: 3}
+
+--- step 41
+state mobs 1 {moving: true}
+
+--- step 42
+state mobs 1 {heading: 4.712, x: 81.814}
+
+--- step 43
+state mobs 1 {x: 81.595}
+
+=== Spravce.1 > skill_use {seq: 4, skillId: "skill.test_bolt", targetId: 1}
+cmd skills.use 3 {seq: 4, skillId: "skill.test_bolt", targetId: 1}
+
+--- step 44
+cmd refused skills.use: cooldown
+Spravce.1 < skill_rejected {i18nKey: "error.skill_cooldown", reason: "cooldown", seq: 4, skillId: "skill.test_bolt"}
+state mobs 1 {x: 81.407}
+
+--- step 45
+state mobs 1 {x: 81.189}
+
+--- step 46
+state mobs 1 {x: 81.001}
+
+--- step 47
+state mobs 1 {x: 80.814}
+
+--- step 48
+state mobs 1 {x: 80.595}
+
+--- step 49
+state mobs 1 {x: 80.407}
+
+--- step 50
+state mobs 1 {x: 80.189}
+
+--- step 51
+state mobs 1 {x: 80.001}
+
+--- step 52
+state mobs 1 {x: 79.814}
+
+--- step 53
+state mobs 1 {x: 79.595}
+
+--- step 54
+state mobs 1 {x: 79.407}
+
+--- step 55
+state mobs 1 {x: 79.189}
+
+=== Spravce.1 > skill_use {seq: 5, skillId: "skill.test_bolt", targetId: 1}
+cmd skills.use 3 {seq: 5, skillId: "skill.test_bolt", targetId: 1}
+
+--- step 56
+cmd refused skills.use: cooldown
+Spravce.1 < skill_rejected {i18nKey: "error.skill_cooldown", reason: "cooldown", seq: 5, skillId: "skill.test_bolt"}
+state mobs 1 {x: 79.001}
+
+--- step 57
+state mobs 1 {x: 78.814}
+
+--- step 58
+state mobs 1 {x: 78.595}
+
+--- step 59
+state mobs 1 {x: 78.407}
+
+--- step 60
+Spravce.1 < server_perf {bots: 0, budgetMs: 100, cpuPct: "-", mobs: 2, players: 2, rssMb: "-", tickMaxMs: 0, tickMs: 0}
+state mobs 1 {x: 78.189}
+
+--- step 61
+state mobs 1 {x: 78.001}
+
+--- step 62
+state mobs 1 {x: 77.814}
+
+--- step 63
+state mobs 1 {x: 77.595}
+
+--- step 64
+state mobs 1 {x: 77.407}
+
+--- step 65
+state mobs 1 {x: 77.189}
+
+--- step 66
+state mobs 1 {x: 77.001}
+
+--- step 67
+Spravce.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 66}
+state mobs 1 {x: 76.814}
+
+=== Spravce.1 > gm_command {answer: "go", cmd: "answer", rank: 3}
+db moderation.staffStatusOf "<account of Spravce>" T+6.7s
+db moderation.staffStatusOf -> {bannedUntil: null, role: "gm"}
+db moderation.appendAudit {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", params: {answer: "go", rank: 3}, result: "ok", source: "game", targetAccountId: null, targetLabel: null} T+6.7s
+db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel: "gm:Spravce", actorRole: "gm", applied: true, command: "answer", createdAt: T+6.7s, id: 5, params: {answer: "go", rank: 3}, result: "ok", source: "…
+cmd branches.lend - {answer: "go", entity: 3, rank: 3}
+
+--- step 68
+Spravce.1 < branch_state {answer: null, lent: {answer: "go", by: "staff", rank: 3}, rank: 0}
+Spravce.1 < gm_result {cmd: "answer", i18nKey: "ui.gm.result.answer_lent", ok: true, params: {answer: "go", rank: 3}}
+state players 3 {answer: "go"}
+state mobs 1 {x: 76.595}
+
+--- step 69
+state mobs 1 {x: 76.407}
+
+=== Spravce.1 > skill_use {seq: 6, skillId: "skill.test_guard", targetId: 1}
+cmd skills.use 3 {seq: 6, skillId: "skill.test_guard", targetId: 1}
+
+--- step 70
+Spravce.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 61}
+Spravce.1 < cooldowns {entries: [{remainingMs: 5000, skillId: "skill.test_guard", totalMs: 5000}], gcdMs: 1000, gcdTotalMs: 1000}
+state mobs 1 {x: 76.189}
+
+--- step 71
+state mobs 1 {x: 76.001}
+
+--- step 72
+state mobs 1 {x: 75.814}
+
+--- step 73
+state mobs 1 {x: 75.595}
+
+--- step 74
+Spravce.1 < vitals {hp: 140, maxHp: 140, maxMp: 70, mp: 62}
+state mobs 1 {x: 75.407}
+
+--- step 75
+state mobs 1 {x: 75.189}
+
+=== stored
+Spravce {hp: 140, level: 5, mp: 70, sp: 0, version: 1, x: 60, xp: 0, z: 60}
+Spravce has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Beta {hp: 140, level: 5, mp: 70, sp: 0, version: 1, x: 80, xp: 0, z: 60}
+Beta has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 75
+ronnage_aoi_cells {zone: "zone.test_meadow"} 2
+ronnage_aoi_events_total {kind: "entered"} 8
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 2
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 4
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_gm_commands_total {cmd: "answer", result: "ok"} 5
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 2
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 11
+ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 11
+ronnage_path_search_nodes {zone: "zone.test_meadow"} 11
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 75
+ronnage_path_window_cells {zone: "zone.test_meadow"} 11
+ronnage_run_lockouts_total {} 1
+ronnage_skill_approaches_total {end: "cancelled"} 1
+ronnage_skill_approaches_total {end: "used"} 1
+ronnage_skill_casts_total {result: "completed"} 1
+ronnage_skill_uses_total {result: "cooldown", skill: "skill.test_bolt"} 2
+ronnage_skill_uses_total {result: "ok", skill: "skill.test_bolt"} 2
+ronnage_skill_uses_total {result: "ok", skill: "skill.test_guard"} 1
+ronnage_skill_uses_total {result: "unknown_skill", skill: "skill.test_bolt_go"} 1
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 75
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 2

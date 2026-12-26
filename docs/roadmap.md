@@ -392,6 +392,11 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
   ([ADR 0091](adr/0091-portals.md)), vlastní strážce ([ADR 0090](adr/0090-private-fights.md)), celá 7. kapitola a sada posledního strážce ([ADR 0092](adr/0092-gear-sets.md)).
 - **Zůstalo stranou:** druhé namluvené pozdravy (`again2`), rozhovor o ně neumí požádat. Metriky řetězu, soubojů a oblouků nemají panel v Grafaně.
 
+### R3 – Zkouška na úrovni 20
+
+- **Stav:** R3.1 vydáno 20261226.1700 (migrace `0021_r3_answers`): tlačítka čtyř odpovědí jsou ve hře, ale spí, půjčit si je umí jen správa ([spec](milestones/R3.md), [ADR 0093](adr/0093-a-branch-is-a-changed-button.md)).
+  R3.2 přidá úkol, lampu, souboje se stíny a placená tlačítka.
+
 ### Po R2
 
 Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne:
@@ -402,7 +407,7 @@ Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne
 4. **Podvěží:** první oddělené místo (M10), po něm družina (M8) a další kraje (M11).
 5. Úrovně 31–40 až potom.
 
-Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assetům zbývá 1,4 MB ze 40, hlasům 0,27 MB z 5: nové kraje potřebují nejdřív rozhodnutí o rozpočtu.
+Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assety mají 38,6 MB ze 128 (limit zvedl vlastník 26. 12. 2026), hlasy 4,7 MB z 5.
 
 ### M6.6 Hostinec a úspěchy (návrh)
 

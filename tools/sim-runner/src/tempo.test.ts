@@ -43,6 +43,9 @@ const DUEL_EXCLUDED = new Set([
   'mob.ash_master',
   // R2.4: everybody's own guardian, guardian.test.ts has his fight.
   'mob.kept_flame',
+  // R3: the two shadows at the lamp, second-shadow.test.ts has their fights.
+  'mob.shadow_goes',
+  'mob.shadow_stays',
 ]);
 
 /** Normal templates of the M6.2 levels. */

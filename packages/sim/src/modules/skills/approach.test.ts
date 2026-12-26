@@ -27,6 +27,7 @@ import {
   TEST_SKILL_RULES,
   testEffect,
 } from '../../testing';
+import { branchesModule } from '../branches';
 import { autoAttackTargetOf, COMBAT_COMMANDS, combatModule } from '../combat';
 import { effectsModule } from '../effects';
 import { GM_COMMANDS, gmModule } from '../gm';
@@ -65,6 +66,7 @@ const MODULES = [
   effectsModule,
   spawnModule,
   progressionModule,
+  branchesModule,
   skillsModule,
   hazardsModule,
   marksModule,

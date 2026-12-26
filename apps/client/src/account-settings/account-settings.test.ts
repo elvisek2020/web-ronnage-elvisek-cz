@@ -249,7 +249,7 @@ describe('settings that follow the player', () => {
     expect(server.saves).toEqual([]); // untouched defaults are nothing to store
     mac.invert(true);
     mac.chat.update({ fontSize: 'large' });
-    mac.settings.set({ ...mac.settings.get(), graphics: { quality: 'low' } });
+    mac.settings.set({ ...mac.settings.get(), graphics: { quality: 'low', saveBattery: false } });
     expect(mac.sync.state).toBe('saving');
     await later(2000);
     expect(mac.sync.state).toBe('synced');
@@ -273,7 +273,7 @@ describe('settings that follow the player', () => {
     const { interface: shown, ...rest } = mac.settings.get();
     mac.settings.set({
       ...rest,
-      graphics: { quality: 'medium' },
+      graphics: { quality: 'medium', saveBattery: false },
       interface: { ...shown, showMapBots: false },
     });
     await later(60_000);

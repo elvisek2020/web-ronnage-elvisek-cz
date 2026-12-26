@@ -10,6 +10,7 @@ import { endApproach, isApproachable, refuseApproach } from './approach';
 import { cancelCast } from './casts';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
 import { applySkill, executeSkill } from './execute';
+import { skillAt } from './kit';
 import { distanceXZ } from './math';
 import { SKILLS_ERRORS, SKILLS_MODULE_ID, type SkillsError } from './types';
 
@@ -19,7 +20,7 @@ function walkIntoRange(ctx: SimContext, entity: EntityId): void {
   const walk = world.get(entity, SkillApproach);
   if (!walk) return; // dropped earlier in this run
   const { skillId, target, seq } = walk;
-  const skill = Object.hasOwn(content.skills, skillId) ? content.skills[skillId] : undefined;
+  const skill = skillAt(ctx, entity, skillId);
   if (!skill || world.has(entity, Dead) || !isApproachable(world, entity, target)) {
     endApproach(ctx, entity, 'cancelled');
     return;
@@ -122,8 +123,9 @@ function completeCast(ctx: SimContext, entity: EntityId): void {
   }
   world.remove(entity, Casting);
   bus.emit('skills.cast_ended', { entity, skillId: casting.skillId, result: 'completed' });
-  if (mark === undefined) executeSkill(ctx, entity, skill, target, casting.seq);
-  else executeSkill(ctx, entity, skill, target, casting.seq, landMark(ctx, mark));
+  const { place, seq } = casting;
+  if (mark === undefined) executeSkill(ctx, entity, skill, place, target, seq);
+  else executeSkill(ctx, entity, skill, place, target, seq, landMark(ctx, mark));
   if (casting.resumeAttack !== null && world.exists(entity) && !world.has(entity, Casting)) {
     // Failure (target dead, gone, out of reach) is ignored: the attack simply stays off.
     startAutoAttack(ctx, entity, casting.resumeAttack, { seq: casting.seq });

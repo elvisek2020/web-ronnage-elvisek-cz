@@ -30,6 +30,10 @@ export const setCharacterPlace = (
     z,
   ]);
 
+/** R3: skill points of a fresh offline character: nobody hunts an hour for the price of a button here. */
+export const setSkillPoints = (characterId: string, sp: number): Promise<void> =>
+  updateCharacter(characterId, 'sp = $2', [sp]);
+
 /** R2.2: quests a fresh offline character has behind it, already paid: a scenario of a late chapter does not play the story. */
 export const setQuestsDone = (characterId: string, questIds: readonly string[]): Promise<void> =>
   changeRows(

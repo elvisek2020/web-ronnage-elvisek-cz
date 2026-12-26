@@ -667,16 +667,16 @@
   hud buttons: skills map
   = windows: skills, map; target: -
 > server super_state {"speed":true,"health":false,"oneHit":false,"speedFactor":3}
-  hud super: on
+  hud super: speed
   = windows: skills, map; target: -
 > key KeyM (map)
   the key is taken
   hud buttons: skills
   = windows: skills; target: -
-> button [data-testid="hud-super"]
+> button [data-testid="hud-super-speed"]
   audio.ui("click")
-  send gm_command {"cmd":"who"}
-  = windows: skills, panel ui.admin.title; target: -
-> look at the test mode
-  reads: ui.admin.super.intro ui.admin.super.active ui.admin.super.all_off ui.admin.super.speed(3) ui.admin.super.speed_hint ui.admin.super.health ui.admin.super.health_hint ui.admin.super.one_hit ui.admin.super.one_hit_hint
-  = windows: skills, panel ui.admin.title; target: -
+  send gm_command {"cmd":"super_mode","speed":false}
+  = windows: skills; target: -
+> server super_state {"speed":false,"health":false,"oneHit":false,"speedFactor":1}
+  hud super: off
+  = windows: skills; target: -

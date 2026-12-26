@@ -25,6 +25,7 @@ import { occludeWorld } from '../../render/world-occlusion';
 import { totemsOf, type FameTotem } from '../../fame/totems';
 import type { QuestHuntView, QuestTarget } from '../../quests/contracts';
 import { distanceText, metresTo } from '../../quests/quest-target';
+import { isFrameDue } from '../../util/frame-pace';
 import { button, el } from '../dom';
 import { icon } from '../icons';
 import { questMark, scrollFade } from '../ledger';
@@ -114,8 +115,12 @@ import {
 } from './types';
 import './atlas.css';
 
-/** Painting budget per slice (ms). */
-const PAINT_BUDGET_MS = 7;
+/**
+ * Painting budget per slice, and the pause after it (ms): the picture is painted in the first moments of the visit, while the player runs
+ * already, so it takes one slice a frame and leaves the rest of the frame to the world.
+ */
+const PAINT_BUDGET_MS = 4;
+const PAINT_PAUSE_MS = 12;
 /**
  * M6.1: on top of the timer (a browser slows it down in a window it takes for hidden): per frame of the
  * open atlas, which hides the world, and whenever somebody asks for the picture (ms).
@@ -792,7 +797,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const paintSlice = () => {
     paintTimer = null;
     paintSome(PAINT_BUDGET_MS);
-    if (painter && !disposed) paintTimer = setTimeout(paintSlice, 0);
+    if (painter && !disposed) paintTimer = setTimeout(paintSlice, PAINT_PAUSE_MS);
   };
 
   // --- DOM ----------------------------------------------------------------------------------
@@ -2088,6 +2093,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     rafId = null;
     renderQueued = false;
     if (!open || disposed) return;
+    if (!isFrameDue(time)) return schedule();
     measure();
     paintSome(PAINT_ASKED_MS);
     if (vp.width > 0 && vp.height > 0) {

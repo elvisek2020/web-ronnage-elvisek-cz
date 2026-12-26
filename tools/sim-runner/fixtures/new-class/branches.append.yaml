@@ -1,0 +1,17 @@
+# R3 acceptance fixture (tools/sim-runner/fixtures/new-class), appended to content/branches.yaml by new-class.test.ts. A class of two skills has
+# two buttons that can change.
+class.test_ranger:
+  stay:
+    id: branch.test_camp
+    name_key: class.test_ranger.name
+    desc_key: class.test_ranger.description
+    ranks:
+      - { place: skill.test_focus, form: skill.test_focus_dusk }
+      - { place: skill.test_volley, form: skill.test_volley_dusk, sp: 25000 }
+  go:
+    id: branch.test_path
+    name_key: class.test_ranger.name
+    desc_key: class.test_ranger.description
+    ranks:
+      - { place: skill.test_volley, form: skill.test_volley_dusk }
+      - { place: skill.test_focus, form: skill.test_focus_dusk, sp: 25000 }

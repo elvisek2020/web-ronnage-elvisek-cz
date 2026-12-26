@@ -20,5 +20,7 @@ export {
   needsReload,
   nextQualityPreset,
   qualityProfile,
+  renderQualityOf,
+  SAVING_FPS,
 } from './quality';
 export { scaleDragPixels, scaleTiltPixels, scaleYawDirection } from './camera-input';

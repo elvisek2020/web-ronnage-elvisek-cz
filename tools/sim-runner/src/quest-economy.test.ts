@@ -12,10 +12,10 @@ import {
   type Quest,
   type QuestsContent,
 } from '@ronnage/content-schema';
-import { contractsOfDay, nextMainQuest, sellUnitPrice } from '@ronnage/shared';
+import { contractsOfDay, nextMainQuest, rewardChoice, sellUnitPrice } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { goldPerLevel } from './economy';
-import { choiceQuality, goodsValue, paceOf, potionsValue } from './quest-economy';
+import { goldPerLevel, wearable } from './economy';
+import { choiceQuality, comparePieces, goodsValue, paceOf, potionsValue } from './quest-economy';
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 const CLASSES = ['class.warden', 'class.rune_mage'] as const;
@@ -376,6 +376,70 @@ describe('the set of the last keeper (R2.4, docs/milestones/R2.md §25)', () => 
       ),
     );
     expect(giving).toHaveLength(5);
+  });
+});
+
+describe('the left hand of the ninth voice (feedback of 26 December)', () => {
+  const ID = 'quest.listening_hand';
+  const own = () => quests.quests.find(({ id }) => id === ID)!;
+
+  it('opens behind the last quest of chapter 6 for its level, also years later', () => {
+    const last = quests.quests.find(({ id }) => id === 'quest.ninth_voice')!;
+    expect(own()).toMatchObject({ category: 'side', min_level: last.min_level });
+    expect(own().requires).toEqual({ quests: [last.id] });
+    expect(own().classes).toBeUndefined();
+  });
+
+  it('gives each class the one piece beside its weapon, better than any other left hand and from nowhere else', () => {
+    const weapons = quests.quests.find(({ id }) => id === 'quest.ninth_voice')!.rewards.choice!;
+    const all = Object.values(content.items);
+    for (const classId of CLASSES) {
+      const pieces = rewardChoice(own().rewards, classId, content.items);
+      expect(pieces).toHaveLength(1);
+      const piece = content.items[pieces[0]!]!;
+      expect(piece).toMatchObject({ slot: 'left_hand', rarity: 'epic', req_level: 19 });
+      const [weapon] = weapons.filter((id) => content.items[id]!.classes!.includes(classId));
+      expect(weapon!.replace(/_[a-z]+$/, '')).toBe(piece.id.replace(/_[a-z]+$/, ''));
+      for (const other of all) {
+        if (other.slot !== 'left_hand' || !wearable(other, classId) || other === piece) continue;
+        expect(comparePieces(piece, other), other.id).toBe('better');
+      }
+      // One step of the ladder, not a new one: a point over the best of each stat.
+      const best = (stat: 'pdef' | 'matk' | 'mdef') =>
+        Math.max(
+          ...all
+            .filter((other) => other.slot === 'left_hand' && other !== piece)
+            .filter((other) => wearable(other, classId))
+            .map((other) => other.stats?.[stat] ?? 0),
+        );
+      const main = classId === 'class.warden' ? 'pdef' : 'matk';
+      expect(piece.stats).toEqual({ [main]: best(main) + 1, mdef: best('mdef') + 1 });
+    }
+    const dropped = Object.values(content.drop_tables)
+      .flatMap((table) => table.groups.flatMap((group) => group.items))
+      .map((entry) => entry.item);
+    const sold = Object.values(content.shops).flatMap((shop) => shop.stock.map((w) => w.item));
+    const given = quests.quests
+      .filter(({ id }) => id !== ID)
+      .flatMap(({ rewards }) => rewards.choice ?? []);
+    for (const id of own().rewards.choice!)
+      expect([...dropped, ...sold, ...given]).not.toContain(id);
+  });
+
+  it('on top of every other quest: they still never replace the hunting', () => {
+    for (const classId of CLASSES) {
+      const everyday = [...inland, ...coast, own()].filter((q) => !q.rare_hunt && !q.group);
+      const pace = paceOf(content, everyday, classId);
+      const total = share(
+        pace.reduce((sum, level) => sum + level.questXp, 0),
+        pace.reduce((sum, level) => sum + level.questXp + level.killXp, 0),
+      );
+      expect(total, percent(total)).toBeLessThanOrEqual(0.45);
+      const last = pace.at(-1)!;
+      const at19 = share(last.questXp, last.questXp + last.killXp);
+      expect(at19, percent(at19)).toBeLessThanOrEqual(0.75);
+    }
+    expect(own().rewards.currency / goldPerLevel(content, 19)).toBeLessThanOrEqual(0.1);
   });
 });
 

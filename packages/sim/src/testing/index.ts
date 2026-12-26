@@ -679,3 +679,10 @@ export {
   withTestChain,
   type TestChainOptions,
 } from './chain-fixture';
+// R3: answers for every class of a test content.
+export {
+  TEST_BRANCH_LEVEL,
+  TEST_BRANCH_PRICES,
+  testFormOf,
+  withTestBranches,
+} from './branch-fixture';

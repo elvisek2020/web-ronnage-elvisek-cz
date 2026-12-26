@@ -26,8 +26,10 @@ node tools/touch-check/check.mjs --strict                     # skončí chybou,
 - **Rozměry** `13` (1373 × 889), `13-home` (ikona na ploše), `11` (Safari s víc kartami), `11-air`, `mini`, `portrait`. S `--mouse` 1920, 1440, 1280, 1024.
 - **Obrazovky před světem** `login`, `register`, `title`, `news`, `about`, `logout`, `lobby`, `delete`, `create`.
 - **Okna** `hud`, `bag` (`-thing`, `-worn`, `-destroy`), `skills`, `quests`, `map`, `menu`, `settings` (`-audio`, `-interface`, `-controls`, `-camera`), `feedback`,
-  `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
+  `answer` (R3: půjčená odpověď na liště i pod palcem), `staff` (karta správce, jen jmenovitě přes `--scenes`), `talk`, `offer`, `shop` (`-sale`), `chest` (`-thing`, `-gold`), `stone`, `fame`, `map-stone`, `quests-task`. Nové okno = řádek v tabulce `WORLD` (`check.mjs`); kam nejde dojít, tam postavu
   přenese `goTo` (`lab.move`).
+- Boti: server laboratoře má i jejich plán (`lab.bots`), služba `apps/bots` se k němu připojí, když dostane `LAB_BOTS_TOKEN` (vnitřní rozhraní na portu + 3).
+  `lab.staff(id, 'admin')` = admin místo GM.
 - U každého vypíše ovládací prvky, které prstu nedají 44 × 44 px (měří se skutečné místo, ne kresba), prvky mimo stránku, zakryté prvky
   a texty, které mluví o klávese nebo myši. Co už o rozměru řekl, neopakuje, jen spočítá.
 - `--safe 20` okraj, který si iPad dole nechává; Chrome sám žádný nemá, proto se do stránky ve světě vloží (0 = bez něj).

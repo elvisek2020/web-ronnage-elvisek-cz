@@ -2,8 +2,8 @@
  * One plate that stands over the nearest thing of a layer and says what to do there (a fire of an event R2.3, an arch and a fire bowl
  * R2.4), in the look of the plates of the quest objects (`quest-objects.ts`).
  */
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import '../ui/styles/quest-marks.css';
+import { WorldLabel } from './label-layer';
 import { isPlateShown, type NameplateRef, type OwnedNameplateRef } from './nameplate-declutter';
 
 export interface SpotPlateOptions {
@@ -16,7 +16,7 @@ export interface SpotPlateOptions {
 }
 
 export class SpotPlate {
-  readonly label: CSS2DObject;
+  readonly label: WorldLabel;
   readonly ref: OwnedNameplateRef & { slide?: NameplateRef['slide'] };
   /** The thing it stands over. */
   index: number | null = null;
@@ -33,7 +33,7 @@ export class SpotPlate {
     this.element = document.createElement('div');
     this.element.className = 'nameplate quest-spot';
     this.element.append(this.key, this.words);
-    this.label = new CSS2DObject(this.element);
+    this.label = new WorldLabel(this.element);
     this.label.center.set(0.5, 1);
     this.label.visible = false;
     this.ref = {

@@ -67,6 +67,7 @@ Důvěryhodné příkazy (`actor: null`, jinak `forbidden`):
 | `use`       | doběhlé sesílání u předmětu; každý bod se počítá jednou                                                                                                                                             |
 | `event`     | R2.3 `events.rewards_planned`: oprávněná postava, která je na konci nájezdu nebo kroku řetězu ve hře (`step`, `outcome`), [events.md](events.md#řetěz-r23)                                          |
 | `encounter` | R2.4 vyhraný vlastní souboj (`content/encounters`); na nikoho se nečeká, smí ho mít i hlavní příběh. Mají ho `quest.last_ember` a zakázka `contract.kept_flame`                                     |
+| `answer`    | R3 postava dala vlastní odpověď (`branches.changed`, [branches.md](branches.md)); platí i ta z dřívějška, půjčená ne. Zatím ho nemá žádný úkol                                                      |
 | `deliver`   | nikam se neukládá, čte se z batohu při odevzdání                                                                                                                                                    |
 
 Kroky jdou po sobě, cíle uvnitř kroku v libovolném pořadí. Po přijetí, po každé změně kroku a po
@@ -159,7 +160,10 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
   Poslední úkol otevírá portál `hlaska_up` a dává velký kus sady (`choice`, každému povolání jeden, tedy bez otázky). Kapitola celá drží 30 % příjmu úrovně 19 ve zlaťácích.
 - **Výměna uhlíků (`keeper_set.yaml`, R2.4):** čtyři vedlejší úkoly s `deliver` tyrkysových uhlíků (6, 6, 7, 7), každý jednou a v libovolném pořadí, bez zlaťáků a XP. Uhlíky dávají jen
   dvě zakázky Ignácovy tabule (strážce 3, Cizí oheň 2): šest dní s oběma, devět jen se strážcem. Počítá to `quest-economy.test.ts`. Uhlík nikde neleží, proto k němu
-  úkol nemá na mapě žádné místo (prázdná nápověda) a cestu říká text.
+  úkol vede na mapě k Ignácovi, který ho za zakázky dává (`contractGiverOf`), a říká to i cíl, nabídka a popis věci.
+- **Levá ruka devátého hlasu (`ninth_voice.yaml`):** `quest.listening_hand` u Alžběty, od úrovně 19 po posledním úkolu kapitoly 6, i pro toho, kdo ji má dávno za sebou.
+  Používá předměty kapitol 2, 3 a 6 (jeden předmět smí patřit víc úkolům) a tvory pustiny. Každému povolání dá jeden kus, o bod lepší než nejlepší jiný do levé ruky;
+  drží to `quest-economy.test.ts`. Se strážcem na Hlásce to nic nedělá: 50 soubojů mága s oběma kusy vyhraje 98 a 98 % (uhýbá 0,8), 52 a 48 % (0,65), 4 a 2 % (0,4).
 - **Předmět úkolu v zavřené zemi (R2.4):** bod smí být zavřený jen u modelu `fire_bowl` (ohniště je samo pevné), když se vedle něj do `use_radius_m` dá stát.
 - **Tábor je na mapě jedno místo (R2.2):** dvojice téže skupiny (`pack_call.band`) do 20 m od sebe složí `questCatalogOf` do jednoho kruhu (`campsOf`). Samotná dvojice má
   metr a kompas by ukazoval na první z nich, i když postava bojuje u druhé nebo v jiném táboře.

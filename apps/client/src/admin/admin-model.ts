@@ -442,6 +442,11 @@ export class AdminCommandQueue {
     return this.queue.some((payload) => payload.cmd === cmd);
   }
 
+  /** Whether one of the waiting commands is such. */
+  some(test: (payload: GmCommandPayload) => boolean): boolean {
+    return this.queue.some(test);
+  }
+
   /** True when a command that changes something (not `isQuietCommand`) waits for its slot. */
   hasChange(): boolean {
     return this.queue.some((payload) => !isQuietCommand(payload.cmd));
@@ -471,6 +476,12 @@ export class AdminPendingResults {
   waiting(nowMs: number): boolean {
     this.expire(nowMs);
     return this.pending.length > 0;
+  }
+
+  /** Whether one of the commands that wait for their answer is such. */
+  some(test: (payload: GmCommandPayload) => boolean, nowMs: number): boolean {
+    this.expire(nowMs);
+    return this.pending.some(({ payload }) => payload !== null && test(payload));
   }
 
   /** M4.15: true while a command of this name waits for its answer. */

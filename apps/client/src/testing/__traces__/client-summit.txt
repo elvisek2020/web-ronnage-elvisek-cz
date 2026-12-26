@@ -25,6 +25,7 @@
   audio.soundAt("gate_wake", {id:"arch_up",index:0,nameKey:"portal.arch_up.name",x:90,z:100,useRadiusM:3,look:"calling"})
   audio.ui("quest_accept")
   world.showOwnMoment("quest_accepted")
+  world.expectPeople("encounters", ["mob.guardian"])
   hud tracker: ui.quests.title quest.last_ember.name J quest.last_ember.name quest.last_ember.name
   chat: ui.quests.log_accept(quest.last_ember.name)
   = windows: -; target: -
@@ -194,6 +195,7 @@
   world.setViewerLevel(5, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
   send set_run {"run":true}
   send set_auto_loot {"on":true}
+  world.expectPeople("encounters", ["mob.guardian"])
   hud event: -
   hud encounter: encounter.flame.name encounter.flame.phase.last_breath ui.encounter.time_left(0:40)
   = windows: -; target: -
@@ -206,6 +208,7 @@
   objects.setObjects()
   world.setBeacon(false)
   world.showOwnMoment("quest_step")
+  world.expectPeople("encounters", [])
   world.setBeacon(false)
   hud encounter: -
   hud tracker: ui.quests.title quest.last_ember.name J quest.last_ember.name ui.quests.talk(npc.reeve.name)

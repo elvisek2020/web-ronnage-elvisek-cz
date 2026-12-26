@@ -59,6 +59,7 @@ import {
   withMonitor,
   withMuted,
   withQuality,
+  withSaveBattery,
   withSensitivity,
   withVolume,
   type RangeSpec,
@@ -248,6 +249,13 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     text: t('ui.settings.reload_note'),
     attrs: { role: 'status' },
   });
+  const savingHintId = `${id}-saving-hint`;
+  const saving = createSwitchRow(t('ui.saving.setting'));
+  saving.input.setAttribute('data-testid', 'setting-saving');
+  saving.input.setAttribute('aria-describedby', savingHintId);
+  saving.input.addEventListener('change', () =>
+    update((s) => withSaveBattery(s, saving.input.checked)),
+  );
   const monitorHintId = `${id}-monitor-hint`;
   const monitor = createSwitchRow(t('ui.monitor.setting'));
   monitor.input.setAttribute('data-testid', 'setting-monitor');
@@ -274,6 +282,12 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
         ),
         el('p', { className: 'settings__hint', text: t('ui.settings.quality_hint') }),
         reloadNote,
+        saving.element,
+        el('p', {
+          className: 'settings__hint settings__hint--toggle',
+          text: t('ui.saving.setting_hint'),
+          attrs: { id: savingHintId },
+        }),
       ]),
       settingsCard(t('ui.settings_panel.display'), [
         ...(fullscreenRow?.nodes ?? []),
@@ -571,6 +585,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       if (radio) radio.checked = option.checked;
     }
     reloadNote.hidden = !model.reloadNote;
+    saving.input.checked = model.saveBattery;
     monitor.input.checked = model.monitor;
     const sensitivityText = t(model.sensitivityValueKey, model.sensitivityValueParams);
     setRangeValue(sensitivity, model.sensitivity);

@@ -19,6 +19,7 @@ import {
 } from 'three';
 import { createRuneTexture } from '../fx/runes';
 import { FX_BLENDING, FX_HEAD, FX_RUNE } from '../fx/shared';
+import { drawOnceCovered } from '../warm-draw';
 
 /** The opening of `ruin_arch` at scale 1 (m): half its width, where the round part begins, its top. The stones hide what is too much. */
 export const OPENING = { half: 2.35, spring: 3.4, top: 5.9 } as const;
@@ -189,6 +190,7 @@ export class GateSheets {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
     this.mesh.visible = false;
+    drawOnceCovered(this.mesh);
   }
 
   /** Where the arches stand; rare (another zone, the ground is known now). */

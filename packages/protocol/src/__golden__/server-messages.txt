@@ -1,6 +1,8 @@
 auto_attack
 blinked
 block_list
+branch_rejected
+branch_state
 cast
 cast_end
 chat_message

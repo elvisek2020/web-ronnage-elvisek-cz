@@ -30,6 +30,7 @@ import type {
   ZoneScene,
 } from '@ronnage/content-schema';
 import type { GameAudio } from '../audio';
+import { testBranchGuide } from '../answers/answers-fixture';
 import { chainState, TEST_FIRE, TEST_GUIDE } from '../events/chain-fixture';
 import {
   encounterState,
@@ -432,6 +433,53 @@ const TEST_SETS: GearSet[] = [
   },
 ];
 
+/** R3: one button of the page aims at an enemy, and with one answer it goes to oneself and holds marks; with the other one a button counts runes. */
+const RUNE = { kind: 'damage', school: 'magic', power: 10, scaling: 1 } as const;
+const ON_ENEMY = { ...BLOW, rangeM: 18 };
+const BRANCH_SKILLS: SkillCatalog = {
+  ...SKILLS,
+  skills: {
+    ...SKILLS.skills,
+    'skill.spark_rune': { ...ON_ENEMY, id: 'skill.spark_rune', effects: [RUNE] },
+    'skill.frost_rune': { ...ON_ENEMY, id: 'skill.frost_rune', effects: [RUNE] },
+    'skill.hold': {
+      ...BLOW,
+      ...{ id: 'skill.hold', nameKey: 'skill.hold.name', target: 'self', rangeM: 0, mpCost: 0 },
+      levelRequired: 20,
+      effects: [
+        { kind: 'shield', power: 8, scaling: 1, stat: 'pdef', durationS: 3, holdsStaggerS: 1 },
+      ],
+    },
+    'skill.bolt': {
+      ...ON_ENEMY,
+      ...{ id: 'skill.bolt', nameKey: 'skill.bolt.name', levelRequired: 20, castTimeS: 1 },
+      effects: [{ ...RUNE, perRune: { within_s: 8, share: 0.35, max: 3 } }],
+    },
+    'skill.stomp': {
+      ...BLOW,
+      id: 'skill.stomp',
+      effects: [{ ...RUNE, power: 0, scaling: 0, hpShare: 0.3 }],
+    },
+    'skill.breath': {
+      ...BLOW,
+      id: 'skill.breath',
+      effects: [{ ...RUNE, power: 0, scaling: 0, hpShare: 0.45 }],
+    },
+  },
+};
+/** A share of the health asks only for the least damage. */
+const TEST_BLOWS = { rules: { combat: { min_damage: 1 }, skills: {} }, attack: {} };
+const TEST_BRANCHES = testBranchGuide(CHARACTER.classId, {
+  stay: [
+    ['skill.heavy_blow', 'skill.hold'],
+    ['skill.iron_skin', 'skill.battle_cry'],
+  ],
+  go: [
+    ['skill.iron_skin', 'skill.bolt'],
+    ['skill.ward_rune', 'skill.second_wind'],
+  ],
+});
+
 /** Who comes into the world. */
 interface Visit {
   readonly role?: 'player' | 'gm';
@@ -463,6 +511,8 @@ interface Visit {
   readonly sets?: boolean;
   /** R2.4: the content has two arches and a private fight. */
   readonly summit?: boolean;
+  /** R3: the class has two answers, each changes two of its buttons. */
+  readonly branches?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -483,6 +533,7 @@ class Play {
     readonly trace: Trace,
     title: string,
     {
+      branches,
       chain,
       fights,
       late,
@@ -544,6 +595,7 @@ class Play {
     if (fights) skills = FIGHT_SKILLS;
     else if (pages) skills = PAGED_SKILLS;
     else if (late) skills = LATE_SKILLS;
+    else if (branches) skills = BRANCH_SKILLS;
     const globals = {
       fetch: this.api.fetch,
       __APP_VERSION__: 'client',
@@ -556,6 +608,7 @@ class Play {
         : {}),
       ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
       ...(sets ? { __GEAR_SETS__: TEST_SETS } : {}),
+      ...(branches ? { __BRANCH_GUIDE__: TEST_BRANCHES, __MARK_BLOWS__: TEST_BLOWS } : {}),
       __WORLD_GUIDE__: summit
         ? { ...GUIDE, zones: { [ZONE]: { ...GUIDE.zones[ZONE]!, portals: TEST_PORTALS } } }
         : GUIDE,
@@ -2275,8 +2328,8 @@ describe('client trace (M4.20)', () => {
     await play.press('KeyM', 'map');
     await play.say('super_state', { speed: true, health: false, oneHit: false, speedFactor: 3 });
     await play.press('KeyM', 'map');
-    await play.button('[data-testid="hud-super"]');
-    await play.look('the test mode', '.admin-super');
+    await play.button('[data-testid="hud-super-speed"]');
+    await play.say('super_state', { speed: false, health: false, oneHit: false, speedFactor: 1 });
   });
 
   /** Esc, a window, death and a new room end a drag; only letting go changes the bar. */
@@ -6028,6 +6081,143 @@ describe('client trace (M4.20)', () => {
     await over(boots, 'pointerenter');
     await play.look('the tooltip', TOOLTIP);
     await play.press('Escape');
+    await play.leftovers();
+  });
+
+  /** R3 (docs/milestones/R3.md §7.3): what is sent and stored is the place, everything that is seen the form. */
+  file('branches', async (trace) => {
+    let play = await world(trace, 'an answer lent by staff, another one, given back', {
+      branches: true,
+      role: 'gm',
+    });
+    await play.lookAtBar();
+    await play.say('branch_state', {
+      answer: null,
+      rank: 0,
+      lent: { answer: 'stay', rank: 1, by: 'staff' },
+    });
+    await play.lookAtBar();
+    await play.press('Digit1', 'the first button, a skill on an enemy without the answer');
+    await play.press('KeyK', 'the skill book');
+    await play.look('the skill book', '.skill-book__grid');
+    await play.press('KeyK', 'the skill book');
+    await play.wait(1100, 'the light is over');
+    await play.lookAtBar();
+    await play.say('branch_state', {
+      answer: null,
+      rank: 0,
+      lent: { answer: 'go', rank: 2, by: 'staff' },
+    });
+    await play.say('branch_state', { answer: null, rank: 0 });
+    await play.say('branch_rejected', {
+      action: 'learn',
+      reason: 'no_sp',
+      i18nKey: 'error.branch_no_sp',
+    });
+    await play.lookAtBar();
+    await play.say('branch_state', { answer: 'stay', rank: 1, again: true });
+    await play.lookAtBar();
+    await play.leftovers();
+
+    const lent = (answer: 'stay' | 'go', rank: number) => ({
+      ...{ answer: null, rank: 0 },
+      lent: { answer, rank, by: 'staff' as const },
+    });
+    play = await world(trace, 'the moment of a shield that holds a mark', { branches: true });
+    await play.say('stats', STATS);
+    await play.say('branch_state', lent('stay', 1));
+    const mark = {
+      ...{ id: 501, source: WOLF, skillId: 'skill.stomp', side: 'mob' as const, heading: 0 },
+      ...{ shape: { kind: 'circle' as const, r: 5 }, x: MEADOW.x, z: MEADOW.z },
+      ...{ remainingMs: 2000, totalMs: 2000 },
+    };
+    await play.say('ground_mark', mark);
+    await play.wait(300);
+    await play.lookAtBar();
+    await play.say('ground_mark', { ...mark, id: 502, skillId: 'skill.breath' });
+    await play.wait(300, 'together with this one it would be too much');
+    await play.lookAtBar();
+    await play.say('ground_mark_end', { id: 502, result: 'cancelled' });
+    await play.press('Digit1', 'the shield');
+    await play.sayAll('it holds', (room) => {
+      room.emit('cooldowns', {
+        ...{ gcdMs: 1000, gcdTotalMs: 1000 },
+        entries: [{ skillId: 'skill.heavy_blow', remainingMs: 20_000, totalMs: 20_000 }],
+      });
+      room.emit('shield_state', { shield: 30, remainingMs: 3000 });
+    });
+    await play.wait(300);
+    await play.lookAtBar();
+    await play.wait(1000);
+    await play.say('cooldowns', { gcdMs: 0, gcdTotalMs: 0, entries: [] });
+    await play.lookAtBar();
+    await play.wait(1100, 'ready again before its time: the light is over');
+    await play.lookAtBar();
+
+    play = await world(trace, 'points for the runes, and a walk to the enemy', { branches: true });
+    await play.say('branch_state', lent('go', 1));
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.wait(200);
+    await play.lookAtBar();
+    const runeAt = (dst: number, skill: string) => ({
+      tick: 10,
+      events: [blow({ src: SELF, dst, skill, dmg: 9 })],
+    });
+    await play.say('combat_events', runeAt(WOLF, 'skill.spark_rune'));
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.say('combat_events', runeAt(WOLF, 'skill.frost_rune'));
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.press('Digit3', 'the blow that counts them');
+    await play.say('skill_approach', {
+      approach: { skillId: 'skill.iron_skin', targetId: WOLF, seq: play.seq },
+    });
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.say('skill_approach', { approach: null });
+    await play.say('cast', { skillId: 'skill.bolt', targetId: WOLF, castMs: 1000 });
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.wait(800);
+    await play.say('cast_end', { skillId: 'skill.bolt', result: 'completed' });
+    await play.say('combat_events', runeAt(WOLF, 'skill.bolt'));
+    await play.wait(200);
+    await play.lookAtBar();
+
+    play = await world(trace, 'the button under the thumb', {
+      branches: true,
+      search: '?touch=1',
+      role: 'gm',
+    });
+    const thumb = () => play.look('the thumb', '.touch-grid--answer');
+    await thumb();
+    await play.say('branch_state', lent('stay', 2));
+    await thumb();
+    const press = (id: string) => {
+      const button = play.page.hud.querySelector<TraceElement>(`[data-testid="${id}"]`);
+      if (!button) throw new Error(`no ${id}`);
+      return play.act(`press ${id}`, () => dispatch(button, 'click', { detail: 1 }));
+    };
+    await press('touch-answer');
+    await play.wait(300);
+    await play.say('branch_state', lent('go', 1));
+    await thumb();
+    await press('touch-answer');
+    await play.press('F10', 'the panel of staff');
+    await play.wait(1000);
+    await press('admin-answer-stay-2');
+    await play.say('gm_result', {
+      ...{ cmd: 'answer', ok: true, i18nKey: 'ui.gm.result.answer_lent' },
+      params: { answer: 'stay', rank: 2 },
+    });
+    await play.say('branch_state', lent('stay', 2));
+    await play.look('the card', '.admin-answer');
+    await play.wait(1000);
+    await press('admin-answer-back');
+    await play.say('branch_state', { answer: null, rank: 0 });
+    await play.look('the card', '.admin-answer');
+    await thumb();
     await play.leftovers();
   });
 

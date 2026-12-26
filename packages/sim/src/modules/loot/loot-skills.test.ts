@@ -27,6 +27,7 @@ import {
   spawnPlayer,
   type M5World,
 } from '../../testing/inventory-fixture';
+import { branchesModule } from '../branches';
 import { effectsModule } from '../effects';
 import { isMoving } from '../movement';
 import { gmModule } from '../gm';
@@ -59,7 +60,15 @@ function skillLootWorld(): M5World {
   const fighter = base.classes[FIGHTER];
   if (!fighter) throw new Error('no fighter');
   const sim = createTestSimulation({
-    modules: [...M5_MODULES, effectsModule, gmModule, hazardsModule, marksModule, skillsModule],
+    modules: [
+      ...M5_MODULES,
+      effectsModule,
+      gmModule,
+      hazardsModule,
+      marksModule,
+      branchesModule,
+      skillsModule,
+    ],
     seed: 42,
     content: {
       ...base,

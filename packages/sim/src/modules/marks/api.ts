@@ -4,7 +4,7 @@ import type { ComponentDef, EntityId, SimContext, World } from '../../core';
 import { mayMeet } from '../aoi';
 import { addPatch, hurtingGroundIn, isShelteredFromMarks } from '../hazards';
 import { Immobile } from '../movement';
-import { Player, Private } from '../presence';
+import { isBot, Player, Private } from '../presence';
 import { InZone, isWalkable, navGridFor, Position } from '../spatial';
 import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
 import { GroundMark } from './components';
@@ -155,7 +155,8 @@ export function marksAround({ world }: Pick<SimContext, 'world'>, entity: Entity
 /** Puts a mark on the ground (`isFairMark` was asked before); null when its caster stands in no zone. */
 export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
   const { world, clock } = ctx;
-  const { source, skillId, shape, x, z, heading, warnMs, waitMs, leaves, pulses, limit } = spec;
+  const { source, skillId, shape, x, z, heading, warnMs, waitMs, leaves, pulses, limit, friends } =
+    spec;
   const zoneId = world.get(source, InZone)?.zoneId;
   if (zoneId === undefined) return null;
   const mark = world.createEntity();
@@ -175,6 +176,7 @@ export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
     ...(leaves ? { leaves } : {}),
     ...(pulses ? { again: { left: pulses.count - 1, everyMs: pulses.everyMs } } : {}),
     ...(limit ? { limit } : {}),
+    ...(friends === undefined ? {} : { friends }),
     spared: [],
   });
   return mark;
@@ -202,6 +204,36 @@ function chosenOf(
     .sort((a, b) => a - b);
 }
 
+/** R3: whom a light reaches, ascending: its owner when he stands in it, and the nearest of his people, bots of the server last. */
+function friendsIn(
+  { world }: SimContext,
+  { source, friends: most = 0 }: GroundMark,
+  place: PlacedMark,
+  zoneId: string,
+): EntityId[] {
+  const distance = (entity: EntityId) => {
+    const at = world.require(entity, Position);
+    return Math.hypot(at.x - place.x, at.z - place.z);
+  };
+  const inside = world.query(Player, Position, InZone, Health).filter((entity) => {
+    const { x, z } = world.require(entity, Position);
+    return (
+      insideMark(place, x, z, 0) &&
+      isAlive(world, entity) &&
+      world.require(entity, InZone).zoneId === zoneId &&
+      mayMeet(world, source, entity)
+    );
+  });
+  const others = inside
+    .filter((entity) => entity !== source)
+    .sort(
+      (a, b) =>
+        Number(isBot(world, a)) - Number(isBot(world, b)) || distance(a) - distance(b) || a - b,
+    )
+    .slice(0, most);
+  return [...(inside.includes(source) ? [source] : []), ...others].sort((a, b) => a - b);
+}
+
 function remove(ctx: SimContext, mark: EntityId, result: MarkEnd, hit: EntityId[]): void {
   const { source, skillId } = ctx.world.require(mark, GroundMark);
   ctx.bus.emit('marks.ended', { mark, source, skillId, result, hit });
@@ -221,13 +253,22 @@ export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
   const { world } = ctx;
   if (!world.exists(mark)) return [];
   const laid = world.require(mark, GroundMark);
-  const { source, skillId, side, leaves, spared, again, limit } = laid;
+  const { source, skillId, side, leaves, spared, again, limit, friends } = laid;
   const { zoneId } = world.require(mark, InZone);
   const place = placedOf(world, mark);
-  const inside = insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side)).filter(
-    (entity) => side === 'player' || !(spared.includes(entity) || cannotAct(ctx, entity)),
-  );
-  const hit = chosenOf(ctx, place, limit, inside);
+  const isSpared = (entity: EntityId) =>
+    side !== 'player' && (spared.includes(entity) || cannotAct(ctx, entity));
+  const hit =
+    friends === undefined
+      ? chosenOf(
+          ctx,
+          place,
+          limit,
+          insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side)).filter(
+            (entity) => !isSpared(entity),
+          ),
+        )
+      : friendsIn(ctx, laid, place, zoneId);
   remove(ctx, mark, 'landed', hit);
   if (again) layStrikes(ctx, zoneId, place, laid, again);
   if (leaves) {
@@ -276,11 +317,13 @@ export function strikeAgain(ctx: SimContext, mark: EntityId): EntityId[] {
   const { world } = ctx;
   const laid = world.get(mark, GroundMark);
   if (!laid?.pulses) return [];
-  const { source, side, limit, pulses } = laid;
+  const { source, side, limit, friends, pulses } = laid;
   const place = placedOf(world, mark);
   const { zoneId } = world.require(mark, InZone);
-  const inside = insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side));
-  const hit = chosenOf(ctx, place, limit, inside);
+  const hit =
+    friends === undefined
+      ? chosenOf(ctx, place, limit, insideOf(ctx, source, place, zoneId, side, graceOf(ctx, side)))
+      : friendsIn(ctx, laid, place, zoneId);
   const { left, everyMs, nextMs } = pulses;
   if (left <= 1) remove(ctx, mark, 'over', hit);
   else {

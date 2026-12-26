@@ -16,32 +16,49 @@ const NONE: ShieldView = { points: 0, remainingMs: 0, skillId: null, totalMs: 0 
 /** One that has just begun is told so soon after (ms). */
 const FRESH_MS = 700;
 
-/** The server says how much and how long, not from which skill: the shortest shield of the class that can last as long. */
-function sourceOf(
-  catalog: SkillCatalog | null,
-  classId: string | undefined,
-  remainingMs: number,
-): Pick<ShieldView, 'skillId' | 'totalMs'> {
-  const all = (catalog?.classes[classId ?? ''] ?? []).flatMap((skillId) => {
-    const effect = skillOf(catalog, skillId)?.effects.find(({ kind }) => kind === 'shield');
-    return effect?.kind === 'shield' ? [{ skillId, totalMs: effect.durationS * 1000 }] : [];
-  });
-  all.sort((a, b) => a.totalMs - b.totalMs);
-  return (
-    all.find(({ totalMs }) => totalMs >= remainingMs) ??
-    all.at(-1) ?? { skillId: null, totalMs: remainingMs }
-  );
+type Source = Pick<ShieldView, 'skillId' | 'totalMs'>;
+
+/** Shields among these skills, the shortest first. */
+function shieldsOf(catalog: SkillCatalog | null, skillIds: readonly string[]): Source[] {
+  return skillIds
+    .flatMap((skillId) => {
+      const effect = skillOf(catalog, skillId)?.effects.find(({ kind }) => kind === 'shield');
+      return effect?.kind === 'shield' ? [{ skillId, totalMs: effect.durationS * 1000 }] : [];
+    })
+    .sort((a, b) => a.totalMs - b.totalMs);
+}
+
+/**
+ * The server says how much and how long, not from which skill: the shortest shield of the class that can last as long. R3: one of a friend
+ * where none of the own ones would have just begun.
+ */
+function sourceOf(own: readonly Source[], friends: readonly Source[], remainingMs: number): Source {
+  const lasts = (all: readonly Source[]) => all.find(({ totalMs }) => totalMs >= remainingMs);
+  const mine = lasts(own);
+  const theirs = lasts(friends);
+  const began = (one: Source | undefined) => !!one && one.totalMs - remainingMs < FRESH_MS;
+  if (theirs && began(theirs) && !began(mine)) return theirs;
+  return mine ?? own.at(-1) ?? theirs ?? { skillId: null, totalMs: remainingMs };
+}
+
+/** R3: what the own buttons are now, and the skills with which others may shield the character. */
+export interface ShieldSkills {
+  readonly own: () => readonly string[];
+  readonly friends: readonly string[];
 }
 
 export class Shield {
   private points = 0;
   private endsAtMs = 0;
-  private source: Pick<ShieldView, 'skillId' | 'totalMs'> = NONE;
+  private source: Source = NONE;
+  private readonly friends: readonly Source[];
 
   constructor(
     private readonly catalog: SkillCatalog | null = null,
-    private readonly classId?: string,
-  ) {}
+    private readonly skills: ShieldSkills = { own: () => [], friends: [] },
+  ) {
+    this.friends = shieldsOf(catalog, skills.friends);
+  }
 
   /** Answers whether a new one has just closed round the character (and was not only told again, or worn down). */
   set({ shield, remainingMs }: ShieldStateMessage, nowMs: number): boolean {
@@ -49,7 +66,7 @@ export class Shield {
     this.points = shield;
     this.endsAtMs = nowMs + remainingMs;
     if (!more) return false;
-    this.source = sourceOf(this.catalog, this.classId, remainingMs);
+    this.source = sourceOf(shieldsOf(this.catalog, this.skills.own()), this.friends, remainingMs);
     return this.source.totalMs - remainingMs < FRESH_MS;
   }
 

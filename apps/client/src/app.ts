@@ -247,7 +247,6 @@ import { prefetchArt } from './ui/art-icon';
 import { createWorldLoading, type WorldLoading } from './ui/world-loading';
 import type { LoadingShares } from './ui/world-loading-model';
 import { RouteTarget } from './route-target'; // M4.15
-import { createSuperBadge, type SuperBadge } from './ui/super-badge'; // M4.15
 // M6: people, dialogue, shops.
 import { MutationBudget } from './inventory/mutation-budget';
 import { mapWalkPoint } from './npc/map-walk';
@@ -410,7 +409,6 @@ interface ActiveWorld {
   route: RouteTarget;
   /** M4.15: the staff test mode as the server last said it, and its HUD badge. */
   superState: SuperStateMessage;
-  superBadge: SuperBadge;
   /** M6.1: quests: store, window, tracker; the part in the 3D world; the channel at an object. */
   quests: QuestsUi;
   questWorld: QuestWorld;
@@ -1753,11 +1751,6 @@ export class App {
       variant: 'hud',
     });
     worldHud.mountTopRow(soundButton.element);
-    // M4.15: the staff badge „SUPER“ (hidden until a `super_state` with a switch on).
-    const superBadge = createSuperBadge(t, () => {
-      if (!this.overlayOpen) this.active?.admin.open('super');
-    });
-    worldHud.mountTopRow(superBadge.element);
     world?.clearPlayers();
     const settings = this.settings.get();
     worldHud.combat.setActionKeys(settings.controls.bindings);
@@ -2153,6 +2146,7 @@ export class App {
         if (!panelOpen) worldHud.showNotice(i18nKey, params, LONG_NOTICE_MS);
       },
     });
+    worldHud.mountTopRow(admin.superSwitches);
     chat.controller.onStatus((status) => {
       admin.setRole(status.role);
       staffMap.setRole(status.role);
@@ -2555,7 +2549,6 @@ export class App {
       stopPrefetch: null,
       route: new RouteTarget(), // M4.15
       superState: SUPER_STATE_OFF,
-      superBadge,
       quests, // M6.1
       questWorld,
       questCast,
@@ -3174,11 +3167,10 @@ export class App {
     }
   }
 
-  /** M4.15 (§6): the staff test mode changed (never predicted): badge, tab of „Správa hry“, speed of a steering intent. */
+  /** M4.15 (§6): the staff test mode changed (never predicted): „Správa hry“ and its switches in the HUD, speed of a steering intent. */
   private superStateChanged(active: ActiveWorld, message: SuperStateMessage): void {
     const before = active.superState;
     active.superState = message;
-    active.superBadge.update(message);
     active.admin.setSuper(message);
     this.syncMapRights(active); // M4.17
     if (this.steer.steering && before.speedFactor !== message.speedFactor) {

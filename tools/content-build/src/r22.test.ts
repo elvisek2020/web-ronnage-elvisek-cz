@@ -165,8 +165,8 @@ describe('the Popeláři', () => {
       'mob.ash_smoker',
       'mob.ash_stoker',
     ]);
-    // R2.3: and four who carry the fire of the chain „Cizí oheň“, with a band of their own. R2.4: the guardian, who is alone.
-    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length + 4 + 1);
+    // R2.3: and four who carry the fire of the chain „Cizí oheň“, with a band of their own. R2.4: the guardian, who is alone. R3: two shadows.
+    expect(Object.keys(mobPeopleOf(mobs))).toHaveLength(band.length + 4 + 1 + 2);
     for (const { id, level, appearance, ai, skills: own, drop_table } of band) {
       const { person } = appearance;
       expect([level >= 17 && level <= 19, person?.defeat, ai.wander_m], id).toEqual([

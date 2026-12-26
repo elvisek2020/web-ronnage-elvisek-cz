@@ -55,6 +55,7 @@ import {
   shadowFigureLimit,
   type LodEntry,
 } from './figures/figure-lod';
+import { ExpectedBodies } from './expected-bodies';
 import { FloatingTexts } from './floating-text';
 import { ActionEffects } from './fx';
 import { LABEL_PRIORITY } from './label-layout';
@@ -134,6 +135,7 @@ export class WorldView {
   readonly world: WorldScene;
   private readonly players: PlayerFigures;
   private readonly mobs: MobFigures;
+  private readonly expected: ExpectedBodies;
   /** M5: ground drops with their labels (render/loot.ts). */
   private readonly loot: LootFigures;
   /** M4.13: names above the waystones (render/waystone-labels.ts). */
@@ -278,6 +280,10 @@ export class WorldView {
       this.quality,
       (camera, width, height) => this.layoutLabels(camera, width, height),
     );
+    this.expected = new ExpectedBodies(this.world.scene, {
+      make: (templateId) => this.mobs.personOf(templateId),
+      prepare: (thing) => this.view.prepare(thing),
+    });
     const dev = Boolean((import.meta.env as { DEV?: boolean } | undefined)?.DEV);
     this.debug =
       typeof location !== 'undefined' && renderDebugEnabled(location.search, dev)
@@ -299,6 +305,14 @@ export class WorldView {
 
   removeLayer(layer: WorldLayer): void {
     this.layers.remove(layer);
+  }
+
+  /**
+   * Creatures that are people and will come before long, so the picture does not stop when they do (`expected-bodies.ts`). `by` = who says
+   * so; an empty list = nobody any more. Only whoever the character is about to see: their clothes are downloaded.
+   */
+  expectPeople(by: string, templateIds: readonly string[]): void {
+    this.expected.expect(by, templateIds);
   }
 
   /** A window hides the names of people and layers beside it. A talk hides its own (`setTalk`). */
@@ -1080,6 +1094,7 @@ export class WorldView {
   clearPlayers(): void {
     this.players.clear();
     this.mobs.clear();
+    this.expected.clear();
     this.loot.clear();
     this.waystoneLabels.hide();
     this.npcs.leave();
@@ -1113,6 +1128,7 @@ export class WorldView {
     this.view.setQuality(quality);
     this.players.setModels(quality.models);
     this.mobs.setModels(quality.models);
+    this.expected.again();
     this.npcs.setQuality(quality);
     this.questObjects.setModels(quality.models);
     this.layers.applyQuality(quality);
@@ -1132,6 +1148,7 @@ export class WorldView {
     this.view.dispose();
     this.players.clear();
     this.mobs.clear();
+    this.expected.clear();
     this.loot.dispose();
     this.waystoneLabels.dispose();
     this.npcs.clear();
@@ -1350,6 +1367,7 @@ export class WorldView {
       if (moved && this.readiness === null) this.relocatedHook?.();
     }
     this.mobs.update(dtS, now, heightAt, hasSelf ? this.selfPosition : null);
+    this.expected.update();
     this.loot.update(dtS, heightAt, hasSelf ? this.selfPosition : null);
     this.waystoneLabels.update(heightAt, hasSelf ? this.selfPosition : null);
     this.npcs.update(

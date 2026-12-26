@@ -63,6 +63,8 @@ a první vstup do světa má být rychlý.
 7. **Rozpočet:** všechny doručené soubory dohromady do 40 MB, první vstup do světa (skupiny
    `lobby` + `world`) do 5 MB; každý soubor má vlastní `max_bytes`. Moby se načítají líně podle
    AOI (skupina `lazy`).
+   _Dodatek 26. 12. 2026 (rozhodnutí vlastníka):_ celkem do 128 MB, první vstup zůstává do 5 MB. Celek se nestahuje naráz a soubor
+   s `?v=` si prohlížeč nechá, záleží tedy hlavně na prvním vstupu.
 8. **Klient na assetech nezávisí:** každá entita má procedurální náhradu, která se kreslí, dokud
    se model nenačte, když načtení selže, a vždy na předvolbě kvality „nízká“ (vzhled před M4.3).
    Chybějící soubor tedy nikdy nerozbije hru.

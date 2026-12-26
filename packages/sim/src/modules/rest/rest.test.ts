@@ -17,6 +17,7 @@ import {
   eventLog,
   runTicks,
 } from '../../testing';
+import { branchesModule } from '../branches';
 import {
   AutoAttack,
   COMBAT_COMMANDS,
@@ -79,6 +80,7 @@ const MODULES = [
   effectsModule,
   spawnModule,
   progressionModule,
+  branchesModule,
   skillsModule,
   gmModule,
   hazardsModule,

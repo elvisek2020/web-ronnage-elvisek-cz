@@ -25,7 +25,7 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `ui/window-stage.ts` | provedení v HUD: ztmavení (`.rl-scrim`), místo pro chat a oznámení, posun obrazu                              |
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
-Funkce ve složkách (`features/<id>/`): `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (zvuky ran, další útočník po smrti cíle, proč útok skončil sám),
+Funkce ve složkách (`features/<id>/`): `answers` (odpověď zkoušky a co je které tlačítko, [branches.md](branches.md)), `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (zvuky ran, další útočník po smrti cíle, proč útok skončil sám),
 `effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `event-chains` (ohně, značky a vzduch řetězu událostí,
 [client-events.md](client-events.md#řetěz-událostí-r23)), `fame`,
 `fights` (útoky ohlášené na zemi, štít, kdo co sesílá, [R2 §6](../milestones/R2.md)), `hazards`,
@@ -280,6 +280,9 @@ Krok R7 přidal všechno, co funkce M6.5 potřebují od `app.ts`:
 - **Truhly:** okno je host rozhovoru (`registerView`, `showView`), truhla ve světě vlastní vrstva (`ctx.world.addLayer`).
 
 Místo `UsePart` z návrhu jsou `picks` (klik) a `keys` (`F`), háček `hit` nahradilo `hears.combat_events`.
+
+**R3:** `answers` stojí před `skills` a při svém vzniku se nikoho neptá, ostatní (`FIGHTS`, `OWN_STATS`) hledá až ve chvíli, kdy je potřebuje. Vlastní čísla postavy (`stats`) čte funkce `combat`
+a dává je dál tokenem `OWN_STATS`. Kartu do „Super režimu“ přidá `addSuperCard`.
 
 ## Testy
 

@@ -32,7 +32,6 @@ import {
 } from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
 import { Group, type Scene } from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
@@ -50,6 +49,7 @@ import { mobPersonOf } from './figures/mob-person';
 import { PersonMobFigure } from './figures/person-mob-figure';
 import type { Body } from './fx/fx-stage';
 import { InterpolationBuffer } from './interpolation';
+import { WorldLabel } from './label-layer';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import type { LodCandidate } from './players';
 import { FadeIns } from './fade-in';
@@ -95,7 +95,7 @@ interface MobFigure {
   /** The body at the scale of the mob; whoever runs off takes it along. */
   scaled: Group;
   creature: MobBody;
-  label: CSS2DObject;
+  label: WorldLabel;
   nameplate: HTMLElement;
   hpFill: HTMLElement;
   hpBar: HTMLElement;
@@ -521,13 +521,19 @@ export class MobFigures {
 
   private bodyOf({ color, id, model, templateId }: MobSnapshot): MobBody {
     const { catalog, models, registry } = this;
+    return (
+      this.personOf(templateId, color, id) ??
+      new CreatureFigure(model, safeColor(color), { registry, catalog, models })
+    );
+  }
+
+  /** The body of a creature that is a person, null = this one is none; without `id` one that waits out of sight (`expected-bodies.ts`). */
+  personOf(templateId: string, color = '', id?: number): MobBody | null {
+    const { catalog, items, models, registry } = this;
     const person = mobPersonOf(catalog, templateId);
-    if (catalog && person) {
-      const { items } = this;
-      const options = { registry, catalog, items, models, id };
-      return new PersonMobFigure(person, safeColor(color), options);
-    }
-    return new CreatureFigure(model, safeColor(color), { registry, catalog, models });
+    if (!catalog || !person) return null;
+    const options = { registry, catalog, items, models, ...(id === undefined ? {} : { id }) };
+    return new PersonMobFigure(person, safeColor(color), options);
   }
 
   private add(mob: MobSnapshot): MobFigure {
@@ -578,7 +584,7 @@ export class MobFigures {
     nameplate.append(nameText, levelText, hpBar, aggro);
     nameplate.prepend(rareMark, eventMark);
     nameplate.append(wantedMark);
-    const label = new CSS2DObject(nameplate);
+    const label = new WorldLabel(nameplate);
     label.position.y = (creature.height + NAMEPLATE_GAP) * scale;
     label.center.set(0.5, 1);
 

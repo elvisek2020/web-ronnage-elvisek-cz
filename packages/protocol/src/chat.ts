@@ -35,6 +35,12 @@ import {
   EVENT_GM_SUCCESS_KEYS,
 } from './events';
 import {
+  ANSWER_GM_COMMAND_NAMES,
+  ANSWER_GM_COMMAND_SCHEMAS,
+  ANSWER_GM_REJECT_REASONS,
+  ANSWER_GM_SUCCESS_KEYS,
+} from './branches';
+import {
   SUPER_MODE_GM_COMMAND_NAMES,
   SUPER_MODE_GM_COMMAND_SCHEMAS,
   SUPER_MODE_GM_REJECT_REASONS,
@@ -243,6 +249,8 @@ export const GM_COMMAND_NAMES = [
   ...BOTS_GM_COMMAND_NAMES,
   // Players on the atlas of staff (staff-map.ts).
   ...STAFF_MAP_GM_COMMAND_NAMES,
+  // R3: staff lends itself an answer (branches.ts).
+  ...ANSWER_GM_COMMAND_NAMES,
   // M5.1 (events.ts).
   ...EVENT_GM_COMMAND_NAMES,
   // M4.10 admin menu (admin.ts).
@@ -294,6 +302,8 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
   // M4.19 bots (bots.ts).
   ...BOTS_GM_COMMAND_SCHEMAS,
   ...STAFF_MAP_GM_COMMAND_SCHEMAS,
+  // R3: staff lends itself an answer (branches.ts).
+  ...ANSWER_GM_COMMAND_SCHEMAS,
   // M5.1: `/gm event start|stop|xp` (events.ts).
   ...EVENT_GM_COMMAND_SCHEMAS,
   // M4.10: admin menu `who`, `maintenance_announce`, `maintenance_cancel` (admin.ts).
@@ -434,6 +444,8 @@ export const GM_REJECT_REASONS = {
   // M4.19 bots (bots.ts).
   ...BOTS_GM_REJECT_REASONS,
   ...STAFF_MAP_GM_REJECT_REASONS,
+  // R3: staff lends itself an answer (branches.ts).
+  ...ANSWER_GM_REJECT_REASONS,
   // M5.1 event commands (events.ts).
   ...EVENT_GM_REJECT_REASONS,
   // M4.10 admin menu (admin.ts).
@@ -459,6 +471,8 @@ export const GM_SUCCESS_KEYS = {
   // M4.19 bots (bots.ts).
   ...BOTS_GM_SUCCESS_KEYS,
   ...STAFF_MAP_GM_SUCCESS_KEYS,
+  // R3: staff lends itself an answer (branches.ts).
+  ...ANSWER_GM_SUCCESS_KEYS,
   // M5.1 (events.ts).
   ...EVENT_GM_SUCCESS_KEYS,
   // M4.10 (admin.ts).

@@ -1,5 +1,6 @@
 import type { DialogueFacts } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
+import { ownAnswerOf } from '../branches';
 import { Player } from '../presence';
 import { Level } from '../progression';
 import { NpcSession } from './components';
@@ -21,6 +22,7 @@ export function dialogueFactsOf(ctx: SimContext, entity: EntityId, npcId: string
   const state = npcStateOf(world);
   const session = world.get(entity, NpcSession);
   const atStop = stopOf(world, npcId);
+  const answer = ownAnswerOf(world, entity); // R3
   let facts: DialogueFacts = {
     level: world.get(entity, Level)?.level ?? 1,
     classId: player?.classId ?? '',
@@ -31,6 +33,7 @@ export function dialogueFactsOf(ctx: SimContext, entity: EntityId, npcId: string
         : !player || !state.met.get(player.characterId)?.has(npcId),
     ...(atStop !== undefined && { atStop }),
     ...(state.events.size > 0 && { events: state.events }),
+    ...(answer !== null && { answer }),
   };
   for (const provider of state.providers) facts = { ...facts, ...provider(ctx, entity, npcId) };
   return facts;

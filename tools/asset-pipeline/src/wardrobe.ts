@@ -89,10 +89,10 @@ const NOTES = {
   hair: 'haircut cut and pressed for hoods and caps, drawn with the texture of the haircut it comes from',
 } as const;
 
-/** Pack of a file: weapons, staffs and the shell shield have their own atlases; hair stays CC0. */
+/** Pack of a file: weapons, staffs and two of the shields have their own atlases; hair stays CC0. */
 export function wardrobePack(file: string): string {
   if (file.startsWith('hair/')) return BODIES_PACK;
-  if (/^(?:weapons|staffs)[./]/.test(file) || file === 'shields/stoneshell.glb') {
+  if (/^(?:weapons|staffs)[./]|^shields\/(?:stoneshell|ninth_voice)\.glb$/.test(file)) {
     return WEAPONS_PACK;
   }
   return WARDROBE_PACK;

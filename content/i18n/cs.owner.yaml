@@ -29,6 +29,11 @@ ui.skill_approach:
   walking: Postava jde na dosah cíle.
   # In place of the cast bar until the character is in range.
   bar: '{name}: jdeš na dosah'
+# „Šetřit baterii“ (docs/modules/client-shell.md): never says how long a battery lasts.
+ui.saving:
+  setting: Šetřit baterii
+  setting_hint: Obraz se kreslí nejvýš 30krát za sekundu, o něco méně ostře a bez stínů mraků. Zařízení má s hrou asi poloviční práci, takže méně hřeje.
+  monitor: šetří baterii
 ui.monitor:
   setting: Monitor výkonu
   setting_hint: Vlevo dole ukáže plynulost obrazu, vykreslování, odezvu serveru a kdo je okolo. Měření se přiloží i ke zpětné vazbě. Vedle otevřeného okna se zkrátí na hlavní čísla, zkopírované měření má vždycky všechno.

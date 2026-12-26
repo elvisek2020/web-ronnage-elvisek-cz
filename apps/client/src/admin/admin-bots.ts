@@ -46,9 +46,12 @@ export const LIFE_ENDS: readonly number[] = [
 /** `keep` = the end that already runs, null = never. */
 export type LifeEnd = number | 'keep' | null;
 
-/** What the form „Oživení“ holds. */
+/** Most characters in the game, offered as one tap. */
+export const MOST_PRESETS: readonly number[] = [10, 20, 30, 40, BOTS_LIMITS.maxBots];
+
+/** What the form holds. */
 export interface LifeDraft {
-  /** As typed. */
+  /** The most characters in the game, people and bots together, as typed. */
   readonly count: string;
   readonly allDay: boolean;
   readonly from: number;
@@ -166,26 +169,69 @@ export const endLabel = (minutes: number): AdminText =>
     ? { key: 'ui.admin.bots.ends_days', params: { count: minutes / 1440 } }
     : { key: 'ui.admin.bots.ends_hours', params: { count: minutes / 60 } };
 
-/** The line under „Oživení“. */
-export function lifeStateText({ life, load }: GmBotsMessage): AdminText {
-  if (!life.on) return { key: 'ui.admin.bots.life_off' };
-  if (load) return { key: 'ui.admin.bots.life_covered' };
+/** `count` one more or less, inside what the server takes; what cannot be read starts at the nearest end. */
+export function steppedCount(count: string, by: 1 | -1): string {
+  const { maxBots: max } = BOTS_LIMITS;
+  const now = parseWholeNumber(count, 1, max) ?? (by > 0 ? 0 : max + 1);
+  return String(Math.min(max, Math.max(1, now + by)));
+}
+
+/** People, bots and free places, one by one: a picture of the number the admin set. */
+export type Seat = 'person' | 'bot' | 'coming' | 'free';
+/** A test or a crowd of people goes over the number: the picture ends somewhere. */
+const MOST_SEATS = 60;
+
+export function seatsOf(status: GmBotsMessage): Seat[] {
+  const { life, load, online, wanted, people = 0 } = status;
+  const most = life.on && !load ? life.count : 0;
+  const bots = people + online;
+  const coming = load ? 0 : Math.max(0, wanted - online);
+  return Array.from({ length: Math.min(MOST_SEATS, Math.max(most, bots + coming)) }, (_, i) =>
+    i < people ? 'person' : i < bots ? 'bot' : i < bots + coming ? 'coming' : 'free',
+  );
+}
+
+/** „Ve hře 3 lidé a 27 botů“. */
+export const nowText = ({ people = 0, online }: GmBotsMessage): AdminText => ({
+  key: 'ui.admin.bots.now',
+  params: { people, bots: online },
+});
+
+/** When the bots come back after „Začít znovu“: by themselves, in their hours, or only when the admin lets them in. */
+export const backOf = ({ life }: Pick<GmBotsMessage, 'life'>): 'soon' | 'asleep' | 'off' =>
+  !life.on ? 'off' : life.awake ? 'soon' : 'asleep';
+
+/** What is happening right now and why, in whole sentences; the first one is the most important. */
+export function storyOf(status: GmBotsMessage): AdminText[] {
+  const { life, load, moving, wanted, people = 0, kept = 0, resetting } = status;
+  const say = (key: string, params?: Record<string, number | string>): AdminText => ({
+    key: `ui.admin.bots.story_${key}`,
+    ...(params ? { params } : {}),
+  });
+  if (resetting) return [say('resetting', { back: backOf(status) })];
+  if (load) return [say(life.on ? 'test_over_life' : 'test')];
+  // They come and go one by one: without the time the numbers look broken for minutes.
+  const way = moving && say(moving.to, { minutes: Math.max(1, Math.ceil(moving.etaMs / MINUTE)) });
+  if (!life.on) return way ? [way] : [say('off')];
   if (!life.awake && life.hours) {
-    return { key: 'ui.admin.bots.life_asleep', params: { ...life.hours } };
+    return [say('asleep', { ...life.hours }), ...(way ? [way] : [])];
   }
-  return { key: 'ui.admin.bots.life_on' };
+  const places = kept > 0 ? [say('kept', { count: kept })] : [];
+  if (way) return [way, ...places];
+  if (wanted === 0) return [say(people >= life.count ? 'only_people' : 'waiting'), ...places];
+  return kept > 0 ? places : [say('full')];
 }
 
-/** They come and go one by one: without the line the numbers look broken for minutes. */
-export function movingText({ moving }: Pick<GmBotsMessage, 'moving'>): AdminText | null {
-  if (!moving) return null;
-  const minutes = Math.max(1, Math.ceil(moving.etaMs / MINUTE));
-  return { key: `ui.admin.bots.life_moving_${moving.to}`, params: { minutes } };
+/** „Kdy a kde“ in one line, so that it may stay folded. */
+export function whenWhereText(draft: LifeDraft, t: Translate, names: readonly string[]): string {
+  const bots = 'ui.admin.bots';
+  const { allDay, from, to, end } = draft;
+  return [
+    allDay ? t(`${bots}.hours_all`) : t(`${bots}.when_hours`, { from, to }),
+    names.length > 0 ? names.join(', ') : t(`${bots}.regions_all`),
+    end === null ? t(`${bots}.when_no_end`) : t(`${bots}.when_end`),
+  ].join(' · ');
 }
-
-/** „Na cestě“: in the life everybody who still has to come, not only who is at the door. */
-export const onTheWay = ({ moving, wanted, online, joining }: GmBotsMessage): number =>
-  moving?.to === 'in' ? Math.max(joining, wanted - online) : joining;
 
 export const stepText = ({ place, count }: Pick<BotsLoadStep, 'place' | 'count'>): AdminText => ({
   key: `ui.admin.bots.step_${place}`,

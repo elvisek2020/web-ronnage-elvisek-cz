@@ -1,0 +1,20 @@
+# What belongs into the left hand beside the weapons of the ninth voice, and the quest it comes from (content/quests/ninth_voice.yaml). The loader
+# merges this file with cs.yaml. Informal, gender-neutral; the fire in the Kotel only sleeps.
+item.ninth_voice_focus:
+  name: Runa devátého hlasu
+  description: Zvonek Stavitelů obrácený dnem vzhůru. Nezvoní, poslouchá. Po obvodu stojí devět kamínků a každý slyší jeden z velkých kamenů.
+item.ninth_voice_shield:
+  name: Štít devátého hlasu
+  description: Půlka zvonu, kterou Stavitelé nikdy nerozezněli. Co do ní narazí, to vyslechne a nepustí dál. Devět světel v lemu, jedno za každý kámen.
+
+quest.listening_hand:
+  name: Ruka, která poslouchá
+  summary: Alžběta má po Stavitelích dvě věci pro levou ruku. Aby ožily, chybí jim ozvěna tří míst, kde zazněl devátý hlas.
+  offer: Devátý hlas ti dal něco do pravé ruky a ta teď mluví za všechny. Jenže kdo jen mluví, ten nic neslyší, to znám od sousedek. Levá ruka má poslouchat. Schovávám zvonek obrácený dnem vzhůru a půlku zvonu. Jsou tiché jako Matěj, když má něco přiznat. Přines jim ozvěnu míst, kde ten hlas zazněl.
+  progress: Kamenný stůl je na západě Jeleních pasek, zvon v Utopené kapli u Blat. Maják nech na konec, stojí pod Černou Hláskou. Tvory pustiny kolem něj ztiš, vyjí do toho.
+  complete: Tak ukaž. Slyšíš? Já taky ne, a to je přesně ono. Teď poslouchá ona. Vezmi si to do levé ruky a zkus tomu něco pošeptat. Neodpoví, ale budeš vědět, že tě slyšelo. Takových známých by člověk potřeboval víc.
+  obj:
+    a: Nachytej ozvěnu u Kamenného stolu
+    b: Nachytej ozvěnu zvonu v Utopené kapli
+    c: Nachytej ozvěnu majáku pod Hláskou
+    d: Ztiš tvory pustiny, ať ozvěnu slyšíš

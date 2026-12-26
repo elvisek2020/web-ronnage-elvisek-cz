@@ -3,7 +3,8 @@
  * minutes and alone in the zone, so in no list; the stack needs the profile `bots` with its token.
  *
  * 1. A fresh account gets the role admin; `bots_watch` → `gm_bots {enabled: true}`, the service is `ok`.
- * 2. `bots_life` with 3 bots → three online one after another; `gm_who` lists them apart from the players.
+ * 2. `bots_life` with room for 3 bots beside the people → three online one after another; `gm_who` lists them apart
+ *    from the players. `bots_reset` → gone, and back as new characters.
  * 3. `bots_load_start` with 6 bots for 5 minutes → 3, then 6 around the own character, all in its sight with
  *    the sign `bot`; then spread; `gm_bots_reports`: finished, five steps with sensible numbers. No bot is in
  *    the hall of fame.
@@ -119,7 +120,8 @@ export async function runBotsScenario(options: E2eOptions): Promise<void> {
     await gmOk(zone, {
       cmd: 'bots_life',
       on: true,
-      count: LIFE_BOTS,
+      // People and bots together: the bots fill what the people leave.
+      count: LIFE_BOTS + (zone.state?.playerCount ?? 1),
       hours: null,
       regions: [],
       minutes: 30,
@@ -136,6 +138,21 @@ export async function runBotsScenario(options: E2eOptions): Promise<void> {
     check(
       who?.bots === LIFE_BOTS && who.total === players,
       `who: ${who?.bots} bots, ${who?.total} players (state says ${players})`,
+    );
+
+    log('   … everybody starts again as a new character');
+    await gmOk(zone, { cmd: 'bots_reset' });
+    await waitFor(
+      'the new ones are here',
+      LIFE_MS,
+      () => now()?.online === LIFE_BOTS || undefined,
+      describe,
+    );
+    await gmOk(zone, { cmd: 'who' });
+    const fresh = zone.gmWhos.at(-1)?.players.filter((entry) => entry.bot) ?? [];
+    check(
+      fresh.length === LIFE_BOTS && fresh.every((entry) => entry.level <= 2),
+      `after the new start: ${JSON.stringify(fresh.map((entry) => entry.level))}`,
     );
 
     log(`3. load test with ${LOAD_BOTS} bots, ${LOAD_MINUTES} minutes`);

@@ -1,4 +1,4 @@
-// Twelve staffs and nine foci of the rune mage, one shared atlas.
+// Twelve staffs and ten foci of the rune mage, one shared atlas.
 import { ART } from './art.js';
 import { writeAtlas } from './atlas.js';
 import { FOCI } from './foci.js';
@@ -53,6 +53,9 @@ function bend(piece) {
   });
 }
 
+/** Pieces without a painting of their own: the sheets of the cells they borrow. */
+const BORROWS = { ninth_voice_focus: ['beacon', 'items_misc2', 'misc1'] };
+
 /** `{ texture, pieces: [{ item, bytes, triangles, reads }] }`. */
 export async function buildStaffs() {
   const texture = await writeAtlas();
@@ -63,7 +66,7 @@ export async function buildStaffs() {
     if (STAFFS[item]) bend(piece);
     pieces.push({
       item,
-      reads: [`paintings:${ART[item].sheet}`],
+      reads: (BORROWS[item] ?? [ART[item].sheet]).map((sheet) => `paintings:${sheet}`),
       ...(await write(piece, item, item === 'ashen_staff' ? 38 : 62)),
     });
   }

@@ -23,9 +23,12 @@ import type { LayerContext, LayerFrame, WorldLayer } from '../world-layer';
 import { createSafeColumn, showColumn, type SafeColumn } from './column';
 import { createMarkMaterial, shapeVector } from './material';
 import { markNet } from './net';
+import { drawOnceCovered } from '../warm-draw';
 
 /** Over the terrain and its roads, under the effects of the actions (`render/fx`). */
 const RENDER_ORDER = 3;
+/** R3: a light of friends lies under every other mark: whatever hurts is read first. */
+const LIGHT_ORDER = 2.5;
 /** The breath of an armed trap takes away at most this share. */
 const BREATH = 0.35;
 /** The edge under the own feet never goes out between two beats. */
@@ -83,6 +86,8 @@ export interface GroundMarksOptions {
   readonly dead?: () => boolean;
   /** R2.4: the arena of the own private fight when `source` is its creature. */
   readonly arenaOf?: (source: number) => MarkArena | null;
+  /** R3: colours of a skill that is a light for its own people (`ground.friends`), null = an ordinary mark. */
+  readonly lightOf?: (skillId: string) => { readonly fill: string; readonly edge: string } | null;
   /** `prefers-reduced-motion`: the edge under the own feet does not beat. */
   readonly calm?: boolean;
 }
@@ -96,6 +101,7 @@ export class GroundMarksLayer implements WorldLayer {
   private readonly runes = createRuneTexture();
   /** Never seen: its program is made behind the loading screen, not in the first fight. */
   private readonly warm: MarkMesh;
+  private readonly warmColumn: SafeColumn | null;
   private readonly stop: () => void;
   private lastMs = 0;
 
@@ -111,8 +117,13 @@ export class GroundMarksLayer implements WorldLayer {
       createMarkMaterial(look, this.runes),
     );
     this.warm.visible = false;
+    this.warmColumn = createSafeColumn(look, 1);
+    if (this.warmColumn) {
+      Object.assign(this.warmColumn, { name: 'ground-marks-warm-up', visible: false });
+      this.group.add(drawOnceCovered(this.warmColumn));
+    }
     this.group.name = 'ground-marks';
-    this.group.add(this.warm);
+    this.group.add(drawOnceCovered(this.warm));
     scene.add(this.group);
     this.stop = marks.ended((mark, result) => {
       this.ended.push({ mark, result });
@@ -167,7 +178,7 @@ export class GroundMarksLayer implements WorldLayer {
   dispose(): void {
     this.stop();
     this.leave();
-    dropMesh(this.warm);
+    dropMesh(this.warm, this.warmColumn);
     this.runes.dispose();
     this.group.removeFromParent();
   }
@@ -220,7 +231,8 @@ export class GroundMarksLayer implements WorldLayer {
     const safe = arena ? inner : Math.min(look.safe_m, inner);
     const { geometry, y } = markNet({ ...mark, shape }, heightAt, look.net_m, safe);
     const material = createMarkMaterial(look, this.runes);
-    const { uArena, uBurns, uEdge, uFill, uInward, uSafeM, uShape } = material.uniforms;
+    const { uArena, uBurns, uEdge, uFill, uInward, uIsLight, uSafeM, uShape } = material.uniforms;
+    const friendly = mark.side === 'player' ? (this.options.lightOf?.(mark.skillId) ?? null) : null;
     shapeVector(shape, uShape.value);
     if (arena) {
       const [dx, dz] = [arena.x - mark.x, arena.z - mark.z];
@@ -230,10 +242,13 @@ export class GroundMarksLayer implements WorldLayer {
     uInward.value = Number(arena !== null && inner > 0);
     uSafeM.value = safe;
     uBurns.value = Number(burns);
-    const colors = burns ? look.patch : mark.side === 'mob' ? look.enemy : look.player;
+    uIsLight.value = Number(friendly !== null);
+    const colors =
+      friendly ?? (burns ? look.patch : mark.side === 'mob' ? look.enemy : look.player);
     uFill.value.set(colors.fill);
     uEdge.value.set(colors.edge);
-    const own = mark.side === 'player' ? this.options.classColor(mark.source) : undefined;
+    const isColored = mark.side === 'player' && friendly === null;
+    const own = isColored ? this.options.classColor(mark.source) : undefined;
     if (own !== undefined) {
       const color = new Color(own);
       // A warden is brick red: his marks would look like those of the enemies.
@@ -245,7 +260,7 @@ export class GroundMarksLayer implements WorldLayer {
     const mesh: MarkMesh = new Mesh(geometry, material);
     mesh.name = `ground-mark:${mark.id}`;
     mesh.position.set(mark.x, y, mark.z);
-    mesh.renderOrder = RENDER_ORDER;
+    mesh.renderOrder = friendly ? LIGHT_ORDER : RENDER_ORDER;
     this.group.add(mesh);
     const column = arena && inner > 0 ? createSafeColumn(look, inner) : null;
     if (column) mesh.add(column);

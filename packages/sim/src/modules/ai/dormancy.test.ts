@@ -16,6 +16,7 @@ import {
   eventLog,
   runTicks,
 } from '../../testing';
+import { branchesModule } from '../branches';
 import { autoAttackTargetOf, combatModule } from '../combat';
 import { effectsModule } from '../effects';
 import { isMoving, movementModule } from '../movement';
@@ -39,6 +40,7 @@ const MODULES = [
   spawnModule,
   effectsModule,
   progressionModule,
+  branchesModule,
   skillsModule,
   gmModule,
   hazardsModule,

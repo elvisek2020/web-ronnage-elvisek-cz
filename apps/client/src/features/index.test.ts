@@ -6,6 +6,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
   // Parts of the HUD that `App.enterWorld` still wires itself.
   const wired = [{ id: 'quests', after: ['npc'] }, { id: 'character' }, { id: 'map' }];
   expect(resolveFeatures([...CLIENT_FEATURES, ...wired]).map(({ id }) => id)).toEqual([
+    'answers', // R3: asks nobody, before `skills`, which will ask it
     'character',
     'combat',
     'events',

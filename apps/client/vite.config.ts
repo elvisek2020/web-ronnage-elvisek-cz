@@ -30,6 +30,8 @@ import type {
 import { eventGuideOf } from '../../packages/content-schema/src/event-guide.ts';
 // R2.4: same reason (pure, type-only imports): fights of one character alone.
 import { encounterGuideOf } from '../../packages/content-schema/src/encounter-guide.ts';
+// R3: same reason (pure, type-only imports): the answers and the buttons they change.
+import { branchGuideOf } from '../../packages/content-schema/src/branch-guide.ts';
 // M6: same reason (pure, type-only imports): the people of the zones.
 import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
 import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
@@ -39,7 +41,10 @@ import { voiceCatalogOf } from '../../packages/content-schema/src/voice-catalog.
 import type { VoiceCatalogSource } from '../../packages/content-schema/src/voice-catalog.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // M6.1: `virtual:ronnage-quests` (shared with the Vitest project `client`).
+import { withAudioVersions } from './src/audio/versioned.ts';
 import { ronnageQuests } from './vite-quests.ts';
+// R3: how hard the marks of the creatures strike.
+import { markBlowsOf } from './src/answers/mark-blows-build.ts';
 // M6.2: compact run encoding of the scene and collision modules (pure, type-only imports).
 import {
   packRuns,
@@ -105,6 +110,8 @@ interface ClientBundleView {
   /** R2.4: optional private fights and sets of clothes, validated by content-build. */
   encounters?: unknown;
   sets?: unknown;
+  /** R3: optional branches (content/branches.yaml), validated by content-build. */
+  branches?: unknown;
   /** M6.5: optional spoken greetings (content/voices.yaml), validated by content-build. */
   voices?: unknown;
 }
@@ -373,6 +380,10 @@ export default defineConfig(({ mode }) => {
   const bundlePath = bundlePathOf(env);
   const bundle = readBundle(bundlePath);
   const contentHash = contentHashOf(bundlePath);
+  const shipped = Object.values(
+    (bundle.assets as { files?: Record<string, { file: string; sha256?: string }> } | undefined)
+      ?.files ?? {},
+  );
 
   return {
     plugins: [
@@ -386,7 +397,7 @@ export default defineConfig(({ mode }) => {
       // M6: join option `contentHash` (net/connection.ts).
       __CONTENT_HASH__: JSON.stringify(contentHash),
       __I18N_CATALOG_CS__: JSON.stringify(czechCatalogOf(bundle, bundlePath)),
-      __AUDIO_MANIFEST__: JSON.stringify(bundle.audio ?? null),
+      __AUDIO_MANIFEST__: JSON.stringify(withAudioVersions(bundle.audio ?? null, shipped)),
       __RENDER_CATALOG__: JSON.stringify(renderCatalogOf(bundle)),
       __WORLD_GUIDE__: JSON.stringify(worldGuideOfBundle(bundle)),
       // M5: item catalog (inventory panel, tooltips, loot labels).
@@ -412,10 +423,19 @@ export default defineConfig(({ mode }) => {
         encounterGuideOf(bundle.encounters as Parameters<typeof encounterGuideOf>[0]),
       ),
       __GEAR_SETS__: JSON.stringify(bundle.sets ?? []),
+      // R3: the answers of every class and the buttons they change (null without any).
+      __BRANCH_GUIDE__: JSON.stringify(
+        branchGuideOf(bundle.branches as Parameters<typeof branchGuideOf>[0]),
+      ),
+      __MARK_BLOWS__: JSON.stringify(
+        markBlowsOf(bundle as unknown as Parameters<typeof markBlowsOf>[0]),
+      ),
       // M6: people of the zones (figures, plates, maps, trade window limits).
       __NPC_GUIDE__: JSON.stringify(npcGuideOfBundle(bundle)),
       // M6.5: clips of the spoken greetings, null = nobody speaks.
-      __VOICE_CATALOG__: JSON.stringify(voiceCatalogOf(bundle as unknown as VoiceCatalogSource)),
+      __VOICE_CATALOG__: JSON.stringify(
+        withAudioVersions(voiceCatalogOf(bundle as unknown as VoiceCatalogSource), shipped),
+      ),
     },
     server: {
       host: '127.0.0.1',

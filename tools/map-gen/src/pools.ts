@@ -76,7 +76,8 @@ export function marshPools(
     const end = Math.max(
       smoothstep((x - MARSH_END.x) / END_BLEND_M + 1),
       smoothstep((z - MARSH_END.z) / END_BLEND_M + 1),
-      smoothstep((rimDepth(x, z, seed) + 12) / 10),
+      // Its bays stay dry: the water would lie at the edge of the world.
+      smoothstep((rimDepth(x, z, seed, true) + 12) / 10),
       1 - smoothstep((toRiver(x, z) - 9) / 9),
       1 - smoothstep((roads.at(x, z) - POOL_ROAD_M - bay) / SHORE_BLEND_M),
       1 - smoothstep((keep.at(x, z) - POOL_KEEP_M - bay) / SHORE_BLEND_M),

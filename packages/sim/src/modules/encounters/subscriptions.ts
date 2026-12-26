@@ -37,7 +37,8 @@ export function subscribeEncounters(bus: EventBus, ctx: SimContext): void {
     if (!broken) return;
     const durationMs = Math.round(broken.kneel_s * 1000);
     setExposed(ctx, entity, broken.takes, durationMs);
-    // Before the shorter stagger of the skill that broke it, which finds him staggered already.
+    // Before the shorter stagger of the skill that broke it, which finds him staggered already. R3: `sure`, or a mark somebody held a moment
+    // ago (`shield.holds`) would take the kneeling away.
     const isDown = applyEffect(ctx, entity, {
       skillId,
       index: 0,
@@ -47,6 +48,7 @@ export function subscribeEncounters(bus: EventBus, ctx: SimContext): void {
       modifiers: [],
       root: false,
       stagger: true,
+      sure: true,
       perTick: 0,
       ticks: 0,
       intervalMs: 0,

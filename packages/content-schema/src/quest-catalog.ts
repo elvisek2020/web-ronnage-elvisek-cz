@@ -30,7 +30,8 @@ export interface QuestCatalog extends QuestsContent {
    * Quest or contract id → objective id → hints, best first. `kill`: at most 3 circles from the
    * spawns of the wanted mobs, those at the area a `visit` of the same stage asks for first, then many
    * mobs near the giver before few or distant ones; `deliver`: the same for mobs that drop the item
-   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first; `event`: the place of the step; `encounter`: where it begins; empty = nothing to point at. The pairs of a band in
+   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first, and for a thing nobody drops the person whose
+   * contracts give it (`contractGiverOf`); `event`: the place of the step; `encounter`: where it begins; `answer`: where the two fights that lend an answer begin; empty = nothing to point at. The pairs of a band in
    * one camp are one circle (R2.2). Every objective has an entry.
    */
   hints: Record<string, Record<string, QuestHint[]>>;
@@ -106,6 +107,19 @@ export function hintToward(
   if (!first) return null;
   if (first.shape !== 'point') return hints.find((hint) => metres(hint) === 0) ?? first;
   return hints.reduce((best, hint) => (metres(hint) < metres(best) ? hint : best));
+}
+
+/**
+ * Who gives an item for daily contracts (the turquoise embers: Ignác), null = nobody. The way to a goal that asks for something no
+ * creature drops, and the name that stands beside it.
+ */
+export function contractGiverOf(
+  { boards }: Pick<QuestsContent, 'boards'>,
+  itemId: string,
+): string | null {
+  const gives = ({ contracts }: QuestsContent['boards'][number]) =>
+    contracts.some(({ rewards }) => rewards.items?.some(({ item }) => item === itemId));
+  return boards.find(gives)?.npc ?? null;
 }
 
 /** Circles of one objective. */
@@ -200,6 +214,10 @@ function hintsOf(
       const encounter = source.encounters?.[objective.encounter];
       return encounter ? [{ shape: 'point', zone: encounter.zone, ...encounter.object.at }] : [];
     }
+    case 'answer': {
+      const lamp = Object.values(source.encounters ?? {}).find(({ lends }) => lends !== undefined);
+      return lamp ? [{ shape: 'point', zone: lamp.zone, ...lamp.object.at }] : [];
+    }
     case 'kill': {
       // „Prořeď smečku na dně Kotle“ next to „Sejdi do Popelného kotle“ means the pack down there.
       const visited = context.stage.flatMap((other) =>
@@ -224,10 +242,12 @@ function hintsOf(
           );
         }),
       );
-      return spawnGrounds(zones, wanted, source, { rare: false })
+      const grounds = spawnGrounds(zones, wanted, source, { rare: false })
         .sort((a, b) => distance(a) - distance(b) || b.count - a.count)
         .slice(0, MAX_CIRCLES)
         .map(({ circle }) => circle);
+      const from = grounds.length === 0 ? contractGiverOf(content, objective.item) : null;
+      return from === null ? grounds : personHints(zones, from);
     }
   }
 }

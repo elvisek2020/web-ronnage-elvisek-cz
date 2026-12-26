@@ -3,6 +3,7 @@
  * the facts (`registerDialogueFacts`) and evaluates start entries and options with these functions.
  */
 import type {
+  BranchAnswer,
   Dialogue,
   DialogueCondition,
   DialogueNode,
@@ -25,6 +26,8 @@ export interface DialogueFacts {
   atStop?: string;
   /** R2.3: chains of events by id: the step that is announced or runs, the aftermath that lasts. Absent = nothing goes on. */
   events?: Pick<ReadonlyMap<string, ChainFacts>, 'get'>;
+  /** R3: the own answer of the character („Až se setmí, co uděláš?“); absent = none yet. */
+  answer?: BranchAnswer;
 }
 
 /** What people know about a chain of events. */
@@ -55,6 +58,7 @@ export function conditionHolds(
   if (when.class !== undefined && facts.classId !== when.class) return false;
   if (when.quest_done !== undefined && !facts.questsDone?.has(when.quest_done)) return false;
   if (when.quest_active !== undefined && !facts.questsActive?.has(when.quest_active)) return false;
+  if (when.answer !== undefined && facts.answer !== when.answer) return false;
   if (when.at_stop !== undefined && facts.atStop !== when.at_stop) return false;
   if (when.event && !eventHolds(when.event, facts)) return false;
   return true;

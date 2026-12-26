@@ -119,6 +119,7 @@ describe('mark_still', () => {
     });
     const cast = {
       skillId: 'skill.stomp',
+      place: 'skill.stomp',
       target: caster,
       startedMs: 0,
       endsMs: 2000,
@@ -284,6 +285,20 @@ describe('cooldown_respected', () => {
     );
   });
 
+  it('R3: a button whose cooldown is over by a skill may be used again, whatever lay on it', () => {
+    const invariant = fresh();
+    const readied = (skillIds: string[]): EmittedEvent => ({
+      type: 'skills.readied',
+      payload: { entity: 1, skillIds },
+    });
+    // Opora lies in the place of Železná kůže; the event names the place.
+    invariant.check(sim, report(10, [used(1, 'skill.brace')]));
+    invariant.check(sim, report(30, [readied(['skill.iron_skin'])]));
+    expect(invariant.check(sim, report(31, [used(1, 'skill.brace')]))).toBeNull();
+    invariant.check(sim, report(50, [readied(['skill.sweep'])]));
+    expect(invariant.check(sim, report(51, [used(1, 'skill.brace')]))).toContain('skill.brace');
+  });
+
   it('flags a start within the GCD of the previous start (instant or cast)', () => {
     const invariant = fresh();
     invariant.check(sim, report(10, [castStarted(1, 'skill.spark_rune')]));
@@ -350,6 +365,7 @@ describe('effects_capped', () => {
 describe('cast_not_moving', () => {
   const casting = (): Casting => ({
     skillId: 'skill.spark_rune',
+    place: 'skill.spark_rune',
     target: 1,
     startedMs: 0,
     endsMs: 1500,
@@ -576,7 +592,8 @@ describe('skills scenario on the real content', () => {
         ]),
       ),
     };
-    const { result, summary } = run(42, 16, 900, content);
+    // 180 s: in 90 s a skill that comes back after 90 s was cast once, or in two of six seeds never.
+    const { result, summary } = run(42, 16, 1800, content);
     expect(result.violations).toEqual([]);
     const skills = summary.skills as SkillStats;
     for (const id of learned) expect(skills.uses[id] ?? 0, id).toBeGreaterThan(0);

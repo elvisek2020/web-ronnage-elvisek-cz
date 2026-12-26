@@ -32,7 +32,7 @@ import {
   ZONE_ROWS,
   type GeneratedMap,
 } from './index';
-import { standingCells } from './solid-testing';
+import { inChangedLand, standingCells } from './solid-testing';
 
 let generated: GeneratedMap;
 let before: Uint8Array;
@@ -85,6 +85,8 @@ describe('M6.4: the old land', () => {
     for (let index = 0; index < JOIN_Z0 * 2 * COLS; index++) {
       if (canvas.blocked[index] === was(index)) continue;
       const { x, z } = at(index);
+      // The hills round the valley and the bays of the mountains: ./rim-hills.test.ts holds them to the later release.
+      if (inChangedLand(x, z)) continue;
       if (passDistance(x, z) <= PASS_CUT_M) continue;
       if (REPAIRED.some(([, px, pz, reach]) => Math.hypot(px - x, pz - z) <= reach)) continue;
       if (decks.some((deck) => Math.hypot(deck.x - x, deck.z - z) <= (deck.width ?? 0) / 2 + 12))

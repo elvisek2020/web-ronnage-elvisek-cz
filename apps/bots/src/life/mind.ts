@@ -194,6 +194,7 @@ export class LifeMind {
   tick(sight: Sight): Intent | null {
     const { nowMs, own } = sight;
     const { commons, slot } = this.deps;
+    if (!this.isHunting) commons.leaveBeginners(slot);
     if (own.dead) return this.dead(sight);
     this.respawnAtMs = null;
     this.trackFight(sight);
@@ -754,6 +755,11 @@ export class LifeMind {
     const spot = world.spotIn(ground, random);
     if (!spot || this.isAvoided(spot, nowMs) || this.isCrowded(sight, spot)) return null;
     if (isEventAt(sight, world, spot)) return null;
+    // Last: whoever gets a turn here really goes.
+    const { beginners } = world.rules;
+    if (beginners && world.isForBeginners(spot)) {
+      if (!this.deps.commons.huntWithBeginners(this.deps.slot, beginners.hunters)) return null;
+    }
     const travelMs = (distance(spot, own) / 4) * 1000;
     return this.go(
       spot,

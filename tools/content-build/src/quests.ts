@@ -82,6 +82,8 @@ export interface QuestCheckInput {
   events?: EventsContent | undefined;
   /** R2.4: ids of the encounters, also of files that failed to load. */
   encounters?: ReadonlySet<string> | undefined;
+  /** R3: the trial is in the game (`branches.question`), for objectives of the kind `answer`. */
+  isAsked?: boolean;
   /** Undefined when the file itself is broken (reported elsewhere): its checks are skipped. */
   balance: Balance | undefined;
   /** Flat i18n catalogs: missing and too long texts. */
@@ -383,6 +385,9 @@ function checkObjective(
       if (!input.encounters?.has(objective.encounter)) {
         at(['encounter'], `unknown encounter "${objective.encounter}"`);
       }
+      return;
+    case 'answer':
+      if (!input.isAsked) at(['kind'], 'nobody asks: content/branches.yaml has no question');
       return;
     case 'waystone':
       if (!world.waystones.has(objective.waystone)) {

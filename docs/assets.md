@@ -95,7 +95,9 @@ Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `pa
 projektu místo stažení) a licenci `LicenseRef-RonnAge-NC` (práva vyhrazena, jen pro `own: true` a jen pro nekomerční užití, viz „Viditelná výbava“): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
-první vstup. Stav R2.4: 179 ikon, 1,15 MB; sedm kusů výstroje posledního strážce je vyříznutých z jedné malby `set-B-icons.png` (složka `r24`).
+první vstup. Stav R3: 193 ikon, 1,2 MB; sedm kusů výstroje posledního strážce je vyříznutých z jedné malby `set-B-icons.png` (složka `r24`), jedenáct dovedností větví z jedné tabule 4 × 3 (`r3`), svíčka zvlášť (`r3-item`).
+Runa a štít devátého hlasu (složka `fb26`) nejsou z generátoru obrázků: jsou to snímky vlastních modelů s naší malbou na povrchu, s tmavým obrysem
+a zmenšené na 128 px, takže ikona a věc v ruce jsou táž.
 
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
 souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
@@ -116,13 +118,13 @@ pnpm assets:wardrobe --only asset.shield_guild        # zapíše jen vyjmenovan�
 pnpm assets:wardrobe --check                          # jen porovná s tím, co je v repozitáři
 ```
 
-| Soubory `game/wear/`            | Assety                                                                   | Co to je                                                                        |
-| ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| `warden/`, `mage/` (22)         | `asset.wear_<třída>_<rodina>`                                            | sada jedné rodiny, obě těla v jednom souboru                                    |
-| `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                 | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                      |
-| `shields/` (10)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell` | štíty s atlasem strážce, krunýřový s atlasem zbraní                             |
-| `weapons/`, `staffs/` (12 + 21) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                 | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px             |
-| `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                        | účes sestřižený pod kápi a pod čepici, bez textury: klient mu dá materiál účesu |
+| Soubory `game/wear/`            | Assety                                                                                               | Co to je                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `warden/`, `mage/` (22)         | `asset.wear_<třída>_<rodina>`                                                                        | sada jedné rodiny, obě těla v jednom souboru                                    |
+| `<třída>.webp` (2)              | `asset.tex_wear_<třída>`                                                                             | atlas 2048 px, alfa = povrch (0,6 mat, výš lesk, níž záře)                      |
+| `shields/` (11)                 | `asset.shield_<rodina>` (`plain` = `buckler`), `asset.shield_stoneshell`, `asset.shield_ninth_voice` | štíty s atlasem strážce, krunýřový a štít devátého hlasu s atlasem zbraní       |
+| `weapons/`, `staffs/` (12 + 22) | `asset.weapon_<předmět>`, `asset.<předmět>` u holí a run                                             | textury `asset.tex_wear_weapons` a `asset.tex_wear_staffs`, 1024 px             |
+| `hair/` (10)                    | `asset.hair_<účes>_hood`, `asset.hair_<účes>_cap`                                                    | účes sestřižený pod kápi a pod čepici, bez textury: klient mu dá materiál účesu |
 
 - Skupina `wear` se stahuje jen pro lidi, kteří jsou opravdu vidět, a nikdy do zásoby (`lazy` a `region` ano). Do prvního vstupu se nepočítá.
 - Manifest u sady říká, které sloty kreslí a pro která těla (`pieces`), aby `content:check` nemusel otvírat soubory. Píše ho pipeline z `extras`, `assets:check` ho porovná.
@@ -134,6 +136,9 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 - **Vzhled schválil majitel.** Jeho podobu drží `tools/wardrobe/approved.json` (SHA-256) a test `wardrobe.test.ts`; ten také hlídá, že žádný
   účes nevyčnívá z kápě ani čepice o víc než 1 mm. Změna vzhledu = nové schválení a nové otisky. Otisky `guild`, `ridge`, `ringmail` strážce a
   `plain` mága se změnily v kroku Z5: přibyla látka pod pláty a na lýtkách, kterou bylo vidět skrz ([client-armour.md](modules/client-armour.md#známé-vady-zblízka)).
+- **Nový kus do ruky bez nové malby** (štít a runa devátého hlasu, 26. 12. 2026): model si bere výřezy (`cells.js`) jiných kusů téhož atlasu. Atlas a všechny ostatní soubory
+  zůstanou na bajt stejné, takže se nemusí znovu schvalovat; ze kterých maleb výřezy jsou, říká `BORROWS` a `SHIELDS` v `build.js`. Tyto dva kusy majitel ještě neviděl,
+  proto v `approved.json` nejsou.
 - Generátor je záměrně čistý JavaScript bez typů a bez vlastního `package.json` (balíčky bere z `tools/asset-pipeline`): jeho důkazem jsou stejné
   bajty. Čísla `clothes/idle-*.json` jsou změřený klidový postoj obou těl, `BEND` v `staffs/build.js` patří k úchytům holí.
 - **Licence:** část povrchů je z vlastních maleb na předplatném OpenArt Starter, které podle poznámky majitele dovoluje jen nekomerční užití. Proto
@@ -284,7 +289,8 @@ Doplňky M4.3.1 (ADR 0017, `docs/milestones/M4.3.1.md` §3):
   (`asset.tex_stone_wall`, 512 px) jsou bezešvé dlaždice.
 - **Doručení:** vše pod `/game/` klient načítá s `?v=<prvních 8 znaků SHA-256>`; nginx posílá
   `Cache-Control: public, max-age=31536000, immutable`, `model/gltf-binary` a gzip. Textury jsou
-  ve GLB vložené (žádné externí URI).
+  ve GLB vložené (žádné externí URI). Zvuky pod `/audio/` dostávají `?v=` při buildu (`apps/client/src/audio/versioned.ts`)
+  a mají stejnou hlavičku; bez `?v=` se na ně prohlížeč pokaždé zeptá.
 
 ## Klipy boje lidí (R2.2)
 
@@ -306,7 +312,7 @@ rubberduck, artisticdude, starninjas (CC0). Staví je proces `sound`, vlastní v
 
 ## Rozpočty
 
-`budget` v `recipes/assets.yaml` (přenáší se do manifestu): všechny doručené soubory ≤ 40 MB,
+`budget` v `recipes/assets.yaml` (přenáší se do manifestu): všechny doručené soubory ≤ 128 MB (do 26. 12. 2026 40 MB, rozhodnutí vlastníka),
 první vstup (skupiny `lobby` + `world`) ≤ 5 MB, `content:check` k nim přičítá startovní oblečení a zbraně nejdražší třídy (M6.5:
 2 792 624 + 1 105 942 B); každý soubor má `max_bytes`. Skupina `detail`
 (M4.3.1: porost, vzdálené stromy, drobné dekorace) se stahuje po vstupu do světa jen na

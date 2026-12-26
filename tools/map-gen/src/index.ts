@@ -4,7 +4,7 @@
  * field (greenhollow.height.png). The old valley window 0–256 m ("Zelená úžlabina") is drawn by
  * the M2–M5.1 pipeline below with its own constants (./layout, docs/milestones/M2.md §4.4) and
  * stays byte-identical except the three exceptions of docs/milestones/M6.2.md §3.1
- * (`applyValleyExceptions`) and the railings of its bridge (M6.4); the nine new regions come from ./world (layout ./world-layout,
+ * (`applyValleyExceptions`, since the hills of ./rim-hills with its whole eastern and southern border) and the railings of its bridge (M6.4); the nine new regions come from ./world (layout ./world-layout,
  * heights ./heights). File format: M2.md §4.2 (`TiledMapSchema` in @ronnage/content-build).
  * M6.3 (docs/milestones/M6.3.md §4, ADR 0052): that whole pipeline is the frozen NORTH block; the
  * strip z ≥ 1024 m comes from ./south (layout ./south-layout, ./south-town, heights
@@ -110,6 +110,7 @@ export { FAME_TOTEMS } from './totems';
 export { ASH_CAMPS, ASH_PAIR_RADIUS_M, SLEEPING_ARCH } from './ash-camps';
 export { CAMP_STORE } from './camp-store';
 export { WATCH_ARRIVALS, WATCH_TOP, watchTopProps } from './watch-top';
+export { CHANGED_LAND, RIM_HILLS } from './rim-hills';
 export {
   BORDER_HILLS,
   borderHillAdd,
@@ -365,11 +366,13 @@ export const VALLEY_ROAD_EXTENSIONS: readonly (readonly Point[])[] = ROADS.filte
   ['trade_valley', 'forest_cut', 'linden_trail'].includes(road.id),
 ).map((road) => road.points.filter((p) => p.x <= VALLEY_SIZE_M && p.z <= VALLEY_SIZE_M));
 
-/** M6.2 §3.1: openings in the valley border ring at the three passes. */
+/**
+ * The border ring of the valley opens on its eastern and southern side: at three passes since M6.2 (§3.1), all along
+ * since the ridges behind it became hills (./rim-hills). In the north and the west the world ends.
+ */
 export const VALLEY_BORDER_OPENINGS: readonly Rect[] = [
-  rect(VALLEY_SIZE_M - BORDER_M, 112, VALLEY_SIZE_M, 152), // Lipová brána
-  rect(VALLEY_SIZE_M - BORDER_M, 56, VALLEY_SIZE_M, 72), // Lesní průsek
-  rect(96, VALLEY_SIZE_M - BORDER_M, 152, VALLEY_SIZE_M), // Potoční soutěska
+  rect(VALLEY_SIZE_M - BORDER_M, BORDER_M, VALLEY_SIZE_M, VALLEY_SIZE_M),
+  rect(BORDER_M, VALLEY_SIZE_M - BORDER_M, VALLEY_SIZE_M, VALLEY_SIZE_M),
 ];
 
 function distanceToPolyline(points: readonly Point[], x: number, z: number): number {
@@ -395,8 +398,8 @@ function closeValleyRailings(canvas: Canvas): void {
 }
 
 /**
- * The only changes inside the old window (docs/milestones/M6.2.md §3.1): (1) openings in the
- * border ring at the passes, (2) dirt road extensions to the passes (they only remove scatter,
+ * The only changes inside the old window (docs/milestones/M6.2.md §3.1): (1) the open eastern and southern side of the
+ * border ring, (2) dirt road extensions to the passes (they only remove scatter,
  * so cells only become walkable), (3) the Lipovec waystone at the market and new signpost boards
  * at S4 and the passes. Returns how many scatter props the roads removed.
  */
