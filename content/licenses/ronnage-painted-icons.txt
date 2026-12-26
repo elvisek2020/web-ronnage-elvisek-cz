@@ -1,6 +1,6 @@
 Pack: painted item and skill icons of RonnAge
 Author: RonnAge (own work of the project, not a download)
-Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2 on 2026-12-25; generated for this
+Made: 2026-12-22, the two icons of the folder add-i by 2026-12-24, the six of the folder r2 and the scarf of the folder r22 on 2026-12-25; generated for this
   project with OpenArt (https://openart.ai/) on the project owner's account, then
   cut out and scaled to 128 x 128 px PNG
 License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
@@ -14,6 +14,12 @@ Source files: not in the repository; folder/name and sha256 of every PNG are lis
 
 sha256: f8fe07ddebb884c75a92821411c5ea293cd51aa9ad10009ad65eb2fdf1b53193  add-i/basalt_shard.png
 sha256: dc08686b9f054f6aa180d6989138c826b60c4024bbdd2248f8dc69ac168fe11e  add-i/brine_crystal.png
+sha256: f870ca723df3108bcf86d7c40c73ac1ef563af27e1acc3ee1ee362b577715ba4  icons/chain_spark.png
+sha256: 1dba2ec129cd8c70a1559bd793ce93ec31cd595efe83076481c532e4506d7c74  icons/charge.png
+sha256: 651b31ac9c6ef895aaa0b39725c0d198a9d32cc2743e87c866afa94be0768baf  icons/finisher.png
+sha256: 9802a8f142c6de942f23df1aa230af9a7484ce624bea549199b240cfe621db29  icons/rune_step.png
+sha256: b7a8b7e99d2649b70fc292254a49bd35540792117c9fe1f79d70a11e8881d89d  icons/stone_choir.png
+sha256: d76b7d26d0f818f6bd877966bd27529264a5ac20417fa55687a80b68d8ee59cd  icons/watch_oath.png
 sha256: 950f5939f10995308d2a266bbe04342282015c3ef2a37fac05de4af75ff5bb31  items/_gold.png
 sha256: 5423fdfc1015fa176a4ef740704f31557d6f55a2d3353bcd3f7df7cdbc053a1e  items/_key.png
 sha256: 6f1fae39001a12cad7ad58af43c45cee872d345f8c4f67e98fa3399219fb0ffb  items/_letter.png
@@ -160,6 +166,7 @@ sha256: 93bbc4a7eaaaf921a579f1ac1c34cc5d1ecb47b51aa81a9bf5125fdd957f1735  r2/run
 sha256: d60f10c514bc794cac559b35a20142742588ea0a364cff574114bb7d59e4516f  r2/shield_slam.png
 sha256: 55624e1c8d79512685a58d22bb9724a57c12e5a0be9c48c02aa29121455678d3  r2/snare_rune.png
 sha256: 0aa8bbe910dfae26ae499c2ea4f7c1499a0349963082e8efc9aa7adee81bc4a7  r2/sweep.png
+sha256: 95c0c9fb8b4c95f23f578fa9eeec39f6413f39f43488773f129f47713c2155b2  r22/sooty_scarf.png
 sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6  skills/_attack_cast.png
 sha256: c27f9d872443658ceb00dd635fa380b833373f0776151699baa8695fe016c906  skills/_attack_melee.png
 sha256: 320154257e72996ef02ed151de3344eb141b388a5964d1cb75848c7ae78f49a7  skills/_sit.png

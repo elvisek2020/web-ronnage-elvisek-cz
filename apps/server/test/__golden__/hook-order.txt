@@ -1,4 +1,4 @@
-subscribe: inventory bar events world npc quests hazards chest fights aims shield walkers worn
+subscribe: inventory bar events world npc quests hazards chest fights aims shield blinks walkers worn
 stageJoin: bar world quests
 spawned: bar world quests
 joinState spawn: bar events world quests hazards fights shield walkers

@@ -63,3 +63,9 @@ export interface Dormant {
   sinceMs: number;
 }
 export const Dormant = defineComponent<Dormant>('ai.dormant');
+
+/** R2.2 (`ai.skill_gap_s`): a mob that has just used a skill, or had one broken, begins no other before `untilMs`. */
+export interface SkillRest {
+  untilMs: number;
+}
+export const SkillRest = defineComponent<SkillRest>('ai.skill_rest');

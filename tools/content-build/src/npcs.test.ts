@@ -92,12 +92,12 @@ describe('people, dialogues and shops (M6)', () => {
     ]);
   }, 60_000);
 
-  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4), the camp in the alder wood (1) and M6.5 (nine of the watch, five who walk), twenty-nine with a shop', async () => {
+  it('has the people of M6 (20), M6.1 (4), the coast (13 and 4 of M6.4), the camp in the alder wood (1) M6.5 (nine of the watch, five who walk) and R2.2 (Ignác and Blanka), twenty-nine with a shop', async () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(formatIssues(result.issues));
     const { bundle } = result;
-    expect(Object.keys(bundle.npcs)).toHaveLength(56);
-    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(56);
+    expect(Object.keys(bundle.npcs)).toHaveLength(58);
+    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(58);
     const shops = Object.values(bundle.npcs).flatMap((npc) => npc.shop ?? []);
     expect([...new Set(shops)].sort()).toEqual(Object.keys(bundle.shops).sort());
     // M4.17: Kramářka Salomena sells the same as Zvěd Vít (`shop.ferry_trader`), the only shared shop.

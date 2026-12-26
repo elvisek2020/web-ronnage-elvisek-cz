@@ -50,4 +50,7 @@ skills:
     skill.hush_rune,
     skill.snare_rune,
     skill.rune_shield,
+    skill.chain_spark,
+    skill.rune_step,
+    skill.stone_choir,
   ]

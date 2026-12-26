@@ -396,11 +396,11 @@
   );
   --channel-axis: min(
     max(50%, calc(var(--cluster-edge, 436px) + var(--basics-block, 109px) + var(--bar-width) / 2)),
-    calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px)
+    calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - var(--cluster-air, 14px))
   );
   --channel-width: max(
     200px,
-    min(440px, calc(var(--hud-width, 100vw) - var(--chat-edge, 436px) - 200px))
+    min(440px, calc(var(--hud-width, 100vw) - var(--chat-edge, 436px) - var(--channel-air, 200px)))
   );
   position: absolute;
   bottom: calc(
@@ -410,8 +410,8 @@
   left: max(
     calc(var(--chat-edge, 436px) + var(--channel-width) / 2),
     min(
-      calc(var(--channel-axis) + (var(--menu-block, 199px) - var(--basics-block, 109px)) / 2),
-      calc(100% - 200px - var(--channel-width) / 2)
+      calc(var(--channel-axis) + (var(--row-tail, 199px) - var(--basics-block, 109px)) / 2),
+      calc(100% - var(--channel-air, 200px) - var(--channel-width) / 2)
     )
   );
   z-index: 4;

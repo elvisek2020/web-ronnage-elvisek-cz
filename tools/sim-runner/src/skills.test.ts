@@ -156,6 +156,28 @@ describe('mark_still', () => {
     sim.world.add(owner, Dead, { atMs: 0, killer: null });
     expect(check(100)).toContain(`without its owner #${owner}`);
   });
+
+  it('so does a mark that strikes again (R2.2)', () => {
+    const { sim, invariant } = setup();
+    const still = invariant('mark_still');
+    const check = (nowMs: number) => still.check(sim, { ...report(1), nowMs });
+    const [owner, mark] = [place(sim), place(sim)];
+    sim.world.add(mark, GroundMark, {
+      source: owner,
+      skillId: 'skill.stone_choir',
+      side: 'player',
+      shape: { kind: 'circle', r: 5 },
+      heading: 0,
+      fromMs: 0,
+      landsMs: 4500,
+      pulses: { left: 3, everyMs: 1500, nextMs: 1500 },
+      spared: [],
+    });
+    expect(check(4400)).toBeNull();
+    expect(check(4500)).toContain('is over since 4500');
+    sim.world.add(owner, Dead, { atMs: 0, killer: null });
+    expect(check(100)).toContain(`without its owner #${owner}`);
+  });
 });
 
 describe('shield_non_negative and stagger_bounded (R2.1)', () => {

@@ -2,6 +2,8 @@ export * from './common';
 export * from './schemas';
 export * from './skills';
 export * from './marks'; // R2.1
+export * from './mob-person'; // R2.2
+export * from './mob-people';
 export * from './skill-catalog';
 export * from './maps';
 export * from './world';

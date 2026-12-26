@@ -257,3 +257,15 @@ Sesílání zastaví auto-útok. Ve stavu `engaged` to dřív znamenalo ztracen�
 - Plochu, ze které by někdo nemohl odejít, `useSkill` odmítne (`no_way_out`) a tvor zkusí další dovednost, nebo bije dál.
 
 Testy: `casting.test.ts`.
+
+## R2.2 – tlupa, místo u ohně, pauza mezi dovednostmi
+
+Všechno nepovinné v `ai` šablony; tvor bez nich se chová i losuje přesně jako dřív (otisky `sim:run` se nezměnily).
+
+- **`pack_call.band`**: zasažený zavolá každého nečinného do `radius_m`, jehož šablona má tutéž tlupu. Bez `band` jen vlastní šablonu. Kdo ke komu patří, říká jediná funkce `isSameBand`
+  (`spawn`), táž jako u dovednosti, která pomáhá svým (zvon Zvoníka).
+- **`wander_m`** nahrazuje `balance.ai.wander_radius_m`, i v nejdelší cestě procházky; 0 = stojí na místě.
+- **`skill_gap_s`**: od konce jedné vlastní dovednosti (i přerušené, i okamžité) nezačne tak dlouho žádnou další (komponenta `ai.skill_rest`). Hod na použití se táhne i během pauzy. Odmítnuté použití (`no_way_out`)
+  pauzu nespustí.
+
+Testy: `band.test.ts`; celé tábory nad skutečným obsahem `camps.test.ts` v `tools/sim-runner`.

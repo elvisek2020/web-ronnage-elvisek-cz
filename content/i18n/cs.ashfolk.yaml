@@ -1,0 +1,103 @@
+# R2.2 (docs/milestones/R2.md §13): the Popeláři, chapter 7 and its people. The loader merges this file with cs.yaml. Informal,
+# gender-neutral. Nobody dies in any of these texts: whoever is beaten throws the scarf away and runs into the smoke.
+
+# Shouts (`appearance.person.calls`): exactly the words that were recorded (assets/vendor/voices/2026-12-25b), do not change them.
+mob_call:
+  ash_raider_f:
+    call1: Do ohně s tím!
+    call2: Co shoří, to nebolí!
+    flee: Pryč, do kouře!
+  ash_raider_m:
+    call1: Nech to hořet!
+    call2: Tohle není tvoje světlo!
+    flee: Do kouře! Rychle!
+  ash_master:
+    call1: Přiložte!
+    call2: Co shoří, to nebolí!
+    call3: Dejte to ohni!
+    flee: Popel si vás pamatuje!
+
+# The six Popeláři, their skills and their scarf.
+mob.ash_stoker.name: Přikládač
+mob.ash_smoker.name: Kouřnice
+mob.ash_shieldbearer.name: Štítník
+mob.ash_brander.name: Žárník
+mob.ash_bellringer.name: Zvoník
+mob.ash_master.name: Popelmistr
+skill.ash_smoke:
+  name: Dusivý kouř
+  desc: Kouř, který pálí v krku a zpomalí ruce. Nohy ne. Dá se přerušit.
+skill.ash_rush:
+  name: Rozběh se štítem
+  desc: Rozběh po rovné čáře se štítem napřed. Stačí krok stranou.
+skill.ash_brand:
+  name: Vržený žár
+  desc: Žhavé uhlíky dopadnou tam, kde cíl právě stojí, a zem ještě chvíli pálí.
+skill.ash_bell:
+  name: Svolávání
+  desc: Zvon, po kterém Popeláři kolem udeří silněji. Dá se přerušit.
+item.sooty_scarf.name: Začouzený šátek
+
+# Chapter 7 (docs/world/greenhollow-world.md §10.1). A line with a recording (content/voices.yaml) holds its words as one piece.
+quest_chapter.who_fed_the_fire.name: 'Kdo přikládal'
+
+quest.cold_footprints:
+  name: 'Stopy v popelu'
+  summary: 'Pod Černou Hláskou našla hlídka ohniště a vedle nich otisky bot. Drahomíra chce vědět, kdo tam chodí.'
+  offer: 'Třicet let si říkáme, že Hlásku drželi vlci. Jenže vlk nepřikládá. Včera hlídka našla pod útesem tři ohniště a vedle každého otisk boty. Obejdi je a řekni mi, kolik nohou tam chodí. Doufám, že sudý počet.'
+  progress: 'Hláska stojí na útesu severozápadně od tábora, tři vychladlá ohniště leží jihozápadně pod ním, kolem ležení cizích lidí. Stačí ho obejít, dovnitř nemusíš.'
+  complete: 'Tři ohniště a osm párů bot. Takže lidé. Šelmu umím zahnat, ale s člověkem se má nejdřív mluvit, a to mi jde hůř než palisáda. Sedni si k ohni. K tomu našemu.'
+  obj:
+    a: 'Dojdi pod Černou Hlásku'
+    b: 'Prohlédni vychladlé ohniště'
+
+quest.man_at_the_stone:
+  name: 'Muž u kamene'
+  summary: 'Pod Hláskou sedí poustevník, který o Popelářích něco ví. Kdo s ním chce mluvit, ať přinese jejich šátky.'
+  offer: 'Říkají si Popeláři. Ve městě popel odvezou, tihle ho vozí. Blanka teď přiznala, že byla s nimi. Pod Hláskou sedí Ignác, za třicet let řekl dvě věty. Zkus třetí.'
+  progress: 'Ignác sedí u kamenného oblouku na západ od útesu Hlásky. Popeláři mají ležení jihozápadně od něj a stojí ve dvojicích. Kouř i zvonění se dají přerušit.'
+  complete: 'Utekli? To umějí, učil jsem je to já. Bez šátku se u ohně dlouho nevydrží, tak snad dneska aspoň někdo z nich usne doma. Tenhle je ušitý z mojí staré košile. Nech mi ho tady.'
+  obj:
+    b: 'Zažeň Popeláře'
+  say:
+    a: 'Drahomíra mě chce poznat? Tak ať si to užije. Nosil jsem nahoru žár, dokud bylo komu. Ti dole ho nosí pořád, jen už nevědí proč. Zažeň jich pár a přines mi jejich šátky. Pak ti povím zbytek.'
+
+quest.what_they_burn:
+  name: 'Co se tam pálí'
+  summary: 'Popeláři pálí věci, které bolí. Ignác chce zachránit ty, které ještě nechytly, a poslat je Blance.'
+  offer: 'Nepálí dřevo. Pálí to, co bolí. Dopisy, hračky, jména. Věří, že co shoří, to nebolí. U Jižního ohniště mají hromádky na dnešní noc. Vezmi, co ještě nechytlo, a zanes to do tábora Blance, ta pozná, čí to je. Pozor na prsty. Já vím proč.'
+  progress: 'Jižní ohniště leží v jihozápadním cípu pustiny. Čtyři hromádky jsou po jeho krajích, doprostřed nemusíš. Blanka stojí v táboře U Hlásky, u stanu na jihovýchodě.'
+  complete: 'Blanka brečela? To je dobře. Pláč hasí, jen jsme na to zapomněli. Vezmi si tohle a sedni si ke mně. Teď se podívej nahoru. Na věži zase něco svítí. A není to tvoje světlo.'
+  obj:
+    a: 'Zachraň dopis s pečetí'
+    b: 'Zachraň dřevěného koníka'
+    c: 'Najdi v popelu prsten'
+    d: 'Zachraň desku se jmény'
+  say:
+    e: 'Ten koník má uražené ucho. To není hračka, to je Toníkův koník. A na té desce jsou jména, nosila jsem je k ohni sama. Teď je ponesu zpátky. Dlouho jsem nevěděla, jestli to jde i opačným směrem. Vyřiď Ignácovi, že jde.'
+
+npc:
+  hermit_ignac: { name: Poustevník Ignác, role: U spícího oblouku }
+  runaway_blanka: { name: Uprchlice Blanka, role: Počítá dny }
+npc_text:
+  hermit_ignac:
+    first: Tak ty jsi od toho světla. Hezké. Chvíli jsem přemýšlel, že ho půjdu zhasnout, ale mám zlé koleno. Jmenuji se Ignác.
+    again: Koukáš mi na prsty? Já taky, každé ráno. Zatím mi pořád vychází deset, jen to počítání trvá déle.
+    quest: Nahoře zase něco svítí. A není to tvoje světlo. Zatím se jen dívám. Dívat se umím, mám v tom třicet let praxe.
+    stranger: Nahoru cesta nevede a dolů ji najdeš i beze mě. Ignác. Víc lidí tu nebydlí, tak si to jméno snad zapamatuješ.
+    q_fingers: Co se ti stalo s prsty?
+    a_fingers: Nosil jsem nahoru žár. První rok bez rukavic, protože jsem byl mladý. Druhý taky, protože jsem byl hloupý. Od třetího už to bylo jedno.
+    q_keeper: Komu ten žár patřil?
+    a_keeper: Eliášovi. Poslední strážce Hlásky. Hlídal a přikládal sám, my jen nosili. Jednou ráno bylo nahoře prázdno a nikdo z nás neřekl nahlas, že je to divné. Nerozloučil se. My s ním taky ne.
+    q_arch: Kam vede ten oblouk?
+    a_arch: Nahoru, když má dobrou náladu. Teď spí. Kopáním se kámen nebudí, to už jsem zkoušel. Proto to koleno.
+  runaway_blanka:
+    first: Tři zimy jsem byla u nich a čtyřicet dní nejsem. Počítám to nahlas, nevadí ti to? Jsem Blanka. Ještě nedávno jsem ani tohle neuměla říct bez rozmýšlení.
+    again: Dneska si pamatuju zase o kousek víc. Třeba že neumím vařit. Některé věci se vracet nemusely.
+    quest: Co shoří, to nebolí. Tomu jsem věřila. A ono to chvíli funguje, to je na tom nejhorší. Pak tě nebolí ani to, co bolet má.
+    q_them: Kdo jsou Popeláři?
+    a_them: Lidé, kteří nesli o jednu bolest víc, než unesli. Nejdřív pálili svoje věci, teď pálí i cizí. Nejsou zlí. Vezmou ti dopis od mámy a myslí si, že ti pomohli.
+    q_scarf: Proč nosí ty šátky?
+    a_scarf: Aby necítili, co hoří. Kdo o šátek přijde, tomu se to všechno vrátí naráz, a tak uteče. Já utekla taky. Jen jsem si omylem vybrala správný směr.
+    q_days: Proč počítáš dny?
+    a_days: Protože u ohně se nepočítá, tam je pořád jenom dneska. Tady mám i včerejšek. A zítřek. Toho se ještě trochu bojím, ale už je můj.

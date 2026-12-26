@@ -1,0 +1,23 @@
+# R2.2 (docs/milestones/R2.md §14.2): every node carries the same rows (`*hub`), only the spoken text changes.
+id: dialogue.hermit_ignac
+start:
+  # The last word of R2.2: something burns up there again.
+  - { when: { quest_done: quest.what_they_burn }, node: quest }
+  # He knows whose light it is only when it shines.
+  - { when: { quest_done: quest.black_watch, first_visit: true }, node: first }
+  - { when: { quest_done: quest.black_watch }, node: again }
+  - { node: stranger }
+nodes:
+  first:
+    text_key: npc_text.hermit_ignac.first
+    options: &hub
+      - { id: fingers, kind: goto, node: fingers, text_key: npc_text.hermit_ignac.q_fingers }
+      - { id: keeper, kind: goto, node: keeper, text_key: npc_text.hermit_ignac.q_keeper }
+      - { id: arch, kind: goto, node: arch, text_key: npc_text.hermit_ignac.q_arch }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.hermit_ignac.again, options: *hub }
+  quest: { text_key: npc_text.hermit_ignac.quest, options: *hub }
+  stranger: { text_key: npc_text.hermit_ignac.stranger, options: *hub }
+  fingers: { text_key: npc_text.hermit_ignac.a_fingers, options: *hub }
+  keeper: { text_key: npc_text.hermit_ignac.a_keeper, options: *hub }
+  arch: { text_key: npc_text.hermit_ignac.a_arch, options: *hub }

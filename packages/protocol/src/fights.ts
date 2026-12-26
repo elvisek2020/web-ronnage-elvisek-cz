@@ -45,11 +45,16 @@ export interface GroundMarkMessage {
   armedInMs?: number;
   /** Burning patch: id of the hazard (hazards.ts). */
   hazard?: string;
+  /**
+   * R2.2: it struck when its warning `landed` and strikes again: `left` more times, first in `nextInMs`, then every `everyMs`.
+   * A mark of its own that follows the warning, as a burning patch does; `remainingMs` = until the last strike.
+   */
+  pulses?: { left: number; everyMs: number; nextInMs: number };
 }
 
 /**
  * Why a mark is gone: `landed` = it hit whoever stood in it (or nobody), `cancelled` = the cast was broken or its owner
- * died, `over` = a trap nobody entered or a patch that burned out.
+ * died, `over` = a trap nobody entered, a patch that burned out or the last strike of one with `pulses`.
  */
 export const GROUND_MARK_RESULTS = ['landed', 'cancelled', 'over'] as const;
 export type GroundMarkResult = (typeof GROUND_MARK_RESULTS)[number];
@@ -71,8 +76,22 @@ export interface ShieldStateMessage {
   remainingMs: number;
 }
 
+/**
+ * R2.2, S->C `blinked`: a character is suddenly somewhere else because of its own skill (`blink`); never for a trip, a revival
+ * or staff. To everybody whose AOI holds it, the owner included, in the step in which the state says the new place. Without it
+ * the client would let the figure slide there.
+ */
+export interface BlinkedMessage {
+  entity: number;
+  skillId: string;
+  /** Where it stood, and where it stands now. */
+  from: { x: number; z: number };
+  to: { x: number; z: number };
+}
+
 /** Extended by `ServerMessages` (server-messages.ts). */
 export interface FightServerMessages {
+  blinked: BlinkedMessage;
   ground_mark: GroundMarkMessage;
   ground_mark_end: GroundMarkEndMessage;
   shield_state: ShieldStateMessage;

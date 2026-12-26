@@ -17,7 +17,14 @@ import { approachSystem, castSystem, trapsSystem } from './systems';
 
 export { Casting, SkillApproach, SkillCooldowns, StepAside } from './components';
 export { attackAfterCast, cancelCast, castingOf } from './casts';
-export { cooldownsOf, isSkillReady, knownSkillsOf, restoreCooldowns, useSkill } from './api';
+export {
+  cooldownsOf,
+  isSkillReady,
+  knownSkillsOf,
+  restoreCooldowns,
+  targetRefusal,
+  useSkill,
+} from './api';
 export { skillApproachOf } from './approach';
 export {
   SKILLS_COMMANDS,

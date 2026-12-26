@@ -83,7 +83,7 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
   který už běží, i odevzdání hotového úkolu samy ustoupí (`follow`, `onCompleted` v `dialogue-quests.ts`). Odmítnutí, jehož
   stránku hráč mezitím opustil (`Esc`, „Teď ne“), řekne oznámení; druhý požadavek během prvního odpoví `error.quest_busy`.
 - Stránky berou fokus jen přes `DialogueHost.focus` (`mayFocus` okna M6): rozepsaný chat o něj nikdy nepřijde.
-- Přípojky M6 rozšířené o M6.1: `DialogueExtension.attach`, `DialogueHost.refresh` a
+- Přípojky M6 rozšířené o M6.1: `DialogueExtension.attach`, od R2.2 `speaksFirst` (u člověka čeká cíl „promluv“ s vlastními slovy: pozdrav se ukáže celý až za nimi), `DialogueHost.refresh` a
   `closePage(slova)` a `leave` (`npc/contracts.ts`).
 
 ## Okno „Úkoly“ (`J`)

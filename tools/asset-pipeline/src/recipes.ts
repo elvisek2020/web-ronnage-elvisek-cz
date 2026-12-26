@@ -17,6 +17,7 @@ import {
   AssetPackId,
   MESH_ROLES,
   ShippedAssetPath,
+  VOICE_CALLS,
   VOICE_GREETINGS,
 } from '@ronnage/content-schema';
 import { parse } from 'yaml';
@@ -166,6 +167,8 @@ const AnimationsProcess = z.strictObject({
   translation_joints: z.array(z.string().min(1)).default(['root', 'pelvis']),
   /** Resample tolerance (gltf-transform). */
   tolerance: z.number().positive().default(0.0005),
+  /** R2.2: only this part of a clip, from and to (s); it begins at 0 then. */
+  cut: z.record(z.string().min(1), z.tuple([z.number().min(0), z.number().positive()])).default({}),
 });
 
 const OriginSchema = z.strictObject({ x: OriginAxis, y: OriginAxis, z: OriginAxis });
@@ -582,8 +585,10 @@ async function readOptional(file: string): Promise<string | undefined> {
 export const VOICES_PACK = 'ronnage_voices';
 /** One clip: about six seconds fit. */
 export const VOICE_MAX_BYTES = 80_000;
-/** `<name>.<greeting>` */
-const GREETING_OF = new RegExp(`^[a-z0-9]+(?:_[a-z0-9]+)*\\.(?:${VOICE_GREETINGS.join('|')})$`);
+/** `<name>.<greeting>`, R2.2: `<voice>.<call>` */
+const SPOKEN_OF = new RegExp(
+  `^[a-z0-9]+(?:_[a-z0-9]+)*\\.(?:${[...VOICE_GREETINGS, ...VOICE_CALLS].join('|')})$`,
+);
 
 /**
  * `recipes/voices.yaml` (M6.5, ADR 0086): what was typed into the service for every recording, and which piece of it
@@ -594,13 +599,13 @@ export const VoiceScriptSchema = z.record(
   z.strictObject({
     /** Name of the voice in the library of the service. */
     voice: z.string().min(1),
-    /** The recording as it was downloaded, relative to assets/vendor/voices/. */
-    file: z.string().regex(/^\d{4}-\d{2}-\d{2}\/[A-Za-z0-9._-]+\.(?:mp3|wav)$/),
+    /** The recording as it was downloaded, relative to assets/vendor/voices/; a letter = another run of the same day. */
+    file: z.string().regex(/^\d{4}-\d{2}-\d{2}[a-z]?\/[A-Za-z0-9._-]+\.(?:mp3|wav)$/),
     lines: z
       .array(
         z.strictObject({
-          /** `npc_text.<of>` is the text on the screen. */
-          of: z.string().regex(GREETING_OF),
+          /** The text on the screen is `voiceTextKey(of)`: `npc_text.<of>`, of a shout `mob_call.<of>`. */
+          of: z.string().regex(SPOKEN_OF),
           /** Direction typed before the line, holds until the next one. */
           tone: z.string().min(1).optional(),
           words: z.string().min(1).max(160),

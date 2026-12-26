@@ -1,6 +1,6 @@
 import type { GroundMarkMessage, GroundMarkShape } from '@ronnage/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import { filledShare, GroundMarks, isArmed } from './ground-marks';
+import { filledShare, GroundMarks, isArmed, pulseShare, strikesOf } from './ground-marks';
 
 const SELF = 7;
 const message = (over: Partial<GroundMarkMessage> = {}): GroundMarkMessage => ({
@@ -134,5 +134,31 @@ describe('marks on the ground', () => {
     put({ shape, heading: Math.PI / 2 });
     for (const [x, z] of inside) expect(marks.hostileAt(x, z, 1000)?.id).toBe(1);
     for (const [x, z] of outside) expect(marks.hostileAt(x, z, 1000)).toBeNull();
+  });
+});
+
+describe('a mark that strikes again (R2.2)', () => {
+  const pulses = { left: 3, everyMs: 1500, nextInMs: 1200 };
+  const choir = { side: 'player' as const, source: SELF, remainingMs: 4200, totalMs: 4500, pulses };
+
+  it('is no warning: it threatens nobody and has its own times', () => {
+    const { marks, put } = setup();
+    const mark = put({ ...choir }, 1000, 200);
+    expect(mark).toMatchObject({ kind: 'pulse', own: true, armedAtMs: null });
+    expect(mark.pulse).toEqual({ nextAtMs: 2200, everyMs: 1500, left: 3 });
+    expect(marks.warningAt(100, 50, 1000)).toBeNull();
+    // The first is heard of once: its strike was the end of the warning before it.
+    expect([1000, 2199, 2200, 3699, 3700, 5200, 9000].map((at) => strikesOf(mark, at))).toEqual([
+      0, 0, 1, 1, 2, 3, 3,
+    ]);
+    expect([1450, 2200, 2950, 3700, 6000].map((at) => pulseShare(mark, at))).toEqual([
+      0.5, 0, 0.5, 0, 1,
+    ]);
+  });
+
+  it('every other kind never strikes again', () => {
+    const { put } = setup();
+    const mark = put({});
+    expect([strikesOf(mark, 9000), pulseShare(mark, 9000)]).toEqual([0, 0]);
   });
 });

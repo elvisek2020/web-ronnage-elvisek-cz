@@ -54,8 +54,13 @@ let stands: Uint8Array;
 let reached: Uint8Array;
 beforeAll(() => {
   generated = generateGreenhollow();
-  const { canvas, world, south, totems } = generated;
-  stands = standingCells(canvas, world.scatter, [...world.props, ...south.props, ...totems]);
+  const { canvas, world, south, totems, ashCamps } = generated;
+  stands = standingCells(canvas, world.scatter, [
+    ...world.props,
+    ...south.props,
+    ...totems,
+    ...ashCamps,
+  ]);
   reached = floodFrom(canvas, canvas.indexAt(60, 140));
 }, 120_000);
 

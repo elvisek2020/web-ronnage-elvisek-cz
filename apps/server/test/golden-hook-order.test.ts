@@ -7,6 +7,7 @@ import { SERVER_FEATURES } from '../src/features';
 import { ZoneBar } from '../src/features/bar/zone-bar';
 import { ZoneAims } from '../src/features/fights/zone-aims';
 import { ZoneMarks } from '../src/features/fights/zone-marks';
+import { ZoneBlinks } from '../src/features/fights/zone-blinks';
 import { ZoneShield } from '../src/features/fights/zone-shield';
 import { ZoneWalkers } from '../src/features/walkers/zone-walkers';
 import { ZoneWorn } from '../src/features/worn/zone-worn';
@@ -56,6 +57,7 @@ const AREAS = {
   fights: ZoneMarks, // R2.1
   aims: ZoneAims, // R2.1
   shield: ZoneShield, // R2.1
+  blinks: ZoneBlinks, // R2.2
   bar: ZoneBar, // R2.1: out of the room, at its old place
 };
 

@@ -22,7 +22,7 @@ import {
 import type { BotsPlan } from '@ronnage/protocol/bots-service';
 import { type EndReason, reasonOfCode } from '../outcome';
 import type { BotPlayer, PlayerHooks } from '../player';
-import { withoutRareHunts } from '../rare';
+import { creaturePeopleOf, withoutCreaturePeople, withoutRareHunts } from '../rare';
 import { withoutWalkers } from '../walkers';
 
 /** Share of the bots with a habit, spread evenly over the slots (the same mix as the usual `pnpm loadtest`). */
@@ -115,7 +115,7 @@ export class LoadBot implements BotPlayer {
     { slot, content: bundle, plan, random, ...deps }: LoadBotDeps,
     private readonly hooks: PlayerHooks,
   ) {
-    const content = withoutWalkers(withoutRareHunts(bundle));
+    const content = withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle)));
     const radiusM = content.bots?.load.gather_radius_m ?? 0;
     const shops = shopWorldOf(content);
     const shopWorld: ShopWorld = {
@@ -146,6 +146,7 @@ export class LoadBot implements BotPlayer {
       wanderRadiusM: WANDER_M,
       attack: true,
       leaveRare: true,
+      leaveMobs: creaturePeopleOf(content),
       hazardsFor: deps.hazardsFor,
       loot: true,
       autoLoot: true,

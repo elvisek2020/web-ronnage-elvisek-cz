@@ -26,6 +26,7 @@ import { LookId, WEAR_SLOTS } from './wardrobe';
 import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
 import { GroundTypeSchema, MapId } from './maps';
 import { MarkRulesSchema } from './marks';
+import { MobPersonSchema } from './mob-person';
 import { ChestRulesSchema } from './chest';
 import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
 import {
@@ -83,17 +84,31 @@ export const MOB_MODELS = [
   'bull',
   // --- M6.5: walks with people of the road (`WALK_ANIMALS`) ---
   'donkey',
+  // --- R2.2: a dressed character (`MobAppearance.person`) ---
+  'person',
 ] as const;
 export const MobModelSchema = z.enum(MOB_MODELS);
 export type MobModel = z.output<typeof MobModelSchema>;
 
 /** Placeholder visuals of a mob until real models exist (M3). */
-export const MobAppearanceSchema = z.strictObject({
-  model: MobModelSchema,
-  color: HexColor,
-  /** Uniform scale of the model (1 = the model's natural size). */
-  scale: Positive.max(5).default(1),
-});
+export const MobAppearanceSchema = z
+  .strictObject({
+    model: MobModelSchema,
+    color: HexColor,
+    /** Uniform scale of the model (1 = the model's natural size). */
+    scale: Positive.max(5).default(1),
+    /** R2.2: who the person is; exactly with `model: person`. */
+    person: MobPersonSchema.optional(),
+  })
+  .superRefine((appearance, ctx) => {
+    if ((appearance.model === 'person') !== (appearance.person !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['person'],
+        message: 'is required for model "person" and only allowed there',
+      });
+    }
+  });
 
 /**
  * M5 (docs/milestones/M5.md §5.2): `rare` = a named rare mob (own template, better drops, distinct
@@ -127,6 +142,10 @@ export const MobSchema = z.strictObject({
        * it on elites and invasion mobs. Absent = an ordinary mob, which keeps its wounds.
        */
       leash_reset: z.boolean().optional(),
+      /** R2.2: strolls this far from home (m) instead of `balance.ai.wander_radius_m`; 0 = stands still. */
+      wander_m: NonNegative.max(20).optional(),
+      /** R2.2: from the end of one of its skills until it begins the next (s), whatever their cooldowns say. */
+      skill_gap_s: Positive.max(60).optional(),
     })
     .superRefine((ai, ctx) => {
       if (ai.leash_range < ai.aggro_range) {
@@ -241,6 +260,8 @@ export const ITEM_ICONS = [
   'fur',
   // M6.3
   'fish',
+  // R2.2
+  'scarf',
 ] as const;
 export const ItemIconSchema = z.enum(ITEM_ICONS);
 export type ItemIcon = z.output<typeof ItemIconSchema>;

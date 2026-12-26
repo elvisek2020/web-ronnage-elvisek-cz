@@ -22,3 +22,9 @@ ui.skillbar.target_ground: x
 ui.skillbar.trap: x
 ui.skillbar.ground: x
 ui.skillbar.interruptible: x
+ui.skillbar.effect_blink: x
+ui.skillbar.jump: x
+ui.skillbar.people_around: x
+ui.skillbar.pulses: x
+ui.skillbar.only_if: x
+ui.combat.target_fled: x

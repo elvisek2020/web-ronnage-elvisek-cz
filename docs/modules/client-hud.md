@@ -227,6 +227,11 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
 **Další tlačítka se stejným stavem (M6.7):** `CombatHud.addView({ render })` dostane po každé změně tentýž `ActionBarState` jako lišta a tahle dvě
 tlačítka. Co tlačítko nařídí, jde přes `PlayerActions` (`WorldHudOptions.actions`), viz [client-touch.md](client-touch.md#kde-co-přidat).
 
+**Rozložení pro prsty** má vlastní velikosti a jen přepisuje tokeny (`html.is-touch .screen--world` na konci `gauges.css`): pozice lišty 78 px na 13″, tlačítka oken dvě a dvě vpravo dole,
+otevřený chat nad lištou ([client-touch.md](client-touch.md#velikost-lišty)). Kvůli tomu počítají styly s těmito tokeny místo s čísly; na počítači mají hodnotu, která platila vždy:
+`--row-tail` (kam vpravo od lišty sahá řada životů, `--menu-block`), `--cluster-air` (volné místo vpravo, 14 px), `--left-lift` (o kolik stojí levý sloupec nad spodkem,
+`--cluster-lift` + `--perf-h`) a `--channel-air` (pravý konec pruhu cestování, 200 px).
+
 ## Horní rozložení a stavový panel (M4.11)
 
 - `createWorldHud` dává tlačítko „Herní nabídka“ a stavový panel do jednoho sloupce
@@ -412,7 +417,7 @@ změní, co v nich leží: velikost, místo ani nic kolem se přitom nehne (hlí
   `data-testid=effects-self`; M4.11: hned nad řadou ukazatelů vlevo, 28 % šířky řady, od M4.13
   asi sedm ikon vedle lišty sesílání, další řady rostou nahoru), v rámečku cíle pod pruhem života lišta sesílání cíle a řada jeho
   účinků (`effects-target`). U hráče v cíli ukazuje rámeček i cíl cíle (`PlayerState.targetId`).
-- **R2.1** (`styles/fights.css`, [client-skills.md](client-skills.md) „Boj na obrazovce“): zlatá nebo šedá lišta sesílání cíle, volající slot (`action-slot--calls`), štít na ukazateli
+- **R2.1** (`styles/fights.css`, [client-skills.md](client-skills.md) „Boj na obrazovce“): zlatá nebo šedá lišta sesílání cíle, volající slot (`action-slot--calls`), slot, který ještě čeká na slabší cíl (`action-slot--waits`, R2.2, i jako tečka druhé stránky), štít na ukazateli
   životů (`.gauge__shield`, `--shield-from`, `--shield-to`; číslo `+N` stojí u pravého konce, hodnota uprostřed se nehne, pod 150 px šířky pruhu zmizí) a slovo `.dodge-word`: visí na řadě
   ukazatelů (`.vitals`) nad místem vlastní lišty sesílání, ať tam lišta je, nebo ne, takže nic neposune a začátek vlastního sesílání neposune je; s `data-hud-solid` pod ním zmizí jmenovky.
 - **Rámeček cíle v boji neposkočí** (R2.1, `.target__now`): „Cílí na tebe!“ a pruh sesílání mají jeden společný řádek, který v rámečku zůstává, i když v něm nic není; sesílání řádek překryje. Rámeček je

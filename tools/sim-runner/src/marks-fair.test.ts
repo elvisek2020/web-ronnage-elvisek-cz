@@ -202,17 +202,22 @@ function escaped(mark: { mob: MobTemplate; skill: Skill }, player: Player): numb
   return 1 - hit / inside;
 }
 
+/** Two creatures may share a skill, each lays it at its own places. */
+const nameOf = ({ mob, skill }: (typeof marks)[number]): string => `${mob.id} ${skill.id}`;
 const table = (player: Player): Record<string, number> =>
-  Object.fromEntries(marks.map((mark) => [mark.skill.id, escaped(mark, player)]));
+  Object.fromEntries(marks.map((mark) => [nameOf(mark), escaped(mark, player)]));
 
 describe('every mark of the content can be left (R2.1)', () => {
-  it('six strong creatures have one, the ash lord two', () => {
-    expect(marks.map(({ mob, skill }) => `${mob.id} ${skill.id}`).sort()).toEqual([
+  it('seven strong creatures have one, the ash lord two, and two of the Popeláři (R2.2)', () => {
+    expect(marks.map(nameOf).sort()).toEqual([
       'mob.ancient_stoneshell skill.stone_rain',
       'mob.arch_warden skill.stone_ring',
+      'mob.ash_brander skill.ash_brand',
       'mob.ash_foreman skill.foreman_sweep',
       'mob.ash_lord skill.ash_furrow',
       'mob.ash_lord skill.ash_pillar',
+      'mob.ash_master skill.foreman_sweep',
+      'mob.ash_shieldbearer skill.ash_rush',
       'mob.stoneback_colossus skill.ground_stomp',
       'mob.storm_aurochs skill.storm_charge',
     ]);
@@ -235,7 +240,7 @@ describe('every mark of the content can be left (R2.1)', () => {
       'round trip %i ms, reaction %i ms: nobody is hit',
       (roundTrip, reaction) => {
         const shares = table({ roundTrip, reaction, hands });
-        expect(shares).toEqual(Object.fromEntries(marks.map(({ skill }) => [skill.id, 1])));
+        expect(shares).toEqual(Object.fromEntries(marks.map((mark) => [nameOf(mark), 1])));
       },
       120_000,
     );

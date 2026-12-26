@@ -19,6 +19,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'hazards',
     'look',
     'map',
+    'people',
     'strikes', // R2.1: draws the blows once everybody has heard of them, as the app did
     'touch',
     'travel',

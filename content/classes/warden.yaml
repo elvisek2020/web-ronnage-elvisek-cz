@@ -51,4 +51,7 @@ skills:
     skill.shield_knock,
     skill.sweep,
     skill.firm_stance,
+    skill.charge,
+    skill.finisher,
+    skill.watch_oath,
   ]

@@ -286,6 +286,39 @@ export const SKILL_ICON_PATHS: Readonly<Record<SkillIcon, readonly string[]>> = 
     'M7 13.5V8M12 12V3.5M17 13.5V8',
   ],
   rune_shield: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 3l5 9-5 9-5-9z', 'M3 12h18'],
+  // R2.2: a run at a wall; a blade that comes down on a broken shield; a raised torch; a spark over three stones; a step out of
+  // the own shadow; stones around a circle. Smoke, a bell in its frame and embers in a pan are of the Popeláři.
+  charge: ['M20 4v16', 'M3 12h12.5M11 7l5 5-5 5', 'M3 7h4M3 17h4'],
+  finisher: [
+    'M12 2.5v11M9 10.5l3 3.5 3-3.5M9.5 5h5',
+    'M4 12.5l5.5 3-1 6H4zM20 12.5l-5.5 3 1 6H20z',
+  ],
+  oath: [
+    'M10 12h4l-.75 9h-2.5z',
+    'M12 10c-3-1.5-2.5-4 0-7 2.5 3 3 5.5 0 7z',
+    'M4 5l2 1.5M20 5l-2 1.5M3 11h3M18 11h3',
+  ],
+  chain: [
+    'M5.5 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 14a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM7.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+    'M8 7.5l4 .5-1 2 5 1M16 13l-3 .5.5 2.5-3.5 1.5',
+  ],
+  step: [
+    'M16 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 8.5v6l3 6M16 14.5l-3 6',
+    'M7 9v5M7 17v3M7 5v1M11 11H9M12 7h-1.5',
+  ],
+  choir: [
+    'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    'M10.5 5.5V3h3v2.5M10.5 18.5V21h3v-2.5M5.5 10.5H3v3h2.5M18.5 10.5H21v3h-2.5',
+    'M6 6l1.5 1.5M18 6l-1.5 1.5M6 18l1.5-1.5M18 18l-1.5-1.5',
+  ],
+  smoke: [
+    'M7 20c-3-2.5 1.5-5 0-8s1-4.5 3-8M13 20c-3-2.5 1.5-5 0-8s1-4.5 3-8M18.5 20c-2-2 .5-4 0-6',
+  ],
+  bell: ['M4 21V4h16v17', 'M12 4v3M8 16c1-1.5 1-3 1-5a3 3 0 0 1 6 0c0 2 0 3.5 1 5zM11 18.5h2'],
+  embers: [
+    'M3 14h14a7 5.5 0 0 1-14 0zM17 14.5l4.5-2.5',
+    'M7 11l1.5-2.5L10 11M11.5 9.5L13 6l1.5 3.5M7 5.5V4',
+  ],
 };
 
 export type IconName = keyof typeof ICONS;

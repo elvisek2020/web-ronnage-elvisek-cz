@@ -28,8 +28,8 @@ export interface QuestCatalog extends QuestsContent {
    * Quest or contract id → objective id → hints, best first. `kill`: at most 3 circles from the
    * spawns of the wanted mobs, those at the area a `visit` of the same stage asks for first, then many
    * mobs near the giver before few or distant ones; `deliver`: the same for mobs that drop the item
-   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first; empty = nothing to point at. Every objective has an
-   * entry.
+   * with at least 30 % at a level up to `min_level` + 2, nearest to the giver first; empty = nothing to point at. The pairs of a band in
+   * one camp are one circle (R2.2). Every objective has an entry.
    */
   hints: Record<string, Record<string, QuestHint[]>>;
   /**
@@ -185,7 +185,7 @@ function hintsOf(
       const near = ({ circle }: SpawnGround) =>
         visited.some((rect) => rect.zone === circle.zone && edgeDistance(circle, rect) === 0);
       const worth = (ground: SpawnGround) => ground.count / (distance(ground) + NEARBY_M);
-      return spawnGrounds(zones, new Set(objective.mobs), source.maps)
+      return spawnGrounds(zones, new Set(objective.mobs), source)
         .sort((a, b) => Number(near(b)) - Number(near(a)) || worth(b) - worth(a))
         .slice(0, MAX_CIRCLES)
         .map(({ circle }) => circle);
@@ -201,7 +201,7 @@ function hintsOf(
           );
         }),
       );
-      return spawnGrounds(zones, wanted, source.maps, { rare: false })
+      return spawnGrounds(zones, wanted, source, { rare: false })
         .sort((a, b) => distance(a) - distance(b) || b.count - a.count)
         .slice(0, MAX_CIRCLES)
         .map(({ circle }) => circle);
@@ -213,13 +213,55 @@ function hintsOf(
 interface SpawnGround {
   circle: CircleHint;
   count: number;
+  /** R2.2: `ai.pack_call.band` of who lives there. */
+  band?: string;
 }
 
-/** Where the wanted mobs live; several spawns of one mob area are one ground (zone order). */
+/** Pairs of one band this near each other stand in the same camp (m between their middles). */
+const CAMP_M = 20;
+
+/**
+ * R2.2: a band stands in pairs, each in a circle of a metre. Nobody finds that on a map, and the compass would point at one pair
+ * while the player fights another: a camp is one ground with everybody in it.
+ */
+function campsOf(grounds: readonly SpawnGround[]): SpawnGround[] {
+  const metres = (a: CircleHint, b: CircleHint) => Math.hypot(a.x - b.x, a.z - b.z);
+  const camps: SpawnGround[][] = [];
+  for (const ground of grounds) {
+    const camp = camps.find((members) =>
+      members.some(
+        ({ band, circle }) =>
+          band !== undefined &&
+          band === ground.band &&
+          circle.zone === ground.circle.zone &&
+          metres(circle, ground.circle) <= CAMP_M,
+      ),
+    );
+    if (camp) camp.push(ground);
+    else camps.push([ground]);
+  }
+  return camps.map((members) => {
+    const [first, ...others] = members as [SpawnGround, ...SpawnGround[]];
+    if (others.length === 0) return first;
+    const sum = (of: (ground: SpawnGround) => number) =>
+      members.reduce((total, ground) => total + of(ground), 0);
+    const circle: CircleHint = {
+      ...first.circle,
+      x: Math.round(sum((ground) => ground.circle.x) / members.length),
+      z: Math.round(sum((ground) => ground.circle.z) / members.length),
+    };
+    circle.radius = Math.ceil(
+      Math.max(...members.map((own) => metres(own.circle, circle) + own.circle.radius)),
+    );
+    return { ...first, circle, count: sum(({ count }) => count) };
+  });
+}
+
+/** Where the wanted mobs live; several spawns of one mob area are one ground, the pairs of a camp too (zone order). */
 function spawnGrounds(
   zones: readonly ZoneEntry[],
   wanted: ReadonlySet<string>,
-  maps: QuestCatalogSource['maps'],
+  { maps, mobs }: Pick<QuestCatalogSource, 'maps' | 'mobs'>,
   { rare } = { rare: true },
 ): SpawnGround[] {
   const grounds = new Map<string, SpawnGround>();
@@ -244,10 +286,13 @@ function spawnGrounds(
       // A rare mob takes the place of a common one now and then: less than one at a time.
       const count = common ? spawn.count : (spawn.rare?.chance ?? 0);
       if (known) known.count += count;
-      else grounds.set(key, { circle: { shape: 'circle', zone: id, ...ground }, count });
+      else {
+        const circle: CircleHint = { shape: 'circle', zone: id, ...ground };
+        grounds.set(key, { circle, count, band: mobs[spawn.mob]?.ai.pack_call?.band });
+      }
     }
   }
-  return [...grounds.values()];
+  return campsOf([...grounds.values()]);
 }
 
 /** Metres between the edges of a circle and a rectangle (0 = they touch). */

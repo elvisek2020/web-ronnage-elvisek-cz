@@ -7,7 +7,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { flattenCatalog } from '@ronnage/content-build';
-import { type AssetFile, AssetManifestSchema } from '@ronnage/content-schema';
+import { type AssetFile, AssetManifestSchema, voiceTextKey } from '@ronnage/content-schema';
 import { parse } from 'yaml';
 import { existingEntry, formatYaml, ownArchives, packEntry } from './build';
 import { type Codec, decodeBytes, macCodec } from './codec';
@@ -198,7 +198,7 @@ export async function misplacedWords(
   return Object.values(script)
     .flatMap(({ lines }) => lines)
     .flatMap(({ of, words }) => {
-      const key = `npc_text.${of}`;
+      const key = voiceTextKey(of);
       const text = texts.get(key);
       const line = played.lines?.[key];
       if (typeof text !== 'string') return [`${key}: no such text`];

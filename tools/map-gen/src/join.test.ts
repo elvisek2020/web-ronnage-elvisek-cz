@@ -12,6 +12,7 @@ import { BIOMES, GROUND_TYPES } from '@ronnage/content-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nearestOnPolyline } from './canvas';
 import {
+  ASH_CAMPS,
   BORDER_HILLS,
   borderHillAdd,
   COLS,
@@ -22,6 +23,7 @@ import {
   JOIN_Z0,
   PASS_CUT_M,
   PASS_ROADS,
+  SLEEPING_ARCH,
   SOUTH_MOB_AREAS,
   SOUTH_Z0,
   WORLD_MOB_AREAS,
@@ -53,13 +55,19 @@ const passDistance = (x: number, z: number) =>
   Math.min(...PASS_ROADS.map(({ points }) => nearestOnPolyline(points, x, z).distance));
 
 /** Places repaired or moved by M6.4 north of the hills: centre and reach (m). */
-const REPAIRED: readonly [name: string, x: number, z: number, reach: number][] = [
+const REPAIRED: readonly (readonly [name: string, x: number, z: number, reach: number])[] = [
   ['palisade of the camp', 830, 756, 8],
   ['stone of Rákosná jih', 463, 600, 36],
   ['Vyhlídka na Hřebeni, new', 813, 375, 34],
   ['Vyhlídka na Hřebeni, old', 906, 311, 24],
   // The group of M4.18 that stood in the way of Olšový průlaz (110, 905): a tree less where it lives now.
   ['foxes beside Olšový průlaz', 104, 905, 20],
+  // R2.2: the camps of the Popeláři in clearings of their own, and the arch at the foot of Černá Hláska.
+  ...ASH_CAMPS.map(({ id, fire }) => [`camp ${id}`, fire.x, fire.z, 20] as const),
+  // The boars of the south-eastern meadows moved 18 m away from Ignác: trees grow where they lived, fewer where they live.
+  ['boars at the lake, new', 653, 608, 18],
+  ['boars at the lake, old', 671, 611, 18],
+  ['arch of Černá Hláska', SLEEPING_ARCH.at.x, SLEEPING_ARCH.at.z, 11],
 ];
 
 describe('M6.4: the old land', () => {

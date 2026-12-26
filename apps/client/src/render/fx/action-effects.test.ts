@@ -11,6 +11,10 @@ const FRIEND = 2;
 const WOLF = 100;
 const FAR_WOLF = 101;
 const MAGE = 3;
+/** Creatures that are people: one with a weapon, one with spells, one that has just been beaten. */
+const STOKER = 110;
+const BRANDER = 111;
+const RUNNER = 112;
 
 /** Every look has its own name here, so the test reads what was played. */
 const named = (() => {
@@ -22,6 +26,7 @@ const named = (() => {
     looks: {
       ...looks,
       ...own([...Object.keys(moments), 'arc_hit', 'arc_fly', 'arc_cast', 'arc_heal', 'arc_tick']),
+      ...own(['chain_fly', 'chain_hop', 'smother_gain']),
       ...own(['ward_gain', 'ward_aura', 'phys_release', 'phys_hit', 'stomp_land', 'stomp_hit']),
     },
     moments: Object.fromEntries(Object.keys(moments).map((name) => [name, name])),
@@ -39,6 +44,8 @@ const named = (() => {
     skills: {
       'skill.ward': { gain: 'ward_gain', aura: 'ward_aura' },
       'skill.stomp': { land: 'stomp_land', hit: 'stomp_hit' },
+      'skill.chain': { fly: 'chain_fly', hop: 'chain_hop' },
+      'skill.smother': { gain: 'smother_gain' },
     },
   });
 })();
@@ -70,6 +77,9 @@ beforeEach(() => {
         [MAGE]: person(-1),
         [WOLF]: person(2),
         [FAR_WOLF]: person(9),
+        [STOKER]: { ...person(2), fightsWith: 'weapon' as const },
+        [BRANDER]: { ...person(2), fightsWith: 'spells' as const },
+        [RUNNER]: { ...person(2), smoke: { dx: 5, dz: 0, afterS: 1.5 } },
       })[id] ?? null,
     heightAt: () => 0,
     headingOf: () => 0,
@@ -320,5 +330,48 @@ describe('ActionEffects', () => {
     });
     effects.forget(WOLF);
     expect(effects.stage.counts.lasting).toBe(0);
+  });
+});
+
+describe('creatures that are people, and the last skills (R2.2)', () => {
+  it('they swing a weapon or throw embers, they have no claws', () => {
+    expect(told(blow({ src: STOKER, dst: ME }))).toEqual(['play strike', 'play hit +100']);
+    expect(told(blow({ src: BRANDER, dst: ME }))).toEqual([
+      'fly foe_bolt',
+      'play foe_bolt_hit +100',
+    ]);
+  });
+
+  it('whoever runs off leaves smoke where it is gone, whoever falls lies there', () => {
+    effects.died(RUNNER, true);
+    effects.died(WOLF, true);
+    expect(log.splice(0)).toEqual(['play smoke_out +1500', 'play mob_death']);
+  });
+
+  it('a spark goes on from body to body, each one after the one before', () => {
+    const jumps = [WOLF, FRIEND, ME].map((dst) =>
+      blow({ src: MAGE, dst, skill: 'skill.chain', crit: false }),
+    );
+    expect(told(...jumps)).toEqual([
+      'fly chain_fly',
+      'play arc_hit +100',
+      'fly chain_hop',
+      'play arc_hit +200',
+      'fly chain_hop',
+      'play arc_hit +300',
+    ]);
+  });
+
+  it('a wound that strikes nobody shows how it begins, once; every other one came with its blow', () => {
+    const list = (remainingMs: number) =>
+      (['skill.smother', 'skill.other'] as const).map((skillId) => ({
+        skillId,
+        kind: 'dot' as const,
+        remainingMs,
+        totalMs: 6000,
+      }));
+    effects.effects({ entity: ME, list: list(6000) });
+    effects.effects({ entity: ME, list: list(5900) });
+    expect(log.splice(0)).toEqual(['play smother_gain']);
   });
 });

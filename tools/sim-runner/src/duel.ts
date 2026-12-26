@@ -21,6 +21,7 @@ import {
   INVENTORY_COMMANDS,
   isMoving,
   isSkillReady,
+  isStrongMob,
   Mana,
   Mob,
   MOVEMENT_COMMANDS,
@@ -30,6 +31,7 @@ import {
   PRESENCE_COMMANDS,
   SKILLS_COMMANDS,
   SPAWN_COMMANDS,
+  targetRefusal,
   type EntityId,
   type Point2,
   type Simulation,
@@ -51,6 +53,8 @@ export interface Button {
   foes?: number;
   /** one of them within this distance (m), */
   near?: number;
+  /** R2.2: a big moment: only against several or a strong creature, */
+  big?: true;
   /** and with more than this share of the mana left: it is no bargain, only more damage; */
   mana?: number;
   /**
@@ -70,8 +74,11 @@ export const HANDS: Readonly<
       { skill: 'skill.second_wind', on: 'self', below: 0.8 },
       { skill: 'skill.firm_stance', on: 'self', below: 0.7 },
       { skill: 'skill.iron_skin', on: 'self' },
+      { skill: 'skill.watch_oath', on: 'self', big: true },
+      { skill: 'skill.finisher', on: 'mob' },
       { skill: 'skill.sweep', on: 'self', foes: 2 },
       { skill: 'skill.shield_knock', on: 'mob', mana: 0.4, dear: true },
+      { skill: 'skill.charge', on: 'mob', mana: 0.4, dear: true },
       { skill: 'skill.hamstring', on: 'mob' },
       { skill: 'skill.battle_cry', on: 'self' },
       { skill: 'skill.heavy_blow', on: 'mob' },
@@ -85,6 +92,9 @@ export const HANDS: Readonly<
       { skill: 'skill.rune_shield', on: 'self', below: 0.75, dear: true },
       { skill: 'skill.ward_rune', on: 'self' },
       { skill: 'skill.snare_rune', on: 'self', foes: 2, near: 8 },
+      { skill: 'skill.rune_step', on: 'self', below: 0.6, near: 3, dear: true },
+      { skill: 'skill.stone_choir', on: 'mob', big: true, near: 4, mana: 0.4, dear: true },
+      { skill: 'skill.chain_spark', on: 'mob', foes: 2 },
       { skill: 'skill.hush_rune', on: 'mob', mana: 0.4, dear: true },
       { skill: 'skill.frost_rune', on: 'mob' },
       { skill: 'skill.rune_burst', on: 'mob' },
@@ -112,13 +122,16 @@ export function nextButton(hands: Hands): Button | undefined {
   const { sim, player, target, mob, buttons, foes: attackers, reads } = hands;
   const { world, content, clock } = sim;
   if (castingOf(world, player)) return undefined;
+  const isStrong = isStrongMob(mob);
   const { hp, maxHp } = world.require(player, Health);
   const { mp, maxMp } = world.require(player, Mana);
   const isBreaker = ({ skill }: Button) =>
     content.skills[skill]!.effects.some(({ kind }) => kind === 'interrupt');
   const canBreak = (skill: string) => content.skills[skill]?.interruptible === true;
-  const ready = ({ skill, dear }: Button) =>
+  const ready = ({ skill, dear, on, big }: Button) =>
     !(dear && mob.rank === 'rare') &&
+    !(big && !isStrong && attackers.length < 2) &&
+    !(on === 'mob' && targetRefusal(sim, player, content.skills[skill]!, target) !== null) &&
     mp >= content.skills[skill]!.mp_cost &&
     isSkillReady(world, player, skill, clock.nowMs);
   const cast = castingOf(world, target);
@@ -139,20 +152,24 @@ export function nextButton(hands: Hands): Button | undefined {
       !(keepsBreaker && isBreaker(button)) &&
       !(isMarked && button.on === 'mob' && away > content.skills[button.skill]!.range_m) &&
       attackers.length >= foes &&
-      (foes === 0 || attackers.some((m) => m <= near)) &&
+      (near === Infinity || attackers.some((m) => m <= near)) &&
       ready(button)
     );
   });
 }
 
-/** The buttons of a class at a level. `kit: 'old'` = only the five skills of before R2.1. */
+/** How many skills of its list a class had: before R2.1, and with R2.1. */
+export const OLD_KIT = FIRST_SKILLS;
+export const R21_KIT = 8;
+
+/** The buttons of a class at a level. `kit` = only so many skills from the beginning of its list. */
 export function buttonsOf(
   content: ContentBundle,
   classId: string,
   level: number,
-  kit: 'old' | 'new' = 'new',
+  kit?: number,
 ): Button[] {
-  const known = content.classes[classId]!.skills.slice(0, kit === 'old' ? FIRST_SKILLS : undefined);
+  const known = content.classes[classId]!.skills.slice(0, kit);
   return HANDS[classId]!.buttons.filter(
     ({ skill }) =>
       known.some((id) => id === skill) && content.skills[skill]!.level_required <= level,
@@ -180,7 +197,7 @@ export interface DuelOptions {
   /** How many of the mob fight together (default 1). */
   count?: number;
   /** R2.1: the skills the player has on the bar (`buttonsOf`). */
-  kit?: 'old' | 'new';
+  kit?: number;
   /** R2.1: all of them attack from the first moment. */
   pulled?: boolean;
   /**
@@ -369,10 +386,12 @@ export function duel(options: DuelOptions): Duel {
   });
   const dodger = options.dodge === undefined ? null : new Dodger(sim, player, options.dodge, seed);
   // R2.1: whoever caught somebody in the own trap walks away from it before going on.
+  // One that strikes again (R2.2) is no trap, he stays and goes on.
   let isStepBackDue = false;
   let steppingBackUntilMs = 0;
-  sim.bus.on('marks.ended', ({ source, result }) => {
-    isStepBackDue ||= source === player && result === 'landed';
+  sim.bus.on('marks.ended', ({ source, result, skillId }) => {
+    const isTrap = content.skills[skillId]?.ground?.arm_s !== undefined;
+    isStepBackDue ||= source === player && result === 'landed' && isTrap;
   });
   while (sim.clock.nowMs - startMs < FIGHT_LIMIT_S * 1000) {
     const { hp, maxHp } = world.require(player, Health);

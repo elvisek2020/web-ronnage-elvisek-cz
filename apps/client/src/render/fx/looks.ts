@@ -50,6 +50,12 @@ export class Looks {
     return this.get(this.visuals.moments[moment]);
   }
 
+  /** R2.2: the skill says itself how its effect begins (`gain`), whatever kind it is. */
+  beginsAlone(skillId: string): boolean {
+    const skills: Readonly<Record<string, FxSkill>> = this.visuals.skills;
+    return Object.hasOwn(skills, skillId) && skills[skillId]?.gain !== undefined;
+  }
+
   /** What a skill plays: its own look, else that of its family (an unknown family counts as a plain blow). */
   skill(skillId: string, vfx: string, part: SkillPart): ReadyLook | null {
     const { families } = this.visuals;

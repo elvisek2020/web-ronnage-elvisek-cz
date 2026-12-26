@@ -59,6 +59,15 @@ export const OPTIONAL_SFX_IDS = [
   'trap_snap',
   'stance',
   'rune_shield',
+  /** R2.2: a charge, a last blow, an oath, a jumping spark, a step through the air, singing stones, a bell, a cloud of soot. */
+  'rush',
+  'finisher',
+  'oath',
+  'chain',
+  'step',
+  'choir',
+  'bell',
+  'smoke',
 ] as const;
 export const SFX_IDS = [...REQUIRED_SFX_IDS, ...OPTIONAL_SFX_IDS] as const;
 export type RequiredSfxId = (typeof REQUIRED_SFX_IDS)[number];
@@ -116,10 +125,10 @@ export type SfxEntry = z.output<typeof SfxSchema>;
 export const SkillSoundsSchema = z.strictObject({
   /** Instead of `hit`, once for everybody it hits. */
   hit: z.enum(SFX_IDS).optional(),
-  /** Its mark or trap appears, and strikes. */
+  /** Its mark or trap appears (R2.2: a creature begins to cast what lays none), and strikes (or that cast is over, a step ends). */
   lay: z.enum(SFX_IDS).optional(),
   land: z.enum(SFX_IDS).optional(),
-  /** Its shield closes round the own character. */
+  /** Its shield closes round the own character (R2.2: or another good effect begins on it). */
   gain: z.enum(SFX_IDS).optional(),
 });
 export type SkillSounds = z.output<typeof SkillSoundsSchema>;

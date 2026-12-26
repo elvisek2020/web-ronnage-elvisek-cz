@@ -20,6 +20,13 @@ export const SKILLBAR_I18N_KEYS = [
   'ui.skillbar.effect_shield',
   'ui.skillbar.effect_cleanse',
   'ui.skillbar.effect_dash',
+  // R2.2
+  'ui.combat.target_fled',
+  'ui.skillbar.effect_blink',
+  'ui.skillbar.jump',
+  'ui.skillbar.people_around',
+  'ui.skillbar.pulses',
+  'ui.skillbar.only_if',
   'ui.skillbar.area',
   'ui.skillbar.target_area',
   'ui.skillbar.target_ground',

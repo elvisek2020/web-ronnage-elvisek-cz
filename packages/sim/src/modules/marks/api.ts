@@ -5,9 +5,9 @@ import { addPatch, hurtingGroundIn, isShelteredFromMarks } from '../hazards';
 import { Immobile } from '../movement';
 import { Player } from '../presence';
 import { InZone, isWalkable, navGridFor, Position } from '../spatial';
-import { Faction, Health, isAlive } from '../vitals';
+import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
 import { GroundMark } from './components';
-import type { MarkEnd, MarkSide, MarkSpec } from './types';
+import type { MarkEnd, MarkLimit, MarkSide, MarkSpec } from './types';
 
 /** @internal A mark as the arithmetic of @ronnage/shared takes it. */
 function placedOf(world: World, mark: EntityId): PlacedMark {
@@ -146,7 +146,7 @@ export function marksAround({ world }: Pick<SimContext, 'world'>, entity: Entity
 /** Puts a mark on the ground (`isFairMark` was asked before); null when its caster stands in no zone. */
 export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
   const { world, clock } = ctx;
-  const { source, skillId, shape, x, z, heading, warnMs, waitMs, leaves } = spec;
+  const { source, skillId, shape, x, z, heading, warnMs, waitMs, leaves, pulses, limit } = spec;
   const zoneId = world.get(source, InZone)?.zoneId;
   if (zoneId === undefined) return null;
   const mark = world.createEntity();
@@ -162,9 +162,33 @@ export function layMark(ctx: SimContext, spec: MarkSpec): EntityId | null {
     landsMs: clock.nowMs + warnMs + (waitMs ?? 0),
     ...(waitMs === undefined ? {} : { armsMs: clock.nowMs + warnMs }),
     ...(leaves ? { leaves } : {}),
+    ...(pulses ? { again: { left: pulses.count - 1, everyMs: pulses.everyMs } } : {}),
+    ...(limit ? { limit } : {}),
     spared: [],
   });
   return mark;
+}
+
+/** Of those inside whom a mark with a limit hits, ascending: nobody asleep is woken by accident. */
+function chosenOf(
+  { world }: SimContext,
+  { x, z }: PlacedMark,
+  limit: MarkLimit | undefined,
+  inside: EntityId[],
+): EntityId[] {
+  if (!limit) return inside;
+  const { most, target } = limit;
+  const distance = (entity: EntityId) => {
+    const at = world.require(entity, Position);
+    return Math.hypot(at.x - x, at.z - z);
+  };
+  return inside
+    .filter((entity) => entity === target || isFoughtOver(world, entity))
+    .sort(
+      (a, b) => Number(b === target) - Number(a === target) || distance(a) - distance(b) || a - b,
+    )
+    .slice(0, most)
+    .sort((a, b) => a - b);
 }
 
 function remove(ctx: SimContext, mark: EntityId, result: MarkEnd, hit: EntityId[]): void {
@@ -185,13 +209,16 @@ export function cancelMark(ctx: SimContext, mark: EntityId): void {
 export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
   const { world } = ctx;
   if (!world.exists(mark)) return [];
-  const { source, skillId, side, leaves, spared } = world.require(mark, GroundMark);
+  const laid = world.require(mark, GroundMark);
+  const { source, skillId, side, leaves, spared, again, limit } = laid;
   const { zoneId } = world.require(mark, InZone);
   const place = placedOf(world, mark);
-  const hit = insideOf(ctx, place, zoneId, side, graceOf(ctx, side)).filter(
+  const inside = insideOf(ctx, place, zoneId, side, graceOf(ctx, side)).filter(
     (entity) => side === 'player' || !(spared.includes(entity) || cannotAct(ctx, entity)),
   );
+  const hit = chosenOf(ctx, place, limit, inside);
   remove(ctx, mark, 'landed', hit);
+  if (again) layStrikes(ctx, zoneId, place, laid, again);
   if (leaves) {
     addPatch(ctx, {
       ...place,
@@ -201,6 +228,52 @@ export function landMark(ctx: SimContext, mark: EntityId): EntityId[] {
       source,
       skillId,
     });
+  }
+  return hit;
+}
+
+/** R2.2: the warning has struck once; a mark of its own lies on for the strikes that follow. */
+function layStrikes(
+  { world, clock }: SimContext,
+  zoneId: string,
+  { x, z, heading }: PlacedMark,
+  { again: _, ...warning }: GroundMark,
+  { left, everyMs }: NonNullable<GroundMark['again']>,
+): void {
+  const { nowMs } = clock;
+  const mark = world.createEntity();
+  world.add(mark, Position, { x, z, heading });
+  world.add(mark, InZone, { zoneId });
+  world.add(mark, GroundMark, {
+    ...warning,
+    fromMs: nowMs,
+    landsMs: nowMs + left * everyMs,
+    pulses: { left, everyMs, nextMs: nowMs + everyMs },
+  });
+}
+
+/** R2.2: the marks whose next strike is due now, ascending (`strikeAgain`). */
+export function dueStrikes({ world, clock }: SimContext): EntityId[] {
+  return world.query(GroundMark, InZone).filter((mark) => {
+    const { pulses } = world.require(mark, GroundMark);
+    return pulses !== undefined && clock.nowMs >= pulses.nextMs;
+  });
+}
+
+/** R2.2: one more strike: whom it hits, ascending: whoever stands inside now. After the last one the mark is gone. */
+export function strikeAgain(ctx: SimContext, mark: EntityId): EntityId[] {
+  const { world } = ctx;
+  const laid = world.get(mark, GroundMark);
+  if (!laid?.pulses) return [];
+  const { side, limit, pulses } = laid;
+  const place = placedOf(world, mark);
+  const { zoneId } = world.require(mark, InZone);
+  const hit = chosenOf(ctx, place, limit, insideOf(ctx, place, zoneId, side, graceOf(ctx, side)));
+  const { left, everyMs, nextMs } = pulses;
+  if (left <= 1) remove(ctx, mark, 'over', hit);
+  else {
+    const next = { left: left - 1, everyMs, nextMs: nextMs + everyMs };
+    world.add(mark, GroundMark, { ...laid, pulses: next });
   }
   return hit;
 }

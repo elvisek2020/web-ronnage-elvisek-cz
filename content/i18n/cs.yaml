@@ -147,7 +147,7 @@ error:
   # The auto-attack ended (`target_lost`) although the target is alive and in sight.
   target_unreachable: K cíli se odtud nedá dojít. Zkus přijít blíž nebo z jiné strany.
   target_not_attackable: Na tohle nemůžeš zaútočit.
-  target_dead: Cíl už je mrtvý.
+  target_dead: Cíl už je poražený.
   you_are_dead: Tvoje postava je mrtvá. Nejdřív se vrať do města.
   not_dead: Tvoje postava není mrtvá.
   # M4.1: e-mail verification.
@@ -720,7 +720,7 @@ ui.action_bar:
   attack_hint_unbound: Útok na vybraný cíl. Útok pokračuje, dokud cíl nepadne nebo se nepohneš.
   attack_no_target: Nejdřív vyber cíl.
   # A target is selected but cannot be attacked (a dead mob / a player or another non-mob).
-  attack_target_dead: Vybraný cíl už je mrtvý.
+  attack_target_dead: Vybraný cíl už je poražený.
   attack_not_attackable: Na vybraný cíl zaútočit nejde.
   attack_active: Útok probíhá
   sit_hint_unbound: Sednout si nebo vstát. Vsedě se zdraví a mana obnovují rychleji.

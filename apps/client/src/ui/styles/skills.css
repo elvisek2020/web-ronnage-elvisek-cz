@@ -778,6 +778,13 @@
 /* Over the round buttons (4, touch/action-grid.css): with a large interface they reach under the book and lay on its ×. */
 html.is-touch .hud__skills {
   z-index: 5;
+  /* On a low page it covers the target frame rather than the places its skills are carried to. */
+  --skills-at: min(
+    var(--skills-top),
+    max(56px, calc(var(--hud-height) - var(--cluster-top) - 248px))
+  );
+  top: var(--skills-at);
+  max-height: max(12em, calc(var(--hud-height) - var(--skills-at) - var(--cluster-top) - 8px));
 }
 
 /* The × stays in reach, however far the book is scrolled. */
@@ -802,4 +809,21 @@ html.is-touch .skill-book__icon:not(.skill-book__icon--still) {
 
 html.is-touch .skill-book__card {
   grid-template-columns: var(--tap) minmax(0, 1fr);
+}
+
+/* The cluster is larger (styles/gauges.css), and so is what happens over it. */
+html.is-touch .effect-row--self .effect-icon {
+  width: var(--effect-row);
+  height: var(--effect-row);
+}
+
+html.is-touch .effect-row--self .effect-icon__time {
+  font-size: max(9px, calc(var(--slot-size) * 0.154));
+  line-height: 1;
+}
+
+html.is-touch .cast-bar--own {
+  height: 22px;
+  font-size: 14px;
+  line-height: 20px;
 }

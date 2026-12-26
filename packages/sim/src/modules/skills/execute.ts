@@ -22,7 +22,8 @@ import {
   setShield,
   spendMana,
 } from '../vitals';
-import { enemiesInArea } from './area';
+import { enemiesInArea, friendsInArea, jumpChain } from './area';
+import { blink } from './blink';
 import { breakCast, startCooldown } from './casts';
 import { distanceXZ, msOf } from './math';
 import { SKILLS_MODULE_ID } from './types';
@@ -92,6 +93,7 @@ function run(
   skill: Skill,
   effect: Extract<SkillEffect, { kind: 'dash' }>,
   target: EntityId,
+  seq: number,
 ): void {
   const { world } = ctx;
   const from = world.get(caster, Position);
@@ -113,7 +115,7 @@ function run(
     ctx,
     caster,
     { x: from.x + Math.sin(heading) * way, z: from.z + Math.cos(heading) * way },
-    { speedMps: effect.speed_mps, by: SKILLS_MODULE_ID },
+    { speedMps: effect.speed_mps, by: SKILLS_MODULE_ID, seq },
   );
 }
 
@@ -141,7 +143,7 @@ function applySkillEffect(
   effect: SkillEffect,
   index: number,
   target: EntityId,
-  isMark: boolean,
+  { isMark, seq }: { isMark: boolean; seq: number },
 ): void {
   const { world, rng, bus, content } = ctx;
   if (effect.kind === 'taunt') {
@@ -149,7 +151,11 @@ function applySkillEffect(
     return;
   }
   if (effect.kind === 'dash') {
-    run(ctx, caster, skill, effect, target);
+    run(ctx, caster, skill, effect, target, seq);
+    return;
+  }
+  if (effect.kind === 'blink') {
+    if (isAlive(world, caster)) blink(ctx, caster, skill.id, effect.distance_m);
     return;
   }
   const recipient = effect.on === 'self' ? caster : target;
@@ -303,7 +309,9 @@ export function paySkill(
  * else none.
  *
  * R2.1: `inMark` = whom a mark on the ground hits, ascending (maybe nobody), a blow with an `area` finds its own: every
- * effect goes over all of them before the next one, in place of `target`.
+ * effect goes over all of them before the next one, in place of `target`. R2.2: a blow with a `jump` goes on in the order of its
+ * way, a buff or a hot with an `area` helps the caster and its people. `seq` of the use goes to the path of a run: a client
+ * drops one with an old number.
  */
 export function applySkill(
   ctx: SimContext,
@@ -311,14 +319,27 @@ export function applySkill(
   skill: Skill,
   target: EntityId,
   inMark?: readonly EntityId[],
+  seq = 0,
 ): void {
+  const use = { isMark: inMark !== undefined, seq };
   skill.effects.forEach((effect, index) => {
+    const on = (one: EntityId, what: SkillEffect = effect) =>
+      applySkillEffect(ctx, caster, skill, what, index, one, use);
+    if (effect.kind === 'damage' && effect.jump) {
+      for (const { entity, share } of jumpChain(ctx, caster, target, effect.jump)) {
+        on(entity, { ...effect, power: effect.power * share, scaling: effect.scaling * share });
+      }
+      return;
+    }
+    if ((effect.kind === 'buff' || effect.kind === 'hot') && effect.area) {
+      const whole = { ...effect, on: 'target' as const };
+      for (const one of friendsInArea(ctx, caster, effect.area)) on(one, whole);
+      return;
+    }
     const area = effect.kind === 'damage' ? effect.area : undefined;
     const isAimed = effect.kind !== 'taunt' && effect.kind !== 'dash' && effect.on === 'target';
     const many = area ? enemiesInArea(ctx, caster, area) : isAimed ? inMark : undefined;
-    for (const one of many ?? [target]) {
-      applySkillEffect(ctx, caster, skill, effect, index, one, inMark !== undefined);
-    }
+    for (const one of many ?? [target]) on(one);
   });
 }
 
@@ -332,5 +353,5 @@ export function executeSkill(
   inMark?: readonly EntityId[],
 ): void {
   paySkill(ctx, caster, skill, target, seq);
-  applySkill(ctx, caster, skill, target, inMark);
+  applySkill(ctx, caster, skill, target, inMark, seq);
 }

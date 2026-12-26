@@ -95,7 +95,7 @@ sfx:
     if (!loaded.ok) throw new Error('audio.yaml');
     const value = AudioManifestSchema.parse(loaded.yaml.data);
     const skills = Object.keys(value.skills ?? {});
-    expect(skills).toHaveLength(13);
+    expect(skills).toHaveLength(23);
     // Nobody waits for them at the entry.
     for (const sounds of Object.values(value.skills ?? {}))
       for (const id of Object.values(sounds)) expect(value.sfx[id]?.late, id).toBe(true);

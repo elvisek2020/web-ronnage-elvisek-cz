@@ -16,18 +16,21 @@ import { MARKS_MODULE_ID } from './types';
 export {
   aimMark,
   cancelMark,
+  dueStrikes,
   endTraps,
   isFairMark,
   landMark,
   layMark,
   marksAround,
   sprungTraps,
+  strikeAgain,
 } from './api';
 export { GroundMark } from './components';
 export {
   MARKS_MODULE_ID,
   MARKS_SYSTEMS,
   type MarkEnd,
+  type MarkLimit,
   type MarkSide,
   type MarkSpec,
 } from './types';

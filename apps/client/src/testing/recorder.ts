@@ -626,7 +626,7 @@ export const barWords = (slots: readonly FakeElement[]): string =>
         `${of('action-slot__key')}:`,
         (slot.getAttribute('aria-label') ?? '').replace(/\.name$/u, ''),
         count && `x${count}`,
-        ...['locked', 'cooldown', 'gcd', 'no-mana', 'approach'].filter(has),
+        ...['locked', 'cooldown', 'gcd', 'no-mana', 'approach', 'waits', 'calls'].filter(has),
         slot.getAttribute('aria-disabled') === 'true' && 'off',
       ]
         .filter(Boolean)

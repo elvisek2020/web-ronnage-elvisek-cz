@@ -166,22 +166,27 @@ export class ActionEffects {
     const heading = Math.atan2(to.x - from.x, to.z - from.z);
     const nowMs = this.now();
     const contactS = this.looks.visuals.flight.contact_s;
-    const shoots = this.world.shoots(src);
+    const { fightsWith } = from;
+    const shoots = fightsWith === 'spells' || this.world.shoots(src);
     let delayS = contactS;
     if (shoots) {
       // Also at arm's length: who writes runes has no weapon to swing.
-      delayS = this.stage.fly(this.looks.moment('bolt'), from, to, nowMs, {
+      const bolt = this.looks.moment(fightsWith ? 'foe_bolt' : 'bolt');
+      delayS = this.stage.fly(bolt, from, to, nowMs, {
         entityId: src,
         leastS: contactS,
       });
-    } else if (!this.world.isCreature(src)) {
+    } else if (fightsWith === 'weapon' || !this.world.isCreature(src)) {
       this.stage.play(this.looks.moment('strike'), from, nowMs, { heading, entityId: src });
     } else if (!miss) {
       this.stage.play(this.looks.moment('claws'), to, nowMs, { heading, struck: true });
     }
     if (miss) return delayS;
     const marks = { heading, struck: true, delayS };
-    if (shoots) this.stage.play(this.looks.moment('bolt_hit'), to, nowMs, marks);
+    if (shoots) {
+      const struck = this.looks.moment(fightsWith ? 'foe_bolt_hit' : 'bolt_hit');
+      this.stage.play(struck, to, nowMs, marks);
+    }
     if (blow?.event.crit) this.stage.play(this.looks.moment('crit'), to, nowMs, marks);
     else if (!shoots) this.stage.play(this.looks.moment('hit'), to, nowMs, marks);
     return delayS;
@@ -228,6 +233,15 @@ export class ActionEffects {
         entityId: src,
       });
     const leastS = this.looks.visuals.flight.contact_s;
+    // R2.2: it goes on from the one before, who has to be reached first.
+    const hop = this.skill(skill, 'hop');
+    const before = hop ? swing[swing.indexOf(blow) - 1] : undefined;
+    const via = before && this.world.bodyOf(before.event.dst);
+    if (hop && before && via) {
+      const { arrivesS: delayS } = before;
+      blow.arrivesS = this.stage.fly(hop, via, to, nowMs, { entityId: src, delayS, leastS });
+      return;
+    }
     const fly = this.skill(skill, 'fly');
     if (fly) blow.arrivesS = this.stage.fly(fly, from, to, nowMs, { entityId: src, leastS });
     else if (blow.event.heal !== true) blow.arrivesS = leastS;
@@ -295,7 +309,8 @@ export class ActionEffects {
       const { skillId, remainingMs } = effect;
       const key = keyOfAura(entity, skillId);
       // A wound or a chain came with the blow that made it: that was its picture.
-      const own = effect.kind === 'buff' || effect.kind === 'hot';
+      const own =
+        effect.kind === 'buff' || effect.kind === 'hot' || this.looks.beginsAlone(skillId);
       if (own && justBegan(effect) && nowMs - (this.gained.get(key) ?? -Infinity) > FRESH_MS) {
         this.gained.set(key, nowMs);
         this.at(entity, (body) =>
@@ -360,7 +375,13 @@ export class ActionEffects {
     }
     // Nothing goes on around the dead.
     this.forget(entityId);
-    this.moment(creature ? 'mob_death' : 'player_death', entityId);
+    const { smoke } = body;
+    if (!smoke) this.moment(creature ? 'mob_death' : 'player_death', entityId);
+    else {
+      // R2.2: nobody lies there, it runs off into smoke.
+      const at = this.thing(body.x + smoke.dx, body.z + smoke.dz);
+      this.stage.play(this.looks.moment('smoke_out'), at, this.now(), { delayS: smoke.afterS });
+    }
   }
 
   /** The own character stands somewhere else now: played when the world is seen again. */

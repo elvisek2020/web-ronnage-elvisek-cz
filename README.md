@@ -8,11 +8,15 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261225.2330** (25. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0019_r2_hotbar_pages`). Přináší
+**Stav:** aktuální vydání je **20261226.0230** (26. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, bez migrace). Přináší
+**R2.2 – Popeláře**: první lidské nepřátele, dovednosti pro 16., 18. a 20. úroveň a začátek 7. kapitoly (viz [níže](#souboje-r2)), a na iPadu
+**o polovinu větší spodní lištu** ([client-touch.md](docs/modules/client-touch.md)).
+
+Předchozí vydání **20261225.2330** (25. 12. 2026, protokol v11, obsah formátu 13, nastavení klienta 8, migrace `0019_r2_hotbar_pages`) přineslo
 **R2.1 – nové souboje**: útoky ohlášené na zemi, přerušení, štít, tři nové dovednosti každého povolání a druhou stránku lišty
 (viz [níže](#souboje-r2), [ADR 0088](docs/adr/0088-marks-on-the-ground.md)).
 
-Předchozí vydání **20261225.2030** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
+Vydání **20261225.2030** (25. 12. 2026, protokol v11, obsah formátu 13, bez migrace) přineslo
 **M6.7 – ovládání prsty na iPadu**: páčku, kulatá tlačítka, podržení, větší okna a softwarovou klávesnici ([client-touch.md](docs/modules/client-touch.md),
 [ADR 0087](docs/adr/0087-touch-tap-hold-carry.md)). Na počítači se nic nezměnilo.
 
@@ -433,7 +437,13 @@ Specifikace, výsledky a co zbývá před vydáním v [docs/milestones/M6.5.md](
 - **Dovednosti pro 10., 12. a 14. úroveň:** Strážce má Úder štítem, Rozmach a Pevný postoj, Mág Runu ticha, Runovou past a Runový štít. Na lištu přijdou samy.
 - **Lišta má dvě stránky** po deseti místech: přepínač `1 | 2`, na počítači i podržený `Shift` (klávesa jde změnit).
 
-Specifikace, měření a další části (Popeláři, řetěz událostí, vrchol Hlásky) v [docs/milestones/R2.md](docs/milestones/R2.md).
+**R2.2** (vydáno 20261226.0230; protokol v11 a obsah formátu 13 beze změny, bez migrace):
+
+- **Popeláři:** tři tábory v pustině kolem Hlásky, šest druhů lidí ve dvojicích a jeden Popelmistr. Zvoník a Kouřnice mají sesílání, které jde přerušit. Poražený zahodí šátek a uteče.
+- **Dovednosti pro 16., 18. a 20. úroveň:** Strážce má Zteč, Dorážku a Slib hlídky, Mág Řetězovou jiskru, Přeskok a Zpěv kamenů.
+- **7. kapitola „Kdo přikládal“** pro úroveň 20: první tři úkoly, noví lidé Ignác a Blanka.
+
+Specifikace, měření a další části (řetěz událostí, vrchol Hlásky) v [docs/milestones/R2.md](docs/milestones/R2.md).
 
 ### Ovládání prsty (M6.7)
 
@@ -1446,6 +1456,11 @@ postup je stejný jako u 20261225.1200. Volba složeného chatu, použitá páč
 **Před nasazením 20261225.1330** (dvě opravy prstů na iPadu; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná): stejný postup jako u 20261225.1200,
 nic navíc.
 
+**Před nasazením 20261226.0230** (R2.2 Popeláři a větší lišta pro prsty; protokol v11, obsah formátu 13, nastavení klienta 8, žádná migrace ani nová proměnná): stejný postup jako u 20261225.1200.
+
+- **Návrat ke staršímu image** nic nepotřebuje, úkoly 7. kapitoly a šátky zůstanou v databázi. Kdo ale na starším serveru změní lištu, přijde na ní o dovednosti 16., 18. a 20. úrovně.
+  Před dalším povýšením proto se zastaveným serverem spusť `UPDATE character SET skills_offered = 8 WHERE skills_offered > 8;` ([bar.md](docs/modules/bar.md)).
+
 **Před nasazením 20261225.2330** (R2.1, nové souboje; protokol v11, obsah formátu 13, nastavení klienta 8, migrace **`0019_r2_hotbar_pages`**, žádná nová proměnná):
 
 - **Nikdy nenasazuj, když běží záloha:** migrace mění tabulky `character` a `character_hotbar` a na běžící `pg_dump` čeká. Sama trvá zlomek vteřiny, nic nepřepočítává.
@@ -2218,7 +2233,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M6.4   | ★ pobřeží v celé šířce: Slaniska a Vraní útesy s osadami, kameny, lidmi, úkoly a 288 tvory, Hraniční vrchy místo zdi, mosty a palisády průchozí tak, jak jsou nakreslené ([spec](docs/milestones/M6.4.md))                                                                                                                  | ze starého kraje pěšky třemi cestami do Solniček, Kotvína a Podmajáčí (E2E `town`), audity `join`, `decks`         | hotovo, vydáno ve verzi 20261224.0700                                                                                                                      |
 | M6.5   | truhla postavy a společná truhla účtu, viditelná zbroj, stráže, lidé na cestách a namluvené pozdravy všech 56 lidí ([spec](docs/milestones/M6.5.md))                                                                                                                                                                        | dvě postavy jednoho účtu si předají věc přes společnou truhlu (E2E `chest`), `inventory verify` bez nesouladu      | hotovo, vydáno ve verzi 20261225.1100                                                                                                                      |
 | M6.7   | ★ ovládání prsty na iPadu: páčka a kulatá tlačítka u palců, podržení, velká místa v oknech, softwarová klávesnice, texty bez kláves ([spec](docs/milestones/M6.7.md), [ADR 0087](docs/adr/0087-touch-tap-hold-carry.md))                                                                                                    | celá hra na iPadu bez klávesnice a myši, na počítači beze změny                                                    | hotové, vydáno 20261225.2030                                                                                                                               |
-| R2     | souboje: útoky ohlášené na zemi, přerušení, dvanáct dovedností pro 10.–20. úroveň, druhá stránka lišty; pak lidští nepřátelé a vrchol Hlásky ([spec](docs/milestones/R2.md))                                                                                                                                                | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms                                                          | R2.1 vydáno 20261225.2330, R2.2 se staví                                                                                                                   |
+| R2     | souboje: útoky ohlášené na zemi, přerušení, dvanáct dovedností pro 10.–20. úroveň, druhá stránka lišty; pak lidští nepřátelé a vrchol Hlásky ([spec](docs/milestones/R2.md))                                                                                                                                                | kdo vidí značku, stihne z ní odejít i se zpožděním 200 ms                                                          | R2.1 a R2.2 vydané, R2.3 se staví                                                                                                                          |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |

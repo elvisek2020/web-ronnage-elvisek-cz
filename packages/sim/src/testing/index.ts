@@ -518,6 +518,8 @@ export function createTestSkill(options: {
   ground?: Skill['ground'];
   /** R2.1: an `interrupt` breaks its cast. */
   interruptible?: boolean;
+  /** R2.2: works on a weakened target only. */
+  onlyIf?: Skill['only_if'];
 }): Skill {
   const target = options.target ?? 'enemy';
   return {
@@ -534,6 +536,7 @@ export function createTestSkill(options: {
     target,
     ...(options.ground ? { ground: options.ground } : {}),
     ...(options.interruptible ? { interruptible: true } : {}),
+    ...(options.onlyIf ? { only_if: options.onlyIf } : {}),
     effects: options.effects,
   };
 }

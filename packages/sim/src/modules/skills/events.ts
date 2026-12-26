@@ -20,7 +20,7 @@ declare module '../../core/events' {
     };
     /**
      * M4.16: a player walks into range to use a skill (also when another walk was replaced by it).
-     * Emitted before the first path is planned.
+     * Emitted before the first path is planned. R2.2: also right before the run (`dash`) of a player who is in reach already.
      */
     'skills.approach_started': {
       entity: EntityId;
@@ -28,7 +28,7 @@ declare module '../../core/events' {
       target: EntityId;
       seq: number;
     };
-    /** M4.16: that walk is over. `error` only with `refused`. */
+    /** M4.16: that walk (R2.2: the start of that run) is over. `error` only with `refused`. */
     'skills.approach_ended': {
       entity: EntityId;
       skillId: string;
@@ -76,6 +76,13 @@ declare module '../../core/events' {
       src: EntityId;
       mob: EntityId;
       skillId: string;
+    };
+    /** R2.2: a `blink` moved the character (after `movement.teleported`, before the next effect of the skill). */
+    'skills.blinked': {
+      entity: EntityId;
+      skillId: string;
+      from: { x: number; z: number };
+      to: { x: number; z: number };
     };
     /** A level-up made skills known (`skillIds` in class order). */
     'skills.learned': {

@@ -39,7 +39,7 @@ const wearsArmour = ({ slot }: Item): boolean => WEAR_SLOTS.some((name) => name 
 const isHeld = ({ slot }: Item): boolean => slot === 'right_hand' || slot === 'left_hand';
 
 /** The family an item is drawn as on a character of `classId`, with the texture; the rule of the client (`piecesOf`). */
-function drawnBy(
+export function drawnBy(
   wardrobe: Wardrobe,
   { id, look }: Item,
   classId: string,

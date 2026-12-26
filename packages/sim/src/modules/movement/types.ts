@@ -49,9 +49,9 @@ export type SteerEndReason = 'released' | 'expired' | 'immobile' | 'superseded';
 
 /**
  * M6.2: why `teleport` moved an entity (`movement.teleported.reason`). M4.17: `jump` = staff travel
- * (`travel.jump`).
+ * (`travel.jump`). R2.2: `blink` = an own skill; nobody arrives anywhere, so it gives no shelter (`hazards`).
  */
-export type TeleportReason = 'travel' | 'respawn' | 'jump';
+export type TeleportReason = 'travel' | 'respawn' | 'jump' | 'blink';
 
 /** M4.6: steering state of one entity as the server projects it (`steer_ack`). */
 export interface SteerState {

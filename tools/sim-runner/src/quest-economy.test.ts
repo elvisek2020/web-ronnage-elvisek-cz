@@ -48,8 +48,8 @@ const objectivesOf = (quest: Quest) => quest.stages.flatMap((stage) => stage.obj
 const percent = (value: number) => `${(100 * value).toFixed(1)} %`;
 
 describe('pace (M6.1.md §12.1)', () => {
-  it('has the 65 quests of the story and its regions', () => {
-    expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24);
+  it('has the 65 quests of the story and its regions, and three of chapter 7 (R2.2)', () => {
+    expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24 + 3);
     expect(inland.filter((quest) => quest.category === 'side')).toHaveLength(41);
   });
 
@@ -113,6 +113,37 @@ describe('pace (M6.1.md §12.1)', () => {
       if (Math.abs(rewards.sp - rewards.xp / 12) > 1) broken.push(`${id}: ${rewards.sp} SP`);
     }
     expect(broken).toEqual([]);
+  });
+});
+
+describe('chapter 7 (R2.2, docs/milestones/R2.md §14.2)', () => {
+  const CAP_BEFORE = 19;
+  const chapter = () => quests.quests.filter((quest) => quest.chapter === 'who_fed_the_fire');
+
+  it('is for the level cap, one after the other behind the ninth voice, and gives no XP', () => {
+    const cap = content.balance.xp_curve.max_level;
+    let before = 'quest.ninth_voice';
+    expect(chapter()).toHaveLength(3);
+    for (const { id, min_level, requires, rewards } of chapter()) {
+      expect([min_level, requires?.quests, requires?.or_level], id).toEqual([
+        cap,
+        [before],
+        undefined,
+      ]);
+      expect([rewards.xp, rewards.sp], id).toEqual([0, 0]);
+      before = id;
+    }
+  });
+
+  it('pays like the quests of the level before: gold under 30 %, potions under 20 % of its income', () => {
+    // At the cap there is no level to earn, so the last one is the measure.
+    const income = goldPerLevel(content, CAP_BEFORE);
+    const sum = (of: (quest: Quest) => number) => chapter().reduce((total, q) => total + of(q), 0);
+    const gold = sum((q) => q.rewards.currency - goodsValue(content, objectivesOf(q))) / income;
+    const potions = sum((q) => potionsValue(content, q.rewards)) / income;
+    expect(gold, percent(gold)).toBeGreaterThan(0.1);
+    expect(gold, percent(gold)).toBeLessThanOrEqual(0.3);
+    expect(potions, percent(potions)).toBeLessThanOrEqual(0.2);
   });
 });
 

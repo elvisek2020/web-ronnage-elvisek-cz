@@ -297,6 +297,11 @@
   pointer-events: none;
 }
 
+/* Over „Uhni!“ and the own cast bar of the larger cluster. */
+html.is-touch .loot-toasts {
+  bottom: calc(var(--cluster-top) + 70px);
+}
+
 .loot-toast {
   display: flex;
   gap: 7px;

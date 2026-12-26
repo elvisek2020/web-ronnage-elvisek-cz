@@ -135,7 +135,9 @@ export interface CooldownsMessage {
  * - `target_dead`: the target is dead
  * - `out_of_range`: farther than `range_m + balance.skills.range_tolerance_m`; M4.16: for an `enemy`
  *   skill only when walking there is not possible (too far, no way, seated: then with `i18nKey` =
- *   `SIT_STAND_FIRST_I18N_KEY`)
+ *   `SIT_STAND_FIRST_I18N_KEY`; R2.2: a run without a straight way there, with `SKILL_NO_RUN_I18N_KEY`)
+ * - `too_close` (R2.2): a run (`dash`) towards somebody nearer than its `min_m`
+ * - `not_yet` (R2.2): the target is not weak enough (`only_if` of the skill)
  */
 export const SKILL_REJECT_REASONS = {
   invalid: { i18nKey: 'error.invalid_message' },
@@ -150,8 +152,14 @@ export const SKILL_REJECT_REASONS = {
   invalid_target: { i18nKey: 'error.skill_invalid_target' },
   target_dead: { i18nKey: 'error.target_dead' },
   out_of_range: { i18nKey: 'error.skill_out_of_range' },
+  // R2.2 (additive).
+  too_close: { i18nKey: 'error.skill_too_close' },
+  not_yet: { i18nKey: 'error.skill_not_yet' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type SkillRejectReason = keyof typeof SKILL_REJECT_REASONS;
+
+/** R2.2: `skill_rejected out_of_range` of a run (`dash`) whose straight way is closed, or whose character is held by a root. */
+export const SKILL_NO_RUN_I18N_KEY = 'error.skill_no_run';
 
 /** S->C `skill_rejected` (owner only): a `skill_use` of this client was refused. */
 export interface SkillRejectedMessage {
@@ -210,6 +218,7 @@ export interface CastEndMessage {
  * use `skillId`. Sent before the `path` of the same step; `null` when it is over in any way (the skill
  * started, a new intent, the target is gone). A refusal on arrival comes as `skill_rejected` with the
  * same `seq`. A new room starts with none; after `self` the server repeats a running one.
+ * R2.2: a run (`dash`) in reach is announced the same way, around its `path`: `null` follows at once.
  */
 export interface SkillApproachMessage {
   approach: {

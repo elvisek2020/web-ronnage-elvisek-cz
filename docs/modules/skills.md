@@ -48,6 +48,8 @@ Lištu akcí (hotbar) drží server ([bar.md](bar.md), ADR 0032), simulace o ní
 | `SKILLS_COMMANDS`, `SKILLS_ERRORS`                  | Typy příkazů `skills.use` a `skills.restore_cooldowns` a kódy `reason` (v pořadí kontrol).                                                                 |
 | `CastEndReason`, `CastState`, `CooldownSnapshot`, … | Typy.                                                                                                                                                      |
 
+`targetRefusal(ctx, caster, skill, target)` (R2.2) = co má dovednost proti tomuto cíli právě teď.
+
 Interní (neexportuje se): `execute.ts` (`executeSkill`, provedení účinků).
 
 ## Komponenty
@@ -168,26 +170,46 @@ se kreslí (milost `grace_m` platí jen pro hráče).
 | `interrupt`       | Sesílání, které má `interruptible`, skončí (`breakCast`: důvod `interrupted`, plocha zmizí, běží **celé** přebíjení, sesílatel jde dál po svém nepříteli) a cíl je `stagger_s` ochromený ([effects](effects.md)): nejde, nebije, nesesílá (`staggered`). Na čemkoli jiném neudělá nic.       |
 | `shield`          | `vitals.setShield`, velikost `shieldAmount` (`power + pdef nebo matk × scaling`, s posílením). Bez hodu.                                                                                                                                                                                     |
 | `cleanse`         | `effects.cleanse`, s `immune_s` navíc účinek `buff`, který nové pavučiny a zpomalení nepustí.                                                                                                                                                                                                |
-| `dash`            | `movement.dash`: po vlastní čáře na zemi (`ground` tvaru `line`), jinak k cíli, konec `stop_m` před ním. Blíž než `min_m` = `too_close`. Zatím jen pro tvory (`content:check`), důvod pro hráče přijde s R2.2.                                                                               |
+| `dash`            | `movement.dash`: po vlastní čáře na zemi (`ground` tvaru `line`), jinak k cíli, konec `stop_m` před ním. K cíli blíž než `min_m` = `too_close`; po vlastní čáře běží tvor vždycky, i když cíl stojí přímo u něj.                                                                             |
 | `damage` + `area` | Rána kolem sesílatele (`area.ts`): zasáhne jen toho, kdo **už bojuje** (`isFoughtOver`), a vybraný cíl, nejvýš `max_targets` (vybraný, pak nejbližší). Sesílatel se k vybranému cíli v dosahu otočí, jinak platí jeho pohled. Tři hody na cíl vzestupně podle id, smí minout i být kritická. |
+
+Od R2.2 běží k cíli i hráč (Zteč), viz níže.
 
 - **Silného tvora nic nepřikove** (`isStrongMob`): znehybnění ho jen zpomalí na `balance.skills.strong_root_factor` (0,5) na stejnou dobu. Jinak by ho mág držel z dálky.
 - `skills.hit.dmg` je jen to, co došlo ke zdraví, `absorbed` vzal štít; `killed` počítá s oběma.
 - Soubory: `casts.ts` (běžící sesílání a jeho konce), `execute.ts` (`paySkill`, `applySkill`), `area.ts`, `math.ts`.
 
+## Dovednosti od 16. úrovně (R2.2, [R2 §11.1](../milestones/R2.md))
+
+| Pole                       | Co dělá                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dash` hráče               | Mimo `range_m` nejdřív dojde (M4.16), pak běží. Musí k cíli vést rovná cesta a postava nesmí být znehybněná, jinak `no_run` (na drátě `out_of_range` s klíčem `error.skill_no_run`), nic se nezaplatí. Rána padne hned na začátku běhu, auto-útok pokračuje na jeho konci.                                                        |
+| `only_if`                  | Funguje jen na cíl s podílem zdraví **pod** `hp_below`, s `or_staggered` i na ochromený. Jinak `not_yet`, nic se nezaplatí. Ptá se už před dojitím na dosah a znovu na místě.                                                                                                                                                     |
+| `damage.jump`              | `jumpChain` (`area.ts`): z cíle na nejbližšího nepřítele do `range_m` **od posledního**, nikoho dvakrát, jen na toho, kdo už bojuje. Řetěz se určí před prvním hodem, tři hody na každého v pořadí řetězu; minutí ani smrt ho neukončí. `shares` násobí `power` i `scaling`.                                                      |
+| `area` u `buff` a `hot`    | `friendsInArea`: sesílatel vždy, k němu nejbližší `max_targets` lidí do `r`: u hráče živé postavy, u tvora jeho tlupa (`isSameBand` ze `spawn`, táž funkce jako volání smečky). Druhý stejný účinek ten první jen obnoví.                                                                                                         |
+| `blink`                    | `blink.ts`: rovně pryč od vybraného živého nepřítele, bez něj tam, kam se postava dívá; končí před první zavřenou buňkou (`straightReach`). `movement.teleport` s důvodem `blink`, pak `skills.blinked`. Ukončí chůzi i auto-útok jako vlastní krok, z plochy na zemi platí jako uhnutí. Držené klávesy vedou dál z nového místa. |
+| `ground.pulses`, `every_s` | Plocha udeří na konci sesílání a pak znovu, pokaždé na toho, kdo v ní stojí **teď** ([marks](marks.md)). Zaplatí se jednou.                                                                                                                                                                                                       |
+| `ground.max_targets`       | Nejvýš tolik zasažených jednou ranou: cíl sesílání a ti, kdo už bojují, nejblíž středu.                                                                                                                                                                                                                                           |
+
+- Co má dovednost proti cíli právě teď, říká jediná funkce `targetRefusal` (`too_close`, `no_run`, `not_yet`, `null`). Ptá se jí `useSkill`, skript souboje i scénář `skills`.
+- **Rozběh hráče je jeho cesta k cíli.** I když je cíl na dosah, vydá `useSkill` kolem něj `skills.approach_started` a `skills.approach_ended used` (server `skill_approach` před `path` a `null` po ní): číslo dovednosti klient
+  bere jen jako tiché a bez ohlášení by cestu rozběhu zahodil. Auto-útok jde s ním: kdo bil někoho jiného, bije po rozběhu ten cíl, ke kterému doběhl (když ho rána zabila, vrátí se), vždy pod číslem dovednosti. Kdo neútočil, nezačne.
+- Nový druh účinku s vlastním pohybem hráče musí ukončit auto-útok, nebo být označený jako rozběh (`MovePath.dash`).
+
 ## Události
 
-| Událost (`SimEvents`)     | Payload                                               | Kdo ji emituje                       | Kdo poslouchá (známé moduly)                                                                    |
-| ------------------------- | ----------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `skills.cast_started`     | `{entity, skillId, target, castMs, seq}`              | `useSkill` (sesílání)                | `rest` (vstání), `loot` (tiché zrušení cesty k dropu), server (`cast`, metriky)                 |
-| `skills.cast_ended`       | `{entity, skillId, result, reason?}`                  | `skills.cast`, `cancelCast`          | server (`cast_end`, metriky)                                                                    |
-| `skills.approach_started` | `{entity, skillId, target, seq}`                      | `useSkill` (dojití, i s novým `seq`) | `loot`, `npc`, `travel`, `quests` (konec jejich cesty nebo sesílání), server (`skill_approach`) |
-| `skills.approach_ended`   | `{entity, skillId, target, seq, end, error?}`         | konec dojití                         | server (`skill_approach null`, pozdní `skill_rejected`, metrika)                                |
-| `skills.used`             | `{entity, skillId, target, seq}`                      | provedení (před účinky)              | `rest` (vstání), server (`cooldowns`), sim-runner                                               |
-| `skills.hit`              | `{src, dst, skillId, dmg, crit, miss, killed, mark?}` | účinek `damage` (před `applyDamage`) | `rest`, `locomotion`, server (`combat_events`)                                                  |
-| `skills.healed`           | `{src, dst, skillId, amount}`                         | účinek `heal` (po `applyHeal`)       | server (`combat_events` s `heal`)                                                               |
-| `skills.taunted`          | `{src, mob, skillId}`                                 | účinek `taunt`                       | `ai`                                                                                            |
-| `skills.learned`          | `{entity, skillIds, level}`                           | `progression.leveled_up`             | server (zprávy `skills`, Deník)                                                                 |
+| Událost (`SimEvents`)     | Payload                                               | Kdo ji emituje                                              | Kdo poslouchá (známé moduly)                                                                    |
+| ------------------------- | ----------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `skills.cast_started`     | `{entity, skillId, target, castMs, seq}`              | `useSkill` (sesílání)                                       | `rest` (vstání), `loot` (tiché zrušení cesty k dropu), server (`cast`, metriky)                 |
+| `skills.cast_ended`       | `{entity, skillId, result, reason?}`                  | `skills.cast`, `cancelCast`                                 | server (`cast_end`, metriky)                                                                    |
+| `skills.approach_started` | `{entity, skillId, target, seq}`                      | `useSkill` (dojití, i s novým `seq`; rozběh hráče na dosah) | `loot`, `npc`, `travel`, `quests` (konec jejich cesty nebo sesílání), server (`skill_approach`) |
+| `skills.approach_ended`   | `{entity, skillId, target, seq, end, error?}`         | konec dojití, rozběhu na dosah                              | server (`skill_approach null`, pozdní `skill_rejected`, metrika)                                |
+| `skills.used`             | `{entity, skillId, target, seq}`                      | provedení (před účinky)                                     | `rest` (vstání), server (`cooldowns`), sim-runner                                               |
+| `skills.hit`              | `{src, dst, skillId, dmg, crit, miss, killed, mark?}` | účinek `damage` (před `applyDamage`)                        | `rest`, `locomotion`, server (`combat_events`)                                                  |
+| `skills.healed`           | `{src, dst, skillId, amount}`                         | účinek `heal` (po `applyHeal`)                              | server (`combat_events` s `heal`)                                                               |
+| `skills.taunted`          | `{src, mob, skillId}`                                 | účinek `taunt`                                              | `ai`                                                                                            |
+| `skills.blinked`          | `{entity, skillId, from, to}`                         | účinek `blink` (po přesunu)                                 | server (`blinked`)                                                                              |
+| `skills.learned`          | `{entity, skillIds, level}`                           | `progression.leveled_up`                                    | server (zprávy `skills`, Deník)                                                                 |
 
 ## Systémy
 
@@ -197,7 +219,7 @@ se kreslí (milost `grace_m` platí jen pro hráče).
 
 `skills.approach` (M4.16) běží v téže fázi s pořadím 12: vede dojití na dosah (výše).
 
-Obojí mezi `combat.update` (10) a `effects.update` (20). `skills.traps` (R2.1) má pořadí 16, `skills.step_aside` (R2.1) 17.
+Obojí mezi `combat.update` (10) a `effects.update` (20). `skills.traps` (R2.1) má pořadí 16 a po pastech nechá udeřit plochy, které bijí víckrát (R2.2), `skills.step_aside` (R2.1) 17.
 
 ## Přerušení sesílání (`subscribe`)
 
@@ -235,4 +257,4 @@ vstání ze sedu, zámek běhu, `skills.learned`, mobí `useSkill`. Pomocníci `
 a `testEffect` v `@ronnage/sim/testing`. `approach.test.ts` (M4.16): dojití obou druhů dovedností, stojící,
 jdoucí i řízený cíl, čekání na globální přebíjení, `seq`, auto-útok, každé zrušení a každé odmítnutí. Invarianty scénáře `skills` sim-runneru (`mp_non_negative`,
 `cooldown_respected`, `effects_capped`, `cast_not_moving`, `skill_approach_valid`, `mark_still`, `shield_non_negative`, `stagger_bounded`) jsou v `tools/sim-runner`.
-`step-aside.test.ts` (R2.1, všechny moduly): uhnutí a obnovený útok. `fights.test.ts` (R2.1, všechny moduly): každý nový druh účinku, pasti, silný tvor, shoda dvou běhů. `skills-balance.test.ts` v `tools/sim-runner`: souboj na 10.–20. úrovni se starými pěti dovednostmi a se všemi.
+`step-aside.test.ts` (R2.1, všechny moduly): uhnutí a obnovený útok. `fights.test.ts` (R2.1, všechny moduly): každý nový druh účinku, pasti, silný tvor, shoda dvou běhů. `late-skills.test.ts` (R2.2, všechny moduly): totéž pro dovednosti od 16. úrovně. `skills-balance.test.ts` v `tools/sim-runner`: souboj na 10.–20. úrovni se starými pěti dovednostmi a se všemi.

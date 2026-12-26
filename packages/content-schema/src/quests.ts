@@ -66,6 +66,12 @@ export const QUEST_OBJECT_MODELS = [
   'cone',
   'candle',
   'banner',
+  // R2.2: a fire that went out, and what the Popeláři want to burn.
+  'cold_fire',
+  'burnt_letter',
+  'burnt_toy',
+  'burnt_ring',
+  'burnt_board',
 ] as const;
 export type QuestObjectModel = (typeof QUEST_OBJECT_MODELS)[number];
 

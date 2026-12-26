@@ -57,7 +57,11 @@ export class ChatBubbles {
   private readonly bubbles = new Map<number, Bubble>();
   private enabled = true;
 
-  constructor(scene: Scene) {
+  /** `showS` = every bubble stays this long, else by the length of its text. */
+  constructor(
+    scene: Scene,
+    private readonly showS: number | null = null,
+  ) {
     this.group.name = 'chat-bubbles';
     scene.add(this.group);
   }
@@ -94,7 +98,7 @@ export class ChatBubbles {
       element,
       ref: { object, element },
       bornMs: nowMs,
-      durationS: bubbleDurationS(text),
+      durationS: this.showS ?? bubbleDurationS(text),
     });
     while (this.bubbles.size > MAX_BUBBLES) {
       const oldest = this.bubbles.keys().next();
@@ -129,6 +133,11 @@ export class ChatBubbles {
 
   clear(): void {
     for (const id of [...this.bubbles.keys()]) this.drop(id);
+  }
+
+  dispose(): void {
+    this.clear();
+    this.group.removeFromParent();
   }
 
   private drop(entityId: number): void {

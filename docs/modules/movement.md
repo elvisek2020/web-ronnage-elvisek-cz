@@ -549,7 +549,7 @@ a `Immobile` se navzájem neruší.
 
 ## M6.2 (ADR 0038, 0040, [M6.2 §6.4, §7.1](../milestones/M6.2.md))
 
-- **`teleport(ctx, entity, x, z, reason)`** (aditivní veřejné API, důvody `travel` a `respawn`):
+- **`teleport(ctx, entity, x, z, reason)`** (aditivní veřejné API, důvody `travel`, `respawn`, `jump` a od R2.2 `blink`):
   přesune živou i mrtvou entitu s `Position` a `InZone` na `(x, z)` přichycené k nejbližší
   průchozí buňce do `snap_radius_m`; zastaví cestu (`halted`) a řízení klávesami (`superseded`,
   uložené `seq` zůstává, staré heartbeaty ho neoživí), heading zůstává, vydá
@@ -638,4 +638,12 @@ Test `ground.test.ts`; měření na skutečné mapě v ADR 0070.
 obyčejná cesta (`movement.started`, vlastníkovi `path`), jen `MovePath.dash` je `true`. Ukončí řízení klávesami, sám skončí každým vlastním pohybem. Odmítne znehybněného, sedícího a toho, kdo
 stojí čelem ke zdi. Patří dovednosti, ne chůzi: **auto-útok ho přežije** a `combat.update` počká (`isDashing`), než doběhne; stejně tak `ai`.
 
-Testy: `pathfinding.test.ts` (`straightReach`), `skills/fights.test.ts`.
+**Hráč (R2.2, Zteč):** nový záměr kláves (`movement.steer` s úhlem) během rozběhu běh nezastaví. Uloží se rovnou jako ukončený (`superseded`), odpověď je `ok` a klient dostane `steer_ack`, po kterém
+nechá klávesy odpočinout. Otočení kamery s drženým `W` je totiž nový záměr patnáctkrát za vteřinu a rozběh by nepřežil první z nich. Klik a `stop` běh ukončí dál.
+
+## Přeskok (R2.2)
+
+`teleport` s důvodem `blink` volá jen `skills`. Od ostatních přesunů se liší dvěma věcmi: nedává úkryt (`hazards`), jinak by to byla cesta přes žár a z plochy do plochy, a **neukončí řízení klávesami**: kdo utíká
+s drženou klávesou, běží z nového místa dál.
+
+Testy: `pathfinding.test.ts` (`straightReach`), `skills/fights.test.ts`, `skills/late-skills.test.ts`.

@@ -89,3 +89,31 @@ describe('InterpolationBuffer', () => {
     expect(buffer.size).toBe(2);
   });
 });
+
+describe('a step through the air (R2.2)', () => {
+  const stands = (tMs: number, x: number) => at(tMs, x, { moving: false });
+
+  it('nobody slides across: also exactly 8 m, and out of a long rest', () => {
+    // 200 and 249: the patch before it came early, or this one late (a shaky connection).
+    for (const gapMs of [100, 200, 249, 5000]) {
+      const buffer = new InterpolationBuffer();
+      buffer.push(stands(0, 0));
+      buffer.push(stands(gapMs, 8));
+      expect(buffer.sample(gapMs + 1)?.x).toBe(8);
+    }
+  });
+
+  it('whoever really runs is drawn running: a charge, the super mode, a patch that came late', () => {
+    for (const [gapMs, metres] of [
+      [100, 1.8],
+      [100, 2.7],
+      [5, 2.7],
+      [200, 5.4],
+    ] as const) {
+      const buffer = new InterpolationBuffer();
+      buffer.push(at(0, 0));
+      buffer.push(at(gapMs, metres));
+      expect(buffer.sample(INTERP_DELAY_MS)?.x).toBe(0);
+    }
+  });
+});

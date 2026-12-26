@@ -8,6 +8,7 @@ import {
   slotTooltipText,
   type ActionBarState,
 } from './action-bar';
+import { dotState } from './hotbar-pages';
 
 const state = (patch: Partial<ActionBarState> = {}): ActionBarState => ({
   ...initialActionBarState('melee'),
@@ -151,6 +152,16 @@ describe('action bar M7 slots', () => {
     expect(slot({ approaching: 'skill.heavy_blow' }, 3).approaching).toBe(false);
     expect(slot({ approaching: 'skill.heavy_blow', dead: true }, 2).approaching).toBe(false);
     expect(slot({}, 2).approaching).toBe(false);
+  });
+
+  it('one the target is not ready for is dim, says why, and can still be pressed (R2.2)', () => {
+    const waits = ['skill.heavy_blow'];
+    const model = slot({ waits }, 2);
+    expect(model).toMatchObject({ waits: true, disabled: false });
+    expect(model.tooltip).toContainEqual({ key: 'error.skill_too_close' });
+    expect(slot({ waits }, 3).waits).toBe(false);
+    expect(slot({ waits, attackable: false }, 2).waits).toBe(false);
+    expect(dotState(model)).toBe('waits');
   });
 
   it('an interrupt calls while there is something to break, not while it recharges (R2.1)', () => {

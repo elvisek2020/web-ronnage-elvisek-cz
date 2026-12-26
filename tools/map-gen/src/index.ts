@@ -33,6 +33,7 @@ import {
   type GroundType,
   type PropModel,
 } from '@ronnage/content-schema';
+import { ashCampProps } from './ash-camps';
 import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect } from './canvas';
 import { deckPart } from './decks';
 import { zlibDeflate } from './deflate';
@@ -104,6 +105,7 @@ export type { SouthRoad, SouthSpawnCircle } from './south-types';
 export * from './west-layout';
 export * from './east-layout';
 export { FAME_TOTEMS } from './totems';
+export { ASH_CAMPS, ASH_PAIR_RADIUS_M, SLEEPING_ARCH } from './ash-camps';
 export {
   BORDER_HILLS,
   borderHillAdd,
@@ -144,8 +146,10 @@ export interface GeneratedMap {
   removedValleyProps: number;
   /** Props of the old valley (Lipovec, its bridge and fences) as written. */
   valleyProps: PropSpec[];
-  /** The totems of the hall of fame, the last props of the map (./totems). */
+  /** The totems of the hall of fame (./totems). */
   totems: PropSpec[];
+  /** R2.2: camps of the Popeláři and the arch at Černá Hláska, the last props of the map (./ash-camps). */
+  ashCamps: PropSpec[];
 }
 
 export const DEFAULT_SEED = 20261221;
@@ -291,6 +295,9 @@ export function generateGreenhollow(
   // Last of all, in both canvases of the old land: no other prop, cell or random number depends on them.
   const totems = placeTotems([south.canvas, north], PLAYER_SPAWN);
   props.push(...totems);
+  // R2.2: their cells were closed with the old land, the props come last, so no older one changes its number.
+  const ashCamps = ashCampProps();
+  props.push(...ashCamps);
 
   const map = buildTiledMap(south.canvas, props, seed);
   // One space per level: the props are most of the text (docs/maps.md, size of the file).
@@ -305,6 +312,7 @@ export function generateGreenhollow(
     removedValleyProps,
     valleyProps,
     totems,
+    ashCamps,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
       { path: TERRAIN_IMAGE, contents: terrainTilesetImage() },

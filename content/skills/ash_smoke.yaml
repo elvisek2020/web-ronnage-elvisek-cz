@@ -1,0 +1,16 @@
+# R2.2: mob.ash_smoker, a gold cast that teaches the interrupt. Slower blows, never slower steps. Numbers: docs/milestones/R2.md §14.2.
+id: skill.ash_smoke
+name_key: skill.ash_smoke.name
+desc_key: skill.ash_smoke.desc
+icon: smoke
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 10
+cast_time_s: 2.5
+range_m: 10
+target: enemy
+interruptible: true
+effects:
+  - { kind: dot, school: magic, power: 14, scaling: 0.5, ticks: 3, interval_s: 2 }
+  - { kind: debuff, modifiers: [{ stat: atk_speed, factor: 0.85 }], duration_s: 6 }

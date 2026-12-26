@@ -87,6 +87,8 @@ export interface DialogueWindowOptions {
   /** A question, the shop or the chests were picked (option id of the node); false = not sent, an answer is still out. */
   choose: (optionId: string) => boolean;
   close: () => void;
+  /** R2.2: the greeting comes on the leaf only now, because a page of the extension stood in front of it. */
+  greeted?: (textKey: string) => void;
   /** False while the player writes a text elsewhere (chat): the window leaves the focus there. */
   mayFocus: () => boolean;
   /** M4.16: this key is bound to „Promluvit / sebrat / použít“: it answers like `Enter`. */
@@ -99,6 +101,8 @@ export interface DialogueWindowOptions {
 
 export interface DialogueWindow {
   readonly element: HTMLElement;
+  /** R2.2: nobody has seen the greeting yet, the page of a quest stands (or comes at once) in front of it. */
+  readonly greetingWaits: boolean;
   /** Shows a node. The same one again (something changed) leaves the tab, the light and an open page. */
   show(dialogue: NpcDialogueMessage, takeFocus: boolean): void;
   key(event: KeyboardEvent): KeyUse;
@@ -184,6 +188,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
    */
   let asked: { id: string; question: string; wanted: boolean; door: string | null } | null = null;
   let page: { keys: (event: KeyboardEvent) => boolean } | null = null;
+  let greetingWaits = false;
   let shownAtMs = 0;
   let leafText = '';
   let model = '';
@@ -390,8 +395,13 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
 
   /** From a page or an answer back to the greeting. */
   function toStart(words?: string): void {
-    if (page || said.question !== null || words !== undefined) say(words ?? greetingAgain());
+    const unseen = greetingWaits && page !== null && words === undefined;
+    if (unseen) say(t(start.textKey));
+    else if (page || said.question !== null || words !== undefined) say(words ?? greetingAgain());
     dropPage();
+    if (!unseen) return;
+    greetingWaits = false;
+    options.greeted?.(start.textKey);
   }
 
   /** The chosen tab stays one also when its last quest is gone. */
@@ -462,6 +472,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
       light(leadingRow(view.ask));
     } else if (!question && dialogue.node !== before) {
       start = dialogue;
+      greetingWaits = extension.speaksFirst?.(person.id) === true;
       say(t(dialogue.textKey));
       dropPage();
       tab = openingTab(talkView(dialogue, extension.rows(person.id), options.heard));
@@ -513,6 +524,9 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
 
   return {
     element: root,
+    get greetingWaits() {
+      return greetingWaits;
+    },
     destroy: () => detach?.(),
     show,
     escape() {

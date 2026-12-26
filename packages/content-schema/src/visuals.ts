@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { AppearanceId, AssetId } from './appearance';
-import { ClassId, HexColor, NonNegative, Positive, Probability, Vec2 } from './common';
+import { ClassId, HexColor, NonNegative, Positive, Probability, SkillId, Vec2 } from './common';
 import { AtmosphereSchema } from './atmosphere';
 import { GROUND_TYPES, PROP_MODELS } from './maps';
 import { NPC_IDLES, NpcLookSchema } from './npcs';
@@ -184,6 +184,41 @@ export const FigureRulesSchema = z.strictObject({
 });
 export type FigureRules = z.output<typeof FigureRulesSchema>;
 
+/**
+ * R2.2 (docs/milestones/R2.md §14.3): what a creature that is a person plays beyond the clips of the players. Every clip is optional: a
+ * missing one, or a file that does not load, leaves the clip of its class.
+ */
+export const PeopleVisualsSchema = z.strictObject({
+  /** Gear asset in the right hand → its blow, for what a player's swing does not fit. */
+  attacks: z.record(AssetId, ClipRefSchema).default({}),
+  /** It goes into this pose while it casts and stays there. */
+  cast: ClipRefSchema.optional(),
+  /** `cast` = another pose for this skill, `strike` = the moment it works, instead of the plain blow. */
+  skills: z
+    .record(
+      SkillId,
+      z.strictObject({ cast: ClipRefSchema.optional(), strike: ClipRefSchema.optional() }),
+    )
+    .default({}),
+  /** `defeat: flee`: tears the scarf off, runs a few steps and is gone in smoke. Shorter than `balance.spawn.corpse_s`. */
+  flight: z.strictObject({
+    tear: ClipRefSchema.optional(),
+    /** A loop. */
+    run: ClipRefSchema.optional(),
+    /** Stands and tears for this long (s), the scarf flies off at `scarf_s`. */
+    tear_s: NonNegative,
+    scarf_s: NonNegative,
+    run_s: Positive,
+    speed_mps: Positive,
+    /** The smoke bursts so long before the end of the run (s), and the figure fades in it for that long. */
+    smoke_s: NonNegative,
+    /** The scarf that was left lies this long, `fade_s` of it fading (s). */
+    scarf_lies_s: Positive,
+    fade_s: Positive,
+  }),
+});
+export type PeopleVisuals = z.output<typeof PeopleVisualsSchema>;
+
 export const CharacterVisualsSchema = z.strictObject({
   /** Logical clip -> clip in an `animations` asset (all on the shared humanoid skeleton). */
   animations: z.strictObject({
@@ -208,6 +243,8 @@ export const CharacterVisualsSchema = z.strictObject({
   animation_overrides: z
     .record(ClassId, z.partialRecord(z.enum(CHARACTER_CLIPS), ClipRefSchema))
     .optional(),
+  /** R2.2: absent = creatures that are people have the clips of their class, and nobody flees. */
+  people: PeopleVisualsSchema.optional(),
 });
 export type CharacterVisuals = z.output<typeof CharacterVisualsSchema>;
 

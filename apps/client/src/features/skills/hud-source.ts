@@ -3,6 +3,8 @@ import { breaksCasts, type CastsView } from '../../fights/casts';
 import type { ShieldView } from '../../fights/shield';
 import type { WorldContext } from '../../host/context';
 import type { Bag, QuestCasting } from '../../host/tokens';
+import { renderCatalog } from '../../render/assets/catalog';
+import { fleesWhenBeaten } from '../../render/figures/mob-person';
 import {
   effectRowModel,
   type ActiveEffect,
@@ -11,6 +13,7 @@ import {
 } from '../../skills/skill-state';
 import type { SkillHudSource } from '../../ui/combat-hud';
 import { ITEM_COOLDOWN_KEY } from '../../ui/hotbar-item-slot';
+import { skillOf } from '../../skills/catalog';
 import { FIGHTS } from '../fights/public';
 
 /** The skill cooldowns and the shared one of the things under `ITEM_COOLDOWN_KEY` (M4.10). */
@@ -21,6 +24,7 @@ const withItems = (
   item ? { ...cooldowns, [ITEM_COOLDOWN_KEY]: item } : cooldowns;
 
 const NONE: readonly string[] = [];
+const ASKS_NOTHING = { calls: NONE, waits: NONE };
 
 /** R2.1: the shield is one of the own effects, one icon for a skill that also does something else. */
 export function withShield(
@@ -59,16 +63,54 @@ export function createHudSource(
     if (!all || id === null || all.of(id, nowMs)?.interruptible !== true) return NONE;
     return (state.known ?? []).filter((skillId) => breaksCasts(state.catalog, skillId));
   };
+  /**
+   * R2.2: the known skills that ask something of the target (`only_if`, a run that needs room): which of them it is ready for now,
+   * and which not yet. Weak = by the state, so a moment later than the server knows.
+   */
+  const asked = (nowMs: number): { calls: readonly string[]; waits: readonly string[] } => {
+    const known = (state.known ?? []).flatMap((skillId) => {
+      const entry = skillOf(state.catalog, skillId);
+      const run = entry?.effects.find((effect) => effect.kind === 'dash');
+      return entry && (entry.onlyIf || run) ? [{ skillId, onlyIf: entry.onlyIf, run }] : [];
+    });
+    if (known.length === 0) return ASKS_NOTHING;
+    const id = target();
+    const mob = id === null ? null : around.mob(id);
+    if (!mob || mob.dead) return ASKS_NOTHING;
+    const [calls, waits]: [string[], string[]] = [[], []];
+    for (const { skillId, onlyIf, run } of known) {
+      if (onlyIf) {
+        // The state rounds up (`hpPercent`): 34.1 % is told as 35.
+        const weak = mob.hpPct <= onlyIf.hpBelow * 100;
+        const staggers =
+          onlyIf.orStaggered && state.effectsOf(id, nowMs).some(({ stagger }) => stagger === true);
+        (weak || staggers ? calls : waits).push(skillId);
+      } else if (run?.kind === 'dash') {
+        const own = me.pose();
+        if (own && Math.hypot(mob.x - own.x, mob.z - own.z) < run.minM) waits.push(skillId);
+      }
+    }
+    return { calls, waits };
+  };
   return {
     shield: () => find(FIGHTS)?.shield().points ?? 0,
     dodge: () => find(FIGHTS)?.dodge() === true,
-    timers: (nowMs) => ({
-      cooldowns: withItems(state.cooldownsAt(nowMs), bag.cooldown.at(nowMs)),
-      gcd: state.gcdAt(nowMs),
-      casting: state.castAt(nowMs)?.skillId ?? null,
-      approaching: state.approach?.skillId ?? null, // M4.16
-      calls: calls(nowMs),
-    }),
+    targetFled() {
+      const id = target();
+      const mob = id === null ? null : around.mob(id);
+      return mob?.dead === true && fleesWhenBeaten(renderCatalog(), mob.templateId);
+    },
+    timers(nowMs) {
+      const { calls: ready, waits } = asked(nowMs);
+      return {
+        cooldowns: withItems(state.cooldownsAt(nowMs), bag.cooldown.at(nowMs)),
+        gcd: state.gcdAt(nowMs),
+        casting: state.castAt(nowMs)?.skillId ?? null,
+        approaching: state.approach?.skillId ?? null, // M4.16
+        calls: ready.length > 0 ? [...calls(nowMs), ...ready] : calls(nowMs),
+        waits,
+      };
+    },
     ownCast(nowMs) {
       const cast = state.castBarAt(nowMs);
       const { approach } = state;

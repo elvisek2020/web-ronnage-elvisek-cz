@@ -36,7 +36,12 @@ beforeAll(async () => {
  * The M6.2 normal templates of the duel (bible §9.2; the elite `ash_foreman` has its own duel with
  * skills in foreman.test.ts (M6.1), the valley boss `ancient_stoneshell` predates M6.2).
  */
-const DUEL_EXCLUDED = new Set(['mob.ash_foreman', 'mob.ancient_stoneshell']);
+const DUEL_EXCLUDED = new Set([
+  'mob.ash_foreman',
+  'mob.ancient_stoneshell',
+  // R2.2: an elite too, camps.test.ts has his fight.
+  'mob.ash_master',
+]);
 
 /** Normal templates of the M6.2 levels. */
 function normalMobs(): MobTemplate[] {

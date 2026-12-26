@@ -1,0 +1,514 @@
+late-skills: a run and a blow refused in words, then done; help for whoever is near; a spark that jumps; a blink everybody near hears of
+
+=== Alfa joins
+db moderation.joinProfile "<account of Alfa>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Alfa>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Alfa>" "<Alfa>"
+db characters.findOwned -> {accountId: "<account of Alfa>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0, hp: 100, id: "<Alfa>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Alfa…
+db inventory.load "<Alfa>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_…
+db hotbars.load "<Alfa>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Alfa>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Alfa>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+db events.openRuns "zone.test_meadow"
+db events.openRuns -> []
+cmd events.set_xp_boost - {factor: 1, source: null}
+Alfa.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Alfa>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Alfa", position: {heading: 0, x: 20, z: 60}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+state + zone {characterCount: 0, playerCount: 0}
+
+=== Beta joins
+db moderation.joinProfile "<account of Beta>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Beta>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Beta>" "<Beta>"
+db characters.findOwned -> {accountId: "<account of Beta>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Beta>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Be…
+db inventory.load "<Beta>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_…
+db hotbars.load "<Beta>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Beta>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Beta>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Beta.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Beta>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Beta", position: {heading: 0.5, x: 24, z: 60}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+=== Dana joins
+db moderation.joinProfile "<account of Dana>" T+0s
+db moderation.joinProfile -> {accountId: "<account of Dana>", bannedUntil: null, blocks: [], kind: "player", mute: null, role: "player"}
+db characters.findOwned "<account of Dana>" "<Dana>"
+db characters.findOwned -> {accountId: "<account of Dana>", appearance: {}, classId: "class.test_fighter", createdAt: T-1798023600s, heading: 0.5, hp: 100, id: "<Dana>", karma: 0, lastPlayedAt: null, level: 1, mp: 50, name: "Da…
+db inventory.load "<Dana>" [{itemId: "item.test_club", op: "create", qty: 1, slot: "equip:right_hand"}, {itemId: "item.test_buckler", op: "create", qty: 1, slot: "equip:left_hand"}, {itemId: "item.test_draught", op: "create", qty: 1, slot: "bag:0"}, {itemId: "item.test_axe", op: "create", qty: 1, slot: "bag:1"}]
+db inventory.load -> {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.tes…
+db hotbars.load "<Dana>"
+db hotbars.load -> {offered: 5, rows: []}
+db discoveries.load "<Dana>" "zone.test_meadow"
+db discoveries.load -> []
+db quests.load "<Dana>" {contractsSince: "2026-12-22"}
+db quests.load -> {active: [], contractsDone: [], done: [], unpaid: []}
+Dana.1 < welcome {playerSpeedMps: 5, protocolVersion: 11, runFactor: 1.4, serverVersion: "-", tickRateHz: 10, zone: {depth: 100, id: "zone.test_meadow", nameKey: "zone.test_meadow.name", spawnX: 50, spawnZ: 50, width: 100}}
+cmd presence.spawn - {characterId: "<Dana>", classId: "class.test_fighter", inventory: {currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}, name: "Dana", position: {heading: 0.5, x: 90, z: 60}, progress: {level: 1, sp: 0, xp: 0}, vitals: {hp: 100, mp: 50}, zoneId: "zone.test_meadow"}
+
+--- step 1
+cmd discovery.restore - {entity: 5, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 5, unpaid: []}
+Alfa.1 < self {entityId: 5}
+Alfa.1 < chat_status {mutedUntil: null, role: "player"}
+Alfa.1 < block_list {entries: [], max: 100}
+Alfa.1 < system_msg {i18nKey: "system.welcome"}
+Alfa.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Alfa.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 5}
+Alfa.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#1", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#2", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#3", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#4", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 6, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 6, unpaid: []}
+Beta.1 < self {entityId: 6}
+Beta.1 < chat_status {mutedUntil: null, role: "player"}
+Beta.1 < block_list {entries: [], max: 100}
+Beta.1 < system_msg {i18nKey: "system.welcome"}
+Beta.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Beta.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 6}
+Beta.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#5", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#6", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#7", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#8", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd discovery.restore - {entity: 7, landmarks: [], waystones: []}
+cmd quests.restore - {active: [], done: [], doneToday: [], entity: 7, unpaid: []}
+Dana.1 < self {entityId: 7}
+Dana.1 < chat_status {mutedUntil: null, role: "player"}
+Dana.1 < block_list {entries: [], max: 100}
+Dana.1 < system_msg {i18nKey: "system.welcome"}
+Dana.1 < travel_state {castMs: 0, cooldownMs: 0, remainingMs: 0, to: null}
+Dana.1 < hazard_state {hazard: null}
+cmd hazards.shelter - {away: false, entity: 7}
+Dana.1 < inventory {bagSlots: 20, currency: 0, items: [{instanceId: "#9", itemId: "item.test_draught", qty: 1, slot: "bag:0"}, {instanceId: "#10", itemId: "item.test_axe", qty: 1, slot: "bag:1"}, {instanceId: "#11", itemId: "item.test_club", qty: 1, slot: "equip:right_hand"}, {instanceId: "#12", itemId: "item.test_buckler", qty: 1, slot: "equip:left_hand"}], revision: 1}
+cmd (at the start) quests.day_changed {day: "2026-12-23"}
+cmd (at the start) spawn.populate {zoneId: "zone.test_meadow"}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Beta.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Dana.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 50}
+Alfa.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Beta.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Dana.1 < progress {level: 1, sp: 0, xp: 0, xpToNext: 100}
+Dana.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < run_state {locked: false, run: false}
+Beta.1 < run_state {locked: false, run: false}
+Dana.1 < run_state {locked: false, run: false}
+Alfa.1 < sit_state {regenFactor: 3, sitting: false}
+Beta.1 < sit_state {regenFactor: 3, sitting: false}
+Dana.1 < sit_state {regenFactor: 3, sitting: false}
+Alfa.1 < hotbar {slots: [{id: "skill.trace_charge", type: "skill"}, {id: "skill.trace_finisher", type: "skill"}, {id: "skill.trace_oath", type: "skill"}, {id: "skill.trace_chain", type: "skill"}, {id: "skill.trace_step", type: "skill"}]}
+Alfa.1 < skills {known: ["skill.trace_charge", "skill.trace_finisher", "skill.trace_oath", "skill.trace_chain", "skill.trace_step", "skill.trace_choir"]}
+Alfa.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Alfa.1 < effects {entity: 5, list: [], moveFactor: 1}
+Beta.1 < hotbar {slots: [{id: "skill.trace_charge", type: "skill"}, {id: "skill.trace_finisher", type: "skill"}, {id: "skill.trace_oath", type: "skill"}, {id: "skill.trace_chain", type: "skill"}, {id: "skill.trace_step", type: "skill"}]}
+Beta.1 < skills {known: ["skill.trace_charge", "skill.trace_finisher", "skill.trace_oath", "skill.trace_chain", "skill.trace_step", "skill.trace_choir"]}
+Beta.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Beta.1 < effects {entity: 6, list: [], moveFactor: 1}
+Dana.1 < hotbar {slots: [{id: "skill.trace_charge", type: "skill"}, {id: "skill.trace_finisher", type: "skill"}, {id: "skill.trace_oath", type: "skill"}, {id: "skill.trace_chain", type: "skill"}, {id: "skill.trace_step", type: "skill"}]}
+Dana.1 < skills {known: ["skill.trace_charge", "skill.trace_finisher", "skill.trace_oath", "skill.trace_chain", "skill.trace_step", "skill.trace_choir"]}
+Dana.1 < cooldowns {entries: [], gcdMs: 0, gcdTotalMs: 0}
+Dana.1 < effects {entity: 7, list: [], moveFactor: 1}
+state + players 5 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0, hpPct: 100, id: 5, level: 1, moving: false, name: "Alfa", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 20, z: 60.001}
+state + players 6 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 6, level: 1, moving: false, name: "Beta", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 24, z: 60.001}
+state + players 7 {appearance: "body=base", bot: false, castMs: 0, casting: "", classId: "class.test_fighter", dead: false, heading: 0.5, hpPct: 100, id: 7, level: 1, moving: false, name: "Dana", offhand: "item.test_buckler", sitting: false, targetId: 0, weapon: "item.test_club", worn: "", x: 90.001, z: 60.001}
+state + mobs 1 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 5.588, hpPct: 100, id: 1, level: 1, model: "boar", moving: false, nameKey: "mob.trace_dummy.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_dummy", x: 82.001, z: 60.001}
+state + mobs 2 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.363, hpPct: 100, id: 2, level: 1, model: "boar", moving: false, nameKey: "mob.trace_prey.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_prey", x: 50.001, z: 80.001}
+state + mobs 3 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.838, hpPct: 100, id: 3, level: 1, model: "boar", moving: false, nameKey: "mob.trace_post.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_post", x: 20, z: 50.001}
+state + mobs 4 {aggressive: false, castMs: 0, casting: "", color: "#7a5230", dead: false, eventMob: false, heading: 3.764, hpPct: 100, id: 4, level: 1, model: "boar", moving: false, nameKey: "mob.trace_post.name", rare: false, scale: 1.25, targetId: 0, templateId: "mob.trace_post", x: 23, z: 50.001}
+state zone {characterCount: 3, playerCount: 3}
+view Alfa.1 +players 5, +players 6, +mobs 2, +mobs 3, +mobs 4
+view Beta.1 +players 5, +players 6, +mobs 2, +mobs 3, +mobs 4
+view Dana.1 +players 7, +mobs 1, +mobs 2
+
+--- step 2
+Alfa.1 < discoveries {landmarks: [], waystones: ["home"]}
+Beta.1 < discoveries {landmarks: [], waystones: ["home"]}
+Dana.1 < discoveries {landmarks: [], waystones: ["home"]}
+Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Beta.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+Dana.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
+
+=== Alfa.1 > skill_use {seq: 1, skillId: "skill.trace_finisher", targetId: 3}
+cmd skills.use 5 {seq: 1, skillId: "skill.trace_finisher", targetId: 3}
+
+--- step 4
+cmd refused skills.use: not_yet
+Alfa.1 < skill_rejected {i18nKey: "error.skill_not_yet", reason: "not_yet", seq: 1, skillId: "skill.trace_finisher"}
+
+=== Alfa.1 > steer {angle: 32768, seq: 2}
+cmd movement.steer 5 {angle: 32768, seq: 2}
+
+--- step 6
+Alfa.1 < steer_ack {active: true, seq: 2, steps: 1, tick: 6, x: 20, z: 59.5}
+state players 5 {heading: 3.142, moving: true, z: 59.501}
+
+--- step 7
+state players 5 {z: 59.001}
+
+=== Alfa.1 > skill_use {seq: 3, skillId: "skill.trace_charge", targetId: 3}
+cmd skills.use 5 {seq: 3, skillId: "skill.trace_charge", targetId: 3}
+
+--- step 8
+Alfa.1 < skill_approach {approach: {seq: 3, skillId: "skill.trace_charge", targetId: 3}}
+Alfa.1 < path {points: [20, 59, 20, 51.6], seq: 3, speed: 18, tick: 8}
+Alfa.1 < skill_approach {approach: null}
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 45}
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < cooldowns {entries: [{remainingMs: 4000, skillId: "skill.trace_charge", totalMs: 4000}], gcdMs: 1000, gcdTotalMs: 1000}
+Alfa.1 < steer_ack {active: false, ended: "superseded", seq: 2, steps: 2, tick: 8, x: 20, z: 57.2}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 20, dst: 3, killed: false, miss: false, skill: "skill.trace_charge", src: 5}], tick: 8}
+Beta.1 < combat_events {events: [{crit: false, dmg: 20, dst: 3, killed: false, miss: false, skill: "skill.trace_charge", src: 5}], tick: 8}
+state players 5 {z: 57.188}
+state mobs 3 {hpPct: 94, moving: true, targetId: 5}
+
+=== Alfa.1 > steer {angle: 30000, seq: 4}
+cmd movement.steer 5 {angle: 30000, seq: 4}
+
+--- step 9
+Alfa.1 < steer_ack {active: false, ended: "superseded", seq: 4, steps: 0, tick: 9, x: 20, z: 55.4}
+state players 5 {z: 55.407}
+state mobs 3 {heading: 0, z: 50.095}
+
+--- step 10
+state players 5 {z: 53.595}
+state mobs 3 {z: 50.188}
+
+--- step 11
+Alfa.1 < vitals {hp: 99, maxHp: 100, maxMp: 50, mp: 45}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 1, dst: 5, killed: false, miss: false, src: 3}], tick: 11}
+Beta.1 < combat_events {events: [{crit: false, dmg: 1, dst: 5, killed: false, miss: false, src: 3}], tick: 11}
+state players 5 {hpPct: 99, z: 51.813}
+state mobs 3 {moving: false, z: 50.313}
+
+--- step 12
+state players 5 {moving: false, z: 51.595}
+
+--- step 31
+state mobs 3 {hpPct: 95}
+
+--- step 32
+state mobs 3 {hpPct: 96}
+
+--- step 33
+state mobs 3 {hpPct: 97}
+
+--- step 34
+state mobs 3 {hpPct: 98}
+
+--- step 35
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 45}
+state players 5 {hpPct: 100}
+state mobs 3 {hpPct: 99}
+
+--- step 36
+state mobs 3 {hpPct: 100}
+
+--- step 41
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 46}
+
+--- step 51
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 47}
+Alfa.1 < run_state {locked: false, run: false}
+
+=== Alfa.1 > skill_use {seq: 5, skillId: "skill.trace_charge", targetId: 3}
+cmd skills.use 5 {seq: 5, skillId: "skill.trace_charge", targetId: 3}
+
+--- step 52
+cmd refused skills.use: too_close
+Alfa.1 < skill_rejected {i18nKey: "error.skill_too_close", reason: "too_close", seq: 5, skillId: "skill.trace_charge"}
+
+=== Alfa.1 > skill_use {seq: 6, skillId: "skill.trace_chain", targetId: 4}
+cmd skills.use 5 {seq: 6, skillId: "skill.trace_chain", targetId: 4}
+
+--- step 53
+Alfa.1 < run_state {locked: true, run: false}
+Alfa.1 < cooldowns {entries: [{remainingMs: 4000, skillId: "skill.trace_chain", totalMs: 4000}], gcdMs: 1000, gcdTotalMs: 1000}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 20, dst: 4, killed: false, miss: false, skill: "skill.trace_chain", src: 5}, {crit: false, dmg: 14, dst: 3, killed: false, miss: false, skill: "skill.trace_chain", src: 5}], tick: 53}
+Beta.1 < combat_events {events: [{crit: false, dmg: 20, dst: 4, killed: false, miss: false, skill: "skill.trace_chain", src: 5}, {crit: false, dmg: 14, dst: 3, killed: false, miss: false, skill: "skill.trace_chain", src: 5}], tick: 53}
+state players 5 {heading: 2.061}
+state mobs 3 {hpPct: 96}
+state mobs 4 {hpPct: 94, moving: true, targetId: 5}
+
+--- step 54
+state mobs 4 {heading: 5.202, x: 22.907, z: 50.032}
+
+--- step 55
+state mobs 4 {x: 22.813, z: 50.095}
+
+--- step 56
+state mobs 4 {x: 22.75, z: 50.126}
+
+--- step 57
+state mobs 4 {x: 22.657, z: 50.188}
+
+--- step 58
+state mobs 4 {x: 22.563, z: 50.251}
+
+--- step 59
+state mobs 4 {x: 22.469, z: 50.282}
+
+--- step 60
+state mobs 4 {x: 22.375, z: 50.345}
+
+--- step 61
+Alfa.1 < vitals {hp: 99, maxHp: 100, maxMp: 50, mp: 47}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 1, dst: 5, killed: false, miss: false, src: 3}], tick: 61}
+Beta.1 < combat_events {events: [{crit: false, dmg: 1, dst: 5, killed: false, miss: false, src: 3}], tick: 61}
+state players 5 {hpPct: 99}
+state mobs 4 {x: 22.282, z: 50.376}
+
+--- step 62
+state mobs 4 {x: 22.219, z: 50.438}
+
+--- step 63
+state mobs 4 {x: 22.125, z: 50.47}
+
+--- step 64
+state mobs 4 {x: 22.032, z: 50.532}
+
+=== Alfa.1 > skill_use {seq: 7, skillId: "skill.trace_finisher", targetId: 3}
+cmd skills.use 5 {seq: 7, skillId: "skill.trace_finisher", targetId: 3}
+
+--- step 65
+Alfa.1 < vitals {hp: 99, maxHp: 100, maxMp: 50, mp: 42}
+Alfa.1 < cooldowns {entries: [{remainingMs: 2800, skillId: "skill.trace_chain", totalMs: 4000}, {remainingMs: 4000, skillId: "skill.trace_finisher", totalMs: 4000}], gcdMs: 1000, gcdTotalMs: 1000}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 30, dst: 3, killed: false, miss: false, skill: "skill.trace_finisher", src: 5}], tick: 65}
+Beta.1 < combat_events {events: [{crit: false, dmg: 30, dst: 3, killed: false, miss: false, skill: "skill.trace_finisher", src: 5}], tick: 65}
+state players 5 {heading: 3.142}
+state mobs 3 {hpPct: 86}
+state mobs 4 {x: 21.938, z: 50.563}
+
+--- step 66
+state mobs 4 {x: 21.844, z: 50.626}
+
+--- step 67
+Alfa.1 < vitals {hp: 98, maxHp: 100, maxMp: 50, mp: 42}
+Alfa.1 < combat_events {events: [{crit: false, dmg: 1, dst: 5, killed: false, miss: false, src: 4}], tick: 67}
+Beta.1 < combat_events {events: [{crit: false, dmg: 1, dst: 5, killed: false, miss: false, src: 4}], tick: 67}
+state players 5 {hpPct: 98}
+state mobs 4 {moving: false, x: 21.75, z: 50.657}
+
+=== Alfa.1 > target {entityId: 3}
+cmd combat.target 5 {entityId: 3}
+
+=== Alfa.1 > skill_use {skillId: "skill.trace_step"}
+cmd skills.use 5 {skillId: "skill.trace_step"}
+
+--- step 77
+Alfa.1 < blinked {entity: 5, from: {x: 20, z: 51.6}, skillId: "skill.trace_step", to: {x: 20, z: 59.6}}
+Beta.1 < blinked {entity: 5, from: {x: 20, z: 51.6}, skillId: "skill.trace_step", to: {x: 20, z: 59.6}}
+Alfa.1 < cooldowns {entries: [{remainingMs: 1600, skillId: "skill.trace_chain", totalMs: 4000}, {remainingMs: 2800, skillId: "skill.trace_finisher", totalMs: 4000}, {remainingMs: 4000, skillId: "skill.trace_step", totalMs: 4000}], gcdMs: 1000, gcdTotalMs: 1000}
+Alfa.1 < effects {entity: 3, list: []}
+state players 5 {targetId: 3, z: 59.595}
+state mobs 3 {moving: true}
+state mobs 4 {moving: true}
+
+--- step 78
+state mobs 3 {z: 50.407}
+state mobs 4 {heading: 6.088, z: 50.751}
+
+--- step 79
+state mobs 3 {z: 50.501}
+state mobs 4 {x: 21.719, z: 50.845}
+
+--- step 80
+state mobs 3 {z: 50.595}
+state mobs 4 {z: 50.938}
+
+--- step 81
+state mobs 3 {z: 50.688}
+state mobs 4 {x: 21.688, z: 51.063}
+
+--- step 82
+state mobs 3 {z: 50.813}
+state mobs 4 {x: 21.657, z: 51.157}
+
+--- step 83
+state mobs 3 {z: 50.907}
+state mobs 4 {z: 51.251}
+
+--- step 84
+state mobs 3 {z: 51.001}
+state mobs 4 {x: 21.625, z: 51.345}
+
+--- step 85
+state mobs 3 {hpPct: 87, z: 51.095}
+state mobs 4 {z: 51.438}
+
+--- step 86
+state mobs 3 {hpPct: 88, z: 51.188}
+state mobs 4 {x: 21.594, z: 51.532}
+
+--- step 87
+state mobs 3 {hpPct: 89, z: 51.313}
+state mobs 4 {hpPct: 95, x: 21.563, z: 51.626}
+
+--- step 88
+state mobs 3 {hpPct: 90, z: 51.407}
+state mobs 4 {hpPct: 96, z: 51.751}
+
+=== Alfa.1 > skill_use {skillId: "skill.trace_oath"}
+cmd skills.use 5 {skillId: "skill.trace_oath"}
+
+--- step 89
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 24, pdef: 13}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 24, pdef: 13}
+Alfa.1 < cooldowns {entries: [{remainingMs: 400, skillId: "skill.trace_chain", totalMs: 4000}, {remainingMs: 1600, skillId: "skill.trace_finisher", totalMs: 4000}, {remainingMs: 20000, skillId: "skill.trace_oath", totalMs: 20000}, {remainingMs: 2800, skillId: "skill.trace_step", totalMs: 4000}], gcdMs: 1000, gcdTotalMs: 1000}
+Alfa.1 < effects {entity: 5, list: [{kind: "buff", remainingMs: 2000, skillId: "skill.trace_oath", totalMs: 2000}, {kind: "hot", remainingMs: 2000, skillId: "skill.trace_oath", totalMs: 2000}], moveFactor: 1}
+Beta.1 < effects {entity: 6, list: [{kind: "buff", remainingMs: 2000, skillId: "skill.trace_oath", totalMs: 2000}, {kind: "hot", remainingMs: 2000, skillId: "skill.trace_oath", totalMs: 2000}], moveFactor: 1}
+state mobs 3 {hpPct: 91, z: 51.501}
+state mobs 4 {hpPct: 97, x: 21.532, z: 51.845}
+
+--- step 90
+state mobs 3 {hpPct: 92, z: 51.595}
+state mobs 4 {hpPct: 98, x: 21.5, z: 51.938}
+
+--- step 91
+Alfa.1 < vitals {hp: 99, maxHp: 100, maxMp: 50, mp: 42}
+state players 5 {hpPct: 99}
+state mobs 3 {hpPct: 93, z: 51.688}
+state mobs 4 {hpPct: 99, z: 52.032}
+
+--- step 92
+state mobs 3 {hpPct: 94, z: 51.813}
+state mobs 4 {hpPct: 100, x: 21.469, z: 52.126}
+
+--- step 93
+state mobs 3 {hpPct: 95, z: 51.907}
+state mobs 4 {z: 52.22}
+
+--- step 94
+state mobs 3 {hpPct: 96, z: 52.001}
+state mobs 4 {x: 21.438, z: 52.313}
+
+--- step 95
+Alfa.1 < vitals {hp: 99, maxHp: 100, maxMp: 50, mp: 43}
+state mobs 3 {hpPct: 97, z: 52.095}
+state mobs 4 {x: 21.407, z: 52.438}
+
+--- step 96
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 43}
+state players 5 {hpPct: 100}
+state mobs 3 {hpPct: 98, z: 52.188}
+state mobs 4 {z: 52.532}
+
+--- step 97
+state mobs 3 {hpPct: 99, z: 52.313}
+state mobs 4 {x: 21.375, z: 52.626}
+
+--- step 98
+state mobs 3 {hpPct: 100, z: 52.407}
+state mobs 4 {x: 21.344, z: 52.72}
+
+--- step 99
+state mobs 3 {z: 52.501}
+state mobs 4 {z: 52.813}
+
+--- step 100
+state mobs 3 {z: 52.595}
+state mobs 4 {x: 21.313, z: 52.907}
+
+--- step 101
+state mobs 3 {z: 52.688}
+state mobs 4 {z: 53.001}
+
+--- step 102
+state mobs 3 {z: 52.813}
+state mobs 4 {x: 21.282, z: 53.126}
+
+--- step 103
+state mobs 3 {z: 52.907}
+state mobs 4 {x: 21.25, z: 53.22}
+
+--- step 104
+state mobs 3 {z: 53.001}
+state mobs 4 {z: 53.313}
+
+--- step 105
+Alfa.1 < vitals {hp: 100, maxHp: 100, maxMp: 50, mp: 44}
+state mobs 3 {z: 53.095}
+state mobs 4 {x: 21.219, z: 53.407}
+
+--- step 106
+state mobs 3 {z: 53.188}
+state mobs 4 {x: 21.188, z: 53.501}
+
+--- step 107
+Alfa.1 < run_state {locked: false, run: false}
+state mobs 3 {z: 53.313}
+state mobs 4 {z: 53.595}
+
+--- step 108
+state mobs 3 {z: 53.407}
+state mobs 4 {x: 21.157, z: 53.688}
+
+--- step 109
+Alfa.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Beta.1 < stats {atkSpeed: 1, attackRange: 2, attributes: {con: 10, dex: 10, int: 10, str: 10, will: 10, wis: 10}, critChance: 0, level: 1, matk: 0, maxHp: 100, maxMp: 50, mdef: 0, patk: 19, pdef: 13}
+Alfa.1 < effects {entity: 5, list: [], moveFactor: 1}
+Beta.1 < effects {entity: 6, list: [], moveFactor: 1}
+state mobs 3 {z: 53.501}
+state mobs 4 {z: 53.813}
+
+--- step 110
+state mobs 3 {z: 53.595}
+state mobs 4 {x: 21.125, z: 53.907}
+
+--- step 111
+state mobs 3 {z: 53.688}
+state mobs 4 {x: 21.094, z: 54.001}
+
+--- step 112
+state mobs 3 {z: 53.813}
+state mobs 4 {z: 54.095}
+
+--- step 113
+state mobs 3 {z: 53.907}
+state mobs 4 {x: 21.063, z: 54.188}
+
+=== stored
+Alfa {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 20, xp: 0, z: 60}
+Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Beta {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 24, xp: 0, z: 60}
+Beta has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+Dana {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 90, xp: 0, z: 60}
+Dana has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
+
+=== counters
+ronnage_ai_tick_duration_ms {zone: "zone.test_meadow"} 113
+ronnage_aoi_cells {zone: "zone.test_meadow"} 3
+ronnage_aoi_events_total {kind: "entered"} 13
+ronnage_bots_mode {mode: "off"} 1
+ronnage_ccu {} 3
+ronnage_combat_events_total {kind: "hit"} 3
+ronnage_effects_applied_total {kind: "buff"} 2
+ronnage_effects_applied_total {kind: "hot"} 2
+ronnage_entities_per_zone {zone: "zone.test_meadow"} 7
+ronnage_event_mobs_alive {zone: "zone.test_meadow"} 0
+ronnage_loot_on_ground {zone: "zone.test_meadow"} 0
+ronnage_mobs_alive {zone: "zone.test_meadow"} 4
+ronnage_mobs_dormant {zone: "zone.test_meadow"} 0
+ronnage_msgs_in_total {} 10
+ronnage_path_search_duration_ms {zone: "zone.test_meadow"} 20
+ronnage_path_search_nodes {zone: "zone.test_meadow"} 21
+ronnage_path_search_tick_ms {zone: "zone.test_meadow"} 113
+ronnage_path_window_cells {zone: "zone.test_meadow"} 20
+ronnage_run_lockouts_total {} 2
+ronnage_skill_approaches_total {end: "used"} 1
+ronnage_skill_uses_total {result: "not_yet", skill: "skill.trace_finisher"} 1
+ronnage_skill_uses_total {result: "ok", skill: "skill.trace_chain"} 1
+ronnage_skill_uses_total {result: "ok", skill: "skill.trace_charge"} 1
+ronnage_skill_uses_total {result: "ok", skill: "skill.trace_finisher"} 1
+ronnage_skill_uses_total {result: "ok", skill: "skill.trace_oath"} 1
+ronnage_skill_uses_total {result: "ok", skill: "skill.trace_step"} 1
+ronnage_skill_uses_total {result: "too_close", skill: "skill.trace_charge"} 1
+ronnage_steer_acks_total {} 3
+ronnage_steer_ended_total {reason: "superseded"} 1
+ronnage_steer_started_total {} 1
+ronnage_tick_duration_ms {zone: "zone.test_meadow"} 113
+ronnage_xp_boost_factor {zone: "zone.test_meadow"} 1
+ronnage_zone_joins_total {result: "ok"} 3

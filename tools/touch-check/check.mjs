@@ -34,6 +34,7 @@ const { values: options } = parseArgs({
     scenes: { type: 'string' },
     'ui-scale': { type: 'string', default: '1' },
     quality: { type: 'string', default: 'low' },
+    safe: { type: 'string', default: '20' },
     mouse: { type: 'boolean', default: false },
     still: { type: 'boolean', default: false },
     fingers: { type: 'boolean', default: false },
@@ -323,12 +324,20 @@ async function enterWorld(page, base, name) {
     `localStorage.setItem('ronnage.settings.v1', ${JSON.stringify(JSON.stringify(settings))})`,
   );
 }
-const inWorld = (page) =>
-  page.until(
+/** What an iPad keeps for itself at the lower edge; `env(safe-area-inset-bottom)` is 0 in this Chrome. */
+const SAFE = `(() => {
+  const style = document.createElement('style');
+  style.textContent = 'html.is-touch { --safe-b: calc(${Number(options.safe)}px / var(--ui-scale, 1)) !important }';
+  document.head.append(style);
+})()`;
+const inWorld = async (page) => {
+  await page.until(
     `globalThis.__ronnageRender?.view?.self?.x > 0 && ${page.probe('[class*="plate"]', '')}`,
     'the world',
     90_000,
   );
+  if (!options.mouse) await page.js(SAFE);
+};
 
 let wrong = 0;
 /** What was said of this size already: the HUD stands under most windows. */

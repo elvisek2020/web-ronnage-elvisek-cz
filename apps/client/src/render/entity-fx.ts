@@ -44,6 +44,8 @@ export class EntityFx {
   /** M4.15: fading in; `fadeInAtMs` is the time of the first frame of the fade. */
   private fadingIn = false;
   private fadeInAtMs: number | null = null;
+  /** R2.2: goes out from then on, for `outS`. */
+  private out: { readonly atMs: number; readonly lastsMs: number } | null = null;
   private readonly originals = new Map<Material, Original>();
   private readonly fade: boolean;
   private readonly motion: boolean;
@@ -94,6 +96,12 @@ export class EntityFx {
     this.setOpacity(0, true);
   }
 
+  /** R2.2: whoever runs off instead of falling goes out from `atMs` on, null = is there again. */
+  vanish(atMs: number | null, lastsS = 0): void {
+    this.out = atMs === null ? null : { atMs, lastsMs: Math.max(lastsS, 0.001) * 1000 };
+    if (atMs === null) this.restoreOpacity();
+  }
+
   lunge(nowMs: number): void {
     this.lungeAtMs = nowMs;
   }
@@ -139,6 +147,9 @@ export class EntityFx {
         this.restoreOpacity();
       } else this.setOpacity(Math.max(share, 0), true);
     }
+
+    if (this.out && nowMs > this.out.atMs && !this.fadingIn)
+      this.setOpacity(Math.max(1 - (nowMs - this.out.atMs) / this.out.lastsMs, 0), true);
 
     if (this.deadAtMs === null) {
       if (this.motion) this.body.rotation.z = 0;

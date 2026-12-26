@@ -335,6 +335,8 @@ export interface CharacterFigureOptions {
   readonly onModelChange?: () => void;
   /** M6.5: a class that strikes holds its weapon up for the viewer (`rules.ready_pose`; lobby, character window). */
   readonly showWeapon?: boolean;
+  /** R2.2: whoever falls fades away like a creature (`defeat: fall`); a player lies there until it gets up. */
+  readonly corpseFades?: boolean;
   /** M4.15: may a late model fade in? No = at once (a figure without a frame loop). Default yes. */
   readonly fade?: () => boolean;
 }
@@ -384,6 +386,8 @@ export class CharacterFigure {
    * drawn: a material nobody uses takes its shader along, and the only person around would compile it again.
    */
   private outgoing: { readonly model: AssembledCharacter; updates: number } | null = null;
+  /** R2.2 (`vanish`). */
+  private vanishing: [atMs: number, lastsS: number] | null = null;
 
   constructor(
     look: CharacterLook,
@@ -395,7 +399,7 @@ export class CharacterFigure {
     this.rules = figureRulesOf(options.catalog);
     this.procedural = buildCharacterModel(proceduralColorsOf(look), options.shadows ?? false);
     this.proceduralFx = new EntityFx(this.procedural.body, this.procedural.materials, {
-      fade: false,
+      fade: options.corpseFades === true,
     });
     this.root.add(this.procedural.root);
     // Only a new figure waits hidden: a body already on screen stays until the next one is in.
@@ -481,6 +485,28 @@ export class CharacterFigure {
     this.proceduralFx.flash(landsMs);
     this.modelFx?.flash(landsMs);
     this.animator?.hit(nowMs);
+  }
+
+  /** R2.2: a clip of its own (`CharacterLook.acts`), once; false = it has none, or no model. */
+  act(name: string, nowMs: number): boolean {
+    return this.animator?.act(`act:${name}`, nowMs) === true;
+  }
+
+  /** R2.2: goes into such a clip and stays there (`loop` = goes round in it) until null. */
+  hold(name: string | null, nowMs: number, loop = false): void {
+    this.animator?.hold(name === null ? null : `act:${name}`, nowMs, loop);
+  }
+
+  /** R2.2: goes out from `atMs` on, null = is there again. */
+  vanish(atMs: number | null, lastsS = 0): void {
+    this.vanishing = atMs === null ? null : [atMs, lastsS];
+    this.proceduralFx.vanish(atMs, lastsS);
+    this.modelFx?.vanish(atMs, lastsS);
+  }
+
+  /** R2.2: what is drawn now, for a thing that hangs on it: the bone of the model, or the procedural body. */
+  carrierOf(bone: string): Object3D {
+    return this.model?.object.getObjectByName(bone) ?? this.procedural.body;
   }
 
   /** M4.8: seated (`PlayerSnapshot.sitting`); the pose blends in over `sit_pose.blend_s`. */
@@ -601,7 +627,11 @@ export class CharacterFigure {
     this.animator = new Animator(model.object, model.clips, animRulesOf(this.rules), {
       deadElapsedS: this.deadElapsedS(),
     });
-    this.modelFx = new EntityFx(model.object, model.materials, { fade: false, motion: false });
+    this.modelFx = new EntityFx(model.object, model.materials, {
+      fade: this.options.corpseFades === true,
+      motion: false,
+    });
+    if (this.vanishing) this.modelFx.vanish(...this.vanishing);
     this.sitPose = new SitPoseApplier(model.object, sitPoseOf(this.rules));
     this.readyPose = this.readyPoseOf(model.object);
     this.modelFx.setDead(this.dead, 0, this.proceduralFx.deadSinceMs);

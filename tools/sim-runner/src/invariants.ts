@@ -938,8 +938,8 @@ function markStill(): Invariant {
         if (first.x !== x || first.z !== z)
           offenders.push(`#${id} moved to (${fmt(x)}, ${fmt(z)})`);
         const mark = world.get(id, GroundMark);
-        // A trap waits by itself, but not without its owner.
-        if (mark?.armsMs !== undefined) {
+        // A trap waits by itself and a mark strikes again by itself (R2.2), but not without the owner.
+        if (mark?.armsMs !== undefined || mark?.pulses) {
           const hasOwner = world.exists(mark.source) && !world.has(mark.source, Dead);
           if (!hasOwner) offenders.push(`#${id} without its owner #${mark.source}`);
         } else if (mark && world.get(mark.source, Casting)?.mark !== id) {

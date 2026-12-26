@@ -295,3 +295,44 @@ describe('run clip time scale (M4.5)', () => {
     expect(r.update(7, false, 3100, 0.016)).toBeNull();
   });
 });
+
+describe('clips of its own (R2.2)', () => {
+  const own = () => machine({ 'act:cast': 0.5, 'act:strike': 0.6, 'act:flee': 0.7 });
+
+  it('plays one once instead of whatever goes on, and nothing a figure does not have', () => {
+    const m = own();
+    m.update(0, false, 0, 0.016);
+    expect(m.act('act:strike', 100)).toBe(true);
+    expect(m.update(0, false, 100, 0.016)).toMatchObject({ clip: 'act:strike', loop: false });
+    m.hit(200);
+    expect(m.update(0, false, 200, 0.016)).toBeNull();
+    expect(m.update(0, false, 701, 0.016)).toMatchObject({ clip: 'idle' });
+    expect(m.act('act:bell', 800)).toBe(false);
+    expect(m.update(0, false, 800, 0.016)).toBeNull();
+  });
+
+  it('stays in a pose until it is let go, a blow comes out of it', () => {
+    const m = own();
+    m.update(0, false, 0, 0.016);
+    m.hold('act:cast');
+    expect(m.update(0, false, 16, 0.016)).toMatchObject({ clip: 'act:cast', loop: false });
+    m.hold('act:cast');
+    expect(run(m, 0, 32, 300)).toBeNull();
+    m.release(5000);
+    expect(m.update(0, false, 5000, 0.016)).toMatchObject({ clip: 'idle' });
+    m.hold('act:cast');
+    m.attack(6000);
+    m.release(6001);
+    expect(m.update(0, false, 6001, 0.016)).toMatchObject({ clip: 'attack' });
+  });
+
+  it('goes round in a loop, and the dead do nothing', () => {
+    const m = own();
+    m.update(0, false, 0, 0.016);
+    m.hold('act:flee', true);
+    expect(m.update(0, false, 16, 0.016)).toMatchObject({ clip: 'act:flee', loop: true });
+    m.update(0, true, 32, 0.016);
+    expect(m.act('act:strike', 48)).toBe(false);
+    expect(m.hold('act:cast')).toBe(false);
+  });
+});

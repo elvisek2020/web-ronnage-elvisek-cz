@@ -149,6 +149,8 @@ export interface BotConfig {
   recall?: (own: Point) => Point | 'wait' | null;
   /** M4.19: rare creatures are for people (`MobState.rare`); the load tool attacks them like any other. */
   leaveRare?: boolean;
+  /** R2.2: templates it never attacks (creatures that are people); undefined = it does not care (the load tool). */
+  leaveMobs?: ReadonlySet<string>;
   /**
    * M4.18 + M4.19: ground that hurts in a zone: this clicking bot walks off it at once and attacks nothing that
    * stands on it, and (R2.1) it leaves marks on the ground; undefined = it does not mind (the load tool).
@@ -277,6 +279,7 @@ export const BOT_SERVER_MESSAGES = {
   ground_mark: 'handled',
   ground_mark_end: 'handled',
   shield_state: 'ignored',
+  blinked: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -716,8 +719,9 @@ export class Bot {
   private mobs(): VisibleMob[] {
     const list: VisibleMob[] = [];
     const hazards = this.stepOff.ground;
-    this.state?.mobs?.forEach(({ id, x, z, dead, rare }) => {
+    this.state?.mobs?.forEach(({ id, templateId, x, z, dead, rare }) => {
       if (rare && this.config.leaveRare === true) return;
+      if (this.config.leaveMobs?.has(templateId)) return;
       if (hazards && hurtsAt(hazards, x, z)) return;
       list.push({ id, x, z, dead });
     });

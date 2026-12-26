@@ -1,0 +1,19 @@
+# R2.2 (docs/milestones/R2.md §14.2): every node carries the same rows (`*hub`), only the spoken text changes.
+id: dialogue.runaway_blanka
+start:
+  - { when: { quest_active: quest.what_they_burn }, node: quest }
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.runaway_blanka.first
+    options: &hub
+      - { id: them, kind: goto, node: them, text_key: npc_text.runaway_blanka.q_them }
+      - { id: scarf, kind: goto, node: scarf, text_key: npc_text.runaway_blanka.q_scarf }
+      - { id: days, kind: goto, node: days, text_key: npc_text.runaway_blanka.q_days }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.runaway_blanka.again, options: *hub }
+  quest: { text_key: npc_text.runaway_blanka.quest, options: *hub }
+  them: { text_key: npc_text.runaway_blanka.a_them, options: *hub }
+  scarf: { text_key: npc_text.runaway_blanka.a_scarf, options: *hub }
+  days: { text_key: npc_text.runaway_blanka.a_days, options: *hub }

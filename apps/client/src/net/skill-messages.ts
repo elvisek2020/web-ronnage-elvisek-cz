@@ -10,6 +10,7 @@ import {
   HOTBAR_REJECT_REASONS,
   HotbarEntrySchema,
   SIT_STAND_FIRST_I18N_KEY,
+  SKILL_NO_RUN_I18N_KEY,
   SKILL_PROTOCOL_LIMITS,
   SKILL_REJECT_REASONS,
   SkillRefSchema,
@@ -92,6 +93,9 @@ export function toSkillApproach(value: unknown): SkillApproachMessage | null {
   return { approach: { skillId, targetId, seq } };
 }
 
+/** Why it is out of range, in words of their own: M4.16 seated („stand up first“), R2.2 no straight way for a run. */
+const OUT_OF_RANGE_KEYS: readonly unknown[] = [SIT_STAND_FIRST_I18N_KEY, SKILL_NO_RUN_I18N_KEY];
+
 /** `skill_rejected`: unknown reasons fall back to `invalid`; the key from the protocol table. */
 export function toSkillRejected(value: unknown): SkillRejectedMessage | null {
   if (!isRecord(value)) return null;
@@ -103,10 +107,9 @@ export function toSkillRejected(value: unknown): SkillRejectedMessage | null {
   const message: SkillRejectedMessage = {
     skillId: isSkillId(skillId) ? skillId : '',
     reason: known,
-    // M4.16: seated and out of range = "stand up first", the only other text a reason may carry.
     i18nKey:
-      known === 'out_of_range' && value.i18nKey === SIT_STAND_FIRST_I18N_KEY
-        ? SIT_STAND_FIRST_I18N_KEY
+      known === 'out_of_range' && OUT_OF_RANGE_KEYS.includes(value.i18nKey)
+        ? (value.i18nKey as string)
         : SKILL_REJECT_REASONS[known].i18nKey,
   };
   if (isSeq(seq)) message.seq = seq;

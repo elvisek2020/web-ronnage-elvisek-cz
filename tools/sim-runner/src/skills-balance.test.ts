@@ -1,5 +1,5 @@
 /**
- * R2.1 (docs/milestones/R2.md §3): what the skills of the levels 10, 12 and 14 do to a fight. Real content, real simulation, real
+ * R2.1, R2.2 (docs/milestones/R2.md §3, §14.1): what the skills of the levels 10 to 20 do to a fight. Real content, real simulation, real
  * places; a careful player in the gear of the level, no draughts, with the five old skills and with all he knows. One
  * creature at a time must stay the same work (the tempo and the income of the game hang on it), several at once may become
  * possible: that is what the skills are for.
@@ -9,8 +9,8 @@ import { checkContent } from '@ronnage/content-build';
 import type { ContentBundle } from '@ronnage/content-schema';
 import { derivePlayerStats, gearBonusOf, shieldAmount } from '@ronnage/shared';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buttonsOf, duel, HANDS } from './duel';
-import { GEAR_TIERS, tierSet, type GearTier } from './economy';
+import { buttonsOf, duel, HANDS, OLD_KIT } from './duel';
+import { BETWEEN_FIGHTS_S, GEAR_TIERS, tierSet, type GearTier } from './economy';
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 const WARDEN = 'class.warden';
@@ -38,7 +38,7 @@ beforeAll(async () => {
 function fights(classId: string, place: Place, count: number) {
   const [level, gear, mobId] = place;
   const mob = content.mobs[mobId]!;
-  const run = (kit: 'old' | 'new') => {
+  const run = (kit?: number) => {
     const all = SEEDS.map((seed) =>
       duel({
         content,
@@ -48,7 +48,7 @@ function fights(classId: string, place: Place, count: number) {
         gear,
         seed,
         count,
-        kit,
+        ...(kit === undefined ? {} : { kit }),
         draughts: 0,
         anySide: true,
         pulled: true,
@@ -63,14 +63,14 @@ function fights(classId: string, place: Place, count: number) {
       mpLeft: mean((d) => d.mpLeft),
     };
   };
-  const [old, now] = [run('old'), run('new')];
+  const [old, now] = [run(OLD_KIT), run()];
   const show = (r: typeof old) =>
     `${(100 * r.won).toFixed(0)} % won, ${r.seconds.toFixed(1)} s, ${(100 * r.hpLeft).toFixed(0)} % HP, ${(100 * r.mpLeft).toFixed(0)} % MP`;
   const line = `${classId} L${level} ${count}x ${mobId}: old ${show(old)} | new ${show(now)}`;
   return { old, now, line };
 }
 
-const LEARNED = { [WARDEN]: [10, 12, 14], [MAGE]: [10, 12, 14] };
+const LEARNED = [10, 12, 14, 16, 18, 20];
 
 it('a careful player presses every skill of the classes from its level on', () => {
   for (const classId of Object.keys(HANDS)) {
@@ -79,9 +79,9 @@ it('a careful player presses every skill of the classes from its level on', () =
     const levels = content.classes[classId]!.skills.slice(5).map(
       (id) => content.skills[id]!.level_required,
     );
-    expect(levels).toEqual(LEARNED[classId as keyof typeof LEARNED]);
+    expect(levels).toEqual(LEARNED);
     expect(at(9)).toHaveLength(5);
-    expect(buttonsOf(content, classId, 20, 'old')).toHaveLength(5);
+    expect(buttonsOf(content, classId, 20, OLD_KIT)).toHaveLength(5);
   }
 });
 
@@ -89,9 +89,26 @@ describe.each([WARDEN, MAGE])('%s', (classId) => {
   it.each(PLACES)('level %i in %s against one %s: the same work as before', (...place) => {
     const { old, now, line } = fights(classId, place, 1);
     expect(now.won, line).toBe(1);
-    expect(now.seconds / old.seconds, line).toBeGreaterThan(0.8);
+    // 0.8 before R2.2: the finisher ends the fight of a warden of level 18 a swing or two sooner (9.0 s, now 6.9 s), as designed.
+    // What it brings in an hour is the next test.
+    expect(now.seconds / old.seconds, line).toBeGreaterThan(0.72);
     expect(now.seconds / old.seconds, line).toBeLessThan(1.1);
     expect(now.hpLeft, line).toBeGreaterThan(old.hpLeft - 0.08);
+  });
+
+  it('an hour of hunting one by one brings hardly more than with the five old skills', () => {
+    const { regen } = content.balance;
+    // Fight, walk and pick up, sit until the lost health is back (as `goldPerHour` of ./economy).
+    const cycleS = ({ seconds, hpLeft }: { seconds: number; hpLeft: number }) =>
+      seconds + BETWEEN_FIGHTS_S + (1 - hpLeft) / (regen.player_hp_pct_per_s * regen.sit_factor);
+    const more = PLACES.map((place) => {
+      const { old, now, line } = fights(classId, place, 1);
+      const gain = cycleS(old) / cycleS(now) - 1;
+      // Measured over 240 other seeds: a mage of 18 gains 15 %, a warden of 18 14 %, nobody else more than 8 %.
+      expect(gain, line).toBeLessThan(0.18);
+      return gain;
+    });
+    expect(more.reduce((sum, gain) => sum + gain, 0) / more.length).toBeLessThan(0.08);
   });
 
   // The mage never stood against three, and at level 10 there is nothing for a group yet.
@@ -100,9 +117,20 @@ describe.each([WARDEN, MAGE])('%s', (classId) => {
     const { old, now, line } = fights(classId, place, count);
     expect(now.won, line).toBeGreaterThanOrEqual(Math.max(0.9, old.won - 0.04));
     expect(now.hpLeft, line).toBeGreaterThan(old.hpLeft - 0.05);
-    // No walkover either.
-    expect(now.seconds / old.seconds, line).toBeGreaterThan(0.7);
+    // No walkover either. At level 20 the mage has his big moment, once in a minute and a half (62 s, now 36 s against two).
+    const isBigMoment = classId === MAGE && place[0] === 20;
+    expect(now.seconds / old.seconds, line).toBeGreaterThan(isBigMoment ? 0.5 : 0.7);
   });
+});
+
+it('three at once: a wall for the mage until the stones of level 20 sing around him', () => {
+  const [at16, at18, at20] = PLACES.slice(3).map((place) => fights(MAGE, place, 3));
+  expect(at16!.now.won, at16!.line).toBeLessThan(0.6);
+  expect(at18!.now.won, at18!.line).toBeLessThan(0.2);
+  expect(at20!.old.won, at20!.line).toBeLessThan(0.2);
+  expect(at20!.now.won, at20!.line).toBeGreaterThan(0.85);
+  // It costs him nearly all he has.
+  expect(at20!.now.mpLeft, at20!.line).toBeLessThan(0.35);
 });
 
 it('a shield is worth a fifth of the health of a warden and two fifths of that of a mage', () => {

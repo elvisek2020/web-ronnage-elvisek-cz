@@ -192,6 +192,8 @@
     ),
     1px
   );
+  /* How far the left column stands over its floor. */
+  --left-lift: calc(var(--cluster-lift, 0px) + var(--perf-h, 0px));
   --chat-under-target: 0px;
   --chat-under-banner: 0px;
   --chat-h: max(
@@ -199,7 +201,7 @@
     min(
       var(--chat-h-max),
       calc(
-        var(--hud-height) - var(--left-floor) - var(--cluster-lift, 0px) - var(--perf-h, 0px) -
+        var(--hud-height) - var(--left-floor) - var(--left-lift) -
           max(var(--chat-under-target), var(--chat-under-banner))
       )
     )
@@ -519,6 +521,9 @@
 html.is-touch .screen--world {
   --topleft-bottom: 194px;
   --chat-h-max: calc(480px - 270 * var(--touch-small));
+  /* 0px, or how far an open chat stands over its floor (chat/chat.css). */
+  --chat-lift: 0px;
+  --left-lift: calc(var(--cluster-lift) + max(var(--perf-h, 0px), var(--chat-lift)));
 }
 
 html.is-touch .screen--world[data-status-box='off'] {
@@ -553,8 +558,60 @@ html.is-touch:not(.has-keys) .hud-menu__key {
   display: none;
 }
 
+/* Two by two beside the switch, each a button of its own (styles/gauges.css `--menu-block`). Where they end near the edge
+   they stand over the corner of iPadOS (48 px). */
+html.is-touch .hud-menu:not(.basics) {
+  display: grid;
+  grid-template-columns: repeat(2, var(--menu-w));
+  gap: var(--menu-air);
+  height: auto;
+  --corner: calc(48px / var(--ui-scale, 1));
+  /* From their end to the edge: `left` of `.combat-hud` read from the other side. */
+  --menu-free: max(
+    var(--cluster-air),
+    min(
+      calc(var(--hud-width) / 2 - var(--cluster-right)),
+      calc(var(--hud-width) - var(--cluster-edge) - var(--bar-width) - var(--menu-block))
+    )
+  );
+  margin-bottom: clamp(
+    0px,
+    var(--corner) - var(--safe-b, 0px) - var(--cluster-floor) - var(--cluster-stacked) * 8,
+    max(0px, (var(--corner) - var(--menu-free)) * 1000)
+  );
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html.is-touch .hud-menu:not(.basics) > .hud-menu__button {
+  width: var(--menu-w);
+  border-color: rgb(217 180 90 / 60%);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 70%),
+    0 3px 9px rgb(0 0 0 / 50%);
+}
+
+html.is-touch .hud-menu:not(.basics) .hud-menu__icon {
+  width: 28px;
+  height: 28px;
+  translate: none;
+}
+
+html.is-touch .hud-menu__button--character:has(> .hud-menu__fill:not([hidden])) .hud-menu__icon {
+  width: 21px;
+  height: 21px;
+  transform: translateY(-6px);
+}
+
 html.is-touch .hud-menu__fill {
-  font-size: 11px;
+  font-size: 12px;
+}
+
+/* The open one is lit; over it stands another button. */
+html.is-touch .hud-menu__button--open::after {
+  display: none;
 }
 
 html.is-touch .hud-menu__button:active {

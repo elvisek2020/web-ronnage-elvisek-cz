@@ -10,6 +10,7 @@ import { CLIENT_MESSAGE_RATE_LIMITS, CLIENT_MESSAGE_TYPES, type ServerMessageTyp
 /** S→C messages exist only as types: this record makes the compiler name a missing or a superfluous one. */
 const SERVER_MESSAGES: Record<ServerMessageType, true> = {
   auto_attack: true,
+  blinked: true,
   block_list: true,
   cast: true,
   cast_end: true,

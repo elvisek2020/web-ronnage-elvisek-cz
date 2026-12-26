@@ -26,6 +26,7 @@ export interface DotModel {
   readonly disabled: boolean;
   readonly sweep: { readonly kind: string } | null;
   readonly calls?: boolean;
+  readonly waits?: boolean;
   readonly item?: { readonly count: number };
 }
 
@@ -35,6 +36,7 @@ export function dotState(model: DotModel): DotState {
   const waits =
     model.locked ||
     model.noMana ||
+    model.waits === true ||
     model.sweep?.kind === 'cooldown' ||
     model.item?.count === 0 ||
     (model.item !== undefined && model.disabled);

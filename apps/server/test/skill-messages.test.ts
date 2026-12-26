@@ -78,6 +78,19 @@ describe('skill_rejected', () => {
       i18nKey: 'error.skill_out_of_range',
     });
     expect(skillRejectedMessage('skill.x', 'invalid_actor', 0).seq).toBe(0);
+    // R2.2: out of range, because no straight way leads there; the rest has reasons of its own.
+    expect(skillRejectedMessage('skill.charge', SKILLS_ERRORS.no_run, 3)).toEqual({
+      skillId: 'skill.charge',
+      reason: 'out_of_range',
+      i18nKey: 'error.skill_no_run',
+      seq: 3,
+    });
+    for (const reason of ['too_close', 'not_yet'] as const) {
+      expect(skillRejectedMessage('skill.x', SKILLS_ERRORS[reason])).toMatchObject({
+        reason,
+        i18nKey: `error.skill_${reason}`,
+      });
+    }
   });
 
   it('labels metrics only with content skill ids', () => {

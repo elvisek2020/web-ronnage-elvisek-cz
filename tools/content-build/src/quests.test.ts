@@ -73,15 +73,15 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4)', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), and chapter 7 (R2.2)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
-    expect(main).toHaveLength(24);
-    expect(content!.quests).toHaveLength(65 + 6 + 4);
-    expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(main).toHaveLength(24 + 3);
+    expect(content!.quests).toHaveLength(65 + 6 + 4 + 3);
+    expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(content!.boards).toHaveLength(5 + 1);
     expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4);
-    expect(content!.objects).toHaveLength(22 + 2 + 2);
+    expect(content!.objects).toHaveLength(22 + 2 + 2 + 5);
   });
 
   it('takes a new region as one more file, with its texts in one more catalog file', async () => {
@@ -153,6 +153,7 @@ describe('checkQuests', () => {
   const c1 = 'quests/chapter_1.yaml';
   const c3 = 'quests/chapter_3.yaml';
   const c6 = 'quests/chapter_6.yaml';
+  const c7 = 'quests/chapter_7.yaml';
   const side = 'quests/side_1.yaml';
   const boards = 'quests/contracts.yaml';
   const objects = 'quests/objects.yaml';
@@ -292,6 +293,10 @@ describe('checkQuests', () => {
     expect(loose).toEqual([
       `${c6} quests.2.requires: quest.black_watch does not follow from the first main quest quest.first_steps`,
       `${c6} quests.3.requires: quest.ninth_voice does not follow from the first main quest quest.first_steps`,
+      ...['cold_footprints', 'man_at_the_stone', 'what_they_burn'].map(
+        (id, i) =>
+          `${c7} quests.${i}.requires: quest.${id} does not follow from the first main quest quest.first_steps`,
+      ),
     ]);
 
     // Chapter 2 opens for the mage anyway through `or_level`.
@@ -306,18 +311,18 @@ describe('checkQuests', () => {
   });
 
   it('checks the chapters and that the story varies', async () => {
-    expect(await issuesAfter([c6, 'order: 6', 'order: 8'])).toEqual([
-      `${c6} chapters.0.order: chapter orders must be unique and gapless from 1: expected 6`,
+    expect(await issuesAfter([c7, 'order: 7', 'order: 9'])).toEqual([
+      `${c7} chapters.0.order: chapter orders must be unique and gapless from 1: expected 7`,
     ]);
     expect(
       await issuesAfter([
-        c6,
-        '- { id: ninth_voice, order: 6 }',
-        '- { id: ninth_voice, order: 6 }\n  - { id: runes_again, order: 7 }',
+        c7,
+        '- { id: who_fed_the_fire, order: 7 }',
+        '- { id: who_fed_the_fire, order: 7 }\n  - { id: runes_again, order: 8 }',
       ]),
     ).toEqual([
-      `${c6} chapters.1: i18n key "quest_chapter.runes_again.name" is missing in i18n/cs.yaml`,
-      `${c6} chapters.1: chapter "runes_again" has no quest`,
+      `${c7} chapters.1: i18n key "quest_chapter.runes_again.name" is missing in i18n/cs.yaml`,
+      `${c7} chapters.1: chapter "runes_again" has no quest`,
     ]);
     expect(await issuesAfter([c1, 'chapter: runes', 'chapter: rune'])).toContain(
       `${c1} quests.0.chapter: unknown chapter "rune"`,
@@ -456,6 +461,24 @@ describe('hints of the quest catalog', () => {
       expect(gaps).toEqual([...gaps].sort((a, b) => a - b));
       expect(gaps).toHaveLength(3);
     }
+  });
+
+  it('show a camp of pairs as one ground with everybody in it: main camp first, then the farther ones (R2.2)', async () => {
+    const { hints } = questCatalogOf(await bundleWith({}))!;
+    const camps = [
+      [672, 656, 10],
+      [948, 1004, 8],
+      [660, 983, 9],
+    ];
+    const { b: beaten, c: scarves } = hints['quest.man_at_the_stone']!;
+    for (const places of [beaten!, scarves!]) {
+      const shown = places.map((hint) => ('radius' in hint ? [hint.x, hint.z, hint.radius] : []));
+      expect(shown).toEqual(expect.arrayContaining(camps));
+      expect(shown[0]).toEqual(camps[0]);
+    }
+    // Whoever fights the second pair is where the quest wants him, not on the way back to the first one.
+    expect(hintToward(beaten!, { x: 666, z: 662 })).toBe(beaten![0]);
+    expect(hintToward(beaten!, { x: 662, z: 990 })).toMatchObject({ x: 660, z: 983 });
   });
 
   it('say who it is when the person of a talk walks, so the client can follow (M6.5)', async () => {

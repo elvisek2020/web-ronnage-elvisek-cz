@@ -114,6 +114,8 @@ export interface DialogueExtension {
   open(rowId: string, host: DialogueHost): void;
   /** M6.1: the window of a person opened; returns what to do when it closes. */
   attach?(npcId: string, host: DialogueHost): () => void;
+  /** R2.2: the person has something else to say first, a page of it follows at once: the greeting waits behind it. */
+  speaksFirst?(npcId: string): boolean;
 }
 
 /** Items a running quest needs: badge, kept back in the sale list, a question before a single sale. */

@@ -95,6 +95,38 @@ describe('skill texts', () => {
     ]);
   });
 
+  it('R2.2: whom it reaches beside its target, when it strikes again, and when it works at all', () => {
+    const line = (effect: Parameters<typeof effectLines>[0]) => effectLines(effect, t);
+    expect(line({ kind: 'blink', distanceM: 8 })).toEqual(['ui.skillbar.effect_blink{meters=8}']);
+    const spark = { kind: 'damage', school: 'magic', power: 18, scaling: 1.05 } as const;
+    expect(line({ ...spark, jump: { range_m: 8, shares: [0.7, 0.5] } })[1]).toBe(
+      'ui.skillbar.jump{count=2,meters=8,shares=70\u00a0%, 50\u00a0%}',
+    );
+    const area = { kind: 'circle', r: 12, max_targets: 8 } as const;
+    const around = 'ui.skillbar.people_around{count=8,meters=12}';
+    const buff = { kind: 'buff', on: 'target', root: false, durationS: 15, area } as const;
+    expect(line({ ...buff, modifiers: [{ stat: 'patk', factor: 1.25 }] }).at(-1)).toBe(around);
+    const hot = { kind: 'hot', school: null, power: 8, scaling: 0.3, ticks: 6 } as const;
+    expect(line({ ...hot, intervalS: 2, area }).at(-1)).toBe(around);
+
+    const plain = skill('skill.spark_rune');
+    const finisher = { ...plain, onlyIf: { hpBelow: 0.35, orStaggered: true } };
+    expect(skillTooltipLines(finisher, t)[4]).toBe('ui.skillbar.only_if{percent=35,staggered=yes}');
+    const ground = {
+      shape: { kind: 'circle', r: 5 },
+      at: 'target',
+      pulses: 4,
+      every_s: 1.5,
+    } as const;
+    expect(skillTooltipLines({ ...plain, ground }, t)[5]).toBe(
+      'ui.skillbar.pulses{count=4,seconds=1.5,limited=no,targets=0}',
+    );
+    const few = { ...ground, max_targets: 6 };
+    expect(skillTooltipLines({ ...plain, ground: few }, t)[5]).toBe(
+      'ui.skillbar.pulses{count=4,seconds=1.5,limited=yes,targets=6}',
+    );
+  });
+
   it('R2.1: a blow around the caster and a trap are not „Na sebe“, a cast that can be broken says so', () => {
     const self = skill('skill.iron_skin');
     const area = { kind: 'circle', r: 5, max_targets: 4 } as const;

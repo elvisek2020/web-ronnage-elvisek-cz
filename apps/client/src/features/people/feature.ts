@@ -1,0 +1,152 @@
+/**
+ * R2.2 (docs/milestones/R2.md §14.3): creatures that are people (`RenderCatalog.people`): what they shout, and the free ground on which the
+ * beaten ones run off (`render/figures/free-ground.ts`). The figures themselves are drawn by `render/mobs.ts`.
+ */
+import type { MobPerson } from '@ronnage/content-schema';
+import { defineClientFeature } from '../../host/context';
+import type { MobSnapshot } from '../../net';
+import { renderCatalog } from '../../render/assets/catalog';
+import { smokeAtS } from '../../render/figures/flight';
+import {
+  forgetBeaten,
+  runningAt,
+  setBeatenBy,
+  setFreeGround,
+} from '../../render/figures/free-ground';
+import { figureRulesOf } from '../../render/figures/figure-rules';
+import { mobPersonOf } from '../../render/figures/mob-person';
+import { ShoutBubbles } from '../../render/shout-bubbles';
+import { bakedVoiceCatalog } from '../../voice/catalog';
+import { Shouts, type Shout } from '../../voice/shouts';
+import { NPC_TALK } from '../npc/public';
+
+/** After a hidden page it is old news (ms). */
+const LATE_MS = 500;
+
+interface Seen {
+  readonly person: MobPerson;
+  fights: boolean;
+  dead: boolean;
+}
+
+export const peopleFeature = defineClientFeature({
+  id: 'people',
+  after: ['npc'],
+  create({ around, audio, me, t, use, walk, world }) {
+    const catalog = renderCatalog();
+    if (Object.keys(catalog?.people ?? {}).length === 0) return {};
+    const calls = bakedVoiceCatalog()?.calls;
+    const shouts = calls && new Shouts({ ...calls, random: Math.random });
+    const height = figureRulesOf(catalog).character_height_m;
+    const seen = new Map<number, Seen>();
+    const bubbles =
+      (calls &&
+        world?.addLayer(
+          ({ scene }) =>
+            new ShoutBubbles(
+              scene,
+              (id) => {
+                const mob = around.mob(id);
+                if (!mob) return null;
+                // His last words go with him.
+                const { x, z } = runningAt(id) ?? mob;
+                return { x, z, top: height * mob.scale };
+              },
+              calls.rules.show_s,
+            ),
+        )) ??
+      null;
+    /** Somebody talks to the player: what he says goes first. */
+    let talking = false;
+    const talk = use(NPC_TALK);
+    const stops = [
+      talk.onGreeting(() => void (talking = true)),
+      talk.onEnd(() => void (talking = false)),
+    ];
+    /** Whose voices are loaded ahead: the files of the first one that came near enough to be heard soon. */
+    let ready: string | null = null;
+    let ground: ReturnType<typeof walk.grid> = null;
+
+    const metresTo = (mob: MobSnapshot) => {
+      const at = me.pose();
+      return at ? Math.hypot(mob.x - at.x, mob.z - at.z) : Infinity;
+    };
+    const say = (id: number, shout: Shout | null | undefined) => {
+      if (!shout) return;
+      bubbles?.show(id, t(shout.textKey), performance.now());
+      if (shout.clip !== null) void audio.speak(shout.clip);
+    };
+    /** The clips of a voice are asked for before the first word, or it would come too late. */
+    const prepare = (person: MobPerson, metres: number) => {
+      const clips = shouts?.clipsOf(person.calls) ?? [];
+      const [first] = clips;
+      if (!calls || first === undefined || first === ready || talking) return;
+      if (metres > calls.rules.radius_m * 1.5) return;
+      ready = first;
+      audio.prepareSpeech(clips);
+    };
+    /** Who ran off and is gone in smoke, and when, one after the other. */
+    const smokes: { readonly x: number; readonly z: number; readonly atMs: number }[] = [];
+    const forget = () => {
+      smokes.length = 0;
+      seen.clear();
+      forgetBeaten();
+      ready = null;
+    };
+
+    return {
+      bodyChanged(body) {
+        if (!('templateId' in body)) return;
+        const before = seen.get(body.id);
+        const person = before?.person ?? mobPersonOf(catalog, body.templateId);
+        if (!person) return;
+        const now = { person, fights: body.targetId !== 0, dead: body.dead };
+        seen.set(body.id, now);
+        const nowMs = performance.now();
+        const { flight } = catalog?.visuals.characters.people ?? {};
+        if (before && !before.dead && now.dead && person.defeat === 'flee' && flight)
+          smokes.push({ x: body.x, z: body.z, atMs: nowMs + smokeAtS(flight) * 1000 });
+        // Whoever comes into sight in the middle of a fight has said it already.
+        if (!before || !shouts) return;
+        const metres = metresTo(body);
+        prepare(person, metres);
+        if (now.dead && !before.dead) {
+          say(body.id, shouts.flees(person.calls, metres, nowMs, talking));
+        } else if (now.fights && !before.fights && !now.dead)
+          say(body.id, shouts.finds(person.calls, metres, nowMs, talking));
+      },
+      bodyGone(id) {
+        seen.delete(id);
+        forgetBeaten(id);
+      },
+      hears: {
+        // It runs from whoever struck last, also when it was looking elsewhere (in the middle of a cast).
+        combat_events({ events }) {
+          for (const { dst, killed, src } of events) {
+            if (!killed || !seen.has(dst)) continue;
+            const by = around.player(src) ?? around.mob(src);
+            if (by) setBeatenBy(dst, by);
+          }
+        },
+      },
+      roomChanged: forget,
+      frame(nowMs) {
+        // Heard where it was beaten: the few metres it ran make no difference.
+        while (smokes[0] && smokes[0].atMs <= nowMs) {
+          const { atMs, x, z } = smokes.shift()!;
+          if (nowMs - atMs < LATE_MS) audio.soundAt('smoke', { x, z });
+        }
+        const grid = walk.grid();
+        if (grid === ground) return;
+        ground = grid;
+        setFreeGround(grid);
+      },
+      dispose() {
+        for (const stop of stops) stop();
+        forget();
+        setFreeGround(null);
+        if (bubbles) world?.removeLayer(bubbles);
+      },
+    };
+  },
+});

@@ -111,6 +111,8 @@ export interface ActionSlotModel {
   approaching?: boolean;
   /** R2.1: this is the moment for it (`action-slot--calls`). */
   calls?: boolean;
+  /** R2.2: not yet: the target is still too strong or too near for it (`action-slot--waits`). A press is answered by the server. */
+  waits?: boolean;
   /** R2.1: it has just come to the bar by itself. */
   fresh?: boolean;
   /** M4.10: the item of an item slot (icon, count, first stack), absent otherwise. */
@@ -159,6 +161,8 @@ export interface ActionBarState {
   approaching?: string | null;
   /** R2.1: skills whose moment it is: an interrupt while the target casts something it breaks. Absent = none. */
   calls?: readonly string[];
+  /** R2.2: skills the selected target is not ready for yet (`only_if`, a run that needs room). Absent = none. */
+  waits?: readonly string[];
   /** Running cooldowns at the render moment (skill id → timer) and the global cooldown. */
   cooldowns: Readonly<Record<string, Timer>>;
   gcd: Timer | null;
@@ -186,6 +190,7 @@ export type SkillBarContext = Partial<
     | 'casting'
     | 'approaching'
     | 'calls'
+    | 'waits'
     | 'cooldowns'
     | 'gcd'
   >
@@ -359,6 +364,9 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
             : 'error.skill_no_target',
       });
     }
+    if (!noTarget && state.waits?.includes(skillId)) {
+      tooltip.push({ key: entry.onlyIf ? 'error.skill_not_yet' : 'error.skill_too_close' });
+    }
     if (sweep?.kind === 'cooldown') {
       tooltip.push({ key: 'ui.skills.slot_cooldown', params: { seconds: sweep.seconds ?? 0 } });
     }
@@ -382,6 +390,7 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
       !state.dead &&
       sweep?.kind !== 'cooldown' &&
       state.calls?.includes(skillId) === true,
+    waits: !locked && !state.dead && !noTarget && state.waits?.includes(skillId) === true,
     fresh: state.fresh?.includes(skillId) === true,
     pressed: null,
     sweep,
@@ -784,6 +793,7 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         const approaching = model.approaching === true; // M4.16
         slot.classList.toggle('action-slot--approach', approaching);
         slot.classList.toggle('action-slot--calls', model.calls === true);
+        slot.classList.toggle('action-slot--waits', model.waits === true);
         slot.classList.toggle('action-slot--fresh', model.fresh === true);
         setAttr(slot, 'aria-description', approaching ? t('ui.skill_approach.walking') : null);
         slot.classList.toggle('action-slot--locked', model.locked);

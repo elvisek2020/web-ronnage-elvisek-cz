@@ -116,6 +116,8 @@ export interface SkillHudSource {
     approaching?: string | null;
     /** R2.1: skills whose moment it is. */
     calls?: readonly string[];
+    /** R2.2: skills the target is not ready for yet. */
+    waits?: readonly string[];
   };
   ownCast(nowMs: number): CastBarView | null;
   selfEffects(nowMs: number): EffectIconModel[];
@@ -125,6 +127,8 @@ export interface SkillHudSource {
   shield?(nowMs: number): number;
   /** R2.1: the word „Uhni!“ is wanted now. */
   dodge?(nowMs: number): boolean;
+  /** R2.2: the beaten target is one who runs off (`fleesWhenBeaten`), so nobody calls it lifeless. */
+  targetFled?(): boolean;
 }
 
 export interface CombatHud {
@@ -359,6 +363,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   let lastSlow = Number.NEGATIVE_INFINITY;
   let mounted = false;
   let wasActive = false;
+  let waited = '';
   const frame = () => {
     if (own.isConnected) mounted = true;
     else if (mounted) return;
@@ -377,9 +382,11 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
           (timers.approaching ?? null) !== null ||
           (timers.calls?.length ?? 0) > 0 ||
           Object.keys(timers.cooldowns).length > 0;
+        const waits = timers.waits?.join() ?? '';
         // Re-render while timers run and once more when they stopped (clears the sweep).
-        if (active || wasActive) render();
+        if (active || wasActive || waits !== waited) render();
         wasActive = active;
+        waited = waits;
         selfEffects.set(source.selfEffects(now), slots.catalog);
         targetEffects.set(target.hidden ? [] : source.targetEffects(now), slots.catalog);
       }
@@ -448,6 +455,10 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
         max: 100,
       });
       targetDead.hidden = !info.dead;
+      if (info.dead) {
+        const fled = source?.targetFled?.() === true;
+        targetDead.textContent = t(fled ? 'ui.combat.target_fled' : 'ui.combat.target_dead');
+      }
       targetBar.element.hidden = info.dead;
     },
     setAutoAttacking(active) {

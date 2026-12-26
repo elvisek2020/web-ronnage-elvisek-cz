@@ -14,6 +14,11 @@ export interface NpcTalk {
    * was opened only for a guest window.
    */
   onGreeting(listener: (npcId: string, textKey: string) => void): Stop;
+  /**
+   * R2.2: that text can be read now: with `onGreeting`, or later, when the person had something to say about a quest first.
+   * Whoever says it aloud listens here: heard are only words that are on the screen.
+   */
+  onGreetingRead(listener: (npcId: string, textKey: string) => void): Stop;
   /** It is over, whatever ended it, also one without a greeting; the shop and a guest window belong to it. */
   onEnd(listener: () => void): Stop;
   /** The nearest person within `NEAR_M` is another one now, null = nobody is. */

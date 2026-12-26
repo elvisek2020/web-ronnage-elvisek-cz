@@ -30,6 +30,7 @@ node tools/touch-check/check.mjs --strict                     # skončí chybou,
   přenese `goTo` (`lab.move`).
 - U každého vypíše ovládací prvky, které prstu nedají 44 × 44 px (měří se skutečné místo, ne kresba), prvky mimo stránku, zakryté prvky
   a texty, které mluví o klávese nebo myši. Co už o rozměru řekl, neopakuje, jen spočítá.
+- `--safe 20` okraj, který si iPad dole nechává; Chrome sám žádný nemá, proto se do stránky ve světě vloží (0 = bez něj).
 - `--ui-scale 1.3` velikost rozhraní, `--quality medium` kvalita, `--tree <složka>` hra z jiného stromu.
 - Na jednom počítači smí běžet jen jeden Chrome naráz: kdo pracuje ve víc stromech, dá všem stejnou složku zámku v `CHROME_LOCK`.
 

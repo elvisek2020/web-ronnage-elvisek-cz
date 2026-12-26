@@ -1,0 +1,75 @@
+=== they shout, fight, ring and run away
+> server: two of them stand there
+  world.upsert mob 41 {id:41,templateId:"mob.raider",nameKey:"mob.raider.name",level:4,model:"wolf",color:"#777777",scale:1,x:34,z:42,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.upsert mob 42 {id:42,templateId:"mob.ringer",nameKey:"mob.raider.name",level:4,model:"wolf",color:"#777777",scale:1,x:36,z:42,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  = windows: -; target: -
+> server: it strolls
+  world.upsert mob 41 {x:34.5}
+  audio.prepareSpeech(["voices/raider_call1.m4a","voices/raider_flee.m4a"])
+  = windows: -; target: -
+> server: it has found somebody
+  world.upsert mob 41 {targetId:7}
+  audio.speak("voices/raider_call1.m4a")
+  = windows: -; target: -
+> server combat_events {"tick":1,"events":[{"src":41,"dst":7,"dmg":4,"crit":false,"miss":false,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:41,dst:7,dmg:4,crit:false,miss:false,killed:false}])
+  world.showSwing(41, 7, false)
+  world.showFloatingText(7, "4", "taken")
+  = windows: -; target: -
+> server: the other one comes along and says nothing
+  world.upsert mob 42 {targetId:7}
+  = windows: -; target: -
+> server: it rings
+  world.upsert mob 42 {casting:"skill.ring",castMs:2000}
+  world.setCasting(42, "physical")
+  audio.skillSound("skill.ring", "lay", {x:36,z:42})
+  = windows: -; target: -
+> 2000 ms pass
+  http PUT /api/settings tracking
+  = windows: -; target: -
+> 500 ms pass (the state comes a little later)
+  hud area: -
+  = windows: -; target: -
+> server: nobody broke it
+  world.upsert mob 42 {casting:"",castMs:0}
+  world.setCasting(42, null)
+  = windows: -; target: -
+> click the first one
+  send target {"entityId":41}
+  world.setTarget(41)
+  send attack {"entityId":41,"seq":1}
+  world.expectPath(1)
+  hud target: mob.raider.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.target.of_target_self
+  = windows: -; target: 41
+> server: it is beaten
+  audio.combatEvents(1 events, self 7)
+  send target {"entityId":42}
+  world.setTarget(42)
+  world.showStrikes([{src:7,dst:41,dmg:40,crit:false,miss:false,killed:true}])
+  world.showSwing(7, 41, false)
+  world.showFloatingText(41, "40", "damage")
+  notice ui.combat.you_killed
+  world.upsert mob 41 {hpPct:0,dead:true}
+  audio.speak("voices/raider_flee.m4a")
+  hud toast: ui.combat.you_killed(mob.raider.name)
+  = windows: -; target: 42
+> 1500 ms pass (it runs into the smoke)
+  audio.soundAt("smoke", {x:34.5,z:42})
+  = windows: -; target: 42
+> 1000 ms pass
+  hud toast: -
+  = windows: -; target: 42
+> server: its body is taken away
+  world.remove mob 41
+  = windows: -; target: 42
+> server: another one lies in sight
+  world.upsert mob 46 {id:46,templateId:"mob.raider",nameKey:"mob.raider.name",level:4,model:"wolf",color:"#777777",scale:1,x:34,z:42,heading:0,moving:false,hpPct:0,dead:true,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  = windows: -; target: 42
+> 2000 ms pass
+  = windows: -; target: 42
+> server: the other one is beaten, too
+  world.upsert mob 42 {hpPct:0,dead:true}
+  audio.speak("voices/raider_flee.m4a")
+  hud target: mob.raider.name ui.combat.nameplate_level(4) ui.combat.target_fled
+  = windows: -; target: 42

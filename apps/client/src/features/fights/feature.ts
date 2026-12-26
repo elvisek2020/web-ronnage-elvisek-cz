@@ -4,17 +4,19 @@
  * the words and sounds of a fight are: „Uhni!“, „Přerušeno“, „Nejde přerušit“, a mark that strikes, a shield that closes.
  */
 import type { FxMoment } from '@ronnage/content-schema';
-import type { CombatEventMessage } from '@ronnage/protocol';
-import { breaksCasts, Casts } from '../../fights/casts';
+import type { BlinkedMessage, CombatEventMessage } from '@ronnage/protocol';
+import { breaksCasts, Casts, EARLY_MS, type Cast } from '../../fights/casts';
 import { DodgeWord } from '../../fights/dodge-word';
-import { GroundMarks } from '../../fights/ground-marks';
+import { GroundMarks, strikesOf, type GroundMark } from '../../fights/ground-marks';
 import { RoundTrip } from '../../fights/round-trip';
 import { Shield } from '../../fights/shield';
 import { defineClientFeature } from '../../host/context';
 import { on } from '../../host/messages';
 import { CLASS_COLORS, DEVICE_STORAGE, LINE } from '../../host/tokens';
-import { toGroundMark, toGroundMarkEnd, toShieldState } from '../../net/fight-messages';
+import { toBlinked, toGroundMark, toGroundMarkEnd, toShieldState } from '../../net/fight-messages';
 import { renderCatalog } from '../../render/assets/catalog';
+import type { MobSnapshot, PlayerSnapshot } from '../../net';
+import { justBegan } from '../../render/fx/action-effects';
 import { GroundMarksLayer, markLook } from '../../render/ground-marks';
 import { skillOf } from '../../skills/catalog';
 import { SKILLS } from '../skills/public';
@@ -22,6 +24,11 @@ import { FIGHTS } from './public';
 
 /** One that is filled further when it is heard of came into sight, it did not begin now. */
 const BEGINS_BELOW = 0.25;
+
+/** One effect begins once in this time (ms). */
+const GAIN_ONCE_MS = 1000;
+/** A blow of a mark that hits again is shown so long after its time at most (ms). */
+const FRESH_MS = 400;
 
 const landingOf = (skillId: string) => skillId as FxMoment;
 
@@ -42,6 +49,7 @@ export const fightsFeature = defineClientFeature({
       renderCatalog()?.visuals.effects?.signs?.dodge_words ?? 0,
     );
     let dodge = false;
+    const blinks = new Set<(blink: BlinkedMessage) => void>();
     const look = markLook();
     const calm =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,8 +70,27 @@ export const fightsFeature = defineClientFeature({
         return at !== null && marks.hostileAt(at.x, at.z, performance.now()) !== null;
       },
       dodge: () => dodge,
+      blinked(heard) {
+        blinks.add(heard);
+        return () => void blinks.delete(heard);
+      },
     });
+    /** R2.2: when a good effect of a skill was heard to begin on the own character. */
+    const gained = new Map<string, number>();
+    /** R2.2: how often marks that hit again have done so, as far as it was shown. */
+    const struck = new Map<number, number>();
+    const strike = ({ heading, skillId, x, z }: GroundMark) => {
+      world?.showMomentAt(landingOf(skillId), x, z, heading);
+      audio.skillSound(skillId, 'land', { x, z });
+    };
+    /** Shows the blows of a mark that hits again up to now; more than one at once is old news (a hidden page). */
+    const strikeAgain = (mark: GroundMark, blows: number, fresh = true) => {
+      if (blows <= (struck.get(mark.id) ?? 0)) return;
+      struck.set(mark.id, blows);
+      if (fresh) strike(mark);
+    };
     const forget = () => {
+      struck.clear();
       marks.clear();
       shield.clear();
       dodge = false;
@@ -71,10 +98,12 @@ export const fightsFeature = defineClientFeature({
 
     marks.ended((mark, result) => {
       casts.markEnded(mark, result, performance.now());
+      const { kind, pulse, side, source } = mark;
+      // The server says „over“ with the last blow, maybe a moment before the own clock.
+      if (pulse && result === 'over') strikeAgain(mark, pulse.left);
+      if (pulse) struck.delete(mark.id);
       if (result !== 'landed') return;
-      const { heading, kind, side, skillId, source, x, z } = mark;
-      world?.showMomentAt(landingOf(skillId), x, z, heading);
-      audio.skillSound(skillId, 'land', { x, z });
+      strike(mark);
       // It strikes also when everybody is out: the body of the creature shows the blow.
       if (kind === 'warning' && side === 'mob' && around.mob(source)?.dead === false)
         world?.showSwing(source, source, true);
@@ -94,6 +123,21 @@ export const fightsFeature = defineClientFeature({
       breaksCasts(catalog, skill) &&
       casts.resists(dst, performance.now());
 
+    /**
+     * R2.2: a creature came to the end of a cast that lays nothing on the ground and maybe hits nobody (the bell of the Popeláři): its
+     * place shows it. Whoever died or was broken did not.
+     */
+    const finished = (
+      { heading, id, x, z, ...body }: MobSnapshot | PlayerSnapshot,
+      { castMs, seenAtMs, skillId }: Cast,
+      nowMs: number,
+    ) => {
+      if (!('templateId' in body) || body.dead || nowMs - seenAtMs < castMs - EARLY_MS) return;
+      if (skillOf(catalog, skillId)?.ground || casts.brokenOf(id, nowMs)) return;
+      world?.showMomentAt(landingOf(skillId), x, z, heading);
+      audio.skillSound(skillId, 'land', { x, z });
+    };
+
     return {
       messages: {
         ground_mark: on(toGroundMark, (message) => {
@@ -101,9 +145,19 @@ export const fightsFeature = defineClientFeature({
             roundTripMs: roundTrip.ms,
             selfId: me.id,
           });
+          // R2.2: told once more (back in sight) it counts from now on again.
+          struck.delete(mark.id);
           const begins = mark.kind === 'trap' ? message.armedInMs! > 0 : mark.kind === 'warning';
           const { heardFilled, skillId, x, z } = mark;
           if (begins && heardFilled < BEGINS_BELOW) audio.skillSound(skillId, 'lay', { x, z });
+        }),
+        blinked: on(toBlinked, (blink) => {
+          const { from, skillId, to } = blink;
+          const heading = Math.atan2(to.x - from.x, to.z - from.z);
+          world?.showMomentAt('blink_out', from.x, from.z, heading);
+          world?.showMomentAt('blink_in', to.x, to.z, heading);
+          audio.skillSound(skillId, 'land', to);
+          for (const heard of blinks) heard(blink);
         }),
         ground_mark_end: on(toGroundMarkEnd, (message) => marks.end(message)),
         shield_state: on(toShieldState, (message) => {
@@ -119,12 +173,35 @@ export const fightsFeature = defineClientFeature({
               world?.showFloatingText(event.dst, t('ui.fights.cannot_break'), 'held');
           casts.blows(events, performance.now());
         },
+        // R2.2: a good effect that is no shield (those say it themselves) begins on the own character.
+        effects({ entity, list }) {
+          if (entity !== me.id) return;
+          const nowMs = performance.now();
+          for (const effect of list) {
+            const { kind, skillId } = effect;
+            // The list comes again with every change in it.
+            if (kind !== 'buff' || !justBegan(effect)) continue;
+            if (nowMs - (gained.get(skillId) ?? Number.NEGATIVE_INFINITY) < GAIN_ONCE_MS) continue;
+            gained.set(skillId, nowMs);
+            const { effects = [] } = skillOf(catalog, skillId) ?? {};
+            if (!effects.some((one) => one.kind === 'shield'))
+              audio.skillSound(skillId, 'gain', null);
+          }
+        },
       },
       bodyChanged(body) {
-        const change = casts.seen(body, performance.now());
+        const nowMs = performance.now();
+        const before = casts.of(body.id, nowMs);
+        const change = casts.seen(body, nowMs);
+        if (change !== null && before) finished(body, before, nowMs);
         if (change === 'ended') world?.setCasting(body.id, null);
-        else if (change === 'began')
-          world?.setCasting(body.id, skillOf(catalog, body.casting)?.vfx ?? 'physical');
+        else if (change === 'began') {
+          const skill = skillOf(catalog, body.casting);
+          world?.setCasting(body.id, skill?.vfx ?? 'physical');
+          // One that lays a mark is heard with the mark.
+          if ('templateId' in body && !skill?.ground)
+            audio.skillSound(body.casting, 'lay', { x: body.x, z: body.z });
+        }
       },
       bodyGone: (id) => casts.gone(id),
       // The server tells of everything that still lies there, and of a shield, once more.
@@ -140,6 +217,12 @@ export const fightsFeature = defineClientFeature({
       },
       frame(nowMs) {
         roundTrip.update(nowMs);
+        for (const mark of marks.all(nowMs)) {
+          if (!mark.pulse) continue;
+          const blows = strikesOf(mark, nowMs);
+          const { everyMs, nextAtMs } = mark.pulse;
+          strikeAgain(mark, blows, nowMs - nextAtMs - (blows - 1) * everyMs < FRESH_MS);
+        }
         const at = me.dead ? null : me.pose();
         dodge = word.shows(at && marks.warningAt(at.x, at.z, nowMs));
       },

@@ -1143,6 +1143,16 @@ assets:
       type: existing
       sources:
         - items2/smoked_fish.png
+  asset.icon_item_sooty_scarf:
+    file: game/icons/item/sooty_scarf.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - r22/sooty_scarf.png
   asset.icon_item_stoneshell_fragment:
     file: game/icons/item/stoneshell_fragment.webp
     kind: texture
@@ -1343,6 +1353,36 @@ assets:
       type: existing
       sources:
         - skills/battle_cry.png
+  asset.icon_skill_chain_spark:
+    file: game/icons/skill/chain_spark.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - icons/chain_spark.png
+  asset.icon_skill_charge:
+    file: game/icons/skill/charge.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - icons/charge.png
+  asset.icon_skill_finisher:
+    file: game/icons/skill/finisher.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - icons/finisher.png
   asset.icon_skill_firm_stance:
     file: game/icons/skill/firm_stance.webp
     kind: texture
@@ -1433,6 +1473,16 @@ assets:
       type: existing
       sources:
         - r2/rune_shield.png
+  asset.icon_skill_rune_step:
+    file: game/icons/skill/rune_step.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - icons/rune_step.png
   asset.icon_skill_second_wind:
     file: game/icons/skill/second_wind.webp
     kind: texture
@@ -1493,6 +1543,16 @@ assets:
       type: existing
       sources:
         - skills/spark_rune.png
+  asset.icon_skill_stone_choir:
+    file: game/icons/skill/stone_choir.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - icons/stone_choir.png
   asset.icon_skill_sweep:
     file: game/icons/skill/sweep.webp
     kind: texture
@@ -1523,6 +1583,16 @@ assets:
       type: existing
       sources:
         - skills/ward_rune.png
+  asset.icon_skill_watch_oath:
+    file: game/icons/skill/watch_oath.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - icons/watch_oath.png
   asset.icon_skill_weaver_web:
     file: game/icons/skill/weaver_web.webp
     kind: texture
@@ -1913,6 +1983,16 @@ assets:
       type: existing
       sources:
         - portraits/herbalist_vesna.png
+  asset.portrait_hermit_ignac:
+    file: game/portraits/hermit_ignac.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-r22/hermit_ignac.png
   asset.portrait_innkeeper_hedvika:
     file: game/portraits/innkeeper_hedvika.webp
     kind: texture
@@ -2023,6 +2103,16 @@ assets:
       type: existing
       sources:
         - portraits/reeve_matej.png
+  asset.portrait_runaway_blanka:
+    file: game/portraits/runaway_blanka.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits-r22/runaway_blanka.png
   asset.portrait_salter_vilem:
     file: game/portraits/salter_vilem.webp
     kind: texture

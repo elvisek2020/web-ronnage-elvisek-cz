@@ -1,7 +1,7 @@
 Pack: painted portraits of the people of RonnAge
 Author: RonnAge (own work of the project, not a download)
 Made: 2026-12-22, the four portraits of the folder add-p by 2026-12-24, the fourteen of the folder
-  portraits-m65 by 2026-12-25; generated for this project with OpenArt (https://openart.ai/)
+  portraits-m65 by 2026-12-25, the two of the folder portraits-r22 on 2026-12-25; generated for this project with OpenArt (https://openart.ai/)
   on the project owner's account, then cropped and scaled to 480 x 640 px PNG
 License: LicenseRef-RonnAge-NC (own work for non-commercial use only, all rights reserved)
 Statement: These images were made for RonnAge and ship only as part of the game. They are not released
@@ -30,6 +30,8 @@ sha256: 5d339fb295356cf761a2220a2e49f95b225db6013a1ea117adc2d01cccc2d148  portra
 sha256: a5c54fe5631ef53397fc01b6d78535b5f769b096db56f0b158c123420c258437  portraits-m65/soldier_hanus.png
 sha256: 49e5fe8905057cc9876db959b381bbf4adeeb02d5aadc4424035cca47ae58dcf  portraits-m65/soldier_jaros.png
 sha256: 871e932bba9c5b7f2d51870512101d248e422d12a8e36eed77edcf474b66fac0  portraits-m65/soldier_pribik.png
+sha256: 1ebb10fcbfe423889de545292e2b0b4b748686e157dd30de502dd78d75706a9e  portraits-r22/hermit_ignac.png
+sha256: 5c9f1e609775668e22339b2e3c7026ea3975826b77bbf48804e6e566ceca74a9  portraits-r22/runaway_blanka.png
 sha256: 5a20a12700d6574402658c640dd1a3efefe43b74caaab5cd446280c2cb56e992  portraits/alchemist_dorota.png
 sha256: d27d641e8e4caffddce68e51d53c7baa70eb2b523bf50b1cf3f7f04f754f7962  portraits/alchemist_oldrich.png
 sha256: 17d6948ef816462eeb1e2042a5ed068e49958ca2a52c15473482b02478bbdd1e  portraits/alchemist_radka.png

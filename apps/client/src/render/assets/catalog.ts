@@ -11,6 +11,7 @@ import type {
   AssetKind,
   AssetLoadGroup,
   ClassAppearance,
+  MobPerson,
   Visuals,
 } from '@ronnage/content-schema';
 
@@ -34,6 +35,8 @@ export interface RenderCatalog {
   /** Class id -> class visuals (colour, outfit, gear, attack clip, default appearance). */
   readonly classes: Readonly<Record<string, ClassAppearance>>;
   readonly visuals: Visuals;
+  /** R2.2: creatures that are people (`mobPeopleOf`): mob id → what it wears and shouts. Absent = there are none. */
+  readonly people?: Readonly<Record<string, MobPerson>>;
 }
 
 let override: RenderCatalog | null | undefined;

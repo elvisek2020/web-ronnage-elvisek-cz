@@ -55,7 +55,7 @@ import type { ZoneClient } from './zone';
 const { matej, hynek, miluna, vesna, first, honey, thyme, wolves, board, filler } = QUEST_CONTENT;
 export type Person = { readonly id: string } & Point;
 
-function bagOf(zone: ZoneClient): InventoryView {
+export function bagOf(zone: ZoneClient): InventoryView {
   check(zone.inventory, `${zone.label}: no inventory yet`);
   return zone.inventory;
 }
@@ -68,7 +68,7 @@ export const entryOf = (zone: ZoneClient, questId: string) =>
   questsOf(zone).active.find((entry) => entry.questId === questId);
 
 /** Joins, waits for the open log and switches the staff test mode on (it never survives a leave). */
-async function enter(baseUrl: string, label: string, actor: Actor): Promise<Joined> {
+export async function enter(baseUrl: string, label: string, actor: Actor): Promise<Joined> {
   const joined = await join(baseUrl, label, actor);
   const { zone } = joined;
   // The bag must hold only what the scenario puts there.
@@ -211,7 +211,7 @@ export async function hunt(
 }
 
 /** Waits until the character has been out of combat long enough for an object or a real leave. */
-async function calmDown(joined: Joined): Promise<void> {
+export async function calmDown(joined: Joined): Promise<void> {
   const { zone } = joined;
   if (Date.now() - (zone.lastOwnCombatAt ?? 0) > QUEST_LIMITS.calm) return;
   zone.stop();

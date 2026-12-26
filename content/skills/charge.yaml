@@ -1,0 +1,15 @@
+# R2.2: warden, level 16. Runs at the selected enemy: back to somebody who shoots, out of the middle of nowhere into the fight.
+id: skill.charge
+name_key: skill.charge.name
+desc_key: skill.charge.desc
+icon: charge
+vfx: physical
+level_required: 16
+mp_cost: 8
+cooldown_s: 15
+cast_time_s: 0
+range_m: 12
+target: enemy
+effects:
+  - { kind: dash, min_m: 4, stop_m: 1.6, speed_mps: 18 }
+  - { kind: damage, school: physical, power: 12, scaling: 0.8 }

@@ -11,6 +11,7 @@ import { Color, Group, Mesh, type BufferGeometry } from 'three';
 import {
   filledShare,
   isArmed,
+  pulseShare,
   type GroundMark,
   type GroundMarksView,
 } from '../../fights/ground-marks';
@@ -115,7 +116,12 @@ export class GroundMarksLayer implements WorldLayer {
     for (const mark of all) {
       const one = this.drawn.get(mark.id) ?? this.add(mark, nowMs, heightAt);
       const { uniforms } = one.mesh.material;
-      uniforms.uFilled.value = mark.kind === 'warning' ? filledShare(mark, nowMs) : 0;
+      uniforms.uFilled.value =
+        mark.kind === 'warning'
+          ? filledShare(mark, nowMs)
+          : mark.kind === 'pulse'
+            ? pulseShare(mark, nowMs)
+            : 0;
       uniforms.uShown.value = this.shown(one, nowMs);
       uniforms.uLight.value = light;
       uniforms.uTime.value = (nowMs - one.bornMs) / 1000;

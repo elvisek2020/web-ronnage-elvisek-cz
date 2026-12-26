@@ -1,14 +1,15 @@
-Pack: spoken greetings of the people of RonnAge (146 clips, 56 people)
+Pack: spoken greetings of the people of RonnAge (152 clips, 58 people) and shouts of its creatures (10 clips)
 Author: RonnAge (own work of the project, not a download)
-Made: 2026-12-24 (99 clips, 42 people) and 2026-12-25 (47 clips, 14 people), generated for this
-  project with OpenArt (https://openart.ai/), model Eleven v4 of ElevenLabs, on the project owner's account, one
+Made: 2026-12-24 (99 clips, 42 people) and 2026-12-25 (47 clips, 14 people; 16 clips of the folder 2026-12-25b,
+  2 people and 3 voices of the Popeláři), generated for this project with OpenArt (https://openart.ai/), model Eleven v4 of ElevenLabs, on the project owner's account, one
   recording per voice and run; then cut into lines, levelled and encoded by `pnpm assets:voices`
   (tools/asset-pipeline/recipes/voices.yaml holds the words, the directions and the cuts)
 Voices: ready voices of the library of the service, by their names there: Jessica (W1), Matilda (W2), Sarah (W3),
   Bella (W4), Samantha (W5), Alice (W6), Lily (W7), Laura (W8), Harry (M1), Bill (M2), Daniel (M3), Will (M4),
   Brian (M5), Callum (M6), Roger (M7), Eric (M8), Charlie (M9). The second run used eleven of the same voices, its
   recordings carry a „b“: Jessica (W1b), Matilda (W2b), Alice (W6b), Laura (W8b), Bill (M2b), Daniel (M3b), Will (M4b),
-  Callum (M6b), Roger (M7b), Eric (M8b), Charlie (M9b)
+  Callum (M6b), Roger (M7b), Eric (M8b), Charlie (M9b). The third run is the folder 2026-12-25b with the names of the
+  first one: Jessica (W1), Laura (W8), Harry (M1), Bill (M2), Charlie (M9)
 Voices of real people: the voices are synthetic. The project cloned no voice, uploaded no recording of a person and
   asked for no imitation of a real or known person.
 Words: written by the project, they are pieces of its own texts in content/i18n.
@@ -50,3 +51,8 @@ sha256: 4801f7ef1ca40edfc72f87190cfa81e8bd96d2df6cd905645cadb54182099589  2026-1
 sha256: ed3c67bb9a17bb192e35d1e75d20bac9739946f5f019f1f86d7cbdf8477c84b8  2026-12-25/W2b.mp3
 sha256: 0076f96c80c906361f8afd6ee847d8f25d66a60be38c8a457aba787f3962d9e8  2026-12-25/W6b.mp3
 sha256: 7f028eec01a54849ba7e462d6c22b9b0497fdc91ff49ca2ebc0b8340bf3ea351  2026-12-25/W8b.mp3
+sha256: 31d52354611bc07a90989d475e8f4846be024e83986bd903058f95980de921eb  2026-12-25b/M1.mp3
+sha256: 001cf77fa6bcdcc618f0ac6d12cd65eabfde8982f351d62ddc0ceca00d4bcaf2  2026-12-25b/M2.mp3
+sha256: 00e1790e3240a100502b7cd553279bbc19518d836f66c88145600cfec8fca1f1  2026-12-25b/M9.mp3
+sha256: a10ea06210d8a6c99333e99f73c06c055b5c5cd36449e472dcae46273d528035  2026-12-25b/W1.mp3
+sha256: 3d999b4d6983f3e71c3ab15f421b5bbe53cf202a452d1cbfc04f554fd69d0653  2026-12-25b/W8.mp3

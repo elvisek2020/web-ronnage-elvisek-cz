@@ -829,7 +829,7 @@ export function setSpeedFactor(
  * M6.2 (ADR 0040, docs/milestones/M6.2.md §6.4): additive public API for other modules (`travel`):
  * moves a living or dead entity with Position + InZone to (x, z) snapped to the nearest walkable
  * cell within `balance.movement.snap_radius_m` (`nearestWalkable`). Stops its path
- * (`stopMoving`, reason `halted`) and active steering (`stopSteering(..., 'superseded')`, the
+ * (`stopMoving`, reason `halted`) and active steering (not with `blink`; `stopSteering(..., 'superseded')`, the
  * stored `seq` is kept so old heartbeats never revive it), sets Position with the heading kept and
  * emits `movement.teleported`. Returns the landing point, or null (nothing changed) when the
  * entity or its zone is unknown, the point lies outside the zone or no walkable cell is near.
@@ -859,7 +859,8 @@ export function teleport(
   );
   if (!spot) return null;
   stopMoving(ctx, entity);
-  stopSteering(ctx, entity, 'superseded');
+  // R2.2: keys held down lead on from where a `blink` ends: whoever runs away must not stand still because of it.
+  if (reason !== 'blink') stopSteering(ctx, entity, 'superseded');
   const { heading } = position;
   world.add(entity, Position, { x: spot.x, z: spot.z, heading });
   ctx.bus.emit('movement.teleported', { entity, x: spot.x, z: spot.z, heading, reason });

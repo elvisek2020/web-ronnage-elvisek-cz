@@ -284,7 +284,14 @@ Doplňky M4.3.1 (ADR 0017, `docs/milestones/M4.3.1.md` §3):
   `Cache-Control: public, max-age=31536000, immutable`, `model/gltf-binary` a gzip. Textury jsou
   ve GLB vložené (žádné externí URI).
 
-## Zvuky boje (R2.1)
+## Klipy boje lidí (R2.2)
+
+`asset.anim_fight_1` (Quaternius UAL 1: póza sesílání, sprint) a `asset.anim_fight_2` (UAL 2: kladivo, rozběh za štítem, hod, volání, ruka u šátku), dohromady 167 kB, skupina `lazy`,
+z týchž archivů jako klipy hráčů. Volba `cut: { <klip>: [od, do] }` procesu `animations` nechá z klipu jen kus (s) a posune ho na začátek: z komba kladivem je to poslední rána.
+
+## Zvuky boje (R2.1, R2.2)
+
+R2.2 přidalo osm zvuků (rozběh, poslední rána, slib, jiskra, skok, kameny, zvon, kouř), 93 kB, stejným postupem.
 
 Třináct krátkých zvuků `asset.sfx_*` (ohlášený útok, kameny, popel, trysk, past, štít, přerušení a nové dovednosti), dohromady 129 kB, skupina `lazy`. Jen z balíčků, které už hra má:
 rubberduck, artisticdude, starninjas (CC0). Staví je proces `sound`, vlastní výpočty nad `pcm.ts`, čte a píše `afconvert` (`src/codec.ts`), takže tentýž recept dá tytéž bajty.

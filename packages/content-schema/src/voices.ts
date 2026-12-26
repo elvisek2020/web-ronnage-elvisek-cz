@@ -4,7 +4,7 @@
  * written line is the subtitle. The clip of a line follows from its key (`voiceAssetId` of voice-catalog.ts).
  */
 import { z } from 'zod';
-import { I18nKey, NonNegative, NonNegativeInt, PositiveInt, Probability } from './common';
+import { I18nKey, NonNegative, NonNegativeInt, Positive, PositiveInt, Probability } from './common';
 
 export const VoiceRulesSchema = z.strictObject({
   /** The same person says nothing again within this time (s). */
@@ -27,8 +27,23 @@ export const VoiceRulesSchema = z.strictObject({
 });
 export type VoiceRules = z.output<typeof VoiceRulesSchema>;
 
+/** R2.2: when creatures that are people shout (`MobPerson.calls`). The client alone decides, nothing goes over the wire. */
+export const VoiceCallRulesSchema = z.strictObject({
+  /** Nobody farther than this is heard or read (m). */
+  radius_m: Positive,
+  /** Chance that somebody shouts when it finds an enemy. */
+  chance: Probability,
+  /** After one shout nobody else begins for this long (s); whoever flees may always. */
+  gap_s: NonNegative,
+  /** How long the words stand over the head (s). */
+  show_s: Positive,
+});
+export type VoiceCallRules = z.output<typeof VoiceCallRulesSchema>;
+
 export const VoicesContentSchema = z.strictObject({
   rules: VoiceRulesSchema,
+  /** R2.2: absent = creatures say nothing. */
+  calls: VoiceCallRulesSchema.optional(),
   /** Text key → the spoken words. */
   lines: z.record(I18nKey, z.string().min(1).max(160)),
 });

@@ -1,6 +1,6 @@
 import type { MarkShape, SkillGround } from '@ronnage/content-schema';
 import { defineComponent, type EntityId } from '../../core';
-import type { MarkSide } from './types';
+import type { MarkLimit, MarkSide } from './types';
 
 /**
  * R2.1 (ADR 0088): a warning that fills up. Its entity has Position (the origin) and InZone, so `aoi` tells who sees it;
@@ -17,6 +17,12 @@ export interface GroundMark {
   landsMs: number;
   /** Only a trap: from then on the first enemy inside sets it off. */
   armsMs?: number;
+  /** Only a mark that strikes again (R2.2): `left` more times, next at `nextMs`, then every `everyMs`; `landsMs` = the last one. */
+  pulses?: { left: number; everyMs: number; nextMs: number };
+  /** Only a warning that will strike again: what follows its first strike. */
+  again?: { left: number; everyMs: number };
+  /** Of a player: whom of those inside it hits. Absent = everybody. */
+  limit?: MarkLimit;
   /** Burning ground it leaves behind when it lands. */
   leaves?: SkillGround['leaves'];
   /** Players who could not act at some moment while it was filling: it does not hit them. */

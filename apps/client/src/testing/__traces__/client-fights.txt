@@ -262,6 +262,7 @@
 > server: it casts what nothing breaks
   world.upsert mob 21 {casting:"skill.stomp",castMs:2000}
   world.setCasting(21, "physical")
+  audio.skillSound("skill.stomp", "lay", {x:32,z:40})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(2)
   = windows: -; target: 21
 > 300 ms pass
@@ -280,6 +281,7 @@
 > server: it casts what an interrupt breaks
   world.upsert mob 21 {casting:"skill.ring",castMs:2000}
   world.setCasting(21, "physical")
+  audio.skillSound("skill.ring", "lay", {x:32,z:40})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(2)
   hud its moment: skill.heavy_blow
   = windows: -; target: 21
@@ -330,6 +332,7 @@
 > server: it casts what nothing breaks
   world.upsert mob 21 {casting:"skill.stomp",castMs:2000}
   world.setCasting(21, "physical")
+  audio.skillSound("skill.stomp", "lay", {x:32,z:40})
   hud target: mob.wolf.name ui.combat.nameplate_level(4) ui.combat.bar_value(100,100) ui.cast.target_casting(skill.heavy_blow.name) ui.cast.remaining(2)
   = windows: -; target: 21
 > 300 ms pass

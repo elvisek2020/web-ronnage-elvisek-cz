@@ -100,14 +100,15 @@ describe('totems of the hall of fame', () => {
     }
   });
 
-  it('change nothing else of the old land: with their cells open it is the one of release 20261224.0700', () => {
+  it('change nothing else of the old land: with their cells open it is the one of release 20261224.0700 and the camps of R2.2', () => {
     const { canvas, north, totems } = generated;
     const blocked = north.blocked.slice();
     for (const totem of totems)
       for (const index of solidCells({ canvas }, totem))
         if (index < blocked.length) blocked[index] = 0;
+    // 7065ca17… until R2.2, whose camps and arch changed 441 cells (./north-frozen.test.ts says which).
     expect(createHash('sha256').update(blocked).digest('hex')).toBe(
-      '7065ca179fa8855468b1475d9cef729948ef98489a73536dbbf03202eb54f6fd',
+      '827ddaaf9fa1ff69f7e0b4a9894182db21a08379646bd1add1b75e9ad1ecef59',
     );
   });
 

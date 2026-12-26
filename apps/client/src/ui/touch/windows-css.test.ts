@@ -38,19 +38,18 @@ describe('windows for a finger', () => {
   it('the character window is as large on an 11″ as on a 13″, left of the round buttons', () => {
     const css = read('character-window/character-window.css');
     expect(css).toContain(
-      'min(calc((100cqh - 157px) / 7.4), calc((100cqw - 295px) / 18.8)), 47px)',
+      'min(calc((100cqh - 153px) / 7.4), calc((100cqw - 295px) / 18.8)), 47px)',
     );
     const slot = (width: number, height: number) =>
-      Math.min((height - 157) / 7.4, (width - 295) / 18.8, 47);
-    // Room of the window: the page without the bar and the row of life (166 px).
-    for (const [width, height] of [
-      [1373, 889],
-      [1210, 702],
-      [1180, 677],
+      Math.min((height - 153) / 7.4, (width - 295) / 18.8, 47);
+    // Room of the window: the page without the cluster (bar-size.test.ts) and 8 px, over the edge of a real iPad.
+    for (const [width, height, cluster, least] of [
+      [1373, 889, 211, 46.9],
+      [1210, 702, 203, 46],
+      [1180, 677, 197, 44],
     ] as const) {
-      // prettier-ignore
-      const place = slot(width, height - 166);
-      expect(place, `${width}`).toBeGreaterThan(46.9);
+      const place = slot(width, height - cluster);
+      expect(place, `${width}`).toBeGreaterThan(least);
       expect(18.8 * place + 87).toBeLessThanOrEqual(width - 200);
     }
   });
@@ -63,7 +62,25 @@ describe('windows for a finger', () => {
   });
 
   it('the skill book lies over the round buttons (z-index 4), else they cover its × in a small room', () => {
-    expect(read('styles/skills.css')).toContain('html.is-touch .hud__skills { z-index: 5; }');
+    const css = read('styles/skills.css');
+    expect(css).toContain('html.is-touch .hud__skills { z-index: 5;');
+    // It ends over the cluster, and on a low page it goes over the target frame for that.
+    expect(css).toContain(
+      'max-height: max(12em, calc(var(--hud-height) - var(--skills-at) - var(--cluster-top) - 8px));',
+    );
+  });
+
+  it('over the large bar the deed of the shop still says what the thing does', () => {
+    // 11″ (a room of 499 px) and mini (424): the count, the sum and the button left 60 px and nothing for the thing.
+    const css = read('shop/shop.css');
+    const at = css.indexOf('@container rl-room (min-width: 1001px) and (max-height: 520px) {');
+    expect(at).toBeGreaterThan(0);
+    const low = css.slice(at, css.indexOf('} }', at));
+    expect(low).toContain('.deal-paper:not(.deal-paper--sale) .deal-kind { display: none;');
+    // The purse, the price and what stays in one line, as in the narrow window.
+    expect(low).toContain(
+      '.deal-paper:not(.deal-paper--sale) .deal-sum:not([hidden]) { display: flex;',
+    );
   });
 
   it('a bag that scrolls takes up and down from the finger', () => {

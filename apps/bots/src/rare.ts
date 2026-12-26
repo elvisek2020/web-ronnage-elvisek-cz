@@ -14,3 +14,34 @@ export function withoutRareHunts(content: ContentBundle): ContentBundle {
     quests: { ...quests, quests: quests.quests.filter(({ id }) => hunts[id] === undefined) },
   };
 }
+
+/**
+ * R2.2 (docs/modules/bots.md): creatures that are people, the Popeláři: their camps are part of the story, so they are for players
+ * like the rare ones. By the template, the state of a creature does not say it.
+ */
+export function creaturePeopleOf({ mobs }: Pick<ContentBundle, 'mobs'>): ReadonlySet<string> {
+  return new Set(
+    Object.values(mobs).flatMap(({ id, appearance }) => (appearance.person ? [id] : [])),
+  );
+}
+
+/** The content without the chapters that lead into those camps (chapter 7), and without side quests that ask for such a creature. */
+export function withoutCreaturePeople(content: ContentBundle): ContentBundle {
+  const { quests } = content;
+  const people = creaturePeopleOf(content);
+  if (!quests || people.size === 0) return content;
+  const asks = ({ stages }: (typeof quests.quests)[number]) =>
+    stages.some(({ objectives }) =>
+      objectives.some((goal) => goal.kind === 'kill' && goal.mobs.some((id) => people.has(id))),
+    );
+  const chapters = new Set(quests.quests.filter(asks).flatMap(({ chapter }) => chapter ?? []));
+  return {
+    ...content,
+    quests: {
+      ...quests,
+      quests: quests.quests.filter(
+        (quest) => !asks(quest) && !(quest.chapter !== undefined && chapters.has(quest.chapter)),
+      ),
+    },
+  };
+}

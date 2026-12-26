@@ -1,0 +1,19 @@
+# R2.2: mob.ash_bellringer and mob.ash_master, a gold cast: everybody of the band around hits harder. Numbers: docs/milestones/R2.md §14.2.
+id: skill.ash_bell
+name_key: skill.ash_bell.name
+desc_key: skill.ash_bell.desc
+icon: bell
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 14
+cast_time_s: 3
+range_m: 12
+target: enemy
+interruptible: true
+effects:
+  - kind: buff
+    on: self
+    modifiers: [{ stat: patk, factor: 1.2 }, { stat: matk, factor: 1.2 }]
+    duration_s: 10
+    area: { kind: circle, r: 10, max_targets: 7 }

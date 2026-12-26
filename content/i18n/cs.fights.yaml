@@ -17,6 +17,24 @@ skill.snare_rune:
 skill.rune_shield:
   name: Runový štít
   desc: Štít z run, který deset sekund bere část poškození na sebe.
+skill.charge:
+  name: Zteč
+  desc: Rozběhneš se k cíli a z rozběhu udeříš. Potřebuje kus místa na rozběh a rovnou cestu k cíli.
+skill.finisher:
+  name: Dorážka
+  desc: Těžká rána na konec boje. Jde jen na cíl, kterému zbývá málo sil nebo se zrovna potácí.
+skill.watch_oath:
+  name: Slib hlídky
+  desc: Tobě i lidem kolem tebe přidá na síle a chvíli vám hojí rány.
+skill.chain_spark:
+  name: Řetězová jiskra
+  desc: Jiskra, která z cíle přeskočí na další dva tvory, pokud už bojují. Každý skok ji zeslabí.
+skill.rune_step:
+  name: Přeskok
+  desc: Setřeseš pavučiny a v mžiku stojíš o kus dál od vybraného nepřítele. Zdí neprojdeš.
+skill.stone_choir:
+  name: Zpěv kamenů
+  desc: Kruh kolem cíle, do kterého kameny udeří čtyřikrát po sobě. Zasáhne cíl a tvory, kteří už bojují, nejvýš šest.
 # Marks of strong creatures.
 skill.stone_rain:
   name: Kamenná sprška
@@ -47,3 +65,7 @@ ui.fights:
   cannot_break: Nejde přerušit
   staggered: Zapotácení
   shield: 'Štít {points, number}'
+# R2.2: a skill that is refused: a run towards somebody who stands right here, a blow that only works on a weakened target.
+error.skill_too_close: Cíl je moc blízko, není se kde rozběhnout.
+error.skill_not_yet: Na tohle má cíl ještě moc sil.
+error.skill_no_run: 'Rozběhnout se teď nejde: k cíli nevede rovná cesta, nebo tě něco drží.'

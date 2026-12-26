@@ -30,6 +30,12 @@ ui.skillbar:
   effect_shield: 'Štít na {seconds, number} s zachytí poškození {power, number} + {scaling, number} % {stat, select, matk {magického útoku} other {obrany}}'
   effect_cleanse: 'Zbaví tě {what, select, both {znehybnění i zpomalení} root {znehybnění} other {zpomalení}}{kept, select, yes { a {seconds, number} s tě před tím chrání} other {}}'
   effect_dash: 'Rychlý rozběh k cíli vzdálenému aspoň {meters, number} m'
+  effect_blink: 'Skok o {meters, number} m dál od vybraného cíle, bez něj dopředu'
+  # Whom a skill reaches beside its target or the character ({shares}: „70 %, 50 %“).
+  jump: 'Přeskočí ještě na {count, plural, one {# tvora} few {# tvory} other {# tvorů}} do {meters, number} m, kteří už bojují. Zraní je méně: {shares}'
+  people_around: 'Platí i pro nejvýš {count, plural, one {# postavu} few {# postavy} other {# postav}} do {meters, number} m kolem tebe'
+  pulses: 'Udeří {count, number}× po {seconds, number} s{limited, select, yes {, pokaždé nejvýš do {targets, plural, one {# tvora} other {# tvorů}}: do cíle a do těch, kteří už bojují} other {}}'
+  only_if: 'Jen na cíl s méně než {percent, number} % zdraví{staggered, select, yes { nebo na ten, který se potácí} other {}}'
   # Whom a blow around the caster reaches, and what lies on the ground.
   area: 'Zasáhne nejvýš {count, plural, one {# tvora} few {# tvory} other {# tvorů}} {shape, select, cone {před tebou} other {kolem tebe}} do {meters, number} m: vybraný cíl a ty, kteří už bojují'
   target_area: '{shape, select, cone {Před sebe} other {Kolem sebe}}'
@@ -37,3 +43,6 @@ ui.skillbar:
   trap: 'Past o poloměru {meters, number} m. Za {arm, number} s se natáhne a {wait, number} s čeká na prvního tvora.'
   ground: 'Zasáhne na zemi {shape, select, cone {výseč do {meters, number} m} line {pruh dlouhý {meters, number} m a široký {width, number} m} ring {prstenec od {inner, number} do {meters, number} m} other {kruh o poloměru {meters, number} m}}'
   interruptible: Tohle sesílání jde přerušit.
+
+# R2.2: instead of „Bez života“ in the frame of a target that ran off beaten (`defeat: flee`).
+ui.combat.target_fled: Na útěku

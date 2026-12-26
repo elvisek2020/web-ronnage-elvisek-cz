@@ -14,6 +14,7 @@ import {
   type Object3D,
 } from 'three';
 import {
+  type ActClip,
   AnimStateMachine,
   type AnimOutput,
   type AnimRules,
@@ -77,6 +78,17 @@ export class Animator {
 
   hit(nowMs: number): void {
     this.machine.hit(nowMs);
+  }
+
+  /** R2.2 (`AnimStateMachine.act`). */
+  act(clip: ActClip, nowMs: number): boolean {
+    return this.machine.act(clip, nowMs);
+  }
+
+  /** R2.2: goes into a clip and stays there (`loop` = goes round in it), null = lets it go. */
+  hold(clip: ActClip | null, nowMs: number, loop = false): void {
+    if (clip === null) this.machine.release(nowMs);
+    else this.machine.hold(clip, loop);
   }
 
   /**

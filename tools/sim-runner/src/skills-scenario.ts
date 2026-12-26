@@ -29,6 +29,7 @@ import {
   Position,
   skillApproachOf,
   SKILLS_COMMANDS,
+  targetRefusal,
   type EntityId,
   type Simulation,
   type UseSkillPayload,
@@ -124,6 +125,8 @@ export function pickSkill(
     }
     if (target === null || !world.has(target.entity, Mob)) continue;
     if (target.distance > SKILLS_DEFAULTS.approachFromM) continue;
+    // R2.2: too near for a run, not weak enough yet.
+    if (targetRefusal(sim, entity, skill, target.entity) !== null) continue;
     return { skillId, targetId: target.entity, seq };
   }
   return null;

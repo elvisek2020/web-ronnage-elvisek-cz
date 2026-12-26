@@ -172,7 +172,7 @@ rekvizita, buňka ani náhoda; zavře jen 2 × 2 buňky pod sloupem v obou plát
 | Smolná huť     | (474, 122) | Rákosná jih | (474, 594)  |
 
 Nová osada = nový řádek; odstupy od lidí, kamenů, bodů oživení, úkolů, cest, ukazatelů a lamp hlídá `totems.test.ts`, ten také ověří, že starý kraj je bez těch čtyř
-buněk na totem bajtově stejný jako ve vydání 20261224.0700.
+buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů).
 
 - **Bod**: pozice = střed modelu. Takto se zapisují stromy, kameny, keře, studna, rozpadlá věž a „čárové“ modely
   `wall`, `fence`, `gate` (`width_m` = délka, `depth_m` = tloušťka, svislé úseky `rotation_deg: 90`).
@@ -220,6 +220,22 @@ nový kruhový spawn tedy patří i tam a mapa se přegeneruje): do 10 m od koho
 oblasti mobů (12 m od nich) skupiny stromů s kmeny 5–6 m od sebe a mezi nimi mýtiny (`standDensity`). Hustý po celé ploše je jen západní
 okraj olšin (`SCATTER_DENSE`, kmen od kmene asi 5,5 m, dvě mýtiny pro snovačky), i tím se projde. Mýtiny
 `SCATTER_CLEARINGS` platí pro celou zónu. **Neprůchozí houštiny už nejsou**: co zavírá zemi, je skála, voda nebo věc.
+
+### Tábory Popelářů a spící oblouk (R2.2)
+
+`tools/map-gen/src/ash-camps.ts` (`ASH_CAMPS`, `SLEEPING_ARCH`), specifikace [R2 §14.2](milestones/R2.md).
+
+| Tábor              | Ohniště     | Dvojice (kruh 1 m)                                       | Co tam stojí                            |
+| ------------------ | ----------- | -------------------------------------------------------- | --------------------------------------- |
+| Ležení pod Hláskou | (672, 656)  | (678, 662), (678, 650), (666, 662), (666, 650) s mistrem | 3 stany, 2 závětří, dříví, bedny, pytle |
+| Jižní ohniště      | (660, 983)  | (662, 990), (665, 978), (653, 981,5)                     | 2 stany, dříví, bedny                   |
+| Východní ohniště   | (948, 1004) | (948, 1011), (954, 1000,5), (942, 1000,5)                | 2 stany, dříví, pytle                   |
+
+- **Buňky a povrch** (udusaný popel do 11 m od ohně) se malují v `world.ts` před rozptylem, **rekvizity se zapisují úplně na konec**, až za totemy: žádná starší
+  tak nezmění své pořadí, a tedy ani vzhled. Stromy táborům ustoupí přes `SCATTER_CLEARINGS`, kruhy dvojic jsou v `SCATTER_THIN_CIRCLES`.
+- **Oblouk** (`ruin_arch`, (707, 600), čelem na západ) stojí na dvou pilířích po 2 × 1 m (16 buněk), mezi nimi a 5 m kolem je volno.
+- Dvojice jsou zároveň spawny zóny. `ash-camps.test.ts` hlídá shodu, volno 3,5 m kolem každé dvojice, že se dvojice jednoho tábora nikdy nedostanou na dosah
+  volání a že v táboře neroste strom. Co se kde změnilo ve starém kraji, drží `join.test.ts`.
 
 ## Co hlídá `content:check`
 

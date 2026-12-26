@@ -615,12 +615,121 @@ button.chat__name:focus-visible {
  * button at the end of the line shows and hides the panel and never moves, so the one in the header is not needed.
  */
 html.is-touch .chat.chat--line {
-  width: var(--chat-w, 400px);
+  width: var(--chat-line);
   background: rgb(16 20 24 / 62%);
 }
 
-html.is-touch .chat--line .chat__bar {
+/* The settings of the chat have their button in the open panel. */
+html.is-touch .chat--line .chat__gear {
+  display: none;
+}
+
+/*
+ * Open, the panel stands over the cluster (one row of the own effects stays free) and is wider than its line. The button
+ * that folds it stays where it was and takes the whole place of the line. Stacked, all of it is one box again: there
+ * `--chat-line` is the full width and `--chat-lift` 0px. Over the software keyboard (`in-chat`, touch/keyboard.css) as well.
+ */
+html.is-touch .screen--world {
+  --fold-w: max(var(--tap), calc(var(--chat-line) - 100000 * var(--cluster-stacked)));
+  --fold-right: calc(var(--chat-w) - var(--chat-line));
+}
+
+html.is-touch .screen--world:has(.hud__chat > .chat:not(.chat--collapsed)) {
+  --chat-lift: max(
+    0px,
+    calc(
+      max(
+          var(--cluster-top) + var(--effect-row) + 8px - var(--left-floor),
+          var(--perf-h, 0px) + var(--tap) + 6px
+        ) -
+        100000 * var(--cluster-stacked)
+    )
+  );
+}
+
+html.is-touch:not(.in-chat) .chat:not(.chat--collapsed) {
+  position: relative;
+}
+
+html.is-touch:not(.in-chat) .chat:not(.chat--collapsed) .chat__bar {
+  padding-right: max(0px, calc(var(--tap) - (var(--fold-w) - var(--tap)) * 1000));
+}
+
+html.is-touch:not(.in-chat) .chat:not(.chat--collapsed) .chat__fold {
+  position: absolute;
+  right: var(--fold-right);
+  bottom: min(0px, calc(var(--perf-h, 0px) - var(--chat-lift)));
+  grid-template-columns: minmax(0, 1fr) var(--tap);
+  width: var(--fold-w);
+  height: var(--tap);
+}
+
+/* Its plate and its word: none where the button is a part of the bar. */
+html.is-touch:not(.in-chat) .chat:not(.chat--collapsed) .chat__fold::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  width: max(0px, calc((var(--fold-w) - var(--tap)) * 1000));
+  max-width: 100%;
+  border-radius: var(--hud-radius);
+  background: rgb(16 20 24 / 62%);
+}
+
+.chat__fold-word {
+  display: none;
+}
+
+html.is-touch:not(.in-chat) .chat:not(.chat--collapsed) .chat__fold-word {
+  display: block;
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  padding-left: min(14px, calc(var(--fold-w) - var(--tap)));
+  white-space: nowrap;
+}
+
+/* Beside a window the open panel is its line as well: to write into, and to count what arrives. */
+html.is-touch:not(.in-chat)
+  .screen--world:has(:is(.character-window, .rl-frame):not([hidden])):has(
+    .hud__chat > .chat:not(.chat--collapsed)
+  ) {
+  --chat-lift: 0px;
+  --fold-w: var(--tap);
+  --fold-right: 0px;
+}
+
+html.is-touch:not(.in-chat)
+  .screen--world:has(:is(.character-window, .rl-frame):not([hidden]))
+  .hud__chat {
+  flex: none;
+  min-height: 0;
+}
+
+html.is-touch:not(.in-chat)
+  .screen--world:has(:is(.character-window, .rl-frame):not([hidden]))
+  .chat:not(.chat--collapsed) {
+  width: var(--chat-line);
+  background: rgb(16 20 24 / 62%);
+}
+
+html.is-touch:not(.in-chat)
+  .screen--world:has(:is(.character-window, .rl-frame):not([hidden]))
+  .chat:not(.chat--collapsed)
+  .chat__bar {
   border-top-color: transparent;
+  background: none;
+}
+
+html.is-touch:not(.in-chat)
+  .screen--world:has(:is(.character-window, .rl-frame):not([hidden]))
+  .chat:not(.chat--collapsed)
+  :is(.chat__head, .chat__body, .chat__gear) {
+  display: none;
+}
+
+html.is-touch .chat--line .chat__bar {
+  border-top: 0;
 }
 
 html.is-touch .chat__collapse {

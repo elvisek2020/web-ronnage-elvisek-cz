@@ -56,7 +56,7 @@ describe('travel.css (M4.13)', () => {
 
   it('channel bar: centred on the bottom block (action bar and window buttons)', () => {
     expect(css).toContain(
-      'calc(var(--channel-axis) + (var(--menu-block, 199px) - var(--basics-block, 109px)) / 2)',
+      'calc(var(--channel-axis) + (var(--row-tail, 199px) - var(--basics-block, 109px)) / 2)',
     );
   });
 

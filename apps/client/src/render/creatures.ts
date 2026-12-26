@@ -36,7 +36,9 @@ export type CreatureModel =
   | 'fox'
   | 'bull'
   // M6.5: the donkey of the carter on `low`.
-  | 'donkey';
+  | 'donkey'
+  // R2.2: a person while its clothes load.
+  | 'person';
 
 /** How a leg swings while walking. */
 export interface LegRig {
@@ -154,6 +156,14 @@ const geometry = {
     horn: new ConeGeometry(0.05, 0.42, 5),
     leg: box(0.18, 0.62, 0.18),
     tail: box(0.06, 0.5, 0.06),
+  },
+  person: {
+    torso: box(0.46, 0.62, 0.28),
+    head: box(0.24, 0.28, 0.25),
+    scarf: box(0.3, 0.16, 0.31),
+    arm: box(0.12, 0.6, 0.13),
+    tool: box(0.06, 0.06, 0.8),
+    leg: box(0.17, 0.82, 0.18),
   },
 } satisfies Record<Exclude<CreatureModel, 'stag' | 'donkey'>, Record<string, BufferGeometry>>;
 
@@ -533,6 +543,28 @@ function buildBull(body: Group, main: MeshLambertMaterial, trim: MeshLambertMate
   return quadrupedLegs(body, g.leg, trim, 0.62, 0.28, 0.55);
 }
 
+function buildPerson(body: Group, main: MeshLambertMaterial, trim: MeshLambertMaterial): LegRig[] {
+  const g = geometry.person;
+  const torso = mesh(g.torso, main);
+  torso.position.y = 1.13;
+  const head = mesh(g.head, main);
+  head.position.y = 1.64;
+  const scarf = mesh(g.scarf, trim);
+  scarf.position.y = 1.5;
+  const armL = mesh(g.arm, main);
+  armL.position.set(-0.29, 1.12, 0);
+  const armR = mesh(g.arm, main);
+  armR.position.set(0.29, 1.12, 0);
+  const tool = mesh(g.tool, trim);
+  tool.position.set(0.29, 0.86, 0.3);
+  body.add(torso, head, scarf, armL, armR, tool);
+  return [-0.12, 0.12].map((x, i) => {
+    const shin = mesh(g.leg, trim);
+    shin.position.y = -0.41;
+    return leg(body, x, 0.82, 0, [shin], { phase: i * Math.PI, axis: 'x', rest: 0 });
+  });
+}
+
 const BUILDERS: Record<
   CreatureModel,
   {
@@ -554,6 +586,7 @@ const BUILDERS: Record<
   fox: { build: buildFox, height: 0.8, radius: 0.45 },
   bull: { build: buildBull, height: 1.7, radius: 0.95 },
   donkey: { build: (b, m, t) => buildDeer(b, m, t, false, 0.95), height: 1.5, radius: 0.55 },
+  person: { build: buildPerson, height: 1.8, radius: 0.4 },
 };
 
 /** Watercolour paper tone the M4.3 palette leans towards (matches the painted terrain). */

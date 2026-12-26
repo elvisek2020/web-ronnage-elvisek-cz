@@ -48,13 +48,13 @@ ní zůstane, [`hazards`](hazards.md), rozhodnutí sesílat [`ai`](ai.md). Kresl
 
 ## Komponenty
 
-| Komponenta   | Pole                                                                                                 | Popis                                                                               |
-| ------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `marks.mark` | `source`, `skillId`, `side`, `shape`, `heading`, `fromMs`, `landsMs`, `armsMs?`, `leaves?`, `spared` | Vlastní entita s `Position` (počátek) a `InZone`, takže ji vidí `aoi`. Neukládá se. |
+| Komponenta   | Pole                                                                                                                                | Popis                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `marks.mark` | `source`, `skillId`, `side`, `shape`, `heading`, `fromMs`, `landsMs`, `armsMs?`, `pulses?`, `again?`, `limit?`, `leaves?`, `spared` | Vlastní entita s `Position` (počátek) a `InZone`, takže ji vidí `aoi`. Neukládá se. |
 
 ## Veřejné rozhraní (`index.ts`)
 
-`aimMark` (kam plocha padne), `isFairMark`, `layMark`, `landMark` (koho zasáhla, vzestupně podle id; položí i hořící zem), `cancelMark`, `sprungTraps`, `endTraps`, `marksAround` (nakreslené
+`aimMark` (kam plocha padne), `isFairMark`, `layMark`, `landMark` (koho zasáhla, vzestupně podle id; položí i hořící zem), `cancelMark`, `sprungTraps`, `endTraps`, `dueStrikes` a `strikeAgain` (R2.2), `marksAround` (nakreslené
 plochy druhé strany, ve kterých entita stojí), `GroundMark`.
 Volá je jen `skills`.
 
@@ -91,7 +91,7 @@ z `balance.hazards.grounds`; dovednost třídy ho mít nesmí, hořící zem pá
 
 Dnes ji má šest silných tvorů (tabulka a naměřené souboje v [R2 §2.1](../milestones/R2.md)): Prastarý kamenokrunýř, Kamenohřbetý kolos, Strážce oblouku, Popelavý předák, Popelavý vládce (dvě)
 a Bouřný tur, který po své čáře i proběhne. Novou plochu změř s hráčem, který uhýbá (`dodge` v `duel` a `partyFight`), i s tím, který stojí. `marks-fair.test.ts` si ji najde sám, jen jeho
-seznam doplň ručně.
+seznam doplň ručně. Klíč tabulky je tvor i dovednost, takže dva tvorové smějí mít tutéž (Popelavý švih má od R2.2 i Popelmistr).
 
 ## Pasti hráčů
 
@@ -99,6 +99,13 @@ Past je plocha s `armsMs`: do té doby neškodná, `landsMs` je konec čekání.
 starou past novou. Nikdo ji nesesílá, proto ji smrt majitele ruší tady (`vitals.died`), ne ve `skills`. Účinky patří [`skills`](skills.md). Tvor past mít nesmí, nikoho by nevarovala.
 
 Past se ptá v každém ticku, proto se kdo kde stojí zjišťuje jednou pro všechny: 30 natažených pastí na skutečné mapě stojí asi 0,7 ms na tick (každá zvlášť by to bylo 18 ms).
+
+## Plocha, která udeří víckrát (R2.2, jen hráči)
+
+Dovednost s `ground.pulses` a `every_s` (Zpěv kamenů). První rána je konec sesílání: varování skončí jako `landed` a na témž místě vznikne **nová** plocha s vlastním id a polem `pulses {left, everyMs,
+nextMs}`; `landsMs` je poslední rána. `dueStrikes` vrátí ty, které mají právě udeřit, `strikeAgain` řekne, kdo v nich teď stojí, a po poslední ráně plochu ukončí (`over`).
+Neuhne, neskončí odchodem sesílatele, jen jeho smrtí nebo zmizením (`cancelled`). `limit` (`ground.max_targets`): z těch uvnitř jen cíl sesílání a ti, kdo už bojují, nejvýš tolik, nejblíž středu.
+Tvor takovou plochu mít nesmí (`content:check`): kdo z varování odejde, je z ní venku.
 
 ## Testy
 

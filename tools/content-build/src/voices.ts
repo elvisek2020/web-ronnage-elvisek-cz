@@ -6,14 +6,17 @@
 import {
   VOICE_GREETINGS,
   voiceAssetId,
+  voiceCallOf,
   voiceLineOf,
   type AssetManifest,
   type ContentBundle,
   type Dialogue,
+  type Mob,
   type VoicesContent,
 } from '@ronnage/content-schema';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
+import { mobCallKeys } from './mob-people';
 import { icuArgumentNames } from './tutorial';
 
 const VOICE_ASSET = /^asset\.voice_/;
@@ -21,6 +24,8 @@ const VOICE_ASSET = /^asset\.voice_/;
 export interface VoicesInput {
   voices: Loaded<VoicesContent>;
   dialogues: ReadonlyMap<string, Loaded<Dialogue>>;
+  /** R2.2: whose shouts may be spoken. */
+  mobs: ReadonlyMap<string, Loaded<Mob>>;
   assets: Loaded<AssetManifest> | undefined;
   catalogs: ReadonlyArray<{ catalog: Readonly<Record<string, string>>; file: string }>;
 }
@@ -28,7 +33,13 @@ export interface VoicesInput {
 /** The last mark is left to the voice: a piece may end inside a sentence. */
 const withoutEnd = (words: string): string => words.replace(/[\s.!?…,–-]+$/u, '');
 
-export function checkVoices({ voices, dialogues, assets, catalogs }: VoicesInput): ContentIssue[] {
+export function checkVoices({
+  voices,
+  dialogues,
+  mobs,
+  assets,
+  catalogs,
+}: VoicesInput): ContentIssue[] {
   const issues: ContentIssue[] = [];
   const greetings = new Set<string>();
   for (const { value } of dialogues.values()) {
@@ -37,14 +48,19 @@ export function checkVoices({ voices, dialogues, assets, catalogs }: VoicesInput
       if (key !== undefined) greetings.add(key);
     }
   }
+  const shouts = new Set(
+    [...mobs.values()].flatMap(({ value }) => mobCallKeys(value.appearance.person)),
+  );
   const clips = new Set<string>();
   for (const [key, words] of Object.entries(voices.value.lines)) {
     const at = (message: string) => issues.push(issueAt(voices.source, ['lines', key], message));
     const clip = voiceAssetId(key);
     if (clip) clips.add(clip);
-    if (!voiceLineOf(key) || !greetings.has(key)) {
+    if (voiceCallOf(key) ? !shouts.has(key) : !voiceLineOf(key) || !greetings.has(key)) {
       at(
-        `only the greeting of a dialogue is spoken (npc_text.<name>.${VOICE_GREETINGS.join('|')})`,
+        voiceCallOf(key)
+          ? 'no creature shouts it (appearance.person.calls)'
+          : `only the greeting of a dialogue is spoken (npc_text.<name>.${VOICE_GREETINGS.join('|')})`,
       );
       continue;
     }

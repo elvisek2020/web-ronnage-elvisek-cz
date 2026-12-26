@@ -1,0 +1,15 @@
+# R2.2: rune mage, level 18. Out of a web and eight metres away from the selected enemy; never through a wall.
+id: skill.rune_step
+name_key: skill.rune_step.name
+desc_key: skill.rune_step.desc
+icon: step
+vfx: arcane
+level_required: 18
+mp_cost: 12
+cooldown_s: 20
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - { kind: cleanse, what: [root] }
+  - { kind: blink, distance_m: 8 }

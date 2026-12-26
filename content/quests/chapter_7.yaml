@@ -1,0 +1,84 @@
+# R2.2 (docs/milestones/R2.md §14.2): main line, chapter 7: who fed the foreign fire of Černá Hláska. For the level cap: gold and
+# draughts, no XP (all quests together are at the limit of quest-economy.test.ts already). Two more quests come with R2.4.
+chapters:
+  - { id: who_fed_the_fire, order: 7 }
+quests:
+  - id: quest.cold_footprints
+    category: main
+    chapter: who_fed_the_fire
+    min_level: 20
+    giver: npc.warden_drahomira
+    requires: { quests: [quest.ninth_voice] }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: black_watch }
+      - objectives:
+          - { id: b, kind: use, object: cold_fire_pit, count: 3 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 520
+      items: [{ item: item.grand_healing_draught, qty: 2 }]
+
+  - id: quest.man_at_the_stone
+    category: main
+    chapter: who_fed_the_fire
+    min_level: 20
+    giver: npc.warden_drahomira
+    turn_in: npc.hermit_ignac
+    requires: { quests: [quest.cold_footprints] }
+    stages:
+      - objectives:
+          - { id: a, kind: talk, npc: npc.hermit_ignac }
+      - objectives:
+          - {
+              id: b,
+              kind: kill,
+              mobs:
+                [
+                  mob.ash_stoker,
+                  mob.ash_smoker,
+                  mob.ash_shieldbearer,
+                  mob.ash_brander,
+                  mob.ash_bellringer,
+                  mob.ash_master,
+                ],
+              count: 6,
+            }
+          - { id: c, kind: deliver, item: item.sooty_scarf, count: 4 }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 760
+
+  - id: quest.what_they_burn
+    category: main
+    chapter: who_fed_the_fire
+    min_level: 20
+    giver: npc.hermit_ignac
+    requires: { quests: [quest.man_at_the_stone] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: burnt_letter, count: 1 }
+          - { id: b, kind: use, object: burnt_toy, count: 1 }
+          - { id: c, kind: use, object: burnt_ring, count: 1 }
+          - { id: d, kind: use, object: burnt_board, count: 1 }
+      - objectives:
+          - { id: e, kind: talk, npc: npc.runaway_blanka }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 680
+      items: [{ item: item.grand_healing_draught, qty: 2 }, { item: item.grand_mana_tonic, qty: 1 }]
+# What the Popeláři left and what they want to burn (tools/map-gen ash-camps.ts): the cold fires lie round the main camp out of
+# everybody's sight, the four things behind the pairs of Jižní ohniště, so each costs one pair at most.
+objects:
+  - {
+      id: cold_fire_pit,
+      model: cold_fire,
+      points: [{ x: 693.5, z: 653 }, { x: 653, z: 668.5 }, { x: 673, z: 634 }],
+    }
+  - { id: burnt_letter, model: burnt_letter, points: [{ x: 651.5, z: 992 }] }
+  - { id: burnt_toy, model: burnt_toy, points: [{ x: 663.5, z: 995 }] }
+  - { id: burnt_ring, model: burnt_ring, points: [{ x: 668.5, z: 974 }] }
+  - { id: burnt_board, model: burnt_board, points: [{ x: 648, z: 980 }] }

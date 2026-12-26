@@ -14,7 +14,7 @@ export const voicesFeature = defineClientFeature({
     const voice = new GreetingVoice({ catalog, audio, now: () => performance.now() });
     const stops = [
       talk.onNear((npcId) => voice.near(npcId)),
-      talk.onGreeting((npcId, textKey) => voice.greet(npcId, textKey)),
+      talk.onGreetingRead((npcId, textKey) => voice.greet(npcId, textKey)),
       talk.onEnd(() => voice.end()),
     ];
     return {

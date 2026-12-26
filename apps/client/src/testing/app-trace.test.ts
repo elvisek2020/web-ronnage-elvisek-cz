@@ -20,6 +20,7 @@ import type {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   FxGround,
+  MobPerson,
   NpcGuideWalk,
   SkillCatalog,
   Tutorial,
@@ -34,6 +35,7 @@ import type { ClientFeature, WorldContext } from '../host/context';
 import { on } from '../host/messages';
 import { DROPS, PLAYER_ACTIONS, QUEST_GUIDE } from '../host/tokens';
 import type { MessageParams } from '../i18n/translator';
+import type { RenderCatalog } from '../render/assets/catalog';
 import type { CharacterPreviewOptions } from '../render/character-preview';
 import {
   DEFAULT_SETTINGS,
@@ -235,6 +237,70 @@ const FIGHT_SKILLS: SkillCatalog = {
     },
   },
 };
+/** R2.2: the last skills: one only for the end of a fight, a run, a step through the air, a mark that strikes again. */
+const LATE_SKILLS: SkillCatalog = {
+  ...SKILLS,
+  skills: {
+    ...SKILLS.skills,
+    'skill.heavy_blow': { ...BLOW, onlyIf: { hpBelow: 0.35, orStaggered: true } },
+    'skill.spark_rune': {
+      ...BLOW,
+      id: 'skill.spark_rune',
+      rangeM: 12,
+      effects: [{ kind: 'dash', minM: 4 }, ...BLOW.effects],
+    },
+    'skill.iron_skin': {
+      ...SKILLS.skills['skill.iron_skin']!,
+      effects: [{ kind: 'blink', distanceM: 8 }],
+    },
+    'skill.choir': { ...BLOW, id: 'skill.choir', castTimeS: 2 },
+  },
+};
+/** R2.2: a creature that is a person and runs off beaten, one that rings a bell. */
+const RAIDER = 41;
+const RINGER = 42;
+const RAIDERS: Partial<RenderCatalog> = {
+  assets: {},
+  classes: {},
+  appearance: { slots: [], options: {}, outfits: {} },
+  people: Object.fromEntries(
+    ['mob.raider', 'mob.ringer'].map((id) => [
+      id,
+      {
+        defeat: 'flee',
+        calls: {
+          fight: [{ text_key: 'mob_call.raider.call1' }],
+          flee: { text_key: 'mob_call.raider.flee' },
+        },
+      } as unknown as MobPerson,
+    ]),
+  ),
+  visuals: {
+    characters: {
+      gear: {},
+      rules: { character_height_m: 1.8 },
+      people: { flight: { tear_s: 0.5, run_s: 1.3, smoke_s: 0.4 } },
+    },
+  } as unknown as RenderCatalog['visuals'],
+};
+const RAIDER_VOICES: VoiceCatalog = {
+  rules: {
+    repeat_s: 60,
+    max_wait_ms: 400,
+    fade_ms: 250,
+    volume: 1,
+    duck: { music: 0.5, ambient: 0.7, in_ms: 150, out_ms: 600 },
+    keep_clips: 12,
+  },
+  people: {},
+  calls: {
+    rules: { radius_m: 20, chance: 1, gap_s: 6, show_s: 3 },
+    clips: {
+      'mob_call.raider.call1': 'voices/raider_call1.m4a',
+      'mob_call.raider.flee': 'voices/raider_flee.m4a',
+    },
+  },
+};
 /** R2.1: a bar of two pages and a class with more skills than the first bar holds. */
 const PAGED_SKILLS: SkillCatalog = {
   ...SKILLS,
@@ -298,6 +364,10 @@ interface Visit {
   readonly fights?: boolean;
   /** R2.1: the action bar has two pages. */
   readonly pages?: boolean;
+  /** R2.2: the class has the last skills. */
+  readonly late?: boolean;
+  /** R2.2: the build knows creatures that are people, and their voices. */
+  readonly raiders?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -317,7 +387,7 @@ class Play {
   constructor(
     readonly trace: Trace,
     title: string,
-    { fights, pages, guide, search, settings, records, walks = {} }: Visit = {},
+    { fights, late, pages, guide, raiders, search, settings, records, walks = {} }: Visit = {},
   ) {
     trace.scene(title);
     trace.muted = false;
@@ -359,17 +429,19 @@ class Play {
       trace,
       world: this.world,
       audio: createAudioDouble(trace, this.soundListeners),
-      marks: fights ? MARK_LOOK : null,
+      marks: fights || late ? MARK_LOOK : null,
     });
     let skills = SKILLS;
     if (fights) skills = FIGHT_SKILLS;
     else if (pages) skills = PAGED_SKILLS;
+    else if (late) skills = LATE_SKILLS;
     const globals = {
       fetch: this.api.fetch,
       __APP_VERSION__: 'client',
       __CONTENT_HASH__: 'content',
       __AUDIO_MANIFEST__: null,
-      __RENDER_CATALOG__: null,
+      __RENDER_CATALOG__: raiders ? RAIDERS : null,
+      ...(raiders ? { __VOICE_CATALOG__: RAIDER_VOICES } : {}),
       __WORLD_GUIDE__: GUIDE,
       __SKILL_CATALOG__: skills,
       __ITEM_CATALOG__: ITEMS,
@@ -5420,6 +5492,111 @@ describe('client trace (M4.20)', () => {
     });
     await play.button('[data-testid="hud-menu-button"]');
     await play.act('„Opustit svět“', () => play.menuItem('ui.menu.leave'));
+  });
+
+  /** R2.2 (docs/milestones/R2.md §14.3): creatures that are people: they shout, run off beaten and are gone; a bell nobody broke. */
+  file('popelari', async (trace) => {
+    const play = await world(trace, 'they shout, fight, ring and run away', {
+      raiders: true,
+      fights: true,
+    });
+    const raider = { templateId: 'mob.raider', nameKey: 'mob.raider.name', x: 34, z: 42 };
+    await play.sayAll('two of them stand there', ({ state }) => {
+      state.add('mobs', mob(RAIDER, raider));
+      state.add('mobs', mob(RINGER, { ...raider, templateId: 'mob.ringer', x: 36 }));
+    });
+    const change = (why: string, id: number, over: Parameters<typeof mob>[1]) =>
+      play.sayAll(why, ({ state }) => state.change('mobs', id, over ?? {}));
+    await change('it strolls', RAIDER, { x: 34.5 });
+    await change('it has found somebody', RAIDER, { targetId: SELF });
+    await play.say('combat_events', { tick: 1, events: [blow({ src: RAIDER })] });
+    await change('the other one comes along and says nothing', RINGER, { targetId: SELF });
+    await change('it rings', RINGER, { casting: 'skill.ring', castMs: 2000 });
+    await play.wait(2000);
+    await play.wait(500, 'the state comes a little later');
+    await change('nobody broke it', RINGER, { casting: '', castMs: 0 });
+    await play.click('the first one', { x: 34.5, z: 42 });
+    await play.sayAll('it is beaten', (room) => {
+      const event = blow({ src: SELF, dst: RAIDER, dmg: 40, killed: true });
+      room.emit('combat_events', { tick: 2, events: [event] });
+      room.state.change('mobs', RAIDER, { dead: true, hpPct: 0 });
+    });
+    await play.wait(1500, 'it runs into the smoke');
+    await play.wait(1000);
+    await play.sayAll('its body is taken away', ({ state }) => state.remove('mobs', RAIDER));
+    // Whoever is found beaten has gone long ago.
+    await play.sayAll('another one lies in sight', ({ state }) =>
+      state.add('mobs', mob(RAIDER + 5, { ...raider, dead: true, hpPct: 0 })),
+    );
+    await play.wait(2000);
+    // With nobody else about it stays selected: the frame says that it ran, not that it is lifeless.
+    await play.sayAll('the other one is beaten, too', (room) => {
+      room.state.change('mobs', RINGER, { dead: true, hpPct: 0 });
+    });
+  });
+
+  /** R2.2: a skill for the end of a fight, one that needs room, a step through the air, a mark that strikes four times. */
+  file('late-skills', async (trace) => {
+    const play = await world(trace, 'the last skills of a class', { late: true });
+    await play.rightClick('a creature', { x: 32, z: 40 });
+    await play.wait(200);
+    await play.lookAtBar();
+    await play.press('Digit1', 'it is still too strong');
+    await play.say('skill_rejected', {
+      skillId: 'skill.heavy_blow',
+      reason: 'not_yet',
+      i18nKey: 'error.skill_not_yet',
+      seq: play.seq,
+    });
+    const change = (why: string, over: Parameters<typeof mob>[1]) =>
+      play.sayAll(why, ({ state }) => state.change('mobs', WOLF, over ?? {}));
+    await change('it is weak', { hpPct: 30 });
+    await play.wait(200);
+    await play.lookAtBar();
+    await change('it is strong again and staggers', { hpPct: 90 });
+    const stagger = { skillId: 'skill.slam', kind: 'debuff', remainingMs: 2000, totalMs: 2000 };
+    await play.say('effects', { entity: WOLF, list: [{ ...stagger, stagger: true }] } as never);
+    await play.wait(200);
+    await play.lookAtBar();
+    await change('it is farther away', { x: 38 });
+    await play.wait(2200);
+    await play.lookAtBar();
+
+    await play.press('Digit3', 'a step through the air');
+    await play.sayAll('there he is', (room) => {
+      const from = { x: MEADOW.x, z: MEADOW.z };
+      const to = { x: MEADOW.x, z: MEADOW.z + 8 };
+      room.emit('blinked', { entity: SELF, skillId: 'skill.iron_skin', from, to });
+      room.state.change('players', SELF, to);
+    });
+
+    const choir = {
+      ...{ source: SELF, skillId: 'skill.choir', side: 'player' as const, x: 38, z: 40 },
+      ...{ shape: { kind: 'circle' as const, r: 5 }, heading: 0 },
+    };
+    await play.say('ground_mark', { ...choir, id: 601, remainingMs: 2000, totalMs: 2000 });
+    await play.wait(2000);
+    await play.sayAll('it strikes, and will do so again', (room) => {
+      room.emit('ground_mark_end', { id: 601, result: 'landed' });
+      const pulses = { left: 3, everyMs: 1500, nextInMs: 1500 };
+      room.emit('ground_mark', {
+        ...choir,
+        ...{ id: 602, remainingMs: 4500, totalMs: 4500, pulses },
+      });
+    });
+    await play.wait(1400);
+    await play.wait(1500);
+    await play.wait(1500);
+    await play.say('ground_mark_end', { id: 602, result: 'over' });
+    await play.sayAll('one that ends with its owner', (room) => {
+      const pulses = { left: 3, everyMs: 1500, nextInMs: 1500 };
+      room.emit('ground_mark', {
+        ...choir,
+        ...{ id: 603, remainingMs: 4500, totalMs: 4500, pulses },
+      });
+      room.emit('ground_mark_end', { id: 603, result: 'cancelled' });
+    });
+    await play.wait(2000);
   });
 
   /** Only a switch of developers. The messages of the features wait here like the rest (difference 3 of M4.20). */

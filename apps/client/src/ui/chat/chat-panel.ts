@@ -14,7 +14,8 @@
  * panel hides it again.
  *
  * M6.7: under fingers the hidden panel is its input line, not the tab (`chat--line`). A tap into the line peeks, the
- * button at its end shows and hides the panel for good, always in the same place.
+ * button at its end shows and hides the panel for good, always in the same place. The open panel stands over the large bar;
+ * the button stays under it.
  *
  * M4.13: the panel is bigger; its size is fixed by CSS (gauges.css `--chat-w`, hud-layout.css
  * `--chat-h`; the player cannot resize it) and a list at its end stays there when it changes.
@@ -215,13 +216,15 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   waiting.hidden = true;
   const bar = el('div', { className: 'chat__bar' }, channel, input, waiting, gear);
   /** Only under fingers: shows and hides the panel at the end of the line, with the count of unseen lines. */
-  let fold: { button: HTMLButtonElement; badge: HTMLElement } | null = null;
+  let fold: { button: HTMLButtonElement; badge: HTMLElement; word: HTMLElement } | null = null;
   const foldButton = () => {
     if (fold) return fold;
     const badge = el('span', { className: 'chat__badge', attrs: { 'aria-hidden': 'true' } });
+    // Seen where the panel stands over the bar and this button has the place of its line (chat.css).
+    const word = el('span', { className: 'chat__fold-word', text: t('ui.chat.collapse') });
     const button = el('button', {
       className: 'chat__fold',
-      attrs: { type: 'button', 'aria-controls': `${id}-content` },
+      attrs: { type: 'button', 'aria-controls': `${id}-content`, 'data-hud-solid': '' },
     });
     button.addEventListener('click', (event) => {
       if (event.detail > 0) button.blur();
@@ -230,7 +233,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       collapse.toggle();
     });
     bar.append(button);
-    fold = { button, badge };
+    fold = { button, badge, word };
     return fold;
   };
 
@@ -495,14 +498,18 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
         : t('ui.chat.expand'),
     );
     if (touch) {
-      const { button, badge: count } = foldButton();
+      const { button, badge: count, word } = foldButton();
       const label = line ? (collapsedTab.getAttribute('aria-label') ?? '') : t('ui.chat.collapse');
       button.setAttribute('aria-expanded', String(!line));
       button.setAttribute('aria-label', label);
       button.title = label;
       count.textContent = badge;
       count.hidden = badge === '';
-      button.replaceChildren(chatIcon(line ? 'expand' : 'collapse'), count);
+      button.replaceChildren(
+        ...(line ? [] : [word]),
+        chatIcon(line ? 'expand' : 'collapse'),
+        count,
+      );
     }
     refreshCollapseTitles();
     if (state.expanded && !wasExpanded) {

@@ -20,11 +20,15 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * south of z ~940 the regions of the coast come up between the old ones (./join-land.ts), so biomes changed too.
  * ADR 0065: the seven totems of the hall of fame north of z 1024 close four cells each, nothing else changed (./totems.test.ts
  * opens them again and gets the hash of release 20261224.0700).
+ * R2.2 (docs/milestones/R2.md §14.2): the three camps of the Popeláři, the arch at Černá Hláska, and the boars at the lake 18 m farther
+ * west. `ground`: 543 m² of trodden ash around the fires. `blocked`: 397 cells close under tents, fires, goods, windbreaks and the
+ * two piers, 40 open where ten trunks went, 4 close under one that grew where the boars had lived; all within 20 m of a fire,
+ * 11 m of the arch or 18 m of the two places of the boars (./join.test.ts asks for exactly that). Heights and biomes unchanged.
  */
 const NORTH_SHA256 = {
-  ground: 'ccc2c6ee513f370800b427f7624c3309848f4d7b24f8dacb9039e7fff9e8f3c3',
+  ground: '26596153ee6ac43eeda3d264fda2aa515536e6e0dff3e3a5500c319fe093bbf4',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '09d65d768ac66390bbabbedd470ac01015a74b72a5dfc770c284498ee0cd6d7a',
+  blocked: '8299ed7175e2269d6faa5e7a43d45a582f068f429ba8d5072d178299be40ffb5',
   heights: '4837a7b2b7d180ec42a1a4eabfceae2515eb3b4144770fa4ab866d5727c4de52',
 } as const;
 

@@ -3997,6 +3997,16 @@ Spec [docs/milestones/R2.md](milestones/R2.md); §1 there says what is only a sc
 - **Server:** feature `fights` (`features/fights/zone-marks.ts`), feature `bar` (token `HOTBAR_STORE`, out of `ZoneRoom.ts`), hooks `idle` and `ownerState` of the host ([host.md](modules/host.md)).
 - **Client until its half comes:** one page (`hotbarSlotsOf` cuts to `HOTBAR_PAGE_SLOTS`), feature `fights` drops the three messages.
 
+## R2.2 contracts (protocol v11 additions, content v13 optional parts, no migration)
+
+Spec and owners: [R2.md §10–§15](milestones/R2.md). Laid before the lanes, the shipped content uses none of it.
+
+- **Protocol (additive):** S→C `blinked {entity, skillId, from, to}`, `ground_mark.pulses? {left, everyMs, nextInMs}`; `SKILL_REJECT_REASONS` + `too_close`, `not_yet`.
+- **Content (optional):** effect `blink`; `damage.jump`, `area` of `buff` and `hot`; `skill.only_if`; `ground.{pulses, every_s, max_targets}`; mob `appearance.person` with model
+  `person`, `ai.pack_call.band`, `ai.wander_m`, `ai.skill_gap_s`; `voices.calls`; `VOICE_GREETINGS` + `quest`, `ember`, `again2`, `VOICE_CALLS`; new ids in `SKILL_ICONS`, `ITEM_ICONS`, `QUEST_OBJECT_MODELS`.
+- **Client:** `RenderCatalog.people` (`mobPeopleOf`), `VoiceCatalog.calls`, `SkillCatalogEntry.onlyIf`, `FIGHTS.blinked(cb)`.
+- **Content-build:** `mob-people.ts` (what a person wears, bands), shouts in `voices.ts`, catalog `cs.ashfolk.yaml` with `ashfolk-i18n-keys.ts`; a class may have a `dash`.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).

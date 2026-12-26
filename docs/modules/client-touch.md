@@ -147,12 +147,13 @@ Nic, na co se ťuká, nemá na 13″ ani 11″ méně než 44 × 44 px (`--tap`)
 - **Tooltip věci patří tomu, co hráč vybral,** ne tomu, nad čím je prst (`character-window.ts`, `TooltipHost.showOver`). Leží přes sloupec okna: u lektvarů a surovin přes
   postavu, u výbavy přes vlastnosti, protože postava si ji právě zkouší a má být vidět. Ťuknutí na tooltip ho schová, další ťuknutí na věc ho vrátí; jiná vybraná věc má zase svůj.
   Vybraná věc rozhoduje i o ▲▼ u vlastností. Myši zůstává najetí.
-- **Okno Postava** má od místnosti široké 1150 px velikost jako na 13″: místo 47 px, okno 971 × 405, i přes chat a stavový panel, ale nikdy pod kulatá tlačítka. Nad oknem zbývá
-  aspoň 100 px pro postavu. V menší místnosti (na výšku, mini, velké rozhraní) platí dosavadní velikost, jen místo nemá méně než 36 px.
+- **Okno Postava** má od místnosti široké 1150 px velikost jako na 13″: místo 47 px (na 11″ 46, s kartami 44), okno 971 × 405, i přes stavový panel, ale nikdy pod kulatá tlačítka. Nad oknem zbývá
+  aspoň 96 px pro postavu. V menší místnosti (na výšku, mini, velké rozhraní) platí dosavadní velikost, jen místo nemá méně než 36 px.
 - **Batoh vyšší než jeho okno** (`is-long`) má pravidlo truhly: nahoru a dolů posouvá, do strany zvedá (`BagView.scrolls`, `SlotHooks.finger`). Se 40 místy se neposouvá nikdy.
 - **V Nastavení reaguje jen samotný přepínač, nikdy text vedle něj** (rozhodnutí majitele). U prstů to platí i pro karty kvality: jen kruh, ne celá karta.
 - **Obchod:** soupis k prodeji má u prstů každou věc na dvou řádcích (jméno a cena, pod nimi počet) a na 11″ si vezme místo od zboží. Zaškrtávátko v rohu věci je bez
   otevřeného soupisu skryté, druhé ťuknutí do rohu by ho jinak otevřelo omylem; v soupisu přidává a vyřazuje celé místo.
+- **Kupní list** v místnosti nižší než 520 px (11″ a mini) nemá nadpis a měšec, cenu i zůstatek má na jednom řádku; jinak by nad velkou lištou nezbylo místo na to, co věc umí.
 - **Kniha dovedností:** hlavička s × zůstává nahoře, i když se kniha posune. Leží nad kulatými tlačítky, která by jí při velkém rozhraní × zakryla.
 - **Nová postava:** barvy mají místa vedle sebe bez mezer, na 11″ stojí dvojice tlačítek vedle svého názvu a zbytek se posouvá.
 - **`:hover`** po ťuknutí v Safari zůstane viset. Vypnuté je jen to, co by pak klamalo: řádky rozhovoru, obchodu a úkolů, položky nabídek, popisek koše
@@ -163,19 +164,24 @@ Nic, na co se ťuká, nemá na 13″ ani 11″ méně než 44 × 44 px (`--tap`)
 
 Výchozí hodnota je vždy to, co platí na počítači.
 
-| Token                                          | Kde vzniká       | Výchozí                  | Kdo ho čte                                                                 |
-| ---------------------------------------------- | ---------------- | ------------------------ | -------------------------------------------------------------------------- |
-| `--slot-full`, `--slot-gap-full`               | `gauges.css`     | 46, 5 (bez jednotky)     | velikost slotu a mezery: násobí se `--fit`                                 |
-| `--left-floor`                                 | `gauges.css`     | 50 px                    | spodek chatu a „Monitoru výkonu“, `--chat-h`, `--cluster-lift`             |
-| `--cluster-floor`                              | `gauges.css`     | 40 px                    | spodek lišty a vše, co se nad ní zastaví (okna, pravý sloupec, cestování)  |
-| `--topright-floor`                             | nikde (0)        | 0 px                     | nejnižší spodek pravého sloupce, když pod ním něco stojí                   |
-| `--hud-width`, `--hud-height`                  | `gauges.css`     | okno ÷ velikost rozhraní | rozložení světa; bez okrajů, které si nechává tablet                       |
-| `--safe-t`, `--safe-r`, `--safe-b`, `--safe-l` | `touch/page.css` | 0 px                     | `.screen--world` se o ně zmenší, proužek zkušeností o spodní vyroste       |
-| `--whole-page`                                 | `touch/page.css` | 0                        | `inset` vrstev přes celou stránku (červený okraj, ztmavení, závoj, údržba) |
-| `--kb`                                         | `touch/page.css` | 0 px                     | `keyboard.css`: výška klávesnice ve skutečných px                          |
-| `--window-buttons`                             | `touch/page.css` | 0 px                     | o kolik se posune řada s „Herní nabídkou“                                  |
+| Token                                          | Kde vzniká        | Výchozí                  | Kdo ho čte                                                                 |
+| ---------------------------------------------- | ----------------- | ------------------------ | -------------------------------------------------------------------------- |
+| `--row-tail`                                   | `gauges.css`      | `--menu-block`           | kam až vpravo od lišty sahá řada životů a many; prstům jen přes přepínač   |
+| `--cluster-air`                                | `gauges.css`      | 14 px                    | volné místo vpravo od celého celku, čte ho i pruh cesty (`travel.css`)     |
+| `--left-lift`                                  | `hud-layout.css`  | složení + monitor        | o kolik stojí levý sloupec nad `--left-floor`; otevřený chat výš           |
+| `--channel-air`                                | `action-grid.css` | 200 px                   | kde vpravo končí pruh cestování: u kamene vedle kulatých tlačítek          |
+| `--left-floor`                                 | `gauges.css`      | 50 px                    | spodek chatu a „Monitoru výkonu“, `--chat-h`, `--cluster-lift`             |
+| `--cluster-floor`                              | `gauges.css`      | 40 px                    | spodek lišty a vše, co se nad ní zastaví (okna, pravý sloupec, cestování)  |
+| `--topright-floor`                             | nikde (0)         | 0 px                     | nejnižší spodek pravého sloupce, když pod ním něco stojí                   |
+| `--hud-width`, `--hud-height`                  | `gauges.css`      | okno ÷ velikost rozhraní | rozložení světa; bez okrajů, které si nechává tablet                       |
+| `--safe-t`, `--safe-r`, `--safe-b`, `--safe-l` | `touch/page.css`  | 0 px                     | `.screen--world` se o ně zmenší, proužek zkušeností o spodní vyroste       |
+| `--whole-page`                                 | `touch/page.css`  | 0                        | `inset` vrstev přes celou stránku (červený okraj, ztmavení, závoj, údržba) |
+| `--kb`                                         | `touch/page.css`  | 0 px                     | `keyboard.css`: výška klávesnice ve skutečných px                          |
+| `--window-buttons`                             | `touch/page.css`  | 0 px                     | o kolik se posune řada s „Herní nabídkou“                                  |
 
-- `--left-floor` a `--cluster-floor` se počítají od okraje **stránky**: `--safe-b` se v nich odečítá, takže lišta zůstane, kde je.
+- `--left-floor` a `--cluster-floor` se počítají od okraje **stránky**: `--safe-b` se v nich odečítá. Lišta je 26 px nad ním, ale vždy aspoň 6 px nad proužkem zkušeností,
+  který o okraj tabletu vyroste: na skutečném iPadu (20 px) je tedy 40 px nad krajem stránky.
+- `--hud-height` se prstům počítá z `100dvh`: `100vh` v Safari počítá i to, co kryjí jeho lišty a karty (na 11″ 75 px), a kniha dovedností pak sahala přes řadu životů.
 - Nová vrstva přes celou stránku v `.screen--world` má `inset: var(--whole-page, 0)`, ne `0`.
 - Okraje platí jen pro svět. Úvod, přihlášení a lobby mají pozadí až do kraje a odsazují se samy.
 
@@ -188,6 +194,7 @@ každém `resize` a `scroll` z `visualViewport` a při změně fokusu spočítá
 `html.has-keyboard` a stránku vrátí na místo. `innerHeight` měřítko není, s vystrčenou stránkou se zmenší. Plátno se nepřepočítává.
 
 - Pod 200 px to klávesnice není: malá lišta systému má 69 px a po schování klávesnice může Safari hlásit až 185 px.
+- Bez pole, do kterého se píše, klávesnice nepřijde: po otočení iPadu 13″ na výšku hlásí Safari dál výšku stránky na šířku (o 344 px méně) a obraz světa se kvůli tomu zvedal.
 - **Chat** se posune nad klávesnici (`html.in-chat`), zmenší se na tři řádky (průvodce prvními kroky na šířku a úkol připnutý k chatu se zatím schovají) a obraz světa se zvedne o půlku klávesnice
   (`keyboardLift`, čte ho `ui/window-stage.ts`), takže je vlastní postava vidět. Lišta a tlačítka zůstanou pod klávesnicí.
 - **Okna s polem** (`.hud__overlays`, `.screen--center`) končí nad klávesnicí a posouvají se uvnitř; pole se k ruce posune samo, i když se
@@ -268,7 +275,7 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 - „⋯“ je jen u hráče, ne u bota: ten nemluví ani neposlouchá.
 
 - **`click` v Safari má `pointerType` „mouse“ i po ťuknutí prstem** (změřeno v simulátoru). Kdo chce poznat prst, zeptá se `pointerdown`.
-- **Druhá stránka lišty (R2.1):** `Shift` tu není, otáčí ji přepínač `1 | 2` na pravém konci lišty. Je to jedno tlačítko 44 px široké a vysoké jako lišta, vlastní rámeček 4 px od ní: ruka, která
+- **Druhá stránka lišty (R2.1):** `Shift` tu není, otáčí ji přepínač `1 | 2` na pravém konci lišty. Je to jedno tlačítko široké 46 až 52 px a vysoké jako lišta, vlastní rámeček 4 px od ní: ruka, která
   přijde zprava, zakryje tlačítka oken, žádnou pozici. Stránka zůstane do dalšího ťuknutí. Není v mřížce pod palcem, protože tu zakrývá okno Postava a kniha dovedností, a právě odtud se věci na druhou stránku nosí (podržet je 0,4 s
   nad přepínačem). Podržený přepínač řekne, co je zač. Pravidla: [client-hud.md](client-hud.md#dvě-stránky-r21).
 
@@ -280,21 +287,56 @@ klávesy pod obchodem (ukážou se, až když hráč nějakou stiskne) a e-maily
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `--touch-small`, `--touch-low`    | skok 0px/1px: HUD užší než 1240 nebo nižší než 720 px; nižší než 640 px (iPad mini s kartami)              |
 | `--thumb`                         | jeden px kulatého tlačítka: 1px, na malé stránce 0,92px, na nízké 0,75px. Útok 101, ostatní 77 × `--thumb` |
-| `--grid-bottom`, `--grid-right`   | pravý dolní roh mřížky: 11 px nad řadou životů, 12 px od kraje; u cestovního kamene vlevo od jeho panelu   |
+| `--grid-bottom`, `--grid-right`   | pravý dolní roh mřížky: 3 px nad řadou životů, 12 px od kraje; u cestovního kamene vlevo od jeho panelu    |
+| `--grid-low`                      | skok 0px/1px: od šířky 1366 px stojí mřížka vedle konce řady životů, hned nad tlačítky oken                |
 | `--grid-beside`                   | skok 0px/1px: mřížka se pod minimapu nevejde (malý iPad s velkým rozhraním), stojí vlevo od ní             |
 | `--topright-floor`                | sledované úkoly končí 8 px nad mřížkou; s panelem kamene 0, panel potřebuje celý sloupec                   |
-| `--slot-full`, `--slot-min`       | slot i tlačítko okna 52 px, nejméně 44 px obrazovky; R2.1: na 13″ pořád 52, na 11″ 49 a 47, na mini 45     |
-| `--page-switch`                   | přepínač stránek lišty: `--tap` a 4 px mezery, v `--menu-block`                                            |
+| `--slot-size`                     | pozice lišty, viz „Velikost lišty“; `--slot-min` 44 px obrazovky                                           |
+| `--roomy`                         | 0px až 1px: kolik z plné velikosti sousedů lišty se vejde (0 do šířky 1210 px, 1 od 1366 px)               |
+| `--page-switch`                   | přepínač stránek lišty: 46 až 52 px (nejméně `--tap`) a 4 px mezery                                        |
+| `--menu-w`, `--menu-btn`          | šířka 46 až 64 px a výška tlačítka okna; čtyři ve dvou řadách, dohromady vysoká jako lišta                 |
+| `--cluster-top`                   | horní hrana řady životů nad okrajem tabletu: od ní se počítá vše, co stojí nad lištou                      |
+| `--chat-line`                     | složený řádek chatu 213 až 232 px, i šířka „Monitoru výkonu“; na výšku celá šířka chatu                    |
+| `--chat-lift`, `--fold-w`         | o kolik stojí otevřený chat výš a jak široké je pod ním tlačítko, které ho složí                           |
 | `--left-floor`, `--cluster-lift`  | chat `--tap` + 26 px nad krajem, pod ním řada levého palce; na výšku obojí nad lištou                      |
 | `--chat-w-legacy`, `--chat-h-max` | chat 400 × 480, na malé stránce 320 × 210, na výšku 328 × 300                                              |
 
-Vlevo dole nad řádkem chatu zůstává volné místo 313 × 313 px pro páčku. Pravý dolní roh drží iPadOS i úchytem okna,
+#### Velikost lišty
+
+**Jedno pravidlo místo seznamu zařízení:** pozice lišty je tak velká, jak dovolí šířka stránky, nejvýš 78 px. Co vedle ní musí zůstat, je složený řádek chatu, přepínač stránek,
+čtyři tlačítka oken a volný pravý okraj; všechno ostatní v celku (mezery, okraj, řada životů, medailon, písmo, značky) je podíl pozice. Na nízké stránce (malý iPad s velkým
+rozhraním) ji omezí i výška (11,5 % výšky), jinak by nezbylo místo na okna.
+
+| Stránka                    | Pozice dřív | Pozice | Okna mají na výšku |
+| -------------------------- | ----------- | ------ | ------------------ |
+| 13″ (1373 × 889)           | 52          | **78** | 678                |
+| 11″ (1210 × 702)           | 49          | **74** | 499                |
+| 11″ s kartami (1180 × 677) | 47          | **71** | 480                |
+| mini (1133 × 612)          | 45          | **67** | 424                |
+| 11″ na výšku (834 × 1078)  | 47          | **61** | 894                |
+| 13″ na výšku (1032 × 1240) | 52          | **78** | 1021               |
+
+Místní px při velikosti rozhraní 1 a s okrajem 20 px, který si iPad nechává. Kdy se celek skládá pod chat, se nezměnilo (`--cluster-min`). Že je pozice na každém iPadu a při každé
+velikosti rozhraní větší než dřív a nic se nepřekrývá, počítá ze samotných stylů `ui/touch/bar-size.test.ts` (čte je `testing/css-lengths.ts`).
+
+- **Tlačítka oken** jsou dvě a dvě v pravém dolním rohu. Končí-li blíž než 48 px od kraje, stojí nad rohem, který patří iPadOS (`margin-bottom` v `hud-layout.css`).
+- **Řada životů a many** kryje jen lištu a přepínač. Šesticiferné zdraví se vejde i při rozhraní 1,4 (písmo se řídí šířkou ukazatele).
+- **Kniha dovedností** končí nad lištou. Kde na ni pod rámečkem cíle nezbývá místo, začne výš a rámeček zakryje: na lištu se z ní musí dát nosit.
+
+Vlevo dole nad řádkem chatu zůstává volné místo 313 × 313 px pro páčku (čárkovaný obrys končí před řadou životů). Pravý dolní roh drží iPadOS i úchytem okna,
 proto se ve světě neukazuje ani verze.
 
 ### Chat
 
-Začíná složený do svého řádku. Ťuknutí do řádku ho otevře na dobu psaní, tlačítko na konci řádku ho otevře nebo složí natrvalo a nikdy se
-nehne; ukazuje i počet nepřečtených. Volba je `collapsedTouch` v `ronnage.chat.v1`, zvlášť od počítače (`collapsed`) a **jen v zařízení**: část `chat`
+Začíná složený do svého řádku vedle lišty: kanál, pole a tlačítko, bez ozubeného kola. Proto je v poli krátké „Napiš…“. Ťuknutí do řádku ho otevře na dobu psaní, tlačítko na konci řádku
+ho otevře nebo složí natrvalo a ukazuje počet nepřečtených.
+
+- **Otevřený chat** má svou šířku (400, na malé stránce 320 px), a protože by ležel přes lištu, stojí celý nad ní, i nad jednou řadou vlastních účinků. Tlačítko, které ho skládá, zůstává
+  dole a zabere celé místo řádku („Skrýt chat“): šipka je na bod tam, kde byla. Na výšku a nad klávesnicí je tlačítko zase na konci pole.
+- **Vedle okna** (Postava, rozhovor, obchod, truhla, Úkoly, síň slávy) je i otevřený chat jen řádek. Po zavření okna se vrátí.
+- **„Monitor výkonu“** stojí mezi řádkem chatu a tlačítky levého palce a je široký jako řádek. Kopírovat měření jde ikonou na druhém řádku.
+
+Volba je `collapsedTouch` v `ronnage.chat.v1`, zvlášť od počítače (`collapsed`) a **jen v zařízení**: část `chat`
 účtu ji nenese (`account-settings/sections.ts`), takže se nemění ani její formát.
 
 ## Rychlost
@@ -355,6 +397,7 @@ hned (`App.visibilityChanged` → `ZoneConnection.retryNow`). Pravidla serveru s
 - `ui/chat/chat-writing.test.ts`: psaní ze složeného řádku, kanál uprostřed věty, schovaná klávesnice.
 - `render/dynamic-resolution.test.ts`, `ui/touch/slow-offer.test.ts`, `ui/perf-monitor/perf-monitor.test.ts` (řádek „Tablet“, čas na pozadí).
 - `ui/touch/touch-css.test.ts`: žádné pravidlo z těchto stylů se nesmí dostat na počítač.
+- `ui/touch/bar-size.test.ts`: velikost lišty, okraje, rohy iPadOS a otevřený chat, spočítané ze stylů pro devět stránek a čtyři velikosti rozhraní.
 - Záznamy klienta `client-touch` (prsty ve světě), `client-touch-stick` (páčka, každý způsob, jak se pustí) a `client-touch-hud` (režim, návrat z pozadí). **Všechny ostatní se nesmějí změnit.**
 - `ui/character-window/chosen-tooltip.test.ts` (tooltip vybrané věci, dlouhý batoh), `ui/touch/windows-css.test.ts` (44 px, přepínače, velikost okna Postava).
 - Rozměry, překryvy a obrázky: `tools/touch-check`, skutečné Safari: `tools/ipad-sim` ([touch-tools.md](../touch-tools.md)).

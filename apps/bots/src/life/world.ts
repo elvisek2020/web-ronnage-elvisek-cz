@@ -25,7 +25,7 @@ import {
   shopWorldOf,
 } from '@ronnage/loadtest/kit';
 import { areaAt } from '@ronnage/shared';
-import { withoutRareHunts } from '../rare';
+import { creaturePeopleOf, withoutCreaturePeople, withoutRareHunts } from '../rare';
 import { withoutWalkers } from '../walkers';
 
 /** Half extents, like a rectangle; a round spawn has both equal to its radius. */
@@ -99,13 +99,16 @@ export class LifeWorld {
   readonly drinkEveryMs: number;
   /** Farthest `npc_interact` with a reserve. */
   readonly approachM: number;
+  /** R2.2: templates of creatures that are people, never prey. */
+  readonly creaturePeople: ReadonlySet<string>;
   private readonly wild: readonly ZoneArea[];
   private readonly townAreas: readonly ZoneArea[];
   /** Settlement attacked by an invasion, by event id. */
   private readonly invaded: ReadonlyMap<string, Rect>;
 
   constructor(bundle: ContentBundle, zoneId: string, rules: BotsLife) {
-    const content = withoutWalkers(withoutRareHunts(bundle));
+    const content = withoutWalkers(withoutCreaturePeople(withoutRareHunts(bundle)));
+    this.creaturePeople = creaturePeopleOf(content);
     this.zoneId = zoneId;
     this.rules = rules;
     const grid = botGridFor(content, zoneId);
@@ -152,8 +155,9 @@ export class LifeWorld {
     });
     const fierce = spawns.filter(({ mob }) => mob.ai.type === 'aggressive');
     this.grounds = spawns
-      // Rare and strong creatures are for players.
+      // Rare and strong creatures are for players, and so are those that are people (R2.2).
       .filter(({ mob }) => mob.rank === 'normal' && mob.ai.leash_reset !== true)
+      .filter(({ mob }) => !this.creaturePeople.has(mob.id))
       .map(({ mob, box }) => ({
         ...box,
         level: mob.level,

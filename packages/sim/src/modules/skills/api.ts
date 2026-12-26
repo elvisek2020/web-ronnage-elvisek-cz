@@ -6,10 +6,10 @@ import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { isStaggered } from '../effects';
 import { aimMark, endTraps, isFairMark, layMark } from '../marks';
-import { stopMoving, stopSteering } from '../movement';
+import { hasLineOfSight, Immobile, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { Level } from '../progression';
-import { InZone, Position } from '../spatial';
+import { InZone, navGridFor, Position } from '../spatial';
 import { mobTemplateOf } from '../spawn';
 import { CombatStats, Dead, Faction, Health, Mana } from '../vitals';
 import { endApproach, startApproach } from './approach';
@@ -17,7 +17,12 @@ import { areaAim } from './area';
 import { Casting, SkillApproach, SkillCooldowns } from './components';
 import { executeSkill, paySkill } from './execute';
 import { distanceXZ, msOf } from './math';
-import { SKILLS_ERRORS, type CooldownSnapshot, type UseSkillOptions } from './types';
+import {
+  SKILLS_ERRORS,
+  type CooldownSnapshot,
+  type SkillsError,
+  type UseSkillOptions,
+} from './types';
 
 /**
  * Skills `entity` can use now: a player's class `skills` with `level_required <= level`
@@ -170,11 +175,57 @@ function needsApproach(ctx: SimContext, caster: EntityId, skill: Skill, target: 
   return distanceXZ(world.require(caster, Position), world.require(target, Position)) > reach;
 }
 
+/** R2.2 (`only_if`): works on a weak target, or on a staggered one when it says so. Always true without the condition. */
+function isRipe(world: World, { only_if }: Skill, target: EntityId): boolean {
+  if (!only_if) return true;
+  const { hp, maxHp } = world.require(target, Health);
+  return (
+    hp / maxHp < only_if.hp_below || (only_if.or_staggered === true && isStaggered(world, target))
+  );
+}
+
+/** R2.2: can the caster run (`dash`) straight to `stop_m` before the target? Else it would strike from afar or pay for nothing. */
+function isRunOpen(
+  { world, content }: Pick<SimContext, 'world' | 'content'>,
+  caster: EntityId,
+  to: Position,
+  stopM: number,
+): boolean {
+  if (world.has(caster, Immobile)) return false;
+  const from = world.require(caster, Position);
+  const share = 1 - stopM / distanceXZ(from, to);
+  if (share <= 0) return true;
+  const end = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+  return hasLineOfSight(navGridFor(content, world.require(caster, InZone).zoneId), from, end);
+}
+
+/**
+ * What the skill itself has against this living target now, null = nothing: a run towards somebody who stands right here (R2.1),
+ * or without a straight way there, a blow that waits for a weak target (R2.2). Also for scripts, before they press.
+ */
+export function targetRefusal(
+  ctx: Pick<SimContext, 'world' | 'content'>,
+  caster: EntityId,
+  skill: Skill,
+  target: EntityId,
+): SkillsError | null {
+  const { world } = ctx;
+  const to = world.require(target, Position);
+  // Along its own line on the ground it runs wherever the target stands: nobody is safe from it in its shadow.
+  const run = skill.ground ? undefined : skill.effects.find(({ kind }) => kind === 'dash');
+  if (run?.kind === 'dash' && distanceXZ(world.require(caster, Position), to) < run.min_m) {
+    return SKILLS_ERRORS.too_close;
+  }
+  if (run?.kind === 'dash' && !isRunOpen(ctx, caster, to, run.stop_m)) return SKILLS_ERRORS.no_run;
+  return isRipe(world, skill, target) ? null : SKILLS_ERRORS.not_yet;
+}
+
 /**
  * Uses a skill (M7.md §6.1.2): the checks in `SKILLS_ERRORS` order (actor, listed skill, level
  * (players), dead, casting, cooldown/GCD, MP (players), target, range `range_m +
  * balance.skills.range_tolerance_m`; M4.16: with `options.approach` a player walks into the range of
- * an `enemy` skill, see approach.ts, else out of range is refused; R2.1: a run too short, a mark nobody could leave), then: face the target, start the GCD, and either execute now (instant; M7.md §6.1.3) or start the cast (stop
+ * an `enemy` skill, see approach.ts, else out of range is refused; R2.1: a run too short, R2.2: one no
+ * straight way is open for, a target not weak enough, R2.1: a mark nobody could leave), then: face the target, start the GCD, and either execute now (instant; M7.md §6.1.3) or start the cast (stop
  * the auto-attack and remember it for the resume, stop the path and steering, THEN add `Casting`
  * and emit `skills.cast_started`). Used by the `skills.use` command (players) and by `ai` (mobs:
  * no MP, no level rule).
@@ -218,6 +269,7 @@ export function useSkill(
     if (typeof enemy === 'number' && needsApproach(ctx, caster, skill, enemy)) {
       const readyAtMs = world.get(caster, SkillCooldowns)?.bySkill[skillId]?.readyAtMs ?? 0;
       if (readyAtMs > now) return reject(SKILLS_ERRORS.cooldown);
+      if (!isRipe(world, skill, enemy)) return reject(SKILLS_ERRORS.not_yet);
       return startApproach(ctx, caster, skillId, enemy, options.seq ?? 0, maxS);
     }
   }
@@ -237,11 +289,8 @@ export function useSkill(
   if (target !== caster && distanceXZ(position, targetPosition) > reach) {
     return reject(SKILLS_ERRORS.out_of_range);
   }
-  // R2.1: a run towards somebody who stands right here is no use.
-  const run = skill.effects.find((effect) => effect.kind === 'dash');
-  if (run && distanceXZ(position, targetPosition) < run.min_m) {
-    return reject(SKILLS_ERRORS.too_close);
-  }
+  const against = targetRefusal(ctx, caster, skill, target);
+  if (against !== null) return reject(against);
   const lookAt = areaAim(ctx, caster, skill) ?? targetPosition;
   const heading =
     lookAt.x !== position.x || lookAt.z !== position.z
@@ -257,14 +306,21 @@ export function useSkill(
   // Accepted: a walk into range ends here (this very skill arrived, or another one replaces it); the
   // auto-attack it stopped goes on after the skill.
   const walk = world.get(caster, SkillApproach);
+  const arrived = walk !== undefined && isWalkFor(walk, skillId, target);
   let attackAfterWalk = walk?.resumeAttack ?? null;
   if (walk) {
-    const arrived = isWalkFor(walk, skillId, target);
     // The character stands at this target now: it goes on hitting it, not the one it came from.
     if (arrived && attackAfterWalk !== null) attackAfterWalk = target;
     endApproach(ctx, caster, arrived ? 'used' : 'cancelled');
   }
   const seq = options.seq ?? 0;
+  const { ground } = skill;
+  const onGround = {
+    ...(ground?.pulses === undefined || ground.every_s === undefined
+      ? {}
+      : { pulses: { count: ground.pulses, everyMs: msOf(ground.every_s) } }),
+    ...(ground?.max_targets === undefined ? {} : { limit: { most: ground.max_targets, target } }),
+  };
   // The GCD starts now (also for casts).
   const gcdMs = msOf(content.balance.skills.gcd_s);
   const cooldowns = world.get(caster, SkillCooldowns);
@@ -275,6 +331,13 @@ export function useSkill(
   });
   const trap = skill.ground?.arm_s === undefined ? undefined : skill.ground;
   if (castMs <= 0) {
+    // R2.2: a run of a player is a way of his own to the target, so the attack comes along, or he would run back to the old one.
+    const runs = player && !skill.ground && skill.effects.some(({ kind }) => kind === 'dash');
+    if (runs) {
+      attackAfterWalk ??= autoAttackTargetOf(world, caster);
+      // The client follows the path of a skill only once it is told that the skill moves the character (`skill_approach`).
+      if (!arrived) bus.emit('skills.approach_started', { entity: caster, skillId, target, seq });
+    }
     if (aim && trap) {
       paySkill(ctx, caster, skill, target, seq);
       endTraps(ctx, caster, skillId);
@@ -285,13 +348,23 @@ export function useSkill(
         warnMs: msOf(trap.arm_s ?? 0),
         waitMs: msOf(trap.wait_s ?? 0),
         leaves: trap.leaves,
+        ...onGround,
       });
     } else {
       executeSkill(ctx, caster, skill, target, seq);
+      // R2.2: a `blink` ends the attack a walk had stopped too, or it would lead the character right back.
+      const at = world.get(caster, Position);
+      const away = at?.x !== position.x || at.z !== position.z;
+      if (away && skill.effects.some(({ kind }) => kind === 'blink')) attackAfterWalk = null;
+    }
+    if (runs && !arrived) {
+      bus.emit('skills.approach_ended', { entity: caster, skillId, target, seq, end: 'used' });
     }
     if (attackAfterWalk !== null && world.exists(caster)) {
-      // A failure (target dead, gone) is ignored: the attack simply stays off.
-      startAutoAttack(ctx, caster, attackAfterWalk, { seq: options.seq ?? walk?.seq ?? seq });
+      const attack = (whom: EntityId): boolean =>
+        startAutoAttack(ctx, caster, whom, { seq: options.seq ?? walk?.seq ?? seq }).ok;
+      // A failure (target dead, gone) is ignored: the attack simply stays off, or after a run goes on where it was.
+      if (!(runs && attack(target))) attack(attackAfterWalk);
     }
     return { ok: true };
   }
@@ -307,6 +380,7 @@ export function useSkill(
       skillId,
       warnMs: castMs,
       leaves: skill.ground?.leaves,
+      ...onGround,
     });
   world.add(caster, Casting, {
     skillId,

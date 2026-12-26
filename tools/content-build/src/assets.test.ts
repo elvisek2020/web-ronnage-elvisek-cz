@@ -8,6 +8,7 @@ import {
   type AssetManifest,
   AssetManifestSchema,
   CharacterVisualsSchema,
+  type ClipRef,
   EnvironmentVisualsSchema,
   type Visuals,
   WorldVisualsSchema,
@@ -213,6 +214,7 @@ function visuals(): { characters: Visuals['characters']; world: Visuals['world']
         fox: {},
         bull: {},
         donkey: {},
+        person: {},
       },
       rules: {
         run_speed_mps: 3,
@@ -408,6 +410,34 @@ describe('checkVisuals – M4.3.1 additions', () => {
     const classes = new Map<string, unknown>([['class.warden', {}]]);
     expect(runVisuals(v, visualAssets(), classes).map((i) => `${i.path}: ${i.message}`)).toEqual([
       'animation_overrides.class.wardn: unknown class "class.wardn"',
+    ]);
+  });
+
+  it('checks the clips of creatures that are people, and that the smoke belongs into their run (R2.2)', () => {
+    const idle: ClipRef = { asset: 'asset.anim', clip: 'Idle' };
+    const flight = {
+      ...{ tear_s: 0.5, scarf_s: 0.4, run_s: 1.3, speed_mps: 6 },
+      ...{ smoke_s: 0.4, scarf_lies_s: 3, fade_s: 0.5 },
+    };
+    const v = visuals();
+    v.characters.people = {
+      attacks: {},
+      cast: idle,
+      skills: { 'skill.a': { strike: idle } },
+      flight: { ...flight, run: idle },
+    };
+    expect(runVisuals(v)).toEqual([]);
+    v.characters.people = {
+      attacks: { 'asset.tree': idle },
+      cast: { ...idle, clip: 'Nope' },
+      skills: { 'skill.a': { cast: { ...idle, asset: 'asset.tree' } } },
+      flight: { ...flight, smoke_s: 2 },
+    };
+    expect(runVisuals(v).map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'people.attacks.asset.tree: asset.tree has no gear mount',
+      'people.cast.clip: clip Nope is not in asset.anim',
+      'people.skills.skill.a.cast.asset: asset asset.tree is a model, expected animations',
+      'people.flight: the scarf and the smoke belong into the run',
     ]);
   });
 

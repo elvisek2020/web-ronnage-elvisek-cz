@@ -167,7 +167,7 @@ plán serveru a smí kdykoli zmizet. Chování sdílí s nástrojem na zátěž,
 
 ### Žhavá země a vzácní tvorové (M4.18)
 
-Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazardsFor` a `leaveRare` dává jen `LoadBot`).
+Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazardsFor`, `leaveRare` a `leaveMobs` dává jen `LoadBot`).
 
 - **Cíl nikdy neleží na zemi, která pálí,** ani na jejím okraji (0,5 m): `hurtingGroundOf` (`tools/loadtest/src/hazards.ts`) ji ze
   schůdné mřížky vyřízne, takže ji nezná procházka, loviště, odpočinek, ústup ani místo v zátěžovém testu. Tvora, který na ní stojí, bot nenapadne.
@@ -179,6 +179,9 @@ Platí pro oba druhy botů; `pnpm loadtest` se tím nemění (`BotConfig.hazards
   nestojí.
 - **Vzácného tvora nenapadne nikdo,** ani když ho přivolal lovec a stojí hned vedle; před útočícím bot oživení odejde. Úkoly, které vzácného tvora
   chtějí (`rareHuntsOf`), boti neznají (`src/rare.ts`): svými úlovky by ho přivolali a nechali stát.
+
+- **Popeláře nenapadne nikdo** (R2.2): tvorové, kteří jsou lidé (`appearance.person`, `creaturePeopleOf`), patří hráčům jako ti vzácní, protože jejich tábory jsou část
+  příběhu. Bot oživení před útočícím odejde, jejich dvojice nejsou lovištěm. Kapitolu, která do táborů vede, boti neznají celou (`withoutCreaturePeople`).
 
 ### Zátěžový test (`load`)
 

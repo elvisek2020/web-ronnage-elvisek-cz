@@ -1,0 +1,24 @@
+# R2.2 (docs/milestones/R2.md §14.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.runaway_blanka
+name_key: npc.runaway_blanka.name
+role: traveller
+role_key: npc.runaway_blanka.role
+look:
+  outfit: peasant
+  color: '#77726b'
+  legs: '#4a443e'
+  wear:
+    - { piece: skirt, color: '#5e5a55' }
+    - { piece: cloak, color: '#6e2230' }
+  appearance:
+    {
+      body: slender,
+      skin: fair,
+      hair: short,
+      hair_color: blond,
+      beard: none,
+      outfit_color: natural,
+    }
+idle: stand
+kit: none
+dialogue: dialogue.runaway_blanka

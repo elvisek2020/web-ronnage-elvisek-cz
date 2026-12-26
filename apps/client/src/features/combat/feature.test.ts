@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
 import { AIM, FIRST_STEPS, type Aim } from '../../host/tokens';
+import { setRenderCatalogForTests, type RenderCatalog } from '../../render/assets/catalog';
 import type { TabCandidate } from '../../util/tab-target';
 import { combatFeature } from './feature';
 
@@ -10,7 +11,7 @@ const WOLF = 21;
 const MOLE = 22;
 const TEXT = 'error.target_unreachable';
 
-let mobs: Map<number, { dead: boolean }>;
+let mobs: Map<number, { dead: boolean; templateId?: string }>;
 let notice: ReturnType<typeof vi.fn>;
 let part: ClientFeaturePart;
 let now: number;
@@ -81,6 +82,22 @@ const attack = (id: number) => {
   say({ target: id });
   say({ target: null, reason: 'target_lost' });
 };
+
+it('R2.2: whoever runs off beaten gives no cry of death, a creature does', () => {
+  const people = { 'mob.raider': { defeat: 'flee' } };
+  const visuals = { characters: { people: {} } };
+  setRenderCatalogForTests({ people, visuals } as unknown as RenderCatalog);
+  mobs = new Map([
+    [WOLF, { dead: false, templateId: 'mob.wolf' }],
+    [MOLE, { dead: false, templateId: 'mob.raider' }],
+  ]);
+  const blow = { src: SELF, dmg: 9, crit: false, miss: false, killed: true };
+  const events: CombatEventMessage[] = [WOLF, MOLE].map((dst) => ({ ...blow, dst }));
+  part.hears!.combat_events!({ tick: 1, events });
+  setRenderCatalogForTests(undefined);
+  const [message] = sounds.mock.calls[0] as [{ events: CombatEventMessage[] }];
+  expect(message.events.map(({ killed }) => killed)).toEqual([true, false]);
+});
 
 it('says why an attack ended by itself, at most once in a few seconds', () => {
   attack(WOLF);

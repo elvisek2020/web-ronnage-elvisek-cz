@@ -7,7 +7,7 @@
 import { BalanceSchema, MobSchema, SkillSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { GameModule } from '../../core';
-import { Brain, Dormant, March } from './components';
+import { Brain, Dormant, March, SkillRest } from './components';
 import { subscribeAi } from './subscriptions';
 import { thinkSystem } from './systems';
 
@@ -39,7 +39,7 @@ export const aiModule: GameModule = {
       aoi: BalanceSchema.shape.aoi,
     }),
   },
-  components: [Brain, March, Dormant],
+  components: [Brain, March, Dormant, SkillRest],
   systems: [thinkSystem],
   subscribe: subscribeAi,
 };

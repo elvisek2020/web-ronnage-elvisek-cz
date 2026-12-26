@@ -31,7 +31,8 @@ html.is-touch .screen--world:has(> .rl-scrim.is-on) .stick-area {
 html.is-touch .stick-area.is-new::before {
   content: '';
   position: absolute;
-  inset: 0;
+  /* Not over the end of the vitals row, where a finger finds the row. */
+  inset: 0 max(0px, calc(100% - var(--chat-line))) 0 0;
   border: 2px dashed rgb(255 246 224 / 62%);
   border-radius: 22px;
   filter: drop-shadow(0 0 1px rgb(0 0 0 / 85%));

@@ -33,13 +33,13 @@ export class SelectionRing {
     scene.add(this.mesh);
   }
 
-  /** Places the ring under an entity (`radius` in metres) or hides it (`null`). */
+  /** Places the ring under an entity (`radius` in metres) or hides it (`null`, or the one there ran off). */
   place(
-    at: { x: number; y: number; z: number; radius: number } | null,
+    at: { x: number; y: number; z: number; radius: number; fled?: true } | null,
     kind: 'mob' | 'player',
     dtS: number,
   ): void {
-    if (!at) {
+    if (!at || at.fled) {
       this.mesh.visible = false;
       return;
     }

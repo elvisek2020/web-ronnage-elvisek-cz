@@ -1,0 +1,20 @@
+# R2.2: rune mage, level 20. The big moment: stones that strike four times on the same place.
+id: skill.stone_choir
+name_key: skill.stone_choir.name
+desc_key: skill.stone_choir.desc
+icon: choir
+vfx: arcane
+level_required: 20
+mp_cost: 40
+cooldown_s: 90
+cast_time_s: 2
+range_m: 18
+target: enemy
+ground:
+  shape: { kind: circle, r: 5 }
+  at: target
+  pulses: 4
+  every_s: 1.5
+  max_targets: 6
+effects:
+  - { kind: damage, school: magic, power: 16, scaling: 0.8 }

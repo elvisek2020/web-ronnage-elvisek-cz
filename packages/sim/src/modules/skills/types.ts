@@ -67,6 +67,10 @@ export const SKILLS_ERRORS = {
   held: 'held',
   /** R2.1: a `dash` towards somebody nearer than its `min_m`. */
   too_close: 'too_close',
+  /** R2.2: a `dash` towards somebody no straight way leads to: a wall between them, or the caster is rooted. */
+  no_run: 'no_run',
+  /** R2.2: the target is not weak enough for the skill (`only_if`). */
+  not_yet: 'not_yet',
   /** R2.1: a creature lays no mark that somebody inside could not leave (`isFairMark`). Never for players. */
   no_way_out: 'no_way_out',
 } as const;

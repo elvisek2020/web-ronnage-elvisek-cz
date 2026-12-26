@@ -19,9 +19,17 @@
  * the name in `balance.ui.event_mob_color` (item catalog `eventMobColor`, `.nameplate--event` in
  * styles/events.css); it overrides the rare look.
  *
+ * R2.2: a mob with `appearance.model: person` is a dressed character (`figures/person-mob-figure.ts`). Whoever of them runs off when
+ * beaten is drawn away from its place in the state; there stays what it left, and the loot.
+ *
  * R2.1: whoever casts within `signs.cast_plate_m` has the bar of the cast under the name (`cast-plate.ts`).
  */
-import { CON_BANDS, type ConBandRules, type SkillCatalog } from '@ronnage/content-schema';
+import {
+  CON_BANDS,
+  type ConBandRules,
+  type ItemCatalog,
+  type SkillCatalog,
+} from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
 import { Group, type Scene } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -36,6 +44,11 @@ import { CastPlate } from './cast-plate';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CreatureFigure } from './figures/creature-figure';
+import { beatenBy, forgetBeaten, setRunningAt } from './figures/free-ground';
+import type { MobBody } from './figures/mob-body';
+import { mobPersonOf } from './figures/mob-person';
+import { PersonMobFigure } from './figures/person-mob-figure';
+import type { Body } from './fx/fx-stage';
 import { InterpolationBuffer } from './interpolation';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import type { LodCandidate } from './players';
@@ -79,7 +92,9 @@ export function nearestWanted(
 
 interface MobFigure {
   root: Group;
-  creature: CreatureFigure;
+  /** The body at the scale of the mob; whoever runs off takes it along. */
+  scaled: Group;
+  creature: MobBody;
   label: CSS2DObject;
   nameplate: HTMLElement;
   hpFill: HTMLElement;
@@ -103,6 +118,9 @@ interface MobFigure {
   z: number;
   y: number;
   heading: number;
+  /** R2.2: it ran off, and how far (m). */
+  fled: boolean;
+  ranM: number;
   fullRate: boolean;
 }
 
@@ -128,6 +146,8 @@ export interface MobFiguresOptions {
   readonly eventColor?: string | null;
   /** R2.1: which casts can be broken; defaults to the baked catalog. */
   readonly skills?: SkillCatalog | null;
+  /** R2.2: what people wear; defaults to the baked catalog. */
+  readonly items?: ItemCatalog | null;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -143,6 +163,7 @@ export class MobFigures {
   private readonly rareColor: string | null;
   private readonly eventColor: string | null;
   private readonly skills: SkillCatalog | null;
+  private readonly items: ItemCatalog | null;
   /** Who casts nearer than this has a bar under the name (m), 0 = nobody. */
   private readonly castPlateM: number;
   /** M4.5: own level and the difficulty bands (null = neutral `even` for everyone). */
@@ -167,11 +188,19 @@ export class MobFigures {
       options.eventColor === undefined ? bakedItemCatalog()?.eventMobColor : options.eventColor;
     this.eventColor = event && HEX.test(event) ? event : null;
     this.skills = options.skills === undefined ? bakedSkillCatalog() : options.skills;
+    this.items = options.items === undefined ? bakedItemCatalog() : options.items;
     this.castPlateM = this.catalog?.visuals.effects?.signs?.cast_plate_m ?? 0;
   }
 
   get count(): number {
     return this.figures.size;
+  }
+
+  /** Bodies whose models still load (photo mode). */
+  get waiting(): number {
+    let count = 0;
+    for (const { creature } of this.figures.values()) if (!creature.bodyShown) count += 1;
+    return count;
   }
 
   snapshot(id: number): MobSnapshot | null {
@@ -198,6 +227,12 @@ export class MobFigures {
       moving: mob.moving && !mob.dead,
     });
     figure.creature.setDead(mob.dead, nowMs);
+    figure.creature.cast?.(mob.dead ? '' : mob.casting, nowMs);
+    if (mob.dead && figure.creature.flee) {
+      const { heading, x, z } = figure;
+      const enemy = beatenBy(mob.id);
+      figure.creature.flee({ x, z, heading, enemy }, mob.id % 2 === 0 ? 1 : -1, nowMs);
+    }
     if (
       previous.level !== mob.level ||
       previous.nameKey !== mob.nameKey ||
@@ -324,20 +359,26 @@ export class MobFigures {
   }
 
   /** Drawn ground position of a mob (for floating numbers and the selection ring). */
-  position(id: number): { x: number; y: number; z: number; top: number; radius: number } | null {
+  position(id: number): Body | null {
     const f = this.figures.get(id);
     if (!f) return null;
+    const { fightsWith, height, radius, smoke } = f.creature;
     return {
       x: f.x,
       y: f.y,
       z: f.z,
-      top: f.creature.height * f.scale,
-      radius: f.creature.radius * f.scale,
+      top: height * f.scale,
+      radius: radius * f.scale,
+      ...(fightsWith ? { fightsWith } : {}),
+      ...(smoke ? { smoke } : {}),
+      ...(f.fled ? { fled: true } : {}),
     };
   }
 
   *pickCandidates(): Iterable<PickCandidate> {
     for (const [id, f] of this.figures) {
+      // Whoever ran off is not there to be clicked: the ground and the loot are.
+      if (f.fled) continue;
       yield {
         id,
         x: f.x,
@@ -436,20 +477,59 @@ export class MobFigures {
       figure.root.position.set(figure.x, figure.y, figure.z);
       this.fadeIns.apply(id, figure.root, figure.nameplate, nowMs); // M6.2 fade-in
       figure.root.rotation.y = figure.heading;
-      figure.creature.update(dtS, nowMs, walked, moving, figure.scale, figure.fullRate);
+      const ran = this.runOff(figure, nowMs, heightAt);
+      figure.creature.update(dtS, nowMs, walked + ran, moving, figure.scale, figure.fullRate);
       figure.label.position.y = (figure.creature.height + NAMEPLATE_GAP) * figure.scale;
       const metres = focus ? Math.hypot(figure.x - focus.x, figure.z - focus.z) : 0;
-      figure.label.visible = nameplateVisible(metres);
+      figure.label.visible = nameplateVisible(metres) && !figure.fled;
       figure.cast?.update(nowMs, metres <= this.castPlateM);
     }
   }
 
+  /** R2.2: puts the body of whoever runs off where it is by now; answers the metres of this frame. */
+  private runOff(
+    figure: MobFigure,
+    nowMs: number,
+    heightAt: (x: number, z: number) => number,
+  ): number {
+    const { creature, scaled } = figure;
+    const fled = creature.fled?.(nowMs) ?? null;
+    if (!fled) {
+      if (figure.fled) {
+        scaled.position.set(0, 0, 0);
+        scaled.rotation.y = 0;
+        forgetBeaten(figure.last.id);
+      }
+      figure.fled = false;
+      figure.ranM = 0;
+      return 0;
+    }
+    const { heading, metres, way } = fled.pose;
+    const [dx, dz] = [Math.sin(way) * metres, Math.cos(way) * metres];
+    // The root keeps the place and the heading of the state.
+    const [sin, cos] = [Math.sin(figure.heading), Math.cos(figure.heading)];
+    const y = heightAt(figure.x + dx, figure.z + dz) - figure.y;
+    scaled.position.set(dx * cos - dz * sin, y, dx * sin + dz * cos);
+    scaled.rotation.y = heading - figure.heading;
+    const step = metres - figure.ranM;
+    figure.fled = true;
+    figure.ranM = metres;
+    setRunningAt(figure.last.id, figure.x + dx, figure.z + dz);
+    return step;
+  }
+
+  private bodyOf({ color, model, templateId }: MobSnapshot): MobBody {
+    const { catalog, models, registry } = this;
+    const person = mobPersonOf(catalog, templateId);
+    if (catalog && person) {
+      const { items } = this;
+      return new PersonMobFigure(person, safeColor(color), { registry, catalog, items, models });
+    }
+    return new CreatureFigure(model, safeColor(color), { registry, catalog, models });
+  }
+
   private add(mob: MobSnapshot): MobFigure {
-    const creature = new CreatureFigure(mob.model, safeColor(mob.color), {
-      registry: this.registry,
-      catalog: this.catalog,
-      models: this.models,
-    });
+    const creature = this.bodyOf(mob);
     const scale = clampScale(mob.scale);
     const root = new Group();
     root.name = `mob:${mob.id}`;
@@ -501,12 +581,14 @@ export class MobFigures {
     label.center.set(0.5, 1);
 
     root.add(scaled, label);
+    if (creature.ground) root.add(creature.ground);
     root.position.set(mob.x, 0, mob.z);
     root.rotation.y = mob.heading;
     this.scene.add(root);
 
     const figure: MobFigure = {
       root,
+      scaled,
       creature,
       label,
       nameplate,
@@ -532,6 +614,8 @@ export class MobFigures {
       z: mob.z,
       y: 0,
       heading: mob.heading,
+      fled: false,
+      ranM: 0,
       fullRate: true,
     };
     this.figures.set(mob.id, figure);

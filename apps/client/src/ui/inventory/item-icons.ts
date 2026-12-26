@@ -185,6 +185,12 @@ const DRAWN = {
     }),
     ['circle', { cx: '6.6', cy: '17.4', r: '0.9', fill: '#1d232b' }],
   ],
+  // R2.2: rolled around itself, one torn end down.
+  scarf: [
+    p('M4 8C4 4.5 8 3 12 3S20 4.5 20 8 16 13 12 13 4 11.5 4 8Z', CLOTH),
+    p('M8 8C8 6.5 10 6 12 6S16 6.5 16 8 14 9.8 12 9.8 8 9.5 8 8Z', DARK_METAL),
+    p('M10 12.5 16.5 11.5 18.5 20 16.5 18.8 15 21 13.4 19 11.5 20.5Z', CLOTH),
+  ],
 } as const satisfies Partial<Record<ItemIcon, readonly Shape[]>>;
 
 /**

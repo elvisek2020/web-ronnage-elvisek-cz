@@ -421,6 +421,62 @@ function trimAnimation(
   }
 }
 
+/** The value of a linear track at a time; rotations stay unit quaternions. */
+function trackAt(times: ArrayLike<number>, values: ArrayLike<number>, size: number, at: number) {
+  const next = Array.from(times).findIndex((time) => time >= at);
+  const to = next < 0 ? times.length - 1 : next;
+  const from = Math.max(to - 1, 0);
+  const span = (times[to] ?? 0) - (times[from] ?? 0);
+  const share = span > 0 ? Math.min((at - (times[from] ?? 0)) / span, 1) : 1;
+  const one = Array.from({ length: size }, (_, i) => values[from * size + i] ?? 0);
+  const two = Array.from({ length: size }, (_, i) => values[to * size + i] ?? 0);
+  // The short way round.
+  const sign = size === 4 && one.reduce((sum, v, i) => sum + v * two[i]!, 0) < 0 ? -1 : 1;
+  const mixed = one.map((v, i) => v + (two[i]! * sign - v) * share);
+  const length = size === 4 ? Math.hypot(...mixed) || 1 : 1;
+  return mixed.map((v) => v / length);
+}
+
+/** R2.2: leaves only `[from, to]` of a clip and lets it begin at 0. */
+export function cutAnimation(
+  doc: Document,
+  animation: Animation,
+  [from, to]: readonly [number, number],
+): void {
+  if (to <= from) throw new Error(`cut of ${animation.getName()}: ${from} is not before ${to}`);
+  for (const sampler of animation.listSamplers()) {
+    const input = sampler.getInput();
+    const output = sampler.getOutput();
+    const times = input?.getArray();
+    const values = output?.getArray();
+    if (!input || !output || !times || !values) continue;
+    if (sampler.getInterpolation() !== 'LINEAR') {
+      throw new Error(`cut of ${animation.getName()}: only linear tracks`);
+    }
+    const size = output.getElementSize();
+    const inside = Array.from(times).filter((time) => time > from && time < to);
+    const keys = [from, ...inside, to];
+    const accessor = (type: 'SCALAR' | 'VEC3' | 'VEC4', array: number[]) =>
+      doc
+        .createAccessor()
+        .setType(type)
+        .setArray(new Float32Array(array))
+        .setBuffer(output.getBuffer());
+    sampler.setInput(
+      accessor(
+        'SCALAR',
+        keys.map((time) => time - from),
+      ),
+    );
+    sampler.setOutput(
+      accessor(
+        size === 4 ? 'VEC4' : 'VEC3',
+        keys.flatMap((time) => trackAt(times, values, size, time)),
+      ),
+    );
+  }
+}
+
 export async function processAnimations(
   source: PackSource,
   p: ProcessOf<'animations'>,
@@ -431,6 +487,8 @@ export async function processAnimations(
   const found = new Set(root.listAnimations().map((a) => a.getName()));
   const missing = p.clips.filter((clip) => !found.has(clip));
   if (missing.length > 0) throw new Error(`clips not in ${p.source}: ${missing.join(', ')}`);
+  const strange = Object.keys(p.cut).filter((clip) => !keep.has(clip));
+  if (strange.length > 0) throw new Error(`cut of clips that are not taken: ${strange.join(', ')}`);
   for (const animation of root.listAnimations()) {
     if (!keep.has(animation.getName())) disposeAnimation(animation);
   }
@@ -449,6 +507,8 @@ export async function processAnimations(
   const translationJoints = new Set(p.translation_joints);
   for (const animation of root.listAnimations()) {
     trimAnimation(animation, translationJoints, animation.getName().endsWith('_Loop'));
+    const part = p.cut[animation.getName()];
+    if (part) cutAnimation(doc, animation, part);
   }
   await doc.transform(resample({ tolerance: p.tolerance }));
   dropRestChannels(doc, new Set(p.keep_rest_channels));

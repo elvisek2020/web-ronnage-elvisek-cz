@@ -25,6 +25,7 @@ const LEGS: Record<CreatureModel, number> = {
   fox: 4,
   bull: 4,
   donkey: 4,
+  person: 2,
 };
 
 describe('buildCreature', () => {

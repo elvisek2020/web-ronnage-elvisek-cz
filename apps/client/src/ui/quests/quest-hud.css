@@ -335,7 +335,10 @@ html.is-touch .quest-tracker__list {
 }
 /* Beside sit and run the line takes what is left up to the bar. */
 html.is-touch .hud__meta {
-  max-width: var(--chat-w);
+  max-width: var(--chat-line);
+}
+html.is-touch .hud__chat > .quest-tracker[data-place='dock'] {
+  width: min(260px, var(--chat-line));
 }
 html.is-touch .quest-tracker[data-place='foot'] {
   flex: 0 1 260px;

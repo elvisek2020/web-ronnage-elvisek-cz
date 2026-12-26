@@ -15,7 +15,8 @@ import {
 } from '@ronnage/sim';
 import type { RoomSurface } from '../../rooms/host/room-host';
 
-const round = (value: number): number => Math.round(value * 1000) / 1000;
+/** Thousandths are enough for a place on the ground and an angle. */
+export const round = (value: number): number => Math.round(value * 1000) / 1000;
 
 /** `ground_mark` of a mark or a patch at `nowMs`, null for every other entity. */
 export function groundMarkMessageOf(
@@ -45,6 +46,15 @@ export function groundMarkMessageOf(
       ? {}
       : { armedInMs: Math.max(0, Math.round(mark.armsMs - nowMs)) }),
     ...(patch ? { hazard: patch.hazard } : {}),
+    ...(mark?.pulses
+      ? {
+          pulses: {
+            left: mark.pulses.left,
+            everyMs: Math.round(mark.pulses.everyMs),
+            nextInMs: Math.max(0, Math.round(mark.pulses.nextMs - nowMs)),
+          },
+        }
+      : {}),
   };
 }
 

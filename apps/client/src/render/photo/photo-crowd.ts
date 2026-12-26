@@ -6,7 +6,7 @@
 import { Frustum, Matrix4, type PerspectiveCamera, Sphere } from 'three';
 import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
 import { encodeWorn, WORN_SLOTS } from '@ronnage/protocol';
-import type { PlayerSnapshot } from '../../net';
+import type { MobSnapshot, PlayerSnapshot } from '../../net';
 import type { RenderCatalog } from '../assets/catalog';
 import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS } from '../figures/culling';
 import { assignAnimationLod, assignShadowCasters, shadowFigureLimit } from '../figures/figure-lod';
@@ -97,6 +97,41 @@ export function crowdOf(
         targetId: 0,
         worn: encodeWorn(worn),
       },
+    };
+  });
+}
+
+/** Metres between two of a row. */
+const ROW_M = 1.8;
+
+/** R2.2: creatures that are people in a row, facing the camera that looks along `look` (radians). Pure. */
+export function rowOfFoes(
+  templateIds: readonly string[],
+  { x, z }: { readonly x: number; readonly z: number },
+  look: number,
+): MobSnapshot[] {
+  return templateIds.map((templateId, i) => {
+    const aside = (i - (templateIds.length - 1) / 2) * ROW_M;
+    return {
+      id: FIRST_ID * 10 + i,
+      templateId,
+      nameKey: `${templateId}.name`,
+      level: 1,
+      model: 'person',
+      color: '#4a423c',
+      scale: 1,
+      x: x + Math.cos(look) * aside,
+      z: z - Math.sin(look) * aside,
+      heading: look + Math.PI,
+      moving: false,
+      hpPct: 100,
+      dead: false,
+      aggressive: true,
+      targetId: 0,
+      rare: false,
+      casting: '',
+      castMs: 0,
+      eventMob: false,
     };
   });
 }

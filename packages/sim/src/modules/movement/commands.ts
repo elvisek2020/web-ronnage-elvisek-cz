@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { CommandHandler, CommandResult } from '../../core';
 import { endSteering, planMove, resetSteering, resolveMover, stopWalking } from './api';
 import { Immobile, MoveHold, MovePath, Steer } from './components';
+import { isDashing } from './dash';
 import {
   MOVEMENT_COMMANDS,
   MOVEMENT_ERRORS,
@@ -83,6 +84,9 @@ export const stopCommand: CommandHandler<StopPayload> = {
  * 5b. M4.9 (ADR 0025 addendum): the same while `MoveHold` (seated), refused with `held`: no
  *    `movement.steer_intent` / `steer_started`, so `rest` never stands the character up, and the
  *    stored ended intent makes its heartbeats no-ops (step 3), so they never revive it either;
+ * 5c. R2.2: the same while the entity runs a `dash`, accepted: the intent is stored as ended (`superseded`), nothing else
+ *    happens. Keys held down during the half second of a run (a turn of the camera is a new intent) would break it otherwise;
+ *    a click or a stop still does;
  * 6. a new `seq` with an angle: a running path stops (`movement.stopped {reason: 'steered'}`), the
  *    intent becomes active (steps restart at 0) and `movement.steer_started` is emitted when the
  *    entity was not steering before; `movement.steer_intent` is emitted for every such intent
@@ -134,6 +138,11 @@ export const steerCommand: CommandHandler<SteerPayload> = {
       endSteering(ctx, entity, 'immobile');
       world.add(entity, Steer, { ...standing, ended: 'immobile' });
       return reject(MOVEMENT_ERRORS.held);
+    }
+    // 5c. a run of a skill
+    if (isDashing(world, entity)) {
+      world.add(entity, Steer, { ...standing, ended: 'superseded' });
+      return { ok: true };
     }
     // 6. steer
     if (world.has(entity, MovePath)) stopWalking(ctx, mover, 'steered');

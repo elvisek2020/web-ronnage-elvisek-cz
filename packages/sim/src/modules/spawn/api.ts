@@ -87,6 +87,15 @@ export function isStrongMob(template: MobTemplate): boolean {
 }
 
 /**
+ * R2.2: whom a creature stands by, for a call to arms and for a skill that helps its people: everybody of its band
+ * (`ai.pack_call.band`), without one its own template.
+ */
+export function isSameBand(a: MobTemplate, b: MobTemplate): boolean {
+  const [own, other] = [a.ai.pack_call?.band, b.ai.pack_call?.band];
+  return own === undefined ? a.id === b.id : own === other;
+}
+
+/**
  * M4.18 (docs/milestones/M4.18.md §4): brings `templateId` to its ground, `balance.spawn.rare_arrival_s` from now (or at the
  * slot's own respawn, whichever is sooner), once; afterwards the slot is its old self. `ground` = the spawn entries of
  * that ground (`rareGroundsOf`). It comes where the mob `victim` has just died; on a ground with a strong mob of its own

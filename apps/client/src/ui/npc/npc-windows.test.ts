@@ -1,21 +1,24 @@
-/** A double click or a double press on „Obchod“ or „Úschova“: its second half meets the window that came up in between. */
+/** A double click or a double press on „Obchod“ or „Úschova“: its second half meets the window that came up in between. And when a greeting is read. */
 import type { InventoryItemView } from '@ronnage/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryModel } from '../../inventory/inventory-model';
 import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
 import { MutationBudget } from '../../inventory/mutation-budget';
+import { NO_DIALOGUE_EXTENSION, NO_NEEDED_ITEMS, type DialogueHost } from '../../npc/contracts';
 import { closePage, dispatch, openPage, type TraceElement } from '../../testing/fake-browser';
 import { createNpcWindows } from './npc-windows';
 
 const npcId = 'npc.x';
 const itemId = Object.keys(TEST_ITEM_CATALOG.items)[0]!;
 
-function setup(items: InventoryItemView[] = []) {
+function setup(items: InventoryItemView[] = [], speaksFirst = false) {
   const page = openPage({ now: new Date('2026-12-24T12:00:00Z') });
   const slot = page.hud;
   const model = new InventoryModel();
   model.applyFull({ revision: 1, bagSlots: 40, currency: 5000, items });
   const sent: string[] = [];
+  const told: string[] = [];
+  let talk: DialogueHost | null = null;
   const windows = createNpcWindows({
     ...{ t: (key: string) => key, guide: null, catalog: TEST_ITEM_CATALOG, model },
     slot: slot as never,
@@ -26,17 +29,27 @@ function setup(items: InventoryItemView[] = []) {
     world: { layer: { setWalkingTo() {}, gesture() {} }, conversation() {} },
     talkBox: () => null,
     buyer: () => ({ classId: 'class.warden', level: 20, gold: 5000, mainStat: 'patk' }),
-    ...{ notice() {}, viewChanged() {}, began() {}, ended() {} },
+    ...{ notice() {}, viewChanged() {}, ended() {} },
+    began: (who, textKey) => told.push(`began ${who} ${textKey}`),
+    greeted: (who, textKey) => told.push(`read ${who} ${textKey}`),
     sounds: { open() {}, close() {}, coins() {} },
     keysEnabled: () => true,
-    ...{ confirms: () => false, confirmKey: () => null, quests: () => null },
+    ...{ confirms: () => false, confirmKey: () => null },
+    quests: () => ({
+      extension: {
+        ...NO_DIALOGUE_EXTENSION,
+        speaksFirst: () => speaksFirst,
+        attach: (_npcId, host) => ((talk = host), () => {}),
+      },
+      needed: NO_NEEDED_ITEMS,
+    }),
   });
   windows.controller.onDialogue({ npcId, node: 'first', textKey: 'words', options: [] });
   const key = (name: string) =>
     dispatch(document.activeElement as unknown as TraceElement, 'keydown', {
       ...{ key: name, code: name, repeat: false, isComposing: false },
     });
-  return { slot, windows, sent, key };
+  return { slot, windows, sent, key, told, host: () => talk! };
 }
 const click = (at: TraceElement, detail: number) => dispatch(at, 'click', { button: 0, detail });
 
@@ -111,6 +124,28 @@ describe('a long press of a finger in the shop', () => {
     expect(sent).toEqual([]);
     dispatch(cell, 'contextmenu', { button: 2, pointerType: 'mouse' });
     expect(sent).toEqual(['shop_sell']);
+    windows.destroy();
+  });
+});
+
+describe('the greeting and what is read', () => {
+  afterEach(closePage);
+
+  it('is read at once, or behind the words of a quest that come first; then whole, and once', () => {
+    const plain = setup();
+    expect(plain.told).toEqual([`began ${npcId} words`, `read ${npcId} words`]);
+    plain.windows.destroy();
+    closePage();
+    const { slot, windows, told, host } = setup([], true);
+    expect(told.splice(0)).toEqual([`began ${npcId} words`]);
+    const page = () => host().openPage(document.createElement('div'), () => false);
+    page();
+    host().closePage();
+    expect(told.splice(0)).toEqual([`read ${npcId} words`]);
+    expect(slot.querySelector('.dlg-text')?.textContent).toBe('words');
+    page();
+    host().closePage();
+    expect(told).toEqual([]);
     windows.destroy();
   });
 });

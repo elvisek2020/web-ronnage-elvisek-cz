@@ -13,6 +13,7 @@ import {
   type AssetKind,
   type AssetManifest,
   CHARACTER_CLIPS,
+  type ClipRef,
   NPC_CLIPS,
   GROUND_TYPES,
   MOB_MODELS,
@@ -320,6 +321,36 @@ export function checkVisuals(input: VisualsCheckInput): ContentIssue[] {
       const path = ['animation_overrides', classId, logical];
       const clips = ref(characters, [...path, 'asset'], entry.asset, 'animations');
       clip(characters, [...path, 'clip'], entry.asset, clips, entry.clip);
+    }
+  }
+
+  // R2.2: clips of creatures that are people.
+  const { people } = ch;
+  if (people) {
+    const played = (path: readonly PropertyKey[], entry: ClipRef | undefined): void => {
+      if (!entry) return;
+      const at = ['people', ...path];
+      const clips = ref(characters, [...at, 'asset'], entry.asset, 'animations');
+      clip(characters, [...at, 'clip'], entry.asset, clips, entry.clip);
+    };
+    for (const [assetId, entry] of Object.entries(people.attacks)) {
+      if (!Object.hasOwn(ch.gear, assetId)) {
+        const at = ['people', 'attacks', assetId];
+        issues.push(issueAt(characters.source, at, `${assetId} has no gear mount`));
+      }
+      played(['attacks', assetId], entry);
+    }
+    played(['cast'], people.cast);
+    for (const [skillId, { cast, strike }] of Object.entries(people.skills)) {
+      played(['skills', skillId, 'cast'], cast);
+      played(['skills', skillId, 'strike'], strike);
+    }
+    const { flight } = people;
+    played(['flight', 'tear'], flight.tear);
+    played(['flight', 'run'], flight.run);
+    if (flight.scarf_s > flight.tear_s + flight.run_s || flight.smoke_s > flight.run_s) {
+      const at = ['people', 'flight'];
+      issues.push(issueAt(characters.source, at, 'the scarf and the smoke belong into the run'));
     }
   }
 

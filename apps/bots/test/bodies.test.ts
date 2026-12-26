@@ -289,6 +289,19 @@ describe.skipIf(!existsSync(BUNDLE))('bodies', () => {
       await bot.stop();
     });
 
+    it('never attacks a Popelář, not even the one that attacks it (R2.2)', async () => {
+      const bot = lifeBot();
+      await start(bot);
+      const templateId = 'mob.ash_stoker';
+      room.state.mobs.set('9', mob(9, { templateId }));
+      await vi.advanceTimersByTimeAsync(600_000);
+      room.state.mobs.set('9', mob(9, { templateId, targetId: SELF }));
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(room.kinds()).not.toContain('attack');
+      expect(room.kinds()).not.toContain('skill_use');
+      await bot.stop();
+    });
+
     it('lives for an hour of silence: walks again after a lost answer, never talks', async () => {
       const bot = lifeBot();
       await start(bot);
@@ -405,6 +418,8 @@ describe.skipIf(!existsSync(BUNDLE))('bodies', () => {
       const bot = loadBot(spread);
       await start(bot);
       room.state.mobs.set('9', mob(9, { rare: true }));
+      // R2.2: people are for people too.
+      room.state.mobs.set('8', mob(8, { templateId: 'mob.ash_smoker' }));
       // Nobody can get at it without burning.
       room.state.mobs.set('10', mob(10, fire));
       await vi.advanceTimersByTimeAsync(120_000);

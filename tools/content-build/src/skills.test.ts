@@ -155,7 +155,7 @@ describe('checkSkills references and bounds', () => {
         mustGet(d.mobs, 'mob.grey_wolf').skills.push('skill.broken_file');
         d.invalidIds.add('skill.broken_file');
       }),
-    ).toEqual(['classes/warden.yaml @ skills.8: unknown skills reference "skill.nowhere"']);
+    ).toEqual(['classes/warden.yaml @ skills.11: unknown skills reference "skill.nowhere"']);
   });
 
   it('reports level_required above the level cap', () => {
@@ -190,8 +190,8 @@ describe('checkSkills rules (M7.md §7.1)', () => {
         mustGet(d.classes, 'class.rune_mage').skills.push('skill.spark_rune');
       }),
     ).toEqual([
-      'classes/rune_mage.yaml @ skills.8: duplicate skill "skill.spark_rune" in the class list',
-      'classes/rune_mage.yaml @ skills.8: "skill.spark_rune" is learned before the skill in front of it: new skills stand by level at the end',
+      'classes/rune_mage.yaml @ skills.11: duplicate skill "skill.spark_rune" in the class list',
+      'classes/rune_mage.yaml @ skills.11: "skill.spark_rune" is learned before the skill in front of it: new skills stand by level at the end',
     ]);
   });
 
@@ -246,28 +246,20 @@ describe('checkSkills rules (M7.md §7.1)', () => {
           mustGet(d.classes, 'class.warden').skills.push(id);
         });
       });
-    expect(withNew([16, 18, 20])).toEqual([]);
+    expect(withNew([20, 20])).toEqual([]);
     // Behind one of level 20 it would come to the bars four levels late.
     expect(withNew([20, 16])).toEqual([
-      'classes/warden.yaml @ skills.9: "skill.new_1" is learned before the skill in front of it: new skills stand by level at the end',
+      'classes/warden.yaml @ skills.12: "skill.new_1" is learned before the skill in front of it: new skills stand by level at the end',
     ]);
   });
 
-  it('R2.1: refuses burning ground nobody knows, a run of a player, and what a creature could not announce', () => {
+  it('R2.1: refuses burning ground nobody knows and what a creature could not announce', () => {
     const shape = { kind: 'circle', r: 3 } as const;
     const found = messages((d) => {
-      mustGet(d.skills, 'skill.heavy_blow').effects.push({
-        kind: 'dash',
-        on: 'target',
-        min_m: 4,
-        stop_m: 1.6,
-        speed_mps: 18,
-      });
       const burst = mustGet(d.skills, 'skill.rune_burst');
       burst.ground = { shape, at: 'target', leaves: { hazard: 'lava', s: 4 } };
     });
     expect(found).toEqual([
-      'classes/warden.yaml @ skills.0: "skill.heavy_blow" runs (dash): only creatures can do that yet',
       'skills/rune_burst.yaml @ ground.leaves: burning ground hurts players only: not for the skill of a class',
       'skills/rune_burst.yaml @ ground.leaves.hazard: unknown ground "lava" (balance.hazards)',
     ]);
@@ -276,6 +268,8 @@ describe('checkSkills rules (M7.md §7.1)', () => {
       delete d.balance.marks;
       delete d.balance.hazards;
       mustGet(d.skills, 'skill.rune_burst').ground = { shape, at: 'target' };
+      // R2.2: the only one that leaves burning ground, which nobody knows without `hazards`.
+      delete mustGet(d.skills, 'skill.ash_brand').ground!.leaves;
       marked = [...d.skills.values()].filter(({ ground }) => ground).map(({ id }) => id.slice(6));
     });
     expect(marked).toEqual(expect.arrayContaining(['rune_burst', 'snare_rune', 'foreman_sweep']));
@@ -315,6 +309,9 @@ describe('checkSkills rules (M7.md §7.1)', () => {
         // Its real mark would be left without an owner.
         d.skills.delete('skill.foreman_sweep');
         mustGet(d.mobs, 'mob.ash_foreman').skills = [];
+        // R2.2: the Popelmistr has the same sweep.
+        const master = mustGet(d.mobs, 'mob.ash_master');
+        master.skills = master.skills.filter((own) => own !== 'skill.foreman_sweep');
         mustGet(d.mobs, mob).skills = [id];
         edit(d, id);
       });
@@ -354,6 +351,28 @@ describe('checkSkills rules (M7.md §7.1)', () => {
       });
       expect(slow).toEqual([
         'mobs/grey_wolf.yaml @ skills.0: mob skill "skill.hamstring" must not slow a player: the time to leave a mark counts with full walking speed',
+      ]);
+    });
+
+    it('R2.2: strikes once and everybody inside, and nothing of it is a surprise', () => {
+      const start = 'mobs/ash_foreman.yaml @ skills.0: mob skill "skill.test_mark" ';
+      const strikes = (ground: object) =>
+        withMark(2.4, undefined, (d, id) => {
+          Object.assign(mustGet(d.skills, id).ground!, ground);
+        });
+      const once = 'must strike once and everybody inside: whoever left the mark is out of it';
+      expect(strikes({ pulses: 3, every_s: 1 })).toEqual([start + once]);
+      expect(strikes({ max_targets: 2 })).toEqual([start + once]);
+      const jumps = withMark(2.4, undefined, (d, id) => {
+        const skill = mustGet(d.skills, id);
+        delete skill.ground;
+        skill.interruptible = true;
+        const [blow] = skill.effects;
+        if (blow?.kind === 'damage') blow.jump = { range_m: 8, shares: [0.5] };
+        skill.effects.push({ kind: 'blink', on: 'target', distance_m: 5 });
+      });
+      expect(jumps).toEqual([
+        `${start}must not blink, must not jump to players who had no warning`,
       ]);
     });
 

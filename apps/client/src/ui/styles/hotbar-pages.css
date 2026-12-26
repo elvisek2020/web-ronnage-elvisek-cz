@@ -228,12 +228,29 @@ html.is-touch
 
 /* --- fingers ---------------------------------------------------------------------------------------------------- */
 
-/* 44 px, a button of its own beside the bar. */
+/* At least 44 px, a button of its own beside the bar. */
 html.is-touch .bar-page {
   left: calc(100% + 5px);
-  width: var(--tap, 44px);
+  width: calc(var(--page-switch) - 4px);
   border-radius: 8px;
-  font-size: 15px;
+  font-size: max(15px, calc(var(--slot-size) * 0.28));
+}
+
+html.is-touch .bar-dots {
+  bottom: calc(100% + (var(--vital-bar-gap) - 6px) / 2);
+  height: 6px;
+}
+
+html.is-touch .bar-dot::before {
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+}
+
+html.is-touch .bar-dot[data-state='calls']::before {
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
 }
 
 html.is-touch .bar-page:active {

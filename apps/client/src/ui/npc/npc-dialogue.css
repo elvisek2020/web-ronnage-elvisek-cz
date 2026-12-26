@@ -674,4 +674,8 @@ html.is-touch .rl-choice:is(.rl-choice--shop, .rl-choice--chest):hover:not(.is-l
     left: auto;
     margin: 0;
   }
+  /* Its arch ends under „Herní nabídka“ and the button of the sound. */
+  html.is-touch .rl-frame.npc-dialogue[data-page='extension'] {
+    --dh: min(var(--page-h) + var(--fourth), max(var(--min-h), 100cqh - 96px), 100cqh - 14px);
+  }
 }

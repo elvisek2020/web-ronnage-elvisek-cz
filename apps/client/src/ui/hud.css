@@ -824,8 +824,8 @@ html.is-touch .hud:has(.screen--world) .hud__version {
 .hud__left {
   position: absolute;
   top: var(--topleft-bottom, 160px);
-  /* M4.16: „Monitor výkonu“ stands under the column (`--perf-h`, 0 when off). */
-  bottom: calc(var(--left-floor, 50px) + var(--cluster-lift, 0px) + var(--perf-h, 0px));
+  /* `--left-lift` (styles/hud-layout.css): over the stacked cluster and „Monitor výkonu“ (M4.16), which stands under the column. */
+  bottom: calc(var(--left-floor, 50px) + var(--left-lift, 0px));
   left: 12px;
   display: flex;
   flex-direction: column;

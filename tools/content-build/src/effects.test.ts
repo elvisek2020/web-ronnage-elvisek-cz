@@ -1,5 +1,11 @@
 import { join, resolve } from 'node:path';
-import { type EffectsVisuals, EffectsVisualsSchema, SKILL_VFX } from '@ronnage/content-schema';
+import {
+  BalanceSchema,
+  CharacterVisualsSchema,
+  type EffectsVisuals,
+  EffectsVisualsSchema,
+  SKILL_VFX,
+} from '@ronnage/content-schema';
 import { readdir } from 'node:fs/promises';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { checkEffects } from './effects';
@@ -35,6 +41,20 @@ describe('checkEffects over the real looks', () => {
   it('every skill of the game has a look of its own: nobody falls back to the family unnoticed', () => {
     expect(Object.keys(real.skills).sort()).toEqual([...skills.keys()].sort());
     expect(Object.keys(real.families).sort()).toEqual([...SKILL_VFX].sort());
+  });
+
+  it('the clips of people belong to skills there are, and they are gone before their body is (R2.2)', async () => {
+    const file = 'visuals/characters.yaml';
+    const characters = await loadYamlFile(join(REAL_CONTENT, file), file);
+    const balance = await loadYamlFile(join(REAL_CONTENT, 'balance.yaml'), 'balance.yaml');
+    if (!characters.ok || !balance.ok) throw new Error('unreadable');
+    const { people } = CharacterVisualsSchema.parse(characters.yaml.data);
+    const unknown = Object.keys(people!.skills).filter((id) => !skills.has(id));
+    expect(unknown).toEqual([]);
+    const { flight } = people!;
+    const { corpse_s } = BalanceSchema.parse(balance.yaml.data).spawn;
+    expect(flight.tear_s + flight.run_s).toBeLessThan(corpse_s);
+    expect(flight.scarf_lies_s).toBeLessThanOrEqual(corpse_s);
   });
 
   it('refuses names that lead nowhere and looks nobody plays', () => {

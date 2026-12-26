@@ -70,6 +70,7 @@ describe('photo mode URL contract (M6.2)', () => {
     expect(parsePhotoParams('?debug=photo')).toMatchObject({
       figure: 'none',
       crowd: 0,
+      foes: [],
       person: { classId: null, appearance: '', worn: null, weapon: '', offhand: '' },
     });
     const params = parsePhotoParams(
@@ -92,6 +93,10 @@ describe('photo mode URL contract (M6.2)', () => {
     expect(parsePhotoParams('?debug=photo&class=warden&turn=180')?.turn).toBe(180);
     expect(parsePhotoParams('?debug=photo&crowd=50')).toMatchObject({ figure: 'idle', crowd: 50 });
     expect(parsePhotoParams('?debug=photo&crowd=9999')?.crowd).toBe(200);
+    expect(parsePhotoParams('?debug=photo&foes=ash_stoker,<b>,ash_master')?.foes).toEqual([
+      'mob.ash_stoker',
+      'mob.ash_master',
+    ]);
   });
 
   it('parses the awakening burst (W4)', () => {

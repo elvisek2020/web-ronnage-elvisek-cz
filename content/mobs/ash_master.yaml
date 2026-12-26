@@ -1,0 +1,56 @@
+# R2.2 (docs/milestones/R2.md §14.2): the Popelmistr, the one leader of the Popeláři, only in the main camp with his bellringer.
+# An elite like mob.ash_foreman (the same strength and the same sweep), a fight of its own: camps.test.ts.
+id: mob.ash_master
+name_key: mob.ash_master.name
+level: 19
+appearance:
+  model: person
+  color: '#241c1c'
+  scale: 1.08
+  person:
+    class: class.rune_mage
+    body: sturdy
+    hair: long
+    hair_color: black
+    skin_color: '#8b7363'
+    worn: { chest: item.ashen_robe, hands: item.ashen_gloves, feet: item.ashen_boots }
+    weapon: asset.ashen_staff
+    scarf: '#8a8178'
+    defeat: flee
+    calls:
+      {
+        fight:
+          [
+            { text_key: mob_call.ash_master.call1 },
+            { text_key: mob_call.ash_master.call2 },
+            { text_key: mob_call.ash_master.call3 },
+          ],
+        flee: { text_key: mob_call.ash_master.flee },
+      }
+stats:
+  {
+    hp: 1500,
+    mp: 0,
+    patk: 58,
+    pdef: 53,
+    matk: 50,
+    mdef: 43,
+    atk_speed: 1,
+    move_speed: 5.2,
+    attack_range: 2,
+  }
+ai:
+  type: aggressive
+  aggro_range: 7
+  leash_range: 32
+  leash_reset: true
+  pack_call: { radius_m: 6, band: ash_people }
+  wander_m: 1.5
+  skill_gap_s: 6
+xp: 2573
+sp: 214
+drop_table: drop.ash_master
+# Longer than the others of the waste (35): a rune mage needs up to 66 s for a pair, the first one must not be back meanwhile.
+respawn_s: 60
+hazard_proof: [ember]
+skills: [skill.foreman_sweep, skill.ash_bell]

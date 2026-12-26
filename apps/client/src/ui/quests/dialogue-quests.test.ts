@@ -215,6 +215,23 @@ describe('quest pages and answers that got lost', () => {
   });
 });
 
+describe('what comes before the greeting', () => {
+  it('is the goal „talk to“ that waits for this very person, once', () => {
+    const { store, dialogue } = setup('npc.herbalist');
+    const asked = () => ['npc.herbalist', 'npc.reeve'].map((id) => dialogue.speaksFirst(id));
+    expect(asked()).toEqual([false, false]);
+    store.applyLog(logOf({ active: [entry('quest.hello', { counts: {} })] }));
+    // Without words of its own the goal opens no page, so the greeting is read at once.
+    expect(asked()).toEqual([false, false]);
+    vi.spyOn(store.words, 'optional').mockImplementation((key) =>
+      /\.say\./.test(key) ? '…' : null,
+    );
+    expect(asked()).toEqual([true, false]);
+    store.applyLog(logOf({ active: [entry('quest.hello', { counts: { a: 1 } })] }));
+    expect(asked()).toEqual([false, false]);
+  });
+});
+
 describe('quest pages left during a request', () => {
   it('says the refusal elsewhere, and that another request still runs', () => {
     const page = setup('npc.guard');

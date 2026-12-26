@@ -11,6 +11,8 @@ import type { SkillGround } from './marks';
 import type { CharacterClass } from './schemas';
 import type {
   DamageArea,
+  DamageJump,
+  FriendlyArea,
   Skill,
   SkillEffect,
   SkillIcon,
@@ -28,6 +30,8 @@ export type SkillCatalogEffect =
       scaling: number;
       /** R2.1: several enemies around the caster. */
       area?: DamageArea;
+      /** R2.2: jumps from the target to more enemies. */
+      jump?: DamageJump;
     }
   | { kind: 'heal'; power: number; scaling: number }
   | {
@@ -36,6 +40,8 @@ export type SkillCatalogEffect =
       modifiers: { stat: string; factor: number }[];
       root: boolean;
       durationS: number;
+      /** R2.2: for its people around it too. */
+      area?: FriendlyArea;
     }
   | {
       kind: 'dot' | 'hot';
@@ -44,13 +50,17 @@ export type SkillCatalogEffect =
       scaling: number;
       ticks: number;
       intervalS: number;
+      /** R2.2: for its people around it too. */
+      area?: FriendlyArea;
     }
   | { kind: 'taunt'; radiusM: number; maxTargets: number }
   // R2.1
   | { kind: 'interrupt'; staggerS: number }
   | { kind: 'shield'; power: number; scaling: number; stat: 'pdef' | 'matk'; durationS: number }
   | { kind: 'cleanse'; what: ('root' | 'slow')[]; immuneS: number }
-  | { kind: 'dash'; minM: number };
+  | { kind: 'dash'; minM: number }
+  // R2.2
+  | { kind: 'blink'; distanceM: number };
 
 export interface SkillCatalogEntry {
   id: string;
@@ -68,6 +78,8 @@ export interface SkillCatalogEntry {
   interruptible?: true;
   /** R2.1: it lands on a shape on the ground. */
   ground?: SkillGround;
+  /** R2.2: works only on a target with less than this share of its health (0..1), or on a staggered one. */
+  onlyIf?: { hpBelow: number; orStaggered: boolean };
   effects: SkillCatalogEffect[];
 }
 
@@ -98,6 +110,7 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
         power: effect.power,
         scaling: effect.scaling,
         ...(effect.area ? { area: effect.area } : {}),
+        ...(effect.jump ? { jump: effect.jump } : {}),
       };
     case 'heal':
       return { kind: 'heal', power: effect.power, scaling: effect.scaling };
@@ -108,6 +121,7 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
         modifiers: effect.modifiers.map(({ stat, factor }) => ({ stat, factor })),
         root: false,
         durationS: effect.duration_s,
+        ...(effect.area ? { area: effect.area } : {}),
       };
     case 'debuff':
       return {
@@ -134,6 +148,7 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
         scaling: effect.scaling,
         ticks: effect.ticks,
         intervalS: effect.interval_s,
+        ...(effect.area ? { area: effect.area } : {}),
       };
     case 'taunt':
       return { kind: 'taunt', radiusM: effect.radius_m, maxTargets: effect.max_targets };
@@ -151,6 +166,8 @@ function catalogEffect(effect: SkillEffect): SkillCatalogEffect {
       return { kind: 'cleanse', what: [...effect.what], immuneS: effect.immune_s ?? 0 };
     case 'dash':
       return { kind: 'dash', minM: effect.min_m };
+    case 'blink':
+      return { kind: 'blink', distanceM: effect.distance_m };
   }
 }
 
@@ -174,6 +191,14 @@ export function skillCatalogOf(bundle: SkillCatalogSource): SkillCatalog {
       target: skill.target,
       ...(skill.interruptible ? { interruptible: true as const } : {}),
       ...(skill.ground ? { ground: skill.ground } : {}),
+      ...(skill.only_if
+        ? {
+            onlyIf: {
+              hpBelow: skill.only_if.hp_below,
+              orStaggered: skill.only_if.or_staggered === true,
+            },
+          }
+        : {}),
       effects: skill.effects.map(catalogEffect),
     };
   }

@@ -7,7 +7,7 @@ import { InZone, Position } from '../spatial';
 import { cancelCast, castingOf, isSkillReady, useSkill } from '../skills';
 import { mobTemplateOf } from '../spawn';
 import { Faction, healFull, Health, isAlive } from '../vitals';
-import { Brain, Dormant, March } from './components';
+import { Brain, Dormant, March, SkillRest } from './components';
 import {
   AI_MOVE_BY,
   AI_THINK_SECTION,
@@ -77,10 +77,10 @@ function nextWanderAt(ctx: SimContext, now: number): number {
   return now + ctx.rng.float(min, max) * 1000;
 }
 
-/** Starts a stroll to a random point within `wander_radius_m` of home (failures ignored). */
+/** Starts a stroll to a random point within `wander_radius_m` (R2.2: its own `ai.wander_m`) of home (failures ignored). */
 function wander(ctx: SimContext, mob: EntityId, brain: Brain, template: MobTemplate): void {
   const rules = ctx.content.balance.ai;
-  const radius = rules.wander_radius_m;
+  const radius = template.ai.wander_m ?? rules.wander_radius_m;
   if (radius <= 0) return;
   const r = radius * Math.sqrt(ctx.rng.next());
   const a = ctx.rng.float(0, TWO_PI);
@@ -97,7 +97,8 @@ function wander(ctx: SimContext, mob: EntityId, brain: Brain, template: MobTempl
 /**
  * M7 (M7.md §6.3 d): an engaged mob with template `skills` and a living enemy draws exactly one
  * `rng.next()`; below `balance.skills.mob_use_chance` it tries its skills in template order and
- * uses the first ready one that `useSkill` accepts (out of range, cooldown etc. fall through).
+ * uses the first ready one that `useSkill` accepts (out of range, cooldown etc. fall through). R2.2: none while
+ * `ai.skill_gap_s` runs since its last one; the draw happens all the same.
  */
 function useMobSkill(
   ctx: SimContext,
@@ -108,6 +109,7 @@ function useMobSkill(
   if (template.skills.length === 0 || enemy === null || !isAlive(ctx.world, enemy)) return;
   if (ctx.rng.next() >= ctx.content.balance.skills.mob_use_chance) return;
   const now = ctx.clock.nowMs;
+  if (now < (ctx.world.get(mob, SkillRest)?.untilMs ?? 0)) return;
   for (const skillId of template.skills) {
     if (!isSkillReady(ctx.world, mob, skillId, now)) continue;
     if (useSkill(ctx, mob, skillId, { targetId: enemy }).ok) return;

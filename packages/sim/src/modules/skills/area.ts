@@ -1,14 +1,19 @@
-/** @internal R2.1: a blow around the caster (`damage.area`): whom it reaches and where the caster looks. */
-import type { DamageArea, Skill } from '@ronnage/content-schema';
+/**
+ * @internal Whom a skill reaches beside its target. R2.1: a blow around the caster (`damage.area`) and where the caster looks;
+ * R2.2: a blow that jumps on (`damage.jump`), the people around the caster (`area` of a buff or a hot).
+ */
+import type { DamageArea, DamageJump, FriendlyArea, Skill } from '@ronnage/content-schema';
 import { insideMark, type PlacedMark } from '@ronnage/shared';
 import type { EntityId, SimContext } from '../../core';
 import { Target } from '../combat';
+import { Player } from '../presence';
 import { InZone, Position } from '../spatial';
+import { isSameBand, mobTemplateOf } from '../spawn';
 import { Faction, Health, isAlive, isFoughtOver } from '../vitals';
 import { distanceXZ } from './math';
 
 /** A living enemy of the caster in its zone. */
-function isEnemyOf({ world }: SimContext, caster: EntityId, entity: EntityId): boolean {
+export function isEnemyOf({ world }: SimContext, caster: EntityId, entity: EntityId): boolean {
   const faction = world.exists(entity) ? world.get(entity, Faction)?.id : undefined;
   return (
     faction !== undefined &&
@@ -62,4 +67,70 @@ export function enemiesInArea(ctx: SimContext, caster: EntityId, area: DamageAre
     )
     .slice(0, max_targets)
     .sort((a, b) => a - b);
+}
+
+/**
+ * R2.2: the way of a blow that jumps: the target, then the nearest enemy within `range_m` of the last one that fights already,
+ * nobody twice, one for every share. Looked up before the first roll, so a kill on the way does not change it.
+ */
+export function jumpChain(
+  ctx: SimContext,
+  caster: EntityId,
+  target: EntityId,
+  { range_m, shares }: DamageJump,
+): { entity: EntityId; share: number }[] {
+  const { world } = ctx;
+  const chain = [{ entity: target, share: 1 }];
+  if (!world.exists(target) || !world.has(target, Position)) return chain;
+  const others = world.query(Position, Health);
+  let last = world.require(target, Position);
+  for (const share of shares) {
+    let next: { entity: EntityId; at: Position; m: number } | null = null;
+    for (const entity of others) {
+      const at = world.require(entity, Position);
+      const m = distanceXZ(last, at);
+      // Ascending by id, so of two just as near the lower one stays. The cheapest question first.
+      if (m > range_m || (next && m >= next.m)) continue;
+      if (chain.some((one) => one.entity === entity)) continue;
+      if (isEnemyOf(ctx, caster, entity) && isFoughtOver(world, entity)) next = { entity, at, m };
+    }
+    if (!next) break;
+    chain.push({ entity: next.entity, share });
+    last = next.at;
+  }
+  return chain;
+}
+
+/**
+ * R2.2: whom a buff or a hot with an `area` helps: the caster, then the nearest `max_targets` of its people within `r`,
+ * ascending: of a player other living characters, of a creature its band.
+ */
+export function friendsInArea(
+  { world, content }: SimContext,
+  caster: EntityId,
+  { r, max_targets }: FriendlyArea,
+): EntityId[] {
+  const at = world.require(caster, Position);
+  const zoneId = world.get(caster, InZone)?.zoneId;
+  const own = mobTemplateOf(world, content, caster);
+  const isFriend = (entity: EntityId): boolean => {
+    if (!own) return world.has(entity, Player);
+    const other = mobTemplateOf(world, content, entity);
+    return other !== undefined && isSameBand(own, other);
+  };
+  const friends = world
+    .query(Position, Health)
+    .map((entity) => ({ entity, m: distanceXZ(at, world.require(entity, Position)) }))
+    .filter(
+      ({ entity, m }) =>
+        m <= r &&
+        entity !== caster &&
+        world.get(entity, InZone)?.zoneId === zoneId &&
+        isAlive(world, entity) &&
+        isFriend(entity),
+    )
+    .sort((a, b) => a.m - b.m || a.entity - b.entity)
+    .slice(0, max_targets)
+    .map(({ entity }) => entity);
+  return [caster, ...friends.sort((a, b) => a - b)];
 }

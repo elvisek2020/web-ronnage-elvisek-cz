@@ -157,6 +157,7 @@ const CHAPTER_EMBLEMS: Readonly<Record<string, string>> = {
   keeper_who_left: 'journal',
   ring_and_arch: 'key',
   ninth_voice: 'lantern',
+  who_fed_the_fire: 'letter',
 };
 /** Painted emblem of a chapter in a bronze ring, sealed with the green leaf. */
 export function chapterEmblem(chapterId: string): HTMLElement {

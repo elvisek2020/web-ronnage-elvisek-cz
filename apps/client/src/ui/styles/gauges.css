@@ -113,7 +113,7 @@
   --cluster-stacked: clamp(0px, calc((var(--cluster-min) - var(--cluster-room)) * 1000), 1px);
   --cluster-edge: max(8px, calc(var(--chat-edge) - var(--cluster-stacked) * 100000));
   /* The room per px of the full-size cluster; a length, e.g. 0.6px = 60 % of the full size. */
-  --fit: calc((var(--hud-width) - var(--cluster-edge) - 14px) / var(--cluster-full));
+  --fit: calc((var(--hud-width) - var(--cluster-edge) - var(--cluster-air)) / var(--cluster-full));
   --slot-size: max(var(--slot-min), min(var(--slot-max), var(--slot-full) * var(--fit)));
   --slot-gap: max(2px, min(var(--slot-gap-max), var(--slot-gap-full) * var(--fit)));
   --bar-pad: max(3px, min(var(--bar-pad-max), 6 * var(--fit)));
@@ -134,6 +134,9 @@
     var(--page-switch) + var(--menu-gap) + var(--menu-count) * var(--menu-btn) +
       (var(--menu-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px
   );
+  /* What the vitals row covers right of the bar, and what the cluster leaves free at the right edge. */
+  --row-tail: var(--menu-block);
+  --cluster-air: 14px;
   /* M4.18: the basic actions, the same box and gap left of the bar. */
   --basics-block: calc(
     var(--menu-gap) + var(--basics-count) * var(--menu-btn) + (var(--basics-count) - 1) *
@@ -162,7 +165,7 @@
   --cluster-left: calc(var(--basics-block) + var(--bar-width) / 2);
   --cluster-right: calc(var(--bar-width) / 2 + var(--menu-block));
   /* M4.13, M4.18: the vitals row runs over the whole cluster. */
-  --row-width: calc(var(--basics-block) + var(--bar-width) + var(--menu-block));
+  --row-width: calc(var(--basics-block) + var(--bar-width) + var(--row-tail));
 
   position: absolute;
   /* 8 px higher while stacked: the run pill and ping (bottom left) then sit under the HP bar. */
@@ -174,7 +177,7 @@
      window buttons ran off the right edge while stacked (e.g. 1024 × 768 at UI scale 1.4). */
   left: min(
     max(50%, calc(var(--cluster-edge) + var(--cluster-left))),
-    calc(100% - var(--cluster-right) - 14px)
+    calc(100% - var(--cluster-right) - var(--cluster-air))
   );
   display: flex;
   align-items: flex-end;
@@ -191,7 +194,7 @@
   gap: var(--vital-bar-gap);
   align-items: center;
   width: var(--row-width);
-  margin-right: calc(-1 * var(--menu-block));
+  margin-right: calc(-1 * var(--row-tail));
   margin-left: calc(-1 * var(--basics-block));
 }
 
@@ -932,44 +935,88 @@
 /*
  * --- fingers (M6.7, docs/modules/client-touch.md „Rozložení“) ----------------------------------------------
  *
- * Attack and sit stand under the thumbs (ui/touch), so the bar gets their room: slots and window buttons are 52 px
- * and never under 44 px of the screen. These tokens win over the media queries above. `--touch-small` and `--touch-low`
- * are steps (0px or 1px) like `--cluster-stacked`; `--thumb` is one px of a round button of the full size.
+ * Attack and sit stand under the thumbs (ui/touch). What is left of the width belongs to the ten places: up to 78 px, always
+ * as large as the line of the folded chat, the switch of the pages and the four window buttons (two by two) let them be.
+ * `--roomy` (0px–1px) says how much of the full sizes of those neighbours there is room for: none on a page as wide as an
+ * 11-inch iPad, all from 1366 px. Everything else in the cluster is a share of the place. These tokens win over the media
+ * queries above. On a low page (a small iPad with a big interface) the height sets the limit. `--touch-small`, `--touch-low` and `--grid-low` are steps (0px or 1px) like `--cluster-stacked`; `--thumb`
+ * is one px of a round button of the full size.
  */
 html.is-touch .screen--world {
+  /* `vh` would count what the bars and tabs of Safari cover (75 px on an 11-inch iPad with tabs). */
+  --hud-height: calc(100dvh / var(--ui-scale, 1) - var(--safe-t, 0px) - var(--safe-b, 0px));
   --touch-small: max(
     clamp(0px, calc((1240px - var(--hud-width)) * 1000), 1px),
     clamp(0px, calc((720px - var(--hud-height)) * 1000), 1px)
   );
   --touch-low: clamp(0px, calc((640px - var(--hud-height)) * 1000), 1px);
   --thumb: calc(1px - 0.08 * var(--touch-small) - 0.17 * var(--touch-low));
+  --roomy: clamp(0px, calc((var(--hud-width) - 1210px) / 156), 1px);
   --basics-block: 0px;
-  --basics-block-max: 0px;
-  --slot-max: 52px;
-  --slot-gap-max: 6px;
-  --bar-pad-max: 6px;
-  --slot-full: 52;
-  --slot-gap-full: 6;
-  /* A page too narrow for fifteen places of 44 px (a telephone) shares what there is. */
+  /* The open chat (smaller only where the page is) and its folded line, which alone stands beside the cluster. */
+  --chat-w-legacy: min(calc(400px - 80 * var(--touch-small)), calc(var(--hud-width) - 24px));
+  --chat-w: max(var(--chat-w-legacy), min(640px, calc(var(--hud-width) / 2 - 330px)));
+  --chat-line: min(
+    var(--chat-w),
+    calc(213px + 19 * var(--roomy) + 100000 * var(--cluster-stacked))
+  );
+  --cluster-edge: max(8px, calc(28px + var(--chat-line) - 100000 * var(--cluster-stacked)));
+  /* 48 px of the screen are free at the right end: there the corner of iPadOS begins. */
+  --cluster-air: calc(12px + 45 * var(--roomy));
+  /* Stacks as long as places of 44 px beside an open chat would not fit. */
   --slot-min: min(calc(44px / var(--ui-scale, 1)), calc((var(--hud-width) - 168px) / 14));
-  --menu-btn: var(--slot-size);
-  /* R2.1: the switch of the pages is a place of 44 px, 4 px from the bar: the hand that comes from the right covers none of
-     the ten. A page as wide as an 11-inch iPad keeps places of at least 47 px. */
-  --page-switch: calc(var(--tap) + 4px);
-  /* 886 and a little: the switch does not shrink with the rest. */
-  --cluster-full: 890;
   --cluster-min: calc(14 * var(--slot-min) + 102px + var(--tap));
+  /* R2.1: the switch of the pages, 4 px from the bar: the hand that comes from the right covers none of the ten. */
+  --page-switch: calc(4px + max(var(--tap), 46px + 6 * var(--roomy)));
+  /* Four buttons in two rows, together as high as the bar. */
+  --menu-gap: calc(8px + 6 * var(--roomy));
+  --menu-air: calc(5px + var(--roomy));
+  --menu-w: max(var(--tap), calc(46px + 18 * var(--roomy)));
+  --menu-btn: max(var(--tap), calc((var(--bar-h) - var(--menu-air)) / 2));
+  --menu-block: calc(var(--page-switch) + var(--menu-gap) + 2 * var(--menu-w) + var(--menu-air));
+  --row-tail: var(--page-switch);
+  /* 10.802 places = ten, nine gaps and the padding below. */
+  --slot-size: max(
+    var(--slot-min),
+    min(
+      78px,
+      calc(var(--hud-height) * 0.115),
+      calc(
+        (var(--hud-width) - var(--cluster-edge) - var(--menu-block) - var(--cluster-air) - 2px) /
+          10.802
+      )
+    )
+  );
+  --slot-gap: calc(var(--slot-size) * 0.068);
+  --bar-pad: calc(var(--slot-size) * 0.095);
+  --vital-h: max(16px, calc(var(--slot-size) * 0.46));
+  --medal: max(30px, calc(var(--slot-size) * 0.77));
+  --vital-gap: calc(var(--slot-size) * 0.077);
+  --vital-bar-gap: max(7px, calc(var(--slot-size) * 0.1));
+  /* Over the line of experience, which grows by the edge the tablet keeps, and at the left edge over the corner of iPadOS. */
+  --cluster-floor: calc(
+    max(
+        26px + var(--cluster-stacked) * max(14, 48 / var(--ui-scale, 1) - 34),
+        var(--safe-b, 0px) + 20px
+      ) -
+      var(--safe-b, 0px)
+  );
+  /* Upper edge of the vitals row over the safe area. */
+  --cluster-top: calc(
+    var(--cluster-floor) + var(--cluster-stacked) * 8 + var(--bar-h) + var(--vital-bar-gap) +
+      var(--medal)
+  );
+  /* One row of the own effects over it. */
+  --effect-row: max(26px, calc(var(--slot-size) * 0.41));
   /* The row of the left thumb (`--tap`) has its place under the chat, also when both stand over the stacked cluster. */
   --left-floor: calc(var(--tap) + 26px - var(--safe-b, 0px));
   --cluster-lift: max(
     0px,
     calc(
-      var(--cluster-floor) + 57px + var(--tap) - var(--left-floor) + var(--bar-h) + var(--medal) -
+      var(--cluster-top) + var(--effect-row) + 16px + var(--tap) - var(--left-floor) -
         (1px - var(--cluster-stacked)) * 100000
     )
   );
-  /* Smaller only where the page is. */
-  --chat-w-legacy: min(calc(400px - 80 * var(--touch-small)), calc(var(--hud-width) - 24px));
 }
 
 @media (orientation: portrait) {
@@ -986,6 +1033,40 @@ html.is-touch .hud-menu.basics {
 
 html.is-touch:not(.has-keys) .action-slot__key {
   display: none;
+}
+
+/* Words and marks grow with what they stand on. */
+html.is-touch .action-slot__key {
+  font-size: clamp(10px, calc(var(--slot-size) * 0.18), 14px);
+}
+
+html.is-touch .action-slot__count {
+  right: 4px;
+  bottom: 2px;
+  font-size: max(11px, calc(var(--slot-size) * 0.218));
+}
+
+html.is-touch .action-slot__seconds {
+  font-size: max(15px, calc(var(--slot-size) * 0.31));
+}
+
+html.is-touch :is(.action-slot__best, .action-slot__lock) {
+  width: max(14px, calc(var(--slot-size) * 0.256));
+  height: max(14px, calc(var(--slot-size) * 0.256));
+}
+
+html.is-touch .action-slot__lock-icon {
+  width: 80%;
+  height: 80%;
+}
+
+/* By the height of the bar and by its width: 50 px are its caps. */
+html.is-touch .gauge__text {
+  font-size: clamp(11px, min(var(--vital-h) * 0.55, (100cqw - 50px) / 6), 20px);
+}
+
+html.is-touch .gauge:is([data-digits='5'], [data-digits='6']) .gauge__text {
+  font-size: clamp(10px, min(var(--vital-h) * 0.5, (100cqw - 50px) / 9.5), 17px);
 }
 
 /* What a slot answers has to be seen beside the finger that lies on it. */

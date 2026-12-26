@@ -1,0 +1,16 @@
+# R2.2 (docs/milestones/R2.md §14.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.hermit_ignac
+name_key: npc.hermit_ignac.name
+role: keeper
+role_key: npc.hermit_ignac.role
+look:
+  outfit: peasant
+  color: '#3d4a68'
+  legs: '#3a332d'
+  wear:
+    - { piece: cloak, color: '#5c534a' }
+  appearance:
+    { body: sturdy, skin: fair, hair: short, hair_color: white, beard: full, outfit_color: slate }
+idle: stand
+kit: none
+dialogue: dialogue.hermit_ignac

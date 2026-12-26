@@ -62,6 +62,7 @@ export interface QuestDialogueOptions {
 
 export interface QuestDialogue extends DialogueExtension {
   attach(npcId: string, host: DialogueHost): () => void;
+  speaksFirst(npcId: string): boolean;
   /** After the store took the change; `before` = the progress it replaced. */
   onUpdate(message: QuestUpdateMessage, before: QuestProgress | null): void;
   /** After the store took it: the completion of the open hand-in page, asked for or not. */
@@ -568,6 +569,15 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
         page = null;
         net.reset();
       };
+    },
+    speaksFirst(npcId) {
+      for (const [questId, { stage, counts }] of store.who()?.active ?? []) {
+        for (const goal of store.task(questId)?.stages[stage] ?? []) {
+          if (goal.kind !== 'talk' || goal.npc !== npcId || (counts[goal.id] ?? 0) > 0) continue;
+          if (words.optional(questSayKey(questId, goal.id)) !== null) return true;
+        }
+      }
+      return false;
     },
     onUpdate({ questId, entry }, before) {
       const task = store.task(questId);

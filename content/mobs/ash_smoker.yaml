@@ -1,0 +1,58 @@
+# R2.2 (docs/milestones/R2.md §14.2): one of the Popeláři: smothers with smoke, a gold cast that can be broken; stands behind.
+# Stats: the ladder of the bible §9.3 (comment in ash_crawler.yaml), measured in pairs by tools/sim-runner camps.test.ts.
+id: mob.ash_smoker
+name_key: mob.ash_smoker.name
+level: 17
+appearance:
+  model: person
+  color: '#3f3a40'
+  person:
+    class: class.rune_mage
+    body: slender
+    hair: long
+    hair_color: dark_brown
+    skin_color: '#8f7a6b'
+    worn:
+      {
+        head: item.ashen_cowl,
+        chest: item.quilted_vest,
+        legs: item.hide_leggings,
+        feet: item.worn_boots,
+      }
+    weapon: asset.staff_walk
+    scarf: '#4d4a4c'
+    defeat: flee
+    calls:
+      {
+        fight:
+          [{ text_key: mob_call.ash_raider_f.call1 }, { text_key: mob_call.ash_raider_f.call2 }],
+        flee: { text_key: mob_call.ash_raider_f.flee },
+      }
+stats:
+  {
+    hp: 620,
+    mp: 0,
+    patk: 38,
+    pdef: 30,
+    matk: 46,
+    mdef: 45,
+    atk_speed: 0.9,
+    move_speed: 4.8,
+    attack_range: 9,
+  }
+# A pair stands at most 5.5 m apart and at least 6.8 m from the next one, however they stroll (camps.test.ts): the call wakes one.
+ai:
+  type: aggressive
+  aggro_range: 7
+  leash_range: 30
+  pack_call: { radius_m: 6, band: ash_people }
+  wander_m: 1.5
+  skill_gap_s: 6
+xp: 1095
+sp: 91
+drop_table: drop.ash_people
+# Longer than the others of the waste (35): a rune mage needs up to 66 s for a pair, the first one must not be back meanwhile.
+respawn_s: 60
+# They carried embers for thirty years.
+hazard_proof: [ember]
+skills: [skill.ash_smoke]

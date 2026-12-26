@@ -359,6 +359,40 @@ hlava), žába (široké tělo, velké oči, skákací nohy), vosa (vznáší se
 zadeček, bzučící křídla), srna, jelen (větší, s parožím), liška (huňatý ocas se světlou špičkou)
 a býk (hrb a rohy). Kreslí se, dokud nejsou GLB tvory skupiny `region`, a na nízké kvalitě vždy.
 
+## Tvorové, kteří jsou lidé (R2.2)
+
+Mob s `appearance.model: person` (Popeláři, [R2 §11.2, §14.3](../milestones/R2.md)) je oblečená postava z M6.5 ([client-armour.md](client-armour.md)): tytéž
+soubory, jedna síť. Drát o tom neví: klient ho pozná podle `templateId` v `RenderCatalog.people` (`mobPersonOf`).
+
+| Soubor (`render/`)                                        | Co v něm je                                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `figures/mob-person.ts`                                   | `mobPersonLook`: obsah → `CharacterLook` se sazemi na kůži (`skin_color`) a s klipy navíc (`acts`)            |
+| `figures/person-mob-figure.ts`                            | `PersonMobFigure`: `CharacterFigure`, šátek, póza sesílání, rána dovednosti, útěk                             |
+| `figures/mob-body.ts`                                     | `MobBody`: co po těle chce `mobs.ts`, ať je to `CreatureFigure`, nebo člověk                                  |
+| `figures/flight.ts`                                       | kudy a jak rychle uteče (čisté funkce); volnou zemi zná z `figures/free-ground.ts`, kam ji dá funkce `people` |
+| `figures/scarf.ts`                                        | šátek přes ústa na kosti `Head`, jeden malý mesh; po porážce odletí a leží                                    |
+| `shout-bubbles.ts`, `features/people/`, `voice/shouts.ts` | pokřiky: kdy, čí a co; slova v bublině nad hlavou, hlas přes `audio.speak`                                    |
+
+- **Lehčí hlava** (`body_*_lite`, vlasy `_lite` jen bez kápě: střih pod kápi má jednu podobu). Změřeno napřed, „Střední“, 1373 × 889, Mac mini M4, chodící dav na
+  louce u Ležení, čas grafiky navíc proti prázdné louce: 20 brouků 0,14 ms, **20 Popelářů 0,43 ms**, 20 oblečených postav s plnou hlavou 0,73 ms, 50 takových 1,78 ms.
+  Trojúhelníků o třetinu méně než u plné hlavy, práce procesoru stejná jako u brouků.
+- **Nikdy nevypadá jako hráč:** šedá kůže, šátek, červená značka agresivního tvora a jméno tvora; střely má žhavé (`foe_bolt`), ne tyrkysové.
+- **Klipy** `content/visuals/characters.yaml` `people`: `attacks` podle zbraně (kladivo oběma rukama), `cast` = póza po celé sesílání, `skills.<id>.cast|strike`. Jsou ve dvou
+  souborech `anim_fight_1|2` (skupina `lazy`, animace se nikdy nestahují dopředu), přijdou s prvním z nich na obrazovce. Chybějící klip = rána třídy. Rána dovednosti je
+  ta do 0,7 s po konci sesílání.
+- **`defeat: flee` je jen obraz.** Server řekne `dead` jako vždy, tělo i kořist nechá na místě a po `corpse_s` (4 s) je uklidí. Klient: 0,4 s ruka u šátku a šátek letí, otočí se,
+  1,35 s běží 6,5 m/s pryč od toho, kdo ho porazil (`beatenBy`: funkce `people` si místo útočníka zapíše z `combat_events`, které přijdou
+  dřív než stav; kdo sesílá, neotáčí se, a útočník tak bývá za ním; když ho nikdo neviděl, od toho, komu čelil), a zmizí v kouři (`smoke_out`). Když je za ním zeď, strom nebo voda, vybere
+  nejlepší poměr volných metrů a otočky (`worthOf`: 35° až 140°, kolem toho, kdo ho porazil, jen když jinudy skoro nic nevede). Během toho nemá
+  jmenovku a nejde na něj kliknout, klik patří kořisti a zemi; `MobFigures.position` drží místo, kde padl (`fled`: kruh výběru kolem prázdného
+  místa neleží), poslední slova běží s ním (`runningAt`). Kdo přijde do dohledu už poražený, není vidět vůbec. Nezazní ani zvuk smrti
+  (`features/combat`), jen kouř, a rámeček cíle místo „Bez života“ řekne „Na útěku“ (`SkillHudSource.targetFled`).
+- **`low`:** procedurální postava v barvách `wardrobe.low` se šátkem, uteče stejně a vybledne.
+- **Pokřiky** (`voices.calls`): jeden z `fight`, když si najde nepřítele (`targetId` z 0), s pravděpodobností `chance`, do `radius_m`, a pak je `gap_s` ticho; `flee` po porážce vždycky.
+  Hlas nepřeruší jiný pokřik ani člověka, který s hráčem mluví, slova se ukážou i tak. Kdo přišel do dohledu uprostřed boje, nic neříká.
+- **Kontrola pohledem:** `?debug=photo&foes=ash_stoker,ash_master` ([client-photo-mode.md](client-photo-mode.md)).
+- Testy: `figures/{flight,person-mob-figure}.test.ts`, `voice/shouts.test.ts`, `features/people/feature.test.ts`, scéna `client-popelari`.
+
 ## Lidé (M6)
 
 Postavy, se kterými se mluví, jsou statický obsah buildu (`__NPC_GUIDE__`), ne entity ze stavu. Vrstva

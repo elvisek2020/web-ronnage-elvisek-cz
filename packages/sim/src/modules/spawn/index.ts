@@ -14,6 +14,7 @@ import { respawnSystem } from './systems';
 export { Mob } from './components';
 export {
   callRare,
+  isSameBand,
   isStrongMob,
   mobCount,
   mobTemplateOf,

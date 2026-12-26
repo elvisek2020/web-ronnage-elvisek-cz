@@ -61,6 +61,13 @@ describe('M7 skill message shape checks', () => {
       i18nKey: 'error.invalid_message',
     });
     expect(toSkillRejected('x')).toBeNull();
+    // Out of range may say why (seated, R2.2: no straight way for a run); no other text comes from the wire.
+    const refused = (reason: string, i18nKey: string) =>
+      toSkillRejected({ skillId: 'skill.a', reason, i18nKey })?.i18nKey;
+    expect(refused('out_of_range', 'error.skill_no_run')).toBe('error.skill_no_run');
+    expect(refused('out_of_range', 'error.sit_stand_first')).toBe('error.sit_stand_first');
+    expect(refused('out_of_range', 'evil')).toBe('error.skill_out_of_range');
+    expect(refused('cooldown', 'error.skill_no_run')).toBe('error.skill_cooldown');
   });
 
   it('cast / cast_end', () => {

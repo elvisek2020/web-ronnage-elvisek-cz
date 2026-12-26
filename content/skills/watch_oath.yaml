@@ -1,0 +1,23 @@
+# R2.2: warden, level 20. The big moment: he and the people around him hit harder and heal for a while.
+id: skill.watch_oath
+name_key: skill.watch_oath.name
+desc_key: skill.watch_oath.desc
+icon: oath
+vfx: guard
+level_required: 20
+mp_cost: 20
+cooldown_s: 120
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - kind: buff
+    modifiers: [{ stat: patk, factor: 1.25 }]
+    duration_s: 15
+    area: { kind: circle, r: 12, max_targets: 10 }
+  - kind: hot
+    power: 8
+    scaling: 0.3
+    ticks: 6
+    interval_s: 2
+    area: { kind: circle, r: 12, max_targets: 10 }

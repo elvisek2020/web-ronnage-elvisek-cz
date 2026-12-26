@@ -665,6 +665,15 @@ describe('a run in a straight line', () => {
     expect(a.world.require(a.mob, Brain).state).toBe('engaged');
   });
 
+  it('a creature runs along its mark whoever stands right in the middle of it', () => {
+    const a = arena();
+    const hero = a.join('hero', 0.3, 0);
+    applyDamage(a.ctx, a.mob, 1, hero);
+    expect(a.use(a.mob, TRAMPLE, hero)).toEqual(OK);
+    a.run(21);
+    expect(isDashing(a.world, a.mob)).toBe(true);
+  });
+
   it('ends in front of a wall', () => {
     const a = arena({ closed: (dx) => dx > 6 && dx < 7 });
     const hero = a.join('hero', 4, 0);
@@ -699,13 +708,21 @@ describe('a run in a straight line', () => {
     expect(isMoving(b.world, other)).toBe(true);
   });
 
-  it('nobody runs who is held', () => {
+  it('towards the target a straight way has to be open; nobody runs who is held, nor strikes from there', () => {
+    const refused = { ok: false, reason: SKILLS_ERRORS.no_run };
     const a = arena();
     const hero = a.join('hero', -10, 0);
     a.root(hero, a.mob, {});
-    expect(a.use(hero, CHARGE, a.mob)).toEqual(OK);
-    a.run(3);
-    expect(a.at(hero).x).toBe(-10);
+    expect(a.use(hero, CHARGE, a.mob)).toEqual(refused);
+    expect(a.hp(a.mob)).toBe(5000);
+    expect(a.of('skills.used')).toEqual([]);
+    const b = arena({ closed: (dx, dz) => Math.abs(dx + 5) < 0.6 && Math.abs(dz) < 3 });
+    const other = b.join('other', -10, 0);
+    expect(b.use(other, CHARGE, b.mob)).toEqual(refused);
+    b.put(other, -10, 8);
+    expect(b.use(other, CHARGE, b.mob)).toEqual({ ok: false, reason: SKILLS_ERRORS.out_of_range });
+    b.put(other, 0, 8);
+    expect(b.use(other, CHARGE, b.mob)).toEqual(OK);
   });
 });
 

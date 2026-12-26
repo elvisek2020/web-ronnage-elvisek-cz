@@ -360,6 +360,15 @@
     0 0 18px 4px rgb(255 201 60 / 75%);
 }
 
+/* R2.2: the target is not ready for it yet: dim like a place out of use, but a press still says why. */
+.action-slot--waits > .action-slot__icon {
+  opacity: 0.45;
+}
+
+.action-slot--waits > .action-slot__icon.art-icon--painted {
+  filter: grayscale(0.7) brightness(0.8);
+}
+
 /* The sign of a call is one diamond: here on the edge of the place, for the other page right over it as its dot
    (hotbar-pages.css). Three classes: the ring of a painted icon (gauges.css) is the same `::after`. */
 .action-slot.action-slot--skill.action-slot--calls::after {

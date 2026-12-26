@@ -88,6 +88,7 @@ import { checkVoices } from './voices';
 import { compileWalks } from './walkers';
 import { checkEvents } from './events';
 import { checkInventoryContent } from './inventory';
+import { checkMobPeople } from './mob-people'; // R2.2
 import { checkModeration } from './moderation';
 import { checkNpcs } from './npcs';
 import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './quests'; // M6.1
@@ -283,6 +284,18 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       invalidIds,
     }),
   );
+  // R2.2 (docs/milestones/R2.md §11): creatures that are people, bands.
+  issues.push(
+    ...checkMobPeople({
+      mobs: loaded.mobs,
+      classes: loaded.classes,
+      items: loaded.items,
+      appearance: appearance?.value,
+      wardrobe: wardrobe?.value,
+      gear: characterVisuals?.value.gear,
+      invalidIds,
+    }),
+  );
   // M6 (docs/milestones/M6.md §4.2): people, dialogues and shops (npcs.ts).
   issues.push(
     ...checkNpcs({
@@ -328,6 +341,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       ...checkVoices({
         voices,
         dialogues: loaded.dialogues,
+        mobs: loaded.mobs,
         assets,
         catalogs: [...catalogs.values()],
       }),

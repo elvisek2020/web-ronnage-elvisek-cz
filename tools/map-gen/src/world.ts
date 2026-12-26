@@ -25,6 +25,7 @@ import {
   scatterCell,
   type ScatterInstance,
 } from '@ronnage/shared';
+import { placeAshCamps } from './ash-camps';
 import type { Canvas } from './canvas';
 import {
   BIOME_INDEX,
@@ -178,6 +179,7 @@ export function paintWorld(canvas: Canvas, seed: number, heights: HeightResult):
   settleDecks(canvas, ctx.props);
   placeLandmarks(ctx);
   placeAlderCamp(ctx);
+  placeAshCamps(ctx);
   placeWaystones(ctx);
   placeSignposts(ctx);
   paintCraterNet(ctx);

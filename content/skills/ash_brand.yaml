@@ -1,0 +1,18 @@
+# R2.2: mark of mob.ash_brander: it burns on for a while where it struck. Numbers: docs/milestones/R2.md §14.2.
+id: skill.ash_brand
+name_key: skill.ash_brand.name
+desc_key: skill.ash_brand.desc
+icon: embers
+vfx: arcane
+level_required: 1
+mp_cost: 0
+cooldown_s: 8
+cast_time_s: 2
+range_m: 10
+target: enemy
+ground:
+  shape: { kind: circle, r: 2.5 }
+  at: target
+  leaves: { hazard: ember, s: 4 }
+effects:
+  - { kind: damage, school: magic, power: 90, scaling: 1 }

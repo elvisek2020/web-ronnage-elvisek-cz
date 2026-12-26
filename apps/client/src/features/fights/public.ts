@@ -1,4 +1,5 @@
 /** Fights for the core and the other features (docs/milestones/R2.md §6). */
+import type { BlinkedMessage } from '@ronnage/protocol';
 import { serviceToken } from '@ronnage/shared';
 import type { CastsView } from '../../fights/casts';
 import type { GroundMarksView } from '../../fights/ground-marks';
@@ -13,5 +14,7 @@ export interface Fights {
   inDanger(): boolean;
   /** „Uhni!“ stands over the bar now. */
   dodge(): boolean;
+  /** R2.2: somebody, maybe the own character, is suddenly elsewhere by its own skill. Returns the end of listening. */
+  blinked(heard: (blink: BlinkedMessage) => void): () => void;
 }
 export const FIGHTS = serviceToken<Fights>('fights.now');

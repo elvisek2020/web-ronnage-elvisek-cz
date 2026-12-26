@@ -2,6 +2,7 @@ import type { ContentBundle } from '@ronnage/content-schema';
 import {
   CAST_INTERRUPT_REASONS,
   SIT_STAND_FIRST_I18N_KEY,
+  SKILL_NO_RUN_I18N_KEY,
   SKILL_REJECT_REASONS,
   type CastEndMessage,
   type CastInterruptReason,
@@ -47,19 +48,27 @@ export function skillRejectReasonOf(simReason: string): SkillRejectReason {
   return PASS_THROUGH.has(simReason) ? (simReason as SkillRejectReason) : 'invalid';
 }
 
+/** Sim reasons that are `out_of_range` with words of their own. */
+const OUT_OF_RANGE_BECAUSE: Readonly<Record<string, string>> = {
+  [SKILLS_ERRORS.held]: SIT_STAND_FIRST_I18N_KEY,
+  [SKILLS_ERRORS.no_run]: SKILL_NO_RUN_I18N_KEY,
+};
+
 /** `skill_rejected {skillId, reason, i18nKey, seq?}` for a refused `skill_use`. */
 export function skillRejectedMessage(
   skillId: string,
   simReason: string,
   seq?: number,
 ): SkillRejectedMessage {
-  // M4.16: seated and out of range = the refusal of the auto-attack: stand up first.
-  const held = simReason === SKILLS_ERRORS.held;
-  const reason = held ? 'out_of_range' : skillRejectReasonOf(simReason);
+  // Out of range, and why. M4.16: seated = the refusal of the auto-attack: stand up first.
+  const why = Object.hasOwn(OUT_OF_RANGE_BECAUSE, simReason)
+    ? OUT_OF_RANGE_BECAUSE[simReason]
+    : undefined;
+  const reason = why === undefined ? skillRejectReasonOf(simReason) : 'out_of_range';
   const message: SkillRejectedMessage = {
     skillId,
     reason,
-    i18nKey: held ? SIT_STAND_FIRST_I18N_KEY : SKILL_REJECT_REASONS[reason].i18nKey,
+    i18nKey: why ?? SKILL_REJECT_REASONS[reason].i18nKey,
   };
   if (seq !== undefined) message.seq = seq;
   return message;

@@ -1,6 +1,6 @@
 import type { EntityId, SimContext, SystemDef } from '../../core';
 import { planApproach, startAutoAttack } from '../combat';
-import { GroundMark, landMark, sprungTraps } from '../marks';
+import { dueStrikes, GroundMark, landMark, sprungTraps, strikeAgain } from '../marks';
 import { isWalkingOffGround, MovePath, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { InZone, Position } from '../spatial';
@@ -154,7 +154,7 @@ export const castSystem: SystemDef = {
 
 /**
  * R2.1 `skills.traps` (update, order 16 = after everybody has moved and every cast of the tick has landed): a trap somebody
- * stands in does what its skill does, to everybody inside.
+ * stands in does what its skill does, to everybody inside. R2.2: then the marks that strike again.
  */
 export const trapsSystem: SystemDef = {
   id: 'skills.traps',
@@ -167,6 +167,13 @@ export const trapsSystem: SystemDef = {
       const hit = landMark(ctx, mark);
       const skill = content.skills[skillId];
       if (skill) applySkill(ctx, source, skill, source, hit);
+    }
+    for (const mark of dueStrikes(ctx)) {
+      // A strike before it may have killed its owner.
+      const laid = world.get(mark, GroundMark);
+      const skill = laid && content.skills[laid.skillId];
+      const hit = strikeAgain(ctx, mark);
+      if (laid && skill) applySkill(ctx, laid.source, skill, laid.source, hit);
     }
   },
 };

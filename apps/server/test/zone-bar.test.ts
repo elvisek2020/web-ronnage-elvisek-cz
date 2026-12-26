@@ -2,10 +2,12 @@
  * R2.1 (docs/milestones/R2.md §4): new skills come to the action bar by themselves, each once, whenever the character
  * learned them. `ZoneBar` against a real simulation and the memory store; a "visit" is a join until the leave.
  */
+import { fileURLToPath } from 'node:url';
+import { checkContent, formatIssues } from '@ronnage/content-build';
 import type { ContentBundle } from '@ronnage/content-schema';
 import type { HotbarEntry, HotbarMessage } from '@ronnage/protocol';
 import { createSimulation, type EntityId, Level, Player } from '@ronnage/sim';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZoneBar } from '../src/features/bar/zone-bar';
 import { createMetrics } from '../src/metrics';
 import {
@@ -19,8 +21,24 @@ import { TEST_SKILLS } from './support-skills';
 /** Levels of the class: five first skills, then one every two levels. */
 const LEVELS: readonly number[] = [1, 1, 3, 5, 8, 10, 12, 14, 16, 18, 20];
 const idOf = (index: number) => `skill.t${index}` as const;
+const TEST_IDS = LEVELS.map((_, i) => idOf(i));
+/** The classes of the game, by their id. */
+let real: ContentBundle;
+beforeAll(async () => {
+  const result = await checkContent(fileURLToPath(new URL('../../../content', import.meta.url)));
+  if (!result.ok) throw new Error(formatIssues(result.issues));
+  real = result.bundle;
+}, 60_000);
+const skillsOf = (classId: string): readonly string[] =>
+  classId === TEST_CLASS.id ? TEST_IDS : (real.classes[classId]?.skills ?? []);
+
 /** As many skills as the release has: 8 in R2.1, 11 in R2.2. */
-function contentOf(skills: number, places = 20): ContentBundle {
+function contentOf(skills: number, places = 20, classId: string = TEST_CLASS.id): ContentBundle {
+  const cls = classId === TEST_CLASS.id ? undefined : real.classes[classId];
+  if (cls) {
+    const then = { ...cls, skills: cls.skills.slice(0, skills) };
+    return { ...testContent(), ...real, classes: { [classId]: then } };
+  }
   const base = testContent();
   const [template] = Object.values(TEST_SKILLS);
   if (!template) throw new Error('no skill');
@@ -41,16 +59,16 @@ beforeEach(() => {
   store = createMemoryHotbarRepository();
 });
 
-/** Skills as their number, draughts as h and m, attack as a, empty as -. */
-const show = (slots: readonly (HotbarEntry | null)[]) => {
+/** Skills as their number in the class list, draughts as h and m, attack as a, empty as -. */
+const show = (slots: readonly (HotbarEntry | null)[], ids: readonly string[] = TEST_IDS) => {
   const text = slots.map((entry) => {
     if (entry === null) return '-';
-    return entry.type === 'skill' ? entry.id.replace('skill.t', '') : (entry.id[0] ?? '?');
+    return entry.type === 'skill' ? String(ids.indexOf(entry.id)) : (entry.id[0] ?? '?');
   });
   const pages = [text.slice(0, 10), text.slice(10)];
   return pages.map((page) => page.join(' ')).join(' | ');
 };
-const barOf = (text: string): (HotbarEntry | null)[] =>
+const barOf = (text: string, ids: readonly string[] = TEST_IDS): (HotbarEntry | null)[] =>
   text
     .replace('| ', '')
     .split(' ')
@@ -59,7 +77,7 @@ const barOf = (text: string): (HotbarEntry | null)[] =>
       if (word === 'h') return { type: 'draught', id: 'healing' };
       if (word === 'm') return { type: 'draught', id: 'mana' };
       if (word === 'a') return { type: 'action', id: 'attack' };
-      return { type: 'skill', id: `skill.t${word}` };
+      return { type: 'skill', id: ids[Number(word)] ?? '?' };
     });
 
 const settle = async () => {
@@ -67,8 +85,16 @@ const settle = async () => {
 };
 
 /** A join. `skills` = what the class of the running release has. */
-async function visit(level: number, { skills = 8, places = 20 } = {}) {
-  const content = contentOf(skills, places);
+async function visit(
+  level: number,
+  {
+    skills = 8,
+    places = 20,
+    classId = TEST_CLASS.id,
+  }: { skills?: number; places?: number; classId?: string } = {},
+) {
+  const content = contentOf(skills, places, classId);
+  const ids = skillsOf(classId);
   const sim = createSimulation({ modules: [], content, seed: 1, tickMs: 100 });
   const sent: string[] = [];
   const error = vi.fn();
@@ -79,7 +105,7 @@ async function visit(level: number, { skills = 8, places = 20 } = {}) {
       metrics: createMetrics(),
       log: { error } as unknown as RoomContext['log'],
       sendToEntity: (_entity, type, message) => {
-        sent.push(type === 'hotbar' ? show((message as HotbarMessage).slots) : type);
+        sent.push(type === 'hotbar' ? show((message as HotbarMessage).slots, ids) : type);
         return true;
       },
     },
@@ -91,11 +117,11 @@ async function visit(level: number, { skills = 8, places = 20 } = {}) {
   const entity: EntityId = sim.world.createEntity();
   sim.world.registerComponent(Player);
   sim.world.registerComponent(Level);
-  sim.world.add(entity, Player, { characterId: ID, name: 'Alfa', classId: TEST_CLASS.id });
+  sim.world.add(entity, Player, { characterId: ID, name: 'Alfa', classId });
   sim.world.add(entity, Level, { level });
   bar.spawned(ID, entity);
   bar.sendDue(entity, {
-    send: (_type, message) => void sent.push(show((message as HotbarMessage).slots)),
+    send: (_type, message) => void sent.push(show((message as HotbarMessage).slots, ids)),
   });
   await settle();
   return {
@@ -118,7 +144,7 @@ async function visit(level: number, { skills = 8, places = 20 } = {}) {
 
 const EMPTY_PAGE = '- - - - - - - - - -';
 /** Stored before R2.1: ten rows, five skills offered (the default of the column). */
-const old = (text: string) => store.save(ID, barOf(text), 5);
+const old = (text: string, ids?: readonly string[]) => store.save(ID, barOf(text, ids), 5);
 const OLD_BAR = '0 1 2 3 4 - h m - -';
 const FULL_PAGE = '0 1 2 3 4 a h m h m';
 
@@ -184,10 +210,13 @@ describe('new skills on the bar', () => {
     ],
   ];
 
-  it.each(cases)(
-    'level %i with a %s bar, over both releases and without a second copy',
-    async (level, _kind, before, first, second) => {
-      if (before) await old(before);
+  // The class of the test, and both classes of the game with their real lists.
+  const classes = [TEST_CLASS.id, 'class.warden', 'class.rune_mage'];
+  const all = classes.flatMap((classId) => cases.map((one) => [classId, ...one] as const));
+  it.each(all)(
+    '%s of level %i with a %s bar, over both releases and without a second copy',
+    async (classId, level, _kind, before, first, second) => {
+      if (before) await old(before, skillsOf(classId));
       let writes = store.saves.length;
       for (const [skills, expected] of [
         [8, first],
@@ -195,7 +224,7 @@ describe('new skills on the bar', () => {
         [11, second],
         [11, second],
       ] as const) {
-        const { shown, sent } = await visit(level, { skills });
+        const { shown, sent } = await visit(level, { skills, classId });
         expect(shown()).toBe(expected);
         // The bar as it was stored, and once more when something came to it. A default bar has it from the start.
         expect(sent).toHaveLength(before && store.saves.length > writes ? 2 : 1);
@@ -203,6 +232,21 @@ describe('new skills on the bar', () => {
       }
       // Written only when something came: the fixture, then at most once per release.
       expect(writes - (before ? 1 : 0)).toBe(!before || level === 9 ? 0 : level === 12 ? 1 : 2);
+    },
+  );
+
+  it.each(['class.warden', 'class.rune_mage'])(
+    '%s who played R2.1 at every level from 15 to 20 finds the late skills on the bar',
+    async (classId) => {
+      const ids = skillsOf(classId);
+      const late = { 15: '', 16: '8', 17: '8', 18: '8 9', 19: '8 9', 20: '8 9 10' };
+      for (const [level, skills] of Object.entries(late)) {
+        // He moved his things around and took the trap or the sweep (6) off.
+        await store.save(ID, barOf(`5 1 2 3 4 0 h m 7 a | ${EMPTY_PAGE}`, ids), 8);
+        const page = [...skills.split(' '), ...EMPTY_PAGE.split(' ')].filter(Boolean).slice(0, 10);
+        const { shown } = await visit(Number(level), { skills: 11, classId });
+        expect(shown(), level).toBe(`5 1 2 3 4 0 h m 7 a | ${page.join(' ')}`);
+      }
     },
   );
 
@@ -353,6 +397,25 @@ describe('a rollback to the server before R2.1', () => {
     await player.set(8, '-');
     expect((await visit(20, { skills: 11 })).shown()).toBe(
       '0 1 2 3 4 a h m - 6 | 7 8 9 10 - - - - - -',
+    );
+  });
+
+  it('to R2.1, which knows both pages, cannot be told from the player: the number has to be set back by hand (bar.md)', async () => {
+    await old(OLD_BAR);
+    await visit(20, { skills: 11 });
+    const back = await visit(20, { skills: 8 });
+    expect(back.shown()).toBe(`0 1 2 3 4 5 h m 6 7 | ${EMPTY_PAGE}`);
+    // A bar that was only read keeps everything.
+    expect((await visit(20, { skills: 11 })).shown()).toBe(
+      '0 1 2 3 4 5 h m 6 7 | 8 9 10 - - - - - - -',
+    );
+    await (await visit(20, { skills: 8 })).set(5, '-');
+    const without = `0 1 2 3 4 - h m 6 7 | ${EMPTY_PAGE}`;
+    expect((await visit(20, { skills: 11 })).shown()).toBe(without);
+    // update character set skills_offered = 8 where skills_offered > 8;
+    await store.save(ID, barOf(without), 8);
+    expect((await visit(20, { skills: 11 })).shown()).toBe(
+      '0 1 2 3 4 8 h m 6 7 | 9 10 - - - - - - - -',
     );
   });
 });

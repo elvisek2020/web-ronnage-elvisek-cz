@@ -14,9 +14,9 @@ import { Signal } from '../host/signal';
 
 /**
  * `warning` = hits once when its time is over; `trap` = waits for the first one who stands in it; `patch` = burns all the
- * time.
+ * time; `pulse` (R2.2) = has hit already and hits again and again until its time is over.
  */
-export type GroundMarkKind = 'warning' | 'trap' | 'patch';
+export type GroundMarkKind = 'warning' | 'trap' | 'patch' | 'pulse';
 
 /** One mark; it never moves. Times are those of `performance.now()`. */
 export interface GroundMark {
@@ -46,6 +46,8 @@ export interface GroundMark {
   readonly fullAtMs: number;
   /** Trap: harmless until then, null = not a trap. */
   readonly armedAtMs: number | null;
+  /** `pulse`: when it hits next as it was heard of, how often from then on, and how far apart. */
+  readonly pulse?: { readonly nextAtMs: number; readonly everyMs: number; readonly left: number };
   /** Gone by itself, also when nobody says so (out of sight). */
   readonly goneAtMs: number;
 }
@@ -55,8 +57,29 @@ const LATE_MS = 300;
 /** More than ever lie around one character; the oldest goes. */
 const MAX_MARKS = 64;
 
-const kindOf = ({ armedInMs, hazard }: GroundMarkMessage): GroundMarkKind =>
-  hazard !== undefined ? 'patch' : armedInMs !== undefined ? 'trap' : 'warning';
+const kindOf = ({ armedInMs, hazard, pulses }: GroundMarkMessage): GroundMarkKind =>
+  hazard !== undefined
+    ? 'patch'
+    : armedInMs !== undefined
+      ? 'trap'
+      : pulses !== undefined
+        ? 'pulse'
+        : 'warning';
+
+/** R2.2: how often a mark has hit since it was heard of. 0 for every other kind. */
+export function strikesOf({ pulse }: Pick<GroundMark, 'pulse'>, nowMs: number): number {
+  if (!pulse || nowMs < pulse.nextAtMs) return 0;
+  return Math.min(Math.floor((nowMs - pulse.nextAtMs) / pulse.everyMs) + 1, pulse.left);
+}
+
+/** R2.2: 0 right after a blow, 1 at the next one. */
+export function pulseShare({ pulse }: Pick<GroundMark, 'pulse'>, nowMs: number): number {
+  if (!pulse) return 0;
+  const { everyMs, left, nextAtMs } = pulse;
+  if (strikesOf({ pulse }, nowMs) >= left) return 1;
+  const since = (nowMs - nextAtMs) / everyMs;
+  return since < 0 ? Math.max(1 + since, 0) : since % 1;
+}
 
 /** How much of a mark is filled from its source on (0-1). */
 export function filledShare(
@@ -95,7 +118,8 @@ export class GroundMarks implements GroundMarksView {
     nowMs: number,
     { roundTripMs, selfId }: { readonly roundTripMs: number; readonly selfId: number | null },
   ): GroundMark {
-    const { id, source, skillId, side, shape, x, z, heading, remainingMs, totalMs } = message;
+    const { id, source, skillId, side, shape, x, z, heading, pulses, remainingMs, totalMs } =
+      message;
     const kind = kindOf(message);
     const endsAtMs = nowMs + remainingMs;
     const mark: GroundMark = {
@@ -114,6 +138,15 @@ export class GroundMarks implements GroundMarksView {
       heardFilled: totalMs > 0 ? 1 - remainingMs / totalMs : 1,
       fullAtMs: kind === 'warning' ? Math.max(endsAtMs - roundTripMs, nowMs) : endsAtMs,
       armedAtMs: message.armedInMs === undefined ? null : nowMs + message.armedInMs,
+      ...(kind === 'pulse' && pulses
+        ? {
+            pulse: {
+              nextAtMs: nowMs + pulses.nextInMs,
+              everyMs: pulses.everyMs,
+              left: pulses.left,
+            },
+          }
+        : {}),
       goneAtMs: endsAtMs + LATE_MS,
     };
     const others = this.marks.filter((other) => other.id !== id);

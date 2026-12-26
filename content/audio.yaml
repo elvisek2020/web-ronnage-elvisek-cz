@@ -69,6 +69,16 @@ sfx:
   trap_snap: { files: [sfx/trap_snap.m4a], volume: 0.95, bus: sfx, late: true }
   stance: { files: [sfx/stance.m4a], volume: 0.85, bus: sfx, late: true }
   rune_shield: { files: [sfx/rune_shield.m4a], volume: 0.75, bus: sfx, late: true }
+  # R2.2: the skills from level 16 on, and those of the Popeláři.
+  rush: { files: [sfx/rush.m4a], volume: 0.9, bus: sfx, late: true }
+  finisher: { files: [sfx/finisher.m4a], volume: 0.95, bus: sfx, late: true }
+  oath: { files: [sfx/oath.m4a], volume: 0.9, bus: sfx, late: true }
+  chain: { files: [sfx/chain.m4a], volume: 0.85, bus: sfx, late: true }
+  step: { files: [sfx/step.m4a], volume: 0.85, bus: sfx, late: true }
+  choir: { files: [sfx/choir.m4a], volume: 0.9, bus: sfx, late: true }
+  bell: { files: [sfx/bell.m4a], volume: 0.8, bus: sfx, late: true }
+  # Also where a beaten one is gone.
+  smoke: { files: [sfx/smoke.m4a], volume: 0.8, bus: sfx, late: true }
 
 # R2.1: what single skills sound like. `hit` instead of the ordinary hit, once for all it hits; `lay` when its mark or trap
 # appears, `land` when that strikes, `gain` when its shield closes round the own character.
@@ -86,3 +96,14 @@ skills:
   skill.ash_furrow: { lay: mark_warn, land: ash_land }
   skill.ash_pillar: { lay: mark_warn, land: ash_land }
   skill.storm_charge: { lay: mark_warn, land: charge }
+  # R2.2. `lay` = the cast of a creature that lays no mark begins, `land` = it is over, or a step through the air ends.
+  skill.charge: { hit: rush }
+  skill.finisher: { hit: finisher }
+  skill.watch_oath: { gain: oath }
+  skill.chain_spark: { hit: chain }
+  skill.rune_step: { land: step }
+  skill.stone_choir: { lay: trap_lay, land: choir }
+  skill.ash_smoke: { lay: smoke, land: smoke }
+  skill.ash_rush: { lay: mark_warn, land: rush }
+  skill.ash_brand: { lay: mark_warn, land: ash_land }
+  skill.ash_bell: { lay: bell, land: bell }

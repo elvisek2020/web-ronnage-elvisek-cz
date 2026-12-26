@@ -25,6 +25,7 @@ nenechal zabíjení na ní. Modul neřeší cesty (cenu takové země zná `move
 - **Úkryt** (`HazardShelter`): kdo se někde objeví bez vlastní chůze (vstup, návrat, převzetí, oživení, přesun), je v bezpečí,
   dokud se nepohne o 0,5 m, nejdéle `grace_s`. S vypadlým spojením a po odchodu z boje po celou dobu. Před **plochami na zemi** (R2.1) chrání po návratu jen do
   vlastní první rány nebo dovednosti (`HazardShelter.fights`, `isShelteredFromMarks`): kdo bije, ten tu je. Před hořící zemí chrání dál.
+  Přeskok (R2.2, `movement.teleported` s důvodem `blink`) úkryt nedává a dopad na žár pálí hned.
 - **Znehybněná postava** (`Immobile`, pavučina lezouna) se nepálí a po uvolnění má `interval_ms` na to, aby sešla. Hlídá to souboj se
   dvěma lezouny na prasklině v `tools/sim-runner/src/crater.test.ts`.
 - **Dočasná plocha** (R2.1, [ADR 0088](../adr/0088-marks-on-the-ground.md)): `addPatch` položí hořící zem ve tvaru plochy na daný čas (`HazardPatch`, vlastní entita). Druhý

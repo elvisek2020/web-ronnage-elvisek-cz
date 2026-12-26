@@ -131,7 +131,7 @@ ve stejném ticku, se vynechají, i když je stav ještě hlásí živé.
 - **Kořist na dosah** (`F` hned po zabití) boj neruší, vzdálenější ano, a co z toho nastalo, ví jen server: ukončí útok (`auto_attack` s důvodem `command`)
   a pošle `path`. Klient proto po stisku `F` nejvýš 1 s (`PICKUP_MS`) nikoho nevybírá ani nezačíná útok; přijde-li mezitím `path`, vzdá to.
 - Vlastní smrt, jiná místnost a `self` všechno zapomenou.
-- **Padne-li vybraný dřív, než samočinný útok dojde na server**, odmítnutí „Cíl už je mrtvý.“ se hráči neukáže (`TabCycle.missed`): o útok nežádal.
+- **Padne-li vybraný dřív, než samočinný útok dojde na server**, odmítnutí „Cíl už je poražený.“ se hráči neukáže (`TabCycle.missed`): o útok nežádal.
 - **`Tab` ze zvyku:** stisk do 0,6 s po samočinném výběru vybraného nechá (`TabCycle.picked`), jinak by přeskočil na druhého útočníka.
 
 Rozhodnutí je čistá funkce `nextStep`, průběh drží `NextTarget`. Výběr, útok a stav kláves dává jádro tokenem `AIM`. Testy: `next-target.test.ts` (tabulka případů),

@@ -164,6 +164,19 @@ export const QUEST_SHAPE_LOOKS: Readonly<Record<QuestShape, QuestModelLook>> = {
     stays: true,
     shadow: true,
   }),
+  // R2.2: nothing shines here but the last ember; the halo only says where it lies.
+  cold_fire: look({
+    light: '#ffb27a',
+    haloY: 0.35,
+    halo: 0.3,
+    height: 0.9,
+    ringM: 1.3,
+    shadow: true,
+  }),
+  burnt_letter: look({ light: '#ffb27a', haloY: 0.4, halo: 0.4, height: 0.9, ringM: 1.1 }),
+  burnt_toy: look({ light: '#ffb27a', haloY: 0.5, halo: 0.4, height: 1, ringM: 1.1 }),
+  burnt_ring: look({ light: '#ffd58a', haloY: 0.4, halo: 0.45, height: 0.9, ringM: 1.1 }),
+  burnt_board: look({ light: '#ffb27a', haloY: 0.5, halo: 0.4, height: 1, ringM: 1.1 }),
 };
 
 // --- merging --------------------------------------------------------------------------------------
@@ -915,6 +928,133 @@ function herb(): Part[] {
   }).flat();
 }
 
+const CHAR = '#2b2624';
+const ASH = '#7d7772';
+const EMBER = '#ff7a2c';
+
+/** R2.2: a ring of stones around ash and burnt logs. */
+function coldFire(): Part[] {
+  return [
+    { geometry: tube(0.4, 0.52, 0.1, 10), color: ASH, at: [0, 0.03, 0], grain: 0.12 },
+    ...Array.from({ length: 8 }, (_, i): Part => ({
+      geometry: rock(0.13 + (i % 3) * 0.02),
+      color: i % 2 ? STONE : STONE_DARK,
+      at: [0.6 * Math.cos(i * 0.785), 0.06, 0.6 * Math.sin(i * 0.785)],
+      turn: [i * 50, i * 35, 0],
+    })),
+    ...[20, 95, 150].map((angle, i): Part => ({
+      geometry: tube(0.05, 0.07, 0.8, 7),
+      color: CHAR,
+      at: [0, 0.13 + i * 0.05, 0],
+      turn: [90, 0, angle],
+      grain: 0.2,
+    })),
+    { geometry: rock(0.05), color: EMBER, at: [0.06, 0.14, 0.12], glow: 0.7 },
+  ];
+}
+
+/** R2.2: a small heap ready for the fire, with the thing on top. */
+const heap = (...things: Part[]): Part[] => [
+  { geometry: tube(0.28, 0.55, 0.2, 9), color: ASH, at: [0, 0.07, 0], grain: 0.14 },
+  ...[10, 70, 130].map((angle, i): Part => ({
+    geometry: tube(0.03, 0.045, 0.75, 6),
+    color: i % 2 ? CHAR : WOOD_DARK,
+    at: [0, 0.17 + i * 0.02, 0],
+    turn: [90, 0, angle],
+    grain: 0.2,
+  })),
+  { geometry: rock(0.045), color: EMBER, at: [-0.2, 0.18, 0.1], glow: 0.7 },
+  ...things,
+];
+
+const burntLetter = (): Part[] =>
+  heap(
+    {
+      geometry: new BoxGeometry(0.42, 0.02, 0.3),
+      color: '#e2cfa2',
+      at: [0, 0.29, 0],
+      turn: [14, 20, 4],
+    },
+    {
+      geometry: new BoxGeometry(0.1, 0.022, 0.3),
+      color: CHAR,
+      at: [0.18, 0.275, -0.065],
+      turn: [14, 20, 4],
+    },
+    {
+      geometry: tube(0.045, 0.045, 0.02, 9),
+      color: '#a5281f',
+      at: [-0.01, 0.31, 0.01],
+      turn: [14, 20, 4],
+    },
+  );
+
+/** A wooden horse on wheels. */
+const burntToy = (): Part[] =>
+  heap(
+    { geometry: new BoxGeometry(0.14, 0.15, 0.36), color: WOOD, at: [0, 0.5, 0], grain: 0.15 },
+    {
+      geometry: new BoxGeometry(0.1, 0.26, 0.11),
+      color: WOOD,
+      at: [0, 0.64, 0.17],
+      turn: [24, 0, 0],
+    },
+    {
+      geometry: new BoxGeometry(0.1, 0.1, 0.2),
+      color: CHAR,
+      at: [0, 0.75, 0.28],
+      turn: [12, 0, 0],
+    },
+    ...[-1, 1].flatMap((x) =>
+      [-1, 1].flatMap((z): Part[] => [
+        {
+          geometry: new BoxGeometry(0.045, 0.18, 0.05),
+          color: WOOD_DARK,
+          at: [x * 0.05, 0.36, z * 0.14],
+        },
+        {
+          geometry: tube(0.07, 0.07, 0.03, 10),
+          color: CHAR,
+          at: [x * 0.09, 0.28, z * 0.14],
+          turn: [0, 0, 90],
+        },
+      ]),
+    ),
+  );
+
+const burntRing = (): Part[] =>
+  heap({
+    geometry: new TorusGeometry(0.13, 0.028, 8, 20),
+    color: '#d8a640',
+    at: [0, 0.36, 0],
+    turn: [62, 0, 12],
+    glow: 0.15,
+  });
+
+/** Names were cut into it. */
+const burntBoard = (): Part[] =>
+  heap(
+    {
+      geometry: new BoxGeometry(0.72, 0.36, 0.05),
+      color: WOOD,
+      at: [0, 0.42, 0],
+      turn: [-32, 8, 6],
+      grain: 0.15,
+    },
+    {
+      geometry: new BoxGeometry(0.16, 0.3, 0.052),
+      color: CHAR,
+      at: [0.31, 0.45, -0.045],
+      turn: [-32, 8, 6],
+    },
+    ...[0.06, -0.04].map((up): Part => ({
+      geometry: new BoxGeometry(0.36, 0.025, 0.012),
+      color: CHAR,
+      at: [-0.08, 0.435 + up, 0.03 - up * 0.6],
+      turn: [-32, 8, 6],
+    })),
+  );
+
 function partsOf(shape: QuestShape, variant: number, used: boolean): Part[] {
   switch (shape) {
     case 'herb':
@@ -951,6 +1091,16 @@ function partsOf(shape: QuestShape, variant: number, used: boolean): Part[] {
       return candle(used);
     case 'banner':
       return banner(used);
+    case 'cold_fire':
+      return coldFire();
+    case 'burnt_letter':
+      return burntLetter();
+    case 'burnt_toy':
+      return burntToy();
+    case 'burnt_ring':
+      return burntRing();
+    case 'burnt_board':
+      return burntBoard();
   }
 }
 

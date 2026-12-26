@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { toCombatEvents } from './combat-messages';
-import { toGroundMark, toGroundMarkEnd, toShieldState } from './fight-messages';
+import { toBlinked, toGroundMark, toGroundMarkEnd, toShieldState } from './fight-messages';
 import { toEffects } from './skill-messages';
 
 const MARK = {
@@ -64,6 +64,22 @@ it('ground_mark_end and shield_state: what is broken only ends', () => {
   ])
     expect(toShieldState(value)).toEqual({ shield: 0, remainingMs: 0 });
   expect(toShieldState(null)).toBeNull();
+});
+
+it('R2.2: a mark that strikes again, and somebody who is suddenly elsewhere', () => {
+  const pulses = { left: 3, everyMs: 1500, nextInMs: 1400 };
+  expect(toGroundMark({ ...MARK, pulses })?.pulses).toEqual(pulses);
+  for (const bad of [{ ...pulses, left: 0 }, { ...pulses, everyMs: 0 }, { left: 3 }, 3])
+    expect(toGroundMark({ ...MARK, pulses: bad })).toEqual(MARK);
+  const blinked = {
+    entity: 7,
+    skillId: 'skill.rune_step',
+    from: { x: 1, z: 2 },
+    to: { x: 1, z: 9.5 },
+  };
+  expect(toBlinked(blinked)).toEqual(blinked);
+  for (const bad of [null, { ...blinked, entity: -1 }, { ...blinked, to: { x: 1 } }])
+    expect(toBlinked(bad)).toBeNull();
 });
 
 it('new words of old messages: absorbed, mark, stagger', () => {

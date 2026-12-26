@@ -12,6 +12,8 @@ import { isRunningBot } from './run';
 export interface SkillInfo {
   target: 'self' | 'enemy' | 'ally';
   effects: readonly { kind: string }[];
+  /** R2.2: only on a weakened target. */
+  only_if?: object;
 }
 
 export const SKILL_TIMING = {
@@ -72,14 +74,19 @@ export function isSkillBot(index: number, share: number, classCount = 1): boolea
   return isRunningBot(Math.floor(index / rounds), share);
 }
 
-/** The first known skill with a damage effect on an enemy target (class order), or null. */
+/**
+ * The first known skill with a damage effect on an enemy target (class order), or null. R2.2: never one that has to wait for its
+ * moment (a run needs a distance, a finisher a weak target); bots leave those to players.
+ */
 export function damageSkillOf(
   known: readonly string[],
   catalog: Readonly<Record<string, SkillInfo>>,
 ): string | null {
   for (const id of known) {
     const skill = Object.hasOwn(catalog, id) ? catalog[id] : undefined;
-    if (skill?.target === 'enemy' && skill.effects.some((e) => e.kind === 'damage')) return id;
+    if (skill?.target !== 'enemy' || skill.only_if) continue;
+    if (skill.effects.some((e) => e.kind === 'dash')) continue;
+    if (skill.effects.some((e) => e.kind === 'damage')) return id;
   }
   return null;
 }

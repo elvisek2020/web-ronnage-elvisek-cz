@@ -387,7 +387,7 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 - **Proč:** mezi 9. a 20. úrovní nepřibude žádná dovednost a silný tvor se od slabého liší jen čísly. Vlastník souhlasil s dvanácti dovednostmi,
   ohlášenými útoky a druhou stránkou lišty na `Shift` (25. 12. 2026).
 - **Čtyři vydání** ([spec](milestones/R2.md)): R2.1 souboje, R2.2 lidští nepřátelé, R2.3 řetěz událostí, R2.4 vrchol Hlásky.
-- **Stav:** R2.1 vydáno 20261225.2330, R2.2 se staví. Hotové jsou dvě stránky lišty, útoky ohlášené na zemi, přerušení, štít, pasti a dovednosti 10., 12. a 14. úrovně
+- **Stav:** R2.1 vydáno 20261225.2330, R2.2 vydáno 20261226.0230, R2.3 se staví. Hotové jsou dvě stránky lišty, útoky ohlášené na zemi, přerušení, štít, pasti a dovednosti 10., 12. a 14. úrovně
   obou tříd. Plochy má šest starých silných tvorů.
 
 ### M6.6 Hostinec a úspěchy (návrh)

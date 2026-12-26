@@ -14,6 +14,9 @@ rules:
   duck: { music: 0.5, ambient: 0.7, in_ms: 150, out_ms: 600 }
   # Decoded clips kept in memory.
   keep_clips: 12
+# R2.2 (docs/milestones/R2.md §11.4): shouts of creatures that are people (`appearance.person.calls`), read over their heads
+# and heard where they have a clip. Only the client decides who shouts.
+calls: { radius_m: 22, chance: 0.6, gap_s: 9, show_s: 2.6 }
 # Whole pieces of the shown text (recorded 24 and 25 December 2026, tools/asset-pipeline/recipes/voices.yaml).
 lines:
   npc_text.herbalist_vesna.first: 'Pojď blíž, mezi bylinky vítr nefouká. Jsem Vesna.'
@@ -163,3 +166,20 @@ lines:
   npc_text.patrol_slavek.again: 'Pět set tam, pět set zpátky. Tomeš to po mně přepočítává.'
   npc_text.patrol_slavek.after: 'Vychází mi to na čtyři sta devadesát osm.'
   npc_text.patrol_slavek.road: 'Tři sta dvanáct… a teď nevím.'
+  # R2.2: chapter 7 and the shouts of the Popeláři.
+  npc_text.runaway_blanka.first: 'Tři zimy jsem byla u nich a čtyřicet dní nejsem.'
+  npc_text.runaway_blanka.again: 'Dneska si pamatuju zase o kousek víc.'
+  npc_text.runaway_blanka.quest: 'Co shoří, to nebolí. Tomu jsem věřila.'
+  mob_call.ash_raider_f.call1: 'Do ohně s tím!'
+  mob_call.ash_raider_f.call2: 'Co shoří, to nebolí!'
+  mob_call.ash_raider_f.flee: 'Pryč, do kouře!'
+  mob_call.ash_master.call1: 'Přiložte!'
+  mob_call.ash_master.call2: 'Co shoří, to nebolí!'
+  mob_call.ash_master.call3: 'Dejte to ohni!'
+  mob_call.ash_master.flee: 'Popel si vás pamatuje!'
+  npc_text.hermit_ignac.first: 'Tak ty jsi od toho světla. Hezké.'
+  npc_text.hermit_ignac.again: 'Koukáš mi na prsty? Já taky, každé ráno.'
+  npc_text.hermit_ignac.quest: 'Nahoře zase něco svítí. A není to tvoje světlo.'
+  mob_call.ash_raider_m.call1: 'Nech to hořet!'
+  mob_call.ash_raider_m.call2: 'Tohle není tvoje světlo!'
+  mob_call.ash_raider_m.flee: 'Do kouře! Rychle!'

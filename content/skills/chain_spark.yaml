@@ -1,0 +1,18 @@
+# R2.2: rune mage, level 16. A spark that goes on from the target to two more creatures that fight already.
+id: skill.chain_spark
+name_key: skill.chain_spark.name
+desc_key: skill.chain_spark.desc
+icon: chain
+vfx: arcane
+level_required: 16
+mp_cost: 18
+cooldown_s: 8
+cast_time_s: 1.5
+range_m: 18
+target: enemy
+effects:
+  - kind: damage
+    school: magic
+    power: 18
+    scaling: 1.05
+    jump: { range_m: 8, shares: [0.7, 0.5] }

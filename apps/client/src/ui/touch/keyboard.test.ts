@@ -100,6 +100,21 @@ it('takes the small bar of the system and a height Safari has forgotten for no k
   }
 });
 
+it('takes a height that is left over from before the page was turned for no keyboard: nobody writes', () => {
+  const page = setup();
+  // Upright, 13″: the page is 1244 px high, Safari still says the 900 px of the page on its side.
+  page.covers(344, 0);
+  expect([page.vars.get('--kb'), page.classes.size, keyboardLift()]).toEqual([undefined, 0, 0]);
+  // The keyboard of a field comes later, and stays one while a tap on a button takes the focus.
+  page.focus(new Field('.chat, .hud__left', 260));
+  page.covers(428);
+  expect(page.vars.get('--kb')).toBe('428px');
+  page.focus(null);
+  page.say('focusout');
+  vi.runAllTimers();
+  expect(page.classes.has('has-keyboard')).toBe(true);
+});
+
 it('ends writing in the chat with the key that hides the keyboard, and nowhere else', () => {
   const page = setup();
   const [line, email] = [new Field('.chat, .hud__left', 260), new Field('.screen--center', 120)];

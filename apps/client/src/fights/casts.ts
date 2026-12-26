@@ -28,7 +28,7 @@ export interface BrokenCast extends Cast {
  * Gone this much before its end (ms) is „before its time“: the state comes once a tick, the network shakes it. Whoever sees
  * the mark of the cast knows it to the last moment (`markEnded`).
  */
-const EARLY_MS = 150;
+export const EARLY_MS = 150;
 /** The blow that broke it and its end in the state come within this time (ms), either first. */
 const TOGETHER_MS = 400;
 /** A bar from the state stays full this long after its end before it hides (ms): the state may lag a tick. */

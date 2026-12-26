@@ -439,6 +439,37 @@ creatures:
     yaw_deg: 0
     tint: false
     clips: { idle: Eating, walk: Walk, attack: Attack_Kick, death: Death }
+  # R2.2: a dressed character (`appearance.person` of the mob), never a file of its own.
+  person: {}
+
+# R2.2 (docs/modules/client-render-world.md „Tvorové, kteří jsou lidé“): what the Popeláři play beyond the clips of the players. The clips are
+# in files of their own, fetched with the first of them on the screen.
+people:
+  attacks:
+    # Raised over the head and down; slow by itself, quicker with a quick hand.
+    asset.weapon_war_hammer: { asset: asset.anim_fight_2, clip: Sword_Heavy_Combo }
+  cast: { asset: asset.anim_fight_1, clip: Spell_Simple_Enter }
+  skills:
+    # The shield up, then behind it down the line.
+    skill.ash_rush:
+      {
+        cast: { asset: asset.anim_fight_2, clip: Shield_OneShot },
+        strike: { asset: asset.anim_fight_2, clip: Shield_Dash },
+      }
+    skill.ash_brand: { strike: { asset: asset.anim_fight_2, clip: OverhandThrow } }
+    skill.ash_bell: { cast: { asset: asset.anim_fight_2, clip: Idle_Rail_Call } }
+    skill.foreman_sweep: { strike: { asset: asset.anim_ual2, clip: Sword_Regular_B } }
+  # Beaten: a hand at the scarf, off with it, round and away, smoke. The body of the server is there for 4 s (balance.spawn.corpse_s).
+  flight:
+    tear: { asset: asset.anim_fight_2, clip: Idle_Shield_Break }
+    run: { asset: asset.anim_fight_1, clip: Sprint_Loop }
+    tear_s: 0.55
+    scarf_s: 0.4
+    run_s: 1.35
+    speed_mps: 6.5
+    smoke_s: 0.4
+    scarf_lies_s: 3.8
+    fade_s: 0.6
 
 rules:
   # Player speed is 5 m/s (balance.movement.player_speed_mps): full speed plays `run`.

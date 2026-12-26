@@ -110,12 +110,6 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
         issues.push(issueAt(source, ['skills', i], `duplicate skill "${id}" in the class list`));
       }
       seen.add(id);
-      // R2.1: a player would hear `invalid` when he stands too close; the reason of its own comes with R2.2.
-      if (skills.get(id)?.value.effects.some(({ kind }) => kind === 'dash')) {
-        issues.push(
-          issueAt(source, ['skills', i], `"${id}" runs (dash): only creatures can do that yet`),
-        );
-      }
       // R2.1: they go to the bars in this order, a later one would wait for all before it.
       const level = (skill: string | undefined) =>
         skills.get(skill ?? '')?.value.level_required ?? 0;
@@ -155,6 +149,14 @@ function checkSkillRules(input: SkillCheckInput): ContentIssue[] {
         problems.push(
           'must not slow a player: the time to leave a mark counts with full walking speed',
         );
+      }
+      // R2.2: what nobody could see coming, or only a player aims.
+      if (ground?.pulses !== undefined || ground?.max_targets !== undefined) {
+        problems.push('must strike once and everybody inside: whoever left the mark is out of it');
+      }
+      if (skill.value.effects.some((e) => e.kind === 'blink')) problems.push('must not blink');
+      if (skill.value.effects.some((e) => e.kind === 'damage' && e.jump)) {
+        problems.push('must not jump to players who had no warning');
       }
       problems.push(...warningProblems(skill.value, value, input.balance?.value));
       if (problems.length > 0) {

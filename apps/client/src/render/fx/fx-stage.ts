@@ -23,6 +23,12 @@ export interface Body {
   readonly z: number;
   readonly top: number;
   readonly radius: number;
+  /** R2.2: a creature that is a person: how it fights. */
+  readonly fightsWith?: 'weapon' | 'spells';
+  /** R2.2: beaten, it runs off and is gone in smoke, so far from here (m) and so much later (s). */
+  readonly smoke?: { readonly dx: number; readonly dz: number; readonly afterS: number };
+  /** R2.2: it ran off already, nobody stands here any more. */
+  readonly fled?: true;
 }
 export type BodyOf = (entityId: number) => Body | null;
 

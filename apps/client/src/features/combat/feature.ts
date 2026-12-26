@@ -9,6 +9,8 @@ import { INTENT_RULES } from '../../host/intents';
 import { on } from '../../host/messages';
 import { AIM, FIRST_STEPS } from '../../host/tokens';
 import { toAutoAttack } from '../../net/combat-messages';
+import { renderCatalog } from '../../render/assets/catalog';
+import { fleesWhenBeaten } from '../../render/figures/mob-person';
 import { toStats } from '../../net/progress-messages';
 import { collectHudOccluders } from '../../ui/hud-occluders';
 import { attackerOrder } from '../../util/tab-target';
@@ -83,9 +85,15 @@ export const combatFeature = defineClientFeature({
           const { events } = message;
           // M7: heals have no sound of a hit.
           const heard = events.filter(({ heal }) => heal !== true);
-          if (heard.length > 0)
+          // R2.2: whoever runs off beaten does not die: no cry.
+          const runsOff = ({ dst, killed }: (typeof events)[number]) => {
+            const templateId = killed ? around.mob(dst)?.templateId : undefined;
+            return templateId !== undefined && fleesWhenBeaten(renderCatalog(), templateId);
+          };
+          const told = heard.map((event) => (runsOff(event) ? { ...event, killed: false } : event));
+          if (told.length > 0)
             audio.combatEvents(
-              heard.length === events.length ? message : { ...message, events: heard },
+              { ...message, events: told },
               me.id,
               (id) => around.player(id) ?? around.mob(id),
             );

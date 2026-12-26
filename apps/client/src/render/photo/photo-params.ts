@@ -28,6 +28,7 @@
  *   and one parameter per slot of the appearance (`body=slender&hair=long&beard=full&skin=&hair_color=
  *   &outfit_color=`). Any of them puts an idle figure there when `figure` is absent.
  *   `turn=<deg>` turns the figure away from the direction of the camera (180 = it shows its face).
+ * - `foes=<mob>,<mob>` (R2.2) = creatures that are people (`ash_stoker`, without the prefix) side by side at (x, z), facing the camera.
  * - `crowd=<n>` (M6.5, 0–200) = that many people around the figure in random clothes (the same ones every
  *   time); they walk in circles with `figure=walk|run`.
  * - `hold=1` (M6.3) keeps a walking or running figure on the spot (its animation plays on).
@@ -95,6 +96,8 @@ export interface PhotoParams {
   turn: number;
   /** M6.5: number of people around the figure. */
   crowd: number;
+  /** R2.2: ids of creatures that are people. */
+  foes: readonly string[];
   /** M6.3: the figure walks on the spot (`hold=1` or the preset). */
   hold: boolean;
   freeze: boolean;
@@ -216,6 +219,10 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     person: personOf(params),
     turn: num(params.get('turn'), -360, 720, 0),
     crowd: Math.round(num(params.get('crowd'), 0, MAX_CROWD, 0)),
+    foes: (params.get('foes') ?? '')
+      .split(',')
+      .filter((name) => /^[a-z0-9_]+$/.test(name))
+      .map((name) => `mob.${name}`),
     hold: params.has('hold') ? params.get('hold') === '1' : (preset.hold ?? false),
     people: params.get('people') === '1' || person !== null,
     npc: person,

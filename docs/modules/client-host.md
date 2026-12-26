@@ -242,20 +242,20 @@ dispose: () => layer && world?.removeLayer(layer),
 
 ## Ostatní háčky
 
-| Háček                    | Kdy                                                                 | Kdo ho má dnes                                                               |
-| ------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                                                |
-| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy, look, combat, skills, fights                          |
-| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel, look, skills, fights |
-| `zoneChanged(zóna)`      | `welcome`                                                           | travel, chest                                                                |
-| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat, fights                                        |
-| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                                              |
-| `bodyChanged(tělo)`      | stav řekl něco o někom v dohledu, i o vlastní postavě               | fights                                                                       |
-| `bodyGone(id)`           | už není v dohledu                                                   | skills, fights                                                               |
-| `targetChanged(id)`      | hráč má vybraného někoho jiného, null = nikoho                      | skills                                                                       |
-| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly, chest, skills                                                    |
-| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, combat, skills, fights, hazards, travel, walkers             |
-| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                                                          |
+| Háček                    | Kdy                                                                 | Kdo ho má dnes                                                                       |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `otherIntent(druh)`      | odešel jiný vlastní záměr                                           | npc, úkoly, síň slávy, combat                                                        |
+| `selfReady()`            | přišlo `self`: server neví o ničem, co bylo otevřené nebo rozdělané | npc, úkoly, síň slávy, look, combat, skills, fights                                  |
+| `roomChanged(připojeno)` | jiná místnost, nebo žádná                                           | npc, úkoly, síň slávy, combat, events, hazards, travel, look, skills, fights, people |
+| `zoneChanged(zóna)`      | `welcome`                                                           | travel, chest                                                                        |
+| `died()`                 | vlastní smrt, **jednou**, ať ji dřív řekne zpráva `died`, nebo stav | npc, úkoly, síň slávy, combat, fights                                                |
+| `selfChanged(postava)`   | stav řekl něco o vlastní postavě, i když se nic nekreslí            | travel (`dead`)                                                                      |
+| `bodyChanged(tělo)`      | stav řekl něco o někom v dohledu, i o vlastní postavě               | fights, people                                                                       |
+| `bodyGone(id)`           | už není v dohledu                                                   | skills, fights, people                                                               |
+| `targetChanged(id)`      | hráč má vybraného někoho jiného, null = nikoho                      | skills                                                                               |
+| `levelChanged(úroveň)`   | jiná vlastní úroveň                                                 | npc, úkoly, chest, skills                                                            |
+| `frame(ms)`              | každý snímek ve světě, před pohybem vlastní postavy                 | npc, síň slávy, combat, skills, fights, hazards, travel, walkers, people             |
+| `dispose()`              | odchod ze světa, pozpátku                                           | všechny ve složkách                                                                  |
 
 - **Stav, na kterém záleží, nikdy neber z `frame`:** skrytá karta nic nekreslí a funkce by o něj přišla. `frame` je jen pro to, co je vidět.
 - Chyba v jednom háčku ostatní nezastaví. Jde cestou každé nezachycené chyby (`reportLater`): do konzole a do hlášení chyb, v testu test shodí.

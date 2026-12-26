@@ -185,6 +185,16 @@ cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
 - Greenhollow má 1 198 mobů (dřív 645), limit `MAX_ZONE_MOBS` je 1 200. Nové spawny jsou na konci `zone.spawns`; skupina = víc
   spawnů ve stejném kruhu.
 
+## R2.2 ([R2 §14.2](../milestones/R2.md)): tábory Popelářů
+
+- Dvacet Popelářů stojí **v řádcích dvaceti škvárových brouků** `zone.spawns`: řádek se dvěma brouky jsou dva řádky po jednom člověku. Počet losů
+  zůstal, takže všichni ostatní tvorové zóny mají pro dané semínko stejná místa. **1 488 zůstává 1 488.** Kdo by řádky smazal uprostřed a přidal na konec,
+  posune všechny za nimi.
+- **Dvojice = dva řádky se stejným středem a poloměrem 1 m.** S `ai.wander_m` 1,5 jsou ti dva od sebe nejvýš 5 m a od další dvojice aspoň 7 m, volání skupiny
+  (`pack_call.band: ash_people`) dosáhne 6 m. Opatrný hráč tedy potká vždy dva.
+- `respawn_s` je 60 s (jinde v pustině 35): runový mág bojuje s Popelmistrem a zvoníkem i 66 s a první z nich se nesmí vrátit dřív, než je po boji.
+- Kanci u jezera (dřív (671, 611)) se posunuli na (653, 608): u oblouku stojí Ignác a mimo osadu musí být 30 m od dosahu každého útočníka.
+
 ## Doupata (`rare.lair`)
 
 Vzácný mob bez `lair` se objeví v oblasti spawnu, tedy uprostřed obyčejných. U začátečníků to znamenalo Pramatku (úroveň 5) mezi

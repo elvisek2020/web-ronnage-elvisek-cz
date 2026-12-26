@@ -497,7 +497,7 @@ export class LifeBot implements BotPlayer {
     const creatures: Sight['creatures'][number][] = [];
     state?.mobs?.forEach((mob) => {
       const { id, templateId, level, x, z, dead, targetId } = mob;
-      const special = mob.rare || mob.eventMob;
+      const special = mob.rare || mob.eventMob || world.creaturePeople.has(templateId);
       creatures.push({
         id,
         templateId,

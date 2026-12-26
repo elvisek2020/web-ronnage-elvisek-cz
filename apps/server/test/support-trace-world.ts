@@ -378,6 +378,110 @@ export function withChanter(content: ContentBundle): ContentBundle {
   };
 }
 
+/** Stands where it stands, lets everything be done to it and hardly strikes back (R2.2). */
+export const POST: ContentBundle['mobs'][string] = testMob('mob.trace_post', {
+  ...still,
+  stats: { hp: 300, patk: 1, pdef: 0, mdef: 0, atk_speed: 0.2, move_speed: 1 },
+});
+export const LATE_SKILLS = {
+  charge: 'skill.trace_charge',
+  finisher: 'skill.trace_finisher',
+  oath: 'skill.trace_oath',
+  chain: 'skill.trace_chain',
+  step: 'skill.trace_step',
+  choir: 'skill.trace_choir',
+} as const;
+/** The same world with two such posts at (20, 50) and (23, 50) and a class with the skills of the levels 16 to 20 (R2.2). */
+export function withLateSkills(content: ContentBundle): ContentBundle {
+  const area = { kind: 'circle', r: 6, max_targets: 4 } as const;
+  const own = [
+    createTestSkill({
+      id: LATE_SKILLS.charge,
+      mpCost: 5,
+      cooldownS: 4,
+      rangeM: 12,
+      effects: [
+        { kind: 'dash', on: 'target', min_m: 4, stop_m: 1.6, speed_mps: 18 },
+        testEffect.damage(20),
+      ],
+    }),
+    createTestSkill({
+      id: LATE_SKILLS.finisher,
+      mpCost: 5,
+      cooldownS: 4,
+      rangeM: 3,
+      onlyIf: { hp_below: 0.97 },
+      effects: [testEffect.damage(30)],
+    }),
+    createTestSkill({
+      id: LATE_SKILLS.oath,
+      target: 'self',
+      cooldownS: 20,
+      effects: [
+        {
+          kind: 'buff',
+          on: 'target',
+          modifiers: [{ stat: 'patk', factor: 1.25 }],
+          duration_s: 2,
+          area,
+        },
+        { kind: 'hot', on: 'target', power: 3, scaling: 0, ticks: 2, interval_s: 1, area },
+      ],
+    }),
+    createTestSkill({
+      id: LATE_SKILLS.chain,
+      cooldownS: 4,
+      rangeM: 15,
+      effects: [
+        {
+          kind: 'damage',
+          on: 'target',
+          school: 'magic',
+          power: 20,
+          scaling: 0,
+          jump: { range_m: 8, shares: [0.7, 0.5] },
+        },
+      ],
+    }),
+    createTestSkill({
+      id: LATE_SKILLS.step,
+      target: 'self',
+      cooldownS: 4,
+      effects: [{ kind: 'blink', on: 'target', distance_m: 8 }],
+    }),
+    createTestSkill({
+      id: LATE_SKILLS.choir,
+      castTimeS: 1,
+      cooldownS: 20,
+      rangeM: 15,
+      ground: {
+        shape: { kind: 'circle', r: 5 },
+        at: 'target',
+        pulses: 3,
+        every_s: 1,
+        max_targets: 6,
+      },
+      effects: [testEffect.damage(5)],
+    }),
+  ];
+  const mobs = { ...content.mobs, [POST.id]: POST };
+  const posts = withPreyAt({ ...content, mobs }, { x: 20, z: 50 }, POST.id);
+  return {
+    ...withPreyAt(posts, { x: 23, z: 50 }, POST.id),
+    classes: {
+      [TEST_CLASS.id]: {
+        ...content.classes[TEST_CLASS.id]!,
+        skills: Object.values(LATE_SKILLS),
+      },
+    },
+    skills: {
+      ...content.skills,
+      ...Object.fromEntries(own.map((skill) => [skill.id, skill])),
+    },
+    balance: { ...content.balance, marks: TEST_MARK_RULES },
+  };
+}
+
 /** The same world with the times of the game: a fight is over 1.5 s after the last blow once nothing alive fights on. */
 export function withQuickEnd(content: ContentBundle): ContentBundle {
   const { balance } = content;

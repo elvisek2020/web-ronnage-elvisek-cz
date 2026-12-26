@@ -10,12 +10,16 @@
  * - M4.5: the `run` loop plays faster or slower with the ground speed
  *   (`clamp(speed / runClipSpeedMps, 0.75, 1.8)`; M4.8.1 raised the cap from 1.6 to 9 / 5 for
  *   the 9 m/s run); a change of more than 0.05 emits a time-scale update of the same clip (no
- *   restart, no crossfade).
+ *   restart, no crossfade);
+ * - R2.2: `act:<name>` = clips only some figures have (a cast, the blow of one skill): played once, or gone into and held until
+ *   they are let go.
  *
  * `update` returns an output only when the animator has to change something.
  */
 
-export type LogicalClip = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death';
+/** R2.2: a clip by a name of its own (`CharacterLook.acts`). */
+export type ActClip = `act:${string}`;
+export type LogicalClip = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death' | ActClip;
 
 export interface AnimOutput {
   readonly clip: LogicalClip;
@@ -52,8 +56,8 @@ export interface AnimRules {
   readonly runClipSpeedMps?: number | null;
 }
 
-/** Clip lengths (s) of the clips the figure has; null = the clip is missing. */
-export type ClipLengths = (clip: LogicalClip) => number | null;
+/** Clip lengths (s) of the clips the figure has; none = the clip is missing. */
+export type ClipLengths = (clip: LogicalClip) => number | null | undefined;
 
 /** Hysteresis band around the speed thresholds (±10 %). */
 export const SPEED_HYSTERESIS = 0.1;
@@ -136,7 +140,8 @@ export function attackTimeScale(
 }
 
 interface OneShot {
-  clip: 'attack' | 'hit';
+  clip: LogicalClip;
+  /** Infinity = held (`hold`). */
   untilMs: number;
 }
 
@@ -164,7 +169,7 @@ export class AnimStateMachine {
     // Swapped in after death: continue the fall where it is (or lie still), no crossfade.
     this.dead = true;
     this.pending =
-      this.lengths('death') === null
+      this.lengthOf('death') === null
         ? { clip: 'idle', loop: true, fadeS: 0, timeScale: 1, restart: true }
         : {
             clip: 'death',
@@ -174,6 +179,10 @@ export class AnimStateMachine {
             restart: true,
             startAtS: elapsed >= 0 ? elapsed : Number.POSITIVE_INFINITY,
           };
+  }
+
+  private lengthOf(clip: LogicalClip): number | null {
+    return this.lengths(clip) ?? null;
   }
 
   /** The clip currently playing (after the last `update`). */
@@ -186,7 +195,7 @@ export class AnimStateMachine {
     const interval = this.lastAttackMs === null ? null : nowMs - this.lastAttackMs;
     this.lastAttackMs = nowMs;
     if (this.dead) return;
-    const length = this.lengths('attack');
+    const length = this.lengthOf('attack');
     if (length === null) return;
     const timeScale = attackTimeScale(length, interval, this.rules.attackMaxSpeedup);
     this.oneShot = { clip: 'attack', untilMs: nowMs + (length / timeScale) * 1000 };
@@ -199,11 +208,38 @@ export class AnimStateMachine {
     };
   }
 
-  /** The figure was hit (combat event `dst`, not a miss); never interrupts an attack. */
+  /** R2.2: plays a clip of its own once, instead of whatever goes on. False = the figure has no such clip. */
+  act(clip: ActClip, nowMs: number): boolean {
+    const length = this.lengthOf(clip);
+    if (this.dead || length === null) return false;
+    this.play(clip, nowMs + length * 1000);
+    return true;
+  }
+
+  /** R2.2: goes into a clip and stays at its end, or goes round in it, until `release` or the next act. */
+  hold(clip: ActClip, loop = false): boolean {
+    if (this.dead || this.lengthOf(clip) === null) return false;
+    if (this.oneShot?.clip !== clip || this.oneShot.untilMs !== Infinity)
+      this.play(clip, Infinity, loop);
+    return true;
+  }
+
+  /** What was held is over. */
+  release(nowMs: number): void {
+    if (this.oneShot?.untilMs === Infinity) this.oneShot.untilMs = nowMs;
+  }
+
+  private play(clip: ActClip, untilMs: number, loop = false): void {
+    this.oneShot = { clip, untilMs };
+    const fadeS = Math.min(this.rules.crossfadeS, 0.12);
+    this.pending = { clip, loop, fadeS, timeScale: 1, restart: true };
+  }
+
+  /** The figure was hit (combat event `dst`, not a miss); never interrupts an attack or an act. */
   hit(nowMs: number): void {
     if (this.dead) return;
-    if (this.oneShot?.clip === 'attack' && nowMs < this.oneShot.untilMs) return;
-    const length = this.lengths('hit');
+    if (this.oneShot && this.oneShot.clip !== 'hit' && nowMs < this.oneShot.untilMs) return;
+    const length = this.lengthOf('hit');
     if (length === null) return;
     this.oneShot = { clip: 'hit', untilMs: nowMs + length * 1000 };
     this.pending = {
@@ -229,7 +265,7 @@ export class AnimStateMachine {
       this.oneShot = null;
       if (dead) {
         this.pending =
-          this.lengths('death') === null
+          this.lengthOf('death') === null
             ? null
             : {
                 clip: 'death',
@@ -249,7 +285,7 @@ export class AnimStateMachine {
     }
     if (this.dead) return this.pending ? this.emit() : null;
 
-    const base = nextBase(this.base, this.speed, this.rules, this.lengths('run') !== null);
+    const base = nextBase(this.base, this.speed, this.rules, this.lengthOf('run') !== null);
     const baseChanged = base !== this.base;
     this.base = base;
 

@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { ContentBundle } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import {
   SKILL_TIMING,
@@ -12,6 +15,9 @@ import { botClassId } from './identity';
 import { emptyLootCounters } from './loot';
 import { summarize, formatSummary, type BotReport } from './summary';
 import { emptyWalkCounters } from './walk';
+
+/** Written by `pnpm content:build`. */
+const BUNDLE = resolve(import.meta.dirname, '../../../content/dist/content.bundle.json');
 
 const CATALOG: Record<string, SkillInfo> = {
   'skill.guard': { target: 'self', effects: [{ kind: 'buff' }] },
@@ -31,6 +37,32 @@ describe('damageSkillOf', () => {
     expect(damageSkillOf(['skill.guard', 'skill.heal'], CATALOG)).toBeNull();
     expect(damageSkillOf(['skill.unknown', 'constructor'], CATALOG)).toBeNull();
   });
+
+  it('leaves skills that wait for their moment to players (R2.2)', () => {
+    const catalog: Record<string, SkillInfo> = {
+      ...CATALOG,
+      'skill.run': { target: 'enemy', effects: [{ kind: 'dash' }, { kind: 'damage' }] },
+      'skill.end': { target: 'enemy', effects: [{ kind: 'damage' }], only_if: { hp_below: 0.35 } },
+    };
+    expect(damageSkillOf(['skill.run', 'skill.end'], catalog)).toBeNull();
+    expect(damageSkillOf(['skill.run', 'skill.end', 'skill.bolt'], catalog)).toBe('skill.bolt');
+  });
+
+  it.skipIf(!existsSync(BUNDLE))(
+    'of the game they press what they always did, at every level',
+    () => {
+      const { classes, skills } = JSON.parse(readFileSync(BUNDLE, 'utf8')) as ContentBundle;
+      const pressed = Object.values(classes).flatMap((cls) =>
+        [1, 10, 16, 18, 20].map((level) =>
+          damageSkillOf(
+            cls.skills.filter((id) => skills[id]!.level_required <= level),
+            skills,
+          ),
+        ),
+      );
+      expect([...new Set(pressed)].sort()).toEqual(['skill.heavy_blow', 'skill.spark_rune']);
+    },
+  );
 });
 
 describe('isSkillBot', () => {

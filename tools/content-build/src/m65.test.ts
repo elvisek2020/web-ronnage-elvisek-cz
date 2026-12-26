@@ -477,7 +477,7 @@ describe('spoken greetings (M6.5)', () => {
   it('are one unbroken piece of the text on the screen', async () => {
     const bundle = await bundleOf([]);
     expect(bundle.voices).toMatchObject({ rules: { repeat_s: 60, keep_clips: 12 } });
-    expect(Object.keys(bundle.voices!.lines)).toHaveLength(146);
+    expect(Object.keys(bundle.voices!.lines)).toHaveLength(146 + 6 + 10); // R2.2: two people of chapter 7 and the shouts of the Popeláři
     const key = 'npc_text.smith_radim.again';
     expect(bundle.i18n.cs[key]).toBe('Kovadlina je teplá. Co to bude?');
     expect(await say(key, 'Kovadlina je teplá. Co to bude?')).toEqual([]);
@@ -494,7 +494,7 @@ describe('spoken greetings (M6.5)', () => {
 
   it('are greetings and nothing else', async () => {
     const only = (key: string) =>
-      `${file} lines.${key}: only the greeting of a dialogue is spoken (npc_text.<name>.first|again|after|road)`;
+      `${file} lines.${key}: only the greeting of a dialogue is spoken (npc_text.<name>.first|again|after|road|quest|ember|again2)`;
     for (const key of ['npc_text.smith_radim.a_edge', 'npc_text.nobody.first', 'ui.npc.close'])
       expect(await say(key, 'Vítej.')).toEqual([only(key)]);
   }, 60_000);
@@ -556,7 +556,13 @@ describe('spoken greetings (M6.5)', () => {
     expect(Object.keys(voiceCatalogOf(less)!.people['npc.smith_radim']!)).toEqual([
       'npc_text.smith_radim.first',
     ]);
-    expect(voiceCatalogOf({ voices, assets: { files: {} } })).toBeNull();
+    const { calls, ...greetings } = voices!;
+    expect(voiceCatalogOf({ voices: greetings, assets: { files: {} } })).toBeNull();
+    // R2.2: shouts are read without a clip too.
+    expect(voiceCatalogOf({ voices, assets: { files: {} } })).toMatchObject({
+      people: {},
+      calls: { rules: calls, clips: {} },
+    });
     expect(voiceCatalogOf({ assets })).toBeNull();
   }, 60_000);
 

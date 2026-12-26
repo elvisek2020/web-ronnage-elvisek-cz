@@ -66,10 +66,16 @@ přesně po dobu sesílání. Metry platí pro člověka, větší tělo má efe
 
 | plocha na zemi udeří (R2.1) | `ground_mark_end` `landed` → `showMomentAt('skill.…')` | `land` dovednosti na místě plochy, i když v ní nikdo nestál |
 | štít vzal ránu | `showStrikes` (`absorbed`) | `absorbed`, u každého v dohledu |
+| rána skáče dál (R2.2) | víc událostí téže dovednosti v pořadí řetězu | `hop` od jednoho zasaženého k dalšímu, každý až po tom před ním |
+| skok vzduchem (R2.2) | `blinked` → `showMomentAt` | `blink_out` tam, odkud zmizel, `blink_in` tam, kde stojí |
+| poražený utekl (R2.2) | změna `dead`, `Body.smoke` | `smoke_out` tam, kam doběhl, místo `mob_death` |
+| tvor dosesílal bez plochy (R2.2) | funkce `fights`, když to nikdo nepřerušil | `land` u něj (zvon, dech kouře) |
 
 - **Štít (R2.1)** server neposílá mezi účinky. Funkce `effects` ho k vlastním účinkům přidá sama (`FIGHTS.shield()`), takže má `gain` a `aura` jako
   každé jiné posílení. Rána, kterou vzal celou, se kreslí jako minutá: tělo se nerozsvítí, svítí jen štít.
 - **Jeden rozmach, víc zasažených** (Rozmach): `release` hraje jednou, směrem do středu všech, které zasáhl.
+- **`gain` u rány v čase (R2.2):** jed a oslabení začínají ranou, která je způsobila. Dovednost, která nikoho neudeří (Dusivý kouř), si v `skills` napíše vlastní `gain` a ten se zahraje.
+- **Lidé mezi tvory (R2.2):** `Body.fightsWith` říká, že mají zbraň (`strike`), nebo házejí žhavé uhlíky (`foe_bolt`, `foe_bolt_hit`); drápy (`claws`) jen ostatní tvorové.
 - **Pořadí:** rány kreslí funkce `strikes`, poslední z těch, které slyší `combat_events`, takže `ActionEffects` ví, čím kdo udeřil, dřív, než přijde `showSwing`.
 - **Kdo střílí:** rozhoduje třída (`attack_anim: cast`, `PlayerFigures.shoots`), nikdy vzdálenost: mág vedle tvora nemá čím seknout a strážce, který
   dobíhá prchajícího, nemá čím střelit. Dovednost letí, kdykoli má `fly`.
@@ -140,11 +146,14 @@ v `effects.yaml`. Na zemi leží po bodech asi 0,7 m od sebe, síť 5 × 5 výš
 | – kruh s volným středem | klidná tyrkysová čára kolem místa, kam rána nedosáhne                                                                  |
 | past                    | runový kruh, který se píše, dokud není natažená; pak otevřené čelisti a pomalý dech. Když sklapne, čelisti se zavřou   |
 | žhavé místo             | uhlíky v tmavé kůře jako v kotli, nic se nehýbe ven                                                                    |
+| udeří znovu (R2.2)      | jako ohlášený útok v barvě třídy, čelo výplně obejde celou plochu mezi dvěma ranami; při každé ráně `land` dovednosti  |
 | udeřilo                 | záblesk přes celou plochu a 0,7 s spálená země, k tomu `land` dovednosti                                               |
 | přerušené, vypršelo     | rozpadne se, nebo zhasne                                                                                               |
 
 - Oranžová = nepřítel, barva třídy = hráč. Třída, jejíž odstín je blíž než `apart_deg` k oranžové (strážce), má náhradní barvu `player`.
 - Jedna plocha = jedno kreslicí volání, dohasínání je tentýž mesh. Na `low` je to stejné. Jen kreslí: kdo byl zasažený, říká server.
+- **Plocha, která udeří víckrát (R2.2, druh `pulse`):** první úder je `landed` ohlášené plochy, pak přijde nová s `pulses`. Kdy udeří, ví klient z `nextInMs` a `everyMs` (`strikesOf`), poslední
+  úder ukáže nejpozději s `over`. Co se stalo při skryté kartě, nedohání. Nikoho nevolá pryč, není to varování.
 - Mrtvou postavu okraj z plochy nevolá. Co udeřilo, když byla karta skrytá, po návratu už nezazáří.
 - **Změřeno** (1373 × 889, `medium`, Mac mini M4, deset bojujících, šest ploch naráz včetně kruhu 12 m): 6 volání, asi 0,2 ms grafiky za všechny (desetkrát
   přes sebe, aby to bylo vidět), 0,015 ms výpočtu na snímek.

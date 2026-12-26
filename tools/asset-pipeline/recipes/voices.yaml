@@ -614,3 +614,84 @@ M9b:
     - of: salter_vilem.road
       words: 'Stojím. Nohy se diví, už na to nejsou zvyklé.'
       cut: [14260, 17620]
+# R2.2: the third run of 25 December (`2026-12-25b`, cuts of its listening page), only the pieces that are played already:
+# the two people of chapter 7 and the shouts of the Popeláři. The same recordings also hold what people say after the
+# chapter (R2.4) and another greeting of everybody (`again2`); they are cut when somebody can say them (docs/milestones/R2.md §11.4).
+W1c:
+  voice: Jessica
+  file: 2026-12-25b/W1.mp3
+  lines:
+    - of: runaway_blanka.first
+      tone: 'fast, a little breathless'
+      words: 'Tři zimy jsem byla u nich a čtyřicet dní nejsem.'
+      cut: [40, 2960]
+    - of: runaway_blanka.again
+      words: 'Dneska si pamatuju zase o kousek víc.'
+      cut: [3280, 5510]
+    - of: runaway_blanka.quest
+      tone: 'quiet, honest'
+      words: 'Co shoří, to nebolí. Tomu jsem věřila.'
+      cut: [5860, 8990]
+W8c:
+  voice: Laura
+  file: 2026-12-25b/W8.mp3
+  lines:
+    - of: ash_raider_f.call1
+      tone: 'shouting, fierce'
+      words: 'Do ohně s tím!'
+      cut: [18570, 19680]
+    - of: ash_raider_f.call2
+      words: 'Co shoří, to nebolí!'
+      cut: [19800, 21400]
+    - of: ash_raider_f.flee
+      tone: 'shouting, frightened'
+      words: 'Pryč, do kouře!'
+      cut: [21590, 22830]
+M1c:
+  voice: Harry
+  file: 2026-12-25b/M1.mp3
+  lines:
+    - of: ash_master.call1
+      tone: 'shouting, hoarse, commanding'
+      words: 'Přiložte!'
+      cut: [11330, 12180]
+    - of: ash_master.call2
+      words: 'Co shoří, to nebolí!'
+      cut: [12320, 13920]
+    - of: ash_master.call3
+      words: 'Dejte to ohni!'
+      cut: [14030, 15120]
+    - of: ash_master.flee
+      tone: 'shouting, defeated'
+      words: 'Popel si vás pamatuje!'
+      cut: [15400, 17040]
+M2c:
+  voice: Bill
+  file: 2026-12-25b/M2.mp3
+  lines:
+    - of: hermit_ignac.first
+      tone: 'old, dry, few words'
+      words: 'Tak ty jsi od toho světla. Hezké.'
+      cut: [60, 3070]
+    - of: hermit_ignac.again
+      words: 'Koukáš mi na prsty? Já taky, každé ráno.'
+      cut: [3650, 6990]
+    - of: hermit_ignac.quest
+      tone: 'low, uneasy'
+      words: 'Nahoře zase něco svítí. A není to tvoje světlo.'
+      cut: [7390, 11210]
+M9c:
+  voice: Charlie
+  file: 2026-12-25b/M9.mp3
+  lines:
+    - of: ash_raider_m.call1
+      tone: 'shouting, fierce'
+      words: 'Nech to hořet!'
+      cut: [8710, 9720]
+    - of: ash_raider_m.call2
+      words: 'Tohle není tvoje světlo!'
+      cut: [9890, 11430]
+    - of: ash_raider_m.flee
+      tone: 'shouting, frightened'
+      words: 'Do kouře! Rychle!'
+      cut: [11540, 13100]

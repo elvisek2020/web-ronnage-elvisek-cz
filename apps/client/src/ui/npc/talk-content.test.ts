@@ -315,7 +315,7 @@ async function randomTalks(seed: number, steps: number): Promise<void> {
     world: { layer: { setWalkingTo() {}, gesture() {} }, conversation() {} },
     talkBox: () => null,
     buyer: () => ({ classId: store.classId, level: 8, gold: 100, mainStat: 'patk' }),
-    ...{ notice() {}, viewChanged() {}, began() {}, ended() {} },
+    ...{ notice() {}, viewChanged() {}, began() {}, greeted() {}, ended() {} },
     sounds: { open() {}, close() {}, coins() {} },
     keysEnabled: () => true,
     confirms: (code) => code === 'KeyF' || code === 'Space',

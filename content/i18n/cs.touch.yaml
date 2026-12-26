@@ -6,7 +6,7 @@
 # 2. `ui.touch.*` are words that exist only for fingers. Required keys: tools/content-build/src/touch-i18n-keys.ts.
 
 # --- 1. The world and the chat (B) ---
-touch.ui.chat.input_closed_hint: Ťukni a piš do chatu
+touch.ui.chat.input_closed_hint: Napiš…
 touch.ui.chat.input_placeholder: Napiš zprávu…
 touch.system.welcome: Vítej v RonnAge! Chat otevřeš ťuknutím dole vlevo, příkaz /help ukáže, co všechno umí.
 # What the bar says of a slot (a hold of a finger lifts its thing).

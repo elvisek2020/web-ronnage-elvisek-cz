@@ -123,12 +123,12 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `bots` (boti serveru, asi 6 min, jen samostatně, profil `bots`), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `chest` (truhly, dvě postavy jednoho účtu), `quest` (úkoly a zakázky), `town` (Kotvín), `wilds` (žhavá země a hon na vzácné zvíře, asi 2 min), `ashfolk` (tábory Popelářů a začátek 7. kapitoly, asi 5 min), `settings` (nastavení v účtu), `fame` (síň slávy), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, maintenance (v tomto pořadí);
+  events, settings, fame, delete, admin, world, shop, chest, quest, town, wilds, ashfolk, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `chest`, `quest`, `town`, `wilds`, `ashfolk`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
   `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,QUESTS,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
@@ -180,7 +180,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
-**R2** (souboje a Popeláři) se staví po částech: pravidla, rozhraní a stav jsou v `docs/milestones/R2.md`. R2.1 (značky na zemi, přerušení, štít, druhá stránka lišty) je hotová.
+**R2** (souboje a Popeláři) se staví po částech: pravidla, rozhraní a stav jsou v `docs/milestones/R2.md`. R2.1 (značky na zemi, přerušení, štít, druhá stránka lišty) je vydaná, stejně R2.2 (Popeláři, dovednosti 16–20).
 
 **M6.5** (truhly, viditelná výbava, lidé na cestách, hlasy) je vydané: rozhraní drží `docs/milestones/M6.5.md` (§3, §8), postup nasazení README.
 
@@ -367,6 +367,10 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
   s hráčem aspoň o `chase.evade_level_gap` (3) úrovně slabším, když na něj `evade_after_s` (4 s)
   nedosáhl (střelba z nedostupného místa, vodění pomalého moba; `shouldEvade`). Dohratelnost bojů hlídá `hunt.test.ts`
   v `tools/sim-runner` nad skutečným obsahem.
+- **Lidští nepřátelé** (R2.2, `docs/milestones/R2.md` §11–§14, `docs/modules/client-render-world.md`): `appearance.model: person` potřebuje `appearance.person`, klient je pozná podle
+  `templateId` v `RenderCatalog.people`. Stojí ve dvojicích ve třech táborech (`ASH_CAMPS`, dva řádky `zone.spawns` se stejným středem, poloměr 1 m, `respawn_s` 60). Kdo patří
+  k tlupě, říká jen `isSameBand` (`ai.pack_call.band`), `ai.wander_m` = jak daleko se od domova toulají, `ai.skill_gap_s` = pauza mezi dvěma dovednostmi. **Poražení utíkají** (`defeat: flee`,
+  jen obraz klienta, server říká `dead` jako vždy) a žádný text neříká, že někdo umřel. Boti na ně neútočí. Dohratelnost hlídá `camps.test.ts`.
 - **Země, která zraní** (M4.18, ADR 0070, `docs/modules/hazards.md`): druh země z `balance.hazards.grounds` (dnes `ember`) pálí
   hráče všude, kde leží, moby nikdy. Je to **zranění bez boje** (`vitals.applyDamage(…, hazard)`: žádný `CombatClock`, zámek běhu ani
   zásluha), kdo nemůže jednat (výpadek, vstup, oživení, přesun, pavučina a jiné znehybnění), je chráněný (`hazards.shelter`, `Immobile`). S→C `hazard_state {hazard | null}`,
@@ -534,6 +538,9 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
   `max_target_distance_m` nebo po vypršení času přijde dosavadní `out_of_range` a přerušený auto-útok pokračuje. Po
   dovednosti útočí postava na její cíl, ne na předchozí. Nový modul s vlastní chůzí nebo
   sesíláním ji musí ukončit na `skills.approach_started`. `self`, `ally` a mobové beze změny.
+- **Rozběh, přeskok, podmínka (R2.2):** co má dovednost proti cíli právě teď, říká jen `targetRefusal` (`too_close`, `no_run`, `not_yet`); odmítnutá nic nestojí. Rozběh hráče
+  (`dash`) je jeho cesta k cíli: i na dosah ho ohlásí `skill_approach` před `path` a `null` po ní, auto-útok jde s ním, nový směr kláves ho neruší. `blink` ukončí chůzi i auto-útok, držené
+  klávesy vedou dál z nového místa, ostatním ho řekne S→C `blinked`. `ground.pulses`: po první ráně leží nová plocha s vlastním id až do poslední. Tvor nesmí mít `blink`, `jump` ani `pulses`.
 - Do DB se nic z toho neukládá, ale běžící cooldowny přežijí odchod a návrat (room je po spawnu vrátí
   důvěryhodným `skills.restore_cooldowns`; restart je ztratí).
 - C→S `skill_use {skillId, targetId?, seq?}` (5/s; klient dává `seq` jen dovednosti na nepřítele). S→C (jen vlastník)
@@ -574,7 +581,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 24 hlavních a 51 vedlejších úkolů, 34 zakázek na 6 tabulích, 26 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 27 hlavních (7. kapitola je pro úroveň 20, bez XP) a 51 vedlejších úkolů, 34 zakázek na 6 tabulích, 31 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“.
@@ -1000,7 +1007,8 @@ M4.13, M4.14.
 - **Dotykový režim** (M6.7, ADR 0087, `docs/modules/client-touch.md`): jeden stav `input/touch-mode.ts`, v CSS jen `html.is-touch`, v kódu `isTouchMode()` a `whenTouch()`,
   zkouška `?touch=1|0`. **Bez něj se na počítači nesmí změnit bod obrazu ani řádek záznamu.** Jedno pravidlo: ťuknutí věc udělá, podržení (0,4 s) o ní řekne (`title`),
   s tažením ji nese. Dva tažené prsty = kamera, jeden nic, jen vlevo dole páčka (`steer` jako WASD, kamera se za ní netočí). Místo na ťuknutí má aspoň 44 px (`--tap`),
-  v dolních rozích 48 × 48 px nic. Rozložení jen přes tokeny (`--slot-full`, `--left-floor`, `--cluster-floor`, `--topright-floor`, `--safe-*`, `--kb`), vrstva přes celou
+  v dolních rozích 48 × 48 px nic. Pozice lišty se pro prsty počítá z šířky stránky (78 px na 13″, 74 na 11″, konec `gauges.css`), všechno ostatní v celku je její podíl
+  (`bar-size.test.ts`); výšku stránky ber z `--hud-height` (`100vh` v Safari počítá i lišty). Tlačítko, které skládá chat, se nesmí hnout. Rozložení jen přes tokeny (`--slot-size`, `--cluster-top`, `--chat-line`, `--left-floor`, `--cluster-floor`, `--topright-floor`, `--safe-*`, `--kb`), vrstva přes celou
   stránku má `inset: var(--whole-page, 0)`. Tlačítko nařizuje jen přes `PLAYER_ACTIONS`, stav bere z `CombatHud.addView`. **Text s klávesou, myší nebo kliknutím potřebuje i
   `touch.<klíč>`** v `cs.touch.yaml` (překladač ho vezme sám, `content:check` hlídá originál a parametry), slova jen pro prsty `ui.touch.*`.
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
@@ -1057,10 +1065,10 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
   varování `content:check`. Portréty lidí `asset.portrait_<jméno>` přidá `--kind portrait` (bez nich znak role).
   Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, z OpenArtu `LicenseRef-RonnAge-NC` (jen nekomerční užití, ADR 0086), **nikdy CC0**:
   veřejně ho uvolnit smí jen majitel projektu.
-- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road>` (`VOICE_GREETINGS`), slova v `recipes/voices.yaml` jsou jeden kus textu
+- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest>` (`VOICE_GREETINGS`), slova v `recipes/voices.yaml` jsou jeden kus textu
   `npc_text.<jméno>.<pozdrav>`. Kdo ten kus textu změní, musí hlas nahrát znovu nebo odebrat (hlídá test). Střihy schválil majitel, neposouvat.
   Moc vysoká špička = tišší klip, nejvýš o 1 dB, nikdy limiter. Nový člověk potřebuje portrét i nahrávku (hlídají testy).
-  Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav, bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
+  Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav a pokřik Popelářů (`mob_call.<hlas>.<pokřik>`, `voices.calls`, před člověkem v rozhovoru ustoupí), bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
 - **Viditelná výbava** (ADR 0084, `docs/modules/client-armour.md`): `PlayerState.worn` = pět id předmětů (`encodeWorn`), píše ho jen funkce serveru `worn`.
   Chybějící text = oblečení třídy, `''` = prosté oblečení a vlasy, neznámý kus = prosté oblečení, **nikdy díra**. Předmět nese rodinu (`look`) nebo model (`visual`),
   soubory a barvy rodin `content/visuals/wardrobe.yaml`, zdroj `tools/wardrobe` (`pnpm assets:wardrobe`, jen lokálně). Postava je jedna síť, barvy jsou uniformy.
@@ -1117,7 +1125,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   `look` (oblečení), `visual` (věc do ruky), `classes`, `req_level`, `stats`, `use`.
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Odmítá i `<…>` v textu (klient by místo něj ukázal klíč). Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
-- Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
+- Popeláři a 7. kapitola jsou v `cs.ashfolk.yaml` (`ashfolk-i18n-keys.ts`). Texty M4.16 jsou v `cs.owner.yaml` (povinné klíče `owner-i18n-keys.ts`), texty krajů pobřeží v `cs.coast.yaml`, `cs.west.yaml` a `cs.east.yaml`.
 - Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
   `ui.<oblast>.*`, chyby `error.*`, oznámení `notice.*` a `system.*`.
 - Testy nad skutečnou mapou čtou `content/dist`, proto před nimi spusť `pnpm content:build`.

@@ -306,7 +306,10 @@ spawns:
   - { mob: mob.glade_doe, count: 2, center: { x: 432, z: 88 }, radius: 10 }
   - { mob: mob.barrow_vole, count: 2, center: { x: 490, z: 926 }, radius: 12 }
   - { mob: mob.barrow_vole, count: 2, center: { x: 610, z: 926 }, radius: 12 }
-  - { mob: mob.cinder_beetle, count: 2, center: { x: 676, z: 978 }, radius: 10 }
+  # R2.2 (docs/milestones/R2.md §14.2): the Popeláři stand in the very lines of twenty beetles, here and below, so every other
+  # creature of the zone keeps its place for a given seed. Pairs: ASH_CAMPS of tools/map-gen, Jižní ohniště.
+  - { mob: mob.ash_stoker, count: 1, center: { x: 662, z: 990 }, radius: 1 }
+  - { mob: mob.ash_smoker, count: 1, center: { x: 662, z: 990 }, radius: 1 }
   # M4.18 (docs/milestones/M4.18.md §3): about twice as many creatures outside the valley. First the herds and
   # hunting grounds that were there grow, then come new places: groups of 6 or 7, their edges at least 12 m apart, hunters
   # at least 19 m from a road and 28 m from a town. Always at the end: the places of all mobs before stay the same.
@@ -362,9 +365,9 @@ spawns:
   - { mob: mob.shore_doe, count: 2, area: lake_2 }
   - { mob: mob.shore_doe, count: 2, area: lake_3 }
   - { mob: mob.shore_doe, count: 2, area: lake_4 }
-  # the south-eastern meadows: boars among the does
-  - { mob: mob.mud_boar, count: 4, center: { x: 671, z: 611 }, radius: 12 }
-  - { mob: mob.shore_doe, count: 3, center: { x: 671, z: 611 }, radius: 12 }
+  # the south-eastern meadows: boars among the does (R2.2: 18 m farther west, Ignác stands at the arch under Černá Hláska)
+  - { mob: mob.mud_boar, count: 4, center: { x: 653, z: 608 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 3, center: { x: 653, z: 608 }, radius: 12 }
   # south of the outpost
   - { mob: mob.shore_doe, count: 6, center: { x: 470, z: 623 }, radius: 12 }
   # the north-western meadows: snakes after the does
@@ -484,23 +487,40 @@ spawns:
   # the eastern slope
   - { mob: mob.barrow_vole, count: 6, center: { x: 626, z: 830 }, radius: 12 }
   # ash_waste: + 63
-  - { mob: mob.cinder_beetle, count: 2, center: { x: 830, z: 806 }, radius: 12 }
+  # R2.2: Ležení pod Hláskou
+  - { mob: mob.ash_stoker, count: 1, center: { x: 678, z: 662 }, radius: 1 }
+  - { mob: mob.ash_smoker, count: 1, center: { x: 678, z: 662 }, radius: 1 }
   - { mob: mob.ember_hound, count: 4, center: { x: 980, z: 980 }, radius: 12 }
   - { mob: mob.slag_boar, count: 3, center: { x: 980, z: 842 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 1, center: { x: 980, z: 842 }, radius: 12 }
-  - { mob: mob.cinder_beetle, count: 2, center: { x: 824, z: 692 }, radius: 12 }
+  # R2.2: Ležení pod Hláskou
+  - { mob: mob.ash_stoker, count: 1, center: { x: 678, z: 650 }, radius: 1 }
+  - { mob: mob.ash_smoker, count: 1, center: { x: 678, z: 650 }, radius: 1 }
   - { mob: mob.ash_crawler, count: 3, center: { x: 872, z: 986 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 1, center: { x: 872, z: 986 }, radius: 12 }
-  - { mob: mob.cinder_beetle, count: 2, center: { x: 770, z: 800 }, radius: 12 }
-  - { mob: mob.cinder_beetle, count: 2, center: { x: 890, z: 812 }, radius: 12 }
+  # R2.2: Ležení pod Hláskou
+  - { mob: mob.ash_shieldbearer, count: 1, center: { x: 666, z: 662 }, radius: 1 }
+  - { mob: mob.ash_brander, count: 1, center: { x: 666, z: 662 }, radius: 1 }
+  # R2.2: Ležení pod Hláskou, the Popelmistr
+  - { mob: mob.ash_master, count: 1, center: { x: 666, z: 650 }, radius: 1 }
+  - { mob: mob.ash_bellringer, count: 1, center: { x: 666, z: 650 }, radius: 1 }
   - { mob: mob.ember_hound, count: 4, center: { x: 818, z: 878 }, radius: 12 }
   - { mob: mob.slag_boar, count: 3, center: { x: 986, z: 908 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 1, center: { x: 986, z: 908 }, radius: 12 }
-  - { mob: mob.cinder_beetle, count: 2, center: { x: 866, z: 662 }, radius: 12 }
-  - { mob: mob.cinder_beetle, count: 2, center: { x: 676, z: 978 }, radius: 10 }
-  - { mob: mob.cinder_beetle, count: 3, area: ash_waste_1 }
+  # R2.2: Východní ohniště
+  - { mob: mob.ash_stoker, count: 1, center: { x: 948, z: 1011 }, radius: 1 }
+  - { mob: mob.ash_smoker, count: 1, center: { x: 948, z: 1011 }, radius: 1 }
+  # R2.2: Jižní ohniště
+  - { mob: mob.ash_shieldbearer, count: 1, center: { x: 665, z: 978 }, radius: 1 }
+  - { mob: mob.ash_brander, count: 1, center: { x: 665, z: 978 }, radius: 1 }
+  # R2.2: Východní ohniště, and the last pair of Jižní ohniště
+  - { mob: mob.ash_stoker, count: 1, center: { x: 954, z: 1000.5 }, radius: 1 }
+  - { mob: mob.ash_smoker, count: 1, center: { x: 954, z: 1000.5 }, radius: 1 }
+  - { mob: mob.ash_stoker, count: 1, center: { x: 653, z: 981.5 }, radius: 1 }
   - { mob: mob.cinder_beetle, count: 3, area: ash_waste_2 }
-  - { mob: mob.cinder_beetle, count: 3, area: ash_waste_3 }
+  - { mob: mob.ash_bellringer, count: 1, center: { x: 653, z: 981.5 }, radius: 1 }
+  - { mob: mob.ash_shieldbearer, count: 1, center: { x: 942, z: 1000.5 }, radius: 1 }
+  - { mob: mob.ash_brander, count: 1, center: { x: 942, z: 1000.5 }, radius: 1 }
   - { mob: mob.cinder_beetle, count: 2, area: ash_waste_4 }
   # west of the camp
   - { mob: mob.cinder_beetle, count: 6, center: { x: 791, z: 743 }, radius: 12 }
@@ -716,6 +736,9 @@ npcs:
   - { npc: npc.warden_drahomira, x: 829, z: 737, face: { x: 829, z: 746 } }
   - { npc: npc.quartermaster_jitka, x: 838.5, z: 740.5, face: { x: 837.5, z: 746.5 } }
   - { npc: npc.alchemist_oldrich, x: 823.8, z: 751, face: { x: 828, z: 754 } }
+  # R2.2: Blanka by the south-eastern tent; Ignác at the arch under Černá Hláska (SLEEPING_ARCH of tools/map-gen).
+  - { npc: npc.runaway_blanka, x: 836.5, z: 749.2, face: { x: 834, z: 755 } }
+  - { npc: npc.hermit_ignac, x: 703, z: 604, face: { x: 703.5, z: 610 } }
   # Kotvín (M6.3). M6.5: three people at the square (town hall, smithy, inn), the others in the streets that lead to it.
   - { npc: npc.mayor_ctirad, x: 505, z: 1291.5, face: { x: 508, z: 1300 } }
   - { npc: npc.smith_krystof, x: 499.5, z: 1318.5, face: { x: 508, z: 1318 } }

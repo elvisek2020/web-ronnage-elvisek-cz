@@ -146,6 +146,12 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
   nepřidávej) a celkem 30–45 %, XP jednoho úkolu proti `xp_to_next`, zlaťáky do 30 % a lektvary do
   20 % příjmu úrovně, zboží aspoň za 1,25násobek výkupu, výběr odměny nikdy horší než obchod.
 
+- **Kapitola 7 (R2.2, `chapter_7.yaml`)** je pro nejvyšší úroveň: `min_level` 20, žádné XP, zlaťáky a lektvary v mezích úrovně 19. „Kterýkoli Popelář“ je `kill`
+  se šesti šablonami (`maxKillMobs` 8), šátky (`item.sooty_scarf`) padají jen z nich. Čtyři věci jsou čtyři předměty po jednom bodu, protože jeden předmět má
+  jeden model. Leží za dvojicemi tábora, takže každá stojí nejvýš jeden boj.
+- **Tábor je na mapě jedno místo (R2.2):** dvojice téže skupiny (`pack_call.band`) do 20 m od sebe složí `questCatalogOf` do jednoho kruhu (`campsOf`). Samotná dvojice má
+  metr a kompas by ukazoval na první z nich, i když postava bojuje u druhé nebo v jiném táboře.
+
 ## Testy
 
 - `quests/quests.test.ts`: pořadí odmítnutí, každý druh cíle, kroky, podíl na zabití (9 %, 10 %, poslední

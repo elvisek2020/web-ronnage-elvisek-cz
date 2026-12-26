@@ -18,6 +18,8 @@ import type { OpenQuestObject } from '../../quests/contracts';
 import { setSharedTextureMaxPx } from '../assets/asset-registry';
 import { renderCatalog } from '../assets/catalog';
 import { CameraRig, yawOfLookHeading } from '../camera-rig';
+import { setFreeGround } from '../figures/free-ground';
+import { MobFigures } from '../mobs';
 import { NpcFigures } from '../npcs';
 import { bakedItemCatalog } from '../../inventory/item-catalog';
 import { PlayerFigures } from '../players';
@@ -28,7 +30,7 @@ import { Townsfolk } from '../townsfolk';
 import { createWorldScene } from '../world-scene';
 import { loadMapCollision } from '../zone-collision';
 import { loadZoneScene } from '../zone-scenes';
-import { assignCrowdLod, crowdOf, CrowdWalk } from './photo-crowd';
+import { assignCrowdLod, crowdOf, CrowdWalk, rowOfFoes } from './photo-crowd';
 import type { PhotoParams, PhotoReadiness } from './photo-params';
 import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
 
@@ -240,6 +242,12 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     });
   }
 
+  // R2.2: creatures that are people, side by side.
+  const foes =
+    params.foes.length > 0 ? new MobFigures(world.scene, t, { models: quality.models }) : null;
+  for (const foe of rowOfFoes(params.foes, params, MathUtils.degToRad(params.look)))
+    foes?.upsert(foe, performance.now());
+
   const walk = new CrowdWalk(crowd, params, moving ? speed : 0);
   let lodInS = 0;
 
@@ -319,6 +327,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         // The camera follows the walking figure.
         if (moving) lookAt.set(figure.x, 0, figure.z);
       }
+      foes?.update(dtS, performance.now(), (x, z) => world.heightAt(x, z), null);
       if (state.ready) walkMs += dtS * 1000;
       const walker = cameraIsFree || !params.npc ? null : walkers.placeOf(params.npc);
       if (walker) lookAt.set(walker.x, 0, walker.z);
@@ -360,6 +369,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       rig,
       // M6.5: people that come and go while somebody measures the frames and the memory.
       figures,
+      foes,
       people,
     };
   }
@@ -375,6 +385,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   const zoneCollision = zoneScene ? await loadMapCollision(zoneScene.id).catch(() => null) : null;
   // The world scene hands the zone's biome grid to the atmosphere itself (region moods).
   world.setZoneScene(zoneScene, zoneCollision);
+  setFreeGround(zoneCollision);
   folk?.setProps(zoneScene?.props ?? []);
   people?.setCollisionGrid(zoneCollision);
   world.placeZone({
@@ -448,7 +459,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       sceneReady,
       pendingLoads:
         loads.pending() +
-        (quality.models ? (figures?.waiting ?? 0) : 0) +
+        (quality.models ? (figures?.waiting ?? 0) + (foes?.waiting ?? 0) : 0) +
         (people?.loadingNear(params.x, params.z, 60) ?? 0) +
         (folk?.loadingNear(params.x, params.z, 60) ?? 0),
       // A figure that walks away keeps opening new terrain: only a standing view waits for it.

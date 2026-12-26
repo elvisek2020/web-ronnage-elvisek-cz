@@ -4,7 +4,7 @@
  * is optional, the content format stays 13.
  */
 import { z } from 'zod';
-import { NonNegative, Positive } from './common';
+import { NonNegative, Positive, PositiveInt } from './common';
 
 const Radius = Positive.max(20);
 /** Opening of a cone (degrees), symmetric around the view of its owner. */
@@ -48,6 +48,14 @@ export const SkillGroundSchema = z
     arm_s: Positive.max(10).optional(),
     /** Trap: how long it waits once it is armed (s). */
     wait_s: Positive.max(60).optional(),
+    /** R2.2: strikes this many times, first when the cast ends, then again every `every_s`; it stays where it lies. */
+    pulses: PositiveInt.min(2).max(10).optional(),
+    every_s: z.number().min(0.5).max(5).optional(),
+    /**
+     * R2.2: at most so many with every strike, and only who fights already or was the target of the cast, like a blow with an
+     * `area`. Absent = everybody inside.
+     */
+    max_targets: PositiveInt.max(10).optional(),
   })
   .superRefine((ground, ctx) => {
     if (ground.at === 'target' && ground.shape.kind !== 'circle') {
@@ -59,6 +67,16 @@ export const SkillGroundSchema = z
     }
     if ((ground.arm_s === undefined) !== (ground.wait_s === undefined)) {
       ctx.addIssue({ code: 'custom', path: ['arm_s'], message: 'a trap needs arm_s and wait_s' });
+    }
+    if ((ground.pulses === undefined) !== (ground.every_s === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['pulses'], message: 'needs both pulses and every_s' });
+    }
+    if (ground.pulses !== undefined && (ground.arm_s !== undefined || ground.leaves)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['pulses'],
+        message: 'neither a trap nor burning ground strikes again',
+      });
     }
   });
 export type SkillGround = z.output<typeof SkillGroundSchema>;

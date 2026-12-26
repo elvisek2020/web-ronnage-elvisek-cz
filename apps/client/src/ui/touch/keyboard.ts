@@ -56,7 +56,9 @@ export function bindKeyboard(_page: TouchPage, page: KeyboardPage = globalThis):
     if (viewport.scale > 1.01) return;
     // Not `innerHeight`: it shrinks while the page is pushed.
     const covered = Math.round(root.clientHeight - viewport.height);
-    const next = covered < LEAST_KEYBOARD_PX ? 0 : covered;
+    // It comes up only for a field: without one it is the height of the page before the tablet was turned (344 px on a 13″).
+    const none = covered < LEAST_KEYBOARD_PX || (keyboardPx === 0 && !field());
+    const next = none ? 0 : covered;
     if (next !== keyboardPx) {
       keyboardPx = next;
       root.style.setProperty('--kb', `${next}px`);

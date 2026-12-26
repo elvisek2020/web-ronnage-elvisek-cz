@@ -154,14 +154,22 @@ export const FxSkillSchema = z.strictObject({
   release: Id.optional(),
   /** On the way to the target. */
   fly: Id.optional(),
+  /** R2.2: from the one it hit to the next one (`damage.jump`), in the order of the blows. */
+  hop: Id.optional(),
   hit: Id.optional(),
   heal: Id.optional(),
   /** Every tick of poison or healing. */
   tick: Id.optional(),
-  /** The effect begins on its bearer, and while it lasts. */
+  /**
+   * The effect begins on its bearer, and while it lasts. A wound or a slowness begins with the blow that made it (`hit`); R2.2: one whose
+   * skill strikes nobody names a `gain` of its own.
+   */
   gain: Id.optional(),
   aura: Id.optional(),
-  /** R2.1: at the place of its mark on the ground (faces along it), the moment it strikes: a warning is over, a trap snaps. */
+  /**
+   * R2.1: at the place of its mark on the ground (faces along it), the moment it strikes: a warning is over, a trap snaps. R2.2: a cast of
+   * a creature without a mark that nobody broke: at the caster.
+   */
   land: Id.optional(),
 });
 export type FxSkill = z.output<typeof FxSkillSchema>;
@@ -196,6 +204,11 @@ export const FX_MOMENTS = [
   'revive',
   'raider_comes',
   'absorbed',
+  'foe_bolt',
+  'foe_bolt_hit',
+  'smoke_out',
+  'blink_out',
+  'blink_in',
 ] as const;
 export type FxNamedMoment = (typeof FX_MOMENTS)[number];
 /** What plays at a place: a moment by name, or a skill whose mark strikes there (its `land`). */

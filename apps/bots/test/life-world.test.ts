@@ -49,6 +49,20 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     }
   });
 
+  it('hunts no creature that is a person: the camps of the Popeláři are for players (R2.2)', () => {
+    const band = Object.values(content.mobs).filter(
+      ({ ai }) => ai.pack_call?.band === 'ash_people',
+    );
+    expect([...world.creaturePeople].sort()).toEqual(band.map(({ id }) => id).sort());
+    const camps = zone.spawns.filter(({ mob }) => world.creaturePeople.has(mob));
+    expect(camps).toHaveLength(20);
+    for (const spawn of camps) {
+      if (!('center' in spawn)) throw new Error(`${spawn.mob} lives in a circle`);
+      const { x, z } = spawn.center;
+      expect(world.grounds.filter((ground) => ground.x === x && ground.z === z)).toEqual([]);
+    }
+  });
+
   it('no ground, place, town or person leads onto burning ground', () => {
     const random = seededRandom(7);
     const all = botGridFor(content, world.zoneId);
@@ -95,8 +109,9 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     expect(hunts.length).toBeGreaterThan(0);
     // Contracts are drawn from the whole board: one of them could not just be left out.
     expect(hunts.every((id) => id.startsWith('quest.'))).toBe(true);
-    // M6.5: nor one that needs somebody on the road.
-    const left = [...hunts, 'quest.letter_without_address'];
+    // M6.5: nor one that needs somebody on the road. R2.2: nor the chapter that leads into the camps of the Popeláři.
+    const chapter = ['quest.cold_footprints', 'quest.man_at_the_stone', 'quest.what_they_burn'];
+    const left = [...hunts, 'quest.letter_without_address', ...chapter];
     for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
       expect(quests).toHaveLength(content.quests!.quests.length - left.length);
       for (const id of left) expect(JSON.stringify(quests)).not.toContain(id);

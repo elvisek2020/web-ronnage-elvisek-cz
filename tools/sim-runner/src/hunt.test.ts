@@ -598,7 +598,9 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
       const p = sim.world.require(mob, Position);
       return Math.hypot(p.x - home.homeX, p.z - home.homeZ);
     };
-    let ahead = 6;
+    // R2.2: whoever strikes from afar follows only when the hunter is out of its reach.
+    const lead = Math.max(7, mobTemplate.stats.attack_range + 2);
+    let ahead = lead - 1;
     return {
       sim,
       player,
@@ -609,7 +611,7 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
       hp: () => sim.world.require(mob, Health),
       step: () => {
         // Placed, not walked: the leash is what is tested here, not the player's speed.
-        ahead = Math.min(FIELD_M, Math.max(ahead, fromHome() + 7));
+        ahead = Math.min(FIELD_M, Math.max(ahead, fromHome() + lead));
         sim.world.add(player, Position, at(ahead));
         healFull(ctx, player);
         sim.step();

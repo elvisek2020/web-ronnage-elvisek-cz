@@ -8,4 +8,6 @@ export const FIGHTS_I18N_KEYS = [
   'ui.fights.cannot_break',
   'ui.fights.staggered',
   'ui.fights.shield',
+  // R2.2, protocol SKILL_NO_RUN_I18N_KEY.
+  'error.skill_no_run',
 ] as const;

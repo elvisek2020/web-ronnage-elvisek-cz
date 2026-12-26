@@ -1,0 +1,88 @@
+/**
+ * R2.2 (docs/milestones/R2.md §11.2, §14.3): the look of a creature that is a person: a dressed character like the players, in what the
+ * content says (`RenderCatalog.people`), with sooty skin and the lighter head of the townsfolk. Pure.
+ */
+import type { ClipRef, ItemCatalog, MobPerson, PeopleVisuals } from '@ronnage/content-schema';
+import type { RenderCatalog } from '../assets/catalog';
+import { resolveLook, type CharacterLook } from './appearance-render';
+import { piecesOf, WORN_SLOTS, wornItemsOf } from './wardrobe/pieces';
+
+/** The person behind a template, null = an ordinary creature. */
+export function mobPersonOf(catalog: RenderCatalog | null, templateId: string): MobPerson | null {
+  const { people } = catalog ?? {};
+  return people && Object.hasOwn(people, templateId) ? (people[templateId] ?? null) : null;
+}
+
+/** Beaten, it runs off instead of falling. */
+export const fleesWhenBeaten = (catalog: RenderCatalog | null, templateId: string): boolean =>
+  mobPersonOf(catalog, templateId)?.defeat === 'flee' &&
+  catalog?.visuals.characters.people !== undefined;
+
+/** Whoever strikes with spells lets something fly, everybody else swings what it holds. */
+export const fightsWithSpells = (catalog: RenderCatalog | null, person: MobPerson): boolean =>
+  !!catalog &&
+  Object.hasOwn(catalog.classes, person.class) &&
+  catalog.classes[person.class]!.attack_anim === 'cast';
+
+/** Names of the acts of a look (`CharacterLook.acts`). */
+export const CAST_ACT = 'cast';
+export const TEAR_ACT = 'tear';
+export const FLEE_ACT = 'flee';
+export const castActOf = (skillId: string): string => `cast:${skillId}`;
+export const strikeActOf = (skillId: string): string => `strike:${skillId}`;
+
+function actsOf(people: PeopleVisuals | undefined, person: MobPerson): Record<string, ClipRef> {
+  const acts: Record<string, ClipRef> = {};
+  if (!people) return acts;
+  const put = (name: string, ref: ClipRef | undefined) => {
+    if (ref) acts[name] = ref;
+  };
+  put('attack', person.weapon === undefined ? undefined : people.attacks[person.weapon]);
+  put(CAST_ACT, people.cast);
+  for (const [skillId, { cast, strike }] of Object.entries(people.skills)) {
+    put(castActOf(skillId), cast);
+    put(strikeActOf(skillId), strike);
+  }
+  if (person.defeat === 'flee') {
+    put(TEAR_ACT, people.flight.tear);
+    put(FLEE_ACT, people.flight.run);
+  }
+  return acts;
+}
+
+/** What to draw it from. `color` = its colour in the content, for the procedural figure. */
+export function mobPersonLook(
+  catalog: RenderCatalog,
+  items: ItemCatalog | null,
+  person: MobPerson,
+  color: string,
+): CharacterLook {
+  const worn = Object.fromEntries(WORN_SLOTS.map((slot) => [slot, person.worn[slot] ?? '']));
+  const look = resolveLook(
+    catalog,
+    person.class,
+    color,
+    {
+      body: person.body,
+      hair: person.hair,
+      hair_color: person.hair_color,
+      beard: person.beard ?? 'none',
+    },
+    { weapon: person.weapon ?? null, offhand: person.offhand ?? null },
+    piecesOf(catalog.visuals.wardrobe, person.class, wornItemsOf(worn, items)),
+  );
+  const lite = (id: string) => (Object.hasOwn(catalog.assets, `${id}_lite`) ? `${id}_lite` : id);
+  // Under a hood or a cap the hair is another cut, and those have one version only.
+  const hairOf = (id: string) => (person.worn.head === undefined ? lite(id) : id);
+  const hair = new Set(look.worn?.hair);
+  const body = look.body === null ? null : lite(look.body);
+  return {
+    ...look,
+    body,
+    required: look.required.map((id) => (id === look.body && body !== null ? body : id)),
+    parts: look.parts.map((id) => (hair.has(id) ? hairOf(id) : id)),
+    ...(look.worn ? { worn: { ...look.worn, hair: look.worn.hair.map(hairOf) } } : {}),
+    tints: { ...look.tints, skin: person.skin_color },
+    acts: actsOf(catalog.visuals.characters.people, person),
+  };
+}

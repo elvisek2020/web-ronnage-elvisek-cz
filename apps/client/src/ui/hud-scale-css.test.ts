@@ -28,27 +28,17 @@ describe('HUD for fingers', () => {
   const TOUCH = 'html.is-touch .screen--world';
   const gauges = flat(rule(css('./styles/gauges.css'), TOUCH));
 
-  it('the bar gets the room of attack and sit, no place in it is under 44 px of the screen', () => {
-    for (const token of [
-      '--basics-block: 0px;',
-      '--basics-block-max: 0px;',
-      '--slot-max: 52px;',
-      '--slot-full: 52;',
-      '--slot-gap-full: 6;',
-      '--menu-btn: var(--slot-size);',
-      '--slot-min: min(calc(44px / var(--ui-scale, 1)), ',
-      '--cluster-min: calc(14 * var(--slot-min) + 102px + var(--tap));',
-      // R2.1: the switch of the pages, a place of 44 px beside the bar.
-      '--page-switch: calc(var(--tap) + 4px);',
-      '--left-floor: calc(var(--tap) + 26px - var(--safe-b, 0px));',
-    ])
-      expect(gauges).toContain(token);
-    // Bar 10 × 52 + 9 × 6 + 14, switch 48, gap 10, box of the window buttons 4 × 52 + 3 × 6 + 14.
-    // And 4 more: the switch does not shrink with the rest.
-    const full = 10 * 52 + 9 * 6 + 14 + 48 + 10 + 4 * 52 + 3 * 6 + 14 + 4;
-    expect(gauges).toContain(`--cluster-full: ${full};`);
+  it('the height is what one sees, without the bars and tabs of Safari', () => {
+    expect(gauges).toContain('--hud-height: calc(100dvh / var(--ui-scale, 1) - ');
+  });
+
+  it('the switch of the pages stands beside the bar, the two basic actions under the thumbs', () => {
+    expect(gauges).toContain('--basics-block: 0px;');
+    expect(gauges).toContain('--left-floor: calc(var(--tap) + 26px - var(--safe-b, 0px));');
     const pages = css('./styles/hotbar-pages.css');
-    expect(rule(pages, 'html.is-touch .bar-page')).toContain('width: var(--tap, 44px);');
+    expect(rule(pages, 'html.is-touch .bar-page')).toContain(
+      'width: calc(var(--page-switch) - 4px);',
+    );
   });
 
   it('the round buttons are a third larger than first drawn and none lies on another', () => {
@@ -145,7 +135,7 @@ describe('HUD sizes under the UI scale', () => {
       '--cluster-room: calc(var(--hud-width) - var(--chat-w-legacy) - 34px);',
     );
     expect(tokens).toMatch(
-      /--fit: calc\(\(var\(--hud-width\) - var\(--cluster-edge\) - 14px\) \/ var\(--cluster-full\)\);/,
+      /--fit: calc\(\(var\(--hud-width\) - var\(--cluster-edge\) - var\(--cluster-air\)\) \/ var\(--cluster-full\)\);/,
     );
     const sized = [
       ['--slot-size', 'var\\(--slot-min\\)', '--slot-max', 'var\\(--slot-full\\)'],
@@ -221,7 +211,7 @@ describe('HUD sizes under the UI scale', () => {
     // window button frame on its right.
     // Round 2: the right-edge limit wins (the window buttons never leave the screen).
     expect(cluster).toContain(
-      'left: min( max(50%, calc(var(--cluster-edge) + var(--cluster-left))), calc(100% - var(--cluster-right) - 14px) );',
+      'left: min( max(50%, calc(var(--cluster-edge) + var(--cluster-left))), calc(100% - var(--cluster-right) - var(--cluster-air)) );',
     );
     expect(cluster).toContain('--cluster-left: calc(var(--basics-block) + var(--bar-width) / 2);');
     expect(cluster).toContain('--cluster-right: calc(var(--bar-width) / 2 + var(--menu-block));');
@@ -231,21 +221,24 @@ describe('HUD sizes under the UI scale', () => {
     expect(cluster).not.toMatch(/\b5 \* var\(--slot-size\)/);
     // The left column and the chat list rise by the same lift while stacked.
     expect(rule(css('./hud.css'), '.hud__left')).toContain(
-      'bottom: calc(var(--left-floor, 50px) + var(--cluster-lift, 0px) + var(--perf-h, 0px));',
+      'bottom: calc(var(--left-floor, 50px) + var(--left-lift, 0px));',
     );
-    expect(flat(css('./styles/hud-layout.css'))).toContain(
-      'var(--hud-height) - var(--left-floor) - var(--cluster-lift, 0px) - var(--perf-h, 0px)',
-    );
+    const layout = flat(css('./styles/hud-layout.css'));
+    expect(layout).toContain('--left-lift: calc(var(--cluster-lift, 0px) + var(--perf-h, 0px));');
+    expect(layout).toContain('var(--hud-height) - var(--left-floor) - var(--left-lift)');
   });
 
   it('runs the vitals row over the bar and the groups beside it (M4.13, M4.18)', () => {
     expect(flat(rule(gauges, '.combat-hud'))).toContain(
-      '--row-width: calc(var(--basics-block) + var(--bar-width) + var(--menu-block));',
+      '--row-width: calc(var(--basics-block) + var(--bar-width) + var(--row-tail));',
     );
     const center = flat(rule(gauges, '.combat-hud__center'));
     expect(center).toContain('width: var(--row-width);');
     // The window buttons keep their place next to the bar, under the row's right end.
-    expect(center).toContain('margin-right: calc(-1 * var(--menu-block));');
+    expect(center).toContain('margin-right: calc(-1 * var(--row-tail));');
+    // Under fingers it ends with the switch of the pages instead.
+    expect(tokens).toContain('--row-tail: var(--menu-block);');
+    expect(tokens).toContain('--cluster-air: 14px;');
     expect(center).toContain('margin-left: calc(-1 * var(--basics-block));');
     expect(center).toContain('flex: none;');
     expect(center).toContain('align-items: center;');
@@ -517,7 +510,7 @@ describe('HUD sizes under the UI scale', () => {
     const channel = flat(rule(css('./travel/travel.css'), '.travel-channel'));
     // The same axis as `.combat-hud`, from the same tokens.
     expect(channel).toContain(
-      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--basics-block, 109px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px) );',
+      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--basics-block, 109px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - var(--cluster-air, 14px)) );',
     );
     expect(channel).toContain(
       'var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 62px',

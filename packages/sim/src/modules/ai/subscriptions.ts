@@ -1,10 +1,10 @@
-import type { EventBus, SimContext } from '../../core';
+import type { EntityId, EventBus, SimContext } from '../../core';
 import { isStaggered } from '../effects';
 import { InZone, Position } from '../spatial';
 import { attackAfterCast, castingOf } from '../skills';
-import { Mob, mobTemplateOf } from '../spawn';
+import { isSameBand, Mob, mobTemplateOf } from '../spawn';
 import { isAlive } from '../vitals';
-import { Brain } from './components';
+import { Brain, SkillRest } from './components';
 import {
   distance,
   engage,
@@ -24,7 +24,7 @@ import {
  * on a mob at full health starts a new fight (`scared` cleared); a hit engages an idle mob and an
  * ordinary returning one near its home, and a scared mob turns back to its last attacker; a hit that
  * leaves a mob with `ai.flee` at or below `hp_pct` scares it once per fight. A hit on a mob with
- * `ai.pack_call` makes idle living mobs of the same template within `radius_m` attack the source
+ * `ai.pack_call` makes idle living mobs of its band (R2.2; without one of the same template) within `radius_m` attack the source
  * (ascending id); `skills.taunted` switches the mob's fight to the taunter (it ends a scare); a
  * `debuff` or `dot` applied by another entity engages an idle or returning mob like a hit.
  *
@@ -120,7 +120,15 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     }
   });
 
-  // M7: pack call - the hit mob alerts idle mates of the same template (also on the killing hit).
+  // R2.2: `ai.skill_gap_s` runs from the end of a skill, also of one that was broken.
+  const rest = ({ entity }: { entity: EntityId }): void => {
+    const gapS = mobTemplateOf(world, content, entity)?.ai.skill_gap_s;
+    if (gapS !== undefined) world.add(entity, SkillRest, { untilMs: clock.nowMs + gapS * 1000 });
+  };
+  bus.on('skills.used', rest);
+  bus.on('skills.cast_ended', rest);
+
+  // M7: pack call - the hit mob alerts idle mates (also on the killing hit).
   bus.on('vitals.damaged', ({ entity, source }) => {
     if (source === null || !isAlive(world, source)) return;
     const template = mobTemplateOf(world, content, entity);
@@ -130,10 +138,11 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     const zoneId = world.get(entity, InZone)?.zoneId;
     if (!position || zoneId === undefined) return;
     for (const other of world.query(Mob, Brain, Position, InZone)) {
-      if (other === entity || world.get(other, Mob)?.templateId !== template.id) continue;
-      if (world.get(other, InZone)?.zoneId !== zoneId) continue;
+      if (other === entity || world.get(other, InZone)?.zoneId !== zoneId) continue;
       const p = world.require(other, Position);
       if (distance(position.x, position.z, p.x, p.z) > call.radius_m) continue;
+      const mate = mobTemplateOf(world, content, other);
+      if (!mate || !isSameBand(template, mate)) continue;
       engage(ctx, other, source, ['idle']);
     }
   });

@@ -43,6 +43,8 @@ const codec: Codec = {
  * and the 47 of the second (`2026-12-25/`, the people of the road and of the watch).
  */
 const APPROVED = '9677085c35d029a88847e9f687eb4b05374e1a19d659db42a03ec42942314c50';
+/** R2.2, the same for the clips cut from `2026-12-25b/`: chapter 7 and the shouts of the Popeláři, cuts of its listening page. */
+const CHAPTER_7 = 'fb60c512685232308eb9aa132fa3bb749abfeb07d19eaacfd0d6e8cfa8517177';
 const RATE = 8000;
 /** Seconds of a tone (positive) and of silence (negative). */
 function recording(...parts: number[]): Sound {
@@ -205,7 +207,16 @@ describe('assets:voices', () => {
       'asset.voice_smith_radim_first',
       'asset.voice_carter_kveta_road',
     ]);
-    for (const of of ['carter_kveta.a_road', 'carter_kveta.beginner', 'road']) {
+    // R2.2: a shout of a creature.
+    await writeScript([
+      { ...first!, of: 'ash_raider_f.call1' },
+      { ...again, of: 'ash_master.flee' },
+    ]);
+    expect(Object.keys(voiceRecipes(await loadVoiceScript(paths.recipesDir)))).toEqual([
+      'asset.voice_ash_raider_f_call1',
+      'asset.voice_ash_master_flee',
+    ]);
+    for (const of of ['carter_kveta.a_road', 'carter_kveta.beginner', 'ash_master.call9', 'road']) {
       await writeScript([first!, { ...again, of }]);
       await expect(loadVoiceScript(paths.recipesDir), of).rejects.toThrow();
     }
@@ -315,14 +326,16 @@ describe('the shipped greetings', () => {
     expect(await misplacedWords(await loadVoiceScript(RECIPES_DIR))).toEqual([]);
   });
 
-  it('are 146 clips of 56 people, never in the first entry, for non-commercial use only', async () => {
+  it('are 152 clips of 58 people and ten shouts, never in the first entry, for non-commercial use only', async () => {
     const { recipes, packs } = await loadRecipes(RECIPES_DIR);
     const manifest = AssetManifestSchema.parse(parse(await readFile(MANIFEST_FILE, 'utf8')));
     const clips = Object.entries(manifest.files).filter(([, { pack }]) => pack === VOICES_PACK);
-    expect(clips).toHaveLength(146);
-    expect(new Set(clips.map(([id]) => id.replace(/_(?:first|again|after|road)$/, ''))).size).toBe(
-      56,
-    );
+    const shouts = clips.filter(([id]) => id.startsWith('asset.voice_ash_'));
+    expect(shouts).toHaveLength(10);
+    const greetings = clips.filter((clip) => !shouts.includes(clip));
+    expect(greetings).toHaveLength(152);
+    const people = greetings.map(([id]) => id.replace(/_(?:first|again|after|road|quest)$/, ''));
+    expect(new Set(people).size).toBe(58);
     const made = Object.entries(recipes.assets).filter(([, { pack }]) => pack === VOICES_PACK);
     expect(made.map(([id]) => id)).toEqual(clips.map(([id]) => id));
     const recipeOf = new Map<string, AssetRecipe>(made);
@@ -360,13 +373,21 @@ describe('the shipped greetings', () => {
 
   // `assets:build` takes over whatever lies in the folder, so the manifest alone would accept a swapped or a louder clip.
   it('are the very files made from the cuts of the script (see APPROVED for who heard them)', async () => {
-    const clips = (await shipped()).map(
-      ({ of, bytes }) => `${of.replace('.', '_')}.m4a ${sha256(bytes)}`,
-    );
-    expect(
-      sha256(Buffer.from(clips.sort().join('\n'))),
-      'a clip changed: `pnpm assets:voices --check` says which; a new recording: let the owner hear it, then write its hash here',
-    ).toBe(APPROVED);
+    const isNew = ({ of }: { of: string }) => /^(?:ash_|hermit_ignac|runaway_blanka)/.test(of);
+    const hashOf = (clips: readonly { of: string; bytes: Buffer }[]) =>
+      sha256(
+        Buffer.from(
+          clips
+            .map(({ of, bytes }) => `${of.replace('.', '_')}.m4a ${sha256(bytes)}`)
+            .sort()
+            .join('\n'),
+        ),
+      );
+    const all = await shipped();
+    const why =
+      'a clip changed: `pnpm assets:voices --check` says which; a new recording: let the owner hear it, then write its hash here';
+    expect(hashOf(all.filter((clip) => !isNew(clip))), why).toBe(APPROVED);
+    expect(hashOf(all.filter(isNew)), why).toBe(CHAPTER_7);
   });
 });
 

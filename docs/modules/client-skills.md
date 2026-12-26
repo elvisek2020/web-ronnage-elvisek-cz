@@ -145,6 +145,8 @@ Nic z toho nezabírá místo v rozložení, takže uprostřed boje nic neposkoč
 - **Jde to přerušit?** Lišta sesílání cíle a lišta pod jménem každého tvora, který sesílá do 25 m (`signs.cast_plate_m`, `render/cast-plate.ts`): **zlatá se zářezem**
   uprostřed = jde, **šedá se zámkem** = nejde. Rozhoduje `interruptible` v katalogu; sesílání jiného hráče má v rámečku cíle dosavadní lištu bez zámku. Lišta visí pod jmenovkou, jméno se nehne. Čtečka slyší „Jde přerušit“ nebo „Nejde přerušit“.
 - **Tlačítko přerušení volá** (`action-slot--calls`), dokud cíl sesílá něco zlatého a dovednost je připravená: zlatý rám a na jeho horní hraně světlý kosočtverec, stejné znamení jako tečka druhé stránky ([client-hud.md](client-hud.md#dvě-stránky-r21); pravidlo má tři třídy, stejné `::after` kreslí okraj malované ikony).
+- **Ještě ne (R2.2, `action-slot--waits`):** dovednost s `onlyIf` a rozběh blíž než `minM` jsou na liště ztlumené, dokud na ně cíl není připravený (`hud-source.ts` `asked`); stisk projde a odpoví server
+  („Na tohle má cíl ještě moc sil.“). Jakmile je cíl slabý (`hpPct` ze stavu, zaokrouhlené nahoru, proto platí i rovnost) nebo se potácí, dovednost s `onlyIf` volá stejně jako přerušení.
 - **Přerušeno:** lišta v rámečku i nad tvorem se v zářezu rozlomí, zazní suché křupnutí. Vlastní přerušení na šedé sesílání řekne nad tvorem i v pruhu rámečku cíle „Nejde přerušit“ (`CastsView.held`, 0,9 s; v nízkém okně slovo nad tvorem zajede pod rámeček), server o tom neposílá nic.
   Že ho někdo přerušil, pozná klient ze dvou zpráv téhož kroku: rána přerušením a buď plocha `cancelled` (`Casts.markEnded`, platí až do posledního okamžiku), nebo sesílání o víc než 150 ms kratší, než mělo být. Plocha `landed` říká jistě, že přerušené nebylo.
   Slova stojí 1,5 s nad jmenovkou tvora i nad číslem téže rány, při každém přiblížení kamery (odsazení je v pixelech, ne v metrech).
@@ -258,7 +260,8 @@ a dva sloupce knihy), `chat/slash-commands.test.ts`,
 - Žádné ikony účinků nad hlavami jiných hráčů, jen vlastní a cíl.
 - Lišta sesílání cíle začíná, když klient změnu uvidí (zpoždění interpolace ~1 tik).
 - Lištu sesílání pod jménem mají jen tvorové, hráči ne.
-- Vlastní zvuk mají jen dovednosti z R2.1, ostatní `hit` / `crit` / `miss`.
+- Vlastní zvuk mají jen dovednosti z R2.1 a R2.2, ostatní `hit` / `crit` / `miss`.
+- Kdo skočí vzduchem o míň než 3,5 m (za ním je zeď), ten se ostatním posune, nezmizí (`INTERP_STEP_M`).
 - Od M4.10 jde na lištu dát i použitelný předmět (`{type: 'item', id}`, protokol v10, migrace
   `0011`); viz [client-inventory.md](client-inventory.md) a [client-hud.md](client-hud.md).
 - Hlavní chunk klienta má s M5 + M7 asi 920 kB; `chunkSizeWarningLimit` ve `vite.config.ts` je

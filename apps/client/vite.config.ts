@@ -30,6 +30,7 @@ import type {
 import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
 import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
 // M6.5: same reason (pure, type-only imports): the clips of the spoken greetings.
+import { mobPeopleOf } from '../../packages/content-schema/src/mob-people.ts';
 import { voiceCatalogOf } from '../../packages/content-schema/src/voice-catalog.ts';
 import type { VoiceCatalogSource } from '../../packages/content-schema/src/voice-catalog.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -84,6 +85,8 @@ interface ClientBundleView {
   items?: Record<string, unknown>;
   /** M7: skills (content/skills/*.yaml), validated by content-build. */
   skills?: Record<string, unknown>;
+  /** R2.2: creatures (content/mobs/*.yaml); only what the people among them look like goes into the build. */
+  mobs?: Record<string, unknown>;
   /** M6: people (content/npcs/*.yaml), validated by content-build. */
   npcs?: Record<string, unknown>;
   /** M4.6: first-steps guide (content/tutorial.yaml), validated by content-build. */
@@ -194,7 +197,14 @@ function renderCatalogOf(bundle: ClientBundleView): unknown {
   const classes = Object.fromEntries(
     Object.entries(bundle.classes ?? {}).map(([id, entry]) => [id, entry.appearance]),
   );
-  return { assets, appearance: bundle.appearance, classes, visuals: bundle.visuals };
+  return {
+    assets,
+    appearance: bundle.appearance,
+    classes,
+    visuals: bundle.visuals,
+    // R2.2 (content-build validated the bundle, MobSchema).
+    people: mobPeopleOf((bundle.mobs ?? {}) as Parameters<typeof mobPeopleOf>[0]),
+  };
 }
 
 function bundlePathOf(env: Record<string, string>): string {

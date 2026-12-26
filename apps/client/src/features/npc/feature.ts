@@ -29,6 +29,7 @@ export const npcFeature = defineClientFeature({
     const bag = ctx.use(BAG);
     const firstSteps = ctx.use(FIRST_STEPS);
     const greeting = new Signal<[npcId: string, textKey: string]>();
+    const greeted = new Signal<[npcId: string, textKey: string]>();
     const end = new Signal<[]>();
     const near = new Signal<[npcId: string | null]>();
     let nearest: string | null = null;
@@ -61,6 +62,7 @@ export const npcFeature = defineClientFeature({
         }
       },
       began: (npcId, textKey) => greeting.emit(npcId, textKey),
+      greeted: (npcId, textKey) => greeted.emit(npcId, textKey),
       ended: () => end.emit(),
       keysEnabled: ctx.ready,
       confirms: (code) => settings.get().controls.bindings.pickup.includes(code),
@@ -70,6 +72,7 @@ export const npcFeature = defineClientFeature({
     const { controller } = talk;
     ctx.provide(NPC_TALK, {
       onGreeting: greeting.on,
+      onGreetingRead: greeted.on,
       onEnd: end.on,
       onNear: near.on,
       talk: (npcId, options) => controller.talk(npcId, options),

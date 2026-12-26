@@ -1,0 +1,8 @@
+# R2.2: what a Popelář throws away when he runs, for quest.man_at_the_stone; a trader takes it for a rag.
+id: item.sooty_scarf
+name_key: item.sooty_scarf.name
+type: material
+rarity: common
+icon: scarf
+price: 4
+stackable: true

@@ -253,6 +253,11 @@ export const SCATTER_CLEARINGS: readonly ScatterClearing[] = [
   { x0: 32, z0: 832, x1: 60, z1: 860 }, // two glades for the nibblers in the dense edge of the alder wood
   { x0: 33, z0: 927, x1: 63, z1: 957 },
   { x0: 26, z0: 886, x1: 56, z1: 914 }, // Liščí doupě: its boulders and its tree are placed, the chest is seen
+  // R2.2: the camps of the Popeláři (tools/map-gen ash-camps.ts) and the arch at the foot of Černá Hláska.
+  { x0: 656, z0: 640, x1: 688, z1: 672 },
+  { x0: 645, z0: 968, x1: 675, z1: 998 },
+  { x0: 933, z0: 989, x1: 963, z1: 1019 },
+  { x0: 697, z0: 594, x1: 713, z1: 608 },
   // M6.4: Slaniska and Vraní útesy keep their own lists.
   ...WEST_CLEARINGS,
   ...EAST_CLEARINGS,
@@ -388,7 +393,7 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 432, z: 88, radius: 10 }, // glade_doe
   { x: 490, z: 926, radius: 12 }, // barrow_vole
   { x: 610, z: 926, radius: 12 }, // barrow_vole, barrow_fox
-  { x: 676, z: 978, radius: 10 }, // cinder_beetle
+  { x: 662, z: 990, radius: 1 }, // ash_stoker, ash_smoker
   { x: 566, z: 146, radius: 12 }, // glade_doe
   { x: 491, z: 152, radius: 12 }, // glade_doe
   { x: 275, z: 119, radius: 12 }, // glade_doe
@@ -397,7 +402,7 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 197, z: 359, radius: 12 }, // heath_vole
   { x: 240, z: 371, radius: 12 }, // heath_vole, heath_viper
   { x: 164, z: 416, radius: 12 }, // heath_vole
-  { x: 671, z: 611, radius: 12 }, // mud_boar, shore_doe
+  { x: 653, z: 608, radius: 12 }, // mud_boar, shore_doe
   { x: 470, z: 623, radius: 12 }, // shore_doe
   { x: 353, z: 290, radius: 12 }, // shore_doe, water_snake
   { x: 671, z: 317, radius: 12 }, // shore_shellback, reed_toad
@@ -418,6 +423,15 @@ export const SCATTER_THIN_CIRCLES: readonly ScatterCircle[] = [
   { x: 554, z: 785, radius: 12 }, // barrow_vole
   { x: 485, z: 851, radius: 12 }, // barrow_vole
   { x: 626, z: 830, radius: 12 }, // barrow_vole
+  { x: 678, z: 662, radius: 1 }, // ash_stoker, ash_smoker
+  { x: 678, z: 650, radius: 1 }, // ash_stoker, ash_smoker
+  { x: 666, z: 662, radius: 1 }, // ash_shieldbearer, ash_brander
+  { x: 666, z: 650, radius: 1 }, // ash_master, ash_bellringer
+  { x: 948, z: 1011, radius: 1 }, // ash_stoker, ash_smoker
+  { x: 665, z: 978, radius: 1 }, // ash_shieldbearer, ash_brander
+  { x: 954, z: 1000.5, radius: 1 }, // ash_stoker, ash_smoker
+  { x: 653, z: 981.5, radius: 1 }, // ash_stoker, ash_bellringer
+  { x: 942, z: 1000.5, radius: 1 }, // ash_shieldbearer, ash_brander
   { x: 791, z: 743, radius: 12 }, // cinder_beetle
   { x: 926, z: 971, radius: 12 }, // ash_crawler, cinder_beetle
   { x: 944, z: 803, radius: 12 }, // ember_hound, cinder_beetle

@@ -1,0 +1,15 @@
+# R2.2: warden, level 18. The end of a fight: only on a weak target, or on one an interrupt has just staggered.
+id: skill.finisher
+name_key: skill.finisher.name
+desc_key: skill.finisher.desc
+icon: finisher
+vfx: physical
+level_required: 18
+mp_cost: 12
+cooldown_s: 12
+cast_time_s: 0
+range_m: 2.5
+target: enemy
+only_if: { hp_below: 0.35, or_staggered: true }
+effects:
+  - { kind: damage, school: physical, power: 26, scaling: 1.7 }

@@ -43,6 +43,11 @@ Seznam `skills` třídy proto musí mít dovednosti za pátou **podle úrovně**
 **Starší server po návratu verze** čte jen svých deset pozic. Jakmile lištu změní, zapíše deset řádků a neznámé dovednosti jako prázdné. Novější server takovou
 lištu pozná podle počtu řádků (`offeredOf`) a dovednosti za pátou nabídne ještě jednou.
 
+**Návrat z R2.2 na R2.1 (20261225.2330) se takhle poznat nedá:** R2.1 zná obě stránky a zapíše všech dvacet řádků, jen tři dovednosti 16., 18. a 20. úrovně jako
+prázdné, a číslo nechá na jedenácti. Lišta, kterou R2.1 jen četla, o nic nepřijde. Na lištu, kterou tam hráč změnil, se samy nevrátí a musí si je přetáhnout z knihy.
+Kdo chce, aby se vrátily samy, spustí **před** novým povýšením při zastaveném serveru `UPDATE character SET skills_offered = 8 WHERE skills_offered > 8;`:
+co na liště leží, tam zůstane jednou, a zbytek přijde na volná místa (i ten, kdo dovednost sundal schválně, ji dostane ještě jednou).
+
 ## Testy
 
 `hotbar.test.ts` (pravidla, paměť), `zone-bar.test.ts` (nové dovednosti: úrovně 9, 12 a 20 s uloženou, výchozí a plnou lištou, chyby databáze, návrat verze),

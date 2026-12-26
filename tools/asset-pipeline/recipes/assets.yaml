@@ -2068,6 +2068,47 @@ assets:
       source: 'Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb'
       keep_rest_channels: *rest_differs
       clips: [Idle_FoldArms_Loop, Idle_Lantern_Loop, 'Yes']
+  # R2.2: creatures that are people (docs/modules/client-render-world.md): how they cast, strike and run away, one file per library.
+  # On demand: only who meets them needs it. `cut` = the part of a clip that is used: the last blow of the combo, the throw
+  # without its long swing, the shield raised for the run, a hand that tears the scarf off.
+  asset.anim_fight_1:
+    file: game/animations/fight_1.glb
+    kind: animations
+    pack: quaternius_ual1
+    group: lazy
+    max_bytes: 60000
+    notes: 'casting and running away for creatures that are people, resampled, rotations as int16, no mesh'
+    process:
+      type: animations
+      source: 'Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'
+      keep_rest_channels: *rest_differs
+      clips: [Spell_Simple_Enter, Sprint_Loop]
+  asset.anim_fight_2:
+    file: game/animations/fight_2.glb
+    kind: animations
+    pack: quaternius_ual2
+    group: lazy
+    max_bytes: 130000
+    notes: 'blows of creatures that are people, cut, resampled, rotations as int16, no mesh'
+    process:
+      type: animations
+      source: 'Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb'
+      keep_rest_channels: *rest_differs
+      clips:
+        [
+          Sword_Heavy_Combo,
+          Shield_Dash,
+          Shield_OneShot,
+          OverhandThrow,
+          Idle_Rail_Call,
+          Idle_Shield_Break,
+        ]
+      cut:
+        Sword_Heavy_Combo: [2.35, 3.9]
+        Shield_OneShot: [0, 0.32]
+        OverhandThrow: [0.25, 1.33]
+        Idle_Rail_Call: [0, 1.25]
+        Idle_Shield_Break: [0, 0.6]
   # The same heads and hair with fewer triangles: the people of the world are never seen as close as
   # the character in the lobby (`_lite` is found by name, render/figures/npc-look.ts).
   asset.body_sturdy_lite:
@@ -2584,6 +2625,197 @@ assets:
             source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing3.wav',
             rate: 0.3,
             gain_db: -2,
+          }
+  # R2.2: the last skills of both classes and those of the Popeláři.
+  asset.sfx_rush:
+    file: audio/sfx/rush.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 16000
+    notes: 'somebody runs in behind a shield: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -18
+      layers:
+        - { source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing3.wav', rate: 0.3 }
+        - { source: 'stones_02.ogg', cut: [50, 420], rate: 0.8, below_hz: 1800, gain_db: -2 }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/chainmail1.wav',
+            rate: 0.85,
+            at_ms: 60,
+            gain_db: -9,
+          }
+        - {
+            source: 'starninjas_impact_blocks:impact.9.ogg',
+            cut: [330, 900],
+            rate: 0.7,
+            at_ms: 210,
+          }
+  asset.sfx_finisher:
+    file: audio/sfx/finisher.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 14000
+    notes: 'the last blow of a fight: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -17
+      layers:
+        - { source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing3.wav', rate: 0.42 }
+        - { source: 'blade_03.ogg', rate: 0.7, at_ms: 40, gain_db: -3 }
+        - {
+            source: 'starninjas_impact_blocks:impact.10.ogg',
+            cut: [180, 620],
+            rate: 0.6,
+            at_ms: 130,
+            gain_db: 3,
+          }
+        - { source: 'metal_02.ogg', rate: 0.62, at_ms: 150, gain_db: -9 }
+  asset.sfx_oath:
+    file: audio/sfx/oath.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 30000
+    notes: 'a long bright tone over the watch: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -19
+      layers:
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/metal-ringing.wav',
+            rate: 0.36,
+            below_hz: 2600,
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/spell.wav',
+            cut: [100, 1800],
+            below_hz: 1400,
+            fade_ms: [160, 700],
+            gain_db: -4,
+          }
+        - { source: 'item_gem_04.ogg', rate: 0.5, at_ms: 120, gain_db: 2 }
+  asset.sfx_chain:
+    file: audio/sfx/chain.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 12000
+    notes: 'a spark that jumps on: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -19
+      layers:
+        - { source: 'spell_02.ogg', rate: 1.35 }
+        - { source: 'item_gem_03.ogg', rate: 1.6, at_ms: 50, gain_db: 2 }
+        - {
+            source: 'item_misc_06.ogg',
+            cut: [120, 620],
+            rate: 1.7,
+            above_hz: 1500,
+            gain_db: -7,
+            at_ms: 30,
+          }
+  asset.sfx_step:
+    file: audio/sfx/step.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 14000
+    notes: 'air closes behind somebody who is gone: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -20
+      layers:
+        - { source: 'spell_01.ogg', cut: [40, 260], rate: 1.6, reverse: true, fade_ms: [30, 6] }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/bubble2.wav',
+            cut: [0, 300],
+            rate: 0.75,
+            at_ms: 120,
+            gain_db: -4,
+          }
+        - { source: 'item_gem_01.ogg', rate: 0.75, at_ms: 130 }
+  asset.sfx_choir:
+    file: audio/sfx/choir.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 20000
+    notes: 'nine stones answer at once: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -18
+      layers:
+        - {
+            source: 'starninjas_impact_blocks:impact.4.ogg',
+            cut: [480, 1000],
+            rate: 0.6,
+            below_hz: 900,
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/metal-ringing.wav',
+            rate: 0.52,
+            below_hz: 3200,
+            gain_db: -7,
+          }
+        - { source: 'item_gem_04.ogg', cut: [240, 590], rate: 0.55, at_ms: 20, gain_db: 3 }
+  asset.sfx_bell:
+    file: audio/sfx/bell.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 30000
+    notes: 'an old bell in a frame: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -20
+      layers:
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/metal-ringing.wav',
+            rate: 0.27,
+            below_hz: 2400,
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/inventory/metal-ringing.wav',
+            rate: 0.4,
+            below_hz: 3000,
+            gain_db: -8,
+          }
+        - {
+            source: 'starninjas_impact_blocks:impact.2.ogg',
+            cut: [170, 480],
+            rate: 0.8,
+            gain_db: -8,
+            below_hz: 900,
+          }
+  asset.sfx_smoke:
+    file: audio/sfx/smoke.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 18000
+    notes: 'a cloud of soot: layered and filtered, OGG and WAV → AAC'
+    process:
+      type: sound
+      lufs: -23
+      layers:
+        - {
+            source: 'spell_fire_05.ogg',
+            cut: [50, 700],
+            rate: 0.6,
+            below_hz: 1300,
+            gain_db: 14,
+            fade_ms: [20, 500],
+          }
+        - {
+            source: 'artisticdude_rpg_sound_pack:RPG Sound Pack/battle/swing.wav',
+            rate: 0.32,
+            below_hz: 1200,
+            gain_db: -3,
+            fade_ms: [40, 200],
           }
   # Surfaces of the dialogue and trade windows (docs/milestones/M6-UI.md §17): own seeded noise.
   asset.ui_iron_plate:

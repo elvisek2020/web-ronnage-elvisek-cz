@@ -71,6 +71,8 @@ import { TOUCH_I18N_KEYS } from './touch-i18n-keys';
 // R2.1
 import { FIGHTS_I18N_KEYS } from './fights-i18n-keys';
 import { SKILLBAR_I18N_KEYS } from './skillbar-i18n-keys';
+// R2.2
+import { ASHFOLK_I18N_KEYS } from './ashfolk-i18n-keys';
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -240,6 +242,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // R2.1 (fights-, skillbar-i18n-keys.ts).
     ...FIGHTS_I18N_KEYS,
     ...SKILLBAR_I18N_KEYS,
+    // R2.2 (ashfolk-i18n-keys.ts).
+    ...ASHFOLK_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

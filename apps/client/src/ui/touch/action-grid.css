@@ -1,13 +1,24 @@
 /*
  * The buttons under the right thumb (ui/touch/action-grid.ts, docs/modules/client-touch.md „Tlačítka pod palci“). Every size
  * is a multiple of `--thumb` (styles/gauges.css): 1px on a large page, less on a smaller one. The lower right corner of
- * the group stays 12 px from the edge and 11 px over the vitals row, the group grows up and to the left. Only the
- * circles take a tap, between them it belongs to the world.
+ * the group stays 12 px from the edge and 3 px over the vitals row (its bars are lower than the medallion, the words fit), or beside the end of that row and over the window
+ * buttons where the page is wide enough (`--grid-low`). The group grows up and to the left. Only the circles take a tap,
+ * between them it belongs to the world.
  */
 html.is-touch .screen--world {
-  --grid-bottom: calc(
-    var(--cluster-floor) + var(--cluster-stacked) * 8 + var(--bar-h) + var(--vital-bar-gap) +
-      var(--medal) + 11px
+  --grid-low: clamp(
+    0px,
+    calc((var(--hud-width) - 1365px) * 1000),
+    calc(1px - var(--cluster-stacked))
+  );
+  /* 16 px over the window buttons: the word under a circle. */
+  --grid-bottom: max(
+    calc(
+      var(--cluster-floor) + var(--cluster-stacked) * 8 + 2 * var(--menu-btn) + var(--menu-air) +
+        16px
+    ),
+    calc(166px - var(--safe-b, 0px) - 100000 * (1px - var(--grid-low))),
+    calc(var(--cluster-top) + 3px - 100000 * var(--grid-low))
   );
   /* 1px where the group does not fit under the minimap (a small iPad with a big interface): it steps to its left. */
   --grid-beside: clamp(
@@ -33,6 +44,9 @@ html.is-touch
     :has(.character-window:not([hidden]), .hud__skills:not([hidden]))
   ) {
   --topright-floor: 0px;
+  --grid-low: 0px;
+  /* The bar of the journey ends before the group (travel/travel.css). */
+  --channel-air: calc(var(--grid-right) + 186 * var(--thumb) + 12px);
   --grid-right: calc(16px + clamp(184px, calc(var(--hud-width) * 0.235), 300px));
 }
 

@@ -5,7 +5,12 @@
  * the catalog formats them as `{x, number}` arguments (Czech decimal comma); content-build refuses
  * a bare `{seconds}`-style argument in `ui.skills` / `ui.cast` / `ui.buffs`.
  */
-import type { SkillCatalogEffect, SkillCatalogEntry, SkillGround } from '@ronnage/content-schema';
+import type {
+  FriendlyArea,
+  SkillCatalogEffect,
+  SkillCatalogEntry,
+  SkillGround,
+} from '@ronnage/content-schema';
 import type { MessageParams } from '../i18n/translator';
 
 /** The translator shape the helpers need (structurally the app's `Translate`). */
@@ -48,6 +53,10 @@ export function modifiersText(
     .join(', ');
 }
 
+/** R2.2: whom else a buff or a healing reaches. */
+const peopleAround = (area: FriendlyArea | undefined, t: SkillTextTranslate): string[] =>
+  area ? [t('ui.skillbar.people_around', { count: area.max_targets, meters: area.r })] : [];
+
 /** The lines of one effect (a debuff with a root and modifiers gives two). */
 export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): string[] {
   switch (effect.kind) {
@@ -64,6 +73,16 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
       if (area) {
         const params = { shape: area.kind, meters: area.r, count: area.max_targets };
         lines.push(t('ui.skillbar.area', params));
+      }
+      if (effect.jump) {
+        const { range_m, shares } = effect.jump;
+        lines.push(
+          t('ui.skillbar.jump', {
+            count: shares.length,
+            meters: range_m,
+            shares: shares.map((share) => `${Math.round(share * 100)}\u00a0%`).join(', '),
+          }),
+        );
       }
       return lines;
     }
@@ -83,7 +102,7 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
         );
       }
       if (effect.root) lines.push(t('ui.skills.effect_root', { seconds: effect.durationS }));
-      return lines;
+      return [...lines, ...peopleAround(effect.area, t)];
     }
     case 'dot':
     case 'hot':
@@ -92,6 +111,7 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
           ticks: effect.ticks,
           interval: effect.intervalS,
         }),
+        ...peopleAround(effect.area, t),
       ];
     case 'taunt':
       return [t('ui.skills.effect_taunt', { count: effect.maxTargets, meters: effect.radiusM })];
@@ -117,6 +137,9 @@ export function effectLines(effect: SkillCatalogEffect, t: SkillTextTranslate): 
       ];
     case 'dash':
       return [t('ui.skillbar.effect_dash', { meters: effect.minM })];
+    // R2.2 (docs/milestones/R2.md §11)
+    case 'blink':
+      return [t('ui.skillbar.effect_blink', { meters: effect.distanceM })];
   }
 }
 
@@ -167,10 +190,36 @@ export function skillStatsLines(entry: SkillCatalogEntry, t: SkillTextTranslate)
   return lines;
 }
 
-/** Every effect line of a skill, in content order; before them the shape on the ground, behind them „jde přerušit“. */
-export function skillEffectLines(entry: SkillCatalogEntry, t: SkillTextTranslate): string[] {
+/** R2.2: a mark that strikes again and again. */
+function pulsesLines({ pulses, every_s, max_targets }: SkillGround, t: SkillTextTranslate) {
+  if (pulses === undefined || every_s === undefined) return [];
+  const limited = max_targets === undefined ? 'no' : 'yes';
   return [
-    ...(entry.ground ? [groundLine(entry.ground, t)] : []),
+    t('ui.skillbar.pulses', {
+      count: pulses,
+      seconds: every_s,
+      limited,
+      targets: max_targets ?? 0,
+    }),
+  ];
+}
+
+/**
+ * Every effect line of a skill, in content order; before them when it works at all and the shape on the ground, behind them
+ * „jde přerušit“.
+ */
+export function skillEffectLines(entry: SkillCatalogEntry, t: SkillTextTranslate): string[] {
+  const { ground, onlyIf } = entry;
+  return [
+    ...(onlyIf
+      ? [
+          t('ui.skillbar.only_if', {
+            percent: Math.round(onlyIf.hpBelow * 100),
+            staggered: onlyIf.orStaggered ? 'yes' : 'no',
+          }),
+        ]
+      : []),
+    ...(ground ? [groundLine(ground, t), ...pulsesLines(ground, t)] : []),
     ...entry.effects.flatMap((effect) => effectLines(effect, t)),
     ...(entry.interruptible ? [t('ui.skillbar.interruptible')] : []),
   ];

@@ -1,0 +1,55 @@
+/** What `render/mobs.ts` draws a creature with: a model of its own (`CreatureFigure`) or a dressed person (`PersonMobFigure`, R2.2). */
+import type { Group } from 'three';
+import type { Beaten, FlightPose } from './flight';
+
+/** The smoke in which somebody is gone: from where it was beaten (m), and when it bursts (s after that). */
+export interface Smoke {
+  readonly dx: number;
+  readonly dz: number;
+  readonly afterS: number;
+}
+
+/** The body of a person that ran off: where it is drawn now, from where the server has it. */
+export interface Fled {
+  readonly pose: FlightPose;
+  /** It is in the smoke, nobody is there any more. */
+  readonly gone: boolean;
+}
+
+export interface MobBody {
+  /** Add to the scaled group (faces +Z at mob scale 1). */
+  readonly root: Group;
+  /** At mob scale 1. */
+  readonly height: number;
+  readonly radius: number;
+  readonly modelShown: boolean;
+  readonly bodyShown: boolean;
+  readonly animated: boolean;
+  setModels(enabled: boolean): void;
+  setCastShadow(cast: boolean): void;
+  attack(nowMs: number): void;
+  hit(nowMs: number, landsMs?: number): void;
+  setDead(dead: boolean, nowMs: number): void;
+  update(
+    dtS: number,
+    nowMs: number,
+    walkedM: number,
+    moving: boolean,
+    scale: number,
+    full: boolean,
+  ): void;
+  dispose(): void;
+
+  // --- only people -------------------------------------------------------------------------------
+  /** What stays at the feet when the body leaves. */
+  readonly ground?: Group;
+  /** Its weapon, or spells. A creature has claws. */
+  readonly fightsWith?: 'weapon' | 'spells';
+  /** What it casts by the state, '' = nothing. */
+  cast?(skillId: string, nowMs: number): void;
+  /** It is beaten where it stands and runs off, if it is one who does; `side` = to which side it turns first. */
+  flee?(at: Beaten, side: 1 | -1, nowMs: number): void;
+  /** Null = it did not run off. */
+  fled?(nowMs: number): Fled | null;
+  readonly smoke?: Smoke | null;
+}

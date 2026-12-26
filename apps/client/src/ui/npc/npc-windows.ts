@@ -64,6 +64,8 @@ export interface NpcWindowsOptions {
   confirmKey: () => string | null;
   /** A conversation began, with the text of its first node, or is over (`NpcController`). */
   began: (npcId: string, textKey: string) => void;
+  /** R2.2: that text stands on the leaf now: at once, or after the page of a quest that came first. */
+  greeted: (npcId: string, textKey: string) => void;
   ended: () => void;
   /** M6.1: quests in the dialogue and needed things in the shop, asked for when a window opens; null = none. */
   quests: () => { extension: DialogueExtension; needed: NeededItems } | null;
@@ -175,6 +177,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
             heard: controller.heard,
             choose: (optionId) => controller.choose(optionId),
             close: () => controller.close(),
+            greeted: (textKey) => options.greeted(message.npcId, textKey),
             mayFocus,
             confirms: options.confirms,
             confirmKey: options.confirmKey,
@@ -239,7 +242,10 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
       else if (view === 'none') options.sounds.close();
       options.viewChanged(view);
     },
-    began: options.began,
+    began: (npcId, textKey) => {
+      options.began(npcId, textKey);
+      if (dialogue?.window.greetingWaits !== true) options.greeted(npcId, textKey);
+    },
     ended: options.ended,
   });
 

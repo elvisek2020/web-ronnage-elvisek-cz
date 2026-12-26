@@ -67,6 +67,10 @@ palettes:
   stone: { light: '#ffe9c4', deep: '#d99a4e', matter: '#6b5f55' }
   kindle: { light: '#ffdf9e', deep: '#ff5a1c', matter: '#3f3431' }
   storm: { light: '#f1eade', deep: '#86aaff', matter: '#5f564c' }
+  # R2.2
+  volt: { light: '#f0fbff', deep: '#35c8ff', matter: '#5a7076' }
+  soot: { light: '#b9aca0', deep: '#5e534c', matter: '#322c2a' }
+  brass: { light: '#fff0b8', deep: '#e8952a', matter: '#6d5a3c' }
 
 # One layer a line reads like a table.
 # prettier-ignore
@@ -85,6 +89,18 @@ looks:
     layers:
       - { as: ribbon, draw: bolt, width_m: 0.34, height_m: 0.12, out_s: 0.12, strength: 1.1, solid: 0.45 }
       - { as: motes, draw: glint, count: 1, from: hand, size_m: [0.55, 0.2], life_s: [0.16, 0.2] }
+  # R2.2: the Popeláři throw embers.
+  foe_bolt:
+    palette: kindle
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.36, height_m: 0.3, out_s: 0.16, strength: 1.1, solid: 0.5 }
+      - { as: motes, draw: glow, tint: deep, count: 3, from: hand, spread_m: [0, 0.15], up_mps: [0.2, 0.9], size_m: [0.16, 0.04], life_s: [0.2, 0.36], strength: 1.4, solid: 0.5 }
+  foe_bolt_hit:
+    palette: kindle
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [0.85, 0.35], life_s: [0.16, 0.2], solid: 0.25 }
+      - { as: motes, draw: spark, tint: deep, count: 11, spread_m: [0, 0.12], speed_mps: [1.4, 3.4], up_mps: [0.8, 3], gravity: 8, drag: 1.6, size_m: [0.06, 0.02], life_s: [0.28, 0.5], strength: 1.6, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 2, spread_m: [0.1, 0.3], up_mps: [0.5, 1], size_m: [0.2, 0.6], life_s: [0.4, 0.7], solid: 0.6, rich: true }
   bolt_hit:
     palette: rune
     layers:
@@ -586,6 +602,199 @@ looks:
       - { as: motes, draw: glint, count: 1, size_m: [1.1, 0.5], life_s: [0.16, 0.2], solid: 0.25 }
       - { as: motes, draw: spark, tint: deep, count: 12, spread_m: [0, 0.2], speed_mps: [1.4, 3], up_mps: [1, 3], gravity: 6, size_m: [0.07, 0.02], life_s: [0.35, 0.6], strength: 1.7, solid: 0.6 }
 
+  # --- the last skills of both classes (R2.2) ----------------------------------------------------------
+  # He runs 18 metres a second: dust behind the heels, a streak before him, then the whole weight.
+  charge_start:
+    palette: earth
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 14, from: ground, way: along, spread_m: [0.2, 5], aside_m: 0.4, along_mps: 18, up_mps: [0.2, 0.7], drag: 2, size_m: [0.35, 1.1], life_s: [0.5, 0.9], strength: 0.85, solid: 0.6 }
+      - { as: motes, draw: chip, tint: matter, count: 9, from: ground, way: along, spread_m: [0.2, 5], aside_m: 0.5, along_mps: 18, up_mps: [1.4, 3], gravity: 12, size_m: [0.09, 0.07], life_s: [0.4, 0.7], solid: 1, rich: true }
+      - { as: mark, draw: wave, radius_m: 1.6, life_s: 0.35, strength: 0.7, solid: 0.35 }
+  charge_streak:
+    palette: earth
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.9, height_m: 0.05, out_s: 0.3, strength: 0.55, solid: 0.3 }
+  charge_hit:
+    palette: earth
+    layers:
+      - { as: mark, draw: wave, radius_m: 2.4, life_s: 0.45, strength: 0.9, solid: 0.45 }
+      - { as: motes, draw: shell, count: 1, size_m: [0.35, 0.9], life_s: [0.24, 0.24], strength: 1.1, solid: 0.35 }
+      - { as: motes, draw: spark, tint: deep, count: 16, way: front, spread_m: [0, 0.15], speed_mps: [3, 6], up_mps: [0.8, 3.4], gravity: 10, drag: 1.5, size_m: [0.07, 0.02], life_s: [0.28, 0.55], strength: 1.6, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 8, from: ground, way: front, spread_m: [0.2, 0.6], speed_mps: [1.6, 3.2], up_mps: [0.2, 0.7], drag: 2.4, size_m: [0.3, 1], life_s: [0.5, 0.9], solid: 0.6, rich: true }
+      - { as: light, intensity: 6, height_m: 1, life_s: 0.3 }
+  # Two cuts across each other, the second one for good.
+  finisher_swing:
+    palette: steel
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 1.9, width_m: 1.35, sweep_deg: 235, tilt_deg: 74, life_s: 0.36, delay_s: 0.06, strength: 1.1, solid: 0.4 }
+      - { as: ribbon, draw: slash, radius_m: 1.6, width_m: 0.5, sweep_deg: 215, tilt_deg: 68, life_s: 0.42, delay_s: 0.1, strength: 0.7, solid: 0.3, rich: true }
+      - { as: motes, draw: glint, count: 1, from: hand, size_m: [1, 0.3], life_s: [0.2, 0.24], solid: 0.25 }
+  finisher_hit:
+    palette: claw
+    layers:
+      - { as: ribbon, draw: slash, radius_m: 1.05, width_m: 0.42, sweep_deg: 150, tilt_deg: 48, life_s: 0.32, strength: 1.2, solid: 0.55 }
+      - { as: ribbon, draw: slash, radius_m: 1.05, width_m: 0.42, sweep_deg: -150, tilt_deg: -48, life_s: 0.34, delay_s: 0.07, strength: 1.2, solid: 0.55 }
+      - { as: motes, draw: glint, count: 2, size_m: [1.7, 0.6], life_s: [0.2, 0.28], strength: 1.1, solid: 0.3 }
+      - { as: motes, draw: spark, tint: deep, count: 24, spread_m: [0, 0.15], speed_mps: [2.6, 6.4], up_mps: [1, 4.6], gravity: 10, drag: 1.4, size_m: [0.08, 0.02], life_s: [0.32, 0.66], strength: 1.8, solid: 0.6 }
+      - { as: mark, draw: cracks, radius_m: 1.5, life_s: 1.3, out_s: 0.6, strength: 1.1, solid: 0.3 }
+      - { as: light, intensity: 10, height_m: 1.1, life_s: 0.4 }
+  # The word reaches 12 metres; the light of the beacon stands over whoever gave it.
+  oath_gain:
+    palette: beacon
+    layers:
+      - { as: mark, draw: runes, radius_m: 2.3, life_s: 2.4, out_s: 0.9, write_s: 0.35, spin_dps: 16, strength: 1, solid: 0.5 }
+      - { as: mark, draw: plates, radius_m: 1.2, life_s: 2, out_s: 0.8, write_s: 0.25, strength: 0.95, solid: 0.5 }
+      - { as: mark, draw: wave, radius_m: 12, life_s: 1.2, strength: 0.5, solid: 0.2 }
+      - { as: mark, draw: wave, radius_m: 7.5, life_s: 0.95, delay_s: 0.22, strength: 0.4, solid: 0.2, rich: true }
+      - { as: ribbon, draw: pillar, width_m: 1.9, height_m: 5.5, life_s: 1.5, out_s: 1, strength: 0.8, solid: 0.12, follow: true }
+      - { as: motes, draw: glow, tint: deep, count: 18, from: ground, spread_m: [0.4, 2.1], up_mps: [0.9, 2.6], swirl_dps: 40, size_m: [0.13, 0.04], life_s: [0.9, 1.7], delay_s: 0.15, strength: 1.6, solid: 0.5 }
+      - { as: light, intensity: 11, height_m: 1.8, life_s: 1.1 }
+  oath_aura:
+    palette: beacon
+    layers:
+      - { as: mark, draw: plates, radius_m: 0.95, hold: true, write_s: 0.3, out_s: 0.5, strength: 0.4, solid: 0.32 }
+      - { as: motes, draw: glint, count: 1, from: body, spread_m: [0.25, 0.45], up_mps: [0.2, 0.7], size_m: [0.36, 0.16], life_s: [0.5, 0.7], every_s: 0.9, solid: 0.25, follow: true, rich: true }
+  oath_tick:
+    palette: beacon
+    layers:
+      - { as: motes, draw: glow, tint: deep, count: 5, from: ground, spread_m: [0.3, 0.6], up_mps: [0.9, 1.7], swirl_dps: 60, size_m: [0.11, 0.04], life_s: [0.6, 0.95], strength: 1.4, solid: 0.5, follow: true }
+  # A bolt that cannot stand still, and from body to body.
+  chain_fly:
+    palette: volt
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.42, height_m: 0.1, out_s: 0.16, strength: 1.3, solid: 0.5 }
+      - { as: ribbon, draw: bolt, radius_m: 0.26, width_m: 0.12, height_m: 0.2, sweep_deg: 1400, count: 3, out_s: 0.24, strength: 1.2, solid: 0.5 }
+      - { as: motes, draw: glint, count: 1, from: hand, size_m: [1.2, 0.4], life_s: [0.16, 0.2], solid: 0.25 }
+  chain_hop:
+    palette: volt
+    layers:
+      - { as: ribbon, draw: bolt, width_m: 0.34, height_m: 0.7, out_s: 0.2, strength: 1.2, solid: 0.5 }
+      - { as: ribbon, draw: bolt, radius_m: 0.3, width_m: 0.1, height_m: 0.8, sweep_deg: 1100, count: 2, out_s: 0.26, strength: 1.1, solid: 0.45 }
+  chain_hit:
+    palette: volt
+    layers:
+      - { as: motes, draw: glint, count: 2, size_m: [1.4, 0.5], life_s: [0.16, 0.24], solid: 0.25 }
+      - { as: motes, draw: spark, tint: deep, count: 14, spread_m: [0, 0.15], speed_mps: [2, 4.6], up_mps: [0.4, 3], gravity: 6, drag: 2.2, size_m: [0.06, 0.02], life_s: [0.22, 0.45], strength: 1.7, solid: 0.6 }
+      - { as: ribbon, draw: helix, radius_m: 0.6, width_m: 0.09, height_m: 1.7, sweep_deg: 900, count: 2, life_s: 0.36, strength: 1.1, solid: 0.45, follow: true }
+      - { as: mark, draw: flash, radius_m: 1.2, life_s: 0.35, strength: 0.6, solid: 0.35 }
+      - { as: light, intensity: 5, height_m: 1, life_s: 0.25 }
+  # Gone into one point here, out of one point there, and a thread of light between both.
+  blink_out:
+    palette: rune
+    layers:
+      - { as: motes, draw: shell, tint: deep, count: 1, size_m: [1.25, 0.2], life_s: [0.24, 0.24], strength: 1.4, solid: 0.45 }
+      - { as: mark, draw: runes, radius_m: 1.05, life_s: 0.9, out_s: 0.7, spin_dps: -90, strength: 0.9, solid: 0.5 }
+      - { as: motes, draw: rune, tint: deep, count: 8, way: in, from: body, spread_m: [0.8, 1.2], up_mps: [-0.5, 0.5], swirl_dps: 260, size_m: [0.18, 0.08], life_s: [0.24, 0.36], strength: 1.4, solid: 0.6 }
+      - { as: motes, draw: glow, tint: deep, count: 20, from: body, way: along, spread_m: [0.2, 6], aside_m: 0.15, along_mps: 70, up_mps: [-0.1, 0.25], size_m: [0.2, 0.04], life_s: [0.3, 0.55], strength: 1.5, solid: 0.5 }
+  blink_in:
+    palette: rune
+    layers:
+      - { as: motes, draw: shell, tint: deep, count: 1, size_m: [0.25, 1.3], life_s: [0.34, 0.34], strength: 1.3, solid: 0.4 }
+      - { as: mark, draw: wave, radius_m: 2.2, life_s: 0.5, strength: 0.8, solid: 0.35 }
+      - { as: mark, draw: runes, radius_m: 1.2, life_s: 1.2, out_s: 0.8, spin_dps: 70, strength: 1, solid: 0.5 }
+      - { as: motes, draw: glint, count: 3, spread_m: [0.2, 0.5], up_mps: [-0.4, 0.8], size_m: [0.8, 0.3], life_s: [0.22, 0.36], solid: 0.25 }
+      - { as: light, intensity: 7, height_m: 1.1, life_s: 0.4 }
+  # Nine stones of light stand round the circle and strike together, four times.
+  choir_cast:
+    palette: rune
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.5, hold: true, write_s: cast, out_s: 0.35, spin_dps: 30, strength: 1, solid: 0.5 }
+      - { as: motes, draw: chip, tint: deep, count: 1, from: ground, spread_m: [0.7, 1.3], up_mps: [1, 1.8], swirl_dps: 90, size_m: [0.16, 0.11], life_s: [0.8, 1.2], every_s: 0.12, strength: 1.2, solid: 0.9 }
+      - { as: motes, draw: glow, tint: deep, count: 2, way: in, from: hand, spread_m: [0.8, 1.4], up_mps: [-0.6, 0.8], swirl_dps: 200, size_m: [0.05, 0.13], life_s: [0.5, 0.8], every_s: 0.12, strength: 1.5, solid: 0.6, rich: true }
+  choir_land:
+    palette: rune
+    layers:
+      - { as: motes, draw: shell, tint: deep, count: 9, from: ground, spread_m: [4.3, 4.4], up_mps: [0.5, 0.6], size_m: [0.16, 0.42], life_s: [0.5, 0.55], strength: 1.5, solid: 0.6 }
+      - { as: motes, draw: glint, count: 9, from: ground, spread_m: [4.3, 4.4], up_mps: [2.4, 3], size_m: [1, 0.4], life_s: [0.4, 0.5], solid: 0.3 }
+      - { as: motes, draw: rune, tint: deep, count: 9, from: ground, spread_m: [4.2, 4.4], up_mps: [1.6, 2], size_m: [0.42, 0.26], life_s: [0.7, 0.9], strength: 1.5, solid: 0.6 }
+      - { as: mark, draw: wave, radius_m: 5, life_s: 0.6, strength: 1, solid: 0.45 }
+      - { as: mark, draw: cracks, radius_m: 3.6, life_s: 1.2, out_s: 0.7, strength: 0.8, solid: 0.3, rich: true }
+      - { as: motes, draw: glow, tint: deep, count: 22, from: ground, spread_m: [0.4, 4.4], up_mps: [1, 3], size_m: [0.14, 0.03], life_s: [0.4, 0.8], strength: 1.5, solid: 0.5, rich: true }
+      - { as: light, intensity: 8, height_m: 1.2, life_s: 0.45 }
+  choir_hit:
+    palette: rune
+    layers:
+      - { as: motes, draw: glint, count: 1, size_m: [1.1, 0.4], life_s: [0.16, 0.22], solid: 0.25 }
+      - { as: motes, draw: spark, tint: deep, count: 9, spread_m: [0, 0.15], speed_mps: [1.4, 3.2], up_mps: [1.4, 3.6], gravity: 8, drag: 1.6, size_m: [0.06, 0.02], life_s: [0.28, 0.5], strength: 1.6, solid: 0.6 }
+
+  # --- the Popeláři (R2.2) --------------------------------------------------------------------------------
+  # Soot rises out of the ground into the hand: a gold cast, so it also writes.
+  smoke_cast:
+    palette: kindle
+    layers:
+      - { as: mark, draw: runes, radius_m: 1.35, hold: true, write_s: cast, out_s: 0.3, spin_dps: -36, strength: 0.95, solid: 0.55 }
+      - { as: motes, draw: smoke, tint: matter, count: 2, way: in, from: hand, spread_m: [0.9, 1.6], up_mps: [-0.4, 0.8], swirl_dps: 120, size_m: [0.35, 0.9], life_s: [0.5, 0.9], every_s: 0.14, solid: 0.7 }
+      - { as: motes, draw: spark, tint: deep, count: 1, from: ground, spread_m: [0.5, 1.1], up_mps: [1, 2], swirl_dps: 60, size_m: [0.06, 0.02], life_s: [0.5, 0.9], every_s: 0.16, strength: 1.5, solid: 0.6, rich: true }
+  # The skill strikes nobody, it only smothers: the breath goes out from the one who cast it, the cloud closes round the other.
+  smoke_breath:
+    palette: soot
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 26, from: body, way: along, spread_m: [0.5, 8], aside_m: 0.45, along_mps: 26, up_mps: [-0.2, 0.5], drag: 1.6, size_m: [0.5, 1.5], life_s: [0.5, 0.9], solid: 0.75 }
+      - { as: motes, draw: spark, tint: deep, count: 8, from: hand, way: front, spread_m: [0, 0.2], speed_mps: [2, 5], up_mps: [0.2, 1.6], gravity: 4, size_m: [0.06, 0.02], life_s: [0.3, 0.6], strength: 1.5, solid: 0.6, rich: true }
+  smoke_hit:
+    palette: soot
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 14, from: body, spread_m: [0.1, 0.5], speed_mps: [0.4, 1.2], up_mps: [-0.3, 0.8], drag: 2, size_m: [0.5, 1.4], life_s: [0.7, 1.3], solid: 0.7, follow: true }
+      - { as: motes, draw: smoke, tint: matter, count: 6, from: ground, spread_m: [0.3, 0.8], speed_mps: [0.6, 1.4], up_mps: [0.1, 0.4], drag: 2, size_m: [0.4, 1.2], life_s: [0.6, 1.1], solid: 0.6, rich: true }
+  smoke_tick:
+    palette: soot
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 4, from: head, spread_m: [0.1, 0.3], speed_mps: [0.1, 0.4], up_mps: [0.2, 0.7], size_m: [0.25, 0.7], life_s: [0.5, 0.9], solid: 0.65, follow: true }
+  smoke_aura:
+    palette: soot
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 1, from: ground, spread_m: [0.3, 0.7], up_mps: [0.3, 0.8], swirl_dps: 60, size_m: [0.25, 0.75], life_s: [0.7, 1.1], every_s: 0.28, solid: 0.5, follow: true }
+  # Heels dug in behind the shield, then down the line.
+  rush_cast:
+    palette: kindle
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 1, from: ground, spread_m: [0.3, 0.7], speed_mps: [0.4, 1], up_mps: [0.1, 0.5], drag: 2, size_m: [0.25, 0.8], life_s: [0.5, 0.8], every_s: 0.14, solid: 0.65 }
+      - { as: motes, draw: spark, tint: deep, count: 2, from: hand, spread_m: [0.1, 0.4], up_mps: [0.4, 1.4], size_m: [0.06, 0.02], life_s: [0.35, 0.6], every_s: 0.12, strength: 1.6, solid: 0.6 }
+  rush_run:
+    palette: kindle
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 24, from: ground, way: along, spread_m: [0.3, 9.6], aside_m: 0.7, along_mps: 18, up_mps: [0.3, 1], drag: 1.8, size_m: [0.6, 1.7], life_s: [0.6, 1.1], strength: 0.75, solid: 0.6 }
+      - { as: motes, draw: spark, tint: deep, count: 24, from: ground, way: along, spread_m: [0.3, 9.8], aside_m: 0.9, along_mps: 18, up_mps: [1.4, 3.6], gravity: 7, size_m: [0.08, 0.02], life_s: [0.4, 0.8], strength: 1.7, solid: 0.6 }
+  # A brand bursts where the target stood; the ground burns on by itself.
+  brand_burst:
+    palette: kindle
+    layers:
+      - { as: mark, draw: cracks, radius_m: 2.4, life_s: 1.6, out_s: 0.8, strength: 1.3, solid: 0.3 }
+      - { as: mark, draw: wave, radius_m: 2.8, life_s: 0.45, strength: 0.9, solid: 0.45 }
+      - { as: motes, draw: spark, tint: deep, count: 28, from: ground, spread_m: [0.1, 2.2], speed_mps: [0.6, 2.4], up_mps: [2.4, 5.4], gravity: 8, size_m: [0.09, 0.02], life_s: [0.45, 0.9], strength: 1.8, solid: 0.6 }
+      - { as: motes, draw: smoke, tint: matter, count: 12, from: ground, spread_m: [0.2, 1.9], up_mps: [0.8, 2.2], drag: 1.4, size_m: [0.7, 1.9], life_s: [0.6, 1.2], strength: 0.8, solid: 0.6 }
+      - { as: light, intensity: 10, height_m: 1.2, life_s: 0.5 }
+  # Rings of a bell, one after the other, until somebody stops it.
+  bell_cast:
+    palette: brass
+    layers:
+      - { as: mark, draw: wave, radius_m: 4.2, life_s: 0.9, every_s: 0.75, strength: 0.8, solid: 0.4 }
+      - { as: mark, draw: runes, radius_m: 1.3, hold: true, write_s: cast, out_s: 0.3, spin_dps: 20, strength: 0.85, solid: 0.5 }
+      - { as: motes, draw: glint, count: 1, from: head, spread_m: [0.1, 0.4], size_m: [0.9, 0.3], life_s: [0.3, 0.4], every_s: 0.75, solid: 0.3 }
+  bell_toll:
+    palette: brass
+    layers:
+      - { as: mark, draw: wave, radius_m: 10, life_s: 1, strength: 1, solid: 0.45 }
+      - { as: mark, draw: wave, radius_m: 6, life_s: 0.85, delay_s: 0.16, strength: 0.7, solid: 0.35, rich: true }
+      - { as: motes, draw: glint, count: 3, from: head, spread_m: [0.1, 0.5], size_m: [1.2, 0.4], life_s: [0.3, 0.45], solid: 0.3 }
+      - { as: light, intensity: 6, height_m: 1.6, life_s: 0.5 }
+  bell_gain:
+    palette: brass
+    layers:
+      - { as: mark, draw: plates, radius_m: 1.1, life_s: 1.2, out_s: 0.6, write_s: 0.2, strength: 0.9, solid: 0.5 }
+      - { as: ribbon, draw: helix, radius_m: 0.65, width_m: 0.16, height_m: 1.9, sweep_deg: 420, count: 2, life_s: 0.8, strength: 0.8, solid: 0.4, follow: true }
+  bell_aura:
+    palette: brass
+    layers:
+      - { as: motes, draw: spark, tint: deep, count: 1, from: ground, spread_m: [0.3, 0.6], up_mps: [1, 1.9], swirl_dps: 90, size_m: [0.07, 0.03], life_s: [0.6, 1], every_s: 0.2, strength: 1.5, solid: 0.6, follow: true }
+  # Somebody ran into it and is gone.
+  smoke_out:
+    palette: kindle
+    layers:
+      - { as: motes, draw: smoke, tint: matter, count: 22, from: ground, spread_m: [0.05, 0.8], speed_mps: [0.4, 1.3], up_mps: [0.5, 2], drag: 1.6, size_m: [0.8, 2.3], life_s: [0.8, 1.6], strength: 0.9, solid: 0.85 }
+      - { as: motes, draw: smoke, tint: matter, count: 9, from: body, spread_m: [0, 0.4], speed_mps: [0.2, 0.7], up_mps: [0.2, 1], drag: 1.6, size_m: [0.7, 1.9], life_s: [0.6, 1.2], strength: 0.9, solid: 0.85 }
+      - { as: motes, draw: spark, tint: deep, count: 10, from: ground, spread_m: [0.1, 0.7], speed_mps: [0.3, 1], up_mps: [1.4, 3], gravity: 4, size_m: [0.06, 0.02], life_s: [0.5, 0.9], strength: 1.5, solid: 0.6, rich: true }
+
 families:
   physical: { release: strike, hit: hit }
   arcane:
@@ -622,6 +831,19 @@ skills:
   skill.ash_furrow: { cast: embers_gather, land: ash_furrows, hit: struck_ash }
   skill.ash_pillar: { cast: pillar_cast, land: ash_pillars, hit: struck_ash }
   skill.storm_charge: { cast: charge_cast, land: charge_run, hit: struck_stone }
+  # R2.2. `hop` = from the one it hit to the next one.
+  skill.charge: { release: charge_start, fly: charge_streak, hit: charge_hit }
+  skill.finisher: { release: finisher_swing, hit: finisher_hit }
+  skill.watch_oath: { gain: oath_gain, aura: oath_aura, tick: oath_tick }
+  skill.chain_spark: { cast: rune_cast, fly: chain_fly, hop: chain_hop, hit: chain_hit }
+  skill.rune_step: {}
+  skill.stone_choir: { cast: choir_cast, land: choir_land, hit: choir_hit }
+  skill.ash_smoke:
+    { cast: smoke_cast, land: smoke_breath, gain: smoke_hit, tick: smoke_tick, aura: smoke_aura }
+  skill.ash_rush: { cast: rush_cast, land: rush_run, hit: struck_ash }
+  skill.ash_brand: { cast: embers_gather, land: brand_burst, hit: struck_ash }
+  # Nobody is hit: `land` = the cast is over and nobody broke it.
+  skill.ash_bell: { cast: bell_cast, land: bell_toll, gain: bell_gain, aura: bell_aura }
 
 moments:
   strike: strike
@@ -652,3 +874,9 @@ moments:
   revive: revive
   raider_comes: raider_comes
   absorbed: absorbed
+  # R2.2: who ran off beaten is gone in smoke; a step through the air, where it began and where it ends.
+  foe_bolt: foe_bolt
+  foe_bolt_hit: foe_bolt_hit
+  smoke_out: smoke_out
+  blink_out: blink_out
+  blink_in: blink_in

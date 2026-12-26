@@ -1,6 +1,7 @@
-/** R2.1: shape checks of `ground_mark`, `ground_mark_end` and `shield_state` (packages/protocol/src/fights.ts). */
+/** R2.1: shape checks of `ground_mark`, `ground_mark_end` and `shield_state`, R2.2 of `blinked` (packages/protocol/src/fights.ts). */
 import {
   GROUND_MARK_RESULTS,
+  type BlinkedMessage,
   type GroundMarkEndMessage,
   type GroundMarkMessage,
   type GroundMarkResult,
@@ -41,11 +42,21 @@ function toShape(value: unknown): GroundMarkShape | null {
   }
 }
 
+function toPulses(value: unknown): GroundMarkMessage['pulses'] {
+  if (!isRecord(value)) return undefined;
+  const { left, everyMs, nextInMs } = value;
+  if (!isId(left) || left === 0 || !isTime(everyMs) || everyMs === 0 || !isTime(nextInMs)) {
+    return undefined;
+  }
+  return { left, everyMs, nextInMs };
+}
+
 export function toGroundMark(value: unknown): GroundMarkMessage | null {
   if (!isRecord(value)) return null;
   const { id, source, skillId, side, x, z, heading, remainingMs, totalMs, armedInMs, hazard } =
     value;
   const shape = toShape(value.shape);
+  const pulses = toPulses(value.pulses);
   if (!isId(id) || !isId(source) || !isSkillId(skillId) || !shape) return null;
   if (side !== 'mob' && side !== 'player') return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(heading)) return null;
@@ -63,6 +74,7 @@ export function toGroundMark(value: unknown): GroundMarkMessage | null {
     totalMs: Math.max(totalMs, remainingMs),
     ...(isTime(armedInMs) ? { armedInMs } : {}),
     ...(isHazardId(hazard) ? { hazard } : {}),
+    ...(pulses ? { pulses } : {}),
   };
 }
 
@@ -79,4 +91,15 @@ export function toShieldState(value: unknown): ShieldStateMessage | null {
   const { shield, remainingMs } = value;
   const there = isNumber(shield) && shield > 0 && isTime(remainingMs) && remainingMs > 0;
   return there ? { shield, remainingMs } : { shield: 0, remainingMs: 0 };
+}
+
+function toPlace(value: unknown): { x: number; z: number } | null {
+  if (!isRecord(value) || !isNumber(value.x) || !isNumber(value.z)) return null;
+  return { x: value.x, z: value.z };
+}
+
+export function toBlinked(value: unknown): BlinkedMessage | null {
+  if (!isRecord(value) || !isId(value.entity) || !isSkillId(value.skillId)) return null;
+  const [from, to] = [toPlace(value.from), toPlace(value.to)];
+  return from && to ? { entity: value.entity, skillId: value.skillId, from, to } : null;
 }

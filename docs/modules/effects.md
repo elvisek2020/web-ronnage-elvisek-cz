@@ -105,4 +105,6 @@ tick).
 - **Odolnost** (`EffectSpec.immune`): dokud takové posílení běží, nová oslabení o totéž přijdou, a celé znehybnění `applyEffect` odmítne (`false`).
 - Co je zpomalení a co z oslabení zbyde, říká jediné místo, `holds.ts`.
 
-Testy: `skills/fights.test.ts`.
+**R2.2:** posílení i hojení s `area` nasadí `skills` každému zvlášť (`applyEffect` na postavu); klíč `dovednost#pořadí` zůstává, takže dva stejné sliby od dvou lidí se obnoví, nesčítají.
+
+Testy: `skills/fights.test.ts`, `skills/late-skills.test.ts`.

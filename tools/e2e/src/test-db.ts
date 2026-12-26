@@ -1,5 +1,5 @@
 /**
- * M6.3: the one thing no message, GM command or CLI can do for a test character: give it a level. Writes
+ * M6.3: what no message, GM command or CLI can do for a test character: give it a level (R2.2: a past). Writes
  * straight into the TEST database of the stack (`RONNAGE_E2E_DATABASE_URL`, else `DATABASE_URL`), only for
  * a character the scenario has just created and which is not in the zone. `pg` comes from the server
  * package, so the E2E package needs no dependency of its own. Never prints the URL.
@@ -30,11 +30,24 @@ export const setCharacterPlace = (
     z,
   ]);
 
-async function updateCharacter(
+/** R2.2: quests a fresh offline character has behind it, already paid: a scenario of a late chapter does not play the story. */
+export const setQuestsDone = (characterId: string, questIds: readonly string[]): Promise<void> =>
+  changeRows(
+    `INSERT INTO character_quest_done (character_id, quest_id, period, xp, sp, xp_applied, tx_id)
+     SELECT $1, quest, '', 0, 0, true, gen_random_uuid() FROM unnest($2::text[]) AS quest`,
+    [characterId, questIds],
+    questIds.length,
+  );
+
+const updateCharacter = (
   characterId: string,
   set: string,
   values: readonly number[],
-): Promise<void> {
+): Promise<void> =>
+  changeRows(`UPDATE character SET ${set} WHERE id = $1`, [characterId, ...values], 1);
+
+/** One statement about a character of the scenario (`$1`). */
+async function changeRows(sql: string, values: readonly unknown[], rows: number): Promise<void> {
   const connectionString =
     process.env[E2E_DATABASE_URL_ENV]?.trim() || process.env.DATABASE_URL?.trim();
   check(
@@ -50,11 +63,11 @@ async function updateCharacter(
   const client = new Client({ connectionString });
   try {
     await client.connect();
-    const { rowCount } = await client.query(`UPDATE character SET ${set} WHERE id = $1`, [
-      characterId,
-      ...values,
-    ]);
-    check(rowCount === 1, `character ${characterId}: ${String(rowCount)} rows changed, expected 1`);
+    const { rowCount } = await client.query(sql, values);
+    check(
+      rowCount === rows,
+      `character ${String(values[0])}: ${String(rowCount)} rows changed, expected ${rows}`,
+    );
   } catch (error) {
     if (error instanceof E2eError) throw error;
     const { code } = error as { code?: string };

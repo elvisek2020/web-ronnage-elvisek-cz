@@ -8,6 +8,15 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261226_0230:
+    title: Popeláři a větší lišta na iPadu
+    l1: V pustině kolem Černé Hlásky táboří Popeláři, první lidští nepřátelé. Chodí ve dvojicích a volají si na pomoc.
+    l2: Zvonění Zvoníka i dusivý kouř jdou přerušit. Před ohlášeným útokem uhni ze značky na zemi.
+    l3: Strážce má na úrovních 16, 18 a 20 Zteč, Dorážku a Slib hlídky. Mág Řetězovou jiskru, Přeskok a Zpěv kamenů.
+    l4: Od úrovně 20 čeká u velitelky Drahomíry nová kapitola Kdo přikládal. Potkáš v ní Ignáce a Blanku.
+    l5: Na iPadu je spodní lišta o polovinu větší, i pruhy zdraví a many.
+    l6: Tlačítka Postava, Dovednosti, Úkoly a Mapa jsou na iPadu ve čtverci vpravo dole a otevřený chat stojí nad lištou.
+    l7: Když se iPad otočí na výšku, obraz světa už neuskočí nahoru.
   v20261225_2330:
     title: Uhni, přeruš, kryj se
     l1: Šest silných tvorů svůj velký útok nejdřív ukáže na zemi. Kdo ze značky včas odejde, nedostane nic.

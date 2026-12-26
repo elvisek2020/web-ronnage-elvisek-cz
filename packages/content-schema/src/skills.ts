@@ -35,6 +35,16 @@ export const SKILL_ICONS = [
   'hush',
   'snare',
   'rune_shield',
+  // R2.2: six of the classes, three of the Popeláři.
+  'charge',
+  'finisher',
+  'oath',
+  'chain',
+  'step',
+  'choir',
+  'smoke',
+  'bell',
+  'embers',
 ] as const;
 export const SkillIconSchema = z.enum(SKILL_ICONS);
 export type SkillIcon = z.output<typeof SkillIconSchema>;
@@ -129,6 +139,23 @@ export const DamageAreaSchema = z.discriminatedUnion('kind', [
 ]);
 export type DamageArea = z.output<typeof DamageAreaSchema>;
 
+/**
+ * R2.2: helps the caster and its people around it, the nearest `max_targets` within `r`: of a player other living
+ * characters, of a creature those of its band (`ai.pack_call.band`, without one its own template).
+ */
+export const FriendlyAreaSchema = CircleShapeSchema.extend({ max_targets: MaxTargets });
+export type FriendlyArea = z.output<typeof FriendlyAreaSchema>;
+
+/**
+ * R2.2: the blow goes on from the target to the nearest enemy within `range_m` of the last one, nobody twice; `shares` = part
+ * of the damage for the second, the third, … Only to those that fight already, like a blow with an `area`.
+ */
+export const DamageJumpSchema = z.strictObject({
+  range_m: Positive.max(20),
+  shares: z.array(z.number().gt(0).max(1)).min(1).max(4),
+});
+export type DamageJump = z.output<typeof DamageJumpSchema>;
+
 /** Instant damage: `(power + atk × scaling) × K / (K + def)`, rolls like an auto-attack. */
 export const DamageEffectSchema = z.strictObject({
   kind: z.literal('damage'),
@@ -138,6 +165,8 @@ export const DamageEffectSchema = z.strictObject({
   scaling: Scaling,
   /** R2.1: several enemies at once. Only those that fight already, and the selected target. */
   area: DamageAreaSchema.optional(),
+  /** R2.2: jumps to more enemies. */
+  jump: DamageJumpSchema.optional(),
 });
 
 /** Instant heal: `(power + matk × scaling) × variance` (`skillHealAmount`), never crits. */
@@ -154,6 +183,8 @@ export const BuffEffectSchema = z.strictObject({
   on: EffectOnSchema,
   modifiers: z.array(StatModifierSchema).min(1).max(6),
   duration_s: Duration,
+  /** R2.2: for its people around it too. */
+  area: FriendlyAreaSchema.optional(),
 });
 
 /** Timed stat modifiers and/or a root on an enemy (`move_speed` < 1 = slow). */
@@ -195,6 +226,8 @@ export const HotEffectSchema = z.strictObject({
   scaling: Scaling,
   ticks: PositiveInt.max(30),
   interval_s: z.number().min(0.5).max(10),
+  /** R2.2: for its people around it too. */
+  area: FriendlyAreaSchema.optional(),
 });
 
 /**
@@ -259,6 +292,26 @@ export const DashEffectSchema = z
     }
   });
 
+/**
+ * R2.2: the caster is suddenly `distance_m` farther: away from its selected enemy, without one where it looks. It ends before the
+ * first closed cell of the line, never behind a wall. `on` is ignored.
+ */
+export const BlinkEffectSchema = z.strictObject({
+  kind: z.literal('blink'),
+  on: EffectOnSchema,
+  distance_m: Positive.max(20),
+});
+
+/**
+ * R2.2: the skill only works on a target with less than `hp_below` of its health (0..1), or with `or_staggered` on one that is
+ * staggered. Else it is refused (`not_yet`) and costs nothing.
+ */
+export const SkillConditionSchema = z.strictObject({
+  hp_below: z.number().gt(0).lt(1),
+  or_staggered: z.literal(true).optional(),
+});
+export type SkillCondition = z.output<typeof SkillConditionSchema>;
+
 export const SkillEffectSchema = z.discriminatedUnion('kind', [
   DamageEffectSchema,
   HealEffectSchema,
@@ -271,6 +324,7 @@ export const SkillEffectSchema = z.discriminatedUnion('kind', [
   ShieldEffectSchema,
   CleanseEffectSchema,
   DashEffectSchema,
+  BlinkEffectSchema,
 ]);
 export type SkillEffect = z.output<typeof SkillEffectSchema>;
 export type SkillEffectKind = SkillEffect['kind'];
@@ -317,6 +371,8 @@ export const SkillSchema = z
     interruptible: z.boolean().optional(),
     /** R2.1: the skill lands on a shape on the ground: every `on: target` effect hits all enemies inside. */
     ground: SkillGroundSchema.optional(),
+    /** R2.2: works on a weakened target only. */
+    only_if: SkillConditionSchema.optional(),
     /** Applied in list order; effects on a target that died earlier in the list are skipped. */
     effects: z.array(SkillEffectSchema).min(1).max(4),
   })
@@ -336,6 +392,9 @@ export const SkillSchema = z
     if (ground?.at === 'target' && skill.target !== 'enemy') {
       issue(['ground', 'at'], 'a mark at the target needs target: enemy');
     }
+    if (skill.only_if && skill.target !== 'enemy') {
+      issue(['only_if'], 'only_if needs target: enemy');
+    }
     if (ground && skill.cast_time_s > 0 === (ground.arm_s !== undefined)) {
       issue(['ground'], 'a mark needs either a warning (cast_time_s) or arm_s of a trap');
     }
@@ -346,12 +405,27 @@ export const SkillSchema = z
       if (effect.kind === 'dash' && ground && ground.shape.kind !== 'line') {
         issue(['effects', i, 'kind'], 'dash runs along a line on the ground, not another shape');
       }
+      if (effect.kind === 'dash' && skill.range_m > 0 && !ground && effect.min_m >= skill.range_m) {
+        issue(['effects', i, 'min_m'], 'must be smaller than range_m');
+      }
       if (effect.kind === 'damage' && effect.area && (skill.target !== 'self' || ground)) {
         issue(['effects', i, 'area'], 'an area lies around the caster: target self, no ground');
       }
+      if (effect.kind === 'damage' && effect.jump && (skill.target !== 'enemy' || ground)) {
+        issue(['effects', i, 'jump'], 'a jump begins at the target: target enemy, no ground');
+      }
+      if ((effect.kind === 'buff' || effect.kind === 'hot') && effect.area) {
+        if (skill.target !== 'self' && effect.on !== 'self') {
+          issue(['effects', i, 'area'], 'an area lies around the caster: target self or on: self');
+        }
+      }
+      if (effect.kind === 'blink' && (skill.target !== 'self' || ground)) {
+        issue(['effects', i, 'kind'], 'blink needs target: self and no ground');
+      }
     });
     skill.effects.forEach((effect, i) => {
-      if (effect.kind === 'taunt' || effect.kind === 'dash' || effect.on === 'self') return;
+      if (effect.kind === 'taunt' || effect.kind === 'dash' || effect.kind === 'blink') return;
+      if (effect.on === 'self') return;
       if (ground) {
         if (FRIENDLY_EFFECT_KINDS.has(effect.kind)) {
           issue(['effects', i, 'kind'], `${effect.kind} never lands on the enemies in a mark`);
@@ -433,7 +507,14 @@ export type SkillRules = z.output<typeof SkillRulesSchema>;
  * docs/milestones/M4.13.md §2; before M4.13 it ran home and healed). `distance_m` is capped at 12 m
  * so the mob never runs out of a fight for good.
  */
-export const MobPackCallSchema = z.strictObject({ radius_m: Positive.max(30) });
+export const MobPackCallSchema = z.strictObject({
+  radius_m: Positive.max(30),
+  /** R2.2: calls everybody of the band, whatever the template. Absent = its own template. */
+  band: z
+    .string()
+    .regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must be snake_case')
+    .optional(),
+});
 export const MobFleeSchema = z.strictObject({
   hp_pct: z.number().gt(0).lt(1),
   distance_m: Positive.max(12),

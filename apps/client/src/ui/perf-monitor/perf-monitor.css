@@ -125,6 +125,12 @@
   outline: none;
 }
 
+/* Beside the large bar it is as wide as the line of the chat (styles/gauges.css). */
+html.is-touch .screen--world > .perf,
+html.is-touch .screen--world:has(.character-window:not([hidden])) > .perf {
+  width: var(--chat-line);
+}
+
 /* A finger gets 44 px (`--tap`, ui/touch/touch.css) within the plate, which cuts what stands out of it. */
 html.is-touch .perf__copy {
   position: relative;
@@ -151,5 +157,18 @@ html.is-touch .perf__copy::after {
 @container (max-width: 270px) {
   .perf__row:nth-child(-n + 2) > .perf__cell:first-child {
     min-width: 0;
+  }
+}
+
+/* As narrow as the line of the chat: the numbers are whole, and the button is its picture in the second row. */
+@container (max-width: 270px) {
+  html.is-touch .perf__cell--frame > .perf__label,
+  html.is-touch .perf__copy:not(.perf__copy--icon) {
+    display: none;
+  }
+
+  html.is-touch .perf__copy.perf__copy--icon {
+    display: grid;
+    place-items: center;
   }
 }

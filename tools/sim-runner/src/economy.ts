@@ -36,7 +36,7 @@ export type GearTier = (typeof GEAR_TIERS)[number];
 /** Mobs within this many levels of the character are its prey. */
 const PREY_LEVELS = 1;
 /** Seconds between two fights: looting, looking around, walking to the next mob. */
-const BETWEEN_FIGHTS_S = 10;
+export const BETWEEN_FIGHTS_S = 10;
 
 /**
  * Normal mobs a character of `level` hunts: spawned in some zone, within one level. Elites

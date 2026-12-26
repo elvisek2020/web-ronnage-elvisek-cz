@@ -52,6 +52,8 @@ export interface CharacterLook {
   readonly tints: Readonly<Record<TintTarget, string>>;
   readonly gear: readonly GearPiece[];
   readonly attackClip: 'attack_melee' | 'attack_cast';
+  /** R2.2: clips beyond those of its class (`act:<name>`); under `attack` its plain blow. A missing one is left out. */
+  readonly acts?: Readonly<Record<string, ClipRef>>;
   /** The procedural fallback draws a hair cap (a hair part is chosen). */
   readonly hasHair: boolean;
 }

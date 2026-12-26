@@ -1,6 +1,6 @@
 /** What goes over the hooks; the state itself has tests of its own (`fights/`), the walk out of a mark a scene (`client-fights`). */
 import type { SkillCatalog } from '@ronnage/content-schema';
-import type { CombatEventMessage, GroundMarkMessage } from '@ronnage/protocol';
+import type { CombatEventMessage, EffectsMessage, GroundMarkMessage } from '@ronnage/protocol';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { WorldContext } from '../../host/context';
 import type { ClientFeaturePart } from '../../host/parts';
@@ -18,12 +18,14 @@ vi.mock('../../render/assets/catalog', () => ({
 const SELF = 7;
 const GOLEM = 30;
 const like = TEST_SKILL_CATALOG.skills['skill.heavy_blow']!;
+const SHIELD = { kind: 'shield', power: 1, scaling: 1, stat: 'pdef', durationS: 8 } as const;
 const CATALOG: SkillCatalog = {
   ...TEST_SKILL_CATALOG,
   skills: {
     ...TEST_SKILL_CATALOG.skills,
     'skill.ring': { ...like, id: 'skill.ring', castTimeS: 2, interruptible: true },
     'skill.stomp': { ...like, id: 'skill.stomp', castTimeS: 2 },
+    'skill.shell': { ...like, id: 'skill.shell', effects: [SHIELD] },
     'skill.slam': { ...like, id: 'skill.slam', effects: [{ kind: 'interrupt', staggerS: 2 }] },
   },
 };
@@ -90,7 +92,7 @@ beforeEach(() => {
   } as unknown as WorldContext);
   return () => vi.restoreAllMocks();
 });
-const say = <T>(type: 'ground_mark' | 'ground_mark_end' | 'shield_state', message: T) =>
+const say = <T>(type: 'blinked' | 'ground_mark' | 'ground_mark_end' | 'shield_state', message: T) =>
   (part.messages![type]!.handle as (message: T) => void)(message);
 
 it('a mark is full one measured round trip early, and the character stands in it as it is drawn', () => {
@@ -195,4 +197,103 @@ it('„Uhni!“ stands while he is inside an announced attack, never on burning 
   expect(kept.get('ronnage.dodge.v1.a')).toBe('1');
   part.selfReady!();
   expect(fights.dodge()).toBe(false);
+});
+
+it('R2.2: passes on who is suddenly elsewhere, until nobody listens any more', () => {
+  const heard: number[] = [];
+  const stop = fights.blinked(({ entity }) => heard.push(entity));
+  const blink = { skillId: 'skill.rune_step', from: { x: 0, z: 0 }, to: { x: 0, z: 8 } };
+  say('blinked', { ...blink, entity: SELF });
+  stop();
+  say('blinked', { ...blink, entity: GOLEM });
+  expect(heard).toEqual([SELF]);
+});
+
+it('R2.2: whoever steps through the air is seen to go and to come', () => {
+  const blink = { entity: SELF, skillId: 'skill.step', from: { x: 1, z: 2 }, to: { x: 1, z: 9 } };
+  say('blinked', blink);
+  expect(heard()).toEqual(['blink_out 1 2', 'blink_in 1 9', 'land skill.step there']);
+});
+
+it('R2.2: a mark that strikes again shows every blow once, the last one also when the server is first', () => {
+  const frame = (atMs: number) => {
+    now = atMs;
+    part.frame!(now);
+    return heard();
+  };
+  const pulses = { left: 3, everyMs: 1500, nextInMs: 1500 };
+  say('ground_mark', { ...MARK, source: SELF, side: 'player', remainingMs: 4500, pulses });
+  expect(heard()).toEqual([]);
+  const blow = ['skill.stomp 0 0', 'land skill.stomp there'];
+  expect(frame(2400)).toEqual([]);
+  expect(frame(2510)).toEqual(blow);
+  expect(frame(2600)).toEqual([]);
+  // A hidden page: the one it missed is old news.
+  expect(frame(5000)).toEqual([]);
+  now = 5450;
+  say('ground_mark_end', { id: 1, result: 'over' });
+  expect(heard()).toEqual(blow);
+  expect(frame(5600)).toEqual([]);
+});
+
+it('R2.2: a mark that is told once more, back in sight, shows the blows that are left', () => {
+  const frame = (atMs: number) => {
+    now = atMs;
+    part.frame!(now);
+    return heard();
+  };
+  const told = (left: number, nextInMs: number) => {
+    const pulses = { left, everyMs: 1500, nextInMs };
+    const remainingMs = nextInMs + (left - 1) * 1500;
+    say('ground_mark', { ...MARK, source: SELF, side: 'player', remainingMs, pulses });
+  };
+  told(3, 1500);
+  const blow = ['skill.stomp 0 0', 'land skill.stomp there'];
+  expect(frame(2510)).toEqual(blow);
+  // Out of sight and back, in time for the second blow: counted from now on again.
+  now = 3500;
+  told(2, 500);
+  expect(heard()).toEqual([]);
+  expect(frame(4010)).toEqual(blow);
+  expect(frame(5510)).toEqual(blow);
+});
+
+it('R2.2: a cast without a mark is heard to begin, and shows at its end that nobody broke it', () => {
+  const bell = (skill: string, over: Partial<MobSnapshot> = {}) => {
+    const body = { id: GOLEM, templateId: 'mob.ringer', x: 2, z: 5, heading: 0, dead: false };
+    part.bodyChanged!({
+      ...body,
+      casting: skill,
+      castMs: skill ? 2000 : 0,
+      ...over,
+    } as MobSnapshot);
+    return heard();
+  };
+  expect(bell('skill.ring')).toEqual(['lay skill.ring there']);
+  now += 2000;
+  expect(bell('')).toEqual(['skill.ring 2 5', 'land skill.ring there']);
+  bell('skill.ring');
+  now += 900;
+  expect(bell('')).toEqual([]);
+  bell('skill.ring');
+  now += 2000;
+  expect(bell('', { dead: true })).toEqual([]);
+});
+
+it('R2.2: a good effect on the own character is heard once when it begins', () => {
+  const effects = (skillId: string, remainingMs: number, entity = SELF, kind = 'buff') => {
+    const list = [{ skillId, kind, remainingMs, totalMs: 15_000 }];
+    part.hears!.effects!({ entity, list } as EffectsMessage);
+    return heard();
+  };
+  expect(effects('skill.oath', 15_000)).toEqual(['gain skill.oath here']);
+  expect(effects('skill.oath', 14_900)).toEqual([]);
+  now += 20_000;
+  expect(effects('skill.oath', 15_000)).toEqual(['gain skill.oath here']);
+  for (const [skill, entity, kind] of [
+    ['skill.oath', GOLEM, 'buff'],
+    ['skill.bite', SELF, 'dot'],
+    ['skill.shell', SELF, 'buff'],
+  ] as const)
+    expect(effects(skill, 15_000, entity, kind)).toEqual([]);
 });

@@ -23,6 +23,7 @@ creatures:
     fox: {},
     bull: {},
     donkey: {},
+    person: {},
   }
 rules:
   {
