@@ -569,6 +569,22 @@ describe('NameplateDeclutter', () => {
       expect([guard, innkeeper].map(({ id }) => declutter.noRoom(id))).toEqual([false, false]);
     });
 
+    it('who says something is not hidden under the name of a silent neighbour', () => {
+      // No room to climb, like at the upper edge: only one of the two is named.
+      const hiddenOf = (speaks: number | null) => {
+        const declutter = new NameplateDeclutter({ maxShiftPx: 0 });
+        const plates = [-1001, -1002].map((id, i) => ({
+          ...plate(id, i * 0.2),
+          slide: { bodyM: 2, keep: false, speaks: speaks === id },
+        }));
+        run(declutter, plates, 90);
+        return plates.filter(({ id }) => declutter.noRoom(id)).map(({ id }) => id);
+      };
+      const [loser] = hiddenOf(null);
+      expect(loser).toBeDefined();
+      expect(hiddenOf(loser!)).toEqual([loser === -1001 ? -1002 : -1001]);
+    });
+
     it('a name beside the place of a moved plate stays while the slot of that plate changes', () => {
       const declutter = new NameplateDeclutter();
       const guard = person(-1001, 0);

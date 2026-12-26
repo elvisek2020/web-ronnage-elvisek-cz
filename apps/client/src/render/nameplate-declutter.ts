@@ -51,6 +51,7 @@ import {
   type LabelLayoutOptions,
 } from './label-layout';
 import { freePlace, overlaps, type Offset, type Rect } from './label-slide';
+import { wakeMatrix } from './scene-matrices';
 
 /** How often cached element sizes are refreshed without a `sizeKey` change (ms). */
 export const MEASURE_INTERVAL_MS = 500;
@@ -116,9 +117,15 @@ export interface NameplateRef {
    * M6: the plate moves out from under the HUD and stays inside the screen. `bodyM` = from the
    * anchor of the plate down to the feet (m); `keep` = shown even when the figure is covered (it
    * carries the key of now): without a free place there it goes to the own character. `widthM` = width of
-   * a thing that is no figure: its plate never goes farther to a side than next to it. Absent = the width of a person.
+   * a thing that is no figure: its plate never goes farther to a side than next to it. Absent = the width of a person. `speaks` = its
+   * words stand on the plate: like a character with a bubble it goes before the silent ones.
    */
-  readonly slide?: { readonly bodyM: number; readonly keep: boolean; readonly widthM?: number };
+  readonly slide?: {
+    readonly bodyM: number;
+    readonly keep: boolean;
+    readonly widthM?: number;
+    readonly speaks?: boolean;
+  };
 }
 
 /**
@@ -253,6 +260,7 @@ function project(
   width: number,
   height: number,
 ): typeof point | null {
+  wakeMatrix(object);
   scratch.setFromMatrixPosition(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
   point.depth = -scratch.z;
   scratch.applyMatrix4(camera.projectionMatrix);
@@ -542,7 +550,7 @@ export class NameplateDeclutter {
         rect.bottom += state.goal.y - lift;
         entry.rank = ref?.slide?.keep
           ? PROMPT_RANK
-          : Math.max(rect.priority, bubble ? SPEAKER_RANK : rect.priority);
+          : Math.max(rect.priority, bubble || ref?.slide?.speaks ? SPEAKER_RANK : rect.priority);
         shown.push(entry);
       }
     }

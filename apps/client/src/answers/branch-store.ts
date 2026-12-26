@@ -3,7 +3,7 @@
  * the book, cooldowns and `skill_use` go on with the id of the **place** (the old skill); only what a player sees and what a button aims at
  * comes from its **form**.
  */
-import type { BranchGuide, BranchRank } from '@ronnage/content-schema';
+import type { Branch, BranchGuide, BranchRank } from '@ronnage/content-schema';
 import type { BranchStateMessage } from '@ronnage/protocol';
 import { type AnswerNow, changedPlaces, formOf } from '@ronnage/shared';
 import { Signal } from '../host/signal';
@@ -25,6 +25,8 @@ export interface AnswersView {
   state(): BranchStateMessage | null;
   /** The changed buttons in the order of their ranks: the first one is the round button at the thumb. */
   changed(): readonly BranchRank[];
+  /** The branch that counts for the buttons now, null = none. */
+  branchNow(): Branch | null;
   /** The skill the button of `place` is now; `place` itself without an answer. */
   formOf(place: string): string;
   readonly onChange: Signal<[AnswerChange]>['on'];
@@ -54,6 +56,11 @@ export class BranchStore implements AnswersView {
 
   changed(): readonly BranchRank[] {
     return changedPlaces(this.guide, this.classId, this.now());
+  }
+
+  branchNow(): Branch | null {
+    const answer = this.now()?.answer;
+    return (answer && this.guide?.classes[this.classId]?.[answer]) ?? null;
   }
 
   formOf(place: string): string {

@@ -12,6 +12,7 @@ import type {
   QuestRowKey,
   UnpaidQuestRow,
 } from '../characters/quests';
+import type { CharacterAnswer } from '../characters/types';
 
 export interface MemoryQuestDoneRow extends UnpaidQuestRow {
   xpApplied: boolean;
@@ -23,6 +24,8 @@ export interface MemoryQuestStore {
   readonly active: Map<string, Map<string, ActiveQuestRow>>;
   /** Character id → `<quest id>|<period>` → row (`character_quest_done`). */
   readonly done: Map<string, Map<string, MemoryQuestDoneRow>>;
+  /** R3: `character.answer`, written with its candle; the character repository of the same store listens. */
+  answered?: (characterId: string, answer: CharacterAnswer) => void;
 }
 
 export const createMemoryQuestStore = (): MemoryQuestStore => ({

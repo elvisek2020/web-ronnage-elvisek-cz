@@ -17,6 +17,8 @@ import { bowlHeldUntilMs, emberOf } from '../../render/figures/ember-state';
 import { PICK_IDS } from '../../render/pick-ids';
 import { EVENT_BANNER_PLACE } from '../events/public';
 import { FIGHTS } from '../fights/public';
+import { setMirrored } from '../../render/figures/mirror-state';
+import { ANSWERS } from '../answers/public';
 import { NPC_TALK, QUESTS_IN_TALK } from '../npc/public';
 import { encountersFeature } from './feature';
 
@@ -49,6 +51,9 @@ let banner: string | null;
 let now: number;
 let self: { x: number; z: number; heading: number };
 let part: ClientFeaturePart;
+let ownAnswer: 'stay' | 'go' | null;
+/** The feature, over the guide that is there now. */
+let begin: () => void;
 let heard: string[];
 let sent: string[];
 /** Whom the world was told to get ready, every time it was told. */
@@ -81,9 +86,11 @@ beforeEach(() => {
   Object.assign(me, { dead: false, fighting: false });
   vi.stubGlobal('__ENCOUNTER_GUIDE__', TEST_ENCOUNTERS);
   vi.spyOn(performance, 'now').mockImplementation(() => now);
+  ownAnswer = null;
   const services = new Map<unknown, unknown>([
     [PEOPLE, { addThingAtHand: () => () => undefined }],
     [NPC_TALK, { close: () => void (talkEnds += 1) }],
+    [ANSWERS, { state: () => ({ answer: ownAnswer, rank: 1 }), branchNow: () => null }],
     [EVENT_BANNER_PLACE, { mount: () => undefined, changed: () => undefined }],
     [
       FIGHTS,
@@ -106,7 +113,7 @@ beforeEach(() => {
       },
     ],
   ]);
-  part = encountersFeature.create({
+  const context = {
     t: (key: string) => key,
     me,
     around: { mob: (id: number) => (id === body?.id ? body : null), player: () => null },
@@ -128,9 +135,13 @@ beforeEach(() => {
       showMomentAt: (moment: string) => void heard.push(moment),
       setBeacon: (lit: boolean) => void beacon.push(lit),
     },
-  } as unknown as WorldContext);
-  part.selfReady?.();
-  part.zoneChanged?.(null as never);
+  } as unknown as WorldContext;
+  begin = () => {
+    part = encountersFeature.create(context);
+    part.selfReady?.();
+    part.zoneChanged?.(null as never);
+  };
+  begin();
   heard.length = 0;
   pass(5000);
   return () => {
@@ -312,6 +323,49 @@ describe('the guardian (R2.4)', () => {
     part.selfReady?.();
     pass(16);
     expect(expected.slice(4)).toEqual([[TEST_GUARDIAN], [TEST_GUARDIAN]]);
+  });
+
+  it('R3: a shadow at the lamp is got ready in the clothes of the character, and anew when they change', () => {
+    const lamp = { ...TEST_ENCOUNTERS[0]!, object: { ...object, model: 'old_lamp' }, lends: 'go' };
+    vi.stubGlobal('__ENCOUNTER_GUIDE__', [lamp]);
+    const like = { appearance: '', classId: 'class.warden', offhand: '', weapon: 'item.sword' };
+    setMirrored({ ...like, worn: 'a' });
+    expected = [];
+    begin();
+    pass(16);
+    pass(16);
+    expect(expected).toEqual([[TEST_GUARDIAN]]);
+    setMirrored({ ...like, worn: 'b' });
+    pass(16);
+    pass(16);
+    expect(expected.slice(1)).toEqual([[], [TEST_GUARDIAN]]);
+    setMirrored(null);
+  });
+
+  it('R3: a beaten shadow lies down with the words of what is next', () => {
+    const lamp = (id: string) => ({
+      ...{ ...TEST_ENCOUNTERS[0]!, id, object: { ...object, model: 'old_lamp' } },
+      ...{ lends: 'go', freeAfter: 'quest.trial' },
+    });
+    const own = TEST_ENCOUNTERS[0]!.id;
+    const words = () => heard.filter((what) => what.startsWith('ui.lamp.fight.won'));
+    const wins = () => {
+      begin();
+      say({ preludeMs: 4000 });
+      say({ result: 'won' });
+      pass(4000);
+      return words().at(-1);
+    };
+    vi.stubGlobal('__ENCOUNTER_GUIDE__', [lamp(own)]);
+    expect(wins()).toBe('ui.lamp.fight.won');
+    active.clear();
+    expect(wins()).toBe('ui.lamp.fight.won_both');
+    // Tried again between the answer and the end of the quest: nobody is told to answer twice.
+    ownAnswer = 'go';
+    expect(wins()).toBe('ui.lamp.fight.won_again');
+    ownAnswer = null;
+    done.add('quest.trial');
+    expect(wins()).toBe('ui.lamp.fight.won_again');
   });
 
   it('rises where he comes into sight, also a moment later, and only once', () => {

@@ -57,7 +57,7 @@
   buttons: E ui.hud_menu.tooltip(ui.basics.attack,E) ui.action_bar.attack_no_target V ui.hud_menu.tooltip(ui.basics.sit,V) ui.character_window.menu_label C 2/40 ui.hud_menu.tooltip(ui.character_window.menu_label,C, I) ui.hud_menu.skills K ui.hud_menu.tooltip(ui.hud_menu.skills,K) ui.hud_menu.quests J ui.hud_menu.tooltip(ui.hud_menu.quests,J) ui.hud_menu.map M ui.hud_menu.tooltip(ui.hud_menu.map,M)
   = windows: -; target: -
 > listeners and timers of the page
-  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* resize storage unhandledrejection wheel wheel*
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
   document: fullscreenchange fullscreenchange visibilitychange visibilitychange
   timers: 6, frames: 2
   listeners of the sound: 1
@@ -291,7 +291,7 @@
   reads: -
   = windows: panel ui.admin.title; target: -
 > listeners and timers of the page
-  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* pointerup* resize storage unhandledrejection wheel wheel*
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* pointerup* resize storage unhandledrejection wheel wheel* wheel*
   document: fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
   timers: 6, frames: 2
   listeners of the sound: 1

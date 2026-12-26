@@ -26,6 +26,7 @@ import {
   type ProgressMessage,
   type StatsMessage,
 } from '@ronnage/protocol';
+import { ownBranchKey } from '../../answers/branch-name';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { isTouchMode } from '../../input/touch-mode';
 import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
@@ -481,9 +482,11 @@ export function createCharacterWindow(options: CharacterWindowOptions): Characte
     if (!state.open) return;
     const busy = net.busy;
     const viewer = options.viewer();
+    const branch = ownBranchKey(); // R3
+    const className = t(`${options.classId}.name`);
     summary.textContent = t('ui.character_window.summary', {
       name: options.characterName,
-      className: t(`${options.classId}.name`),
+      className: branch ? t('ui.branch.of_class', { className, name: t(branch) }) : className,
       level: viewer.level ?? 1,
     });
     bag.resize(Math.max(model.bagSlots, catalog?.bagSlots ?? 0));

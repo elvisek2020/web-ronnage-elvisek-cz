@@ -15,6 +15,9 @@ start:
         },
       node: quiet_night_after,
     }
+  # R3.2: one line for each answer given at the old lamp; what burns right now goes first.
+  - { when: { answer: stay }, node: stays }
+  - { when: { answer: go }, node: goes }
   # R2.4: after chapter 7.
   - { when: { quest_done: quest.last_ember }, node: ember }
   # M6.1: once the story is over.
@@ -46,6 +49,8 @@ nodes:
         }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   ember: { text_key: npc_text.warden_drahomira.ember, options: *after }
+  stays: { text_key: npc_text.warden_drahomira.stays, options: *after }
+  goes: { text_key: npc_text.warden_drahomira.goes, options: *after }
   store_after: { text_key: npc_text.warden_drahomira.store, options: *after }
   quiet_night_after: { text_key: npc_text.warden_drahomira.quiet_night, options: *after }
   watch_after: { text_key: npc_text.warden_drahomira.a_watch_after, options: *after }

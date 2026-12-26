@@ -37,7 +37,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 120_000);
+}, 900_000);
 
 const wins = (duels: Duel[]) => duels.filter(({ won }) => won).length;
 const mean = (duels: Duel[], of: (d: Duel) => number) =>

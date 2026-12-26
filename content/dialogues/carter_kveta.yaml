@@ -4,6 +4,8 @@ id: dialogue.carter_kveta
 start:
   - { when: { first_visit: true }, node: first }
   - { when: { at_stop: road }, node: road }
+  # R3.2: everybody whose second shadow does something.
+  - { when: { quest_done: quest.two_shadows }, node: shadows }
   - { when: { quest_done: quest.ninth_voice }, node: after }
   - { node: again }
 nodes:
@@ -17,5 +19,6 @@ nodes:
   road: { text_key: npc_text.carter_kveta.road, options: *hub }
   again: { text_key: npc_text.carter_kveta.again, options: *hub }
   after: { text_key: npc_text.carter_kveta.after, options: *hub }
+  shadows: { text_key: npc_text.carter_kveta.shadows, options: *hub }
   wagon: { text_key: npc_text.carter_kveta.a_wagon, options: *hub }
   road_east: { text_key: npc_text.carter_kveta.a_road_east, options: *hub }

@@ -20,7 +20,8 @@
  *   (default 0 in photo mode), `hud=1` shows the debug render stats.
  * - `ui=atlas` opens the world atlas over the scene; `discover=all|none` (default all) decides
  *   which waystones/landmarks count as discovered in the atlas and the waystone glow.
- * - `figure=walk|idle|run|none` (default none) puts one character figure at (x, z) facing `look`.
+ * - `figure=walk|idle|run|sit|none` (default none) puts one character figure at (x, z) facing `look`; with
+ *   `sit` it rests on the ground, and so does its `crowd`.
  * - `worn=<head>,<chest>,<legs>,<hands>,<feet>` (M6.5) dresses the figure in five items without the
  *   prefix (`worn=guild_helm,guild_armor,guild_leggings,guild_gloves,guild_boots`); an empty place shows
  *   simple clothes, an empty head the hair. Without `worn` the figure wears the outfit of its class.
@@ -66,7 +67,8 @@ import type { PhotoSummit } from './photo-summit';
 import { PHOTO_ZONE_SIZE_M, PHOTO_VIEWS, type PhotoView } from './views';
 
 export type PhotoQuality = 'low' | 'medium' | 'high';
-export type PhotoFigure = 'walk' | 'idle' | 'run' | 'none';
+const FIGURES = ['walk', 'idle', 'run', 'sit', 'none'] as const;
+export type PhotoFigure = (typeof FIGURES)[number];
 
 /** Appearance slots with a parameter of their own (content/appearance.yaml). */
 const APPEARANCE_PARAMS = ['body', 'skin', 'hair', 'hair_color', 'beard', 'outfit_color'] as const;
@@ -263,9 +265,9 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     ui: params.get('ui') === 'atlas' || preset.ui === 'atlas' ? 'atlas' : null,
     discover: params.get('discover') === 'none' ? 'none' : 'all',
     figure:
-      figureRaw === 'walk' || figureRaw === 'idle' || figureRaw === 'run' || figureRaw === 'none'
-        ? figureRaw
-        : (preset.figure ?? (describesPerson(params) ? 'idle' : 'none')),
+      FIGURES.find((name) => name === figureRaw) ??
+      preset.figure ??
+      (describesPerson(params) ? 'idle' : 'none'),
     person: personOf(params),
     turn: num(params.get('turn'), -360, 720, 0),
     crowd: Math.round(num(params.get('crowd'), 0, MAX_CROWD, 0)),

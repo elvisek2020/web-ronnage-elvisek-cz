@@ -593,7 +593,7 @@
 > the thumb is lifted
   = windows: -; target: -
 > listeners and timers of the page
-  window: blur contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup mousedown online pagehide pageshow pointerdown pointerdown* pointerdown* pointerdown* pointerup* resize storage unhandledrejection wheel wheel*
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* pointerup* resize storage unhandledrejection wheel wheel* wheel*
   document: fullscreenchange fullscreenchange visibilitychange visibilitychange visibilitychange visibilitychange visibilitychange
   timers: 6, frames: 2
   listeners of the sound: 1

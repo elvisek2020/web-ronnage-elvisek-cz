@@ -4,8 +4,9 @@
  */
 import type { ClipRef, ItemCatalog, MobPerson, PeopleVisuals } from '@ronnage/content-schema';
 import type { RenderCatalog } from '../assets/catalog';
-import { resolveLook, type CharacterLook } from './appearance-render';
-import { piecesOf, WORN_SLOTS, wornItemsOf } from './wardrobe/pieces';
+import { equippedGearOf, resolveLook, type CharacterLook } from './appearance-render';
+import type { Mirrored } from './mirror-state';
+import { piecesOf, piecesOfWorn, WORN_SLOTS, wornItemsOf } from './wardrobe/pieces';
 
 /** The person behind a template, null = an ordinary creature. */
 export function mobPersonOf(catalog: RenderCatalog | null, templateId: string): MobPerson | null {
@@ -29,7 +30,10 @@ export const goesHow = (
 };
 
 /** Whoever strikes with spells lets something fly, everybody else swings what it holds. */
-export const fightsWithSpells = (catalog: RenderCatalog | null, person: MobPerson): boolean =>
+export const fightsWithSpells = (
+  catalog: RenderCatalog | null,
+  person: Pick<MobPerson, 'class'>,
+): boolean =>
   !!catalog &&
   Object.hasOwn(catalog.classes, person.class) &&
   catalog.classes[person.class]!.attack_anim === 'cast';
@@ -60,6 +64,30 @@ function actsOf(people: PeopleVisuals | undefined, person: MobPerson): Record<st
   }
   if (person.defeat === 'fade') put(KNEEL_ACT, people.fade?.kneel);
   return acts;
+}
+
+/**
+ * R3 (`person.mirror`): the shadow of a player: his body and his clothes, with the acts of the person of the content. Its colours are those of the
+ * shadow (`ember-body.ts`), so nothing is tinted here.
+ */
+export function mirrorLook(
+  catalog: RenderCatalog,
+  items: ItemCatalog | null,
+  person: MobPerson,
+  { appearance, classId, offhand, weapon, worn }: Mirrored,
+  color: string,
+): CharacterLook {
+  return {
+    ...resolveLook(
+      catalog,
+      classId,
+      color,
+      appearance,
+      equippedGearOf(weapon, offhand, items),
+      piecesOfWorn(worn, classId, catalog.visuals.wardrobe, items),
+    ),
+    acts: actsOf(catalog.visuals.characters.people, person),
+  };
 }
 
 /** What to draw it from. `color` = its colour in the content, for the procedural figure. */

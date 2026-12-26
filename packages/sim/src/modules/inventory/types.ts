@@ -3,7 +3,7 @@
  * build phase: writer W1 implements the bodies, the server adapter (W2) sends these commands and
  * listens to the events.
  */
-import type { EquipSlot } from '@ronnage/content-schema';
+import type { BranchAnswer, EquipSlot } from '@ronnage/content-schema';
 import type { ChestSnapshot, InventoryOp, SlotKey } from '@ronnage/shared';
 import type { EntityId } from '../../core';
 
@@ -191,6 +191,8 @@ export interface InventoryMutation {
    * go through `applyChestOps`.
    */
   chest?: ChestMutation;
+  /** R3 (reason `use`): a candle for this answer; `answers` gives it on commit. */
+  answer?: BranchAnswer;
   /**
    * What the character gains (loot, grant): for `inventory_delta.gained`. Currency uses
    * `balance.currency.id`.
@@ -248,4 +250,5 @@ export type MutationDraft = Pick<
   | 'shop'
   | 'quest'
   | 'chest'
+  | 'answer'
 >;

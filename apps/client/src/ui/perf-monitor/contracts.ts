@@ -34,6 +34,8 @@ export interface RenderStats {
   height: number;
   /** „Šetřit baterii“: no more pictures a second than this, null or absent = as many as the screen shows. */
   maxFps?: number | null;
+  /** Nothing happens, so many pictures are enough now; null or absent = the full pace. */
+  easedFps?: number | null;
 }
 
 /** Everything the panel, the copied text and the bug report show. Null = unknown now. */

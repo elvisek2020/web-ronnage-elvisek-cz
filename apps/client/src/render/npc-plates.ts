@@ -8,6 +8,7 @@ import type { NpcGuideEntry } from '@ronnage/content-schema';
 import type { Translate } from '../i18n/translator';
 import type { NpcMark } from '../npc/contracts';
 import { roleIcon } from '../ui/nav/role-icons';
+import { bubbleState } from './chat-bubbles';
 import { WorldLabel } from './label-layer';
 import { isPlateShown, type OwnedNameplateRef } from './nameplate-declutter';
 import { PlateMark } from './quest-marks';
@@ -19,14 +20,17 @@ const PLATE_CLEAR_RADIUS_M = 1;
 
 export class NpcPlate {
   readonly label: WorldLabel;
-  readonly ref: OwnedNameplateRef & { slide: { bodyM: number; keep: boolean } };
+  readonly ref: OwnedNameplateRef & { slide: { bodyM: number; keep: boolean; speaks: boolean } };
   readonly element: HTMLElement;
+  private readonly body: HTMLElement;
   private readonly head: HTMLElement;
   private readonly mark = new PlateMark(); // M6.1
   private readonly pill: HTMLElement;
   private readonly keycap: HTMLElement;
   private readonly name: HTMLElement;
   private readonly plainName: string;
+  /** What the person says now, over everything else on the plate. */
+  private words: { element: HTMLElement; bornMs: number; showS: number } | null = null;
   private prompt: string | null = null;
   private walking = false;
   private hovered = false;
@@ -65,11 +69,12 @@ export class NpcPlate {
       roleIcon(entry.role, 'npc-plate__icon'),
       words('span', '', t(entry.roleKey)),
     );
+    this.body = part('div', 'npc-plate__body', this.name, role);
     this.element = part(
       'div',
       `nameplate npc-plate npc-plate--${entry.role}`,
       this.head,
-      part('div', 'npc-plate__body', this.name, role),
+      this.body,
     );
     this.label = new WorldLabel(this.element);
     this.label.name = `npc-plate:${entry.id}`;
@@ -82,7 +87,7 @@ export class NpcPlate {
       extraLeftPx: 0,
       sizeKey: 0,
       bodyRadiusM: PLATE_CLEAR_RADIUS_M,
-      slide: { bodyM: 2, keep: false },
+      slide: { bodyM: 2, keep: false, speaks: false },
     };
   }
 
@@ -128,6 +133,41 @@ export class NpcPlate {
     this.ref.sizeKey += 1;
   }
 
+  /** Words over the plate for `showS` seconds. They are a part of it, so the layout of all plates makes room for them. */
+  say(text: string, showS: number, nowMs: number): void {
+    this.hush();
+    const element = document.createElement('div');
+    element.className = 'chat-bubble__box npc-plate__words';
+    element.textContent = text;
+    this.element.prepend(element);
+    this.words = { element, bornMs: nowMs, showS };
+    this.ref.slide.speaks = true;
+    this.ref.sizeKey += 1;
+  }
+
+  /** Every frame the plate is shown. */
+  update(nowMs: number): void {
+    if (!this.words) return;
+    const { bornMs, element, showS } = this.words;
+    const { alive, opacity } = bubbleState((nowMs - bornMs) / 1000, showS);
+    if (!alive) this.hush();
+    else if (opacity < 1) element.style.opacity = String(opacity);
+  }
+
+  /** The words go at once. */
+  hush(): void {
+    if (!this.words) return;
+    this.words.element.remove();
+    this.words = null;
+    this.ref.slide.speaks = false;
+    this.ref.sizeKey += 1;
+  }
+
+  /** It is drawn where it can be read: on the screen, neither under the HUD nor under another plate. */
+  get readable(): boolean {
+    return this.label.visible && this.element.isConnected && isPlateShown(this.element);
+  }
+
   setStill(still: boolean): void {
     this.mark.setStill(still);
   }
@@ -150,14 +190,17 @@ export class NpcPlate {
   contains(clientX: number, clientY: number): boolean {
     if (!this.label.visible || !this.element.isConnected) return false;
     if (!isPlateShown(this.element)) return false;
-    const box = this.element.getBoundingClientRect();
-    return (
-      clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom
-    );
+    // The words are no part of the button: what lies behind them can be clicked.
+    const parts = this.words ? [this.head, this.body] : [this.element];
+    return parts.some((part) => {
+      const { bottom, left, right, top } = part.getBoundingClientRect();
+      return clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
+    });
   }
 
   /** No plate stays on screen when the rendering stops. */
   hide(): void {
+    this.hush();
     this.label.visible = false;
     this.element.remove();
   }

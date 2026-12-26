@@ -21,7 +21,7 @@ import {
   type Point,
 } from './index';
 import { GROUND_INDEX } from './canvas';
-import { blockedBeforeRimHills, forChangedCells } from './solid-testing';
+import { blockedBeforeRimHills, forChangedCells, lampCells } from './solid-testing';
 import { solidCells } from './south-solid';
 
 let generated: GeneratedMap;
@@ -157,6 +157,39 @@ describe('the top of Černá Hláska', () => {
     });
     expect(near.length).toBeGreaterThan(5);
     expect(near.filter(({ gap }) => gap < reach)).toEqual([]);
+  });
+});
+
+describe('the old lamp (R3)', () => {
+  const { lamp } = WATCH_TOP;
+
+  it('is where both shadows are called, and everybody who stands at it is well inside their arena', () => {
+    const shadows = Object.values(content.encounters!).filter(({ lends }) => lends !== undefined);
+    expect(shadows).toHaveLength(2);
+    for (const { object, arena } of shadows) {
+      expect(object).toEqual({ model: 'old_lamp', at: lamp, use_radius_m: 3 });
+      // One step back is no way out (`encounters` ends the fight outside).
+      expect(metres(lamp, arena.center) + object.use_radius_m).toBeLessThan(arena.radius - 1);
+    }
+  });
+
+  it('closes its own four cells and nothing else, beside the bench that has always been there', () => {
+    const { canvas, north, watchTop } = generated;
+    const cells = lampCells(canvas, watchTop);
+    expect(cells).toHaveLength(4);
+    for (const index of cells) expect(canvas.blocked[index]).toBe(1);
+    // One walks all around it.
+    canvas.forCircle(lamp.x, lamp.z, 1.8, (index, x, z) => {
+      if (!cells.includes(index)) expect(above[index], `${x}, ${z}`).toBe(1);
+    });
+    const bench = watchTop.find(({ model }) => model === 'bench')!;
+    expect([bench.x, bench.z]).toEqual([730.2, 598.2]);
+    // The value of `NORTH_SHA256.blocked` (./north-frozen.test.ts) before the lamp, in release 20261226.1700.
+    const blocked = north.blocked.slice();
+    for (const index of cells) blocked[index] = 0;
+    expect(createHash('sha256').update(blocked).digest('hex')).toBe(
+      '394d626ad877542ff62ce4e26eaccea43a188ef85b9d6beaf46a3e8f04b77041',
+    );
   });
 });
 

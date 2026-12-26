@@ -662,6 +662,7 @@ export function createWorldScene(
         const landmarks = createLandmarks(zoneScene, heightAt, {
           uniforms,
           areas,
+          volcano: assets?.visuals.volcano,
           registerNightLight,
         });
         landmarks.setDiscovered(discovered);

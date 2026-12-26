@@ -123,10 +123,11 @@ describe('ItemSchema', () => {
       stats: undefined,
       icon: 'potion_red',
     };
-    expect(issuePaths(ItemSchema.safeParse(potion))).toEqual(['use']);
-    expect(
-      ItemSchema.safeParse({ ...potion, use: { kind: 'restore_hp', amount: 50 } }).success,
-    ).toBe(true);
+    // Without `use`: only the candle of the old lamp, content-build knows which one that is (r3.test.ts).
+    expect(ItemSchema.safeParse(potion).success).toBe(true);
+    const use = { kind: 'restore_hp', amount: 50 };
+    expect(ItemSchema.safeParse({ ...potion, use }).success).toBe(true);
+    expect(issuePaths(ItemSchema.safeParse({ ...potion, type: 'material', use }))).toEqual(['use']);
   });
 });
 

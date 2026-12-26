@@ -13,6 +13,7 @@
  */
 import type { WebGLProgramParametersWithUniforms } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
+import { NOISE_CELLS, noiseTexture } from './noise-texture';
 
 /**
  * Uniform declarations of the atmosphere contract (fragment and vertex safe). Declared with a `w`
@@ -63,20 +64,31 @@ export const ROCK_COOL_Y: readonly [number, number] = [55, 120];
 export const zoomNoiseGlsl = (at: string, i: string, f: string): string =>
   `mix(wNoise(${at} * exp2(-${i}) + 3.3), wNoise(${at} * exp2(-${i} - 1.0) + 3.3), ${f})`;
 
-/** Hash, value noise, fbm and the cloud shadow (no textures). */
-export const WORLD_NOISE_GLSL = `
-float wHash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
+/** The four corners of a cell worked out in the shader. */
+const COMPUTED_NOISE_GLSL = `
 float wNoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x),
              mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+}`;
+
+/** The same corners read from `noiseTexture()` in one tap: the filter of the card mixes them. */
+const BAKED_NOISE_GLSL = `
+uniform sampler2D wNoiseMap;
+float wNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  return textureLod(wNoiseMap, (i + 0.5 + f * f * (3.0 - 2.0 * f)) / ${NOISE_CELLS}.0, 0.0).r;
+}`;
+
+const noiseChunk = (noise: string): string => `
+float wHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}${noise}
 float wFbm(vec2 p) {
   float sum = 0.0;
   float amp = 0.5;
@@ -193,6 +205,14 @@ float wCreviceQ(vec3 p, vec3 N, float px) {
 #endif
 `;
 
+/** Hash, value noise, fbm and the cloud shadow (no textures). */
+export const WORLD_NOISE_GLSL = noiseChunk(COMPUTED_NOISE_GLSL);
+/**
+ * The same for the solid ground (near tiles, far mesh, mountain ring), which asks for noise a dozen times a point: from a small texture. Needs
+ * `bindNoise`. Water keeps the computed one, its slow waves would show the coarser steps of the filter.
+ */
+export const GROUND_NOISE_GLSL = noiseChunk(BAKED_NOISE_GLSL);
+
 /** Names of the atmosphere uniforms the world shaders read. */
 const ATMOSPHERE_UNIFORM_NAMES = [
   'uSunDirection',
@@ -215,6 +235,11 @@ export function bindAtmosphereUniforms(
   for (const name of ATMOSPHERE_UNIFORM_NAMES) {
     shader.uniforms[`w${name.slice(1)}`] = uniforms[name] as { value: unknown };
   }
+}
+
+/** The texture `GROUND_NOISE_GLSL` reads. */
+export function bindNoise(shader: WebGLProgramParametersWithUniforms): void {
+  shader.uniforms.wNoiseMap = { value: noiseTexture() };
 }
 
 /** GLSL float literal. */

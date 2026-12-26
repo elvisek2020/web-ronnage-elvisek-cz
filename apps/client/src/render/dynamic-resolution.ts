@@ -115,6 +115,14 @@ export class DynamicResolution {
     this.calm = 0;
   }
 
+  /** Nothing is measured now (`framesEased`); the size stays, and the next window begins afterwards. */
+  hold(): void {
+    this.elapsed = 0;
+    this.frames = 0;
+    this.stalled = false;
+    this.before = null;
+  }
+
   /** One frame of `dtS` seconds; returns the new scale when it changed, otherwise null. */
   push(dtS: number): number | null {
     if (!(dtS > 0)) return null;

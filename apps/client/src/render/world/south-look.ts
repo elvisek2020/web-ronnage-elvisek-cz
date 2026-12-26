@@ -11,6 +11,8 @@ import { glslFloat as f } from './shader-chunks';
 /** The coast begins at the old southern edge; the camera gate opens over these metres (z). */
 const CAMERA_Z: readonly [number, number] = [1012, 1050];
 const POINT_Z: readonly [number, number] = [1014, 1034];
+/** North of it (z, m) `southAt` is 0. */
+export const SOUTH_FROM_Z = POINT_Z[0];
 
 /** 0–1: how far the camera stands in the coast (fragment and vertex shaders). */
 export const SOUTH_CAMERA = `smoothstep(${f(CAMERA_Z[0])}, ${f(CAMERA_Z[1])}, cameraPosition.z)`;

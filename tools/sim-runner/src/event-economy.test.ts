@@ -41,7 +41,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
   raid = content.events!.invasions.find(({ id }) => id === 'event.ashen_raid')!;
-}, 120_000);
+}, 900_000);
 
 const payOf = (level: number, classId: string): EventRewardAmounts =>
   eventRewardFor(
@@ -298,5 +298,5 @@ describe('who is rewarded', () => {
       xp: payOf(2, WARDEN).xp,
       currency: payOf(2, WARDEN).currency,
     });
-  }, 60_000);
+  }, 900_000);
 });

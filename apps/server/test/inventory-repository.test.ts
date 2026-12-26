@@ -27,6 +27,7 @@ describeInventoryRepository('memory InventoryRepository', () => {
     ledgerOf: (characterId) =>
       Promise.resolve(repo.ledger.filter((row) => row.characterId === characterId)),
     isClaimed: (lootKey) => Promise.resolve(repo.lootKeys.has(lootKey)),
+    answerOf: () => Promise.resolve(null),
   });
 });
 

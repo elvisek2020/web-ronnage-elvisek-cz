@@ -92,6 +92,9 @@ describe('QUALITY_PROFILES', () => {
         weatherEffects: false,
         nightLightPool: 0,
         maxFps: null,
+        calmAfterS: 3,
+        calmFps: 30,
+        coveredFps: 30,
       },
       medium: {
         pixelRatioCap: 1,
@@ -130,6 +133,9 @@ describe('QUALITY_PROFILES', () => {
         weatherEffects: true,
         nightLightPool: 4,
         maxFps: null,
+        calmAfterS: 3,
+        calmFps: 30,
+        coveredFps: 30,
       },
       high: DEFAULT_RENDER_QUALITY,
     });
@@ -263,7 +269,7 @@ describe('renderQualityOf („Šetřit baterii“)', () => {
     for (const quality of QUALITY_PRESETS) {
       expect(renderQualityOf({ quality, saveBattery: true })).toEqual({
         ...qualityProfile(quality),
-        ...{ maxFps: SAVING_FPS, pixelRatioCap: 1, cloudShadows: false },
+        ...{ maxFps: SAVING_FPS, calmFps: 15, pixelRatioCap: 1, cloudShadows: false },
       });
     }
   });

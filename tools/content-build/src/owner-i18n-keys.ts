@@ -23,6 +23,7 @@ export const OWNER_I18N_KEYS = [
   'ui.saving.setting',
   'ui.saving.setting_hint',
   'ui.saving.monitor',
+  'ui.saving.eased',
   'ui.monitor.setting',
   'ui.monitor.setting_hint',
   'ui.monitor.title',

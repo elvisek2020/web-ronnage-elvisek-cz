@@ -31,6 +31,7 @@ Neřeší skupiny a dělení XP, utrácení SP ani škálování mobů s úrovn�
 | `progressionModule`, `PROGRESSION_MODULE_ID` | Definice modulu pro `modules/registry.ts`.                                                    |
 | `Level`, `Experience`, `StatSheet`           | Komponenty (viz níže); server je čte pro projekci a ukládání.                                 |
 | `grantXp(ctx, entity, xp, sp, source)`       | Přidá XP/SP (level-up, strop, události), vrací `{ level, xp, sp, gained }` nebo `null`.       |
+| `spendSp(ctx, entity, amount)`               | R3: utratí SP za tlačítko odpovědi (`answers`); méně jich nemá = `false` a nic se nestane.    |
 | `progressOf(world, content, entity)`         | `{ level, xp, xpToNext, sp }` nebo `undefined` (bez `Level`/`Experience`); zpráva `progress`. |
 | `statSheetOf(world, entity)`                 | `StatSheet` nebo `undefined` (základ s výstrojí, bez buffů).                                  |
 | `effectiveStatSheetOf(ctx, entity)`          | M7: `StatSheet` s buffy/debuffy (`vitals.withStatModifiers`); server z něj staví `stats`.     |

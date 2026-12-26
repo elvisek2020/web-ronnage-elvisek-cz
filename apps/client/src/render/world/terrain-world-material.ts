@@ -37,6 +37,8 @@ import {
   CROP_FURLONG_M,
   CROP_SHIFT_M,
   CROP_STRIP_M,
+  CRATER,
+  VOLCANO_LOOK,
   type CropKind,
 } from '@ronnage/shared';
 import { COAST_BEDS_GLSL, coastGroundGlsl, coastRockGlsl, type WetFall } from './coast-ground';
@@ -47,18 +49,28 @@ import {
   crackFieldGlsl,
   crackGlowGlsl,
 } from './crack-field';
-import { CRATER_PARS_GLSL, TERRAIN_CRATER, TERRAIN_CRATER_NET, craterNetGlsl } from './crater-net';
+import {
+  CRATER_PARS_GLSL,
+  TERRAIN_CRATER,
+  TERRAIN_CRATER_NET,
+  TERRAIN_VOLCANO,
+  craterNetGlsl,
+  volcanoColorGlsl,
+  volcanoGlowGlsl,
+} from './crater-net';
 import { CROP_ROW_M } from './crop-model';
 import { GROUND_COLORS } from './ground-palette';
 import {
   ATMOSPHERE_UNIFORMS_GLSL,
-  WORLD_NOISE_GLSL,
+  GROUND_NOISE_GLSL,
   bindAtmosphereUniforms,
+  bindNoise,
   codeHash,
   glslFloat as f,
   glslVec3,
   shadeLiftGlsl,
   zoomNoiseGlsl,
+  WORLD_NOISE_GLSL,
 } from './shader-chunks';
 import {
   REGION_FIELD_GLSL,
@@ -89,6 +101,8 @@ export const EMBER_GLOW = 3.4;
 /** Strength of the warm light on the floor of the cauldron, and what is left of the pale ash in its middle. */
 const CRATER_LIGHT = 0.085;
 const CRATER_CHAR = 0.3;
+/** Usual brightness of rock and ash (linear): what is lighter or darker stays so on the volcano. */
+const ROCK_LIGHT = 0.2;
 /** The painted crack of `low` (linear). */
 const LOW_CRACK: readonly [number, number, number] = [0.72, 0.14, 0.012];
 /** Colour of the glowing cracks (linear). */
@@ -197,6 +211,8 @@ export function tileFragmentCode(
   town: TownGroundMask | null = null,
   /** M6.4: the salt pans of the coast. */
   works: SaltWorks | null = null,
+  /** False = no crops anywhere on it (`tileLand`). */
+  fields = true,
 ): string {
   const angle = (MACRO_ROTATION_DEG * Math.PI) / 180;
   const cos = Math.cos(angle).toFixed(5);
@@ -338,7 +354,7 @@ export function tileFragmentCode(
     `  terrainAlbedo = mix(terrainAlbedo, ${glslVec3(...HEATH_FLECK)}, terrainHeath * terrainFleck * 0.6);`,
     '}',
   );
-  if (hasFieldShare({ textures: channels })) lines.push(FIELD_GLSL);
+  if (fields && hasFieldShare({ textures: channels })) lines.push(FIELD_GLSL);
   if (paving) lines.push(pavingColorGlsl(paving.layout));
   if (paving && town) lines.push(townGroundGlsl(town));
   if (coast) lines.push(coastGroundGlsl(paving !== null), regionGroundGlsl(works));
@@ -468,6 +484,8 @@ export function tileFragmentCode(
     '  float craterChar = (1.0 - smoothstep(uCrater.z * 0.35, uCrater.z * 1.12, craterD)) * smoothstep(0.75, 0.92, terrainN.y);',
     `  terrainAlbedo *= mix(vec3(1.0), ${glslVec3(CRATER_CHAR * 1.08, CRATER_CHAR, CRATER_CHAR * 0.95)} * (0.75 + 0.5 * wNoise(terrainWp / 2.7)), craterChar);`,
     '}',
+    volcanoColorGlsl('terrainAlbedo', 'vTerrainWorld', 'wNoise', ROCK_LIGHT),
+    'terrainSnow *= 1.0 - cone.w * step(cone.z, 75.0);',
     // M6.3: a puddle is dark, smooth and shows the sky.
     ...(paving && town
       ? [
@@ -533,7 +551,7 @@ const FIELD_GLSL = [
 
 /** Emissive ember cracks and the floor of the cauldron (after `#include <emissivemap_fragment>`). */
 const EMBER_GLSL = [
-  craterNetGlsl('vTerrainWorld.xz'),
+  volcanoGlowGlsl('totalEmissiveRadiance', 'vTerrainWorld', 'wNoise'),
   'if (uCrater.z > 0.0) {',
   '  float craterIn = 1.0 - smoothstep(uCrater.z * 0.1, uCrater.z, distance(vTerrainWorld.xz, uCrater.xy));',
   '  craterIn *= 0.6 + 0.8 * wNoise(vTerrainWorld.xz / 6.0 + 4.0);',
@@ -598,6 +616,7 @@ const LIGHTS_GLSL = [
 
 /** M4.14: the shaded side of far cliffs (`shader-chunks.ts`, shared with the mountain ring). */
 const SHADE = shadeLiftGlsl('vTerrainWorld', 'vTerrainNormal');
+const FAR_SHADE = shadeLiftGlsl('vTerrainWorld', 'farSlope');
 
 const VERTEX_HEAD = [
   `attribute vec4 ${TILE_ATTRIBUTES.splatA};`,
@@ -630,7 +649,7 @@ const FRAGMENT_HEAD = [
   'varying vec3 vTerrainWorld;',
   'varying vec3 vTerrainNormal;',
   ATMOSPHERE_UNIFORMS_GLSL,
-  WORLD_NOISE_GLSL,
+  GROUND_NOISE_GLSL,
   COAST_BEDS_GLSL,
   REGION_FIELD_GLSL,
 ].join('\n');
@@ -648,11 +667,13 @@ export interface TerrainMaterialOptions {
   readonly works?: SaltWorks | null;
   /** M6.3: hierarchy of the town ground: the baked mask and its texture. */
   readonly town?: { readonly mask: TownGroundMask; readonly texture: Texture } | null;
+  /** False = tiles without crops. */
+  readonly fields?: boolean;
 }
 
 /**
- * Near tile material (medium/high): channels with or without textures, smooth normals. One
- * material for every tile (one shader program).
+ * Near tile material (medium/high): channels with or without textures, smooth normals. One material and one shader program for all
+ * tiles of the same `TileLand`.
  */
 export function createTileMaterial(
   channels: readonly TileChannel[],
@@ -680,20 +701,21 @@ export function createTileMaterial(
     options.coast ?? null,
     options.town?.mask ?? null,
     options.works ?? null,
+    options.fields ?? true,
   );
   const key = `terrain-world:${codeHash(code)}`;
   material.customProgramCacheKey = () =>
     material.defines?.TERRAIN_LITE !== undefined ? `${key}:lite` : key;
   material.onBeforeCompile = (shader) => {
     bindAtmosphereUniforms(shader, options.uniforms);
+    bindNoise(shader);
     channels.forEach((channel, c) => {
       if (channel.texture) shader.uniforms[`uTerrainTex${c}`] = { value: channel.texture };
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_BODY}`);
-    shader.uniforms.uCrater = TERRAIN_CRATER;
-    shader.uniforms.uCraterNet = TERRAIN_CRATER_NET;
+    bindCrater(shader);
     shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
     shader.uniforms.uCracks = TERRAIN_CRACKS;
     if (options.town) shader.uniforms[TOWN_GROUND_UNIFORM] = { value: options.town.texture };
@@ -711,7 +733,7 @@ export function createTileMaterial(
       )
       .replace(
         '#include <map_fragment>',
-        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nfloat terrainDry = 0.0;\nfloat terrainFilm = 0.0;\nfloat terrainGloss = 0.0;\nfloat terrainMirror = 0.0;\nvec3 terrainBump = vec3(0.0);\n{\n${code}\n}`,
+        `float terrainSnow = 0.0;\nfloat terrainWet = 0.0;\nfloat terrainDry = 0.0;\nfloat terrainFilm = 0.0;\nfloat terrainGloss = 0.0;\nfloat terrainMirror = 0.0;\nvec3 terrainBump = vec3(0.0);\n${craterNetGlsl('vTerrainWorld.xz')}\n{\n${code}\n}`,
       )
       // Round 2: the rock bump bends the shading normal (view space).
       .replace(
@@ -752,28 +774,28 @@ export function createFlatTileMaterial(uniforms: AtmosphereUniforms): MeshLamber
   // faces from the side, so a seam between two levels of detail showed as a dashed black line.
   material.customProgramCacheKey = () => 'terrain-flat';
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uCrater = TERRAIN_CRATER;
-    shader.uniforms.uCraterNet = TERRAIN_CRATER_NET;
+    bindAtmosphereUniforms(shader, uniforms);
+    bindCrater(shader);
     shader.uniforms.uCracksBox = TERRAIN_CRACKS_BOX;
     shader.uniforms.uCracks = TERRAIN_CRACKS;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec2 vCraterAt;`,
+        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec3 vCraterAt;`,
       )
       .replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvSkirtNormal = normalMatrix * objectNormal;\nvCraterAt = position.xz;`,
+        `#include <begin_vertex>\nvSkirtNormal = normalMatrix * objectNormal;\nvCraterAt = position;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec2 vCraterAt;\n${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}`,
+        `#include <common>\nvarying vec3 vSkirtNormal;\nvarying vec3 vCraterAt;\n${ATMOSPHERE_UNIFORMS_GLSL}\n${WORLD_NOISE_GLSL}\n${CRATER_PARS_GLSL}\n${CRACK_PARS_GLSL}`,
       )
       // M4.17: cracks do not glow here, so they are painted.
       .replace(
         '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>\n${craterNetGlsl('vCraterAt')}\n${crackFieldGlsl('vCraterAt')}\nfloat crackPaint = max((1.0 - smoothstep(0.34, 0.5, crackD)) * (1.0 - craterOwn), (1.0 - smoothstep(0.22, 0.36, craterNet.x)) * smoothstep(0.3, 0.6, craterNet.y));\ndiffuseColor.rgb *= 1.0 - 0.8 * crackPaint;\ntotalEmissiveRadiance += ${glslVec3(...LOW_CRACK)} * crackPaint;\nif (uCrater.z > 0.0) diffuseColor.rgb *= mix(vec3(0.52, 0.42, 0.38), vec3(1.0), smoothstep(uCrater.z * 0.3, uCrater.z * 1.1, distance(vCraterAt, uCrater.xy)));`,
+        `#include <emissivemap_fragment>\n${craterNetGlsl('vCraterAt.xz')}\n${crackFieldGlsl('vCraterAt.xz')}\nfloat crackPaint = max((1.0 - smoothstep(0.34, 0.5, crackD)) * (1.0 - craterOwn), (1.0 - smoothstep(0.22, 0.36, craterNet.x)) * smoothstep(0.3, 0.6, craterNet.y));\ndiffuseColor.rgb *= 1.0 - 0.8 * crackPaint;\ntotalEmissiveRadiance += ${glslVec3(...LOW_CRACK)} * crackPaint;\nif (uCrater.z > 0.0) diffuseColor.rgb *= mix(vec3(0.52, 0.42, 0.38), vec3(1.0), smoothstep(uCrater.z * 0.3, uCrater.z * 1.1, distance(vCraterAt.xz, uCrater.xy)));\n${volcanoColorGlsl('diffuseColor.rgb', 'vCraterAt', 'wNoise', ROCK_LIGHT)}\n${volcanoGlowGlsl('totalEmissiveRadiance', 'vCraterAt', 'wNoise')}`,
       )
       .replace(
         '#include <normal_fragment_begin>',
@@ -783,6 +805,28 @@ export function createFlatTileMaterial(uniforms: AtmosphereUniforms): MeshLamber
   };
   return material;
 }
+
+/** The floor of the crater and the volcano around it (`crater-net.ts`). */
+function bindCrater(shader: { uniforms: Record<string, unknown> }): void {
+  shader.uniforms.uCrater = TERRAIN_CRATER;
+  shader.uniforms.uCraterNet = TERRAIN_CRATER_NET;
+  Object.assign(shader.uniforms, TERRAIN_VOLCANO);
+}
+
+/**
+ * The wall of the volcano on the far mesh: light of the drawn triangle. Its crest is one sample wide, so the vertices there look
+ * up into the sky, and every tooth became a pale icicle.
+ */
+const CONE_FACETS = [
+  'vec3 farSlope = vTerrainNormal;',
+  `if ( cone.w > 0.0 && cone.z > ${f(CRATER.floorRadius + 1)} && cone.z < ${f(VOLCANO_LOOK.foot)} ) {`,
+  '  vec3 coneFacet = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );',
+  '  if ( dot( coneFacet, vViewPosition ) < 0.0 ) coneFacet = - coneFacet;',
+  '  normal = normalize( mix( normal, coneFacet, 0.9 ) );',
+  '  farSlope = normalize( cross( dFdx( vTerrainWorld ), dFdy( vTerrainWorld ) ) );',
+  '  farSlope = mix( normalize( vTerrainNormal ), vec3( farSlope.x, abs( farSlope.y ), farSlope.z ), 0.9 );',
+  '}',
+].join('\n');
 
 /** Tile mask of the far mesh: one byte per near tile, 255 = built (the far mesh is cut there). */
 export interface TileMask {
@@ -839,6 +883,8 @@ export function createFarMaterial(
   material.customProgramCacheKey = () => (shaded ? 'terrain-far:shaded' : 'terrain-far:flat');
   material.onBeforeCompile = (shader) => {
     bindAtmosphereUniforms(shader, options.uniforms);
+    bindNoise(shader);
+    bindCrater(shader);
     shader.uniforms.uTileMask = { value: mask.texture };
     shader.uniforms.uTileGrid = { value: [mask.cols, mask.rows] };
     shader.vertexShader = shader.vertexShader
@@ -872,9 +918,10 @@ export function createFarMaterial(
       'varying vec3 vTerrainWorld;',
       'varying vec3 vTerrainNormal;',
       ATMOSPHERE_UNIFORMS_GLSL,
-      WORLD_NOISE_GLSL,
+      GROUND_NOISE_GLSL,
       COAST_BEDS_GLSL,
       REGION_FIELD_GLSL,
+      CRATER_PARS_GLSL,
     ].join('\n');
     const cut = [
       `vec2 farTile = floor(vTerrainWorld.xz / ${f(TERRAIN_TILE_M)});`,
@@ -904,13 +951,23 @@ export function createFarMaterial(
           `float farSnowLine = ${f(SNOW_LINE_M)} + (farNoise - 0.5) * 14.0;`,
           'float farSnow = max(vMisc.x * smoothstep(0.4, 0.65, farN.y), smoothstep(farSnowLine - 4.0, farSnowLine + 6.0, vTerrainWorld.y) * smoothstep(0.5, 0.8, farN.y + 0.08));',
           `diffuseColor.rgb = mix(diffuseColor.rgb, ${glslVec3(SNOW_COLOR.r, SNOW_COLOR.g, SNOW_COLOR.b)}, farSnow);`,
+          craterNetGlsl('vTerrainWorld.xz'),
+          volcanoColorGlsl('diffuseColor.rgb', 'vTerrainWorld', 'wNoise', ROCK_LIGHT),
           'diffuseColor.rgb *= mix(1.0, 0.6, clamp(max(vMisc.z * 0.5, wWetness * (1.0 - farSnow)), 0.0, 1.0));',
         ].join('\n')
-      : '#include <color_fragment>';
+      : [
+          '#include <color_fragment>',
+          craterNetGlsl('vTerrainWorld.xz'),
+          volcanoColorGlsl('diffuseColor.rgb', 'vTerrainWorld', 'wNoise', ROCK_LIGHT),
+        ].join('\n');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${fragmentHead}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut}`)
-      .replace('#include <color_fragment>', shading);
+      .replace('#include <color_fragment>', shading)
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>\n${CONE_FACETS}`,
+      );
     if (shaded) {
       shader.fragmentShader = shader.fragmentShader
         .replace(
@@ -918,16 +975,21 @@ export function createFarMaterial(
           [
             '#include <emissivemap_fragment>',
             `totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * vMisc.y * ${f(EMBER_GLOW * 0.35)};`,
+            volcanoGlowGlsl('totalEmissiveRadiance', 'vTerrainWorld', 'wNoise'),
           ].join('\n'),
         )
         .replace(
           '#include <lights_fragment_end>',
-          `#include <lights_fragment_end>\n${SHADE.ambient}`,
+          `#include <lights_fragment_end>\n${FAR_SHADE.ambient}`,
         )
-        .replace('#include <fog_fragment>', SHADE.fog);
+        .replace('#include <fog_fragment>', FAR_SHADE.fog);
       // M6.3: from the coast distant ridges fade into the sky behind them, like the mountain ring.
       fadeIntoSky(shader, options.uniforms);
     } else {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\n${volcanoGlowGlsl('totalEmissiveRadiance', 'vTerrainWorld', 'wNoise')}`,
+      );
       darkenPlainGreen(shader, options.uniforms);
     }
   };

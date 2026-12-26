@@ -33,6 +33,8 @@ export interface SkillBookOptions {
   drag: DragLayer;
   /** The close button. */
   close: () => void;
+  /** R3: stands over the lists and looks after itself (the own answer). */
+  head?: HTMLElement;
 }
 
 export interface SkillBook {
@@ -74,6 +76,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
       closeButton,
     ),
     el('p', { className: 'skill-book__hint', text: t('ui.skills.book_hint') }),
+    options.head ?? null,
     list,
   );
   element.hidden = true;

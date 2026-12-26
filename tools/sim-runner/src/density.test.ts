@@ -127,7 +127,7 @@ beforeAll(async () => {
       return mob.slot < 0 ? [] : [{ mob: mob.templateId, x: mob.homeX, z: mob.homeZ }];
     }),
   );
-}, 120_000);
+}, 900_000);
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 

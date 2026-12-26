@@ -22,6 +22,7 @@ import {
   AutoAttack,
   bagCountOf,
   castingOf,
+  ANSWERS_COMMANDS,
   COMBAT_COMMANDS,
   Dead,
   ENCOUNTERS_COMMANDS,
@@ -68,6 +69,8 @@ export interface QuestPlayer {
   seq: number;
   /** The last walk it asked for, and from where. */
   asked?: { to: { x: number; z: number }; from: { x: number; z: number }; atMs: number };
+  /** The last person it called from too far, and from where. */
+  called?: { npcId: string; x: number; z: number };
 }
 
 /** What the player knows about the world (the client has the same from its catalogs). */
@@ -326,8 +329,14 @@ export function playStep(
     if (npcSessionOf(world, entity)?.npcId === npcId) return true;
     const npc = placeOf(world, map.zone, npcId);
     if (!npc || world.has(entity, NpcApproach) || isInCombat(sim, entity)) return false;
-    if (gap(own, npc) > APPROACH_M) walkTo(npc);
-    else send(NPC_COMMANDS.interact, { npcId, seq: ++player.seq });
+    // Still where it called from: a wall stands between them, and the way round is longer than the last metres the server walks.
+    const { called } = player;
+    const isWalled = called?.npcId === npcId && gap(called, own) === 0;
+    if (gap(own, npc) > APPROACH_M || (map.everything && isWalled)) walkTo(npc);
+    else {
+      player.called = { npcId, x: own.x, z: own.z };
+      send(NPC_COMMANDS.interact, { npcId, seq: ++player.seq });
+    }
     return false;
   };
   /** Hunts the nearest living mob of the templates; while all are dead it waits where they live. */
@@ -396,6 +405,15 @@ export function playStep(
         const { at, use_radius_m: radius } = encounter.object;
         if (gap(own, at) > radius * WELL_WITHIN) walkTo(at);
         else if (!isInCombat(sim, entity)) send(ENCOUNTERS_COMMANDS.start, { id: encounter.id });
+        return;
+      }
+      case 'answer': {
+        // R3: the lamp both shadows come from. The two classes of the walk-through give one answer each.
+        const lamp = Object.values(content.encounters ?? {}).find(({ lends }) => lends)?.object;
+        if (!lamp) return;
+        if (gap(own, lamp.at) > lamp.use_radius_m * WELL_WITHIN) return walkTo(lamp.at);
+        const answer = player.classId === 'class.warden' ? 'stay' : 'go';
+        if (!isInCombat(sim, entity)) send(ANSWERS_COMMANDS.choose, { answer });
         return;
       }
       case 'kill':

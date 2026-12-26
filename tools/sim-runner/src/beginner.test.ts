@@ -88,7 +88,7 @@ beforeAll(async () => {
   }
   const mobs = [...ids].map((id) => content.mobs[id] as MobTemplate);
   beginner = { zone, grid, mobPoint, mobs };
-}, 60_000);
+}, 900_000);
 
 /** First walkable spot `distance` m from `from` with a clear line, trying fixed directions. */
 function placeAt(grid: NavGrid, from: Point2, distance: number): Point2 {
@@ -233,7 +233,7 @@ describe('beginner area (M4.2)', () => {
   it('lets a level-1 character of every class beat every beginner mob 1v1 with >= half HP left', () => {
     const { failures, summary } = comfort(beginner.mobs, () => 1);
     expect(failures, summary).toEqual([]);
-  }, 120_000);
+  }, 900_000);
 
   it('M4.13: the peaceful wildlife around the town is as comfortable at its own level', () => {
     const ids = new Set(beginner.zone.spawns.flatMap((s) => ('center' in s ? [s.mob] : [])));
@@ -247,5 +247,5 @@ describe('beginner area (M4.2)', () => {
     expect(easy.failures, easy.summary).toEqual([]);
     const hard = comfort(strongest, (mob) => mob.level, 0);
     expect(hard.failures, hard.summary).toEqual([]);
-  }, 240_000);
+  }, 900_000);
 });

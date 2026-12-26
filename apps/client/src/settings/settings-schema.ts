@@ -195,6 +195,11 @@ export const InterfaceSettingsSchema = z.strictObject({
    * follows the account in the section `view`.
    */
   hideHead: z.boolean(),
+  /**
+   * People say something, heard and read, when the character walks past (`features/passing`). Its switch stands in „Zvuk“. Added inside v8
+   * like `showStatus`; follows the account in the section `view`.
+   */
+  passingWords: z.boolean(),
 });
 export type InterfaceSettings = z.output<typeof InterfaceSettingsSchema>;
 
@@ -241,5 +246,6 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     showMapBots: true,
     showStatus: true,
     hideHead: false,
+    passingWords: true,
   },
 };

@@ -22,6 +22,7 @@ import {
   Shape,
   type BufferGeometry,
 } from 'three';
+import { standStill } from './scene-matrices';
 
 /** Props closer than this (m) on both axes stand on the same pole. */
 export const SAME_POLE_EPS_M = 0.01;
@@ -277,6 +278,7 @@ export function buildSignposts(
         }
         root.add(arm);
       }
+      standStill(root);
       group.add(root);
       posts.push(root);
     }

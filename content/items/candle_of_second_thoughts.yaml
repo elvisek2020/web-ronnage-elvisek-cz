@@ -1,0 +1,12 @@
+# R3.2 (docs/milestones/R3.md §5): the price of another answer at the old lamp (`question.candle` of content/branches.yaml), about seven
+# minutes of hunting. The first one comes with the quest, the others are sold by Oldřich, a minute from the lamp.
+id: item.candle_of_second_thoughts
+name_key: item.candle_of_second_thoughts.name
+description_key: item.candle_of_second_thoughts.desc
+# No `use`: only the lamp takes it. A consumable all the same, or a trader would list it as junk and pay the whole price; `rare`, or it would go
+# for a quarter with the old draughts in one pick of the sale list.
+type: consumable
+rarity: rare
+icon: gem
+price: 1500
+stackable: true

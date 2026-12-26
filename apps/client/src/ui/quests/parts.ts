@@ -185,13 +185,14 @@ export function painted(name: string, className: string): HTMLElement | null {
 
 /** What each chapter of the story was about; a new chapter without a picture has the leaf alone. */
 const CHAPTER_EMBLEMS: Readonly<Record<string, string>> = {
-  runes: 'rune',
-  nine_stones: 'map',
-  voice_over_water: 'bell',
-  keeper_who_left: 'journal',
-  ring_and_arch: 'key',
-  ninth_voice: 'lantern',
-  who_fed_the_fire: 'letter',
+  runes: 'ui_rune',
+  nine_stones: 'ui_map',
+  voice_over_water: 'ui_bell',
+  keeper_who_left: 'ui_journal',
+  ring_and_arch: 'ui_key',
+  ninth_voice: 'ui_lantern',
+  who_fed_the_fire: 'ui_letter',
+  when_it_gets_dark: 'item_candle_of_second_thoughts',
 };
 /** Painted emblem of a chapter in a bronze ring, sealed with the green leaf. */
 export function chapterEmblem(chapterId: string): HTMLElement {
@@ -200,7 +201,7 @@ export function chapterEmblem(chapterId: string): HTMLElement {
     'span',
     'jr-emblem',
     { 'aria-hidden': true },
-    name !== undefined && painted(`ui_${name}`, ''),
+    name !== undefined && painted(name, ''),
     questMark('done', true),
   );
 }

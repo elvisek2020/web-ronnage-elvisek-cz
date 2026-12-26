@@ -4,6 +4,7 @@ import type { CommandResult, EntityId, SimEvents } from '../../core';
 import { contextOf, runTicks, TEST_KEEPER_ID, testFormOf, withTestBranches } from '../../testing';
 import { eventsOf } from '../../testing/inventory-fixture';
 import { questWorld, type QuestWorld } from '../../testing/quest-world';
+import { ANSWERS_COMMANDS } from '../answers';
 import { dialogueViewOf } from '../npc';
 import {
   answerNowOf,
@@ -97,10 +98,10 @@ describe('branches: the answer of a character', () => {
     expect(branchStateOf(without.sim.world, other)).toBeNull();
   });
 
-  it('nobody asks yet: to choose and to learn is refused for everybody', () => {
+  it('without a question to choose and to learn is refused for everybody', () => {
     const world = branchWorld();
     const player = world.join('char-a');
-    const { choose, learn } = BRANCHES_COMMANDS;
+    const { choose, learn } = ANSWERS_COMMANDS;
     expect(reasonOf(run(world, choose, { answer: 'stay' }, player))).toBe('unavailable');
     expect(reasonOf(run(world, learn, { rank: 2 }, player))).toBe('unavailable');
     for (const [type, payload, actor] of [

@@ -1,0 +1,76 @@
+# R3.2 (docs/milestones/R3.md §7.2, docs/world/greenhollow-world.md §10.3): chapter 8, the candle, the two shadows and what people say about an
+# answer. The loader merges this file with cs.yaml. Informal, gender-neutral. „Změna povolání“ is said nowhere: the class stays, one
+# answers a question. Nobody dies: a shadow lies down and belongs to the player. Branches and buttons: cs.answers.yaml.
+quest_chapter.when_it_gets_dark.name: 'Až se setmí'
+
+quest.two_shadows:
+  name: 'Dva stíny'
+  summary: 'Od té doby, co svítí Hláska, má všechno v noci dva stíny. Ten tvůj druhý si začal dělat, co chce.'
+  # At most 180 characters: with six goals the page of the quest shows its reward without scrolling (quest-window-fit.test.ts).
+  offer: 'Tvůj druhý stín se neotáčí s tebou. Kameny se ptají, co uděláš, až se setmí. Já nevím, já hlídám prádlo. Libuše kdysi odešla, Ignác zůstal. Zeptej se jich a zajdi ke staré lampě.'
+  progress: 'Libuše stojí u kamene na Vraních útesech, Ignác u oblouku pod Hláskou. Nahoře se postav ke staré lampě. Na každý stín si vezmi tři léčivé lektvary. Když to nevyjde, nic neztrácíš.'
+  complete: 'Slyšel to celý kraj, devět kamenů najednou. Z toho našeho spadlo prádlo. Čí bylo, to se dozvím. Stín ti zůstane, Fíka si na svůj taky zvykla. A kdyby se ti to v noci rozleželo, rozsviť v té lampě tuhle svíčku a odpověz znovu.'
+  obj:
+    c: 'Projdi obloukem na vrchol Hlásky'
+    d: 'U lampy zkus zůstat u světla'
+    e: 'U lampy zkus vyjít do tmy'
+    f: 'Odpověz u staré lampy'
+  say:
+    a: 'Já odešla. Zamkla jsem a klíč nechala v zámku, ať nikdo nemusí rozbíjet okno. Kdo vyjde do tmy, potká ji dřív, než dojde k ostatním. Záda ti nikdo nekryje a polévka je věčně studená. Šla bych znovu.'
+    b: 'Eliáš řekl: zůstanu. Stál jsem u toho s putnou. Platilo to roky. Jen si k sobě nikoho nepustil, a pak už to dříví sám neunesl. Kdo zůstane, za tím se dobře spí. Tak si k tomu ohni aspoň někoho pusť.'
+
+item.candle_of_second_thoughts:
+  name: Svíčka na rozmyšlenou
+  desc: Rozsviť ji ve staré lampě na Hlásce a odpověz znovu.
+
+# The two fights at the lamp: each is the other answer, so the shadow asks for what is missing. No recording.
+mob.shadow_goes.name: Stín, který odchází
+mob.shadow_stays.name: Stín, který zůstává
+# The banner says what is being tried, in the words of the card; who stands there says the name of the creature.
+encounter.shadow_goes:
+  name: Zkouška u světla
+  phase.shadow: Zůstanu u světla
+encounter.shadow_stays:
+  name: Zkouška ve tmě
+  phase.shadow: Vyjdu do tmy
+mob_call.shadow_goes:
+  call1: A kdo půjde?
+  call2: Jen kousek. Jen za roh.
+  call3: Ono to sem samo nedojde.
+  end: Dobře. Tak já půjdu napřed.
+mob_call.shadow_stays:
+  call1: A kdo zůstane?
+  call2: Kam pořád běžíš?
+  call3: Někdo tu musí svítit.
+  end: Dobře. Tak já počkám u světla.
+skill.shadow_step:
+  name: Krok stínu
+  desc: Stín došlápne tam, kde právě stojíš.
+skill.shadow_path:
+  name: Dlouhá cesta
+  desc: Stín se protáhne v jedné čáře přes celou plošinu. Stačí krok stranou.
+skill.shadow_arm:
+  name: Široká náruč
+  desc: Stín se rozpřáhne před sebe. Za jeho zády je klid.
+skill.shadow_night:
+  name: Tma
+  desc: Setmí se všude kromě jednoho světlého kruhu. Doběhni do něj.
+skill.shadow_call:
+  name: Blíž k lampě
+  desc: Stín se přitiskne ke světlu a sílí. Dá se přerušit, pak na chvíli klekne.
+
+# People: one line for each answer (condition `answer`, only the own one), one for everybody who finished the quest. Silent, and no recorded
+# greeting changes: these are nodes of their own.
+npc_text.guard_hynek:
+  stays: Za tebou se stojí klidně. Zkusil jsem to tady u brány a nikdo si nevšiml, že mám volno.
+  goes: Ty chodíš tmě naproti a já čekám, až přijde sama. Potkáme se uprostřed. Vezmi chleba.
+npc_text.herbalist_vesna:
+  stays: U tvého světla se dobře vaří. Konečně vidím, co do toho házím. Dvě věci jsem radši zase vyndala.
+  goes: Až tě v té tmě něco kousne, všimni si, co to bylo. Jinak ti uvařím odvar na všechno a ten ještě nikdo nedopil.
+npc_text.warden_drahomira:
+  stays: Když jsi v táboře, spí i ti, co mají hlídku. To není pochvala. To je hlášení.
+  goes: Ráno vedly od brány jen jedny stopy, a to ven. Tvoje. Příště si vezmi čaj. To je rozkaz.
+npc_text.hermit_ignac:
+  stays: Tak zůstáváš. Přisedni. Eliáš by ti neřekl ani slovo, ale posunul by se.
+  goes: Tak jdeš. Dobře. Já tu nechám svítit, ať víš, kudy zpátky.
+npc_text.carter_kveta.shadows: Fíčin druhý stín pořád stojí u jeslí. Tvůj aspoň něco dělá.

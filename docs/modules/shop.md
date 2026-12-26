@@ -81,6 +81,9 @@ komu odpovědět) událost nepřijde. `missing` = kolik zlaťáků chybí.
 
 - `content/shops/*.yaml` (`price_factor`, `stock`), `balance.shop` (`sell_factor` podle typu,
   `max_buy_qty`, `buyback_slots`, `buyback_keep_s`; `confirm_price_share` čte jen klient).
+- **Materiál se neprodává v obchodech:** kramář za něj platí plnou cenu a hromadný prodej ho bere jako haraburdí. Věc, kterou má hráč kupovat a schovat, je proto `consumable`. Jediná bez `use` je
+  svíčka na rozmyšlenou (R3, `question.candle` v `content/branches.yaml`): Oldřich ji prodává za 1 500, zpět vezme za 375 a použít ji umí jen stará lampa. Hlídá `checkBranches` v content-build.
+  Je vzácná (`rare`), aby ji rychlý výběr „Lektvary a jídlo“ v hromadném prodeji nikdy nevzal a prodej se na ni zeptal.
 - Pravidlo proti výdělku nákupem a prodejem hlídá content-build (`docs/milestones/M6.md` §4.2) a testy cen
   v `packages/shared/src/shop.test.ts`.
 

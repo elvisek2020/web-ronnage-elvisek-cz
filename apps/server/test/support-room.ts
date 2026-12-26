@@ -68,8 +68,22 @@ export class FakeCharacters implements CharacterRepository {
   readonly saves: CharacterStateUpdate[] = [];
   saveMode: SaveMode = 'ok';
   failFindOwned = false;
+  private questStore: MemoryQuestStore | null = null;
   /** M6.1: the store shared with the memory quest and inventory repositories. */
-  quests: MemoryQuestStore | null = null;
+  get quests(): MemoryQuestStore | null {
+    return this.questStore;
+  }
+  set quests(store: MemoryQuestStore | null) {
+    this.questStore = store;
+    if (!store) return;
+    // R3: a candle and its answer are one transaction.
+    store.answered = (characterId, answer) => {
+      const record = this.records.get(characterId);
+      if (!record) return;
+      const answerRank = Math.max(record.answerRank, 1);
+      this.records.set(characterId, { ...record, answer, answerRank });
+    };
+  }
   /** M4.11: soft-deleted character ids. */
   readonly deleted = new Set<string>();
 
@@ -174,6 +188,8 @@ export class FakeCharacters implements CharacterRepository {
       level,
       xp,
       sp,
+      answer: update.answered?.answer ?? record.answer,
+      answerRank: update.answered?.rank ?? record.answerRank,
       version,
       lastPlayedAt: new Date(),
     });

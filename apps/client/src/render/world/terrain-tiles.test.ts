@@ -9,6 +9,7 @@ import {
   planTerrainChannels,
   tileDistance,
   tileGeometry,
+  tileLand,
   tileStepFor,
 } from './terrain-tiles';
 
@@ -31,6 +32,36 @@ describe('terrain channels (M6.2 §10.2)', () => {
       expect(plan.channelOf[type]).toBeGreaterThanOrEqual(0);
       expect(plan.channelOf[type]).toBeLessThan(plan.textures.length);
     }
+  });
+});
+
+describe('the land of a tile', () => {
+  const plan = planTerrainChannels(null);
+  const bytes = (index = -1) => {
+    const out = new Uint8Array(16);
+    if (index >= 0) out[index] = 1;
+    return out;
+  };
+  const land = (tz: number, region = bytes(), splatB = bytes()) =>
+    tileLand({ tx: 4, tz }, { region, splatB }, plan, [{ x0: 300, z0: 1300, x1: 400, z1: 1400 }]);
+
+  it('is old where nothing of the coast can be drawn', () => {
+    expect(land(3)).toBe('old');
+    // The coast looks different from z 1014 on: this tile ends at 1024.
+    expect(land(15)).toBe('coast');
+    expect(land(14)).toBe('old');
+  });
+
+  it('is coast with the smallest share of a region or of a field', () => {
+    for (const channel of [4, 5, 6]) expect(land(3, bytes(channel))).toBe('coast');
+    expect(land(3, bytes(), bytes(7))).toBe('coast');
+    // The other weights are common channels.
+    expect(land(3, bytes(), bytes(6))).toBe('old');
+  });
+
+  it('is town where it touches the paving', () => {
+    expect(land(20)).toBe('town');
+    expect(land(19)).toBe('coast');
   });
 });
 
@@ -115,6 +146,40 @@ describe('far mesh', () => {
     expect(far.index.length).toBe(32 * 32 * 6);
     const v = 16 * 33 + 26;
     expect(far.positions[v * 3 + 1]).toBeCloseTo(heights.fieldAt(104, 64), 4);
+  });
+
+  it('draws one part finer without a crack beside the coarse rest', () => {
+    const heights = createTerrainHeights(hillsScene());
+    const [coarse, fine] = [
+      buildFarArrays(heights, 16, 2),
+      buildFarArrays(heights, 16, 1, { x: 32, z: 64, size: 32 }),
+    ];
+    expect(fine.positions.length / 3).toBe(9 * 9);
+    const [x0, z0] = [fine.positions[0], fine.positions[2]];
+    expect([x0, z0]).toEqual([32, 64]);
+    /** On the edge of the coarse mesh, linear between its vertices. */
+    const edge = (x: number, z: number) => {
+      const at = (i: number, j: number) => coarse.positions[(j * 17 + i) * 3 + 1] as number;
+      const [fx, fz] = [x / 8, z / 8];
+      const [i, j] = [Math.floor(fx), Math.floor(fz)];
+      return fx === i
+        ? at(i, j) + (at(i, Math.ceil(fz)) - at(i, j)) * (fz - j)
+        : at(i, j) + (at(i + 1, j) - at(i, j)) * (fx - i);
+    };
+    let inner = 0;
+    for (let v = 0; v < 81; v++) {
+      const [x, y, z] = [0, 1, 2].map((k) => fine.positions[v * 3 + k]) as [number, number, number];
+      if (x === 32 || x === 64 || z === 64 || z === 96) expect(y).toBeCloseTo(edge(x, z), 4);
+      else {
+        inner++;
+        expect(y).toBeCloseTo(heights.fieldAt(x, z), 4);
+      }
+      // Light runs on over the border as in one mesh.
+      const nx = fine.normals[v * 3] as number;
+      const slope = heights.fieldAt(x - 4, z) - heights.fieldAt(x + 4, z);
+      expect(Math.abs(nx - slope / Math.hypot(slope, 8))).toBeLessThan(0.12);
+    }
+    expect(inner).toBe(49);
   });
 
   it('uses a flat 16 m grid without a height field', () => {

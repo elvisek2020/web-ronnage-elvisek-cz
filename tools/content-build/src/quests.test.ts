@@ -81,12 +81,12 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4) and the left hand of the ninth voice', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3, M6.4), chapter 7 (R2.2, R2.4), the board of Ignác (R2.3), the exchange of embers (R2.4), the left hand of the ninth voice and the trial (R3)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
-    expect(main).toHaveLength(24 + 5);
-    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1);
-    expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(main).toHaveLength(24 + 5 + 1);
+    expect(content!.quests).toHaveLength(65 + 6 + 4 + 5 + 4 + 1 + 1);
+    expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(content!.boards).toHaveLength(5 + 1 + 1);
     expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5 + 4 + 2);
     expect(content!.objects).toHaveLength(22 + 2 + 2 + 5 + 4);
@@ -165,6 +165,7 @@ describe('checkQuests', () => {
   const c3 = 'quests/chapter_3.yaml';
   const c6 = 'quests/chapter_6.yaml';
   const c7 = 'quests/chapter_7.yaml';
+  const c8 = 'quests/chapter_8.yaml';
   const side = 'quests/side_1.yaml';
   const boards = 'quests/contracts.yaml';
   const objects = 'quests/objects.yaml';
@@ -327,6 +328,7 @@ describe('checkQuests', () => {
         (id, i) =>
           `${c7} quests.${i}.requires: quest.${id} does not follow from the first main quest quest.first_steps`,
       ),
+      `${c8} quests.0.requires: quest.two_shadows does not follow from the first main quest quest.first_steps`,
     ]);
 
     // Chapter 2 opens for the mage anyway through `or_level`.
@@ -341,14 +343,14 @@ describe('checkQuests', () => {
   });
 
   it('checks the chapters and that the story varies', async () => {
-    expect(await issuesAfter([c7, 'order: 7', 'order: 9'])).toEqual([
-      `${c7} chapters.0.order: chapter orders must be unique and gapless from 1: expected 7`,
+    expect(await issuesAfter([c8, 'order: 8', 'order: 9'])).toEqual([
+      `${c8} chapters.0.order: chapter orders must be unique and gapless from 1: expected 8`,
     ]);
     expect(
       await issuesAfter([
         c7,
         '- { id: who_fed_the_fire, order: 7 }',
-        '- { id: who_fed_the_fire, order: 7 }\n  - { id: runes_again, order: 8 }',
+        '- { id: who_fed_the_fire, order: 7 }\n  - { id: runes_again, order: 9 }',
       ]),
     ).toEqual([
       `${c7} chapters.1: i18n key "quest_chapter.runes_again.name" is missing in i18n/cs.yaml`,

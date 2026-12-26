@@ -1,12 +1,12 @@
 /**
  * M6.2 landmarks readable from afar (docs/milestones/M6.2.md §10.4, bible §11.2): waystone light
- * beams (turquoise once discovered), the ember beacon of the Black Watch, the glow of the Ash
- * Cauldron, and far silhouettes of the giant fir, the fortress towers, the stag statue and
+ * beams (turquoise once discovered), the ember beacon of the Black Watch, the smoke and the glow of the volcano
+ * around the Ash Cauldron (`volcano.ts`), and far silhouettes of the giant fir, the fortress towers, the stag statue and
  * the great arch, all up to `quality.landmarkViewM`. Few draw calls: one instanced mesh for every
  * beam, one silhouette mesh per landmark (only drawn beyond `SILHOUETTE_NEAR_M`), sprites for the
  * glows. The night light of the beacon registers with W4's pool.
  */
-import type { MapProp, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
+import type { MapProp, VolcanoVisuals, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
 import {
   AdditiveBlending,
   Color,
@@ -36,6 +36,7 @@ import type { AtmosphereUniforms } from '../atmosphere';
 import { propPrimitives, propSize, type HeightAt } from '../props';
 import { createCraterEmbers, type CraterEmbers } from './crater-embers';
 import { TERRAIN_CRATER, TERRAIN_CRATER_NET, bakeCraterNet } from './crater-net';
+import { createVolcano, type Volcano, type VolcanoQuality } from './volcano';
 
 /** Silhouettes are drawn only beyond this camera distance (the real prop is crisp nearer). */
 export const SILHOUETTE_NEAR_M = 220;
@@ -183,7 +184,7 @@ void main() {
 }
 `;
 
-export interface LandmarkQuality {
+export interface LandmarkQuality extends VolcanoQuality {
   readonly landmarkViewM: number;
 }
 
@@ -211,8 +212,10 @@ export interface Landmarks {
 
 export interface LandmarkOptions {
   readonly uniforms: AtmosphereUniforms;
-  /** Zone areas (world guide): `black_watch` places the beacon, `ash_cauldron` the glow. */
+  /** Zone areas (world guide): `black_watch` places the beacon, `ash_cauldron` the volcano. */
   readonly areas: readonly WorldGuideArea[];
+  /** Look of the volcano; absent = only the warm floor of the crater. */
+  readonly volcano?: VolcanoVisuals | undefined;
   /** W4's night light registration (no-op without). */
   readonly registerNightLight?: (
     x: number,
@@ -261,10 +264,8 @@ function silhouetteGeometry(prop: MapProp, index: number, y: number): BufferGeom
   return merged;
 }
 
-/** The floor of the ash cauldron (m), its halo over the rim and the camera distances where that begins. */
+/** The floor of the ash cauldron (m). */
 const CRATER_FLOOR_M = 36;
-const CRATER_HALO_Y_M = 46;
-const CRATER_HALO_FROM_M: readonly [number, number] = [130, 260];
 
 export function createLandmarks(
   scene: ZoneScene,
@@ -338,7 +339,7 @@ export function createLandmarks(
     if (remove) disposers.push(remove);
   }
 
-  // --- glows: the Black Watch beacon and the Ash Cauldron ----------------------------------------
+  // --- glows: the Black Watch beacon ------------------------------------------------------------
   const glows: Array<{
     sprite: Sprite;
     base: number;
@@ -401,13 +402,13 @@ export function createLandmarks(
     disposers.push(() => beacon?.darken?.());
   }
   let sparks: CraterEmbers | null = null;
-  let craterHalo: (typeof glows)[number] | null = null;
+  let volcano: Volcano | null = null;
   const cauldron = options.areas.find((area) => area.id === 'ash_cauldron');
   if (cauldron) {
     const x = cauldron.rect.x + cauldron.rect.width / 2;
     const z = cauldron.rect.z + cauldron.rect.depth / 2;
     const y = heightAt(x, z);
-    // M4.17: light on the floor; the halo hangs over the rim and is for those who look from afar only.
+    // M4.17: light on the floor.
     TERRAIN_CRATER.value.set(x, z, CRATER_FLOOR_M);
     const net = bakeCraterNet();
     TERRAIN_CRATER_NET.value = net;
@@ -416,10 +417,15 @@ export function createLandmarks(
       if (TERRAIN_CRATER_NET.value === net) TERRAIN_CRATER_NET.value = null;
       net.dispose();
     });
-    addGlow(x, y + CRATER_HALO_Y_M, z, 0xff7a2a, 44, 0.4, 0.08);
-    craterHalo = glows[glows.length - 1] ?? null;
-    sparks = createCraterEmbers(x, z, CRATER_FLOOR_M - 2, heightAt);
+    sparks = createCraterEmbers(x, z, CRATER_FLOOR_M - 2, heightAt, {
+      uniforms: options.uniforms,
+      ash: options.volcano?.ash ?? null,
+    });
     group.add(sparks.points);
+    if (options.volcano) {
+      volcano = createVolcano(x, y, z, options.volcano, options.uniforms);
+      group.add(volcano.mesh);
+    }
   }
 
   // --- far silhouettes ------------------------------------------------------------------------
@@ -457,6 +463,7 @@ export function createLandmarks(
     setQuality(quality) {
       landmarkViewM = quality.landmarkViewM;
       beamUniforms.uBeamFar.value = landmarkViewM;
+      volcano?.setQuality(quality);
     },
     setDiscovered(points) {
       if (!beams) return;
@@ -530,6 +537,7 @@ export function createLandmarks(
       beamUniforms.uBeamTime.value = time;
       beamUniforms.uBeamNight.value = night;
       sparks?.update(time, camera);
+      volcano?.update();
       for (const glow of glows) {
         const k =
           1 +
@@ -545,12 +553,6 @@ export function createLandmarks(
             glow.opacity * Math.min(Math.max((distance - near) / (far - near), 0), 1) ** 2;
         }
         glow.sprite.visible = distance <= landmarkViewM * 1.1;
-        if (glow === craterHalo) {
-          const [near, far] = CRATER_HALO_FROM_M;
-          const seen = Math.min(Math.max((distance - near) / (far - near), 0), 1);
-          glow.sprite.material.opacity = (0.22 + 0.2 * night) * seen;
-          if (seen === 0) glow.sprite.visible = false;
-        }
       }
       for (const entry of silhouettes) {
         const d = Math.hypot(camera.x - entry.x, camera.z - entry.z);
@@ -560,6 +562,7 @@ export function createLandmarks(
     dispose() {
       for (const remove of disposers) remove();
       sparks?.dispose();
+      volcano?.dispose();
       beams?.dispose();
       beamGeometry.dispose();
       beamMaterial.dispose();

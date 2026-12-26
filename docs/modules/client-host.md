@@ -26,11 +26,12 @@ vyřídí. **Žádnou funkci nezná jménem.**
 | `ui/escape.ts`       | celé pořadí `Esc` jako čistá funkce, okna do ní vstupují jen jako kroky (`parts`)                             |
 
 Funkce ve složkách (`features/<id>/`): `answers` (odpověď zkoušky a co je které tlačítko, [branches.md](branches.md)), `chest` (truhly, [client-chest.md](client-chest.md)), `combat` (zvuky ran, další útočník po smrti cíle, proč útok skončil sám),
+`calm` (méně snímků, když se nic neděje, [client-shell.md](client-shell.md#klid)),
 `effects` (co 3D světu řekne o ranách, účincích a úkolech, [client-effects.md](client-effects.md)), `events`, `event-chains` (ohně, značky a vzduch řetězu událostí,
 [client-events.md](client-events.md#řetěz-událostí-r23)), `fame`,
 `fights` (útoky ohlášené na zemi, štít, kdo co sesílá, [R2 §6](../milestones/R2.md)), `hazards`,
 `look` (skrytá přilba, [client-armour.md](client-armour.md)), `npc` (rozhovor a obchod), `touch` (prsty, [client-touch.md](client-touch.md)), `skills` (lišta, sesílání, účinky a kniha, [client-skills.md](client-skills.md)),
-`strikes` (jak vypadá rána: rozmach, zásah, číslo), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
+`passing` (hlášky lidí, když jdeš kolem, [client-voice.md](client-voice.md#hlášky-lidí-když-jdeš-kolem)), `strikes` (jak vypadá rána: rozmach, zásah, číslo), `travel`, `voices` (pozdravy, [client-voice.md](client-voice.md))
 a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zatím sám skládá části
 `quests`, `character` a `map`: stejný tvar `ClientFeature`, jen bez vlastní složky. Co funkce kreslí ve 3D světě, je její
 [vrstva](#vrstva-3d-světa) (`render/world-layer.ts`).
@@ -73,7 +74,7 @@ a `walkers` (lidé na cestách, [walkers.md](walkers.md)). `App.enterWorld` zat�
 3. Projdi si otázky: co zmizí při `self`, v nové místnosti, po smrti a při odchodu? Který vlastní záměr hráče to ukončí? Patří tomu `F`?
 4. Napiš scénu do záznamu klienta ([M4.20](../milestones/M4.20.md#the-trace-of-the-client)) a uprav pořadí v `features/index.test.ts`.
 
-**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: character → combat → events → npc → chest → skills → effects → quests → event-chains → fame → fights → hazards → look → map →
+**Pořadí** určuje `after`, při shodě id, a platí pro všechny háčky: calm → character → combat → events → npc → chest → skills → effects → quests → event-chains → fame → fights → hazards → look → map → passing → people → portals →
 strikes → touch → travel → voices → walkers. `strikes` je za vším, co poslouchá `combat_events`: rány se kreslí, až o nich všichni vědí. (`npc` má v `after` `combat` a `events` jen proto, aby je nová funkce za `npc` s brzkým id neprohodila.)
 `dispose` jde pozpátku. Kdo se nepodaří vytvořit, toho klient ohlásí a svět běží bez něj (v testu je to chyba); jeho tokeny pak nikdo nedodá, proto
 se na ně jádro ptá přes `find`. Co taková funkce stihla vložit do HUD nebo do 3D světa, už nikdo neuklidí: vrstvu a prvky přidávej až za tím, co může selhat.
@@ -170,6 +171,7 @@ když zpráva opravdu odešla, číslo platí a zbytek skončí. Dvoukrokové `i
   potřebuje, aby zmizela dřív, než se samo ukáže (Postava, kniha dovedností), volá před tím `makeWay(id)`.
 - Rozhovor, obchod a okno hosta (níž) jsou pro hostitele **jedno** okno (`npc`): při přechodu mezi nimi se jen znovu změří. Nový pohled uvnitř rozhovoru
   (záložky, truhla) proto nové okno nepotřebuje.
+- `windows.largeOpen` řekne, že nějaké velké okno je otevřené, ne které (`calm` podle toho ubírá snímky).
 - `windows.arrange()` běží i pětkrát za sekundu (`App.syncLabelOccluders`), protože okno se může pohnout i samo.
 - Co má v HUD zakrývat jmenovky světa, dostane atribut `data-hud-solid`; seznam v `ui/hud-occluders.ts` se už nerozšiřuje.
 - Po odchodu ze světa (`windows.leave()`) se okna ještě zavřou, ale kolem sebe už nic nemění.

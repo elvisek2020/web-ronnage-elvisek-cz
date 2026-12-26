@@ -15,6 +15,8 @@ export interface OwnCastNow {
 }
 
 export interface Answers extends AnswersView {
+  /** What the own answer has learned and the next price, for the top of the skill book; null = this build asks nobody. */
+  readonly strip: HTMLElement | null;
   /** Asked while the HUD animates; without an answer nothing is looked at. `cast` = what the character casts now. */
   moments(nowMs: number, cast?: OwnCastNow | null): AnswerMoments;
 }

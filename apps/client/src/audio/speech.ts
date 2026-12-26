@@ -9,6 +9,8 @@ export class Speech {
   private current: Clip | null = null;
   /** Raised by everything that ends a voice, so a clip still loading never starts after it. */
   private generation = 0;
+  /** The generation of a clip that is still loading and will be played. */
+  private asked = -1;
   /** Audio clock: the voice that was cut off is silent from then on. */
   private silentAtS = 0;
   private wanted: readonly string[] = [];
@@ -33,13 +35,20 @@ export class Speech {
     else this.hush();
   }
 
+  /** Somebody speaks, or is about to. */
+  get speaking(): boolean {
+    return this.current !== null || this.asked === this.generation;
+  }
+
   /** Cuts off who speaks and plays `file`; false = it was not heard. */
   async speak(file: string): Promise<boolean> {
     this.hush();
     if (!this.engine.audible('voice')) return false;
     const { generation } = this;
     const askedAt = this.now();
+    this.asked = generation;
     await this.load(file);
+    if (this.asked === generation) this.asked = -1;
     if (generation !== this.generation || this.now() - askedAt > this.rules.max_wait_ms) {
       return false;
     }

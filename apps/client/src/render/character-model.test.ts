@@ -37,8 +37,9 @@ describe('buildCharacterModel', () => {
   it('builds the world figure from primitives, feet on the ground, facing +Z', () => {
     const model = buildCharacterModel('#3366cc');
     const meshes = meshesOf(model);
+    // Crossed legs, only for somebody who sits on them, and:
     // Body, shoulders, head, nose + the hair cap (hidden without hair).
-    expect(meshes).toHaveLength(5);
+    expect(meshes).toHaveLength(6);
     expect(meshes.filter((mesh) => mesh.visible)).toHaveLength(4);
     const visible = new Box3();
     for (const mesh of meshes) if (mesh.visible) visible.expandByObject(mesh);
@@ -190,6 +191,24 @@ describe('procedural seated pose (M4.8)', () => {
     expect(top()).toBeCloseTo(standing - 0.5);
     model.setSit(0, 0);
     expect(top()).toBeCloseTo(standing);
+    model.dispose();
+  });
+
+  it('has crossed legs only while it sits on them, in front of the body and on the ground', () => {
+    const model = buildCharacterModel('#3366cc');
+    const shown = () => meshesOf(model).filter((mesh) => mesh.visible).length;
+    const standing = shown();
+    model.setSit(1, 0.6, false);
+    expect(shown()).toBe(standing);
+    model.setSit(1, 0.6, true);
+    expect(shown()).toBe(standing + 1);
+    model.root.updateMatrixWorld(true);
+    const legs = new Box3().setFromObject(meshesOf(model).at(-1)!);
+    expect(legs.max.z).toBeGreaterThan(0.45);
+    expect(legs.min.y).toBeGreaterThan(-0.05);
+    expect(legs.max.y).toBeLessThan(0.45);
+    model.setSit(0, 0, true);
+    expect(shown()).toBe(standing);
     model.dispose();
   });
 });

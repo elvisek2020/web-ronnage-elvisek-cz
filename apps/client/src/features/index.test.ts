@@ -7,6 +7,7 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
   const wired = [{ id: 'quests', after: ['npc'] }, { id: 'character' }, { id: 'map' }];
   expect(resolveFeatures([...CLIENT_FEATURES, ...wired]).map(({ id }) => id)).toEqual([
     'answers', // R3: asks nobody, before `skills`, which will ask it
+    'calm', // only sets the pace of the pictures
     'character',
     'combat',
     'events',
@@ -20,8 +21,10 @@ it('in this order the features hear everything (M4.20): a changed line is a chan
     'fame',
     'fights', // R2.1
     'hazards',
+    'lamp', // R3: behind `encounters`, whose fights it begins
     'look',
     'map',
+    'passing', // people say something to whoever walks past, once `encounters` and `events` can be asked
     'people',
     'portals', // R2.4: before `travel`, which owns the messages and asks it
     'strikes', // R2.1: draws the blows once everybody has heard of them, as the app did

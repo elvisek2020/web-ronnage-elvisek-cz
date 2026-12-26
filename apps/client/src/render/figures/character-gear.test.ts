@@ -13,7 +13,7 @@ import { mountFor, resolveLook } from './appearance-render';
 import type { AssembledCharacter } from './assembled-character';
 import { attachGear, loadGear, peekGear } from './character-gear';
 import { assembleCharacter, loadCharacterAssets } from './character-figure';
-import { SitPoseApplier, sitPoseOf } from './sit-pose';
+import { SitPoseApplier, sitRulesOf } from './sit-pose';
 import { figureRulesOf } from './figure-rules';
 import {
   hasContent,
@@ -142,7 +142,9 @@ describe.skipIf(!hasContent)('the shipped gear', () => {
         render.visuals.characters.gear['asset.willow_charm' as 'asset.staff']!,
         body,
       ).hang!;
-      const sit = new SitPoseApplier(model.object, sitPoseOf(figureRulesOf(render)));
+      const { sitting, pose } = sitRulesOf(figureRulesOf(render), 'class.rune_mage');
+      const sit = new SitPoseApplier(model.object, sitting!);
+      sit.use(pose!);
       const mixer = new AnimationMixer(model.object);
       const leaning = () => {
         model.object.updateMatrixWorld(true);

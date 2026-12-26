@@ -36,6 +36,7 @@ import {
   type AssetRegistry,
   type LoadedModel,
 } from '../assets/asset-registry';
+import type { SitPoseName } from '@ronnage/content-schema';
 import type { RenderCatalog } from '../assets/catalog';
 import {
   buildCharacterModel,
@@ -69,7 +70,14 @@ import {
 } from './outfit-tint';
 import { patchShadeFill } from './shade-fill';
 import { ReadyPoseApplier } from './ready-pose';
-import { SitPoseApplier, sitBlend, sitPoseOf } from './sit-pose';
+import {
+  type GroundSlope,
+  type SitRules,
+  SitPoseApplier,
+  eased,
+  sitBlend,
+  sitRulesOf,
+} from './sit-pose';
 import { dressCacheOf } from './wardrobe/dress-cache';
 import { dressKey } from './wardrobe/dressed-body';
 import { assembleDressed, dressedParts, isDressed } from './wardrobe/dressed-character';
@@ -353,6 +361,8 @@ export interface FigureFrame {
   readonly full: boolean;
   /** Lobby: breathing bob of the procedural figure at this time (s) instead of the walk bob. */
   readonly idleTimeS?: number;
+  /** The ground under somebody seated (model space); absent = level. */
+  readonly slope?: GroundSlope | null;
 }
 
 export class CharacterFigure {
@@ -382,6 +392,8 @@ export class CharacterFigure {
   private sitting = false;
   /** M4.8: blend weight of the seated pose (0 standing … 1 seated). */
   private sitWeight = 0;
+  private sitRules: SitRules;
+  private sitName: SitPoseName | undefined;
   private sitPose: SitPoseApplier | null = null;
   private readyPose: ReadyPoseApplier | null = null;
   /**
@@ -400,6 +412,7 @@ export class CharacterFigure {
     this.modelKey = lookModelKey(look);
     this.models = options.models;
     this.rules = figureRulesOf(options.catalog);
+    this.sitRules = sitRulesOf(this.rules, look.classId);
     this.procedural = buildCharacterModel(proceduralColorsOf(look), options.shadows ?? false);
     if (options.ember) patchEmberBody(this.procedural.materials, options.ember);
     this.proceduralFx = new EntityFx(this.procedural.body, this.procedural.materials, {
@@ -423,13 +436,13 @@ export class CharacterFigure {
 
   /** Height of the head top (m): nameplate, picking, preview framing (M4.8: lower when seated). */
   get height(): number {
-    const pose = sitPoseOf(this.rules);
+    const { dropM, pose } = this.sitRules;
     if (this.model || this.waiting) {
-      return this.rules.character_height_m - pose.drop_m * this.sitWeight;
+      return this.rules.character_height_m - (pose ? dropM * eased(this.sitWeight) : 0);
     }
     return (
       CHARACTER_MODEL_HEIGHT -
-      proceduralSitDrop(this.sitWeight, pose.drop_m, this.rules.character_height_m)
+      proceduralSitDrop(eased(this.sitWeight), dropM, this.rules.character_height_m)
     );
   }
 
@@ -513,9 +526,12 @@ export class CharacterFigure {
     return this.model?.object.getObjectByName(bone) ?? this.procedural.body;
   }
 
-  /** M4.8: seated (`PlayerSnapshot.sitting`); the pose blends in over `sit_pose.blend_s`. */
-  setSitting(sitting: boolean): void {
+  /** M4.8: seated (`PlayerSnapshot.sitting`), as its class rests or in the pose `name` (`rules.sitting`). */
+  setSitting(sitting: boolean, name?: SitPoseName): void {
     this.sitting = sitting;
+    if (!sitting || (this.sitWeight > 0 && name === this.sitName)) return;
+    this.sitName = name;
+    this.sitRules = sitRulesOf(this.rules, this.look.classId, name);
   }
 
   setDead(dead: boolean, nowMs: number): void {
@@ -529,9 +545,10 @@ export class CharacterFigure {
     if (this.outgoing && --this.outgoing.updates <= 0) this.freeOutgoing();
     if (this.waiting && (this.waitedS += dtS) >= STAND_IN_AFTER_S) this.setWaiting(false);
     // M4.8: death wins over sitting (the corpse lies where the figure stood up from).
-    const pose = sitPoseOf(this.rules);
     const wasSeated = this.sitWeight > 0;
-    this.sitWeight = sitBlend(this.sitWeight, this.sitting && !this.dead, dtS, pose.blend_s);
+    const down = this.sitting && !this.dead;
+    const { downS, upS, dropM } = this.sitRules;
+    this.sitWeight = sitBlend(this.sitWeight, down, dtS, down ? downS : upS);
     if (this.model && this.animator && this.modelFx) {
       const walked = frame.walkedM < SNAP_M ? frame.walkedM : 0;
       // Seated figures idle (the server stops them; interpolation noise must not walk them).
@@ -539,15 +556,17 @@ export class CharacterFigure {
       // A seated pose needs a fresh mixer pose every frame (the offset goes on top of it).
       const full = frame.full || wasSeated || this.sitWeight > 0;
       this.animator.update(dtS, nowMs, speed, this.dead, full);
-      this.sitPose?.apply(this.sitWeight);
+      this.applySeat(nowMs, frame.slope);
       this.readyPose?.apply();
       this.model.steady();
       this.modelFx.apply(nowMs);
       return;
     }
+    const seated = eased(this.sitWeight);
     this.procedural.setSit(
-      this.sitWeight,
-      proceduralSitDrop(this.sitWeight, pose.drop_m, this.rules.character_height_m),
+      seated,
+      proceduralSitDrop(seated, dropM, this.rules.character_height_m),
+      !this.sitRules.skirt,
     );
     if (frame.idleTimeS !== undefined) {
       this.procedural.animate(frame.idleTimeS);
@@ -560,6 +579,14 @@ export class CharacterFigure {
       this.procedural.body.position.y = bobOffset(this.bobPhase, this.bobAmount);
     }
     this.proceduralFx.apply(nowMs);
+  }
+
+  private applySeat(nowMs: number, slope: GroundSlope | null = null): void {
+    const { pose } = this.sitRules;
+    if (!this.sitPose || !pose) return;
+    if (this.sitWeight > 0) this.sitPose.use(pose);
+    // Not everybody breathes in step.
+    this.sitPose.apply(this.sitWeight, nowMs / 1000 + (this.root.id % 7), slope);
   }
 
   dispose(): void {
@@ -637,7 +664,8 @@ export class CharacterFigure {
       motion: false,
     });
     if (this.vanishing) this.modelFx.vanish(...this.vanishing);
-    this.sitPose = new SitPoseApplier(model.object, sitPoseOf(this.rules));
+    const { sitting } = this.rules;
+    this.sitPose = sitting ? new SitPoseApplier(model.object, sitting) : null;
     this.readyPose = this.readyPoseOf(model.object);
     this.modelFx.setDead(this.dead, 0, this.proceduralFx.deadSinceMs);
     this.root.add(model.object);
@@ -646,7 +674,7 @@ export class CharacterFigure {
     if (!this.castShadow) this.applyCastShadow();
     // First pose right away (no T-pose frame), seated when the figure already sits.
     this.animator.update(0, 0, 0, this.dead, true);
-    this.sitPose.apply(this.sitWeight);
+    this.applySeat(this.lastNowMs ?? 0);
     this.readyPose?.apply();
     model.steady();
     this.options.onModelChange?.();

@@ -2,7 +2,8 @@
 # changes old buttons: `place` = the skill of the class, one of its first eight, `form` = what it is with this rank. The first
 # button comes with the answer, the others for skill points (`sp`), the same for all four branches.
 level: 20
-# `question: { quest, candle }` comes with the trial (R3.2). Until then nobody can answer, only staff may lend itself a branch.
+# The trial (R3.2): where one answers, and what another answer costs. Without this line nobody is asked and only staff may lend itself a branch.
+question: { quest: quest.two_shadows, candle: item.candle_of_second_thoughts }
 classes:
   class.warden:
     stay:

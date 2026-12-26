@@ -67,7 +67,7 @@ Důvěryhodné příkazy (`actor: null`, jinak `forbidden`):
 | `use`       | doběhlé sesílání u předmětu; každý bod se počítá jednou                                                                                                                                             |
 | `event`     | R2.3 `events.rewards_planned`: oprávněná postava, která je na konci nájezdu nebo kroku řetězu ve hře (`step`, `outcome`), [events.md](events.md#řetěz-r23)                                          |
 | `encounter` | R2.4 vyhraný vlastní souboj (`content/encounters`); na nikoho se nečeká, smí ho mít i hlavní příběh. Mají ho `quest.last_ember` a zakázka `contract.kept_flame`                                     |
-| `answer`    | R3 postava dala vlastní odpověď (`branches.changed`, [branches.md](branches.md)); platí i ta z dřívějška, půjčená ne. Zatím ho nemá žádný úkol                                                      |
+| `answer`    | R3 postava dala vlastní odpověď (`branches.changed`, [branches.md](branches.md)); platí i ta z dřívějška, půjčená ne. Má ho `quest.two_shadows`                                                     |
 | `deliver`   | nikam se neukládá, čte se z batohu při odevzdání                                                                                                                                                    |
 
 Kroky jdou po sobě, cíle uvnitř kroku v libovolném pořadí. Po přijetí, po každé změně kroku a po
@@ -164,6 +164,9 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
 - **Levá ruka devátého hlasu (`ninth_voice.yaml`):** `quest.listening_hand` u Alžběty, od úrovně 19 po posledním úkolu kapitoly 6, i pro toho, kdo ji má dávno za sebou.
   Používá předměty kapitol 2, 3 a 6 (jeden předmět smí patřit víc úkolům) a tvory pustiny. Každému povolání dá jeden kus, o bod lepší než nejlepší jiný do levé ruky;
   drží to `quest-economy.test.ts`. Se strážcem na Hlásce to nic nedělá: 50 soubojů mága s oběma kusy vyhraje 98 a 98 % (uhýbá 0,8), 52 a 48 % (0,65), 4 a 2 % (0,4).
+- **Kapitola 8, zkouška (R3.2, `chapter_8.yaml`):** jediný úkol `quest.two_shadows` pro obě povolání: Alžběta → Libuše a Ignác (v libovolném pořadí) → vrchol Hlásky → oba stíny u staré
+  lampy (`encounter`, v libovolném pořadí) → vlastní odpověď (`answer`) → zpět k Alžbětě. Dává 600 zlaťáků a svíčku, žádné XP ani body dovedností. Bez vlastní odpovědi čeká;
+  půjčená (zkouška, správce) se nepočítá. Cestu od nabídky po odměnu hraje `quest-two-shadows.test.ts`, slova hlídá `two-shadows.test.ts`.
 - **Předmět úkolu v zavřené zemi (R2.4):** bod smí být zavřený jen u modelu `fire_bowl` (ohniště je samo pevné), když se vedle něj do `use_radius_m` dá stát.
 - **Tábor je na mapě jedno místo (R2.2):** dvojice téže skupiny (`pack_call.band`) do 20 m od sebe složí `questCatalogOf` do jednoho kruhu (`campsOf`). Samotná dvojice má
   metr a kompas by ukazoval na první z nich, i když postava bojuje u druhé nebo v jiném táboře.

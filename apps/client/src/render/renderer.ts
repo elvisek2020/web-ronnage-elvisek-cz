@@ -17,8 +17,9 @@ import { OCCLUDED_FPS, worldOccluded } from './world-occlusion';
 import type { CameraRig } from './camera-rig';
 import { LabelLayer } from './label-layer';
 import { applyColorPipeline, defaultEnvironment } from './lighting';
-import { isFrameDue, setFrameCap } from '../util/frame-pace';
+import { frameCap, framesEased, isFrameDue, setFrameCap } from '../util/frame-pace';
 import { drawPatiently } from './patient-shaders';
+import { skipHiddenMatrices } from './scene-matrices';
 import { smoothingFactor } from './smoothing';
 import { drawCovered } from './warm-draw';
 import { prepareTextures } from './warm-textures';
@@ -90,6 +91,7 @@ export interface RenderView {
     width: number;
     height: number;
     maxFps: number | null;
+    easedFps: number | null;
   };
   /** Turns the dynamic resolution on (default) or off (off = back to full resolution). */
   setDynamicResolution(enabled: boolean): void;
@@ -191,6 +193,7 @@ export function startRenderer(
 
   const camera = new PerspectiveCamera(45, 1, 0.5, quality.viewDistance);
   // M6.2 (ADR 0041): post-processing chain per quality; only with the day-cycle atmosphere.
+  skipHiddenMatrices(scene);
   const post = createPostPipeline(renderer, scene, camera);
   const postModeOf = (q: RenderQuality): PostMode =>
     atmosphereOf(scene)?.dynamic ? q.postProcessing : 'none';
@@ -268,6 +271,9 @@ export function startRenderer(
     } else if (covered) {
       covered = false;
       dynamic.reset();
+    } else if (framesEased()) {
+      // Fewer pictures on purpose are no slow ones.
+      dynamic.hold();
     } else if (dynamicEnabled && post.mode !== 'none' && dynamic.push(rawDtS) !== null) {
       // Dynamic resolution only where a post chain runs (medium/high in the world).
       applyPixelRatio();
@@ -414,7 +420,9 @@ export function startRenderer(
       const { width, height } = renderer.domElement;
       const { calls: drawCalls, triangles } = render;
       const { maxFps } = current;
-      return { drawCalls, triangles, textures: memory.textures, width, height, maxFps };
+      const { textures } = memory;
+      const easedFps = framesEased() ? frameCap() : null;
+      return { drawCalls, triangles, textures, width, height, maxFps, easedFps };
     },
     setDynamicResolution(enabled) {
       if (enabled === dynamicEnabled) return;

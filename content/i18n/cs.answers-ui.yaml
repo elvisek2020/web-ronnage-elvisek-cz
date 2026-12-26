@@ -6,6 +6,8 @@ ui.branch:
   go: „Vyjdu do tmy.“
   # Last line of the tooltip of a changed button.
   instead_of: 'Bez téhle odpovědi: {name}'
+  # „Strážce · Hradba“, in the window Postava and in the frame of a player.
+  of_class: '{className} · {name}'
 
 # „Správa hry“ → „Super režim“.
 ui.branch.staff:
@@ -15,3 +17,66 @@ ui.branch.staff:
   lent: 'Hraješ s odpovědí {name} ({count, plural, one {# tlačítko} few {# tlačítka} other {# tlačítek}}).'
   lend: 'Půjčit {name}: {list}'
   back: Vrátit
+
+# The old lamp and its card (`features/lamp`, `ui/lamp`).
+ui.lamp:
+  name: Stará lampa
+  question: Až se setmí, co uděláš?
+  close: Odejít od lampy
+  stay_text: Vydržíš víc a kryješ lidi kolem sebe.
+  go_text: Udeříš silněji a jdeš hned dál, ale sneseš míň.
+  try: Zkusit
+  try_again: Zkusit znovu
+  answer: Odpovědět
+  answer_other: Odpovědět jinak
+  own: Takhle zní tvoje odpověď.
+  sure: Vážně? Kameny si tvoji odpověď zapamatují.
+  sure_candle: Vážně? Svíčka v lampě dohoří.
+  yes: Ano, takhle
+  not_yet: Ještě ne
+  off_bar: 'Tohle tlačítko teď nemáš na liště: {name}.'
+  to_bar: Dát na lištu
+  more: 'Potom za body dovedností:'
+  points: '{sp, plural, one {# bod} few {# body} other {# bodů}}'
+  # Under both halves, one of three.
+  try_first: '{count, plural, one {Ještě si zkus tu druhou půlku.} few {Nejdřív si zkus obojí.} other {Nejdřív si zkus obojí.}} Na každý stín si vezmi tři léčivé lektvary. Když to nevyjde, nic neztrácíš.'
+  free: Teď odpověz. Když si to rozmyslíš, stačí svíčka na rozmyšlenou. Zkoušet můžeš i potom, kdykoli a zadarmo.
+  candles: 'Změnit odpověď stojí svíčku na rozmyšlenou. {count, plural, =0 {Nemáš žádnou, prodává je Oldřich pod Hláskou} one {Máš # svíčku} few {Máš # svíčky} other {Máš # svíček}}. Co už umíš, ti zůstane.'
+  # Said for good.
+  said_stay: 'Lampa se rozhořela. Tvůj druhý stín si lehl za tebe a zůstal.{more, select, yes { Další tlačítka si naučíš v knize dovedností.} other {}}'
+  said_go: 'Lampa se rozhořela. Tvůj druhý stín vyběhl napřed a čeká, až půjdeš.{more, select, yes { Další tlačítka si naučíš v knize dovedností.} other {}}'
+  # Why a fight does not begin (the bowl of the guardian speaks of its fire).
+  refused:
+    in_combat: Uprostřed boje se lampa neozve. Počkej, až boj utichne.
+    too_far: Postav se blíž ke staré lampě.
+    not_needed: Lampa jen tiše svítí. Teď od tebe nic nechce.
+    busy: Kolem lampy se teď pere moc stínů. Zkus to za chvilku.
+  # The banner and the end of the two fights.
+  fight:
+    rises: Stín se ti odlepuje od nohou…
+    target_lies: Lehl si ti k nohám
+    # Won: the other half is still to be tried, both are, or the trial is long over.
+    won: Stín si lehl. U staré lampy si teď zkus i tu druhou půlku.
+    won_both: Stín si lehl. Teď u staré lampy odpověz.
+    won_again: Stín si lehl. Lampa ho zavolá, kdykoli budeš chtít.
+    died: Stín tě položil a sedl si k lampě. Nic se nestalo, zkus to znovu.
+    left: Stín se vrátil k lampě. Počká na tebe.
+    time: Stín se vrátil k lampě. Zkus to znovu.
+    cancelled: Stín se vrátil k lampě. Jde hned zkusit znovu.
+    hint:
+      wall: V ploše zůstaň a včas dej Oporu
+      edge: Začni Otevřenou ránou, zlatou lištu přeruš
+      lantern: Rozsviť si Kruh světla a bojuj v něm
+      lightning: Nejdřív dvě různé runy, pak Úder blesku
+
+# The strip at the top of the skill book.
+ui.branch.learn:
+  title: '{name}: {say}'
+  learn: 'Naučit za {sp, number} bodů dovedností'
+  have: 'Máš {sp, number} bodů dovedností.'
+  missing: 'Ještě ti chybí {sp, number} bodů dovedností.'
+  keeps: Co už umíš, ti zůstane i po změně odpovědi.
+  no_more: Další až s vyšší úrovní.
+  learned: Umíš
+  next: Na řadě
+  later: Později

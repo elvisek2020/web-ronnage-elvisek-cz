@@ -31,6 +31,7 @@ import { meadowAt } from './coast-ground';
 import { cropGeometry, cropMaterial, cropStands } from './crop-model';
 import { SOUTH_TREES_Z } from './south-look';
 import { standFloor } from './stand-floor';
+import { onVolcanoWall } from './volcano-wall';
 
 /** The ground grid subset placement reads (`GroundField` of `terrain.ts`, structurally). */
 export interface CoverField {
@@ -281,7 +282,7 @@ export function coverCell(ctx: CoverContext, cx: number, cz: number): CoverCell 
         if (crop && !cropStands(x, z)) continue;
         if (gather > 1 && hash01(a, cz, salt + 7) >= coastShare(type, x, z)) continue;
         if (wood && hash01(a, cz, salt + 7) >= standShare(wood, x, z)) continue;
-        if (!coverAllowed(ctx, type, x, z)) continue;
+        if (!coverAllowed(ctx, type, x, z) || onVolcanoWall(x, z)) continue;
         if (!list) {
           list = [];
           out.set(key, list);

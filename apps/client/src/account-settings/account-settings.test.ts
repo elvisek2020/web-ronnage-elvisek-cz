@@ -717,7 +717,7 @@ describe('settings that follow the player', () => {
 
     it('M6.5: sections from before leave helmet and voices as they are here, a change sends the new format', async () => {
       const at = Date.now() - DAY;
-      const { hideHead: _hideHead, ...view } = DEFAULT_SETTINGS.interface;
+      const { hideHead: _hideHead, passingWords: _words, ...view } = DEFAULT_SETTINGS.interface;
       const { voice: _voice, ...audio } = loud(DEFAULT_SETTINGS).audio;
       const { showCompass, showMinimap, showStatus, minimapRotate, minimapZoom } = view;
       const data = { showCompass, showMinimap, showStatus, minimapRotate, minimapZoom };
@@ -734,7 +734,11 @@ describe('settings that follow the player', () => {
       });
       await later(2000);
       expect(server.saves.flat()).toEqual([
-        expect.objectContaining({ section: 'view', format: 2, data: { ...data, hideHead: true } }),
+        expect.objectContaining({
+          section: 'view',
+          format: 3,
+          data: { ...data, hideHead: true, passingWords: true },
+        }),
       ]);
     });
 

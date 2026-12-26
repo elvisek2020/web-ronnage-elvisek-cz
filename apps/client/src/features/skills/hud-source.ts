@@ -4,7 +4,7 @@ import type { ShieldView } from '../../fights/shield';
 import type { WorldContext } from '../../host/context';
 import type { Bag, QuestCasting } from '../../host/tokens';
 import { renderCatalog } from '../../render/assets/catalog';
-import { goesHow } from '../../render/figures/mob-person';
+import { goesHow, mobPersonOf } from '../../render/figures/mob-person';
 import {
   effectRowModel,
   type ActiveEffect,
@@ -121,7 +121,11 @@ export function createHudSource(
     targetGoes() {
       const id = target();
       const mob = id === null ? null : around.mob(id);
-      return mob?.dead === true ? goesHow(renderCatalog(), mob.templateId) : null;
+      if (mob?.dead !== true) return null;
+      const catalog = renderCatalog();
+      const how = goesHow(catalog, mob.templateId);
+      // R3: a shadow is no fire.
+      return how === 'fades' && mobPersonOf(catalog, mob.templateId)?.mirror ? 'lies' : how;
     },
     timers(nowMs) {
       const { calls: ready, waits } = asked(nowMs);

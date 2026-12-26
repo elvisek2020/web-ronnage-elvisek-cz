@@ -392,7 +392,8 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - ★ **Vrchol Hlásky** (R2.4, `hlaska_top`): plošina, na kterou vede jen oblouk u Ignáce. Uprostřed staré ohniště strážců, kolem dlažba, na severu věž, na západě
     lavička nad jezerem, na jihu oblouk zpět. Je z ní vidět Popelný kotel, Velký oblouk i maják na pobřeží: nejhezčí výhled ve hře, a zůstává otevřený i po příběhu.
   - **Pobořená brána** (850,600) na cestě.
-  - ★ **Popelný kotel** (900,900): kráter, okraj neprůchozí, žhavé dno s rampou **Kotelní průrva**. Po celém dně i přes
+  - ★ **Popelný kotel** (900,900): spící sopka s vylomenou stranou, stěna neprůchozí, žhavé dno s rampou **Kotelní průrva**. Černý čedič, staré lávové
+    proudy, žíly, které pomalu dýchají, a sloup kouře podle větru, vidět z celé pustiny i z Hlásky. V zadní stěně leží lávové srdce, kam nikdo nedojde. Dřímá, nevybuchuje. Po celém dně i přes
     žhavé pukliny se chodí (M4.17), zavřená je jen skalní stěna.
     Dno je vyhrazené jako aréna světového bosse M8.1. Září a je vidět z velké dálky.
 - **Tvorové:**
@@ -781,6 +782,7 @@ a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další t
 | 5   | Kruh a oblouk         | skály, mohyly  | 13–15  | klíč se naladí a oblouk ukáže, co se děje v Kotli              |
 | 6   | Devátý hlas           | pustina        | 16–19  | maják svítí, oheň usíná, zpráva se vrací domů do Lipovce       |
 | 7   | Kdo přikládal         | pustina        | 20     | stopy bot, muž u oblouku, co Popeláři pálí a kdo zůstal nahoře |
+| 8   | Až se setmí           | celý svět      | 20     | dva stíny, otázka kamenů a dvě odpovědi (10.3)                 |
 
 Kapitola 7 má pět úkolů: Stopy v popelu, Muž u kamene, Co se tam pálí (R2.2), Tři věci po Eliášovi a Poslední uhlík (R2.4). Dává zlaťáky, lektvary a velký kus výstroje,
 **žádné XP** (je pro poslední úroveň a úkoly už jsou na hranici svého podílu). Po ní zůstávají čtyři malé výměny uhlíků u Ignáce.
@@ -824,7 +826,7 @@ kde hlas zazněl: Kamenný stůl, zvon Utopené kaple a nakonec maják. Každé 
   (`progress`): kam jít, světovou stranou a podle čeho místo poznat.
 - Hráče oslovuj „ty“ a bez rodu, tedy žádný minulý čas o hráči. Mluvčí svůj rod má.
 - Světové strany a místa ověř na mapě: tvor, předmět i cíl musí být tam, kde to text tvrdí.
-- Pevná slova: Strážce, Runový mág, runa (nikdy „ohnisko“), ta sršeň, kámen „hřeje“ nebo „volá“.
+- Pevná slova: Strážce, Runový mág, runa (nikdy „ohnisko“), ta sršeň, kámen „hřeje“ nebo „volá“. Od kapitoly 8 „lampa“ (jen ta stará na Hlásce) a „druhý stín“.
 - Jména jen vlastní (ADR 0004).
 
 **Jak přidat úkol:**
@@ -859,6 +861,36 @@ od úrovně 15, a dá se zahrát sám.
 - **Tyrkysový uhlík** dávají jen Ignácovy zakázky: „Cizí oheň“ dva, „Ještě jedno poleno“ (strážce na Hlásce, R2.4) tři. Ignác je po kapitole 7 mění za výstroj posledního strážce.
   Musí to říct každé místo, kam se hráč podívá: popis věci, shrnutí obou zakázek, nabídka, cíl i nápověda výměn a Ignácova odpověď. Kdo změní počty, změní i texty (hlídá `quests.test.ts`).
 - Řádky řetězu nemají nahrávku. Kdo je v rozhovoru poprvé, slyší vždy nejdřív jméno toho člověka.
+
+### 10.3 Dva stíny: kdo zůstane a kdo jde (R3)
+
+Kapitola 8, jediný úkol „Dva stíny“ (`content/quests/chapter_8.yaml`, texty `content/i18n/cs.two-shadows.yaml`, stavba a čísla [R3](../milestones/R3.md)).
+
+- **Od té doby, co svítí Hláska, má v noci všechno dva stíny.** Řekli to už Květa („Fíka má v noci dva stíny. Zatím se snášejí.“) a Přibík („hlídám vlastní stín“). Jeden stín dělá měsíc, druhý
+  světlo Hlásky.
+- **Druhý stín hráče se přestal otáčet s ním.** Není to nepřítel ani cizí bytost: je to ta polovina odpovědi, kterou hráč ještě neřekl. Proto se s ním nebojuje na život a na smrt. Když souboj skončí,
+  řekne svou větu, lehne si a od té chvíle patří hráči.
+- **Kameny se ptají: „Až se setmí, co uděláš?“** Zná dvě odpovědi a obě jsou dobré: „Zůstanu u světla.“ a „Vyjdu do tmy.“ Žádný text neříká, která je lepší, a žádný neříká „změna povolání“:
+  Strážce je dál strážce, jen řekl, co udělá.
+
+| Odpověď           | Kdo tak žil               | Co to stálo                                                                                                 |
+| ----------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Zůstanu u světla. | **Eliáš**, řekne to Ignác | zůstal roky a nikoho si k sobě nepustil, až už to dříví sám neunesl. Kdo zůstane, ať si k ohni někoho pustí |
+| Vyjdu do tmy.     | **Libuše**                | zamkla a klíč nechala v zámku. Záda jí nikdo nekryje a polévka je věčně studená. Šla by znovu               |
+
+- **Kdo zůstane, za tím se dobře spí. Kdo jde, potká tmu dřív, než dojde k ostatním.** Obojí je pro druhé, z toho vycházejí i větve: Hradba a Lucerna kryjí lidi kolem, Břit a Blesk jdou napřed.
+- **Stará lampa** stojí na vrcholu Hlásky vedle lavičky, ze které se strážci dívali na jezero. Jen u ní vrhá stín světlo, které hráč sám zažehl. Lampa se neptá, ptají se kameny; u lampy se odpovídá.
+- **Odpověď není navždy.** Kdo si to rozmyslí, rozsvítí v lampě svíčku a odpoví znovu. Alžběta dá první, další prodává Oldřich.
+- **Mluví stín, který chybí.** Kdo zkouší zůstat, potká stín, který odchází („A kdo půjde?“), a naopak („A kdo zůstane?“). Na konci si práci rozdělí: „Dobře. Tak já půjdu napřed.“ a „Dobře. Tak já počkám u světla.“
+
+| Kdo       | Zůstanu u světla.                                                           | Vyjdu do tmy.                                      |
+| --------- | --------------------------------------------------------------------------- | -------------------------------------------------- |
+| Hynek     | Za tebou se stojí klidně. (A nikdo si nevšiml, že má volno.)                | Potkáme se uprostřed. Vezmi chleba.                |
+| Vesna     | U tvého světla se dobře vaří. Konečně vidí, co do toho hází.                | Až tě v té tmě něco kousne, všimni si, co to bylo. |
+| Drahomíra | Když jsi v táboře, spí i ti, co mají hlídku. To není pochvala, ale hlášení. | Příště si vezmi čaj. To je rozkaz.                 |
+| Ignác     | Přisedni. Eliáš by neřekl ani slovo, ale posunul by se.                     | Já tu nechám svítit, ať víš, kudy zpátky.          |
+
+Květa říká všem, kdo úkol dokončili: „Fíčin druhý stín pořád stojí u jeslí. Tvůj aspoň něco dělá.“ Nic z toho není namluvené.
 
 ## 11. Atmosféra a vykreslování (seznam wow podle dopadu)
 

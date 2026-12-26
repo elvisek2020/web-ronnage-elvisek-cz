@@ -518,11 +518,78 @@ rules:
   character_height_m: 1.8
   # M4.3.1 (§6.3): cloth tint strength where the outfit's `_TINT_MASK` is 1.
   outfit_tint_strength: 0.85
-  # M4.8 (ADR 0025): seated pose (no ground-sitting clip ships): the root drops so the hip joints
-  # (0.92 m in the idle pose) end ~0.22 m up and the seat rests on the ground; thighs point
-  # forward, knees bend a little (ankles stay just above the ground), the back leans slightly.
-  sit_pose:
-    { drop_m: 0.7, thigh_pitch_deg: 85, knee_bend_deg: 15, spine_lean_deg: -8, blend_s: 0.3 }
+  # Sitting on the ground (docs/modules/client-mouse.md): no animation set has it, so the client turns the bones. Directions are
+  # in the space of the figure: x to its left, y up, z ahead; `wrist` is measured from the knee of its side.
+  sitting:
+    down_s: 0.5
+    up_s: 0.32
+    breath_deg: 1.4
+    breath_s: 4.4
+    slope_max_deg: 24
+    # A long robe over crossed legs is a table; over the heels it falls as cloth does.
+    classes: { class.warden: cross_legged, class.rune_mage: kneeling }
+    poses:
+      cross_legged:
+        hip_m: 0.17
+        drop_m: 0.78
+        lean_deg: -4
+        back_deg: -2
+        legs:
+          thigh_l: [0.74, 0.02, 0.67]
+          calf_l: [-0.92, -0.16, 0.34]
+          foot_l: [-0.8, -0.35, -0.3]
+          thigh_r: [-0.74, 0.02, 0.67]
+          calf_r: [0.95, -0.16, 0.12]
+          foot_r: [0.8, -0.35, -0.3]
+        arms:
+          # The shield stands at the left knee, the weapon lies over the right one with its head on the ground.
+          l:
+            wrist: [-0.05, 0.12, -0.08]
+            elbow: [0.8, -0.3, -0.4]
+            fingers: [-0.45, -0.3, 0.85]
+            palm: [0, -1, -0.2]
+            held: [0.2, 0.95, -0.15]
+          r:
+            wrist: [0.05, 0.12, -0.08]
+            elbow: [-0.8, -0.3, -0.4]
+            fingers: [-0.1, -0.35, 0.9]
+            palm: [0, -1, -0.2]
+            held: [-0.5, -0.08, 0.85]
+      kneeling:
+        hip_m: 0.3
+        drop_m: 0.66
+        legs:
+          thigh_l: [0.24, -0.5, 0.83]
+          calf_l: [-0.12, -0.02, -0.99]
+          foot_l: [-0.05, -0.12, -0.99]
+          thigh_r: [-0.24, -0.5, 0.83]
+          calf_r: [0.12, -0.02, -0.99]
+          foot_r: [0.05, -0.12, -0.99]
+        arms:
+          # The staff lies across the knees under both hands.
+          l:
+            wrist: [-0.02, 0.2, -0.24]
+            elbow: [0.6, 0, -0.8]
+            fingers: [-0.1, -0.4, 0.9]
+            palm: [0, -1, -0.3]
+          r:
+            wrist: [0.02, 0.2, -0.24]
+            elbow: [-0.6, 0, -0.8]
+            fingers: [0.1, -0.4, 0.9]
+            palm: [0, -1, -0.3]
+            held: [1, 0.08, 0.05]
+      # Legs out ahead, the back a little behind (M4.8): for whoever sits on something that moves.
+      stretched:
+        hip_m: 0.22
+        drop_m: 0.7
+        lean_deg: -8
+        legs:
+          thigh_l: [0.03, -0.02, 1]
+          calf_l: [0.02, -0.22, 0.97]
+          foot_l: [0.1, 0.55, 0.83]
+          thigh_r: [-0.03, -0.02, 1]
+          calf_r: [-0.02, -0.22, 0.97]
+          foot_r: [-0.1, 0.55, 0.83]
   # M6.5: lobby and window „Postava“ only: the forearm raised, the weapon upright beside the head. Made for the grips of `gear`.
   ready_pose:
     sturdy:

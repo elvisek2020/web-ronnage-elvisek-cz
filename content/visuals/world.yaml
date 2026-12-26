@@ -140,6 +140,28 @@ props:
   fortress_tower: { variants: [asset.fortress_tower], fit: footprint }
   fortress_wall: { variants: [asset.fortress_wall], fit: stretch }
 
+# The sleeping volcano around Popelný kotel (docs/modules/client-render-world.md „Sopka“). Its shape is in the map
+# (tools/map-gen/src/volcano.ts), where old lava and veins run in packages/shared/src/volcano.ts; here is how it looks.
+# It dozes: everything that glows swells and sinks together, one breath in `breath_s`.
+volcano:
+  rock: { basalt: '#443f44', scoria: '#5a2f28', stream: '#1f1d22' }
+  vein: { color: '#ff5512', glow: 2.6 }
+  breath_s: 13
+  smoke:
+    puffs: 30
+    puffs_cheap: 15
+    height_m: 165
+    lean_m: 120
+    rise_s: 70
+    size_m: [24, 74]
+    opacity: 0.85
+    color: '#7d726f'
+    lit: '#ff6a26'
+    lit_day: 0.14
+    lit_night: 0.8
+  glow: { color: '#ff7a2a', size_m: 62, day: 0.11, night: 0.34 }
+  ash: { flakes: 260, radius_m: 170 }
+
 # M6.3 (docs/milestones/M6.3.md §7): the camera after a trip to a waystone, a respawn or an entry beside it.
 # Set once behind the travel veil; a player who turns the camera at that moment keeps the own view.
 arrivals:

@@ -3,6 +3,8 @@
  * matters now. Pure; the names come from the guide of the content, the rest from `encounter_state` and the cast of the creature.
  */
 import type { EncounterGuide } from '@ronnage/content-schema';
+import type { EncounterRejectedMessage } from '@ronnage/protocol';
+import { isLampFight } from '../answers/lamp';
 import type { OwnEncounter } from '../encounters/encounter-store';
 import { formatClock, type EventText } from './event-banner-model';
 
@@ -31,6 +33,46 @@ export const ENCOUNTER_KEYS = {
   } as Readonly<Record<string, string>>,
 } as const;
 
+/**
+ * R3: the fights at the old lamp (cs.answers-ui.yaml): it is the own second shadow, and what helps is the button of the branch that is tried. A
+ * class that is not known yet has only the name.
+ */
+export const LAMP_FIGHT_KEYS = {
+  rises: 'ui.lamp.fight.rises',
+  results: {
+    won: 'ui.lamp.fight.won',
+    died: 'ui.lamp.fight.died',
+    left: 'ui.lamp.fight.left',
+    time: 'ui.lamp.fight.time',
+    cancelled: 'ui.lamp.fight.cancelled',
+  },
+  /** `results.won` while the other half is still to be tried. */
+  wonBoth: 'ui.lamp.fight.won_both',
+  wonAgain: 'ui.lamp.fight.won_again',
+  /** The refusals that speak of a fire at the bowl. */
+  refused: {
+    in_combat: 'ui.lamp.refused.in_combat',
+    too_far: 'ui.lamp.refused.too_far',
+    not_needed: 'ui.lamp.refused.not_needed',
+    busy: 'ui.lamp.refused.busy',
+  } as Readonly<Record<string, string>>,
+  hints: {
+    'branch.wall': 'ui.lamp.fight.hint.wall',
+    'branch.edge': 'ui.lamp.fight.hint.edge',
+    'branch.lantern': 'ui.lamp.fight.hint.lantern',
+    'branch.lightning': 'ui.lamp.fight.hint.lightning',
+  } as Readonly<Record<string, string>>,
+} as const;
+
+/** Why a fight did not begin, in the words of the thing it begins at. */
+export function encounterRefusalKey(
+  guide: readonly EncounterGuide[],
+  { i18nKey, id, reason }: EncounterRejectedMessage,
+): string {
+  const isLamp = isLampFight(guide.find((one) => one.id === id));
+  return (isLamp ? LAMP_FIGHT_KEYS.refused[reason] : undefined) ?? i18nKey;
+}
+
 /** The clock stands there only in the last minute (ms): before it nobody is in a hurry. */
 export const LAST_MS = 60_000;
 
@@ -53,6 +95,8 @@ export function encounterBannerView(
   /** The creature casts something that can be broken. */
   gold: boolean,
   nowMs: number,
+  /** R3: the branch whose button counts now, null = none. */
+  branchId: string | null = null,
 ): EncounterBannerView | null {
   const encounter = own && guide.find(({ id }) => id === own.id);
   if (!own || !encounter) return null;
@@ -64,12 +108,20 @@ export function encounterBannerView(
     phase,
     phases,
   };
-  if (nowMs < fightsAtMs) return { ...base, tone: 'rises', status: { key: ENCOUNTER_KEYS.rises } };
+  const isLamp = isLampFight(encounter);
+  if (nowMs < fightsAtMs) {
+    const key = isLamp ? LAMP_FIGHT_KEYS.rises : ENCOUNTER_KEYS.rises;
+    return { ...base, tone: 'rises', status: { key } };
+  }
   if (gold) return { ...base, tone: 'break', status: { key: ENCOUNTER_KEYS.break } };
   const leftMs = endsAtMs - nowMs;
   if (leftMs <= LAST_MS) {
     const status = { key: ENCOUNTER_KEYS.timeLeft, params: { time: formatClock(leftMs) } };
     return { ...base, tone: 'time', status };
+  }
+  if (isLamp) {
+    const hint = branchId === null ? undefined : LAMP_FIGHT_KEYS.hints[branchId];
+    return { ...base, tone: 'plain', status: hint === undefined ? null : { key: hint } };
   }
   const hint = here && Object.hasOwn(ENCOUNTER_KEYS.hints, here.id) ? here.id : null;
   const key = hurried ? ENCOUNTER_KEYS.hurried : hint && ENCOUNTER_KEYS.hints[hint]!;

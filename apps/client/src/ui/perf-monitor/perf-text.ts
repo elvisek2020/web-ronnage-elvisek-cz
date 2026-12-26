@@ -62,6 +62,7 @@ export function perfLines(snapshot: PerfSnapshot, staff: boolean, t: Translate):
       ['ui.monitor.picture_value', { width: render?.width ?? 0, height: render?.height ?? 0 }],
       [`ui.settings.quality_${render?.quality ?? 'high'}`, {}],
       ...(render?.maxFps ? [['ui.saving.monitor', {}] as const] : []),
+      ...(render?.easedFps ? [['ui.saving.eased', { fps: render.easedFps }] as const] : []),
     ]),
     line('around', around !== null, () => {
       const { bots = 0, ...rest } = around ?? {};
@@ -90,7 +91,10 @@ export function perfLines(snapshot: PerfSnapshot, staff: boolean, t: Translate):
     const found = lines.find((entry) => entry.id === id);
     if (found && bad) found.bad = bad;
   };
-  mark('fps', frame !== null && whole(frame.worstFps) < BAD_WORST_FPS && 'more');
+  mark(
+    'fps',
+    frame !== null && !render?.easedFps && whole(frame.worstFps) < BAD_WORST_FPS && 'more',
+  );
   mark('ping', ping !== null && whole(ping.ms) > BAD_PING_MS && 'main');
   if (server) {
     const limit = server.budgetMs * BAD_TICK_SHARE;

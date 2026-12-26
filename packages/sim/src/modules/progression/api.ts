@@ -98,6 +98,14 @@ export function grantXp(
   return { level: advance.level, xp: advance.xp, sp: spTotal, gained: advance.gained };
 }
 
+/** R3: takes skill points for something learned; false (and none taken) when there are fewer. The owner sees it in the next `progress`. */
+export function spendSp({ world }: SimContext, entity: EntityId, amount: number): boolean {
+  const experience = world.exists(entity) ? world.get(entity, Experience) : undefined;
+  if (!experience || !(amount >= 0) || experience.sp < amount) return false;
+  world.add(entity, Experience, { ...experience, sp: experience.sp - amount });
+  return true;
+}
+
 /** Level/XP/SP of a player, undefined without `Level`/`Experience` (M4.md §5.3). */
 export function progressOf(
   world: World,

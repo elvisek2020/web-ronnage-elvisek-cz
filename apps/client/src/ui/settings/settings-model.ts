@@ -232,7 +232,7 @@ export function withBindings(settings: ClientSettings, bindings: KeyBindings): C
 
 /** One of the boolean `interface` toggles (M4.11: `showStatus`, the top-left status box). */
 export type InterfaceToggle =
-  'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate' | 'hideHead';
+  'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate' | 'hideHead' | 'passingWords';
 
 export function withInterfaceToggle(
   settings: ClientSettings,

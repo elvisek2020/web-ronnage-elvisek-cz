@@ -4,7 +4,8 @@
  */
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
-import type { Command } from '@ronnage/sim';
+import { BRANCH_REJECT_REASONS } from '@ronnage/protocol';
+import { ANSWERS_ERRORS, type Command } from '@ronnage/sim';
 import type { CharacterStateUpdate, StoredAnswer } from '../src/characters/types';
 import { ZoneAnswers } from '../src/features/answers/zone-answers';
 import { createMetrics } from '../src/metrics';
@@ -116,7 +117,10 @@ describe('who comes back', () => {
     const marks = new QuestXpMarks();
     if (left) marks.setAnswer(left);
     const room = { sim: { enqueue: (command: Command) => commands.push(command) } };
-    const answers = new ZoneAnswers(room as never, { xpMarksOf: () => marks });
+    const answers = new ZoneAnswers(room as never, {
+      xpMarksOf: () => marks,
+      saveProgress: () => undefined,
+    });
     answers.stageJoin('alfa', loaded);
     answers.spawned('alfa', 7);
     return commands.map(({ payload }) => payload);
@@ -133,4 +137,8 @@ describe('who comes back', () => {
     expect(restored(go, stay)).toEqual([{ entity: 7, ...go }]);
     expect(restored(go, null)).toEqual([{ entity: 7, ...go }]);
   });
+});
+
+it('the simulation refuses in the order and with the names of the protocol, `db_error` comes from the server', () => {
+  expect([...Object.keys(ANSWERS_ERRORS), 'db_error']).toEqual(Object.keys(BRANCH_REJECT_REASONS));
 });

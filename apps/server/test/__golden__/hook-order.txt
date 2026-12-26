@@ -12,7 +12,7 @@ release drain: world npc quests encounters
 left: bar quests shield encounters answers worn
 report: inventory events world npc quests chest encounters answers walkers
 ownerState: bar shield answers
-afterStep: inventory events world quests aims encounters
+afterStep: inventory events world quests aims encounters answers
 autosave: bar world quests
 closing maintenance: events
 closing shutdown: events

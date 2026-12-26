@@ -23,10 +23,12 @@ import {
   FLEE_ACT,
   fightsWithSpells,
   KNEEL_ACT,
+  mirrorLook,
   mobPersonLook,
   strikeActOf,
   TEAR_ACT,
 } from './mob-person';
+import { mirroredNow } from './mirror-state';
 import { Scarf, SCARF_BONE } from './scarf';
 
 /** Picking and selection radius of a person (m). */
@@ -43,6 +45,8 @@ export interface PersonMobOptions {
   readonly id?: number;
 }
 
+/** Palette of a shadow (effects.yaml). */
+const SHADE = 'second_shadow';
 /** The heat of the embers follows a new phase (1/s). */
 const HEAT_RATE = 0.8;
 /** So much of the way out of the fire he is still on his knees. */
@@ -79,6 +83,8 @@ export class PersonMobFigure implements MobBody {
   /** He goes out since (ms); `old` = nobody saw him standing. */
   private fading: { readonly atMs: number; readonly old: boolean } | null = null;
   private kneeling = false;
+  /** R3: colours of the outline of a shadow, null = no shadow. */
+  private readonly shade: { readonly light: string; readonly deep: string } | null;
   private readonly foot = new Vector3();
 
   constructor(
@@ -89,11 +95,18 @@ export class PersonMobFigure implements MobBody {
     const { catalog, items, models, registry } = options;
     this.scarf = person.scarf === undefined ? null : new Scarf(person.scarf);
     this.flees = person.defeat === 'flee' && catalog.visuals.characters.people !== undefined;
-    this.fightsWith = fightsWithSpells(catalog, person) ? 'spells' : 'weapon';
-    const look = mobPersonLook(catalog, items, person, color);
+    // R3: the shadow of the own character; nobody known yet = the person of the content.
+    const mirrored = person.mirror === true ? mirroredNow() : null;
+    const asClass = mirrored ? { class: mirrored.classId as MobPerson['class'] } : person;
+    this.fightsWith = fightsWithSpells(catalog, asClass) ? 'spells' : 'weapon';
+    this.shade = person.mirror === true ? (catalog.visuals.effects?.palettes[SHADE] ?? null) : null;
+    const look = mirrored
+      ? mirrorLook(catalog, items, person, mirrored, color)
+      : mobPersonLook(catalog, items, person, color);
     this.acts = look.acts ?? {};
     const { fade } = catalog.visuals.characters.people ?? {};
     this.ember = person.defeat === 'fade' && fade ? emberUniforms() : null;
+    if (this.ember && this.shade) this.ember.uEmberShade.value = 1;
     this.character = new CharacterFigure(look, {
       registry,
       catalog,
@@ -271,6 +284,10 @@ export class PersonMobFigure implements MobBody {
     ember.uEmberHeat.value += (heat - ember.uEmberHeat.value) * step;
     ember.uEmberVein.value.set(rules.vein).lerp(LATE.set(rules.vein_late), ember.uEmberHeat.value);
     ember.uEmberHem.value.set(rules.hem);
+    if (this.shade) {
+      ember.uEmberVein.value.set(this.shade.deep);
+      ember.uEmberHem.value.set(this.shade.light);
+    }
     const comes = risesAtMs === null ? 1 : (nowMs - risesAtMs) / (rules.rise_s * 1000);
     const goes = fading ? ((nowMs - fading.atMs) / 1000 - rules.kneel_s) / rules.out_s : 0;
     const rises = comes < 1 && !fading;
@@ -294,9 +311,9 @@ export class PersonMobFigure implements MobBody {
     else this.pose(nowMs);
   }
 
-  /** The procedural figure (`low`) has no clips: it goes down as if it sat. */
+  /** The procedural figure (`low`) has no clips: it goes down as somebody who kneels, never cross-legged. */
   private sink(): void {
-    this.character.setSitting(this.kneeling && !this.modelShown);
+    this.character.setSitting(this.kneeling && !this.modelShown, 'kneeling');
   }
 
   private get rules() {

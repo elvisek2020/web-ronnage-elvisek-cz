@@ -359,8 +359,9 @@ export const commitCommand: CommandHandler<CommitPayload> = {
     clearPending(ctx, entity, mutation.mutationId);
 
     if (!payload.ok) {
-      // The cooldown was set when the use was requested; nothing was drunk.
-      if (mutation.reason === 'use' && world.exists(entity)) world.remove(entity, UseCooldown);
+      // The cooldown was set when the use was requested; nothing was drunk. A candle (R3) has none.
+      const isDrink = mutation.reason === 'use' && mutation.answer === undefined;
+      if (isDrink && world.exists(entity)) world.remove(entity, UseCooldown);
       bus.emit('inventory.mutation_failed', { mutation, reason: payload.reason });
       return { ok: true };
     }

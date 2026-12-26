@@ -14,6 +14,7 @@ import { NPC_COMMANDS, npcModule } from '../modules/npc';
 import { findPlayerEntity, PRESENCE_COMMANDS, type SpawnPayload } from '../modules/presence';
 import { encountersModule } from '../modules/encounters';
 import { eventsModule } from '../modules/events';
+import { answersModule } from '../modules/answers';
 import { questsModule } from '../modules/quests';
 import { shopModule } from '../modules/shop';
 import { InZone, Position } from '../modules/spatial';
@@ -153,7 +154,7 @@ export function tradeWorld(options: TradeWorldOptions = {}): TradeWorld {
       shopModule,
       ...(options.chests ? [chestModule] : []),
       // R2.3: `quests` stands on `events`.
-      ...(options.quests ? [encountersModule, eventsModule, questsModule] : []),
+      ...(options.quests ? [encountersModule, eventsModule, questsModule, answersModule] : []),
     ],
     seed: options.seed ?? 42,
     content: tradeContent(options),

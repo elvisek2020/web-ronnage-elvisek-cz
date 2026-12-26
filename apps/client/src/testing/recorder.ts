@@ -205,6 +205,7 @@ export function createWorldDouble(
     ids: () => residents.map(({ id }) => id),
     idAt: (index) => (index === null ? null : (residents[index]?.id ?? null)),
     positionOf: (id) => residentsNow().find((entry) => entry.id === id) ?? null,
+    maySay: () => true,
     nearest: (x, z, radius) =>
       residentsNow()
         .filter((entry) => metres(entry, { x, z }) <= radius)
@@ -526,6 +527,7 @@ export function createWorldDouble(
 export function createAudioDouble(trace: Trace, listeners: Set<unknown>): GameAudio {
   return recorder<GameAudio>(trace, 'audio', {
     state: 'running',
+    speaking: false,
     onStateChange: (listener) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);

@@ -1,5 +1,7 @@
 # Hlasy obyvatel (`apps/client`, M6.5)
 
+> Pozdravy v rozhovoru, pokřiky v boji a [hlášky lidí, když jdeš kolem](#hlášky-lidí-když-jdeš-kolem).
+
 > Část klienta, ne modul simulace: server o hlasech neví. Kód: `apps/client/src/audio/speech.ts`, `apps/client/src/voice/`,
 > `apps/client/src/features/voices/feature.ts`. Rozhodnutí: [ADR 0086](../adr/0086-voices.md). Jak klipy vznikají: [docs/assets.md](../assets.md#hlasy-obyvatel-m65).
 
@@ -14,12 +16,13 @@ i bez spojení je hra stejná jako dřív.
 | `voiceCatalogOf` (`@ronnage/content-schema`)      | při buildu: člověk → klíč textu → klip, jen klipy z manifestu; Vite define `__VOICE_CATALOG__`            |
 | `voice/catalog.ts`                                | `bakedVoiceCatalog()`, `null` = nikdo nemluví                                                             |
 | `voice/greeting-voice.ts`                         | kdy se pozdrav řekne (čistá třída, hodiny a zvuk dostane)                                                 |
+| `voice/passing.ts`, `features/passing/feature.ts` | hlášky lidí, když postava jde kolem                                                                       |
 | `features/voices/feature.ts`                      | přípojka na `NPC_TALK`: `onNear` → připravit, `onGreetingRead` → říct, `onEnd` a odchod ze světa → ztišit |
 | `audio/speech.ts`                                 | jedno místo pro hlas, ztlumení hudby, co se smí stáhnout a kolik klipů zůstane v paměti                   |
 | `audio/engine.ts` (`playClip`, `duck`, `audible`) | sběrnice `voice` a dva uzly, které ztlumí hudbu a okolí                                                   |
 
 Rozhraní zvuku (`GameAudio`): `prepareSpeech(soubory)`, `speak(soubor)` (`Promise<boolean>`, `false` = nebylo slyšet) a `hush()` (`true` = poslední klip ještě nezačal,
-čekal, až předchozí dozní).
+čekal, až předchozí dozní). `speaking` = někdo mluví nebo za okamžik začne: kdo není tak důležitý, mlčí.
 
 ## Kdy se pozdrav ozve
 
@@ -41,7 +44,7 @@ Rozhraní zvuku (`GameAudio`): `prepareSpeech(soubory)`, `speak(soubor)` (`Promi
 | prohlížeč zvuk zadrží uprostřed pozdravu (hovor, spánek)            | hlas skončí hned, po návratu zvuku se nedopoví nic; hudba je zpátky v plné síle                                       |
 | klip nestihne přijít do 400 ms (`max_wait_ms`)                      | nezazní: pozdě je horší než nic; příště už je připravený                                                              |
 
-Mluvit se smí jen pozdrav z `VOICE_GREETINGS` (`voice-catalog.ts`): `first`, `again`, `after`, `road` a od R2.2 `quest`, `ember` a `again2` (poslední dva zatím nikdo nemá). Jiný začátek rozhovoru (`beginner` Báry) je vždy němý.
+Mluvit se smí jen pozdrav z `VOICE_GREETINGS` (`voice-catalog.ts`): `first`, `again`, `after`, `road` a od R2.2 `quest` a `ember`. Jiný začátek rozhovoru (`beginner` Báry) je vždy němý.
 
 **Pokřiky tvorů** (R2.2, `voice/shouts.ts`, kdy a čí: [client-render-world.md](client-render-world.md) „Tvorové, kteří jsou lidé“): text `mob_call.<hlas>.<call1…call4|flee>`, klip `asset.voice_<hlas>_<pokřik>`, pravidla v nepovinném bloku `calls`
 souboru `content/voices.yaml`, v klientovi `bakedVoiceCatalog()?.calls`. Bez klipu se slova jen ukážou.
@@ -50,6 +53,48 @@ souboru `content/voices.yaml`, v klientovi `bakedVoiceCatalog()?.calls`. Bez kli
 cizí hlas a rozhovor s člověkem ano.
 
 Každý řádek má test ve `voice/greeting-voice.test.ts`, `audio/speech.test.ts` nebo v `testing/app-trace.test.ts` („people speak“).
+
+## Hlášky lidí, když jdeš kolem
+
+Kdo projde kolem člověka, někdy od něj uslyší jednu větu („Šimon si odskočil. Slyšíš tu krásu?“). Je to jen věc klienta, server o ní neví. Má ji 56 lidí z 58
+(Blanka a Ignác zatím ne). Slova `npc_text.<jméno>.pass1` (`content/i18n/cs.passing.yaml`), klip `asset.voice_<jméno>_pass1`, pravidla v bloku `passing` souboru
+`content/voices.yaml`. Další větu (`pass2`, `pass3`) stačí nahrát a zapsat, kód se nemění; kdo má víc vět, řekne vždy tu, kterou hráč slyšel nejdávněji.
+
+| Pravidlo                                                                | Číslo (`passing`)                      |
+| ----------------------------------------------------------------------- | -------------------------------------- |
+| postava se **vlastním pohybem** dostane k nejbližšímu člověku do        | `radius_m` 6 m, `radius_of` stráže 9 m |
+| jestli promluví, se rozhodne jednou za příchod; znovu až po odchodu nad | `again_m` 14 m                         |
+| šance, u stráží (`role: guard`) větší                                   | `chance` 0,5, `chance_of` 0,9          |
+| mezi dvěma hláškami kohokoli                                            | `gap_s` 25 s                           |
+| týž člověk znovu / tatáž slova znovu                                    | `person_s` 5 / `words_s` 30 min        |
+| ticho po boji, rozhovoru, poplachu a okně                               | `calm_s` 12 s                          |
+| jak dlouho slova stojí nad hlavou                                       | `show_s` 4,5 s                         |
+
+- **Stráž volá z kraje cesty:** Šimon a Dobromila stojí u Horní brány 6,5 m od středu silnice, se 6 m by tomu, kdo jí proběhne, neřekli nic nikdy. Hlídá `passing-walks.test.ts`.
+- **V kouři se nežertuje:** dokud trvá dozvuk prohraného řetězu (`look: smoke`), lidé v jeho místě mlčí. „Dneska nikdo nehořel“ by tam znělo jako výsměch.
+- **Mlčí se** v boji a ve vlastním souboji, po smrti, v rozhovoru, s velkým oknem (`windows.largeOpen`) nebo překryvem, když někdo mluví (`audio.speaking`),
+  během invaze a řetězu událostí (nikdo nevtipkuje, když hoří sklad), a když k tomu člověku postava zrovna jde mluvit. Kdo stojí nebo sedí, neuslyší nic, ani když
+  kolem projde chodec. Přesun kamenem není chůze. Promeškaná hláška se nedohání.
+- **Jeden hlas:** začátek rozhovoru hlášku utne, pokřik v boji také. Sama nikoho neutne.
+- **Slova jsou vždy i v bublině**, i se ztlumenými „Hlasy“: kdo neslyší, o větu nepřijde. Bublina je **část jmenovky** člověka (`NpcPlate.say`), takže jí společné rozmístění
+  udělá místo: nezakryje jméno souseda, pod HUD ani pod tlačítka pro prsty se nedostane a ťuknutí jí projde na zem. Jmenovka toho, kdo mluví, má přednost před mlčícími
+  (`slide.speaks`). Promluví jen ten, čí jmenovka je zrovna vidět (`maySay`), hlas odnikud tedy nezazní.
+- **Stahuje se jen to, co zazní:** o tom, jestli člověk promluví, se rozhodne už na 14 m a teprve pak se žádá jeho klip (16 až 36 kB).
+- Vypínač „Hlášky lidí, když jdeš kolem“ je v Nastavení → Zvuk (`interface.passingWords`, výchozí zapnuto, patří k účtu v části `view`). Posuvník „Hlasy“ platí i pro ně.
+
+**Aby se z náměstí nestala voliéra** (`voice/passing-walks.test.ts`: skutečná mapa, lidé, chodci podle jízdního řádu, cesty po kolizní mřížce, běh 9 m/s, 60 hodů kostkou;
+každý se počítá za viditelného, hra je tedy spíš tišší). Dva naráz nikdy, tatáž slova dvakrát v žádné z procházek. Tabulku vypíše
+`PASSING_REPORT=1 pnpm vitest run --project client passing-walks`.
+
+| Procházka                                  | Trvá  | Hlášek (nejméně–nejvýš) | Za minutu | Nejdelší ticho |
+| ------------------------------------------ | ----- | ----------------------- | --------- | -------------- |
+| napříč Lipovcem                            | 11 s  | 1,0 (1–1)               | jedna     | 9 s            |
+| 10 minut pochůzek mezi šesti lidmi Lipovce | 600 s | 6,0 (5–7)               | 0,6       | 7 min          |
+| k Nele a deset minut u ní                  | 603 s | 0,5 (0–1)               | 0,04      | 10 min         |
+| Kotvínem od Horní brány do přístavu        | 23 s  | 1,0 (1–1)               | jedna     | 21 s           |
+| po silnici z Lipovce do Kotvína            | 155 s | 3,2 (2–4)               | 1,2       | 2,5 min        |
+
+**Co zbývá na nové nahrávky:** večer, počasí, věty po nájezdu a po „Cizím ohni“, další pokřiky Popelářů a slova strážce po prohře. Potřebují i nové podmínky v kódu.
 
 ## Hlasitost
 
@@ -77,7 +122,7 @@ Každý řádek má test ve `voice/greeting-voice.test.ts`, `audio/speech.test.t
 ## Jak přidat hlas
 
 1. Nahrávka a klip podle [docs/assets.md](../assets.md#hlasy-obyvatel-m65), majitel klip poslechne.
-2. Řádek v `content/voices.yaml` pod klíčem pozdravu `npc_text.<jméno>.<first|again|after|road|quest|ember|again2>`, slova jsou jeden nepřerušený kus toho textu.
+2. Řádek v `content/voices.yaml` pod klíčem pozdravu `npc_text.<jméno>.<first|again|after|road|quest|ember>` (hláška kolemjdoucím `…pass1`), slova jsou jeden nepřerušený kus toho textu.
 3. `pnpm content:check`. Řádek bez klipu je jen varování a člověk mlčí, klip bez řádku je chyba. Kód se nemění.
 
 Nahraní jsou všichni: 58 lidí, 152 pozdravů, a k tomu deset pokřiků Popelářů (R2.2). Nový člověk bez nahrávky je v `content:check` jedno souhrnné varování (`unrecordedGreetings`) a shodí `tools/content-build/src/m65.test.ts`,
@@ -86,13 +131,12 @@ aby na něj nikdo nezapomněl.
 **Pokřiky (R2.2):** `mob_call.<hlas>.<call1–call4|flee>`, klip `asset.voice_<hlas>_<pokřik>`, pravidla `calls` ve `voices.yaml` (do 22 m, pravděpodobnost 0,6, mezera 9 s,
 slova 2,6 s). Hlasy jsou `ash_raider_m`, `ash_raider_f` a `ash_master`. Bez klipu se jen čtou.
 
-**Místo dochází:** klipy mají 4,90 z 5 MB (`VOICES_MAX_BYTES`). Do R2.4 se vejdou `after` Ignáce a Blanky (asi 55 kB), pětice `ember` a druhé pozdravy (`again2`)
-už ne: nejdřív je potřeba zvednout strop (celá hra má 37,7 ze 40 MB) nebo snížit datový tok.
+**Místo:** 230 klipů má 6,21 z 10 MB (`VOICES_MAX_BYTES`), jedna věta stojí asi 27 kB.
 
-Jiný druh hlasu (průvodce kapitolou, volání na kolemjdoucí) může použít `speak`, ale místo je jen jedno: kdo začne, utne předchozího.
+Jiný druh hlasu (průvodce kapitolou) může použít `speak`, ale místo je jen jedno: kdo začne, utne předchozího. Kdo to nechce, ptá se nejdřív `speaking`.
 
 ## Testy
 
 `audio/speech.test.ts` (jeden hlas, ztlumení, pozdní klip, 13. klip, ztlumeno = nic se nestahuje, nový kontext), `voice/greeting-voice.test.ts` (pravidla s falešnými
-hodinami), `testing/app-trace.test.ts` (skutečný rozhovor a jeho konce), `tools/content-build/src/m65.test.ts` (katalog nad skutečným obsahem). Prvních 146 klipů
+hodinami), `voice/passing.test.ts` a `features/passing/feature.test.ts` (hlášky kolemjdoucím), `testing/app-trace.test.ts` (skutečný rozhovor a jeho konce), `tools/content-build/src/m65.test.ts` (katalog nad skutečným obsahem). Prvních 146 klipů
 dekóduje Chrome i WebKit (formát hlídá `voices.test.ts`); ve WebKitu zazněl pozdrav po skutečném kliknutí na člověka.

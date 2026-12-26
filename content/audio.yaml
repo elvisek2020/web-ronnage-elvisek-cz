@@ -121,6 +121,12 @@ skills:
   skill.kept_cinder: { lay: mark_warn, land: ash_land }
   skill.kept_stoke: { lay: bell, land: flame_rise }
   skill.kept_breath: { lay: flame_rise, land: flame_roar }
+  # R3: the two shadows at the old lamp.
+  skill.shadow_step: { lay: mark_warn, land: smoke }
+  skill.shadow_path: { lay: mark_warn, land: charge }
+  skill.shadow_arm: { lay: mark_warn, land: sweep }
+  skill.shadow_night: { lay: mark_warn, land: smoke }
+  skill.shadow_call: { lay: trap_lay, land: choir }
   # R3: the forms of the branches with the sounds of the buttons they took, or of their nearest kin.
   skill.brace: { gain: stance }
   skill.give_back: { hit: sweep }

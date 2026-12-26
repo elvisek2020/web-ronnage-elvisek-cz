@@ -14,6 +14,7 @@ import { headingOnScreen, projectToCircle, type CircleView } from './geometry';
 import type { CircleMark } from './marks';
 import { navIcon } from './nav-icons';
 import { drawQuestArea } from './quest-draw';
+import type { WorldAtlas } from '../atlas/types';
 import { NORTH_COLOR, OUTSIDE_COLOR, RIM_COLOR } from './palette';
 
 export interface MinimapViewOptions {
@@ -32,6 +33,8 @@ export interface MinimapFrame {
   raster: HTMLCanvasElement | null;
   /** Metres → raster pixels. */
   rasterPxPerM: number;
+  /** What lies beyond the edge of the raster (`WorldAtlas.drawBeyond`); absent = the plain dark. */
+  beyond?: WorldAtlas['drawBeyond'] | undefined;
   /** M6.1: areas of the tracked quest, under the marks. */
   areas?: readonly QuestHint[];
   /** R2.3: the step of an event that runs, under the marks. */
@@ -160,6 +163,9 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
           ctx.scale(k, k);
           ctx.translate(-view.centerX, -view.centerZ);
           ctx.imageSmoothingEnabled = true;
+          const [r, x, z] = [view.radiusM, view.centerX, view.centerZ];
+          const box = { x0: x - r, z0: z - r, x1: x + r, z1: z + r };
+          frame.beyond?.(ctx, box, (canvas.width / width) * k);
           const raster = frame.raster;
           ctx.drawImage(
             raster,

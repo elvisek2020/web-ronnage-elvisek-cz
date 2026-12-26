@@ -133,6 +133,17 @@ export function writeBranch(
   return true;
 }
 
+/** The module `answers`: the own answer from now on. What was learned stays, the first button comes with the first answer. */
+export function giveAnswer(ctx: SimContext, entity: EntityId, answer: BranchAnswer): boolean {
+  if (ranksOf(ctx, entity) === 0) return false;
+  const rank = Math.max(1, stored(ctx.world, entity).rank);
+  return writeBranch(ctx, entity, 'choose', { answer, rank });
+}
+
+/** The module `answers`: one more button, already paid. */
+export const learnRank = (ctx: SimContext, entity: EntityId, rank: number): boolean =>
+  writeBranch(ctx, entity, 'learn', { rank });
+
 /**
  * The module `encounters`: a fight with `lends` begins (`answer`), or is over in whatever way (`null`). False when nothing changed or the
  * character can have no answer.

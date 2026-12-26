@@ -25,7 +25,7 @@ import {
   type GroundType,
   type ZoneScene,
 } from '@ronnage/content-schema';
-import type { CollisionGrid } from '@ronnage/shared';
+import { CRATER, type CollisionGrid } from '@ronnage/shared';
 import {
   FLAT_TYPES,
   FORD_BED_Y,
@@ -729,6 +729,19 @@ export function createTerrainHeights(
     },
   };
 }
+
+/** Edge of one chunk of the far mesh (m). */
+export const FAR_CHUNK_M = 256;
+/** The chunk of the volcano: its crest is one sample wide, at 8 m it broke into single peaks with gaps between them. */
+export const FAR_FINE = {
+  x: Math.floor(CRATER.x / FAR_CHUNK_M) * FAR_CHUNK_M,
+  z: Math.floor(CRATER.z / FAR_CHUNK_M) * FAR_CHUNK_M,
+} as const;
+/** Stride with which the far mesh is drawn at (x, z) where the preset asks for `stride`. Pure. */
+export const farStrideAt = (x: number, z: number, stride: number): number =>
+  x >= FAR_FINE.x && x < FAR_FINE.x + FAR_CHUNK_M && z >= FAR_FINE.z && z < FAR_FINE.z + FAR_CHUNK_M
+    ? 1
+    : stride;
 
 /**
  * Round 3: height of the drawn FAR terrain mesh at a world point (`buildFarArrays`: the relief

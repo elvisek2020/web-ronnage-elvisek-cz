@@ -105,12 +105,16 @@ export interface GroundMarksView {
   warningAt(x: number, z: number, nowMs: number): GroundMark | null;
   /** The server said that one is over and how. Not for one whose time ran out unheard, nor when all are dropped. */
   readonly ended: Signal<[mark: GroundMark, result: GroundMarkResult]>['on'];
+  /** One was laid, or told once more. */
+  readonly laid: Signal<[mark: GroundMark]>['on'];
 }
 
 export class GroundMarks implements GroundMarksView {
   private marks: readonly GroundMark[] = [];
   private readonly end_ = new Signal<[mark: GroundMark, result: GroundMarkResult]>();
   readonly ended = this.end_.on;
+  private readonly put_ = new Signal<[mark: GroundMark]>();
+  readonly laid = this.put_.on;
 
   /** The same id again is the same mark, told once more (`self`, back in sight). Answers what lies there now. */
   put(
@@ -151,6 +155,7 @@ export class GroundMarks implements GroundMarksView {
     };
     const others = this.marks.filter((other) => other.id !== id);
     this.marks = [...others, mark].slice(-MAX_MARKS);
+    this.put_.emit(mark);
     return mark;
   }
 

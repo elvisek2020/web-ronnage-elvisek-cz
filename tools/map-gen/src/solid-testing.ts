@@ -24,6 +24,14 @@ const SIZES: Partial<Record<PropSpec['model'], readonly [number, number]>> = {
   fortress_tower: [6, 6],
 };
 
+/** The four cells of the old lamp on the top of Černá Hláska (R3, ./watch-top): what stood there before it is open again without them. */
+export function lampCells(canvas: Canvas, watchTop: readonly PropSpec[]): number[] {
+  const cells: number[] = [];
+  for (const { model, x, z } of watchTop)
+    if (model === 'lamp_post') canvas.forCircle(x, z, 0.5, (index) => cells.push(index));
+  return cells;
+}
+
 /** Everything that stands on the land, grown by the edge of a cell: 1 = one sees why it is closed. */
 export function standingCells(
   canvas: Canvas,

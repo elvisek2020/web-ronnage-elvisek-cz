@@ -8,10 +8,12 @@ import {
   voiceAssetId,
   voiceCallOf,
   voiceLineOf,
+  voicePassingOf,
   type AssetManifest,
   type ContentBundle,
   type Dialogue,
   type Mob,
+  type Npc,
   type VoicesContent,
 } from '@ronnage/content-schema';
 import type { ContentIssue } from './issues';
@@ -26,6 +28,8 @@ export interface VoicesInput {
   dialogues: ReadonlyMap<string, Loaded<Dialogue>>;
   /** R2.2: whose shouts may be spoken. */
   mobs: ReadonlyMap<string, Loaded<Mob>>;
+  /** Who may say something to somebody who walks past. */
+  npcs: ReadonlyMap<string, Loaded<Npc>>;
   assets: Loaded<AssetManifest> | undefined;
   catalogs: ReadonlyArray<{ catalog: Readonly<Record<string, string>>; file: string }>;
 }
@@ -37,6 +41,7 @@ export function checkVoices({
   voices,
   dialogues,
   mobs,
+  npcs,
   assets,
   catalogs,
 }: VoicesInput): ContentIssue[] {
@@ -56,7 +61,14 @@ export function checkVoices({
     const at = (message: string) => issues.push(issueAt(voices.source, ['lines', key], message));
     const clip = voiceAssetId(key);
     if (clip) clips.add(clip);
-    if (voiceCallOf(key) ? !shouts.has(key) : !voiceLineOf(key) || !greetings.has(key)) {
+    const remark = voicePassingOf(key);
+    if (remark) {
+      if (!npcs.has(`npc.${remark.name}`)) {
+        at(`there is no npc.${remark.name} to say it`);
+        continue;
+      }
+      if (!voices.value.passing) at('nobody says it: the rules `passing` are missing');
+    } else if (voiceCallOf(key) ? !shouts.has(key) : !voiceLineOf(key) || !greetings.has(key)) {
       at(
         voiceCallOf(key)
           ? 'no creature shouts it (appearance.person.calls)'

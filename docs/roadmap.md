@@ -390,12 +390,15 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 - **Stav:** hotové celé. R2.1 vydáno 20261225.2330, R2.2 vydáno 20261226.0230, R2.3 vydáno 20261226.0730 (migrace `0020_r2_3_event_chain`), R2.4 vydáno 20261226.1030. Přibyly dvě stránky lišty, útoky ohlášené
   na zemi, přerušení, štít, pasti, dovednosti 10. až 20. úrovně obou tříd, tábory Popelářů, řetěz událostí „Cizí oheň“ ([ADR 0089](adr/0089-event-chains.md)), oblouky na vrchol Hlásky
   ([ADR 0091](adr/0091-portals.md)), vlastní strážce ([ADR 0090](adr/0090-private-fights.md)), celá 7. kapitola a sada posledního strážce ([ADR 0092](adr/0092-gear-sets.md)).
-- **Zůstalo stranou:** druhé namluvené pozdravy (`again2`), rozhovor o ně neumí požádat. Metriky řetězu, soubojů a oblouků nemají panel v Grafaně.
+- **Hlášky lidí:** druhé namluvené pozdravy (56 vět) říkají lidé tomu, kdo jde kolem ([client-voice.md](modules/client-voice.md#hlášky-lidí-když-jdeš-kolem)). Večer, počasí a věty po událostech čekají
+  na nové nahrávky, nejlépe do 31. 12. 2026.
+- **Zůstalo stranou:** metriky řetězu, soubojů a oblouků nemají panel v Grafaně.
 
 ### R3 – Zkouška na úrovni 20
 
 - **Stav:** R3.1 vydáno 20261226.1700 (migrace `0021_r3_answers`): tlačítka čtyř odpovědí jsou ve hře, ale spí, půjčit si je umí jen správa ([spec](milestones/R3.md), [ADR 0093](adr/0093-a-branch-is-a-changed-button.md)).
-  R3.2 přidá úkol, lampu, souboje se stíny a placená tlačítka.
+  R3.2 vydáno 20261227.0700: úkol „Dva stíny“ u Alžběty, stará lampa na Hlásce, souboje s vlastními dvěma stíny, první tlačítko za odpověď, další dvě za 25 000 a 50 000 dovednostních bodů, jiná odpověď za svíčku.
+- **Zůstalo stranou:** noci u lampy (každý večer jedna věta příběhu), další hodnosti tlačítek (až s vyšší úrovní), malované ikony ran stínu.
 
 ### Po R2
 
@@ -407,7 +410,7 @@ Pořadí po 25. 12. 2026, každý krok dostane vlastní specifikaci, než začne
 4. **Podvěží:** první oddělené místo (M10), po něm družina (M8) a další kraje (M11).
 5. Úrovně 31–40 až potom.
 
-Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assety mají 38,6 MB ze 128 (limit zvedl vlastník 26. 12. 2026), hlasy 4,7 MB z 5.
+Vizuální průchod (M6.2.1) a hostinec s úspěchy (M6.6) zatím v pořadí nejsou. Assety mají 40,2 MB ze 128 (limit zvedl vlastník 26. 12. 2026), hlasy 6,2 MB z 10.
 
 ### M6.6 Hostinec a úspěchy (návrh)
 

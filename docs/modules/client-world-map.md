@@ -61,7 +61,8 @@ na pixel:
    vzdálenost, břeh je proto hladká křivka;
 3. výška: zesvětlení vysoko položené země, stínování reliéfu (světlo od severozápadu, převýšení
    ×2,4, v celé zóně stejně měkké: `RELIEF_SHARE`, `DARKEST_SHADE`), vrstevnice po 5 m (zesílené po 25 m, ne na útesech);
-4. akvarelové ztmavení na hranicích povrchů, žhavé žíly na `ember`, prkna na mostech a lávkách;
+4. akvarelové ztmavení na hranicích povrchů, sopka kolem Popelného kotle (`volcano-paint.ts`: tmavá skála s žebry a tvrdším světlem, staré proudy, žíly a srdce
+   z `volcanoLook`, malý kouř k východu vedle názvu místa; minimapa bere tentýž obraz), žhavé žíly na `ember`, prkna na mostech a lávkách;
 5. koruny stromů s vrženým stínem: les hustě (řídké luhy pobřeží podle `grove` svého presetu, mýtiny
    vůbec), ostatní povrchy podle podílu stromů v presetu rozptylu daného kraje (`presetFor` z `@ronnage/shared`; přesné pozice stromů atlas nepotřebuje);
 6. akvarelové skvrny, zrno papíru a papírová glazura.
@@ -102,20 +103,27 @@ jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je p
   `+`/`−` přibližují ke kurzoru, šipky posouvají, `Home` a „Najít postavu“ přiblíží na postavu.
 - **Hory kolem listu (M4.15):** kreslí se v každém přiblížení stejně velké (46 px), ukotvené k okrajům
   listu a s odstupem bledší. Mapa se totiž otevírá zblízka i u okraje zóny, kde dřív narostly. Pod listem se tam,
-  kde z něj odchází moře (`openSeaOf`), žádné nekreslí. Vrchol se nakreslí jen celý (`peakFits`): nikdy zpola pod listem
+  kde je za ním moře (jižně od `coastAt`), žádné nekreslí. Vrchol se nakreslí jen celý (`peakFits`): nikdy zpola pod listem
   ani v proužku, do kterého se nevejde.
 - **Okraj listu (M6.3, `fadeSheet`):** list nemá rámeček ani stín, posledních 56 px přejde do pergamenu (jižní břeh 26 px).
   Kreslí se na vlastní plátno a hrany se z něj vymažou. Vrcholy okolních hor mají 32 % síly, k rámu řídnou a liší se velikostí.
-- **Moře vedle zálivu (M6.3, `drawOuterSea`, `outerCoast`):** pobřeží pokračuje kolem mysů až k rámu stejnou vodou; je to jen kresba.
-  M6.4: navazuje na výšku, ve které břeh opouští list (`openSeaOf().shore`), a kreslí se pod ním, takže přechod je plynulý.
 - **Jih v celé šířce (M6.4):** uzavřené pláty vedle Kotvína zmizely (`closedLandOf` na této mapě vrací null), vrchy mají měkké stíny (od ADR 0094 celá zóna), pánve barvu své solanky (`brineAge`), vrak a kruh se dokreslí až po objevení jako jiná skrytá místa.
 - **Jméno zůstává na souši (M6.3, `insideSheet`):** kraj ani osada nepřesahuje přes hranu listu, jméno se posune dovnitř.
 - **Nabíjení kamenů (M6.3, `setTravelRest`):** řádek „Cestovat: …“ i klik do mapy čekají stejně jako panel kamene: sekundy, tenký
   proužek a důvod. Jediný zdroj odpočtu je `TravelModel.rest` ([client-travel.md](client-travel.md)).
-- **Moře až k rámu (M6.3, `drawSeaMargin`):** kde moře opouští list, pokračuje v okraji (protažený poslední řádek malby a mlhy
-  a pár vlnek) a list tam nemá spodní linku (`fadeSheet`). Kreslí se na jedno znovu použité plátno v rozlišení
-  obrazovky (Retina), ne na nové v každém snímku posunu. Mlha má pod listem dva řádky navíc (`FOG_PAD_ROWS`), jinak ji rozostření
-  u spodní hrany zeslabí a prosvítá voda.
+- **Moře kolem listu (`atlas-sea.ts` čisté, `atlas-sea-draw.ts` plátno):** kde moře opouští list, jde dál až k rámu, na jihu i po obou stranách a u zóny jakékoli hloubky.
+  Dřív se protahoval poslední řádek malby, který nikde není celý stejný, a dělal svislé pruhy. Teď každý bod za hranou maluje **tentýž malíř**
+  (`waterPigment`, `paperWash`): hloubka podle vzdálenosti od břehu, čáry podél něj, inkoust, skvrny papíru.
+  - Břeh venku navazuje na výšku, ve které list opouští ten skutečný (`seaShoreOf`, `outerCoast`), do 300 m stoupne a dál se opakuje po 448 m. Je to jen kresba.
+  - Maluje se jednou, po listu, stejnými kousky na snímek: pás 96 m kolem listu (skvrny listu v něm přejdou do opakujících se), pobřeží
+    po obou stranách a jedna dlaždice volného moře 448 × 448 m. Kusy se překrývají o 4 m a v překryvu jsou shodné, proto není vidět šev (`atlas-sea.test.ts`).
+  - List se do pergamenu rozplývá jen nad břehem, u moře ne. Pod hotovou malbou nesmí být vyplněný papír a mlha se na list
+    skládá (`source-atop`), ne ořezává: obojí dělalo na hraně zóny tenkou čáru.
+  - **Vlnky** jsou nad celým mořem, v zóně i za ní, aspoň 26 m od břehu, pevné ve světě a na obrazovce pořád stejně velké a husté. Na jezerech nejsou.
+  - **Neviděné moře** (`outerFog`): voda je vidět tam, odkud by bylo vidět víc známé hrany zóny než neznámé (podle úhlu). Před známým
+    kusem je proto oblá zátoka tak široká jako on, nejvýš asi 150 m daleko, nikdy rovný pruh. Za koncem hrany pokračuje břeh jako
+    její zrcadlo. Před neznámým břehem je papír. Kdo zná celý břeh, vidí moře až k rámu.
+  - Minimapa bere totéž přes `WorldAtlas.drawBeyond`; za hranou s pevninou zůstává tmavá.
 - **Otevření (M4.15, H1):** každé otevření (klávesa, tlačítko, panel kamene) ukáže vlastní postavu
   uprostřed, s posledním přiblížením, nejméně 3× (`openingView`, `ATLAS_OPEN_ZOOM`). HUD volá `setSelf`
   před `open()`, takže už první snímek je správně. Od přiblížení 3× smí být uprostřed kterýkoli bod zóny

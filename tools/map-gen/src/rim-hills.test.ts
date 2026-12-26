@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import { GROUND_TYPES, type ContentBundle, type Zone } from '@ronnage/content-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { quantise } from './heights';
 import {
   COLS,
   floodFrom,
@@ -18,7 +19,7 @@ import {
   type GeneratedMap,
   type Point,
 } from './index';
-import { blockedBeforeRimHills, inChangedLand } from './solid-testing';
+import { blockedBeforeRimHills, inChangedLand, lampCells } from './solid-testing';
 
 /** Release 20261226.1030 (its whole zone, the coast too) with `CHANGED_LAND` blanked. */
 const BEFORE = {
@@ -50,6 +51,14 @@ beforeAll(async () => {
   zone = content.zones['zone.greenhollow']!;
 }, 180_000);
 
+/** The old lamp on the top came later (R3, ./watch-top.test.ts): its four cells are open again. */
+const withoutLamp = (): Uint8Array => {
+  const { canvas, watchTop } = generated;
+  const blocked = canvas.blocked.slice();
+  for (const index of lampCells(canvas, watchTop)) blocked[index] = 0;
+  return blocked;
+};
+
 describe('what changed', () => {
   it('lies in the listed rectangles: every other cell and height of the whole zone is the one of the release before', () => {
     const { canvas, south } = generated;
@@ -63,14 +72,18 @@ describe('what changed', () => {
     };
     const { samples, cols } = south.field;
     const heights = new Uint8Array(samples.length * 2);
-    samples.forEach((value, k) => {
+    // The volcano stands on the land of that release (./volcano.test.ts); here the land under it is asked.
+    const { grid, walked } = generated.heights;
+    samples.forEach((written, k) => {
+      const value =
+        k < grid.h.length && grid.h[k] !== walked.h[k] ? quantise(walked.h[k]!) : written;
       const inside = inChangedLand((k % cols) * 4, Math.floor(k / cols) * 4);
       heights[2 * k] = inside ? 255 : value & 0xff;
       heights[2 * k + 1] = inside ? 255 : value >>> 8;
     });
     expect({
       ground: cut(canvas.ground),
-      blocked: cut(canvas.blocked),
+      blocked: cut(withoutLamp()),
       biome: cut(canvas.biome),
       heights: sha256(heights),
     }).toEqual(BEFORE);
@@ -78,12 +91,13 @@ describe('what changed', () => {
 
   it('closes no open ground but under a few new trunks, two metres from open ground', () => {
     const { canvas, world } = generated;
+    const blocked = withoutLamp();
     let opened = 0;
     const closed: string[] = [];
     let trunks = 0;
     for (let index = 0; index < COLS * WORLD_SIZE_M * 2; index++) {
-      if (before[index] === canvas.blocked[index]) continue;
-      if (!canvas.blocked[index]) {
+      if (before[index] === blocked[index]) continue;
+      if (!blocked[index]) {
         opened++;
         continue;
       }

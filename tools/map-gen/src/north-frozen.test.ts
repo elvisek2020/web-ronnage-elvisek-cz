@@ -33,12 +33,17 @@ import { COLS, generateGreenhollow, HEIGHT_SAMPLES, ROWS, type GeneratedMap } fr
  * After 20261226.1030 (./rim-hills.ts, ADR 0094): hills instead of the three straight ridges round the valley and before the dark wood, bays
  * in the northern, western and eastern rim, two massifs without corners, the edge of the dark wood in tongues. `ground`, `blocked` and `heights` only inside `CHANGED_LAND`, with
  * 34 000 m² more open ground and none closed but under a few trunks; ./rim-hills.test.ts holds every other cell of the zone to that release. Biomes unchanged.
+ * R3 (docs/milestones/R3.md §7.2): `blocked`: four cells close under the old lamp at (733.5, 600.5) on that top; with them open it is the block of
+ * 20261226.1700 again (./watch-top.test.ts). Ground, heights and biomes unchanged.
+ * After 20261226.1700 (./volcano.ts, docs/maps.md „Sopka“): the owner wanted a volcano around Popelný kotel. `heights` only, within 112 m of
+ * (900, 900): the round wall became a breached cone with an apron of ash. Ground, biomes and collision are the old ones to the last
+ * cell, because both rules ask the land before it (`HeightResult.walked`); ./volcano.test.ts says what the shape owes to them.
  */
 const NORTH_SHA256 = {
   ground: 'fb9362c78d83773d76f98a09d22fd8b533134e2cc340614d61dc6e14e362c03f',
   biome: '7d2cd75df76e2718df20e5755d5032f68e687eb1f17c766ef8339057ae1be1ad',
-  blocked: '394d626ad877542ff62ce4e26eaccea43a188ef85b9d6beaf46a3e8f04b77041',
-  heights: 'bdb9792585c995aef08f31a5478524b0cb0f103602deff1ec9bd6d85bd847f1b',
+  blocked: '970bb8ccc567ed2195a304d3f806a2dc0b45a4feff86bd64dd937b61420c22be',
+  heights: '8d193d114f2d51c9b3e5c5c6d2523f18b63cc8cf54e365e2524a59cc4ee1599b',
 } as const;
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');

@@ -55,6 +55,7 @@ import {
   parseRangeValue,
   settingsPanelModel,
   withAutoFollow,
+  withInterfaceToggle,
   withInvert,
   withMonitor,
   withMuted,
@@ -208,6 +209,16 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       soundText.textContent = text;
     },
   });
+  const passing = createSwitchRow(t('ui.settings.passing'));
+  const passingHint = el('p', {
+    className: 'settings__hint settings__hint--toggle',
+    text: t('ui.settings.passing_hint'),
+    attrs: { id: `${id}-passing-hint` },
+  });
+  passing.input.setAttribute('aria-describedby', passingHint.id);
+  passing.input.addEventListener('change', () =>
+    update((s) => withInterfaceToggle(s, 'passingWords', passing.input.checked)),
+  );
   const audioSection = el(
     'fieldset',
     { className: 'settings__section' },
@@ -218,7 +229,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       settingsCard(t('ui.settings_panel.sound_state'), [
         el('div', { className: 'settings__sound' }, sound.element, soundText),
       ]),
-      settingsCard(t('ui.settings_panel.mixer'), mixer),
+      settingsCard(t('ui.settings_panel.mixer'), [...mixer, passing.element, passingHint]),
     ),
   );
 
@@ -580,6 +591,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       view.row.classList.toggle('settings__row--muted', row.muted);
       view.row.classList.toggle('settings__row--dimmed', row.dimmed);
     }
+    passing.input.checked = settings.interface.passingWords;
     for (const option of model.quality) {
       const radio = radios.get(option.preset);
       if (radio) radio.checked = option.checked;

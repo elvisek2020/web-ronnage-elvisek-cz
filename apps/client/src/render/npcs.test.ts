@@ -209,6 +209,49 @@ describe('people of the world', () => {
     expect(shown()).toEqual([]);
   });
 
+  it('says something over the name for a while, as a part of the plate that is no button', () => {
+    const at = (nowMs: number) =>
+      people.update(0.3, nowMs, flat, { x: 10, z: 10 }, { x: 10, z: 12 });
+    const words = () => text('radim').querySelector('.npc-plate__words')?.textContent ?? null;
+    const plate = () => {
+      const out: NameplateRef[] = [];
+      people.collectPlates(out);
+      return out.find(({ id }) => id === PICK_IDS.person.id(0))!;
+    };
+    at(1000);
+    const key = plate().sizeKey!;
+    people.say('npc.radim', 'Všechno v pořádku.', 4);
+    people.say('npc.nobody', 'Haló?', 4);
+    expect(words()).toBe('Všechno v pořádku.');
+    // The layout measures the plate again and lets somebody who speaks go first.
+    expect(plate().sizeKey).toBeGreaterThan(key);
+    expect(plate().slide!.speaks).toBe(true);
+    at(4900);
+    expect(words()).not.toBeNull();
+    at(5600);
+    expect(words()).toBeNull();
+    expect(plate().slide!.speaks).toBe(false);
+    // A talk hides the plate, and the words do not come back with it.
+    people.say('npc.radim', 'Znovu.', 4);
+    people.setPlatesHidden(true);
+    at(5700);
+    people.setPlatesHidden(false);
+    at(5800);
+    expect(words()).toBeNull();
+  });
+
+  it('nobody jokes with somebody who is on his way to talk to him, or where it cannot be read', () => {
+    step({ x: 10, z: 12 });
+    Object.assign(text('radim'), { isConnected: true });
+    expect(people.maySay('npc.radim')).toBe(true);
+    people.setWalkingTo('npc.radim');
+    expect(people.maySay('npc.radim')).toBe(false);
+    people.setWalkingTo(null);
+    text('radim').classList.add(LABEL_UNDER_HUD_CLASS);
+    expect(people.maySay('npc.radim')).toBe(false);
+    expect([people.maySay('npc.jarmil'), people.maySay('npc.nobody')]).toEqual([false, false]);
+  });
+
   it('hangs the prompt on the nearest person in reach only and follows the key', () => {
     let key: string | null = 'G';
     people.setGate({ enabled: () => true, promptKey: () => key });

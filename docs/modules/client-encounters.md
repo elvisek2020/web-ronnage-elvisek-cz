@@ -88,6 +88,10 @@ Další příběh s vlastním koncem = řádek ve `FINALES` a čtyři texty.
 Každé `self` stav zapomene, server běžící souboj řekne znovu: `EncounterStore` ho do 2,5 s hlásí jako `told`, ne jako `began`. Plochy přijdou **před** ním, proto je vrstva ploch položí
 ještě jednou, jakmile arénu zná; bez toho by poslední výdech po výpadku neměl sloup. Funkce stojí **před** `fights`, `people` a `strikes`, protože se ptají jí; sama se na `FIGHTS` ptá až za běhu světa.
 
+## Souboje u staré lampy (R3.2)
+
+`object.model: old_lamp` není ohniště: mísu ani klik tu nemá, kartu vlastní funkce `lamp` a slova, lem i zvuky jsou jiné ([client-answers.md](client-answers.md#karta-u-staré-lampy-r32)).
+
 ## Cena
 
 Ohniště 2 volání, během souboje a při utišení + 1 lem, + 1 prameny kolem strážce, + 1 sloup při posledním výdechu, ostatní bojující + 1. Bez souborů obrázků, jediný nový model je klip pokleku (45 kB).

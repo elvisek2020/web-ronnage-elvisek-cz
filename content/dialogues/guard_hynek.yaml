@@ -1,6 +1,9 @@
 # M6.1 (docs/milestones/M6.1.md §2): quest rows are drawn by the client, a dialogue only greets.
 id: dialogue.guard_hynek
 start:
+  # R3.2: one line for each answer given at the old lamp.
+  - { when: { answer: stay }, node: stays }
+  - { when: { answer: go }, node: goes }
   # R2.4: after chapter 7.
   - { when: { quest_done: quest.last_ember }, node: ember }
   - { when: { quest_done: quest.ninth_voice }, node: after }
@@ -14,3 +17,5 @@ nodes:
   again: { text_key: npc_text.guard_hynek.again, options: *hub }
   after: { text_key: npc_text.guard_hynek.after, options: *hub }
   ember: { text_key: npc_text.guard_hynek.ember, options: *hub }
+  stays: { text_key: npc_text.guard_hynek.stays, options: *hub }
+  goes: { text_key: npc_text.guard_hynek.goes, options: *hub }

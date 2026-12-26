@@ -2,6 +2,9 @@
 # changes; the shop row is first. Aliases are fine, YAML merge keys (<<) are not enabled.
 id: dialogue.herbalist_vesna
 start:
+  # R3.2: one line for each answer given at the old lamp.
+  - { when: { answer: stay }, node: stays }
+  - { when: { answer: go }, node: goes }
   # M6.1: once the story is over.
   - { when: { quest_done: quest.ninth_voice }, node: after }
   - { when: { first_visit: true }, node: first }
@@ -15,4 +18,6 @@ nodes:
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.herbalist_vesna.again, options: *hub }
   after: { text_key: npc_text.herbalist_vesna.after, options: *hub }
+  stays: { text_key: npc_text.herbalist_vesna.stays, options: *hub }
+  goes: { text_key: npc_text.herbalist_vesna.goes, options: *hub }
   potions: { text_key: npc_text.herbalist_vesna.a_potions, options: *hub }

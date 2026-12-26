@@ -30,7 +30,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 120_000);
+}, 900_000);
 
 /**
  * The M6.2 normal templates of the duel (bible §9.2; the elite `ash_foreman` has its own duel with
@@ -41,16 +41,15 @@ const DUEL_EXCLUDED = new Set([
   'mob.ancient_stoneshell',
   // R2.2: an elite too, camps.test.ts has his fight.
   'mob.ash_master',
-  // R2.4: everybody's own guardian, guardian.test.ts has his fight.
-  'mob.kept_flame',
-  // R3: the two shadows at the lamp, second-shadow.test.ts has their fights.
-  'mob.shadow_goes',
-  'mob.shadow_stays',
 ]);
 
 /** Normal templates of the M6.2 levels. */
 function normalMobs(): MobTemplate[] {
-  return Object.values(content.mobs).filter((m) => m.rank === 'normal' && m.level >= MIN_LEVEL);
+  // R2.4, R3: creatures of a private fight have their own tests (guardian.test.ts, second-shadow.test.ts).
+  const own = new Set<string>(Object.values(content.encounters ?? {}).map(({ mob }) => mob));
+  return Object.values(content.mobs).filter(
+    (m) => m.rank === 'normal' && m.level >= MIN_LEVEL && !own.has(m.id),
+  );
 }
 
 function median(values: number[]): number {

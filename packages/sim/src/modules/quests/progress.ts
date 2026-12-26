@@ -223,13 +223,34 @@ function encounterGoals(ctx: SimContext, entity: EntityId, encounterId: string) 
 }
 
 /**
- * R2.4: may the character call the creature of this encounter: does a quest or a contract wait for it now? R3: some are open to whoever has
- * finished their quest (`free_after`), as often as it likes, for nothing.
+ * R2.4: may the character call the creature of this encounter: does a quest or a contract wait for it now? R3: some are open for good
+ * (`free_after`), as often as it likes, for nothing: once their quest is finished, and while it runs from the fight on. Whoever has beaten both
+ * shadows decides now, so that is when it wants to try one again.
  */
 export function waitsForEncounter(ctx: SimContext, entity: EntityId, encounterId: string): boolean {
   const free = ctx.content.encounters?.[encounterId]?.free_after;
-  if (free !== undefined && openLogOf(ctx.world, entity)?.done.has(free)) return true;
+  const log = openLogOf(ctx.world, entity);
+  if (free !== undefined && log) {
+    if (log.done.has(free)) return true;
+    const stage = log.active.get(free)?.stage ?? -1;
+    const past = taskOf(ctx.content, free)?.stages.slice(0, stage + 1) ?? [];
+    if (past.some((all) => all.some((o) => o.kind === 'encounter' && o.encounter === encounterId)))
+      return true;
+  }
   return encounterGoals(ctx, entity, encounterId).length > 0;
+}
+
+/**
+ * R3 (module `answers`): do the stones ask this character? Its quest has come to the objective `answer`, after both fights, or is finished. A log that
+ * is not read yet asks nobody.
+ */
+export function isAsked(ctx: SimContext, entity: EntityId): boolean {
+  const questId = ctx.content.branches?.question?.quest;
+  if (questId === undefined) return false;
+  if (openLogOf(ctx.world, entity)?.done.has(questId)) return true;
+  return (runningQuest(ctx, entity, questId)?.objectives ?? []).some(
+    ({ kind }) => kind === 'answer',
+  );
 }
 
 /** R2.4: a fight of its own was won: everything that waited for it counts. */

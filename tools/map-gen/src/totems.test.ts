@@ -21,7 +21,7 @@ import {
   type GeneratedMap,
   type Point,
 } from './index';
-import { blockedBeforeRimHills, forChangedCells } from './solid-testing';
+import { blockedBeforeRimHills, forChangedCells, lampCells } from './solid-testing';
 import { solidCells } from './south-solid';
 
 const nearest = (at: Point, points: readonly Point[]) =>
@@ -102,12 +102,14 @@ describe('totems of the hall of fame', () => {
   });
 
   it('change nothing else of the old land: with their cells open it is the one of release 20261224.0700, the camps of R2.2 and the top of R2.4', () => {
-    const { canvas, north, totems, campStore } = generated;
+    const { canvas, north, totems, campStore, watchTop } = generated;
     const blocked = north.blocked.slice();
     // The wagons of R2.3 (./camp-store) came the same way and are opened with them.
     for (const prop of [...totems, ...campStore])
       for (const index of solidCells({ canvas }, prop))
         if (index < blocked.length) blocked[index] = 0;
+    // R3: and the old lamp on the top, the only thing there since (./watch-top.test.ts).
+    for (const index of lampCells(north, watchTop)) blocked[index] = 0;
     // The hills round the valley and the bays of the mountains (./rim-hills.test.ts) are taken back.
     const land = blockedBeforeRimHills();
     forChangedCells((index) => {

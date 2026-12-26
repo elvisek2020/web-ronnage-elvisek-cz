@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { propPrimitives } from '../props';
 import { SECTOR_M, sectorInstances } from './scatter-layer';
 import { createTerrainHeights, type TerrainHeights } from './terrain-heights';
+import { onVolcanoWall } from './volcano-wall';
 
 const BUNDLE_URL = new URL('../../../../../content/dist/content.bundle.json', import.meta.url);
 const OLD_LAND_M = 1000;
@@ -71,6 +72,34 @@ describe.skipIf(!existsSync(BUNDLE_URL))('things of the old land (walkability au
     }
     expect(solid).toBeGreaterThan(2000);
     expect(open.length, open.slice(0, 12).join(' | ')).toBeLessThanOrEqual(5);
+  });
+
+  it('nothing grows or lies on the bare wall of the volcano, and that wall is closed ground everywhere', () => {
+    const open: string[] = [];
+    let wall = 0;
+    for (let z = 830.25; z < 970; z += 0.5) {
+      for (let x = 830.25; x < 970; x += 0.5) {
+        if (!onVolcanoWall(x, z)) continue;
+        wall++;
+        if (!blocked(x, z)) open.push(`${x}, ${z}`);
+      }
+    }
+    expect(wall).toBeGreaterThan(15_000);
+    expect(open).toEqual([]);
+    const there: string[] = [];
+    for (let sz = 5; sz < 9; sz++) {
+      for (let sx = 5; sx < 9; sx++) {
+        for (const [kind, list] of sectorInstances({ heights, collision: grid }, sx, sz)) {
+          for (let i = 0; i < list.length; i += 6) {
+            const [x, z] = [list[i] as number, list[i + 2] as number];
+            if (onVolcanoWall(x, z)) there.push(`${kind} ${x.toFixed(1)}, ${z.toFixed(1)}`);
+          }
+        }
+      }
+    }
+    expect(SECTOR_M * 5).toBeLessThan(836);
+    expect(SECTOR_M * 9).toBeGreaterThan(964);
+    expect(there).toEqual([]);
   });
 
   it('nobody walks through camps, ruins, fences and statues', () => {

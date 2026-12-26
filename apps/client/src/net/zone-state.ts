@@ -5,6 +5,7 @@
  */
 import { Callbacks } from '@colyseus/sdk';
 import type { LootStateView, MobStateView, PlayerStateView } from '@ronnage/protocol';
+import type { BranchAnswer } from '@ronnage/content-schema';
 import type { RoomLike } from './connection';
 
 /** Copy of one `state.players` entry (see `PlayerStateView`). */
@@ -36,6 +37,8 @@ export interface PlayerSnapshot {
   bot?: boolean;
   /** M6.5: worn clothes (`encodeWorn`), '' = none; undefined = the server does not say (docs/modules/client-armour.md). */
   worn?: string;
+  /** R3: his answer (`PlayerStateView.answer`), also one that staff lent itself; absent = none. */
+  answer?: BranchAnswer;
 }
 
 /** Copy of one `state.mobs` entry (see `MobStateView`, M3). */
@@ -175,6 +178,7 @@ export function snapshotOf(player: PlayerStateView): PlayerSnapshot {
     ...(player.bot === true ? { bot: true } : {}),
     // M6.5: absent = a server that does not say, never „wears nothing“.
     ...(typeof player.worn === 'string' ? { worn: player.worn } : {}),
+    ...(player.answer === 'stay' || player.answer === 'go' ? { answer: player.answer } : {}),
   };
 }
 

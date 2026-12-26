@@ -43,12 +43,12 @@ export const VOICE_LUFS = -22.5;
 export const VOICE_PEAK_DB = -1.5;
 /** A clip whose peak would pass the limit is quieter by exactly what the peak needs, but never by more than this (dB). */
 export const VOICE_QUIETER_DB = 1;
-/** All clips together (B). */
-export const VOICES_MAX_BYTES = 5_000_000;
+/** All clips together (B); 5 MB until the people began to speak to somebody who walks past (ADR 0086). */
+export const VOICES_MAX_BYTES = 10_000_000;
 const FADE_MS = 10;
 const LONGEST_MS = 7000;
-/** Characters per second; outside of it the cut or the reading is wrong. */
-const PACE = { slowest: 9, fastest: 22 } as const;
+/** Characters per second; outside of it the cut or the reading is wrong. The slowest one approved is Kvido's (8.85). */
+const PACE = { slowest: 8.5, fastest: 22 } as const;
 /** What the encoder may move: loudness (LU), peak (dB). */
 const ENCODED = { loudness: 0.5, peak: 0.5 } as const;
 /** Two files of the same sound may differ by the rounding of the decoder. */

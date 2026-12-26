@@ -1,0 +1,102 @@
+=== nobody does anything
+> 3200 ms pass (a wolf attacks somebody in sight)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+  pace: full
+> server: it gives up
+  world.upsert mob 22 {targetId:0}
+  = windows: -; target: -
+  pace: full
+> 3200 ms pass (nothing happens)
+  = windows: -; target: -
+  pace: 30
+> key KeyR
+  audio.setVolumes({master:{volume:80,muted:false},music:{volume:60,muted:false},sfx:{volume:80,muted:false},ui:{volume:60,muted:false},ambient:{volume:50,muted:false},voice:{volume:85,muted:false}})
+  world.applyQuality(<quality full>)
+  send set_run {"run":false}
+  notice ui.run.always_off
+  hud toast: ui.run.always_off
+  = windows: -; target: -
+  pace: full
+> 3200 ms pass (nothing happens)
+  http PUT /api/settings controls, fog
+  hud toast: -
+  = windows: -; target: -
+  pace: 30
+> server combat_events {"tick":1,"events":[{"src":21,"dst":8,"dmg":4,"crit":false,"miss":false,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:8,dmg:4,crit:false,miss:false,killed:false}])
+  world.showSwing(21, 8, false)
+  world.showFloatingText(8, "4", "damage")
+  = windows: -; target: -
+  pace: full
+> 3200 ms pass (nothing happens)
+  = windows: -; target: -
+  pace: 30
+> server: the wolf turns on a friend
+  world.upsert mob 21 {targetId:8}
+  = windows: -; target: -
+  pace: full
+> 3200 ms pass (they fight)
+  = windows: -; target: -
+  pace: full
+> server: the wolf lets go
+  world.upsert mob 21 {targetId:0}
+  = windows: -; target: -
+> 3200 ms pass (nothing happens)
+  = windows: -; target: -
+  pace: 30
+> key KeyC (the window of the character)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> 50 ms pass
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
+  = windows: character; target: -
+  pace: 30
+> server combat_events {"tick":2,"events":[{"src":21,"dst":8,"dmg":4,"crit":false,"miss":false,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:8,dmg:4,crit:false,miss:false,killed:false}])
+  world.showSwing(21, 8, false)
+  world.showFloatingText(8, "4", "damage")
+  = windows: character; target: -
+  pace: full
+> 3200 ms pass (the fight is over)
+  world.setLabelOccluders([{left:720,top:140,right:1360,bottom:740}])
+  = windows: character; target: -
+  pace: 30
+> key Escape (it closes)
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  the key is taken
+  hud buttons: -
+  = windows: -; target: -
+  pace: full
+> key Escape (the game menu)
+  audio.ui("menu_open")
+  the key is taken
+  = windows: menu; target: -
+> 50 ms pass
+  = windows: menu; target: -
+  pace: 30
+> server combat_events {"tick":2,"events":[{"src":21,"dst":8,"dmg":4,"crit":false,"miss":false,"killed":false}]}
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:8,dmg:4,crit:false,miss:false,killed:false}])
+  world.showSwing(21, 8, false)
+  world.showFloatingText(8, "4", "damage")
+  = windows: menu; target: -
+  pace: full
+> 3200 ms pass (the fight is over)
+  world.setLabelOccluders([])
+  = windows: menu; target: -
+  pace: 30
+> key Escape (it closes)
+  audio.ui("menu_close")
+  the key is taken
+  = windows: -; target: -
+  pace: full

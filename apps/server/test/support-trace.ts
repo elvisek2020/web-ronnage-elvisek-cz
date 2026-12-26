@@ -50,6 +50,8 @@ import { createMemoryModerationRepository } from '../src/persistence/memory-mode
 import {
   createMemoryQuestRepository,
   createMemoryQuestStore,
+  type MemoryQuestDoneRow,
+  memoryQuestKey,
 } from '../src/persistence/memory-quests';
 import { createMemoryTelemetryHeatRepository } from '../src/persistence/memory-telemetry';
 import type * as KeyedSeeds from '../src/rooms/keyed-seeds';
@@ -589,6 +591,12 @@ export class Trace {
     }
   }
 
+  /** The simulation of the room, for tests that ask it themselves. */
+  get sim(): Simulation {
+    if (!this.inside) throw new Error('no room yet');
+    return this.inside.sim;
+  }
+
   /** The number of the last step. */
   get tick(): number {
     return this.steps;
@@ -700,6 +708,13 @@ export class Trace {
   async does({ id }: CharacterRecord, questId: string, counts: Record<string, number> = {}) {
     const row = { questId, period: '', stage: 0, counts, points: {} };
     await this.quests.saveActive(id, { insert: [row] });
+  }
+
+  /** A quest the character has finished long ago. */
+  did({ id }: CharacterRecord, questId: string): void {
+    const rows = this.questStore.done.get(id) ?? new Map<string, MemoryQuestDoneRow>();
+    const row = { questId, period: '', xp: 0, sp: 0, xpApplied: true };
+    this.questStore.done.set(id, rows.set(memoryQuestKey(row), row));
   }
 
   /** Starts a join that may have to wait for a held answer; `null` = refused. */
@@ -911,6 +926,8 @@ export class Trace {
     for (const record of this.characters.records.values()) {
       const { id, name, level, xp, sp, hp, mp, x, z, version } = record;
       this.log(`${name} ${this.show({ level, xp, sp, hp, mp, x, z, version })}`);
+      const { answer, answerRank } = record;
+      if (answer !== null) this.log(`${name} answered ${answer}, rank ${answerRank}`); // R3
       const bag = this.inventory.snapshotOf(id);
       if (bag) {
         const items = bag.items.map(({ slot, itemId, qty }) => `${slot} ${itemId} ${qty}`);

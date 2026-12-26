@@ -8,6 +8,16 @@ ui.news:
   close: Zavřít
   version: verze {version}
 news:
+  v20261227_0700:
+    title: Dva stíny a spící sopka
+    l1: Na úrovni 20 čeká nová kapitola. Po Posledním uhlíku ti Alžběta v Lipovci dá úkol Dva stíny.
+    l2: U staré lampy na vrcholu Hlásky si ve dvou soubojích vyzkoušíš dvě odpovědi. Na každý stín si vezmi tři léčivé lektvary.
+    l3: Odpověď promění jedno tlačítko na liště hned. Další dvě se naučíš v knize dovedností za body dovedností.
+    l4: Kdo si to rozmyslí, změní odpověď svíčkou. První je v odměně úkolu, další má Oldřich v Táboře u Hlásky.
+    l5: Popelný kotel je teď spící sopka s kouřem, žhavými žílami a starou lávou. Cesty ani tvorové se nezměnili.
+    l6: Lidé ve městech a na cestách občas prohodí pár slov, když jdeš kolem. Vypnout to jde v Nastavení u zvuku.
+    l7: Postava si sedá se zkříženýma nohama, mág si klekne. Moře na mapě už nemá rozmazané pruhy.
+    l8: Hra méně zatěžuje tablet, hlavně když jen stojíš nebo máš otevřené okno.
   v20261226_1700:
     title: Kopce místo hradeb a runa devátého hlasu
     l1: Zelenou úžlabinu a Jelení paseky už neohraničují rovné hradby. Stojí tam jednotlivé kopce a mezi nimi se dá projít.

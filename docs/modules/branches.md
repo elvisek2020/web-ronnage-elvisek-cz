@@ -8,8 +8,11 @@ Kód: `packages/sim/src/modules/branches/`, na serveru funkce `apps/server/src/f
 Ví, jakou odpověď postava má („Až se setmí, co uděláš?“) a které staré tlačítko je s ní která dovednost. Nic neumí: co podoba dělá, patří do [`skills`](skills.md),
 kdo a kdy smí odpovědět, hlídají `encounters` a `quests`.
 
-**Dnešní stav (R3.1, krok Z1):** tlačítka s odpovědí opravdu dělají něco jiného, ale nikdo se zatím neptá: `choose` i `learn` vrací `unavailable` a odpověď si může jen půjčit
-správce, na jakékoli úrovni. Bez ní je hra do posledního čísla stejná.
+Kdo smí odpovědět a co ho to stojí, ví druhý malý modul **`answers`** (`packages/sim/src/modules/answers/`) úplně nahoře nad `quests` a `encounters`: na `branches` stojí `skills`, takže se jich
+sám ptát nemůže.
+
+**Dnešní stav:** celé od R3.2. Ptá se `question` v `content/branches.yaml` (úkol `quest.two_shadows`, svíčka). Obsah bez `question` spí jako R3.1: `answers.choose` i `answers.learn` vrací `unavailable` a odpověď si může
+jen půjčit správce, na jakékoli úrovni. Kdo odpověď nemá, hraje do posledního čísla stejnou hru.
 
 ## Slova
 
@@ -24,7 +27,7 @@ správce, na jakékoli úrovni. Bez ní je hra do posledního čísla stejná.
 
 ## Závislosti
 
-- `dependsOn`: `presence`. Na něm stojí `skills`, `npc`, `encounters` a `quests`.
+- `dependsOn`: `presence`. Na něm stojí `skills`, `npc`, `encounters` a `quests`. `answers` závisí i na `inventory`, `progression`, `encounters` a `quests` a na něm nic.
 - Obsah: nepovinná část `branches` (`packages/content-schema/src/branches.ts`, kontroly `tools/content-build/src/branches.ts`). Bez ní, u třídy bez větví a u bota
   serveru se žádné tlačítko nikdy nezmění.
 
@@ -49,12 +52,23 @@ správce, na jakékoli úrovni. Bez ní je hra do posledního čísla stejná.
 
 ## Příkazy
 
-| Typ                | Payload                          | Zdroj                                | Chyby                                                                 |
-| ------------------ | -------------------------------- | ------------------------------------ | --------------------------------------------------------------------- |
-| `branches.choose`  | `{answer}`                       | `branch_choose` (1/s)                | jména a pořadí `BRANCH_REJECT_REASONS`; dnes `invalid`, `unavailable` |
-| `branches.learn`   | `{rank}`                         | `branch_learn` (1/s)                 | totéž                                                                 |
-| `branches.restore` | `{entity, answer, rank}`         | server po vzniku postavy             | `forbidden`, `invalid`, `unavailable`                                 |
-| `branches.lend`    | `{entity, answer \| null, rank}` | server po auditu `gm_command answer` | totéž                                                                 |
+| Typ                | Payload                          | Zdroj                                | Chyby                                                           |
+| ------------------ | -------------------------------- | ------------------------------------ | --------------------------------------------------------------- |
+| `answers.choose`   | `{answer}`                       | `branch_choose` (1/s)                | `ANSWERS_ERRORS` = jména a pořadí `BRANCH_REJECT_REASONS`, níže |
+| `answers.learn`    | `{rank}`                         | `branch_learn` (1/s)                 | totéž                                                           |
+| `branches.restore` | `{entity, answer, rank}`         | server po vzniku postavy             | `forbidden`, `invalid`, `unavailable`                           |
+| `branches.lend`    | `{entity, answer \| null, rank}` | server po auditu `gm_command answer` | totéž                                                           |
+
+Oba příkazy hráče se nejdřív ptají v pořadí `invalid`, `unavailable` (obsah nemá otázku, bot), `level`, `dead`, `in_combat`, `busy` (běží souboj zkoušky nebo transakce batohu). Pak:
+
+- **`choose`:** `too_far` (lampa = `object` kteréhokoli souboje s `lends`), `not_tried` (`isAsked` z `quests`: úkol z `question` je dohraný nebo čeká na cíl `answer`), `same_answer`, `no_candle`.
+  **První odpověď je zadarmo, dokud žádná není**: úkol a postava mají dva zapisovatele a po pádu mezi nimi by tu mohl někdo stát s dohraným úkolem a bez odpovědi. Každá další stojí svíčku: nejdřív jedna
+  transakce batohu (důvod `use`, `source_ref` `answer:<odpověď>`, pole `InventoryMutation.answer`), odpověď až po jejím potvrzení. Když ji databáze nevezme, přijde `answers.failed` (server `branch_rejected db_error`)
+  a batoh se načte znovu. Ztratila-li se jen odpověď databáze a svíčka je pryč, řekne to revize načteného batohu a odpověď platí (`UnheardCandle`).
+  **Svíčka a odpověď jsou jedna transakce:** `InventoryRepository.apply` s polem `answer` zapíše i `character.answer` (hodnost nechá, nejméně 1). Kdo odejde nebo spadne dřív, než se to v zóně projeví, má odpověď v databázi;
+  kdo je mezitím zpátky, dostane ji ve hře (`answers/subscriptions.ts`, a kdo teprve vstupuje, přes `ZoneAnswers.paidLate`, protože jeho řádek mohl být přečtený dřív).
+- **`learn`**, kdekoli: `no_answer`, `not_next` (jen další hodnost vlastní odpovědi, půjčená se nepočítá), `no_sp`. Body (`progression.spendSp`) i hodnost se změní v jednom kroku, **body první**: kdo slyší
+  o tlačítku, najde je už pryč.
 
 Hodnost nad počtem v obsahu se počítá jako poslední.
 
@@ -76,19 +90,20 @@ Jak opatrný hráč podoby tiskne, drží `answers-hands.ts`: `withAnswer` vymě
   odpověď ve značkách (`PROGRESS_SAVES.xpMarksOf(entity).answer`), ta má přednost.
 - `branch_state` vlastníkovi při každé změně, před `skills`, a po každém `self`, když je co říct (`again: true`, klient pak nebliká). Bez něj po `self` žádná odpověď není.
 - `PlayerState.answer` (poslední pole, `''` = žádná) píše jen tahle funkce.
-- **Ukládání:** `QuestXpMarks.setAnswer` a hned `saveProgress(entity)`. Odpověď jde do téhož zápisu jako body dovedností, `CharacterSaver` ji předá repozitáři jako `answered`.
+- **Ukládání:** při `choose` a `learn` hned `QuestXpMarks.setAnswer`, na konci kroku `saveProgress(entity)`. Odpověď jde do téhož zápisu jako body dovedností, `CharacterSaver` ji předá repozitáři jako `answered`.
   Jiná cesta by po pádu nechala tlačítko nezaplacené. Kdo se neptal, o něm žádné uložení nemluví.
 - **Půjčená správcem:** `ZoneLentAnswer`, patří super režimu (`ZoneSuper`) a chová se stejně: role z databáze, řádek auditu `answer` napřed, pak příkaz, `branch_state` a `gm_result`.
   Sama se vrátí (s auditem `by: left|role_lost`) při odchodu, bojovém setrvání, vyhazovu, banu a ztrátě role; krátký výpadek a převzetí přežije.
 
 ## Klient
 
-`BranchStore` (token `ANSWERS`): `now()`, `state()`, `changed()`, `formOf(místo)` a `onChange({places, isNews})`. Tabulku má z `__BRANCH_GUIDE__`. Sám dnes nic nekreslí,
-jen ukáže odmítnutí. Co přibude v R3.1 a R3.2, je v [R3 §7.3](../milestones/R3.md).
+`BranchStore` (token `ANSWERS`): `now()`, `state()`, `changed()`, `formOf(místo)` a `onChange({places, isNews})`. Tabulku má z `__BRANCH_GUIDE__`. Co z toho hráč vidí, je v [client-answers.md](client-answers.md).
 
 ## Testy
 
 - `skills/branch-skills.test.ts` (sim, všechny moduly): každé pravidlo podob. `answers-balance.test.ts`, `guardian.test.ts` a `new-class.test.ts` v `tools/sim-runner`.
+- `packages/sim/src/modules/answers/answers.test.ts` (pořadí odmítnutí, svíčka, body), `apps/server/test/answers-storm.test.ts` (náhodné pořadí odpovědí, tlačítek, odchodů, druhých oken a chyb
+  databáze i odchod ve chvíli placení: body = cena hodnosti, svíčka za každou změnu a každá svíčka platí; starý řádek body nevrátí), záznam `server-branches-answer`.
 - `packages/shared/src/branches.test.ts`, `packages/sim/src/modules/branches/branches.test.ts` (obnovení, půjčení nad vlastní, rozhovor, cíl úkolu).
 - `apps/server/test/answer-marks.test.ts` (jeden zápis s body, selhané uložení, rychlý návrat), `persistence-repositories.test.ts` (oba repozitáře), záznamy `server-branches`,
   `server-branches-stored`, `server-branches-gone`, `server-branches-buttons` (které id nese která zpráva), `server-branches-light` (světlo pro přátele).

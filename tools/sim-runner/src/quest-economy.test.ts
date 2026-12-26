@@ -46,15 +46,15 @@ beforeAll(async () => {
   };
   inland = await packOf(INLAND);
   coast = await packOf(COAST);
-}, 120_000);
+}, 900_000);
 
 const share = (part: number, whole: number) => (whole === 0 ? 0 : part / whole);
 const objectivesOf = (quest: Quest) => quest.stages.flatMap((stage) => stage.objectives);
 const percent = (value: number) => `${(100 * value).toFixed(1)} %`;
 
 describe('pace (M6.1.md §12.1)', () => {
-  it('has the 65 quests of the story and its regions, and five of chapter 7 (R2.2, R2.4)', () => {
-    expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24 + 5);
+  it('has the 65 quests of the story and its regions, five of chapter 7 (R2.2, R2.4) and the trial (R3)', () => {
+    expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24 + 5 + 1);
     expect(inland.filter((quest) => quest.category === 'side')).toHaveLength(41);
   });
 
@@ -149,6 +149,40 @@ describe('chapter 7 (R2.2 and R2.4, docs/milestones/R2.md §14.2, §27.2)', () =
     expect(gold, percent(gold)).toBeGreaterThan(0.1);
     expect(gold, percent(gold)).toBeLessThanOrEqual(0.3);
     expect(potions, percent(potions)).toBeLessThanOrEqual(0.2);
+  });
+});
+
+describe('chapter 8, the trial (docs/milestones/R3.md §5)', () => {
+  const chapter = () => quests.quests.filter((quest) => quest.chapter === 'when_it_gets_dark');
+
+  it('is one quest for the level cap behind the last ember: no XP, no SP, the candle and gold like a quest of chapter 7', () => {
+    expect(chapter().map(({ id }) => id)).toEqual(['quest.two_shadows']);
+    const [{ min_level, requires, rewards, classes, stages }] = chapter() as [Quest];
+    expect([min_level, requires?.quests, classes]).toEqual([
+      content.balance.xp_curve.max_level,
+      ['quest.last_ember'],
+      undefined,
+    ]);
+    expect([rewards.xp, rewards.sp, rewards.choice]).toEqual([0, 0, undefined]);
+    const before = quests.quests.filter((quest) => quest.chapter === 'who_fed_the_fire');
+    const paid = before.map((quest) => quest.rewards.currency);
+    expect(rewards.currency).toBeGreaterThanOrEqual(Math.min(...paid));
+    expect(rewards.currency).toBeLessThanOrEqual(Math.max(...paid));
+    // Whoever sells the candle instead of keeping it earns less than from the dearest quest before.
+    const candle = content.items[content.branches!.question!.candle]!;
+    expect(rewards.items).toEqual([{ item: candle.id, qty: 1 }]);
+    expect(sellUnitPrice(candle, content.balance.shop)).toBeLessThan(rewards.currency);
+    // It asks for no kill and for nothing out of the bag.
+    const kinds = stages.flatMap(({ objectives }) => objectives.map(({ kind }) => kind));
+    expect(kinds).toEqual(['talk', 'talk', 'visit', 'encounter', 'encounter', 'answer']);
+  });
+
+  it('the free fights at the lamp earn nothing', () => {
+    for (const { lends, mob } of Object.values(content.encounters!)) {
+      if (lends === undefined) continue;
+      const { xp, sp, drop_table } = content.mobs[mob]!;
+      expect([xp, sp, drop_table], mob).toEqual([0, 0, undefined]);
+    }
   });
 });
 

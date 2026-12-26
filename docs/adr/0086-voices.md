@@ -55,12 +55,23 @@ Lidé z cest a stráží mají portrét i hlas: 47 pozdravů (42 a 5 na cestě) 
   a chce jinou nahrávku.
 - Strop všech klipů je 5 MB místo 4 MB.
 
+## Dodatek 26. 12. 2026: hlášky kolemjdoucím a strop 10 MB
+
+Majitel chtěl hlášky „na více postav“. 56 vět z nahrávání 25. 12. (`2026-12-25b`, na stránce k poslechu `again2`) měl schválených, ale nevešly se do 5 MB a rozhovor o ně neuměl požádat.
+
+- **Říkají je lidé tomu, kdo jde kolem** (`pass1`), ne v rozhovoru: k tomu byly psané jako druhý pozdrav a po první větě rozhovoru by nikdy nepřišly na řadu. Bod 2 platí beze
+  změny, text je jen celý v bublině nad hlavou místo na listu rozhovoru. Kdy a kdo, rozhoduje klient podle čísel v `content/voices.yaml`.
+- **Strop všech klipů je 10 MB místo 5 MB.** Celá hra smí mít 128 MB (rozhodnutí majitele z téhož dne), klipy mají 6,2 MB a zbytek stačí na 80 připravených vět i další kapitolu.
+  Vstup do hry se nemění ani o bajt: hlasy jsou `lazy` a hláška se stahuje, až když je rozhodnuto, že zazní.
+- Čtyři zvažované cesty: věta pro každého kolem (náměstí Lipovce by mluvilo pořád), slova jen v Deníku (nikdo by nevěděl, kdo to řekl), němé bubliny lidí bez nahrávky
+  (vedle mluvících by vypadaly jako chyba) a hlas slábnoucí se vzdáleností (na 6 m rozdíl není slyšet, na iPadu by jen zanikl). Žádná se nepoužila.
+
 ## Důsledky
 
 - **Než hra začne vydělávat,** musí všechno s `LicenseRef-RonnAge-NC` dostat jiný tarif, nebo náhradu; najde to jedno hledání v `content/assets.yaml`. Jestli vyšší
   tarif platí i na starší výstup, podmínky neříkají. Stejného původu jsou i obrázky `art/title.webp` a `art/lobby.webp` (M4.4), které v manifestu nejsou.
 - Hlas stojí při výchozích hlasitostech 8–9 dB nad ztlumenou hudbou, v Lipovci s tišší skladbou 14,5 dB (změřeno). Nová hudba = změřit znovu.
-- Klipy mají 4,6 MB (celá hra 37,1 ze 40 MB), skupina `lazy`: první vstup se nezměnil a nic je nestahuje do zásoby.
+- Klipy mají 6,2 MB (celá hra 40,2 ze 128 MB), skupina `lazy`: první vstup se nezměnil a nic je nestahuje do zásoby.
 - Změna namluvené části textu = nová nahrávka, nebo odebrat řádek z `recipes/voices.yaml` i `content/voices.yaml`.
 - Surové nahrávky zůstávají v `assets/vendor/voices/` mimo repozitář. Bez nich nejde klipy vyrobit znovu, stejně jako u ostatních archivů.
 - Výchozí hlasy ElevenLabs (mezi nimi Jessica) končí 31. 12. 2026. Pozdější oprava Vesny, Nely, Zory nebo Milady by mohla znamenat jiný hlas pro všechny čtyři, proto je lepší poslechnout 47 nových klipů do té doby.

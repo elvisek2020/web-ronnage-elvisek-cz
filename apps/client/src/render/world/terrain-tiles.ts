@@ -30,6 +30,7 @@ import { GROUND_COLORS, hash01 } from './ground-palette';
 import { standFloor } from './stand-floor';
 import { REGIONS_FROM_Z, REGION_COLORS, regionShare, type RegionShare } from './region-ground';
 import { seaFieldOf, type SeaField } from './sea-field';
+import { SOUTH_FROM_Z } from './south-look';
 import type { TerrainHeights } from './terrain-heights';
 import { insidePaving, type TownPaving } from './town-paving';
 
@@ -608,6 +609,39 @@ export function buildTileArrays(
   };
 }
 
+/**
+ * What a tile needs of the shader: `old` = the land north of the coast, `coast` = also its meadows, regions and crops, `town` = also the paving
+ * and the ground of the walled town. A smaller shader draws the same picture faster; `tileLand` only leaves out what would do nothing there.
+ */
+export type TileLand = 'old' | 'coast' | 'town';
+export const TILE_LANDS: readonly TileLand[] = ['old', 'coast', 'town'];
+
+/** A rectangle on the ground (m). */
+export interface GroundRect {
+  readonly x0: number;
+  readonly z0: number;
+  readonly x1: number;
+  readonly z1: number;
+}
+
+/** The land of a built tile; `towns` = where paving or town ground may be drawn. Pure. */
+export function tileLand(
+  { tx, tz }: { readonly tx: number; readonly tz: number },
+  { region, splatB }: Pick<TileArrays, 'region' | 'splatB'>,
+  plan: TerrainChannelPlan,
+  towns: readonly GroundRect[],
+): TileLand {
+  const x0 = tx * TERRAIN_TILE_M;
+  const z0 = tz * TERRAIN_TILE_M;
+  const x1 = x0 + TERRAIN_TILE_M;
+  const z1 = z0 + TERRAIN_TILE_M;
+  if (towns.some((t) => x1 >= t.x0 && x0 <= t.x1 && z1 >= t.z0 && z0 <= t.z1)) return 'town';
+  if (z1 > SOUTH_FROM_Z || region.some((share) => share > 0)) return 'coast';
+  if (hasFieldShare(plan))
+    for (let i = 3; i < splatB.length; i += 4) if ((splatB[i] as number) > 0) return 'coast';
+  return 'old';
+}
+
 /** Attribute names of the tile geometry (the material reads them). */
 export const TILE_ATTRIBUTES = {
   splatA: 'splatA',
@@ -694,9 +728,15 @@ export interface FarArrays {
 /**
  * One mesh of the whole zone at the height-field spacing (257² vertices for 1024 m; a 16 m grid on
  * maps without a field): field heights only (no cosmetic noise), ground colours averaged over the
- * vertex's cells. Drawn where no near tile is built (`world-terrain.ts` masks it). Pure.
+ * vertex's cells. Drawn where no near tile is built (`world-terrain.ts` masks it). `part` = only this square, whose border
+ * fits a neighbour drawn with twice the spacing. Pure.
  */
-export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride = 1): FarArrays {
+export function buildFarArrays(
+  heights: TerrainHeights,
+  flatStepM = 16,
+  stride = 1,
+  part: { readonly x: number; readonly z: number; readonly size: number } | null = null,
+): FarArrays {
   const { ground } = heights;
   const plan = planTerrainChannels(null);
   const sea = seaFieldOf(ground);
@@ -710,8 +750,9 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
   const widthM = ground.cols * ground.cellSize;
   const depthM = ground.rows * ground.cellSize;
   const spacing = (heights.field?.spacing ?? flatStepM) * Math.max(1, Math.round(stride));
-  const gx = Math.max(2, Math.round(widthM / spacing) + 1);
-  const gz = Math.max(2, Math.round(depthM / spacing) + 1);
+  const [originX, originZ] = [part?.x ?? 0, part?.z ?? 0];
+  const gx = Math.max(2, Math.round((part?.size ?? widthM) / spacing) + 1);
+  const gz = Math.max(2, Math.round((part?.size ?? depthM) / spacing) + 1);
   const count = gx * gz;
   const positions = new Float32Array(count * 3);
   const normals = new Float32Array(count * 3);
@@ -721,26 +762,46 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
   const h = new Float32Array(count);
   for (let j = 0; j < gz; j++) {
     for (let i = 0; i < gx; i++) {
-      const x = Math.min(i * spacing, widthM);
-      const z = Math.min(j * spacing, depthM);
+      const x = Math.min(originX + i * spacing, widthM);
+      const z = Math.min(originZ + j * spacing, depthM);
       h[j * gx + i] = heights.fieldAt(x, z);
     }
   }
+  if (part) {
+    // No crack beside the coarser neighbours: every other sample of the border lies on their edge.
+    for (let i = 1; i < gx - 1; i += 2) {
+      for (const row of [0, (gz - 1) * gx])
+        h[row + i] = ((h[row + i - 1] as number) + (h[row + i + 1] as number)) / 2;
+    }
+    for (let j = 1; j < gz - 1; j += 2) {
+      for (const col of [0, gx - 1])
+        h[j * gx + col] =
+          ((h[(j - 1) * gx + col] as number) + (h[(j + 1) * gx + col] as number)) / 2;
+    }
+  }
+  /** Neighbour of a vertex, beyond the border of a part too. */
+  const beside = (i: number, j: number): number =>
+    part && (i < 0 || j < 0 || i >= gx || j >= gz)
+      ? heights.fieldAt(
+          Math.min(Math.max(originX + i * spacing, 0), widthM),
+          Math.min(Math.max(originZ + j * spacing, 0), depthM),
+        )
+      : (h[Math.min(Math.max(j, 0), gz - 1) * gx + Math.min(Math.max(i, 0), gx - 1)] as number);
   const half = Math.max(1, Math.round(spacing / 2));
   // Sample every other cell of the neighbourhood (cheap; colours are averages anyway).
   const sampleStep = Math.max(1, Math.round(half / 2));
   for (let j = 0; j < gz; j++) {
     for (let i = 0; i < gx; i++) {
       const v = j * gx + i;
-      const x = Math.min(i * spacing, widthM);
-      const z = Math.min(j * spacing, depthM);
+      const x = Math.min(originX + i * spacing, widthM);
+      const z = Math.min(originZ + j * spacing, depthM);
       positions[v * 3] = x;
       positions[v * 3 + 1] = h[v] as number;
       positions[v * 3 + 2] = z;
-      const hl = h[j * gx + Math.max(i - 1, 0)] as number;
-      const hr = h[j * gx + Math.min(i + 1, gx - 1)] as number;
-      const hu = h[Math.max(j - 1, 0) * gx + i] as number;
-      const hd = h[Math.min(j + 1, gz - 1) * gx + i] as number;
+      const hl = beside(i - 1, j);
+      const hr = beside(i + 1, j);
+      const hu = beside(i, j - 1);
+      const hd = beside(i, j + 1);
       const nxv = hl - hr;
       const nyv = 2 * spacing;
       const nzv = hu - hd;

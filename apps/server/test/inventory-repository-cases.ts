@@ -58,6 +58,8 @@ export interface InventoryRepoHarness {
   ledgerOf(characterId: string): Promise<CaseLedgerRow[]>;
   /** True when the loot key is claimed. */
   isClaimed(lootKey: string): Promise<boolean>;
+  /** R3: `character.answer` and its buttons; null = this harness has no characters beside the bags. */
+  answerOf(characterId: string): Promise<{ answer: string | null; rank: number } | null>;
 }
 
 /** A loot key unique across runs (`<room instance>:<entity>`). */
@@ -143,6 +145,25 @@ export function describeInventoryRepository(
   options: { readonly skip?: boolean } = {},
 ): void {
   describe.skipIf(options.skip === true)(name, () => {
+    it('a candle and its answer are one transaction (R3)', async () => {
+      const h = await create();
+      const id = await h.newCharacter();
+      const bag = (await h.repo.load(id, CASE_KIT))!;
+      const candle = bag.items.find(({ itemId }) => itemId === 'item.test_herb')!;
+      const burn = (expectedRevision: number, answer: 'stay' | 'go') =>
+        h.repo.apply({
+          ...{ characterId: id, reason: 'use', expectedRevision, answer },
+          ops: [{ op: 'remove', instanceId: candle.instanceId, qty: 1 }],
+        });
+      expect(await burn(bag.revision, 'go')).toMatchObject({ ok: true });
+      const first = await h.answerOf(id);
+      if (first) expect(first).toEqual({ answer: 'go', rank: 1 });
+      // Refused, neither of the two happened.
+      expect(await burn(bag.revision, 'stay')).toMatchObject({ ok: false, reason: 'conflict' });
+      expect(await h.answerOf(id)).toEqual(first);
+      expect((await h.repo.load(id, CASE_KIT))!.items).toContainEqual({ ...candle, qty: 1 });
+    });
+
     describe('load', () => {
       it('unknown character → null', async () => {
         const h = await create();

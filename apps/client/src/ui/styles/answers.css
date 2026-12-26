@@ -107,3 +107,14 @@
       0 0 10px 2px rgb(255 232 160 / 0%);
   }
 }
+
+/* --- „Strážce · Hradba“ in the frame of a player --------------------------------------------------------------------- */
+
+.target__branch {
+  color: var(--hud-accent);
+  font-size: 12px;
+}
+
+.target__branch[hidden] {
+  display: none;
+}

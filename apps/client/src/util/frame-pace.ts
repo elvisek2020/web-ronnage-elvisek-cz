@@ -13,6 +13,9 @@ const EARLY_MS = 4;
  */
 const FOLLOW = 0.1;
 
+/** What the settings allow, and what is enough while nothing happens (`easeFrames`); the lower one counts. */
+let settingFps: number | null = null;
+let easedFps: number | null = null;
 let capFps: number | null = null;
 let nextMs = 0;
 /** Everybody who asks about the same call gets the same answer. */
@@ -21,6 +24,29 @@ let answer = true;
 
 /** Null = every call of the screen. */
 export function setFrameCap(fps: number | null): void {
+  settingFps = fps;
+  apply();
+}
+
+/**
+ * So many are enough now, null = the full pace again. Whoever takes it back sees it at once: the very next call of the screen is a picture
+ * (`features/calm`, the only one who says it).
+ */
+export function easeFrames(fps: number | null): void {
+  easedFps = fps;
+  apply();
+}
+
+/** Fewer pictures than the settings allow, because nothing happens: they say nothing about how fast the device is. */
+export function framesEased(): boolean {
+  return easedFps !== null;
+}
+
+function apply(): void {
+  const fps =
+    settingFps === null || easedFps === null
+      ? (settingFps ?? easedFps)
+      : Math.min(settingFps, easedFps);
   if (fps === capFps) return;
   capFps = fps;
   nextMs = 0;

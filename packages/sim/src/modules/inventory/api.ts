@@ -248,6 +248,7 @@ export function requestMutation(
     if (entryId !== undefined) mutation.shop.entryId = entryId;
   }
   if (draft.quest) mutation.quest = { ...draft.quest };
+  if (draft.answer !== undefined) mutation.answer = draft.answer;
   if (draft.chest) {
     const { action, before } = draft.chest;
     mutation.chest = { action, before: { ...before, items: before.items.map((i) => ({ ...i })) } };

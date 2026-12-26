@@ -19,6 +19,7 @@ import {
   ShippedAssetPath,
   VOICE_CALLS,
   VOICE_GREETINGS,
+  VOICE_PASSING,
 } from '@ronnage/content-schema';
 import { parse } from 'yaml';
 import { z } from 'zod';
@@ -585,9 +586,9 @@ async function readOptional(file: string): Promise<string | undefined> {
 export const VOICES_PACK = 'ronnage_voices';
 /** One clip: about six seconds fit. */
 export const VOICE_MAX_BYTES = 80_000;
-/** `<name>.<greeting>`, R2.2: `<voice>.<call>` */
+/** `<name>.<greeting>`, `<name>.<pass>`, R2.2: `<voice>.<call>` */
 const SPOKEN_OF = new RegExp(
-  `^[a-z0-9]+(?:_[a-z0-9]+)*\\.(?:${[...VOICE_GREETINGS, ...VOICE_CALLS].join('|')})$`,
+  `^[a-z0-9]+(?:_[a-z0-9]+)*\\.(?:${[...VOICE_GREETINGS, ...VOICE_PASSING, ...VOICE_CALLS].join('|')})$`,
 );
 
 /**

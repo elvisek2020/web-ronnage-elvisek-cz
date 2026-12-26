@@ -88,6 +88,7 @@ export const skillsFeature = defineClientFeature({
       addToBar: (entry) => bar.add(entry),
       drag: hud.drag,
       close: () => toggleBook(),
+      ...(answers.strip ? { head: answers.strip } : {}),
     });
     hud.mountSkillBook(book.element);
 

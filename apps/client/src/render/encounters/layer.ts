@@ -118,8 +118,11 @@ export class EncounterStage implements WorldLayer {
   private readonly look = questObjectMaterial();
   private geometry: BufferGeometry | null = null;
   private bowls: Bowl[] = [];
+  /** Arenas of all fights of the zone, also of those without a bowl (R3, the old lamp). */
+  private arenas: readonly EncounterGuide[] = [];
   private hem: { readonly arena: EncounterGuide['arena']; mesh: ArenaHem | null } | null = null;
   private hemOn = false;
+  private hemCalm = false;
   private hemShown = 0;
   private heat = 0;
   /** Seconds since the hem flared up; Infinity = long ago. */
@@ -153,7 +156,9 @@ export class EncounterStage implements WorldLayer {
   /** The encounters of the zone, with their places in the whole guide. */
   setEncounters(encounters: readonly { readonly guide: EncounterGuide; readonly index: number }[]) {
     this.clear();
+    this.arenas = encounters.map(({ guide }) => guide);
     for (const { guide, index } of encounters) {
+      if (guide.object.model !== 'fire_bowl') continue;
       this.geometry ??= questModelGeometry('keepers_bowl');
       const mesh = new Mesh(this.geometry, this.look.material);
       mesh.name = `encounter:${guide.id}`;
@@ -186,7 +191,10 @@ export class EncounterStage implements WorldLayer {
    * eyes of the character: the hem flares up.
    */
   setArena(id: string | null, heat = 0, news = false): void {
-    const arena = this.bowls.find(({ guide }) => guide.id === id)?.guide.arena;
+    const fight = this.arenas.find((guide) => guide.id === id);
+    const arena = fight?.arena;
+    // R3: no fire burns round the own shadow, the hem is the calm one of the stones.
+    this.hemCalm = fight !== undefined && fight.object.model !== 'fire_bowl';
     const changed = this.hemOn !== (arena !== undefined) || this.heat !== heat;
     this.hemOn = arena !== undefined;
     this.heat = heat;
@@ -302,7 +310,7 @@ export class EncounterStage implements WorldLayer {
     const airs = this.bowls.flatMap(({ guide: { arena }, look }): Air[] => {
       const at = { places: [arena], edgeM: LIGHT_EDGE_M };
       const over: Air[] =
-        this.hemOn && this.hem?.arena === arena
+        this.hemOn && !this.hemCalm && this.hem?.arena === arena
           ? [{ ...at, look: 'guardian', strength: SKY[0] + (SKY[1] - SKY[0]) * this.heat }]
           : look === 'quiet'
             ? [{ ...at, look: 'released' }]
@@ -383,7 +391,7 @@ export class EncounterStage implements WorldLayer {
       this.group.add(this.hem.mesh.mesh);
     }
     this.hem.mesh.mesh.visible = true;
-    const look = { shown: this.hemShown, heat: this.heat, surge, calm };
+    const look = { shown: this.hemShown, heat: this.heat, surge, calm: calm || this.hemCalm };
     this.hem.mesh.update(this.timeS, look, gain, self);
   }
 

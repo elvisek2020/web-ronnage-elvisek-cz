@@ -19,6 +19,7 @@ export function createNullGameAudio(): GameAudio {
     died: noop,
     prepareSpeech: noop,
     speak: () => Promise.resolve(false),
+    speaking: false,
     hush: () => false,
     dispose: noop,
   };

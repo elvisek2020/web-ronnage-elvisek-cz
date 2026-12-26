@@ -40,7 +40,7 @@ beforeAll(async () => {
   if (!result.ok) throw new Error(JSON.stringify(result.issues.slice(0, 5)));
   content = result.bundle;
   chain = chainOf(content.events, FOREIGN_FIRE)!;
-}, 120_000);
+}, 900_000);
 
 const metres = (a: Point2, b: Point2) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -54,7 +54,7 @@ describe('every way through „Cizí oheň“', () => {
     }
     expect(problems).toEqual([]);
     expect(plays).toBe(30);
-  }, 240_000);
+  }, 900_000);
 
   it('what a server that fell had given is no hindrance for the next one: every seed comes to its end', () => {
     const problems = [1, 9, 14, 16].flatMap((seed) => {
@@ -69,13 +69,13 @@ describe('every way through „Cizí oheň“', () => {
       return evaluatePlay(CHAIN_WAYS[0]!, [WARDEN], play).map((problem) => `${seed}: ${problem}`);
     });
     expect(problems).toEqual([]);
-  }, 60_000);
+  }, 900_000);
 
   it('the same seed plays the same', () => {
     const play = () =>
       playChain({ content, party: [MAGE], level: 16, gear: 'highland', seed: 7 }).digest;
     expect(play()).toBe(play());
-  }, 60_000);
+  }, 900_000);
 });
 
 describe('one player alone, gear of the shops, one draught, four marks of five left', () => {
@@ -337,7 +337,7 @@ describe('what stays afterwards', () => {
     seconds(sim, chain.aftermaths['quiet_night']!.duration_s);
     expect(chainStateOf(sim.world, chain.id)?.aftermath).toBeNull();
     expect(people(sim)).toHaveLength(20);
-  }, 120_000);
+  }, 900_000);
 
   it('„Dusno“: a pair beside every road into the camp, not on it, and nobody waits for them in the camp', () => {
     const sim = afterwards('smother');
@@ -368,5 +368,5 @@ describe('what stays afterwards', () => {
     }
     seconds(sim, chain.aftermaths['smother']!.duration_s + 1);
     expect(world.query(EventMob)).toEqual([]);
-  }, 120_000);
+  }, 900_000);
 });

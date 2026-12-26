@@ -35,8 +35,9 @@ import type { AtmosphereUniforms } from '../atmosphere';
 import { hash01, valueNoise } from './ground-palette';
 import {
   ATMOSPHERE_UNIFORMS_GLSL,
-  WORLD_NOISE_GLSL,
+  GROUND_NOISE_GLSL,
   bindAtmosphereUniforms,
+  bindNoise,
   glslFloat,
   glslVec3,
   shadeLiftGlsl,
@@ -805,6 +806,7 @@ export function createMountainRing(
     `mountain-ring${textures.uRingRock.value ? ':textured' : ''}${openings.length > 0 ? ':sea' : ''}`;
   material.onBeforeCompile = (shader) => {
     bindAtmosphereUniforms(shader, uniforms);
+    bindNoise(shader);
     Object.assign(shader.uniforms, textures);
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -827,7 +829,7 @@ export function createMountainRing(
           'uniform sampler2D uRingGrass;',
           'uniform vec2 uRingMeans;',
           ATMOSPHERE_UNIFORMS_GLSL,
-          WORLD_NOISE_GLSL,
+          GROUND_NOISE_GLSL,
           openings.length > 0 ? REGION_FIELD_GLSL : '',
         ].join('\n'),
       )

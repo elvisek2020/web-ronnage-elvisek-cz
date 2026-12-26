@@ -13,9 +13,11 @@ import {
   TEST_TRADER_ID,
   testEffect,
   TEST_GUARDIAN_ID,
+  withTestBranches,
   withTestEncounter,
   withTestPeople,
   withTestPortals,
+  withTestQuestion,
   withTestQuests,
   withTestWalker,
 } from '@ronnage/sim/testing';
@@ -545,3 +547,10 @@ export function withSummit(content: ContentBundle): ContentBundle {
     PORTAL_HIGH,
   );
 }
+
+/** What another answer costs in the traces. */
+export const CANDLE = INV_ITEMS.hide;
+
+/** R3: the fire is the old lamp: its quest asks for an answer, every class has two, another one costs a hide. */
+export const withLampQuestion = (content: ContentBundle): ContentBundle =>
+  withTestQuestion(withTestBranches(withSummit(withQuickEnd(content))), CANDLE);

@@ -23,8 +23,8 @@ export const SECTION_FORMATS: Readonly<Record<SyncedSectionName, number>> = {
   // 2: `nextAttacker`, 3 (R2.1): the key action `hotbar_page`.
   controls: 3,
   camera: 1,
-  // 2 (M6.5): `hideHead`.
-  view: 2,
+  // 2 (M6.5): `hideHead`, 3: `passingWords`.
+  view: 3,
   chat: 1,
   // 2 (M6.5): the channel `voice`.
   audio: 2,

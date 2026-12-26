@@ -1,0 +1,273 @@
+/*
+ * R3 (ui/lamp/lamp-window.ts): the card at the old lamp. The left half lies in the light of the lamp, the right one in the dark that begins behind it;
+ * both say the same things in the same places. In a room under 700 px they stand one above the other.
+ */
+.rl-frame.lamp-window {
+  top: 6px;
+  bottom: 6px;
+  width: min(100cqw - 24px, 780px);
+  /* Also with „Dát na lištu“ in both halves nothing has to scroll where there is room. */
+  max-height: min(100cqh - 12px, 760px);
+  margin: auto;
+  row-gap: calc(var(--gap) * 0.8);
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: fit-content;
+}
+
+.lamp-head {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 1.6em;
+}
+
+.lamp-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  min-height: 0;
+  /* Room for the lit edge of the own half. */
+  padding: 3px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.lamp-half {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 1.1em 1.2em 1.2em;
+  border: 1px solid rgb(241 214 142 / 34%);
+  border-radius: 5px;
+}
+
+.lamp-half > * {
+  margin: 0;
+}
+
+/* The lamp stands between the halves, over their inner edge. */
+.lamp-half--stay {
+  background: radial-gradient(
+    ellipse 95% 80% at 78% 0%,
+    rgb(255 226 158 / 42%),
+    rgb(190 138 62 / 22%) 45%,
+    rgb(56 42 24 / 40%) 100%
+  );
+}
+
+.lamp-half--go {
+  border-color: rgb(127 216 207 / 34%);
+  background: radial-gradient(
+    ellipse 100% 90% at 0% 0%,
+    rgb(74 66 52 / 40%),
+    rgb(10 20 26 / 78%) 40%,
+    rgb(4 9 13 / 92%) 100%
+  );
+}
+
+/* The own answer: a lit edge and its word, never the colour alone. */
+.lamp-half.is-own {
+  box-shadow:
+    0 0 0 2px var(--rl-bronze-hi),
+    0 0 18px rgb(241 214 142 / 30%);
+}
+
+.lamp-half__say {
+  color: #fff6de;
+  font: 600 1.5em / 1.15 var(--rl-head);
+}
+
+.lamp-half--go .lamp-half__say {
+  color: #d6f5f0;
+}
+
+.lamp-half__what {
+  color: var(--rl-fg);
+}
+
+.lamp-half__name {
+  margin-top: 0.35em;
+  padding-top: 0.6em;
+  border-top: 1px solid var(--rl-line-2);
+  color: var(--rl-gold);
+  font: 600 1.15em / 1.2 var(--rl-head);
+}
+
+.lamp-half__desc {
+  color: var(--rl-fg-2);
+}
+
+.lamp-skill {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 0.8em;
+  align-items: start;
+}
+
+.lamp-skill__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  border: 1px solid rgb(217 180 90 / 60%);
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 35%, #423b30 0%, #1c1914 80%);
+}
+
+.lamp-skill__art > .art-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.lamp-skill__art > .art-icon:not(.art-icon--painted) > * {
+  width: 62%;
+  height: 62%;
+}
+
+.lamp-skill b,
+.lamp-skill small {
+  display: block;
+}
+
+.lamp-skill small {
+  color: var(--rl-fg-3);
+}
+
+.lamp-skill p {
+  margin: 0.2em 0 0;
+}
+
+/* What comes later: small, it must not weigh as much as the button that is tried. */
+.lamp-more > small {
+  color: var(--rl-fg-3);
+}
+
+.lamp-more > ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6em;
+  margin: 0.35em 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lamp-more li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 0.55em;
+  align-items: center;
+  min-height: 44px;
+}
+
+.lamp-more .lamp-skill__art {
+  width: 36px;
+  height: 36px;
+}
+
+.lamp-more b,
+.lamp-more li small {
+  display: block;
+  line-height: 1.2;
+}
+
+.lamp-more b {
+  font-weight: 600;
+}
+
+.lamp-more li small {
+  color: var(--rl-fg-3);
+}
+
+.lamp-half__warn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 0.8em;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffd2a0;
+}
+
+.lamp-half__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 0.5em;
+}
+
+.lamp-half__actions > .rl-btn {
+  flex: 1 1 8.5em;
+  justify-content: center;
+}
+
+.lamp-say:not([aria-disabled='true']) {
+  border-color: var(--rl-bronze-hi);
+  color: #ffe9ad;
+}
+
+.lamp-half__sure,
+.lamp-half__own {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.lamp-half__own {
+  color: var(--rl-gold);
+  font-weight: 700;
+}
+
+.lamp-candle {
+  flex: none;
+  display: inline-grid;
+  width: 1.5em;
+  height: 1.5em;
+  margin-left: 0.4em;
+}
+
+.lamp-candle > .art-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.lamp-foot {
+  margin: 0;
+  color: var(--rl-fg-2);
+  text-align: center;
+}
+
+@container rl-room (max-width: 700px) {
+  .lamp-halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rl-frame.lamp-window {
+    max-height: none;
+  }
+}
+
+/* A low page (11″ and mini under Safari): the same words in less air. */
+@container rl-room (max-height: 520px) {
+  .lamp-half {
+    gap: 0.3em;
+    padding: 0.7em 0.9em 0.8em;
+  }
+  .lamp-half__say {
+    font-size: 1.25em;
+  }
+  .lamp-more > ul {
+    margin-top: 0.1em;
+  }
+  .lamp-more li {
+    min-height: 38px;
+  }
+  .lamp-half__name {
+    margin-top: 0.1em;
+    padding-top: 0.35em;
+  }
+}

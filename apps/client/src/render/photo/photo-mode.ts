@@ -247,7 +247,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     level: 1,
     hpPct: 100,
     dead: false,
-    sitting: false,
+    sitting: params.figure === 'sit',
     appearance: person.appearance,
     weapon: person.weapon,
     offhand: person.offhand,
@@ -286,7 +286,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   // R2.4: whoever goes out was there first.
   for (const foe of summit?.foes ?? []) foes?.upsert(foe, performance.now());
 
-  const walk = new CrowdWalk(crowd, params, moving ? speed : 0);
+  const walk = new CrowdWalk(crowd, params, moving ? speed : 0, params.figure === 'sit');
   let lodInS = 0;
 
   // M6: the people of the zone, as in the game (without plates, the picture stays clean).

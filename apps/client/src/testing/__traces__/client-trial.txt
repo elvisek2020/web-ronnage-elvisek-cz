@@ -1,0 +1,295 @@
+=== both answers are tried, then one is said
+> 3000 ms pass (what comes now is news)
+  http PUT /api/settings tracking
+  hud area: -
+  = windows: -; target: -
+> the character stands at the lamp
+  world.upsert player 7 {x:72,z:100}
+  audio.setSelfPosition(72, 100)
+  = windows: -; target: -
+> key KeyF (it asks nobody yet)
+  send loot_pickup_nearest {"seq":1}
+  world.expectPath(1)
+  the key is taken
+  = windows: -; target: -
+> server quest_update {"change":"accepted","questId":"quest.trial","entry":{"questId":"quest.trial","stage":0,"counts":{},"period":""}}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  audio.ui("quest_accept")
+  world.showOwnMoment("quest_accepted")
+  world.expectPeople("encounters", ["mob.shadow","mob.shadow"])
+  hud tracker: ui.quests.title quest.trial.name J quest.trial.name quest.trial.name quest.trial.name
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> key KeyF (the card)
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  encounters.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  lamp.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({id:"encounter.shadow_goes",index:0,x:70,z:100,useRadiusM:3})
+  the key is taken
+  hud scrim: is-on
+  = windows: -; target: -
+> look at the card
+  reads: ui.lamp.question ui.branch.stay ui.lamp.stay_text branch.stay.name branch.stay.desc skill.hold.name ui.branch.instead_of(skill.heavy_blow.name) skill.heavy_blow.desc ui.lamp.more skill.battle_cry.name ui.lamp.points(25000) ui.lamp.try ui.branch.go ui.lamp.go_text branch.go.name branch.go.desc skill.bolt.name ui.branch.instead_of(skill.iron_skin.name) skill.heavy_blow.desc ui.lamp.more skill.second_wind.name ui.lamp.points(25000) ui.lamp.try ui.lamp.try_first(2)
+  = windows: -; target: -
+> key Escape
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  encounters.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  lamp.setPlatesHidden(false)
+  the key is taken
+  hud scrim: -
+  = windows: -; target: -
+> click the lamp
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  encounters.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  lamp.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({id:"encounter.shadow_goes",index:0,x:70,z:100,useRadiusM:3})
+  hud scrim: is-on
+  = windows: -; target: -
+> 300 ms pass (it is read)
+  hud area: area.trace.wood ui.nav.area_levels_label(2,4)
+  = windows: -; target: -
+> press lamp-try-stay
+  audio.ui("click")
+  send encounter_start {"id":"encounter.shadow_goes"}
+  = windows: -; target: -
+> server branch_state {"answer":null,"rank":0,"lent":{"answer":"stay","rank":1,"by":"trial"}}
+  = windows: -; target: -
+> server encounter_state {"id":"encounter.shadow_goes","mob":900,"phase":1,"phases":1,"remainingMs":480000,"preludeMs":4000}
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  encounters.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  lamp.setPlatesHidden(false)
+  hud encounter: encounter.shadow_goes.name encounter.shadow_goes.phase ui.lamp.fight.rises
+  hud scrim: -
+  = windows: -; target: -
+> the state has it
+  world.upsert mob 900 {id:900,templateId:"mob.shadow",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:76,z:98,heading:0,moving:false,hpPct:100,dead:false,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false}
+  world.showMomentAt("blink_in", 76, 98, 0)
+  audio.soundAt("smoke", {x:76,z:98})
+  = windows: -; target: -
+> 4100 ms pass (it can strike)
+  hud encounter: encounter.shadow_goes.name encounter.shadow_goes.phase
+  hud area: -
+  = windows: -; target: -
+> key KeyF (no card in the fight)
+  send loot_pickup_nearest {"seq":2}
+  world.expectPath(2)
+  the key is taken
+  = windows: -; target: -
+> server: it lies down
+  world.upsert mob 900 {hpPct:0,dead:true}
+  world.showMomentAt("blink_out", 76, 98)
+  audio.soundAt("smoke", {id:900,templateId:"mob.shadow",nameKey:"mob.wolf.name",level:4,model:"wolf",color:"#777777",scale:1,x:76,z:98,heading:0,moving:false,hpPct:0,dead:true,aggressive:true,targetId:0,rare:false,casting:"",castMs:0,eventMob:false})
+  notice ui.lamp.fight.won
+  hud toast: ui.lamp.fight.won
+  hud encounter: -
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> server quest_update {"change":"progress","questId":"quest.trial","entry":{"questId":"quest.trial","stage":0,"counts":{"d":1},"period":""}}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  audio.ui("quest_progress")
+  world.showOwnMoment("quest_count")
+  hud tracker: ui.quests.title quest.trial.name J quest.trial.name quest.trial.name ui.quests.state.done quest.trial.name
+  hud gained: quest.trial.name
+  = windows: -; target: -
+> server quest_update {"change":"stage","questId":"quest.trial","entry":{"questId":"quest.trial","stage":1,"counts":{},"period":""}}
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "side")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  world.showOwnMoment("quest_step")
+  hud tracker: ui.quests.title quest.trial.name J quest.trial.name quest.trial.name
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> key KeyF (the card once more)
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  encounters.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  lamp.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({id:"encounter.shadow_goes",index:0,x:70,z:100,useRadiusM:3})
+  the key is taken
+  hud scrim: is-on
+  = windows: -; target: -
+> look at the card
+  reads: ui.lamp.question ui.branch.stay ui.lamp.stay_text branch.stay.name branch.stay.desc skill.hold.name ui.branch.instead_of(skill.heavy_blow.name) skill.heavy_blow.desc ui.lamp.more skill.battle_cry.name ui.lamp.points(25000) ui.lamp.answer ui.lamp.try_again ui.branch.go ui.lamp.go_text branch.go.name branch.go.desc skill.bolt.name ui.branch.instead_of(skill.iron_skin.name) skill.heavy_blow.desc ui.lamp.more skill.second_wind.name ui.lamp.points(25000) ui.lamp.answer ui.lamp.try_again ui.lamp.free
+  = windows: -; target: -
+> 300 ms pass (it is read)
+  = windows: -; target: -
+> press lamp-answer-go
+  audio.ui("click")
+  = windows: -; target: -
+> press lamp-yes-go
+  audio.ui("click")
+  = windows: -; target: -
+> look at the card
+  reads: ui.lamp.question ui.branch.stay ui.lamp.stay_text branch.stay.name branch.stay.desc skill.hold.name ui.branch.instead_of(skill.heavy_blow.name) skill.heavy_blow.desc ui.lamp.more skill.battle_cry.name ui.lamp.points(25000) ui.lamp.answer ui.lamp.try_again ui.branch.go ui.lamp.go_text branch.go.name branch.go.desc skill.bolt.name ui.branch.instead_of(skill.iron_skin.name) skill.heavy_blow.desc ui.lamp.more skill.second_wind.name ui.lamp.points(25000) ui.lamp.sure ui.lamp.yes ui.lamp.not_yet ui.lamp.free
+  = windows: -; target: -
+> key Escape (the question goes first)
+  the key is taken
+  = windows: -; target: -
+> 300 ms pass (it is read)
+  = windows: -; target: -
+> press lamp-answer-go
+  audio.ui("click")
+  = windows: -; target: -
+> 300 ms pass (it is read)
+  = windows: -; target: -
+> press lamp-yes-go
+  audio.ui("click")
+  send branch_choose {"answer":"go"}
+  = windows: -; target: -
+> server branch_rejected {"action":"choose","reason":"too_far","i18nKey":"error.branch_too_far"}
+  notice error.branch_too_far
+  hud toast: error.branch_too_far
+  = windows: -; target: -
+> server: it is said
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  encounters.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  lamp.setPlatesHidden(false)
+  world.showMomentAt("awaken", 70, 100)
+  audio.soundAt("gate_wake", {id:"encounter.shadow_goes",index:0,x:70,z:100,useRadiusM:3})
+  notice ui.lamp.said_go
+  world.upsert player 7 {answer:"go"}
+  audio.setSelfPosition(72, 100)
+  hud toast: ui.lamp.said_go(yes)
+  hud scrim: -
+  = windows: -; target: -
+> 300 ms pass
+  = windows: -; target: -
+> key KeyK (the skill book)
+  hud buttons: skills
+  = windows: skills; target: -
+> look at the strip
+  reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.next ui.branch.learn.learn(25000) ui.branch.learn.missing(25000)
+  = windows: skills; target: -
+> server progress {"level":20,"xp":0,"xpToNext":0,"sp":30000}
+  world.setViewerLevel(20, {trivial_max:-5,easy_max:-2,even_max:1,hard_max:3})
+  people.setMarker("npc.reeve", "main")
+  people.setMarker("npc.smith", "none")
+  world.setWantedMobs({})
+  objects.setObjects()
+  world.setBeacon(false)
+  hud status: ui.connected Trace ui.status_box.level(20) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  = windows: skills; target: -
+> look at the strip
+  reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.next ui.branch.learn.learn(25000) ui.branch.learn.have(30000) ui.branch.learn.keeps
+  = windows: skills; target: -
+> press learn-strip-buy
+  audio.ui("click")
+  send branch_learn {"rank":2}
+  = windows: skills; target: -
+> server branch_state {"answer":"go","rank":2}
+  = windows: skills; target: -
+> look at the strip
+  reads: ui.branch.learn.title(branch.go.name,ui.branch.go) skill.bolt.name ui.branch.learn.learned skill.second_wind.name ui.branch.learn.learned ui.branch.learn.no_more
+  = windows: skills; target: -
+> key KeyK
+  hud buttons: -
+  = windows: -; target: -
+> key KeyC (the window Postava names the branch)
+  audio.ui("menu_open")
+  world.setViewShift({x:100,y:0}, false)
+  hud room left of a window: 720px
+  hud buttons: character
+  = windows: character; target: -
+> look at its head
+  reads: ui.character_window.summary(Trace,ui.branch.of_class(class.trace.name,branch.go.name),20)
+  figure window created
+  figure.window.show({classId:"class.trace",color:"#aa7744",appearance:{},equipped:{offhand:null},worn:""})
+  = windows: character; target: -
+> key KeyC
+  figure.window.setActive(false)
+  audio.ui("menu_close")
+  world.setViewShift({x:0,y:0}, false)
+  hud buttons: -
+  = windows: -; target: -
+> key KeyF (another answer costs a candle)
+  people.setPlatesHidden(true)
+  chests.setPlatesHidden(true)
+  encounters.setPlatesHidden(true)
+  totems.setPlatesHidden(true)
+  lamp.setPlatesHidden(true)
+  audio.ui("menu_open")
+  world.lookAt({id:"encounter.shadow_goes",index:0,x:70,z:100,useRadiusM:3})
+  the key is taken
+  hud scrim: is-on
+  = windows: -; target: -
+> look at the card
+  reads: ui.lamp.question ui.branch.stay ui.lamp.stay_text branch.stay.name branch.stay.desc skill.hold.name ui.branch.instead_of(skill.heavy_blow.name) skill.heavy_blow.desc ui.lamp.more skill.battle_cry.name ui.branch.learn.learned ui.lamp.answer_other ui.lamp.try_again ui.branch.go ui.lamp.go_text branch.go.name branch.go.desc skill.bolt.name ui.branch.instead_of(skill.iron_skin.name) skill.heavy_blow.desc ui.lamp.more skill.second_wind.name ui.branch.learn.learned ui.lamp.own ui.lamp.try_again ui.lamp.candles(5)
+  = windows: -; target: -
+> server: a blow ends it
+  audio.combatEvents(1 events, self 7)
+  world.showStrikes([{src:21,dst:7,dmg:30,crit:false,miss:false,killed:false}])
+  audio.ui("menu_close")
+  world.lookAt(null)
+  people.setPlatesHidden(false)
+  chests.setPlatesHidden(false)
+  encounters.setPlatesHidden(false)
+  totems.setPlatesHidden(false)
+  lamp.setPlatesHidden(false)
+  world.showSwing(21, 7, false)
+  world.showFloatingText(7, "30", "taken")
+  hud scrim: -
+  = windows: -; target: -
+> a friend with an answer is chosen
+  world.upsert player 8 {answer:"stay"}
+  = windows: -; target: -
+> click the friend
+  send target {"entityId":8}
+  world.setTarget(8)
+  hud target: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> look at his frame
+  reads: Player8 ui.combat.nameplate_level(5) ui.combat.bar_value(100,100) ui.target.of_target(mob.wolf.name)
+  = windows: -; target: 8
+> the connection is over
+  world.clearPlayers()
+  world.setTarget(null)
+  world.uncover()
+  world.setUsing(false)
+  objects.setActive(null, null)
+  world.clearLoot()
+  audio.setAutoAttacking(false)
+  world.expectPeople("encounters", [])
+  hud notice: error.server_unavailable
+  hud target: -
+  hud status: ui.disconnected Trace ui.status_box.level(20) zone.trace.name ui.players_online(3) ui.world.players_nearby(1)
+  hud run: -
+  = windows: -; target: -
+> listeners and timers of the page
+  window: blur blur* contextmenu error focusin focusin* keydown keydown keydown keydown keydown keydown* keydown* keydown* keydown* keydown* keydown* keydown* keydown* keyup keyup* mousedown online pagehide pageshow pointercancel* pointerdown pointerdown* pointerdown* pointerdown* pointerdown* pointermove* pointerup* resize storage unhandledrejection wheel wheel* wheel*
+  document: fullscreenchange fullscreenchange visibilitychange visibilitychange
+  timers: 9, frames: 2
+  listeners of the sound: 1
+  = windows: -; target: -

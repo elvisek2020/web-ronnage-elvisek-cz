@@ -86,6 +86,9 @@ reason}`, dotazy `isSitting`, `restStateOf`. Do `locomotion` nepatří: ten ře�
     `idle` stojí s jednou nohou vpředu a druhou vzadu; přičtená rotace by jednu nohu zvedla do
     vzduchu a druhou zabořila do země, ukázala to kontrola v prohlížeči). Procedurální figura
     (kvalita `low`) se sníží a pokrčí. Nový klip by vyžadoval pipeline assetů a ruční kontrolu, odloženo do grafické práce.
+    **Změna 26. 12. 2026** (přání hráče „ať třeba sedne přes kolena“): strážce sedí se zkříženýma nohama, mág na patách, ruce na kolenou.
+    Póza zůstává procedurální, jen ji obsah popisuje směry končetin (`rules.sitting`) místo úhlů: klip by se musel dělat pro dvě těla
+    a neuměl by svah ani věc v ruce. Natažené nohy zůstaly jako póza `stretched`. Popis v [client-mouse.md](../modules/client-mouse.md).
 13. **Klávesa `sit`** (výchozí `V`, přemapovatelná), tlačítko „Sednout si“ / „Vstát“ vedle
     tlačítka útoku, příkaz chatu `/sednout` a malý indikátor „Odpočíváš (regenerace ×3)“.
 

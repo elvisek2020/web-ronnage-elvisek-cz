@@ -314,6 +314,7 @@ export const ItemSchema = z
     /** M5: minimum character level to equip (or use). */
     req_level: PositiveInt.default(1),
     stats: ItemStatsSchema.optional(),
+    /** What drinking or eating it does; every consumable has one but the candle of `branches.question`, which only the lamp takes. */
     use: z
       .strictObject({ kind: z.enum(['restore_hp', 'restore_mp']), amount: PositiveInt })
       .optional(),
@@ -348,7 +349,7 @@ export const ItemSchema = z
     if (item.type === 'weapon' && item.slot && item.slot !== 'right_hand') {
       issue('slot', 'a weapon goes to right_hand (shields and foci are armor in left_hand)');
     }
-    if (item.type === 'consumable' && !item.use) issue('use', 'consumable must define use');
+    // A consumable without `use` is only the candle of the old lamp (R3, content-build `checkBranches`).
     if (item.type !== 'consumable' && item.use) issue('use', 'only consumables may define use');
   });
 

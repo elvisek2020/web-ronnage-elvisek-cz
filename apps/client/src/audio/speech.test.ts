@@ -203,6 +203,21 @@ describe('a voice', () => {
     expect(ducks(context)).toEqual([1, 1]);
   });
 
+  it('says that somebody speaks, from the wish on until the end', async () => {
+    const { audio, context } = await unlocked();
+    expect(audio.speaking).toBe(false);
+    const wish = audio.speak(RADIM);
+    expect(audio.speaking).toBe(true);
+    await wish;
+    expect(audio.speaking).toBe(true);
+    audio.hush();
+    expect(audio.speaking).toBe(false);
+    // One that does not exist promised nothing for long.
+    await audio.speak('voices/nobody.m4a');
+    expect(audio.speaking).toBe(false);
+    expect(context.state).toBe('running');
+  });
+
   it('is not begun after a hush or another voice that came while it was loading', async () => {
     const { audio, context } = await unlocked();
     const first = audio.speak(RADIM);

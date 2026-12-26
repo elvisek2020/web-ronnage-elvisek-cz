@@ -149,6 +149,14 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
           .where(eq(schema.lootClaim.lootKey, lootKey));
         return rows.length === 1;
       },
+      async answerOf(characterId) {
+        const { answer, answerRank } = schema.character;
+        const [row] = await database.db
+          .select({ answer, rank: answerRank })
+          .from(schema.character)
+          .where(eq(schema.character.id, characterId));
+        return row ?? null;
+      },
     }),
   );
 

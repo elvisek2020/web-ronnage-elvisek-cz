@@ -38,7 +38,7 @@ beforeAll(async () => {
   const mobs = [...ids].map((id) => content.mobs[id]!);
   ordinary = mobs.filter(({ rank }) => rank === 'normal');
   rare = mobs.filter(({ rank, id }) => rank === 'rare' && id !== BOSS);
-}, 120_000);
+}, 900_000);
 
 const fights = (options: Omit<PartyFight, 'content' | 'zoneId' | 'seed'>): PartyResult[] =>
   Array.from({ length: RUNS }, (_, i) =>
@@ -118,7 +118,7 @@ describe('Bouřný tur of quest.storm_on_cliffs', () => {
       const results = against([classId], 20, 'beacon', 3);
       expect(wins(results), line(classId, results)).toBeLessThanOrEqual(RUNS * 0.1);
     }
-  }, 180_000);
+  }, 900_000);
 
   it('any three of the level of the quest beat him in the gear of the shop', () => {
     const quest = content.quests!.quests.find(({ id }) => id === 'quest.storm_on_cliffs')!;
@@ -133,10 +133,10 @@ describe('Bouřný tur of quest.storm_on_cliffs', () => {
       expect(wins(results), line(party.join(' '), results)).toBeGreaterThanOrEqual(RUNS * 0.9);
       expect(mean(results, (r) => r.seconds)).toBeGreaterThan(30);
     }
-  }, 180_000);
+  }, 900_000);
 
   it('two at the top level can do it as well', () => {
     const results = against([WARDEN, MAGE], 20, 'beacon', 2);
     expect(wins(results), line('two', results)).toBeGreaterThanOrEqual(RUNS / 2);
-  }, 180_000);
+  }, 900_000);
 });

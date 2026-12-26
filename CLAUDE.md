@@ -321,6 +321,7 @@ Před změnou čti: ADR 0007, 0008, 0012, 0016 (běh), 0022 (WASD), 0025 (sezen�
   a **odmítnutý záměr postavu nikdy nezvedne**. Drát nemá nové hodnoty výčtů, jen klíč
   `error.sit_stand_first` (`SIT_STAND_FIRST_I18N_KEY`): `move_rejected immobile`,
   `combat_rejected out_of_range`, `loot_rejected out_of_range`.
+- **Jak kdo sedí** (`rules.sitting` v `characters.yaml`, směry končetin, ne úhly): strážce má zkřížené nohy, mág sedí na patách; `stretched` (nohy dopředu) je pro toho, kdo se na něčem veze.
 - Útok a dovednost na dosah postavu zvednou (`action`; dovednost na cíl mimo dosah vsedě = `error.sit_stand_first`), zásah i minutý úder (`attacked`) a smrt také;
   sebrání kořisti na dosah ji nechá sedět. Klient vsedě klik na zem, do minimapy ani WASD neposílá,
   útoky a sebrání ano.
@@ -592,11 +593,13 @@ Před změnou čti: ADR 0093, `docs/milestones/R3.md`, `docs/modules/branches.md
 
 - Odpověď (`stay|go`) promění třídě tři stará tlačítka, žádné nepřidá. **Místo** (stará dovednost) nese lištu, `known`, čekání, `skill_use`, `skill_approach` a odmítnutí, **podoba** sesílání, účinky,
   rány a plochy. Ptej se jen `skillFormOf` / `formOf`, v klientovi `buttonOf`. Podobu nejde stisknout ani uložit pod jejím jménem.
-- Dnes spí: `content/branches.yaml` nemá `question`, takže `branch_choose` i `branch_learn` odpoví `unavailable`. Půjčit si odpověď umí jen správa (`gm_command answer`, na jakékoli úrovni, audit, neukládá se).
+- Ptá se úkol `quest.two_shadows` (8. kapitola, úroveň 20, Alžběta) u staré lampy na vrcholu Hlásky (`object: old_lamp`, jeden předmět dvou soubojů): oba stíny (`encounter` s `lends`) půjčí první tlačítko, pak se odpoví. Od první výhry jde souboj zkusit znovu (`free_after`). První odpověď je zadarmo,
+  každá další stojí svíčku, druhé a třetí tlačítko 25 000 a 50 000 dovednostních bodů. Pravidla drží modul `answers`, klient `features/lamp`. Bez `question` v `content/branches.yaml` to celé spí. Půjčit si odpověď umí i správa (`gm_command answer`,
+  na jakékoli úrovni, audit, neukládá se).
 - **Bez odpovědi se hra nezmění ani o řádek záznamu.** Boti odpověď nemají. Nová třída potřebuje obě odpovědi a ruce v `tools/sim-runner/src/answers-hands.ts`.
-- Odpověď se ukládá jen přes `QuestXpMarks.setAnswer`, v jednom zápisu s dovednostními body, které stála.
+- Odpověď se ukládá přes `QuestXpMarks.setAnswer`, v jednom zápisu s dovednostními body, které stála; ta za svíčku navíc v transakci, která svíčku vezme (`InventoryRepository.apply` s `answer`).
 - Runy pro `per_rune` patří nepříteli, na kterého kouzlo letělo; plochy ani skoky řetězu je neodvedou. `skills/memory.ts` a `answers/moments.ts` v klientovi musí držet totéž pravidlo.
-- Rovnováhu hlídá `answers-balance.test.ts` a `guardian.test.ts`: měň obsah, ne pásma.
+- Rovnováhu hlídá `answers-balance.test.ts`, `guardian.test.ts` a souboje se stíny `second-shadow.test.ts`: měň obsah, ne pásma. Slova stínů, úkolu a svíčky jsou v `cs.two-shadows.yaml`, větve v `cs.answers.yaml`, karta v `cs.answers-ui.yaml`.
 
 ### Úkoly a denní zakázky
 
@@ -605,7 +608,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 `docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
 
 - Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
-  `rules.yaml`, 29 hlavních (7. kapitola je pro úroveň 20, bez XP) a 56 vedlejších úkolů, 36 zakázek na 7 tabulích, 35 předmětů ve světě. Nový úkol,
+  `rules.yaml`, 30 hlavních (7. a 8. kapitola jsou pro úroveň 20, bez XP) a 56 vedlejších úkolů, 36 zakázek na 7 tabulích, 35 předmětů ve světě. Nový úkol,
   kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
   Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
   `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“. Cíl za obloukem ukazuje na oblouk (`quests/quest-ways.ts`).
@@ -708,11 +711,14 @@ Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.
 - **Voda leží rovně až ke břehu:** poslední krok výšek je `waters.ts` (jezero −0,9 m, každá řeka má jednu klesající
   hladinu). Nová voda potřebuje kolem sebe rovný břeh a dno 4 m od něj mírné, jinak klient hladinu nenakreslí.
   Brod patří pod stejnou hladinu a klient na něj klade kameny (`ford-slabs.ts`). Hlídají `waters.test.ts` a `water-level.test.ts`.
+- Moře za hranou zóny maluje na atlasu i minimapě tentýž malíř jako moře v ní (`ui/atlas/atlas-sea.ts`), pro zónu jakékoli hloubky: změna barev vody patří do `waterPigment`,
+  nikdy jen do jedné z obou stran.
 - Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`). Je to jen obraz:
   do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
   Každý kraj má svůj kámen (v Olšinách `olsiny`), v zóně je jich 15.
 - **Co svítí, to pálí, a co pálí, to svítí:** žár prasklin se kreslí jen z buněk `ember` (`render/world/crack-field.ts`, test nad skutečnou
-  mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`).
+  mapou), v kotli navíc jen tam, kde je maluje mapa (`craterCrack`, bez puklin do 3 m od srdcí kotlů `CRATER_CLEAR`); žíly a srdce sopky (`volcanoLook`) jen v zavřené skále.
+- **Sopka kolem Popelného kotle** (`volcano.ts` v map-gen, `docs/maps.md`) je poslední krok výšek: co je otevřené, rozhoduje země před ní (`HeightResult.walked`), proto nic nezavřela. Dřímá, nikdy nevybuchuje.
 - **Místa z objevů a úkolů jde najít klávesami** (`place-walks.test.ts` v map-gen, výjimky jmenovitě s důvodem) a řeka mezi otevřenými
   břehy má přechod nejdál po 140 m.
 - **Vzhled terénu nikdy nesmí změnit výšku průchozí buňky** (`rock-relief.ts`, test
@@ -1122,11 +1128,13 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   varování `content:check`. Portréty lidí `asset.portrait_<jméno>` přidá `--kind portrait` (bez nich znak role).
   Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, z OpenArtu `LicenseRef-RonnAge-NC` (jen nekomerční užití, ADR 0086), **nikdy CC0**:
   veřejně ho uvolnit smí jen majitel projektu.
-- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest|ember>` (`VOICE_GREETINGS`), slova v `recipes/voices.yaml` jsou jeden kus textu
+- **Hlasy** (ADR 0086, `docs/assets.md` „Hlasy obyvatel“): klip `asset.voice_<jméno>_<first|again|after|road|quest|ember>` (`VOICE_GREETINGS`) nebo `_pass1` (`VOICE_PASSING`), slova v `recipes/voices.yaml` jsou jeden kus textu
   `npc_text.<jméno>.<pozdrav>`. Kdo ten kus textu změní, musí hlas nahrát znovu nebo odebrat (hlídá test). Střihy schválil majitel, neposouvat.
   Moc vysoká špička = tišší klip, nejvýš o 1 dB, nikdy limiter. Nový člověk potřebuje portrét i nahrávku (hlídají testy).
   Zvuk schválených klipů hlídá otisk `HEARD` (`voices.test.ts`), nikdy ho nepřepisuj.
   Přehrává je jen klient (`docs/modules/client-voice.md`, `audio/speech.ts`): jeden hlas naráz, jen pozdrav a pokřik Popelářů (i slova strážce, `mob_call.<hlas>.<pokřik>`, `voices.calls`, před člověkem v rozhovoru ustoupí), bez klipu ticho, se ztlumenými „Hlasy“ se nic nestahuje.
+  **Hlášky lidí, když jdeš kolem** (`features/passing`, čísla `voices.passing`): zřídka, jen z chůze, nikdy v boji, rozhovoru, poplachu, v kouři prohraného řetězu, s oknem ani přes jiný hlas (`audio.speaking`); slova stojí vždy i v bublině,
+  která je částí jmenovky. Že náměstí nezačne křičet, hlídá `passing-walks.test.ts`; vypínač `interface.passingWords` je v záložce Zvuk.
 - **Viditelná výbava** (ADR 0084, `docs/modules/client-armour.md`): `PlayerState.worn` = pět id předmětů (`encodeWorn`), píše ho jen funkce serveru `worn`.
   Chybějící text = oblečení třídy, `''` = prosté oblečení a vlasy, neznámý kus = prosté oblečení, **nikdy díra**. Předmět nese rodinu (`look`) nebo model (`visual`),
   soubory a barvy rodin `content/visuals/wardrobe.yaml`, zdroj `tools/wardrobe` (`pnpm assets:wardrobe`, jen lokálně). Postava je jedna síť, barvy jsou uniformy.
@@ -1134,7 +1142,7 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   Skupina `wear` nesmí do žádné fronty na pozadí: stahuje se, co je na obrazovce, a vlastní postava **před** vstupem (`ownCharacterOf`), po `self` už nic.
   Jediná výjimka je `WorldView.expectPeople` (kdo se za chvíli jistě objeví, dnes strážce Hlásky a stíny R3).
   Skrytá přilba = `interface.hideHead` (oko v okně Postava, Nastavení → Rozhraní) → C→S `set_look {hideHead}` (2/s); server ji neukládá, obrana se nemění.
-- Rozpočet: vše ≤ 128 MB (dnes 38,6), hlasy ≤ 5 MB (dnes 4,7), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
+- Rozpočet: vše ≤ 128 MB (dnes 40,2), hlasy ≤ 10 MB (dnes 6,2), první vstup (skupiny `lobby` + `world` a startovní výbava nejdražší třídy) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
 - První kvalita bez uložené volby je na tabletu a telefonu `medium`, na počítači `high` (`firstQuality`, `settings/quality.ts`).
@@ -1146,6 +1154,8 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy).
   má `mustBeSeen`. Věc, která se skrytá čeká na svou chvíli, volá `drawOnceCovered`. Stojí to na vnitřku three r187: při změně verze ověřit v prohlížeči.
 - **„Šetřit baterii“** (`graphics.saveBattery`, zůstává v zařízení, výchozí vypnuto, `renderQualityOf`): 30 snímků, nejvýš bod na bod, bez stínů mraků. Vlastní smyčka
   kreslení ve světě se ptá `isFrameDue` (`util/frame-pace.ts`). Jmenovka světa je vždy `WorldLabel` (`render/label-layer.ts`), nikdy `CSS2DObject`.
+- **Klid** (`features/calm`, `RenderQuality.calmAfterS`, `calmFps`, `coveredFps`): 3 s bez pohybu, doteku a boje na dohled kreslí polovinu snímků, pod nabídkou a velkým oknem 30; první dotyk nebo rána vrátí plný počet hned, v boji nikdy.
+  Kdo čte `matrixWorld` věci, která mohla být skrytá, volá `wakeMatrix` (`render/scene-matrices.ts`).
 - Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters,wardrobe}.yaml`.
   Post-processing jen z three addons. three r187 nemá `PCFSoftShadowMap` (`soft` = PCF s poloměrem z YAML).
 - Vzhled přidává jen klient, nikdy nemění herní geometrii: kolize a cesty patří mapě (viz Svět).

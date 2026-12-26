@@ -106,6 +106,13 @@ export interface BarView {
   render(state: Readonly<ActionBarState>): void;
 }
 
+/** What the frame of a beaten target says of one who does not simply lie there. */
+const GONE = {
+  flees: 'ui.combat.target_fled',
+  fades: 'ui.encounter.target_faded',
+  lies: 'ui.lamp.fight.target_lies',
+} as const;
+
 /** M7: time-dependent skill state, read by the HUD while it animates. */
 export interface SkillHudSource {
   /** Running cooldowns, the GCD and the own cast's skill at `nowMs`. */
@@ -130,8 +137,8 @@ export interface SkillHudSource {
   shield?(nowMs: number): number;
   /** R2.1: the word „Uhni!“ is wanted now. */
   dodge?(nowMs: number): boolean;
-  /** R2.2: the beaten target is one who runs off or (R2.4) goes out like a fire (`goesHow`), so nobody calls it lifeless. */
-  targetGoes?(): 'flees' | 'fades' | null;
+  /** R2.2: the beaten target is one who runs off, (R2.4) goes out like a fire (`goesHow`) or (R3) is a shadow, so nobody calls it lifeless. */
+  targetGoes?(): 'flees' | 'fades' | 'lies' | null;
 }
 
 export interface CombatHud {
@@ -145,6 +152,8 @@ export interface CombatHud {
    */
   setLevel(level: number, xp?: { xp: number; xpToNext: number }): void;
   setTarget(target: TargetInfo | null): void;
+  /** R3: „Strážce · Hradba“ of the selected player, null = nothing to say. */
+  setTargetBranch(text: string | null): void;
   setAutoAttacking(active: boolean): void;
   /** M4.8: the last `sit_state` (null = none yet in this room). */
   setSitState(state: SitStateMessage | null): void;
@@ -313,7 +322,11 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     targetBotHint,
   );
   targetBot.hidden = true;
-  const targetLine = el('div', { className: 'target__line' }, targetBot, targetOf);
+  // R3: on the same line, and it gives way to the target of the target.
+  const targetBranch = el('span', { className: 'target__branch' });
+  targetBranch.hidden = true;
+  let branchText: string | null = null;
+  const targetLine = el('div', { className: 'target__line' }, targetBot, targetBranch, targetOf);
   targetLine.hidden = true;
   // R2.1: one row for both, always kept (styles/fights.css): in a fight the cast lies over „Cílí na tebe!“ and nothing jumps.
   const targetNow = el('div', { className: 'target__now' }, targetLine, targetCast.element);
@@ -327,6 +340,13 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     targetEffects.element,
   );
   target.hidden = true;
+  /** Somebody he aims at, or the sign of a bot. */
+  let ofShown = false;
+  const showBranch = () => {
+    targetBranch.textContent = branchText ?? '';
+    targetBranch.hidden = branchText === null || ofShown;
+    targetLine.hidden = !ofShown && branchText === null;
+  };
   let targetButtons: TargetButtons | null = null;
 
   const deathText = el('p', { className: 'death__text' });
@@ -451,7 +471,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       targetOf.classList.toggle('target__of--self', info.targetOf?.kind === 'self');
       targetBot.hidden = !info.bot;
       targetBotHint.hidden = ofLine !== null;
-      targetLine.hidden = ofLine === null && !info.bot;
+      ofShown = ofLine !== null || info.bot === true;
+      showBranch();
       targetBar.fill.style.width = `${barPercent(info.hpPct, 100)}%`;
       targetBar.value.textContent = t('ui.combat.bar_value', {
         value: Math.round(info.hpPct),
@@ -460,15 +481,14 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       targetDead.hidden = !info.dead;
       if (info.dead) {
         const how = source?.targetGoes?.();
-        targetDead.textContent = t(
-          how === 'flees'
-            ? 'ui.combat.target_fled'
-            : how === 'fades'
-              ? 'ui.encounter.target_faded'
-              : 'ui.combat.target_dead',
-        );
+        targetDead.textContent = t(how ? GONE[how] : 'ui.combat.target_dead');
       }
       targetBar.element.hidden = info.dead;
+    },
+    setTargetBranch(text) {
+      if (branchText === text) return;
+      branchText = text;
+      showBranch();
     },
     setAutoAttacking(active) {
       slots.autoAttacking = active;

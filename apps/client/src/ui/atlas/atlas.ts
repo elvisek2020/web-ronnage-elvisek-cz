@@ -83,7 +83,8 @@ import {
   type LabelObstacle,
   type WaystoneMark,
 } from './atlas-model';
-import { closedLandOf, insideSheet, openSeaOf, outerCoast, peakFits } from './atlas-closed';
+import { closedLandOf, insideSheet, peakFits } from './atlas-closed';
+import { createAtlasSea, type WorldBox } from './atlas-sea-draw';
 import { createAtlasPainter, type AtlasPainter } from './atlas-paint';
 import {
   ATLAS_FOG,
@@ -291,12 +292,6 @@ function glyphHash(a: number, b: number): number {
 /** Spacing of the ring glyphs (px at every zoom) and the rows over which they grow and fade. */
 const RING_GLYPH_PX = 46;
 const RING_GLYPH_ROWS = 8;
-/** The sea of the margin runs out over this width at its shores (px). */
-const SEA_SIDE_PX = 26;
-/** … and begins this far inside the sheet, under the blurred edge of the fog (px). */
-const SEA_OVERLAP_PX = 18;
-/** The row of the painting it goes on from (share of its height). */
-const SEA_ROW_SHARE = 0.988;
 /** Strength of the peaks of the margin: they are paper, the land is the picture. */
 const RING_INK = 0.32;
 /** Rows and columns beyond the far edge of the sheet count from here. */
@@ -345,8 +340,8 @@ function drawRingGlyphs(
   ctx: CanvasRenderingContext2D,
   vp: { readonly width: number; readonly height: number },
   sheet: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
-  /** M6.3: the open sea below the sheet (screen x), without peaks. */
-  sea: { readonly from: number; readonly to: number } | null,
+  /** M6.3: is a point of the screen water: no peaks out there. */
+  isSea: (sx: number, sy: number) => boolean,
 ): void {
   const step = RING_GLYPH_PX;
   const columns = ringLines(vp.width, sheet.x, sheet.x + sheet.w);
@@ -362,8 +357,7 @@ function drawRingGlyphs(
       if (glyphHash(ix + 17, iz - 5) < 0.34 + 0.62 * far) continue;
       const sx = column.at + ((glyphHash(ix, iz) - 0.5) * 1.1 + (Math.abs(iz) % 2) * 0.5) * step;
       const sy = row.at + (glyphHash(iz, ix + 7) - 0.5) * step * 0.8;
-      if (sea && iz >= RING_FAR_INDEX && sx > sea.from - step / 2 && sx < sea.to + step / 2)
-        continue;
+      if (isSea(sx - step / 2, sy) || isSea(sx, sy) || isSea(sx + step / 2, sy)) continue;
       const north = iz < 0 ? Math.min(1, row.away / RING_GLYPH_ROWS) : 0;
       const west = ix < 0 ? Math.min(1, column.away / RING_GLYPH_ROWS) : 0;
       const tall = Math.min(
@@ -381,80 +375,8 @@ function drawRingGlyphs(
   ctx.restore();
 }
 
-/** Colour of the waves drawn on the open sea of the margin. */
-const WAVE_INK = 'rgba(48, 74, 84, 0.3)';
-
-/**
- * M6.3: where the sea leaves the sheet it goes on to the frame: the last row of the painting (and of the
- * fog over it) drawn out over the margin, with a few waves, instead of a line and a strip of parchment.
- * `from` … `to` = the opening on the screen, `top` = lower edge of the sheet.
- */
-function drawSeaMargin(
-  ctx: CanvasRenderingContext2D,
-  opening: { readonly from: number; readonly to: number },
-  top: number,
-  vp: { readonly width: number; readonly height: number },
-  /** Draws the row of a picture of the whole sheet into (0, 0, `width`, `height`) of a context. */
-  rows: readonly ((into: CanvasRenderingContext2D, width: number, height: number) => void)[],
-  /** The layer it is painted on, kept by the view: this runs in every frame of a pan. */
-  canvas: HTMLCanvasElement,
-  dpr: number,
-): void {
-  const from = Math.max(opening.from, -SEA_SIDE_PX);
-  const to = Math.min(opening.to, vp.width + SEA_SIDE_PX);
-  const width = Math.round(to - from);
-  const start = top - SEA_OVERLAP_PX;
-  const height = Math.round(vp.height - start) + 1;
-  if (width < 8 || height <= 2) return;
-  const [w, h] = [Math.ceil(width * dpr), Math.ceil(height * dpr)];
-  // It only grows: the opening gets a little wider and narrower with every step of a zoom.
-  if (canvas.width < w) canvas.width = w;
-  if (canvas.height < h) canvas.height = h;
-  const into = canvas.getContext('2d');
-  if (!into) return;
-  into.globalCompositeOperation = 'source-over';
-  into.setTransform(dpr, 0, 0, dpr, 0, 0);
-  into.clearRect(0, 0, canvas.width, canvas.height);
-  for (const row of rows) row(into, width, height);
-  into.strokeStyle = WAVE_INK;
-  into.lineWidth = 1.2;
-  into.lineCap = 'round';
-  for (let k = 0; k * 34 < height; k++) {
-    for (let i = 0; i * 74 < width; i++) {
-      if (glyphHash(i + 31, k + 7) < 0.45) continue;
-      const x = (i + glyphHash(i, k)) * 74;
-      const y = 18 + k * 34 + (glyphHash(k, i) - 0.5) * 14;
-      into.beginPath();
-      into.moveTo(x, y);
-      into.quadraticCurveTo(x + 5, y - 4, x + 10, y);
-      into.quadraticCurveTo(x + 15, y + 4, x + 20, y);
-      into.stroke();
-    }
-  }
-  // The shores beside it run out softly.
-  const shore = into.createLinearGradient(0, 0, width, 0);
-  const soft = Math.min(0.3, SEA_SIDE_PX / width);
-  shore.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  shore.addColorStop(soft, '#000');
-  shore.addColorStop(1 - soft, '#000');
-  shore.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  into.globalCompositeOperation = 'destination-in';
-  into.fillStyle = shore;
-  into.fillRect(0, 0, width, height);
-  const seam = into.createLinearGradient(0, 0, 0, SEA_OVERLAP_PX);
-  seam.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  seam.addColorStop(1, '#000');
-  into.fillStyle = seam;
-  into.fillRect(0, 0, width, height);
-  const [sw, sh] = [width * dpr, height * dpr];
-  ctx.drawImage(canvas, 0, 0, sw, sh, from, start, width, height);
-}
-
-/**
- * The last row of the fog goes on below the sheet, so its blur does not thin it at the lower edge: the
- * water shone through there at the shore.
- */
-const FOG_PAD_ROWS = 2;
+/** The fog goes on around the sheet by this many cells, so its blur does not thin it at the edges of the sea. */
+const FOG_PAD = 2;
 /** The land runs out into the parchment over this width (px). */
 const SHEET_FADE_PX = 56;
 /** … along the southern edge beside the bay (px). */
@@ -463,13 +385,13 @@ const SHEET_FOOT_PX = 26;
 type Sheet = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
 /**
- * M6.3: takes the hard edges off a drawn sheet: a map that ends in ink lines looked like a card on a
- * wallpaper. The bay stays open at the bottom (`drawSeaMargin` goes on from it).
+ * M6.3: takes the hard edges off a drawn sheet: a map that ends in ink lines looked like a card on a wallpaper. Where
+ * the sea leaves it nothing is taken: the water goes on beyond (`atlas-sea-draw.ts`). `coast` = its shore on the screen.
  */
 function fadeSheet(
   ctx: CanvasRenderingContext2D,
   sheet: Sheet,
-  sea: { readonly from: number; readonly to: number } | null,
+  sea: { readonly from: number; readonly to: number; coastAt(sx: number): number } | null,
 ): void {
   const [x1, y1] = [sheet.x + sheet.w, sheet.y + sheet.h];
   const erase = (
@@ -487,18 +409,29 @@ function fadeSheet(
   ctx.save();
   ctx.globalCompositeOperation = 'destination-out';
   const side = Math.min(SHEET_FADE_PX, sheet.w / 4);
-  erase(ctx.createLinearGradient(sheet.x, 0, sheet.x + side, 0), [
-    sheet.x - 1,
-    sheet.y - 1,
-    side + 1,
-    sheet.h + 2,
-  ]);
-  erase(ctx.createLinearGradient(x1, 0, x1 - side, 0), [
-    x1 - side,
-    sheet.y - 1,
-    side + 1,
-    sheet.h + 2,
-  ]);
+  for (const [edge, inwards, wet] of [
+    [sheet.x, 1, sea !== null && sea.from <= sheet.x],
+    [x1, -1, sea !== null && sea.to >= x1],
+  ] as const) {
+    const left = inwards > 0 ? edge - 1 : edge - side;
+    ctx.save();
+    if (sea && wet) {
+      // Only the land above the shore runs out.
+      ctx.beginPath();
+      ctx.moveTo(left, sheet.y - 1);
+      for (let px = 0; px <= side + 1; px += 2) ctx.lineTo(left + px, sea.coastAt(left + px));
+      ctx.lineTo(left + side + 1, sheet.y - 1);
+      ctx.closePath();
+      ctx.clip();
+    }
+    erase(ctx.createLinearGradient(edge, 0, edge + inwards * side, 0), [
+      left,
+      sheet.y - 1,
+      side + 1,
+      sheet.h + 2,
+    ]);
+    ctx.restore();
+  }
   // Up to the frame the northern edge needs none.
   if (sheet.y > 2)
     erase(ctx.createLinearGradient(0, sheet.y, 0, sheet.y + side), [
@@ -523,65 +456,6 @@ function fadeSheet(
       ]);
   }
   ctx.restore();
-}
-
-/** The sea beside the bay, round the capes to the frame (`outerCoast`); `paint` lays its colour over a box. */
-function drawOuterSea(
-  ctx: CanvasRenderingContext2D,
-  sea: {
-    readonly from: number;
-    readonly to: number;
-    readonly shore: { readonly from: number; readonly to: number };
-  },
-  bottom: number,
-  scale: number,
-  vp: { readonly width: number; readonly height: number },
-  paint: (x: number, y: number, w: number, h: number) => void,
-): void {
-  for (const side of [-1, 1] as const) {
-    const shore = side < 0 ? sea.from : sea.to;
-    const north = side < 0 ? sea.shore.from : sea.shore.to;
-    const frame = side < 0 ? -10 : vp.width + 10;
-    const run = (frame - shore) * side;
-    if (run <= 0) continue;
-    const coast: { x: number; y: number }[] = [];
-    const start = shore - side * SEA_SIDE_PX;
-    for (let px = 0; px <= run + SEA_SIDE_PX + 8; px += 8) {
-      const x = start + side * px;
-      coast.push({ x, y: bottom - outerCoast((side * (x - shore)) / scale, side, north) * scale });
-    }
-    const line = () => {
-      ctx.beginPath();
-      coast.forEach(({ x, y }, i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    };
-    const top = Math.min(...coast.map(({ y }) => y));
-    if (top > vp.height) continue;
-    ctx.save();
-    line();
-    ctx.lineTo(coast[coast.length - 1]?.x ?? frame, vp.height + 10);
-    ctx.lineTo(start, vp.height + 10);
-    ctx.closePath();
-    ctx.save();
-    ctx.clip();
-    const x0 = Math.min(start, frame);
-    paint(x0, top, Math.abs(frame - start), vp.height + 10 - top);
-    // Shallow water along the shore, two pale lines as on the old sheets.
-    for (const [width, alpha] of [
-      [22, 0.1],
-      [10, 0.14],
-    ] as const) {
-      line();
-      ctx.strokeStyle = `rgba(255, 250, 230, ${alpha})`;
-      ctx.lineWidth = width;
-      ctx.stroke();
-    }
-    ctx.restore();
-    line();
-    ctx.strokeStyle = 'rgba(70, 52, 28, 0.34)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.restore();
-  }
 }
 
 /** Air between a name and the edge of the land (px). */
@@ -711,7 +585,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   // Released after the last row (the painter holds ~30 MB of buffers for a 1 km zone).
   let painter: AtlasPainter | null = createAtlasPainter(scene);
   const closedAt = closedLandOf(scene);
-  const openSea = openSeaOf(scene);
+  /** The water beyond the edge of the zone, null when no sea leaves it. */
+  const outerSea = createAtlasSea(scene);
   const { width: baseW, height: baseH, pxPerM } = painter.raster;
   let paintedAll = false;
   const base = document.createElement('canvas');
@@ -791,8 +666,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     let done = painter.done;
     while (!done && now() - start < budgetMs) done = painter.step(8);
     flushRows();
+    // The sea around it last: whoever opens the map this early sees the land first.
+    while (done && outerSea && !outerSea.painted && now() - start < budgetMs) outerSea.step(4);
     requestRender();
-    if (done) finishPainting();
+    if (done && (!outerSea || outerSea.painted)) finishPainting();
   };
   const paintSlice = () => {
     paintTimer = null;
@@ -1143,8 +1020,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let unfold: { readonly from: Uint8Array; since: number | null } | null = null;
   /** The map sheet before its edges are taken off (`drawMap`). */
   let sheetCanvas: HTMLCanvasElement | null = null;
-  /** The sea below the sheet (`drawSeaMargin`). */
-  let seaCanvas: HTMLCanvasElement | null = null;
+  /** Counts the pictures of the fog (`AtlasSea.veil`). */
+  let fogVersion = 0;
 
   // Labels (rebuilt when discoveries change).
   const drawings = atlasDrawings(scene, guide.areas);
@@ -1587,17 +1464,19 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (!fog) return null;
     if (fogCanvas && !fogDirty) return fogCanvas;
     fogCanvas ??= document.createElement('canvas');
-    fogCanvas.width = fog.cols;
-    fogCanvas.height = fog.rows + FOG_PAD_ROWS;
+    fogCanvas.width = fog.cols + 2 * FOG_PAD;
+    fogCanvas.height = fog.rows + 2 * FOG_PAD;
     const ctx = fogCanvas.getContext('2d');
     if (!ctx) return null;
     const paper = paperNow(fog);
     const image = ctx.createImageData(fogCanvas.width, fogCanvas.height);
     const [r, g, b, alpha] = ATLAS_FOG;
     for (let row = 0; row < fogCanvas.height; row++) {
-      for (let col = 0; col < fog.cols; col++) {
-        const share = paper[Math.min(row, fog.rows - 1) * fog.cols + col] as number;
-        const at = (row * fog.cols + col) * 4;
+      const r0 = Math.min(Math.max(row - FOG_PAD, 0), fog.rows - 1);
+      for (let col = 0; col < fogCanvas.width; col++) {
+        const c0 = Math.min(Math.max(col - FOG_PAD, 0), fog.cols - 1);
+        const share = paper[r0 * fog.cols + c0] as number;
+        const at = (row * fogCanvas.width + col) * 4;
         image.data[at] = r;
         image.data[at + 1] = g;
         image.data[at + 2] = b;
@@ -1605,6 +1484,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       }
     }
     ctx.putImageData(image, 0, 0);
+    fogVersion += 1;
     // A region that still uncovers is drawn again in the next frame.
     fogDirty = unfold !== null;
     return fogCanvas;
@@ -1664,13 +1544,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const sheetW = zoneWidth * scale;
     const sheetH = zoneDepth * scale;
     // Round 2: the mountain ring around the valley as hatched ink glyphs on the parchment margins.
-    const sea = openSea && {
-      from: origin.sx + openSea.from * scale,
-      to: origin.sx + openSea.to * scale,
-      shore: openSea.shore,
+    const box: WorldBox = {
+      x0: -origin.sx / scale,
+      z0: -origin.sy / scale,
+      x1: (vp.width - origin.sx) / scale,
+      z1: (vp.height - origin.sy) / scale,
     };
     const sheet = { x: origin.sx, y: origin.sy, w: sheetW, h: sheetH };
-    drawRingGlyphs(ctx, vp, sheet, sea);
+    const shore = outerSea?.shore ?? null;
+    const isSea = (sx: number, sy: number) =>
+      shore !== null && (sy - origin.sy) / scale > shore.coastAt((sx - origin.sx) / scale);
+    drawRingGlyphs(ctx, vp, sheet, isSea);
     // The map sheet on a layer of its own, so its edges can run out into the parchment.
     const dpr = mapCanvas.width / Math.max(vp.width, 1);
     sheetCanvas ??= document.createElement('canvas');
@@ -1680,8 +1564,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (!on) return;
     on.setTransform(dpr, 0, 0, dpr, 0, 0);
     on.clearRect(0, 0, vp.width, vp.height);
-    on.fillStyle = '#efe3c6';
-    on.fillRect(origin.sx, origin.sy, sheetW, sheetH);
+    if (!paintedAll) {
+      // Never under the finished painting: it would shine through as a line where the sea goes on.
+      on.fillStyle = '#efe3c6';
+      on.fillRect(origin.sx, origin.sy, sheetW, sheetH);
+    }
     on.imageSmoothingEnabled = true;
     on.imageSmoothingQuality = 'high';
     on.drawImage(base, origin.sx, origin.sy, sheetW, sheetH);
@@ -1710,61 +1597,58 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       on.restore();
     }
     const layer = fogLayer();
+    const paper = fog && paperNow(fog);
+    const seen = (x: number, z: number) => {
+      if (!fog || !paper) return true;
+      const cell = Math.floor(z / fog.cellM) * fog.cols + Math.floor(x / fog.cellM);
+      return paper[cell] === 0;
+    };
+    outerSea?.waves(on, box, origin, scale, true, seen);
     if (layer && fog) {
       const blur = Math.max(1, Math.min(14, fog.cellM * scale * 0.45));
       on.save();
-      on.beginPath();
-      on.rect(origin.sx, origin.sy, sheetW, sheetH);
-      on.clip();
+      // Onto the sheet as it is drawn: a clipped edge would leave half a pixel of bare sea as a line.
+      on.globalCompositeOperation = 'source-atop';
       if ('filter' in on) on.filter = `blur(${blur.toFixed(1)}px)`;
       on.drawImage(
         layer,
-        origin.sx,
-        origin.sy,
-        fog.cols * fog.cellM * scale,
+        origin.sx - FOG_PAD * fog.cellM * scale,
+        origin.sy - FOG_PAD * fog.cellM * scale,
+        layer.width * fog.cellM * scale,
         layer.height * fog.cellM * scale,
       );
       on.restore();
     }
-    fadeSheet(on, sheet, sea);
-    // M6.4: under the sheet: its sides fade, so the shore of the bay runs on into the coast beside it.
+    const sea = outerSea?.painted === true && shore !== null;
+    fadeSheet(
+      on,
+      sheet,
+      sea
+        ? {
+            from: origin.sx + shore.from * scale,
+            to: origin.sx + shore.to * scale,
+            coastAt: (sx) => origin.sy + shore.coastAt((sx - origin.sx) / scale) * scale,
+          }
+        : null,
+    );
     if (sea) {
-      const middle = ((openSea?.from ?? 0) + (openSea?.to ?? 0)) / 2 / zoneWidth;
-      drawOuterSea(ctx, sea, origin.sy + sheetH, scale, vp, (x, y, w, h) => {
-        // One pixel of the bay (and of the fog over it) for all of it: the same water.
-        for (const picture of [base, ...(layer ? [layer] : [])]) {
-          const row = Math.round(picture.height * SEA_ROW_SHARE) - 1;
-          ctx.drawImage(picture, Math.floor(middle * picture.width), row, 1, 1, x, y, w, h);
-        }
-      });
+      const inMetres = (draw: () => void) => {
+        ctx.save();
+        ctx.translate(origin.sx, origin.sy);
+        ctx.scale(scale, scale);
+        draw();
+        ctx.restore();
+      };
+      inMetres(() => outerSea.draw(ctx, box, scale * dpr));
+      outerSea.waves(ctx, box, origin, scale, false, () => true);
+      if (fog) {
+        const grid = fog;
+        inMetres(() => outerSea.veil(ctx, box, grid, fogVersion));
+      }
     }
     ctx.drawImage(sheetCanvas, 0, 0, vp.width, vp.height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    // Over the fog: its soft lower edge would leave a bright line across the bay.
-    if (sea) {
-      const lastRow =
-        (picture: HTMLCanvasElement, rows: number) =>
-        (into: CanvasRenderingContext2D, width: number, height: number) => {
-          const perPx = picture.width / sheetW;
-          const x = (Math.max(sea.from, -SEA_SIDE_PX) - origin.sx) * perPx;
-          // A little above the edge: the last rows carry the wash of the paper's rim.
-          into.drawImage(
-            picture,
-            x,
-            Math.round(picture.height * SEA_ROW_SHARE) - rows,
-            width * perPx,
-            rows,
-            0,
-            0,
-            width,
-            height,
-          );
-        };
-      seaCanvas ??= document.createElement('canvas');
-      const pictures = [lastRow(base, 1), ...(layer ? [lastRow(layer, 1)] : [])];
-      drawSeaMargin(ctx, sea, origin.sy + sheetH, vp, pictures, seaCanvas, dpr);
-    }
     // Paper edge: a soft dark vignette inside the frame.
     const gradient = ctx.createRadialGradient(
       vp.width / 2,
@@ -2539,6 +2423,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   // Photo mode (no fog = everything revealed) paints at once unless told otherwise.
   if (options.paintSync ?? options.fog === null) {
     painter?.step(Number.POSITIVE_INFINITY);
+    outerSea?.step(Number.POSITIVE_INFINITY);
     finishPainting();
   } else {
     paintTimer = setTimeout(paintSlice, 0);
@@ -2716,6 +2601,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     },
     focusSelf,
     baseCanvas: () => base,
+    drawBeyond: (ctx, box, scale) => outerSea?.draw(ctx, box, scale),
     get baseVersion() {
       return baseVersion;
     },
@@ -2730,6 +2616,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (paintTimer) clearTimeout(paintTimer);
       paintTimer = null;
       painter = null;
+      outerSea?.dispose();
       resizeObserver?.disconnect();
       sideObserver?.disconnect();
       viewport.removeEventListener('pointerdown', onPointerDown);

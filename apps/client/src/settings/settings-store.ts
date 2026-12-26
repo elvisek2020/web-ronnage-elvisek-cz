@@ -629,6 +629,8 @@ function salvageInterface(value: unknown, showFps: unknown): InterfaceSettings {
     showStatus: salvageBoolean(source.showStatus, fallback.showStatus),
     // M6.5: added inside v7; missing = default (shown).
     hideHead: salvageBoolean(source.hideHead, fallback.hideHead),
+    // Added inside v8; missing = default (they speak).
+    passingWords: salvageBoolean(source.passingWords, fallback.passingWords),
   };
 }
 

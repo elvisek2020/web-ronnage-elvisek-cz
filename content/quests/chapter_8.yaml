@@ -1,0 +1,29 @@
+# R3.2 (docs/milestones/R3.md §5, §7.2): main line, chapter 8: the trial „Dva stíny“, one question for every class. Both answers are tried in a
+# fight of one's own at the old lamp (tools/map-gen/src/watch-top.ts), then the character says its own (`answer`, content/branches.yaml).
+# For the level cap: gold and the candle for whoever changes its mind, no XP and no SP, as chapter 7.
+chapters:
+  - { id: when_it_gets_dark, order: 8 }
+quests:
+  - id: quest.two_shadows
+    category: main
+    chapter: when_it_gets_dark
+    min_level: 20
+    giver: npc.keeper_alzbeta
+    requires: { quests: [quest.last_ember] }
+    stages:
+      - objectives:
+          - { id: a, kind: talk, npc: npc.trader_libuse }
+          - { id: b, kind: talk, npc: npc.hermit_ignac }
+      - objectives:
+          - { id: c, kind: visit, area: hlaska_top }
+      # The shadow that goes lends the answer „Zůstanu u světla.“ and the other way round.
+      - objectives:
+          - { id: d, kind: encounter, encounter: encounter.shadow_goes }
+          - { id: e, kind: encounter, encounter: encounter.shadow_stays }
+      - objectives:
+          - { id: f, kind: answer }
+    rewards:
+      xp: 0
+      sp: 0
+      currency: 600
+      items: [{ item: item.candle_of_second_thoughts, qty: 1 }]

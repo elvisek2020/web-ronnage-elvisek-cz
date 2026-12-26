@@ -56,15 +56,11 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
     // R2.3: those who carry the fire of the chain are people too; they live nowhere.
     const raiders = Object.keys(content.mobs).filter((id) => id.startsWith('mob.raid_'));
     expect(raiders).toHaveLength(4);
+    const own = Object.values(content.encounters!).map(({ mob }) => mob);
+    expect(own).toHaveLength(3);
     expect([...world.creaturePeople].sort()).toEqual(
-      // R2.4: and the guardian of the fire, who is everybody's own. R3: so are the two shadows.
-      [
-        ...band.map(({ id }) => id),
-        ...raiders,
-        'mob.kept_flame',
-        'mob.shadow_goes',
-        'mob.shadow_stays',
-      ].sort(),
+      // R2.4, R3: and the creatures of private fights, the guardian of the fire and two shadows.
+      [...band.map(({ id }) => id), ...raiders, ...own].sort(),
     );
     const camps = zone.spawns.filter(({ mob }) => world.creaturePeople.has(mob));
     expect(camps).toHaveLength(20);
@@ -126,7 +122,8 @@ describe.skipIf(!existsSync(BUNDLE))('real content', () => {
       .quests!.quests.filter((quest) => quest.chapter === 'who_fed_the_fire')
       .map(({ id }) => id);
     expect(chapter).toHaveLength(5);
-    const left = [...hunts, 'quest.letter_without_address', ...chapter];
+    // R3: nor the trial at the old lamp, a bot has no answer.
+    const left = [...hunts, 'quest.letter_without_address', ...chapter, 'quest.two_shadows'];
     for (const quests of [world.quests!.quests, world.questWorld!.quests.quests]) {
       expect(quests).toHaveLength(content.quests!.quests.length - left.length);
       // R2.4: the exchange of embers stays and never opens: it asks for the last quest of that chapter.

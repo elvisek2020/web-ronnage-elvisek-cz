@@ -74,6 +74,7 @@ state - players 3
 
 === stored
 Spravce {hp: 100, level: 1, mp: 50, sp: 0, version: 2, x: 57, xp: 0, z: 51}
+Spravce answered go, rank 1
 Spravce has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
 
 === counters

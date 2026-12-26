@@ -14,6 +14,7 @@ ui.skill_approach.walking: x
 ui.saving.setting: x
 ui.saving.setting_hint: x
 ui.saving.monitor: x
+ui.saving.eased: x
 ui.monitor.setting: x
 ui.monitor.setting_hint: x
 ui.monitor.title: x

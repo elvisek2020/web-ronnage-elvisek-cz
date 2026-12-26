@@ -1,6 +1,6 @@
 /**
- * R3 (docs/milestones/R3.md §4): the shipped branches, every rule of branches.ts broken once, and the **whole trial** (quest with the objective
- * `answer`, the candle, `free_after` of the two shipped fights) over a copy of the real content: a good start for the files of R3.2.
+ * R3 (docs/milestones/R3.md §4): the shipped branches, every rule of branches.ts broken once, and the trial (quest with the objective `answer`,
+ * two shadows that lend an answer, the candle) over a copy of the real content.
  */
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,7 +16,7 @@ import {
   type ContentBundle,
 } from '@ronnage/content-schema';
 import { ANSWERS, BRANCH_WIRE_LIMITS } from '@ronnage/protocol';
-import { formOf } from '@ronnage/shared';
+import { buyUnitPrice, formOf, isJunk, sellUnitPrice } from '@ronnage/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { checkContent } from './index';
@@ -28,68 +28,16 @@ const STAYS = 'encounters/shadow_stays.yaml';
 const QUEST = 'quests/chapter_8.yaml';
 const CANDLE = 'items/candle_of_second_thoughts.yaml';
 
-const FILES: Record<string, string> = {
-  [CANDLE]: `
-id: item.candle_of_second_thoughts
-name_key: item.candle_of_second_thoughts.name
-type: material
-rarity: common
-icon: gem
-price: 1500
-stackable: true
-`,
-  [QUEST]: `
-chapters:
-  - { id: when_it_gets_dark, order: 8 }
-quests:
-  - id: quest.two_shadows
-    category: main
-    chapter: when_it_gets_dark
-    min_level: 20
-    giver: npc.keeper_alzbeta
-    requires: { quests: [quest.last_ember] }
-    stages:
-      - objectives:
-          - { id: a, kind: talk, npc: npc.trader_libuse }
-          - { id: b, kind: talk, npc: npc.hermit_ignac }
-      - objectives:
-          - { id: c, kind: visit, area: hlaska_top }
-      - objectives:
-          - { id: d, kind: encounter, encounter: encounter.shadow_goes }
-          - { id: e, kind: encounter, encounter: encounter.shadow_stays }
-      - objectives:
-          - { id: f, kind: answer }
-    rewards: { xp: 0, sp: 0, currency: 600, items: [{ item: item.candle_of_second_thoughts, qty: 1 }] }
-`,
-  'i18n/cs.two-shadows.yaml': `
-quest_chapter.when_it_gets_dark.name: Test
-item.candle_of_second_thoughts: { name: Test, desc: Test }
-quest.two_shadows:
-  name: Test
-  summary: Test
-  offer: Test
-  progress: Test
-  complete: Test
-  say: { a: Test, b: Test }
-  obj: { c: Test, d: Test, e: Test, f: Test }
-`,
-};
+/** The files the tests below break, as they are shipped. */
+const FILES = [BRANCHES, GOES, STAYS, QUEST, CANDLE];
 
 let dir: string;
-const base = new Map(Object.entries(FILES));
+const base = new Map<string, string>();
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'ronnage-r3-'));
   await cp(REAL_CONTENT, dir, { recursive: true, filter: (src) => !src.includes('/dist') });
-  const text = await readFile(join(REAL_CONTENT, BRANCHES), 'utf8');
-  const question =
-    'question: { quest: quest.two_shadows, candle: item.candle_of_second_thoughts }\nclasses:';
-  base.set(BRANCHES, text.replace(/^classes:/m, question));
-  // The two fights are shipped; `free_after` comes with the quest.
-  for (const file of [GOES, STAYS]) {
-    const shipped = await readFile(join(REAL_CONTENT, file), 'utf8');
-    base.set(file, shipped.replace(/^prelude_s:/m, 'free_after: quest.two_shadows\nprelude_s:'));
-  }
+  for (const file of FILES) base.set(file, await readFile(join(REAL_CONTENT, file), 'utf8'));
 }, 60_000);
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
@@ -192,6 +140,7 @@ describe('the trial (R3.2) is only files', () => {
       `${BRANCHES} question.candle: unknown items reference "item.nothing"`,
       `${BRANCHES} question: needs exactly one encounter that lends "stay", not 0`,
       `${STAYS} free_after: unknown quest "quest.nothing"`,
+      `${CANDLE} use: consumable must define use`,
     ]);
     expect(
       await issuesOf([
@@ -200,7 +149,38 @@ describe('the trial (R3.2) is only files', () => {
         '',
       ]),
     ).toEqual([
+      `${CANDLE} use: consumable must define use`,
       `${QUEST} quests.0.stages.3.objectives.0.kind: nobody asks: content/branches.yaml has no question`,
+    ]);
+  }, 60_000);
+});
+
+describe('the candle', () => {
+  it('is sold for the usual quarter, never goes in a heap, and only the lamp takes it', async () => {
+    const result = await check();
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    const { items, shops, balance, branches } = result.bundle;
+    const candle = items[branches!.question!.candle]!;
+    expect(isJunk(candle)).toBe(false);
+    // `isPrecious` of the client: the quick pick „Lektvary a jídlo“ would else sell 1 500 gold for 375 with the old draughts.
+    expect(candle.rarity).toBe('rare');
+    expect(candle.use).toBeUndefined();
+    const sellers = Object.values(shops).filter(({ stock }) =>
+      stock.some(({ item }) => item === candle.id),
+    );
+    expect(sellers.map(({ id }) => id)).toEqual(['shop.beacon_potions']);
+    expect(buyUnitPrice(candle, sellers[0]!)).toBe(1500);
+    expect(sellUnitPrice(candle, balance.shop)).toBe(375);
+  }, 60_000);
+
+  it('must be nothing else', async () => {
+    const wrong = [`${CANDLE} type: the candle must be a consumable without use`];
+    const use = 'type: consumable\nuse: { kind: restore_hp, amount: 1 }\n';
+    expect(await issuesOf([CANDLE, 'type: consumable\n', use])).toEqual(wrong);
+    expect(await issuesOf([CANDLE, 'type: consumable\n', 'type: material\n'])).toEqual([
+      ...wrong,
+      'shops/beacon_potions.yaml stock.4.item: item.candle_of_second_thoughts is a material and must not be for sale',
+      'shops/beacon_potions.yaml stock.4.item: item.candle_of_second_thoughts costs 1500 and sells for 1500: must cost more than twice as much',
     ]);
   }, 60_000);
 });

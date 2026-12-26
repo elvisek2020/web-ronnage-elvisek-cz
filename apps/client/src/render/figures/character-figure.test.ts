@@ -21,7 +21,8 @@ import {
 import { adaptClip, clipForBody, HIP_BONE } from './clips';
 import { outfitTintOf, OUTFIT_TINT_ATTRIBUTE } from './outfit-tint';
 import { STAND_IN_AFTER_S } from './figure-rules';
-import { sitPoseOf } from './sit-pose';
+import { sitRulesOf } from './sit-pose';
+import { hasContent, shippedCatalogs } from './wardrobe/shipped-fixture';
 import { setWorldCover } from '../world-cover';
 import { animationSet, gearModel, libraryClip, riggedModel } from './rig-fixture';
 
@@ -557,25 +558,37 @@ describe('CharacterFigure', () => {
     expect(low.root.children[0]?.visible).toBe(true);
   });
 
-  it('M4.8: blends the seated pose in and out; death wins over sitting', async () => {
-    const registry = fakeRegistry();
-    const figure = new CharacterFigure(wardenLook(), { registry, catalog, models: true });
-    await registry.resolveAll();
-    const model = figure.root.children[1];
-    const pose = sitPoseOf(catalog.visuals.characters.rules);
-    figure.setSitting(true);
-    figure.update(pose.blend_s / 2, 100, { walkedM: 0, moving: false, full: false });
-    expect(figure.seatedWeight).toBeCloseTo(0.5);
-    figure.update(pose.blend_s, 400, { walkedM: 0, moving: false, full: false });
-    expect(figure.seatedWeight).toBe(1);
-    expect(model?.position.y).toBeCloseTo(-pose.drop_m);
-    expect(figure.height).toBeCloseTo(1.8 - pose.drop_m);
-    figure.setDead(true, 500);
-    figure.update(pose.blend_s, 800, { walkedM: 0, moving: false, full: false });
-    expect(figure.seatedWeight).toBe(0);
-    expect(model?.position.y).toBeCloseTo(0);
-    figure.dispose();
-  });
+  it.skipIf(!hasContent)(
+    'M4.8: sits down and gets up in its own time; death wins over sitting',
+    async () => {
+      const registry = fakeRegistry();
+      const { rules } = shippedCatalogs().render.visuals.characters;
+      const withSeat = {
+        ...catalog,
+        visuals: { ...catalog.visuals, characters: { ...catalog.visuals.characters, rules } },
+      };
+      const figure = new CharacterFigure(wardenLook(), {
+        registry,
+        catalog: withSeat,
+        models: true,
+      });
+      await registry.resolveAll();
+      const { downS, upS, dropM } = sitRulesOf(rules, 'class.warden');
+      const still = { walkedM: 0, moving: false, full: false };
+      figure.setSitting(true);
+      figure.update(downS / 2, 100, still);
+      expect(figure.seatedWeight).toBeCloseTo(0.5);
+      figure.update(downS, 400, still);
+      expect(figure.seatedWeight).toBe(1);
+      expect(figure.height).toBeCloseTo(1.8 - dropM);
+      figure.setDead(true, 500);
+      figure.update(upS, 800, still);
+      expect(figure.seatedWeight).toBe(0);
+      expect(figure.height).toBeCloseTo(1.8);
+      expect(figure.root.children[1]?.position.y).toBeCloseTo(0);
+      figure.dispose();
+    },
+  );
 
   it('M4.8: the procedural figure sits on a shorter torso (low preset)', () => {
     const registry = fakeRegistry();

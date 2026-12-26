@@ -14,7 +14,14 @@ import { loadCharacterAssets } from './character-figure';
 import { forgetEmbers, setEmber } from './ember-state';
 import { goneAtS } from './flight';
 import { forgetBeaten, runningAt, setBeatenBy, setFreeGround } from './free-ground';
-import { fightsWithSpells, fleesWhenBeaten, mobPersonLook, mobPersonOf } from './mob-person';
+import { setMirrored } from './mirror-state';
+import {
+  fightsWithSpells,
+  fleesWhenBeaten,
+  mirrorLook,
+  mobPersonLook,
+  mobPersonOf,
+} from './mob-person';
 import { PersonMobFigure } from './person-mob-figure';
 import { hasContent, shippedCatalogs, shippedRegistry } from './wardrobe/shipped-fixture';
 
@@ -256,16 +263,42 @@ describe.skipIf(!hasContent)('a creature that is a person', () => {
     expect(find(late.root(), 'character-model')?.parent?.visible).toBe(false);
   });
 
+  it('R3: a shadow has the body, the clothes and the colours of nobody but who fights it', () => {
+    const shadow = person({ defeat: 'fade', mirror: true, worn: {} });
+    const player = {
+      ...{ classId: 'class.rune_mage', appearance: '', weapon: '', offhand: '' },
+      worn: undefined as string | undefined,
+    };
+    const own = mirrorLook(catalog, items, shadow, player, '#10161a');
+    expect(own.body).not.toBe(lookOf(shadow).body);
+    expect(own.acts).toHaveProperty('kneel');
+    setMirrored(player);
+    const registry = shippedRegistry(catalog);
+    const options = { registry, catalog, items, models: false };
+    expect(new PersonMobFigure(shadow, '#10161a', options).fightsWith).toBe('spells');
+    setMirrored(null);
+    // Nobody known yet: the person of the content.
+    expect(new PersonMobFigure(shadow, '#10161a', options).fightsWith).toBe('weapon');
+  });
+
   it('R2.4: without the model (`low`) he goes down, too, when his cast is broken and at his end', () => {
-    const { mobs, frames, told } = world();
+    const { mobs, frames, told, root } = world();
     const fire = { templateId: 'mob.guardian' };
     const tall = () => mobs.position(40)!.top;
+    const shown = () => {
+      let meshes = 0;
+      root().traverseVisible((node) => void (meshes += node instanceof Mesh ? 1 : 0));
+      return meshes;
+    };
     told(fire);
     frames(0.5);
     const stands = tall();
+    const parts = shown();
     setEmber(40, { kneelsUntilMs: 1000 + 500 + 1500 });
     frames(1);
     expect(tall()).toBeLessThan(stands - 0.2);
+    // He kneels: the crossed legs of a warden who rests are not his.
+    expect(shown()).toBe(parts);
     frames(1.5);
     expect(tall()).toBeCloseTo(stands);
     told({ ...fire, dead: true, hpPct: 0 });

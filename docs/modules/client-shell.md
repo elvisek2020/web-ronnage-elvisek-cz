@@ -775,6 +775,20 @@ Přepínač v záložce Grafika pod kvalitou (`graphics.saveBattery`, `data-test
 Pohyb, předpověď kláves, plochy na zemi a boj se počítají z času, ne ze snímků, proto se nemění. `DynamicResolution` měří proti polovičnímu cíli: 30 snímků není
 pomalý obraz, takže se nezmenší ani nenabídne nižší kvalita; zmenší se až pod 25. „Monitor výkonu“ u obrazu píše „šetří baterii“. Text nikdy neslibuje hodiny.
 
+### Klid
+
+Když se nic neděje, kreslí se méně často, i bez přepínače a na každém zařízení (`features/calm`, pravidla v čistém `calm.ts`). Čísla jsou v `RenderQuality`:
+po `calmAfterS` (3 s) stačí `calmFps` 30 snímků, se „Šetřit baterii“ 15.
+
+- **Klid** = stojí postava i kamera, nikdo se ničeho nedotkl (prst, myš, kolečko, klávesa; co je stisknuté, platí, dokud se nepustí), nikdo na dohled nebojuje (tvor bez cíle,
+  nikdo nesesílá), na zemi neleží žádná plocha, neběží vlastní souboj, nestojí načítací obrazovka ani clona (svět se staví po snímcích) a nepřišla rána, cesta ani jiný vlastní záměr. Vybraný cíl jiného hráče nic neznamená.
+- **Zpátky hned:** dotek, klávesa, rána, plocha i sesílání volají `easeFrames(null)` přímo v události, takže už příští volání obrazovky je obraz. Změřeno 24 doteků: do 29 ms
+  a žádný krok nebyl delší než kroky v klidu. V boji se nevynechá nic (931 z 931 volání).
+- **Pod nabídkou, panelem a vedle velkého okna** stačí `coveredFps` 30 hned, i když postava jde nebo hráč kliká; v boji a 3 s po něm nikdy. Které okno to je, funkce neví
+  (`Windows.largeOpen`, `ready()`). Atlas má dál vlastní pravidlo (`world-occlusion.ts`, svět 5 snímků, mapa naplno).
+- Mění se jen takt. Voda, oheň i mraky se počítají z času. `DynamicResolution` v klidu neměří (`hold`), „Monitor výkonu“ píše „klid: 30 FPS“ a nejhorší snímky nečervená.
+- Takt má dva hlasy, nižší platí: nastavení (`setFrameCap`) a klid (`easeFrames`, volá ho jen tato funkce). Nová věc, na které je pomalejší obraz vidět, patří do `calm.ts`.
+
 ## Zvuk
 
 - Aplikace mluví se zvukem jen přes rozhraní `GameAudio` (`audio/types.ts`); bez Web Audio

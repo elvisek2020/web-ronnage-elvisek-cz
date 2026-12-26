@@ -383,7 +383,7 @@ function paintMountains(ctx: Ctx): void {
   const { canvas, seed, heights } = ctx;
   canvas.forAll((index, x, z) => {
     if (inValley(x, z)) return;
-    const h = heights.grid.at(x, z);
+    const h = heights.walked.at(x, z);
     if (massifAdd(x, z, seed) > 2.5) {
       setRock(ctx, index, h);
       return;
@@ -1205,7 +1205,7 @@ function placeSignposts(ctx: Ctx): void {
  */
 function applySlopeRule(ctx: Ctx): void {
   const { canvas, heights, seed, mountain } = ctx;
-  const { grid } = heights;
+  const grid = heights.walked;
   const cells = HEIGHT_SPACING_M / MAP_CELL_SIZE_M;
   const fray = [540, 541, 542, 543].map((k) => hashInts(seed, k)) as [
     number,

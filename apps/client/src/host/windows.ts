@@ -29,6 +29,8 @@ export interface Windows {
   opened(id: string): void;
   closed(id: string): void;
   isOpen(id: string): boolean;
+  /** Whether one of the large group is open, whosever it is. */
+  readonly largeOpen: boolean;
 }
 
 export class HostWindows implements Windows {
@@ -56,6 +58,10 @@ export class HostWindows implements Windows {
   /** Asked every frame by the buttons of the windows: one whose feature could not start is just never open. */
   isOpen(id: string): boolean {
     return this.byId.get(id)?.isOpen() === true;
+  }
+
+  get largeOpen(): boolean {
+    return this.parts.some((part) => part.group === 'large' && part.isOpen());
   }
 
   makeWay(id: string): void {

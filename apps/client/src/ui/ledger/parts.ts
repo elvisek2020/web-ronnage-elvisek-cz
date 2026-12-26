@@ -81,7 +81,7 @@ export function closeButton(label: string, close: () => void): HTMLButtonElement
   return button;
 }
 
-export type ButtonKind = 'ink' | 'iron' | 'danger';
+export type ButtonKind = 'ink' | 'iron' | 'danger' | 'primary';
 
 export function textButton(kind: ButtonKind, press: () => void, ...kids: Kid[]): HTMLButtonElement {
   const button = h('button', `rl-btn rl-btn--${kind}`, { type: 'button' }, ...kids);

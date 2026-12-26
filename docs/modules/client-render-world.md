@@ -27,6 +27,7 @@ nízká kvalita zůstává levná (ploché barvy, procedurální modely).
 | Dlaždice terénu      | `world/terrain-tiles.ts` – `planTerrainChannels`, `buildTileArrays` (64 m, krok 1 nebo 2 m, lemy), `buildFarArrays` (celé pole 257²)                                                                                            |
 | Správa terénu        | `world/world-terrain.ts` – `createWorldTerrain`, `wantedTiles`: líné dlaždice, ≤ 1 za snímek, uvolnění za 1,3 × dosahem, maska vzdálené sítě                                                                                    |
 | Materiály terénu     | `world/terrain-world-material.ts` – kanálový shader (≤ 8 samplerů), skalní stěny, sníh, žhnoucí pukliny, mokro; vzdálená síť; plochý `low`                                                                                      |
+| Šum země             | `world/noise-texture.ts` – `noiseTexture`, `noiseHash`: textura 1024 × 1024 buněk, ze které čtou šum dlaždice, vzdálená síť a horský prstenec                                                                                   |
 | Sdílené GLSL         | `world/shader-chunks.ts` – šum, `W_CLOUD`, uniformy atmosféry pod jmény `w*`                                                                                                                                                    |
 | Horský prstenec      | `world/mountain-ring.ts` – `createMountainRing`, `ringHeight`, `buildRingArrays` (M6.3 osm částí s ořezem pohledem, útes za vodopády za okrajem)                                                                                |
 | Voda                 | `world/water-surfaces.ts` (geometrie, hloubka, tok), `world/water-world-material.ts` (shader), `world/water-layer.ts` (vrstva), `world/shore-soft.ts` (čára břehu), `world/ford-slabs.ts` (kameny brodu)                        |
@@ -151,6 +152,13 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   0,1–0,17 m/px); vlastní světlá a tmavá kresba textury slábne s vzdáleností (60 % od 40 m)
   a barva se tam opírá o paletu, makro vrstvu (`macro_tile_m` 90, síla 0,45) a ±6% posun
   odstínu na 40–150 m. Hranice povrchů jsou měkčí (`blend_noise_m` 6, `blend_sharpness` 4).
+- **Šum země:** bod louky se ptá šumu asi čtrnáctkrát a každý dotaz dřív počítal čtyři hashe. Dlaždice, vzdálená síť a horský prstenec (`GROUND_NOISE_GLSL`)
+  ho proto čtou jedním vzorkem z malé textury (`noise-texture.ts`, 1 MB, počítá se jednou při startu). Drží přesně hodnoty `wHash` pro buňky −128 až 895, takže všechno
+  s buňkou od 2 m leží, kde leželo; jemnější zrno se opakuje po 1024 buňkách a je jiné, ale stejného druhu. Hash se zaokrouhluje jako na kartách Applu: v pár buňkách rozhoduje
+  o skoku z 1 na 0 poslední bit. Voda, solné pánve a drobné věci dál počítají (`WORLD_NOISE_GLSL`).
+- **Shader podle kraje:** `tileLand` pozná z dat dlaždice, co může potřebovat: `old` (sever bez polí), `coast` (louky, kraje a pole), `town` (navíc dlažba a půda města).
+  Každý má vlastní materiál a menší program. Vynechává se jen to, co by v dlaždici nic neudělalo. Skrytá smítka `terrain:speck:*` drží všechny tři podoby
+  přeložené už za načítací obrazovkou, jinak by na hranici kraje chyběla zem. Nový kus shaderu, který kreslí i mimo dosavadní meze, patří i do `tileLand`.
 - **Efekty:** strmé stěny (normála y pod 0,86→0,7 se šumem: římsy s trávou a sutí) dostanou
   skutečné triplanární mapování skály (váhy |N|⁴, stěny s malou vahou se nevzorkují, takže
   většina pixelů bere 1–2 vzorky), slabé zvlněné vrstvy (žádné drážky kolem kuželů), svislé
@@ -177,9 +185,8 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   ostrá skvrnitá sněhová čára.
 - **Landmarky** do `quality.landmarkViewM`: paprsky cestovních kamenů (jedno instancované volání,
   objevené tyrkysové, ostatní bledé, v noci jasnější, zblízka se ztiší), maják na nejvyšší věži
-  Černé Hlásky (sprity, světlo v nočním fondu W4), záře Popelného kotle (M4.17: jen na jeho dně v shaderu terénu, uniforma
-  `TERRAIN_CRATER`, viz „Popelný kotel“, a malá záře nad okrajem jen pro kameru dál než 130 m; velký sprite uprostřed barvil
-  celý obraz do červena) a siluety obří jedle,
+  Černé Hlásky (sprity, světlo v nočním fondu W4), sopka kolem Popelného kotle (kouř a záře nad ústím, viz „Sopka“; teplo na dně kreslí
+  jen shader terénu, uniforma `TERRAIN_CRATER`, viz „Popelný kotel“) a siluety obří jedle,
   vysokých věží, sochy jelena a Velkého oblouku (od 220 m; kolo 1 bez stropu mlhy).
 - `WorldScene.setDiscoveredWaystones(body | null)` a `WorldView.setDiscoveredWaystones` přepínají
   barvu paprsků (null = všechny objevené, výchozí a režim fotografie). `playWaystoneAwakening(id)`
@@ -311,12 +318,38 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
 ### Popelný kotel (M4.17)
 
 - Pukliny kreslí jedna čistá funkce `craterCrack` (`@ronnage/shared`): mapa z ní maluje buňky `ember`, klient z ní při startu upeče
-  texturu vzdáleností (`world/crater-net.ts`, 288 × 288, `TERRAIN_CRATER_NET`), takže čáry jsou tenké a nepřerušené z každé dálky.
+  texturu vzdáleností (`world/crater-net.ts`, 384 × 384, `TERRAIN_CRATER_NET`, druhá polovina kanálů patří sopce), takže čáry jsou tenké a nepřerušené z každé dálky.
   `low` je maluje oranžově bez záře. Čára svítí jen tam, kde ji mapa opravdu maluje (`alive` od 0,5).
 - Dno ke středu tmavne (`CRATER_CHAR`) a slabě žhne (`CRATER_LIGHT`), nad ním stoupají jiskry (`world/crater-embers.ts`, jedno volání, do
   150 m). Vstup hlídají dva ohořelé kameny a větev puklin, která vybíhá průrvou ven.
 - **Skála ve vlastním stínu:** `shadeLiftGlsl` platí ve dne i zblízka (`SHADE_NEAR`, `SHADE_NEAR_BOUNCE`), stěna u Orlí římsy byla v poledne
   černá díra. V noci se nic nemění.
+
+### Sopka
+
+Popelný kotel je spící sopka: rozlomený kužel, do kterého je z tábora U Hlásky i z vrcholu Černé Hlásky vidět vylomenou stranou (Kotelní průrvou). **Dřímá, nevybuchuje:**
+všechno, co svítí, se jednou za `breath_s` pomalu nadechne a zase pohasne, a žádný text netvrdí, že oheň je mrtvý nebo že se blíží výbuch.
+
+- **Tvar** je ve výškách mapy (`tools/map-gen/src/volcano.ts`, [maps.md](../maps.md#sopka-kolem-popelného-kotle)), klient ho jen kreslí. Nic se tím nezavřelo ani neotevřelo.
+- **Kudy tekla láva a kde prosvítá oheň** říká jedna čistá funkce `volcanoLook` (`@ronnage/shared`, `volcano.ts`) pro terén i pro atlas: deset starých proudů, žíly v osmi
+  z nich a **lávové srdce**, jezírko pod krustou ve výklenku zadní stěny. Všechno končí v zavřené skále aspoň 1,2 m od místa, kde se dá stát (`volcano.test.ts` v map-gen):
+  co svítí, to pálí, platí dál. Nad jezírkem visí po stěně **jazyk staré lávy** (`heart.fall`, `heartFallGlsl`): nahoře pod kouřem úzký, dole široký, černá krusta s ohněm ve spárách,
+  který se dolů sune sotva znatelně. Stěna je skoro svislá, proto jeho tvar počítá shader z výšky; žíla z půdorysu by se na ní roztáhla v rovný pruh.
+- **Tmavý čedič, spálená skála pod hřebenem, proudy a žíly** jsou jen barva v shaderech terénu (`volcanoColorGlsl`, `volcanoGlowGlsl` v `world/crater-net.ts`) pro blízké dlaždice, vzdálenou
+  síť i `low`. Světlo a tma skály zůstávají, mění se jen odstín, takže tu není žádné volání kreslení ani trojúhelník navíc. Mimo sopku stojí jedno porovnání, v průrvě a na dně nic
+  z toho neplatí. Balvany na sopce jsou černé (`bombShade` ve `volcano-wall.ts`). Na popelu pod stěnou, kde se chodí a loví i v noci,
+  je to jen odstín (`coneOpen`). Na holé stěně nic neroste ani neleží (`onVolcanoWall`): balvan by pod hřebenem visel ve vzduchu.
+- **Z dálky** (z Hlásky, nad 220 m) kreslí horu vzdálená síť. Její hřeben je široký jeden vzorek výšek, proto má čtverec 256 m kolem sopky vždy krok 4 m (`FAR_FINE`, `farStrideAt`),
+  i když zbytek kraje má na `medium` a `low` 8 m: jinak se roztrhal na samostatné špičky. Stojí to 6 144 trojúhelníků a žádné volání. Světlo stěny bere z nakreslených trojúhelníků (`CONE_FACETS`).
+- **Kouř** (`world/volcano.ts`) je jedno volání kreslení na každé kvalitě: obláčky otočené ke kameře, které stoupají ze srdce v zadní stěně, tedy nikdy mezi kamerou a bojem na dně. Naklání se
+  podle větru (`uWind`, za otočením větru se táhne pomalu), v noci ho zespodu osvětluje kráter. První instance je záře nad ústím, jen pro kameru dál než asi 90 m. Žádné světlo, žádná textura.
+  Kouř se na `low` neořízne na konci výhledu (320 m), z Hlásky je proto vidět i tam, kde hora sama zmizí v mlze.
+  „Nízká“ a „Šetřit baterii“ kreslí jen `puffs_cheap` obláčků. Ze strany průrvy leží kouř před zuby hřebene (`CLING_M`), jinak by ho rozřízly.
+- **Popel:** vločky kolem kamery do `ash.radius_m` od středu jsou ve stejném volání jako jiskry (`world/crater-embers.ts`).
+- **Čísla vzhledu** jsou v části `volcano` souboru `content/visuals/world.yaml` (nepovinná: bez ní je tu kráter bez barev, kouře a popela).
+- **Cena** (střední kvalita, 1373 × 922, Mac, bez omezení na 60 snímků, proti vydání 20261226.1700): v průrvě 3,60 → 3,72 ms, u tábora 3,91 → 4,12 ms, ze západu 3,43 → 3,46 ms,
+  v noci v kotli 2,93 → 3,04 ms na snímek, z Hlásky beze změny; nejvýš o 1 volání a 7 500 trojúhelníků víc.
+- **Kamera na dně** má stejně místa jako dřív: vnitřní stěna se do 48 m od středu nezměnila.
 
 ### Žhavé praskliny (M4.18)
 
@@ -603,6 +636,10 @@ Kde se bere práce, měřilo se na Macu mini M4, „Střední“, 1373 × 922; p
 - **Jmenovky** kreslí `render/label-layer.ts` místo `CSS2DRenderer`: tentýž výsledek na bod (hlídá `label-layer.test.ts` proti původnímu), ale bez čtyř průchodů celou scénou.
   Každá jmenovka světa proto musí být `WorldLabel`, obyčejný `CSS2DObject` by se nenakreslil. Práce procesoru klesla všem asi o desetinu (dvě měření: −9 a −17 %).
 - **Atlas** se po vstupu maluje po 4 ms jednou za snímek, dřív bral každou volnou chvíli a na pomalejším stroji půlil plynulost.
+- **Matice jen toho, co je vidět** (`render/scene-matrices.ts`): three počítalo při každém obrazu místo všech asi tří tisíc objektů, i skrytých rozcestníků celé zóny, lidí a jmenovek. Teď skrytá
+  věc spí a dopočítá se celá v obrazu, ve kterém se ukáže. Kdo čte `matrixWorld` něčeho, co mohlo být dosud skryté, volá předtím `wakeMatrix` (nebo `getWorldPosition`). Co se po postavení nehne, dostane `standStill`
+  (rozcestníky). Na Macu M5 střídavě v jedné stránce: instrukce hlavního vlákna o 10 % méně, energie procesoru o 15 %, průchod scénou 0,60 → 0,41 ms v Lipovci a 0,52 → 0,27 ms v Kotvíně.
+- **Klid a zakrytý svět** ([client-shell.md](client-shell.md#klid)): 30 snímků místo 60 je o 42 až 49 % méně instrukcí a o 69 až 75 % méně energie procesoru (při menší práci si taktuje níž).
 - **„Šetřit baterii“** (nastavení, [client-shell.md](client-shell.md#šetřit-baterii)): grafika o 69 % méně práce proti tabletu s měřítkem 1,25 (o 56 % proti měřítku 1), hlavní vlákno
   o 28 až 57 % (při menší práci si procesor taktuje níž, proto se čísla liší).
 

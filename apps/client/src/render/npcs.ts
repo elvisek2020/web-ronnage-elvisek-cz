@@ -255,6 +255,8 @@ export class NpcFigures implements NpcLayer {
   private walkingTo: string | null = null;
   private hovered: string | null = null;
   private platesHidden = false;
+  /** Of the last frame. */
+  private nowMs = 0;
   private chooseInS = 0;
   private readonly chosenAt = { x: Infinity, z: Infinity };
   private blocked: (x: number, z: number) => boolean = blockedAt(null);
@@ -415,6 +417,14 @@ export class NpcFigures implements NpcLayer {
     this.platesHidden = hidden;
   }
 
+  say(npcId: string, text: string, showS: number): void {
+    this.byId.get(npcId)?.plate.say(text, showS, this.nowMs);
+  }
+
+  maySay(npcId: string): boolean {
+    return npcId !== this.walkingTo && this.byId.get(npcId)?.plate.readable === true;
+  }
+
   // --- world view --------------------------------------------------------------------------------
 
   /** M6.1: everybody of the zone. */
@@ -454,6 +464,7 @@ export class NpcFigures implements NpcLayer {
     self: GroundPoint | null,
     cameraYaw = DEFAULT_CAMERA_RIG.yaw,
   ): void {
+    this.nowMs = nowMs;
     for (const person of this.people) if (person.entry.walk) this.follow(person, nowMs);
     this.chooseInS -= dtS;
     const { chosenAt } = this;
@@ -481,6 +492,8 @@ export class NpcFigures implements NpcLayer {
         (named || (plate.marked && distance <= MARK_VIEW_M));
       plate.label.visible = plateShown;
       if (plateShown) plate.setDistance(distance, !named);
+      if (plateShown && named) plate.update(nowMs);
+      else plate.hush();
       if (!figure && !plateShown) continue;
       this.makeRoom(person, self, distance, dtS);
       const { at } = person;

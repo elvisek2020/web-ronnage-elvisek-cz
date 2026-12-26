@@ -277,6 +277,7 @@ state players 3 {z: 50.47}
 
 === stored
 Alfa {hp: 140, level: 5, mp: 70, sp: 0, version: 1, x: 25, xp: 0, z: 34}
+Alfa answered go, rank 2
 Alfa has 0 gold, revision 1, bag:0 item.test_draught 1, bag:1 item.test_axe 1, equip:right_hand item.test_club 1, equip:left_hand item.test_buckler 1
 Alfa does [{counts: {}, period: "", points: {}, questId: "quest.test_flame", stage: 0}]
 Beta {hp: 100, level: 1, mp: 50, sp: 0, version: 1, x: 27, xp: 0, z: 35}

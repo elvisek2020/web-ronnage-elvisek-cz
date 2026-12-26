@@ -225,6 +225,14 @@ export function createMemoryCharacterRepository(
     rowsOf(accountId)
       .filter((stored) => stored.deletedAt === null)
       .map((stored) => stored.record);
+  if (options.quests) {
+    options.quests.answered = (characterId, answer) => {
+      const stored = byId.get(characterId);
+      if (!stored) return;
+      const answerRank = Math.max(stored.record.answerRank, 1);
+      byId.set(characterId, { ...stored, record: { ...stored.record, answer, answerRank } });
+    };
+  }
 
   return {
     listByAccount(accountId) {

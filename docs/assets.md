@@ -147,7 +147,7 @@ pnpm assets:wardrobe --check                          # jen porovná s tím, co 
 
 ## Hlasy obyvatel (M6.5)
 
-Pozdravy 58 lidí a pokřiky (dnes 174 klipů) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
+Pozdravy 58 lidí, pokřiky a hlášky kolemjdoucím (dnes 230 klipů) stříhá z nahrávek `pnpm assets:voices` (`tools/asset-pipeline/src/voices.ts`, výpočty se zvukem `pcm.ts`). Důvody drží
 [ADR 0086](adr/0086-voices.md).
 
 ```bash
@@ -157,24 +157,24 @@ pnpm assets:voices --check                            # nic nezapíše: vyrobí 
 pnpm assets:voices --probe <nahrávka.mp3>             # pauzy v nahrávce a návrh střihů pro její řádky
 ```
 
-| Co                                             | Kde                                                                                           |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| surová nahrávka `<datum>/<nahrávka>.mp3`       | `assets/vendor/voices/`, nikdy v gitu; nepřejmenovat, nemazat, nepřepsat                      |
-| hlas, pokyny, slova a střihy                   | `tools/asset-pipeline/recipes/voices.yaml`                                                    |
-| klip `<jméno>_<first\|again\|after\|road>.m4a` | `apps/client/public/audio/voices/`, asset `asset.voice_<jméno>_<pozdrav>`                     |
-| co a kdy klient přehraje                       | `content/voices.yaml` (klíč textu → stejná slova), [client-voice.md](modules/client-voice.md) |
-| původ, jména hlasů, SHA-256 nahrávek           | `content/licenses/ronnage-voices.txt`                                                         |
+| Co                                          | Kde                                                                                           |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| surová nahrávka `<datum>/<nahrávka>.mp3`    | `assets/vendor/voices/`, nikdy v gitu; nepřejmenovat, nemazat, nepřepsat                      |
+| hlas, pokyny, slova a střihy                | `tools/asset-pipeline/recipes/voices.yaml`                                                    |
+| klip `<jméno>_<first\|again\|…\|pass1>.m4a` | `apps/client/public/audio/voices/`, asset `asset.voice_<jméno>_<pozdrav>`                     |
+| co a kdy klient přehraje                    | `content/voices.yaml` (klíč textu → stejná slova), [client-voice.md](modules/client-voice.md) |
+| původ, jména hlasů, SHA-256 nahrávek        | `content/licenses/ronnage-voices.txt`                                                         |
 
 - **Slova jsou jeden kus textu `npc_text.<jméno>.<pozdrav>`.** Když se text změní, spadne test `voices.test.ts` i příkaz a řeknou který. Pak buď nová nahrávka, nebo řádek odebrat.
-- **CI klip neposlechne, jen pozná, že je jiný:** `voices.test.ts` drží otisk všech klipů (`APPROVED`) a porovná délku a formát každého s jeho střihem. Který se liší,
+- **CI klip neposlechne, jen pozná, že je jiný:** `voices.test.ts` drží otisky všech klipů (`APPROVED`, `CHAPTER_7`, `LAST_EMBER`, `PASSING`) a porovná délku a formát každého s jeho střihem. Který se liší,
   řekne `--check`. Po nové, poslechnuté nahrávce otisk přepiš (test ho vypíše).
-- **Střihy v `cut` schválil majitel poslechem (99 klipů 24. 12., 47 klipů lidí z cest a stráží 25. 12.), neposouvat.** Klip je ten výřez × jedno číslo: −22,5 LUFS (jeden kanál) a nejvýš −1,5 dBTP, kraje 10 ms do ticha.
+- **Střihy v `cut` schválil majitel poslechem (99 klipů 24. 12., 47 klipů lidí z cest a stráží a třetí nahrávání `2026-12-25b` 25. 12.), neposouvat.** Na stránce k poslechu se hlášky kolemjdoucím (`pass1`) jmenují `again2`. Klip je ten výřez × jedno číslo: −22,5 LUFS (jeden kanál) a nejvýš −1,5 dBTP, kraje 10 ms do ticha.
 - Klip, kterému by špička přelezla −1,5 dBTP, příkaz **ztiší přesně o to, co špička potřebuje, nejvýš o 1 dB** (`VOICE_QUIETER_DB`), nikdy ji nestlačí; víc = chyba, chce to jinou nahrávku.
   Dnes dva: `soldier_jaros.again` o 0,6 dB, `guard_milada.again` o 0,1 dB.
-- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 5 MB dohromady (`VOICES_MAX_BYTES`, dnes 4,73 MB), skupina `lazy`.
+- AAC-LC 64 kbit/s, mono, 44,1 kHz; do 80 kB na klip, do 10 MB dohromady (`VOICES_MAX_BYTES`, dnes 6,21 MB; do 26. 12. 2026 to bylo 5 MB), skupina `lazy`.
 - **Prázdné místo jde pryč (R2.4):** `afconvert` nechává v souboru blok `free` pro editory, průměrně 2,7 kB. `withoutFree` (`codec.ts`) ho vyjme a posune tabulku míst zvuku (`stco`).
   Zvuk (`mdat`) zůstal u všech 162 starších klipů **bajt po bajtu stejný**, drží to otisk `HEARD` spočítaný ze souborů, které majitel schválil. Ušetřilo to 431 928 B, limit ani bitrate se nezměnily.
-- Příkaz odmítne řádek bez střihu, klip delší než 7 s nebo mimo 9–22 znaků za sekundu (špatný střih), špatnou hlasitost po zakódování a jinou nahrávku pod stejným
+- Příkaz odmítne řádek bez střihu, klip delší než 7 s nebo mimo 8,5–22 znaků za sekundu (špatný střih), špatnou hlasitost po zakódování a jinou nahrávku pod stejným
   jménem. Dokud neprojde všechno, nezapíše nic. Klip, který zní stejně, nechá beze změny.
 - `afconvert` běží s prázdným prostředím a pevnými jmény souborů: délka proměnných prostředí měnila zaokrouhlení kodéru a `--check` pak hlásil jiné klipy, i když se nic nezměnilo.
 - Klient si sám ztlumí hudbu a klip hraje tak, jak je (`rules.volume` 1). Po změně hlasitosti klipů nebo hudby změř poměr znovu ([client-voice.md](modules/client-voice.md#hlasitost)).

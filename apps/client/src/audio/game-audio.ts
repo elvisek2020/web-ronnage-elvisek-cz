@@ -392,6 +392,9 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       if (!disposed) speech?.prepare(files);
     },
     speak: (file) => (disposed || !speech ? Promise.resolve(false) : speech.speak(file)),
+    get speaking() {
+      return !disposed && speech?.speaking === true;
+    },
     hush: () => !disposed && speech?.hush() === true,
     dispose() {
       if (disposed) return;

@@ -8,3 +8,5 @@ stock:
   - { item: item.strong_mana_tonic }
   - { item: item.grand_healing_draught }
   - { item: item.grand_mana_tonic }
+  # R3.2: whoever wants to answer again at the old lamp on the top of Hláska, a minute from here.
+  - { item: item.candle_of_second_thoughts }

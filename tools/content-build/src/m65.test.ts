@@ -477,7 +477,7 @@ describe('spoken greetings (M6.5)', () => {
   it('are one unbroken piece of the text on the screen', async () => {
     const bundle = await bundleOf([]);
     expect(bundle.voices).toMatchObject({ rules: { repeat_s: 60, keep_clips: 12 } });
-    expect(Object.keys(bundle.voices!.lines)).toHaveLength(146 + 6 + 10 + 5 + 7); // R2.2: two people of chapter 7 and the shouts of the Popeláři; R2.4: what the guardian says
+    expect(Object.keys(bundle.voices!.lines)).toHaveLength(146 + 6 + 10 + 5 + 7 + 56); // said in passing; R2.2: two people of chapter 7 and the shouts of the Popeláři; R2.4: what the guardian says
     const key = 'npc_text.smith_radim.again';
     expect(bundle.i18n.cs[key]).toBe('Kovadlina je teplá. Co to bude?');
     expect(await say(key, 'Kovadlina je teplá. Co to bude?')).toEqual([]);
@@ -494,9 +494,39 @@ describe('spoken greetings (M6.5)', () => {
 
   it('are greetings and nothing else', async () => {
     const only = (key: string) =>
-      `${file} lines.${key}: only the greeting of a dialogue is spoken (npc_text.<name>.first|again|after|road|quest|ember|again2)`;
+      `${file} lines.${key}: only the greeting of a dialogue is spoken (npc_text.<name>.first|again|after|road|quest|ember)`;
     for (const key of ['npc_text.smith_radim.a_edge', 'npc_text.nobody.first', 'ui.npc.close'])
       expect(await say(key, 'Vítej.')).toEqual([only(key)]);
+  }, 60_000);
+
+  it('what people say in passing belongs to a person, is written down whole and has its rules', async () => {
+    const key = 'npc_text.smith_radim.pass1';
+    expect(await say(key, 'Kladivo zpívá.')).toEqual([
+      `${file} lines.${key}: the recorded words are no longer one piece of the text: record again or remove the line`,
+    ]);
+    expect(await say('npc_text.nobody.pass1', 'Vítej.')).toEqual([
+      `${file} lines.npc_text.nobody.pass1: there is no npc.nobody to say it`,
+    ]);
+    const bundle = await bundleOf([]);
+    const { passing, people } = voiceCatalogOf(bundle)!;
+    expect(passing!.rules).toEqual(bundle.voices!.passing);
+    expect(passing!.people['npc.smith_radim']).toEqual({
+      [key]: 'voices/smith_radim_pass1.m4a',
+    });
+    // No greeting: nobody says it in a talk, and it is not loaded for one.
+    expect(people['npc.smith_radim']).not.toHaveProperty([key]);
+    // Blanka and Ignác have no such words (yet).
+    const silent = Object.keys(bundle.npcs).filter((id) => !(id in passing!.people));
+    expect(silent.sort()).toEqual(['npc.hermit_ignac', 'npc.runaway_blanka']);
+    // Every one is read in a bubble: three short lines at most.
+    for (const lines of Object.values(passing!.people))
+      for (const textKey of Object.keys(lines)) {
+        expect(bundle.i18n.cs[textKey], textKey).toBe(bundle.voices!.lines[textKey]);
+        expect(bundle.i18n.cs[textKey]!.length, textKey).toBeLessThanOrEqual(60);
+      }
+    // Lines without their rules are nobody's.
+    const { passing: _rules, ...without } = bundle.voices!;
+    expect(voiceCatalogOf({ ...bundle, voices: without })).not.toHaveProperty('passing');
   }, 60_000);
 
   it('of people who walk are also spoken on the road, by the same rules', async () => {

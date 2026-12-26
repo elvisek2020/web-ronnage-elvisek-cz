@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { OwnEncounter } from '../encounters/encounter-store';
 import { TEST_ENCOUNTER, TEST_ENCOUNTERS } from '../encounters/summit-fixture';
-import { ENCOUNTER_KEYS, encounterBannerView, LAST_MS } from './encounter-banner-model';
+import {
+  ENCOUNTER_KEYS,
+  encounterBannerView,
+  encounterRefusalKey,
+  LAST_MS,
+} from './encounter-banner-model';
 
 const NOW = 100_000;
 const own = (over: Partial<OwnEncounter> = {}): OwnEncounter => ({
@@ -37,6 +42,37 @@ describe('the banner of the own private fight (R2.4)', () => {
       status: { key: ENCOUNTER_KEYS.timeLeft, params: { time: '1:00' } },
     });
     expect(view({ hurried: true })?.status).toEqual({ key: ENCOUNTER_KEYS.hurried });
+  });
+
+  it('R3: the shadow at the old lamp has words of its own, and the hint of the branch that is tried', () => {
+    const lamp = [
+      {
+        ...TEST_ENCOUNTERS[0]!,
+        object: { ...TEST_ENCOUNTERS[0]!.object, model: 'old_lamp' as const },
+        phases: [{ id: 'shadow', nameKey: 'shadow' }],
+      },
+    ];
+    const say = (over: Parameters<typeof own>[0], gold = false, branch: string | null = null) =>
+      encounterBannerView(own(over), lamp, gold, NOW, branch)?.status?.key;
+    expect(say({ fightsAtMs: NOW + 1000 })).toBe('ui.lamp.fight.rises');
+    expect(say({ fightsAtMs: 0 }, false, 'branch.wall')).toBe('ui.lamp.fight.hint.wall');
+    expect(say({ fightsAtMs: 0 }, true, 'branch.edge')).toBe(ENCOUNTER_KEYS.break);
+    expect(say({ fightsAtMs: 0 })).toBeUndefined();
+  });
+
+  it('R3: a refusal at the old lamp does not speak of the fire in the bowl', () => {
+    const [bowl] = TEST_ENCOUNTERS;
+    const lamp = {
+      ...bowl!,
+      id: 'encounter.shadow',
+      object: { ...bowl!.object, model: 'old_lamp' as const },
+    };
+    const said = (id: string, reason: 'busy' | 'dead') =>
+      encounterRefusalKey([bowl!, lamp], { id, reason, i18nKey: `error.encounter_${reason}` });
+    expect(said('encounter.shadow', 'busy')).toBe('ui.lamp.refused.busy');
+    expect(said('encounter.shadow', 'dead')).toBe('error.encounter_dead');
+    expect(said(TEST_ENCOUNTER, 'busy')).toBe('error.encounter_busy');
+    expect(said('encounter.unknown', 'busy')).toBe('error.encounter_busy');
   });
 
   it('is not there without a fight, nor for one this build does not know', () => {

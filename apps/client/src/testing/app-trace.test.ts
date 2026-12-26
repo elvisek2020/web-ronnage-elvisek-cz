@@ -480,6 +480,37 @@ const TEST_BRANCHES = testBranchGuide(CHARACTER.classId, {
   ],
 });
 
+/** R3.2: the old lamp of the small world, both its fights and the quest that asks for them. */
+const TRIAL_QUEST = 'quest.trial';
+const TRIAL_BRANCHES = {
+  ...TEST_BRANCHES,
+  question: { quest: TRIAL_QUEST, candle: 'item.pelt' },
+};
+const LAMP = { x: 70, z: 100 };
+const lampFight = (id: string, lends: 'stay' | 'go') => ({
+  ...{ id, nameKey: `${id}.name`, zone: ZONE, mob: 'mob.shadow', lends, freeAfter: TRIAL_QUEST },
+  arena: { x: 76, z: 100, radius: 17 },
+  object: { model: 'old_lamp' as const, ...LAMP, useRadiusM: 3 },
+  phases: [{ id: 'shadow', nameKey: `${id}.phase` }],
+});
+const TRIAL_ENCOUNTERS = [
+  lampFight('encounter.shadow_goes', 'stay'),
+  lampFight('encounter.shadow_stays', 'go'),
+];
+const TRIAL: QuestCatalog['quests'][number] = {
+  ...TEST_LAST_QUEST,
+  id: TRIAL_QUEST,
+  stages: [
+    {
+      objectives: [
+        { id: 'd', kind: 'encounter', encounter: 'encounter.shadow_goes' },
+        { id: 'e', kind: 'encounter', encounter: 'encounter.shadow_stays' },
+      ],
+    },
+    { objectives: [{ id: 'f', kind: 'answer' }] },
+  ],
+};
+
 /** Who comes into the world. */
 interface Visit {
   readonly role?: 'player' | 'gm';
@@ -513,6 +544,8 @@ interface Visit {
   readonly summit?: boolean;
   /** R3: the class has two answers, each changes two of its buttons. */
   readonly branches?: boolean;
+  /** R3.2: and the trial that asks for them. */
+  readonly trial?: boolean;
   /** Other records of the browser. */
   readonly records?: Readonly<Record<string, string>>;
 }
@@ -545,6 +578,7 @@ class Play {
       summit,
       records,
       sets,
+      trial,
       walks = {},
     }: Visit = {},
   ) {
@@ -589,7 +623,7 @@ class Play {
       world: this.world,
       audio: createAudioDouble(trace, this.soundListeners),
       marks: fights || late || summit ? MARK_LOOK : null,
-      quests: summit ? [TEST_LAST_QUEST] : [],
+      quests: summit ? [TEST_LAST_QUEST] : trial ? [TRIAL] : [],
     });
     let skills = SKILLS;
     if (fights) skills = FIGHT_SKILLS;
@@ -609,6 +643,7 @@ class Play {
       ...(chain ? { __EVENT_GUIDE__: TEST_GUIDE } : {}),
       ...(sets ? { __GEAR_SETS__: TEST_SETS } : {}),
       ...(branches ? { __BRANCH_GUIDE__: TEST_BRANCHES, __MARK_BLOWS__: TEST_BLOWS } : {}),
+      ...(trial ? { __BRANCH_GUIDE__: TRIAL_BRANCHES, __ENCOUNTER_GUIDE__: TRIAL_ENCOUNTERS } : {}),
       __WORLD_GUIDE__: summit
         ? { ...GUIDE, zones: { [ZONE]: { ...GUIDE.zones[ZONE]!, portals: TEST_PORTALS } } }
         : GUIDE,
@@ -4976,6 +5011,66 @@ describe('client trace (M4.20)', () => {
     }
   });
 
+  it('people say something in passing: heard and read on the way, not in the square, not with a window open', async () => {
+    const did: string[] = [];
+    const line = (name: string) => ({ [`npc_text.${name}.pass1`]: `voices/${name}_pass1.m4a` });
+    try {
+      const trace = new Trace();
+      const play = new Play(trace, 'words in passing');
+      Object.assign(seam.audio, {
+        prepareSpeech: (files: readonly string[]) => void did.push(`prepare ${files.join(' ')}`),
+        speak: (file: string) => Promise.resolve(did.push(`speak ${file}`) > 0),
+      });
+      const rules = {
+        ...{ repeat_s: 60, max_wait_ms: 400, fade_ms: 250, volume: 1, keep_clips: 12 },
+        duck: { music: 0.5, ambient: 0.7, in_ms: 150, out_ms: 600 },
+      };
+      const passing = {
+        rules: {
+          ...{ radius_m: 6, again_m: 14, chance: 1, show_s: 4 },
+          ...{ gap_s: 25, person_s: 300, words_s: 1800, calm_s: 1 },
+        },
+        people: { 'npc.reeve': line('reeve'), 'npc.smith': line('smith') },
+      };
+      const catalog: VoiceCatalog = { rules, people: {}, passing };
+      vi.stubGlobal('__VOICE_CATALOG__', catalog);
+      await play.enter();
+      /** Two seconds of a run that ends at `x`, `z`; what was heard and read. */
+      const run = async (x: number, z: number) => {
+        const from = trace.text().length;
+        did.length = 0;
+        for (let left = 10; left > 0; left--) {
+          await play.stand('on the way', { x: x - left, z });
+          await play.wait(200);
+        }
+        const read =
+          trace
+            .text()
+            .slice(from)
+            .match(/people\.say\([^)]*\)/gu) ?? [];
+        return [...did.filter((what) => what.startsWith('speak')), ...read];
+      };
+      await play.wait(2000);
+      expect(await run(REEVE.x, REEVE.z + 2)).toEqual([
+        'speak voices/reeve_pass1.m4a',
+        'people.say("npc.reeve", "npc_text.reeve.pass1", 4)',
+      ]);
+      // He has said it, and nobody else begins so soon.
+      expect(await run(REEVE.x + 5, REEVE.z + 2)).toEqual([]);
+      expect(await run(SMITH.x, SMITH.z + 2)).toEqual([]);
+      await play.stand('away', MEADOW);
+      await play.wait(26_000);
+      await play.press('KeyC', 'character');
+      expect(await run(SMITH.x, SMITH.z + 2)).toEqual([]);
+      await play.press('Escape');
+      await play.stand('away', MEADOW);
+      await play.wait(2000);
+      expect(await run(SMITH.x, SMITH.z + 2)).toHaveLength(2);
+    } finally {
+      closePage();
+    }
+  });
+
   it('what was taken off is off (M6.5): the figure of the window tries only a piece picked in the bag', async () => {
     const play = new Play(new Trace(), 'taken off');
     await play.enter();
@@ -6219,6 +6314,145 @@ describe('client trace (M4.20)', () => {
     await play.look('the card', '.admin-answer');
     await thumb();
     await play.leftovers();
+  });
+
+  /** R3.2: the card at the old lamp, a fight of the trial, the answer, and the strip of the skill book. */
+  file('trial', async (trace) => {
+    const play = await world(trace, 'both answers are tried, then one is said', {
+      branches: true,
+      trial: true,
+      quests: [],
+    });
+    const press = (id: string) => {
+      const button = play.page.hud.querySelector<TraceElement>(`[data-testid="${id}"]`);
+      if (!button) throw new Error(`no ${id}`);
+      return play.act(`press ${id}`, () => dispatch(button, 'click', { detail: 1 }));
+    };
+    const card = () => play.look('the card', '.lamp-window');
+    const quest = (change: 'accepted' | 'progress' | 'stage', stage: number, counts: object) =>
+      play.say('quest_update', {
+        ...{ change, questId: TRIAL_QUEST },
+        entry: { questId: TRIAL_QUEST, stage, counts: { ...counts }, period: '' },
+      });
+    await play.wait(3000, 'what comes now is news');
+    await play.stand('at the lamp', { x: LAMP.x + 2, z: LAMP.z });
+    await play.press('KeyF', 'it asks nobody yet');
+    await quest('accepted', 0, {});
+    await play.wait(300);
+    await play.press('KeyF', 'the card');
+    await card();
+    await play.press('Escape');
+    await play.click('the lamp', LAMP);
+    await play.read();
+    await press('lamp-try-stay');
+    await play.say('branch_state', {
+      ...{ answer: null, rank: 0 },
+      lent: { answer: 'stay', rank: 1, by: 'trial' },
+    });
+    const fight = encounterState({ id: 'encounter.shadow_goes', phases: 1, preludeMs: 4000 });
+    await play.say('encounter_state', fight);
+    const shadow = { templateId: 'mob.shadow', x: 76, z: 98, hpPct: 100 };
+    await play.act('the state has it', () => play.room.state.add('mobs', mob(900, shadow)));
+    await play.wait(4100, 'it can strike');
+    await play.press('KeyF', 'no card in the fight');
+    await play.sayAll('it lies down', (room) => {
+      room.state.change('mobs', 900, { dead: true, hpPct: 0 });
+      room.emit('encounter_state', { ...fight, preludeMs: undefined, result: 'won' });
+      room.emit('branch_state', { answer: null, rank: 0 });
+    });
+    await play.wait(300);
+    await quest('progress', 0, { d: 1 });
+    await quest('stage', 1, {});
+    await play.wait(300);
+    await play.press('KeyF', 'the card once more');
+    await card();
+    await play.read();
+    await press('lamp-answer-go');
+    await press('lamp-yes-go'); // the second half of a double tap: nothing
+    await card();
+    await play.press('Escape', 'the question goes first');
+    await play.read();
+    await press('lamp-answer-go');
+    await play.read();
+    await press('lamp-yes-go');
+    await play.say('branch_rejected', {
+      ...{ action: 'choose', reason: 'too_far', i18nKey: 'error.branch_too_far' },
+    });
+    await play.sayAll('it is said', (room) => {
+      room.emit('branch_state', { answer: 'go', rank: 1 });
+      room.state.change('players', SELF, { answer: 'go' });
+    });
+    await play.wait(300);
+    await play.press('KeyK', 'the skill book');
+    await play.look('the strip', '.learn-strip');
+    await play.say('progress', { level: 20, xp: 0, xpToNext: 0, sp: 30_000 });
+    await play.look('the strip', '.learn-strip');
+    await press('learn-strip-buy');
+    await play.say('branch_state', { answer: 'go', rank: 2 });
+    await play.look('the strip', '.learn-strip');
+    await play.press('KeyK');
+    await play.press('KeyC', 'the window Postava names the branch');
+    await play.look('its head', '.character-window__summary');
+    await play.press('KeyC');
+
+    await play.press('KeyF', 'another answer costs a candle');
+    await card();
+    await play.sayAll('a blow ends it', (room) => {
+      room.emit('combat_events', { tick: 10, events: [blow({ dmg: 30 })] });
+    });
+    await play.act('a friend with an answer is chosen', () => {
+      play.room.state.change('players', FRIEND, { answer: 'stay' });
+    });
+    await play.click('the friend', { x: 34, z: 44 });
+    await play.look('his frame', '.hud__target');
+    await play.act('the connection is over', () => play.room.close(1006));
+    await play.leftovers();
+  });
+
+  /** How many pictures a second are enough (`features/calm`). */
+  file('calm', async (trace) => {
+    const play = await world(trace, 'nobody does anything');
+    // The page has modules of its own (`load`).
+    const { frameCap } = await import('../util/frame-pace');
+    const pace = () => trace.log(`pace: ${frameCap() ?? 'full'}`);
+    const rest = async (why: string) => {
+      await play.wait(3200, why);
+      pace();
+    };
+    await rest('a wolf attacks somebody in sight');
+    await play.sayAll('it gives up', (room) =>
+      room.state.change('mobs', FAR_WOLF, { targetId: 0 }),
+    );
+    pace();
+    await rest('nothing happens');
+    await play.press('KeyR');
+    pace();
+    await rest('nothing happens');
+    await play.say('combat_events', { tick: 1, events: [blow({ src: WOLF, dst: FRIEND })] });
+    pace();
+    await rest('nothing happens');
+    await play.sayAll('the wolf turns on a friend', (room) =>
+      room.state.change('mobs', WOLF, { targetId: FRIEND }),
+    );
+    pace();
+    await rest('they fight');
+    await play.sayAll('the wolf lets go', (room) =>
+      room.state.change('mobs', WOLF, { targetId: 0 }),
+    );
+    await rest('nothing happens');
+    for (const [what, code] of [
+      ['the window of the character', 'KeyC'],
+      ['the game menu', 'Escape'],
+    ] as const) {
+      await play.press(code, what);
+      await play.wait(50);
+      pace();
+      await play.say('combat_events', { tick: 2, events: [blow({ src: WOLF, dst: FRIEND })] });
+      pace();
+      await rest('the fight is over');
+      await play.press('Escape', 'it closes');
+      pace();
+    }
   });
 
   /** Only a switch of developers. The messages of the features wait here like the rest (difference 3 of M4.20). */

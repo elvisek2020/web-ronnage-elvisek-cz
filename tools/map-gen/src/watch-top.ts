@@ -30,6 +30,8 @@ export const WATCH_TOP = {
   bowl: { x: X, z: Z + 3 },
   /** Way back down, portal `hlaska_down`. One walks through it to the south. */
   arch: { x: X, z: Z + 18.5 },
+  /** R3: the old lamp of the trial „Dva stíny“, `object` of both shadows: far enough inside their arena that one step back loses nothing. */
+  lamp: { x: X - 12.5, z: Z + 0.5 },
   piers: [rect(X - 3, Z + 17.5, X - 2, Z + 19.5), rect(X + 2, Z + 17.5, X + 3, Z + 19.5)],
 } as const;
 
@@ -60,6 +62,8 @@ const TOWER_M = 6;
 const COLUMN_RADIUS_M = 0.7;
 const BOWL_RADIUS_M = 0.8;
 const STONE_RADIUS_M = 0.5;
+/** The foot of the lamp, 2 × 2 cells: elsewhere a lamp is a thin pole one walks through, here people gather around it. */
+const LAMP_RADIUS_M = 0.5;
 /** Width × depth of the goods (m), as `SOLID_FOOTPRINTS` of ./south-solid has them; the test compares the cells. */
 const GOODS: Partial<Record<PropSpec['model'], readonly [number, number]>> = {
   clutter: [2.4, 0.9],
@@ -97,6 +101,8 @@ export const watchTopProps = (): PropSpec[] => [
   stone(760.4, 588.6, 1.2),
   stone(761.2, 596.8, 0.9),
   stone(758.4, 614.2, 0.7),
+  // R3 (docs/milestones/R3.md §7.2), behind everything older.
+  { model: 'lamp_post', ...WATCH_TOP.lamp },
 ];
 
 /** Old paving around the bowl and from the arch past it to the tower: stones the wind sweeps free. */
@@ -155,6 +161,7 @@ export function placeWatchTop({ canvas, seed, mountain, built }: Painted): void 
     if (model === 'campfire') round(BOWL_RADIUS_M);
     else if (model === 'ruin_column') round(COLUMN_RADIUS_M * scale);
     else if (model === 'rock_small') round(STONE_RADIUS_M * scale);
+    else if (model === 'lamp_post') round(LAMP_RADIUS_M);
     const goods = GOODS[model];
     if (goods) turnedCells(canvas, prop, ...goods).forEach(close);
   }

@@ -34,6 +34,7 @@ ui.saving:
   setting: Šetřit baterii
   setting_hint: Obraz se kreslí nejvýš 30krát za sekundu, o něco méně ostře a bez stínů mraků. Zařízení má s hrou asi poloviční práci, takže méně hřeje.
   monitor: šetří baterii
+  eased: 'klid: {fps, number, integer} FPS'
 ui.monitor:
   setting: Monitor výkonu
   setting_hint: Vlevo dole ukáže plynulost obrazu, vykreslování, odezvu serveru a kdo je okolo. Měření se přiloží i ke zpětné vazbě. Vedle otevřeného okna se zkrátí na hlavní čísla, zkopírované měření má vždycky všechno.

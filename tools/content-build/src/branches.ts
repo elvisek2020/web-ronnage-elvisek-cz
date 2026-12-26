@@ -11,6 +11,7 @@ import {
   type BranchesContent,
   type CharacterClass,
   type Encounter,
+  type Item,
   type Mob,
   type QuestsContent,
   type Skill,
@@ -43,7 +44,7 @@ export interface BranchCheckInput {
   classes: Collection<CharacterClass>;
   skills: Collection<Skill>;
   mobs: Collection<Mob>;
-  items: Collection<unknown>;
+  items: Collection<Item>;
   encounters: Collection<Encounter>;
   /** Undefined when there are none or their files are broken: nothing about them is reported then. */
   quests: QuestsContent | undefined;
@@ -60,6 +61,16 @@ export function checkBranches(input: BranchCheckInput): ContentIssue[] {
       issues.push(issueAt(source, ['lends'], `needs content/${BRANCHES_FILE}`));
     if (value.free_after !== undefined && quests && !quests.has(value.free_after))
       issues.push(issueAt(source, ['free_after'], `unknown quest "${value.free_after}"`));
+  }
+  // The candle is a consumable, so a trader pays the usual quarter for it and never lists it as junk; but nobody eats it by mistake.
+  const candle = branches?.value.question?.candle;
+  for (const { value: item, source } of input.items.values()) {
+    if (item.id === candle) {
+      if (item.type !== 'consumable' || item.use || item.draught)
+        issues.push(issueAt(source, ['type'], 'the candle must be a consumable without use'));
+    } else if (item.type === 'consumable' && !item.use) {
+      issues.push(issueAt(source, ['use'], 'consumable must define use'));
+    }
   }
   if (!branches) return issues;
 

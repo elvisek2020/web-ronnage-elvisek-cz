@@ -207,30 +207,30 @@ mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectH
 
 ## Sedící póza (`render/figures/sit-pose.ts`)
 
-Dodané animační sady nemají klip sezení na zemi (ADR 0025 §12), póza je procedurální a platí pro
-vlastní i cizí postavy podle `PlayerSnapshot.sitting` (`PlayerFigures.upsert` →
-`CharacterFigure.setSitting`).
+Dodané animační sady nemají klip sezení na zemi (ADR 0025 §12), póza je z natočení kostí a platí pro vlastní i cizí postavy
+a boty podle `PlayerSnapshot.sitting` (`PlayerFigures.upsert` → `CharacterFigure.setSitting`).
 
-- Váha 0 (stojí) … 1 (sedí) se mění lineárně za `sit_pose.blend_s` (`sitBlend`). Smrt vyhrává:
-  mrtvá postava se zvedne do stoje a hraje klip smrti.
-- **Model GLB** (`medium`/`high`): hraje `idle` (rychlost chůze se vsedě nepočítá) a po kroku
-  mixéru `SitPoseApplier` natočí kosti `thigh_l/thigh_r` dopředu, `calf_l/calf_r` v kolenou
-  a `spine_01` (záklon/předklon) a sníží kořen modelu o `drop_m × váha`. Stehna a lýtka se před
-  natočením prolnou z animované pózy do klidové (uzly glTF, nohy rovně dolů) stejnou vahou: stání
-  `idle` má jednu nohu vpředu a druhou vzadu, takže by jinak jedna noha trčela do vzduchu a druhá
-  se zabořila do země. Vsedě tak obě nohy leží natažené před postavou (kotníky 6–9 cm nad zemí),
-  páteř si nechá animaci (dýchání). Applier proto vzniká před prvním krokem mixéru. Osa je vždy pravolevá osa
-  postavy (+X modelu), převedená do lokálního rámce kosti přes řetěz lokálních rotací, takže
-  nezáleží na orientaci kostí (export z Blenderu otáčí armaturu o −90° kolem X). Posun se nikdy
-  nesčítá: kost, kterou mixér od minula nepřepsal, dostane nejdřív zpět animovanou pózu. Sedící
-  postava se animuje každý snímek (bez snížené frekvence). Chybějící kosti = jen snížení.
-- **Procedurální postava** (`low`, záloha při načítání): horní část (ramena, hlava) klesne na
-  kratší a širší trup (`CharacterModel.setSit`, `proceduralSitDrop`: pokles přepočtený na výšku
-  procedurální postavy, trup si nechá aspoň 45 % výšky).
-- Jmenovka a výška pro výběr klesnou s postavou (`CharacterFigure.height`).
-- Čísla v `content/visuals/characters.yaml` `rules.sit_pose` (`drop_m` 0,7, `thigh_pitch_deg` 85,
-  `knee_bend_deg` 15, `spine_lean_deg` −8, `blend_s` 0,3); bez nich `DEFAULT_SIT_POSE` se stejnými
-  hodnotami.
+- **Jak kdo sedí** říká `rules.sitting` v `content/visuals/characters.yaml` (`classes`): strážce má zkřížené nohy, štít opřený o levé
+  koleno a zbraň přes pravé, mág sedí na patách a hůl má přes kolena. Róba přes zkřížené nohy trčela do stran jako stůl, přes paty
+  padá jako látka. Třída, která v `classes` není, sedí se zkříženýma nohama.
+- **`stretched`** (nohy natažené dopředu, M4.8) zůstává pro toho, kdo sedí na něčem, co se hýbe: `setSitting(true, 'stretched')`. Ruce
+  jí nechává běžící klip.
+- **Obsah popisuje směry, ne úhly:** kam míří stehno, lýtko a chodidlo (x doleva od postavy, y nahoru, z dopředu), výška kyčlí nad zemí
+  a u rukou místo zápěstí vůči kolenu, směr lokte, prstů a dlaně; `held` = kam míří dlouhá osa věci v ruce, zápěstí se podle ní natočí.
+  Jedna čísla proto sedí na obě těla. Koleno a loket jsou panty: natočení kolem osy kosti plyne ze směrů obou dílů.
+- `SitPoseApplier` si pamatuje klidovou pózu kostí (vzniká před prvním krokem mixéru) a pózu spočítá jednou, když si postava poprvé sedne
+  (`solveSeat`; ruce řeší trojúhelník rameno, loket, zápěstí). Pak každý snímek po mixéru vede kosti od klipu k póze podle váhy. Kost, kterou
+  mixér od minula nepřepsal, dostane nejdřív zpět svou pózu, nic se nesčítá.
+- **Cesta dolů a nahoru** (`down_s`, `up_s`, měkký začátek i konec): kořen postavy klesá přesně tak, aby na zemi stálo to nejnižší
+  (chodidla, kolena, nakonec sed). Nohy se skládají pod tělem a nic se nezaboří. Smrt vyhrává: mrtvá postava se zvedne a hraje klip smrti.
+- **Vsedě zbývá jen dech** (`breath_deg`, `breath_s`), stejný pro každou třídu, a hlava se dál trochu rozhlíží podle klipu. Lidé nedýchají ve stejný okamžik.
+- **Svah:** sed se nakloní podle země pod sebou (`slopeUnder`, nejvýš `slope_max_deg`), záda si 80 % náklonu berou zpět. Klesá se podél kolmice k zemi,
+  jinak by se postava otočila kolem bodu hluboko pod sebou a na svahu 22° sjela o 35 cm ze svého kruhu.
+- **Procedurální postava** (`low`, záloha při načítání): trup se zkrátí; se zkříženýma nohama dostane nohy (jedna síť navíc, jen vsedě), vkleče se rozšíří jako sukně. Touž
+  cestou na `low` pokleká poražený strážce z Hlásky (`person-mob-figure.ts`), vždy s pózou `kneeling`.
+- Jmenovka a výška pro výběr klesnou o `drop_m` pózy; že je to opravdu výška hlavy, hlídá test pro obě těla.
+- Testy `sit-pose.test.ts` nad skutečnými modely: ruce na kolenou, nic pod zemí (všech 9 rodin oblečení, obě třídy i těla), cesta bez
+  skoku, svah, dech. Pohledem: `?debug=photo&figure=sit` (i `crowd=`).
 
 ## Soubory
 

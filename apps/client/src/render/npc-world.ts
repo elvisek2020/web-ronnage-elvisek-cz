@@ -60,6 +60,8 @@ const NOBODY: NpcLayer = {
   setWalkingTo: () => {},
   setHovered: () => {},
   setPlatesHidden: () => {},
+  say: () => {},
+  maySay: () => false,
 };
 
 export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {

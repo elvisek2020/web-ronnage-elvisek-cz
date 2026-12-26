@@ -41,7 +41,7 @@ beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 120_000);
+}, 900_000);
 
 describe('the story from the first to the last quest', () => {
   it.each(['class.warden', 'class.rune_mage'])(

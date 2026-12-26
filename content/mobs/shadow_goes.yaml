@@ -18,7 +18,12 @@ appearance:
     mirror: true
     calls:
       {
-        fight: [{ text_key: mob_call.shadow_goes.call1 }],
+        fight:
+          [
+            { text_key: mob_call.shadow_goes.call1 },
+            { text_key: mob_call.shadow_goes.call2 },
+            { text_key: mob_call.shadow_goes.call3 },
+          ],
         end: { text_key: mob_call.shadow_goes.end },
       }
 stats:

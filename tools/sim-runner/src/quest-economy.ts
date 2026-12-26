@@ -147,11 +147,11 @@ function shopPrice(content: EconomyContent, item: Item): number {
   return prices.length > 0 ? Math.min(...prices) : item.price;
 }
 
-/** What the potions of a reward would cost in a shop. */
+/** What the potions of a reward would cost in a shop; the candle of the old lamp (no `use`) is none. */
 export function potionsValue(content: EconomyContent, rewards: QuestRewards): number {
   return (rewards.items ?? []).reduce((sum, { item: id, qty }) => {
     const item = content.items[id];
-    return item?.type === 'consumable' ? sum + qty * shopPrice(content, item) : sum;
+    return item?.use ? sum + qty * shopPrice(content, item) : sum;
   }, 0);
 }
 

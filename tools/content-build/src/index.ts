@@ -406,6 +406,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         voices,
         dialogues: loaded.dialogues,
         mobs: loaded.mobs,
+        npcs: loaded.npcs,
         assets,
         catalogs: [...catalogs.values()],
       }),

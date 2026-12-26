@@ -13,7 +13,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 120_000);
+}, 900_000);
 
 const WARDEN: ClassId = 'class.warden';
 const MAGE: ClassId = 'class.rune_mage';

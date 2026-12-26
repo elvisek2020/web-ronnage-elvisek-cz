@@ -185,3 +185,5 @@ Systémové příkazy (actor musí být null, jinak `forbidden`):
   postavy kontroluje i smazané postavy (součet ledgeru musí dál odpovídat drženým předmětům).
 - Testy: `inventory-cli.test.ts` (označení smazané postavy), `character-delete.db.test.ts`
   (předměty a ledger po smazání beze změny, `verify` ok, hledání podle jména dává přednost živé).
+
+**R3:** `InventoryMutation.answer` (důvod `use`) = svíčka za jinou odpověď; táž transakce zapíše `character.answer`, takže jedno bez druhého nezůstane; co po ní následuje, ví modul `answers` ([branches.md](branches.md)). Její selhání hráči neřekne `inventory_rejected`, ale `branch_rejected`.

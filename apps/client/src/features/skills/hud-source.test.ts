@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Cast, CastsView } from '../../fights/casts';
 import type { WorldContext } from '../../host/context';
 import { TEST_SKILL_CATALOG } from '../../skills/catalog';
 import type { ActiveEffect, SkillClientState } from '../../skills/skill-state';
 import { createHudSource, withShield } from './hud-source';
+
+let catalogOf: unknown = null;
+vi.mock('../../render/assets/catalog', () => ({ renderCatalog: () => catalogOf }));
 
 const effect = (skillId: string, endsAtMs: number): ActiveEffect => ({
   skillId,
@@ -165,6 +168,31 @@ describe('R3: „Uhni!“ and a shield that holds whole marks', () => {
     expect(word({ calls: ['skill.old'], known: [] })).toBe(true);
     expect(word({ points: 90, of: 'skill.rune' })).toBe(true);
   });
+});
+
+it('R3: the own second shadow lies down, only a fire goes out', () => {
+  const people = (mirror: boolean) => ({ defeat: 'fade', ...(mirror ? { mirror } : {}) });
+  catalogOf = {
+    ...{ people: { 'mob.shadow': people(true), 'mob.flame': people(false) } },
+    visuals: { characters: { people: { fade: {} } } },
+  };
+  const goes = (templateId: string) =>
+    createHudSource(
+      {
+        around: { targetId: 9, mob: () => ({ dead: true, templateId }) },
+        me: { id: 1 },
+      } as unknown as WorldContext,
+      ...([{}, {}, {}, () => null, NO_ANSWER] as unknown as [
+        SkillClientState,
+        never,
+        never,
+        () => null,
+        typeof NO_ANSWER,
+      ]),
+    ).targetGoes?.();
+  expect(goes('mob.shadow')).toBe('lies');
+  expect(goes('mob.flame')).toBe('fades');
+  catalogOf = null;
 });
 
 it('R3: everything is asked of the form, and the bar hears of its place', () => {

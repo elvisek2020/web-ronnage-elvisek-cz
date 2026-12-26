@@ -24,22 +24,28 @@ import { showCracks } from './crack-field';
 import { textureMeanLuminance } from './terrain-material';
 import { SOUTH_TREES_Z } from './south-look';
 import { seaFieldOf } from './sea-field';
-import { bakeTownGround, townGroundTexture } from './town-ground';
+import { drawOnceCovered } from '../warm-draw';
+import { MASK_TEXEL_M, bakeTownGround, townGroundTexture } from './town-ground';
 import { townPavingOf } from './town-paving';
-import type { TerrainHeights } from './terrain-heights';
+import { FAR_CHUNK_M, FAR_FINE, type TerrainHeights } from './terrain-heights';
 import {
   TERRAIN_TILE_M,
+  TILE_LANDS,
   buildFarArrays,
   buildTileArrays,
   farChunkGeometries,
+  farGeometry,
   planTerrainChannels,
   tileDistance,
   farMeshStride,
   tileGeometry,
+  tileLand,
   tileStepFor,
   tileUnderSea,
   SUNK_TILE_STEP,
+  type GroundRect,
   type TerrainChannelPlan,
+  type TileLand,
   type TileStep,
 } from './terrain-tiles';
 import {
@@ -58,8 +64,6 @@ import {
 export const TILE_DISPOSE_FACTOR = 1.3;
 /** The far mesh sits this much lower so it never pokes through a near tile edge (m). */
 const FAR_SINK_M = 0.06;
-/** Edge of one far mesh chunk (m). */
-const FAR_CHUNK_M = 256;
 /** The wanted tile set is re-evaluated once the focus moved this far (m). */
 const REPLAN_MOVE_M = 4;
 
@@ -108,7 +112,11 @@ interface BuiltTile {
   readonly tz: number;
   step: TileStep;
   readonly mesh: Mesh;
+  land: TileLand;
 }
+
+/** One material for each kind of tile. */
+type LandMaterials = Readonly<Record<TileLand, MeshLambertMaterial>>;
 
 /** M6.3: presets with at most this tile range (`low`) draw 1 m tiles of the coast only this near (m). */
 const COAST_LITE_DETAIL_M = 150;
@@ -190,7 +198,20 @@ export function createWorldTerrain(
         1,
         Math.round(FAR_CHUNK_M / ((heights.field?.spacing ?? 16) * stride)),
       );
-      set = farChunkGeometries(arrays, chunk).map((geometry, i) => {
+      const geometries = farChunkGeometries(arrays, chunk);
+      const fine = geometries.findIndex(
+        ({ boundingBox: box }) =>
+          box?.min.x === FAR_FINE.x &&
+          box.min.z === FAR_FINE.z &&
+          box.max.x === FAR_FINE.x + FAR_CHUNK_M &&
+          box.max.z === FAR_FINE.z + FAR_CHUNK_M,
+      );
+      if (stride > 1 && fine >= 0) {
+        geometries[fine]?.dispose();
+        const part = buildFarArrays(heights, 16, 1, { ...FAR_FINE, size: FAR_CHUNK_M });
+        geometries[fine] = farGeometry(part);
+      }
+      set = geometries.map((geometry, i) => {
         const mesh = new Mesh(geometry);
         mesh.name = `terrain:far:${i}`;
         mesh.position.y = -FAR_SINK_M;
@@ -206,11 +227,25 @@ export function createWorldTerrain(
   const farShaded = createFarMaterial(mask, { uniforms: options.uniforms, shaded: true });
   const farFlat = createFarMaterial(mask, { uniforms: options.uniforms, shaded: false });
 
+  /** One triangle without a size, with everything a tile has. */
+  const speckGeometry = tileGeometry({
+    positions: new Float32Array(9),
+    normals: new Float32Array(9).fill(1),
+    colors: new Uint8Array(12),
+    splatA: new Uint8Array(12),
+    splatB: new Uint8Array(12),
+    misc: new Uint8Array(12),
+    region: new Uint8Array(12),
+    index: new Uint16Array([0, 1, 2]),
+    gridVertices: 3,
+    minY: 0,
+    maxY: 0,
+  });
   const flatMaterial = createFlatTileMaterial(options.uniforms);
-  let untextured: MeshLambertMaterial | null = null;
-  let textured: MeshLambertMaterial | null = null;
+  let untextured: LandMaterials | null = null;
+  let textured: LandMaterials | null = null;
   /** Round 4: the lite shader for tiles beyond `LITE_TILE_M` on the full preset (fill rate). */
-  let texturedLite: MeshLambertMaterial | null = null;
+  let texturedLite: LandMaterials | null = null;
   let focusAtX = Number.NaN;
   let focusAtZ = Number.NaN;
   let quality: WorldTerrainQuality = { terrain: 'flat', terrainDetailM: 140 };
@@ -231,36 +266,81 @@ export function createWorldTerrain(
   };
 
   const keyOf = (tx: number, tz: number) => tz * 4096 + tx;
-  const tileMaterial = (): Material => {
-    if (quality.terrain !== 'textured') return flatMaterial;
-    if (textured) return textured;
-    untextured ??= createTileMaterial(
-      tileChannels(plan, [], detail, tileM, () => null),
-      detail,
-      rockChannel,
-      { uniforms: options.uniforms, paving, coast, works, town },
+  /** Where the town draws something of its own: the walls and the ground before the bridge. */
+  const towns: readonly GroundRect[] = [
+    ...(layout ? [layout.rect] : []),
+    ...(townMask
+      ? [
+          {
+            x0: townMask.x0,
+            z0: townMask.z0,
+            x1: townMask.x0 + townMask.cols * MASK_TEXEL_M,
+            z1: townMask.z0 + townMask.rows * MASK_TEXEL_M,
+          },
+        ]
+      : []),
+  ];
+  const landMaterials = (channels: readonly TileChannel[], lite: boolean): LandMaterials => {
+    const make = (land: TileLand) => {
+      const material = createTileMaterial(channels, detail, rockChannel, {
+        uniforms: options.uniforms,
+        anisotropy: textureAnisotropy(),
+        ...(land === 'old' ? {} : { coast, works }),
+        ...(land === 'town' ? { paving, town } : {}),
+        fields: land !== 'old',
+      });
+      setTerrainLite(material, lite);
+      return material;
+    };
+    return { old: make('old'), coast: make('coast'), town: make('town') };
+  };
+  /**
+   * Nobody waits for a shader: a hidden speck for each material, so the shaders of the other lands are made behind the loading screen too, and
+   * are not missing on the first step over the border.
+   */
+  const specks: Mesh[] = [];
+  const keepReady = (materials: LandMaterials) => {
+    for (const land of TILE_LANDS) {
+      const speck = new Mesh(speckGeometry, materials[land]);
+      speck.name = `terrain:speck:${land}`;
+      speck.receiveShadow = true;
+      speck.visible = false;
+      specks.push(drawOnceCovered(speck));
+      group.add(speck);
+    }
+  };
+  const tileMaterials = (): LandMaterials | null => {
+    if (quality.terrain !== 'textured') return null;
+    return (
+      textured ??
+      (untextured ??= landMaterials(
+        tileChannels(plan, [], detail, tileM, () => null),
+        !fullPreset(),
+      ))
     );
-    return untextured;
   };
   const fullPreset = () =>
     quality.postProcessing === undefined || quality.postProcessing === 'full';
   /** Material of a tile: on the full preset far tiles take the lite shader (round 4). */
-  const materialFor = (tile: { tx: number; tz: number }): Material => {
-    const material = tileMaterial();
+  const materialFor = (tile: { tx: number; tz: number; land: TileLand }): Material => {
+    const materials = tileMaterials();
+    if (!materials) return flatMaterial;
     if (
-      material === textured &&
+      materials === textured &&
       texturedLite &&
       fullPreset() &&
       Number.isFinite(focusAtX) &&
       tileDistance(tile.tx, tile.tz, focusAtX, focusAtZ) > LITE_TILE_M
     )
-      return texturedLite;
-    return material;
+      return texturedLite[tile.land];
+    return materials[tile.land];
   };
   const applyMaterials = () => {
     const lite = !fullPreset();
-    if (textured) setTerrainLite(textured, lite);
-    if (untextured) setTerrainLite(untextured, lite);
+    for (const land of TILE_LANDS) {
+      if (textured) setTerrainLite(textured[land], lite);
+      if (untextured) setTerrainLite(untextured[land], lite);
+    }
     for (const tile of tiles.values()) tile.mesh.material = materialFor(tile);
     // Round 2: the lite preset (medium) draws the far mesh at 8 m (tiles cover the near 220 m).
     const stride = farMeshStride(quality);
@@ -288,23 +368,10 @@ export function createWorldTerrain(
       texturesDone = true;
       if (disposed || !list.some((texture) => texture !== null)) return;
       const channels = tileChannels(plan, list, detail, tileM, textureMeanLuminance);
-      textured = createTileMaterial(channels, detail, rockChannel, {
-        uniforms: options.uniforms,
-        anisotropy: textureAnisotropy(),
-        paving,
-        coast,
-        works,
-        town,
-      });
-      texturedLite = createTileMaterial(channels, detail, rockChannel, {
-        uniforms: options.uniforms,
-        anisotropy: textureAnisotropy(),
-        paving,
-        coast,
-        works,
-        town,
-      });
-      setTerrainLite(texturedLite, true);
+      textured = landMaterials(channels, !fullPreset());
+      texturedLite = landMaterials(channels, true);
+      keepReady(textured);
+      keepReady(texturedLite);
       applyMaterials();
       loadedChannels = channels;
       for (const listener of texturedListeners.splice(0)) listener(layerOf);
@@ -322,21 +389,23 @@ export function createWorldTerrain(
     const key = keyOf(tx, tz);
     // M6.3: the bed of the open sea is hidden by the water: 128 triangles instead of 8 192.
     const step: TileStep = tileUnderSea(heights, tx, tz) ? SUNK_TILE_STEP : wantedStep;
-    const geometry = tileGeometry(
-      buildTileArrays(heights, plan, { tx, tz, step }, contact, layout),
-    );
+    const arrays = buildTileArrays(heights, plan, { tx, tz, step }, contact, layout);
+    const geometry = tileGeometry(arrays);
+    const land = tileLand({ tx, tz }, arrays, plan, towns);
     const existing = tiles.get(key);
     if (existing) {
       existing.mesh.geometry.dispose();
       existing.mesh.geometry = geometry;
       existing.step = step;
+      existing.land = land;
+      existing.mesh.material = materialFor(existing);
       return;
     }
-    const mesh = new Mesh(geometry, materialFor({ tx, tz }));
+    const mesh = new Mesh(geometry, materialFor({ tx, tz, land }));
     mesh.name = `terrain:tile:${tx},${tz}`;
     mesh.receiveShadow = true;
     group.add(mesh);
-    tiles.set(key, { tx, tz, step, mesh });
+    tiles.set(key, { tx, tz, step, mesh, land });
     mask.set(tx, tz, true);
   };
 
@@ -408,9 +477,10 @@ export function createWorldTerrain(
       farShaded.dispose();
       farFlat.dispose();
       flatMaterial.dispose();
-      untextured?.dispose();
-      textured?.dispose();
-      texturedLite?.dispose();
+      for (const materials of [untextured, textured, texturedLite])
+        if (materials) for (const land of TILE_LANDS) materials[land].dispose();
+      for (const speck of specks) speck.removeFromParent();
+      speckGeometry.dispose();
       mask.dispose();
       town?.texture.dispose();
       hideCracks();

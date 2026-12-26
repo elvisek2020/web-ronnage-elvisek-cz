@@ -512,6 +512,8 @@ export class ZoneInventory {
         ...(mutation.sourceRef !== undefined ? { sourceRef: mutation.sourceRef } : {}),
         // M6.1 (ADR 0051): the done row of a hand-in is its claim.
         ...(mutation.quest ? { quest: mutation.quest } : {}),
+        // R3: the answer this candle is for.
+        ...(mutation.answer !== undefined ? { answer: mutation.answer } : {}),
         // M6.5 (ADR 0083): the one chest that takes part.
         ...(mutation.chest
           ? {
@@ -597,15 +599,19 @@ export class ZoneInventory {
       const { characterId } = mutation;
       this.retryReload(entity);
       this.resyncCurrent(entity, characterId, this.committedRevisions.get(characterId));
-    } else if (reason === 'conflict' || (reason === 'db_error' && mutation.quest)) {
-      // M6.1 (ADR 0051): a hand-in without an answer may be in the DB: read the bag with the log.
+    } else if (
+      reason === 'conflict' ||
+      (reason === 'db_error' && (mutation.quest || mutation.answer !== undefined))
+    ) {
+      // M6.1 (ADR 0051): a hand-in without an answer may be in the DB: read the bag with the log. R3: so may a burned candle.
       this.reload(entity, mutation.characterId);
     } else {
       this.retryReload(entity);
     }
     // Loot failures reach the picker as `loot.pickup_failed`, GM grants as `gm_result`, chests as `chest_rejected` (and what
     // else a lost answer of theirs needs is asked for by the module: features/chest).
-    if (!PLAYER_ACTIONS.has(mutation.reason)) return;
+    // R3: a candle has its own refusal (`branch_rejected`).
+    if (!PLAYER_ACTIONS.has(mutation.reason) || mutation.answer !== undefined) return;
     const owner = this.host.ownerOf(entity);
     if (!owner) return;
     this.deps.metrics.inventoryRejected.inc({ action: mutation.reason, reason: 'failed' });

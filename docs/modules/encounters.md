@@ -10,7 +10,7 @@ jiného, takže na příběh se nečeká a nikdo do něj nikomu nesahá. Modul v
 patří dál [`skills`](skills.md) a [`marks`](marks.md), viditelnost [`aoi`](aoi.md), odměna [`quests`](quests.md). Nic se neukládá.
 
 **R3:** souboj s `lends` půjčí postavě první tlačítko té odpovědi od prvního slova do jakéhokoli konce (`lendForTrial`, [branches.md](branches.md)); přebíjení jeho místa běží dál. S `free_after` ho
-smí zavolat i ten, kdo tenhle úkol dohrál, kolikrát chce a za nic. Oba souboje druhého stínu začínají u staré lampy (`old_lamp`), každý má své id.
+smí zavolat i ten, kdo tenhle úkol dohrál nebo v něm k tomu souboji došel, kolikrát chce a za nic (karta u lampy nabízí „Zkusit znovu“ právě tomu, kdo se rozhoduje). Oba souboje druhého stínu začínají u staré lampy (`old_lamp`), každý má své id.
 
 Nový souboj téhož druhu = další `content/encounters/<jméno>.yaml` bez kódu.
 
@@ -73,7 +73,7 @@ server start zpracoval (`mayFight`). Převzetí postavy jiným připojením soub
 | `encounters.away`   | `{ entity, away }` | jen server (actor `null`)    | `forbidden`, `invalid`                                                                           |
 | `encounters.cancel` | `{ entity }`       | jen server (actor `null`)    | `forbidden`, `invalid`                                                                           |
 
-`not_needed` = žádný běžící úkol ani zakázka nemá otevřený cíl `encounter` (říká to `quests` přes `registerEncounterNeed`), a vždy bot serveru. S `free_after` (R3) stačí mít dohraný ten úkol. `busy` = bojuje už
+`not_needed` = žádný běžící úkol ani zakázka nemá otevřený cíl `encounter` (říká to `quests` přes `registerEncounterNeed`), a vždy bot serveru. S `free_after` (R3) stačí mít dohraný ten úkol, nebo v něm k souboji dojít. `busy` = bojuje už
 `max_running` postav.
 
 ## Události

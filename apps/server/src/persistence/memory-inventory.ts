@@ -272,6 +272,7 @@ export function createMemoryInventoryRepository(
           done.set(memoryQuestKey(quest), { questId, period, xp, sp, xpApplied: false });
           quests.active.get(input.characterId)?.delete(questId);
         }
+        if (input.answer !== undefined) quests.answered?.(input.characterId, input.answer);
         entry.snapshot = result.bag;
         characters.set(input.characterId, entry);
         if (chest && result.chest) Object.assign(chest, result.chest);

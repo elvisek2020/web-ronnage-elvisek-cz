@@ -98,6 +98,8 @@ export interface GameAudio {
   prepareSpeech(files: readonly string[]): void;
   /** M6.5: speaks one clip and cuts off who spoke before. False = it was not heard (off, held, no file, too late, hushed). */
   speak(file: string): Promise<boolean>;
+  /** Somebody speaks, or is about to: whoever is less important keeps quiet. */
+  readonly speaking: boolean;
   /** M6.5: whoever speaks fades out. True = nothing was heard of the last one: it waited for the one before to fade. */
   hush(): boolean;
   /** Stops everything and removes listeners (page teardown, tests). */

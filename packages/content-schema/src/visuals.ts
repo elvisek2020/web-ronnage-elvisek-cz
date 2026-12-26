@@ -116,23 +116,68 @@ export const CreatureVisualSchema = z.strictObject({
 });
 export type CreatureVisual = z.output<typeof CreatureVisualSchema>;
 
+/** A direction in the space of the model: x = to its left, y = up, z = ahead. The length does not matter. */
+const Aim = z
+  .tuple([z.number().min(-1).max(1), z.number().min(-1).max(1), z.number().min(-1).max(1)])
+  .refine((aim) => aim.some((part) => part !== 0), 'a direction must point somewhere');
+
+/** An arm of a seated figure: where the wrist comes to rest and how. */
+export const SeatedArmSchema = z.strictObject({
+  /** The wrist against the knee of its side (m). */
+  wrist: z.tuple([z.number().min(-1).max(1), z.number().min(-1).max(1), z.number().min(-1).max(1)]),
+  /** Where the elbow points. */
+  elbow: Aim,
+  /** Where the fingers point and what the palm faces. */
+  fingers: Aim,
+  palm: Aim,
+  /** Where the long side of a weapon or staff in this hand points; the wrist turns for it. */
+  held: Aim.optional(),
+});
+export type SeatedArm = z.output<typeof SeatedArmSchema>;
+
 /**
- * M4.8: seated pose of a player character, applied on top of the idle loop (bone rotations of the
- * shared humanoid skeleton) or to the procedural figure. Presentation numbers only.
+ * How somebody sits on the ground, in directions of the limbs, so it fits both bodies (kolo 2 of 26. 12.: „ať má třeba
+ * sedne přes kolena“). The client turns the bones of the shared skeleton to them (`figures/sit-pose.ts`).
  */
 export const SitPoseSchema = z.strictObject({
-  /** The figure root goes down by this much while seated (m), so the pelvis rests on the ground. */
+  /** Height of the hip joints above the ground (m): the seat rests on it. */
+  hip_m: z.number().min(0.05).max(1),
+  /** The head comes down by this much (m): nameplate, picking, the figure of quality `low`. */
   drop_m: z.number().min(0).max(1.5),
-  /** Thighs rotate forward by this angle (deg; 90 = horizontal, legs stretched forward). */
-  thigh_pitch_deg: z.number().min(0).max(150),
-  /** Knees bend back by this angle (deg; 0 = straight legs). */
-  knee_bend_deg: z.number().min(0).max(150),
-  /** Upper body leans by this angle (deg; positive = forward, negative = back). */
-  spine_lean_deg: z.number().min(-45).max(45),
-  /** Blend time between standing and the seated pose (s). */
-  blend_s: z.number().min(0).max(2),
+  /** The pelvis leans (deg; positive = forward) and the spine takes this much of it back. */
+  lean_deg: z.number().min(-45).max(45).default(0),
+  back_deg: z.number().min(-45).max(45).default(0),
+  legs: z.strictObject({
+    thigh_l: Aim,
+    calf_l: Aim,
+    foot_l: Aim,
+    thigh_r: Aim,
+    calf_r: Aim,
+    foot_r: Aim,
+  }),
+  /** Absent = the arms stay with the running clip. */
+  arms: z.strictObject({ l: SeatedArmSchema, r: SeatedArmSchema }).optional(),
 });
 export type SitPose = z.output<typeof SitPoseSchema>;
+
+/** `cross_legged` and `kneeling` = resting; `stretched` = legs out ahead (M4.8), for whoever sits on something that moves. */
+export const SIT_POSES = ['cross_legged', 'kneeling', 'stretched'] as const;
+export type SitPoseName = (typeof SIT_POSES)[number];
+
+export const SittingSchema = z.strictObject({
+  /** Sitting down and getting up (s). */
+  down_s: z.number().min(0).max(2),
+  up_s: z.number().min(0).max(2),
+  /** Breath of somebody at rest: turn of the chest (deg) and length (s). */
+  breath_deg: z.number().min(0).max(10),
+  breath_s: z.number().min(1).max(20),
+  /** On a slope the seat leans with the ground up to this much (deg), the back stays nearly upright. */
+  slope_max_deg: z.number().min(0).max(45),
+  poses: z.record(z.enum(SIT_POSES), SitPoseSchema),
+  /** How a class rests; the others `cross_legged`. */
+  classes: z.record(ClassId, z.enum(SIT_POSES)).default({}),
+});
+export type Sitting = z.output<typeof SittingSchema>;
 
 const Turn = z.tuple([
   z.number().min(-1).max(1),
@@ -170,12 +215,8 @@ export const FigureRulesSchema = z.strictObject({
    * plain multiply.
    */
   outfit_tint_strength: Probability.optional(),
-  /**
-   * M4.8 (ADR 0025, docs/milestones/M4.8.md §7.6): procedural seated pose of a player character
-   * (the shipped animation sets have no ground-sitting clip). Absent = the client defaults
-   * (`DEFAULT_SIT_POSE` in apps/client/src/render/figures/sit-pose.ts).
-   */
-  sit_pose: SitPoseSchema.optional(),
+  /** How somebody sits on the ground (no animation set has it). Absent = nobody shows it, the figure stands. */
+  sitting: SittingSchema.optional(),
   /**
    * M6.5: per body option, only in the lobby and the character window and only for classes that strike
    * (`attack_anim: melee`) with something in the right hand. Absent = the plain idle clip.
@@ -339,6 +380,39 @@ export const TownsfolkSchema = z.strictObject({
 });
 export type Townsfolk = z.output<typeof TownsfolkSchema>;
 
+/** The volcano around Popelný kotel (client only, docs/modules/client-render-world.md „Sopka“). */
+export const VolcanoVisualsSchema = z.strictObject({
+  /** Colours of the closed face: rock, burnt patches under the crest, old lava. */
+  rock: z.strictObject({ basalt: HexColor, scoria: HexColor, stream: HexColor }),
+  /** Fire that shows through the rock where nobody can stand. */
+  vein: z.strictObject({ color: HexColor, glow: NonNegative }),
+  /** One breath of the sleeping mountain: veins, glow and smoke swell and sink together (s). */
+  breath_s: Positive,
+  smoke: z.strictObject({
+    /** Clouds in the column, and how many of them on „Nízká“ and with „Šetřit baterii“. */
+    puffs: z.int().min(4).max(64),
+    puffs_cheap: z.int().min(4).max(64),
+    /** Height of the column over the crest, and how far a strong wind bends its top (m). */
+    height_m: Positive,
+    lean_m: NonNegative,
+    /** A cloud takes so long to the top (s). */
+    rise_s: Positive,
+    /** Width of a cloud at the bottom and at the top (m). */
+    size_m: z.tuple([Positive, Positive]),
+    opacity: z.number().min(0).max(1),
+    /** Its colour against the haze of the hour, and the light from below: by day and by night. */
+    color: HexColor,
+    lit: HexColor,
+    lit_day: NonNegative,
+    lit_night: NonNegative,
+  }),
+  /** Light over the mouth, seen from afar: size (m), strength by day and by night. */
+  glow: z.strictObject({ color: HexColor, size_m: Positive, day: NonNegative, night: NonNegative }),
+  /** Flakes of ash around the camera, up to this far from the middle (m). */
+  ash: z.strictObject({ flakes: z.int().min(0).max(600), radius_m: Positive }),
+});
+export type VolcanoVisuals = z.output<typeof VolcanoVisualsSchema>;
+
 export const WorldVisualsSchema = z.strictObject({
   terrain: z.strictObject({
     /** World metres per texture repeat (world-space UVs). */
@@ -361,6 +435,8 @@ export const WorldVisualsSchema = z.strictObject({
   arrivals: z.record(z.string(), ArrivalViewSchema).optional(),
   /** M6.3, optional: people without names, only drawn (`render/townsfolk.ts` says whom a preset shows). */
   townsfolk: z.array(TownsfolkSchema).max(16).optional(),
+  /** Optional: absent = the crater without a mountain of its own colours, smoke and falling ash. */
+  volcano: VolcanoVisualsSchema.optional(),
 });
 export type WorldVisuals = z.output<typeof WorldVisualsSchema>;
 

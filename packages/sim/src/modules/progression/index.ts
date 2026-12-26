@@ -15,6 +15,7 @@ export {
   effectiveStatSheetOf,
   grantXp,
   progressOf,
+  spendSp,
   refreshStats,
   setXpFactor,
   statSheetOf,

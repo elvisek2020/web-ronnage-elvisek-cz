@@ -32,6 +32,7 @@ import { FadeIns } from './fade-in';
 import { softRing } from './soft-ring';
 import { lerpAngle, smoothingFactor } from './smoothing';
 import { botSign } from '../ui/bot-sign';
+import type { GroundSlope } from './figures/sit-pose';
 import { sittingLabelKey } from '../ui/rest-model';
 import '../ui/styles/rest.css';
 
@@ -119,6 +120,20 @@ export interface LodCandidate {
   visible?: boolean;
   setFullRate(full: boolean): void;
   setCastShadow(cast: boolean): void;
+}
+
+/** The seat of a seated figure reaches this far (m). */
+const SEAT_REACH_M = 0.35;
+
+/** The ground under somebody seated, as the figure sees it (it faces +Z of its model). Pure. */
+export function slopeUnder(
+  { x, z, heading }: { readonly x: number; readonly z: number; readonly heading: number },
+  heightAt: (x: number, z: number) => number,
+): GroundSlope {
+  const [sin, cos] = [Math.sin(heading) * SEAT_REACH_M, Math.cos(heading) * SEAT_REACH_M];
+  const rise = (dx: number, dz: number) =>
+    (heightAt(x + dx, z + dz) - heightAt(x - dx, z - dz)) / (2 * SEAT_REACH_M);
+  return { left: rise(cos, -sin), ahead: rise(sin, cos) };
 }
 
 export class PlayerFigures {
@@ -416,6 +431,7 @@ export class PlayerFigures {
         walkedM: walked,
         moving,
         full: figure.fullRate || id === this.selfId,
+        slope: figure.character.seatedWeight > 0 ? slopeUnder(figure, heightAt) : null,
       });
       figure.label.position.y = figure.character.height + NAMEPLATE_GAP;
     }

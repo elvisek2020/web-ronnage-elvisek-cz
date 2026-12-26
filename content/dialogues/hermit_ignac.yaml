@@ -5,6 +5,9 @@ start:
   - { when: { event: { id: event.foreign_fire }, quest_active: quest.last_ember }, node: fire_open }
   - { when: { event: { id: event.foreign_fire }, quest_done: quest.last_ember }, node: fire_open }
   - { when: { quest_active: quest.last_ember }, node: climb }
+  # R3.2: one line for each answer given at the old lamp.
+  - { when: { answer: stay }, node: stays }
+  - { when: { answer: go }, node: goes }
   - { when: { quest_done: quest.last_ember }, node: after }
   # R2.3: while the chain „Cizí oheň“ burns somewhere (docs/milestones/R2.md §20.2), once he knows whom he talks to.
   - { when: { event: { id: event.foreign_fire }, quest_done: quest.what_they_burn }, node: fire }
@@ -56,6 +59,8 @@ nodes:
         }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   after: { text_key: npc_text.hermit_ignac.after, options: *open }
+  stays: { text_key: npc_text.hermit_ignac.stays, options: *open }
+  goes: { text_key: npc_text.hermit_ignac.goes, options: *open }
   fire_open: { text_key: npc_text.hermit_ignac.fire, options: *open }
   fingers_open: { text_key: npc_text.hermit_ignac.a_fingers, options: *open }
   keeper_open: { text_key: npc_text.hermit_ignac.a_keeper, options: *open }

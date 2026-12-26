@@ -8,7 +8,7 @@ import { BIOMES, GROUND_TYPES, type Biome, type GroundType } from '@ronnage/cont
 
 export type Rgb = readonly [number, number, number];
 
-const hex = (value: string): Rgb => {
+export const hex = (value: string): Rgb => {
   const n = Number.parseInt(value.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
@@ -111,6 +111,18 @@ export const WATER_LINE: Rgb = hex('#e8f3f0');
 export const INK: Rgb = hex('#2b2418');
 export const PAPER: Rgb = hex('#efe3c6');
 export const EMBER_GLOW: Rgb = hex('#ff7a2a');
+/** The volcano around Popelný kotel (`volcano-paint.ts`). */
+export const VOLCANO_INK = {
+  rock: hex('#645a58'),
+  scoria: hex('#6d4438'),
+  stream: hex('#332d30'),
+  crest: hex('#a08c7e'),
+  floor: hex('#4c3f3a'),
+  vein: hex('#ffa03c'),
+  crust: hex('#a63c1c'),
+  smoke: hex('#e4dccd'),
+  smokeShade: hex('#9b9086'),
+} as const;
 export const CONTOUR: Rgb = hex('#5b4630');
 
 /** Fog of unexplored cells on the atlas: unpainted paper (alpha in the colour). */

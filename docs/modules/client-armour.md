@@ -151,6 +151,9 @@ Strážce nese maják i na přilbě, mág má kápi, lamely na pravém rameni a 
 
 Čísla patří k těmto modelům (ohyb holí je v souboru), jeden bez druhého neměň.
 
+- **Vsedě** si zápěstí natočí věc samo (`held` v `rules.sitting`, `userData.held` na uzlu věci): dlouhá osa věci je její Y. Nový druh věci do ruky ji musí mít také tak. Popis póz
+  v [client-mouse.md](client-mouse.md).
+
 ## Naměřeno (M4, Chrome bez omezení snímků, 1280 × 720, 50 lidí ve směsi zbrojí se zbraněmi, režim fotografie)
 
 Střídavě tři běhy dneška (oblečení třídy, staré zbraně) a tři běhy zbrojí. Na stroji běžely i jiné programy (zátěž 4–6), proto platí hlavně poměr:

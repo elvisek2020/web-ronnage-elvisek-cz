@@ -4,6 +4,7 @@
  * ordinary messages. It stands before `fights`, `people` and `strikes`: they ask it (`ENCOUNTERS`), it asks them only while the
  * world runs, or they would move in the order of the features. A content without encounters: only the store.
  */
+import { isLampFight } from '../../answers/lamp';
 import { bakedEncounterGuide } from '../../encounters/encounter-guide';
 import {
   EncounterStore,
@@ -25,13 +26,20 @@ import {
 import { renderCatalog } from '../../render/assets/catalog';
 import { EncounterStage, type BowlLook } from '../../render/encounters';
 import { emberOf, forgetEmbers, holdBowl, setEmber } from '../../render/figures/ember-state';
+import { mirroredNow } from '../../render/figures/mirror-state';
 import { PICK_IDS } from '../../render/pick-ids';
 import { createEncounterBanner } from '../../ui/encounter-banner';
-import { ENCOUNTER_KEYS, encounterBannerView } from '../../ui/encounter-banner-model';
+import {
+  ENCOUNTER_KEYS,
+  encounterBannerView,
+  encounterRefusalKey,
+  LAMP_FIGHT_KEYS,
+} from '../../ui/encounter-banner-model';
 import { EVENT_BANNER_PLACE } from '../events/public';
 import { FINALES } from '../../ui/quests/completion';
 import { FIGHTS } from '../fights/public';
 import { NPC_TALK, QUESTS_IN_TALK } from '../npc/public';
+import { ANSWERS } from '../answers/public';
 import { ENCOUNTERS } from './public';
 
 /** He kneels so long when nobody says how long he is staggered (ms): his broken cast is told by its end alone. */
@@ -58,7 +66,9 @@ export const encountersFeature = defineClientFeature({
     const messages = {
       encounter_state: on(toEncounterState, (state) => store.state(state, performance.now())),
       encounter_fighters: on(toEncounterFighters, (message) => store.fighters(message)),
-      encounter_rejected: on(toEncounterRejected, ({ i18nKey }) => notice(i18nKey)),
+      encounter_rejected: on(toEncounterRejected, (refused) =>
+        notice(encounterRefusalKey(guide, refused)),
+      ),
     };
     const clear = () => store.clear();
     if (guide.length === 0) return { messages, selfReady: clear, roomChanged: clear };
@@ -90,6 +100,9 @@ export const encountersFeature = defineClientFeature({
     const shownLooks = new Map<string, BowlLook>();
     /** Something was still to be laid into one when the log last spoke. */
     let owed = false;
+
+    /** R3: a fight at the old lamp: the own second shadow, not the fire of the bowl. */
+    const isShadow = (id: string | undefined) => isLampFight(guide.find((one) => one.id === id));
 
     const calls = (id: string) => store.own() === null && spark === null && isWanted(log, id);
     const lookOf = (id: string): BowlLook => {
@@ -136,7 +149,8 @@ export const encountersFeature = defineClientFeature({
                 return player && !player.dead ? [{ id, x: player.x, z: player.z }] : [];
               }),
             guardian() {
-              const id = store.own()?.mob;
+              // R3: a shadow is no fire.
+              const id = isShadow(store.own()?.id) ? undefined : store.own()?.mob;
               const body = id === undefined ? null : around.mob(id);
               return body && !body.dead ? { id: body.id, x: body.x, z: body.z } : null;
             },
@@ -194,8 +208,9 @@ export const encountersFeature = defineClientFeature({
     const bodyOf = (id: number) => around.mob(id);
     const showAt = (id: number, moment: 'flame_rise' | 'flame_phase') => {
       const body = bodyOf(id);
-      if (body) world?.showMomentAt(moment, body.x, body.z, body.heading);
-      audio.soundAt('flame_rise', body ? { x: body.x, z: body.z } : null);
+      const shadow = isShadow(store.own()?.id);
+      if (body) world?.showMomentAt(shadow ? 'blink_in' : moment, body.x, body.z, body.heading);
+      audio.soundAt(shadow ? 'smoke' : 'flame_rise', body ? { x: body.x, z: body.z } : null);
     };
 
     /** He may come into sight a moment after the fight began. */
@@ -231,7 +246,14 @@ export const encountersFeature = defineClientFeature({
           break;
         default: {
           const body = bodyOf(fight.mob);
-          if (change === 'won') {
+          if (isShadow(fight.id)) {
+            // Beaten it kneels, says the other half and lies down; the words come once it has.
+            const outMs = change === 'won' && body ? (fade?.kneel_s ?? 0) * 1000 : 0;
+            if (change !== 'won') forgetEmbers();
+            if (body) world?.showMomentAt('blink_out', body.x, body.z);
+            audio.soundAt('smoke', body);
+            shadowEnd = { key: LAMP_FIGHT_KEYS.results[change], atMs: nowMs + outMs };
+          } else if (change === 'won') {
             const outMs = ((fade?.kneel_s ?? 0) + (fade?.out_s ?? 0)) * 1000;
             if (body) {
               spark = { id: fight.id, x: body.x, z: body.z, atMs: nowMs + outMs };
@@ -255,11 +277,23 @@ export const encountersFeature = defineClientFeature({
       showBanner(nowMs);
     });
 
+    /** R3: how the fight against the own shadow ended, until it is said. */
+    let shadowEnd: { readonly key: string; readonly atMs: number } | null = null;
+    /** Asked when it is said: the log has heard of the fight by then. */
+    const wonKey = () => {
+      const lamp = guide.filter(isLampFight);
+      if (lamp.some(({ id }) => isWanted(log, id))) return LAMP_FIGHT_KEYS.results.won;
+      const isAnswered = (find(ANSWERS)?.state()?.answer ?? null) !== null;
+      return isAnswered || lamp.some(({ freeAfter }) => freeAfter && log?.isDone(freeAfter))
+        ? LAMP_FIGHT_KEYS.wonAgain
+        : LAMP_FIGHT_KEYS.wonBoth;
+    };
     let shown = false;
     const showBanner = (nowMs: number) => {
       const own = store.own();
       const gold = own !== null && find(FIGHTS)?.casts.of(own.mob, nowMs)?.interruptible === true;
-      banner.show(encounterBannerView(own, guide, gold, nowMs));
+      const branch = find(ANSWERS)?.branchNow()?.id ?? null;
+      banner.show(encounterBannerView(own, guide, gold, nowMs, branch));
       if (banner.shown === shown) return;
       shown = banner.shown;
       place?.changed();
@@ -277,19 +311,25 @@ export const encountersFeature = defineClientFeature({
 
     /** Who may come out of a fire near the character, once somebody asks for it; the picture must not stop when he does. */
     let expected = '';
+    let dressed = '';
     const expect = () => {
       const self = me.pose();
       const own = store.own()?.id;
       const soon = guide.filter(({ freeAfter, id, object, zone }) => {
         if (self === null || zone !== me.zoneId) return false;
         if (metresTo(object, self) > EXPECTED_M) return false;
-        // R3: after its quest a fight may be tried again at any time.
-        const isFree = freeAfter !== undefined && log?.isDone(freeAfter) === true;
+        // R3: once won, or after its quest, a fight may be tried again at any time.
+        const isFree = freeAfter !== undefined && (log?.isDone(freeAfter) || isOver(log, id));
         return id === own || isFree || isWanted(log, id);
       });
       const mobs = soon.map(({ mob }) => mob);
-      if (mobs.join() === expected) return;
-      expected = mobs.join();
+      // R3: a shadow wears what the character wears, so other clothes are another body.
+      const like = soon.some(isLampFight) ? mirroredNow() : null;
+      const looks = like ? [like.worn, like.weapon, like.offhand].join() : '';
+      if (mobs.join() === expected && looks === dressed) return;
+      if (looks !== dressed && expected !== '' && mobs.length > 0)
+        world?.expectPeople('encounters', []);
+      [expected, dressed] = [mobs.join(), looks];
       world?.expectPeople('encounters', mobs);
     };
 
@@ -303,6 +343,7 @@ export const encountersFeature = defineClientFeature({
       forgetEmbers();
       holdBowl(0);
       spark = null;
+      shadowEnd = null;
       rising = null;
       stage?.setArena(null);
       showBanner(performance.now());
@@ -330,7 +371,8 @@ export const encountersFeature = defineClientFeature({
         },
       },
       picks: {
-        owns: (pickId) => PICK_IDS.encounter.indexOf(pickId) !== null,
+        // The lamp has a card of its own (`features/lamp`).
+        owns: (pickId) => bowls.some(({ index }) => index === PICK_IDS.encounter.indexOf(pickId)),
         interact(pickId) {
           const bowl = bowls.find(({ index }) => index === PICK_IDS.encounter.indexOf(pickId));
           if (!bowl || me.dead || !calls(bowl.id)) return;
@@ -360,14 +402,15 @@ export const encountersFeature = defineClientFeature({
       },
       roomChanged: forget,
       zoneChanged() {
-        // R3.1: the fights at the old lamp sleep, nobody may see a bowl for them.
         const own = guide.flatMap((one, index) =>
-          one.zone === me.zoneId && one.object.model === 'fire_bowl' ? [{ guide: one, index }] : [],
+          one.zone === me.zoneId ? [{ guide: one, index }] : [],
         );
-        bowls = own.map(({ guide: { id, object }, index }) => ({
-          ...{ id, index, x: object.x, z: object.z },
-          useRadiusM: object.useRadiusM,
-        }));
+        bowls = own
+          .filter(({ guide: one }) => !isLampFight(one))
+          .map(({ guide: { id, object }, index }) => ({
+            ...{ id, index, x: object.x, z: object.z },
+            useRadiusM: object.useRadiusM,
+          }));
         stage?.setEncounters(own);
         showBowls();
       },
@@ -378,6 +421,10 @@ export const encountersFeature = defineClientFeature({
         visit.update(nowMs);
         showBanner(nowMs);
         showBeacon();
+        if (shadowEnd && shadowEnd.atMs <= nowMs) {
+          notice(shadowEnd.key === LAMP_FIGHT_KEYS.results.won ? wonKey() : shadowEnd.key);
+          shadowEnd = null;
+        }
         if (!spark || spark.atMs > nowMs) return;
         const { x, z } = spark;
         spark = null;

@@ -915,20 +915,34 @@ packs:
         sha256: 31d52354611bc07a90989d475e8f4846be024e83986bd903058f95980de921eb
       - file: 2026-12-25b/M2.mp3
         sha256: 001cf77fa6bcdcc618f0ac6d12cd65eabfde8982f351d62ddc0ceca00d4bcaf2
+      - file: 2026-12-25b/M3.mp3
+        sha256: 4d9caddd511b9a7b6e513698b583829faa08d1746fbbfb05fadd65b28762d321
       - file: 2026-12-25b/M4.mp3
         sha256: 321a5b549ad350eb7e6f92e0dee5108c696420a84d092a5c287bc781fe620f65
       - file: 2026-12-25b/M5.mp3
         sha256: 75bf2b5015be7ebb84cfca4eb544c71490ccbf6511eccc5a6681a2a2bdecbc0a
+      - file: 2026-12-25b/M6.mp3
+        sha256: 123538c2ed0aeb3a0a74fbc5819926526b0c20528391cfd963069500bf54c719
+      - file: 2026-12-25b/M7.mp3
+        sha256: f8c0c9421b08b2705078c1537e35cdba64df2b2b407a599b24dd2b6cfab603c7
       - file: 2026-12-25b/M8.mp3
         sha256: b99eb71c978bb91ce1c5b1879e9af6ddb58820ad0b268bf5411a4bb91d66990d
       - file: 2026-12-25b/M9.mp3
         sha256: 00e1790e3240a100502b7cd553279bbc19518d836f66c88145600cfec8fca1f1
       - file: 2026-12-25b/W1.mp3
         sha256: a10ea06210d8a6c99333e99f73c06c055b5c5cd36449e472dcae46273d528035
+      - file: 2026-12-25b/W2.mp3
+        sha256: 8fcd5fa82a75f2a9f211f6d472cb3237d8c5e10c3256dfe2c42028009593d8d7
+      - file: 2026-12-25b/W3.mp3
+        sha256: d7b1f0b2ce169f0cc08b54d9084dd2dd3ec0e2c54e8e4559f0db7bb361927763
       - file: 2026-12-25b/W4.mp3
         sha256: d44ddffceb285f12e35a0153694d9a2c1d8cdd0c9a273dead712df8a8cc39fb3
+      - file: 2026-12-25b/W5.mp3
+        sha256: 1b053c86bac15a033b41339b701af546a8d0fbf8700418adcb5856d870e01b70
       - file: 2026-12-25b/W6.mp3
         sha256: 32c05de7399b5b89772fa2556cec2773c5d4b93b1adb89860a45cd8c39c26653
+      - file: 2026-12-25b/W7.mp3
+        sha256: 7caf271860b5ffa8670687e40b941cc29322a19ef6db29592aa7255420bcd8fc
       - file: 2026-12-25b/W8.mp3
         sha256: 3d999b4d6983f3e71c3ab15f421b5bbe53cf202a452d1cbfc04f554fd69d0653
     evidence: licenses/ronnage-voices.txt
@@ -8819,6 +8833,46 @@ files:
     bytes: 23792
     max_bytes: 80000
     group: lazy
+  asset.voice_herbalist_vesna_pass1:
+    file: audio/voices/herbalist_vesna_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W1.mp3
+    sha256: f28457af7f31b82371f9b09cf5d13e8a1ae1b401cf0f607accefb727dee1483a
+    bytes: 17013
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_nela_pass1:
+    file: audio/voices/trader_nela_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W1.mp3
+    sha256: 86496a5733cc3ab4cef444077a60cad43778c4f57f5844cc54a3b979b48a36f9
+    bytes: 21467
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_zora_pass1:
+    file: audio/voices/trader_zora_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W1.mp3
+    sha256: c5d9e6117a97337c2077a442ef97bad3f1a2dada3523dc6cd54da692a1adc8b3
+    bytes: 25855
+    max_bytes: 80000
+    group: lazy
+  asset.voice_guard_milada_pass1:
+    file: audio/voices/guard_milada_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W1.mp3
+    sha256: 8391fae042118efc6591aed6fbdc165cbe00148d39436ea3d2bc490558498fb3
+    bytes: 23971
+    max_bytes: 80000
+    group: lazy
   asset.voice_ash_raider_f_call1:
     file: audio/voices/ash_raider_f_call1.m4a
     kind: audio
@@ -8857,6 +8911,56 @@ files:
       - 2026-12-25b/W8.mp3
     sha256: a865fc9da5c3b97d6c88771d798ce46e6d0ab882fed2e9f8a9d0ff6b3213ab98
     bytes: 31371
+    max_bytes: 80000
+    group: lazy
+  asset.voice_alchemist_stela_pass1:
+    file: audio/voices/alchemist_stela_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W8.mp3
+    sha256: 6b52e6e53957ef2d7ef17419613ad2579d85da1aa98034c62119409b61f4bff7
+    bytes: 23916
+    max_bytes: 80000
+    group: lazy
+  asset.voice_shepherd_zdena_pass1:
+    file: audio/voices/shepherd_zdena_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W8.mp3
+    sha256: ea3c56622f2338b64dbb20e4e44fda47041159f913db46f7f544d72f74ac2577
+    bytes: 20882
+    max_bytes: 80000
+    group: lazy
+  asset.voice_soldier_bela_pass1:
+    file: audio/voices/soldier_bela_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W8.mp3
+    sha256: 8f8d5fff87654dcd64d45511da93f000f0075e93229f48a5d000831c0524a99c
+    bytes: 21252
+    max_bytes: 80000
+    group: lazy
+  asset.voice_carter_kveta_pass1:
+    file: audio/voices/carter_kveta_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W8.mp3
+    sha256: d49ac98e21f969b877a77430e378a5f2b12bc2fef7cd28e9b7cc2e2df434745c
+    bytes: 19726
+    max_bytes: 80000
+    group: lazy
+  asset.voice_gatherer_tonka_pass1:
+    file: audio/voices/gatherer_tonka_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W8.mp3
+    sha256: d19d404c3929cb93661ecfef5826d21ec3b720a0f6cbd3aa6c6270c1c39c8cb3
+    bytes: 23378
     max_bytes: 80000
     group: lazy
   asset.voice_ash_master_call1:
@@ -8899,6 +9003,36 @@ files:
     bytes: 14994
     max_bytes: 80000
     group: lazy
+  asset.voice_smith_radim_pass1:
+    file: audio/voices/smith_radim_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M1.mp3
+    sha256: fd69e1ddc4467aa2d0531d76df55b6d01df23074f186b59e463d07b9a1ecb9dd
+    bytes: 34537
+    max_bytes: 80000
+    group: lazy
+  asset.voice_smith_krystof_pass1:
+    file: audio/voices/smith_krystof_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M1.mp3
+    sha256: 41e860bb5f1a01489b5bc396eb64ef8a656a26f25d9eb36d5bd28697939700ff
+    bytes: 28876
+    max_bytes: 80000
+    group: lazy
+  asset.voice_smith_havel_pass1:
+    file: audio/voices/smith_havel_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M1.mp3
+    sha256: acab90c699e238ec00022d9ea5a8922ce68e56132718f84065664cd87fc546d3
+    bytes: 29400
+    max_bytes: 80000
+    group: lazy
   asset.voice_hermit_ignac_first:
     file: audio/voices/hermit_ignac_first.m4a
     kind: audio
@@ -8939,6 +9073,46 @@ files:
     bytes: 24541
     max_bytes: 80000
     group: lazy
+  asset.voice_reeve_matej_pass1:
+    file: audio/voices/reeve_matej_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M2.mp3
+    sha256: 5575015bff902e851d284abbc242f6e38ae27fa76bb6185c3fe09e48b74f6336
+    bytes: 34897
+    max_bytes: 80000
+    group: lazy
+  asset.voice_elder_ambroz_pass1:
+    file: audio/voices/elder_ambroz_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M2.mp3
+    sha256: 791cf4b4d23ce18b8dd3f1d66d3448468961de6654c8a8ac55a1f8c90aa11df0
+    bytes: 30170
+    max_bytes: 80000
+    group: lazy
+  asset.voice_keeper_prokop_pass1:
+    file: audio/voices/keeper_prokop_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M2.mp3
+    sha256: 748b8b82a8cb70095e0ca1402fae28eb2d3e22e45e5d11eab3a4800c25a5bd04
+    bytes: 31203
+    max_bytes: 80000
+    group: lazy
+  asset.voice_guard_kvido_pass1:
+    file: audio/voices/guard_kvido_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M2.mp3
+    sha256: 1d93f2173d2fd37569a6f1530163f06265a799c00232f293a32af42d2660ffbb
+    bytes: 33927
+    max_bytes: 80000
+    group: lazy
   asset.voice_ash_raider_m_call1:
     file: audio/voices/ash_raider_m_call1.m4a
     kind: audio
@@ -8967,6 +9141,36 @@ files:
       - 2026-12-25b/M9.mp3
     sha256: a0de572d8c41624385df862082fdb904d3fed95d5176aebb63e269c2537a8322
     bytes: 14142
+    max_bytes: 80000
+    group: lazy
+  asset.voice_farmer_vojta_pass1:
+    file: audio/voices/farmer_vojta_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M9.mp3
+    sha256: 28f599f29dbf9237c6aa57d286dcc630674d5abcc1618f632ffbb6dea895fd82
+    bytes: 22670
+    max_bytes: 80000
+    group: lazy
+  asset.voice_armourer_ctibor_pass1:
+    file: audio/voices/armourer_ctibor_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M9.mp3
+    sha256: df4e77a993fae81958a409530a0eb5bec1c45d5f79f72498b98babaf9d76c56f
+    bytes: 25285
+    max_bytes: 80000
+    group: lazy
+  asset.voice_salter_vilem_pass1:
+    file: audio/voices/salter_vilem_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M9.mp3
+    sha256: 35b9c7557ec6a69f64580220afb162d05b01275b7f077bef954df07ddd3dffd8
+    bytes: 24808
     max_bytes: 80000
     group: lazy
   asset.voice_ember_guardian_call1:
@@ -9019,6 +9223,26 @@ files:
     bytes: 14654
     max_bytes: 80000
     group: lazy
+  asset.voice_captain_rostislav_pass1:
+    file: audio/voices/captain_rostislav_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M5.mp3
+    sha256: 65c0863cdaad1a4f7d102811c3b5f48ccd41689c500fbd6143a4a6101b95c793
+    bytes: 30883
+    max_bytes: 80000
+    group: lazy
+  asset.voice_mayor_ctirad_pass1:
+    file: audio/voices/mayor_ctirad_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M5.mp3
+    sha256: ae686ad93fa43c61669d2deeb1bcda3e3e649c8c040cfcbd4446b0a07d004a2e
+    bytes: 27333
+    max_bytes: 80000
+    group: lazy
   asset.voice_keeper_alzbeta_ember:
     file: audio/voices/keeper_alzbeta_ember.m4a
     kind: audio
@@ -9027,6 +9251,16 @@ files:
       - 2026-12-25b/W4.mp3
     sha256: b5d9c564ced4caa2fb1ab0ddebff41bdf09bfbf82d2b8d6a414587877199b6d8
     bytes: 22510
+    max_bytes: 80000
+    group: lazy
+  asset.voice_keeper_alzbeta_pass1:
+    file: audio/voices/keeper_alzbeta_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W4.mp3
+    sha256: e79460cbf7f74700a04f6c3f68e11399ada66d629806781f5412c16f1f92bc46
+    bytes: 29947
     max_bytes: 80000
     group: lazy
   asset.voice_warden_drahomira_ember:
@@ -9039,6 +9273,46 @@ files:
     bytes: 31106
     max_bytes: 80000
     group: lazy
+  asset.voice_captain_vendula_pass1:
+    file: audio/voices/captain_vendula_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W6.mp3
+    sha256: 9f5c1dae7346545d8997534b92ff5cdacd6ebf53b00548ecaf9f9a5c62e24e09
+    bytes: 25657
+    max_bytes: 80000
+    group: lazy
+  asset.voice_warden_drahomira_pass1:
+    file: audio/voices/warden_drahomira_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W6.mp3
+    sha256: 6a7a29c694cfc6edeed5a01ac46e8f81ea5b773acfd249a0bd2df404d7397755
+    bytes: 25962
+    max_bytes: 80000
+    group: lazy
+  asset.voice_alchemist_radka_pass1:
+    file: audio/voices/alchemist_radka_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W6.mp3
+    sha256: ae38d29155bf6969153e000e9b25468ba075566c21919b1df684dd63e5b4968b
+    bytes: 28115
+    max_bytes: 80000
+    group: lazy
+  asset.voice_guard_bara_pass1:
+    file: audio/voices/guard_bara_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W6.mp3
+    sha256: 7b33495ef09e7e4702f2f8eb499a344aa262bdaee585c4b6444ec339e03e8fd5
+    bytes: 22138
+    max_bytes: 80000
+    group: lazy
   asset.voice_guard_hynek_ember:
     file: audio/voices/guard_hynek_ember.m4a
     kind: audio
@@ -9049,6 +9323,46 @@ files:
     bytes: 33917
     max_bytes: 80000
     group: lazy
+  asset.voice_guard_hynek_pass1:
+    file: audio/voices/guard_hynek_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M4.mp3
+    sha256: 16d17eba9d383dd39bd9d7f6d5c6b9921459c8028e1ffb78da077494343958a3
+    bytes: 31105
+    max_bytes: 80000
+    group: lazy
+  asset.voice_scout_vit_pass1:
+    file: audio/voices/scout_vit_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M4.mp3
+    sha256: 0e2892f89e134b93e58b70e1a93e4b0f8e138d8218e597484bc011c94846937a
+    bytes: 23839
+    max_bytes: 80000
+    group: lazy
+  asset.voice_boatman_ondra_pass1:
+    file: audio/voices/boatman_ondra_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M4.mp3
+    sha256: 4e3099709014f4063e38b46e16e68f5ada2cfbe9f556dfe9b2a00e9dd2c4de67
+    bytes: 22828
+    max_bytes: 80000
+    group: lazy
+  asset.voice_soldier_pribik_pass1:
+    file: audio/voices/soldier_pribik_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M4.mp3
+    sha256: b34828b5d4881a2ef29b7701df4cebd17ef98829a963b9b91ef08e6a8aab0d5e
+    bytes: 22095
+    max_bytes: 80000
+    group: lazy
   asset.voice_alchemist_oldrich_ember:
     file: audio/voices/alchemist_oldrich_ember.m4a
     kind: audio
@@ -9057,5 +9371,265 @@ files:
       - 2026-12-25b/M8.mp3
     sha256: d1cdd7ff48064a29bedc000aac166e3990b586f18b5e43b4e9eadfd8b36c33ce
     bytes: 25572
+    max_bytes: 80000
+    group: lazy
+  asset.voice_fishmonger_alois_pass1:
+    file: audio/voices/fishmonger_alois_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M8.mp3
+    sha256: 5d1a7fb59cdef2ada9c0e6863e70c2c4b3282f83a10f0df193be037f158327cf
+    bytes: 19039
+    max_bytes: 80000
+    group: lazy
+  asset.voice_alchemist_oldrich_pass1:
+    file: audio/voices/alchemist_oldrich_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M8.mp3
+    sha256: 5542920da22aefd319adb278eed8b0d3b1d8de71e748a224bd6ae509d9dddd5b
+    bytes: 25825
+    max_bytes: 80000
+    group: lazy
+  asset.voice_courier_bohous_pass1:
+    file: audio/voices/courier_bohous_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M8.mp3
+    sha256: 2d29496559e0d0056028c876c0cd54b4b0ce9c8f4fb7abb9b644ed2a7419c885
+    bytes: 20042
+    max_bytes: 80000
+    group: lazy
+  asset.voice_innkeeper_hedvika_pass1:
+    file: audio/voices/innkeeper_hedvika_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W2.mp3
+    sha256: b5c8912bffd1517c4332f954d37fbbe92f83c19db64317e0f85adf23af6dcd5a
+    bytes: 35105
+    max_bytes: 80000
+    group: lazy
+  asset.voice_alchemist_dorota_pass1:
+    file: audio/voices/alchemist_dorota_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W2.mp3
+    sha256: e844953be2d9756ded9121fa205c8d3433af0d58e44d05022b46e615c9bfa8e7
+    bytes: 22925
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_salomena_pass1:
+    file: audio/voices/trader_salomena_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W2.mp3
+    sha256: e797d0f1217f20cb1a6d7a2eaa25d30837dce57c229e2849ca275139b9eb6947
+    bytes: 32633
+    max_bytes: 80000
+    group: lazy
+  asset.voice_guard_dobromila_pass1:
+    file: audio/voices/guard_dobromila_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W2.mp3
+    sha256: 28b3c6736b9ce5e9b394d13b01191bbe4d63d16541759f39edf1a63ef0bb7580
+    bytes: 23485
+    max_bytes: 80000
+    group: lazy
+  asset.voice_armourer_bozena_pass1:
+    file: audio/voices/armourer_bozena_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W3.mp3
+    sha256: fe2c81fa95ffd31dd388a79e25408542d6efaf6e82602eff56faf80394372023
+    bytes: 22991
+    max_bytes: 80000
+    group: lazy
+  asset.voice_armourer_marketa_pass1:
+    file: audio/voices/armourer_marketa_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W3.mp3
+    sha256: 1ae65eb7c25036b9932fcdaf79c5014d1d256de282e823720e0db649c1a81a1a
+    bytes: 29796
+    max_bytes: 80000
+    group: lazy
+  asset.voice_armourer_johana_pass1:
+    file: audio/voices/armourer_johana_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W3.mp3
+    sha256: db6ee4aa08afbc642b68889656466f4caba37f8b38ceafe8f539fe7f0b5dff5b
+    bytes: 29188
+    max_bytes: 80000
+    group: lazy
+  asset.voice_quartermaster_jitka_pass1:
+    file: audio/voices/quartermaster_jitka_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W3.mp3
+    sha256: 41e21c41857faef530bd963f32df86c527244255d5251a84f8687b105637976e
+    bytes: 25775
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_blazena_pass1:
+    file: audio/voices/trader_blazena_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W3.mp3
+    sha256: 0953de4d88918350ba5c5ceff4e7a1e49cdd0a12291d3cb9cdd206e37e593113
+    bytes: 29738
+    max_bytes: 80000
+    group: lazy
+  asset.voice_mirewife_otylie_pass1:
+    file: audio/voices/mirewife_otylie_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W5.mp3
+    sha256: 6bcfbc76707fbfef802cdcb836e8c1dcfd648984e99cf0da5d7160302b6608a0
+    bytes: 35537
+    max_bytes: 80000
+    group: lazy
+  asset.voice_trader_libuse_pass1:
+    file: audio/voices/trader_libuse_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W7.mp3
+    sha256: 20668709be7b06c6c46395f0f3ffc6eaa3daf52c54394c3e2450c1b08c6e6ce6
+    bytes: 26306
+    max_bytes: 80000
+    group: lazy
+  asset.voice_priestess_judita_pass1:
+    file: audio/voices/priestess_judita_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W7.mp3
+    sha256: 6ecb542bdb1fbf49a1bd2769ba68e8bc45f57f79062bbe6675a371c31b2f96e9
+    bytes: 20691
+    max_bytes: 80000
+    group: lazy
+  asset.voice_beekeeper_miluna_pass1:
+    file: audio/voices/beekeeper_miluna_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/W7.mp3
+    sha256: 1319825105cb10f415c4982624b1b50936663bc0e375e1a2ea33505235649179
+    bytes: 34019
+    max_bytes: 80000
+    group: lazy
+  asset.voice_chronicler_zdislav_pass1:
+    file: audio/voices/chronicler_zdislav_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M3.mp3
+    sha256: b006b1b0b3a41f663a2c032a34a6d4412c138eebae3d28383547c3f7bb599815
+    bytes: 34845
+    max_bytes: 80000
+    group: lazy
+  asset.voice_harbormaster_vavrinec_pass1:
+    file: audio/voices/harbormaster_vavrinec_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M3.mp3
+    sha256: df8b3a11d582d769e9533a4a78505d52159054613771942b2298040e750acf7c
+    bytes: 21193
+    max_bytes: 80000
+    group: lazy
+  asset.voice_patrol_slavek_pass1:
+    file: audio/voices/patrol_slavek_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M3.mp3
+    sha256: 4f007caa300174b290e6a16250fafa60a10113def75b133ed9a5fb00d06d2e31
+    bytes: 32912
+    max_bytes: 80000
+    group: lazy
+  asset.voice_ranger_borek_pass1:
+    file: audio/voices/ranger_borek_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M6.mp3
+    sha256: 52053fb1b982f9c0f82289f12ef4af00c4922e59eb2ab42ecc23b38b00a58732
+    bytes: 23466
+    max_bytes: 80000
+    group: lazy
+  asset.voice_guard_simon_pass1:
+    file: audio/voices/guard_simon_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M6.mp3
+    sha256: c9131e43397e81cee5286db10a279dae93d408c58ad085f6e06824d13f485d29
+    bytes: 16273
+    max_bytes: 80000
+    group: lazy
+  asset.voice_soldier_hanus_pass1:
+    file: audio/voices/soldier_hanus_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M6.mp3
+    sha256: a8347417bf542aca420e1327326892f5642a658e6a5037a7105beea5bc77c606
+    bytes: 23392
+    max_bytes: 80000
+    group: lazy
+  asset.voice_innkeeper_matous_pass1:
+    file: audio/voices/innkeeper_matous_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M7.mp3
+    sha256: 7c1de56e3bc78aed97fbcb5591d567d85b52be7e5e43d481bbdb6ed0e9e1d0d2
+    bytes: 32421
+    max_bytes: 80000
+    group: lazy
+  asset.voice_woodcutter_jarmil_pass1:
+    file: audio/voices/woodcutter_jarmil_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M7.mp3
+    sha256: 8dedb15d8f41fdab5f9278ccb5ec2480b2348d606b08be4244cc3c9da072635d
+    bytes: 29474
+    max_bytes: 80000
+    group: lazy
+  asset.voice_smith_tadeas_pass1:
+    file: audio/voices/smith_tadeas_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M7.mp3
+    sha256: c84a33c818c079ba58325d236e6ab444db7377d92dc354890896cc86bd1b7142
+    bytes: 25330
+    max_bytes: 80000
+    group: lazy
+  asset.voice_soldier_jaros_pass1:
+    file: audio/voices/soldier_jaros_pass1.m4a
+    kind: audio
+    pack: ronnage_voices
+    sources:
+      - 2026-12-25b/M7.mp3
+    sha256: 7baffa87496231213185dc3267d7ed9aff0f4bc77b7447b8bac3829bacb00730
+    bytes: 23817
     max_bytes: 80000
     group: lazy

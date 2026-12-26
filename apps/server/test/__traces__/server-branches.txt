@@ -93,7 +93,7 @@ Alfa.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12
 Spravce.1 < quest_log {acceptedToday: 0, active: [], available: true, day: "2026-12-23", done: [], doneToday: [], resetInS: 57600}
 
 === Alfa.1 > branch_choose {answer: "stay"}
-cmd branches.choose 3 {answer: "stay"}
+cmd answers.choose 3 {answer: "stay"}
 
 === Alfa.1 > gm_command {answer: "stay", cmd: "answer", rank: 3}
 db moderation.staffStatusOf "<account of Alfa>" T+0.3s
@@ -102,11 +102,11 @@ log warn gm command refused
 Alfa.1 < gm_result {cmd: "answer", i18nKey: "ui.gm.result.forbidden", ok: false, reason: "forbidden"}
 
 --- step 4
-cmd refused branches.choose: unavailable
+cmd refused answers.choose: unavailable
 Alfa.1 < branch_rejected {action: "choose", i18nKey: "error.branch_unavailable", reason: "unavailable"}
 
 === Alfa.1 > branch_learn {rank: 2}
-cmd branches.learn 3 {rank: 2}
+cmd answers.learn 3 {rank: 2}
 
 === Spravce.1 > gm_command {answer: "stay", cmd: "answer", rank: 1}
 db moderation.staffStatusOf "<account of Spravce>" T+1.4s
@@ -116,7 +116,7 @@ db moderation.appendAudit -> {actorAccountId: "<account of Spravce>", actorLabel
 cmd branches.lend - {answer: "stay", entity: 4, rank: 1}
 
 --- step 15
-cmd refused branches.learn: unavailable
+cmd refused answers.learn: unavailable
 Alfa.1 < branch_rejected {action: "learn", i18nKey: "error.branch_unavailable", reason: "unavailable"}
 Spravce.1 < branch_state {answer: null, lent: {answer: "stay", by: "staff", rank: 1}, rank: 0}
 Spravce.1 < gm_result {cmd: "answer", i18nKey: "ui.gm.result.answer_lent", ok: true, params: {answer: "stay", rank: 1}}

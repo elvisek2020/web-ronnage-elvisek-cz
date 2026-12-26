@@ -102,6 +102,8 @@ export function attachGear(
     node.traverse((child) => {
       if (child instanceof Mesh) child.userData.role = 'gear';
     });
+    // The long side of what a hand holds is its Y: a seated figure lays it across its lap (`sit-pose.ts`).
+    node.userData.held = true;
     socket.add(node);
     if (mount.hang) hanging.add(node, mount.hang);
   }

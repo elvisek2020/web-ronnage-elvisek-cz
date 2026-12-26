@@ -174,7 +174,7 @@ rekvizita, buňka ani náhoda; zavře jen 2 × 2 buňky pod sloupem v obou plát
 | Smolná huť     | (474, 122) | Rákosná jih | (474, 594)  |
 
 Nová osada = nový řádek; odstupy od lidí, kamenů, bodů oživení, úkolů, cest, ukazatelů a lamp hlídá `totems.test.ts`, ten také ověří, že starý kraj je bez těch čtyř
-buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů a od R2.4 s otevřeným vrcholem Hlásky; vozy skladu z R2.3 si test otevře s nimi).
+buněk na totem bajtově stejný jako ve vydání 20261224.0700 (od R2.2 navíc s tábory Popelářů a od R2.4 s otevřeným vrcholem Hlásky; vozy skladu z R2.3 a starou lampu z R3 si test otevře s nimi).
 
 - **Bod**: pozice = střed modelu. Takto se zapisují stromy, kameny, keře, studna, rozpadlá věž a „čárové“ modely
   `wall`, `fence`, `gate` (`width_m` = délka, `depth_m` = tloušťka, svislé úseky `rotation_deg: 90`).
@@ -193,7 +193,7 @@ Rozměry kolizí, které generátor maluje (klient k nim velikost modelů přizp
 | `ruin_tower` (M4.3)                                    | kruh o poloměru 2,6 m (`RUIN_TOWER_BLOCK_RADIUS_M`)                                    |
 | `house`, `stall`, `bridge` (průchozí)                  | celý obdélník                                                                          |
 | `wall`, `fence`, `gate` (průchozí)                     | pás buněk pod modelem (zeď 1 m, plot 0,5 m)                                            |
-| `bush`, `signpost`, `lamp_post`                        | žádná (jen vizuál, tenký sloup)                                                        |
+| `bush`, `signpost`, `lamp_post`                        | žádná (jen vizuál, tenký sloup); jen stará lampa na Hlásce 2 × 2 buňky                 |
 | zboží a věci Kotvína (M6.3)                            | co kreslí klient od kolen po hlavu, tabulka `SOLID_FOOTPRINTS` (viz „Co vypadá pevně“) |
 | `waystone` (M6.2)                                      | kruh o poloměru 0,6 m; okolí 4 m průchozí (dlažba do 7,5 m)                            |
 | `fame_totem`                                           | 2 × 2 buňky (1 × 1 m), kamenná pata pod kolena přesahuje                               |
@@ -251,13 +251,15 @@ okraj olšin (`SCATTER_DENSE`, kmen od kmene asi 5,5 m, dvě mýtiny pro snovač
 | ohniště     | rekvizita `campfire` (746, 603), zavřené buňky do 0,8 m; vzhled mu dává klient (mísa má poloměr 1,1 m, proto zavřené místo menší být nemůže: postava by stála v ní), úkol v něm má předmět `hlaska_bowl` |
 | oblouk zpět | `ruin_arch` (746, 618,5) na jižní hraně, kudy je vidět Kotel, Velký oblouk a moře                                                                                                                        |
 | věž a zdi   | `fortress_tower` se posunula na (746, 586), dvě zdi k okraji; v seznamu rekvizit zůstaly na svých místech                                                                                                |
+| lampa (R3)  | `lamp_post` (733,5, 600,5), dva metry od lavičky: u ní začínají oba souboje zkoušky. Jediná lampa v zóně, která je zavřená (2 × 2 buňky), protože se u ní stojí                                          |
 | ostatní     | čtyři sloupy, dříví u věže, lavička nad jezerem, pět kamenů: vše na okraji, aby měly plochy strážce volnou zem                                                                                           |
 
 - Povrch a buňky se malují v `world.ts` před rozptylem, nové rekvizity se zapisují úplně na konec (za sklad tábora).
 - **Odkud se zaplavuje:** generátor zavírá, co nikdo nedosáhne (`blockPockets`). Začíná proto ze spawnu i z konců portálů (`FLOOD_STARTS` ve `flood-starts.ts`), shodu
   s obsahem hlídá `flood-starts.test.ts`. Kdo se ptá „dojde se tam pěšky?“, začíná dál jen ze spawnu.
 - Stádo pod útesem (tři krunýři, čtyři tuři) se posunulo z (782, 614) na (794, 629). Tvor se od domova toulá 6 m, a i tak zůstane 19 m od hrany, tedy dál, než mág shora dosáhne (18,5 m). Tam, kde žilo, vyrostl jeden strom.
-- `watch-top.test.ts` vrchol zase zavře, ten strom pokácí a dostane otisky R2.3: nic jiného se ve starém kraji nezměnilo.
+- `watch-top.test.ts` vrchol zase zavře, ten strom pokácí a dostane otisky R2.3: nic jiného se ve starém kraji nezměnilo. R3 přidalo jen lampu: s jejími čtyřmi buňkami otevřenými
+  vyjde otisk R2.4.
 
 ### Sklad v táboře U Hlásky (R2.3)
 
@@ -445,7 +447,7 @@ Specifikace: [M4.18 §3, §6](milestones/M4.18.md), konstanty `WORN_PATHS`, `RIV
 - **Vyhlídka nad úžlabinou:** pěšina od cesty (258, 324) k mohylce.
 - **Brody** s kamennou dlažbou a dvěma kameny na každém konci: Lipovka (245, 396) a (332, 431), Mlžná (345, 597) a (231, 662). Malují jen
   vodu a břeh, výšky ani koryto nemění.
-- **Kotel:** kolem tří bodů `cauldron_heart` nejsou do 3 m praskliny.
+- **Kotel:** kolem tří bodů `cauldron_heart` nejsou do 3 m praskliny. Horu kolem něj popisuje „Sopka kolem Popelného kotle“.
 - `place-walks.test.ts` hlídá, že na každé místo úkolu, objevu a vyhlídky dojde člověk s klávesami ze všech otevřených stran (výjimky
   jsou jmenovitě s důvodem), že řeka nemá otevřené břehy bez přechodu déle než 140 m (Bystřina v soutěsce ne) a že do 2,5 m od
   úkolových předmětů, lidí, kamenů a bodů oživení nic nepálí.
@@ -551,6 +553,18 @@ Specifikace: [M6.4](milestones/M6.4.md), rozhodnutí: [ADR 0080](adr/0080-hills-
 - **Přesun člověka** (M6.5): nejdřív obsah zóny, na pobřeží i `SOUTH_NPC_POINTS`, pak `pnpm map:generate` a pohled na rozdíl mapy. Smí ubýt jen to, co stálo na novém místě.
   Štít obchodu jde za obchodníkem (`south-dressing.ts`, „Shop signs“). Rozestup 8 m a chůzi k obchodníkům do 60 m hlídá `town-people.test.ts`.
 - Body lidí, úkolů, oblasti a kruhy zvířat jsou v `west-layout.ts` a `east-layout.ts` a musí se rovnat obsahu (`south-people.test.ts`).
+
+## Sopka kolem Popelného kotle
+
+`tools/map-gen/src/volcano.ts`, úplně poslední krok výšek starého kraje. Z kulaté stěny je rozlomený kužel: jeden vrchol vzadu (asi 70 m nade dnem), hřeben odtud na obě strany
+klesá k nízkým ramenům u Kotelní průrvy, ven padá v žebrech a kolem paty leží svah starého popela (až 13 m, do 112 m od středu), po kterém se dá jít.
+
+- **Nikdo se kvůli ní nepohnul.** Co je průchozí a z čeho je zem, se dál rozhoduje na zemi **před** sopkou (`HeightResult.walked`). Povrch, kolize i kraje jsou proto do posledního
+  pole stejné jako ve vydání 20261226.1700 (`north-frozen.test.ts`), změnily se jen výšky. Server výšky nezná, takže tvorové, boje, cesty ani uložená místa o sopce nevědí.
+- **Tvar za to musí něco dodržet** (`volcano.test.ts`): každý čtverec, na kterém se dá stát, zůstává mírný (do 0,45), silnice, průrva a dno mají staré výšky, na stěně není otevřené pole
+  a do 48 m od středu není vnitřní stěna vyšší než dřív, aby kamera na dně měla svoje místo.
+- **Větší už být nemůže** bez zavírání země: tvorové žijí od paty jen pár metrů (skupina u (926, 971) už od 64 m). Kdo by chtěl patu posunout, musí je nejdřív přestěhovat.
+- Výklenek lávového srdce (`VOLCANO.heart`) a jeho jezírko (`VOLCANO_LOOK.heart` v `@ronnage/shared`) patří k sobě.
 
 ## Pevné body, na které spoléhají testy
 

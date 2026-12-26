@@ -2,5 +2,8 @@
 # The loader merges this file with cs.yaml. Required keys: tools/content-build/src/voice-i18n-keys.ts. Gender-neutral.
 # Row of the volumes in Nastavení → Zvuk.
 ui.settings.voice: Hlasy
+# What people say when the character walks past (docs/modules/client-voice.md); the words are in cs.passing.yaml.
+ui.settings.passing: Hlášky lidí, když jdeš kolem
+ui.settings.passing_hint: Jednou za čas někdo prohodí větu. Slova uvidíš i v bublině nad hlavou.
 # Row of „O hře“.
 ui.about.authors.voices: 'Hlasy: umělé hlasy Eleven v4 přes OpenArt, žádný skutečný herec'

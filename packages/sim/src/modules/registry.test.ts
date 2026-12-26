@@ -44,7 +44,7 @@ describe('GAME_MODULES', () => {
     // M6.5 (ADR 0083): chest needs npc and inventory (right after npc by id).
     // R2.1 (ADR 0088): marks needs hazards (right after it by id), skills needs marks.
     // R2.4 (ADR 0090): encounters needs travel (right after it by id), quests needs encounters.
-    // R3 (ADR 0093): branches needs only presence (right after aoi by id), skills needs branches.
+    // R3 (ADR 0093): branches needs only presence (right after aoi by id), skills needs branches; answers needs quests (right before shop by id).
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -76,6 +76,7 @@ describe('GAME_MODULES', () => {
         'npc',
         'chest',
         'quests',
+        'answers',
         'shop',
       ]);
     }

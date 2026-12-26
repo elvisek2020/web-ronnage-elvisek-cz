@@ -1,6 +1,7 @@
 /** M4.20 (ADR 0082): every feature of the world. The order here means nothing (`after` decides). */
 import type { ClientFeature } from '../host/context';
 import { answersFeature } from './answers/feature';
+import { calmFeature } from './calm/feature';
 import { chestFeature } from './chest/feature';
 import { combatFeature } from './combat/feature';
 import { effectsFeature } from './effects/feature';
@@ -10,8 +11,10 @@ import { eventsFeature } from './events/feature';
 import { fameFeature } from './fame/feature';
 import { fightsFeature } from './fights/feature';
 import { hazardsFeature } from './hazards/feature';
+import { lampFeature } from './lamp/feature';
 import { lookFeature } from './look/feature';
 import { npcFeature } from './npc/feature';
+import { passingFeature } from './passing/feature';
 import { peopleFeature } from './people/feature';
 import { portalsFeature } from './portals/feature';
 import { skillsFeature } from './skills/feature';
@@ -23,6 +26,7 @@ import { walkersFeature } from './walkers/feature';
 
 export const CLIENT_FEATURES: readonly ClientFeature[] = [
   answersFeature,
+  calmFeature,
   chestFeature,
   combatFeature,
   effectsFeature,
@@ -32,8 +36,10 @@ export const CLIENT_FEATURES: readonly ClientFeature[] = [
   fameFeature,
   fightsFeature,
   hazardsFeature,
+  lampFeature,
   lookFeature,
   npcFeature,
+  passingFeature,
   peopleFeature,
   portalsFeature,
   skillsFeature,

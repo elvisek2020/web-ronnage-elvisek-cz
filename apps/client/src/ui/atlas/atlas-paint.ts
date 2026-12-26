@@ -8,11 +8,12 @@
  * with ripple lines and an ink shore line → elevation tint → hill shading (light from the north
  * west, exaggerated relief) → watercolour edge pooling where ground types meet → contour lines
  * every 5 m (index lines every 25 m) → tree crowns (forest ground densely, the regions' scatter
- * grounds by their scatter density) with cast shadows → ember veins → watercolour blotches, paper
+ * grounds by their scatter density) with cast shadows → the volcano (`volcano-paint.ts`) → ember veins → watercolour blotches, paper
  * grain and a paper glaze. Structures and the old valley's tree props are vector ops on top
  * (`atlas-props.ts`); labels, waystones, the fog and markers are live overlays (`atlas.ts`).
  */
 import { PARCHMENT, closedLandOf } from './atlas-closed';
+import { volcanoPaintOf, type Pixel } from './volcano-paint';
 import {
   BIOMES,
   GROUND_TYPES,
@@ -68,8 +69,8 @@ const LIGHT = (() => {
 const CROWN_CELL_M = 3;
 const CROWN_SHADOW_M = 0.7;
 /** Shore smoothing: blur radius of the signed shore distance (cells) and the band it applies in (m). */
-const SHORE_BLUR_CELLS = 2;
-const SHORE_BAND_M = 3.5;
+export const SHORE_BLUR_CELLS = 2;
+export const SHORE_BAND_M = 3.5;
 /** Amplitude (m) of the noise warp of ground lookups (organic edges). */
 const EDGE_WARP_M = 1.4;
 
@@ -115,14 +116,14 @@ export function atlasPxPerM(
 
 // --- small numeric helpers (integer hashing only, deterministic) ------------------------------
 
-function hash2(x: number, z: number, salt: number): number {
+export function hash2(x: number, z: number, salt: number): number {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x165667b1) ^ Math.imul(salt, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return ((h ^ (h >>> 16)) >>> 0) / 4_294_967_296;
 }
 
-function valueNoise(x: number, z: number, salt: number): number {
+export function valueNoise(x: number, z: number, salt: number): number {
   const ix = Math.floor(x);
   const iz = Math.floor(z);
   const fx = x - ix;
@@ -217,7 +218,7 @@ export function boxBlur(field: Float32Array, cols: number, rows: number, radius:
 }
 
 /** Bilinear sample of a per-cell field at (x, z) metres (values sit at cell centres). */
-function sampleField(
+export function sampleField(
   field: Float32Array,
   cols: number,
   rows: number,
@@ -238,6 +239,78 @@ function sampleField(
   const c = field[j1 * cols + i0] as number;
   const d = field[j1 * cols + i1] as number;
   return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+}
+
+/**
+ * Colour of water `dist` m from the shore on ground of the pigment (r, g, b), before the paper: shallow turquoise to
+ * deep blue, ripple lines along the shore, ink at the edge. The sea beyond the zone is painted by it too
+ * (`atlas-sea.ts`), so the two are one water.
+ */
+export function waterPigment(
+  out: Float32Array,
+  dist: number,
+  r: number,
+  g: number,
+  b: number,
+): void {
+  const t = clamp01(dist / WATER_DEEP_AT_M);
+  const deep = t * t * (3 - 2 * t);
+  // The biome's own water pigment (marsh, alder) tints it a little.
+  out[0] = (WATER_SHALLOW[0] + (WATER_DEEP[0] - WATER_SHALLOW[0]) * deep) * 0.75 + r * 0.25;
+  out[1] = (WATER_SHALLOW[1] + (WATER_DEEP[1] - WATER_SHALLOW[1]) * deep) * 0.75 + g * 0.25;
+  out[2] = (WATER_SHALLOW[2] + (WATER_DEEP[2] - WATER_SHALLOW[2]) * deep) * 0.75 + b * 0.25;
+  const wash = (color: readonly [number, number, number], a: number) => {
+    for (let i = 0; i < 3; i++) {
+      out[i] = (out[i] as number) + ((color[i] as number) - (out[i] as number)) * a;
+    }
+  };
+  // Ripple lines parallel to the shore, fading out towards open water.
+  if (dist < 10) {
+    for (const [line, alpha] of RIPPLES) {
+      const w = 1 - Math.abs(dist - line) / (0.32 + line * 0.03);
+      if (w > 0) wash(WATER_LINE, w * alpha);
+    }
+  }
+  // Shore ink right at the edge.
+  if (dist < 0.7) wash(INK, (1 - dist / 0.7) * 0.45);
+}
+
+const RIPPLES = [
+  [1.6, 0.55],
+  [4.2, 0.32],
+  [8.5, 0.18],
+] as const;
+
+/** Salts of the blotches (56 m and 14 m) and of the grain. */
+export const BLOTCH_SALTS = [41, 42] as const;
+export const GRAIN_SALT = 43;
+export const BLOTCH_CELLS_M = [56, 14] as const;
+
+/** Large soft blotches and finer bleed of the watercolour. */
+function blotchAt(x: number, z: number): number {
+  const [wide, fine] = BLOTCH_CELLS_M;
+  return (
+    (valueNoise(x / wide, z / wide, BLOTCH_SALTS[0]) - 0.5) * 0.16 +
+    (valueNoise(x / fine, z / fine, BLOTCH_SALTS[1]) - 0.5) * 0.08
+  );
+}
+
+/** Writes one opaque pixel: the colour under blotches, paper grain (0–1) and the glaze of the paper. */
+export function paperWash(
+  data: Uint8ClampedArray,
+  at: number,
+  r: number,
+  g: number,
+  b: number,
+  blotch: number,
+  grain: number,
+): void {
+  const glaze = 0.1;
+  const grit = (grain - 0.5) * 7;
+  data[at] = r * (1 + blotch) * (1 - glaze) + PAPER[0] * glaze + grit;
+  data[at + 1] = g * (1 + blotch) * (1 - glaze) + PAPER[1] * glaze + grit;
+  data[at + 2] = b * (1 + blotch * 0.8) * (1 - glaze) + PAPER[2] * glaze + grit;
+  data[at + 3] = 255;
 }
 
 /** Edge-pooling groups: neighbouring cells of different groups darken their shared edge. */
@@ -495,6 +568,7 @@ export function createAtlasPainter(
    * inside 0/1, light −1…1 (lit NW side positive), shadow 0/1 (inside a cast shadow), biome.
    */
   const crown = new Float32Array(4);
+  const water = new Float32Array(3);
   const crownCols = Math.ceil(width / k / CROWN_CELL_M) + 4;
   const crownRows = Math.ceil(height / k / CROWN_CELL_M) + 4;
   const crownShare = new Float32Array(crownCols * crownRows).fill(Number.NaN);
@@ -547,10 +621,22 @@ export function createAtlasPainter(
 
   /** M6.3: closed mountain slices take the parchment of the map border. */
   const closedAt = prepared ? closedLandOf(scene) : null;
+  const volcano = prepared
+    ? volcanoPaintOf(
+        scene,
+        (x, z) => {
+          const at = groundAt(prepared as Prepared, x, z);
+          return at === G.ash || at === G.ember;
+        },
+        valueNoise,
+      )
+    : null;
+  const own: Pixel = [0, 0, 0];
 
   const paintRow = (p: Prepared, py: number) => {
     const z = (py + 0.5) / k;
     const hasHeight = p.height !== null;
+    const burnt = volcano?.touches(z) ? volcano : null;
     for (let px = 0; px < width; px++) {
       const x = (px + 0.5) / k;
       // Organic edges: the ground is looked up through a small noise warp (± ~0.6 cell), so
@@ -594,36 +680,8 @@ export function createAtlasPainter(
         const dist = nearShore
           ? Math.max(0, signed)
           : sampleField(p.waterDist, p.cols, p.rows, p.cellM, x, z);
-        const t = clamp01(dist / WATER_DEEP_AT_M);
-        const deep = t * t * (3 - 2 * t);
-        const wr = WATER_SHALLOW[0] + (WATER_DEEP[0] - WATER_SHALLOW[0]) * deep;
-        const wg = WATER_SHALLOW[1] + (WATER_DEEP[1] - WATER_SHALLOW[1]) * deep;
-        const wb = WATER_SHALLOW[2] + (WATER_DEEP[2] - WATER_SHALLOW[2]) * deep;
-        // The biome's own water pigment (marsh, alder) tints it a little.
-        r = wr * 0.75 + r * 0.25;
-        gg = wg * 0.75 + gg * 0.25;
-        bb = wb * 0.75 + bb * 0.25;
-        // Ripple lines parallel to the shore, fading out towards open water.
-        for (const [line, alpha] of [
-          [1.6, 0.55],
-          [4.2, 0.32],
-          [8.5, 0.18],
-        ] as const) {
-          const w = 1 - Math.abs(dist - line) / (0.32 + line * 0.03);
-          if (w > 0) {
-            const a = w * alpha;
-            r += (WATER_LINE[0] - r) * a;
-            gg += (WATER_LINE[1] - gg) * a;
-            bb += (WATER_LINE[2] - bb) * a;
-          }
-        }
-        // Shore ink right at the edge.
-        if (dist < 0.7) {
-          const a = (1 - dist / 0.7) * 0.45;
-          r += (INK[0] - r) * a;
-          gg += (INK[1] - gg) * a;
-          bb += (INK[2] - bb) * a;
-        }
+        waterPigment(water, dist, r, gg, bb);
+        [r, gg, bb] = [water[0] as number, water[1] as number, water[2] as number];
       } else {
         // Ink line and damp darkening on the land side of the shore.
         const shore = nearShore
@@ -642,15 +700,16 @@ export function createAtlasPainter(
           gg += (192 - gg) * a;
           bb += (182 - bb) * a;
         }
+        let light = 1;
         if (p.shade && p.height) {
-          const shade = sampleField(
+          const shade = (light = sampleField(
             p.shade,
             p.height.cols,
             p.height.rows,
             p.height.spacing,
             x + p.height.spacing / 2,
             z + p.height.spacing / 2,
-          );
+          ));
           r *= shade;
           gg *= shade;
           bb *= shade * (shade < 1 ? 1.04 : 1); // cool shadows
@@ -660,6 +719,13 @@ export function createAtlasPainter(
           r *= 1 - a;
           gg *= 1 - a;
           bb *= 1 - a;
+        }
+        if (burnt) {
+          own[0] = r;
+          own[1] = gg;
+          own[2] = bb;
+          burnt.ground(own, x, z, h, light);
+          [r, gg, bb] = own;
         }
         if (g === G.ember) {
           const v = valueNoise(x / 2.5, z / 2.5, 31) + valueNoise(x / 9, z / 9, 32) * 0.5;
@@ -737,21 +803,17 @@ export function createAtlasPainter(
         }
       }
 
-      // Watercolour: large soft blotches, finer bleed, paper grain and a paper glaze.
-      const blotch =
-        (valueNoise(x / 56, z / 56, 41) - 0.5) * 0.16 +
-        (valueNoise(x / 14, z / 14, 42) - 0.5) * 0.08;
-      const grain = (hash2(px, py, 43) - 0.5) * 7;
-      const glaze = 0.1;
-      r = r * (1 + blotch) * (1 - glaze) + PAPER[0] * glaze + grain;
-      gg = gg * (1 + blotch) * (1 - glaze) + PAPER[1] * glaze + grain;
-      bb = bb * (1 + blotch * 0.8) * (1 - glaze) + PAPER[2] * glaze + grain;
+      if (burnt) {
+        own[0] = r;
+        own[1] = gg;
+        own[2] = bb;
+        burnt.plume(own, x, z);
+        [r, gg, bb] = own;
+      }
 
+      // Watercolour: large soft blotches, finer bleed, paper grain and a paper glaze.
       const o = (py * width + px) * 4;
-      data[o] = r;
-      data[o + 1] = gg;
-      data[o + 2] = bb;
-      data[o + 3] = 255;
+      paperWash(data, o, r, gg, bb, blotchAt(x, z), hash2(px, py, GRAIN_SALT));
     }
     const swapH = prevHeights;
     prevHeights = curHeights;

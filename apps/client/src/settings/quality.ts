@@ -62,6 +62,9 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       weatherEffects: false,
       nightLightPool: 0,
       maxFps: null,
+      calmAfterS: 3,
+      calmFps: 30,
+      coveredFps: 30,
     }),
     medium: Object.freeze({
       // M6.2 round 1: pixel ratio 1 (FXAA smooths the edges; the dynamic resolution of the
@@ -111,6 +114,9 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       weatherEffects: true,
       nightLightPool: 4,
       maxFps: null,
+      calmAfterS: 3,
+      calmFps: 30,
+      coveredFps: 30,
     }),
     high: Object.freeze({ ...DEFAULT_RENDER_QUALITY }),
   });
@@ -130,6 +136,8 @@ export function qualityProfile(preset: QualityPreset): RenderQuality {
 
 /** „Šetřit baterii“: pictures a second. Half of what the screen shows: the steps are even, and half of the work is gone. */
 export const SAVING_FPS = 30;
+/** … and while nothing happens. */
+export const SAVING_CALM_FPS = 15;
 
 /**
  * What the renderer gets from the settings. „Šetřit baterii“ draws half as often, never finer than one point of the page (a tablet
@@ -145,6 +153,7 @@ export function renderQualityOf({
   return {
     ...profile,
     maxFps: SAVING_FPS,
+    calmFps: SAVING_CALM_FPS,
     pixelRatioCap: Math.min(profile.pixelRatioCap, 1),
     cloudShadows: false,
   };

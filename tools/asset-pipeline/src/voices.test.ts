@@ -48,6 +48,11 @@ const APPROVED = 'fd1981d7c844741d5de71d1cbbfdbab5a3dca8aba005dcbc9106024cbb3cc7
 const CHAPTER_7 = '6136254fa36ae56e0a5116e42b0fc1676a1b39f44dae5b4a9fde1006c59efc48';
 /** R2.4: what the guardian says and how people greet once he was let go, cuts of the same page. */
 const LAST_EMBER = 'ce277313da884298ce42c03f78120409a30c1a55d1fcf3fd1b03494733642c65';
+/**
+ * What 56 people say to somebody who walks past (`pass1`), cuts of the same approved page (there `again2`); in the game since the limit of the
+ * voices is 10 MB.
+ */
+const PASSING = '438807930912d3cf818b3ec7bf6e77b084df5f040221d0314aca776f96a99f83';
 /** The sound alone (`mdat`) of the 162 clips of `APPROVED` and `CHAPTER_7`, taken before anything was cut out of the files. */
 const HEARD = 'cad878c39c6ff4fd2128788141dd18cc320f1749a990be1968fef56a68d2c116';
 const RATE = 8000;
@@ -221,7 +226,18 @@ describe('assets:voices', () => {
       'asset.voice_ash_raider_f_call1',
       'asset.voice_ash_master_flee',
     ]);
-    for (const of of ['carter_kveta.a_road', 'carter_kveta.beginner', 'ash_master.call9', 'road']) {
+    // What somebody says in passing.
+    await writeScript([first!, { ...again, of: 'smith_radim.pass1' }]);
+    expect(Object.keys(voiceRecipes(await loadVoiceScript(paths.recipesDir)))).toContain(
+      'asset.voice_smith_radim_pass1',
+    );
+    for (const of of [
+      'smith_radim.again2',
+      'carter_kveta.a_road',
+      'carter_kveta.beginner',
+      'ash_master.call9',
+      'road',
+    ]) {
       await writeScript([first!, { ...again, of }]);
       await expect(loadVoiceScript(paths.recipesDir), of).rejects.toThrow();
     }
@@ -372,13 +388,15 @@ describe('the shipped greetings', () => {
     expect(await misplacedWords(await loadVoiceScript(RECIPES_DIR))).toEqual([]);
   });
 
-  it('are 159 clips of 58 people and fifteen shouts, never in the first entry, for non-commercial use only', async () => {
+  it('are 159 greetings of 58 people, what 56 of them say in passing and fifteen shouts, never in the first entry, for non-commercial use only', async () => {
     const { recipes, packs } = await loadRecipes(RECIPES_DIR);
     const manifest = AssetManifestSchema.parse(parse(await readFile(MANIFEST_FILE, 'utf8')));
     const clips = Object.entries(manifest.files).filter(([, { pack }]) => pack === VOICES_PACK);
     const shouts = clips.filter(([id]) => /^asset\.voice_(?:ash|ember)_/.test(id));
     expect(shouts).toHaveLength(15);
-    const greetings = clips.filter((clip) => !shouts.includes(clip));
+    const passing = clips.filter(([id]) => /_pass\d$/.test(id));
+    expect(passing).toHaveLength(56);
+    const greetings = clips.filter((clip) => !shouts.includes(clip) && !passing.includes(clip));
     expect(greetings).toHaveLength(159);
     const people = greetings.map(([id]) =>
       id.replace(/_(?:first|again|after|road|quest|ember)$/, ''),
@@ -443,7 +461,9 @@ describe('the shipped greetings', () => {
     const all = await shipped();
     const why =
       'a clip changed: `pnpm assets:voices --check` says which; a new recording: let the owner hear it, then write its hash here';
-    const before = all.filter((clip) => !isLast(clip));
+    const inPassing = ({ of }: { of: string }) => /\.pass\d$/.test(of);
+    expect(hashOf(all.filter(inPassing)), why).toBe(PASSING);
+    const before = all.filter((clip) => !isLast(clip) && !inPassing(clip));
     expect(hashOf(before.filter((clip) => !isNew(clip))), why).toBe(APPROVED);
     expect(hashOf(before.filter(isNew)), why).toBe(CHAPTER_7);
     expect(hashOf(all.filter(isLast)), why).toBe(LAST_EMBER);

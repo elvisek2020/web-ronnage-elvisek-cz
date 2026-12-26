@@ -419,7 +419,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-24, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge-NC („Own work of the RonnAge project for non-commercial use only, all rights reserved“), důkaz: `content/licenses/ronnage-voices.txt`
 - Soubory:
-  - `audio/voices/` (počet souborů: 174)
+  - `audio/voices/` (počet souborů: 230)
 
 ### Malované ikony předmětů a dovedností – RonnAge
 

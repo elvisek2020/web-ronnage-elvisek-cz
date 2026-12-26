@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { I18nKey, NonNegative, NonNegativeInt, Positive, PositiveInt, Probability } from './common';
+import { NPC_ROLES } from './npcs';
 
 export const VoiceRulesSchema = z.strictObject({
   /** The same person says nothing again within this time (s). */
@@ -40,10 +41,46 @@ export const VoiceCallRulesSchema = z.strictObject({
 });
 export type VoiceCallRules = z.output<typeof VoiceCallRulesSchema>;
 
+/** When a person says something to somebody who walks past (`npc_text.<name>.pass…`). The client alone decides, nothing goes over the wire. */
+export const VoicePassingRulesSchema = z
+  .strictObject({
+    /** The character comes this near (m) … */
+    radius_m: Positive,
+    /** The same for people of some roles: the watch stands beside a road and calls to whoever runs along its middle. */
+    radius_of: z.partialRecord(z.enum(NPC_ROLES), Positive).optional(),
+    /** … and has to have been this far away before the same person looks up again (m). */
+    again_m: Positive,
+    /** Chance that somebody says anything, once per time the character comes by. */
+    chance: Probability,
+    /** The same for people of some roles (`NpcSchema.role`): the watch at a gate speaks nearly always. */
+    chance_of: z.partialRecord(z.enum(NPC_ROLES), Probability).optional(),
+    /** After one nobody else begins for this long (s). */
+    gap_s: NonNegative,
+    /** The same person again only after this time (s) … */
+    person_s: NonNegative,
+    /** … and with the same words only after this one, however often the character walks by (s). */
+    words_s: NonNegative,
+    /** So long after a fight, a talk or an alarm nobody jokes (s). */
+    calm_s: NonNegative,
+    /** How long the words stand over the head (s). */
+    show_s: Positive,
+  })
+  .refine(
+    ({ again_m, radius_m, radius_of = {} }) =>
+      again_m > Math.max(radius_m, ...Object.values(radius_of)),
+    {
+      error: 'must be more than radius_m and every radius_of',
+      path: ['again_m'],
+    },
+  );
+export type VoicePassingRules = z.output<typeof VoicePassingRulesSchema>;
+
 export const VoicesContentSchema = z.strictObject({
   rules: VoiceRulesSchema,
   /** R2.2: absent = creatures say nothing. */
   calls: VoiceCallRulesSchema.optional(),
+  /** Absent = nobody says anything to somebody who walks past. */
+  passing: VoicePassingRulesSchema.optional(),
   /** Text key → the spoken words. */
   lines: z.record(I18nKey, z.string().min(1).max(160)),
 });

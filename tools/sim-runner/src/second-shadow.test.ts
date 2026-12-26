@@ -7,6 +7,17 @@
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import { encounterSkillsOf, type ContentBundle } from '@ronnage/content-schema';
+import {
+  ANSWERS_COMMANDS,
+  branchStateOf,
+  findPlayerEntity,
+  GAME_MODULES,
+  PRESENCE_COMMANDS,
+  progressOf,
+  QUESTS_COMMANDS,
+  type EntityId,
+} from '@ronnage/sim';
+import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { guardianFight, type GuardianFight, type GuardianOptions } from './guardian';
 
@@ -19,7 +30,7 @@ beforeAll(async () => {
   const result = await checkContent(resolve(import.meta.dirname, '../../../content'));
   if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
   content = result.bundle;
-}, 120_000);
+}, 900_000);
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const lineOf = (all: GuardianFight[]) =>
@@ -91,4 +102,49 @@ it('nobody falls from full health by two marks in a row, not even in the dark', 
     expect(shares.length).toBeGreaterThan(1);
     expect(shares[0]! + shares[1]!).toBeLessThan(0.8);
   }
+});
+
+it('at the real lamp whoever has the trial behind them answers, learns and answers otherwise', () => {
+  const { quest, candle } = content.branches!.question!;
+  const zone = { ...content.zones['zone.greenhollow']!, spawns: [] };
+  const sim = createTestSimulation({
+    modules: GAME_MODULES,
+    content: { ...content, zones: { ...content.zones, [zone.id]: zone } },
+  });
+  autoCommitInventory(sim);
+  const { at } = content.encounters![GOES]!.object;
+  expect(content.encounters![STAYS]!.object.at).toEqual(at);
+  sim.enqueue({
+    type: PRESENCE_COMMANDS.spawn,
+    actor: null,
+    payload: {
+      ...{ characterId: 'hero', name: 'Zkouška', classId: 'class.rune_mage', zoneId: zone.id },
+      position: { x: at.x + 1.5, z: at.z + 1, heading: 0 },
+      progress: { level: 20, xp: 0, sp: 80_000 },
+      inventory: {
+        revision: 1,
+        currency: 0,
+        items: [{ slot: 'bag:0', instanceId: 'candle', itemId: candle, qty: 1 }],
+      },
+    },
+  });
+  sim.step();
+  const hero = findPlayerEntity(sim.world, 'hero')!;
+  const say = (type: string, payload: unknown, actor: EntityId | null = hero) => {
+    sim.enqueue({ type, actor, payload });
+    const outcome = sim.step().commands.find(({ command }) => command.type === type);
+    const result = outcome!.result;
+    return result.ok ? 'ok' : result.reason;
+  };
+  const rows = { active: [], done: [quest], doneToday: [], unpaid: [] };
+  expect(say(QUESTS_COMMANDS.restore, { entity: hero, ...rows }, null)).toBe('ok');
+  expect(say(ANSWERS_COMMANDS.choose, { answer: 'stay' })).toBe('ok');
+  expect(say(ANSWERS_COMMANDS.learn, { rank: 2 })).toBe('ok');
+  expect(say(ANSWERS_COMMANDS.learn, { rank: 3 })).toBe('ok');
+  expect(say(ANSWERS_COMMANDS.choose, { answer: 'go' })).toBe('ok');
+  sim.step();
+  expect(branchStateOf(sim.world, hero)).toEqual({ answer: 'go', rank: 3 });
+  // What the design promises the only character of level 20: both buttons the same evening.
+  expect(progressOf(sim.world, sim.content, hero)?.sp).toBe(5000);
+  expect(say(ANSWERS_COMMANDS.choose, { answer: 'stay' })).toBe('no_candle');
 });

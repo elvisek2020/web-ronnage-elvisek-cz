@@ -7,6 +7,7 @@
  *
  * FINAL CONTRACT (designer). Add members only.
  */
+import type { WorldBox } from './atlas-sea-draw';
 import type { ConBandRules, WorldGuideZone, ZoneScene } from '@ronnage/content-schema';
 import type { QuestNpcMark } from '@ronnage/shared';
 import type { Translate } from '../../i18n';
@@ -133,6 +134,11 @@ export interface WorldAtlas {
    * of `size` px per side covering the whole zone; the minimap crops it.
    */
   baseCanvas(): HTMLCanvasElement;
+  /**
+   * The sea beyond the edge of the zone, under the same rules as the painting: `ctx` stands in metres of the world,
+   * `box` = what is seen, `pxPerM` = pixels of the canvas per metre. Nothing without a sea or before `painted`.
+   */
+  readonly drawBeyond: (ctx: CanvasRenderingContext2D, box: WorldBox, pxPerM: number) => void;
   dispose(): void;
   // --- added members (W5) -----------------------------------------------------------------
   /** Resolves once the base map is fully painted (sliced painting; photo mode waits for it). */

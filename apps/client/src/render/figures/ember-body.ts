@@ -17,6 +17,8 @@ export interface EmberUniforms {
   readonly uEmberTime: { value: number };
   readonly uEmberVein: { value: Color };
   readonly uEmberHem: { value: Color };
+  /** R3: 1 = no fire but a shadow: dark all over, `uEmberVein` only along its outline. */
+  readonly uEmberShade: { value: number };
 }
 
 export const emberUniforms = (): EmberUniforms => ({
@@ -28,6 +30,7 @@ export const emberUniforms = (): EmberUniforms => ({
   uEmberTime: { value: 0 },
   uEmberVein: { value: new Color() },
   uEmberHem: { value: new Color() },
+  uEmberShade: { value: 0 },
 });
 
 const COMMON = '#include <common>';
@@ -69,6 +72,7 @@ uniform float uEmberHeat;
 uniform float uEmberTime;
 uniform vec3 uEmberVein;
 uniform vec3 uEmberHem;
+uniform float uEmberShade;
 float emberHash( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1130, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 float emberNoise( vec3 p ) {
   vec3 i = floor( p );
@@ -98,11 +102,17 @@ float emberNoise( vec3 p ) {
   float emberBreath = 0.62 + 0.38 * sin( uEmberTime * ( 1.6 + uEmberHeat * 2.4 ) - emberUp * 5.0 );
   // He burns from inside: the glow is where the body is, not at its outline.
   float emberIn = 0.35 + 0.65 * clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 );
-  totalEmissiveRadiance += uEmberVein * emberVein * emberBreath * emberIn * ( 0.85 + 0.95 * uEmberHeat );
-  totalEmissiveRadiance += uEmberVein * 0.05 * uEmberHeat * emberBreath;
+  float emberFire = 1.0 - uEmberShade;
+  totalEmissiveRadiance += uEmberVein * emberVein * emberBreath * emberIn * ( 0.85 + 0.95 * uEmberHeat ) * emberFire;
+  totalEmissiveRadiance += uEmberVein * 0.05 * uEmberHeat * emberBreath * emberFire;
   // White only at the very edge, then the colour of the embers.
   totalEmissiveRadiance += mix( uEmberVein, uEmberHem, emberHem * emberHem ) * emberHem * 1.15;
   diffuseColor.rgb *= 1.0 - 0.75 * min( emberHem, 1.0 );
+  if ( uEmberShade > 0.5 ) {
+    float emberRim = pow( 1.0 - clamp( dot( normalize( vViewPosition ), normal ), 0.0, 1.0 ), 2.4 );
+    diffuseColor.rgb = vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ) * vec3( 0.035, 0.05, 0.06 );
+    totalEmissiveRadiance += uEmberVein * emberRim * ( 0.55 + 0.25 * emberBreath );
+  }
 }`,
       ),
   };

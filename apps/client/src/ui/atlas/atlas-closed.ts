@@ -128,7 +128,13 @@ export function closedLandOf(scene: ZoneScene): ((x: number, z: number) => numbe
 
 /** How high the outer sea climbs beside the bay (m) and over which way from its shore. */
 const OUTER_SEA_RISE_M = 78;
-const OUTER_SEA_RUN_M = 300;
+/** … and where the water of the sheet reaches far north itself (a sea of its own at the edge), this much on top. */
+const OUTER_SEA_MORE_M = 52;
+export const OUTER_SEA_RUN_M = 300;
+/** The climb ends a little before, so what the shore does to the water (`atlas-sea.ts`) repeats itself too (m). */
+const OUTER_SEA_CLIMB_M = 256;
+/** From there on the coast repeats itself after this way (m), so one painted piece reaches to every frame. */
+export const SEA_PERIOD_M = 448;
 
 /**
  * M6.3: the coast beside the sheet: the sea does not end with the bay, it goes on round the capes to the frame
@@ -137,9 +143,11 @@ const OUTER_SEA_RUN_M = 300;
  */
 export function outerCoast(d: number, side: -1 | 1, shore = 0): number {
   if (d <= 0) return shore;
-  const t = Math.min(d / OUTER_SEA_RUN_M, 1);
-  const rise = shore + Math.max(0, OUTER_SEA_RISE_M - shore) * t * t * (3 - 2 * t);
-  const wobble = 7 * Math.sin(d * 0.043 + side) + 4 * Math.sin(d * 0.107 + 2 * side);
+  const t = Math.min(d / OUTER_SEA_CLIMB_M, 1);
+  const more = Math.max(OUTER_SEA_RISE_M - shore, OUTER_SEA_MORE_M);
+  const rise = shore + more * t * t * (3 - 2 * t);
+  const wave = (d * Math.PI * 2) / SEA_PERIOD_M;
+  const wobble = 7 * Math.sin(wave * 3 + side) + 4 * Math.sin(wave * 8 + 2 * side);
   return Math.max(0, rise + wobble * Math.min(1, d / 60));
 }
 

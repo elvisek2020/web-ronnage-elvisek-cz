@@ -614,9 +614,9 @@ M9b:
     - of: salter_vilem.road
       words: 'Stojím. Nohy se diví, už na to nejsou zvyklé.'
       cut: [14260, 17620]
-# R2.2: the third run of 25 December (`2026-12-25b`, cuts of its listening page), only the pieces that are played already:
-# the two people of chapter 7 and the shouts of the Popeláři. The same recordings also hold what people say after the
-# chapter (R2.4) and another greeting of everybody (`again2`); they are cut when somebody can say them (docs/milestones/R2.md §11.4).
+# R2.2: the third run of 25 December (`2026-12-25b`, cuts of its listening page): the two people of chapter 7, the shouts of the
+# Popeláři, what people say after the chapter (`ember`, R2.4) and, since the end of December, what they say when somebody walks past
+# (`pass1`; the listening page calls these 56 lines `again2`).
 W1c:
   voice: Jessica
   file: 2026-12-25b/W1.mp3
@@ -636,6 +636,22 @@ W1c:
       tone: 'moved, smiling'
       words: 'Dneska mi došlo, jak se jmenovala naše kočka.'
       cut: [9270, 11810]
+    - of: herbalist_vesna.pass1
+      tone: 'playful'
+      words: 'Heřmánek se ptal, kde jsi.'
+      cut: [11940, 13680]
+    - of: trader_nela.pass1
+      tone: 'brisk, cheerful'
+      words: 'Podrážky vypadají unaveně. Moje ne.'
+      cut: [13890, 16240]
+    - of: trader_zora.pass1
+      tone: 'amused'
+      words: 'Racek mi sedí na síti. Má ji za houpačku.'
+      cut: [16420, 19280]
+    - of: guard_milada.pass1
+      tone: 'bright, modest'
+      words: 'Dneska proplulo zelí. Někomu chybí.'
+      cut: [19480, 22090]
 W8c:
   voice: Laura
   file: 2026-12-25b/W8.mp3
@@ -655,6 +671,26 @@ W8c:
       tone: 'relieved'
       words: 'V noci je tma. Normální, obyčejná tma. Paráda.'
       cut: [8960, 12680]
+    - of: alchemist_stela.pass1
+      tone: 'curious'
+      words: 'Modré už nebublá. To je ještě horší.'
+      cut: [100, 3100]
+    - of: shepherd_zdena.pass1
+      tone: 'ironic'
+      words: 'Ovce pořád žádné. Zato klid.'
+      cut: [3360, 5910]
+    - of: soldier_bela.pass1
+      tone: 'brisk'
+      words: 'Dneska tři jiskry a ani jedna díra.'
+      cut: [6170, 8720]
+    - of: carter_kveta.pass1
+      tone: 'amused'
+      words: 'Fíka dneska nemluví. Urazila se.'
+      cut: [12920, 15370]
+    - of: gatherer_tonka.pass1
+      tone: 'excited'
+      words: 'Našla jsem botu. Levou. Nemáš pravou?'
+      cut: [15600, 18430]
 M1c:
   voice: Harry
   file: 2026-12-25b/M1.mp3
@@ -673,6 +709,18 @@ M1c:
       tone: 'shouting, defeated'
       words: 'Popel si vás pamatuje!'
       cut: [15400, 17040]
+    - of: smith_radim.pass1
+      tone: 'hearty'
+      words: 'Kladivo zvoní, soused nadává. Všechno v pořádku.'
+      cut: [20, 3910]
+    - of: smith_krystof.pass1
+      tone: 'rough, joking'
+      words: 'Kotvu dneska nikdo neuzvedl. Ptám se každého.'
+      cut: [4180, 7430]
+    - of: smith_havel.pass1
+      tone: 'military'
+      words: 'Inventura. Nic nechybí. To je podezřelé.'
+      cut: [7750, 11080]
 M2c:
   voice: Bill
   file: 2026-12-25b/M2.mp3
@@ -692,6 +740,22 @@ M2c:
       tone: 'quiet, relieved'
       words: 'Slyším, jak to nahoře zhaslo. Potichu.'
       cut: [11690, 14400]
+    - of: reeve_matej.pass1
+      tone: 'warm'
+      words: 'Runy svítí, lidé spí. Já taky, skoro.'
+      cut: [14850, 18740]
+    - of: elder_ambroz.pass1
+      tone: 'old, calm'
+      words: 'Vítr se otočil. Kolena to věděla dřív.'
+      cut: [19140, 22550]
+    - of: keeper_prokop.pass1
+      tone: 'calm, dry'
+      words: 'Sklo je čisté. Až moc, narazil do něj racek.'
+      cut: [22940, 26510]
+    - of: guard_kvido.pass1
+      tone: 'slow, content'
+      words: 'Vůz tam, vůz zpátky. Já zůstávám.'
+      cut: [26830, 30710]
 M9c:
   voice: Charlie
   file: 2026-12-25b/M9.mp3
@@ -707,6 +771,18 @@ M9c:
       tone: 'shouting, frightened'
       words: 'Do kouře! Rychle!'
       cut: [11540, 13100]
+    - of: farmer_vojta.pass1
+      tone: 'calm, content'
+      words: 'Zelí neuplavalo. Kontroloval jsem.'
+      cut: [80, 2550]
+    - of: armourer_ctibor.pass1
+      tone: 'shouting over the wind'
+      words: 'Vítr mi odnesl klobouk. Už třetí.'
+      cut: [2790, 5530]
+    - of: salter_vilem.pass1
+      tone: 'grumbling with pleasure'
+      words: 'Pytel váží dneska víc. Nebo já míň.'
+      cut: [5740, 8580]
 # R2.4: what the guardian of Černá Hláska says. The same recordings, cuts of the approved listening page.
 M5c:
   voice: Brian
@@ -729,6 +805,14 @@ M5c:
       tone: 'deep, exhausted, sad'
       words: 'Už neunesu dříví.'
       cut: [15080, 16580]
+    - of: captain_rostislav.pass1
+      tone: 'tired, dry'
+      words: 'Pořád pět mužů. Ráno jsem to přepočítal.'
+      cut: [140, 3550]
+    - of: mayor_ctirad.pass1
+      tone: 'jovial'
+      words: 'Dneska jsem ji zkusil potřetí. Hůl mám novou.'
+      cut: [4000, 7090]
 # R2.4: after the last ember.
 W4c:
   voice: Bella
@@ -738,6 +822,10 @@ W4c:
       tone: 'relieved'
       words: 'Devátý kámen přestal kašlat.'
       cut: [3840, 6200]
+    - of: keeper_alzbeta.pass1
+      tone: 'gentle'
+      words: 'Dneska mručí. Nejspíš bude pršet.'
+      cut: [140, 3460]
 W6c:
   voice: Alice
   file: 2026-12-25b/W6.mp3
@@ -746,6 +834,22 @@ W6c:
       tone: 'quiet, proud'
       words: 'Ta deska se jmény zase visí. Četla jsem ji nahlas.'
       cut: [6270, 9760]
+    - of: captain_vendula.pass1
+      tone: 'crisp'
+      words: 'Kanci nula, hradby jedna. Zatím.'
+      cut: [40, 2810]
+    - of: warden_drahomira.pass1
+      tone: 'firm, dry'
+      words: 'Dneska nikdo nehořel. To je dobrý den.'
+      cut: [3090, 5870]
+    - of: alchemist_radka.pass1
+      tone: 'brisk'
+      words: 'Dýcháš, stojíš, platíš. Tak to má být.'
+      cut: [10000, 13060]
+    - of: guard_bara.pass1
+      tone: 'crisp, unimpressed'
+      words: 'Kolem běžel zajíc. Zapsala jsem ho.'
+      cut: [13340, 15710]
 M4c:
   voice: Will
   file: 2026-12-25b/M4.mp3
@@ -754,6 +858,22 @@ M4c:
       tone: 'thoughtful'
       words: 'Prý nebyli zlí, jen smutní. To je skoro horší.'
       cut: [4040, 7830]
+    - of: guard_hynek.pass1
+      tone: 'relaxed'
+      words: 'Dneska prošly tři krávy. Slušné, pozdravily.'
+      cut: [120, 3630]
+    - of: scout_vit.pass1
+      tone: 'alert'
+      words: 'Most vrže na jiném místě. To si zapíšu.'
+      cut: [8170, 10800]
+    - of: boatman_ondra.pass1
+      tone: 'dreamy'
+      words: 'Loď je připravená. Moře ne.'
+      cut: [11180, 13720]
+    - of: soldier_pribik.pass1
+      tone: 'deadpan, solemn'
+      words: 'Spadla vločka. Zajal jsem ji.'
+      cut: [14090, 16550]
 M8c:
   voice: Eric
   file: 2026-12-25b/M8.mp3
@@ -762,3 +882,136 @@ M8c:
       tone: 'puzzled'
       words: 'Dneska nic nehoří. Nevím, co si počít.'
       cut: [5890, 8680]
+    - of: fishmonger_alois.pass1
+      tone: 'loud, cheerful'
+      words: 'Včera tahle ryba ještě mluvila!'
+      cut: [40, 2170]
+    - of: alchemist_oldrich.pass1
+      tone: 'weary, dry'
+      words: 'Štítky mám nové. Teď shořely lahve.'
+      cut: [2610, 5470]
+    - of: courier_bohous.pass1
+      tone: 'hurried'
+      words: 'Dopis bez jména. Tak ho čtou všichni.'
+      cut: [8980, 11120]
+# What people say when somebody walks past (`pass1`), from voices that say nothing else in this run.
+W2c:
+  voice: Matilda
+  file: 2026-12-25b/W2.mp3
+  lines:
+    - of: innkeeper_hedvika.pass1
+      tone: 'warm, joking'
+      words: 'Kdo dojí, ten myje. Kdo platí, ten nemusí.'
+      cut: [0, 3890]
+    - of: alchemist_dorota.pass1
+      tone: 'cheerful'
+      words: 'Dneska je v tom i mrkev. Slavíme.'
+      cut: [4060, 6520]
+    - of: trader_salomena.pass1
+      tone: 'dry'
+      words: 'Vůz stojí, kola odpočívají a já počítám.'
+      cut: [6790, 10480]
+    - of: guard_dobromila.pass1
+      tone: 'quick, dry'
+      words: 'Šimon si odskočil. Slyšíš tu krásu?'
+      cut: [10720, 13230]
+W3c:
+  voice: Sarah
+  file: 2026-12-25b/W3.mp3
+  lines:
+    - of: armourer_bozena.pass1
+      tone: 'strict, kind'
+      words: 'Další knoflík? Kde je necháváš?'
+      cut: [70, 2610]
+    - of: armourer_marketa.pass1
+      tone: 'matter-of-fact'
+      words: 'Leskne se to. Chválím. Teď ještě zezadu.'
+      cut: [2820, 6100]
+    - of: armourer_johana.pass1
+      tone: 'dry'
+      words: 'Uzel drží. Rybář ne, ten spadl z mola.'
+      cut: [6370, 9590]
+    - of: quartermaster_jitka.pass1
+      tone: 'tired, dry'
+      words: 'Všechno je na skladě. Kromě trpělivosti.'
+      cut: [9930, 12840]
+    - of: trader_blazena.pass1
+      tone: 'wistful'
+      words: 'Dneska se moře vrátilo o krok. Asi omylem.'
+      cut: [13130, 16430]
+W5c:
+  voice: Samantha
+  file: 2026-12-25b/W5.mp3
+  lines:
+    - of: mirewife_otylie.pass1
+      tone: 'old woman, raspy, amused'
+      words: 'Boty máš obě? To je tady dobrý den.'
+      cut: [40, 4030]
+W7c:
+  voice: Lily
+  file: 2026-12-25b/W7.mp3
+  lines:
+    - of: trader_libuse.pass1
+      tone: 'calm'
+      words: 'Dneska je ticho. Asi se něco chystá.'
+      cut: [150, 3100]
+    - of: priestess_judita.pass1
+      tone: 'soft'
+      words: 'Jedna lucerna dnes hoří veseleji.'
+      cut: [3560, 5870]
+    - of: beekeeper_miluna.pass1
+      tone: 'slow, tender'
+      words: 'Jedna ti sedí na rameni. Neboj, jen odpočívá.'
+      cut: [6320, 10200]
+M3c:
+  voice: Daniel
+  file: 2026-12-25b/M3.mp3
+  lines:
+    - of: chronicler_zdislav.pass1
+      tone: 'scholarly, dismayed'
+      words: 'Kaňka. Teď z něj bude navždycky Kaňka Veliký.'
+      cut: [20, 3920]
+    - of: harbormaster_vavrinec.pass1
+      tone: 'precise, alarmed'
+      words: 'Racků osm. Něco se děje.'
+      cut: [4230, 6530]
+    - of: patrol_slavek.pass1
+      tone: 'precise, slightly lost'
+      words: 'Čtyři sta devadesát devět. Pozor, ten další klouže.'
+      cut: [6870, 10610]
+M6c:
+  voice: Callum
+  file: 2026-12-25b/M6.mp3
+  lines:
+    - of: ranger_borek.pass1
+      tone: 'low, friendly'
+      words: 'Pavouci tě zdraví. Prý se zase stav.'
+      cut: [50, 2690]
+    - of: guard_simon.pass1
+      tone: 'cheerful, talkative'
+      words: 'Dneska je na řeči výprodej.'
+      cut: [3000, 4820]
+    - of: soldier_hanus.pass1
+      tone: 'hushed, uneasy'
+      words: 'Něco křuplo. Byl to můj suchar.'
+      cut: [5230, 7810]
+M7c:
+  voice: Roger
+  file: 2026-12-25b/M7.mp3
+  lines:
+    - of: innkeeper_matous.pass1
+      tone: 'jovial'
+      words: 'Kapitáni zrovna vyprávějí. Sedni si daleko.'
+      cut: [50, 3660]
+    - of: woodcutter_jarmil.pass1
+      tone: 'laughing'
+      words: 'Dneska lepí i peníze. To je smůla.'
+      cut: [3700, 7050]
+    - of: smith_tadeas.pass1
+      tone: 'grumbling'
+      words: 'Kapr zase vyhrál. Příště beru delší.'
+      cut: [7300, 10150]
+    - of: soldier_jaros.pass1
+      tone: 'conspiratorial'
+      words: 'Prapor dneska mlčí. Něco tuší.'
+      cut: [10520, 13110]

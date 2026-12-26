@@ -38,6 +38,16 @@ function setup(...given: (Partial<WindowPart> & { id: string; quiet?: true })[])
 }
 
 describe('windows of the world HUD (M4.20)', () => {
+  it('says whether a large one is open, not which', () => {
+    const { windows, show, open } = setup({ id: 'a' }, { id: 'small', group: 'none' });
+    show('small');
+    expect(windows.largeOpen).toBe(false);
+    show('a');
+    expect(windows.largeOpen).toBe(true);
+    open.delete('a');
+    expect(windows.largeOpen).toBe(false);
+  });
+
   it('the one that opens closes the others of its group first, then dresses the room', () => {
     const { show, open, take } = setup({ id: 'a', dims: true }, { id: 'b', hidesPlates: true });
     show('a');
@@ -56,6 +66,10 @@ describe('windows of the world HUD (M4.20)', () => {
     expect([...open]).toEqual(['a', 'map']);
     expect(take().filter((line) => line.endsWith('closes'))).toEqual([]);
     expect([windows.isOpen('a'), windows.isOpen('map')]).toEqual([true, true]);
+    // The map alone is nothing to read beside the world.
+    expect(windows.largeOpen).toBe(true);
+    open.delete('a');
+    expect(windows.largeOpen).toBe(false);
   });
 
   it('making way changes nothing around by itself', () => {

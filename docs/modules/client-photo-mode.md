@@ -42,8 +42,8 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - `ui=atlas` otevře atlas světa (`createWorldAtlas` W5, `discover=all|none`). Kolo 2: atlas sedí
   v herním celoobrazovkovém překryvu (`overlay overlay--fullscreen`, styly `shell.css`
   a `nav.css`), takže má záhlaví a boční panel s popsanou legendou jako ve hře.
-- `figure=walk|idle|run` postaví postavu hráče (kód postav ze hry, modely podle kvality) na
-  (x, z) čelem ve směru `look`; při chůzi a běhu jde a kamera ji sleduje. S postavou platí
+- `figure=walk|idle|run|sit` postaví postavu hráče (kód postav ze hry, modely podle kvality) na
+  (x, z) čelem ve směru `look` (`sit` = odpočívá na zemi, i s lidmi z `crowd`); při chůzi a běhu jde a kamera ji sleduje. S postavou platí
   i pravidlo budov z M4.14 (`CameraRig.setWalls`) jako ve hře, bez ní si záběry drží kompozici.
 - `worn=<hlava>,<tělo>,<nohy>,<ruce>,<boty>` (M6.5) oblékne postavu do pěti předmětů, id bez předpony
   (`worn=guild_helm,guild_armor,guild_leggings,guild_gloves,guild_boots`). Prázdné místo = prosté oblečení,

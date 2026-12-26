@@ -50,39 +50,6 @@ skill.write_again:
   name: Druhý zápis
   desc: Mrazivá runa, Runa ticha i Úder blesku jsou hned zase připravené.
 
-# The second shadow at the old lamp: each of the two fights lends the answer that is tried, and the shadow gives the other one.
-mob.shadow_goes.name: Stín, který jde
-mob.shadow_stays.name: Stín, který zůstává
-encounter.shadow_goes:
-  name: Zkouška u světla
-  phase:
-    shadow: Zůstanu u světla
-encounter.shadow_stays:
-  name: Zkouška ve tmě
-  phase:
-    shadow: Vyjdu do tmy
-mob_call.shadow_goes:
-  call1: A kdo půjde?
-  end: Dobře. Tak já půjdu napřed.
-mob_call.shadow_stays:
-  call1: A kdo zůstane?
-  end: Dobře. Tak já počkám u světla.
-skill.shadow_step:
-  name: Krok stínu
-  desc: Stín šlápne tam, kde právě stojíš. Stačí pár kroků.
-skill.shadow_path:
-  name: Stín přes cestu
-  desc: Natáhne se přes celou plošinu v jedné čáře. Uhni do strany.
-skill.shadow_arm:
-  name: Dlouhá ruka
-  desc: Široké máchnutí před sebe. Za jeho zády je klid.
-skill.shadow_night:
-  name: Tma
-  desc: Všude je tma, jen jeden kruh svítí. Doběhni do něj.
-skill.shadow_call:
-  name: Volání lampy
-  desc: Vezme si trochu světla z lampy a zesílí. Dá se přerušit, pak na chvíli klekne.
-
 # Tooltip lines of what only these skills do (`skills/skill-text.ts`).
 ui.answers:
   effect_absorbed: 'Přidá, co štít zadržel za posledních {seconds, number} s, nejvýš {cap, number}'

@@ -49,6 +49,10 @@ export interface NpcLayer {
    * (`visibility`, the nodes stay).
    */
   setPlatesHidden(hidden: boolean): void;
+  /** Words over the name for `showS` seconds, in place of the ones before; they go with the plate (a talk, out of sight). */
+  say(npcId: string, text: string, showS: number): void;
+  /** Its plate can be read now, and nobody is on the way to talk to it. */
+  maySay(npcId: string): boolean;
 }
 
 // --- extension points of the windows for M6.1 (W5) ------------------------------------------------

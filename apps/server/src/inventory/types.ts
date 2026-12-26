@@ -18,6 +18,7 @@ import type {
   InventorySnapshot,
   LedgerEntry,
 } from '@ronnage/shared';
+import type { CharacterAnswer } from '../characters/types';
 import type { LedgerReason } from '../persistence/schema';
 
 export type { CommitFailure } from '@ronnage/sim';
@@ -52,6 +53,11 @@ export interface InventoryMutationInput {
    * written; `xp_applied` starts false), then the running `character_quest` row is deleted.
    */
   quest?: QuestCompletion;
+  /**
+   * R3: the candle of another answer. The answer is written in the same transaction, its buttons stay: whoever leaves (or a server that stops)
+   * between the candle and the commit in the zone comes back with what was paid for.
+   */
+  answer?: CharacterAnswer;
   /** Copied to every ledger row (`source_ref`); the loot key when absent and `lootKey` is set. */
   sourceRef?: string;
   /**

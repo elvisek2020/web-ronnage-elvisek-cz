@@ -8,6 +8,7 @@ export * from './inventory';
 export * from './skills';
 export * from './scatter';
 export * from './crater';
+export * from './volcano';
 export * from './crops';
 export * from './shop';
 export * from './dialogue';

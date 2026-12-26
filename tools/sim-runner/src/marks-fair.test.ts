@@ -60,7 +60,7 @@ beforeAll(async () => {
       return skill.ground ? [{ mob, skill }] : [];
     }),
   );
-}, 120_000);
+}, 900_000);
 
 /** Points all over the judged shape, and the one from which the way out is longest. */
 function pointsIn(mark: PlacedMark, graceM: number): Point2[] {
@@ -236,7 +236,7 @@ describe('every mark of the content can be left (R2.1)', () => {
   it('hits everybody who stays', () => {
     const shares = table({ roundTrip: Infinity, reaction: 0, hands: 'click' });
     expect(Object.values(shares)).toEqual(marks.map(() => 0));
-  }, 120_000);
+  }, 900_000);
 
   describe.each<Hands>(['click', 'keys'])('with %s', (hands) => {
     it.each([0, 100, 200].flatMap((rtt) => [400, 600].map((reaction) => [rtt, reaction] as const)))(

@@ -1,0 +1,114 @@
+/* R3 (ui/learn-strip.ts): the own answer at the top of the skill book: three buttons in a row, one price under them. */
+.learn-strip {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 6px;
+  background: linear-gradient(100deg, rgb(120 92 44 / 34%), rgb(30 26 20 / 50%) 70%);
+}
+
+.learn-strip[data-answer='go'] {
+  border-color: rgb(127 216 207 / 40%);
+  background: linear-gradient(100deg, rgb(16 34 40 / 75%), rgb(30 26 20 / 50%) 70%);
+}
+
+.learn-strip[hidden] {
+  display: none;
+}
+
+.learn-strip__title,
+.learn-strip__note {
+  margin: 0;
+}
+
+.learn-strip__title {
+  color: var(--hud-accent);
+  font: 600 16px / 1.2 var(--shell-serif);
+}
+
+.learn-strip__buttons {
+  display: grid;
+  /* One under the other in the narrow book of an upright page. */
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.learn-strip__button {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-content: center;
+  min-height: 44px;
+}
+
+.learn-strip__art {
+  position: relative;
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid rgb(217 180 90 / 50%);
+  border-radius: 5px;
+  background: radial-gradient(circle at 50% 35%, #423b30 0%, #1c1914 80%);
+}
+
+.learn-strip__art > .art-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.learn-strip__art > .art-icon:not(.art-icon--painted) > * {
+  width: 62%;
+  height: 62%;
+}
+
+.learn-strip__button > strong {
+  align-self: end;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+.learn-strip__button > small {
+  color: rgb(240 233 217 / 72%);
+  font-size: 12px;
+}
+
+.learn-strip__button--learned > small {
+  color: #a9d99a;
+}
+
+.learn-strip__button--later {
+  opacity: 0.6;
+}
+
+.learn-strip__button--next > .learn-strip__art {
+  border-color: #ffdf8a;
+  box-shadow: 0 0 8px rgb(255 214 110 / 55%);
+}
+
+.learn-strip__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.learn-strip__note {
+  flex: 1 1 12em;
+  color: rgb(240 233 217 / 80%);
+  font-size: 13px;
+}
+
+.learn-strip__buy[hidden] {
+  display: none;
+}
+
+.learn-strip__buy[aria-disabled='true'] {
+  filter: saturate(0.3) brightness(0.75);
+  cursor: not-allowed;
+}

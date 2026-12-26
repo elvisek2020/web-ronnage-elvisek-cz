@@ -18,7 +18,8 @@
  * 8. highland massifs, the world rim, Hraniční vrchy (./border-hills), then the hills of ./rim-hills;
  * 9. trails (hidden ford, massif paths, crater gap): short local cuts;
  * 10. M4.17: the land bent back to its waters (./waters);
- * 11. the valley window forced to exactly 0.
+ * 11. the valley window forced to exactly 0;
+ * 12. the volcano around Popelný kotel (./volcano), after everybody has asked where one can walk.
  * Cones (lake, rivers, settlements, roads, waystones) reach CONE_REACH_M and fade over its outer
  * half, so no artificial cliff arcs appear where a clamp ends.
  */
@@ -71,6 +72,7 @@ import {
 } from './world-layout';
 import { borderHillAdd } from './border-hills';
 import { raiseRimHills } from './rim-hills';
+import { raiseVolcano } from './volcano';
 import { levelWatchTop } from './watch-top';
 import { settleWaters } from './waters';
 
@@ -652,6 +654,8 @@ export interface HeightResult {
   samples: Uint16Array;
   /** Heights read back from the quantised samples (what content-build and the client see). */
   grid: HeightGrid;
+  /** The land before the last step (./volcano): it says which cells are open and which are rock. */
+  walked: HeightGrid;
   /** Rivers with the level of their banks (falling, ./waters). */
   rivers: RiverProfile[];
   /** Pools of the marsh as the painter fills them. */
@@ -696,13 +700,19 @@ export function buildHeights(seed: number): HeightResult {
   grid.forBox(0, 0, VALLEY.x1, VALLEY.z1, (i, j, x, z) => {
     if (x <= VALLEY.x1 && z <= VALLEY.z1) grid.set(i, j, 0);
   });
-  const samples = new Uint16Array(grid.h.length);
-  const read = new HeightGrid();
-  for (let k = 0; k < samples.length; k++) {
-    samples[k] = quantise(grid.h[k] as number);
-    read.h[k] = (samples[k] as number) / HEIGHT_FIELD_SCALE - HEIGHT_FIELD_OFFSET_M;
-  }
-  return { samples, grid: read, rivers: waters.rivers, pools: waters.pools, roads };
+  const written = (): { samples: Uint16Array; read: HeightGrid } => {
+    const samples = new Uint16Array(grid.h.length);
+    const read = new HeightGrid();
+    for (let k = 0; k < samples.length; k++) {
+      samples[k] = quantise(grid.h[k] as number);
+      read.h[k] = (samples[k] as number) / HEIGHT_FIELD_SCALE - HEIGHT_FIELD_OFFSET_M;
+    }
+    return { samples, read };
+  };
+  const { read: walked } = written();
+  raiseVolcano(grid, seed);
+  const { samples, read } = written();
+  return { samples, grid: read, walked, rivers: waters.rivers, pools: waters.pools, roads };
 }
 
 /** Steepness s of the quad (i, j) (M6.2 §3.3 step 6). */

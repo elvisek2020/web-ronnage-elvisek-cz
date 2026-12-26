@@ -56,8 +56,9 @@ import { coastRock } from './coast-rock';
 import { hash01, valueNoise } from './ground-palette';
 import { partsBounds, templateParts, type TemplatePart } from './model-instances';
 import { fitMatrix, propShade } from './prop-placement';
-import { farTerrainHeightAt, type TerrainHeights } from './terrain-heights';
+import { farStrideAt, farTerrainHeightAt, type TerrainHeights } from './terrain-heights';
 import { farMeshStride } from './terrain-tiles';
+import { bombShade, onVolcanoWall } from './volcano-wall';
 import {
   SCATTER_KINDS,
   TREE_KINDS,
@@ -346,6 +347,8 @@ export function sectorInstances(
     shade: number,
     sink = PROP_SINK_M,
   ) => {
+    // The thickets that ring every wood were bright green round the burnt ones too. One walks through them, so nothing else changes.
+    if (kind === 'bush' && heights.biomeAt(x, z) === 'ash_waste') return;
     let list = lists.get(kind);
     if (!list) {
       list = [];
@@ -376,7 +379,7 @@ export function sectorInstances(
         // Nothing stands on a cliff face (cliffs are blocked anyway: visual only, no collision
         // consequence; map-gen blocks the same trunk cells either way).
         heights.normalAt(instance.x, instance.z, normal);
-        if (normal.y < STEEPEST_NORMAL_Y) continue;
+        if (normal.y < STEEPEST_NORMAL_Y || onVolcanoWall(instance.x, instance.z)) continue;
         // M6.3: the same woods on the slopes of the coast (blocked ground, so nothing to walk into).
         if (
           instance.z >= SOUTH_TREES_Z &&
@@ -396,7 +399,8 @@ export function sectorInstances(
             instance.x,
             instance.z,
           ),
-          0.92 + hash01(Math.round(instance.x * 16), Math.round(instance.z * 16), 31) * 0.16,
+          (0.92 + hash01(Math.round(instance.x * 16), Math.round(instance.z * 16), 31) * 0.16) *
+            (STILL.has(instance.kind) ? bombShade(instance.x, instance.z) : 1),
         );
       }
     }
@@ -463,7 +467,7 @@ export function sectorInstances(
         const iz = Math.round(z);
         const px = x + 0.5 + hash01(ix, iz, 61) * (SLOPE_FOREST_STEP_M - 1);
         const pz = z + 0.5 + hash01(ix, iz, 62) * (SLOPE_FOREST_STEP_M - 1);
-        if (!blockedAt(grid, px, pz)) continue;
+        if (!blockedAt(grid, px, pz) || onVolcanoWall(px, pz)) continue;
         const ground = heights.groundTypeAt(px, pz);
         if (NO_FILL_GROUND.has(ground) || scatterCleared(px, pz)) continue;
         // No such tree at the water's edge or half on open land, it has no collision (M4.17: the old land too).
@@ -482,7 +486,7 @@ export function sectorInstances(
             pz,
             hash01(ix, iz, 64) * Math.PI * 2,
             1 + hash01(ix, iz, 65) * 1.2,
-            0.85 + hash01(ix, iz, 66) * 0.25,
+            (0.85 + hash01(ix, iz, 66) * 0.25) * bombShade(px, pz),
           );
           continue;
         }
@@ -561,10 +565,11 @@ export function sectorInstances(
         const px = x + 0.5 + hash01(ix, iz, 121) * (CLIFF_ROCK_STEP_M - 1);
         const pz = z + 0.5 + hash01(ix, iz, 122) * (CLIFF_ROCK_STEP_M - 1);
         const rock = heights.rockAt(px, pz);
-        if (rock < 0.04 || !blockedAt(grid, px, pz)) continue;
+        if (rock < 0.04 || !blockedAt(grid, px, pz) || onVolcanoWall(px, pz)) continue;
         if (NO_FILL_GROUND.has(heights.groundTypeAt(px, pz))) continue;
         const roll = hash01(ix, iz, 123);
         const face = rock > 0.45;
+        const burnt = bombShade(px, pz);
         // Nothing sticks to a wall: only ledges and feet of the faces carry boulders (M4.17: everywhere).
         heights.normalAt(px, pz, slope);
         if (slope.y < LEDGE_NORMAL_Y || (face && hash01(ix, iz, 128) < 0.5)) continue;
@@ -578,7 +583,7 @@ export function sectorInstances(
             pz,
             hash01(ix, iz, 125) * Math.PI * 2,
             size,
-            -(0.78 + hash01(ix, iz, 126) * 0.3),
+            -(0.78 + hash01(ix, iz, 126) * 0.3) * burnt,
             size * 0.55,
           );
           continue;
@@ -598,7 +603,7 @@ export function sectorInstances(
             qz,
             hash01(ix + m, iz, 125) * Math.PI * 2,
             size > 1.5 ? size : size * 2.2,
-            -(0.8 + hash01(ix, iz + m, 126) * 0.3),
+            -(0.8 + hash01(ix, iz + m, 126) * 0.3) * burnt,
             // Two thirds buried (a rock_large is 1.9 m tall at scale 1).
             size * 0.8,
           );
@@ -758,6 +763,8 @@ export function shellGeometry(
     let bestCount = 0;
     for (const [kind, count] of cell.kinds)
       if (count > bestCount) [best, bestCount] = [kind, count];
+    // A dead tree has no crown: before the fire of the volcano its ball looked like a boulder in the lava.
+    if (best === 'tree_dead' && bombShade(cell.x / cell.n, cell.z / cell.n) < 1) continue;
     const scale = cell.s / cell.n;
     const height = DEFAULT_PROP_SIZE[best].height * scale;
     const radius = Math.min(1.6 + Math.sqrt(cell.n) * 1.5, 5.5) * Math.min(scale, 1.6);
@@ -812,6 +819,7 @@ export function shellGeometry(
     blob.deleteAttribute('uv');
     parts.push(blob);
   }
+  if (parts.length === 0) return null;
   const merged = mergeGeometries(parts, false);
   for (const part of parts) part.dispose();
   if (!merged) return null;
@@ -960,7 +968,7 @@ export function createScatterLayer(
   let disposed = false;
   /** Height of the drawn far terrain mesh (round 3), minus its sink. */
   const farGroundAt = (x: number, z: number): number =>
-    farTerrainHeightAt(heights, x, z, farMeshStride(quality)) - FAR_MESH_SINK_M;
+    farTerrainHeightAt(heights, x, z, farStrideAt(x, z, farMeshStride(quality))) - FAR_MESH_SINK_M;
   const sectors: SectorState[] = [];
   for (let sz = 0; sz < rows; sz++) {
     for (let sx = 0; sx < cols; sx++) {

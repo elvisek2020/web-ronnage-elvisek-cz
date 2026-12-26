@@ -685,4 +685,5 @@ export {
   TEST_BRANCH_PRICES,
   testFormOf,
   withTestBranches,
+  withTestQuestion,
 } from './branch-fixture';

@@ -453,6 +453,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       heading: pose.heading,
       raster,
       rasterPxPerM,
+      beyond: atlas?.painted === true ? atlas.drawBeyond : undefined,
       showNorth: ui.minimapRotate,
       areas: quests ? minimapAreas(quests, goals) : [],
       events,

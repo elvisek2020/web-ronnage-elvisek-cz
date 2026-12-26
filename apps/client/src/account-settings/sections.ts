@@ -70,6 +70,7 @@ const VIEW_FIELDS = [
   'minimapRotate',
   'minimapZoom',
   'hideHead',
+  'passingWords',
 ] as const;
 const DISPLAY_FIELDS = ['uiScale', 'monitor'] as const;
 

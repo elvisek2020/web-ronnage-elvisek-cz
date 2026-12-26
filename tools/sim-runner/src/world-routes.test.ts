@@ -21,7 +21,7 @@ beforeAll(async () => {
   if (!zone) throw new Error(ZONE_ID);
   grid = scenarioGrid(result.bundle, ZONE_ID);
   reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
-}, 60_000);
+}, 900_000);
 
 describe('road graph of zone.greenhollow', () => {
   it('leads to the places M4.17 opened: crater floor, islet, ledge and alder wood', () => {

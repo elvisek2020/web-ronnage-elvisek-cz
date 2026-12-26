@@ -6,10 +6,11 @@
  * × outfit tint, trim = body × 0.6, head = skin colour, hair cap = hair colour (hidden without
  * hair). Geometries are shared by every model (a few tiny buffers for the page lifetime); each
  * model owns its materials, so hit flash and fade stay per figure and `dispose()` frees them.
- * M4.8: `setSit` lowers the upper body onto a shortened, wider torso (a figure sitting with crossed
- * legs; the cylinder has no legs to fold).
+ * M4.8: `setSit` lowers the upper body onto a shortened torso: a wider one, the skirt of somebody who kneels, or one on
+ * crossed legs, which the figure has only then.
  */
 import {
+  type BufferGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -17,9 +18,12 @@ import {
   IcosahedronGeometry,
   Mesh,
   MeshLambertMaterial,
+  Quaternion,
   SphereGeometry,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { safeColor } from '../util/color';
 
 const BODY_HEIGHT = 1.25;
@@ -36,8 +40,10 @@ const ARMOUR_SHARE = 0.85;
 
 /** Height of the top of the head above the feet (m); frames the preview camera. */
 export const CHARACTER_MODEL_HEIGHT = HEAD_Y + HEAD_RADIUS;
-/** M4.8: the seated torso widens by this share at full weight (crossed legs). */
+/** M4.8: the seated torso widens by this share at full weight (the skirt of somebody who kneels). */
 const SIT_WIDEN = 0.3;
+/** … and gets this much narrower on crossed legs. */
+const SIT_NARROW = 0.2;
 /** M4.8: the procedural torso never gets shorter than this share of its height. */
 const SIT_MIN_TORSO = 0.45;
 
@@ -94,11 +100,34 @@ export interface CharacterModel {
   animate(timeS: number): void;
   /**
    * M4.8: seated pose: the upper body goes down by `dropM` (from `proceduralSitDrop`) onto a
-   * shortened torso that widens with `weight` (0 = standing).
+   * shortened torso that widens with `weight` (0 = standing), or keeps its width on `crossed` legs.
    */
-  setSit(weight: number, dropM: number): void;
+  setSit(weight: number, dropM: number, crossed?: boolean): void;
   /** Frees the model's own materials and detaches it. Idempotent. */
   dispose(): void;
+}
+
+/** Crossed legs: hip, knee and foot of the left one, the right one mirrored (m). */
+const CROSSED = [
+  [0.12, 0.17, 0.02],
+  [0.5, 0.14, 0.3],
+  [-0.14, 0.09, 0.47],
+] as const;
+
+function crossedLegs(): BufferGeometry {
+  const limbs = [1, -1].flatMap((side) => {
+    const joints = CROSSED.map(([x, y, z]) => new Vector3(x * side, y, z + side * 0.03));
+    return joints.slice(1).map((to, i) => {
+      const along = to.clone().sub(joints[i]!);
+      const limb = new CylinderGeometry(0.1, 0.13 - i * 0.02, along.length() + 0.12, 6);
+      limb.applyQuaternion(
+        new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), along.clone().normalize()),
+      );
+      const middle = joints[i]!.clone().addScaledVector(along, 0.5);
+      return limb.translate(middle.x, middle.y, middle.z);
+    });
+  });
+  return mergeGeometries(limbs);
 }
 
 // Shared by every procedural character (never disposed).
@@ -108,6 +137,7 @@ const geometries = {
   head: new IcosahedronGeometry(HEAD_RADIUS, 0),
   nose: new ConeGeometry(0.09, 0.32, 5),
   hair: new SphereGeometry(HEAD_RADIUS + 0.035, 7, 3, 0, Math.PI * 2, 0, Math.PI * 0.55),
+  legs: crossedLegs(),
 };
 
 /** Vertical offset of the idle bob at `timeS`: 0 at rest, at most 2 × amplitude. */
@@ -156,7 +186,9 @@ export function buildCharacterModel(
   hair.position.set(0, HEAD_Y + 0.02, -0.03);
   hair.rotation.x = -0.25;
   hair.visible = false;
-  body.add(torso, shoulders, head, nose, hair);
+  const legs = shadowed(new Mesh(geometries.legs, trimMaterial), shadows);
+  legs.visible = false;
+  body.add(torso, shoulders, head, nose, hair, legs);
   root.add(body);
 
   const setColor = (next: string): void => {
@@ -192,11 +224,14 @@ export function buildCharacterModel(
     animate(timeS) {
       body.position.y = idleBobOffset(timeS);
     },
-    setSit(weight, dropM) {
+    setSit(weight, dropM, crossed = false) {
       const w = Number.isFinite(weight) ? Math.min(Math.max(weight, 0), 1) : 0;
       const drop = Number.isFinite(dropM) ? Math.min(Math.max(dropM, 0), BODY_HEIGHT) : 0;
       const torsoHeight = BODY_HEIGHT - drop;
-      torso.scale.set(1 + SIT_WIDEN * w, torsoHeight / BODY_HEIGHT, 1 + SIT_WIDEN * w);
+      const width = 1 + (crossed ? -SIT_NARROW : SIT_WIDEN) * w;
+      torso.scale.set(width, torsoHeight / BODY_HEIGHT, width);
+      legs.visible = crossed && w > 0;
+      if (legs.visible) legs.scale.setScalar(w);
       torso.position.y = torsoHeight / 2;
       shoulders.position.y = BODY_HEIGHT - 0.05 - drop;
       head.position.y = HEAD_Y - drop;

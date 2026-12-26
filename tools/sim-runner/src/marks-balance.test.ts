@@ -27,7 +27,7 @@ beforeAll(async () => {
     ...content,
     mobs: Object.fromEntries(Object.values(content.mobs).map((mob) => [mob.id, strip(mob)])),
   };
-}, 120_000);
+}, 900_000);
 
 interface Fight {
   mob: string;

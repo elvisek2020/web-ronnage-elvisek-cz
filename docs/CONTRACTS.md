@@ -1038,14 +1038,14 @@ as the class defaults. `CharacterRecord.appearance` is read by both repositories
 
 ### Content v6 (`CONTENT_FORMAT_VERSION = 6`)
 
-| File                                                               | Contract                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content/appearance.yaml` → `bundle.appearance`                    | `slots[{id, kind: body\|part\|tint, name_key, target?}]` (order = UI = wire order), `options{slot: [{id, name_key, classes?, deprecated, model? \| parts? \| parts_by_body? \| color?}]}`, `outfits{id: {parts_by_body}}`. Ids never removed                                                                                                             |
-| class `appearance`                                                 | `{color, outfit, weapon?, offhand?, attack_anim: melee\|cast, defaults: {slot: option}}`                                                                                                                                                                                                                                                                 |
-| `content/assets.yaml` → `bundle.assets`                            | licence manifest: `budget {total_bytes, first_entry_bytes}`, `packs{id: {title, author, url, license: CC0-1.0\|OFL-1.1\|LicenseRef-RonnAge\|LicenseRef-RonnAge-NC, license_quote, downloaded, archives[{file, sha256}], evidence}}`, `files{asset.id: {file, kind, pack, sources, sha256, bytes, max_bytes, group: lobby\|world\|lazy, clips?, notes?}}` |
-| `content/visuals/characters.yaml`, `world.yaml` → `bundle.visuals` | which asset draws what: animation clips per logical clip, gear sockets, creatures per mob model, animation rules; terrain layers per ground type, water, props per prop model; M6.3, optional: `arrivals` (waystone id → camera view after an arrival) and `townsfolk` (nameless people the client only draws)                                           |
-| `content/licenses/*.txt`                                           | committed copies of the download evidence (URL, time, licence quote, archive sha256)                                                                                                                                                                                                                                                                     |
-| map prop `ruin_tower`                                              | appended to `PROP_MODELS`; one on the rocky slope (blocked footprint), see `docs/maps.md`                                                                                                                                                                                                                                                                |
+| File                                                               | Contract                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content/appearance.yaml` → `bundle.appearance`                    | `slots[{id, kind: body\|part\|tint, name_key, target?}]` (order = UI = wire order), `options{slot: [{id, name_key, classes?, deprecated, model? \| parts? \| parts_by_body? \| color?}]}`, `outfits{id: {parts_by_body}}`. Ids never removed                                                                                                                                                                                           |
+| class `appearance`                                                 | `{color, outfit, weapon?, offhand?, attack_anim: melee\|cast, defaults: {slot: option}}`                                                                                                                                                                                                                                                                                                                                               |
+| `content/assets.yaml` → `bundle.assets`                            | licence manifest: `budget {total_bytes, first_entry_bytes}`, `packs{id: {title, author, url, license: CC0-1.0\|OFL-1.1\|LicenseRef-RonnAge\|LicenseRef-RonnAge-NC, license_quote, downloaded, archives[{file, sha256}], evidence}}`, `files{asset.id: {file, kind, pack, sources, sha256, bytes, max_bytes, group: lobby\|world\|lazy, clips?, notes?}}`                                                                               |
+| `content/visuals/characters.yaml`, `world.yaml` → `bundle.visuals` | which asset draws what: animation clips per logical clip, gear sockets, creatures per mob model, animation rules; terrain layers per ground type, water, props per prop model; M6.3, optional: `arrivals` (waystone id → camera view after an arrival) and `townsfolk` (nameless people the client only draws); optional `volcano` (`VolcanoVisualsSchema`: rock, veins, breath, smoke, glow, ash of the volcano around Popelný kotel) |
+| `content/licenses/*.txt`                                           | committed copies of the download evidence (URL, time, licence quote, archive sha256)                                                                                                                                                                                                                                                                                                                                                   |
+| map prop `ruin_tower`                                              | appended to `PROP_MODELS`; one on the rocky slope (blocked footprint), see `docs/maps.md`                                                                                                                                                                                                                                                                                                                                              |
 
 content-build checks (`tools/content-build/src/appearance.ts` `checkAppearance`): exactly one
 `body` slot and it is first; unique slot ids; every slot has options and no options of unknown
@@ -1935,7 +1935,9 @@ vitals, combat`; resolution order `… combat, locomotion, rest, spawn, ai, prog
 
 - `balance.regen.sit_factor` (required, 1–10; shipped 3).
 - `content/visuals/characters.yaml` `rules.sit_pose` (optional `SitPoseSchema {drop_m,
-thigh_pitch_deg, knee_bend_deg, spine_lean_deg, blend_s}`; the client has `DEFAULT_SIT_POSE`).
+thigh_pitch_deg, knee_bend_deg, spine_lean_deg, blend_s}`; the client has `DEFAULT_SIT_POSE`). Since 26 December 2026 the
+  optional `rules.sitting` (`SittingSchema`: `down_s`, `up_s`, breath, slope, `classes`, `poses` = `SitPoseSchema` per
+  `SIT_POSES`) stands in its place: directions of limbs instead of angles, no format bump (optional, only the client reads it).
 - `TUTORIAL_KEY_ACTIONS` += `sit`; the guide's `attack` step has `keys {attack, sit}` (no new step,
   no tutorial `version` bump).
 - `TUTORIAL_SETTING_PARAMS = ['click_attack']` (`packages/content-schema/src/tutorial.ts`): ICU
@@ -3815,7 +3817,8 @@ Spec `docs/milestones/M4.17.md`, ADRs 0060–0063.
 - **Scatter (`@ronnage/shared`):** `GROVE_FILL` 0.24, `SCATTER_THIN` (= `WORLD_MOB_AREAS` + 4 m, keep 0.45), `SCATTER_THIN_CIRCLES` (= round spawns of the
   zone north of z 1024, test), `nearMobs`, `standDensity` (stands of the two dark woods, never within 12 m of mobs), `SCATTER_DENSE`. It shapes
   collision: a change needs a new map, and server and client from one commit. `craterCrack` / `CRATER` (`crater.ts`): the cracks of Popelný kotel
-  for the map and the shader.
+  for the map and the shader. `volcanoLook` / `VOLCANO_LOOK` (`volcano.ts`): old lava, veins and the lava heart of the volcano around it for the shader and the atlas, never for the map;
+  its shape is the last step of the heights and `HeightResult.walked` is the land before it, which alone decides what is open.
 - **Map generator:** `slope-rule.ts` for the whole zone, `waters.ts` as the last step of the heights, no thickets, `ember` walkable (content rule
   relaxed). `NORTH_SHA256` changes in the same step as the map.
 - **Client heights:** `TerrainHeights.water` holds a level on ford cells too, `soft` is the shared mask of the waterline (`shore-soft.ts`);
@@ -4004,6 +4007,9 @@ Spec and owners: [R2.md §10–§15](milestones/R2.md). Laid before the lanes, t
 - **Protocol (additive):** S→C `blinked {entity, skillId, from, to}`, `ground_mark.pulses? {left, everyMs, nextInMs}`; `SKILL_REJECT_REASONS` + `too_close`, `not_yet`.
 - **Content (optional):** effect `blink`; `damage.jump`, `area` of `buff` and `hot`; `skill.only_if`; `ground.{pulses, every_s, max_targets}`; mob `appearance.person` with model
   `person`, `ai.pack_call.band`, `ai.wander_m`, `ai.skill_gap_s`; `voices.calls`; `VOICE_GREETINGS` + `quest`, `ember`, `again2`, `VOICE_CALLS`; new ids in `SKILL_ICONS`, `ITEM_ICONS`, `QUEST_OBJECT_MODELS`.
+- **What people say to somebody who walks past (after R2.4, additive, no version):** `voices.passing` (`VoicePassingRulesSchema`), `VOICE_PASSING` `pass1`–`pass3` (`voicePassingOf`), `VoiceCatalog.passing`;
+  `again2` left `VOICE_GREETINGS`, nobody used it. Client: feature `passing`, `NpcLayer.say` / `maySay`, `NameplateRef.slide.speaks`, `GameAudio.speaking`, `Windows.largeOpen`,
+  `interface.passingWords` (settings stay v8, account section `view` format 3).
 - **Client:** `RenderCatalog.people` (`mobPeopleOf`), `VoiceCatalog.calls`, `SkillCatalogEntry.onlyIf`, `FIGHTS.blinked(cb)`.
 - **Content-build:** `mob-people.ts` (what a person wears, bands), shouts in `voices.ts`, catalog `cs.ashfolk.yaml` with `ashfolk-i18n-keys.ts`; a class may have a `dash`.
 
@@ -4072,13 +4078,15 @@ Spec, names and owners: [R2.md §23–§29](milestones/R2.md). Decisions: [ADR 0
 
 ## R3 contracts: answers and branches (protocol v11 additions, content v13 optional part, DB migration 0021, settings v8)
 
-Full text: `docs/milestones/R3.md` §4, `docs/modules/branches.md`, ADR 0093. Since 20261226.1700 asleep (`branches.yaml` without `question`).
+Full text: `docs/milestones/R3.md` §4, `docs/modules/branches.md`, ADR 0093. R3.1 (20261226.1700) shipped it asleep, R3.2 wakes it with `question` in `branches.yaml`.
 
 - C→S `branch_choose`, `branch_learn` (1/s each, share the budget of the bag). S→C (owner only) `branch_state` (not sent while there is nothing to say; `again` after a reconnection), `branch_rejected`.
 - `PlayerState.answer` is the last field; `gm_command answer` lends the own character an answer (role from the database, audit first, never stored).
-- Columns `character.answer` (`stay` | `go` | null) and `character.answer_rank` (0–3), written only by `QuestXpMarks.setAnswer` together with the skill points.
+- Columns `character.answer` (`stay` | `go` | null) and `character.answer_rank` (0–3), written by `QuestXpMarks.setAnswer` together with the skill points, and by `InventoryRepository.apply` with `answer` together with the candle (the rank stays, at least 1).
 - **Place** = the skill of the class whose button changes: bar, `known`, cooldowns, `skill_use`, `skill_approach`, `skill_rejected`. **Form** = what the button is now: casts, effects, `combat_events`, marks.
 - Client build constants `__BRANCH_GUIDE__` and `__MARK_BLOWS__`.
+- Sim module `answers` (above `quests` and `encounters`): `answers.choose`, `answers.learn`, event `answers.failed`. Content (R3.2): `question {quest, candle}` of `branches.yaml`, objective `answer`, dialogue condition `answer`, encounters with `lends` and
+  `free_after`, object `old_lamp`, `person.mirror`.
 
 ### Bots (additions to M4.19)
 

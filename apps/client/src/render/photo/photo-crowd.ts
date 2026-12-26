@@ -145,6 +145,7 @@ export class CrowdWalk {
     private readonly people: readonly CrowdMember[],
     private readonly middle: { readonly x: number; readonly z: number },
     private readonly speedMps: number,
+    private readonly sitting = false,
   ) {}
 
   /** The new positions when a tick is due, else nothing. */
@@ -152,7 +153,10 @@ export class CrowdWalk {
     if (nowMs < this.nextMs) return [];
     const first = this.nextMs === 0;
     this.nextMs = nowMs + TICK_MS;
-    if (this.speedMps === 0) return first ? this.people.map(({ snapshot }) => snapshot) : [];
+    if (this.speedMps === 0)
+      return first
+        ? this.people.map(({ snapshot }) => ({ ...snapshot, sitting: this.sitting }))
+        : [];
     this.walkedS += TICK_MS / 1000;
     return this.people.map(({ snapshot, dx, dz }) => {
       const radius = Math.hypot(dx, dz);

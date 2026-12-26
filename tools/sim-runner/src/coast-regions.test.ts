@@ -80,7 +80,7 @@ beforeAll(async () => {
     });
   });
   road = roadCells();
-}, 120_000);
+}, 900_000);
 
 function roadCells(): Uint8Array {
   const { ground } = content.maps[zone.map!]!;

@@ -2,7 +2,14 @@
  * R3 test fixture (docs/modules/branches.md): every class of a test content gets both answers. Its first skills are the places, each form is a copy of
  * the skill it replaces under a name of its own, so a test sees the swap and nothing else. Pure data: imports nothing from `./index`.
  */
-import type { BranchAnswer, ClassBranches, ContentBundle, Skill } from '@ronnage/content-schema';
+import type {
+  BranchAnswer,
+  ClassBranches,
+  ContentBundle,
+  Item,
+  Skill,
+} from '@ronnage/content-schema';
+import { TEST_ENCOUNTER_ID, TEST_ENCOUNTER_QUEST_ID } from './encounter-fixture';
 
 /** Prices of the second and the third button. */
 export const TEST_BRANCH_PRICES = [100, 200] as const;
@@ -33,4 +40,30 @@ export function withTestBranches(content: ContentBundle): ContentBundle {
     classes[cls.id] = { stay: branch('stay'), go: branch('go') };
   }
   return { ...content, skills, branches: { level: TEST_BRANCH_LEVEL, classes } };
+}
+
+/**
+ * The question of `withTestBranches` in a world with `withTestEncounter`: its fire is the lamp and lends „stay“, its quest asks for an answer after the
+ * fight, `candle` is what another answer costs.
+ */
+export function withTestQuestion(content: ContentBundle, candle: string): ContentBundle {
+  const { branches, encounters, quests } = content;
+  const fight = encounters?.[TEST_ENCOUNTER_ID];
+  if (!branches || !fight || !quests) throw new Error('withTestQuestion: no branches or no fight');
+  return {
+    ...content,
+    branches: {
+      ...branches,
+      question: { quest: TEST_ENCOUNTER_QUEST_ID, candle: candle as Item['id'] },
+    },
+    encounters: { ...encounters, [TEST_ENCOUNTER_ID]: { ...fight, lends: 'stay' } },
+    quests: {
+      ...quests,
+      quests: quests.quests.map((quest) =>
+        quest.id === TEST_ENCOUNTER_QUEST_ID
+          ? { ...quest, stages: [...quest.stages, { objectives: [{ id: 'b', kind: 'answer' }] }] }
+          : quest,
+      ),
+    },
+  };
 }

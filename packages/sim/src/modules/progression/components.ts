@@ -10,7 +10,7 @@ export const Level = defineComponent<Level>('progression.level');
 
 /**
  * Experience of a player (M4): `xp` = progress inside the current level (0 <= xp < xpToNext, 0 at
- * the cap), `sp` = skill points accumulated (spent by skills later). Owned by `progression`.
+ * the cap), `sp` = skill points accumulated, spent by `spendSp` (R3). Owned by `progression`.
  */
 export interface Experience {
   xp: number;

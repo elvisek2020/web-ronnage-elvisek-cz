@@ -464,6 +464,9 @@ export function createInventoryRepository(
             .set({
               currency: bag.currency,
               inventoryVersion: sql`${character.inventoryVersion} + 1`,
+              ...(input.answer === undefined
+                ? {}
+                : { answer: input.answer, answerRank: sql`greatest(${character.answerRank}, 1)` }),
             })
             .where(eq(character.id, characterId));
           if (chest && result.chest) {

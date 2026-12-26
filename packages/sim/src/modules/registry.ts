@@ -1,5 +1,6 @@
 import type { GameModule } from '../core';
 import { aiModule } from './ai';
+import { answersModule } from './answers';
 import { aoiModule } from './aoi';
 import { branchesModule } from './branches';
 import { chestModule } from './chest';
@@ -74,4 +75,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   encountersModule,
   // R3 (ADR 0093): the answer of a character and the buttons it changes; `skills` needs it.
   branchesModule,
+  // R3: the question at the lamp; needs quests (right before shop by id).
+  answersModule,
 ];
